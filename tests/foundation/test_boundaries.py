@@ -142,6 +142,22 @@ def test_private_import_fixture_is_detected() -> None:
     assert "private" in _combined_output(result).lower()
 
 
+def test_undocumented_submodule_import_is_detected() -> None:
+    """Cross-package imports must match public_modules exactly."""
+    result = _run_checker("--check", "imports", root=FIXTURES / "undocumented_submodule")
+    output = _combined_output(result)
+    assert result.returncode != 0, output
+    lowered = output.lower()
+    assert "cpdi_contracts.internal" in lowered
+    assert "public" in lowered or "undocumented" in lowered
+
+
+def test_documented_public_module_import_is_allowed() -> None:
+    """Documented public_modules imports remain allowed."""
+    result = _run_checker("--check", "imports", root=FIXTURES / "allowed_public_import")
+    assert result.returncode == 0, _combined_output(result)
+
+
 def test_forbidden_framework_import_fixture_is_detected() -> None:
     """A planted forbidden framework import is flagged (VAL-FOUND-019)."""
     result = _run_checker("--check", "imports", root=FIXTURES / "forbidden_import")
@@ -165,6 +181,7 @@ def test_all_negative_fixtures_fail_as_expected() -> None:
         ("private_import", "imports", "private"),
         ("forbidden_import", "imports", "forbidden"),
         ("path_violation", "paths", "path"),
+        ("undocumented_submodule", "imports", "cpdi_contracts.internal"),
     )
     for fixture_name, check, needle in cases:
         result = _run_checker("--check", check, root=FIXTURES / fixture_name)

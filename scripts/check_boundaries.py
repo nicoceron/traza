@@ -222,21 +222,24 @@ def check_dag(packages: Sequence[PackageRecord]) -> list[str]:
     return violations
 
 
-def _imported_names(tree: ast.AST) -> Iterator[str]:
+def _iter_import_statements(tree: ast.AST) -> Iterator[tuple[str, tuple[str, ...]]]:
+    """Yield ``(module_path, imported_names)`` for absolute imports.
+
+    ``import pkg.mod`` yields ``("pkg.mod", ())``.
+    ``from pkg.mod import Name`` yields ``("pkg.mod", ("Name",))``.
+    Relative imports are ignored.
+    """
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                yield alias.name
+                yield alias.name, ()
         elif isinstance(node, ast.ImportFrom):
             if node.level and node.level > 0:
                 continue
             if node.module is None:
                 continue
-            yield node.module
-            for alias in node.names:
-                if alias.name == "*":
-                    continue
-                yield f"{node.module}.{alias.name}"
+            imported = tuple(alias.name for alias in node.names if alias.name != "*")
+            yield node.module, imported
 
 
 def _module_to_package(packages: Sequence[PackageRecord]) -> dict[str, str]:
@@ -257,9 +260,15 @@ def _resolve_workspace_import(dotted: str, module_map: dict[str, str]) -> tuple[
     return None
 
 
-def _is_private_cross_package(dotted: str, public_module: str) -> bool:
+def _is_private_cross_package(
+    dotted: str,
+    public_module: str,
+    imported_names: tuple[str, ...] = (),
+) -> bool:
     remainder = dotted[len(public_module) :].lstrip(".")
-    return any(part.startswith("_") for part in remainder.split(".") if part)
+    parts = [part for part in remainder.split(".") if part]
+    parts.extend(imported_names)
+    return any(part.startswith("_") for part in parts)
 
 
 def check_imports(
@@ -289,7 +298,7 @@ def check_imports(
             violations.append(f"syntax error in {rel}: {exc.msg}")
             continue
         allowed = set(owner.depends_on)
-        for dotted in _imported_names(tree):
+        for dotted, imported_names in _iter_import_statements(tree):
             top = dotted.split(".", 1)[0]
             framework_owners = FRAMEWORK_OWNERS.get(top)
             if framework_owners is not None and owner.id not in framework_owners:
@@ -302,14 +311,20 @@ def check_imports(
             target_id, public_module = resolved
             if target_id == owner.id:
                 continue
+            target_name = by_id[target_id].name
             if target_id not in allowed:
                 violations.append(
                     f"undeclared import: {owner.id} imports {dotted} from {target_id} in {rel}"
                 )
-            if _is_private_cross_package(dotted, public_module):
-                target_name = by_id[target_id].name
+            if dotted != public_module:
                 violations.append(
-                    f"private import: {owner.id} imports {dotted} from {target_name} in {rel}"
+                    f"undocumented import: {owner.id} imports {dotted} from {target_name} "
+                    f"in {rel} (not in public_modules)"
+                )
+            if _is_private_cross_package(dotted, public_module, imported_names):
+                imported = dotted if not imported_names else f"{dotted}.{imported_names[0]}"
+                violations.append(
+                    f"private import: {owner.id} imports {imported} from {target_name} in {rel}"
                 )
     return violations
 

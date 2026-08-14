@@ -181,3 +181,27 @@ def test_lock_report_valid() -> None:
     assert "lancedb" not in names
     for entry in payload["packages"]:
         assert {"name", "version", "source", "hash"} <= set(entry)
+
+
+def test_lock_report_is_environment_deterministic() -> None:
+    """Lock report omits host Python/platform and uses uv.lock metadata."""
+    script = REPO_ROOT / "scripts" / "export_lock_report.py"
+    source_text = script.read_text(encoding="utf-8")
+    assert "platform.python_version" not in source_text
+    assert "sys.platform" not in source_text
+
+    lock = tomllib.loads((REPO_ROOT / "uv.lock").read_text(encoding="utf-8"))
+    result = subprocess.run(
+        [sys.executable, str(script)],
+        cwd=REPO_ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    requires_python = str(lock.get("requires-python", ""))
+    assert payload["requires_python"] == requires_python
+    assert payload["python"] == requires_python
+    assert payload["python"] != sys.version.split()[0]
+    assert payload.get("platform") != sys.platform

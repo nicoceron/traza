@@ -1,0 +1,8 @@
+id = "PB"
+name = "cpdi-contracts"
+depends_on = []
+owner_paths = ["packages/contracts/**"]
+public_modules = ["cpdi_contracts"]
+allowed_network = []
+declared_state_writes = []
+verify_command = "true"

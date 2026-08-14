@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import platform
 import sys
 import tomllib
 from pathlib import Path
@@ -77,15 +76,23 @@ def build_report() -> dict[str, Any]:
         for item in matrix.get("dependency", [])
         if item.get("optional_group")
     ]
-    return {
-        "python": platform.python_version(),
-        "requires_python": str(lock.get("requires-python", matrix["python_version"])),
-        "platform": sys.platform,
+    python_constraint = str(lock.get("requires-python", matrix["python_version"]))
+    report: dict[str, Any] = {
+        "python": python_constraint,
+        "requires_python": python_constraint,
+        "platform": "any",
         "groups": groups,
         "optional_groups": sorted(set(optional_groups)),
         "lock_owner": matrix.get("lock_owner", "P00"),
         "packages": packages,
     }
+    markers = lock.get("resolution-markers")
+    if isinstance(markers, list):
+        report["resolution_markers"] = [str(item) for item in markers]
+    lock_version = lock.get("version")
+    if lock_version is not None:
+        report["lock_version"] = lock_version
+    return report
 
 
 def dumps_report(report: dict[str, Any]) -> str:
