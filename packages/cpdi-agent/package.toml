@@ -6,3 +6,4 @@ public_modules = ["cpdi_agent"]
 allowed_network = ["OpenAI model API through OpenAI Agents SDK"]
 declared_state_writes = []
 verify_command = "uv run python scripts/verify_package.py P19"
+required_reference_ids = ["openai.function-tools", "openai.guardrails", "openai.tracing", "pytest.monkeypatch"]

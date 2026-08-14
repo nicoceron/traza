@@ -6,3 +6,4 @@ public_modules = ["cpdi_ingest"]
 allowed_network = ["approved public-source HTTP hosts from HostPolicyRegistry"]
 declared_state_writes = ["/srv/cpdi/work/spool through bounded ingestion service", "raw/manifests through P03"]
 verify_command = "uv run python scripts/verify_package.py P07"
+required_reference_ids = ["dlt.incremental", "httpx.clients", "httpx.extensions", "httpx.resource-limits", "httpx.streaming", "httpx.timeouts", "httpx.transports", "owasp.ssrf", "pyarrow.s3", "pytest.monkeypatch", "python.ipaddress", "uv.dependency-groups"]

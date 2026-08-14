@@ -6,3 +6,4 @@ public_modules = ["cpdi_object_store"]
 allowed_network = ["Hetzner Object Storage S3-compatible endpoint"]
 declared_state_writes = ["declared object-store keys/prefixes through ObjectStore"]
 verify_command = "uv run python scripts/verify_package.py P03"
+required_reference_ids = ["hetzner.object-credentials", "pyarrow.s3"]

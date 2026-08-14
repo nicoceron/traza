@@ -1,0 +1,23 @@
+{
+  "package_id": "P00",
+  "contract_version": "1.0",
+  "base_commit": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+  "result_commit": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+  "commands": [
+    {
+      "command": "echo stale",
+      "exit_code": 0
+    }
+  ],
+  "test_count": {
+    "passed": 0,
+    "failed": 0,
+    "skipped": 0
+  },
+  "schema_hashes": {},
+  "fixture_hashes": {},
+  "lock_report_hash": "",
+  "generated_at": "2020-01-01T00:00:00+00:00",
+  "status": "pass",
+  "content_hash": "hand-edited"
+}

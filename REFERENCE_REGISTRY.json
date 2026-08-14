@@ -1,0 +1,1514 @@
+{
+  "schema_version": "1.0",
+  "last_verified": "2026-08-14",
+  "authority": "Official upstream documentation. Local frozen contracts remain normative for product behavior.",
+  "references": [
+    {
+      "id": "arcgis.query",
+      "title": "ArcGIS feature layer query",
+      "url": "https://developers.arcgis.com/rest/services-reference/enterprise/query-feature-service-layer/",
+      "official_domain": "developers.arcgis.com",
+      "packages": [
+        "P11"
+      ],
+      "relevant_sections": [
+        "maxRecordCount",
+        "pagination capabilities",
+        "object IDs",
+        "spatial reference"
+      ],
+      "required_patterns": [
+        "capability-driven complete extraction"
+      ],
+      "forbidden_patterns": [
+        "assuming resultOffset always works"
+      ]
+    },
+    {
+      "id": "cloudflare.full-strict",
+      "title": "Cloudflare Full strict TLS",
+      "url": "https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/",
+      "official_domain": "developers.cloudflare.com",
+      "packages": [
+        "P22"
+      ],
+      "relevant_sections": [
+        "origin certificate validation"
+      ],
+      "required_patterns": [
+        "Full (strict) at activation"
+      ],
+      "forbidden_patterns": [
+        "Flexible TLS"
+      ]
+    },
+    {
+      "id": "cloudflare.origin-security",
+      "title": "Cloudflare Authenticated Origin Pulls",
+      "url": "https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/",
+      "official_domain": "developers.cloudflare.com",
+      "packages": [
+        "P22"
+      ],
+      "relevant_sections": [
+        "origin authentication",
+        "certificate validation"
+      ],
+      "required_patterns": [
+        "AOP plus origin IP allowlist at activation"
+      ],
+      "forbidden_patterns": [
+        "publicly reachable bypass origin"
+      ]
+    },
+    {
+      "id": "dagster.compose",
+      "title": "Deploying Dagster using Docker Compose",
+      "url": "https://docs.dagster.io/deployment/oss/deployment-options/docker",
+      "official_domain": "docs.dagster.io",
+      "packages": [
+        "P21",
+        "P22"
+      ],
+      "relevant_sections": [
+        "webserver and daemon services",
+        "code locations",
+        "run execution"
+      ],
+      "required_patterns": [
+        "webserver, daemon, and one private code-location service"
+      ],
+      "forbidden_patterns": [
+        "copying the DockerRunLauncher example and mounting the Docker socket into R1"
+      ]
+    },
+    {
+      "id": "dagster.concurrency",
+      "title": "Dagster concurrency",
+      "url": "https://docs.dagster.io/guides/limiting-concurrency-in-data-pipelines",
+      "official_domain": "docs.dagster.io",
+      "packages": [
+        "P06",
+        "P16",
+        "P21"
+      ],
+      "relevant_sections": [
+        "concurrency pools",
+        "run monitoring slot release"
+      ],
+      "required_patterns": [
+        "limit-one mutable-store pools"
+      ],
+      "forbidden_patterns": [
+        "parallel lake writers"
+      ]
+    },
+    {
+      "id": "dagster.deployment-architecture",
+      "title": "Dagster OSS deployment architecture",
+      "url": "https://docs.dagster.io/deployment/oss/oss-deployment-architecture",
+      "official_domain": "docs.dagster.io",
+      "packages": [
+        "P21",
+        "P22"
+      ],
+      "relevant_sections": [
+        "long-running services",
+        "code location server",
+        "job execution flow"
+      ],
+      "required_patterns": [
+        "separate webserver, daemon, and private code-location service"
+      ],
+      "forbidden_patterns": [
+        "duplicated local production code locations in webserver and daemon"
+      ]
+    },
+    {
+      "id": "dagster.instance",
+      "title": "Dagster instance configuration",
+      "url": "https://docs.dagster.io/deployment/oss/oss-instance-configuration",
+      "official_domain": "docs.dagster.io",
+      "packages": [
+        "P21",
+        "P22"
+      ],
+      "relevant_sections": [
+        "instance storage",
+        "run coordinator",
+        "run monitoring"
+      ],
+      "required_patterns": [
+        "single-VPS SQLite instance configuration"
+      ],
+      "forbidden_patterns": [
+        "public Dagster instance"
+      ]
+    },
+    {
+      "id": "dagster.run-coordinators",
+      "title": "Dagster run coordinators",
+      "url": "https://docs.dagster.io/deployment/execution/run-coordinators",
+      "official_domain": "docs.dagster.io",
+      "packages": [
+        "P21",
+        "P22"
+      ],
+      "relevant_sections": [
+        "QueuedRunCoordinator",
+        "instance run limits"
+      ],
+      "required_patterns": [
+        "max_concurrent_runs=2"
+      ],
+      "forbidden_patterns": [
+        "unbounded immediate launch"
+      ]
+    },
+    {
+      "id": "dagster.run-executors",
+      "title": "Dagster run executors",
+      "url": "https://docs.dagster.io/guides/operate/run-executors",
+      "official_domain": "docs.dagster.io",
+      "packages": [
+        "P21",
+        "P22"
+      ],
+      "relevant_sections": [
+        "in_process_executor",
+        "code-location default executor"
+      ],
+      "required_patterns": [
+        "serial step execution in each R1 run worker"
+      ],
+      "forbidden_patterns": [
+        "default per-step multiprocess execution in R1"
+      ]
+    },
+    {
+      "id": "dagster.run-launchers",
+      "title": "Dagster run launchers",
+      "url": "https://docs.dagster.io/deployment/execution/run-launchers",
+      "official_domain": "docs.dagster.io",
+      "packages": [
+        "P21",
+        "P22"
+      ],
+      "relevant_sections": [
+        "DefaultRunLauncher",
+        "one process per run on the code-location node"
+      ],
+      "required_patterns": [
+        "one child run-worker process on the code-location node"
+      ],
+      "forbidden_patterns": [
+        "DockerRunLauncher or Docker socket in R1"
+      ]
+    },
+    {
+      "id": "dagster.run-monitoring",
+      "title": "Dagster run monitoring and worker-crash limitations",
+      "url": "https://docs.dagster.io/deployment/execution/run-monitoring",
+      "official_domain": "docs.dagster.io",
+      "packages": [
+        "P21",
+        "P22"
+      ],
+      "relevant_sections": [
+        "concurrency-slot cleanup",
+        "run worker crash detection",
+        "DefaultRunLauncher limitation"
+      ],
+      "required_patterns": [
+        "use run monitoring for stale concurrency-slot cleanup",
+        "do not claim automatic DefaultRunLauncher worker-crash detection or resume"
+      ],
+      "forbidden_patterns": [
+        "automatic crash recovery claim with DefaultRunLauncher",
+        "deploying over active local run workers without a drain/record procedure"
+      ]
+    },
+    {
+      "id": "dagster.sensors",
+      "title": "Dagster sensors",
+      "url": "https://docs.dagster.io/guides/automate/sensors",
+      "official_domain": "docs.dagster.io",
+      "packages": [
+        "P21"
+      ],
+      "relevant_sections": [
+        "run keys",
+        "cursors",
+        "sensor testing"
+      ],
+      "required_patterns": [
+        "durable cursor plus deterministic run key"
+      ],
+      "forbidden_patterns": [
+        "cursor-only idempotency"
+      ]
+    },
+    {
+      "id": "dagster.workspace",
+      "title": "Dagster workspace.yaml reference",
+      "url": "https://docs.dagster.io/guides/build/projects/workspaces/workspace-yaml",
+      "official_domain": "docs.dagster.io",
+      "packages": [
+        "P21",
+        "P22"
+      ],
+      "relevant_sections": [
+        "gRPC server code locations",
+        "host/port/location_name",
+        "production code separation"
+      ],
+      "required_patterns": [
+        "one private dagster-code:4000 location for cpdi_orchestration.definitions"
+      ],
+      "forbidden_patterns": [
+        "production local-subprocess code locations",
+        "public or external code server in R1"
+      ]
+    },
+    {
+      "id": "dlt.incremental",
+      "title": "dlt incremental loading",
+      "url": "https://dlthub.com/docs/general-usage/incremental/cursor",
+      "official_domain": "dlthub.com",
+      "packages": [
+        "P07"
+      ],
+      "relevant_sections": [
+        "incremental cursor behavior",
+        "state reset"
+      ],
+      "required_patterns": [
+        "dlt is subordinate to P04 checkpoint contracts"
+      ],
+      "forbidden_patterns": [
+        "dlt-owned canonical state"
+      ]
+    },
+    {
+      "id": "docker.compose-health",
+      "title": "Docker Compose startup order",
+      "url": "https://docs.docker.com/compose/how-tos/startup-order/",
+      "official_domain": "docs.docker.com",
+      "packages": [
+        "P22",
+        "P25"
+      ],
+      "relevant_sections": [
+        "healthcheck",
+        "service_healthy"
+      ],
+      "required_patterns": [
+        "readiness-gated startup"
+      ],
+      "forbidden_patterns": [
+        "sleep-based startup"
+      ]
+    },
+    {
+      "id": "duckdb.security",
+      "title": "DuckDB securing overview",
+      "url": "https://duckdb.org/docs/stable/operations_manual/securing_duckdb/overview.html",
+      "official_domain": "duckdb.org",
+      "packages": [
+        "P06",
+        "P17"
+      ],
+      "relevant_sections": [
+        "untrusted SQL threat model",
+        "external access"
+      ],
+      "required_patterns": [
+        "approved server-owned SQL only in R1"
+      ],
+      "forbidden_patterns": [
+        "browser/model raw SQL",
+        "arbitrary extensions"
+      ]
+    },
+    {
+      "id": "duckdb.workload-tuning",
+      "title": "DuckDB workload tuning",
+      "url": "https://duckdb.org/docs/stable/guides/performance/how_to_tune_workloads.html",
+      "official_domain": "duckdb.org",
+      "packages": [
+        "P06",
+        "P17"
+      ],
+      "relevant_sections": [
+        "memory_limit",
+        "threads",
+        "temp directory"
+      ],
+      "required_patterns": [
+        "bounded analytical sessions"
+      ],
+      "forbidden_patterns": [
+        "unbounded memory or threads"
+      ]
+    },
+    {
+      "id": "ducklake.connecting",
+      "title": "DuckLake connecting",
+      "url": "https://ducklake.select/docs/stable/duckdb/usage/connecting.html",
+      "official_domain": "ducklake.select",
+      "packages": [
+        "P06"
+      ],
+      "relevant_sections": [
+        "catalog location",
+        "data path",
+        "read-only attach"
+      ],
+      "required_patterns": [
+        "SQLite metadata plus Hetzner object data"
+      ],
+      "forbidden_patterns": [
+        "implicit data paths"
+      ]
+    },
+    {
+      "id": "ducklake.maintenance",
+      "title": "DuckLake maintenance",
+      "url": "https://ducklake.select/docs/stable/duckdb/maintenance/recommended_maintenance.html",
+      "official_domain": "ducklake.select",
+      "packages": [
+        "P06",
+        "P21"
+      ],
+      "relevant_sections": [
+        "checkpoint",
+        "file merging",
+        "cleanup implications"
+      ],
+      "required_patterns": [
+        "non-destructive R1 maintenance only"
+      ],
+      "forbidden_patterns": [
+        "snapshot expiration or destructive cleanup in R1"
+      ]
+    },
+    {
+      "id": "ducklake.sqlite-catalog",
+      "title": "DuckLake catalog database choice",
+      "url": "https://ducklake.select/docs/stable/duckdb/usage/choosing_a_catalog_database.html",
+      "official_domain": "ducklake.select",
+      "packages": [
+        "P06",
+        "P20",
+        "P21"
+      ],
+      "relevant_sections": [
+        "SQLite lock behavior",
+        "attach/detach retries"
+      ],
+      "required_patterns": [
+        "one serialized writer and measured reader contention"
+      ],
+      "forbidden_patterns": [
+        "assuming unconstrained concurrent writes"
+      ]
+    },
+    {
+      "id": "fastapi.cookie-security",
+      "title": "FastAPI cookie security scheme",
+      "url": "https://fastapi.tiangolo.com/reference/security/",
+      "official_domain": "fastapi.tiangolo.com",
+      "packages": [
+        "P05",
+        "P20",
+        "P24"
+      ],
+      "relevant_sections": [
+        "APIKeyCookie",
+        "optional cookie and bearer schemes"
+      ],
+      "required_patterns": [
+        "secure opaque browser session cookie"
+      ],
+      "forbidden_patterns": [
+        "long-lived bearer token in browser storage"
+      ]
+    },
+    {
+      "id": "fastapi.cors",
+      "title": "FastAPI CORS",
+      "url": "https://fastapi.tiangolo.com/tutorial/cors/",
+      "official_domain": "fastapi.tiangolo.com",
+      "packages": [
+        "P20",
+        "P24"
+      ],
+      "relevant_sections": [
+        "explicit origins",
+        "credentials"
+      ],
+      "required_patterns": [
+        "exact production/staging origin allowlists"
+      ],
+      "forbidden_patterns": [
+        "wildcard origin with credentials"
+      ]
+    },
+    {
+      "id": "fastapi.security",
+      "title": "FastAPI security",
+      "url": "https://fastapi.tiangolo.com/tutorial/security/",
+      "official_domain": "fastapi.tiangolo.com",
+      "packages": [
+        "P20",
+        "P24"
+      ],
+      "relevant_sections": [
+        "security dependencies",
+        "authentication schemes"
+      ],
+      "required_patterns": [
+        "service-backed auth dependencies"
+      ],
+      "forbidden_patterns": [
+        "business authorization in routes"
+      ]
+    },
+    {
+      "id": "fastapi.strict-content-type",
+      "title": "FastAPI strict content type",
+      "url": "https://fastapi.tiangolo.com/advanced/strict-content-type/",
+      "official_domain": "fastapi.tiangolo.com",
+      "packages": [
+        "P20"
+      ],
+      "relevant_sections": [
+        "JSON content type enforcement",
+        "CSRF-related behavior"
+      ],
+      "required_patterns": [
+        "strict_content_type remains enabled"
+      ],
+      "forbidden_patterns": [
+        "body parsing without content type"
+      ]
+    },
+    {
+      "id": "geoparquet.spec",
+      "title": "GeoParquet specification",
+      "url": "https://geoparquet.org/releases/v1.1.0/",
+      "official_domain": "geoparquet.org",
+      "packages": [
+        "P01",
+        "P06",
+        "P14"
+      ],
+      "relevant_sections": [
+        "geometry encoding",
+        "CRS metadata",
+        "bbox"
+      ],
+      "required_patterns": [
+        "versioned GeoParquet 1.1 output"
+      ],
+      "forbidden_patterns": [
+        "missing CRS metadata"
+      ]
+    },
+    {
+      "id": "hetzner.object-credentials",
+      "title": "Hetzner Object Storage credentials",
+      "url": "https://docs.hetzner.com/storage/object-storage/faq/s3-credentials/",
+      "official_domain": "docs.hetzner.com",
+      "packages": [
+        "P03",
+        "P22"
+      ],
+      "relevant_sections": [
+        "access keys",
+        "bucket policies"
+      ],
+      "required_patterns": [
+        "separate least-privilege process credentials"
+      ],
+      "forbidden_patterns": [
+        "one shared administrator credential"
+      ]
+    },
+    {
+      "id": "httpx.clients",
+      "title": "HTTPX clients",
+      "url": "https://www.python-httpx.org/advanced/clients/",
+      "official_domain": "www.python-httpx.org",
+      "packages": [
+        "P07"
+      ],
+      "relevant_sections": [
+        "connection pooling",
+        "client lifecycle"
+      ],
+      "required_patterns": [
+        "one managed AsyncClient per process"
+      ],
+      "forbidden_patterns": [
+        "client construction per request"
+      ]
+    },
+    {
+      "id": "httpx.extensions",
+      "title": "HTTPX request and network-stream extensions",
+      "url": "https://www.python-httpx.org/advanced/extensions/",
+      "official_domain": "www.python-httpx.org",
+      "packages": [
+        "P07"
+      ],
+      "relevant_sections": [
+        "sni_hostname request extension",
+        "network_stream server_addr inspection"
+      ],
+      "required_patterns": [
+        "connect to the validated explicit IP while preserving original Host and TLS SNI hostname",
+        "verify the connected peer address before reading the body"
+      ],
+      "forbidden_patterns": [
+        "re-resolving an already validated hostname inside the transport",
+        "disabling certificate or hostname verification"
+      ]
+    },
+    {
+      "id": "httpx.resource-limits",
+      "title": "HTTPX resource limits",
+      "url": "https://www.python-httpx.org/advanced/resource-limits/",
+      "official_domain": "www.python-httpx.org",
+      "packages": [
+        "P07"
+      ],
+      "relevant_sections": [
+        "connection limits",
+        "keep-alive limits"
+      ],
+      "required_patterns": [
+        "per-host backpressure"
+      ],
+      "forbidden_patterns": [
+        "unbounded connection pools"
+      ]
+    },
+    {
+      "id": "httpx.streaming",
+      "title": "HTTPX async response streaming",
+      "url": "https://www.python-httpx.org/async/",
+      "official_domain": "www.python-httpx.org",
+      "packages": [
+        "P07"
+      ],
+      "relevant_sections": [
+        "one scoped AsyncClient",
+        "streaming responses",
+        "Response.aiter_raw without content decoding"
+      ],
+      "required_patterns": [
+        "stream response bodies with aiter_raw before any content decoding",
+        "close every streamed response"
+      ],
+      "forbidden_patterns": [
+        "response.read or full-body buffering for unbounded resources",
+        "aiter_bytes when preserving the original content-encoded entity"
+      ]
+    },
+    {
+      "id": "httpx.timeouts",
+      "title": "HTTPX timeouts",
+      "url": "https://www.python-httpx.org/advanced/timeouts/",
+      "official_domain": "www.python-httpx.org",
+      "packages": [
+        "P07"
+      ],
+      "relevant_sections": [
+        "connect/read/write/pool timeouts"
+      ],
+      "required_patterns": [
+        "explicit timeout policy"
+      ],
+      "forbidden_patterns": [
+        "unbounded requests"
+      ]
+    },
+    {
+      "id": "httpx.transports",
+      "title": "HTTPX transports",
+      "url": "https://www.python-httpx.org/advanced/transports/",
+      "official_domain": "www.python-httpx.org",
+      "packages": [
+        "P07"
+      ],
+      "relevant_sections": [
+        "mock/custom transports"
+      ],
+      "required_patterns": [
+        "offline connector tests"
+      ],
+      "forbidden_patterns": [
+        "live network in default tests"
+      ]
+    },
+    {
+      "id": "jinja.strict-undefined",
+      "title": "Jinja undefined values",
+      "url": "https://jinja.palletsprojects.com/en/stable/api/#jinja2.StrictUndefined",
+      "official_domain": "jinja.palletsprojects.com",
+      "packages": [
+        "P18"
+      ],
+      "relevant_sections": [
+        "StrictUndefined",
+        "autoescape"
+      ],
+      "required_patterns": [
+        "trusted versioned templates with strict variables"
+      ],
+      "forbidden_patterns": [
+        "untrusted templates",
+        "silent undefined values"
+      ]
+    },
+    {
+      "id": "lance.fts",
+      "title": "Lance full-text search",
+      "url": "https://lance.org/quickstart/full-text-search/",
+      "official_domain": "lance.org",
+      "packages": [
+        "P16"
+      ],
+      "relevant_sections": [
+        "FTS index",
+        "search"
+      ],
+      "required_patterns": [
+        "FTS required in R1"
+      ],
+      "forbidden_patterns": [
+        "vector-only search"
+      ]
+    },
+    {
+      "id": "lance.quickstart",
+      "title": "Lance Python quickstart",
+      "url": "https://lance.org/quickstart/",
+      "official_domain": "lance.org",
+      "packages": [
+        "P16"
+      ],
+      "relevant_sections": [
+        "pylance distribution",
+        "import lance",
+        "dataset lifecycle"
+      ],
+      "required_patterns": [
+        "direct Lance library"
+      ],
+      "forbidden_patterns": [
+        "lancedb dependency"
+      ]
+    },
+    {
+      "id": "lance.vector",
+      "title": "Lance vector search",
+      "url": "https://lance.org/quickstart/vector-search/",
+      "official_domain": "lance.org",
+      "packages": [
+        "P16"
+      ],
+      "relevant_sections": [
+        "vector dimensions",
+        "ANN index"
+      ],
+      "required_patterns": [
+        "optional feature-flagged vectors with versioned manifest"
+      ],
+      "forbidden_patterns": [
+        "implicit embedding model changes"
+      ]
+    },
+    {
+      "id": "nada.catalog-api",
+      "title": "NADA catalog API",
+      "url": "https://microdata.worldbank.org/api-documentation/catalog/index.html",
+      "official_domain": "microdata.worldbank.org",
+      "packages": [
+        "P10"
+      ],
+      "relevant_sections": [
+        "catalog search",
+        "study metadata"
+      ],
+      "required_patterns": [
+        "metadata-first extraction"
+      ],
+      "forbidden_patterns": [
+        "undocumented HTML scraping when API is available"
+      ]
+    },
+    {
+      "id": "nginx.proxy",
+      "title": "Nginx proxy module",
+      "url": "https://nginx.org/en/docs/http/ngx_http_proxy_module.html",
+      "official_domain": "nginx.org",
+      "packages": [
+        "P22"
+      ],
+      "relevant_sections": [
+        "proxy headers",
+        "buffering",
+        "timeouts"
+      ],
+      "required_patterns": [
+        "explicit streaming and request limits"
+      ],
+      "forbidden_patterns": [
+        "default trusted proxy headers"
+      ]
+    },
+    {
+      "id": "openai.function-tools",
+      "title": "OpenAI Agents SDK tools",
+      "url": "https://openai.github.io/openai-agents-python/tools/",
+      "official_domain": "openai.github.io",
+      "packages": [
+        "P19"
+      ],
+      "relevant_sections": [
+        "function tools",
+        "strict schemas"
+      ],
+      "required_patterns": [
+        "six approved function tools"
+      ],
+      "forbidden_patterns": [
+        "hosted tools",
+        "shell",
+        "computer",
+        "generic web"
+      ]
+    },
+    {
+      "id": "openai.guardrails",
+      "title": "OpenAI Agents SDK guardrails",
+      "url": "https://openai.github.io/openai-agents-python/guardrails/",
+      "official_domain": "openai.github.io",
+      "packages": [
+        "P19"
+      ],
+      "relevant_sections": [
+        "input/output/tool guardrails",
+        "tripwires"
+      ],
+      "required_patterns": [
+        "deterministic pre-egress and output checks"
+      ],
+      "forbidden_patterns": [
+        "handoffs in R1"
+      ]
+    },
+    {
+      "id": "openai.tracing",
+      "title": "OpenAI Agents SDK tracing",
+      "url": "https://openai.github.io/openai-agents-python/tracing/",
+      "official_domain": "openai.github.io",
+      "packages": [
+        "P19",
+        "P23"
+      ],
+      "relevant_sections": [
+        "trace configuration",
+        "sensitive data"
+      ],
+      "required_patterns": [
+        "trace_include_sensitive_data=False"
+      ],
+      "forbidden_patterns": [
+        "raw restricted payload tracing"
+      ]
+    },
+    {
+      "id": "owasp.csrf",
+      "title": "OWASP Cross-Site Request Forgery Prevention Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "official_domain": "cheatsheetseries.owasp.org",
+      "packages": [
+        "P05",
+        "P20",
+        "P24"
+      ],
+      "relevant_sections": [
+        "session-bound unpredictable CSRF tokens",
+        "custom request header",
+        "Origin validation and exact CORS allowlists"
+      ],
+      "required_patterns": [
+        "session-bound HMAC token in X-CSRF-Token",
+        "exact approved Origin on cookie-authenticated mutations"
+      ],
+      "forbidden_patterns": [
+        "CSRF token in URL or logs",
+        "SameSite as sole CSRF control"
+      ]
+    },
+    {
+      "id": "owasp.http-headers",
+      "title": "OWASP HTTP Security Response Headers Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html",
+      "official_domain": "cheatsheetseries.owasp.org",
+      "packages": [
+        "P20",
+        "P22",
+        "P24"
+      ],
+      "relevant_sections": [
+        "HSTS, nosniff, frame and referrer controls",
+        "cache policy for sensitive responses"
+      ],
+      "required_patterns": [
+        "explicit production security-header policy",
+        "no public caching of authenticated responses"
+      ],
+      "forbidden_patterns": [
+        "obsolete X-XSS-Protection dependency",
+        "wildcard framing policy"
+      ]
+    },
+    {
+      "id": "owasp.password-storage",
+      "title": "OWASP Password Storage Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html",
+      "official_domain": "cheatsheetseries.owasp.org",
+      "packages": [
+        "P05"
+      ],
+      "relevant_sections": [
+        "Argon2id minimum memory/time/parallelism",
+        "work-factor upgrades and pepper handling"
+      ],
+      "required_patterns": [
+        "Argon2id at or above 19 MiB, time cost 2, parallelism 1",
+        "rehash on successful authentication when policy changes"
+      ],
+      "forbidden_patterns": [
+        "plaintext/reversible password storage",
+        "fast password hashes"
+      ]
+    },
+    {
+      "id": "owasp.session-management",
+      "title": "OWASP Session Management Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html",
+      "official_domain": "cheatsheetseries.owasp.org",
+      "packages": [
+        "P05",
+        "P20",
+        "P24"
+      ],
+      "relevant_sections": [
+        "Secure, HttpOnly, SameSite and __Host- cookie requirements",
+        "idle and absolute expiration",
+        "session renewal and revocation"
+      ],
+      "required_patterns": [
+        "__Host- cookie with Secure, HttpOnly, Path=/ and no Domain",
+        "server-side idle and absolute timeout enforcement"
+      ],
+      "forbidden_patterns": [
+        "browser localStorage session token",
+        "session ID in URL"
+      ]
+    },
+    {
+      "id": "owasp.ssrf",
+      "title": "OWASP Server-Side Request Forgery Prevention Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "official_domain": "cheatsheetseries.owasp.org",
+      "packages": [
+        "P07",
+        "P12",
+        "P18"
+      ],
+      "relevant_sections": [
+        "scheme/host/address allowlisting",
+        "redirect and DNS validation",
+        "deny private/link-local/metadata destinations"
+      ],
+      "required_patterns": [
+        "validate every redirect destination",
+        "deny non-HTTP schemes and private address space"
+      ],
+      "forbidden_patterns": [
+        "generic URL fetch from report templates",
+        "trusting validated hostname after DNS rebinding"
+      ]
+    },
+    {
+      "id": "polars.lazy",
+      "title": "Polars lazy API",
+      "url": "https://docs.pola.rs/user-guide/lazy/using/",
+      "official_domain": "docs.pola.rs",
+      "packages": [
+        "P08",
+        "P13",
+        "P14",
+        "P15"
+      ],
+      "relevant_sections": [
+        "lazy plans",
+        "schema validation",
+        "collect"
+      ],
+      "required_patterns": [
+        "deterministic transform plans"
+      ],
+      "forbidden_patterns": [
+        "eager full-file materialization by default"
+      ]
+    },
+    {
+      "id": "polars.streaming",
+      "title": "Polars streaming",
+      "url": "https://docs.pola.rs/user-guide/concepts/streaming/",
+      "official_domain": "docs.pola.rs",
+      "packages": [
+        "P08",
+        "P13",
+        "P14",
+        "P15"
+      ],
+      "relevant_sections": [
+        "streaming execution and unsupported-operation inspection"
+      ],
+      "required_patterns": [
+        "bounded-memory transforms"
+      ],
+      "forbidden_patterns": [
+        "assuming every operation streams"
+      ]
+    },
+    {
+      "id": "pwdlib.argon2",
+      "title": "pwdlib password hashing",
+      "url": "https://frankie567.github.io/pwdlib/guide/",
+      "official_domain": "frankie567.github.io",
+      "packages": [
+        "P05"
+      ],
+      "relevant_sections": [
+        "PasswordHash.recommended",
+        "Argon2",
+        "rehash"
+      ],
+      "required_patterns": [
+        "Argon2 password hashes for local users"
+      ],
+      "forbidden_patterns": [
+        "plaintext passwords",
+        "fast general-purpose hashes"
+      ]
+    },
+    {
+      "id": "pyarrow.parquet",
+      "title": "PyArrow Parquet",
+      "url": "https://arrow.apache.org/docs/python/parquet.html",
+      "official_domain": "arrow.apache.org",
+      "packages": [
+        "P01",
+        "P06",
+        "P08",
+        "P14"
+      ],
+      "relevant_sections": [
+        "Parquet schemas",
+        "row groups",
+        "filesystem integration"
+      ],
+      "required_patterns": [
+        "Arrow as the in-process interchange"
+      ],
+      "forbidden_patterns": [
+        "pandas as an interchange requirement"
+      ]
+    },
+    {
+      "id": "pyarrow.s3",
+      "title": "PyArrow S3FileSystem",
+      "url": "https://arrow.apache.org/docs/python/generated/pyarrow.fs.S3FileSystem.html",
+      "official_domain": "arrow.apache.org",
+      "packages": [
+        "P03",
+        "P06",
+        "P07"
+      ],
+      "relevant_sections": [
+        "S3-compatible endpoint",
+        "credentials",
+        "retry and timeouts"
+      ],
+      "required_patterns": [
+        "P03-owned filesystem adapter"
+      ],
+      "forbidden_patterns": [
+        "direct S3 client construction in domain packages"
+      ]
+    },
+    {
+      "id": "pydantic.models",
+      "title": "Pydantic models",
+      "url": "https://docs.pydantic.dev/latest/concepts/models/",
+      "official_domain": "docs.pydantic.dev",
+      "packages": [
+        "P01",
+        "P02"
+      ],
+      "relevant_sections": [
+        "strict validation",
+        "extra fields policy",
+        "frozen models"
+      ],
+      "required_patterns": [
+        "extra=forbid for security-sensitive requests"
+      ],
+      "forbidden_patterns": [
+        "untyped dictionaries at boundaries"
+      ]
+    },
+    {
+      "id": "pydantic.settings",
+      "title": "Pydantic settings",
+      "url": "https://docs.pydantic.dev/latest/concepts/pydantic_settings/",
+      "official_domain": "docs.pydantic.dev",
+      "packages": [
+        "P02"
+      ],
+      "relevant_sections": [
+        "settings sources",
+        "secrets files",
+        "nested settings"
+      ],
+      "required_patterns": [
+        "one validated settings package"
+      ],
+      "forbidden_patterns": [
+        "direct os.environ reads outside P02"
+      ]
+    },
+    {
+      "id": "pypi.pylance",
+      "title": "pylance release and platform metadata",
+      "url": "https://pypi.org/project/pylance/",
+      "official_domain": "pypi.org",
+      "packages": [
+        "P00",
+        "P16"
+      ],
+      "relevant_sections": [
+        "latest release",
+        "Python requirement",
+        "Linux wheel platforms"
+      ],
+      "required_patterns": [
+        "lock a current supported direct Lance major with a Python 3.12 Linux wheel"
+      ],
+      "forbidden_patterns": [
+        "a dependency constraint that excludes the current supported direct Lance major",
+        "lancedb substituted for pylance"
+      ]
+    },
+    {
+      "id": "pytest.monkeypatch",
+      "title": "pytest monkeypatch",
+      "url": "https://docs.pytest.org/en/stable/how-to/monkeypatch.html",
+      "official_domain": "docs.pytest.org",
+      "packages": [
+        "P00",
+        "P02",
+        "P07",
+        "P19",
+        "P20",
+        "P21"
+      ],
+      "relevant_sections": [
+        "scoped environment and dependency replacement"
+      ],
+      "required_patterns": [
+        "automatic restoration"
+      ],
+      "forbidden_patterns": [
+        "global test process mutation"
+      ]
+    },
+    {
+      "id": "pytest.tmp-path",
+      "title": "pytest temporary paths",
+      "url": "https://docs.pytest.org/en/stable/how-to/tmp_path.html",
+      "official_domain": "docs.pytest.org",
+      "packages": [
+        "P00",
+        "P04",
+        "P05",
+        "P06",
+        "P16"
+      ],
+      "relevant_sections": [
+        "tmp_path isolation"
+      ],
+      "required_patterns": [
+        "temporary state per test"
+      ],
+      "forbidden_patterns": [
+        "developer-home fixtures"
+      ]
+    },
+    {
+      "id": "python.getpass",
+      "title": "Python getpass portable secret input",
+      "url": "https://docs.python.org/3/library/getpass.html",
+      "official_domain": "docs.python.org",
+      "packages": [
+        "P05",
+        "P22"
+      ],
+      "relevant_sections": [
+        "non-echoing password prompt through the controlling terminal"
+      ],
+      "required_patterns": [
+        "interactive administrative password input uses getpass",
+        "non-interactive input is explicit stdin or a root-owned mode-0600 file"
+      ],
+      "forbidden_patterns": [
+        "password in command-line arguments",
+        "password in environment variables",
+        "password echo or logging"
+      ]
+    },
+    {
+      "id": "python.ipaddress",
+      "title": "Python ipaddress IPv4/IPv6 validation",
+      "url": "https://docs.python.org/3/library/ipaddress.html",
+      "official_domain": "docs.python.org",
+      "packages": [
+        "P07",
+        "P22"
+      ],
+      "relevant_sections": [
+        "ip_address parsing",
+        "is_global",
+        "loopback/link-local/private/reserved/shared address behavior"
+      ],
+      "required_patterns": [
+        "allow only globally reachable resolved addresses for public-source retrieval",
+        "reject 100.64.0.0/10 because it is not global"
+      ],
+      "forbidden_patterns": [
+        "private-only checks that miss shared, reserved, multicast, unspecified, or mapped addresses"
+      ]
+    },
+    {
+      "id": "python.pyproject",
+      "title": "Python Packaging User Guide",
+      "url": "https://packaging.python.org/en/latest/guides/writing-pyproject-toml/",
+      "official_domain": "packaging.python.org",
+      "packages": [
+        "P00"
+      ],
+      "relevant_sections": [
+        "pyproject.toml project metadata and build-system fields"
+      ],
+      "required_patterns": [
+        "single root workspace policy"
+      ],
+      "forbidden_patterns": [
+        "setup.py-only configuration"
+      ]
+    },
+    {
+      "id": "python.secrets",
+      "title": "Python secrets — secure token generation and constant-time comparison",
+      "url": "https://docs.python.org/3/library/secrets.html",
+      "official_domain": "docs.python.org",
+      "packages": [
+        "P05"
+      ],
+      "relevant_sections": [
+        "token_urlsafe with explicit 32-byte entropy",
+        "compare_digest for verifier comparison"
+      ],
+      "required_patterns": [
+        "cryptographically secure 256-bit session and API tokens",
+        "constant-time verifier comparison"
+      ],
+      "forbidden_patterns": [
+        "random module for authentication tokens",
+        "plain equality for secret verifiers"
+      ]
+    },
+    {
+      "id": "ruff.configuration",
+      "title": "Ruff configuration",
+      "url": "https://docs.astral.sh/ruff/configuration/",
+      "official_domain": "docs.astral.sh",
+      "packages": [
+        "P00"
+      ],
+      "relevant_sections": [
+        "pyproject configuration",
+        "lint and formatter compatibility"
+      ],
+      "required_patterns": [
+        "one root Ruff policy"
+      ],
+      "forbidden_patterns": [
+        "competing formatters"
+      ]
+    },
+    {
+      "id": "socrata.consumer-api",
+      "title": "Socrata SODA consumer API",
+      "url": "https://dev.socrata.com/consumers/getting-started.html",
+      "official_domain": "dev.socrata.com",
+      "packages": [
+        "P09"
+      ],
+      "relevant_sections": [
+        "paging",
+        "application tokens",
+        "SoQL"
+      ],
+      "required_patterns": [
+        "deterministic paging and rate policy"
+      ],
+      "forbidden_patterns": [
+        "unbounded offset scans without replacement detection"
+      ]
+    },
+    {
+      "id": "sqlglot.ast",
+      "title": "SQLGlot AST",
+      "url": "https://sqlglot.com/",
+      "official_domain": "sqlglot.com",
+      "packages": [
+        "P17"
+      ],
+      "relevant_sections": [
+        "parse",
+        "AST traversal",
+        "DuckDB dialect"
+      ],
+      "required_patterns": [
+        "validate server-owned templates and generated SQL"
+      ],
+      "forbidden_patterns": [
+        "regex-only SQL policy",
+        "raw SQL endpoint"
+      ]
+    },
+    {
+      "id": "sqlite.pragma",
+      "title": "SQLite PRAGMA",
+      "url": "https://www.sqlite.org/pragma.html",
+      "official_domain": "www.sqlite.org",
+      "packages": [
+        "P04",
+        "P05",
+        "P06"
+      ],
+      "relevant_sections": [
+        "foreign_keys",
+        "journal_mode",
+        "synchronous",
+        "busy_timeout"
+      ],
+      "required_patterns": [
+        "explicit per-connection pragma verification"
+      ],
+      "forbidden_patterns": [
+        "assuming persisted connection settings"
+      ]
+    },
+    {
+      "id": "systemd.service",
+      "title": "systemd service unit",
+      "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html",
+      "official_domain": "www.freedesktop.org",
+      "packages": [
+        "P22"
+      ],
+      "relevant_sections": [
+        "service lifecycle",
+        "restart",
+        "timeouts"
+      ],
+      "required_patterns": [
+        "oneshot Compose controller with explicit stop"
+      ],
+      "forbidden_patterns": [
+        "shell daemonization"
+      ]
+    },
+    {
+      "id": "tailscale.grants",
+      "title": "Tailscale grants",
+      "url": "https://tailscale.com/kb/1324/grants",
+      "official_domain": "tailscale.com",
+      "packages": [
+        "P22"
+      ],
+      "relevant_sections": [
+        "least-privilege grants",
+        "tags"
+      ],
+      "required_patterns": [
+        "tagged server and narrowly scoped administration"
+      ],
+      "forbidden_patterns": [
+        "default allow-all tailnet"
+      ]
+    },
+    {
+      "id": "tailscale.ssh",
+      "title": "Tailscale SSH",
+      "url": "https://tailscale.com/kb/1193/tailscale-ssh",
+      "official_domain": "tailscale.com",
+      "packages": [
+        "P22"
+      ],
+      "relevant_sections": [
+        "SSH policy",
+        "check mode"
+      ],
+      "required_patterns": [
+        "private administrative access"
+      ],
+      "forbidden_patterns": [
+        "public SSH requirement"
+      ]
+    },
+    {
+      "id": "uv.dependency-groups",
+      "title": "uv dependency groups and selective sync",
+      "url": "https://docs.astral.sh/uv/concepts/projects/dependencies/#dependency-groups",
+      "official_domain": "docs.astral.sh",
+      "packages": [
+        "P00",
+        "P07",
+        "P22"
+      ],
+      "relevant_sections": [
+        "dependency groups",
+        "group inclusion and exclusion during sync",
+        "single universal lock resolution"
+      ],
+      "required_patterns": [
+        "lock optional ingestion dependencies while excluding them from the default runtime profile",
+        "explicit optional-profile import smoke"
+      ],
+      "forbidden_patterns": [
+        "ad-hoc pip install in a running container",
+        "separate unmanaged lockfile for optional ingestion"
+      ]
+    },
+    {
+      "id": "uv.docker",
+      "title": "uv Docker integration",
+      "url": "https://docs.astral.sh/uv/guides/integration/docker/",
+      "official_domain": "docs.astral.sh",
+      "packages": [
+        "P22"
+      ],
+      "relevant_sections": [
+        "cache-efficient Docker builds",
+        "frozen sync"
+      ],
+      "required_patterns": [
+        "multi-stage image and non-root runtime"
+      ],
+      "forbidden_patterns": [
+        "uv pip install without lock"
+      ]
+    },
+    {
+      "id": "uv.project-locking",
+      "title": "uv project locking and syncing",
+      "url": "https://docs.astral.sh/uv/concepts/projects/sync/",
+      "official_domain": "docs.astral.sh",
+      "packages": [
+        "P00",
+        "P22",
+        "P25"
+      ],
+      "relevant_sections": [
+        "uv.lock exact resolution",
+        "uv sync --frozen"
+      ],
+      "required_patterns": [
+        "frozen installs in CI and images"
+      ],
+      "forbidden_patterns": [
+        "unlocked production installs",
+        "package-local lockfiles"
+      ]
+    },
+    {
+      "id": "vercel.environment-variables",
+      "title": "Vercel environment variables",
+      "url": "https://vercel.com/docs/environment-variables",
+      "official_domain": "vercel.com",
+      "packages": [
+        "P24"
+      ],
+      "relevant_sections": [
+        "production/preview/development scopes"
+      ],
+      "required_patterns": [
+        "preview uses non-production API"
+      ],
+      "forbidden_patterns": [
+        "production credentials in preview"
+      ]
+    },
+    {
+      "id": "weasyprint.security",
+      "title": "WeasyPrint security changelog",
+      "url": "https://doc.courtbouillon.org/weasyprint/stable/changelog.html",
+      "official_domain": "doc.courtbouillon.org",
+      "packages": [
+        "P00",
+        "P18",
+        "P22"
+      ],
+      "relevant_sections": [
+        "security-release review"
+      ],
+      "required_patterns": [
+        "lock a current security-fixed release"
+      ],
+      "forbidden_patterns": [
+        "unreviewed old renderer versions"
+      ]
+    },
+    {
+      "id": "weasyprint.url-fetcher",
+      "title": "WeasyPrint URL fetchers",
+      "url": "https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#url-fetchers",
+      "official_domain": "doc.courtbouillon.org",
+      "packages": [
+        "P18"
+      ],
+      "relevant_sections": [
+        "custom URL fetcher",
+        "external resource handling"
+      ],
+      "required_patterns": [
+        "deny network and arbitrary file access"
+      ],
+      "forbidden_patterns": [
+        "default URL fetcher for untrusted content"
+      ]
+    }
+  ]
+}

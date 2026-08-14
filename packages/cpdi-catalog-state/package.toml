@@ -6,3 +6,4 @@ public_modules = ["cpdi_catalog_state"]
 allowed_network = []
 declared_state_writes = ["/srv/cpdi/state/catalog.sqlite"]
 verify_command = "uv run python scripts/verify_package.py P04"
+required_reference_ids = ["pytest.tmp-path", "sqlite.pragma"]

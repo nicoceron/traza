@@ -1,0 +1,9 @@
+id = "P00"
+name = "missing-reference"
+depends_on = []
+owner_paths = ["package.toml"]
+public_modules = []
+allowed_network = []
+declared_state_writes = []
+verify_command = "uv run python scripts/verify_package.py P00"
+required_reference_ids = ["does.not.exist"]

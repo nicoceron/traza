@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "last_verified": "2026-08-14",
+  "authority": "Fixture registry used to prove missing required references fail.",
+  "references": [
+    {
+      "id": "python.pyproject",
+      "title": "Python pyproject.toml specification",
+      "url": "https://packaging.python.org/en/latest/specifications/pyproject-toml/",
+      "official_domain": "packaging.python.org",
+      "packages": ["P00"],
+      "relevant_sections": ["build-system", "project"],
+      "required_patterns": ["declare requires-python"],
+      "forbidden_patterns": ["unpinned python"]
+    }
+  ]
+}

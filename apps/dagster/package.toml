@@ -6,3 +6,4 @@ public_modules = ["cpdi_orchestration"]
 allowed_network = ["Dagster internal process communication and declared FastAPI callbacks"]
 declared_state_writes = ["Dagster instance state", "catalog/lake/search/report artifact mutations only through owner-package services", "no direct application-state writes; signed P20 callbacks invoke P05"]
 verify_command = "uv run python scripts/verify_package.py P21"
+required_reference_ids = ["dagster.compose", "dagster.deployment-architecture", "dagster.concurrency", "dagster.instance", "dagster.run-coordinators", "dagster.run-executors", "dagster.run-launchers", "dagster.run-monitoring", "dagster.sensors", "dagster.workspace", "ducklake.maintenance", "ducklake.sqlite-catalog", "pytest.monkeypatch"]

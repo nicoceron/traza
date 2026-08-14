@@ -6,3 +6,4 @@ public_modules = ["cpdi_search"]
 allowed_network = []
 declared_state_writes = ["versioned Lance build/cache", "catalog current pointer through P04"]
 verify_command = "uv run python scripts/verify_package.py P16"
+required_reference_ids = ["dagster.concurrency", "lance.fts", "lance.quickstart", "lance.vector", "pypi.pylance", "pytest.tmp-path"]

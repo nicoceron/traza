@@ -6,3 +6,4 @@ public_modules = ["cpdi_api"]
 allowed_network = ["declared internal orchestration callback and authorized artifact streaming"]
 declared_state_writes = ["application mutations through P05 only"]
 verify_command = "uv run python scripts/verify_package.py P20"
+required_reference_ids = ["ducklake.sqlite-catalog", "fastapi.cookie-security", "fastapi.cors", "fastapi.security", "fastapi.strict-content-type", "owasp.csrf", "owasp.http-headers", "owasp.session-management", "pytest.monkeypatch"]

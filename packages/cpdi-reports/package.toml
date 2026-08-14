@@ -6,3 +6,4 @@ public_modules = ["cpdi_reports"]
 allowed_network = []
 declared_state_writes = ["immutable report artifacts through P03", "report state through P05"]
 verify_command = "uv run python scripts/verify_package.py P18"
+required_reference_ids = ["jinja.strict-undefined", "owasp.ssrf", "weasyprint.security", "weasyprint.url-fetcher"]

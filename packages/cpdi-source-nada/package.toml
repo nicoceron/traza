@@ -6,3 +6,4 @@ public_modules = ["cpdi_source_nada"]
 allowed_network = []
 declared_state_writes = []
 verify_command = "uv run python scripts/verify_package.py P10"
+required_reference_ids = ["nada.catalog-api"]

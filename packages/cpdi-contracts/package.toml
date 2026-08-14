@@ -6,3 +6,4 @@ public_modules = ["cpdi_contracts"]
 allowed_network = []
 declared_state_writes = []
 verify_command = "uv run python scripts/verify_package.py P01"
+required_reference_ids = ["geoparquet.spec", "pyarrow.parquet", "pydantic.models"]
