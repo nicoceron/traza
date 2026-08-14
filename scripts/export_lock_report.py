@@ -44,9 +44,7 @@ def _package_hash(entry: dict[str, Any]) -> str:
     wheels = entry.get("wheels")
     if isinstance(wheels, list):
         hashes = sorted(
-            str(wheel["hash"])
-            for wheel in wheels
-            if isinstance(wheel, dict) and wheel.get("hash")
+            str(wheel["hash"]) for wheel in wheels if isinstance(wheel, dict) and wheel.get("hash")
         )
         if hashes:
             return hashes[0]
@@ -121,7 +119,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         existing = REPORT_PATH.read_text(encoding="utf-8")
         if existing != payload:
-            print("lock report is stale; regenerate with scripts/export_lock_report.py", file=sys.stderr)
+            print(
+                "lock report is stale; regenerate with scripts/export_lock_report.py",
+                file=sys.stderr,
+            )
             return 1
         print(payload, end="")
         return 0

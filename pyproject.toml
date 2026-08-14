@@ -85,3 +85,84 @@ cpdi-source-nada = { workspace = true }
 cpdi-source-socrata = { workspace = true }
 cpdi-source-web = { workspace = true }
 web-contract = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["packages", "apps", "scripts", "tests"]
+extend-exclude = ["artifacts", ".venv"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = true
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "TID", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S404", "S603", "S607"]
+"packages/*/tests/**/*.py" = ["S101", "S105", "S404", "S603", "S607"]
+"apps/*/tests/**/*.py" = ["S101", "S105", "S404", "S603", "S607"]
+"scripts/**/*.py" = ["S404", "S603", "S607"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "cpdi_agent",
+    "cpdi_api",
+    "cpdi_app_state",
+    "cpdi_catalog_state",
+    "cpdi_config",
+    "cpdi_contracts",
+    "cpdi_geography",
+    "cpdi_ingest",
+    "cpdi_lakehouse",
+    "cpdi_metrics",
+    "cpdi_object_store",
+    "cpdi_observability",
+    "cpdi_orchestration",
+    "cpdi_parsers",
+    "cpdi_quality",
+    "cpdi_query",
+    "cpdi_reports",
+    "cpdi_search",
+    "cpdi_source_arcgis",
+    "cpdi_source_nada",
+    "cpdi_source_socrata",
+    "cpdi_source_web",
+    "web_contract",
+]
+force-single-line = false
+combine-as-imports = true
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "parents"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"lancedb" = { msg = "lancedb is forbidden; only P16 may import lance" }
+"cgi" = { msg = "cgi is removed/unmaintained; do not use it" }
+"telnetlib" = { msg = "telnetlib is removed; do not use it" }
+
+[tool.pytest.ini_options]
+strict_markers = true
+xfail_strict = true
+tmp_path_retention_policy = "failed"
+testpaths = ["tests", "packages", "apps"]
+filterwarnings = [
+    "error",
+]
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    "--basetemp=artifacts/tmp",
+    "-m",
+    "not live and not requires_hetzner and not requires_openai",
+]
+markers = [
+    "live: bounded external source request; opt-in",
+    "requires_hetzner: real object-store credentials; opt-in",
+    "requires_openai: real model request; opt-in",
+    "slow: intentionally long",
+    "end_to_end: full stack",
+]
