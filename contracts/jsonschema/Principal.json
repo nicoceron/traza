@@ -1,0 +1,64 @@
+{
+  "additionalProperties": false,
+  "description": "An authenticated principal (user, API client, or internal service).",
+  "properties": {
+    "active": {
+      "title": "Active",
+      "type": "boolean"
+    },
+    "authenticated_at": {
+      "format": "date-time",
+      "title": "Authenticated At",
+      "type": "string"
+    },
+    "permissions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Permissions",
+      "type": "array"
+    },
+    "principal_id": {
+      "title": "Principal Id",
+      "type": "string"
+    },
+    "principal_type": {
+      "enum": [
+        "user",
+        "api_client",
+        "internal_service"
+      ],
+      "title": "Principal Type",
+      "type": "string"
+    },
+    "roles": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Roles",
+      "type": "array"
+    },
+    "tenant_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Tenant Id"
+    }
+  },
+  "required": [
+    "principal_id",
+    "principal_type",
+    "tenant_id",
+    "roles",
+    "permissions",
+    "active",
+    "authenticated_at"
+  ],
+  "title": "Principal",
+  "type": "object"
+}

@@ -1,0 +1,5 @@
+{
+  "description": "A normalized POSIX-style relative object key.\n\nRejects empty, absolute (leading ``/``), parent traversal (``..``),\nand backslash-containing paths.",
+  "title": "ObjectKey",
+  "type": "string"
+}

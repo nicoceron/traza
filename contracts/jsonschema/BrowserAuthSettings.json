@@ -1,0 +1,102 @@
+{
+  "additionalProperties": false,
+  "description": "Frozen browser authentication settings.\n\nFixes the production browser contract: ``__Host-cpdi_session`` cookie,\nSecure, HttpOnly, SameSite=Strict, Path=/, no Domain, 1800-second idle\ntimeout, 43200-second absolute timeout, 300-second touch interval, and\n32-byte session/CSRF entropy.",
+  "properties": {
+    "argon2_memory_cost_kib": {
+      "default": 65536,
+      "maximum": 262144,
+      "minimum": 19456,
+      "title": "Argon2 Memory Cost Kib",
+      "type": "integer"
+    },
+    "argon2_parallelism": {
+      "default": 1,
+      "maximum": 4,
+      "minimum": 1,
+      "title": "Argon2 Parallelism",
+      "type": "integer"
+    },
+    "argon2_time_cost": {
+      "default": 3,
+      "maximum": 10,
+      "minimum": 2,
+      "title": "Argon2 Time Cost",
+      "type": "integer"
+    },
+    "cookie_http_only": {
+      "const": true,
+      "default": true,
+      "title": "Cookie Http Only",
+      "type": "boolean"
+    },
+    "cookie_name": {
+      "const": "__Host-cpdi_session",
+      "default": "__Host-cpdi_session",
+      "title": "Cookie Name",
+      "type": "string"
+    },
+    "cookie_path": {
+      "const": "/",
+      "default": "/",
+      "title": "Cookie Path",
+      "type": "string"
+    },
+    "cookie_same_site": {
+      "const": "strict",
+      "default": "strict",
+      "title": "Cookie Same Site",
+      "type": "string"
+    },
+    "cookie_secure": {
+      "const": true,
+      "default": true,
+      "title": "Cookie Secure",
+      "type": "boolean"
+    },
+    "csrf_header_name": {
+      "const": "X-CSRF-Token",
+      "default": "X-CSRF-Token",
+      "title": "Csrf Header Name",
+      "type": "string"
+    },
+    "csrf_token_bytes": {
+      "const": 32,
+      "default": 32,
+      "title": "Csrf Token Bytes",
+      "type": "integer"
+    },
+    "password_min_length": {
+      "default": 14,
+      "maximum": 256,
+      "minimum": 12,
+      "title": "Password Min Length",
+      "type": "integer"
+    },
+    "session_absolute_lifetime_seconds": {
+      "const": 43200,
+      "default": 43200,
+      "title": "Session Absolute Lifetime Seconds",
+      "type": "integer"
+    },
+    "session_idle_timeout_seconds": {
+      "const": 1800,
+      "default": 1800,
+      "title": "Session Idle Timeout Seconds",
+      "type": "integer"
+    },
+    "session_token_bytes": {
+      "const": 32,
+      "default": 32,
+      "title": "Session Token Bytes",
+      "type": "integer"
+    },
+    "session_touch_interval_seconds": {
+      "const": 300,
+      "default": 300,
+      "title": "Session Touch Interval Seconds",
+      "type": "integer"
+    }
+  },
+  "title": "BrowserAuthSettings",
+  "type": "object"
+}

@@ -1,0 +1,176 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "description": "A content hash reference (SHA-256).",
+      "properties": {
+        "algorithm": {
+          "default": "sha256",
+          "pattern": "^sha256$",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "ObjectKey": {
+      "description": "A normalized POSIX-style relative object key.\n\nRejects empty, absolute (leading ``/``), parent traversal (``..``),\nand backslash-containing paths.",
+      "title": "ObjectKey",
+      "type": "string"
+    },
+    "ObjectRef": {
+      "additionalProperties": false,
+      "description": "A reference to a stored object.",
+      "properties": {
+        "bucket": {
+          "title": "Bucket",
+          "type": "string"
+        },
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "etag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Etag"
+        },
+        "key": {
+          "$ref": "#/$defs/ObjectKey"
+        },
+        "sha256": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bucket",
+        "key",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    },
+    "RevisionId": {
+      "description": "Typed identifier for a source revision.",
+      "title": "RevisionId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A reference to a boundary geometry artifact for a geography version.",
+  "properties": {
+    "boundary_id": {
+      "title": "Boundary Id",
+      "type": "string"
+    },
+    "bounds": {
+      "anyOf": [
+        {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Bounds"
+    },
+    "crs": {
+      "title": "Crs",
+      "type": "string"
+    },
+    "geography_id": {
+      "title": "Geography Id",
+      "type": "string"
+    },
+    "geography_version_id": {
+      "title": "Geography Version Id",
+      "type": "string"
+    },
+    "geometry_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Geometry Type"
+    },
+    "object_ref": {
+      "$ref": "#/$defs/ObjectRef"
+    },
+    "schema_hash": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HashRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "source_revision_id": {
+      "$ref": "#/$defs/RevisionId"
+    }
+  },
+  "required": [
+    "boundary_id",
+    "geography_version_id",
+    "geography_id",
+    "object_ref",
+    "source_revision_id",
+    "crs",
+    "geometry_type",
+    "bounds"
+  ],
+  "title": "BoundaryReference",
+  "type": "object"
+}

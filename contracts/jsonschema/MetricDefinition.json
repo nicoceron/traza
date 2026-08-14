@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "MetricVersionId": {
+      "description": "Typed identifier for a metric version.",
+      "title": "MetricVersionId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A registered metric definition pointing to its current approved version.",
+  "properties": {
+    "current_version_id": {
+      "$ref": "#/$defs/MetricVersionId"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "dimensions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Dimensions",
+      "type": "array"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "methodology_document_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Methodology Document Ids",
+      "type": "array"
+    },
+    "metric_code": {
+      "title": "Metric Code",
+      "type": "string"
+    },
+    "unit": {
+      "title": "Unit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "metric_code",
+    "display_name",
+    "description",
+    "unit",
+    "dimensions",
+    "current_version_id",
+    "methodology_document_ids"
+  ],
+  "title": "MetricDefinition",
+  "type": "object"
+}

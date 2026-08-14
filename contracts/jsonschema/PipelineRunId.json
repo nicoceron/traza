@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for a pipeline run.",
+  "title": "PipelineRunId",
+  "type": "string"
+}

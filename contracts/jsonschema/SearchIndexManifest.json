@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "description": "A content hash reference (SHA-256).",
+      "properties": {
+        "algorithm": {
+          "default": "sha256",
+          "pattern": "^sha256$",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A manifest for a built search index version.",
+  "properties": {
+    "built_at": {
+      "format": "date-time",
+      "title": "Built At",
+      "type": "string"
+    },
+    "embedding_dimensions": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Embedding Dimensions"
+    },
+    "embedding_model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Embedding Model"
+    },
+    "fts_columns": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Fts Columns",
+      "type": "array"
+    },
+    "index_name": {
+      "title": "Index Name",
+      "type": "string"
+    },
+    "index_version": {
+      "title": "Index Version",
+      "type": "string"
+    },
+    "indexed_row_count": {
+      "minimum": 0,
+      "title": "Indexed Row Count",
+      "type": "integer"
+    },
+    "manifest_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "object_prefix": {
+      "title": "Object Prefix",
+      "type": "string"
+    },
+    "source_row_count": {
+      "minimum": 0,
+      "title": "Source Row Count",
+      "type": "integer"
+    },
+    "source_table_snapshot_id": {
+      "title": "Source Table Snapshot Id",
+      "type": "string"
+    },
+    "vector_column": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Vector Column"
+    }
+  },
+  "required": [
+    "index_name",
+    "index_version",
+    "source_table_snapshot_id",
+    "source_row_count",
+    "indexed_row_count",
+    "fts_columns",
+    "vector_column",
+    "embedding_model",
+    "object_prefix",
+    "manifest_hash",
+    "built_at"
+  ],
+  "title": "SearchIndexManifest",
+  "type": "object"
+}

@@ -1,0 +1,32 @@
+{
+  "input_hash": {
+    "algorithm": "sha256",
+    "hex_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "parser_id": "csv-parser",
+  "parser_version": "1.0.0",
+  "quarantine_objects": [
+    {
+      "bucket": "raw",
+      "key": "socrata/abc/body.bin",
+      "sha256": {
+        "algorithm": "sha256",
+        "hex_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "size_bytes": 12
+    }
+  ],
+  "rows_emitted": 95,
+  "rows_quarantined": 5,
+  "rows_seen": 100,
+  "schema_hash": {
+    "algorithm": "sha256",
+    "hex_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "source_revision_id": "rev-1",
+  "table_contract_id": "tc-1",
+  "table_contract_version": "1.0",
+  "warning_codes": [
+    "trailing_whitespace"
+  ]
+}

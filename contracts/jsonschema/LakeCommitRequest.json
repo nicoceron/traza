@@ -1,0 +1,101 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "description": "A content hash reference (SHA-256).",
+      "properties": {
+        "algorithm": {
+          "default": "sha256",
+          "pattern": "^sha256$",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "PipelineRunId": {
+      "description": "Typed identifier for a pipeline run.",
+      "title": "PipelineRunId",
+      "type": "string"
+    },
+    "RevisionId": {
+      "description": "Typed identifier for a source revision.",
+      "title": "RevisionId",
+      "type": "string"
+    },
+    "TableContractId": {
+      "description": "Typed identifier for a table contract.",
+      "title": "TableContractId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A request to commit a parsed batch to the lakehouse.",
+  "properties": {
+    "expected_schema_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "idempotency_key": {
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "partition_values": {
+      "additionalProperties": true,
+      "title": "Partition Values",
+      "type": "object"
+    },
+    "pipeline_run_id": {
+      "$ref": "#/$defs/PipelineRunId"
+    },
+    "source_revision_ids": {
+      "items": {
+        "$ref": "#/$defs/RevisionId"
+      },
+      "title": "Source Revision Ids",
+      "type": "array"
+    },
+    "table_contract_id": {
+      "$ref": "#/$defs/TableContractId"
+    },
+    "table_contract_version": {
+      "title": "Table Contract Version",
+      "type": "string"
+    },
+    "target_table": {
+      "title": "Target Table",
+      "type": "string"
+    },
+    "write_mode": {
+      "enum": [
+        "append",
+        "replace_snapshot",
+        "replace_partition",
+        "merge"
+      ],
+      "title": "Write Mode",
+      "type": "string"
+    }
+  },
+  "required": [
+    "idempotency_key",
+    "table_contract_id",
+    "table_contract_version",
+    "target_table",
+    "write_mode",
+    "source_revision_ids",
+    "partition_values",
+    "expected_schema_hash",
+    "pipeline_run_id"
+  ],
+  "title": "LakeCommitRequest",
+  "type": "object"
+}

@@ -1,0 +1,28 @@
+{
+  "additionalProperties": false,
+  "description": "A cursor-paginated response page.\n\nThe cursor is opaque, signed or integrity-protected, and never exposes\nraw SQL offsets.",
+  "properties": {
+    "items": {
+      "items": {},
+      "title": "Items",
+      "type": "array"
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Next Cursor"
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "title": "CursorPage",
+  "type": "object"
+}

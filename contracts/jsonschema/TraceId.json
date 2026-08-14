@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for a request trace.",
+  "title": "TraceId",
+  "type": "string"
+}

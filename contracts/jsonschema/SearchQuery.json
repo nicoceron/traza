@@ -1,0 +1,98 @@
+{
+  "$defs": {
+    "SearchFilters": {
+      "additionalProperties": false,
+      "description": "Filters applied to a search query.",
+      "properties": {
+        "access_classes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Access Classes",
+          "type": "array"
+        },
+        "date_from": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date From"
+        },
+        "date_to": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date To"
+        },
+        "object_types": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Object Types",
+          "type": "array"
+        },
+        "source_system_ids": {
+          "items": {
+            "$ref": "#/$defs/SourceSystemId"
+          },
+          "title": "Source System Ids",
+          "type": "array"
+        }
+      },
+      "title": "SearchFilters",
+      "type": "object"
+    },
+    "SourceSystemId": {
+      "description": "Typed identifier for a source system.",
+      "title": "SourceSystemId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A search request against a document index.\n\nCorresponds to ``SearchRequest`` in the spec.",
+  "properties": {
+    "filters": {
+      "$ref": "#/$defs/SearchFilters"
+    },
+    "mode": {
+      "default": "hybrid",
+      "enum": [
+        "fts",
+        "vector",
+        "hybrid"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "top_k": {
+      "default": 20,
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Top K",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "query",
+    "filters"
+  ],
+  "title": "SearchQuery",
+  "type": "object"
+}

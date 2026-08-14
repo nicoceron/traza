@@ -1,0 +1,113 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Typed identifier for a source asset.",
+      "title": "AssetId",
+      "type": "string"
+    },
+    "SourceSystemId": {
+      "description": "Typed identifier for a source system.",
+      "title": "SourceSystemId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A connector fetch request.",
+  "properties": {
+    "asset_id": {
+      "$ref": "#/$defs/AssetId"
+    },
+    "expected_content_types": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Expected Content Types",
+      "type": "array"
+    },
+    "headers": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Headers",
+      "type": "object"
+    },
+    "host_policy_id": {
+      "title": "Host Policy Id",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "max_decoded_bytes": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Decoded Bytes"
+    },
+    "max_raw_bytes": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Raw Bytes"
+    },
+    "method": {
+      "default": "GET",
+      "enum": [
+        "GET",
+        "HEAD"
+      ],
+      "title": "Method",
+      "type": "string"
+    },
+    "query": {
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Query",
+      "type": "array"
+    },
+    "source_system_id": {
+      "$ref": "#/$defs/SourceSystemId"
+    },
+    "url": {
+      "format": "uri",
+      "minLength": 1,
+      "title": "Url",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source_system_id",
+    "asset_id",
+    "url",
+    "host_policy_id",
+    "idempotency_key"
+  ],
+  "title": "FetchRequest",
+  "type": "object"
+}

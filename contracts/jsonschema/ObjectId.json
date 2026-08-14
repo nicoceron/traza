@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for a stored object.",
+  "title": "ObjectId",
+  "type": "string"
+}

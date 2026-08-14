@@ -1,0 +1,70 @@
+{
+  "$defs": {
+    "TableContractId": {
+      "description": "Typed identifier for a table contract.",
+      "title": "TableContractId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A frozen quality rule specification.\n\nCorresponds to ``QualityRuleSpec`` in the spec.",
+  "properties": {
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "observe",
+        "warn",
+        "block"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "owner_package_id": {
+      "title": "Owner Package Id",
+      "type": "string"
+    },
+    "parameters": {
+      "additionalProperties": true,
+      "title": "Parameters",
+      "type": "object"
+    },
+    "rule_id": {
+      "title": "Rule Id",
+      "type": "string"
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "target_contract_id": {
+      "$ref": "#/$defs/TableContractId"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "rule_id",
+    "version",
+    "owner_package_id",
+    "target_contract_id",
+    "mode",
+    "severity",
+    "description",
+    "parameters"
+  ],
+  "title": "QualityRule",
+  "type": "object"
+}

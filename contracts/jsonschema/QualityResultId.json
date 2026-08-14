@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for a quality result.",
+  "title": "QualityResultId",
+  "type": "string"
+}

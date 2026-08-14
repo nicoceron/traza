@@ -1,0 +1,167 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "description": "A content hash reference (SHA-256).",
+      "properties": {
+        "algorithm": {
+          "default": "sha256",
+          "pattern": "^sha256$",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "ObjectKey": {
+      "description": "A normalized POSIX-style relative object key.\n\nRejects empty, absolute (leading ``/``), parent traversal (``..``),\nand backslash-containing paths.",
+      "title": "ObjectKey",
+      "type": "string"
+    },
+    "ObjectRef": {
+      "additionalProperties": false,
+      "description": "A reference to a stored object.",
+      "properties": {
+        "bucket": {
+          "title": "Bucket",
+          "type": "string"
+        },
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "etag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Etag"
+        },
+        "key": {
+          "$ref": "#/$defs/ObjectKey"
+        },
+        "sha256": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bucket",
+        "key",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    },
+    "RevisionId": {
+      "description": "Typed identifier for a source revision.",
+      "title": "RevisionId",
+      "type": "string"
+    },
+    "TableContractId": {
+      "description": "Typed identifier for a table contract.",
+      "title": "TableContractId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A summary of a single parse execution against a source revision.",
+  "properties": {
+    "input_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "parser_id": {
+      "title": "Parser Id",
+      "type": "string"
+    },
+    "parser_version": {
+      "title": "Parser Version",
+      "type": "string"
+    },
+    "quarantine_objects": {
+      "items": {
+        "$ref": "#/$defs/ObjectRef"
+      },
+      "title": "Quarantine Objects",
+      "type": "array"
+    },
+    "rows_emitted": {
+      "minimum": 0,
+      "title": "Rows Emitted",
+      "type": "integer"
+    },
+    "rows_quarantined": {
+      "minimum": 0,
+      "title": "Rows Quarantined",
+      "type": "integer"
+    },
+    "rows_seen": {
+      "minimum": 0,
+      "title": "Rows Seen",
+      "type": "integer"
+    },
+    "schema_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "source_revision_id": {
+      "$ref": "#/$defs/RevisionId"
+    },
+    "table_contract_id": {
+      "$ref": "#/$defs/TableContractId"
+    },
+    "table_contract_version": {
+      "title": "Table Contract Version",
+      "type": "string"
+    },
+    "warning_codes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warning Codes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "parser_id",
+    "parser_version",
+    "source_revision_id",
+    "input_hash",
+    "table_contract_id",
+    "table_contract_version",
+    "rows_seen",
+    "rows_emitted",
+    "rows_quarantined",
+    "schema_hash",
+    "warning_codes",
+    "quarantine_objects"
+  ],
+  "title": "ParseSummary",
+  "type": "object"
+}

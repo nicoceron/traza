@@ -1,0 +1,111 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "description": "A content hash reference (SHA-256).",
+      "properties": {
+        "algorithm": {
+          "default": "sha256",
+          "pattern": "^sha256$",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "ObjectKey": {
+      "description": "A normalized POSIX-style relative object key.\n\nRejects empty, absolute (leading ``/``), parent traversal (``..``),\nand backslash-containing paths.",
+      "title": "ObjectKey",
+      "type": "string"
+    },
+    "ObjectRef": {
+      "additionalProperties": false,
+      "description": "A reference to a stored object.",
+      "properties": {
+        "bucket": {
+          "title": "Bucket",
+          "type": "string"
+        },
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "etag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Etag"
+        },
+        "key": {
+          "$ref": "#/$defs/ObjectKey"
+        },
+        "sha256": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bucket",
+        "key",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "An immutable artifact produced by report rendering.",
+  "properties": {
+    "artifact_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "kind": {
+      "enum": [
+        "input_json",
+        "html",
+        "pdf",
+        "evidence_json"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "object": {
+      "$ref": "#/$defs/ObjectRef"
+    }
+  },
+  "required": [
+    "kind",
+    "object",
+    "artifact_hash"
+  ],
+  "title": "ReportArtifact",
+  "type": "object"
+}

@@ -1,0 +1,32 @@
+{
+  "connection_targets": [
+    {
+      "original_host": "www.datos.gov.co",
+      "original_url": "https://www.datos.gov.co/resource/abc.csv",
+      "port": 443,
+      "request_url": "https://www.datos.gov.co/resource/abc.csv",
+      "resolved_addresses": [
+        "8.8.8.8"
+      ],
+      "resolved_at": "2024-06-01T12:00:00Z",
+      "selected_address": "8.8.8.8"
+    }
+  ],
+  "content_encoding": null,
+  "content_signature": null,
+  "duration_ms": 120,
+  "final_url": "https://www.datos.gov.co/resource/abc.csv",
+  "parse_input": "raw",
+  "raw_sha256": {
+    "algorithm": "sha256",
+    "hex_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "raw_size_bytes": 12,
+  "redirect_chain": [],
+  "request_url": "https://www.datos.gov.co/resource/abc.csv",
+  "retrieved_at": "2024-06-01T12:00:00Z",
+  "selected_headers": {
+    "content-type": "text/csv"
+  },
+  "status_code": 200
+}

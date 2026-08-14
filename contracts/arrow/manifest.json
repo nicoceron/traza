@@ -1,0 +1,32 @@
+{
+  "contract_version": "1.0.0",
+  "schemas": [
+    {
+      "field_count": 5,
+      "schema_file": "bronze_socrata_assets.json",
+      "schema_hash": "a32cc6cc05cedcdbbabda53ab9f53469cd08ba4c9f08c327211e5d1ed765f50b",
+      "table_contract_id": "tc-bronze-socrata-assets",
+      "table_contract_version": "1.0",
+      "table_name": "bronze.socrata_assets",
+      "zone": "bronze"
+    },
+    {
+      "field_count": 5,
+      "schema_file": "gold_metric_observations.json",
+      "schema_hash": "3c7e0a13ba0daabeefb656b343ab2f17e0f98c74bf40b978cad11de2d9fad927",
+      "table_contract_id": "tc-gold-metric-observations",
+      "table_contract_version": "1.0",
+      "table_name": "gold.metric_observations",
+      "zone": "gold"
+    },
+    {
+      "field_count": 7,
+      "schema_file": "silver_geography_units.json",
+      "schema_hash": "bc21731d6637df7fc4f03ae1c63ea81efcfcc52bf3c9bcb22afe3f32b77e773a",
+      "table_contract_id": "tc-silver-geography-units",
+      "table_contract_version": "1.0",
+      "table_name": "silver.geography_units",
+      "zone": "silver"
+    }
+  ]
+}

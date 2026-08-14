@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "Principal": {
+      "additionalProperties": false,
+      "description": "An authenticated principal (user, API client, or internal service).",
+      "properties": {
+        "active": {
+          "title": "Active",
+          "type": "boolean"
+        },
+        "authenticated_at": {
+          "format": "date-time",
+          "title": "Authenticated At",
+          "type": "string"
+        },
+        "permissions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Permissions",
+          "type": "array"
+        },
+        "principal_id": {
+          "title": "Principal Id",
+          "type": "string"
+        },
+        "principal_type": {
+          "enum": [
+            "user",
+            "api_client",
+            "internal_service"
+          ],
+          "title": "Principal Type",
+          "type": "string"
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "tenant_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tenant Id"
+        }
+      },
+      "required": [
+        "principal_id",
+        "principal_type",
+        "tenant_id",
+        "roles",
+        "permissions",
+        "active",
+        "authenticated_at"
+      ],
+      "title": "Principal",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A browser session view.\n\nCorresponds to ``BrowserSessionView`` in the spec.",
+  "properties": {
+    "absolute_expires_at": {
+      "format": "date-time",
+      "title": "Absolute Expires At",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "idle_expires_at": {
+      "format": "date-time",
+      "title": "Idle Expires At",
+      "type": "string"
+    },
+    "last_seen_at": {
+      "format": "date-time",
+      "title": "Last Seen At",
+      "type": "string"
+    },
+    "principal": {
+      "$ref": "#/$defs/Principal"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "session_id",
+    "principal",
+    "created_at",
+    "last_seen_at",
+    "idle_expires_at",
+    "absolute_expires_at"
+  ],
+  "title": "Session",
+  "type": "object"
+}

@@ -1,0 +1,111 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "description": "A content hash reference (SHA-256).",
+      "properties": {
+        "algorithm": {
+          "default": "sha256",
+          "pattern": "^sha256$",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "RevisionId": {
+      "description": "Typed identifier for a source revision.",
+      "title": "RevisionId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A canonical document chunk stored in DuckLake and indexed by Lance.\n\nCorresponds to ``DocumentChunk`` in the spec.",
+  "properties": {
+    "access_class": {
+      "title": "Access Class",
+      "type": "string"
+    },
+    "chunk_id": {
+      "title": "Chunk Id",
+      "type": "string"
+    },
+    "content_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "document_id": {
+      "title": "Document Id",
+      "type": "string"
+    },
+    "language": {
+      "title": "Language",
+      "type": "string"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    },
+    "object_id": {
+      "title": "Object Id",
+      "type": "string"
+    },
+    "object_type": {
+      "title": "Object Type",
+      "type": "string"
+    },
+    "ordinal": {
+      "minimum": 0,
+      "title": "Ordinal",
+      "type": "integer"
+    },
+    "source_revision_id": {
+      "$ref": "#/$defs/RevisionId"
+    },
+    "tenant_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Tenant Id"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "document_id",
+    "chunk_id",
+    "object_type",
+    "object_id",
+    "tenant_id",
+    "title",
+    "text",
+    "language",
+    "ordinal",
+    "source_revision_id",
+    "access_class",
+    "content_hash",
+    "metadata"
+  ],
+  "title": "SearchDocumentChunk",
+  "type": "object"
+}

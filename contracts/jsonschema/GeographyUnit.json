@@ -1,0 +1,78 @@
+{
+  "additionalProperties": false,
+  "description": "A single geography unit within a versioned scheme.",
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "geography_id": {
+      "title": "Geography Id",
+      "type": "string"
+    },
+    "geography_version_id": {
+      "title": "Geography Version Id",
+      "type": "string"
+    },
+    "level": {
+      "title": "Level",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "parent_geography_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Parent Geography Id"
+    },
+    "scheme": {
+      "title": "Scheme",
+      "type": "string"
+    },
+    "valid_from": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Valid From"
+    },
+    "valid_to": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Valid To"
+    }
+  },
+  "required": [
+    "geography_id",
+    "scheme",
+    "code",
+    "name",
+    "level",
+    "parent_geography_id",
+    "valid_from",
+    "valid_to",
+    "geography_version_id"
+  ],
+  "title": "GeographyUnit",
+  "type": "object"
+}

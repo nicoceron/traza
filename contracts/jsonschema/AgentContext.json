@@ -1,0 +1,68 @@
+{
+  "$defs": {
+    "AgentRunId": {
+      "description": "Typed identifier for an agent run.",
+      "title": "AgentRunId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Runtime context for an agent run.",
+  "properties": {
+    "agent_run_id": {
+      "$ref": "#/$defs/AgentRunId"
+    },
+    "locale": {
+      "title": "Locale",
+      "type": "string"
+    },
+    "max_query_rows": {
+      "minimum": 1,
+      "title": "Max Query Rows",
+      "type": "integer"
+    },
+    "max_tool_calls": {
+      "minimum": 1,
+      "title": "Max Tool Calls",
+      "type": "integer"
+    },
+    "principal_id": {
+      "title": "Principal Id",
+      "type": "string"
+    },
+    "purpose_code": {
+      "title": "Purpose Code",
+      "type": "string"
+    },
+    "roles": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Roles",
+      "type": "array"
+    },
+    "tenant_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Tenant Id"
+    }
+  },
+  "required": [
+    "agent_run_id",
+    "principal_id",
+    "tenant_id",
+    "roles",
+    "purpose_code",
+    "locale",
+    "max_tool_calls",
+    "max_query_rows"
+  ],
+  "title": "AgentContext",
+  "type": "object"
+}

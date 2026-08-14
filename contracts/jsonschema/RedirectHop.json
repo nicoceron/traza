@@ -1,0 +1,127 @@
+{
+  "$defs": {
+    "ResolvedHttpTarget": {
+      "additionalProperties": false,
+      "description": "A resolved HTTP connection target with global-IP enforcement.",
+      "properties": {
+        "original_host": {
+          "title": "Original Host",
+          "type": "string"
+        },
+        "original_url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Original Url",
+          "type": "string"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "request_url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Request Url",
+          "type": "string"
+        },
+        "resolved_addresses": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Resolved Addresses",
+          "type": "array"
+        },
+        "resolved_at": {
+          "format": "date-time",
+          "title": "Resolved At",
+          "type": "string"
+        },
+        "selected_address": {
+          "title": "Selected Address",
+          "type": "string"
+        }
+      },
+      "required": [
+        "original_url",
+        "request_url",
+        "original_host",
+        "port",
+        "resolved_addresses",
+        "selected_address",
+        "resolved_at"
+      ],
+      "title": "ResolvedHttpTarget",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A single redirect hop in an HTTP observation's redirect chain.",
+  "properties": {
+    "decision": {
+      "enum": [
+        "followed",
+        "terminal",
+        "rejected"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "location": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Location"
+    },
+    "resolved_target": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResolvedHttpTarget"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "source_url": {
+      "format": "uri",
+      "minLength": 1,
+      "title": "Source Url",
+      "type": "string"
+    },
+    "status_code": {
+      "title": "Status Code",
+      "type": "integer"
+    },
+    "target_url": {
+      "anyOf": [
+        {
+          "format": "uri",
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target Url"
+    }
+  },
+  "required": [
+    "status_code",
+    "source_url",
+    "decision"
+  ],
+  "title": "RedirectHop",
+  "type": "object"
+}

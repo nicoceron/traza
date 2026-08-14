@@ -1,0 +1,29 @@
+{
+  "fields": [
+    {
+      "name": "metric_version_id",
+      "nullable": false,
+      "type": "string"
+    },
+    {
+      "name": "query_execution_id",
+      "nullable": false,
+      "type": "string"
+    },
+    {
+      "name": "geography_id",
+      "nullable": true,
+      "type": "string"
+    },
+    {
+      "name": "value",
+      "nullable": true,
+      "type": "double"
+    },
+    {
+      "name": "as_of",
+      "nullable": false,
+      "type": "date32[day]"
+    }
+  ]
+}

@@ -29,6 +29,17 @@ from export_verification import (  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_TESTS: dict[str, tuple[str, ...]] = {
     "P00": ("tests/foundation",),
+    "P01": ("packages/cpdi-contracts/tests",),
+}
+
+# Schema/fixture generation commands run before tests for packages that own
+# generated contract artifacts. Keyed by package id.
+PACKAGE_GENERATE_COMMANDS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "P01": (
+        ("uv", "run", "python", "-m", "cpdi_contracts.cli", "generate-schemas"),
+        ("uv", "run", "python", "-m", "cpdi_contracts.cli", "generate-arrow-schemas"),
+        ("uv", "run", "python", "-m", "cpdi_contracts.cli", "generate-fixtures"),
+    ),
 }
 
 SUMMARY_RE = re.compile(
@@ -61,6 +72,8 @@ def default_commands(package_id: str) -> list[list[str]]:
         ["uv", "run", "python", "scripts/check_references.py", package_id],
         ["uv", "run", "python", "scripts/check_lock.py"],
     ]
+    for generate in PACKAGE_GENERATE_COMMANDS.get(package_id, ()):
+        commands.append(list(generate))
     test_paths = PACKAGE_TESTS.get(package_id)
     if test_paths:
         commands.append(

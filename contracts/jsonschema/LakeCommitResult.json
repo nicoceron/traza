@@ -1,0 +1,91 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "description": "A content hash reference (SHA-256).",
+      "properties": {
+        "algorithm": {
+          "default": "sha256",
+          "pattern": "^sha256$",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "RevisionId": {
+      "description": "Typed identifier for a source revision.",
+      "title": "RevisionId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The result of a successful lakehouse commit.",
+  "properties": {
+    "commit_id": {
+      "title": "Commit Id",
+      "type": "string"
+    },
+    "committed_at": {
+      "format": "date-time",
+      "title": "Committed At",
+      "type": "string"
+    },
+    "files_written": {
+      "minimum": 0,
+      "title": "Files Written",
+      "type": "integer"
+    },
+    "rows_written": {
+      "minimum": 0,
+      "title": "Rows Written",
+      "type": "integer"
+    },
+    "schema_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "snapshot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Snapshot Id"
+    },
+    "source_revision_ids": {
+      "items": {
+        "$ref": "#/$defs/RevisionId"
+      },
+      "title": "Source Revision Ids",
+      "type": "array"
+    },
+    "target_table": {
+      "title": "Target Table",
+      "type": "string"
+    }
+  },
+  "required": [
+    "commit_id",
+    "target_table",
+    "snapshot_id",
+    "rows_written",
+    "files_written",
+    "schema_hash",
+    "source_revision_ids",
+    "committed_at"
+  ],
+  "title": "LakeCommitResult",
+  "type": "object"
+}

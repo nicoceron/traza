@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "description": "A result column with a logical type.",
+  "properties": {
+    "logical_type": {
+      "title": "Logical Type",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "logical_type"
+  ],
+  "title": "QueryColumn",
+  "type": "object"
+}

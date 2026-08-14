@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for a report.",
+  "title": "ReportId",
+  "type": "string"
+}

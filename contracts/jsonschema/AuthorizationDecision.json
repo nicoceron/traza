@@ -1,0 +1,68 @@
+{
+  "$defs": {
+    "ResourceRef": {
+      "additionalProperties": false,
+      "description": "A reference to a protected resource.",
+      "properties": {
+        "resource_id": {
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "resource_type": {
+          "title": "Resource Type",
+          "type": "string"
+        },
+        "tenant_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tenant Id"
+        }
+      },
+      "required": [
+        "resource_type",
+        "resource_id"
+      ],
+      "title": "ResourceRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "An authorization decision for a resource and action.",
+  "properties": {
+    "action": {
+      "title": "Action",
+      "type": "string"
+    },
+    "allowed": {
+      "title": "Allowed",
+      "type": "boolean"
+    },
+    "policy_version": {
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "reason_code": {
+      "title": "Reason Code",
+      "type": "string"
+    },
+    "resource": {
+      "$ref": "#/$defs/ResourceRef"
+    }
+  },
+  "required": [
+    "allowed",
+    "action",
+    "resource",
+    "reason_code",
+    "policy_version"
+  ],
+  "title": "AuthorizationDecision",
+  "type": "object"
+}

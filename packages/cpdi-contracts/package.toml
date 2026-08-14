@@ -1,7 +1,7 @@
 id = "P01"
 name = "cpdi-contracts"
 depends_on = ["P00"]
-owner_paths = ["packages/cpdi-contracts/**", "contracts/jsonschema/**", "contracts/arrow/**"]
+owner_paths = ["packages/cpdi-contracts/**", "contracts/jsonschema/**", "contracts/arrow/**", "fixtures/contracts/**"]
 public_modules = ["cpdi_contracts"]
 allowed_network = []
 declared_state_writes = []

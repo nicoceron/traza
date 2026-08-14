@@ -1,0 +1,22 @@
+{
+  "additionalProperties": false,
+  "description": "A content hash reference (SHA-256).",
+  "properties": {
+    "algorithm": {
+      "default": "sha256",
+      "pattern": "^sha256$",
+      "title": "Algorithm",
+      "type": "string"
+    },
+    "hex_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Hex Digest",
+      "type": "string"
+    }
+  },
+  "required": [
+    "hex_digest"
+  ],
+  "title": "HashRef",
+  "type": "object"
+}

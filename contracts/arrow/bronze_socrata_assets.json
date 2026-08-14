@@ -1,0 +1,29 @@
+{
+  "fields": [
+    {
+      "name": "asset_id",
+      "nullable": false,
+      "type": "string"
+    },
+    {
+      "name": "revision_id",
+      "nullable": false,
+      "type": "string"
+    },
+    {
+      "name": "retrieved_at",
+      "nullable": false,
+      "type": "timestamp[us]"
+    },
+    {
+      "name": "raw_size_bytes",
+      "nullable": false,
+      "type": "int64"
+    },
+    {
+      "name": "status",
+      "nullable": false,
+      "type": "string"
+    }
+  ]
+}

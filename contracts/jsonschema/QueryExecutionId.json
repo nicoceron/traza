@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for an analytical query execution.",
+  "title": "QueryExecutionId",
+  "type": "string"
+}

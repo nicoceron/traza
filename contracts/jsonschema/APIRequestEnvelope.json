@@ -1,0 +1,37 @@
+{
+  "$defs": {
+    "TraceId": {
+      "description": "Typed identifier for a request trace.",
+      "title": "TraceId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A generic API request envelope carrying a typed body and trace.",
+  "properties": {
+    "body": {
+      "title": "Body"
+    },
+    "idempotency_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+    },
+    "trace_id": {
+      "$ref": "#/$defs/TraceId"
+    }
+  },
+  "required": [
+    "trace_id",
+    "body"
+  ],
+  "title": "APIRequestEnvelope",
+  "type": "object"
+}

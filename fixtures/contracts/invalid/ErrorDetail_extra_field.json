@@ -1,0 +1,6 @@
+{
+  "code": "NOT_FOUND",
+  "retryable": false,
+  "safe_message": "not found",
+  "unknown_field": "nope"
+}

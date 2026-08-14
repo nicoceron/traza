@@ -1,0 +1,6 @@
+{
+  "description": "Identifier column",
+  "logical_type": "string",
+  "name": "id",
+  "nullable": false
+}

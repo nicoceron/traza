@@ -1,0 +1,168 @@
+{
+  "additionalProperties": false,
+  "description": "A host-level fetch policy.\n\nProxies and automatic redirects are hard-denied via ``Literal[False]``\ndefaults.",
+  "properties": {
+    "allow_automatic_redirects": {
+      "const": false,
+      "default": false,
+      "title": "Allow Automatic Redirects",
+      "type": "boolean"
+    },
+    "allow_environment_proxies": {
+      "const": false,
+      "default": false,
+      "title": "Allow Environment Proxies",
+      "type": "boolean"
+    },
+    "allowed_hosts": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Hosts",
+      "type": "array",
+      "uniqueItems": true
+    },
+    "allowed_ports": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Allowed Ports",
+      "type": "array",
+      "uniqueItems": true
+    },
+    "allowed_redirect_hosts": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Redirect Hosts",
+      "type": "array",
+      "uniqueItems": true
+    },
+    "allowed_schemes": {
+      "items": {
+        "enum": [
+          "https",
+          "http"
+        ],
+        "type": "string"
+      },
+      "title": "Allowed Schemes",
+      "type": "array",
+      "uniqueItems": true
+    },
+    "burst": {
+      "minimum": 1,
+      "title": "Burst",
+      "type": "integer"
+    },
+    "connect_timeout_seconds": {
+      "title": "Connect Timeout Seconds",
+      "type": "number"
+    },
+    "host_policy_id": {
+      "title": "Host Policy Id",
+      "type": "string"
+    },
+    "max_attempts": {
+      "minimum": 1,
+      "title": "Max Attempts",
+      "type": "integer"
+    },
+    "max_concurrency": {
+      "maximum": 32,
+      "minimum": 1,
+      "title": "Max Concurrency",
+      "type": "integer"
+    },
+    "max_decoded_bytes": {
+      "minimum": 0,
+      "title": "Max Decoded Bytes",
+      "type": "integer"
+    },
+    "max_decompression_ratio": {
+      "minimum": 1.0,
+      "title": "Max Decompression Ratio",
+      "type": "number"
+    },
+    "max_raw_bytes": {
+      "minimum": 0,
+      "title": "Max Raw Bytes",
+      "type": "integer"
+    },
+    "max_redirects": {
+      "maximum": 20,
+      "minimum": 0,
+      "title": "Max Redirects",
+      "type": "integer"
+    },
+    "pool_timeout_seconds": {
+      "title": "Pool Timeout Seconds",
+      "type": "number"
+    },
+    "read_timeout_seconds": {
+      "title": "Read Timeout Seconds",
+      "type": "number"
+    },
+    "requests_per_second": {
+      "exclusiveMinimum": 0,
+      "title": "Requests Per Second",
+      "type": "number"
+    },
+    "retryable_status_codes": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Retryable Status Codes",
+      "type": "array",
+      "uniqueItems": true
+    },
+    "supported_content_encodings": {
+      "default": [
+        "identity",
+        "gzip",
+        "deflate"
+      ],
+      "items": {
+        "enum": [
+          "identity",
+          "gzip",
+          "deflate"
+        ],
+        "type": "string"
+      },
+      "title": "Supported Content Encodings",
+      "type": "array"
+    },
+    "user_agent": {
+      "title": "User Agent",
+      "type": "string"
+    },
+    "write_timeout_seconds": {
+      "title": "Write Timeout Seconds",
+      "type": "number"
+    }
+  },
+  "required": [
+    "host_policy_id",
+    "allowed_schemes",
+    "allowed_hosts",
+    "allowed_redirect_hosts",
+    "allowed_ports",
+    "max_concurrency",
+    "requests_per_second",
+    "burst",
+    "connect_timeout_seconds",
+    "read_timeout_seconds",
+    "write_timeout_seconds",
+    "pool_timeout_seconds",
+    "max_raw_bytes",
+    "max_decoded_bytes",
+    "max_decompression_ratio",
+    "retryable_status_codes",
+    "max_attempts",
+    "max_redirects",
+    "user_agent"
+  ],
+  "title": "HostPolicy",
+  "type": "object"
+}

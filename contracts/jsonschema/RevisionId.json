@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for a source revision.",
+  "title": "RevisionId",
+  "type": "string"
+}

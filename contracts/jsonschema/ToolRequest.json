@@ -1,0 +1,47 @@
+{
+  "$defs": {
+    "AgentRunId": {
+      "description": "Typed identifier for an agent run.",
+      "title": "AgentRunId",
+      "type": "string"
+    },
+    "TraceId": {
+      "description": "Typed identifier for a request trace.",
+      "title": "TraceId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A typed tool invocation request from the agent runtime.",
+  "properties": {
+    "agent_run_id": {
+      "$ref": "#/$defs/AgentRunId"
+    },
+    "input": {
+      "additionalProperties": true,
+      "title": "Input",
+      "type": "object"
+    },
+    "ordinal": {
+      "minimum": 1,
+      "title": "Ordinal",
+      "type": "integer"
+    },
+    "tool_name": {
+      "title": "Tool Name",
+      "type": "string"
+    },
+    "trace_id": {
+      "$ref": "#/$defs/TraceId"
+    }
+  },
+  "required": [
+    "tool_name",
+    "input",
+    "trace_id",
+    "agent_run_id",
+    "ordinal"
+  ],
+  "title": "ToolRequest",
+  "type": "object"
+}

@@ -1,0 +1,8 @@
+{
+  "asset_id": "asset-1",
+  "host_policy_id": "hp-1",
+  "idempotency_key": "idem-1",
+  "method": "GET",
+  "source_system_id": "src-socrata",
+  "url": "https://www.datos.gov.co/resource/abc.csv"
+}

@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for a source system.",
+  "title": "SourceSystemId",
+  "type": "string"
+}

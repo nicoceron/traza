@@ -1,0 +1,60 @@
+{
+  "additionalProperties": false,
+  "description": "A single column definition within a table contract.",
+  "properties": {
+    "accepted_values": {
+      "anyOf": [
+        {
+          "items": {},
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Accepted Values"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "logical_type": {
+      "title": "Logical Type",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "nullable": {
+      "title": "Nullable",
+      "type": "boolean"
+    },
+    "privacy_class": {
+      "default": "PUBLIC",
+      "title": "Privacy Class",
+      "type": "string"
+    },
+    "source_field": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Field"
+    }
+  },
+  "required": [
+    "name",
+    "logical_type",
+    "nullable",
+    "description"
+  ],
+  "title": "ColumnContract",
+  "type": "object"
+}

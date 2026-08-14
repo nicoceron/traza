@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "ReportId": {
+      "description": "Typed identifier for a report.",
+      "title": "ReportId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A request to generate a report from a template.",
+  "properties": {
+    "idempotency_key": {
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "locale": {
+      "default": "es-CO",
+      "title": "Locale",
+      "type": "string"
+    },
+    "parameters": {
+      "additionalProperties": true,
+      "title": "Parameters",
+      "type": "object"
+    },
+    "report_id": {
+      "$ref": "#/$defs/ReportId"
+    },
+    "requested_by": {
+      "title": "Requested By",
+      "type": "string"
+    },
+    "template_code": {
+      "title": "Template Code",
+      "type": "string"
+    },
+    "template_version": {
+      "minimum": 1,
+      "title": "Template Version",
+      "type": "integer"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "report_id",
+    "template_code",
+    "template_version",
+    "tenant_id",
+    "requested_by",
+    "parameters",
+    "idempotency_key"
+  ],
+  "title": "ReportRequest",
+  "type": "object"
+}

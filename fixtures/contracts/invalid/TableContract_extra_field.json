@@ -1,0 +1,25 @@
+{
+  "columns": [
+    {
+      "description": "Identifier column",
+      "logical_type": "string",
+      "name": "id",
+      "nullable": false
+    }
+  ],
+  "contract_id": "tc-1",
+  "contract_version": "1.0",
+  "key_columns": [
+    "id"
+  ],
+  "owner_package_id": "P09",
+  "partition_columns": [],
+  "quality_rule_ids": [],
+  "source_dependencies": [
+    "socrata-datos-gov-co"
+  ],
+  "table_name": "bronze.socrata_assets",
+  "unexpected": true,
+  "write_mode": "append",
+  "zone": "bronze"
+}

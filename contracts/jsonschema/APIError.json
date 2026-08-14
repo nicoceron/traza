@@ -1,0 +1,81 @@
+{
+  "$defs": {
+    "ErrorDetail": {
+      "additionalProperties": false,
+      "description": "A safe, serializable error envelope.\n\nThe spec field name is ``safe_message``; ``message`` is accepted as an\nalias for ergonomic construction.",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "details": {
+          "additionalProperties": true,
+          "title": "Details",
+          "type": "object"
+        },
+        "field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field"
+        },
+        "retryable": {
+          "default": false,
+          "title": "Retryable",
+          "type": "boolean"
+        },
+        "safe_message": {
+          "title": "Safe Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "safe_message"
+      ],
+      "title": "ErrorDetail",
+      "type": "object"
+    },
+    "TraceId": {
+      "description": "Typed identifier for a request trace.",
+      "title": "TraceId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "An API-level error envelope wrapping an ``ErrorDetail`` with status.",
+  "properties": {
+    "error": {
+      "$ref": "#/$defs/ErrorDetail"
+    },
+    "status_code": {
+      "maximum": 599,
+      "minimum": 100,
+      "title": "Status Code",
+      "type": "integer"
+    },
+    "trace_id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TraceId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "status_code",
+    "error"
+  ],
+  "title": "APIError",
+  "type": "object"
+}

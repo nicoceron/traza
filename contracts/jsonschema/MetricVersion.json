@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "description": "A content hash reference (SHA-256).",
+      "properties": {
+        "algorithm": {
+          "default": "sha256",
+          "pattern": "^sha256$",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "MetricVersionId": {
+      "description": "Typed identifier for a metric version.",
+      "title": "MetricVersionId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A specific approved version of a metric definition.",
+  "properties": {
+    "approved_query_id": {
+      "title": "Approved Query Id",
+      "type": "string"
+    },
+    "geography_scheme": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Geography Scheme"
+    },
+    "metric_code": {
+      "title": "Metric Code",
+      "type": "string"
+    },
+    "metric_version_id": {
+      "$ref": "#/$defs/MetricVersionId"
+    },
+    "parameter_schema": {
+      "additionalProperties": true,
+      "title": "Parameter Schema",
+      "type": "object"
+    },
+    "query_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "source_dependencies": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Source Dependencies",
+      "type": "array"
+    },
+    "valid_from": {
+      "format": "date",
+      "title": "Valid From",
+      "type": "string"
+    },
+    "valid_to": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Valid To"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "metric_version_id",
+    "metric_code",
+    "version",
+    "approved_query_id",
+    "query_hash",
+    "parameter_schema",
+    "source_dependencies",
+    "geography_scheme",
+    "valid_from",
+    "valid_to"
+  ],
+  "title": "MetricVersion",
+  "type": "object"
+}

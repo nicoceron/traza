@@ -1,0 +1,75 @@
+{
+  "$defs": {
+    "SourceSystemId": {
+      "description": "Typed identifier for a source system.",
+      "title": "SourceSystemId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A registered source system descriptor.",
+  "properties": {
+    "authoritative_scope": {
+      "title": "Authoritative Scope",
+      "type": "string"
+    },
+    "base_urls": {
+      "items": {
+        "format": "uri",
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Base Urls",
+      "type": "array"
+    },
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "connector_version": {
+      "title": "Connector Version",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "default_access_class": {
+      "title": "Default Access Class",
+      "type": "string"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "source_kind": {
+      "title": "Source Kind",
+      "type": "string"
+    },
+    "source_system_id": {
+      "$ref": "#/$defs/SourceSystemId"
+    },
+    "supported_resource_kinds": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supported Resource Kinds",
+      "type": "array"
+    }
+  },
+  "required": [
+    "source_system_id",
+    "code",
+    "display_name",
+    "source_kind",
+    "base_urls",
+    "authoritative_scope",
+    "default_access_class",
+    "connector_version",
+    "supported_resource_kinds"
+  ],
+  "title": "SourceSystem",
+  "type": "object"
+}

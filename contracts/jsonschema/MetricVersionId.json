@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for a metric version.",
+  "title": "MetricVersionId",
+  "type": "string"
+}

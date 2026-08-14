@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "description": "A guardrail decision result.\n\nCorresponds to ``GuardrailDecision`` in the spec.",
+  "properties": {
+    "allowed": {
+      "title": "Allowed",
+      "type": "boolean"
+    },
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "redacted_payload": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Redacted Payload"
+    },
+    "safe_message": {
+      "title": "Safe Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "allowed",
+    "code",
+    "safe_message"
+  ],
+  "title": "GuardrailResult",
+  "type": "object"
+}

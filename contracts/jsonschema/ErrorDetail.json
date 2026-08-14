@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "description": "A safe, serializable error envelope.\n\nThe spec field name is ``safe_message``; ``message`` is accepted as an\nalias for ergonomic construction.",
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "details": {
+      "additionalProperties": true,
+      "title": "Details",
+      "type": "object"
+    },
+    "field": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Field"
+    },
+    "retryable": {
+      "default": false,
+      "title": "Retryable",
+      "type": "boolean"
+    },
+    "safe_message": {
+      "title": "Safe Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "safe_message"
+  ],
+  "title": "ErrorDetail",
+  "type": "object"
+}

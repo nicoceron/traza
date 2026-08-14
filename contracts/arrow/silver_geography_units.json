@@ -1,0 +1,39 @@
+{
+  "fields": [
+    {
+      "name": "geography_id",
+      "nullable": false,
+      "type": "string"
+    },
+    {
+      "name": "scheme",
+      "nullable": false,
+      "type": "string"
+    },
+    {
+      "name": "code",
+      "nullable": false,
+      "type": "string"
+    },
+    {
+      "name": "name",
+      "nullable": false,
+      "type": "string"
+    },
+    {
+      "name": "level",
+      "nullable": false,
+      "type": "string"
+    },
+    {
+      "name": "valid_from",
+      "nullable": true,
+      "type": "date32[day]"
+    },
+    {
+      "name": "valid_to",
+      "nullable": true,
+      "type": "date32[day]"
+    }
+  ]
+}

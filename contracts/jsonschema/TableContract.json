@@ -1,0 +1,159 @@
+{
+  "$defs": {
+    "ColumnContract": {
+      "additionalProperties": false,
+      "description": "A single column definition within a table contract.",
+      "properties": {
+        "accepted_values": {
+          "anyOf": [
+            {
+              "items": {},
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accepted Values"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "logical_type": {
+          "title": "Logical Type",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "nullable": {
+          "title": "Nullable",
+          "type": "boolean"
+        },
+        "privacy_class": {
+          "default": "PUBLIC",
+          "title": "Privacy Class",
+          "type": "string"
+        },
+        "source_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Field"
+        }
+      },
+      "required": [
+        "name",
+        "logical_type",
+        "nullable",
+        "description"
+      ],
+      "title": "ColumnContract",
+      "type": "object"
+    },
+    "TableContractId": {
+      "description": "Typed identifier for a table contract.",
+      "title": "TableContractId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A frozen contract describing a lakehouse table's shape and ownership.",
+  "properties": {
+    "columns": {
+      "items": {
+        "$ref": "#/$defs/ColumnContract"
+      },
+      "title": "Columns",
+      "type": "array"
+    },
+    "contract_id": {
+      "$ref": "#/$defs/TableContractId"
+    },
+    "contract_version": {
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "key_columns": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Key Columns",
+      "type": "array"
+    },
+    "owner_package_id": {
+      "title": "Owner Package Id",
+      "type": "string"
+    },
+    "partition_columns": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Partition Columns",
+      "type": "array"
+    },
+    "quality_rule_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Quality Rule Ids",
+      "type": "array"
+    },
+    "source_dependencies": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Source Dependencies",
+      "type": "array"
+    },
+    "table_name": {
+      "title": "Table Name",
+      "type": "string"
+    },
+    "write_mode": {
+      "enum": [
+        "append",
+        "replace_snapshot",
+        "replace_partition",
+        "merge"
+      ],
+      "title": "Write Mode",
+      "type": "string"
+    },
+    "zone": {
+      "enum": [
+        "bronze",
+        "silver",
+        "quality",
+        "gold",
+        "report"
+      ],
+      "title": "Zone",
+      "type": "string"
+    }
+  },
+  "required": [
+    "contract_id",
+    "contract_version",
+    "zone",
+    "table_name",
+    "owner_package_id",
+    "columns",
+    "key_columns",
+    "partition_columns",
+    "write_mode",
+    "source_dependencies",
+    "quality_rule_ids"
+  ],
+  "title": "TableContract",
+  "type": "object"
+}

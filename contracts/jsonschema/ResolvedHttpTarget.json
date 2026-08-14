@@ -1,0 +1,56 @@
+{
+  "additionalProperties": false,
+  "description": "A resolved HTTP connection target with global-IP enforcement.",
+  "properties": {
+    "original_host": {
+      "title": "Original Host",
+      "type": "string"
+    },
+    "original_url": {
+      "format": "uri",
+      "minLength": 1,
+      "title": "Original Url",
+      "type": "string"
+    },
+    "port": {
+      "maximum": 65535,
+      "minimum": 1,
+      "title": "Port",
+      "type": "integer"
+    },
+    "request_url": {
+      "format": "uri",
+      "minLength": 1,
+      "title": "Request Url",
+      "type": "string"
+    },
+    "resolved_addresses": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Resolved Addresses",
+      "type": "array"
+    },
+    "resolved_at": {
+      "format": "date-time",
+      "title": "Resolved At",
+      "type": "string"
+    },
+    "selected_address": {
+      "title": "Selected Address",
+      "type": "string"
+    }
+  },
+  "required": [
+    "original_url",
+    "request_url",
+    "original_host",
+    "port",
+    "resolved_addresses",
+    "selected_address",
+    "resolved_at"
+  ],
+  "title": "ResolvedHttpTarget",
+  "type": "object"
+}

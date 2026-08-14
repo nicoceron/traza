@@ -1,0 +1,78 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Typed identifier for a source asset.",
+      "title": "AssetId",
+      "type": "string"
+    },
+    "PipelineRunId": {
+      "description": "Typed identifier for a pipeline run.",
+      "title": "PipelineRunId",
+      "type": "string"
+    },
+    "RevisionId": {
+      "description": "Typed identifier for a source revision.",
+      "title": "RevisionId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Lineage metadata for a parsed batch.",
+  "properties": {
+    "parser_id": {
+      "title": "Parser Id",
+      "type": "string"
+    },
+    "parser_version": {
+      "title": "Parser Version",
+      "type": "string"
+    },
+    "pipeline_run_id": {
+      "$ref": "#/$defs/PipelineRunId"
+    },
+    "source_asset_id": {
+      "$ref": "#/$defs/AssetId"
+    },
+    "source_file_key": {
+      "title": "Source File Key",
+      "type": "string"
+    },
+    "source_revision_id": {
+      "$ref": "#/$defs/RevisionId"
+    },
+    "source_row_end": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Row End"
+    },
+    "source_row_start": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Row Start"
+    }
+  },
+  "required": [
+    "source_asset_id",
+    "source_revision_id",
+    "source_file_key",
+    "parser_id",
+    "parser_version",
+    "pipeline_run_id"
+  ],
+  "title": "BatchLineage",
+  "type": "object"
+}

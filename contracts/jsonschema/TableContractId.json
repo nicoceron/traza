@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for a table contract.",
+  "title": "TableContractId",
+  "type": "string"
+}

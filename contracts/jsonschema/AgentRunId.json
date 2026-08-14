@@ -1,0 +1,5 @@
+{
+  "description": "Typed identifier for an agent run.",
+  "title": "AgentRunId",
+  "type": "string"
+}

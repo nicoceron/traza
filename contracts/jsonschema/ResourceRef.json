@@ -1,0 +1,32 @@
+{
+  "additionalProperties": false,
+  "description": "A reference to a protected resource.",
+  "properties": {
+    "resource_id": {
+      "title": "Resource Id",
+      "type": "string"
+    },
+    "resource_type": {
+      "title": "Resource Type",
+      "type": "string"
+    },
+    "tenant_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tenant Id"
+    }
+  },
+  "required": [
+    "resource_type",
+    "resource_id"
+  ],
+  "title": "ResourceRef",
+  "type": "object"
+}
