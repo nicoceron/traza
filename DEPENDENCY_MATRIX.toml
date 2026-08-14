@@ -1,0 +1,220 @@
+schema_version = "1.0"
+python_version = "3.12.*"
+lockfile = "uv.lock"
+lock_owner = "P00"
+exact_version_source = "uv.lock"
+lock_report = "artifacts/dependencies/lock-report.json"
+policy = "No production package starts until uv.lock and the lock report are generated, import-smoke-tested, and committed."
+forbidden_distributions = ["lancedb"]
+
+[[dependency]]
+id = "python"
+distribution = "python"
+import_name = "python"
+constraint = "==3.12.*"
+packages = ["P00"]
+reference_ids = []
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "uv"
+distribution = "uv"
+import_name = "uv"
+constraint = "<1"
+packages = ["P00", "P22", "P25"]
+reference_ids = ["uv.project-locking", "uv.docker", "uv.dependency-groups"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "ruff"
+distribution = "ruff"
+import_name = "ruff"
+constraint = "<1"
+packages = ["P00"]
+reference_ids = ["ruff.configuration"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "pytest"
+distribution = "pytest"
+import_name = "pytest"
+constraint = "<10"
+packages = ["P00"]
+reference_ids = ["pytest.tmp-path", "pytest.monkeypatch"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "pydantic"
+distribution = "pydantic"
+import_name = "pydantic"
+constraint = ">=2,<3"
+packages = ["P01", "P02"]
+reference_ids = ["pydantic.models"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "pydantic-settings"
+distribution = "pydantic-settings"
+import_name = "pydantic_settings"
+constraint = ">=2,<3"
+packages = ["P02"]
+reference_ids = ["pydantic.settings"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "httpx"
+distribution = "httpx"
+import_name = "httpx"
+constraint = ">=0.28,<1"
+packages = ["P07"]
+reference_ids = ["httpx.clients", "httpx.timeouts", "httpx.resource-limits", "httpx.transports", "httpx.streaming", "httpx.extensions"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "dlt"
+distribution = "dlt"
+import_name = "dlt"
+constraint = ">=1,<2"
+packages = ["P07"]
+reference_ids = ["dlt.incremental", "uv.dependency-groups"]
+exact_version = "FROM_UV_LOCK"
+required = false
+optional_group = "ingest-dlt"
+install_policy = "Locked in uv.lock but excluded from the default development, CI, API, and Dagster runtime sync/image; enabled only by an approved source-specific profile."
+
+[[dependency]]
+id = "polars"
+distribution = "polars"
+import_name = "polars"
+constraint = ">=1,<2"
+packages = ["P08", "P13", "P14", "P15"]
+reference_ids = ["polars.lazy", "polars.streaming"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "pyarrow"
+distribution = "pyarrow"
+import_name = "pyarrow"
+constraint = ">=18,<30"
+packages = ["P01", "P03", "P06", "P08", "P14"]
+reference_ids = ["pyarrow.s3", "pyarrow.parquet"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "duckdb"
+distribution = "duckdb"
+import_name = "duckdb"
+constraint = ">=1.4,<2"
+packages = ["P06"]
+reference_ids = ["duckdb.security", "duckdb.workload-tuning", "ducklake.connecting"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "sqlglot"
+distribution = "sqlglot"
+import_name = "sqlglot"
+constraint = ">=26,<40"
+packages = ["P17"]
+reference_ids = ["sqlglot.ast"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "dagster"
+distribution = "dagster"
+import_name = "dagster"
+constraint = ">=1,<2"
+packages = ["P21"]
+reference_ids = ["dagster.compose", "dagster.deployment-architecture", "dagster.instance", "dagster.concurrency", "dagster.run-coordinators", "dagster.run-executors", "dagster.run-launchers", "dagster.run-monitoring", "dagster.sensors", "dagster.workspace"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "dagster-webserver"
+distribution = "dagster-webserver"
+import_name = "dagster_webserver"
+constraint = ">=1,<2"
+packages = ["P21", "P22"]
+reference_ids = ["dagster.compose", "dagster.deployment-architecture", "dagster.instance", "dagster.run-coordinators", "dagster.run-launchers", "dagster.workspace"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "fastapi"
+distribution = "fastapi"
+import_name = "fastapi"
+constraint = ">=0.115,<1"
+packages = ["P20"]
+reference_ids = ["fastapi.security", "fastapi.cookie-security", "fastapi.cors", "fastapi.strict-content-type"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "uvicorn"
+distribution = "uvicorn[standard]"
+import_name = "uvicorn"
+constraint = ">=0.30,<1"
+packages = ["P20", "P22"]
+reference_ids = ["fastapi.security"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "pwdlib"
+distribution = "pwdlib[argon2]"
+import_name = "pwdlib"
+constraint = ">=0.2,<1"
+packages = ["P05"]
+reference_ids = ["pwdlib.argon2", "owasp.password-storage"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "openai-agents"
+distribution = "openai-agents"
+import_name = "agents"
+constraint = ">=0.2,<1"
+packages = ["P19"]
+reference_ids = ["openai.function-tools", "openai.guardrails", "openai.tracing"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "jinja2"
+distribution = "Jinja2"
+import_name = "jinja2"
+constraint = ">=3.1,<4"
+packages = ["P18"]
+reference_ids = ["jinja.strict-undefined"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "weasyprint"
+distribution = "weasyprint"
+import_name = "weasyprint"
+constraint = ">=69,<70"
+packages = ["P18", "P22"]
+reference_ids = ["weasyprint.url-fetcher", "weasyprint.security"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
+id = "pylance"
+distribution = "pylance"
+import_name = "lance"
+constraint = ">=10,<11"
+packages = ["P16"]
+reference_ids = ["lance.quickstart", "lance.fts", "lance.vector", "pypi.pylance"]
+exact_version = "FROM_UV_LOCK"
+required = true

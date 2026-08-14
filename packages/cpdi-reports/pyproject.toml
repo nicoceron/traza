@@ -1,0 +1,13 @@
+[project]
+name = "cpdi-reports"
+version = "0.1.0"
+description = "Deterministic reporting"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "Jinja2>=3.1,<4",
+    "weasyprint>=69,<70",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

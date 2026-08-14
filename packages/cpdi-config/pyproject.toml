@@ -1,0 +1,13 @@
+[project]
+name = "cpdi-config"
+version = "0.1.0"
+description = "Configuration and secrets"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic>=2,<3",
+    "pydantic-settings>=2,<3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

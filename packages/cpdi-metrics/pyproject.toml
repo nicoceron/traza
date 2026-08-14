@@ -1,0 +1,12 @@
+[project]
+name = "cpdi-metrics"
+version = "0.1.0"
+description = "Metrics and curated models"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "polars>=1,<2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

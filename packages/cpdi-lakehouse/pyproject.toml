@@ -1,0 +1,13 @@
+[project]
+name = "cpdi-lakehouse"
+version = "0.1.0"
+description = "DuckDB and DuckLake runtime"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "duckdb>=1.4,<2",
+    "pyarrow>=18,<30",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

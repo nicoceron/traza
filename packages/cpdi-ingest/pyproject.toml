@@ -1,0 +1,12 @@
+[project]
+name = "cpdi-ingest"
+version = "0.1.0"
+description = "Ingestion runtime"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.28,<1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

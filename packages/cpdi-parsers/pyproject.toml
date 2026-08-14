@@ -1,0 +1,13 @@
+[project]
+name = "cpdi-parsers"
+version = "0.1.0"
+description = "Parser runtime"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "polars>=1,<2",
+    "pyarrow>=18,<30",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

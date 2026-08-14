@@ -1,0 +1,87 @@
+[project]
+name = "cpdi"
+version = "0.1.0"
+description = "Colombian Public Data Intelligence Platform workspace"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "cpdi-agent",
+    "cpdi-api",
+    "cpdi-app-state",
+    "cpdi-catalog-state",
+    "cpdi-config",
+    "cpdi-contracts",
+    "cpdi-geography",
+    "cpdi-ingest",
+    "cpdi-lakehouse",
+    "cpdi-metrics",
+    "cpdi-object-store",
+    "cpdi-observability",
+    "cpdi-orchestration",
+    "cpdi-parsers",
+    "cpdi-quality",
+    "cpdi-query",
+    "cpdi-reports",
+    "cpdi-search",
+    "cpdi-source-arcgis",
+    "cpdi-source-nada",
+    "cpdi-source-socrata",
+    "cpdi-source-web",
+    "duckdb>=1.4,<2",
+    "fastapi>=0.115,<1",
+    "httpx>=0.28,<1",
+    "Jinja2>=3.1,<4",
+    "openai-agents>=0.2,<1",
+    "polars>=1,<2",
+    "pwdlib[argon2]>=0.2,<1",
+    "pyarrow>=18,<30",
+    "pydantic>=2,<3",
+    "pydantic-settings>=2,<3",
+    "pylance>=10,<11",
+    "sqlglot>=26,<40",
+    "uvicorn[standard]>=0.30,<1",
+    "weasyprint>=69,<70",
+    "web-contract",
+    "dagster>=1,<2",
+    "dagster-webserver>=1,<2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest<10",
+    "ruff<1",
+]
+ingest-dlt = [
+    "dlt>=1,<2",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]
+
+[tool.uv.workspace]
+members = ["packages/*", "apps/*"]
+
+[tool.uv.sources]
+cpdi-agent = { workspace = true }
+cpdi-api = { workspace = true }
+cpdi-app-state = { workspace = true }
+cpdi-catalog-state = { workspace = true }
+cpdi-config = { workspace = true }
+cpdi-contracts = { workspace = true }
+cpdi-geography = { workspace = true }
+cpdi-ingest = { workspace = true }
+cpdi-lakehouse = { workspace = true }
+cpdi-metrics = { workspace = true }
+cpdi-object-store = { workspace = true }
+cpdi-observability = { workspace = true }
+cpdi-orchestration = { workspace = true }
+cpdi-parsers = { workspace = true }
+cpdi-quality = { workspace = true }
+cpdi-query = { workspace = true }
+cpdi-reports = { workspace = true }
+cpdi-search = { workspace = true }
+cpdi-source-arcgis = { workspace = true }
+cpdi-source-nada = { workspace = true }
+cpdi-source-socrata = { workspace = true }
+cpdi-source-web = { workspace = true }
+web-contract = { workspace = true }

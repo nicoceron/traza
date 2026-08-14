@@ -1,0 +1,13 @@
+[project]
+name = "cpdi-orchestration"
+version = "0.1.0"
+description = "Dagster orchestration"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "dagster>=1,<2",
+    "dagster-webserver>=1,<2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
