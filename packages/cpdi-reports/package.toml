@@ -1,0 +1,8 @@
+id = "P18"
+name = "cpdi-reports"
+depends_on = ["P01", "P03", "P05", "P17"]
+owner_paths = ["packages/cpdi-reports/**", "templates/reports/**", "fixtures/reports/**"]
+public_modules = ["cpdi_reports"]
+allowed_network = []
+declared_state_writes = ["immutable report artifacts through P03", "report state through P05"]
+verify_command = "uv run python scripts/verify_package.py P18"

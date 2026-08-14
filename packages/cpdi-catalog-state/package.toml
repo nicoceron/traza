@@ -1,0 +1,8 @@
+id = "P04"
+name = "cpdi-catalog-state"
+depends_on = ["P01", "P02"]
+owner_paths = ["packages/cpdi-catalog-state/**", "migrations/catalog/**"]
+public_modules = ["cpdi_catalog_state"]
+allowed_network = []
+declared_state_writes = ["/srv/cpdi/state/catalog.sqlite"]
+verify_command = "uv run python scripts/verify_package.py P04"

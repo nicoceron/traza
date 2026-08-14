@@ -1,0 +1,8 @@
+id = "PB"
+name = "beta"
+depends_on = []
+owner_paths = ["packages/beta/**"]
+public_modules = ["beta"]
+allowed_network = []
+declared_state_writes = []
+verify_command = "true"

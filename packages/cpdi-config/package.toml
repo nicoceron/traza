@@ -1,0 +1,8 @@
+id = "P02"
+name = "cpdi-config"
+depends_on = ["P00", "P01"]
+owner_paths = ["packages/cpdi-config/**", "config/example.env"]
+public_modules = ["cpdi_config"]
+allowed_network = []
+declared_state_writes = []
+verify_command = "uv run python scripts/verify_package.py P02"

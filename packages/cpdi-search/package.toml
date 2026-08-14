@@ -1,0 +1,8 @@
+id = "P16"
+name = "cpdi-search"
+depends_on = ["P01", "P03", "P04", "P06"]
+owner_paths = ["packages/cpdi-search/**", "fixtures/search/**"]
+public_modules = ["cpdi_search"]
+allowed_network = []
+declared_state_writes = ["versioned Lance build/cache", "catalog current pointer through P04"]
+verify_command = "uv run python scripts/verify_package.py P16"

@@ -1,0 +1,8 @@
+id = "P13"
+name = "cpdi-quality"
+depends_on = ["P01", "P04", "P06"]
+owner_paths = ["packages/cpdi-quality/**", "sql/quality/**", "fixtures/quality/**"]
+public_modules = ["cpdi_quality"]
+allowed_network = []
+declared_state_writes = []
+verify_command = "uv run python scripts/verify_package.py P13"

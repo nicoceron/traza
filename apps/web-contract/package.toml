@@ -1,0 +1,8 @@
+id = "P24"
+name = "web-contract"
+depends_on = ["P01", "P20"]
+owner_paths = ["apps/web-contract/**", "docs/web-integration/**"]
+public_modules = ["web_contract"]
+allowed_network = []
+declared_state_writes = []
+verify_command = "uv run python scripts/verify_package.py P24"

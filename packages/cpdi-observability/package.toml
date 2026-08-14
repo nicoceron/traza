@@ -1,0 +1,8 @@
+id = "P23"
+name = "cpdi-observability"
+depends_on = ["P01", "P20", "P21", "P22"]
+owner_paths = ["packages/cpdi-observability/**", "scripts/release_evidence.py"]
+public_modules = ["cpdi_observability"]
+allowed_network = []
+declared_state_writes = []
+verify_command = "uv run python scripts/verify_package.py P23"

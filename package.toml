@@ -1,0 +1,8 @@
+id = "P00"
+name = "repository-foundation"
+depends_on = []
+owner_paths = ["pyproject.toml", "uv.lock", ".python-version", ".gitignore", ".editorconfig", "IMPLEMENTATION_RULES.md", "DEPENDENCY_MATRIX.toml", "REFERENCE_REGISTRY.json", "docs/implementation/**", ".github/actions/**", ".github/workflows/ci.yml", "scripts/check_boundaries.py", "scripts/check_references.py", "scripts/check_lock.py", "scripts/verify_package.py", "scripts/export_verification.py", "scripts/export_lock_report.py"]
+public_modules = []
+allowed_network = []
+declared_state_writes = []
+verify_command = "uv run python scripts/verify_package.py P00"

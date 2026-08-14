@@ -1,0 +1,8 @@
+id = "P22"
+name = "runtime-operations"
+depends_on = ["P00", "P02", "P20", "P21"]
+owner_paths = ["ops/**", "Dockerfile*", "compose*.yaml"]
+public_modules = []
+allowed_network = []
+declared_state_writes = ["host/runtime configuration and declared persistent directories"]
+verify_command = "uv run python scripts/verify_package.py P22"

@@ -1,0 +1,8 @@
+id = "P15"
+name = "cpdi-metrics"
+depends_on = ["P01", "P06", "P13", "P14"]
+owner_paths = ["packages/cpdi-metrics/**", "sql/metrics/**", "sql/curation/**", "fixtures/metrics/**"]
+public_modules = ["cpdi_metrics"]
+allowed_network = []
+declared_state_writes = []
+verify_command = "uv run python scripts/verify_package.py P15"

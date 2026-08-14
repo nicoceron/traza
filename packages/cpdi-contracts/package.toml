@@ -1,0 +1,8 @@
+id = "P01"
+name = "cpdi-contracts"
+depends_on = ["P00"]
+owner_paths = ["packages/cpdi-contracts/**", "contracts/jsonschema/**", "contracts/arrow/**"]
+public_modules = ["cpdi_contracts"]
+allowed_network = []
+declared_state_writes = []
+verify_command = "uv run python scripts/verify_package.py P01"

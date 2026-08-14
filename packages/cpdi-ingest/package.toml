@@ -1,0 +1,8 @@
+id = "P07"
+name = "cpdi-ingest"
+depends_on = ["P01", "P02", "P03", "P04"]
+owner_paths = ["packages/cpdi-ingest/**"]
+public_modules = ["cpdi_ingest"]
+allowed_network = ["approved public-source HTTP hosts from HostPolicyRegistry"]
+declared_state_writes = ["/srv/cpdi/work/spool through bounded ingestion service", "raw/manifests through P03"]
+verify_command = "uv run python scripts/verify_package.py P07"

@@ -1,0 +1,8 @@
+id = "P06"
+name = "cpdi-lakehouse"
+depends_on = ["P01", "P02", "P03"]
+owner_paths = ["packages/cpdi-lakehouse/**", "migrations/ducklake/**", "sql/bootstrap/**"]
+public_modules = ["cpdi_lakehouse"]
+allowed_network = []
+declared_state_writes = ["/srv/cpdi/state/ducklake_catalog.sqlite", "object-store lake/ prefix"]
+verify_command = "uv run python scripts/verify_package.py P06"

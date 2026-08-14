@@ -1,0 +1,8 @@
+id = "P05"
+name = "cpdi-app-state"
+depends_on = ["P01", "P02"]
+owner_paths = ["packages/cpdi-app-state/**", "migrations/app/**"]
+public_modules = ["cpdi_app_state"]
+allowed_network = []
+declared_state_writes = ["/srv/cpdi/state/app.sqlite"]
+verify_command = "uv run python scripts/verify_package.py P05"

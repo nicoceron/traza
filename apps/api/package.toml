@@ -1,0 +1,8 @@
+id = "P20"
+name = "cpdi-api"
+depends_on = ["P01", "P02", "P04", "P05", "P13", "P14", "P15", "P16", "P17", "P18", "P19"]
+owner_paths = ["apps/api/**"]
+public_modules = ["cpdi_api"]
+allowed_network = ["declared internal orchestration callback and authorized artifact streaming"]
+declared_state_writes = ["application mutations through P05 only"]
+verify_command = "uv run python scripts/verify_package.py P20"
