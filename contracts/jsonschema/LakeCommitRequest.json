@@ -2,11 +2,10 @@
   "$defs": {
     "HashRef": {
       "additionalProperties": false,
-      "description": "A content hash reference (SHA-256).",
       "properties": {
         "algorithm": {
+          "const": "sha256",
           "default": "sha256",
-          "pattern": "^sha256$",
           "title": "Algorithm",
           "type": "string"
         },
@@ -22,24 +21,46 @@
       "title": "HashRef",
       "type": "object"
     },
-    "PipelineRunId": {
-      "description": "Typed identifier for a pipeline run.",
-      "title": "PipelineRunId",
-      "type": "string"
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
-    "RevisionId": {
-      "description": "Typed identifier for a source revision.",
-      "title": "RevisionId",
-      "type": "string"
-    },
-    "TableContractId": {
-      "description": "Typed identifier for a table contract.",
-      "title": "TableContractId",
-      "type": "string"
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
     }
   },
   "additionalProperties": false,
-  "description": "A request to commit a parsed batch to the lakehouse.",
   "properties": {
     "expected_schema_hash": {
       "$ref": "#/$defs/HashRef"
@@ -49,22 +70,29 @@
       "type": "string"
     },
     "partition_values": {
-      "additionalProperties": true,
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
       "title": "Partition Values",
       "type": "object"
     },
     "pipeline_run_id": {
-      "$ref": "#/$defs/PipelineRunId"
+      "minLength": 1,
+      "title": "Pipeline Run Id",
+      "type": "string"
     },
     "source_revision_ids": {
       "items": {
-        "$ref": "#/$defs/RevisionId"
+        "minLength": 1,
+        "type": "string"
       },
       "title": "Source Revision Ids",
       "type": "array"
     },
     "table_contract_id": {
-      "$ref": "#/$defs/TableContractId"
+      "minLength": 1,
+      "title": "Table Contract Id",
+      "type": "string"
     },
     "table_contract_version": {
       "title": "Table Contract Version",

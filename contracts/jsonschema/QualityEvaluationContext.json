@@ -1,0 +1,97 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "LakeSnapshotRef": {
+      "additionalProperties": false,
+      "properties": {
+        "committed_at": {
+          "format": "date-time",
+          "title": "Committed At",
+          "type": "string"
+        },
+        "row_count": {
+          "minimum": 0,
+          "title": "Row Count",
+          "type": "integer"
+        },
+        "schema_hash": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "snapshot_id": {
+          "title": "Snapshot Id",
+          "type": "string"
+        },
+        "table_name": {
+          "title": "Table Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "table_name",
+        "snapshot_id",
+        "schema_hash",
+        "row_count",
+        "committed_at"
+      ],
+      "title": "LakeSnapshotRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "lake_snapshot": {
+      "$ref": "#/$defs/LakeSnapshotRef"
+    },
+    "pipeline_run_id": {
+      "minLength": 1,
+      "title": "Pipeline Run Id",
+      "type": "string"
+    },
+    "source_revision_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Source Revision Ids",
+      "type": "array"
+    },
+    "table_contract_id": {
+      "minLength": 1,
+      "title": "Table Contract Id",
+      "type": "string"
+    },
+    "target_id": {
+      "title": "Target Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "target_id",
+    "table_contract_id",
+    "source_revision_ids",
+    "lake_snapshot",
+    "pipeline_run_id"
+  ],
+  "title": "QualityEvaluationContext",
+  "type": "object"
+}

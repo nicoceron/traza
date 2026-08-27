@@ -1,0 +1,12 @@
+{
+  "__unexpected_field__": true,
+  "access_class": "x",
+  "asset_id": "x",
+  "canonical_url": "https://example.com/data",
+  "external_id": "x",
+  "materialization_tier": 0,
+  "resource_kind": "x",
+  "source_metadata": {},
+  "source_system_id": "x",
+  "title": "x"
+}

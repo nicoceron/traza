@@ -1,0 +1,10 @@
+{
+  "currentVersion": 11.3,
+  "folders": [],
+  "services": [
+    {
+      "name": "Divipola/Serv_DIVIPOLA_MGN_2025",
+      "type": "FeatureServer"
+    }
+  ]
+}

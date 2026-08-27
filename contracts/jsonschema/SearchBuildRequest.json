@@ -1,0 +1,81 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "embedding_dimensions": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Embedding Dimensions"
+    },
+    "embedding_model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Embedding Model"
+    },
+    "embedding_provider_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Embedding Provider Id"
+    },
+    "index_name": {
+      "title": "Index Name",
+      "type": "string"
+    },
+    "index_version": {
+      "title": "Index Version",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "fts",
+        "hybrid"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "object_prefix": {
+      "title": "Object Prefix",
+      "type": "string"
+    },
+    "source_snapshot_id": {
+      "title": "Source Snapshot Id",
+      "type": "string"
+    },
+    "source_table": {
+      "const": "silver.document_chunk",
+      "default": "silver.document_chunk",
+      "title": "Source Table",
+      "type": "string"
+    }
+  },
+  "required": [
+    "index_name",
+    "index_version",
+    "source_snapshot_id",
+    "mode",
+    "object_prefix"
+  ],
+  "title": "SearchBuildRequest",
+  "type": "object"
+}

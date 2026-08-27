@@ -1,11 +1,52 @@
 {
+  "$defs": {
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    }
+  },
   "additionalProperties": false,
-  "description": "A single column definition within a table contract.",
   "properties": {
     "accepted_values": {
       "anyOf": [
         {
-          "items": {},
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
           "type": "array"
         },
         {

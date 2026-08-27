@@ -1,0 +1,15 @@
+{
+  "__unexpected_field__": true,
+  "affected_rows": 0,
+  "expected": "x",
+  "observed": "x",
+  "pipeline_run_id": "x",
+  "quality_result_id": "x",
+  "rule_id": "x",
+  "rule_version": 0,
+  "sample_evidence": [],
+  "severity": "x",
+  "source_revision_ids": [],
+  "status": "pass",
+  "target_id": "x"
+}

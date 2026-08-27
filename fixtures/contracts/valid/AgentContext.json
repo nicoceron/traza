@@ -1,0 +1,10 @@
+{
+  "agent_run_id": "x",
+  "locale": "x",
+  "max_query_rows": 0,
+  "max_tool_calls": 0,
+  "principal_id": "x",
+  "purpose_code": "x",
+  "roles": [],
+  "tenant_id": "x"
+}

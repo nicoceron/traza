@@ -1,0 +1,35 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "as_of": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "As Of"
+    },
+    "include_distributions": {
+      "default": true,
+      "title": "Include Distributions",
+      "type": "boolean"
+    },
+    "include_quality": {
+      "default": true,
+      "title": "Include Quality",
+      "type": "boolean"
+    },
+    "include_schema": {
+      "default": true,
+      "title": "Include Schema",
+      "type": "boolean"
+    }
+  },
+  "title": "CatalogAssetDetailOptions",
+  "type": "object"
+}

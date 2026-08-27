@@ -1,40 +1,8 @@
 {
   "$defs": {
-    "HashRef": {
-      "additionalProperties": false,
-      "description": "A content hash reference (SHA-256).",
-      "properties": {
-        "algorithm": {
-          "default": "sha256",
-          "pattern": "^sha256$",
-          "title": "Algorithm",
-          "type": "string"
-        },
-        "hex_digest": {
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "Hex Digest",
-          "type": "string"
-        }
-      },
-      "required": [
-        "hex_digest"
-      ],
-      "title": "HashRef",
-      "type": "object"
-    },
     "RedirectHop": {
       "additionalProperties": false,
-      "description": "A single redirect hop in an HTTP observation's redirect chain.",
       "properties": {
-        "decision": {
-          "enum": [
-            "followed",
-            "terminal",
-            "rejected"
-          ],
-          "title": "Decision",
-          "type": "string"
-        },
         "location": {
           "anyOf": [
             {
@@ -44,131 +12,30 @@
               "type": "null"
             }
           ],
-          "default": null,
           "title": "Location"
-        },
-        "resolved_target": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ResolvedHttpTarget"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "source_url": {
-          "format": "uri",
-          "minLength": 1,
-          "title": "Source Url",
-          "type": "string"
         },
         "status_code": {
           "title": "Status Code",
           "type": "integer"
         },
-        "target_url": {
-          "anyOf": [
-            {
-              "format": "uri",
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Target Url"
+        "url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
         }
       },
       "required": [
         "status_code",
-        "source_url",
-        "decision"
+        "url",
+        "location"
       ],
       "title": "RedirectHop",
-      "type": "object"
-    },
-    "ResolvedHttpTarget": {
-      "additionalProperties": false,
-      "description": "A resolved HTTP connection target with global-IP enforcement.",
-      "properties": {
-        "original_host": {
-          "title": "Original Host",
-          "type": "string"
-        },
-        "original_url": {
-          "format": "uri",
-          "minLength": 1,
-          "title": "Original Url",
-          "type": "string"
-        },
-        "port": {
-          "maximum": 65535,
-          "minimum": 1,
-          "title": "Port",
-          "type": "integer"
-        },
-        "request_url": {
-          "format": "uri",
-          "minLength": 1,
-          "title": "Request Url",
-          "type": "string"
-        },
-        "resolved_addresses": {
-          "items": {
-            "type": "string"
-          },
-          "minItems": 1,
-          "title": "Resolved Addresses",
-          "type": "array"
-        },
-        "resolved_at": {
-          "format": "date-time",
-          "title": "Resolved At",
-          "type": "string"
-        },
-        "selected_address": {
-          "title": "Selected Address",
-          "type": "string"
-        }
-      },
-      "required": [
-        "original_url",
-        "request_url",
-        "original_host",
-        "port",
-        "resolved_addresses",
-        "selected_address",
-        "resolved_at"
-      ],
-      "title": "ResolvedHttpTarget",
       "type": "object"
     }
   },
   "additionalProperties": false,
-  "description": "An HTTP observation capturing the raw response entity and metadata.",
   "properties": {
-    "connection_targets": {
-      "items": {
-        "$ref": "#/$defs/ResolvedHttpTarget"
-      },
-      "title": "Connection Targets",
-      "type": "array"
-    },
-    "content_encoding": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "title": "Content Encoding"
-    },
     "content_signature": {
       "anyOf": [
         {
@@ -180,30 +47,6 @@
       ],
       "title": "Content Signature"
     },
-    "decoded_sha256": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/HashRef"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
-    },
-    "decoded_size_bytes": {
-      "anyOf": [
-        {
-          "minimum": 0,
-          "type": "integer"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Decoded Size Bytes"
-    },
     "duration_ms": {
       "title": "Duration Ms",
       "type": "integer"
@@ -213,23 +56,6 @@
       "minLength": 1,
       "title": "Final Url",
       "type": "string"
-    },
-    "parse_input": {
-      "enum": [
-        "raw",
-        "decoded",
-        "none"
-      ],
-      "title": "Parse Input",
-      "type": "string"
-    },
-    "raw_sha256": {
-      "$ref": "#/$defs/HashRef"
-    },
-    "raw_size_bytes": {
-      "minimum": 0,
-      "title": "Raw Size Bytes",
-      "type": "integer"
     },
     "redirect_chain": {
       "items": {
@@ -269,13 +95,8 @@
     "duration_ms",
     "selected_headers",
     "redirect_chain",
-    "connection_targets",
-    "content_encoding",
-    "raw_sha256",
-    "raw_size_bytes",
-    "parse_input",
     "content_signature"
   ],
-  "title": "HTTPObservation",
+  "title": "HttpObservation",
   "type": "object"
 }

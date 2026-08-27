@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "current_only": {
+      "default": true,
+      "title": "Current Only",
+      "type": "boolean"
+    },
+    "dimensions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Dimensions",
+      "type": "array"
+    },
+    "query": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Query"
+    }
+  },
+  "title": "MetricFilters",
+  "type": "object"
+}

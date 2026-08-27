@@ -1,0 +1,41 @@
+@page {
+  size: A4;
+  margin: 18mm 17mm 19mm;
+  @bottom-left {
+    color: #687076;
+    content: "CPDI - evidencia publica verificable";
+    font-size: 8pt;
+  }
+  @bottom-right {
+    color: #687076;
+    content: "Pagina " counter(page) " de " counter(pages);
+    font-size: 8pt;
+  }
+}
+
+:root {
+  color: #182026;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 10pt;
+  line-height: 1.45;
+}
+
+body { margin: 0; }
+.cover { border-top: 8px solid #123c69; padding-top: 12mm; min-height: 68mm; }
+.eyebrow { color: #2f6f71; font-size: 9pt; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+h1 { color: #123c69; font-size: 27pt; line-height: 1.12; margin: 6mm 0 3mm; }
+h2 { border-bottom: 1px solid #c8d3dc; color: #123c69; font-size: 16pt; margin: 7mm 0 3mm; padding-bottom: 1.5mm; }
+h3 { color: #2f6f71; font-size: 11pt; margin: 0 0 2mm; }
+.subtitle, .provenance, .caption, .status { color: #59666f; }
+.metadata { display: grid; grid-template-columns: 35mm auto; margin-top: 6mm; }
+.metadata dt { color: #59666f; font-weight: 700; }
+.metadata dd { margin: 0; }
+.claim { background: #f2f6f8; border-left: 3px solid #2f6f71; margin: 2mm 0; padding: 3mm 4mm; break-inside: avoid; }
+.claim p { margin: 1mm 0; }
+table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+th, td { border: 1px solid #c8d3dc; overflow-wrap: anywhere; padding: 2.2mm; text-align: left; vertical-align: top; }
+th { background: #123c69; color: white; font-size: 8.5pt; }
+td { font-size: 8.5pt; }
+tr { break-inside: avoid; }
+.provenance, .caption, .status { font-size: 8pt; overflow-wrap: anywhere; }
+ul { padding-left: 6mm; }

@@ -1,0 +1,191 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "ObjectKey": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$",
+      "title": "ObjectKey",
+      "type": "string"
+    },
+    "ObjectRef": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "title": "Bucket",
+          "type": "string"
+        },
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "etag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Etag"
+        },
+        "key": {
+          "$ref": "#/$defs/ObjectKey"
+        },
+        "sha256": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bucket",
+        "key",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "classified_count": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Classified Count",
+      "type": "integer"
+    },
+    "completed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Completed At"
+    },
+    "discovered_count": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Discovered Count",
+      "type": "integer"
+    },
+    "inaccessible_count": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Inaccessible Count",
+      "type": "integer"
+    },
+    "manifest_ref": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ObjectRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "safe_error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Safe Error Code"
+    },
+    "scan_run_id": {
+      "minLength": 1,
+      "title": "Scan Run Id",
+      "type": "string"
+    },
+    "scanner_version": {
+      "title": "Scanner Version",
+      "type": "string"
+    },
+    "source_system_id": {
+      "minLength": 1,
+      "title": "Source System Id",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "running",
+        "completed",
+        "failed",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "terminal_exception_count": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Terminal Exception Count",
+      "type": "integer"
+    },
+    "unresolved_count": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Unresolved Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "scan_run_id",
+    "source_system_id",
+    "scanner_version",
+    "status",
+    "started_at"
+  ],
+  "title": "CatalogScan",
+  "type": "object"
+}

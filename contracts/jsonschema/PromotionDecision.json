@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "blocking_result_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Blocking Result Ids",
+      "type": "array"
+    },
+    "decision": {
+      "enum": [
+        "allow",
+        "allow_with_warnings",
+        "block"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "rule_set_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "warning_result_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Warning Result Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "decision",
+    "blocking_result_ids",
+    "warning_result_ids",
+    "rule_set_hash"
+  ],
+  "title": "PromotionDecision",
+  "type": "object"
+}

@@ -2,11 +2,10 @@
   "$defs": {
     "HashRef": {
       "additionalProperties": false,
-      "description": "A content hash reference (SHA-256).",
       "properties": {
         "algorithm": {
+          "const": "sha256",
           "default": "sha256",
-          "pattern": "^sha256$",
           "title": "Algorithm",
           "type": "string"
         },
@@ -24,7 +23,6 @@
     }
   },
   "additionalProperties": false,
-  "description": "A manifest for a built search index version.",
   "properties": {
     "built_at": {
       "format": "date-time",
@@ -34,14 +32,12 @@
     "embedding_dimensions": {
       "anyOf": [
         {
-          "minimum": 1,
           "type": "integer"
         },
         {
           "type": "null"
         }
       ],
-      "default": null,
       "title": "Embedding Dimensions"
     },
     "embedding_model": {
@@ -71,7 +67,6 @@
       "type": "string"
     },
     "indexed_row_count": {
-      "minimum": 0,
       "title": "Indexed Row Count",
       "type": "integer"
     },
@@ -83,7 +78,6 @@
       "type": "string"
     },
     "source_row_count": {
-      "minimum": 0,
       "title": "Source Row Count",
       "type": "integer"
     },
@@ -112,6 +106,7 @@
     "fts_columns",
     "vector_column",
     "embedding_model",
+    "embedding_dimensions",
     "object_prefix",
     "manifest_hash",
     "built_at"

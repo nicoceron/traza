@@ -1,0 +1,16 @@
+{
+  "__unexpected_field__": true,
+  "asset_id": "x",
+  "classification": "staging",
+  "expected_manifest_key": "x",
+  "first_observed_at": "2024-01-01T00:00:00Z",
+  "object_ref": {
+    "bucket": "x",
+    "key": "x",
+    "sha256": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "size_bytes": 0
+  },
+  "source_system_id": "x"
+}

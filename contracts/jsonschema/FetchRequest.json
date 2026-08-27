@@ -1,21 +1,10 @@
 {
-  "$defs": {
-    "AssetId": {
-      "description": "Typed identifier for a source asset.",
-      "title": "AssetId",
-      "type": "string"
-    },
-    "SourceSystemId": {
-      "description": "Typed identifier for a source system.",
-      "title": "SourceSystemId",
-      "type": "string"
-    }
-  },
   "additionalProperties": false,
-  "description": "A connector fetch request.",
   "properties": {
     "asset_id": {
-      "$ref": "#/$defs/AssetId"
+      "minLength": 1,
+      "title": "Asset Id",
+      "type": "string"
     },
     "expected_content_types": {
       "items": {
@@ -39,10 +28,9 @@
       "title": "Idempotency Key",
       "type": "string"
     },
-    "max_decoded_bytes": {
+    "max_response_bytes": {
       "anyOf": [
         {
-          "minimum": 0,
           "type": "integer"
         },
         {
@@ -50,20 +38,7 @@
         }
       ],
       "default": null,
-      "title": "Max Decoded Bytes"
-    },
-    "max_raw_bytes": {
-      "anyOf": [
-        {
-          "minimum": 0,
-          "type": "integer"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Max Raw Bytes"
+      "title": "Max Response Bytes"
     },
     "method": {
       "default": "GET",
@@ -92,7 +67,9 @@
       "type": "array"
     },
     "source_system_id": {
-      "$ref": "#/$defs/SourceSystemId"
+      "minLength": 1,
+      "title": "Source System Id",
+      "type": "string"
     },
     "url": {
       "format": "uri",

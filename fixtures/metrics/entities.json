@@ -1,0 +1,87 @@
+{
+  "entities": [
+    {
+      "entity_id": "entity-acme-1",
+      "entity_type": "legal_entity",
+      "preferred_name": "ACME Colombia S.A.S.",
+      "status": "active",
+      "identifiers": [
+        {
+          "scheme": "NIT",
+          "value_masked": "***3456",
+          "verified": true,
+          "evidence": [
+            {"evidence_id": "evidence-acme-nit", "evidence_type": "source_revision", "object_id": "entity-acme-1", "source_revision_id": "revision-rues-1", "label": "RUES public record", "access_class": "PUBLIC"}
+          ]
+        }
+      ],
+      "evidence": [
+        {"evidence_id": "evidence-acme", "evidence_type": "source_revision", "object_id": "entity-acme-1", "source_revision_id": "revision-rues-1", "label": "RUES public record", "access_class": "PUBLIC"}
+      ],
+      "updated_at": "2026-08-27T12:00:00Z",
+      "names": ["ACME Colombia", "ACME Colombia S.A.S."],
+      "facts": [
+        {"fact_id": "fact-acme-status", "fact_type": "registration_status", "value": "ACTIVE", "valid_from": "2025-01-01", "valid_to": null, "assertion_type": "SOURCE", "evidence": [{"evidence_id": "evidence-acme-status", "evidence_type": "source_revision", "object_id": "entity-acme-1", "source_revision_id": "revision-rues-1", "label": "Registry status", "access_class": "PUBLIC"}]}
+      ],
+      "source_asset_ids": ["asset-rues-1"],
+      "warnings": []
+    },
+    {
+      "entity_id": "entity-acme-2",
+      "entity_type": "legal_entity",
+      "preferred_name": "ACME Colombia Ltda.",
+      "status": "under_review",
+      "identifiers": [
+        {
+          "scheme": "NIT",
+          "value_masked": "***3457",
+          "verified": true,
+          "evidence": [{"evidence_id": "evidence-acme2-nit", "evidence_type": "source_revision", "object_id": "entity-acme-2", "source_revision_id": "revision-rues-2", "label": "Distinct public identifier", "access_class": "PUBLIC"}]
+        }
+      ],
+      "evidence": [{"evidence_id": "evidence-acme2", "evidence_type": "source_revision", "object_id": "entity-acme-2", "source_revision_id": "revision-rues-2", "label": "RUES public record", "access_class": "PUBLIC"}],
+      "updated_at": "2026-08-27T12:00:00Z",
+      "names": ["ACME Colombia", "ACME Colombia Ltda."],
+      "facts": [],
+      "source_asset_ids": ["asset-rues-2"],
+      "warnings": ["SIMILAR_NAME_DIFFERENT_IDENTIFIER_NOT_MERGED"]
+    },
+    {
+      "entity_id": "entity-ministry",
+      "entity_type": "public_body",
+      "preferred_name": "Ministerio de Comercio, Industria y Turismo",
+      "status": "active",
+      "identifiers": [],
+      "evidence": [{"evidence_id": "evidence-ministry", "evidence_type": "source_revision", "object_id": "entity-ministry", "source_revision_id": "revision-government-directory", "label": "Government directory", "access_class": "PUBLIC"}],
+      "updated_at": "2026-08-27T12:00:00Z",
+      "names": ["MinCIT", "Ministerio de Comercio, Industria y Turismo"],
+      "facts": [],
+      "source_asset_ids": ["asset-government-directory"],
+      "warnings": []
+    }
+  ],
+  "relationships": [
+    {
+      "relationship_id": "relationship-acme-ministry",
+      "relationship_type": "CONTRACTED_WITH",
+      "source_entity_id": "entity-acme-1",
+      "target_entity_id": "entity-ministry",
+      "valid_from": "2025-01-01",
+      "valid_to": "2025-12-31",
+      "confidence": 1.0,
+      "review_status": "source_asserted",
+      "evidence": [{"evidence_id": "evidence-contract-1", "evidence_type": "source_revision", "object_id": "relationship-acme-ministry", "source_revision_id": "revision-secop-contract-1", "label": "SECOP contract award", "access_class": "PUBLIC"}]
+    },
+    {
+      "relationship_id": "relationship-unreviewed",
+      "relationship_type": "POSSIBLY_RELATED_TO",
+      "source_entity_id": "entity-acme-2",
+      "target_entity_id": "entity-acme-1",
+      "valid_from": null,
+      "valid_to": null,
+      "confidence": 0.61,
+      "review_status": "proposed",
+      "evidence": [{"evidence_id": "evidence-name-similarity", "evidence_type": "source_revision", "object_id": "relationship-unreviewed", "source_revision_id": "revision-rues-2", "label": "Name similarity only", "access_class": "PUBLIC"}]
+    }
+  ]
+}

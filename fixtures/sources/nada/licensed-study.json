@@ -1,0 +1,13 @@
+{
+  "dataset": {
+    "idno": "COL-LICENSED-2025",
+    "data_access_type": "licensed",
+    "data_distributions": [
+      {
+        "url": "https://microdatos.dane.gov.co/index.php/catalog/901/download/1/data.zip",
+        "media_type": "application/zip"
+      }
+    ],
+    "access_notes": "Approval required under a data license."
+  }
+}

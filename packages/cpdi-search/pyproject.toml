@@ -4,6 +4,11 @@ version = "0.1.0"
 description = "Lance document search"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cpdi-catalog-state",
+    "cpdi-contracts",
+    "cpdi-lakehouse",
+    "cpdi-object-store",
+    "pyarrow>=18,<30",
     "pylance>=10,<11",
 ]
 

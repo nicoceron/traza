@@ -1,16 +1,10 @@
 {
-  "$defs": {
-    "MetricVersionId": {
-      "description": "Typed identifier for a metric version.",
-      "title": "MetricVersionId",
-      "type": "string"
-    }
-  },
   "additionalProperties": false,
-  "description": "A registered metric definition pointing to its current approved version.",
   "properties": {
     "current_version_id": {
-      "$ref": "#/$defs/MetricVersionId"
+      "minLength": 1,
+      "title": "Current Version Id",
+      "type": "string"
     },
     "description": {
       "title": "Description",

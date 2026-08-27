@@ -1,0 +1,18 @@
+{
+  "id": 8,
+  "name": "Stable offset fixture",
+  "type": "Table",
+  "fields": [
+    {
+      "name": "stable_code",
+      "type": "esriFieldTypeString",
+      "nullable": false
+    }
+  ],
+  "maxRecordCount": 2,
+  "supportedQueryFormats": "JSON",
+  "advancedQueryCapabilities": {
+    "supportsPagination": true,
+    "supportsOrderBy": true
+  }
+}

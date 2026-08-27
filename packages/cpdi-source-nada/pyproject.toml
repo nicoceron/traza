@@ -3,7 +3,9 @@ name = "cpdi-source-nada"
 version = "0.1.0"
 description = "DANE ANDA/NADA source package"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "cpdi-contracts",
+]
 
 [build-system]
 requires = ["hatchling"]

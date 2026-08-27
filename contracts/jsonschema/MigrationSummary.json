@@ -1,0 +1,97 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "MigrationApplied": {
+      "additionalProperties": false,
+      "properties": {
+        "applied_at": {
+          "format": "date-time",
+          "title": "Applied At",
+          "type": "string"
+        },
+        "migration_id": {
+          "title": "Migration Id",
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/HashRef"
+        }
+      },
+      "required": [
+        "migration_id",
+        "sha256",
+        "applied_at"
+      ],
+      "title": "MigrationApplied",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "applied": {
+      "items": {
+        "$ref": "#/$defs/MigrationApplied"
+      },
+      "title": "Applied",
+      "type": "array"
+    },
+    "checksum_verified": {
+      "title": "Checksum Verified",
+      "type": "boolean"
+    },
+    "current_version": {
+      "title": "Current Version",
+      "type": "string"
+    },
+    "database": {
+      "enum": [
+        "catalog",
+        "app",
+        "ducklake",
+        "dagster"
+      ],
+      "title": "Database",
+      "type": "string"
+    },
+    "prior_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Prior Version"
+    }
+  },
+  "required": [
+    "database",
+    "prior_version",
+    "current_version",
+    "applied",
+    "checksum_verified"
+  ],
+  "title": "MigrationSummary",
+  "type": "object"
+}

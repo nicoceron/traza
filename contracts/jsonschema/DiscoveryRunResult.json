@@ -1,0 +1,389 @@
+{
+  "$defs": {
+    "CatalogScan": {
+      "additionalProperties": false,
+      "properties": {
+        "classified_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Classified Count",
+          "type": "integer"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "discovered_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Discovered Count",
+          "type": "integer"
+        },
+        "inaccessible_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Inaccessible Count",
+          "type": "integer"
+        },
+        "manifest_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "safe_error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Safe Error Code"
+        },
+        "scan_run_id": {
+          "minLength": 1,
+          "title": "Scan Run Id",
+          "type": "string"
+        },
+        "scanner_version": {
+          "title": "Scanner Version",
+          "type": "string"
+        },
+        "source_system_id": {
+          "minLength": 1,
+          "title": "Source System Id",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "completed",
+            "failed",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "terminal_exception_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Terminal Exception Count",
+          "type": "integer"
+        },
+        "unresolved_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Unresolved Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scan_run_id",
+        "source_system_id",
+        "scanner_version",
+        "status",
+        "started_at"
+      ],
+      "title": "CatalogScan",
+      "type": "object"
+    },
+    "DiscoveryCursor": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "State",
+          "type": "object"
+        },
+        "token": {
+          "title": "Token",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "title": "DiscoveryCursor",
+      "type": "object"
+    },
+    "EvidenceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "access_class": {
+          "title": "Access Class",
+          "type": "string"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "As Of"
+        },
+        "evidence_id": {
+          "minLength": 1,
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "evidence_type": {
+          "enum": [
+            "source_revision",
+            "source_manifest",
+            "query_execution",
+            "metric_observation",
+            "document_chunk",
+            "review_decision",
+            "report_artifact"
+          ],
+          "title": "Evidence Type",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "object_id": {
+          "title": "Object Id",
+          "type": "string"
+        },
+        "source_revision_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Revision Id"
+        },
+        "uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uri"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "evidence_type",
+        "object_id",
+        "label",
+        "access_class"
+      ],
+      "title": "EvidenceRef",
+      "type": "object"
+    },
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "ObjectKey": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$",
+      "title": "ObjectKey",
+      "type": "string"
+    },
+    "ObjectRef": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "title": "Bucket",
+          "type": "string"
+        },
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "etag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Etag"
+        },
+        "key": {
+          "$ref": "#/$defs/ObjectKey"
+        },
+        "sha256": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bucket",
+        "key",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "batches": {
+      "minimum": 0,
+      "title": "Batches",
+      "type": "integer"
+    },
+    "discovered_count": {
+      "minimum": 0,
+      "title": "Discovered Count",
+      "type": "integer"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/EvidenceRef"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DiscoveryCursor"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scan": {
+      "$ref": "#/$defs/CatalogScan"
+    },
+    "terminal": {
+      "title": "Terminal",
+      "type": "boolean"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "scan",
+    "batches",
+    "discovered_count",
+    "next_cursor",
+    "terminal",
+    "evidence",
+    "warnings"
+  ],
+  "title": "DiscoveryRunResult",
+  "type": "object"
+}

@@ -1,0 +1,10 @@
+{
+  "request_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/salud/ecv",
+  "final_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/salud/calidad-de-vida-ecv/ecv-2025",
+  "status_code": 200,
+  "content_type": "text/html",
+  "selected_headers": {
+    "content-type": "text/html; charset=utf-8",
+    "etag": "fixture-etag"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "__unexpected_field__": true,
+  "idempotency_key": "xxxxxxxx",
+  "principal_id": "x",
+  "purpose_code": "x",
+  "trace_id": "x"
+}

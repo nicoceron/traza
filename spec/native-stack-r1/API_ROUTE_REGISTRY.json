@@ -1,0 +1,890 @@
+{
+  "schema_version": "1.0",
+  "source_of_truth": "PUBLIC_INTERFACES.md#19-p20-fastapi-http-interface",
+  "owner": "P20",
+  "public_openapi_path": "apps/web-contract/openapi-v1.json",
+  "global_rules": {
+    "error_model": "ErrorEnvelope",
+    "pagination": "CursorPageRequest/CursorPage; no offset pagination",
+    "server_owned_context": [
+      "principal_id",
+      "tenant_id",
+      "trace_id",
+      "request_id"
+    ],
+    "mutation_header": "Idempotency-Key",
+    "internal_routes_in_public_openapi": false,
+    "route_modules_open_storage_or_engines": false
+  },
+  "route_count": 32,
+  "routes": [
+    {
+      "id": "health.live",
+      "method": "GET",
+      "path": "/health/live",
+      "exposure": "public",
+      "auth": "none",
+      "permission": null,
+      "request": {
+        "path": [],
+        "query": [],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "LivenessResponse"
+      },
+      "service_owner": "P20",
+      "service": "HealthService.liveness",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "health.startup",
+      "method": "GET",
+      "path": "/health/startup",
+      "exposure": "public",
+      "auth": "edge-minimal",
+      "permission": null,
+      "request": {
+        "path": [],
+        "query": [],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200,
+          503
+        ],
+        "model": "StartupResponse"
+      },
+      "service_owner": "P20",
+      "service": "HealthService.startup",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "health.ready",
+      "method": "GET",
+      "path": "/health/ready",
+      "exposure": "public",
+      "auth": "edge-minimal",
+      "permission": null,
+      "request": {
+        "path": [],
+        "query": [],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200,
+          503
+        ],
+        "model": "ReadinessResponse"
+      },
+      "service_owner": "P20",
+      "service": "HealthService.readiness",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "health.details",
+      "method": "GET",
+      "path": "/internal/health/details",
+      "exposure": "internal_tailnet",
+      "auth": "internal",
+      "permission": null,
+      "request": {
+        "path": [],
+        "query": [],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "DetailedHealthResponse"
+      },
+      "service_owner": "P20",
+      "service": "HealthService.details",
+      "idempotency": "none",
+      "openapi": false
+    },
+    {
+      "id": "catalog.assets.search",
+      "method": "GET",
+      "path": "/v1/catalog/assets",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "catalog:read",
+      "request": {
+        "path": [],
+        "query": [
+          "CatalogSearchRequest"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "CatalogSearchResult"
+      },
+      "service_owner": "P04",
+      "service": "CatalogQueryService.search_assets",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "catalog.assets.get",
+      "method": "GET",
+      "path": "/v1/catalog/assets/{asset_id}",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "catalog:read",
+      "request": {
+        "path": [
+          "asset_id:AssetId"
+        ],
+        "query": [
+          "CatalogAssetDetailOptions"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "AssetDetail"
+      },
+      "service_owner": "P04",
+      "service": "CatalogQueryService.get_asset",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "catalog.assets.revisions",
+      "method": "GET",
+      "path": "/v1/catalog/assets/{asset_id}/revisions",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "catalog:read",
+      "request": {
+        "path": [
+          "asset_id:AssetId"
+        ],
+        "query": [
+          "CursorPageRequest"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "CursorPage[SourceRevisionSummary]"
+      },
+      "service_owner": "P04",
+      "service": "CatalogQueryService.list_revisions",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "catalog.coverage",
+      "method": "GET",
+      "path": "/v1/catalog/coverage",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "catalog:read",
+      "request": {
+        "path": [],
+        "query": [
+          "CoverageQuery"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "CoverageResult"
+      },
+      "service_owner": "P04",
+      "service": "CatalogQueryService.coverage",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "search.documents",
+      "method": "GET",
+      "path": "/v1/search/documents",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "search:read",
+      "request": {
+        "path": [],
+        "query": [
+          "SearchRequest"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "SearchResponse"
+      },
+      "service_owner": "P16",
+      "service": "DocumentSearchService.search",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "geographies.search",
+      "method": "GET",
+      "path": "/v1/geographies",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "geography:read",
+      "request": {
+        "path": [],
+        "query": [
+          "GeographySearchRequest",
+          "CursorPageRequest"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "CursorPage[GeographyUnit]"
+      },
+      "service_owner": "P14",
+      "service": "GeographyReferenceService.search",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "geographies.profile",
+      "method": "GET",
+      "path": "/v1/geographies/{geography_id}/profile",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "geography:read",
+      "request": {
+        "path": [
+          "geography_id:str"
+        ],
+        "query": [
+          "as_of:date|None"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "GeographyProfile"
+      },
+      "service_owner": "P14",
+      "service": "GeometryService.build_profile",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "entities.search",
+      "method": "GET",
+      "path": "/v1/entities",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "entity:read",
+      "request": {
+        "path": [],
+        "query": [
+          "EntitySearchRequest",
+          "CursorPageRequest"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "CursorPage[EntitySummary]"
+      },
+      "service_owner": "P15",
+      "service": "EntityReadService.search",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "entities.get",
+      "method": "GET",
+      "path": "/v1/entities/{entity_id}",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "entity:read",
+      "request": {
+        "path": [
+          "entity_id:str"
+        ],
+        "query": [],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "EntityDetail"
+      },
+      "service_owner": "P15",
+      "service": "EntityReadService.get",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "entities.relationships",
+      "method": "GET",
+      "path": "/v1/entities/{entity_id}/relationships",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "entity:read",
+      "request": {
+        "path": [
+          "entity_id:str"
+        ],
+        "query": [
+          "EntityRelationshipQuery",
+          "CursorPageRequest"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "CursorPage[EntityRelationship]"
+      },
+      "service_owner": "P15",
+      "service": "EntityReadService.relationships",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "metrics.list",
+      "method": "GET",
+      "path": "/v1/metrics",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "metric:read",
+      "request": {
+        "path": [],
+        "query": [
+          "MetricFilters",
+          "CursorPageRequest"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "CursorPage[MetricDefinition]"
+      },
+      "service_owner": "P15",
+      "service": "MetricRegistry.list",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "metrics.run",
+      "method": "POST",
+      "path": "/v1/metrics/{metric_version_id}:run",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "metric:execute",
+      "request": {
+        "path": [
+          "metric_version_id:MetricVersionId"
+        ],
+        "query": [],
+        "body": "MetricRunBody",
+        "headers": [
+          "Idempotency-Key"
+        ]
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "MetricResult"
+      },
+      "service_owner": "P15",
+      "service": "MetricService.run",
+      "idempotency": "required_header",
+      "openapi": true
+    },
+    {
+      "id": "query.execute",
+      "method": "POST",
+      "path": "/v1/query",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "query:execute",
+      "request": {
+        "path": [],
+        "query": [],
+        "body": "AnalyticalQueryRequest",
+        "headers": [
+          "Idempotency-Key:optional"
+        ]
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "AnalyticalQueryResponse"
+      },
+      "service_owner": "P17",
+      "service": "QueryService.execute",
+      "idempotency": "optional_replay_header",
+      "openapi": true
+    },
+    {
+      "id": "reports.create",
+      "method": "POST",
+      "path": "/v1/reports",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "report:create",
+      "request": {
+        "path": [],
+        "query": [],
+        "body": "CreateReportRequest",
+        "headers": [
+          "Idempotency-Key"
+        ]
+      },
+      "response": {
+        "status": [
+          202
+        ],
+        "model": "ReportRequestState"
+      },
+      "service_owner": "P05",
+      "service": "ReportRequestRepository.create",
+      "idempotency": "required_header",
+      "openapi": true
+    },
+    {
+      "id": "reports.get",
+      "method": "GET",
+      "path": "/v1/reports/{report_id}",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "report:read",
+      "request": {
+        "path": [
+          "report_id:ReportId"
+        ],
+        "query": [],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "ReportRequestState"
+      },
+      "service_owner": "P18",
+      "service": "ReportReadService.get",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "reports.artifact",
+      "method": "GET",
+      "path": "/v1/reports/{report_id}/artifacts/{artifact_kind}",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "report:read",
+      "request": {
+        "path": [
+          "report_id:ReportId",
+          "artifact_kind:ReportArtifactKind"
+        ],
+        "query": [],
+        "body": null,
+        "headers": [
+          "If-None-Match:optional"
+        ]
+      },
+      "response": {
+        "status": [
+          200,
+          304
+        ],
+        "content": "binary",
+        "metadata_model": "ReportArtifact",
+        "etag": "artifact sha256"
+      },
+      "service_owner": "P18",
+      "service": "ReportReadService.open_artifact",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "cases.list",
+      "method": "GET",
+      "path": "/v1/cases",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "case:read",
+      "request": {
+        "path": [],
+        "query": [
+          "CaseFilters",
+          "CursorPageRequest"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "CursorPage[CaseSummary]"
+      },
+      "service_owner": "P05",
+      "service": "CaseRepository.list",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "cases.create",
+      "method": "POST",
+      "path": "/v1/cases",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "case:create",
+      "request": {
+        "path": [],
+        "query": [],
+        "body": "CreateCaseRequest",
+        "headers": [
+          "Idempotency-Key"
+        ]
+      },
+      "response": {
+        "status": [
+          201
+        ],
+        "model": "CaseDetail"
+      },
+      "service_owner": "P05",
+      "service": "CaseRepository.create",
+      "idempotency": "required_header",
+      "openapi": true
+    },
+    {
+      "id": "cases.get",
+      "method": "GET",
+      "path": "/v1/cases/{case_id}",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "case:read",
+      "request": {
+        "path": [
+          "case_id:str"
+        ],
+        "query": [],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "CaseDetail"
+      },
+      "service_owner": "P05",
+      "service": "CaseRepository.get",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "cases.notes.create",
+      "method": "POST",
+      "path": "/v1/cases/{case_id}/notes",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "case:write",
+      "request": {
+        "path": [
+          "case_id:str"
+        ],
+        "query": [],
+        "body": "AddCaseNoteRequest",
+        "headers": [
+          "Idempotency-Key"
+        ]
+      },
+      "response": {
+        "status": [
+          201
+        ],
+        "model": "CaseNote"
+      },
+      "service_owner": "P05",
+      "service": "CaseRepository.add_note",
+      "idempotency": "required_header",
+      "openapi": true
+    },
+    {
+      "id": "anomalies.list",
+      "method": "GET",
+      "path": "/v1/anomalies",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "quality:review",
+      "request": {
+        "path": [],
+        "query": [
+          "QualityAnomalyFilters",
+          "CursorPageRequest"
+        ],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "CursorPage[QualityAnomaly]"
+      },
+      "service_owner": "P13",
+      "service": "QualityReviewService.list_anomalies",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "anomalies.review",
+      "method": "POST",
+      "path": "/v1/anomalies/{anomaly_id}:review",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "quality:review",
+      "request": {
+        "path": [
+          "anomaly_id:str"
+        ],
+        "query": [],
+        "body": "ReviewAnomalyRequest",
+        "headers": [
+          "Idempotency-Key"
+        ]
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "ReviewDecision"
+      },
+      "service_owner": "P13",
+      "service": "QualityReviewService.review_anomaly",
+      "idempotency": "required_header",
+      "openapi": true
+    },
+    {
+      "id": "agent.runs.create",
+      "method": "POST",
+      "path": "/v1/agent/runs",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "agent:run",
+      "request": {
+        "path": [],
+        "query": [],
+        "body": "AgentRunRequest",
+        "headers": [
+          "Idempotency-Key"
+        ]
+      },
+      "response": {
+        "status": [
+          200,
+          202
+        ],
+        "models_by_status": {
+          "200": "AgentRunResult",
+          "202": "AgentRunAccepted"
+        }
+      },
+      "service_owner": "P19",
+      "service": "AgentRunner.run",
+      "idempotency": "required_header",
+      "openapi": true
+    },
+    {
+      "id": "agent.runs.get",
+      "method": "GET",
+      "path": "/v1/agent/runs/{agent_run_id}",
+      "exposure": "public",
+      "auth": "bearer",
+      "permission": "agent:read",
+      "request": {
+        "path": [
+          "agent_run_id:AgentRunId"
+        ],
+        "query": [],
+        "body": null,
+        "headers": []
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "AgentRunState"
+      },
+      "service_owner": "P05",
+      "service": "AgentRunRepository.get",
+      "idempotency": "none",
+      "openapi": true
+    },
+    {
+      "id": "callbacks.reports.running",
+      "method": "POST",
+      "path": "/internal/v1/reports/{report_id}:running",
+      "exposure": "internal",
+      "auth": "signed_internal",
+      "permission": null,
+      "request": {
+        "path": [
+          "report_id:ReportId"
+        ],
+        "query": [],
+        "body": "ReportRunningCallback",
+        "headers": [
+          "X-CPDI-Internal-Signature",
+          "X-CPDI-Run-Id"
+        ]
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "ReportRequestState"
+      },
+      "service_owner": "P05",
+      "service": "ReportRequestRepository.mark_running",
+      "idempotency": "payload_and_signature",
+      "openapi": false
+    },
+    {
+      "id": "callbacks.reports.complete",
+      "method": "POST",
+      "path": "/internal/v1/reports/{report_id}:complete",
+      "exposure": "internal",
+      "auth": "signed_internal",
+      "permission": null,
+      "request": {
+        "path": [
+          "report_id:ReportId"
+        ],
+        "query": [],
+        "body": "ReportCompleteCallback",
+        "headers": [
+          "X-CPDI-Internal-Signature",
+          "X-CPDI-Run-Id"
+        ]
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "ReportRequestState"
+      },
+      "service_owner": "P05",
+      "service": "ReportRequestRepository.complete",
+      "idempotency": "payload_and_signature",
+      "openapi": false
+    },
+    {
+      "id": "callbacks.reports.fail",
+      "method": "POST",
+      "path": "/internal/v1/reports/{report_id}:fail",
+      "exposure": "internal",
+      "auth": "signed_internal",
+      "permission": null,
+      "request": {
+        "path": [
+          "report_id:ReportId"
+        ],
+        "query": [],
+        "body": "ReportFailCallback",
+        "headers": [
+          "X-CPDI-Internal-Signature",
+          "X-CPDI-Run-Id"
+        ]
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "ReportRequestState"
+      },
+      "service_owner": "P05",
+      "service": "ReportRequestRepository.fail",
+      "idempotency": "payload_and_signature",
+      "openapi": false
+    },
+    {
+      "id": "callbacks.agent.complete",
+      "method": "POST",
+      "path": "/internal/v1/agent-runs/{agent_run_id}:complete",
+      "exposure": "internal",
+      "auth": "signed_internal",
+      "permission": null,
+      "request": {
+        "path": [
+          "agent_run_id:AgentRunId"
+        ],
+        "query": [],
+        "body": "AgentCompleteCallback",
+        "headers": [
+          "X-CPDI-Internal-Signature",
+          "X-CPDI-Run-Id"
+        ]
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "model": "AgentRunState"
+      },
+      "service_owner": "P05",
+      "service": "AgentRunRepository.complete",
+      "idempotency": "payload_and_signature",
+      "openapi": false
+    }
+  ]
+}

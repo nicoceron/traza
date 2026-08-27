@@ -1,0 +1,3 @@
+# RISK: disabled in R1. Mutable local SQLite state has no off-host recovery guarantee.
+enabled: false
+dbs: []

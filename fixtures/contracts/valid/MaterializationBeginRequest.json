@@ -1,0 +1,8 @@
+{
+  "idempotency_key": "xxxxxxxx",
+  "partition_values": {},
+  "pipeline_run_id": "x",
+  "source_revision_ids": [],
+  "table_contract_id": "x",
+  "table_contract_version": "x"
+}

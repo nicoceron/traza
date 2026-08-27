@@ -1,54 +1,39 @@
 {
-  "access_class": "PUBLIC",
-  "asset_id": "asset-1",
+  "access_class": "x",
+  "asset_id": "x",
   "body": {
-    "bucket": "raw",
-    "key": "socrata/abc/body.bin",
+    "bucket": "x",
+    "key": "x",
     "sha256": {
-      "algorithm": "sha256",
-      "hex_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
     },
-    "size_bytes": 12
+    "size_bytes": 0
   },
-  "canonical_url": "https://www.datos.gov.co/resource/abc.csv",
+  "canonical_url": "https://example.com/data",
+  "external_id": "x",
   "http": {
-    "connection_targets": [
-      {
-        "original_host": "www.datos.gov.co",
-        "original_url": "https://www.datos.gov.co/resource/abc.csv",
-        "port": 443,
-        "request_url": "https://www.datos.gov.co/resource/abc.csv",
-        "resolved_addresses": [
-          "8.8.8.8"
-        ],
-        "resolved_at": "2024-06-01T12:00:00Z",
-        "selected_address": "8.8.8.8"
-      }
-    ],
-    "content_encoding": null,
-    "content_signature": null,
-    "duration_ms": 120,
-    "final_url": "https://www.datos.gov.co/resource/abc.csv",
-    "parse_input": "raw",
-    "raw_sha256": {
-      "algorithm": "sha256",
-      "hex_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    "raw_size_bytes": 12,
+    "content_signature": "x",
+    "duration_ms": 0,
+    "final_url": "https://example.com/data",
     "redirect_chain": [],
-    "request_url": "https://www.datos.gov.co/resource/abc.csv",
-    "retrieved_at": "2024-06-01T12:00:00Z",
-    "selected_headers": {
-      "content-type": "text/csv"
+    "request_url": "https://example.com/data",
+    "retrieved_at": "2024-01-01T00:00:00Z",
+    "selected_headers": {},
+    "status_code": 0
+  },
+  "pipeline_run_id": "x",
+  "retrieved_at": "2024-01-01T00:00:00Z",
+  "revision_id": "x",
+  "scan_run_id": "x",
+  "software": {},
+  "source_metadata": {
+    "bucket": "x",
+    "key": "x",
+    "sha256": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
     },
-    "status_code": 200
+    "size_bytes": 0
   },
-  "parse_body": "body",
-  "pipeline_run_id": "pipe-1",
-  "retrieved_at": "2024-06-01T12:00:00Z",
-  "revision_id": "rev-1",
-  "software": {
-    "connector": "1.0.0"
-  },
-  "source_system_id": "src-socrata"
+  "source_system_id": "x",
+  "source_updated_at": "2024-01-01T00:00:00Z"
 }

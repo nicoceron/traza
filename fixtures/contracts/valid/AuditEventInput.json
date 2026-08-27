@@ -1,0 +1,9 @@
+{
+  "action": "x",
+  "decision": "x",
+  "event_type": "x",
+  "resource": {
+    "resource_id": "x",
+    "resource_type": "x"
+  }
+}

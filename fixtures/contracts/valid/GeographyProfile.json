@@ -1,0 +1,34 @@
+{
+  "as_of": "2024-01-01",
+  "boundary_version": {
+    "boundary_object": {
+      "bucket": "x",
+      "key": "x",
+      "sha256": {
+        "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "size_bytes": 0
+    },
+    "geography_version_id": "x",
+    "label": "x",
+    "scheme": "x",
+    "source_revision_id": "x",
+    "status": "draft",
+    "valid_from": "2024-01-01",
+    "valid_to": "2024-01-01"
+  },
+  "caveats": [],
+  "geography": {
+    "code": "x",
+    "geography_id": "x",
+    "geography_version_id": "x",
+    "level": "x",
+    "name": "x",
+    "parent_geography_id": "x",
+    "scheme": "x",
+    "valid_from": "2024-01-01",
+    "valid_to": "2024-01-01"
+  },
+  "metrics": [],
+  "source_revision_ids": []
+}

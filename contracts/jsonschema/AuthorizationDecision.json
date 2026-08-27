@@ -2,7 +2,6 @@
   "$defs": {
     "ResourceRef": {
       "additionalProperties": false,
-      "description": "A reference to a protected resource.",
       "properties": {
         "resource_id": {
           "title": "Resource Id",
@@ -34,7 +33,6 @@
     }
   },
   "additionalProperties": false,
-  "description": "An authorization decision for a resource and action.",
   "properties": {
     "action": {
       "title": "Action",

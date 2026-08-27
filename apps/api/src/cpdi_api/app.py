@@ -1,0 +1,901 @@
+"""R1 FastAPI composition root and its separate private callback listener."""
+
+import hashlib
+import json
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
+from datetime import date
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import Depends, FastAPI, Header, Query, Request, Response, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, StreamingResponse
+
+from cpdi_api.middleware import RequestBoundaryMiddleware
+from cpdi_api.models import ApiServices
+from cpdi_api.security import ApiSecurity, CallbackSigner, require_idempotency
+from cpdi_config import ApiSettings
+from cpdi_contracts import (
+    AddCaseNoteRequest,
+    AgentCompleteCallback,
+    AgentRunAccepted,
+    AgentRunId,
+    AgentRunRequest,
+    AgentRunResult,
+    AgentRunState,
+    AnalyticalQueryRequest,
+    AnalyticalQueryResponse,
+    AssetDetail,
+    AssetId,
+    CaseDetail,
+    CaseFilters,
+    CaseNote,
+    CaseSummary,
+    CatalogAssetDetailOptions,
+    CatalogSearchRequest,
+    CatalogSearchResult,
+    Conflict,
+    ContractViolation,
+    CoverageQuery,
+    CoverageResult,
+    CreateAgentRunRequest,
+    CreateCaseRequest,
+    CreateReportRequest,
+    CursorPage,
+    CursorPageRequest,
+    DependencyUnavailable,
+    DetailedHealthResponse,
+    EntityDetail,
+    EntityRelationship,
+    EntityRelationshipQuery,
+    EntitySearchRequest,
+    EntitySummary,
+    ErrorDetail,
+    ErrorEnvelope,
+    Forbidden,
+    GeographyProfile,
+    GeographySearchRequest,
+    GeographyUnit,
+    LivenessResponse,
+    MetricDefinition,
+    MetricFilters,
+    MetricRequest,
+    MetricResult,
+    MetricRunBody,
+    MetricVersionId,
+    MutationContext,
+    NotFound,
+    PolicyRejected,
+    Principal,
+    QualityAnomaly,
+    QualityAnomalyFilters,
+    RateLimited,
+    ReadinessResponse,
+    ReportArtifactKind,
+    ReportCompleteCallback,
+    ReportFailCallback,
+    ReportId,
+    ReportRequest,
+    ReportRequestState,
+    ReportRunningCallback,
+    ResourceLimitExceeded,
+    ReviewAnomalyRequest,
+    ReviewDecision,
+    SearchFilters,
+    SearchRequest,
+    SearchResponse,
+    SourceRevisionSummary,
+    StartupResponse,
+    TraceId,
+    Unauthorized,
+)
+
+ERROR_RESPONSES = {
+    code: {"model": ErrorEnvelope}
+    for code in (400, 401, 403, 404, 409, 413, 415, 422, 429, 500, 503)
+}
+
+
+def _trace_id(request: Request) -> str:
+    return getattr(request.state, "trace_id", "trace-unavailable")
+
+
+def _error_response(request: Request, status_code: int, detail: ErrorDetail) -> JSONResponse:
+    envelope = ErrorEnvelope(trace_id=TraceId(_trace_id(request)), error=detail)
+    return JSONResponse(status_code=status_code, content=envelope.model_dump(mode="json"))
+
+
+def _status_for(error: ContractViolation) -> int:
+    if isinstance(error, Unauthorized):
+        return 401
+    if isinstance(error, Forbidden):
+        return 403
+    if isinstance(error, NotFound):
+        return 404
+    if isinstance(error, Conflict):
+        return 409
+    if isinstance(error, RateLimited):
+        return 429
+    if isinstance(error, DependencyUnavailable):
+        return 503
+    if isinstance(error, ResourceLimitExceeded):
+        return 413
+    if isinstance(error, PolicyRejected):
+        return 422
+    return 400
+
+
+def _install_error_handlers(app: FastAPI, logger: Any) -> None:
+    @app.exception_handler(ContractViolation)
+    async def contract_error(request: Request, error: ContractViolation) -> JSONResponse:
+        detail = error.to_error_detail()
+        logger.warning(
+            "api_contract_error",
+            trace_id=_trace_id(request),
+            code=detail.code,
+            path=request.url.path,
+        )
+        return _error_response(request, _status_for(error), detail)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+        first = error.errors()[0] if error.errors() else {}
+        location = first.get("loc", ())
+        field = ".".join(str(item) for item in location[1:]) or None
+        return _error_response(
+            request,
+            422,
+            ErrorDetail(
+                code="REQUEST_VALIDATION_FAILED",
+                safe_message="The request did not match the API contract.",
+                field=field,
+                details={},
+            ),
+        )
+
+    @app.exception_handler(KeyError)
+    async def key_error(request: Request, _error: KeyError) -> JSONResponse:
+        return _error_response(
+            request,
+            404,
+            ErrorDetail(code="NOT_FOUND", safe_message="The requested resource was not found."),
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, _error: Exception) -> JSONResponse:
+        logger.error("api_unhandled_error", trace_id=_trace_id(request), path=request.url.path)
+        return _error_response(
+            request,
+            500,
+            ErrorDetail(
+                code="INTERNAL_ERROR",
+                safe_message="The request could not be completed.",
+                retryable=False,
+            ),
+        )
+
+
+def _request_id(prefix: str, tenant: str | None, key: str) -> str:
+    digest = hashlib.sha256(f"{tenant or 'global'}\0{key}".encode()).hexdigest()[:32]
+    return f"{prefix}-{digest}"
+
+
+def _page(limit: int, cursor: str | None) -> CursorPageRequest:
+    return CursorPageRequest(limit=limit, cursor=cursor)
+
+
+def _query_limits(request: AnalyticalQueryRequest) -> AnalyticalQueryRequest:
+    limits = request.limits.model_copy(
+        update={
+            "max_rows": min(request.limits.max_rows, 10_000),
+            "max_result_bytes": min(request.limits.max_result_bytes, 5_000_000),
+            "timeout_seconds": min(request.limits.timeout_seconds, 60),
+            "max_threads": min(request.limits.max_threads, 4),
+            "memory_limit_mb": min(request.limits.memory_limit_mb, 1_024),
+        }
+    )
+    return request.model_copy(update={"limits": limits})
+
+
+def _iter_reader(reader: Any, chunk_size: int = 64 * 1024) -> Iterator[bytes]:
+    try:
+        while chunk := reader.read(chunk_size):
+            yield chunk
+    finally:
+        reader.close()
+
+
+def _principal_dependency(security: ApiSecurity, action: str, resource: str):
+    return Annotated[Principal, Depends(security.require(action, resource_type=resource))]
+
+
+def _configure_common(app: FastAPI, settings: ApiSettings, services: ApiServices) -> None:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[str(item).rstrip("/") for item in settings.cors_allowed_origins],
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Idempotency-Key",
+            "If-None-Match",
+            "X-Purpose-Code",
+            "X-Request-ID",
+            "X-Trace-ID",
+        ],
+        expose_headers=["ETag", "X-Request-ID", "X-Trace-ID"],
+        max_age=600,
+    )
+    app.add_middleware(
+        RequestBoundaryMiddleware,
+        max_request_bytes=settings.max_request_bytes,
+        max_concurrent_requests=settings.max_concurrent_requests,
+        allowed_origins=frozenset(str(item).rstrip("/") for item in settings.cors_allowed_origins),
+    )
+    _install_error_handlers(app, services.logger)
+
+
+def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
+    """Create the public R1 API; no engine or store is opened in this module."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.started = True
+        services.logger.info("api_started", release_id=settings.common.release_id)
+        try:
+            yield
+        finally:
+            app.state.started = False
+            services.logger.info("api_stopped", release_id=settings.common.release_id)
+
+    app = FastAPI(
+        title="Colombian Public Data Intelligence API",
+        version="1.0.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
+        responses=ERROR_RESPONSES,
+    )
+    _configure_common(app, settings, services)
+    security = ApiSecurity(services.application_state)
+
+    catalog_read = _principal_dependency(security, "catalog:read", "catalog")
+    search_read = _principal_dependency(security, "search:read", "document")
+    geography_read = _principal_dependency(security, "geography:read", "geography")
+    entity_read = _principal_dependency(security, "entity:read", "entity")
+    metric_read = _principal_dependency(security, "metric:read", "metric")
+    metric_execute = _principal_dependency(security, "metric:execute", "metric")
+    query_execute_permission = _principal_dependency(security, "query:execute", "query")
+    report_create = _principal_dependency(security, "report:create", "report")
+    report_read = _principal_dependency(security, "report:read", "report")
+    case_read = _principal_dependency(security, "case:read", "case")
+    case_create = _principal_dependency(security, "case:create", "case")
+    case_write = _principal_dependency(security, "case:write", "case")
+    quality_review = _principal_dependency(security, "quality:review", "anomaly")
+    agent_run = _principal_dependency(security, "agent:run", "agent_run")
+    agent_read = _principal_dependency(security, "agent:read", "agent_run")
+
+    @app.get("/health/live", response_model=LivenessResponse, operation_id="health.live")
+    def health_live() -> LivenessResponse:
+        return services.health.liveness()
+
+    @app.get(
+        "/health/startup",
+        response_model=StartupResponse,
+        responses={503: {"model": StartupResponse}},
+        operation_id="health.startup",
+    )
+    def health_startup(response: Response) -> StartupResponse:
+        result = services.health.startup()
+        if result.status == "failed":
+            response.status_code = 503
+        return result
+
+    @app.get(
+        "/health/ready",
+        response_model=ReadinessResponse,
+        responses={503: {"model": ReadinessResponse}},
+        operation_id="health.ready",
+    )
+    def health_ready(response: Response) -> ReadinessResponse:
+        result = services.health.readiness()
+        if not result.ready:
+            response.status_code = 503
+        return result
+
+    @app.get(
+        "/v1/catalog/assets",
+        response_model=CatalogSearchResult,
+        operation_id="catalog.assets.search",
+    )
+    def catalog_assets(
+        request: Request,
+        principal: catalog_read,
+        query: str = Query(min_length=1, max_length=500),
+        resource_kinds: list[str] = Query(default_factory=list),
+        source_system_ids: list[str] = Query(default_factory=list),
+        access_classes: list[str] = Query(default_factory=list),
+        statuses: list[str] = Query(default_factory=list),
+        limit: int = Query(20, ge=1, le=100),
+        cursor: str | None = None,
+    ) -> CatalogSearchResult:
+        model = CatalogSearchRequest(
+            query=query,
+            resource_kinds=resource_kinds,
+            source_system_ids=source_system_ids,
+            access_classes=access_classes,
+            statuses=statuses,
+            limit=limit,
+            cursor=cursor,
+        )
+        return services.catalog.search_assets(model, security.read_context(request, principal))
+
+    @app.get(
+        "/v1/catalog/assets/{asset_id}",
+        response_model=AssetDetail,
+        operation_id="catalog.assets.get",
+    )
+    def catalog_asset(
+        asset_id: AssetId,
+        request: Request,
+        principal: catalog_read,
+        options: Annotated[CatalogAssetDetailOptions, Query()],
+    ) -> AssetDetail:
+        return services.catalog.get_asset(
+            asset_id, options, security.read_context(request, principal, as_of=options.as_of)
+        )
+
+    @app.get(
+        "/v1/catalog/assets/{asset_id}/revisions",
+        response_model=CursorPage[SourceRevisionSummary],
+        operation_id="catalog.assets.revisions",
+    )
+    def catalog_revisions(
+        asset_id: AssetId,
+        request: Request,
+        principal: catalog_read,
+        limit: int = Query(50, ge=1, le=100),
+        cursor: str | None = None,
+    ) -> CursorPage[SourceRevisionSummary]:
+        return services.catalog.list_revisions(
+            asset_id, _page(limit, cursor), security.read_context(request, principal)
+        )
+
+    @app.get(
+        "/v1/catalog/coverage",
+        response_model=CoverageResult,
+        operation_id="catalog.coverage",
+    )
+    def catalog_coverage(
+        request: Request,
+        principal: catalog_read,
+        query: Annotated[CoverageQuery, Query()],
+    ) -> CoverageResult:
+        return services.catalog.coverage(query, security.read_context(request, principal))
+
+    @app.get(
+        "/v1/search/documents",
+        response_model=SearchResponse,
+        operation_id="search.documents",
+    )
+    def search_documents(
+        request: Request,
+        principal: search_read,
+        query: str = Query(min_length=1, max_length=500),
+        mode: str = Query("hybrid", pattern="^(fts|vector|hybrid)$"),
+        object_types: list[str] = Query(default_factory=list),
+        source_system_ids: list[str] = Query(default_factory=list),
+        access_classes: list[str] = Query(default_factory=list),
+        date_from: date | None = None,
+        date_to: date | None = None,
+        top_k: int = Query(20, ge=1, le=100),
+    ) -> SearchResponse:
+        model = SearchRequest(
+            query=query,
+            mode=mode,
+            filters=SearchFilters(
+                object_types=object_types,
+                source_system_ids=source_system_ids,
+                access_classes=access_classes,
+                date_from=date_from,
+                date_to=date_to,
+            ),
+            top_k=top_k,
+        )
+        return services.documents.search(model, security.read_context(request, principal))
+
+    @app.get(
+        "/v1/geographies",
+        response_model=CursorPage[GeographyUnit],
+        operation_id="geographies.search",
+    )
+    def geographies(
+        request: Request,
+        principal: geography_read,
+        geography: Annotated[GeographySearchRequest, Query()],
+        limit: int = Query(50, ge=1, le=100),
+        cursor: str | None = None,
+    ) -> CursorPage[GeographyUnit]:
+        return services.geographies.search(
+            geography, _page(limit, cursor), security.read_context(request, principal)
+        )
+
+    @app.get(
+        "/v1/geographies/{geography_id}/profile",
+        response_model=GeographyProfile,
+        operation_id="geographies.profile",
+    )
+    def geography_profile(
+        geography_id: str,
+        request: Request,
+        principal: geography_read,
+        as_of: date | None = None,
+    ) -> GeographyProfile:
+        return services.geometry.build_profile(
+            geography_id, as_of, security.read_context(request, principal)
+        )
+
+    @app.get(
+        "/v1/entities",
+        response_model=CursorPage[EntitySummary],
+        operation_id="entities.search",
+    )
+    def entities(
+        request: Request,
+        principal: entity_read,
+        query: str = Query(min_length=1, max_length=500),
+        entity_types: list[str] = Query(default_factory=list),
+        identifier_scheme: str | None = None,
+        statuses: list[str] = Query(default_factory=list),
+        limit: int = Query(50, ge=1, le=100),
+        cursor: str | None = None,
+    ) -> CursorPage[EntitySummary]:
+        model = EntitySearchRequest(
+            query=query,
+            entity_types=entity_types,
+            identifier_scheme=identifier_scheme,
+            statuses=statuses,
+        )
+        return services.entities.search(
+            model, _page(limit, cursor), security.read_context(request, principal)
+        )
+
+    @app.get(
+        "/v1/entities/{entity_id}",
+        response_model=EntityDetail,
+        operation_id="entities.get",
+    )
+    def entity(entity_id: str, request: Request, principal: entity_read) -> EntityDetail:
+        return services.entities.get(entity_id, security.read_context(request, principal))
+
+    @app.get(
+        "/v1/entities/{entity_id}/relationships",
+        response_model=CursorPage[EntityRelationship],
+        operation_id="entities.relationships",
+    )
+    def entity_relationships(
+        entity_id: str,
+        request: Request,
+        principal: entity_read,
+        relationship_types: list[str] = Query(default_factory=list),
+        direction: str = Query("both", pattern="^(outgoing|incoming|both)$"),
+        as_of: date | None = None,
+        limit: int = Query(50, ge=1, le=100),
+        cursor: str | None = None,
+    ) -> CursorPage[EntityRelationship]:
+        query = EntityRelationshipQuery(
+            relationship_types=relationship_types, direction=direction, as_of=as_of
+        )
+        return services.entities.relationships(
+            entity_id, query, _page(limit, cursor), security.read_context(request, principal)
+        )
+
+    @app.get(
+        "/v1/metrics",
+        response_model=CursorPage[MetricDefinition],
+        operation_id="metrics.list",
+    )
+    def metrics(
+        principal: metric_read,
+        query: str | None = None,
+        dimensions: list[str] = Query(default_factory=list),
+        current_only: bool = True,
+        limit: int = Query(50, ge=1, le=100),
+        cursor: str | None = None,
+    ) -> CursorPage[MetricDefinition]:
+        del principal
+        return services.metric_registry.list(
+            MetricFilters(query=query, dimensions=dimensions, current_only=current_only),
+            _page(limit, cursor),
+        )
+
+    @app.post(
+        "/v1/metrics/{metric_version_id}:run",
+        response_model=MetricResult,
+        operation_id="metrics.run",
+    )
+    def metric_run_route(
+        metric_version_id: MetricVersionId,
+        body: MetricRunBody,
+        request: Request,
+        principal: metric_execute,
+        idempotency_key: Annotated[str, Depends(require_idempotency)],
+    ) -> MetricResult:
+        del idempotency_key
+        model = MetricRequest(
+            metric_version_id=metric_version_id, parameters=body.parameters, as_of=body.as_of
+        )
+        return services.metrics.run(
+            model, security.read_context(request, principal, as_of=body.as_of)
+        )
+
+    @app.post(
+        "/v1/query",
+        response_model=AnalyticalQueryResponse,
+        operation_id="query.execute",
+    )
+    def query_execute(
+        body: AnalyticalQueryRequest,
+        request: Request,
+        principal: query_execute_permission,
+        idempotency_key: Annotated[
+            str | None, Header(alias="Idempotency-Key", max_length=128)
+        ] = None,
+    ) -> AnalyticalQueryResponse:
+        del idempotency_key
+        return services.queries.execute(
+            _query_limits(body), security.read_context(request, principal)
+        )
+
+    @app.post(
+        "/v1/reports",
+        response_model=ReportRequestState,
+        status_code=status.HTTP_202_ACCEPTED,
+        operation_id="reports.create",
+    )
+    def reports_create(
+        body: CreateReportRequest,
+        request: Request,
+        principal: report_create,
+        idempotency_key: Annotated[str, Depends(require_idempotency)],
+    ) -> ReportRequestState:
+        if principal.tenant_id is None:
+            raise Forbidden("A tenant-scoped principal is required.", code="TENANT_REQUIRED")
+        context = security.mutation_context(request, principal, idempotency_key)
+        model = ReportRequest(
+            report_id=_request_id("report", principal.tenant_id, idempotency_key),
+            template_code=body.template_code,
+            template_version=body.template_version,
+            tenant_id=principal.tenant_id,
+            requested_by=principal.principal_id,
+            locale=body.locale,
+            parameters=body.parameters,
+            idempotency_key=idempotency_key,
+        )
+        with services.application_state.write(context) as session:
+            return session.reports.create(model, context)
+
+    @app.get(
+        "/v1/reports/{report_id}",
+        response_model=ReportRequestState,
+        operation_id="reports.get",
+    )
+    def reports_get(
+        report_id: ReportId, request: Request, principal: report_read
+    ) -> ReportRequestState:
+        return services.reports.get(report_id, security.read_context(request, principal))
+
+    @app.get(
+        "/v1/reports/{report_id}/artifacts/{artifact_kind}",
+        response_class=StreamingResponse,
+        operation_id="reports.artifact",
+    )
+    def reports_artifact(
+        report_id: ReportId,
+        artifact_kind: ReportArtifactKind,
+        request: Request,
+        principal: report_read,
+        if_none_match: Annotated[str | None, Header(alias="If-None-Match")] = None,
+    ) -> Response:
+        context = security.read_context(request, principal)
+        artifact = services.reports.get_artifact(report_id, artifact_kind, context)
+        etag = f'"{artifact.artifact_hash.hex_digest}"'
+        if if_none_match == etag:
+            return Response(status_code=304, headers={"ETag": etag})
+        reader = services.reports.open_artifact(report_id, artifact_kind, context)
+        media = {
+            "input_json": "application/json",
+            "evidence_json": "application/json",
+            "html": "text/html; charset=utf-8",
+            "pdf": "application/pdf",
+        }[artifact_kind]
+        return StreamingResponse(
+            _iter_reader(reader),
+            media_type=media,
+            headers={
+                "ETag": etag,
+                "Content-Disposition": f'attachment; filename="{report_id}-{artifact_kind}"',
+            },
+        )
+
+    @app.get("/v1/cases", response_model=CursorPage[CaseSummary], operation_id="cases.list")
+    def cases_list(
+        request: Request,
+        principal: case_read,
+        filters: Annotated[CaseFilters, Query()],
+        limit: int = Query(50, ge=1, le=100),
+        cursor: str | None = None,
+    ) -> CursorPage[CaseSummary]:
+        context = security.read_context(request, principal)
+        with services.application_state.read(context) as session:
+            return session.cases.list(filters, _page(limit, cursor), context)
+
+    @app.post(
+        "/v1/cases",
+        response_model=CaseDetail,
+        status_code=status.HTTP_201_CREATED,
+        operation_id="cases.create",
+    )
+    def cases_create(
+        body: CreateCaseRequest,
+        request: Request,
+        principal: case_create,
+        idempotency_key: Annotated[str, Depends(require_idempotency)],
+    ) -> CaseDetail:
+        context = security.mutation_context(
+            request, principal, idempotency_key, purpose_code=body.purpose_code
+        )
+        with services.application_state.write(context) as session:
+            return session.cases.create(body, context)
+
+    @app.get("/v1/cases/{case_id}", response_model=CaseDetail, operation_id="cases.get")
+    def cases_get(case_id: str, request: Request, principal: case_read) -> CaseDetail:
+        context = security.read_context(request, principal)
+        with services.application_state.read(context) as session:
+            return session.cases.get(case_id, context)
+
+    @app.post(
+        "/v1/cases/{case_id}/notes",
+        response_model=CaseNote,
+        status_code=status.HTTP_201_CREATED,
+        operation_id="cases.notes.create",
+    )
+    def cases_note(
+        case_id: str,
+        body: AddCaseNoteRequest,
+        request: Request,
+        principal: case_write,
+        idempotency_key: Annotated[str, Depends(require_idempotency)],
+    ) -> CaseNote:
+        context = security.mutation_context(request, principal, idempotency_key)
+        with services.application_state.write(context) as session:
+            return session.cases.add_note(case_id, body, context)
+
+    @app.get(
+        "/v1/anomalies",
+        response_model=CursorPage[QualityAnomaly],
+        operation_id="anomalies.list",
+    )
+    def anomalies_list(
+        request: Request,
+        principal: quality_review,
+        filters: Annotated[QualityAnomalyFilters, Query()],
+        limit: int = Query(50, ge=1, le=100),
+        cursor: str | None = None,
+    ) -> CursorPage[QualityAnomaly]:
+        return services.quality.list_anomalies(
+            filters,
+            _page(limit, cursor),
+            security.read_context(request, principal),
+        )
+
+    @app.post(
+        "/v1/anomalies/{anomaly_id}:review",
+        response_model=ReviewDecision,
+        operation_id="anomalies.review",
+    )
+    def anomalies_review(
+        anomaly_id: str,
+        body: ReviewAnomalyRequest,
+        request: Request,
+        principal: quality_review,
+        idempotency_key: Annotated[str, Depends(require_idempotency)],
+    ) -> ReviewDecision:
+        return services.quality.review_anomaly(
+            anomaly_id,
+            body,
+            security.mutation_context(request, principal, idempotency_key),
+        )
+
+    @app.post(
+        "/v1/agent/runs",
+        response_model=AgentRunResult | AgentRunAccepted,
+        responses={202: {"model": AgentRunAccepted}},
+        operation_id="agent.runs.create",
+    )
+    async def agent_runs_create(
+        body: AgentRunRequest,
+        request: Request,
+        principal: agent_run,
+        idempotency_key: Annotated[str, Depends(require_idempotency)],
+    ) -> AgentRunResult:
+        if not settings.agent_enabled:
+            raise DependencyUnavailable("The agent is disabled.", code="AGENT_DISABLED")
+        mutation = security.mutation_context(
+            request, principal, idempotency_key, purpose_code=body.purpose_code
+        )
+        with services.application_state.write(mutation) as session:
+            state = session.agent_runs.create(
+                CreateAgentRunRequest(request=body, idempotency_key=idempotency_key), mutation
+            )
+        if state.result is not None:
+            return state.result
+        run_id = state.agent_run_id
+        context = security.agent_context(
+            request,
+            principal,
+            run_id,
+            body.purpose_code,
+            body.locale,
+            max_tool_calls=12,
+            max_query_rows=1_000,
+        )
+        return await services.agents.run(body, context)
+
+    @app.get(
+        "/v1/agent/runs/{agent_run_id}",
+        response_model=AgentRunState,
+        operation_id="agent.runs.get",
+    )
+    def agent_runs_get(
+        agent_run_id: AgentRunId, request: Request, principal: agent_read
+    ) -> AgentRunState:
+        context = security.read_context(request, principal)
+        with services.application_state.read(context) as session:
+            return session.agent_runs.get(agent_run_id, context)
+
+    return app
+
+
+def _callback_mutation(
+    request: Request, idempotency_key: str, purpose: str, tenant_id: str | None = None
+) -> MutationContext:
+    return MutationContext(
+        trace_id=TraceId(_trace_id(request)),
+        principal_id="dagster-callback",
+        tenant_id=tenant_id,
+        purpose_code=purpose,
+        idempotency_key=idempotency_key,
+    )
+
+
+def create_internal_callback_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
+    """Create the private-only callback listener, absent from public OpenAPI."""
+
+    app = FastAPI(
+        title="CPDI Private Callback API",
+        version="1.0.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        responses=ERROR_RESPONSES,
+    )
+    _configure_common(app, settings, services)
+    signer = CallbackSigner.from_file(settings.internal_callback_secret_file)
+
+    async def verify_callback(
+        request: Request,
+        signature: Annotated[str, Header(alias="X-CPDI-Internal-Signature")],
+        run_id: Annotated[str, Header(alias="X-CPDI-Run-Id")],
+    ) -> str:
+        body = await request.body()
+        signer.verify(signature, run_id, request.method, request.url.path, body)
+        return run_id
+
+    @app.get(
+        "/internal/health/details",
+        response_model=DetailedHealthResponse,
+        operation_id="health.details",
+        include_in_schema=False,
+    )
+    def health_details() -> DetailedHealthResponse:
+        return services.health.details()
+
+    @app.post(
+        "/internal/v1/reports/{report_id}:running",
+        response_model=ReportRequestState,
+        operation_id="callbacks.reports.running",
+        include_in_schema=False,
+    )
+    async def report_running(
+        report_id: ReportId,
+        body: ReportRunningCallback,
+        request: Request,
+        run_id: Annotated[str, Depends(verify_callback)],
+    ) -> ReportRequestState:
+        if body.report_id != report_id or body.dagster_run_id != run_id:
+            raise Conflict(
+                "Callback identity does not match its route.", code="CALLBACK_ID_MISMATCH"
+            )
+        context = _callback_mutation(request, body.idempotency_key, "report_callback")
+        with services.application_state.write(context) as session:
+            return session.reports.mark_running(report_id, run_id, context)
+
+    @app.post(
+        "/internal/v1/reports/{report_id}:complete",
+        response_model=ReportRequestState,
+        operation_id="callbacks.reports.complete",
+        include_in_schema=False,
+    )
+    async def report_complete(
+        report_id: ReportId,
+        body: ReportCompleteCallback,
+        request: Request,
+        run_id: Annotated[str, Depends(verify_callback)],
+    ) -> ReportRequestState:
+        if body.result.report_id != report_id or body.dagster_run_id != run_id:
+            raise Conflict(
+                "Callback identity does not match its route.", code="CALLBACK_ID_MISMATCH"
+            )
+        context = _callback_mutation(request, body.idempotency_key, "report_callback")
+        with services.application_state.write(context) as session:
+            return session.reports.complete(body.result, context)
+
+    @app.post(
+        "/internal/v1/reports/{report_id}:fail",
+        response_model=ReportRequestState,
+        operation_id="callbacks.reports.fail",
+        include_in_schema=False,
+    )
+    async def report_fail(
+        report_id: ReportId,
+        body: ReportFailCallback,
+        request: Request,
+        run_id: Annotated[str, Depends(verify_callback)],
+    ) -> ReportRequestState:
+        if body.report_id != report_id or body.dagster_run_id != run_id:
+            raise Conflict(
+                "Callback identity does not match its route.", code="CALLBACK_ID_MISMATCH"
+            )
+        context = _callback_mutation(request, body.idempotency_key, "report_callback")
+        with services.application_state.write(context) as session:
+            return session.reports.fail(report_id, body.safe_error_code, context)
+
+    @app.post(
+        "/internal/v1/agent-runs/{agent_run_id}:complete",
+        response_model=AgentRunState,
+        operation_id="callbacks.agent.complete",
+        include_in_schema=False,
+    )
+    async def agent_complete(
+        agent_run_id: AgentRunId,
+        body: AgentCompleteCallback,
+        request: Request,
+        run_id: Annotated[str, Depends(verify_callback)],
+    ) -> AgentRunState:
+        if body.result.agent_run_id != agent_run_id:
+            raise Conflict(
+                "Callback identity does not match its route.", code="CALLBACK_ID_MISMATCH"
+            )
+        context = _callback_mutation(request, body.idempotency_key, "agent_callback")
+        with services.application_state.write(context) as session:
+            return session.agent_runs.complete(agent_run_id, body.result)
+
+    return app
+
+
+def export_openapi(app: FastAPI, destination: Path) -> str:
+    """Write canonical deterministic OpenAPI JSON and return its SHA-256."""
+
+    payload = json.dumps(app.openapi(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    output = Path(destination)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(payload + "\n", encoding="utf-8")
+    return hashlib.sha256((payload + "\n").encode()).hexdigest()
+
+
+__all__ = ["create_app", "create_internal_callback_app", "export_openapi"]

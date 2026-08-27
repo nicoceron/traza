@@ -1,0 +1,10 @@
+{
+  "active": false,
+  "api_client_id": "x",
+  "created_at": "2024-01-01T00:00:00Z",
+  "display_name": "x",
+  "expires_at": "2024-01-01T00:00:00Z",
+  "revoked_at": "2024-01-01T00:00:00Z",
+  "roles": [],
+  "tenant_id": "x"
+}

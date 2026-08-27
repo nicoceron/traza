@@ -1,0 +1,9 @@
+{
+  "fixture_version": "1.0",
+  "request_role": "data-page",
+  "status_code": 429,
+  "headers": {"Retry-After": "2"},
+  "expected_owner": "P07",
+  "expected_classification": "rate_limited",
+  "note": "P09 emits a plan; P07 applies the bounded retry and host budget."
+}

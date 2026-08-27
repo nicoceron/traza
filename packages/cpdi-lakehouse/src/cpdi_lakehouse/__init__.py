@@ -1,3 +1,45 @@
 """DuckDB and DuckLake runtime."""
 
-__all__: list[str] = []
+from cpdi_lakehouse.runtime import (
+    ApprovedViewRegistry,
+    ArrowRegistration,
+    DuckLakeRuntime,
+    ExternalParquetCatalogReceipt,
+    ExternalParquetDataset,
+    ExternalParquetInspection,
+    GeoParquetArtifact,
+    LakeCommitService,
+    LakeMigrationRunner,
+    LakeReader,
+    LakeReaderFactory,
+    LakeWriter,
+    LakeWriterFactory,
+    SpatialAreaMeasurement,
+    SpatialRuntime,
+    SpatialTransformResult,
+    inspect_external_parquet_dataset,
+    install_external_parquet_views,
+    schema_hash,
+)
+
+__all__ = [
+    "ApprovedViewRegistry",
+    "ArrowRegistration",
+    "DuckLakeRuntime",
+    "ExternalParquetCatalogReceipt",
+    "ExternalParquetDataset",
+    "ExternalParquetInspection",
+    "GeoParquetArtifact",
+    "LakeCommitService",
+    "LakeMigrationRunner",
+    "LakeReader",
+    "LakeReaderFactory",
+    "LakeWriter",
+    "LakeWriterFactory",
+    "SpatialAreaMeasurement",
+    "SpatialRuntime",
+    "SpatialTransformResult",
+    "inspect_external_parquet_dataset",
+    "install_external_parquet_views",
+    "schema_hash",
+]

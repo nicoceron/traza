@@ -1,0 +1,30 @@
+{
+  "id": 9,
+  "name": "Contradictory CRS",
+  "type": "Feature Layer",
+  "geometryType": "esriGeometryPolygon",
+  "objectIdField": "OBJECTID",
+  "fields": [
+    {
+      "name": "OBJECTID",
+      "type": "esriFieldTypeOID",
+      "nullable": false
+    }
+  ],
+  "sourceSpatialReference": {
+    "wkid": 4326
+  },
+  "extent": {
+    "xmin": -80,
+    "ymin": -5,
+    "xmax": -65,
+    "ymax": 13,
+    "spatialReference": {
+      "wkid": 3857
+    }
+  },
+  "advancedQueryCapabilities": {
+    "supportsPagination": true,
+    "supportsOrderBy": true
+  }
+}

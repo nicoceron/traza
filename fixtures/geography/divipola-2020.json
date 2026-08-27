@@ -1,0 +1,58 @@
+{
+  "version": {
+    "geography_version_id": "divipola-2020",
+    "scheme": "DIVIPOLA",
+    "label": "DIVIPOLA fixture 2020",
+    "valid_from": "2020-01-01",
+    "valid_to": "2020-12-31",
+    "source_revision_id": "revision-divipola-2020",
+    "status": "superseded",
+    "boundary_object": {
+      "bucket": "reference",
+      "key": "geography/divipola/2020.geoparquet",
+      "sha256": {"algorithm": "sha256", "hex_digest": "1111111111111111111111111111111111111111111111111111111111111111"},
+      "size_bytes": 1200,
+      "content_type": "application/vnd.apache.parquet"
+    }
+  },
+  "units": [
+    {
+      "geography_id": "geo-dept-antioquia",
+      "code": "05",
+      "name": "Antioquia",
+      "level": "department",
+      "boundary_fingerprint": "antioquia-boundary-2020"
+    },
+    {
+      "geography_id": "geo-dept-narino",
+      "code": "52",
+      "name": "Nariño",
+      "level": "department",
+      "boundary_fingerprint": "narino-boundary-2020"
+    },
+    {
+      "geography_id": "geo-la-union-antioquia",
+      "code": "05400",
+      "name": "La Unión",
+      "level": "municipality",
+      "parent_geography_id": "geo-dept-antioquia",
+      "boundary_fingerprint": "la-union-ant-boundary-2020"
+    },
+    {
+      "geography_id": "geo-la-union-narino",
+      "code": "52399",
+      "name": "La Unión",
+      "level": "municipality",
+      "parent_geography_id": "geo-dept-narino",
+      "boundary_fingerprint": "la-union-nar-boundary-2020"
+    },
+    {
+      "geography_id": "geo-old-district",
+      "code": "05999",
+      "name": "Distrito Histórico",
+      "level": "municipality",
+      "parent_geography_id": "geo-dept-antioquia",
+      "boundary_fingerprint": "old-district-boundary-2020"
+    }
+  ]
+}

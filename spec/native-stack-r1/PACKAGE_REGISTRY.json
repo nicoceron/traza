@@ -1,0 +1,662 @@
+{
+  "schema_version": "1.0",
+  "source_of_truth": "PACKAGE_CONTRACTS.md",
+  "integration_owner": "P25",
+  "shared_contract_owner": "P01",
+  "package_count": 26,
+  "invariants": [
+    "dependency graph is acyclic",
+    "one active task owns a path at a time",
+    "cross-package payloads use P01 contracts",
+    "default package verification is offline",
+    "uv.lock is updated only by P25",
+    "contract changes use the formal proposal process",
+    "owner path globs are pairwise exclusive",
+    "P20 exclusively owns API composition and P21 exclusively owns Dagster Definitions composition",
+    "P25 verifies producer composition and never edits producer-owned paths",
+    "generated registries are deterministic and never hand-edited"
+  ],
+  "packages": [
+    {
+      "id": "P00",
+      "name": "repository-foundation",
+      "display_name": "Repository foundation",
+      "contract_version": "1.0",
+      "depends_on": [],
+      "owner_paths": [
+        "/pyproject.toml",
+        "/.python-version",
+        "/.gitignore",
+        "/.editorconfig",
+        "/AGENTS.md",
+        "/scripts/check_boundaries.py",
+        "/scripts/verify_package.py",
+        "/scripts/export_verification.py"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P00",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P00.json"
+    },
+    {
+      "id": "P01",
+      "name": "cpdi-contracts",
+      "display_name": "Shared contracts",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P00"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-contracts/**",
+        "/contracts/jsonschema/**",
+        "/contracts/arrow/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P01",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P01.json"
+    },
+    {
+      "id": "P02",
+      "name": "cpdi-config",
+      "display_name": "Configuration and secrets",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P00",
+        "P01"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-config/**",
+        "/config/example.env"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P02",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P02.json"
+    },
+    {
+      "id": "P03",
+      "name": "cpdi-object-store",
+      "display_name": "Object storage",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P02"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-object-store/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P03",
+      "default_live_network": false,
+      "allowed_network": [
+        "Hetzner Object Storage S3-compatible endpoint"
+      ],
+      "declared_state_writes": [
+        "declared object-store keys/prefixes through ObjectStore"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P03.json"
+    },
+    {
+      "id": "P04",
+      "name": "cpdi-catalog-state",
+      "display_name": "Catalog state",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P02"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-catalog-state/**",
+        "/migrations/catalog/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P04",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [
+        "/srv/cpdi/state/catalog.sqlite"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P04.json"
+    },
+    {
+      "id": "P05",
+      "name": "cpdi-app-state",
+      "display_name": "Application state",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P02"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-app-state/**",
+        "/migrations/app/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P05",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [
+        "/srv/cpdi/state/app.sqlite"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P05.json"
+    },
+    {
+      "id": "P06",
+      "name": "cpdi-lakehouse",
+      "display_name": "DuckDB and DuckLake runtime",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P02",
+        "P03"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-lakehouse/**",
+        "/migrations/ducklake/**",
+        "/sql/bootstrap/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P06",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [
+        "/srv/cpdi/state/ducklake_catalog.sqlite",
+        "object-store lake/ prefix"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P06.json"
+    },
+    {
+      "id": "P07",
+      "name": "cpdi-ingest",
+      "display_name": "Ingestion runtime",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P02",
+        "P03",
+        "P04"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-ingest/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P07",
+      "default_live_network": false,
+      "allowed_network": [
+        "approved public-source HTTP hosts from HostPolicyRegistry"
+      ],
+      "declared_state_writes": [
+        "/srv/cpdi/work/spool through bounded ingestion service",
+        "raw/manifests through P03"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P07.json"
+    },
+    {
+      "id": "P08",
+      "name": "cpdi-parsers",
+      "display_name": "Parser runtime",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P03",
+        "P06"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-parsers/**",
+        "/fixtures/parsers/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P08",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P08.json"
+    },
+    {
+      "id": "P09",
+      "name": "cpdi-source-socrata",
+      "display_name": "Socrata source package",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P07",
+        "P08"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-source-socrata/**",
+        "/fixtures/sources/socrata/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P09",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P09.json"
+    },
+    {
+      "id": "P10",
+      "name": "cpdi-source-nada",
+      "display_name": "DANE ANDA/NADA source package",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P07",
+        "P08"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-source-nada/**",
+        "/fixtures/sources/nada/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P10",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P10.json"
+    },
+    {
+      "id": "P11",
+      "name": "cpdi-source-arcgis",
+      "display_name": "ArcGIS and OGC source package",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P06",
+        "P07",
+        "P08"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-source-arcgis/**",
+        "/fixtures/sources/arcgis/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P11",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P11.json"
+    },
+    {
+      "id": "P12",
+      "name": "cpdi-source-web",
+      "display_name": "DANE web and federated source package",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P07",
+        "P08"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-source-web/**",
+        "/fixtures/sources/web/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P12",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P12.json"
+    },
+    {
+      "id": "P13",
+      "name": "cpdi-quality",
+      "display_name": "Assertions and quality",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P04",
+        "P06"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-quality/**",
+        "/sql/quality/**",
+        "/fixtures/quality/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P13",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P13.json"
+    },
+    {
+      "id": "P14",
+      "name": "cpdi-geography",
+      "display_name": "Geography",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P04",
+        "P06",
+        "P13"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-geography/**",
+        "/sql/geography/**",
+        "/fixtures/geography/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P14",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P14.json"
+    },
+    {
+      "id": "P15",
+      "name": "cpdi-metrics",
+      "display_name": "Metrics and curated models",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P06",
+        "P13",
+        "P14"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-metrics/**",
+        "/sql/metrics/**",
+        "/sql/curation/**",
+        "/fixtures/metrics/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P15",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P15.json"
+    },
+    {
+      "id": "P16",
+      "name": "cpdi-search",
+      "display_name": "Lance document search",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P03",
+        "P04",
+        "P06"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-search/**",
+        "/fixtures/search/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P16",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [
+        "versioned Lance build/cache",
+        "catalog current pointer through P04"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P16.json"
+    },
+    {
+      "id": "P17",
+      "name": "cpdi-query",
+      "display_name": "SQL safety and query service",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P06"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-query/**",
+        "/fixtures/sql/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P17",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P17.json"
+    },
+    {
+      "id": "P18",
+      "name": "cpdi-reports",
+      "display_name": "Deterministic reporting",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P03",
+        "P05",
+        "P17"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-reports/**",
+        "/templates/reports/**",
+        "/fixtures/reports/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P18",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [
+        "immutable report artifacts through P03",
+        "report state through P05"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P18.json"
+    },
+    {
+      "id": "P19",
+      "name": "cpdi-agent",
+      "display_name": "Agent runtime",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P02",
+        "P04",
+        "P05",
+        "P15",
+        "P16",
+        "P17",
+        "P18"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-agent/**",
+        "/fixtures/agent/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P19",
+      "default_live_network": false,
+      "allowed_network": [
+        "OpenAI model API through OpenAI Agents SDK"
+      ],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P19.json"
+    },
+    {
+      "id": "P20",
+      "name": "cpdi-api",
+      "display_name": "FastAPI application",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P02",
+        "P04",
+        "P05",
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P17",
+        "P18",
+        "P19"
+      ],
+      "owner_paths": [
+        "/apps/api/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P20",
+      "default_live_network": false,
+      "allowed_network": [
+        "declared internal orchestration callback and authorized artifact streaming"
+      ],
+      "declared_state_writes": [
+        "application mutations through P05 only"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P20.json"
+    },
+    {
+      "id": "P21",
+      "name": "cpdi-orchestration",
+      "display_name": "Dagster orchestration",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P18",
+        "P20"
+      ],
+      "owner_paths": [
+        "/apps/dagster/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P21",
+      "default_live_network": false,
+      "allowed_network": [
+        "Dagster internal process communication and declared FastAPI callbacks"
+      ],
+      "declared_state_writes": [
+        "Dagster instance state",
+        "catalog/lake/search/report artifact mutations only through owner-package services",
+        "no direct application-state writes; signed P20 callbacks invoke P05"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P21.json"
+    },
+    {
+      "id": "P22",
+      "name": "runtime-operations",
+      "display_name": "Runtime operations",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P00",
+        "P02",
+        "P20",
+        "P21"
+      ],
+      "owner_paths": [
+        "/ops/**",
+        "/Dockerfile*",
+        "/compose*.yaml"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P22",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [
+        "host/runtime configuration and declared persistent directories"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P22.json"
+    },
+    {
+      "id": "P23",
+      "name": "cpdi-observability",
+      "display_name": "Observability and release evidence",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P20",
+        "P21",
+        "P22"
+      ],
+      "owner_paths": [
+        "/packages/cpdi-observability/**",
+        "/scripts/release_evidence.py"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P23",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P23.json"
+    },
+    {
+      "id": "P24",
+      "name": "web-contract",
+      "display_name": "Vercel web integration",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P01",
+        "P20"
+      ],
+      "owner_paths": [
+        "/apps/web-contract/**",
+        "/docs/web-integration/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P24",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P24.json"
+    },
+    {
+      "id": "P25",
+      "name": "release-integration",
+      "display_name": "End-to-end release integration",
+      "contract_version": "1.0",
+      "depends_on": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P17",
+        "P18",
+        "P19",
+        "P20",
+        "P21",
+        "P22",
+        "P23",
+        "P24"
+      ],
+      "owner_paths": [
+        "/uv.lock",
+        "/tests/e2e/**",
+        "/releases/**"
+      ],
+      "verify_command": "uv run python scripts/verify_package.py P25",
+      "default_live_network": false,
+      "allowed_network": [],
+      "declared_state_writes": [
+        "integration lock, e2e evidence, release bundle"
+      ],
+      "handoff_path": "agent_tasks/handoffs/<task-id>.md",
+      "verification_artifact": "artifacts/verification/P25.json"
+    }
+  ]
+}

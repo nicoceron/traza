@@ -1,6 +1,5 @@
 {
   "additionalProperties": false,
-  "description": "A reference to a protected resource.",
   "properties": {
     "resource_id": {
       "title": "Resource Id",

@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "checked_at": {
+      "format": "date-time",
+      "title": "Checked At",
+      "type": "string"
+    },
+    "checks": {
+      "additionalProperties": {
+        "enum": [
+          "pass",
+          "fail",
+          "skipped"
+        ],
+        "type": "string"
+      },
+      "title": "Checks",
+      "type": "object"
+    },
+    "safe_codes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Safe Codes",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "fail"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "store": {
+      "title": "Store",
+      "type": "string"
+    }
+  },
+  "required": [
+    "store",
+    "status",
+    "checked_at",
+    "checks"
+  ],
+  "title": "IntegrityCheckResult",
+  "type": "object"
+}

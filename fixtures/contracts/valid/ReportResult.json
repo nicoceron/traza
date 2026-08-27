@@ -1,0 +1,10 @@
+{
+  "artifacts": [],
+  "completed_at": "2024-01-01T00:00:00Z",
+  "input_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "report_id": "x",
+  "status": "draft",
+  "warnings": []
+}

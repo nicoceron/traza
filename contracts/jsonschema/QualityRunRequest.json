@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "rule_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Rule Ids",
+      "type": "array"
+    },
+    "source_revision_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Source Revision Ids",
+      "type": "array"
+    },
+    "table_contract_id": {
+      "minLength": 1,
+      "title": "Table Contract Id",
+      "type": "string"
+    },
+    "target_id": {
+      "title": "Target Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "target_id",
+    "table_contract_id",
+    "source_revision_ids"
+  ],
+  "title": "QualityRunRequest",
+  "type": "object"
+}

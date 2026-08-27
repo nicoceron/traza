@@ -1,13 +1,7 @@
 {
   "$defs": {
-    "EvidenceId": {
-      "description": "Typed identifier for an evidence record.",
-      "title": "EvidenceId",
-      "type": "string"
-    },
-    "EvidenceReference": {
+    "EvidenceRef": {
       "additionalProperties": false,
-      "description": "A pointer to an evidence record.\n\nEvidence references are the universal citation mechanism across packages.\nA URI is optional and never contains credentials.",
       "properties": {
         "access_class": {
           "title": "Access Class",
@@ -27,7 +21,9 @@
           "title": "As Of"
         },
         "evidence_id": {
-          "$ref": "#/$defs/EvidenceId"
+          "minLength": 1,
+          "title": "Evidence Id",
+          "type": "string"
         },
         "evidence_type": {
           "enum": [
@@ -53,13 +49,15 @@
         "source_revision_id": {
           "anyOf": [
             {
-              "$ref": "#/$defs/RevisionId"
+              "minLength": 1,
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Source Revision Id"
         },
         "uri": {
           "anyOf": [
@@ -81,16 +79,15 @@
         "label",
         "access_class"
       ],
-      "title": "EvidenceReference",
+      "title": "EvidenceRef",
       "type": "object"
     },
     "HashRef": {
       "additionalProperties": false,
-      "description": "A content hash reference (SHA-256).",
       "properties": {
         "algorithm": {
+          "const": "sha256",
           "default": "sha256",
-          "pattern": "^sha256$",
           "title": "Algorithm",
           "type": "string"
         },
@@ -106,9 +103,46 @@
       "title": "HashRef",
       "type": "object"
     },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
     "QueryColumn": {
       "additionalProperties": false,
-      "description": "A result column with a logical type.",
       "properties": {
         "logical_type": {
           "title": "Logical Type",
@@ -125,29 +159,10 @@
       ],
       "title": "QueryColumn",
       "type": "object"
-    },
-    "QueryExecutionId": {
-      "description": "Typed identifier for an analytical query execution.",
-      "title": "QueryExecutionId",
-      "type": "string"
-    },
-    "RevisionId": {
-      "description": "Typed identifier for a source revision.",
-      "title": "RevisionId",
-      "type": "string"
     }
   },
   "additionalProperties": false,
-  "description": "The result of executing an approved analytical query.",
   "properties": {
-    "approved_query_id": {
-      "title": "Approved Query Id",
-      "type": "string"
-    },
-    "approved_query_version": {
-      "title": "Approved Query Version",
-      "type": "string"
-    },
     "columns": {
       "items": {
         "$ref": "#/$defs/QueryColumn"
@@ -156,40 +171,36 @@
       "type": "array"
     },
     "duration_ms": {
-      "minimum": 0,
       "title": "Duration Ms",
       "type": "integer"
     },
     "evidence": {
       "items": {
-        "$ref": "#/$defs/EvidenceReference"
+        "$ref": "#/$defs/EvidenceRef"
       },
       "title": "Evidence",
       "type": "array"
     },
-    "parameter_hash": {
-      "$ref": "#/$defs/HashRef"
-    },
-    "query_definition_hash": {
-      "$ref": "#/$defs/HashRef"
-    },
     "query_execution_id": {
-      "$ref": "#/$defs/QueryExecutionId"
+      "minLength": 1,
+      "title": "Query Execution Id",
+      "type": "string"
+    },
+    "query_hash": {
+      "$ref": "#/$defs/HashRef"
     },
     "result_hash": {
       "$ref": "#/$defs/HashRef"
     },
-    "result_schema_hash": {
-      "$ref": "#/$defs/HashRef"
-    },
     "row_count": {
-      "minimum": 0,
       "title": "Row Count",
       "type": "integer"
     },
     "rows": {
       "items": {
-        "items": {},
+        "items": {
+          "$ref": "#/$defs/JsonValue"
+        },
         "type": "array"
       },
       "title": "Rows",
@@ -209,11 +220,7 @@
   },
   "required": [
     "query_execution_id",
-    "approved_query_id",
-    "approved_query_version",
-    "query_definition_hash",
-    "parameter_hash",
-    "result_schema_hash",
+    "query_hash",
     "columns",
     "rows",
     "row_count",

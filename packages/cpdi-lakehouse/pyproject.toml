@@ -4,6 +4,9 @@ version = "0.1.0"
 description = "DuckDB and DuckLake runtime"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cpdi-config",
+    "cpdi-contracts",
+    "cpdi-object-store",
     "duckdb>=1.4,<2",
     "pyarrow>=18,<30",
 ]

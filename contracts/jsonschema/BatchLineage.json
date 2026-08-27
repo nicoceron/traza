@@ -1,23 +1,5 @@
 {
-  "$defs": {
-    "AssetId": {
-      "description": "Typed identifier for a source asset.",
-      "title": "AssetId",
-      "type": "string"
-    },
-    "PipelineRunId": {
-      "description": "Typed identifier for a pipeline run.",
-      "title": "PipelineRunId",
-      "type": "string"
-    },
-    "RevisionId": {
-      "description": "Typed identifier for a source revision.",
-      "title": "RevisionId",
-      "type": "string"
-    }
-  },
   "additionalProperties": false,
-  "description": "Lineage metadata for a parsed batch.",
   "properties": {
     "parser_id": {
       "title": "Parser Id",
@@ -28,17 +10,23 @@
       "type": "string"
     },
     "pipeline_run_id": {
-      "$ref": "#/$defs/PipelineRunId"
+      "minLength": 1,
+      "title": "Pipeline Run Id",
+      "type": "string"
     },
     "source_asset_id": {
-      "$ref": "#/$defs/AssetId"
+      "minLength": 1,
+      "title": "Source Asset Id",
+      "type": "string"
     },
     "source_file_key": {
       "title": "Source File Key",
       "type": "string"
     },
     "source_revision_id": {
-      "$ref": "#/$defs/RevisionId"
+      "minLength": 1,
+      "title": "Source Revision Id",
+      "type": "string"
     },
     "source_row_end": {
       "anyOf": [
@@ -49,7 +37,6 @@
           "type": "null"
         }
       ],
-      "default": null,
       "title": "Source Row End"
     },
     "source_row_start": {
@@ -61,7 +48,6 @@
           "type": "null"
         }
       ],
-      "default": null,
       "title": "Source Row Start"
     }
   },
@@ -69,6 +55,8 @@
     "source_asset_id",
     "source_revision_id",
     "source_file_key",
+    "source_row_start",
+    "source_row_end",
     "parser_id",
     "parser_version",
     "pipeline_run_id"

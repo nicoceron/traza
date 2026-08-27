@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "candidate_version": {
+      "title": "Candidate Version",
+      "type": "string"
+    },
+    "current_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Current Version"
+    },
+    "target_id": {
+      "title": "Target Id",
+      "type": "string"
+    },
+    "target_type": {
+      "enum": [
+        "materialization",
+        "search_index",
+        "metric",
+        "report"
+      ],
+      "title": "Target Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "target_type",
+    "target_id",
+    "current_version",
+    "candidate_version"
+  ],
+  "title": "PromotionTarget",
+  "type": "object"
+}

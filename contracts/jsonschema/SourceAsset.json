@@ -1,0 +1,130 @@
+{
+  "$defs": {
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "access_class": {
+      "title": "Access Class",
+      "type": "string"
+    },
+    "asset_id": {
+      "minLength": 1,
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "canonical_url": {
+      "format": "uri",
+      "minLength": 1,
+      "title": "Canonical Url",
+      "type": "string"
+    },
+    "current_revision_id": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Current Revision Id"
+    },
+    "external_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "External Id"
+    },
+    "materialization_tier": {
+      "maximum": 3,
+      "minimum": 0,
+      "title": "Materialization Tier",
+      "type": "integer"
+    },
+    "resource_kind": {
+      "title": "Resource Kind",
+      "type": "string"
+    },
+    "source_metadata": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Source Metadata",
+      "type": "object"
+    },
+    "source_system_id": {
+      "minLength": 1,
+      "title": "Source System Id",
+      "type": "string"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Title"
+    }
+  },
+  "required": [
+    "asset_id",
+    "source_system_id",
+    "external_id",
+    "canonical_url",
+    "resource_kind",
+    "title",
+    "access_class",
+    "materialization_tier",
+    "source_metadata"
+  ],
+  "title": "SourceAsset",
+  "type": "object"
+}

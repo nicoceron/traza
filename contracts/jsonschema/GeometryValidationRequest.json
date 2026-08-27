@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "geometry_revision_id": {
+      "title": "Geometry Revision Id",
+      "type": "string"
+    },
+    "repair_mode": {
+      "enum": [
+        "none",
+        "make_valid",
+        "reject_invalid"
+      ],
+      "title": "Repair Mode",
+      "type": "string"
+    },
+    "source_crs": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Crs"
+    },
+    "source_revision_id": {
+      "minLength": 1,
+      "title": "Source Revision Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "geometry_revision_id",
+    "source_revision_id",
+    "source_crs",
+    "repair_mode"
+  ],
+  "title": "GeometryValidationRequest",
+  "type": "object"
+}

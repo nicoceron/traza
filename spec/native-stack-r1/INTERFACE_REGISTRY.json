@@ -1,0 +1,509 @@
+{
+  "schema_version": "1.0",
+  "source_of_truth": "PUBLIC_INTERFACES.md",
+  "change_protocol": "agent_tasks/contract_changes/<package-id>/<change-id>.md",
+  "interfaces": [
+    {
+      "id": "core_contracts",
+      "version": "1.0",
+      "producers": [
+        "P01"
+      ],
+      "consumers": [
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P17",
+        "P18",
+        "P19",
+        "P20",
+        "P21",
+        "P22",
+        "P23",
+        "P24",
+        "P25"
+      ],
+      "artifacts_or_public_surface": [
+        "contracts/jsonschema/**",
+        "contracts/arrow/**",
+        "PUBLIC_INTERFACES.md#core_contracts"
+      ],
+      "purpose": "typed IDs, errors, evidence, canonical JSON/time/hash rules",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "configuration",
+      "version": "1.0",
+      "producers": [
+        "P02"
+      ],
+      "consumers": [
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P17",
+        "P18",
+        "P19",
+        "P20",
+        "P21",
+        "P22",
+        "P23"
+      ],
+      "artifacts_or_public_surface": [
+        "cpdi_config public settings loaders",
+        "PUBLIC_INTERFACES.md#configuration"
+      ],
+      "purpose": "immutable validated process settings and redaction",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "object_store",
+      "version": "1.0",
+      "producers": [
+        "P03"
+      ],
+      "consumers": [
+        "P06",
+        "P07",
+        "P08",
+        "P16",
+        "P18",
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "cpdi_object_store.ObjectStore",
+        "PUBLIC_INTERFACES.md#object_store"
+      ],
+      "purpose": "immutable object put/read/stat/list and local test adapter",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "catalog_state",
+      "version": "1.0",
+      "producers": [
+        "P04"
+      ],
+      "consumers": [
+        "P07",
+        "P13",
+        "P14",
+        "P16",
+        "P19",
+        "P20",
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "P04 public repositories",
+        "PUBLIC_INTERFACES.md#catalog_state"
+      ],
+      "purpose": "transactional catalog/control state with one writer",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "application_state",
+      "version": "1.0",
+      "producers": [
+        "P05"
+      ],
+      "consumers": [
+        "P18",
+        "P19",
+        "P20",
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "P05 public services/repositories",
+        "PUBLIC_INTERFACES.md#application_state"
+      ],
+      "purpose": "tenant/auth/case/report/agent/audit state",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "lakehouse",
+      "version": "1.0",
+      "producers": [
+        "P06"
+      ],
+      "consumers": [
+        "P08",
+        "P11",
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P17",
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "LakeReaderFactory",
+        "LakeWriterFactory",
+        "LakeCommitService",
+        "LakeMigrationRunner",
+        "ApprovedViewRegistry",
+        "PUBLIC_INTERFACES.md#lakehouse"
+      ],
+      "purpose": "the only DuckDB/DuckLake session and commit boundary",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "source_connector",
+      "version": "1.0",
+      "producers": [
+        "P01",
+        "P07"
+      ],
+      "consumers": [
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "Discoverer",
+        "SnapshotPlanner",
+        "SourceInterpreter",
+        "DiscoveryRunner",
+        "SnapshotRunner",
+        "FetchRequest",
+        "PUBLIC_INTERFACES.md#source_connector"
+      ],
+      "purpose": "source packages plan work; P07 performs network and raw preservation",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "parser",
+      "version": "1.0",
+      "producers": [
+        "P01",
+        "P08"
+      ],
+      "consumers": [
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "Parser",
+        "TableContract",
+        "ParsedBatch",
+        "ParseSummary",
+        "PUBLIC_INTERFACES.md#parser"
+      ],
+      "purpose": "raw reference to bounded Arrow batches and parse evidence",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "quality",
+      "version": "1.0",
+      "producers": [
+        "P13"
+      ],
+      "consumers": [
+        "P14",
+        "P15",
+        "P21",
+        "P20"
+      ],
+      "artifacts_or_public_surface": [
+        "QualityRule",
+        "QualityResult",
+        "assertion services",
+        "PUBLIC_INTERFACES.md#quality"
+      ],
+      "purpose": "immutable assertions, quality results, anomaly/review behavior",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "geography",
+      "version": "1.0",
+      "producers": [
+        "P14"
+      ],
+      "consumers": [
+        "P15",
+        "P20",
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "GeographyResolution",
+        "approved geography views",
+        "PUBLIC_INTERFACES.md#geography"
+      ],
+      "purpose": "versioned code/date/geometry resolution",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "metrics",
+      "version": "1.0",
+      "producers": [
+        "P15"
+      ],
+      "consumers": [
+        "P19",
+        "P20",
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "MetricRequest",
+        "MetricResult",
+        "approved metric views",
+        "PUBLIC_INTERFACES.md#metrics"
+      ],
+      "purpose": "versioned metric definitions, execution, observations, provenance",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "document_search",
+      "version": "1.0",
+      "producers": [
+        "P16"
+      ],
+      "consumers": [
+        "P19",
+        "P20",
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "SearchRequest",
+        "SearchResponse",
+        "SearchIndexManifest",
+        "PUBLIC_INTERFACES.md#document_search"
+      ],
+      "purpose": "read-only lexical/vector/hybrid search over published Lance snapshot",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "safe_query",
+      "version": "1.0",
+      "producers": [
+        "P17"
+      ],
+      "consumers": [
+        "P18",
+        "P19",
+        "P20"
+      ],
+      "artifacts_or_public_surface": [
+        "SqlPolicyDecision",
+        "AnalyticalQueryRequest",
+        "AnalyticalQueryResponse",
+        "PUBLIC_INTERFACES.md#safe_query"
+      ],
+      "purpose": "SQLGlot validation plus restricted DuckDB execution",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "reporting",
+      "version": "1.0",
+      "producers": [
+        "P18"
+      ],
+      "consumers": [
+        "P19",
+        "P20",
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "ReportRequest",
+        "ReportInput",
+        "ReportResult",
+        "ReportDraftService",
+        "ReportReadService",
+        "ReportArtifactService",
+        "PUBLIC_INTERFACES.md#reporting"
+      ],
+      "purpose": "verified deterministic report input, HTML, PDF, evidence artifacts",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "agent_tools",
+      "version": "1.0",
+      "producers": [
+        "P19"
+      ],
+      "consumers": [
+        "P20"
+      ],
+      "artifacts_or_public_surface": [
+        "catalog_search",
+        "catalog_get_asset",
+        "document_search",
+        "metric_run",
+        "analytics_query",
+        "report_prepare_draft",
+        "PUBLIC_INTERFACES.md#agent_tools"
+      ],
+      "purpose": "strict typed Agents SDK tools and evidence-bound output",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "public_api",
+      "version": "v1",
+      "producers": [
+        "P20"
+      ],
+      "consumers": [
+        "P24",
+        "external API consumers"
+      ],
+      "artifacts_or_public_surface": [
+        "OpenAPI snapshot",
+        "/v1 routes",
+        "PUBLIC_INTERFACES.md#public_api"
+      ],
+      "purpose": "public FastAPI HTTP contract",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "internal_callback_api",
+      "version": "1.0",
+      "producers": [
+        "P20"
+      ],
+      "consumers": [
+        "P21"
+      ],
+      "artifacts_or_public_surface": [
+        "POST /internal/v1/reports/{report_id}:running",
+        "POST /internal/v1/reports/{report_id}:complete",
+        "POST /internal/v1/reports/{report_id}:fail",
+        "signed callback request/response fixtures",
+        "API_ROUTE_REGISTRY.json internal callback records"
+      ],
+      "purpose": "allow Dagster to request P05-owned report-state transitions without direct application-state writes",
+      "compatibility_rule": "same major is additive only; route/signature/auth/replay changes require coordinated P20/P21 tasks"
+    },
+    {
+      "id": "orchestration_descriptor",
+      "version": "1.0",
+      "producers": [
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P18",
+        "P21"
+      ],
+      "consumers": [
+        "P21",
+        "P25"
+      ],
+      "artifacts_or_public_surface": [
+        "one Dagster Definitions object",
+        "asset/job/schedule names",
+        "run tags",
+        "concurrency pools",
+        "PUBLIC_INTERFACES.md#orchestration_descriptor"
+      ],
+      "purpose": "orchestration composition without domain logic",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "runtime_health",
+      "version": "1.0",
+      "producers": [
+        "P20",
+        "P21",
+        "P22",
+        "P23"
+      ],
+      "consumers": [
+        "P25",
+        "operators"
+      ],
+      "artifacts_or_public_surface": [
+        "liveness",
+        "readiness",
+        "Compose health",
+        "Nginx/systemd checks",
+        "PUBLIC_INTERFACES.md#runtime_health"
+      ],
+      "purpose": "public/private listener and dependency health contract",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "frontend_contract",
+      "version": "v1",
+      "producers": [
+        "P20",
+        "P24"
+      ],
+      "consumers": [
+        "Vercel frontend"
+      ],
+      "artifacts_or_public_surface": [
+        "pinned OpenAPI",
+        "typed client fixtures",
+        "CORS matrix",
+        "PUBLIC_INTERFACES.md#frontend_contract"
+      ],
+      "purpose": "frontend/API boundary without backend storage coupling",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    },
+    {
+      "id": "release_evidence",
+      "version": "1.0",
+      "producers": [
+        "P23",
+        "P25"
+      ],
+      "consumers": [
+        "release owner",
+        "operators"
+      ],
+      "artifacts_or_public_surface": [
+        "release manifest",
+        "schema/migration/image/config/test hashes",
+        "PUBLIC_INTERFACES.md#release_evidence"
+      ],
+      "purpose": "machine-verifiable integrated release identity and mode declaration",
+      "compatibility_rule": "same major is additive only; breaking change requires version/migration/integration task"
+    }
+  ],
+  "payload_contract_sources": [
+    "PACKAGE_CONTRACTS.md",
+    "INTERFACE_DTOS.md"
+  ],
+  "type_resolution_rule": "every public signature type resolves exactly once to P01, a declared protocol, or the runtime-only allowlist",
+  "derived_registries": [
+    "TYPE_REGISTRY.json",
+    "API_ROUTE_REGISTRY.json",
+    "ORCHESTRATION_REGISTRY.json",
+    "RUNTIME_REGISTRY.json",
+    "TASK_REGISTRY.json",
+    "PACKAGE_SURFACE_REGISTRY.json",
+    "SPEC_VALIDATION.json"
+  ],
+  "generated_by": "build_spec_registries.py",
+  "manual_edits_allowed": false
+}

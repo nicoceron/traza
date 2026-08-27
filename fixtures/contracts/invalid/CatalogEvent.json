@@ -1,0 +1,14 @@
+{
+  "__unexpected_field__": true,
+  "actor_id": "x",
+  "created_at": "2024-01-01T00:00:00Z",
+  "event_id": "x",
+  "event_type": "x",
+  "object_id": "x",
+  "object_type": "x",
+  "payload": {},
+  "payload_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "trace_id": "x"
+}

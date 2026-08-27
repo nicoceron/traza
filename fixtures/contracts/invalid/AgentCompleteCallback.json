@@ -1,0 +1,18 @@
+{
+  "__unexpected_field__": true,
+  "idempotency_key": "x",
+  "result": {
+    "agent_run_id": "x",
+    "answer_markdown": "x",
+    "caveats": [],
+    "claims": [],
+    "duration_ms": 0,
+    "estimated_cost_usd": "0",
+    "evidence": [],
+    "model": "x",
+    "prompt_version": "x",
+    "status": "completed",
+    "tool_call_count": 0,
+    "unresolved_questions": []
+  }
+}

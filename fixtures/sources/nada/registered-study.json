@@ -1,0 +1,13 @@
+{
+  "dataset": {
+    "idno": "COL-REGISTERED-2025",
+    "data_access_type": "registered",
+    "data_distributions": [
+      {
+        "url": "https://microdatos.dane.gov.co/index.php/catalog/900/download/1/data.zip",
+        "media_type": "application/zip"
+      }
+    ],
+    "access_notes": "Registration required before download."
+  }
+}

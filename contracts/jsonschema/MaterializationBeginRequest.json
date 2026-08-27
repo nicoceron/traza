@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "idempotency_key": {
+      "maxLength": 200,
+      "minLength": 8,
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "partition_values": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Partition Values",
+      "type": "object"
+    },
+    "pipeline_run_id": {
+      "minLength": 1,
+      "title": "Pipeline Run Id",
+      "type": "string"
+    },
+    "source_revision_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Source Revision Ids",
+      "type": "array"
+    },
+    "table_contract_id": {
+      "minLength": 1,
+      "title": "Table Contract Id",
+      "type": "string"
+    },
+    "table_contract_version": {
+      "title": "Table Contract Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "table_contract_id",
+    "table_contract_version",
+    "partition_values",
+    "source_revision_ids",
+    "pipeline_run_id",
+    "idempotency_key"
+  ],
+  "title": "MaterializationBeginRequest",
+  "type": "object"
+}

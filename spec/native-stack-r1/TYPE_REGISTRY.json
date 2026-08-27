@@ -1,0 +1,5601 @@
+{
+  "schema_version": "1.0",
+  "python_version": "3.12",
+  "normative_sources": [
+    "PACKAGE_CONTRACTS.md",
+    "INTERFACE_DTOS.md",
+    "PUBLIC_INTERFACES.md"
+  ],
+  "resolution_rule": "Each public signature type resolves to exactly one declared symbol or one explicit external/runtime type.",
+  "allowed_external_types": [
+    "Annotated",
+    "Any",
+    "AnyHttpUrl",
+    "AsyncIterator",
+    "BaseModel",
+    "BinaryIO",
+    "Callable",
+    "ClassVar",
+    "ConfigDict",
+    "ContextManager",
+    "Decimal",
+    "Definitions",
+    "Dict",
+    "Enum",
+    "Exception",
+    "FastAPI",
+    "Field",
+    "Generic",
+    "Hashable",
+    "HttpUrl",
+    "Iterable",
+    "Iterator",
+    "List",
+    "Literal",
+    "Mapping",
+    "NewType",
+    "NotImplementedError",
+    "Path",
+    "Protocol",
+    "RecordBatch",
+    "RootModel",
+    "RuntimeError",
+    "SecretStr",
+    "Self",
+    "Sequence",
+    "Set",
+    "T",
+    "Table",
+    "TextIO",
+    "Tuple",
+    "Type",
+    "TypeAlias",
+    "TypeError",
+    "TypeVar",
+    "UUID",
+    "Union",
+    "ValueError"
+  ],
+  "counts": {
+    "symbols": 331,
+    "duplicates": 0,
+    "unresolved": 0
+  },
+  "duplicates": [],
+  "unresolved": [],
+  "symbols": [
+    {
+      "symbol": "AbsolutePath",
+      "kind": "type_alias",
+      "owner": "P02",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1548,
+      "definition_sha256": "b395f989039256e63fb6e95857c169df05443fea760b048cc2d57a4b55b5b951",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "AddCaseNoteRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 316,
+      "definition_sha256": "5fc0659489317ef9644cf88ac4f67f3abb41f30d4ea4d35ccbe1e0108b20d6a1",
+      "methods": [],
+      "fields": [
+        "body",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AddCaseSubjectRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 330,
+      "definition_sha256": "bedaaef2827c62aa3ee7282cf9f5e3fab8662beaa3c3217d3e0bd356b2e1c8ca",
+      "methods": [],
+      "fields": [
+        "subject_type",
+        "subject_id",
+        "label",
+        "reason"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentAuditRecorder",
+      "kind": "protocol",
+      "owner": "P19",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1254,
+      "definition_sha256": "ed4c06ca089f3b261bf03a00531d92e2a5d8a01713d01af56096fcbf03b4e89d",
+      "methods": [
+        "start",
+        "record_tool",
+        "finish",
+        "fail"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AgentClaim",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 400,
+      "definition_sha256": "4d7373d273993e5ced259657128de543b1f084786f64552fe22fd06b7204e60f",
+      "methods": [],
+      "fields": [
+        "claim_id",
+        "text",
+        "claim_type",
+        "evidence_ids"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentCompleteCallback",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1005,
+      "definition_sha256": "bcae57e62595af510e43e8b780e4a5ac0d60796650b8b0bd76c57debdcdf7be9",
+      "methods": [],
+      "fields": [
+        "result",
+        "idempotency_key"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentContext",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1216,
+      "definition_sha256": "1fc9f3ee88655c9cceeda183a359268d55b818bdfae0f6cb9aab74abeeeb3b8f",
+      "methods": [],
+      "fields": [
+        "agent_run_id",
+        "principal_id",
+        "tenant_id",
+        "roles",
+        "purpose_code",
+        "locale",
+        "max_tool_calls",
+        "max_query_rows"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentDraft",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 406,
+      "definition_sha256": "80e3a7b47042eda750b42d0e27a8e09aa6cd53f9b13063959e56d7055d8408e1",
+      "methods": [],
+      "fields": [
+        "answer_markdown",
+        "claims",
+        "caveats",
+        "unresolved_questions"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentGuardrails",
+      "kind": "protocol",
+      "owner": "P19",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1233,
+      "definition_sha256": "983732d039ad15474fa18d5d50fed587982dc22b97bb0b7e4904ce4d473c0a4f",
+      "methods": [
+        "preflight",
+        "before_tool",
+        "validate_output"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AgentRunAccepted",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 426,
+      "definition_sha256": "71c38c39844e7beabd292c285e02f0024f667580f555f57c85ee91acec84bc55",
+      "methods": [],
+      "fields": [
+        "agent_run_id",
+        "status",
+        "status_url"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentRunId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 353,
+      "definition_sha256": "404e3577453ad68ab36c6271eb732a1f9fcbbe0f6a9d89e70c81576440ec07f2",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentRunRepository",
+      "kind": "protocol",
+      "owner": "P05",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 631,
+      "definition_sha256": "32f5c974dca1fb6065036699351c83b26f37f29856f6a59631463c265189ecfa",
+      "methods": [
+        "create",
+        "get",
+        "mark_running",
+        "append_tool_call",
+        "complete",
+        "fail"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AgentRunRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 369,
+      "definition_sha256": "658a270015723c95a98edd7f5e9314740197c4165552bd97141219fa8bf90688",
+      "methods": [],
+      "fields": [
+        "question",
+        "locale",
+        "case_id",
+        "purpose_code",
+        "requested_output"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentRunResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 412,
+      "definition_sha256": "ba35a45340d37aa7da0767d2d061c356cb659cba6615d7b32af5ae0e8869d196",
+      "methods": [],
+      "fields": [
+        "agent_run_id",
+        "status",
+        "answer_markdown",
+        "claims",
+        "evidence",
+        "caveats",
+        "unresolved_questions",
+        "model",
+        "prompt_version",
+        "tool_call_count",
+        "duration_ms",
+        "estimated_cost_usd"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentRunState",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 431,
+      "definition_sha256": "76ca60006288fc45a1630b8b72373a2657af5b4a00dcd1a30ac759179dd7cf64",
+      "methods": [],
+      "fields": [
+        "agent_run_id",
+        "tenant_id",
+        "principal_id",
+        "request_hash",
+        "status",
+        "model",
+        "prompt_version",
+        "result",
+        "safe_error_code",
+        "created_at",
+        "updated_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentRunner",
+      "kind": "protocol",
+      "owner": "P19",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1245,
+      "definition_sha256": "5d7ab70eb6dd81b1024014e4f10d1ce097793f78df3ee7b3e93a99bc6758b54f",
+      "methods": [
+        "run"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AgentSettings",
+      "kind": "dto",
+      "owner": "P02",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1621,
+      "definition_sha256": "55c2ae9145e162d1d42648aedf8df697cfd87595ba0bc189eb2292ba3e585f23",
+      "methods": [],
+      "fields": [
+        "enabled",
+        "api_key_file",
+        "model",
+        "max_turns",
+        "max_tool_calls",
+        "max_query_rows",
+        "request_timeout_seconds",
+        "trace_include_sensitive_data",
+        "max_run_cost_usd"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AgentToolRegistry",
+      "kind": "protocol",
+      "owner": "P19",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1222,
+      "definition_sha256": "bf173ec08d9f8bb4437b582ec96545502e8954046a9dbe89fc400f9ebdfffe15",
+      "methods": [
+        "names",
+        "json_schemas",
+        "invoke"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AnalyticalQueryRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1122,
+      "definition_sha256": "ff74a94e3e673166b9e005c654754224e389dfa48b9d867a6d8a8d25ef5cbd70",
+      "methods": [],
+      "fields": [
+        "sql",
+        "parameters",
+        "limits"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AnalyticalQueryResponse",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1135,
+      "definition_sha256": "e63425060fed7328f2c56f49d3d2026b9e80f10b39a7b26fc070841eaef6506c",
+      "methods": [],
+      "fields": [
+        "query_execution_id",
+        "query_hash",
+        "columns",
+        "rows",
+        "row_count",
+        "truncated",
+        "result_hash",
+        "evidence",
+        "duration_ms",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ApiClientRecord",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 264,
+      "definition_sha256": "6b126cbb720dd087bee35a594cb78fecca0e921ba32d3a646bb26d3bc431effc",
+      "methods": [],
+      "fields": [
+        "api_client_id",
+        "tenant_id",
+        "display_name",
+        "roles",
+        "active",
+        "created_at",
+        "expires_at",
+        "revoked_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ApiClientSecretOnce",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 274,
+      "definition_sha256": "e5fbbd01df82a49e2f2e0497d6b4c29eebd653bf1f7dc1d22c245f0b5c458ce0",
+      "methods": [],
+      "fields": [
+        "client",
+        "bearer_token"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ApiServices",
+      "kind": "runtime_dataclass",
+      "owner": "P20",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1036,
+      "definition_sha256": "6f4ffd5d318581b20c3f68369f96ee430a8933d31d7951e849fd81aadb720bee",
+      "methods": [],
+      "fields": [
+        "catalog",
+        "application_state",
+        "quality",
+        "geographies",
+        "geometry",
+        "entities",
+        "metric_registry",
+        "metrics",
+        "documents",
+        "queries",
+        "report_drafts",
+        "reports",
+        "agents",
+        "health",
+        "logger"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "ApiSettings",
+      "kind": "dto",
+      "owner": "P02",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1568,
+      "definition_sha256": "df0002f808b939b2c32f9be65bf06ae62b08492f3d11bc6ca22c7762f1a5ad39",
+      "methods": [],
+      "fields": [
+        "common",
+        "edge",
+        "bind_host",
+        "bind_port",
+        "cors_allowed_origins",
+        "max_request_bytes",
+        "max_concurrent_requests",
+        "catalog_db_path",
+        "app_db_path",
+        "internal_callback_secret_file",
+        "app_token_pepper_file",
+        "agent_enabled"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ApplicationAuditRepository",
+      "kind": "protocol",
+      "owner": "P05",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 643,
+      "definition_sha256": "fe97e7dac68608eb0bdb4df9d88aea5923a3d16cd018ac7b7c8583627b05f05b",
+      "methods": [
+        "append",
+        "list_for_object",
+        "verify_chain"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ApplicationReadSession",
+      "kind": "protocol",
+      "owner": "P05",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 563,
+      "definition_sha256": "6d9f6dc0eb676638dbe95873d70d686f011dec189cbfc1a3374b4f1f99881e71",
+      "methods": [],
+      "fields": [
+        "principals",
+        "authorization",
+        "cases",
+        "reports",
+        "agent_runs",
+        "audit"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "ApplicationState",
+      "kind": "protocol",
+      "owner": "P05",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 557,
+      "definition_sha256": "2e64962c8d614dd43101aed341d1b85626e538db2966f49791b7526c83eacd0a",
+      "methods": [
+        "initialize",
+        "read",
+        "write",
+        "integrity_check"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ApplicationWriteSession",
+      "kind": "protocol",
+      "owner": "P05",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 571,
+      "definition_sha256": "60efeef542aa7cad2fed31337e51084e45471ebf9a3547b1a3ff0ec5522b8a0f",
+      "methods": [],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ApprovedQueryService",
+      "kind": "protocol",
+      "owner": "P17",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1136,
+      "definition_sha256": "b577782bd2703b4f966de12341ce78972172b76b9f6c8c1552e107d074be960b",
+      "methods": [
+        "execute_by_id"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ApprovedView",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 940,
+      "definition_sha256": "d2f16c4edf6ca9cc7974dcf8e075fc4300a0a56c9bc0ccca425f915b33289a27",
+      "methods": [],
+      "fields": [
+        "view_name",
+        "owner_package_id",
+        "contract_version",
+        "allowed_roles",
+        "columns",
+        "max_default_rows",
+        "evidence_columns"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ApprovedViewRegistry",
+      "kind": "protocol",
+      "owner": "P06",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 716,
+      "definition_sha256": "ec1884911f4d64b2c3519aa533fa8545242b52cfe2a0682ffa3cb61826a990d4",
+      "methods": [
+        "get",
+        "list_for_roles",
+        "registry_hash"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ArchiveMemberInspection",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 812,
+      "definition_sha256": "a6dc5802d8dd577f15469e5a7cbbd77e1e8c2c3778b723d4492d2b5ad5533127",
+      "methods": [],
+      "fields": [
+        "member_path",
+        "compressed_size",
+        "uncompressed_size",
+        "media_type",
+        "safe",
+        "rejection_code"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ArrowRegistration",
+      "kind": "protocol",
+      "owner": "P06",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 695,
+      "definition_sha256": "e262e1456a1b910c4d96809307f7eaff653a8685e33b96b026567a74105b7a44",
+      "methods": [
+        "register_table",
+        "register_batches"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AssertionReader",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 390,
+      "definition_sha256": "90a7f63ad05ae12e98200f0b6416629bd84e0de6b8da6e3cafbdb23cd59d4952",
+      "methods": [
+        "list_for_asset"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AssertionRepository",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 393,
+      "definition_sha256": "723d3523b40103bdfc9b2cb0d32ab32fc2c826fbfaddffb351fbd8ea5dd322bc",
+      "methods": [
+        "append",
+        "record_review"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AssertionService",
+      "kind": "protocol",
+      "owner": "P13",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 933,
+      "definition_sha256": "da0ac62af0f666e24b2ce1a8b5730e876dbfe2170570a0429d2527cd4a95980d",
+      "methods": [
+        "append_source_assertions",
+        "propose",
+        "review"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AssetAssertion",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 144,
+      "definition_sha256": "fb5a74c4b67a59ae9f28f8ed40cb438ec06c9171943b763d7718b46f42f58641",
+      "methods": [],
+      "fields": [
+        "assertion_id",
+        "asset_id",
+        "source_revision_id",
+        "field_path",
+        "value",
+        "assertion_type",
+        "confidence",
+        "status",
+        "evidence",
+        "created_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AssetAssertionCandidate",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 615,
+      "definition_sha256": "19edea79cbe69111fffaee6ed370ca35bc6bb18cf472bb2e06a1d5ef44e4aa87",
+      "methods": [],
+      "fields": [
+        "field_path",
+        "value",
+        "assertion_type",
+        "confidence",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AssetDetail",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1262,
+      "definition_sha256": "cd06ee3628abcd17aedcdbc7477775a6482be35b4cf753b3c12109c4e8587ccc",
+      "methods": [],
+      "fields": [
+        "asset",
+        "current_revision",
+        "distributions",
+        "assertions",
+        "schema",
+        "quality_results",
+        "evidence",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AssetId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 342,
+      "definition_sha256": "26effe744ba348f54f22d1eb35e8353a6faa87f4e20a25be0c90baeb68e9e096",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "AssetReader",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 354,
+      "definition_sha256": "4adc78a32042c565f08d143d151e41aa25c0f9ff984a62017cb57ebebdb88fc3",
+      "methods": [
+        "get",
+        "get_by_external_identity",
+        "search",
+        "list_revisions"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AssetRelationCandidate",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 631,
+      "definition_sha256": "c5df595574f11758884716c4e137bfff474a769ecc94cf0b51ed6ea19c709aee",
+      "methods": [],
+      "fields": [
+        "relation_type",
+        "target_external_id",
+        "target_url",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AssetRepository",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 360,
+      "definition_sha256": "72fd406752b7d3739de24a5fba36b56671cd1a4a150d50c5b23063df77348b84",
+      "methods": [
+        "upsert_discovered",
+        "set_materialization_tier",
+        "mark_missing"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "AuditChainResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 466,
+      "definition_sha256": "90aff9052ae4c6b86e648d1c31ea1f0ce0e1ff4050b89d9aec947dd5494c8d29",
+      "methods": [],
+      "fields": [
+        "tenant_id",
+        "status",
+        "checked_count",
+        "first_failure_id",
+        "checked_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AuditEvent",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 456,
+      "definition_sha256": "131ce9c5e0603f54b96ec42c249306c306ddb9f2bb50d5a72f8add2b2d23dfa6",
+      "methods": [],
+      "fields": [
+        "audit_event_id",
+        "tenant_id",
+        "principal_id",
+        "trace_id",
+        "event",
+        "prior_event_hash",
+        "event_hash",
+        "created_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AuditEventInput",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 448,
+      "definition_sha256": "2adffa9a2e30917e3bda80c58bb7f0ec88669c650944eab67583fa35115af2a7",
+      "methods": [],
+      "fields": [
+        "event_type",
+        "action",
+        "resource",
+        "decision",
+        "reason_code",
+        "metadata"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AuthorizationDecision",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 62,
+      "definition_sha256": "cf5242b31aa8be690d410f4e2c8992f7fea8378bfe8eb7ddc0b5471d48fb40b5",
+      "methods": [],
+      "fields": [
+        "allowed",
+        "action",
+        "resource",
+        "reason_code",
+        "policy_version"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "AuthorizationService",
+      "kind": "protocol",
+      "owner": "P05",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 586,
+      "definition_sha256": "1b83bb61a161d479f455f21aa8f7a95d2dcfbcd732225603265e21b3f5ee38ae",
+      "methods": [
+        "authorize",
+        "require"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "BatchLineage",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 851,
+      "definition_sha256": "5429a5e45901303c332369abbaf1a4f447b3ead7676dbfe86db25f2a5b31cdae",
+      "methods": [],
+      "fields": [
+        "source_asset_id",
+        "source_revision_id",
+        "source_file_key",
+        "source_row_start",
+        "source_row_end",
+        "parser_id",
+        "parser_version",
+        "pipeline_run_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CaseDetail",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 308,
+      "definition_sha256": "5d5360c9b7fc1076312e13167fd222571390c6a1f21a6220f5b7d07a7ca9ee50",
+      "methods": [],
+      "fields": [
+        "description",
+        "purpose_code",
+        "created_by",
+        "created_at",
+        "subjects",
+        "recent_notes"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CaseFilters",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 293,
+      "definition_sha256": "ef10ccc062df35145744a99a5097e4e417c2f55bbbbdbc9bede5746b108f3b1b",
+      "methods": [],
+      "fields": [
+        "statuses",
+        "subject_type",
+        "query"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CaseNote",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 320,
+      "definition_sha256": "25a7ceec81aedef2d2fd0f61f61882d13a12d907af22a1077d918241eb745fb6",
+      "methods": [],
+      "fields": [
+        "note_id",
+        "case_id",
+        "tenant_id",
+        "body",
+        "evidence",
+        "author_id",
+        "supersedes_note_id",
+        "created_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CaseRepository",
+      "kind": "protocol",
+      "owner": "P05",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 596,
+      "definition_sha256": "b12d3a68f1c29fb46d6d2d217ac7812db056d37bf1f450878731330dde6e8b8e",
+      "methods": [
+        "create",
+        "get",
+        "list",
+        "update",
+        "add_note",
+        "add_subject"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "CaseSubject",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 336,
+      "definition_sha256": "de8a91cb7636afbcb1cb422aff4a9c9f1744477c4b159fad7740f50ef17b684a",
+      "methods": [],
+      "fields": [
+        "case_subject_id",
+        "case_id",
+        "subject_type",
+        "subject_id",
+        "label",
+        "reason",
+        "added_by",
+        "added_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CaseSummary",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 298,
+      "definition_sha256": "0d7680a1be0eda32802d0b53d0507c62e7501a75f15b1873900a04f935e74b36",
+      "methods": [],
+      "fields": [
+        "case_id",
+        "tenant_id",
+        "title",
+        "status",
+        "classification",
+        "subject_count",
+        "updated_at",
+        "version"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CatalogAssetDetailOptions",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 124,
+      "definition_sha256": "b35f3558077c6f4b3f518abceeafb2a3a71364a295702acd9eeadd5fb04be34b",
+      "methods": [],
+      "fields": [
+        "as_of",
+        "include_schema",
+        "include_quality",
+        "include_distributions"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CatalogEvent",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 203,
+      "definition_sha256": "d91b78b8a3f97e9ffd9b0f3c86e40566367345d0d86ed4508d80a28eceea281c",
+      "methods": [],
+      "fields": [
+        "event_id",
+        "event_type",
+        "object_type",
+        "object_id",
+        "payload",
+        "payload_hash",
+        "actor_id",
+        "trace_id",
+        "created_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CatalogEventReader",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 420,
+      "definition_sha256": "ff23099454abd252df92b964d16b1643fe3ba223eff633d1543649cfe70ee13e",
+      "methods": [
+        "list_for_object"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "CatalogEventRepository",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 423,
+      "definition_sha256": "992b3421c9342b070f0f06306f3a90a523156c29332a02cddad0b8730aee6b66",
+      "methods": [
+        "append"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "CatalogQueryService",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 334,
+      "definition_sha256": "85913ee8af6526cf4515d37876f0cf52990b9c9bc19ad5620b9d2c6ebb24208f",
+      "methods": [
+        "search_assets",
+        "get_asset",
+        "list_revisions",
+        "coverage"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "CatalogReadSession",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 430,
+      "definition_sha256": "14aaf8b464931ea2ccbcb1cb4be163f38c5b713d6b0e3bc365d343198d888b08",
+      "methods": [],
+      "fields": [
+        "source_systems",
+        "assets",
+        "scans",
+        "revisions",
+        "checkpoints",
+        "assertions",
+        "quality",
+        "materializations",
+        "search_indexes",
+        "events"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "CatalogScan",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 75,
+      "definition_sha256": "99795eb5503c081e8b419891f39799b6657d1d80d0b00d190503c2db43115dc9",
+      "methods": [],
+      "fields": [
+        "scan_run_id",
+        "source_system_id",
+        "scanner_version",
+        "status",
+        "started_at",
+        "completed_at",
+        "discovered_count",
+        "classified_count",
+        "inaccessible_count",
+        "unresolved_count",
+        "terminal_exception_count",
+        "manifest_ref",
+        "safe_error_code"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CatalogSearchItem",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1239,
+      "definition_sha256": "82353d4f8bdc29d6591c549424233d01175d667a77ac1c95c28f4f4b079a66fa",
+      "methods": [],
+      "fields": [
+        "asset_id",
+        "title",
+        "resource_kind",
+        "source_system_id",
+        "publisher_name",
+        "status",
+        "access_class",
+        "current_revision_id",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CatalogSearchRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1230,
+      "definition_sha256": "af055ad76e72e5ff6a685cd292c0c2e6b86238179fd3bc730664c0f2acdbd251",
+      "methods": [],
+      "fields": [
+        "query",
+        "resource_kinds",
+        "source_system_ids",
+        "access_classes",
+        "statuses",
+        "limit",
+        "cursor"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CatalogSearchResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1250,
+      "definition_sha256": "15b10cb8eec47df2beb53cc74bf3ccfc252b98cc99a8c66acd9e9ea6e0dcb298",
+      "methods": [],
+      "fields": [
+        "items",
+        "next_cursor",
+        "total_estimate"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CatalogState",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 322,
+      "definition_sha256": "047a445e8f0273043718a1834a714e0db84d09ad42c5e64c24e67e749f01f6eb",
+      "methods": [
+        "initialize",
+        "read",
+        "write",
+        "integrity_check"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "CatalogWriteSession",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 446,
+      "definition_sha256": "9ec417dcad4daba64e4d65f17c7375c865470708ddd6a2fcc450c4ae5c3aca72",
+      "methods": [],
+      "fields": [
+        "source_systems",
+        "assets",
+        "scans",
+        "revisions",
+        "checkpoints",
+        "assertions",
+        "quality",
+        "materializations",
+        "search_indexes",
+        "events"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "CheckpointCandidate",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 593,
+      "definition_sha256": "926578b45165f07f404329ffa23f81ad3f126ecd3a053823540a3460b5bd8e30",
+      "methods": [],
+      "fields": [
+        "kind",
+        "value",
+        "overlap_value"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CheckpointReader",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 384,
+      "definition_sha256": "b22cb5b39d2a3875d6fc52518608d08aced00dfffcf93da58197f558eb2e9d22",
+      "methods": [
+        "get"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "CheckpointRecord",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 134,
+      "definition_sha256": "ae4fa99cabedbeac6bd3b86866238d1cbcfc7973de6dedc7cbe0ac9f298b7eef",
+      "methods": [],
+      "fields": [
+        "source_system_id",
+        "asset_id",
+        "checkpoint_kind",
+        "value",
+        "overlap_value",
+        "version",
+        "committed_revision_id",
+        "updated_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CheckpointRepository",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 387,
+      "definition_sha256": "ee55c66b6cc5a9ea4502d339e9f947d81480b0933b52d76c446e8f82b413239d",
+      "methods": [
+        "compare_and_set"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "CitationVerificationResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 965,
+      "definition_sha256": "a46162b189e3c20d0d0792bf7428dc0e68e1a781442f28ce45bd5d509e7adb5f",
+      "methods": [],
+      "fields": [
+        "valid",
+        "verified_claim_ids",
+        "unsupported_claim_ids",
+        "unknown_evidence_ids"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CitationVerifier",
+      "kind": "protocol",
+      "owner": "P19",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1238,
+      "definition_sha256": "374888ebf05313abd766bc5e254f8e4f5da5b0abd64f402f7e3344ffc3256518",
+      "methods": [
+        "verify"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ClaimVerificationFailure",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 916,
+      "definition_sha256": "a45a881303ce205d232d0c01dff990fb9d1895d9bddad8baf72abc6d0ea60ce1",
+      "methods": [],
+      "fields": [
+        "claim_id",
+        "code",
+        "safe_message"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ClaimVerificationResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 921,
+      "definition_sha256": "f74ab9384cc17fe62c69a80a434914794529198c90f8221213387ef1497a992c",
+      "methods": [],
+      "fields": [
+        "report_id",
+        "passed",
+        "verified_claim_ids",
+        "failures",
+        "evidence_hash"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ClaimVerifier",
+      "kind": "protocol",
+      "owner": "P18",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1159,
+      "definition_sha256": "40dc5f507253361f587754cf83a1455e8dd46bee94a19c83ea96a6ea584975d8",
+      "methods": [
+        "verify"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "Clock",
+      "kind": "protocol",
+      "owner": "P01",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 124,
+      "definition_sha256": "d3c858ff744c01f7a44c3117c141163d9dfefac4c984686108ff101696a6fdb3",
+      "methods": [
+        "now_utc"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ColumnContract",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 784,
+      "definition_sha256": "b2faf79b11b29f165e0b92fdab01e234fc828da4795fbea4aa752ae9eb845816",
+      "methods": [],
+      "fields": [
+        "name",
+        "logical_type",
+        "nullable",
+        "description",
+        "source_field",
+        "privacy_class",
+        "accepted_values"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CommonSettings",
+      "kind": "dto",
+      "owner": "P02",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1550,
+      "definition_sha256": "57b602e69ab1168080f7f858c73ebe4a44afbc58e4a14585a4468c8c4334ee84",
+      "methods": [],
+      "fields": [
+        "environment",
+        "release_id",
+        "service_name",
+        "log_level",
+        "timezone",
+        "state_dir",
+        "work_dir",
+        "cache_dir",
+        "litestream_enabled"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CoverageBucket",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 110,
+      "definition_sha256": "480dac0a9101f5ce1de408dcea199a299d046dfd61986fa52a01a2e902c66a92",
+      "methods": [],
+      "fields": [
+        "dimensions",
+        "discovered",
+        "classified",
+        "inaccessible",
+        "unresolved"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CoverageQuery",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 102,
+      "definition_sha256": "0c94a478b63919c662b3870bef5ff8c66ccd7981aacb24a0e15eeeb72909d58e",
+      "methods": [],
+      "fields": [
+        "source_system_ids",
+        "publisher_ids",
+        "resource_kinds",
+        "statuses",
+        "access_classes",
+        "scan_run_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CoverageResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 117,
+      "definition_sha256": "b48b68575c1a4b273b50cd0a029dfc99f9e3ad3d1f26ebd342d7acb74238be18",
+      "methods": [],
+      "fields": [
+        "scan_run_ids",
+        "as_of",
+        "totals",
+        "buckets",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CreateAgentRunRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 376,
+      "definition_sha256": "f1308d7cc7d7f86546170625831993783b033b38c0c9b2ebc8aa4712fa48995a",
+      "methods": [],
+      "fields": [
+        "request",
+        "idempotency_key"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CreateApiClientRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 258,
+      "definition_sha256": "13ab038639ef68dba712c87f4e9865120d273efc8c6e5259cd2d20e590eecc6c",
+      "methods": [],
+      "fields": [
+        "tenant_id",
+        "display_name",
+        "roles",
+        "expires_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CreateCaseRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 282,
+      "definition_sha256": "22f82d382aa521b448bc0eb9c17b39a2ab1fdefc7cb0c1a8b49e80994d238894",
+      "methods": [],
+      "fields": [
+        "title",
+        "description",
+        "purpose_code",
+        "classification"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CreateReportRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 981,
+      "definition_sha256": "ae2bd2b2b93d16bbf7f2974db5ec5f2a67ac9004b697104641b7cb01b60cbdf3",
+      "methods": [],
+      "fields": [
+        "template_code",
+        "template_version",
+        "locale",
+        "parameters"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CrosswalkCandidate",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 736,
+      "definition_sha256": "545272af93fb78baaa982d2ffe77bb8065538145c66f114bbf5a8a0d5ec6349b",
+      "methods": [],
+      "fields": [
+        "target_geography_id",
+        "weight",
+        "relation",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CrosswalkRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 731,
+      "definition_sha256": "37d0b5dea0f2823c6e6022ffdf12c301bfebcdc140629053217794cd67238618",
+      "methods": [],
+      "fields": [
+        "source_geography_id",
+        "target_version_id",
+        "reference_date"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CrosswalkResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 742,
+      "definition_sha256": "d3118d90652974c214e1810f697bebb08c857889aa05e6f3a671e8745634e25f",
+      "methods": [],
+      "fields": [
+        "source_geography_id",
+        "target_version_id",
+        "status",
+        "candidates"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CuratedBuildContext",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 880,
+      "definition_sha256": "08cafa51d1ab86fed7497421336c4a3466c1d9a17044922d0faa7302730182d8",
+      "methods": [],
+      "fields": [
+        "model_id",
+        "model_version",
+        "source_snapshots",
+        "source_revision_ids",
+        "target_contract",
+        "pipeline_run_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CuratedModel",
+      "kind": "protocol",
+      "owner": "P15",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1049,
+      "definition_sha256": "99c50a250b469194fd0b0eaa2b859d2039751e81f0ee4938c6e4e201e8aaff97",
+      "methods": [
+        "build"
+      ],
+      "fields": [
+        "model_id",
+        "version",
+        "output_contract"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "CuratedModelRegistry",
+      "kind": "protocol",
+      "owner": "P15",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1055,
+      "definition_sha256": "87032b0be2ba410fff3898a78be35221246c4825b3092ee39e01a37f32d589ef",
+      "methods": [
+        "get",
+        "list",
+        "registry_hash"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "CursorPage",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 451,
+      "definition_sha256": "2d792d998a443e4b4c909ec8286621241a81581d69fe5128d92655e262fa081c",
+      "methods": [],
+      "fields": [
+        "items",
+        "next_cursor"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "CursorPageRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 447,
+      "definition_sha256": "39552e727fa22368c109f5b16ed1e56dde1302edbd8283d561d4299386993301",
+      "methods": [],
+      "fields": [
+        "limit",
+        "cursor"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DagsterSettings",
+      "kind": "dto",
+      "owner": "P02",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1582,
+      "definition_sha256": "ba16aaa9004a9c7921672aa8b78a4b26e18fbf9e8b9feb3f29aa72f1782142aa",
+      "methods": [],
+      "fields": [
+        "common",
+        "dagster_home",
+        "catalog_db_path",
+        "ducklake_catalog_path",
+        "internal_callback_url",
+        "internal_callback_secret_file",
+        "max_concurrent_runs",
+        "free_slots_after_run_end_seconds",
+        "catalog_writer_limit",
+        "ducklake_writer_limit",
+        "lance_writer_limit"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DependencyCheck",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 22,
+      "definition_sha256": "df655489c3f090da873b022567741927f17eaa4c41343fdec8513c4c0f8dc278",
+      "methods": [],
+      "fields": [
+        "name",
+        "status",
+        "latency_ms",
+        "safe_code",
+        "checked_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DependencyStatus",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 20,
+      "definition_sha256": "7ea131717257cc978bfb41b1701479c93b841963fc4d9a4012a05ff17be34e74",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "DetailedHealthResponse",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1025,
+      "definition_sha256": "e3930e455e06af08838629297fc47b894b27a9c031bcccd6fbd0ba910eac58f7",
+      "methods": [],
+      "fields": [
+        "live",
+        "startup",
+        "readiness",
+        "dependencies"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DiscoveredResource",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 517,
+      "definition_sha256": "9a28e4e608565624700bd3af538742a33a5e036d81983bd3d12709aa09c932d2",
+      "methods": [],
+      "fields": [
+        "source_system_id",
+        "external_id",
+        "canonical_url",
+        "resource_kind",
+        "title",
+        "parent_external_id",
+        "relation_type",
+        "source_metadata",
+        "access_hint",
+        "fingerprint"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "Discoverer",
+      "kind": "protocol",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 747,
+      "definition_sha256": "d0ab7ded7e3c0b64bb06bb5c66943ca532a39a1e2e642f56fe640ed190e75ce8",
+      "methods": [
+        "discover"
+      ],
+      "fields": [
+        "descriptor"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DiscoveryBatch",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 529,
+      "definition_sha256": "44d8c52fbf76f1bbe3c8fa71512bf7cc21b7697f0466f8ee318a5e4d4c98142c",
+      "methods": [],
+      "fields": [
+        "items",
+        "next_cursor",
+        "terminal",
+        "observations"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DiscoveryCursor",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 506,
+      "definition_sha256": "3830907ab5d0bb57802a14665fb7dc2734e88d1888813b0051834b7ac031a992",
+      "methods": [],
+      "fields": [
+        "token",
+        "state"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DiscoveryRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 510,
+      "definition_sha256": "8e6fbcc4b00acba96c125f42844b18f66a58a9c475881925ce9ca5007ada6358",
+      "methods": [],
+      "fields": [
+        "source_system_id",
+        "seed",
+        "cursor",
+        "scan_run_id",
+        "max_items"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DiscoveryRunResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 553,
+      "definition_sha256": "0deb254c31be03b57af1eb69b871ef952e9cdb7885f1c3a2c7b65ed2d078f590",
+      "methods": [],
+      "fields": [
+        "scan",
+        "batches",
+        "discovered_count",
+        "next_cursor",
+        "terminal",
+        "evidence",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DiscoveryRunner",
+      "kind": "protocol",
+      "owner": "P07",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 764,
+      "definition_sha256": "94f939c731755ee90b51e928988b6483049f0a59a3e0f5b954f561dc04dc6e39",
+      "methods": [
+        "run"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "DistributionCandidate",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 622,
+      "definition_sha256": "b3c0ceeec22eea1722bdb5988575ad36355d404d942c50958ec5254094a4213f",
+      "methods": [],
+      "fields": [
+        "distribution_id",
+        "url",
+        "role",
+        "media_type",
+        "format",
+        "access_class",
+        "object_ref"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DltAdapter",
+      "kind": "protocol",
+      "owner": "P07",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 809,
+      "definition_sha256": "2878f03956eb7d100bac9a9089d53eaca8fd859fc14caeaa1b4560cb1c944c1c",
+      "methods": [
+        "is_enabled_for",
+        "execute"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "DltExtractionPlan",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 586,
+      "definition_sha256": "e93b190d2fada5d7f38b6419a7fd79c31e2afb008784db0982575ed47a8c75c7",
+      "methods": [],
+      "fields": [
+        "source_system_id",
+        "asset_id",
+        "source_revision_id",
+        "resource_name",
+        "table_contract",
+        "incremental_cursor",
+        "options"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DocumentCandidate",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 637,
+      "definition_sha256": "6fbd020ad82ca7694d31632496708484e15802d74084fb465b5c7b6478c88665",
+      "methods": [],
+      "fields": [
+        "document_id",
+        "title",
+        "role",
+        "media_type",
+        "language",
+        "object_ref"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DocumentChunk",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1027,
+      "definition_sha256": "195ae13284119a3a5fd9faf2aa2e02ba04fbdc9f0d3f8ce017add8ab43216921",
+      "methods": [],
+      "fields": [
+        "document_id",
+        "chunk_id",
+        "object_type",
+        "object_id",
+        "tenant_id",
+        "title",
+        "text",
+        "language",
+        "ordinal",
+        "source_revision_id",
+        "access_class",
+        "content_hash",
+        "metadata"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "DocumentSearchService",
+      "kind": "protocol",
+      "owner": "P16",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1101,
+      "definition_sha256": "de32d96edca00275801e1240214848b234ac10bc412013b28986651099042891",
+      "methods": [
+        "search"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "EdgeSettings",
+      "kind": "dto",
+      "owner": "P02",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1561,
+      "definition_sha256": "3809a11d67d270038e24363e95f37385ce3d3312df01f0129fa6253db8d29dc9",
+      "methods": [],
+      "fields": [
+        "mode",
+        "public_base_url",
+        "trusted_proxy_cidrs",
+        "cloudflare_origin_cert_file",
+        "cloudflare_origin_key_file"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "EmbeddingProvider",
+      "kind": "protocol",
+      "owner": "P16",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1068,
+      "definition_sha256": "a758d30a06efbb4cae5362404c9d888ca64b2c9af3d405b846269399c5da91a3",
+      "methods": [
+        "embed"
+      ],
+      "fields": [
+        "provider_id",
+        "model",
+        "dimensions"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "EntityDetail",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 811,
+      "definition_sha256": "660037e1ce863c9622b5ab65ad99bac0c6d417a06810439c323df91ca5fc6b6b",
+      "methods": [],
+      "fields": [
+        "names",
+        "facts",
+        "source_asset_ids",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "EntityFact",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 802,
+      "definition_sha256": "5cabe7c946862c9d0f9d0a0fed8d3e0bc83103159114dc727adabdf16cd23584",
+      "methods": [],
+      "fields": [
+        "fact_id",
+        "fact_type",
+        "value",
+        "valid_from",
+        "valid_to",
+        "assertion_type",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "EntityIdentifierSummary",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 787,
+      "definition_sha256": "c19f2faa621cc2d59b5bf2dd37a22c01b06c4f93d7347c3fb13e2d4b3e1ab75b",
+      "methods": [],
+      "fields": [
+        "scheme",
+        "value_masked",
+        "verified",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "EntityReadService",
+      "kind": "protocol",
+      "owner": "P15",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1018,
+      "definition_sha256": "d9bcc52d5e8dfca6d2d9d9fed7b3e8ff4d019a1cce3a592b47fde99df038bcbb",
+      "methods": [
+        "search",
+        "get",
+        "relationships"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "EntityRelationship",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 817,
+      "definition_sha256": "1eeb85d5a654d1c15c5d5a39220e9b588a4683a3ab406715019f0b117459a54a",
+      "methods": [],
+      "fields": [
+        "relationship_id",
+        "relationship_type",
+        "source_entity_id",
+        "target_entity_id",
+        "valid_from",
+        "valid_to",
+        "confidence",
+        "review_status",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "EntityRelationshipQuery",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 834,
+      "definition_sha256": "6066b4ef9cff25a29e66e8a54d18704ffc77eaaaf549e09d2e9de7a0aeb8e7da",
+      "methods": [],
+      "fields": [
+        "relationship_types",
+        "direction",
+        "as_of"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "EntitySearchRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 828,
+      "definition_sha256": "67c468fef170ace63dc2103dea74ddd26e899d4f515021afb11ee664722ec696",
+      "methods": [],
+      "fields": [
+        "query",
+        "entity_types",
+        "identifier_scheme",
+        "statuses"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "EntitySummary",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 793,
+      "definition_sha256": "1de4d4169ddbe4f986e7c1bdbbca325e2f1021b8af8f321655f9eb3707a57986",
+      "methods": [],
+      "fields": [
+        "entity_id",
+        "entity_type",
+        "preferred_name",
+        "status",
+        "identifiers",
+        "evidence",
+        "updated_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ErrorDetail",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 381,
+      "definition_sha256": "b2ced69f5d7a577751eded013f0a8dafcfc36cd86a6ac6fbe81edbb3afdb4d90",
+      "methods": [],
+      "fields": [
+        "code",
+        "safe_message",
+        "retryable",
+        "field",
+        "details"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ErrorEnvelope",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 388,
+      "definition_sha256": "10b55bde09d56273cb433706ec65b9092f6e74273f51a83ce381910fb8a28dd2",
+      "methods": [],
+      "fields": [
+        "contract_version",
+        "trace_id",
+        "error"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "EvidenceId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 352,
+      "definition_sha256": "70a37e2b6d97414f835c0ab02623c345d64db85163dca5e32b59283a97f806fa",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "EvidenceRef",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 399,
+      "definition_sha256": "b771d5da0f42836a92858c108c7ccbf70aeb371370db0e494e23d07793caa2cc",
+      "methods": [],
+      "fields": [
+        "evidence_id",
+        "evidence_type",
+        "object_id",
+        "source_revision_id",
+        "label",
+        "access_class",
+        "as_of",
+        "uri"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "FetchReconciler",
+      "kind": "protocol",
+      "owner": "P07",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 799,
+      "definition_sha256": "8a9a7de3d44da901ffacba969158a7a44ed1cf83a6e440057b22a6d58468a446",
+      "methods": [
+        "find_orphans",
+        "reconcile"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "FetchRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 575,
+      "definition_sha256": "b72afd28634a8e6bc84556008ce12c663ad139509b6717ce011372519f3edc9d",
+      "methods": [],
+      "fields": [
+        "source_system_id",
+        "asset_id",
+        "url",
+        "method",
+        "query",
+        "headers",
+        "host_policy_id",
+        "expected_content_types",
+        "max_response_bytes",
+        "idempotency_key"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "FetchedResponse",
+      "kind": "runtime_dataclass",
+      "owner": "P07",
+      "source": "INTERFACE_DTOS.md",
+      "line": 537,
+      "definition_sha256": "6fed839db4b71527649aad56568e307b16ffb3ef919efebda48c9a34d0fd92b9",
+      "methods": [],
+      "fields": [
+        "request",
+        "observation",
+        "local_spool_path",
+        "sha256",
+        "size_bytes",
+        "detected_content_type",
+        "classification",
+        "warning_codes"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "GeoParquetArtifact",
+      "kind": "runtime_dataclass",
+      "owner": "P06",
+      "source": "INTERFACE_DTOS.md",
+      "line": 522,
+      "definition_sha256": "16f9f00287733a19988a8966170eaaac10fb89fb7caf4b069cb2e012f4579713",
+      "methods": [],
+      "fields": [
+        "local_path",
+        "size_bytes",
+        "sha256",
+        "row_count",
+        "schema_hash",
+        "geometry_column",
+        "crs"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "GeographyCandidate",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 985,
+      "definition_sha256": "759f83720bd1f0019559e8f1e942c1f63a33a63fd778844cb1195bf5938e7b4e",
+      "methods": [],
+      "fields": [
+        "geography_version_id",
+        "scheme",
+        "code",
+        "name",
+        "score",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GeographyCrosswalkService",
+      "kind": "protocol",
+      "owner": "P14",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1005,
+      "definition_sha256": "d28181a5617af1a4471d6c9f00a86e1d62905a8ce7a49e0050cc7e6e8be6d14b",
+      "methods": [
+        "map"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "GeographyProfile",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 762,
+      "definition_sha256": "f8064158ba93dd8c7ef82132517991dfd46952535df7be9ffb805558515516a8",
+      "methods": [],
+      "fields": [
+        "geography",
+        "as_of",
+        "metrics",
+        "source_revision_ids",
+        "boundary_version",
+        "caveats"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GeographyReferenceService",
+      "kind": "protocol",
+      "owner": "P14",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 985,
+      "definition_sha256": "f4a2bf11465f539ec1eb38d464390c6124121ab1079e0d75b73673055bfa92e1",
+      "methods": [
+        "search",
+        "get_unit",
+        "get_version",
+        "list_versions"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "GeographyResolution",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 993,
+      "definition_sha256": "9335d2c602983a2e350cf5dd3e2226e11363e66eb7094ab457534ae475da687b",
+      "methods": [],
+      "fields": [
+        "input_value",
+        "reference_date",
+        "status",
+        "selected",
+        "candidates",
+        "rule_version"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GeographyResolutionRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 698,
+      "definition_sha256": "0ad04f94f76af732522ed32f81635670412f67ffcca007ded70a6cce28488774",
+      "methods": [],
+      "fields": [
+        "value",
+        "scheme",
+        "code",
+        "reference_date",
+        "parent_code"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GeographyResolver",
+      "kind": "protocol",
+      "owner": "P14",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 995,
+      "definition_sha256": "dbb778600c2ab9264d9c124cb45a13e259ef4ef1dafe0ca03406a0ef529463be",
+      "methods": [
+        "resolve",
+        "resolve_batch"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "GeographySearchRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 774,
+      "definition_sha256": "09ceee206a319725833f008a8d3329e0e272198f9d311d13271867f6b6323ca8",
+      "methods": [],
+      "fields": [
+        "query",
+        "schemes",
+        "levels",
+        "parent_geography_id",
+        "reference_date"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GeographyUnit",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 705,
+      "definition_sha256": "5cc50605dcaf28eafe1ec1323aba2a8cffd19d860dfc7bea55c462ea9a0b22da",
+      "methods": [],
+      "fields": [
+        "geography_id",
+        "scheme",
+        "code",
+        "name",
+        "level",
+        "parent_geography_id",
+        "valid_from",
+        "valid_to",
+        "geography_version_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GeographyVersion",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 716,
+      "definition_sha256": "eba49e7cd2c1f080fe6dbdcfb6e639741fbee06d9d0b9bfcb841d36654d32bee",
+      "methods": [],
+      "fields": [
+        "geography_version_id",
+        "scheme",
+        "label",
+        "valid_from",
+        "valid_to",
+        "source_revision_id",
+        "boundary_object",
+        "status"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GeographyVersionFilters",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 726,
+      "definition_sha256": "f9e4d6f6e7103de22dfe5bf3f3ba815451b15362da9b31bab38f3b65c7ec05bd",
+      "methods": [],
+      "fields": [
+        "schemes",
+        "statuses",
+        "reference_date"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GeometryService",
+      "kind": "protocol",
+      "owner": "P14",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1008,
+      "definition_sha256": "aed1daa029da5a46a09540a5101fd61a408bbcbe20fdae43d987248afe0e8e3b",
+      "methods": [
+        "validate_revision",
+        "build_profile"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "GeometryValidationRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 748,
+      "definition_sha256": "dc1c6f6c248e903daa66349c6e25b1273c74bbe0540cf36c4106e7cf22a25a79",
+      "methods": [],
+      "fields": [
+        "geometry_revision_id",
+        "source_revision_id",
+        "source_crs",
+        "repair_mode"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GeometryValidationResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 754,
+      "definition_sha256": "0d8ecb2d6f2298a34f470645c52567da95e927725869a90a098d9dc7d0944a25",
+      "methods": [],
+      "fields": [
+        "geometry_revision_id",
+        "status",
+        "inspection",
+        "normalized_artifact",
+        "rejected_artifact",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GetAssetRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1255,
+      "definition_sha256": "17e7ebc2e2dd9da05823c118450c80b9c36ea35a334bd1945b3c7eee824d0baa",
+      "methods": [],
+      "fields": [
+        "asset_id",
+        "as_of",
+        "include_schema",
+        "include_quality",
+        "include_distributions"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "GuardrailDecision",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 947,
+      "definition_sha256": "93778a3134d122183dedb07a92dab3a2a6a077e103867c0b9c3f6006a47251cd",
+      "methods": [],
+      "fields": [
+        "allowed",
+        "code",
+        "safe_message",
+        "redacted_payload"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "HashRef",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 371,
+      "definition_sha256": "83d73f61d6ccad5e50b26970d9d68ae6258e8e150f2113374954dd60dc39c7f6",
+      "methods": [],
+      "fields": [
+        "algorithm",
+        "hex_digest"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "HealthContributor",
+      "kind": "protocol",
+      "owner": "P01",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 168,
+      "definition_sha256": "970a85b049611f84b7dcb868a1c19058b02885045f7a38615c9f5a6a45ac72e4",
+      "methods": [
+        "check"
+      ],
+      "fields": [
+        "name",
+        "critical_for_startup",
+        "critical_for_readiness"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "HealthService",
+      "kind": "protocol",
+      "owner": "P01",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 174,
+      "definition_sha256": "f5a6661f07625d318a144cb97640e5c667dde90e49d9128f62f08547bf817f30",
+      "methods": [
+        "liveness",
+        "startup",
+        "readiness",
+        "details"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "HostPolicy",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 485,
+      "definition_sha256": "2e479a6353eccbdaed1233aa836f1826298cdd6841b8479b1b18aff7cd5afe1a",
+      "methods": [],
+      "fields": [
+        "host_policy_id",
+        "allowed_schemes",
+        "allowed_hosts",
+        "allowed_redirect_hosts",
+        "max_concurrency",
+        "requests_per_second",
+        "burst",
+        "connect_timeout_seconds",
+        "read_timeout_seconds",
+        "max_response_bytes",
+        "retryable_status_codes",
+        "max_attempts",
+        "user_agent"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "HostPolicyRegistry",
+      "kind": "protocol",
+      "owner": "P07",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 739,
+      "definition_sha256": "4108e88bec658e824896c22b1111aef421abeba6117e35b4e65e6635722f6b93",
+      "methods": [
+        "get_for_url",
+        "require_redirect"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "HostPolicyRequirement",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 619,
+      "definition_sha256": "49d295436977966f75082025f2bed58f4c7b87bd1bbae6b4c7b9f09371612957",
+      "methods": [],
+      "fields": [
+        "source_system_id",
+        "host_pattern",
+        "requires_authentication",
+        "required_secret_names",
+        "max_response_bytes_hint"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "HttpObservation",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 701,
+      "definition_sha256": "341fb9c32ea91654d25cdfdeda068c4ecaffc955f83de2517f88aad710684671",
+      "methods": [],
+      "fields": [
+        "request_url",
+        "final_url",
+        "status_code",
+        "retrieved_at",
+        "duration_ms",
+        "selected_headers",
+        "redirect_chain",
+        "content_signature"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "IdFactory",
+      "kind": "protocol",
+      "owner": "P01",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 127,
+      "definition_sha256": "1f0342eb0b0a29c5966f4ac19df32c40f5c72d4460d9cbc475e7dadb29c643c4",
+      "methods": [
+        "new_uuid"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "IngestionServices",
+      "kind": "runtime_dataclass",
+      "owner": "P07",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1096,
+      "definition_sha256": "d512a9a6f56acd796c81562896683f171df09caf9874b4399e46d6213f0a350d",
+      "methods": [],
+      "fields": [
+        "http",
+        "host_policies",
+        "raw_preservation",
+        "discovery",
+        "snapshots",
+        "reconciler",
+        "dlt"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "IntegrityCheckResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 41,
+      "definition_sha256": "05458abca41c9de4da15b38d044d345570e16d74184623043105720dd923f066",
+      "methods": [],
+      "fields": [
+        "store",
+        "status",
+        "checked_at",
+        "checks",
+        "safe_codes"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "JinjaReportRenderer",
+      "kind": "protocol",
+      "owner": "P18",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1168,
+      "definition_sha256": "9e655e78f45e540a609526d5cf4a91d886c6bf0c41b1813d817c3441af2f872c",
+      "methods": [
+        "render"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "JsonObject",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 339,
+      "definition_sha256": "6ffb9f858f0f14ff311789d8b91ae6df5ee8facdbfb9c33481f714bc7311ee00",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "JsonScalar",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 337,
+      "definition_sha256": "8edca9fd42517dff28a918922aae2328bf5abb5c741355efc8985c0ffb26ecd4",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "JsonValue",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 338,
+      "definition_sha256": "1c5776278a04f30d213b8da98a12a56d9be45d9819fcf94ae154d96e46a60c48",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "LakeCommitRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 908,
+      "definition_sha256": "819beb7f5c70cf277ab248b2efe547ac4dabde8d8a6e152c71a9c6d18e9ebe73",
+      "methods": [],
+      "fields": [
+        "idempotency_key",
+        "table_contract_id",
+        "table_contract_version",
+        "target_table",
+        "write_mode",
+        "source_revision_ids",
+        "partition_values",
+        "expected_schema_hash",
+        "pipeline_run_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "LakeCommitResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 919,
+      "definition_sha256": "1ca48f83ffbae4334a8d421fc58aa906d296bd364fec82aa6411072396a7eb15",
+      "methods": [],
+      "fields": [
+        "commit_id",
+        "target_table",
+        "snapshot_id",
+        "rows_written",
+        "files_written",
+        "schema_hash",
+        "source_revision_ids",
+        "committed_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "LakeCommitService",
+      "kind": "protocol",
+      "owner": "P06",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 681,
+      "definition_sha256": "2d39ff15d88c0fbdc03fc40dc45239b4d22d8f22a944d4de6def218ba13ed13a",
+      "methods": [
+        "commit"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "LakeMigration",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 484,
+      "definition_sha256": "a56eb8ff0c6e23309f86ed361c46078f50bf1fabbccd1190a5f56cefa5561859",
+      "methods": [],
+      "fields": [
+        "migration_id",
+        "package_id",
+        "sql",
+        "sha256"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "LakeMigrationResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 490,
+      "definition_sha256": "23cbcaeaff5df2d2a0d497a87fffb68d9dcebbfad8379539f33c6c3ce42fc63a",
+      "methods": [],
+      "fields": [
+        "migration_id",
+        "applied",
+        "catalog_version",
+        "applied_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "LakeMigrationRunner",
+      "kind": "protocol",
+      "owner": "P06",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 684,
+      "definition_sha256": "2a90666670102dd7b5b545270a80cd114b2f3f948c93ccfa0176fe8f9818770d",
+      "methods": [
+        "plan",
+        "apply",
+        "integrity_check"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "LakeReader",
+      "kind": "protocol",
+      "owner": "P06",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 666,
+      "definition_sha256": "d86b5341126e6b0ed482aa9e2bb230d237b24a25fa65884d54552bb06d2e91b9",
+      "methods": [
+        "execute_arrow",
+        "describe_view",
+        "current_snapshot"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "LakeReaderFactory",
+      "kind": "protocol",
+      "owner": "P06",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 654,
+      "definition_sha256": "ee238e537a6cab7093700142f73b69eb89c3f9a5a991a28b693d7b7e40759a8a",
+      "methods": [
+        "open"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "LakeSnapshotRef",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 477,
+      "definition_sha256": "e9912a78ed1150f367553058af54ab1eee320e225afce4bbbace80da7a7c183e",
+      "methods": [],
+      "fields": [
+        "table_name",
+        "snapshot_id",
+        "schema_hash",
+        "row_count",
+        "committed_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "LakeWriter",
+      "kind": "protocol",
+      "owner": "P06",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 677,
+      "definition_sha256": "83e4d4d6dcc2852cb898700c63a504175423e9404757cb009c5b74dd8db744fd",
+      "methods": [
+        "commit_batches",
+        "execute_migration"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "LakeWriterFactory",
+      "kind": "protocol",
+      "owner": "P06",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 657,
+      "definition_sha256": "9809cf313338ae14fbc0f73bad475def8bc53476d41842fa9a8676a8e242c55d",
+      "methods": [
+        "open"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "LanceSearchSnapshot",
+      "kind": "protocol",
+      "owner": "P16",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1093,
+      "definition_sha256": "e02c21917b7f06e3a4a11ef1199f3a1fb239a846f5bb8e02b3cf5583847a9e15",
+      "methods": [
+        "search",
+        "close"
+      ],
+      "fields": [
+        "manifest"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "LivenessResponse",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1009,
+      "definition_sha256": "58e56ae65225499a9a4b6f4cbadb2a1f3afe2a8a2b2cfedb0d99ad287bd45658",
+      "methods": [],
+      "fields": [
+        "status",
+        "release_id",
+        "timestamp"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "LocalArtifact",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 776,
+      "definition_sha256": "12c6b42b9f33658295c63e6c66718d68e712b920dd3d3ed1eedd3e6a9747c6ce",
+      "methods": [],
+      "fields": [
+        "object_ref",
+        "local_path",
+        "filename",
+        "media_type",
+        "size_bytes",
+        "sha256"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ManagedHttpClient",
+      "kind": "protocol",
+      "owner": "P07",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 729,
+      "definition_sha256": "0700db7bbc9a5411509fbe6aaaf4c0b35b373b35bb14f1752b450c753359fe11",
+      "methods": [
+        "fetch",
+        "close"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "MaterializationBeginRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 225,
+      "definition_sha256": "3c9afdaa5e01e54d6053064035e1aadc30e98701d57a906944678f086ec39231",
+      "methods": [],
+      "fields": [
+        "table_contract_id",
+        "table_contract_version",
+        "partition_values",
+        "source_revision_ids",
+        "pipeline_run_id",
+        "idempotency_key"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MaterializationReader",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 404,
+      "definition_sha256": "3a0582ba9080b2f967ec1f58e4a3a9521e5dfce23cb4fb41cfa7c5c4754a6744",
+      "methods": [
+        "current"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "MaterializationRecord",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 180,
+      "definition_sha256": "a3764b7c95890ce356c303d79bcd5d684b2ac3573a06cccbd9ccf9c9cc7bb22d",
+      "methods": [],
+      "fields": [
+        "materialization_id",
+        "table_contract_id",
+        "table_contract_version",
+        "partition_values",
+        "status",
+        "idempotency_key_hash",
+        "pipeline_run_id",
+        "source_revision_ids",
+        "lake_commit",
+        "safe_error_code",
+        "version",
+        "created_at",
+        "completed_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MaterializationRepository",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 407,
+      "definition_sha256": "b46a6e01b02cc7aadfbb287dd7da1fb8321b37332e51dcfd5eecbddad78ef1b5",
+      "methods": [
+        "begin",
+        "complete",
+        "fail"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "MetricDefinition",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 843,
+      "definition_sha256": "186b13c6c3f935e3540fed25658c78118519dbd0366ca5db4af81def09fb8f5e",
+      "methods": [],
+      "fields": [
+        "metric_code",
+        "display_name",
+        "description",
+        "unit",
+        "dimensions",
+        "current_version_id",
+        "methodology_document_ids"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MetricExecutionPlan",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 869,
+      "definition_sha256": "55abc377040cfa8f697c7293ef8059e2e4950365296a2de265631e29ba8ac064",
+      "methods": [],
+      "fields": [
+        "request",
+        "metric_version",
+        "approved_query_id",
+        "query_hash",
+        "parameters_hash",
+        "source_snapshots",
+        "source_revision_ids",
+        "geography_version_id",
+        "limits"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MetricFilters",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 864,
+      "definition_sha256": "8f10625f79c9e41e24c90f7b82639019e8043928a226ee73c24af84de261700d",
+      "methods": [],
+      "fields": [
+        "query",
+        "dimensions",
+        "current_only"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MetricRegistry",
+      "kind": "protocol",
+      "owner": "P15",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1029,
+      "definition_sha256": "8e55beda0a021507f2b06aa534acc6164f9de4d3937c52ad3b43b6121f79c17f",
+      "methods": [
+        "get_definition",
+        "get_version",
+        "list",
+        "registry_hash"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "MetricRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1007,
+      "definition_sha256": "c5c9995ebdd6ab97f509c48e684cdc252397b50e85b57a3c42b3804621c85ae8",
+      "methods": [],
+      "fields": [
+        "metric_version_id",
+        "parameters",
+        "as_of"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MetricResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1012,
+      "definition_sha256": "7c0b77e0e007043e0f39b0f1e640345db5d334f142ca90f14e93576e73591708",
+      "methods": [],
+      "fields": [
+        "metric_version_id",
+        "query_execution_id",
+        "columns",
+        "rows",
+        "result_hash",
+        "evidence",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MetricRunBody",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 977,
+      "definition_sha256": "4922ce171d74395e3da274268395a1a933667d1dc13eb9bbe0bc0174b1c7a1e6",
+      "methods": [],
+      "fields": [
+        "parameters",
+        "as_of"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MetricService",
+      "kind": "protocol",
+      "owner": "P15",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1039,
+      "definition_sha256": "94ddbba2b4523495df2d20c155333f0ffdf665aaa34bff545148562b0f09a283",
+      "methods": [
+        "plan",
+        "run"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "MetricVersion",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 852,
+      "definition_sha256": "3e8ae62463beb917c582aad22521b899802f17d941a63dab868c16cb2f096df9",
+      "methods": [],
+      "fields": [
+        "metric_version_id",
+        "metric_code",
+        "version",
+        "approved_query_id",
+        "query_hash",
+        "parameter_schema",
+        "source_dependencies",
+        "geography_scheme",
+        "valid_from",
+        "valid_to"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MetricVersionId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 349,
+      "definition_sha256": "e5415a5dbeeed04ab8f2175cc32c5ab08e03843db61a3b10bb87f762f594a3fe",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "MigrationApplied",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 29,
+      "definition_sha256": "0cf5d763792da76a6ed5f14b23c51b42668b707f432793d33a469617a9f2f240",
+      "methods": [],
+      "fields": [
+        "migration_id",
+        "sha256",
+        "applied_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MigrationSummary",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 34,
+      "definition_sha256": "27bb9b02cbee8b2ee29f242a4788f385595ef2115c56bea914a864f2a82c593c",
+      "methods": [],
+      "fields": [
+        "database",
+        "prior_version",
+        "current_version",
+        "applied",
+        "checksum_verified"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "MutationContext",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 430,
+      "definition_sha256": "0248b4595b8470075dd3904208e1476388b8dd3ed1434bafe2394175dca363c3",
+      "methods": [],
+      "fields": [
+        "trace_id",
+        "principal_id",
+        "tenant_id",
+        "purpose_code",
+        "idempotency_key",
+        "expected_version",
+        "reason"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ObjectId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 346,
+      "definition_sha256": "f0146edf76fdb8a193a5e62a02966d68fc35ea14e33c4e7a48833a2fa6d975cf",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "ObjectKey",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 661,
+      "definition_sha256": "a067db4bc1dafb798c08869b980ba9595fe6d2575423a7ddfab49e1f515d7b41",
+      "methods": [],
+      "fields": [
+        "root"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ObjectMetadata",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 667,
+      "definition_sha256": "6065414b048bef63f8d56fb122af598821f0d59a0b33742dcbb8f0fa86d86639",
+      "methods": [],
+      "fields": [
+        "content_type",
+        "cache_control",
+        "content_disposition",
+        "custom"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ObjectRef",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 682,
+      "definition_sha256": "e642e25224cde5fd89638e13405f83f2a53082b52198fb57790a2d89ac4af4a7",
+      "methods": [],
+      "fields": [
+        "bucket",
+        "key",
+        "sha256",
+        "size_bytes",
+        "content_type",
+        "etag"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ObjectStat",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 673,
+      "definition_sha256": "1be97e725e37e07d7293ead7b96803897486fa560da4f0c33fe5bf0dc0970f02",
+      "methods": [],
+      "fields": [
+        "bucket",
+        "key",
+        "size_bytes",
+        "etag",
+        "last_modified",
+        "metadata",
+        "sha256"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ObjectStore",
+      "kind": "protocol",
+      "owner": "P03",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 264,
+      "definition_sha256": "85bdde34b1c05510746288634e1b75931bc60bbaebc50620170fb0453616748b",
+      "methods": [
+        "put_file",
+        "open_reader",
+        "download",
+        "exists",
+        "stat",
+        "list_prefix",
+        "delete_staging",
+        "check"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "OrchestrationResources",
+      "kind": "runtime_dataclass",
+      "owner": "P21",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1076,
+      "definition_sha256": "eccd5e9d8eae19cb5695b50f0c54a73a61715a97fc1ac8235c240d38d83122fa",
+      "methods": [],
+      "fields": [
+        "object_store",
+        "catalog_state",
+        "pending_reports",
+        "report_callbacks",
+        "lake_reader_factory",
+        "lake_commit",
+        "lake_migrations",
+        "ingestion",
+        "parsers",
+        "quality",
+        "geography",
+        "metrics",
+        "search_builder",
+        "reports",
+        "logger"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "OrphanRawObject",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 571,
+      "definition_sha256": "e21619d387e74713124a218b62397bf0847a9b4c3d64640d7ea48ffb60b3f5e5",
+      "methods": [],
+      "fields": [
+        "object_ref",
+        "expected_manifest_key",
+        "source_system_id",
+        "asset_id",
+        "first_observed_at",
+        "classification"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "PackageVerificationRef",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1111,
+      "definition_sha256": "467784d0d958fccf7316b2f25c27c5918ccfb37ec808d60aa06712d343526373",
+      "methods": [],
+      "fields": [
+        "package_id",
+        "commit",
+        "object_ref",
+        "sha256",
+        "passed"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ParseExecutionState",
+      "kind": "runtime_dataclass",
+      "owner": "P08",
+      "source": "INTERFACE_DTOS.md",
+      "line": 606,
+      "definition_sha256": "63307e894eb55b2154605db1aec85fb4b3f18d2ed9e242e546182cca08a5832a",
+      "methods": [],
+      "fields": [
+        "parser_id",
+        "parser_version",
+        "source_revision_id",
+        "input_hash",
+        "table_contract_id",
+        "rows_seen",
+        "rows_emitted",
+        "rows_quarantined",
+        "schema_hash",
+        "warning_codes",
+        "quarantine_objects"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "ParseInspection",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 820,
+      "definition_sha256": "4b8763583fb25e673fcf243b614ca830fd2d8ea2ca44b6605aadececcebdf998",
+      "methods": [],
+      "fields": [
+        "parser_id",
+        "confidence",
+        "detected_media_type",
+        "detected_encoding",
+        "sheet_names",
+        "archive_members",
+        "warning_codes"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ParseService",
+      "kind": "protocol",
+      "owner": "P08",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 833,
+      "definition_sha256": "52fca1c23fa0e2d53672c497a08aaf72343d29f79d4d759e5b87dea73179bfae",
+      "methods": [
+        "prepare",
+        "plan",
+        "parse",
+        "summarize"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ParseSummary",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 865,
+      "definition_sha256": "1c56ff00d4fe3c433e1578f8110f6215684a34791a43990802d8112c84a0023e",
+      "methods": [],
+      "fields": [
+        "parser_id",
+        "parser_version",
+        "source_revision_id",
+        "input_hash",
+        "table_contract_id",
+        "table_contract_version",
+        "rows_seen",
+        "rows_emitted",
+        "rows_quarantined",
+        "schema_hash",
+        "warning_codes",
+        "quarantine_objects"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ParsedBatch",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 846,
+      "definition_sha256": "31f0b03614ec633424cd7abe5655dbcd58a215e5f63cbf65ec4b7c8481b85cdc",
+      "methods": [],
+      "fields": [
+        "contract",
+        "batch",
+        "lineage"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "Parser",
+      "kind": "protocol",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 883,
+      "definition_sha256": "006423bb63d802e7b507e3ad94d966272ef9879dbfa2cc35b897c227db626db9",
+      "methods": [
+        "inspect",
+        "parse"
+      ],
+      "fields": [
+        "parser_id",
+        "supported_media_types",
+        "supported_extensions"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ParserPlan",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 829,
+      "definition_sha256": "b5d2b9c4936e1f63786a0307b53ecc2032180aa61995333784058f6783ed3af9",
+      "methods": [],
+      "fields": [
+        "table_contract",
+        "selected_members",
+        "selected_sheets",
+        "encoding",
+        "format_options",
+        "batch_rows",
+        "max_rows",
+        "strict"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ParserRegistry",
+      "kind": "protocol",
+      "owner": "P08",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 821,
+      "definition_sha256": "ebee24be6af5f6f9741b05d77c0e5f63ce42855a6cbf2c464b938ddbad588a55",
+      "methods": [
+        "register",
+        "inspect_all",
+        "select",
+        "get"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ParserSelection",
+      "kind": "runtime_dataclass",
+      "owner": "P08",
+      "source": "INTERFACE_DTOS.md",
+      "line": 601,
+      "definition_sha256": "0f48f777833810e74d5d0bf754df30454698a269ccb6a6dbeb4fbd2584a51152",
+      "methods": [],
+      "fields": [
+        "parser_id",
+        "inspection",
+        "selection_reason"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "PdfRenderer",
+      "kind": "protocol",
+      "owner": "P18",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1171,
+      "definition_sha256": "7cff68116dac761f47803c01a115265de79e0767d293107af63adc56af3899bb",
+      "methods": [
+        "render"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "PendingReportRequestService",
+      "kind": "protocol",
+      "owner": "P05",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 610,
+      "definition_sha256": "dc30f5a43a70757cda7a7122fe4e0ddca969c232ce50e9fe03ef3124678000c7",
+      "methods": [
+        "list_pending"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "PipelineRunId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 345,
+      "definition_sha256": "26739ab88a59c49cc24e6ac2efea35d043f3606a5449aaaab49c49a164e88fc9",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "PlannedFetch",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 598,
+      "definition_sha256": "ee234b61ba4e03849115d5152fbe47708300530a7633409063467ae7f73562ee",
+      "methods": [],
+      "fields": [
+        "part_id",
+        "role",
+        "request",
+        "parser_hint",
+        "expected_record_count",
+        "required"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "PreferredAssertionResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 653,
+      "definition_sha256": "d6d5556afd28011d57486682b3e079c3ec85a68a1de9f75fd901e5120c2fd2e3",
+      "methods": [],
+      "fields": [
+        "asset_id",
+        "field_path",
+        "selected",
+        "candidates",
+        "rule_version",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "PreferredAssertionSelector",
+      "kind": "protocol",
+      "owner": "P13",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 942,
+      "definition_sha256": "9f1e1a3a0d635e2208153a293c349375ac89528edb744656aa6a8a4187bb3cf5",
+      "methods": [
+        "select"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "PreservedRawArtifact",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 547,
+      "definition_sha256": "8e4b01df6a18993230d0bdd201452023e2a62d697730eee384d4202da1a256d0",
+      "methods": [],
+      "fields": [
+        "body",
+        "source_metadata",
+        "manifest",
+        "manifest_ref"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "Principal",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 53,
+      "definition_sha256": "25fe3054f4a10245140639e792d2910e9cf77f744a30998bdd96dd9a745da730",
+      "methods": [],
+      "fields": [
+        "principal_id",
+        "principal_type",
+        "tenant_id",
+        "roles",
+        "permissions",
+        "active",
+        "authenticated_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "PrincipalRepository",
+      "kind": "protocol",
+      "owner": "P05",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 580,
+      "definition_sha256": "db9de65fa3b459365ea274853a0a3f9ac29bcf6184e6ea1ee083ea0e1f12e441",
+      "methods": [
+        "resolve_bearer",
+        "get_principal",
+        "create_api_client",
+        "revoke_api_client"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "PromotionDecision",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 688,
+      "definition_sha256": "f23ffbd3155ba62c7d02cce8c7805f30f1a90cfcb12c8382a2aa4ae0f1f83e79",
+      "methods": [],
+      "fields": [
+        "decision",
+        "blocking_result_ids",
+        "warning_result_ids",
+        "rule_set_hash"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "PromotionGate",
+      "kind": "protocol",
+      "owner": "P13",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 974,
+      "definition_sha256": "c70a711f7b50d858e0e1045fe8135a572ec68e7a08ae56d8fc81c2ce51bf0a7c",
+      "methods": [
+        "evaluate"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "PromotionTarget",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 682,
+      "definition_sha256": "054905805faae8bf70a17db71992155b4a13b8179e3563a2bb704332c905e7ad",
+      "methods": [],
+      "fields": [
+        "target_type",
+        "target_id",
+        "current_version",
+        "candidate_version"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ProposedAssertion",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 640,
+      "definition_sha256": "266718782f1ca8640d5bfb2a52d663bce696e9f79d0da056cbd9b1be91398d99",
+      "methods": [],
+      "fields": [
+        "asset_id",
+        "field_path",
+        "value",
+        "confidence",
+        "proposal_method",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "PublicApiClient",
+      "kind": "protocol",
+      "owner": "P24",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1605,
+      "definition_sha256": "7642d9591d3584e3e9c065b80e8ae95eb400b0c8f62a572b2f5f997dfc599d22",
+      "methods": [],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "QualityAnomaly",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 238,
+      "definition_sha256": "b03d614d2f943c91b1d223dad571a7c203a7e910b0cc7885a64637afeb529ba4",
+      "methods": [],
+      "fields": [
+        "anomaly_id",
+        "target_type",
+        "target_id",
+        "anomaly_type",
+        "severity",
+        "status",
+        "summary",
+        "rule_id",
+        "rule_version",
+        "evidence",
+        "first_seen_at",
+        "last_seen_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "QualityAnomalyFilters",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 218,
+      "definition_sha256": "65b0a0e9234264df64bee1f2cf9756bff7987a23dd13fcf9694bb39e1876d025",
+      "methods": [],
+      "fields": [
+        "statuses",
+        "severities",
+        "anomaly_types",
+        "target_types",
+        "target_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "QualityEvaluationContext",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 661,
+      "definition_sha256": "ff426e7bef086d4ae4b7585f58b8b0f011916c5cb20d8c86ea54b402a9a67e2a",
+      "methods": [],
+      "fields": [
+        "target_id",
+        "table_contract_id",
+        "source_revision_ids",
+        "lake_snapshot",
+        "pipeline_run_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "QualityReader",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 397,
+      "definition_sha256": "5d24c3e14bbea20e8f0ed4e8cd02ffb335c0dd13db7cd52dc502a0a7e68f1ba0",
+      "methods": [
+        "list_for_target",
+        "open_anomalies"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "QualityRepository",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 401,
+      "definition_sha256": "2d7a34b31892d8c5c3dd6580b882caec38c405eb9809fa0671f7e110bb47cc18",
+      "methods": [
+        "record_result"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "QualityResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 967,
+      "definition_sha256": "bea200de811dd65bc2fcd76e64d1e2848fea61767c7069f22a49ac2372f4f771",
+      "methods": [],
+      "fields": [
+        "quality_result_id",
+        "rule_id",
+        "rule_version",
+        "target_id",
+        "source_revision_ids",
+        "status",
+        "severity",
+        "affected_rows",
+        "observed",
+        "expected",
+        "sample_evidence",
+        "pipeline_run_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "QualityResultId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 348,
+      "definition_sha256": "a88c56764f82897227351d4762d29288248d0ca88af830b7c2bd104b9152e778",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "QualityReviewService",
+      "kind": "protocol",
+      "owner": "P13",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 966,
+      "definition_sha256": "d57e69b3e0bc9cae705fae0a994dc933fe336a926542128a0cf455b42f9fdf8e",
+      "methods": [
+        "list_anomalies",
+        "review_anomaly"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "QualityRule",
+      "kind": "protocol",
+      "owner": "P13",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 951,
+      "definition_sha256": "dfc1909cb52a1f0141731c8afeed73836f140743604a8f3292dd94f459cac492",
+      "methods": [
+        "evaluate"
+      ],
+      "fields": [
+        "spec"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "QualityRuleRegistry",
+      "kind": "protocol",
+      "owner": "P13",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 955,
+      "definition_sha256": "b5e885458da5781c22cc8f195d88bc9f04e691c117c2d04df712cbe08c905ce5",
+      "methods": [
+        "get",
+        "for_table"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "QualityRuleSpec",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 957,
+      "definition_sha256": "c14f160e60b975f11a2f3e1310e22e74d3638fa59a018fad1847af2158ebe6d8",
+      "methods": [],
+      "fields": [
+        "rule_id",
+        "version",
+        "owner_package_id",
+        "target_contract_id",
+        "mode",
+        "severity",
+        "description",
+        "parameters"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "QualityRunRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 668,
+      "definition_sha256": "4826e44b03b9601e6f29e8336a94c1098b13e3984867ba221e7b812244e871bc",
+      "methods": [],
+      "fields": [
+        "target_id",
+        "table_contract_id",
+        "source_revision_ids",
+        "rule_ids"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "QualityRunResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 674,
+      "definition_sha256": "2d5ef21e08d578d06e7209365654acfb3ae9fcfdddc9ecd467d06381ca8b0218",
+      "methods": [],
+      "fields": [
+        "target_id",
+        "results",
+        "passed",
+        "failed",
+        "errors",
+        "completed_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "QualityRunner",
+      "kind": "protocol",
+      "owner": "P13",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 959,
+      "definition_sha256": "ce6f7a3979c5bfe202f057db16850f2f7b51b13c275a9fbc733c9b6fb441782f",
+      "methods": [
+        "run"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "QueryColumn",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1131,
+      "definition_sha256": "986073bb83cd3127d9cc4dbdceaa1c182e8d2e52144a4c2d8ad46663514b8a4f",
+      "methods": [],
+      "fields": [
+        "name",
+        "logical_type"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "QueryExecutionId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 350,
+      "definition_sha256": "e224de7bd4dfd473105376efa360ff0c71e1b62715b07079028369b0d079a078",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "QueryLimits",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1115,
+      "definition_sha256": "5d80672c51fddcd04b542c6651f687422adaeab49df0144a56303ad1cb497b56",
+      "methods": [],
+      "fields": [
+        "max_rows",
+        "max_result_bytes",
+        "timeout_seconds",
+        "max_threads",
+        "memory_limit_mb"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "QueryResultHasher",
+      "kind": "protocol",
+      "owner": "P17",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1145,
+      "definition_sha256": "946bcda26b4150ba60093a433d756f4448ca07ffa8e48081cb1be21a40eb9f4e",
+      "methods": [
+        "hash"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "QueryService",
+      "kind": "protocol",
+      "owner": "P17",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1133,
+      "definition_sha256": "6ce89d515bc0976d48d5d023feeb772670969230390bc098b15b47aae1405abf",
+      "methods": [
+        "execute"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "QuerySettings",
+      "kind": "dto",
+      "owner": "P02",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1610,
+      "definition_sha256": "1f4c181b605f15ba73eea122665d98018ac53c8440edec7b98e45c3d07f9ddd7",
+      "methods": [],
+      "fields": [
+        "ducklake_catalog_path",
+        "approved_schemas",
+        "default_max_rows",
+        "hard_max_rows",
+        "max_result_bytes",
+        "timeout_seconds",
+        "max_threads",
+        "memory_limit_mb",
+        "temporary_directory"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "RawArtifactManifest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 717,
+      "definition_sha256": "2bb49324f4e72502d4becb81cfc5b3a737281cf7c4fe63af9398f7d8a0856b75",
+      "methods": [],
+      "fields": [
+        "contract_version",
+        "source_system_id",
+        "asset_id",
+        "revision_id",
+        "external_id",
+        "canonical_url",
+        "access_class",
+        "retrieved_at",
+        "source_updated_at",
+        "http",
+        "body",
+        "source_metadata",
+        "software",
+        "scan_run_id",
+        "pipeline_run_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "RawPreservationService",
+      "kind": "protocol",
+      "owner": "P07",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 749,
+      "definition_sha256": "1e4af696332080395229da6077d920ecabaa40299829fa0fe1112bc3a36e9e9a",
+      "methods": [
+        "preserve"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ReadContext",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 423,
+      "definition_sha256": "ae861a788704772c8c6a443730161d086ba4e6eb06f7fcfc80b9935ca5152b72",
+      "methods": [],
+      "fields": [
+        "trace_id",
+        "principal_id",
+        "tenant_id",
+        "purpose_code",
+        "as_of"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReadinessResponse",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1019,
+      "definition_sha256": "3b766b58b2c19e15d295c043ef656a9787713eb1d793447954508aa356c24b5c",
+      "methods": [],
+      "fields": [
+        "ready",
+        "release_id",
+        "degraded_features",
+        "safe_codes"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReconciliationResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 579,
+      "definition_sha256": "23b50c57827c5800fdd5f6334a2221f2a558a49d759beb9a3b9632ff53fff2a5",
+      "methods": [],
+      "fields": [
+        "object_ref",
+        "action",
+        "revision_id",
+        "safe_code",
+        "completed_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "RecordedToolCall",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 380,
+      "definition_sha256": "0cec4d6b9e53c77f8044094fd24a0f2b14c5aaa740ac7b4e2643774ed37205e2",
+      "methods": [],
+      "fields": [
+        "tool_call_id",
+        "agent_run_id",
+        "ordinal",
+        "tool_name",
+        "input_hash",
+        "output_hash",
+        "ok",
+        "evidence",
+        "safe_error_code",
+        "started_at",
+        "completed_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "RedirectHop",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 696,
+      "definition_sha256": "39acc7e16eee6dad1fdf7f75a456a0a4dbfa34c7811e4e3841148e3b9d5ca00f",
+      "methods": [],
+      "fields": [
+        "status_code",
+        "url",
+        "location"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReleaseEvidenceBuilder",
+      "kind": "protocol",
+      "owner": "P23",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1576,
+      "definition_sha256": "80fc7170b363cd122763a09bcc575a839c369f24b1cb7c529bc4a4708738713d",
+      "methods": [
+        "build"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ReleaseEvidenceInputs",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1118,
+      "definition_sha256": "2739b552ef1cccdbee9c2b9207d7c509802b30b95561ed1c9f09b1aa828fa44f",
+      "methods": [],
+      "fields": [
+        "release_id",
+        "git_commit",
+        "build_id",
+        "spec_hashes",
+        "contract_hashes",
+        "package_verifications",
+        "migration_hashes",
+        "openapi_hash",
+        "dagster_graph_hash",
+        "image_digests",
+        "edge_mode",
+        "litestream_enabled",
+        "known_limitations",
+        "rollback_release_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReleaseEvidenceManifest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1134,
+      "definition_sha256": "78ca2345b066c9b06a44d746e75cae46c8251ca077ef23a8041934fff32298be",
+      "methods": [],
+      "fields": [
+        "contract_version",
+        "release_id",
+        "git_commit",
+        "build_id",
+        "generated_at",
+        "inputs_hash",
+        "package_verifications",
+        "acceptance_summary",
+        "artifacts",
+        "edge_mode",
+        "litestream_enabled",
+        "off_host_mutable_state_recovery",
+        "known_limitations",
+        "rollback_release_id",
+        "manifest_hash"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "RenderedHtml",
+      "kind": "runtime_dataclass",
+      "owner": "P18",
+      "source": "INTERFACE_DTOS.md",
+      "line": 928,
+      "definition_sha256": "1c42a86e6f56bdf50c7c6d4310ee1b1894d36dac64f842e98c9292eabaafb291",
+      "methods": [],
+      "fields": [
+        "report_id",
+        "template_code",
+        "template_version",
+        "canonical_html",
+        "sha256"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "RenderedPdf",
+      "kind": "runtime_dataclass",
+      "owner": "P18",
+      "source": "INTERFACE_DTOS.md",
+      "line": 935,
+      "definition_sha256": "bfcfb339a71a05fd6a759d8a95259f36f7d798acae025a2d428654b73dd501cb",
+      "methods": [],
+      "fields": [
+        "report_id",
+        "local_path",
+        "size_bytes",
+        "sha256"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "ReplacementEvent",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 167,
+      "definition_sha256": "3f6eec7db8a4f051843fe3c371b248cf826e0747d9855291c35088098fcf3405",
+      "methods": [],
+      "fields": [
+        "replacement_event_id",
+        "asset_id",
+        "prior_revision_id",
+        "new_revision_id",
+        "reason_code",
+        "evidence",
+        "detected_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportArtifact",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1197,
+      "definition_sha256": "90891d59b87e6a1e78664f6a5a192510694e6a35732e4f97a8630e0e760acbda",
+      "methods": [],
+      "fields": [
+        "kind",
+        "object",
+        "artifact_hash"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportArtifactKind",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 914,
+      "definition_sha256": "5970e2de3c5435b361f50b116340d19a6eab8bc40e08fb0897ae29faa7e3717c",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportArtifactService",
+      "kind": "protocol",
+      "owner": "P18",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1188,
+      "definition_sha256": "58f7f6e71dbae339ed92f6459b0f383615e7e4990f396ea257ed50f8e698df99",
+      "methods": [
+        "finalize"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ReportClaim",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1167,
+      "definition_sha256": "4621b0b469713a6616f7a7b0e177b7bf889b663c9709b8da1b4806098d3df2dd",
+      "methods": [],
+      "fields": [
+        "claim_id",
+        "claim_type",
+        "text",
+        "evidence",
+        "query_execution_id",
+        "verified",
+        "verification_codes"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportCompleteCallback",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 993,
+      "definition_sha256": "dee5dcf060e61bc7154f93f0dce1bda9dbb3dc787d09a5e7163d93568e08d492",
+      "methods": [],
+      "fields": [
+        "result",
+        "dagster_run_id",
+        "idempotency_key"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportDraftRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1272,
+      "definition_sha256": "3124e51b495113f0f74c85dae154f74c2a9aca18d4501a760b7cbbc4c16cef84",
+      "methods": [],
+      "fields": [
+        "template_code",
+        "template_version",
+        "locale",
+        "parameters",
+        "idempotency_key"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportDraftResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1279,
+      "definition_sha256": "78cdb71607f62116553ff2be553dca574217b9c83a92eb5499a6a5a219288c41",
+      "methods": [],
+      "fields": [
+        "report_id",
+        "status",
+        "claim_count",
+        "unverified_material_claim_count",
+        "evidence",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportDraftService",
+      "kind": "protocol",
+      "owner": "P18",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1174,
+      "definition_sha256": "2176bb1561f3fa96e9e4bb61128ff99b6070765b6689af72294cbb8a7d75ca36",
+      "methods": [
+        "prepare"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ReportFailCallback",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 998,
+      "definition_sha256": "9c59745203bb8797114b510144fca4bcf93673e17a83b1bd50dba38cdf5f2063",
+      "methods": [],
+      "fields": [
+        "report_id",
+        "dagster_run_id",
+        "safe_error_code",
+        "idempotency_key",
+        "occurred_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 351,
+      "definition_sha256": "b0878cfe422bf41ffb45bb04a15ef328a3d8fc409d329384961e3a1700c30028",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportInput",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1176,
+      "definition_sha256": "69286f94685eda920aa646edfd222149f6f2d70dd16b084e9dea6384d20a11cd",
+      "methods": [],
+      "fields": [
+        "contract_version",
+        "report_id",
+        "template_code",
+        "template_version",
+        "template_hash",
+        "generated_for",
+        "claims",
+        "sections",
+        "caveats",
+        "source_revision_ids",
+        "author",
+        "reviewer",
+        "generated_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportInputBuilder",
+      "kind": "protocol",
+      "owner": "P18",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1156,
+      "definition_sha256": "28022ebda86c0cfb0dd3b37663dad921b0fed42de7b38d982462da67182fbe42",
+      "methods": [
+        "build"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ReportReadService",
+      "kind": "protocol",
+      "owner": "P18",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1177,
+      "definition_sha256": "eec4e3bd38ffc9ef372460b501d84e52efec5f62669c638fa94dc01a35b47996",
+      "methods": [
+        "get",
+        "get_artifact",
+        "open_artifact"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ReportRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1153,
+      "definition_sha256": "4d1a2f4e3726eed84139d69a8491616cb648346c24b1dad3ca25977e0e06fa22",
+      "methods": [],
+      "fields": [
+        "report_id",
+        "template_code",
+        "template_version",
+        "tenant_id",
+        "requested_by",
+        "locale",
+        "parameters",
+        "idempotency_key"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportRequestRepository",
+      "kind": "protocol",
+      "owner": "P05",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 617,
+      "definition_sha256": "f5248c4031d8d7e03b94f9fb68e0c1a29b0ab5306f7219eb26e69d7bdba669a2",
+      "methods": [
+        "create",
+        "get",
+        "list_pending",
+        "mark_running",
+        "complete",
+        "fail"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ReportRequestState",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 350,
+      "definition_sha256": "bedfc29de24fb270fed0d2ae5c089e04b13d31676ecc295a7660afb5f5ef952c",
+      "methods": [],
+      "fields": [
+        "report_id",
+        "tenant_id",
+        "requested_by",
+        "template_code",
+        "template_version",
+        "parameters_hash",
+        "status",
+        "dagster_run_id",
+        "result",
+        "safe_error_code",
+        "created_at",
+        "updated_at",
+        "version"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1202,
+      "definition_sha256": "75ce7cd9774d8769b0cd0f62b11610ac5b1207c535bfc6ed1c0ad7523d77437d",
+      "methods": [],
+      "fields": [
+        "report_id",
+        "status",
+        "input_hash",
+        "artifacts",
+        "warnings",
+        "completed_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportRunningCallback",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 987,
+      "definition_sha256": "c05fb22cfad9024d32e15226af50ca378d2cab7e7890dfe788e54ee4f4bb5878",
+      "methods": [],
+      "fields": [
+        "report_id",
+        "dagster_run_id",
+        "idempotency_key",
+        "occurred_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReportStateCallbackClient",
+      "kind": "protocol",
+      "owner": "P21",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1434,
+      "definition_sha256": "90c4911481d10d881c8c70527b5d798a6b1cbb231e0738b6bb90e8340ced590d",
+      "methods": [
+        "mark_running",
+        "complete",
+        "fail"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ResourceRef",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 48,
+      "definition_sha256": "9b4c9e986ae11bf41e938ea50944fd547341e06e0fa1d53a4e91fb81c0d75ac0",
+      "methods": [],
+      "fields": [
+        "resource_type",
+        "resource_id",
+        "tenant_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReviewAnomalyRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 233,
+      "definition_sha256": "0b0e4303d1bf77f24498508a0909c20b3ebc9f0e0f1de7c2d388d5bcc7aac583",
+      "methods": [],
+      "fields": [
+        "decision",
+        "reason",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReviewAssertionRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 648,
+      "definition_sha256": "28c4272503d3a5aaf4ed8c408c9a3c9e86119ead16cbf07a059f1dfda0bc7359",
+      "methods": [],
+      "fields": [
+        "decision",
+        "reason",
+        "evidence"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ReviewDecision",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 156,
+      "definition_sha256": "12bcb29f0dabf7e12920ef173d5f73e9d146b90ad9b70647947c38d42d35157a",
+      "methods": [],
+      "fields": [
+        "review_decision_id",
+        "target_type",
+        "target_id",
+        "decision",
+        "reason",
+        "reviewer_id",
+        "evidence",
+        "supersedes_decision_id",
+        "created_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "RevisionId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 343,
+      "definition_sha256": "04be1c9f33f9647e60951278735174467c04958a6496f4f99b75c3ee41c2d67b",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "RevisionReader",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 375,
+      "definition_sha256": "d1b57ec6a21b64674bb767153e4b1259995269872e110fc72e9737b133f9c000",
+      "methods": [
+        "get",
+        "get_current"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "RevisionRepository",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 379,
+      "definition_sha256": "163aae8a230528c771626d22938ac27cfeb79884cd25206ccf392800fc1f3787",
+      "methods": [
+        "register_raw_revision",
+        "mark_parse_status",
+        "record_source_replacement"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "RunContext",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 439,
+      "definition_sha256": "95828a3839aae80cd5799dc2e308a46d280d63fee0908bcb0f7bf2238a568a53",
+      "methods": [],
+      "fields": [
+        "trace_id",
+        "pipeline_run_id",
+        "package_id",
+        "idempotency_key",
+        "requested_by",
+        "dry_run"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ScanObservation",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 90,
+      "definition_sha256": "442b9095d1933525b2728d483adc8f4993dc417b50c0ade9cb210d120abc3c9e",
+      "methods": [],
+      "fields": [
+        "observation_id",
+        "scan_run_id",
+        "source_system_id",
+        "external_id",
+        "canonical_url",
+        "resource_kind",
+        "status",
+        "fingerprint",
+        "safe_code",
+        "observed_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ScanReader",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 365,
+      "definition_sha256": "f49580f4eadb288496af724512629ab7788d5ce8350599a186ec1167a1918218",
+      "methods": [
+        "get_scan",
+        "latest_scan"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ScanRepository",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 369,
+      "definition_sha256": "feb18ca09b3dc1c6df2193f067333eb4402ac964f33e560bdf0ba44a80dc34ec",
+      "methods": [
+        "begin_scan",
+        "record_observation",
+        "record_terminal_exception",
+        "finish_scan"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "ScanRunId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 344,
+      "definition_sha256": "2e81a4488dc944af74c9d733d1c85d3735f20bc780ebed2244a5d9eb12c3ccfb",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "SearchBuildRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 892,
+      "definition_sha256": "4841562b31664d5d675b0355699d2c1b2ef13610b412389a3d07cd80dd88aa29",
+      "methods": [],
+      "fields": [
+        "index_name",
+        "index_version",
+        "source_table",
+        "source_snapshot_id",
+        "mode",
+        "embedding_provider_id",
+        "embedding_model",
+        "embedding_dimensions",
+        "object_prefix"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SearchFilters",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1066,
+      "definition_sha256": "ca7b92c2d1f430dc7cec036b6aec44f23368d8f62899fdf00b4a31cb3ce0a726",
+      "methods": [],
+      "fields": [
+        "object_types",
+        "source_system_ids",
+        "access_classes",
+        "date_from",
+        "date_to"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SearchHit",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1079,
+      "definition_sha256": "164c69594c8391bb5d7dafec3caea94f0572abc11618c82ffbddc4db3014d438",
+      "methods": [],
+      "fields": [
+        "document_id",
+        "chunk_id",
+        "title",
+        "snippet",
+        "score",
+        "fts_score",
+        "vector_distance",
+        "evidence",
+        "metadata"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SearchIndexBuilder",
+      "kind": "protocol",
+      "owner": "P16",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1080,
+      "definition_sha256": "0c6f34798aea76ae22f8d598f0d53624242ad456d48111bb4333ded2cce281d9",
+      "methods": [
+        "build"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "SearchIndexManifest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1048,
+      "definition_sha256": "fecd4f5a0fd9967046e28d7fd7d0fd663cd8471ba5ee2bd5b11e350f123fa4a1",
+      "methods": [],
+      "fields": [
+        "index_name",
+        "index_version",
+        "source_table_snapshot_id",
+        "source_row_count",
+        "indexed_row_count",
+        "fts_columns",
+        "vector_column",
+        "embedding_model",
+        "embedding_dimensions",
+        "object_prefix",
+        "manifest_hash",
+        "built_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SearchIndexPromoter",
+      "kind": "protocol",
+      "owner": "P16",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1083,
+      "definition_sha256": "bd52d9c69571483a58cc43d631e0c470061877980fa6023a7758ac5f354b1037",
+      "methods": [
+        "promote",
+        "rollback"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "SearchIndexReader",
+      "kind": "protocol",
+      "owner": "P16",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1098,
+      "definition_sha256": "704189a019d599160e3973f42d8a6bca590ecaa998826bec02818402766f6e98",
+      "methods": [
+        "open_current"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "SearchIndexReaderState",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 412,
+      "definition_sha256": "d17244574ad954a89cf552a3901ee5449e09c7979a5a8811944a9e3f3bdee89c",
+      "methods": [
+        "current",
+        "previous"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "SearchIndexRecord",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 195,
+      "definition_sha256": "b2032110e89dbce036fd197b596052b4b570d301c23170360d78cf957aea0aa4",
+      "methods": [],
+      "fields": [
+        "index_name",
+        "index_version",
+        "status",
+        "manifest",
+        "promoted_at",
+        "safe_error_code"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SearchIndexRepository",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 416,
+      "definition_sha256": "a9becedbeee7ad48fcfe2e380f3fe96939e5b65359dcd0994810cf55409f20bc",
+      "methods": [
+        "register_build",
+        "promote"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "SearchPromotionResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 903,
+      "definition_sha256": "f4f78c0b899f3c1e86ef298ea87fb7c8ef4393c384cb32128dfad3d30441c4d6",
+      "methods": [],
+      "fields": [
+        "index_name",
+        "prior_version",
+        "current_version",
+        "manifest_hash",
+        "promoted_at"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SearchRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1073,
+      "definition_sha256": "ce47b941c1771dde3ab0247f0b843852cdf24d3b8d0d1f06b87d2248e89a9f11",
+      "methods": [],
+      "fields": [
+        "query",
+        "mode",
+        "filters",
+        "top_k"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SearchResponse",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1090,
+      "definition_sha256": "db03d22bc28d17f937a448d4242b9e85ede240731ecb0cc5a23069f1ab813496",
+      "methods": [],
+      "fields": [
+        "index_version",
+        "hits",
+        "warnings",
+        "trace_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ServiceDependencies",
+      "kind": "runtime_dataclass",
+      "owner": "P01",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 185,
+      "definition_sha256": "1d3109fca8bcee047136cd6a996de7814f7b4eff18bf5daf57d58aee555e9e81",
+      "methods": [],
+      "fields": [
+        "clock",
+        "id_factory",
+        "logger"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "SnapshotPlan",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 606,
+      "definition_sha256": "94ddaa2ab88a88afa5194dcbb67026fcddf015689bb688bc304590d9c5aef4e4",
+      "methods": [],
+      "fields": [
+        "asset_id",
+        "mode",
+        "parts",
+        "checkpoint_candidate",
+        "replacement_suspected",
+        "access_class",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SnapshotPlanner",
+      "kind": "protocol",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 755,
+      "definition_sha256": "8fdd030428e87901950ab4e024b3ba4baf3db45a6ae5e114124af52d0b008825",
+      "methods": [
+        "plan_snapshot"
+      ],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "SnapshotRunResult",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 562,
+      "definition_sha256": "ca1cceecf99df3acf458535c3276d6b84fb6b2cb3986992ca0859279c4aefa38",
+      "methods": [],
+      "fields": [
+        "asset_id",
+        "revision",
+        "interpretation",
+        "checkpoint",
+        "status",
+        "evidence",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SnapshotRunner",
+      "kind": "protocol",
+      "owner": "P07",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 778,
+      "definition_sha256": "7b3979cf252a932b9692df624feb0038337a02aebd1d26c426fde25d7caba22d",
+      "methods": [
+        "run"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "SourceAsset",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 545,
+      "definition_sha256": "ea29be75d1d3b4266c80a0175c88c41667351ad26cabccd6565c435111c2cc5d",
+      "methods": [],
+      "fields": [
+        "asset_id",
+        "source_system_id",
+        "external_id",
+        "canonical_url",
+        "resource_kind",
+        "title",
+        "access_class",
+        "materialization_tier",
+        "source_metadata",
+        "current_revision_id"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SourceDescriptor",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 469,
+      "definition_sha256": "e38ad36141eaf9b5ee6923100514e3b9d3f0bdc58a0595c345a218d5d40f2f4d",
+      "methods": [],
+      "fields": [
+        "contract_version",
+        "source_system_id",
+        "code",
+        "display_name",
+        "source_kind",
+        "base_urls",
+        "authoritative_scope",
+        "default_access_class",
+        "connector_version",
+        "supported_resource_kinds"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SourceInterpretation",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 645,
+      "definition_sha256": "1328279a6e8fe223861b6039f36f01b59a595b82a0a7a6d29da7e64986a8f911",
+      "methods": [],
+      "fields": [
+        "asset_id",
+        "revision_id",
+        "assertions",
+        "distributions",
+        "relations",
+        "documents",
+        "parser_contract_ids",
+        "warning_codes"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SourceInterpreter",
+      "kind": "protocol",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 762,
+      "definition_sha256": "aee8cd99bf9920e56d5b8fec45d90c54361d404a936800a70b2cd57d60878f6e",
+      "methods": [
+        "interpret"
+      ],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "SourceOrchestrationDescriptor",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1059,
+      "definition_sha256": "396b75af09c95b78be806d9b329c213f235adf60e5388f56d8f2ed4cba9c64eb",
+      "methods": [],
+      "fields": [
+        "source_system_id",
+        "package_id",
+        "discoverer_factory",
+        "planner_factory",
+        "interpreter_factory",
+        "table_contract_ids",
+        "default_scan_schedule",
+        "default_refresh_schedule",
+        "partitions",
+        "host_concurrency_key"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SourcePureDependencies",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 631,
+      "definition_sha256": "827e68329e3f31716fe86b565136213f2fb1afe1ba96da1de9f5fd6a110ea053",
+      "methods": [],
+      "fields": [
+        "clock",
+        "id_factory",
+        "canonicalize_url"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SourceRevisionSummary",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 557,
+      "definition_sha256": "f46fbefea826aaa37888b55c998bcba71828440c7a967baa23751b0ee16cee40",
+      "methods": [],
+      "fields": [
+        "revision_id",
+        "asset_id",
+        "body_hash",
+        "retrieved_at",
+        "source_updated_at",
+        "status",
+        "schema_hash",
+        "source_row_count",
+        "parsed_row_count",
+        "checkpoint"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SourceSystemId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 341,
+      "definition_sha256": "f0bdfe15d0f6b10bc5cc3bb293c08b9b25753c9219e03ac43875ae43b4a02471",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "SourceSystemReader",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 346,
+      "definition_sha256": "51c974793536384089f61360b9481ec78b18344df89e151aefb68b90334dffcf",
+      "methods": [
+        "get",
+        "list"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "SourceSystemRepository",
+      "kind": "protocol",
+      "owner": "P04",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 350,
+      "definition_sha256": "6a11a8eb0f6f27670acf3fea3ffc7a1d926d99f5d5d2cf9fea097541b9476103",
+      "methods": [
+        "upsert_descriptor",
+        "set_enabled"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "SpatialInspection",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 496,
+      "definition_sha256": "ce8fff0cee7ddbfb1193f16c86b65aa6751969d07fd98be2a4f15f0f06224bcf",
+      "methods": [],
+      "fields": [
+        "geometry_column",
+        "geometry_type",
+        "source_crs",
+        "row_count",
+        "null_geometry_count",
+        "invalid_geometry_count",
+        "bounds",
+        "warnings"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SpatialRuntime",
+      "kind": "protocol",
+      "owner": "P06",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 705,
+      "definition_sha256": "dde939dacd350394b1648bd29326a012a480c934d35cf945e463db0446494238",
+      "methods": [
+        "inspect",
+        "normalize_to_epsg4326",
+        "write_geoparquet"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "SpatialTransformPlan",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 506,
+      "definition_sha256": "2445dbff4140a5978409dcf12436e3d60b379829f58b46e5e8ce301f3fdb4e1e",
+      "methods": [],
+      "fields": [
+        "geometry_column",
+        "source_crs",
+        "target_crs",
+        "repair_mode",
+        "retain_source_geometry"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "SpatialTransformResult",
+      "kind": "runtime_dataclass",
+      "owner": "P06",
+      "source": "INTERFACE_DTOS.md",
+      "line": 513,
+      "definition_sha256": "67a9f45333b7c2e4170c2f2742118c559a3e61ffd6a2ab22688bf47944b9feb9",
+      "methods": [],
+      "fields": [
+        "table",
+        "inspection_before",
+        "inspection_after",
+        "transformed_count",
+        "repaired_count",
+        "rejected_count",
+        "transformation_hash"
+      ],
+      "serialized": false
+    },
+    {
+      "symbol": "SqlPolicy",
+      "kind": "protocol",
+      "owner": "P17",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 1112,
+      "definition_sha256": "88f115ed13271fbb816ea78ae1ff87a80e5fd75473279b88dfd7cb7bc8b13f57",
+      "methods": [
+        "evaluate"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "SqlPolicyDecision",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1102,
+      "definition_sha256": "9eda111298b6ad5d7e0dd60307ce24669582845c7a9ef31c7775cecc7ea22029",
+      "methods": [],
+      "fields": [
+        "allowed",
+        "normalized_sql",
+        "query_hash",
+        "referenced_objects",
+        "referenced_functions",
+        "rejection_codes",
+        "enforced_limit"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "StartupResponse",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 1014,
+      "definition_sha256": "f1e18d6784d318d37d2d9dca30ef6b07739584814c88bb07cafab8a80d686236",
+      "methods": [],
+      "fields": [
+        "status",
+        "release_id",
+        "checks"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "StorageSettings",
+      "kind": "dto",
+      "owner": "P02",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1595,
+      "definition_sha256": "8f3548bce2ea27963228af49d69452ca5d816600137e8a7ae8544b6c81e8aafb",
+      "methods": [],
+      "fields": [
+        "endpoint",
+        "region",
+        "bucket",
+        "access_key_id_file",
+        "secret_access_key_file",
+        "raw_prefix",
+        "manifest_prefix",
+        "lake_prefix",
+        "geoparquet_prefix",
+        "search_prefix",
+        "reports_prefix",
+        "release_evidence_prefix",
+        "local_spool_dir"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "StructuredLogger",
+      "kind": "protocol",
+      "owner": "P01",
+      "source": "PUBLIC_INTERFACES.md",
+      "line": 155,
+      "definition_sha256": "b3f8602157c0b665d7cd4e6d2d660325b63c6417ff2eea60e34f7c99d82ce77b",
+      "methods": [
+        "bind",
+        "debug",
+        "info",
+        "warning",
+        "error"
+      ],
+      "fields": [],
+      "serialized": false
+    },
+    {
+      "symbol": "TableContract",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 793,
+      "definition_sha256": "531086d7bb49952dad21ff692bc1705b8bf839ed869996743fa1afba378ad6d7",
+      "methods": [],
+      "fields": [
+        "contract_id",
+        "contract_version",
+        "zone",
+        "table_name",
+        "owner_package_id",
+        "columns",
+        "key_columns",
+        "partition_columns",
+        "write_mode",
+        "source_dependencies",
+        "quality_rule_ids"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "TableContractId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 347,
+      "definition_sha256": "6f8542e232b21675e5587f95b1263844792689aa6ac3027e45959a009d05c634",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "ToolEnvelope",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 1293,
+      "definition_sha256": "669bc9cb9926b5a73513bad1717fcbd7ddddae2fe6d06b8722d3e0c245510448",
+      "methods": [],
+      "fields": [
+        "contract_version",
+        "trace_id",
+        "ok",
+        "data",
+        "evidence",
+        "warnings",
+        "error"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ToolEvidenceLedger",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 961,
+      "definition_sha256": "d31a25fca91e4900452dccdf278991f20af7cfb2925627f42f6bf4d2deca2d1c",
+      "methods": [],
+      "fields": [
+        "agent_run_id",
+        "entries"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "ToolEvidenceLedgerEntry",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 953,
+      "definition_sha256": "673c9cc514cb7d2bb76a8b74c34477f62328ff9530a86e4d001c03525f972b1a",
+      "methods": [],
+      "fields": [
+        "tool_call_id",
+        "tool_name",
+        "ok",
+        "evidence",
+        "input_hash",
+        "output_hash"
+      ],
+      "serialized": true
+    },
+    {
+      "symbol": "TraceId",
+      "kind": "type_alias",
+      "owner": "P01",
+      "source": "PACKAGE_CONTRACTS.md",
+      "line": 354,
+      "definition_sha256": "a80f19440d1bb105ff4d456177b05cb1fe05b54f900ed2933c1f7dd01cddb1c4",
+      "methods": [],
+      "fields": [],
+      "serialized": true
+    },
+    {
+      "symbol": "UpdateCaseRequest",
+      "kind": "dto",
+      "owner": "P01",
+      "source": "INTERFACE_DTOS.md",
+      "line": 288,
+      "definition_sha256": "ffef864c64975b449d7996e329459ec011df14b34515797b5c7ff6fc20ef2e5e",
+      "methods": [],
+      "fields": [
+        "title",
+        "description",
+        "status"
+      ],
+      "serialized": true
+    }
+  ]
+}

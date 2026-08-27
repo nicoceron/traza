@@ -1,0 +1,35 @@
+{
+  "fixture_version": "1.0",
+  "dataset": {
+    "id": "776",
+    "idno": "DANE-DIMPE-SIPSA-P-2013-2024",
+    "title": "SIPSA precios mayoristas 2013-2024",
+    "repositoryid": "Agrop-Microdatos",
+    "data_access_type": "direct",
+    "changed": "2025-01-10T12:00:00+00:00",
+    "link_questionnaire": "https://microdatos.dane.gov.co/files/sipsa/questionnaire.pdf",
+    "link_technical": "https://microdatos.dane.gov.co/files/sipsa/methodology.pdf",
+    "package_inventory_url": "https://microdatos.dane.gov.co/index.php/api/catalog/DANE-DIMPE-SIPSA-P-2013-2024/package_inventory",
+    "data_distributions": [
+      {
+        "url": "https://microdatos.dane.gov.co/index.php/catalog/776/download/1000/sipsa-public.zip",
+        "media_type": "application/zip",
+        "parser_hint": "archive",
+        "required": true
+      }
+    ],
+    "metadata": {
+      "study_desc": {
+        "study_info": {
+          "universe": "Mercados mayoristas observados por SIPSA.",
+          "abstract": "Precios mayoristas publicados por DANE."
+        }
+      },
+      "data_access": {
+        "dataset_use": {
+          "conditions": "Los microdatos anonimizados de uso público son gratuitos."
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,5 @@
 {
   "additionalProperties": false,
-  "description": "Bounded execution limits for an analytical query.",
   "properties": {
     "max_result_bytes": {
       "default": 5000000,

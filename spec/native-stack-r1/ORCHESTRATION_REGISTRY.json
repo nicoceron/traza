@@ -1,0 +1,349 @@
+{
+  "schema_version": "1.0",
+  "source_of_truth": "PUBLIC_INTERFACES.md#20-p21-dagster-interface",
+  "definition_owner": "P21",
+  "public_factory": "build_definitions(resources: OrchestrationResources) -> dagster.Definitions",
+  "source_descriptor": "SourceOrchestrationDescriptor",
+  "source_descriptor_producers": [
+    "P09",
+    "P10",
+    "P11",
+    "P12"
+  ],
+  "asset_count": 12,
+  "assets": [
+    {
+      "key": "catalog/source_scan",
+      "domain_owners": [
+        "P07",
+        "P09",
+        "P10",
+        "P11",
+        "P12"
+      ],
+      "upstream": [],
+      "partition_keys": [
+        "source_system_id"
+      ],
+      "pool": "http_host/<normalized-host>"
+    },
+    {
+      "key": "catalog/source_assets",
+      "domain_owners": [
+        "P04",
+        "P07"
+      ],
+      "upstream": [
+        "catalog/source_scan"
+      ],
+      "partition_keys": [
+        "source_system_id"
+      ],
+      "pool": "catalog_writer"
+    },
+    {
+      "key": "raw/source_revisions",
+      "domain_owners": [
+        "P03",
+        "P04",
+        "P07"
+      ],
+      "upstream": [
+        "catalog/source_assets"
+      ],
+      "partition_keys": [
+        "source_system_id",
+        "asset_id"
+      ],
+      "pool": "http_host/<normalized-host>"
+    },
+    {
+      "key": "lake/bronze_tables",
+      "domain_owners": [
+        "P06",
+        "P08"
+      ],
+      "upstream": [
+        "raw/source_revisions"
+      ],
+      "partition_keys": [
+        "asset_id",
+        "revision_id"
+      ],
+      "pool": "ducklake_writer"
+    },
+    {
+      "key": "lake/silver_tables",
+      "domain_owners": [
+        "P06",
+        "P08",
+        "P13"
+      ],
+      "upstream": [
+        "lake/bronze_tables"
+      ],
+      "partition_keys": [
+        "asset_id",
+        "revision_id"
+      ],
+      "pool": "ducklake_writer"
+    },
+    {
+      "key": "quality/results",
+      "domain_owners": [
+        "P04",
+        "P06",
+        "P13"
+      ],
+      "upstream": [
+        "lake/silver_tables"
+      ],
+      "partition_keys": [
+        "asset_id",
+        "revision_id"
+      ],
+      "pool": "catalog_writer"
+    },
+    {
+      "key": "geography/resolutions",
+      "domain_owners": [
+        "P06",
+        "P13",
+        "P14"
+      ],
+      "upstream": [
+        "lake/silver_tables",
+        "quality/results"
+      ],
+      "partition_keys": [
+        "geography_version_id",
+        "reference_date"
+      ],
+      "pool": "ducklake_writer"
+    },
+    {
+      "key": "metrics/materializations",
+      "domain_owners": [
+        "P06",
+        "P13",
+        "P14",
+        "P15"
+      ],
+      "upstream": [
+        "lake/silver_tables",
+        "quality/results",
+        "geography/resolutions"
+      ],
+      "partition_keys": [
+        "metric_version_id",
+        "as_of"
+      ],
+      "pool": "ducklake_writer"
+    },
+    {
+      "key": "search/document_chunks",
+      "domain_owners": [
+        "P06",
+        "P13",
+        "P16"
+      ],
+      "upstream": [
+        "lake/silver_tables",
+        "quality/results"
+      ],
+      "partition_keys": [
+        "source_revision_id"
+      ],
+      "pool": "ducklake_writer"
+    },
+    {
+      "key": "search/lance_index",
+      "domain_owners": [
+        "P03",
+        "P04",
+        "P16"
+      ],
+      "upstream": [
+        "search/document_chunks"
+      ],
+      "partition_keys": [
+        "index_name",
+        "index_version"
+      ],
+      "pool": "lance_writer"
+    },
+    {
+      "key": "reports/artifacts",
+      "domain_owners": [
+        "P03",
+        "P05",
+        "P17",
+        "P18"
+      ],
+      "upstream": [
+        "quality/results",
+        "metrics/materializations",
+        "search/lance_index"
+      ],
+      "partition_keys": [
+        "report_id"
+      ],
+      "pool": "report_renderer"
+    },
+    {
+      "key": "release/evidence",
+      "domain_owners": [
+        "P23",
+        "P25"
+      ],
+      "upstream": [
+        "reports/artifacts"
+      ],
+      "partition_keys": [
+        "release_id"
+      ],
+      "pool": null
+    }
+  ],
+  "jobs": [
+    {
+      "name": "scan_source_job",
+      "assets": [
+        "catalog/source_scan",
+        "catalog/source_assets"
+      ]
+    },
+    {
+      "name": "refresh_asset_job",
+      "assets": [
+        "raw/source_revisions",
+        "lake/bronze_tables",
+        "lake/silver_tables",
+        "quality/results"
+      ]
+    },
+    {
+      "name": "parse_revision_job",
+      "assets": [
+        "lake/bronze_tables",
+        "lake/silver_tables",
+        "quality/results"
+      ]
+    },
+    {
+      "name": "quality_revision_job",
+      "assets": [
+        "quality/results"
+      ]
+    },
+    {
+      "name": "materialize_metrics_job",
+      "assets": [
+        "geography/resolutions",
+        "metrics/materializations"
+      ]
+    },
+    {
+      "name": "rebuild_search_job",
+      "assets": [
+        "search/document_chunks",
+        "search/lance_index"
+      ]
+    },
+    {
+      "name": "render_report_job",
+      "assets": [
+        "reports/artifacts"
+      ]
+    },
+    {
+      "name": "full_release_validation_job",
+      "assets": [
+        "release/evidence"
+      ]
+    }
+  ],
+  "schedules": [
+    {
+      "name": "daily_source_scan_schedule",
+      "default_enabled": false
+    },
+    {
+      "name": "priority_asset_refresh_schedule",
+      "default_enabled": false
+    },
+    {
+      "name": "nightly_quality_schedule",
+      "default_enabled": false
+    },
+    {
+      "name": "daily_search_refresh_schedule",
+      "default_enabled": false
+    },
+    {
+      "name": "weekly_maintenance_schedule",
+      "default_enabled": false
+    }
+  ],
+  "sensors": [
+    {
+      "name": "report_request_sensor",
+      "cursor_store": "Dagster state",
+      "request_reader": "P05.PendingReportRequestService",
+      "run_key": "sha256(report_id + request_hash)",
+      "state_transitions": "signed P20 callbacks to P05"
+    },
+    {
+      "name": "stale_asset_sensor",
+      "cursor_store": "Dagster state",
+      "idempotency_store": "P04"
+    },
+    {
+      "name": "reconciliation_sensor",
+      "cursor_store": "Dagster state",
+      "idempotency_store": "P04"
+    }
+  ],
+  "concurrency_pools": [
+    {
+      "name": "http_host/<normalized-host>",
+      "limit": "HostPolicy"
+    },
+    {
+      "name": "cpu_parser",
+      "limit": "VPS profile"
+    },
+    {
+      "name": "catalog_writer",
+      "limit": 1
+    },
+    {
+      "name": "ducklake_writer",
+      "limit": 1
+    },
+    {
+      "name": "lance_writer",
+      "limit": 1
+    },
+    {
+      "name": "report_renderer",
+      "limit": 1
+    },
+    {
+      "name": "openai_agent",
+      "limit": 2
+    }
+  ],
+  "required_run_tags": [
+    "cpdi/release_id",
+    "cpdi/package_id",
+    "cpdi/trace_id",
+    "cpdi/request_id",
+    "cpdi/source_system_id",
+    "cpdi/asset_id",
+    "cpdi/revision_id",
+    "cpdi/report_id",
+    "cpdi/idempotency_key_hash"
+  ],
+  "secrets_or_raw_idempotency_in_tags": false
+}

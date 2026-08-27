@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "dry_run": {
+      "default": false,
+      "title": "Dry Run",
+      "type": "boolean"
+    },
+    "idempotency_key": {
+      "maxLength": 200,
+      "minLength": 8,
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "package_id": {
+      "title": "Package Id",
+      "type": "string"
+    },
+    "pipeline_run_id": {
+      "minLength": 1,
+      "title": "Pipeline Run Id",
+      "type": "string"
+    },
+    "requested_by": {
+      "title": "Requested By",
+      "type": "string"
+    },
+    "trace_id": {
+      "minLength": 1,
+      "title": "Trace Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "trace_id",
+    "pipeline_run_id",
+    "package_id",
+    "idempotency_key",
+    "requested_by"
+  ],
+  "title": "RunContext",
+  "type": "object"
+}

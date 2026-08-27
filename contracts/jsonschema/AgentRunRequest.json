@@ -1,0 +1,48 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "case_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Case Id"
+    },
+    "locale": {
+      "default": "es-CO",
+      "title": "Locale",
+      "type": "string"
+    },
+    "purpose_code": {
+      "title": "Purpose Code",
+      "type": "string"
+    },
+    "question": {
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+    },
+    "requested_output": {
+      "default": "answer",
+      "enum": [
+        "answer",
+        "analysis",
+        "report_draft"
+      ],
+      "title": "Requested Output",
+      "type": "string"
+    }
+  },
+  "required": [
+    "question",
+    "purpose_code"
+  ],
+  "title": "AgentRunRequest",
+  "type": "object"
+}

@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "entity_types": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Entity Types",
+      "type": "array"
+    },
+    "identifier_scheme": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Identifier Scheme"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "statuses": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Statuses",
+      "type": "array"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "title": "EntitySearchRequest",
+  "type": "object"
+}

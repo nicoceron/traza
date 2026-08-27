@@ -1,0 +1,57 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "case_id": {
+      "title": "Case Id",
+      "type": "string"
+    },
+    "classification": {
+      "title": "Classification",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "open",
+        "on_hold",
+        "closed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "subject_count": {
+      "minimum": 0,
+      "title": "Subject Count",
+      "type": "integer"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 0,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "case_id",
+    "tenant_id",
+    "title",
+    "status",
+    "classification",
+    "subject_count",
+    "updated_at",
+    "version"
+  ],
+  "title": "CaseSummary",
+  "type": "object"
+}

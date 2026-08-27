@@ -1,0 +1,20 @@
+{
+  "__unexpected_field__": true,
+  "dependencies": [],
+  "live": {
+    "release_id": "x",
+    "status": "ok",
+    "timestamp": "2024-01-01T00:00:00Z"
+  },
+  "readiness": {
+    "degraded_features": [],
+    "ready": false,
+    "release_id": "x",
+    "safe_codes": []
+  },
+  "startup": {
+    "checks": [],
+    "release_id": "x",
+    "status": "starting"
+  }
+}

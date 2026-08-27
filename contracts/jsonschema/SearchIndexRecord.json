@@ -1,0 +1,176 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "SearchIndexManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "built_at": {
+          "format": "date-time",
+          "title": "Built At",
+          "type": "string"
+        },
+        "embedding_dimensions": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Embedding Dimensions"
+        },
+        "embedding_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Embedding Model"
+        },
+        "fts_columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Fts Columns",
+          "type": "array"
+        },
+        "index_name": {
+          "title": "Index Name",
+          "type": "string"
+        },
+        "index_version": {
+          "title": "Index Version",
+          "type": "string"
+        },
+        "indexed_row_count": {
+          "title": "Indexed Row Count",
+          "type": "integer"
+        },
+        "manifest_hash": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "object_prefix": {
+          "title": "Object Prefix",
+          "type": "string"
+        },
+        "source_row_count": {
+          "title": "Source Row Count",
+          "type": "integer"
+        },
+        "source_table_snapshot_id": {
+          "title": "Source Table Snapshot Id",
+          "type": "string"
+        },
+        "vector_column": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Vector Column"
+        }
+      },
+      "required": [
+        "index_name",
+        "index_version",
+        "source_table_snapshot_id",
+        "source_row_count",
+        "indexed_row_count",
+        "fts_columns",
+        "vector_column",
+        "embedding_model",
+        "embedding_dimensions",
+        "object_prefix",
+        "manifest_hash",
+        "built_at"
+      ],
+      "title": "SearchIndexManifest",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "index_name": {
+      "title": "Index Name",
+      "type": "string"
+    },
+    "index_version": {
+      "title": "Index Version",
+      "type": "string"
+    },
+    "manifest": {
+      "$ref": "#/$defs/SearchIndexManifest"
+    },
+    "promoted_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Promoted At"
+    },
+    "safe_error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Safe Error Code"
+    },
+    "status": {
+      "enum": [
+        "building",
+        "built",
+        "current",
+        "previous",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "index_name",
+    "index_version",
+    "status",
+    "manifest"
+  ],
+  "title": "SearchIndexRecord",
+  "type": "object"
+}

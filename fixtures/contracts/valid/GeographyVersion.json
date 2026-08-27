@@ -1,10 +1,17 @@
 {
-  "boundary_object": null,
-  "geography_version_id": "gv-1",
-  "label": "2024",
-  "scheme": "divipola",
-  "source_revision_id": "rev-1",
-  "status": "current",
+  "boundary_object": {
+    "bucket": "x",
+    "key": "x",
+    "sha256": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "size_bytes": 0
+  },
+  "geography_version_id": "x",
+  "label": "x",
+  "scheme": "x",
+  "source_revision_id": "x",
+  "status": "draft",
   "valid_from": "2024-01-01",
-  "valid_to": null
+  "valid_to": "2024-01-01"
 }

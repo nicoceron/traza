@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "dagster_run_id": {
+      "title": "Dagster Run Id",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "occurred_at": {
+      "format": "date-time",
+      "title": "Occurred At",
+      "type": "string"
+    },
+    "report_id": {
+      "minLength": 1,
+      "title": "Report Id",
+      "type": "string"
+    },
+    "safe_error_code": {
+      "title": "Safe Error Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "report_id",
+    "dagster_run_id",
+    "safe_error_code",
+    "idempotency_key",
+    "occurred_at"
+  ],
+  "title": "ReportFailCallback",
+  "type": "object"
+}

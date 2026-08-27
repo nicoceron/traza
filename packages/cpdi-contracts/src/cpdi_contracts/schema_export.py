@@ -19,10 +19,11 @@ from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 
 import cpdi_contracts
-from cpdi_contracts.parser import ColumnContract, TableContract
+from cpdi_contracts import ColumnContract, TableContract
+from cpdi_contracts.r1 import SERIALIZED_SYMBOLS
 
 # ---------------------------------------------------------------------------
 # Model discovery
@@ -49,6 +50,11 @@ def iter_contract_models() -> list[type[BaseModel]]:
         models.append(obj)
     models.sort(key=lambda m: m.__name__)
     return models
+
+
+def iter_serialized_contracts() -> list[tuple[str, Any]]:
+    """Return every registry-pinned P01 wire contract in deterministic order."""
+    return [(name, getattr(cpdi_contracts, name)) for name in sorted(SERIALIZED_SYMBOLS)]
 
 
 # ---------------------------------------------------------------------------
@@ -91,14 +97,14 @@ def schema_sha256(schema: dict[str, Any]) -> str:
 # ---------------------------------------------------------------------------
 
 
-def model_to_json_schema(model: type[BaseModel]) -> dict[str, Any]:
-    """Return the canonical JSON schema dict for *model*.
+def model_to_json_schema(model: Any) -> dict[str, Any]:
+    """Return the canonical JSON schema dict for a model or type alias.
 
     Uses Pydantic's ``model_json_schema()`` with ``mode="serialization"`` so
     the schema reflects the wire format. The result is recursively key-sorted
     for deterministic output.
     """
-    raw = model.model_json_schema(mode="serialization")
+    raw = TypeAdapter(model).json_schema(mode="serialization")
     return _sort_recursive(raw)  # type: ignore[return-value]
 
 
@@ -114,11 +120,15 @@ def generate_json_schemas(output_dir: Path) -> dict[str, Path]:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
-    for model in iter_contract_models():
-        schema = model_to_json_schema(model)
-        path = output_dir / f"{model.__name__}.json"
+    expected_names = {f"{name}.json" for name in SERIALIZED_SYMBOLS}
+    for stale_path in output_dir.glob("*.json"):
+        if stale_path.name not in expected_names:
+            stale_path.unlink()
+    for name, contract in iter_serialized_contracts():
+        schema = model_to_json_schema(contract)
+        path = output_dir / f"{name}.json"
         path.write_bytes(canonical_schema_json(schema))
-        written[model.__name__] = path
+        written[name] = path
     return dict(sorted(written.items()))
 
 

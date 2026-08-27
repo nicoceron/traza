@@ -1,0 +1,12 @@
+{
+  "fixture_version": "1.0",
+  "previous": {"rows_updated_at": 1787000000, "row_count": 1000},
+  "current": {
+    "rowsUpdatedAt": 1787100000,
+    "row_count": 900,
+    "replacement_marker": "publication-A",
+    "columns": [{"id": 1, "fieldName": "codigo", "dataTypeName": "text", "position": 1}]
+  },
+  "expected_replacement_suspected": false,
+  "note": "A count decrease with forward-moving source time is a deletion signal, not replacement proof."
+}

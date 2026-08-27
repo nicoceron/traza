@@ -1,0 +1,9 @@
+{
+  "enum": [
+    "ok",
+    "degraded",
+    "unavailable",
+    "disabled"
+  ],
+  "type": "string"
+}

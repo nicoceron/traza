@@ -1,0 +1,14 @@
+{
+  "__unexpected_field__": true,
+  "columns": [],
+  "contract_id": "x",
+  "contract_version": "x",
+  "key_columns": [],
+  "owner_package_id": "x",
+  "partition_columns": [],
+  "quality_rule_ids": [],
+  "source_dependencies": [],
+  "table_name": "x",
+  "write_mode": "append",
+  "zone": "bronze"
+}

@@ -1,5 +1,4 @@
 {
-  "description": "Typed identifier for a catalog scan run.",
-  "title": "ScanRunId",
+  "minLength": 1,
   "type": "string"
 }

@@ -1,0 +1,56 @@
+{
+  "fixture_version": "1.0",
+  "recorded_from": "https://api.us.socrata.com/api/catalog/v1?domains=www.datos.gov.co",
+  "recorded_at": "2026-08-27T12:00:00Z",
+  "resultSetSize": 7,
+  "results": [
+    {
+      "resource": {
+        "id": "aaaa-0001",
+        "name": "Native fixture",
+        "type": "dataset",
+        "parent_fxf": [],
+        "row_count": 3,
+        "columns_field_name": ["codigo", "valor"],
+        "columns_datatype": ["Text", "Number"]
+      },
+      "metadata": {"domain": "www.datos.gov.co"},
+      "permalink": "https://www.datos.gov.co/d/aaaa-0001"
+    },
+    {
+      "resource": {
+        "id": "bbbb-0002",
+        "name": "Derived fixture",
+        "type": "filter",
+        "parent_fxf": ["aaaa-0001"]
+      },
+      "metadata": {"domain": "www.datos.gov.co"},
+      "permalink": "https://www.datos.gov.co/d/bbbb-0002"
+    },
+    {
+      "resource": {"id": "cccc-0003", "name": "File fixture", "type": "file"},
+      "metadata": {"domain": "www.datos.gov.co"},
+      "permalink": "https://www.datos.gov.co/d/cccc-0003"
+    },
+    {
+      "resource": {"id": "dddd-0004", "name": "Story fixture", "type": "story"},
+      "metadata": {"domain": "www.datos.gov.co"},
+      "permalink": "https://www.datos.gov.co/d/dddd-0004"
+    },
+    {
+      "resource": {"id": "eeee-0005", "name": "Map fixture", "type": "map"},
+      "metadata": {"domain": "www.datos.gov.co"},
+      "permalink": "https://www.datos.gov.co/d/eeee-0005"
+    },
+    {
+      "resource": {"id": "ffff-0006", "name": "Chart fixture", "type": "chart"},
+      "metadata": {"domain": "www.datos.gov.co"},
+      "permalink": "https://www.datos.gov.co/d/ffff-0006"
+    },
+    {
+      "resource": {"name": "External fixture", "type": "href"},
+      "metadata": {"domain": "www.datos.gov.co"},
+      "permalink": "https://example.gov.co/public-data"
+    }
+  ]
+}

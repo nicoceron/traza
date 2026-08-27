@@ -1,0 +1,233 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "LakeCommitResult": {
+      "additionalProperties": false,
+      "properties": {
+        "commit_id": {
+          "title": "Commit Id",
+          "type": "string"
+        },
+        "committed_at": {
+          "format": "date-time",
+          "title": "Committed At",
+          "type": "string"
+        },
+        "files_written": {
+          "title": "Files Written",
+          "type": "integer"
+        },
+        "rows_written": {
+          "title": "Rows Written",
+          "type": "integer"
+        },
+        "schema_hash": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "snapshot_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Snapshot Id"
+        },
+        "source_revision_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Source Revision Ids",
+          "type": "array"
+        },
+        "target_table": {
+          "title": "Target Table",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit_id",
+        "target_table",
+        "snapshot_id",
+        "rows_written",
+        "files_written",
+        "schema_hash",
+        "source_revision_ids",
+        "committed_at"
+      ],
+      "title": "LakeCommitResult",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "completed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Completed At"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "idempotency_key_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "lake_commit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LakeCommitResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "materialization_id": {
+      "title": "Materialization Id",
+      "type": "string"
+    },
+    "partition_values": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Partition Values",
+      "type": "object"
+    },
+    "pipeline_run_id": {
+      "minLength": 1,
+      "title": "Pipeline Run Id",
+      "type": "string"
+    },
+    "safe_error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Safe Error Code"
+    },
+    "source_revision_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Source Revision Ids",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "running",
+        "completed",
+        "failed",
+        "superseded"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "table_contract_id": {
+      "minLength": 1,
+      "title": "Table Contract Id",
+      "type": "string"
+    },
+    "table_contract_version": {
+      "title": "Table Contract Version",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 0,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "materialization_id",
+    "table_contract_id",
+    "table_contract_version",
+    "partition_values",
+    "status",
+    "idempotency_key_hash",
+    "pipeline_run_id",
+    "source_revision_ids",
+    "version",
+    "created_at"
+  ],
+  "title": "MaterializationRecord",
+  "type": "object"
+}

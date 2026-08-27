@@ -1,0 +1,317 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "LakeSnapshotRef": {
+      "additionalProperties": false,
+      "properties": {
+        "committed_at": {
+          "format": "date-time",
+          "title": "Committed At",
+          "type": "string"
+        },
+        "row_count": {
+          "minimum": 0,
+          "title": "Row Count",
+          "type": "integer"
+        },
+        "schema_hash": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "snapshot_id": {
+          "title": "Snapshot Id",
+          "type": "string"
+        },
+        "table_name": {
+          "title": "Table Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "table_name",
+        "snapshot_id",
+        "schema_hash",
+        "row_count",
+        "committed_at"
+      ],
+      "title": "LakeSnapshotRef",
+      "type": "object"
+    },
+    "MetricRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "As Of"
+        },
+        "metric_version_id": {
+          "minLength": 1,
+          "title": "Metric Version Id",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Parameters",
+          "type": "object"
+        }
+      },
+      "required": [
+        "metric_version_id",
+        "parameters"
+      ],
+      "title": "MetricRequest",
+      "type": "object"
+    },
+    "MetricVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "approved_query_id": {
+          "title": "Approved Query Id",
+          "type": "string"
+        },
+        "geography_scheme": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Geography Scheme"
+        },
+        "metric_code": {
+          "title": "Metric Code",
+          "type": "string"
+        },
+        "metric_version_id": {
+          "minLength": 1,
+          "title": "Metric Version Id",
+          "type": "string"
+        },
+        "parameter_schema": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Parameter Schema",
+          "type": "object"
+        },
+        "query_hash": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "source_dependencies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Dependencies",
+          "type": "array"
+        },
+        "valid_from": {
+          "format": "date",
+          "title": "Valid From",
+          "type": "string"
+        },
+        "valid_to": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Valid To"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "metric_version_id",
+        "metric_code",
+        "version",
+        "approved_query_id",
+        "query_hash",
+        "parameter_schema",
+        "source_dependencies",
+        "geography_scheme",
+        "valid_from",
+        "valid_to"
+      ],
+      "title": "MetricVersion",
+      "type": "object"
+    },
+    "QueryLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_result_bytes": {
+          "default": 5000000,
+          "minimum": 1024,
+          "title": "Max Result Bytes",
+          "type": "integer"
+        },
+        "max_rows": {
+          "default": 1000,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Rows",
+          "type": "integer"
+        },
+        "max_threads": {
+          "default": 2,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Max Threads",
+          "type": "integer"
+        },
+        "memory_limit_mb": {
+          "default": 1024,
+          "minimum": 128,
+          "title": "Memory Limit Mb",
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 15,
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "QueryLimits",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "approved_query_id": {
+      "title": "Approved Query Id",
+      "type": "string"
+    },
+    "geography_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Geography Version Id"
+    },
+    "limits": {
+      "$ref": "#/$defs/QueryLimits"
+    },
+    "metric_version": {
+      "$ref": "#/$defs/MetricVersion"
+    },
+    "parameters_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "query_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "request": {
+      "$ref": "#/$defs/MetricRequest"
+    },
+    "source_revision_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Source Revision Ids",
+      "type": "array"
+    },
+    "source_snapshots": {
+      "items": {
+        "$ref": "#/$defs/LakeSnapshotRef"
+      },
+      "title": "Source Snapshots",
+      "type": "array"
+    }
+  },
+  "required": [
+    "request",
+    "metric_version",
+    "approved_query_id",
+    "query_hash",
+    "parameters_hash",
+    "source_snapshots",
+    "source_revision_ids",
+    "geography_version_id",
+    "limits"
+  ],
+  "title": "MetricExecutionPlan",
+  "type": "object"
+}

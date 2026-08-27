@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "as_of": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "As Of"
+    },
+    "asset_id": {
+      "minLength": 1,
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "include_distributions": {
+      "default": true,
+      "title": "Include Distributions",
+      "type": "boolean"
+    },
+    "include_quality": {
+      "default": true,
+      "title": "Include Quality",
+      "type": "boolean"
+    },
+    "include_schema": {
+      "default": true,
+      "title": "Include Schema",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "asset_id"
+  ],
+  "title": "GetAssetRequest",
+  "type": "object"
+}

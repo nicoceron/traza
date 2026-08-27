@@ -1,0 +1,19 @@
+{
+  "__unexpected_field__": true,
+  "acceptance_summary": {},
+  "artifacts": [],
+  "build_id": "x",
+  "edge_mode": "direct",
+  "generated_at": "2024-01-01T00:00:00Z",
+  "git_commit": "x",
+  "inputs_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "known_limitations": [],
+  "manifest_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "package_verifications": [],
+  "release_id": "x",
+  "rollback_release_id": "x"
+}

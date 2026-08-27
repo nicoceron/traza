@@ -1,0 +1,28 @@
+{
+  "fixture_version": "1.0",
+  "variables": [
+    {
+      "id": "V1",
+      "file_id": "F1",
+      "name": "producto",
+      "label": "Producto observado",
+      "universe": "Productos vendidos en mercados mayoristas",
+      "concept": "Producto agropecuario",
+      "categories": [
+        {"value": "1", "label": "Fruta"},
+        {"value": "2", "label": "Tubérculo"}
+      ],
+      "missing_values": ["99"]
+    },
+    {
+      "id": "V2",
+      "file_id": "F1",
+      "name": "precio",
+      "label": "Precio mayorista",
+      "universe": "Cotizaciones válidas",
+      "concept": "Precio en pesos colombianos",
+      "categories": [],
+      "missing_values": []
+    }
+  ]
+}

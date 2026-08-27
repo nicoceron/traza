@@ -1,15 +1,12 @@
 {
-  "commit_id": "commit-1",
-  "committed_at": "2024-06-01T12:00:00Z",
-  "files_written": 1,
-  "rows_written": 95,
+  "commit_id": "x",
+  "committed_at": "2024-01-01T00:00:00Z",
+  "files_written": 0,
+  "rows_written": 0,
   "schema_hash": {
-    "algorithm": "sha256",
-    "hex_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
   },
-  "snapshot_id": "snap-1",
-  "source_revision_ids": [
-    "rev-1"
-  ],
-  "target_table": "bronze.socrata_assets"
+  "snapshot_id": "x",
+  "source_revision_ids": [],
+  "target_table": "x"
 }

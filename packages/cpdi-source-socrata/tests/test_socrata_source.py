@@ -1,0 +1,459 @@
+from __future__ import annotations
+
+import ast
+import asyncio
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from cpdi_contracts import (
+    ContractViolation,
+    DiscoveryRequest,
+    HashRef,
+    HttpObservation,
+    ObjectKey,
+    ObjectRef,
+    RawArtifactManifest,
+    SourceAsset,
+    SourcePureDependencies,
+    SourceRevisionSummary,
+)
+from cpdi_source_socrata import (
+    HOST_POLICY_REQUIREMENTS,
+    SOCRATA_SOURCE_DESCRIPTOR,
+    SOCRATA_SOURCE_SYSTEM_ID,
+    SOCRATA_TABLE_CONTRACTS,
+    SocrataDiscoverer,
+    SocrataInterpreter,
+    SocrataPaginationStrategy,
+    SocrataSnapshotPlanner,
+    classify_catalog_record,
+    external_identity,
+    is_socrata_id,
+    split_external_identity,
+)
+
+ROOT = Path(__file__).resolve().parents[3]
+FIXTURES = ROOT / "fixtures" / "sources" / "socrata"
+
+
+class FixtureClock:
+    def now_utc(self) -> datetime:
+        return datetime(2026, 8, 27, 12, 0, tzinfo=UTC)
+
+
+class FixtureIds:
+    def new_uuid(self) -> str:
+        return "00000000-0000-0000-0000-000000000001"
+
+
+def dependencies() -> SourcePureDependencies:
+    return SourcePureDependencies(
+        clock=FixtureClock(),
+        id_factory=FixtureIds(),
+        canonicalize_url=lambda value: value.split("#", 1)[0],
+    )
+
+
+def load_fixture(name: str) -> dict[str, Any]:
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def asset(
+    *,
+    resource_kind: str = "native_dataset",
+    metadata: dict[str, Any] | None = None,
+) -> SourceAsset:
+    return SourceAsset(
+        asset_id="asset-socrata-cb9c-h8sn",
+        source_system_id=SOCRATA_SOURCE_SYSTEM_ID,
+        external_id="www.datos.gov.co:cb9c-h8sn",
+        canonical_url="https://www.datos.gov.co/d/cb9c-h8sn",
+        resource_kind=resource_kind,
+        title="Fixture",
+        access_class="PUBLIC",
+        materialization_tier=1,
+        source_metadata=metadata or load_fixture("dataset-schema.json"),
+    )
+
+
+def previous(
+    *,
+    checkpoint: dict[str, Any] | None = None,
+    schema_hash: HashRef | None = None,
+) -> SourceRevisionSummary:
+    return SourceRevisionSummary(
+        revision_id="revision-before",
+        asset_id="asset-socrata-cb9c-h8sn",
+        body_hash=HashRef(hex_digest="1" * 64),
+        retrieved_at=datetime(2026, 8, 26, tzinfo=UTC),
+        source_updated_at=datetime.fromtimestamp(1787000000, UTC),
+        status="created",
+        schema_hash=schema_hash,
+        source_row_count=1000,
+        parsed_row_count=1000,
+        checkpoint=checkpoint,
+    )
+
+
+def manifest(*, request_url: str, content_type: str) -> RawArtifactManifest:
+    body = ObjectRef(
+        bucket="raw",
+        key=ObjectKey("socrata/body.json"),
+        sha256=HashRef(hex_digest="2" * 64),
+        size_bytes=42,
+        content_type=content_type,
+    )
+    return RawArtifactManifest(
+        source_system_id=SOCRATA_SOURCE_SYSTEM_ID,
+        asset_id="asset-socrata-cb9c-h8sn",
+        revision_id="revision-current",
+        external_id="www.datos.gov.co:cb9c-h8sn",
+        canonical_url="https://www.datos.gov.co/d/cb9c-h8sn",
+        access_class="PUBLIC",
+        retrieved_at=datetime(2026, 8, 27, tzinfo=UTC),
+        source_updated_at=datetime(2026, 8, 26, tzinfo=UTC),
+        http=HttpObservation(
+            request_url=request_url,
+            final_url=request_url,
+            status_code=200,
+            retrieved_at=datetime(2026, 8, 27, tzinfo=UTC),
+            duration_ms=100,
+            selected_headers={},
+            redirect_chain=[],
+            content_signature=None,
+        ),
+        body=body,
+        source_metadata=None,
+        software={"cpdi-ingest": "0.1.0"},
+        scan_run_id="scan-fixture",
+        pipeline_run_id="pipeline-fixture",
+    )
+
+
+def test_descriptor_contracts_and_host_requirements_are_frozen() -> None:
+    assert SOCRATA_SOURCE_DESCRIPTOR.source_system_id == SOCRATA_SOURCE_SYSTEM_ID
+    assert len(SOCRATA_TABLE_CONTRACTS) == 2
+    assert {requirement.host_pattern for requirement in HOST_POLICY_REQUIREMENTS} == {
+        "api.us.socrata.com",
+        "www.datos.gov.co",
+    }
+    datos_policy = next(
+        requirement
+        for requirement in HOST_POLICY_REQUIREMENTS
+        if requirement.host_pattern == "www.datos.gov.co"
+    )
+    assert datos_policy.required_secret_names == ["socrata_app_token"]
+
+
+@pytest.mark.parametrize("value", ["cb9c-h8sn", "AAAA-0001", "1234-abcd"])
+def test_four_by_four_identity(value: str) -> None:
+    assert is_socrata_id(value)
+    identity = external_identity("www.datos.gov.co", value)
+    assert split_external_identity(identity) == ("www.datos.gov.co", value.lower())
+
+
+@pytest.mark.parametrize("value", ["", "abcd", "abcd_efgh", "abcd-efg!", "abcd-efghi"])
+def test_invalid_four_by_four_identity(value: str) -> None:
+    assert not is_socrata_id(value)
+
+
+def test_classification_matrix_covers_recorded_asset_types() -> None:
+    fixture = load_fixture("catalog-page.json")
+    observed = [classify_catalog_record(record) for record in fixture["results"]]
+    assert observed == [
+        "native_dataset",
+        "derived_view",
+        "file",
+        "story",
+        "map",
+        "derived_view",
+        "external_link",
+    ]
+
+
+def test_discovery_preserves_literal_metadata_parentage_and_fingerprint() -> None:
+    fixture = load_fixture("catalog-page.json")
+
+    async def loader(_domain: str, offset: int, limit: int) -> dict[str, Any]:
+        return {
+            "resultSetSize": fixture["resultSetSize"],
+            "results": fixture["results"][offset : offset + limit],
+        }
+
+    discoverer = SocrataDiscoverer(dependencies(), loader, page_size=3)
+    request = DiscoveryRequest(
+        source_system_id=SOCRATA_SOURCE_SYSTEM_ID,
+        seed="https://www.datos.gov.co/browse",
+        scan_run_id="scan-fixture",
+        max_items=20,
+    )
+
+    async def collect():
+        return [batch async for batch in discoverer.discover(request)]
+
+    batches = asyncio.run(collect())
+    items = [item for batch in batches for item in batch.items]
+    assert len(items) == 7
+    assert batches[-1].terminal is True
+    assert items[0].source_metadata == fixture["results"][0]
+    assert items[0].external_id == "www.datos.gov.co:aaaa-0001"
+    assert items[1].parent_external_id == "www.datos.gov.co:aaaa-0001"
+    assert items[1].relation_type == "derived_from"
+    assert items[-1].external_id is None
+    assert len(items[0].fingerprint.hex_digest) == 64
+
+
+def test_discovery_cursor_is_resumable_and_integrity_checked() -> None:
+    fixture = load_fixture("catalog-page.json")
+
+    def loader(_domain: str, offset: int, limit: int) -> dict[str, Any]:
+        return {"results": fixture["results"][offset : offset + limit]}
+
+    discoverer = SocrataDiscoverer(dependencies(), loader, page_size=2)
+    first_request = DiscoveryRequest(
+        source_system_id=SOCRATA_SOURCE_SYSTEM_ID,
+        seed="www.datos.gov.co",
+        scan_run_id="scan-one",
+        max_items=2,
+    )
+
+    async def one(request: DiscoveryRequest):
+        return [batch async for batch in discoverer.discover(request)]
+
+    first = asyncio.run(one(first_request))
+    assert first[-1].terminal is False
+    cursor = first[-1].next_cursor
+    assert cursor is not None
+    resumed = first_request.model_copy(
+        update={"scan_run_id": "scan-two", "cursor": cursor, "max_items": 2}
+    )
+    second = asyncio.run(one(resumed))
+    assert second[0].items[0].external_id == "www.datos.gov.co:cccc-0003"
+    tampered = resumed.model_copy(update={"cursor": cursor.model_copy(update={"token": "0" * 64})})
+    with pytest.raises(ContractViolation, match="integrity"):
+        asyncio.run(one(tampered))
+
+
+def test_discovery_requires_managed_inventory_provider() -> None:
+    discoverer = SocrataDiscoverer(dependencies())
+    request = DiscoveryRequest(
+        source_system_id=SOCRATA_SOURCE_SYSTEM_ID,
+        seed="www.datos.gov.co",
+        scan_run_id="scan-fixture",
+        max_items=1,
+    )
+
+    async def collect():
+        return [batch async for batch in discoverer.discover(request)]
+
+    with pytest.raises(ContractViolation, match="must be injected"):
+        asyncio.run(collect())
+
+
+def test_discovery_rejects_duplicate_assets_across_pages() -> None:
+    record = load_fixture("catalog-page.json")["results"][0]
+
+    def loader(_domain: str, _offset: int, _limit: int) -> dict[str, Any]:
+        return {"results": [record]}
+
+    discoverer = SocrataDiscoverer(dependencies(), loader, page_size=1)
+    request = DiscoveryRequest(
+        source_system_id=SOCRATA_SOURCE_SYSTEM_ID,
+        seed="www.datos.gov.co",
+        scan_run_id="scan-fixture",
+        max_items=2,
+    )
+
+    async def collect():
+        return [batch async for batch in discoverer.discover(request)]
+
+    with pytest.raises(ContractViolation, match="repeated"):
+        asyncio.run(collect())
+
+
+def test_soda3_page_plan_has_total_order_and_system_fields() -> None:
+    strategy = SocrataPaginationStrategy(page_size=50_000)
+    pages = strategy.plan_pages(
+        domain="www.datos.gov.co",
+        socrata_id="cb9c-h8sn",
+        row_count=100_001,
+        api_version="soda3",
+    )
+    assert len(pages) == 3
+    assert pages[0].ordering == ":id ASC"
+    assert ("includeSystem", "true") in pages[0].query
+    assert ("pageNumber", "3") in pages[2].query
+
+
+def test_soda2_fallback_uses_ordered_bounded_offsets() -> None:
+    strategy = SocrataPaginationStrategy(page_size=10)
+    pages = strategy.plan_pages(
+        domain="www.datos.gov.co",
+        socrata_id="cb9c-h8sn",
+        row_count=21,
+        api_version="soda2",
+    )
+    assert len(pages) == 3
+    assert ("$order", ":id ASC") in pages[0].query
+    assert ("$offset", "20") in pages[2].query
+    count_url, count_query = strategy.reconciliation_query(
+        domain="www.datos.gov.co",
+        socrata_id="cb9c-h8sn",
+        api_version="soda2",
+    )
+    assert count_url.endswith("/resource/cb9c-h8sn.json")
+    assert ("$select", "count(*) AS count") in count_query
+
+
+def test_identity_reconciliation_detects_duplicates_order_and_gaps() -> None:
+    fixture = load_fixture("pagination-adversarial.json")
+    strategy = SocrataPaginationStrategy()
+    stable = strategy.verify_identities(
+        fixture["stable"],
+        expected_count=4,
+        expected_identities=fixture["expected_identities"],
+    )
+    assert stable.valid
+    duplicate = strategy.verify_identities(fixture["duplicate_boundary"], expected_count=4)
+    assert "SOCRATA_DUPLICATE_ROW_IDENTITY" in duplicate.warning_codes
+    non_monotonic = strategy.verify_identities(fixture["non_monotonic"])
+    assert "SOCRATA_NON_MONOTONIC_PAGE_ORDER" in non_monotonic.warning_codes
+    missing = strategy.verify_identities(
+        fixture["missing_identity"],
+        expected_count=4,
+        expected_identities=fixture["expected_identities"],
+    )
+    assert "SOCRATA_MISSING_EXPECTED_IDENTITY" in missing.warning_codes
+
+
+def test_first_snapshot_prefers_soda3_total_order_export_with_count() -> None:
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(asset(), None)
+    assert plan.mode == "full_snapshot"
+    assert [part.part_id for part in plan.parts] == [
+        "metadata",
+        "reconciliation-count",
+        "data-export",
+    ]
+    export = plan.parts[-1]
+    assert export.request.url.path.endswith("/export.csv")
+    assert ("query", "SELECT * ORDER BY :id ASC") in export.request.query
+    assert plan.checkpoint_candidate is not None
+    assert plan.checkpoint_candidate.kind == "socrata.updated_at"
+    assert "SOCRATA_APP_TOKEN_INJECTED_BY_P07" in plan.warnings
+    assert all("token" not in key.lower() for key in export.request.headers)
+
+
+def test_soda2_fallback_snapshot_plans_all_pages() -> None:
+    metadata = load_fixture("dataset-schema.json")
+    metadata.update({"soda3_query": False, "soda3_export": False, "soda2": True})
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(asset(metadata=metadata), None)
+    page_parts = [part for part in plan.parts if part.part_id.startswith("data-page")]
+    assert len(page_parts) == 3
+    assert ("$offset", "100000") in page_parts[-1].request.query
+    assert page_parts[-1].expected_record_count == 1
+
+
+def test_incremental_plan_uses_overlap_window_and_stable_identity() -> None:
+    metadata = load_fixture("dataset-schema.json")
+    metadata["soda3_export"] = False
+    prior = previous(checkpoint={"rows_updated_at": 1787000000})
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(asset(metadata=metadata), prior)
+    assert plan.mode == "incremental"
+    assert plan.replacement_suspected is False
+    first_page = next(part for part in plan.parts if part.part_id == "data-page-000001")
+    query = dict(first_page.request.query)["query"]
+    assert ":updated_at >=" in query
+    assert "ORDER BY :id ASC" in query
+    assert plan.checkpoint_candidate is not None
+    assert plan.checkpoint_candidate.overlap_value == 1786996400
+
+
+def test_deletion_is_not_mislabeled_as_full_replacement() -> None:
+    fixture = load_fixture("deletion.json")
+    metadata = dict(fixture["current"])
+    metadata.update({"soda3_query": True, "soda3_export": False, "soda2": True})
+    prior = previous(checkpoint=fixture["previous"])
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(asset(metadata=metadata), prior)
+    assert plan.replacement_suspected is fixture["expected_replacement_suspected"]
+    assert plan.mode == "incremental"
+
+
+def test_full_replacement_forces_new_snapshot_and_preserves_signal() -> None:
+    fixture = load_fixture("replacement.json")
+    metadata = dict(fixture["current"])
+    metadata.update({"soda3_query": True, "soda3_export": True, "soda2": True})
+    prior = previous(
+        checkpoint=fixture["previous"],
+        schema_hash=HashRef(hex_digest=fixture["previous"]["schema_sha256"]),
+    )
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(asset(metadata=metadata), prior)
+    assert plan.replacement_suspected is True
+    assert plan.mode == "full_snapshot"
+    assert "SOCRATA_FULL_REPLACEMENT_SUSPECTED" in plan.warnings
+    assert prior.revision_id == "revision-before"
+
+
+@pytest.mark.parametrize("kind", ["story", "map", "external_link", "unknown_asset"])
+def test_non_tabular_assets_are_metadata_only(kind: str) -> None:
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(asset(resource_kind=kind), None)
+    assert plan.mode == "metadata_only"
+    assert [part.role for part in plan.parts] == ["metadata"]
+
+
+def test_file_asset_uses_explicit_distribution_only() -> None:
+    metadata = {"download_url": "https://www.datos.gov.co/api/views/cccc-0003/files/a.csv"}
+    file_asset = asset(resource_kind="file", metadata=metadata).model_copy(
+        update={"external_id": "www.datos.gov.co:cccc-0003"}
+    )
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(file_asset, None)
+    assert plan.mode == "full_snapshot"
+    assert [part.part_id for part in plan.parts] == ["metadata", "file"]
+
+
+def test_interpreter_distinguishes_metadata_and_data_bodies() -> None:
+    interpreter = SocrataInterpreter(dependencies())
+    metadata_result = interpreter.interpret(
+        manifest(
+            request_url="https://www.datos.gov.co/api/views/cb9c-h8sn",
+            content_type="application/json",
+        )
+    )
+    assert metadata_result.distributions[0].role == "metadata"
+    assert metadata_result.parser_contract_ids == []
+    data_result = interpreter.interpret(
+        manifest(
+            request_url="https://www.datos.gov.co/api/v3/views/cb9c-h8sn/export.csv",
+            content_type="text/csv",
+        )
+    )
+    assert data_result.distributions[0].role == "data"
+    assert data_result.parser_contract_ids == ["cpdi.socrata.row-envelope.v1"]
+    assert len(data_result.assertions) == 5
+
+
+def test_recorded_operational_fixtures_assign_network_behavior_to_p07() -> None:
+    fixture = load_fixture("rate-limit.json")
+    assert fixture["status_code"] == 429
+    assert fixture["expected_owner"] == "P07"
+    assert fixture["headers"]["Retry-After"] == "2"
+
+
+def test_source_package_has_no_network_or_wall_clock_imports() -> None:
+    source_root = ROOT / "packages" / "cpdi-source-socrata" / "src"
+    forbidden = {"httpx", "requests", "urllib.request", "aiohttp", "socket"}
+    for path in source_root.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        imported = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.add(node.module)
+        assert not (imported & forbidden), path
+        text = path.read_text(encoding="utf-8")
+        assert "datetime.now(" not in text
+        assert "datetime.utcnow(" not in text

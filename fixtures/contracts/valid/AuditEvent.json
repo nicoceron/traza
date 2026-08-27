@@ -1,0 +1,22 @@
+{
+  "audit_event_id": "x",
+  "created_at": "2024-01-01T00:00:00Z",
+  "event": {
+    "action": "x",
+    "decision": "x",
+    "event_type": "x",
+    "resource": {
+      "resource_id": "x",
+      "resource_type": "x"
+    }
+  },
+  "event_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "principal_id": "x",
+  "prior_event_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "tenant_id": "x",
+  "trace_id": "x"
+}

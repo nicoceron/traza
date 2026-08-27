@@ -384,24 +384,66 @@ name = "cpdi-agent"
 version = "0.1.0"
 source = { editable = "packages/cpdi-agent" }
 dependencies = [
+    { name = "cpdi-app-state" },
+    { name = "cpdi-catalog-state" },
+    { name = "cpdi-config" },
+    { name = "cpdi-contracts" },
+    { name = "cpdi-metrics" },
+    { name = "cpdi-query" },
+    { name = "cpdi-reports" },
+    { name = "cpdi-search" },
     { name = "openai-agents" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "openai-agents", specifier = ">=0.2,<1" }]
+requires-dist = [
+    { name = "cpdi-app-state", editable = "packages/cpdi-app-state" },
+    { name = "cpdi-catalog-state", editable = "packages/cpdi-catalog-state" },
+    { name = "cpdi-config", editable = "packages/cpdi-config" },
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "cpdi-metrics", editable = "packages/cpdi-metrics" },
+    { name = "cpdi-query", editable = "packages/cpdi-query" },
+    { name = "cpdi-reports", editable = "packages/cpdi-reports" },
+    { name = "cpdi-search", editable = "packages/cpdi-search" },
+    { name = "openai-agents", specifier = ">=0.2,<1" },
+]
 
 [[package]]
 name = "cpdi-api"
 version = "0.1.0"
 source = { editable = "apps/api" }
 dependencies = [
+    { name = "cpdi-agent" },
+    { name = "cpdi-app-state" },
+    { name = "cpdi-catalog-state" },
+    { name = "cpdi-config" },
+    { name = "cpdi-contracts" },
+    { name = "cpdi-geography" },
+    { name = "cpdi-metrics" },
+    { name = "cpdi-quality" },
+    { name = "cpdi-query" },
+    { name = "cpdi-reports" },
+    { name = "cpdi-search" },
     { name = "fastapi" },
+    { name = "pydantic" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cpdi-agent", editable = "packages/cpdi-agent" },
+    { name = "cpdi-app-state", editable = "packages/cpdi-app-state" },
+    { name = "cpdi-catalog-state", editable = "packages/cpdi-catalog-state" },
+    { name = "cpdi-config", editable = "packages/cpdi-config" },
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "cpdi-geography", editable = "packages/cpdi-geography" },
+    { name = "cpdi-metrics", editable = "packages/cpdi-metrics" },
+    { name = "cpdi-quality", editable = "packages/cpdi-quality" },
+    { name = "cpdi-query", editable = "packages/cpdi-query" },
+    { name = "cpdi-reports", editable = "packages/cpdi-reports" },
+    { name = "cpdi-search", editable = "packages/cpdi-search" },
     { name = "fastapi", specifier = ">=0.115,<1" },
+    { name = "pydantic", specifier = ">=2,<3" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30,<1" },
 ]
 
@@ -410,16 +452,32 @@ name = "cpdi-app-state"
 version = "0.1.0"
 source = { editable = "packages/cpdi-app-state" }
 dependencies = [
+    { name = "cpdi-config" },
+    { name = "cpdi-contracts" },
     { name = "pwdlib", extra = ["argon2"] },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pwdlib", extras = ["argon2"], specifier = ">=0.2,<1" }]
+requires-dist = [
+    { name = "cpdi-config", editable = "packages/cpdi-config" },
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "pwdlib", extras = ["argon2"], specifier = ">=0.2,<1" },
+]
 
 [[package]]
 name = "cpdi-catalog-state"
 version = "0.1.0"
 source = { editable = "packages/cpdi-catalog-state" }
+dependencies = [
+    { name = "cpdi-config" },
+    { name = "cpdi-contracts" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cpdi-config", editable = "packages/cpdi-config" },
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+]
 
 [[package]]
 name = "cpdi-config"
@@ -471,23 +529,39 @@ name = "cpdi-ingest"
 version = "0.1.0"
 source = { editable = "packages/cpdi-ingest" }
 dependencies = [
+    { name = "cpdi-catalog-state" },
+    { name = "cpdi-config" },
+    { name = "cpdi-contracts" },
+    { name = "cpdi-object-store" },
     { name = "httpx" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "httpx", specifier = ">=0.28,<1" }]
+requires-dist = [
+    { name = "cpdi-catalog-state", editable = "packages/cpdi-catalog-state" },
+    { name = "cpdi-config", editable = "packages/cpdi-config" },
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "cpdi-object-store", editable = "packages/cpdi-object-store" },
+    { name = "httpx", specifier = ">=0.28,<1" },
+]
 
 [[package]]
 name = "cpdi-lakehouse"
 version = "0.1.0"
 source = { editable = "packages/cpdi-lakehouse" }
 dependencies = [
+    { name = "cpdi-config" },
+    { name = "cpdi-contracts" },
+    { name = "cpdi-object-store" },
     { name = "duckdb" },
     { name = "pyarrow" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cpdi-config", editable = "packages/cpdi-config" },
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "cpdi-object-store", editable = "packages/cpdi-object-store" },
     { name = "duckdb", specifier = ">=1.4,<2" },
     { name = "pyarrow", specifier = ">=18,<30" },
 ]
@@ -498,40 +572,76 @@ version = "0.1.0"
 source = { editable = "packages/cpdi-metrics" }
 dependencies = [
     { name = "polars" },
+    { name = "pyarrow" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "polars", specifier = ">=1,<2" }]
+requires-dist = [
+    { name = "polars", specifier = ">=1,<2" },
+    { name = "pyarrow", specifier = ">=18,<30" },
+]
 
 [[package]]
 name = "cpdi-object-store"
 version = "0.1.0"
 source = { editable = "packages/cpdi-object-store" }
 dependencies = [
+    { name = "cpdi-config" },
+    { name = "cpdi-contracts" },
     { name = "pyarrow" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pyarrow", specifier = ">=18,<30" }]
+requires-dist = [
+    { name = "cpdi-config", editable = "packages/cpdi-config" },
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "pyarrow", specifier = ">=18,<30" },
+]
 
 [[package]]
 name = "cpdi-observability"
 version = "0.1.0"
 source = { editable = "packages/cpdi-observability" }
+dependencies = [
+    { name = "cpdi-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "cpdi-contracts", editable = "packages/cpdi-contracts" }]
 
 [[package]]
 name = "cpdi-orchestration"
 version = "0.1.0"
 source = { editable = "apps/dagster" }
 dependencies = [
+    { name = "cpdi-api" },
+    { name = "cpdi-app-state" },
+    { name = "cpdi-config" },
+    { name = "cpdi-contracts" },
+    { name = "cpdi-ingest" },
+    { name = "cpdi-source-arcgis" },
+    { name = "cpdi-source-nada" },
+    { name = "cpdi-source-socrata" },
+    { name = "cpdi-source-web" },
     { name = "dagster" },
     { name = "dagster-webserver" },
+    { name = "httpx" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cpdi-api", editable = "apps/api" },
+    { name = "cpdi-app-state", editable = "packages/cpdi-app-state" },
+    { name = "cpdi-config", editable = "packages/cpdi-config" },
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "cpdi-ingest", editable = "packages/cpdi-ingest" },
+    { name = "cpdi-source-arcgis", editable = "packages/cpdi-source-arcgis" },
+    { name = "cpdi-source-nada", editable = "packages/cpdi-source-nada" },
+    { name = "cpdi-source-socrata", editable = "packages/cpdi-source-socrata" },
+    { name = "cpdi-source-web", editable = "packages/cpdi-source-web" },
     { name = "dagster", specifier = ">=1,<2" },
     { name = "dagster-webserver", specifier = ">=1,<2" },
+    { name = "httpx", specifier = ">=0.28,<1" },
 ]
 
 [[package]]
@@ -539,12 +649,22 @@ name = "cpdi-parsers"
 version = "0.1.0"
 source = { editable = "packages/cpdi-parsers" }
 dependencies = [
+    { name = "cpdi-contracts" },
+    { name = "cpdi-lakehouse" },
+    { name = "cpdi-object-store" },
+    { name = "defusedxml" },
+    { name = "fastexcel" },
     { name = "polars" },
     { name = "pyarrow" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "cpdi-lakehouse", editable = "packages/cpdi-lakehouse" },
+    { name = "cpdi-object-store", editable = "packages/cpdi-object-store" },
+    { name = "defusedxml", specifier = ">=0.7,<1" },
+    { name = "fastexcel", specifier = ">=0.16,<1" },
     { name = "polars", specifier = ">=1,<2" },
     { name = "pyarrow", specifier = ">=18,<30" },
 ]
@@ -565,23 +685,39 @@ name = "cpdi-query"
 version = "0.1.0"
 source = { editable = "packages/cpdi-query" }
 dependencies = [
+    { name = "cpdi-contracts" },
+    { name = "cpdi-lakehouse" },
+    { name = "pyarrow" },
     { name = "sqlglot" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "sqlglot", specifier = ">=26,<40" }]
+requires-dist = [
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "cpdi-lakehouse", editable = "packages/cpdi-lakehouse" },
+    { name = "pyarrow", specifier = ">=18,<30" },
+    { name = "sqlglot", specifier = ">=26,<40" },
+]
 
 [[package]]
 name = "cpdi-reports"
 version = "0.1.0"
 source = { editable = "packages/cpdi-reports" }
 dependencies = [
+    { name = "cpdi-app-state" },
+    { name = "cpdi-contracts" },
+    { name = "cpdi-object-store" },
+    { name = "cpdi-query" },
     { name = "jinja2" },
     { name = "weasyprint" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cpdi-app-state", editable = "packages/cpdi-app-state" },
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "cpdi-object-store", editable = "packages/cpdi-object-store" },
+    { name = "cpdi-query", editable = "packages/cpdi-query" },
     { name = "jinja2", specifier = ">=3.1,<4" },
     { name = "weasyprint", specifier = ">=69,<70" },
 ]
@@ -591,11 +727,23 @@ name = "cpdi-search"
 version = "0.1.0"
 source = { editable = "packages/cpdi-search" }
 dependencies = [
+    { name = "cpdi-catalog-state" },
+    { name = "cpdi-contracts" },
+    { name = "cpdi-lakehouse" },
+    { name = "cpdi-object-store" },
+    { name = "pyarrow" },
     { name = "pylance" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pylance", specifier = ">=10,<11" }]
+requires-dist = [
+    { name = "cpdi-catalog-state", editable = "packages/cpdi-catalog-state" },
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "cpdi-lakehouse", editable = "packages/cpdi-lakehouse" },
+    { name = "cpdi-object-store", editable = "packages/cpdi-object-store" },
+    { name = "pyarrow", specifier = ">=18,<30" },
+    { name = "pylance", specifier = ">=10,<11" },
+]
 
 [[package]]
 name = "cpdi-source-arcgis"
@@ -606,11 +754,23 @@ source = { editable = "packages/cpdi-source-arcgis" }
 name = "cpdi-source-nada"
 version = "0.1.0"
 source = { editable = "packages/cpdi-source-nada" }
+dependencies = [
+    { name = "cpdi-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "cpdi-contracts", editable = "packages/cpdi-contracts" }]
 
 [[package]]
 name = "cpdi-source-socrata"
 version = "0.1.0"
 source = { editable = "packages/cpdi-source-socrata" }
+dependencies = [
+    { name = "cpdi-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "cpdi-contracts", editable = "packages/cpdi-contracts" }]
 
 [[package]]
 name = "cpdi-source-web"
@@ -765,6 +925,15 @@ wheels = [
 ]
 
 [[package]]
+name = "defusedxml"
+version = "0.7.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/d5/c66da9b79e5bdb124974bfe172b4daf3c984ebd9c2a06e2b8a4dc7331c72/defusedxml-0.7.1.tar.gz", hash = "sha256:1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69", size = 75520 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl", hash = "sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61", size = 25604 },
+]
+
+[[package]]
 name = "distro"
 version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
@@ -848,6 +1017,22 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/8a/02/91e3416a8fdd715abb903a952a6bec7cdd8d14eed55d415fc8595524c319/fastapi-0.141.1.tar.gz", hash = "sha256:e8822fc40db1e1858054d7a949a888695bc9bdce70139178e33bd2871a453ca1", size = 425799 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/cb/03/10388a42375ee7e4ac9b94eb2c5c569c8b5795e377e701c9ac3ad63de890/fastapi-0.141.1-py3-none-any.whl", hash = "sha256:bfb91aa2d334c61cb35ba9a116fc123b3d3df31640b801cf57a7a78ec3f603b3", size = 131954 },
+]
+
+[[package]]
+name = "fastexcel"
+version = "0.21.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ab/16/d3b4465e1c32736ada7e1bc5a11334f3b38d747074aa01c60877d01dff81/fastexcel-0.21.0.tar.gz", hash = "sha256:07313c1267ab47ba639abf1122efd5985a1fb08efc996194f422ab17f06149c5", size = 61036 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/94/98/461c22faa286d7635343fcfbacbed4edf77d98f06fb4426e646ae5438d66/fastexcel-0.21.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:c3e7ab5d8c8b6c5a787aaf2b64604bd8b93b94694920a2ed731ea556a81d9a35", size = 3421831 },
+    { url = "https://files.pythonhosted.org/packages/69/ff/a6b1b97a94bbcc0d64b946e831ff937c2c803b019a7600fc69f953c38370/fastexcel-0.21.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:768b663728cb5f29e159428fdf3a3f74e379534c2f0304b300bd95039d482abe", size = 3264928 },
+    { url = "https://files.pythonhosted.org/packages/a8/a1/27454838aca7921826dd02be3828a20fcaaa36e641762bf070642c8ad65e/fastexcel-0.21.0-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:3c6e66906fe3b9f68f94c4c94e2ac21b6eebd862b703983c8e0c009f91c71754", size = 3719994 },
+    { url = "https://files.pythonhosted.org/packages/30/b8/2f5de2ec4026aa2e121a5da3d25b1d20f653bffdd569dfb74df6732ab99d/fastexcel-0.21.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:9ddb458fecbbf1804c0952155fb99d18025d86e345b57a5435e0553944f25578", size = 3789119 },
+    { url = "https://files.pythonhosted.org/packages/5d/b2/1e08ffca9481fa2103409a9bef52a91f0963867b4ea649a3d9e8f5c45554/fastexcel-0.21.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:0376944edf90c98008b49b200f7354122ba9abac6c21bab76487655738b041b7", size = 3895258 },
+    { url = "https://files.pythonhosted.org/packages/6d/68/4f0d0b5d41c9fe22d45ec2b8412566cb79fbd4f412b6f33a7f60a302c1e8/fastexcel-0.21.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:e919a4eaa15330341744cfee33d1f87d041d08228ce68809790e3738e80811e8", size = 4047752 },
+    { url = "https://files.pythonhosted.org/packages/8a/88/6879abe39db93b2c1939fe146d1335d95c30e961c2807f5bc516d4e305e1/fastexcel-0.21.0-cp310-abi3-win_amd64.whl", hash = "sha256:e1db4666a0790b48c76bb5a43cda06ffecebb22706f9ac6b3f07bcb0e7336134", size = 3318648 },
+    { url = "https://files.pythonhosted.org/packages/f3/03/5c8c97b47289bead5a3ba0b6cba01d27377b857446c65918c43e1b008d94/fastexcel-0.21.0-cp310-abi3-win_arm64.whl", hash = "sha256:86af0a1e3c3d8657916ea434f11636df4e4b49e0cf665b4ea39349a83d4ca3c8", size = 3035704 },
 ]
 
 [[package]]
@@ -2394,6 +2579,12 @@ wheels = [
 name = "web-contract"
 version = "0.1.0"
 source = { editable = "apps/web-contract" }
+dependencies = [
+    { name = "cpdi-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "cpdi-contracts", editable = "packages/cpdi-contracts" }]
 
 [[package]]
 name = "webencodings"

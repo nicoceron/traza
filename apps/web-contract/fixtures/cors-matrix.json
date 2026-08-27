@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "allow_credentials": false,
+  "allowed_methods": ["GET", "POST", "OPTIONS"],
+  "allowed_headers": ["Authorization", "Content-Type", "Idempotency-Key", "If-None-Match", "X-Purpose-Code", "X-Request-ID", "X-Trace-ID"],
+  "cases": [
+    {"origin":"https://app.example.invalid","api":"production","allowed":true,"mutation_credentials":"bearer supplied by server-mediated session boundary"},
+    {"origin":"https://preview.example.invalid","api":"preview","allowed":true,"mutation_credentials":"preview only"},
+    {"origin":"https://preview.example.invalid","api":"production","allowed":false,"mutation_credentials":"none"},
+    {"origin":"https://attacker.example.invalid","api":"production","allowed":false,"mutation_credentials":"none"}
+  ]
+}

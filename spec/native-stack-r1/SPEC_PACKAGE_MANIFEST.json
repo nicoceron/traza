@@ -1,0 +1,241 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "colombian-public-data-native-stack-r1",
+  "bundle_name": "Colombian Public Data Intelligence Platform — Native-Stack First-Release Specification",
+  "specification_date": "2026-08-13",
+  "specification_timezone": "America/Bogota",
+  "architecture_mode": "single_native_stack",
+  "implementation_style": "contract-first modular monolith with independently verifiable packages",
+  "launch_profile": {
+    "compute": "Ubuntu LTS on one Hetzner VPS",
+    "bulk_storage": "private Hetzner Object Storage bucket",
+    "edge_mode": "direct",
+    "cloudflare_configuration_retained": true,
+    "frontend_runtime": "Vercel",
+    "reverse_proxy": "Nginx",
+    "application_api": "FastAPI",
+    "orchestration": "Dagster",
+    "litestream_configuration_present": true,
+    "litestream_enabled": false,
+    "off_host_mutable_state_recovery_claim": false
+  },
+  "fixed_roles": {
+    "Cloudflare": "edge",
+    "Nginx": "reverse proxy",
+    "FastAPI": "application/API",
+    "Dagster": "orchestration",
+    "Polars": "ingestion/transformation",
+    "DuckDB": "analytical compute",
+    "DuckLake": "structured lake",
+    "Parquet/GeoParquet": "structured storage",
+    "Lance": "document/full-text/vector search projection",
+    "SQLite": "lightweight state/catalog",
+    "SQLGlot": "SQL safety",
+    "OpenAI Agents SDK": "reasoning over typed tools",
+    "Jinja2/WeasyPrint": "deterministic reporting",
+    "Hetzner": "compute and bulk storage",
+    "Tailscale": "private administration"
+  },
+  "runtime_safeguards": {
+    "one_writer_per_mutable_store": true,
+    "dagster_cancelled_slot_reclamation_seconds": 300,
+    "agents_trace_include_sensitive_data": false,
+    "lance_remote_objects_per_version": [
+      "manifest.json",
+      "snapshot.tar.zst"
+    ],
+    "lance_public_request_path_reads_object_storage": false,
+    "hetzner_capability_probe_blocks_production_writes": true
+  },
+  "counts": {
+    "packages": 26,
+    "tasks": 229,
+    "public_symbols": 331,
+    "api_routes": 32,
+    "dagster_assets": 12,
+    "dagster_jobs": 8,
+    "validation_checks": 46,
+    "validation_passes": 46,
+    "validation_failures": 0
+  },
+  "validation": {
+    "status": "pass",
+    "command": "python build_spec_registries.py --check",
+    "deterministic_rewrite_hash_check": "pass",
+    "generated_registries_hand_editable": false
+  },
+  "normative_read_order": [
+    "REQUIREMENTS.md",
+    "ARCHITECTURE.md",
+    "DATA_MODEL.md",
+    "PACKAGE_CONTRACTS.md",
+    "PUBLIC_INTERFACES.md",
+    "INTERFACE_DTOS.md",
+    "IMPLEMENTATION_PLAN.md",
+    "ACCEPTANCE_TESTS.md",
+    "AGENTS.md"
+  ],
+  "files": [
+    {
+      "path": "ACCEPTANCE_TESTS.md",
+      "kind": "normative_spec",
+      "sha256": "956290a67427e60ef8dc06594bd6f4131e777bbbc625bed24f029dc780610c17",
+      "size_bytes": 90791,
+      "line_count": 855
+    },
+    {
+      "path": "AGENTS.md",
+      "kind": "agent_operating_contract",
+      "sha256": "d6c601c66cdf474eeaa07e16bf1ea8f0b18585ff935efbdc9052d9188b63922d",
+      "size_bytes": 12402,
+      "line_count": 312
+    },
+    {
+      "path": "AGENT_TASK_TEMPLATE.yaml",
+      "kind": "agent_template",
+      "sha256": "f74bf6476f943071b2e8f2d6e02a401f4b5a2583ecd4b836dbaa653eda3f8f5f",
+      "size_bytes": 1527,
+      "line_count": 52
+    },
+    {
+      "path": "API_ROUTE_REGISTRY.json",
+      "kind": "generated_registry",
+      "sha256": "173aecff33b178add09d4aef1c1ce38a9c7bdee05396a97d7622259ffd24b9c8",
+      "size_bytes": 20722,
+      "line_count": 890
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "kind": "normative_spec",
+      "sha256": "09202a2a6bf99aa0f60399b70f83439f0ee598da6985eb56fa3037f073e6be1f",
+      "size_bytes": 44872,
+      "line_count": 1195
+    },
+    {
+      "path": "CONTRACT_CHANGE_TEMPLATE.md",
+      "kind": "agent_template",
+      "sha256": "6f897d127bc4929425f4eda2a94487356be51d2bb390fc885db953f8975ba12c",
+      "size_bytes": 1811,
+      "line_count": 62
+    },
+    {
+      "path": "DATA_MODEL.md",
+      "kind": "normative_spec",
+      "sha256": "fc07a5948f09753d0040c7cf507580278a94b598f27302962eee209d55d58f86",
+      "size_bytes": 63118,
+      "line_count": 2158
+    },
+    {
+      "path": "HANDOFF_TEMPLATE.md",
+      "kind": "agent_template",
+      "sha256": "e0f56df0cfafa3148264cfe7bd5620328b114a0e1638fdde968c8fae2c6794e8",
+      "size_bytes": 1214,
+      "line_count": 56
+    },
+    {
+      "path": "IMPLEMENTATION_PLAN.md",
+      "kind": "normative_spec",
+      "sha256": "79e95fdc636d6a8509bdce6ba6a7405e7d6adf4bbc14cfe3ef31b6cf28802b57",
+      "size_bytes": 80504,
+      "line_count": 1317
+    },
+    {
+      "path": "INTERFACE_DTOS.md",
+      "kind": "normative_spec",
+      "sha256": "8e19b156b3b24b6d9c536aeaab3cd1dda35fadea162d54f0131bffff2372909d",
+      "size_bytes": 34157,
+      "line_count": 1170
+    },
+    {
+      "path": "INTERFACE_REGISTRY.json",
+      "kind": "generated_registry",
+      "sha256": "97a322280190de7c5aad53a96e144916fa4e37a2d20b22533c87e4c2818b2a0a",
+      "size_bytes": 13702,
+      "line_count": 509
+    },
+    {
+      "path": "ORCHESTRATION_REGISTRY.json",
+      "kind": "generated_registry",
+      "sha256": "df0aa137c70b3dea13b07b174803592817f1c6ee8bec6776ec97ca2e0d572ecc",
+      "size_bytes": 6933,
+      "line_count": 349
+    },
+    {
+      "path": "PACKAGE_CONTRACTS.md",
+      "kind": "normative_spec",
+      "sha256": "f2220f6f2d8dcf5ded7c8a3fd722555f0258b3803ae7328a6322162442fd1b28",
+      "size_bytes": 73937,
+      "line_count": 2649
+    },
+    {
+      "path": "PACKAGE_REGISTRY.json",
+      "kind": "generated_registry",
+      "sha256": "35ae9869c0411abe0edf2ec4f3f8d558c5af732db3ce35ca3246533cea71fa56",
+      "size_bytes": 19131,
+      "line_count": 662
+    },
+    {
+      "path": "PACKAGE_SURFACE_REGISTRY.json",
+      "kind": "generated_registry",
+      "sha256": "ee965a19913b299fb2a48e6d61df5b98b71320876c700559f0ce840d90903ead",
+      "size_bytes": 266660,
+      "line_count": 8562
+    },
+    {
+      "path": "PUBLIC_INTERFACES.md",
+      "kind": "normative_spec",
+      "sha256": "5b4140f37eedc456defdd89614102b2737ed0263614b35db7d8132b7fd4af075",
+      "size_bytes": 72023,
+      "line_count": 1780
+    },
+    {
+      "path": "REQUIREMENTS.md",
+      "kind": "normative_spec",
+      "sha256": "3c614b70a4fdfcc9120b9f9e32aa1d1f5957946e5f1d935cef14c75c6de299d0",
+      "size_bytes": 40592,
+      "line_count": 634
+    },
+    {
+      "path": "RUNTIME_REGISTRY.json",
+      "kind": "generated_registry",
+      "sha256": "ca3c437be1f23e998e63ea91542a4018d8dfb3bee141013b24dff64a5f1055e4",
+      "size_bytes": 6337,
+      "line_count": 239
+    },
+    {
+      "path": "SPEC_INDEX.md",
+      "kind": "bundle_index",
+      "sha256": "4c32d1a17cb2f6d59325e921280bcd38d43f09c2f1edbc2cbacaa9195756e597",
+      "size_bytes": 4304,
+      "line_count": 65
+    },
+    {
+      "path": "SPEC_VALIDATION.json",
+      "kind": "generated_validation",
+      "sha256": "6e64252a7f081c454fa2f9fa46bada0cebd467eea32824bfc9deaf0c542586d8",
+      "size_bytes": 10113,
+      "line_count": 476
+    },
+    {
+      "path": "TASK_REGISTRY.json",
+      "kind": "generated_registry",
+      "sha256": "b2871186adc48ea42bfb5c40d3992dfb6e741a1aa94f7f4d49db83621728a805",
+      "size_bytes": 206256,
+      "line_count": 7176
+    },
+    {
+      "path": "TYPE_REGISTRY.json",
+      "kind": "generated_registry",
+      "sha256": "68e2f90fd925e919ee0cb86201becd14cf3cf3a9c791208284166be48b41774f",
+      "size_bytes": 143207,
+      "line_count": 5601
+    },
+    {
+      "path": "build_spec_registries.py",
+      "kind": "deterministic_generator",
+      "sha256": "96d441356897da4d79f1786f18cd557a5b01f55f067109d2890e62ffbf145ed6",
+      "size_bytes": 64337,
+      "line_count": 1223
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "__unexpected_field__": true,
+  "agent_run_id": "x",
+  "completed_at": "2024-01-01T00:00:00Z",
+  "evidence": [],
+  "input_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "ok": false,
+  "ordinal": 1,
+  "output_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "safe_error_code": "x",
+  "started_at": "2024-01-01T00:00:00Z",
+  "tool_call_id": "x",
+  "tool_name": "catalog_search"
+}

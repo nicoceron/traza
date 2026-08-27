@@ -1,0 +1,85 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "default_refresh_schedule": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Default Refresh Schedule"
+    },
+    "default_scan_schedule": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Default Scan Schedule"
+    },
+    "discoverer_factory": {
+      "title": "Discoverer Factory",
+      "type": "string"
+    },
+    "host_concurrency_key": {
+      "title": "Host Concurrency Key",
+      "type": "string"
+    },
+    "interpreter_factory": {
+      "title": "Interpreter Factory",
+      "type": "string"
+    },
+    "package_id": {
+      "title": "Package Id",
+      "type": "string"
+    },
+    "partitions": {
+      "enum": [
+        "none",
+        "source",
+        "asset",
+        "date",
+        "geography"
+      ],
+      "title": "Partitions",
+      "type": "string"
+    },
+    "planner_factory": {
+      "title": "Planner Factory",
+      "type": "string"
+    },
+    "source_system_id": {
+      "minLength": 1,
+      "title": "Source System Id",
+      "type": "string"
+    },
+    "table_contract_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Table Contract Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "source_system_id",
+    "package_id",
+    "discoverer_factory",
+    "planner_factory",
+    "interpreter_factory",
+    "table_contract_ids",
+    "default_scan_schedule",
+    "default_refresh_schedule",
+    "partitions",
+    "host_concurrency_key"
+  ],
+  "title": "SourceOrchestrationDescriptor",
+  "type": "object"
+}

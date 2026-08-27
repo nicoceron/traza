@@ -1,0 +1,13 @@
+{
+  "__unexpected_field__": true,
+  "as_of": "2024-01-01T00:00:00Z",
+  "buckets": [],
+  "scan_run_ids": [],
+  "totals": {
+    "classified": 0,
+    "dimensions": {},
+    "discovered": 0,
+    "inaccessible": 0,
+    "unresolved": 0
+  }
+}

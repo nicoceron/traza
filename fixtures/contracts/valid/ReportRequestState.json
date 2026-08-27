@@ -1,0 +1,14 @@
+{
+  "created_at": "2024-01-01T00:00:00Z",
+  "parameters_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "report_id": "x",
+  "requested_by": "x",
+  "status": "pending",
+  "template_code": "x",
+  "template_version": 0,
+  "tenant_id": "x",
+  "updated_at": "2024-01-01T00:00:00Z",
+  "version": 0
+}

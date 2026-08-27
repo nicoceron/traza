@@ -1,0 +1,25 @@
+{
+  "__unexpected_field__": true,
+  "asset_id": "x",
+  "incremental_cursor": {
+    "kind": "x",
+    "value": "x"
+  },
+  "options": {},
+  "resource_name": "x",
+  "source_revision_id": "x",
+  "source_system_id": "x",
+  "table_contract": {
+    "columns": [],
+    "contract_id": "x",
+    "contract_version": "x",
+    "key_columns": [],
+    "owner_package_id": "x",
+    "partition_columns": [],
+    "quality_rule_ids": [],
+    "source_dependencies": [],
+    "table_name": "x",
+    "write_mode": "append",
+    "zone": "bronze"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "reference_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reference Date"
+    },
+    "source_geography_id": {
+      "title": "Source Geography Id",
+      "type": "string"
+    },
+    "target_version_id": {
+      "title": "Target Version Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source_geography_id",
+    "target_version_id"
+  ],
+  "title": "CrosswalkRequest",
+  "type": "object"
+}

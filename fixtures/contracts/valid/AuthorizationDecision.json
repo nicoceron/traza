@@ -1,10 +1,10 @@
 {
-  "action": "query:execute",
-  "allowed": true,
-  "policy_version": "1.0",
-  "reason_code": "ALLOWED",
+  "action": "x",
+  "allowed": false,
+  "policy_version": "x",
+  "reason_code": "x",
   "resource": {
-    "resource_id": "m-1",
-    "resource_type": "metric"
+    "resource_id": "x",
+    "resource_type": "x"
   }
 }

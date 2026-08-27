@@ -1,0 +1,9 @@
+{
+  "claim_id": "demand-signal",
+  "claim_type": "metric",
+  "text": "La demanda crece.",
+  "evidence": [],
+  "query_execution_id": null,
+  "verified": false,
+  "verification_codes": []
+}

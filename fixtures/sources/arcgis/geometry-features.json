@@ -1,0 +1,35 @@
+{
+  "type": "FeatureCollection",
+  "spatialReference": {
+    "wkid": 4326
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": 1,
+      "properties": {"name": "valid"},
+      "geometry": {"type": "Point", "coordinates": [-74.1, 4.6]}
+    },
+    {
+      "type": "Feature",
+      "id": 2,
+      "properties": {"name": "self-intersection"},
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[0, 0], [2, 2], [0, 2], [2, 0], [0, 0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 3,
+      "properties": {"name": "empty"},
+      "geometry": null
+    },
+    {
+      "type": "Feature",
+      "id": 4,
+      "properties": {"name": "malformed"},
+      "geometry": {"type": "Point", "coordinates": ["bad", 4.6]}
+    }
+  ]
+}

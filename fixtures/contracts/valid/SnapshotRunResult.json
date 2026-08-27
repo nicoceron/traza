@@ -1,0 +1,30 @@
+{
+  "asset_id": "x",
+  "checkpoint": {
+    "asset_id": "x",
+    "checkpoint_kind": "x",
+    "committed_revision_id": "x",
+    "overlap_value": "x",
+    "source_system_id": "x",
+    "updated_at": "2024-01-01T00:00:00Z",
+    "value": "x",
+    "version": 0
+  },
+  "evidence": [],
+  "interpretation": {
+    "asset_id": "x",
+    "revision_id": "x"
+  },
+  "revision": {
+    "asset_id": "x",
+    "body_hash": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "retrieved_at": "2024-01-01T00:00:00Z",
+    "revision_id": "x",
+    "source_updated_at": "2024-01-01T00:00:00Z",
+    "status": "x"
+  },
+  "status": "created",
+  "warnings": []
+}

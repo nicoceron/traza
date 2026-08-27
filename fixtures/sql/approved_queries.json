@@ -1,0 +1,14 @@
+{
+  "queries": [
+    {
+      "approved_query_id": "territorial-demand-v1",
+      "version": 1,
+      "sql": "SELECT department_code, period, demand_index FROM gold.territorial_profiles WHERE department_code = $department_code ORDER BY period",
+      "parameters": [
+        {"name": "department_code", "type": "string", "required": true}
+      ],
+      "allowed_view_names": ["gold.territorial_profiles"],
+      "approval_status": "approved"
+    }
+  ]
+}

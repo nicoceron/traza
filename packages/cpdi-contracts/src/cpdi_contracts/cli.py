@@ -21,11 +21,6 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from cpdi_contracts.compatibility import check_compatibility, has_breaking_changes
-from cpdi_contracts.fixtures import (
-    generate_fixtures,
-    iter_invalid_fixtures,
-    iter_valid_fixtures,
-)
 from cpdi_contracts.schema_export import (
     arrow_directory_hash,
     generate_arrow_schemas,
@@ -65,6 +60,8 @@ def cmd_generate_arrow_schemas(args: argparse.Namespace) -> int:
 
 def cmd_generate_fixtures(args: argparse.Namespace) -> int:
     """Generate golden valid and invalid fixtures under fixtures/contracts/."""
+    from cpdi_contracts.fixtures import generate_fixtures
+
     root = Path(args.root)
     valid_dir = root / "fixtures" / "contracts" / "valid"
     invalid_dir = root / "fixtures" / "contracts" / "invalid"
@@ -76,22 +73,24 @@ def cmd_generate_fixtures(args: argparse.Namespace) -> int:
 
 def cmd_run_fixtures(args: argparse.Namespace) -> int:
     """Validate all golden fixtures: valid ones deserialize, invalid ones raise."""
+    from cpdi_contracts.fixtures import iter_invalid_fixtures, iter_valid_fixtures
+
     root = Path(args.root)
     valid_dir = root / "fixtures" / "contracts" / "valid"
     invalid_dir = root / "fixtures" / "contracts" / "invalid"
-    from pydantic import ValidationError
+    from pydantic import TypeAdapter, ValidationError
 
     failures = 0
-    for name, model, payload in iter_valid_fixtures(valid_dir):
+    for name, contract, payload in iter_valid_fixtures(valid_dir):
         try:
-            model.model_validate(payload)
+            TypeAdapter(contract).validate_python(payload)
         except Exception as exc:
             print(f"VALID FIXTURE FAILED: {name}: {exc}", file=sys.stderr)
             failures += 1
 
-    for name, model, payload, _kind in iter_invalid_fixtures(invalid_dir):
+    for name, contract, payload, _kind in iter_invalid_fixtures(invalid_dir):
         try:
-            model.model_validate(payload)
+            TypeAdapter(contract).validate_python(payload)
             print(f"INVALID FIXTURE NOT REJECTED: {name}", file=sys.stderr)
             failures += 1
         except ValidationError:

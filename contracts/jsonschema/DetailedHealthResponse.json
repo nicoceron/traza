@@ -1,0 +1,180 @@
+{
+  "$defs": {
+    "DependencyCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "checked_at": {
+          "format": "date-time",
+          "title": "Checked At",
+          "type": "string"
+        },
+        "latency_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latency Ms"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "safe_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Safe Code"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "degraded",
+            "unavailable",
+            "disabled"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "status",
+        "checked_at"
+      ],
+      "title": "DependencyCheck",
+      "type": "object"
+    },
+    "LivenessResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "ok",
+          "title": "Status",
+          "type": "string"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "release_id",
+        "timestamp"
+      ],
+      "title": "LivenessResponse",
+      "type": "object"
+    },
+    "ReadinessResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "degraded_features": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Degraded Features",
+          "type": "array"
+        },
+        "ready": {
+          "title": "Ready",
+          "type": "boolean"
+        },
+        "release_id": {
+          "title": "Release Id",
+          "type": "string"
+        },
+        "safe_codes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Safe Codes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ready",
+        "release_id",
+        "degraded_features",
+        "safe_codes"
+      ],
+      "title": "ReadinessResponse",
+      "type": "object"
+    },
+    "StartupResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/DependencyCheck"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "release_id": {
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "starting",
+            "ready",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "release_id",
+        "checks"
+      ],
+      "title": "StartupResponse",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "dependencies": {
+      "items": {
+        "$ref": "#/$defs/DependencyCheck"
+      },
+      "title": "Dependencies",
+      "type": "array"
+    },
+    "live": {
+      "$ref": "#/$defs/LivenessResponse"
+    },
+    "readiness": {
+      "$ref": "#/$defs/ReadinessResponse"
+    },
+    "startup": {
+      "$ref": "#/$defs/StartupResponse"
+    }
+  },
+  "required": [
+    "live",
+    "startup",
+    "readiness",
+    "dependencies"
+  ],
+  "title": "DetailedHealthResponse",
+  "type": "object"
+}

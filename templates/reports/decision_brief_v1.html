@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="generator" content="CPDI P18 deterministic reporter">
+  <title>Informe de inteligencia de datos publicos</title>
+  <style>
+/*__CPDI_PINNED_STYLESHEET__*/
+  </style>
+</head>
+<body>
+  <header class="cover">
+    <p class="eyebrow">Colombian Public Data Intelligence</p>
+    <h1>Informe de inteligencia de datos publicos</h1>
+    <p class="subtitle">Informe {{ report["report_id"] }} - {{ report["generated_at"] }}</p>
+    <dl class="metadata">
+      <dt>Plantilla</dt><dd>{{ report["template_code"] }} v{{ report["template_version"] }}</dd>
+      <dt>Autor</dt><dd>{{ report["author"] }}</dd>
+      <dt>Contrato</dt><dd>{{ report["contract_version"] }}</dd>
+    </dl>
+  </header>
+
+  <main>
+    <section>
+      <h2>Hallazgos verificables</h2>
+      {% for claim in report["claims"] %}
+      <article class="claim">
+        <h3>{{ claim["claim_id"] }}</h3>
+        <p>{{ claim["text"] }}</p>
+        <p class="status">Estado: {% if claim["verified"] %}verificado{% else %}no verificado{% endif %}. Codigos: {% for code in claim["verification_codes"] %}{{ code }} {% endfor %}</p>
+      </article>
+      {% endfor %}
+    </section>
+
+    {% for section in report["sections"] %}
+    <section class="data-section">
+      <h2>{{ section["title"] }}</h2>
+      <p class="provenance">Consulta aprobada: {{ section["approved_query_id"] }}; ejecución: {{ section["query_execution_id"] }}; hash: {{ section["result_hash"] }}</p>
+      <table>
+        <thead>
+          <tr>
+            {% for column in section["columns"] %}<th>{{ column["name"] }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in section["rows"] %}
+          <tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="caption">Filas incluidas: {{ section["row_count"] }}. Truncado: {{ section["truncated"] }}.</p>
+    </section>
+    {% endfor %}
+
+    <section>
+      <h2>Limitaciones y cautelas</h2>
+      <ul>{% for caveat in report["caveats"] %}<li>{{ caveat }}</li>{% endfor %}</ul>
+    </section>
+
+    <section>
+      <h2>Trazabilidad</h2>
+      <p>Revisiones fuente: {% for revision in report["source_revision_ids"] %}{{ revision }} {% endfor %}</p>
+      <p>Hash de plantilla: {{ report["template_hash"]["hex_digest"] }}</p>
+    </section>
+  </main>
+</body>
+</html>

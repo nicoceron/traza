@@ -1,0 +1,10 @@
+{
+  "__unexpected_field__": true,
+  "asset_id": "x",
+  "detected_at": "2024-01-01T00:00:00Z",
+  "evidence": [],
+  "new_revision_id": "x",
+  "prior_revision_id": "x",
+  "reason_code": "x",
+  "replacement_event_id": "x"
+}

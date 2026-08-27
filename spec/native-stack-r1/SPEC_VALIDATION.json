@@ -1,0 +1,476 @@
+{
+  "schema_version": "1.0",
+  "status": "pass",
+  "check_count": 46,
+  "pass_count": 46,
+  "fail_count": 0,
+  "checks": [
+    {
+      "id": "packages.exact_ids",
+      "status": "pass",
+      "detail": {
+        "actual": [
+          "P00",
+          "P01",
+          "P02",
+          "P03",
+          "P04",
+          "P05",
+          "P06",
+          "P07",
+          "P08",
+          "P09",
+          "P10",
+          "P11",
+          "P12",
+          "P13",
+          "P14",
+          "P15",
+          "P16",
+          "P17",
+          "P18",
+          "P19",
+          "P20",
+          "P21",
+          "P22",
+          "P23",
+          "P24",
+          "P25"
+        ]
+      }
+    },
+    {
+      "id": "packages.acyclic",
+      "status": "pass",
+      "detail": {
+        "topological_order": [
+          "P00",
+          "P01",
+          "P02",
+          "P03",
+          "P04",
+          "P05",
+          "P06",
+          "P07",
+          "P08",
+          "P13",
+          "P16",
+          "P17",
+          "P09",
+          "P10",
+          "P11",
+          "P12",
+          "P14",
+          "P18",
+          "P15",
+          "P19",
+          "P20",
+          "P21",
+          "P24",
+          "P22",
+          "P23",
+          "P25"
+        ],
+        "cycle_nodes": []
+      }
+    },
+    {
+      "id": "packages.dependencies_exist",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "packages.owner_paths_exclusive",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "packages.p25_never_owns_producer_composition",
+      "status": "pass",
+      "detail": {
+        "p25_owner_paths": [
+          "/uv.lock",
+          "/tests/e2e/**",
+          "/releases/**"
+        ]
+      }
+    },
+    {
+      "id": "packages.card_dependencies_match_registry",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "packages.mermaid_matches_registry",
+      "status": "pass",
+      "detail": {
+        "missing": [],
+        "extra": []
+      }
+    },
+    {
+      "id": "types.resolve_once",
+      "status": "pass",
+      "detail": {
+        "symbols": 331,
+        "duplicates": 0,
+        "unresolved": 0
+      }
+    },
+    {
+      "id": "types.shared_logging_health_owned_by_p01",
+      "status": "pass",
+      "detail": {
+        "StructuredLogger": "P01",
+        "HealthContributor": "P01",
+        "HealthService": "P01"
+      }
+    },
+    {
+      "id": "types.p21_application_state_is_read_only_facade",
+      "status": "pass",
+      "detail": {
+        "fields": [
+          "catalog_state",
+          "geography",
+          "ingestion",
+          "lake_commit",
+          "lake_migrations",
+          "lake_reader_factory",
+          "logger",
+          "metrics",
+          "object_store",
+          "parsers",
+          "pending_reports",
+          "quality",
+          "report_callbacks",
+          "reports",
+          "search_builder"
+        ]
+      }
+    },
+    {
+      "id": "api.routes_unique",
+      "status": "pass",
+      "detail": {
+        "route_count": 32
+      }
+    },
+    {
+      "id": "api.internal_not_public_openapi",
+      "status": "pass",
+      "detail": null
+    },
+    {
+      "id": "api.referenced_types_resolve",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "api.service_methods_resolve",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "api.service_owners_are_p20_dependencies",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "api.public_bodies_exclude_server_identity",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "orchestration.names_unique",
+      "status": "pass",
+      "detail": {
+        "assets": [
+          "catalog/source_scan",
+          "catalog/source_assets",
+          "raw/source_revisions",
+          "lake/bronze_tables",
+          "lake/silver_tables",
+          "quality/results",
+          "geography/resolutions",
+          "metrics/materializations",
+          "search/document_chunks",
+          "search/lance_index",
+          "reports/artifacts",
+          "release/evidence"
+        ],
+        "jobs": [
+          "scan_source_job",
+          "refresh_asset_job",
+          "parse_revision_job",
+          "quality_revision_job",
+          "materialize_metrics_job",
+          "rebuild_search_job",
+          "render_report_job",
+          "full_release_validation_job"
+        ],
+        "schedules": [
+          "daily_source_scan_schedule",
+          "priority_asset_refresh_schedule",
+          "nightly_quality_schedule",
+          "daily_search_refresh_schedule",
+          "weekly_maintenance_schedule"
+        ],
+        "sensors": [
+          "report_request_sensor",
+          "stale_asset_sensor",
+          "reconciliation_sensor"
+        ]
+      }
+    },
+    {
+      "id": "orchestration.upstreams_exist",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "orchestration.jobs_reference_assets",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "orchestration.asset_pools_exist",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "orchestration.domain_owners_exist",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "runtime.compose_services_exact",
+      "status": "pass",
+      "detail": [
+        "api",
+        "dagster-web",
+        "dagster-daemon",
+        "dagster-code"
+      ]
+    },
+    {
+      "id": "runtime.ducklake_schemas_exact",
+      "status": "pass",
+      "detail": [
+        "bronze",
+        "silver",
+        "quality",
+        "gold",
+        "report"
+      ]
+    },
+    {
+      "id": "runtime.object_prefixes_exact",
+      "status": "pass",
+      "detail": [
+        "raw/",
+        "manifests/source/",
+        "manifests/scans/",
+        "lake/",
+        "geoparquet/",
+        "search/",
+        "reports/",
+        "release-evidence/",
+        "fixtures/recorded/"
+      ]
+    },
+    {
+      "id": "runtime.no_backup_claim",
+      "status": "pass",
+      "detail": {
+        "litestream_configuration_present": true,
+        "litestream_enabled": false,
+        "production_grade_recovery_status": "blocked until off-host replication and isolated restore test pass"
+      }
+    },
+    {
+      "id": "runtime.dagster_cancelled_slots_released",
+      "status": "pass",
+      "detail": {
+        "run_monitoring_enabled": true,
+        "free_slots_after_run_end_seconds": 300,
+        "cancelled_slot_reclamation_required": true
+      }
+    },
+    {
+      "id": "runtime.lance_snapshot_archive",
+      "status": "pass",
+      "detail": {
+        "build_location": "run-scoped local directory",
+        "remote_objects_per_version": [
+          "manifest.json",
+          "snapshot.tar.zst"
+        ],
+        "public_request_path_reads_object_storage": false,
+        "promotion_after_archive_readback": true
+      }
+    },
+    {
+      "id": "runtime.hetzner_capability_gate",
+      "status": "pass",
+      "detail": {
+        "required_before_production_writes": true,
+        "operations": [
+          "put",
+          "stat",
+          "range_read",
+          "ordered_list",
+          "multipart_upload",
+          "idempotent_replay",
+          "conflicting_overwrite_rejection",
+          "staging_delete",
+          "ducklake_fresh_process_round_trip"
+        ]
+      }
+    },
+    {
+      "id": "tasks.unique",
+      "status": "pass",
+      "detail": {
+        "task_count": 229
+      }
+    },
+    {
+      "id": "tasks.cover_all_packages",
+      "status": "pass",
+      "detail": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P17",
+        "P18",
+        "P19",
+        "P20",
+        "P21",
+        "P22",
+        "P23",
+        "P24",
+        "P25"
+      ]
+    },
+    {
+      "id": "tasks.have_exclusive_paths",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "tasks.dependencies_exist",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "tasks.sequential_within_package",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "tasks.paths_match_package_owner",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "tasks.verify_matches_package",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "interfaces.package_references_exist",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "interfaces.consumers_reach_a_producer",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "surface.complete",
+      "status": "pass",
+      "detail": {
+        "packages": 26,
+        "tasks": 229,
+        "symbols": 331
+      }
+    },
+    {
+      "id": "native_stack.no_legacy_platform_terms",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "native_stack.single_native_architecture",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "markdown.fences_balanced",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "acceptance.ids_unique",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "id": "acceptance.registry_gates_present",
+      "status": "pass",
+      "detail": {
+        "missing": []
+      }
+    },
+    {
+      "id": "public.p25_verifies_without_editing_composition",
+      "status": "pass",
+      "detail": null
+    },
+    {
+      "id": "agent.tools_exact",
+      "status": "pass",
+      "detail": [
+        "catalog_search",
+        "catalog_get_asset",
+        "document_search",
+        "metric_run",
+        "analytics_query",
+        "report_prepare_draft"
+      ]
+    },
+    {
+      "id": "agent.traces_exclude_sensitive_data",
+      "status": "pass",
+      "detail": {
+        "fields": [
+          "enabled",
+          "api_key_file",
+          "model",
+          "max_turns",
+          "max_tool_calls",
+          "max_query_rows",
+          "request_timeout_seconds",
+          "trace_include_sensitive_data",
+          "max_run_cost_usd"
+        ]
+      }
+    }
+  ]
+}

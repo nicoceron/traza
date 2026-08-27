@@ -1,0 +1,58 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "levels": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Levels",
+      "type": "array"
+    },
+    "parent_geography_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Geography Id"
+    },
+    "query": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Query"
+    },
+    "reference_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reference Date"
+    },
+    "schemes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Schemes",
+      "type": "array"
+    }
+  },
+  "title": "GeographySearchRequest",
+  "type": "object"
+}

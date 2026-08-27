@@ -1,0 +1,40 @@
+{
+  "currentVersion": 11.3,
+  "id": 0,
+  "name": "Municipio",
+  "type": "Feature Layer",
+  "geometryType": "esriGeometryPolygon",
+  "objectIdField": "objectid",
+  "fields": [
+    {
+      "name": "objectid",
+      "alias": "OBJECTID",
+      "type": "esriFieldTypeOID",
+      "nullable": false
+    },
+    {
+      "name": "mpio_ccnct",
+      "alias": "MPIO_CCNCT",
+      "type": "esriFieldTypeString",
+      "nullable": true,
+      "length": 5
+    }
+  ],
+  "maxRecordCount": 2000,
+  "supportedQueryFormats": "JSON, geoJSON, PBF",
+  "capabilities": "Query",
+  "advancedQueryCapabilities": {
+    "supportsPagination": true,
+    "supportsOrderBy": true
+  },
+  "extent": {
+    "xmin": -9098767.6599,
+    "ymin": -471243.5331,
+    "xmax": -7441397.9823,
+    "ymax": 1504838.7669,
+    "spatialReference": {
+      "wkid": 102100,
+      "latestWkid": 3857
+    }
+  }
+}

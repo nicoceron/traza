@@ -1,0 +1,26 @@
+"""Dependency-neutral object-store protocol."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from pathlib import Path
+from typing import BinaryIO, Protocol
+
+from cpdi_contracts import DependencyCheck, ObjectKey, ObjectMetadata, ObjectRef, ObjectStat
+
+
+class ObjectStore(Protocol):
+    def put_file(
+        self,
+        source: Path,
+        destination: ObjectKey,
+        metadata: ObjectMetadata,
+    ) -> ObjectRef: ...
+
+    def open_reader(self, ref: ObjectRef) -> BinaryIO: ...
+    def download(self, ref: ObjectRef, destination: Path) -> Path: ...
+    def exists(self, key: ObjectKey) -> bool: ...
+    def stat(self, key: ObjectKey) -> ObjectStat: ...
+    def list_prefix(self, prefix: str, *, limit: int = 1000) -> Iterable[ObjectStat]: ...
+    def delete_staging(self, prefix: str) -> int: ...
+    def check(self) -> DependencyCheck: ...

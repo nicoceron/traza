@@ -1,5 +1,4 @@
 {
-  "description": "Typed identifier for a source revision.",
-  "title": "RevisionId",
+  "minLength": 1,
   "type": "string"
 }

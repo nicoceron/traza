@@ -1,0 +1,9 @@
+{
+  "idempotency_key": "x",
+  "parameters": {},
+  "report_id": "x",
+  "requested_by": "x",
+  "template_code": "x",
+  "template_version": 0,
+  "tenant_id": "x"
+}

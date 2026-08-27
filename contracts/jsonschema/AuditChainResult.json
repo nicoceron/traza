@@ -1,0 +1,47 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "checked_at": {
+      "format": "date-time",
+      "title": "Checked At",
+      "type": "string"
+    },
+    "checked_count": {
+      "minimum": 0,
+      "title": "Checked Count",
+      "type": "integer"
+    },
+    "first_failure_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "First Failure Id"
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "fail"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "status",
+    "checked_count",
+    "first_failure_id",
+    "checked_at"
+  ],
+  "title": "AuditChainResult",
+  "type": "object"
+}

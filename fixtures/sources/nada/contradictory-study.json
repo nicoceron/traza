@@ -1,0 +1,13 @@
+{
+  "dataset": {
+    "idno": "COL-CONTRADICTORY-2025",
+    "data_access_type": "public",
+    "access_notes": "Access restricted; approval required.",
+    "data_distributions": [
+      {
+        "url": "https://microdatos.dane.gov.co/index.php/catalog/903/download/1/data.zip",
+        "media_type": "application/zip"
+      }
+    ]
+  }
+}

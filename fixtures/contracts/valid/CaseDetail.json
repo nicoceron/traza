@@ -1,0 +1,16 @@
+{
+  "case_id": "x",
+  "classification": "x",
+  "created_at": "2024-01-01T00:00:00Z",
+  "created_by": "x",
+  "description": "x",
+  "purpose_code": "x",
+  "recent_notes": [],
+  "status": "open",
+  "subject_count": 0,
+  "subjects": [],
+  "tenant_id": "x",
+  "title": "x",
+  "updated_at": "2024-01-01T00:00:00Z",
+  "version": 0
+}

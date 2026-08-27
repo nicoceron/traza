@@ -1,13 +1,5 @@
 {
-  "$defs": {
-    "SourceSystemId": {
-      "description": "Typed identifier for a source system.",
-      "title": "SourceSystemId",
-      "type": "string"
-    }
-  },
   "additionalProperties": false,
-  "description": "Filters applied to a search query.",
   "properties": {
     "access_classes": {
       "items": {
@@ -51,7 +43,8 @@
     },
     "source_system_ids": {
       "items": {
-        "$ref": "#/$defs/SourceSystemId"
+        "minLength": 1,
+        "type": "string"
       },
       "title": "Source System Ids",
       "type": "array"

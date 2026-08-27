@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "claim_id": {
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "claim_type": {
+      "enum": [
+        "source_fact",
+        "metric",
+        "inference",
+        "limitation"
+      ],
+      "title": "Claim Type",
+      "type": "string"
+    },
+    "evidence_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "claim_id",
+    "text",
+    "claim_type",
+    "evidence_ids"
+  ],
+  "title": "AgentClaim",
+  "type": "object"
+}

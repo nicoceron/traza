@@ -1,0 +1,18 @@
+{
+  "__unexpected_field__": true,
+  "filename": "x",
+  "local_path": "x",
+  "media_type": "x",
+  "object_ref": {
+    "bucket": "x",
+    "key": "x",
+    "sha256": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "size_bytes": 0
+  },
+  "sha256": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "size_bytes": 0
+}

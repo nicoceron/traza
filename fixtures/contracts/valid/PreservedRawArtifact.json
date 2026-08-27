@@ -1,0 +1,65 @@
+{
+  "body": {
+    "bucket": "x",
+    "key": "x",
+    "sha256": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "size_bytes": 0
+  },
+  "manifest": {
+    "access_class": "x",
+    "asset_id": "x",
+    "body": {
+      "bucket": "x",
+      "key": "x",
+      "sha256": {
+        "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "size_bytes": 0
+    },
+    "canonical_url": "https://example.com/data",
+    "external_id": "x",
+    "http": {
+      "content_signature": "x",
+      "duration_ms": 0,
+      "final_url": "https://example.com/data",
+      "redirect_chain": [],
+      "request_url": "https://example.com/data",
+      "retrieved_at": "2024-01-01T00:00:00Z",
+      "selected_headers": {},
+      "status_code": 0
+    },
+    "pipeline_run_id": "x",
+    "retrieved_at": "2024-01-01T00:00:00Z",
+    "revision_id": "x",
+    "scan_run_id": "x",
+    "software": {},
+    "source_metadata": {
+      "bucket": "x",
+      "key": "x",
+      "sha256": {
+        "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "size_bytes": 0
+    },
+    "source_system_id": "x",
+    "source_updated_at": "2024-01-01T00:00:00Z"
+  },
+  "manifest_ref": {
+    "bucket": "x",
+    "key": "x",
+    "sha256": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "size_bytes": 0
+  },
+  "source_metadata": {
+    "bucket": "x",
+    "key": "x",
+    "sha256": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "size_bytes": 0
+  }
+}

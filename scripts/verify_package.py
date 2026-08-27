@@ -30,6 +30,30 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_TESTS: dict[str, tuple[str, ...]] = {
     "P00": ("tests/foundation",),
     "P01": ("packages/cpdi-contracts/tests",),
+    "P02": ("packages/cpdi-config/tests",),
+    "P03": ("packages/cpdi-object-store/tests",),
+    "P04": ("packages/cpdi-catalog-state/tests",),
+    "P05": ("packages/cpdi-app-state/tests",),
+    "P06": ("packages/cpdi-lakehouse/tests",),
+    "P07": ("packages/cpdi-ingest/tests",),
+    "P08": ("packages/cpdi-parsers/tests",),
+    "P09": ("packages/cpdi-source-socrata/tests",),
+    "P10": ("packages/cpdi-source-nada/tests",),
+    "P11": ("packages/cpdi-source-arcgis/tests",),
+    "P12": ("packages/cpdi-source-web/tests",),
+    "P13": ("packages/cpdi-quality/tests",),
+    "P14": ("packages/cpdi-geography/tests",),
+    "P15": ("packages/cpdi-metrics/tests",),
+    "P16": ("packages/cpdi-search/tests",),
+    "P17": ("packages/cpdi-query/tests",),
+    "P18": ("packages/cpdi-reports/tests",),
+    "P19": ("packages/cpdi-agent/tests",),
+    "P20": ("apps/api/tests",),
+    "P21": ("apps/dagster/tests",),
+    "P22": ("ops/tests",),
+    "P23": ("packages/cpdi-observability/tests",),
+    "P24": ("apps/web-contract/tests",),
+    "P25": ("tests/e2e",),
 }
 
 # Schema/fixture generation commands run before tests for packages that own
@@ -40,6 +64,7 @@ PACKAGE_GENERATE_COMMANDS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("uv", "run", "python", "-m", "cpdi_contracts.cli", "generate-arrow-schemas"),
         ("uv", "run", "python", "-m", "cpdi_contracts.cli", "generate-fixtures"),
     ),
+    "P02": (("uv", "run", "python", "-m", "cpdi_config", "export-contract"),),
 }
 
 SUMMARY_RE = re.compile(

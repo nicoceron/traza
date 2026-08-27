@@ -1,0 +1,10 @@
+{
+  "template_code": "decision-brief",
+  "template_version": 1,
+  "locale": "es-CO",
+  "parameters": {
+    "department_code": "11"
+  },
+  "expected_claim_id": "territorial-demand-signal",
+  "expected_section_key": "territorial-demand"
+}

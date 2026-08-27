@@ -1,9 +1,0 @@
-{
-  "agent_run_id": "ar-1",
-  "input": {
-    "query": "population"
-  },
-  "ordinal": 1,
-  "tool_name": "search",
-  "trace_id": "trace-1"
-}

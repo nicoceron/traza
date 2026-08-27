@@ -1,0 +1,13 @@
+{
+  "dataset": {
+    "idno": "COL-RESTRICTED-2025",
+    "data_access_type": "data_enclave",
+    "data_distributions": [
+      {
+        "url": "https://microdatos.dane.gov.co/index.php/catalog/902/download/1/data.zip",
+        "media_type": "application/zip"
+      }
+    ],
+    "access_notes": "Data accessible only in data enclave."
+  }
+}

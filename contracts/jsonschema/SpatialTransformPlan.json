@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "geometry_column": {
+      "title": "Geometry Column",
+      "type": "string"
+    },
+    "repair_mode": {
+      "enum": [
+        "none",
+        "make_valid",
+        "reject_invalid"
+      ],
+      "title": "Repair Mode",
+      "type": "string"
+    },
+    "retain_source_geometry": {
+      "default": true,
+      "title": "Retain Source Geometry",
+      "type": "boolean"
+    },
+    "source_crs": {
+      "title": "Source Crs",
+      "type": "string"
+    },
+    "target_crs": {
+      "const": "EPSG:4326",
+      "default": "EPSG:4326",
+      "title": "Target Crs",
+      "type": "string"
+    }
+  },
+  "required": [
+    "geometry_column",
+    "source_crs",
+    "repair_mode"
+  ],
+  "title": "SpatialTransformPlan",
+  "type": "object"
+}

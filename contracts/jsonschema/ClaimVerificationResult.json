@@ -1,0 +1,87 @@
+{
+  "$defs": {
+    "ClaimVerificationFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "safe_message": {
+          "title": "Safe Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim_id",
+        "code",
+        "safe_message"
+      ],
+      "title": "ClaimVerificationFailure",
+      "type": "object"
+    },
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "evidence_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "failures": {
+      "items": {
+        "$ref": "#/$defs/ClaimVerificationFailure"
+      },
+      "title": "Failures",
+      "type": "array"
+    },
+    "passed": {
+      "title": "Passed",
+      "type": "boolean"
+    },
+    "report_id": {
+      "minLength": 1,
+      "title": "Report Id",
+      "type": "string"
+    },
+    "verified_claim_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Verified Claim Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "report_id",
+    "passed",
+    "verified_claim_ids",
+    "failures",
+    "evidence_hash"
+  ],
+  "title": "ClaimVerificationResult",
+  "type": "object"
+}

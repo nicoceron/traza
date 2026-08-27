@@ -1,0 +1,16 @@
+{
+  "__unexpected_field__": true,
+  "bounds": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "geometry_column": "x",
+  "geometry_type": "x",
+  "invalid_geometry_count": 0,
+  "null_geometry_count": 0,
+  "row_count": 0,
+  "source_crs": "x",
+  "warnings": []
+}

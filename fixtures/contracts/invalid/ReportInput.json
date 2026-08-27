@@ -1,0 +1,17 @@
+{
+  "__unexpected_field__": true,
+  "author": "x",
+  "caveats": [],
+  "claims": [],
+  "generated_at": "2024-01-01T00:00:00Z",
+  "generated_for": {},
+  "report_id": "x",
+  "reviewer": "x",
+  "sections": [],
+  "source_revision_ids": [],
+  "template_code": "x",
+  "template_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "template_version": 0
+}

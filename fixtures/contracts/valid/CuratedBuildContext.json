@@ -1,0 +1,20 @@
+{
+  "model_id": "x",
+  "model_version": "x",
+  "pipeline_run_id": "x",
+  "source_revision_ids": [],
+  "source_snapshots": [],
+  "target_contract": {
+    "columns": [],
+    "contract_id": "x",
+    "contract_version": "x",
+    "key_columns": [],
+    "owner_package_id": "x",
+    "partition_columns": [],
+    "quality_rule_ids": [],
+    "source_dependencies": [],
+    "table_name": "x",
+    "write_mode": "append",
+    "zone": "bronze"
+  }
+}

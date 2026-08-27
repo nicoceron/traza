@@ -1,6 +1,5 @@
 {
   "additionalProperties": false,
-  "description": "A cursor-paginated response page.\n\nThe cursor is opaque, signed or integrity-protected, and never exposes\nraw SQL offsets.",
   "properties": {
     "items": {
       "items": {},

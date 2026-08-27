@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "classification": {
+      "default": "standard",
+      "enum": [
+        "standard",
+        "sensitive"
+      ],
+      "title": "Classification",
+      "type": "string"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "maxLength": 10000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "purpose_code": {
+      "title": "Purpose Code",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "purpose_code"
+  ],
+  "title": "CreateCaseRequest",
+  "type": "object"
+}

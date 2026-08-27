@@ -1,0 +1,16 @@
+{
+  "fixture_version": "1.0",
+  "previous": {
+    "rows_updated_at": 1787000000,
+    "replacement_marker": "publication-A",
+    "schema_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "current": {
+    "rowsUpdatedAt": 1786000000,
+    "row_count": 50,
+    "replacement_marker": "publication-B",
+    "columns": [{"id": 99, "fieldName": "new_field", "dataTypeName": "number", "position": 1}]
+  },
+  "expected_replacement_suspected": true,
+  "expected_prior_revision_retained": true
+}

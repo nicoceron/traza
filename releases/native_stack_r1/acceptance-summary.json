@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.0",
+  "release_id": "native-stack-r1-20260827",
+  "counts": {
+    "blocked": 5,
+    "failed": 0,
+    "passed": 6
+  },
+  "gates": [
+    {
+      "gate": "G0",
+      "status": "passed",
+      "summary": "P00-P25 package DAG, boundaries, frozen lock, generated registries, and package evidence validated."
+    },
+    {
+      "gate": "G1",
+      "status": "blocked",
+      "summary": "Application security controls pass and no fixable critical/high image finding remains, but SEC-023 awaits a signed disposition for 3 critical and 13 high findings with no fixed Debian package available; vendor severity and Debian urgency differ for several findings."
+    },
+    {
+      "gate": "G2",
+      "status": "passed",
+      "summary": "Catalog discovery and coverage contracts pass; 213 hash-verified Socrata materializations are registered without trusting labels."
+    },
+    {
+      "gate": "G3",
+      "status": "passed",
+      "summary": "Socrata, NADA/SIPSA, ArcGIS, and DANE web fixture-driven connector and interpretation suites pass."
+    },
+    {
+      "gate": "G4",
+      "status": "passed",
+      "summary": "Parser, DuckLake, quality, geography, metrics, search, query, report, and evidence vertical slices pass."
+    },
+    {
+      "gate": "G5",
+      "status": "passed",
+      "summary": "API and web-client contracts, typed errors, callbacks, OpenAPI snapshots, and browser boundary tests pass."
+    },
+    {
+      "gate": "G6",
+      "status": "passed",
+      "summary": "Agent guardrails and same-run safe-query evidence slice pass; the agent remains disabled at launch."
+    },
+    {
+      "gate": "G7",
+      "status": "blocked",
+      "summary": "Representative-user UAT and accessibility review require the separately deployed Vercel interface and human participants."
+    },
+    {
+      "gate": "G8",
+      "status": "blocked",
+      "summary": "Production load, cost, and government-source live runs require the target VPS/object-store environment."
+    },
+    {
+      "gate": "G9",
+      "status": "blocked",
+      "summary": "Off-host restore and RPO/RTO acceptance remain blocked because LITESTREAM_ENABLED=false by R1 contract."
+    },
+    {
+      "gate": "G10",
+      "status": "blocked",
+      "summary": "Go-live legal, privacy, source-terms, credential rotation, and release-owner sign-offs are external human decisions."
+    }
+  ]
+}

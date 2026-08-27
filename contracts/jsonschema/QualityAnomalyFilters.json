@@ -1,0 +1,47 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "anomaly_types": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Anomaly Types",
+      "type": "array"
+    },
+    "severities": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Severities",
+      "type": "array"
+    },
+    "statuses": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Statuses",
+      "type": "array"
+    },
+    "target_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target Id"
+    },
+    "target_types": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Target Types",
+      "type": "array"
+    }
+  },
+  "title": "QualityAnomalyFilters",
+  "type": "object"
+}

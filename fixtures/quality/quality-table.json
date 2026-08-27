@@ -1,0 +1,7 @@
+{
+  "rows": [
+    {"id": 1, "department": "11", "value": 10.5, "period": "2026-01-01", "source_revision_id": "rev-1", "geometry_valid": true},
+    {"id": 2, "department": "05", "value": null, "period": "2026-02-01", "source_revision_id": "rev-1", "geometry_valid": true},
+    {"id": 2, "department": "99", "value": 12.0, "period": "2035-01-01", "source_revision_id": null, "geometry_valid": false}
+  ]
+}

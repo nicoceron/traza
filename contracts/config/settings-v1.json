@@ -1,0 +1,949 @@
+{
+  "contract_version": "1.0",
+  "environment_mapping": {
+    "APP_DB_PATH": {
+      "profiles": [
+        "api"
+      ],
+      "secret": false
+    },
+    "APP_TOKEN_PEPPER_FILE": {
+      "profiles": [
+        "api"
+      ],
+      "secret": true
+    },
+    "CATALOG_DB_PATH": {
+      "profiles": [
+        "api",
+        "dagster"
+      ],
+      "secret": false
+    },
+    "CLOUDFLARE_ORIGIN_CERT_FILE": {
+      "profiles": [
+        "api"
+      ],
+      "secret": false
+    },
+    "CLOUDFLARE_ORIGIN_KEY_FILE": {
+      "profiles": [
+        "api"
+      ],
+      "secret": true
+    },
+    "CORS_ALLOWED_ORIGINS": {
+      "profiles": [
+        "api"
+      ],
+      "secret": false
+    },
+    "CPDI_CACHE_DIR": {
+      "profiles": [
+        "api",
+        "dagster"
+      ],
+      "secret": false
+    },
+    "CPDI_ENVIRONMENT": {
+      "profiles": [
+        "api",
+        "dagster",
+        "storage",
+        "agent"
+      ],
+      "secret": false
+    },
+    "CPDI_RELEASE_ID": {
+      "profiles": [
+        "api",
+        "dagster"
+      ],
+      "secret": false
+    },
+    "CPDI_STATE_DIR": {
+      "profiles": [
+        "api",
+        "dagster"
+      ],
+      "secret": false
+    },
+    "CPDI_WORK_DIR": {
+      "profiles": [
+        "api",
+        "dagster"
+      ],
+      "secret": false
+    },
+    "DAGSTER_HOME": {
+      "profiles": [
+        "dagster"
+      ],
+      "secret": false
+    },
+    "DUCKLAKE_CATALOG_PATH": {
+      "profiles": [
+        "dagster",
+        "query"
+      ],
+      "secret": false
+    },
+    "EDGE_MODE": {
+      "profiles": [
+        "api"
+      ],
+      "secret": false
+    },
+    "HETZNER_S3_ACCESS_KEY_ID_FILE": {
+      "profiles": [
+        "storage"
+      ],
+      "secret": true
+    },
+    "HETZNER_S3_BUCKET": {
+      "profiles": [
+        "storage"
+      ],
+      "secret": false
+    },
+    "HETZNER_S3_ENDPOINT": {
+      "profiles": [
+        "storage"
+      ],
+      "secret": false
+    },
+    "HETZNER_S3_REGION": {
+      "profiles": [
+        "storage"
+      ],
+      "secret": false
+    },
+    "HETZNER_S3_SECRET_ACCESS_KEY_FILE": {
+      "profiles": [
+        "storage"
+      ],
+      "secret": true
+    },
+    "INTERNAL_CALLBACK_SECRET_FILE": {
+      "profiles": [
+        "api",
+        "dagster"
+      ],
+      "secret": true
+    },
+    "INTERNAL_CALLBACK_URL": {
+      "profiles": [
+        "dagster"
+      ],
+      "secret": false
+    },
+    "LITESTREAM_ENABLED": {
+      "constant": false,
+      "profiles": [
+        "api",
+        "dagster"
+      ],
+      "secret": false
+    },
+    "OBJECT_STORE_LOCAL_SPOOL_DIR": {
+      "profiles": [
+        "storage"
+      ],
+      "secret": false
+    },
+    "OPENAI_API_KEY_FILE": {
+      "profiles": [
+        "agent"
+      ],
+      "secret": true
+    },
+    "OPENAI_MODEL": {
+      "profiles": [
+        "agent"
+      ],
+      "secret": false
+    },
+    "PUBLIC_BASE_URL": {
+      "profiles": [
+        "api"
+      ],
+      "secret": false
+    },
+    "QUERY_TEMPORARY_DIRECTORY": {
+      "profiles": [
+        "query"
+      ],
+      "secret": false
+    },
+    "TRUSTED_PROXY_CIDRS": {
+      "profiles": [
+        "api"
+      ],
+      "secret": false
+    }
+  },
+  "models": {
+    "AgentSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "api_key_file": {
+          "anyOf": [
+            {
+              "description": "normalized absolute filesystem path",
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Key File"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_query_rows": {
+          "default": 1000,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Query Rows",
+          "type": "integer"
+        },
+        "max_run_cost_usd": {
+          "default": "1.00",
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Run Cost Usd",
+          "type": "string"
+        },
+        "max_tool_calls": {
+          "default": 12,
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Max Tool Calls",
+          "type": "integer"
+        },
+        "max_turns": {
+          "default": 8,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Max Turns",
+          "type": "integer"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "request_timeout_seconds": {
+          "default": 90,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Request Timeout Seconds",
+          "type": "integer"
+        },
+        "trace_include_sensitive_data": {
+          "const": false,
+          "default": false,
+          "title": "Trace Include Sensitive Data",
+          "type": "boolean"
+        }
+      },
+      "title": "AgentSettings",
+      "type": "object"
+    },
+    "ApiSettings": {
+      "$defs": {
+        "CommonSettings": {
+          "additionalProperties": false,
+          "properties": {
+            "cache_dir": {
+              "description": "normalized absolute filesystem path",
+              "format": "path",
+              "title": "Cache Dir",
+              "type": "string"
+            },
+            "environment": {
+              "enum": [
+                "development",
+                "test",
+                "production"
+              ],
+              "title": "Environment",
+              "type": "string"
+            },
+            "litestream_enabled": {
+              "const": false,
+              "default": false,
+              "title": "Litestream Enabled",
+              "type": "boolean"
+            },
+            "log_level": {
+              "default": "INFO",
+              "enum": [
+                "DEBUG",
+                "INFO",
+                "WARNING",
+                "ERROR"
+              ],
+              "title": "Log Level",
+              "type": "string"
+            },
+            "release_id": {
+              "minLength": 1,
+              "title": "Release Id",
+              "type": "string"
+            },
+            "service_name": {
+              "minLength": 1,
+              "title": "Service Name",
+              "type": "string"
+            },
+            "state_dir": {
+              "description": "normalized absolute filesystem path",
+              "format": "path",
+              "title": "State Dir",
+              "type": "string"
+            },
+            "timezone": {
+              "const": "America/Bogota",
+              "default": "America/Bogota",
+              "title": "Timezone",
+              "type": "string"
+            },
+            "work_dir": {
+              "description": "normalized absolute filesystem path",
+              "format": "path",
+              "title": "Work Dir",
+              "type": "string"
+            }
+          },
+          "required": [
+            "environment",
+            "release_id",
+            "service_name",
+            "state_dir",
+            "work_dir",
+            "cache_dir"
+          ],
+          "title": "CommonSettings",
+          "type": "object"
+        },
+        "EdgeSettings": {
+          "additionalProperties": false,
+          "properties": {
+            "cloudflare_origin_cert_file": {
+              "anyOf": [
+                {
+                  "description": "normalized absolute filesystem path",
+                  "format": "path",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cloudflare Origin Cert File"
+            },
+            "cloudflare_origin_key_file": {
+              "anyOf": [
+                {
+                  "description": "normalized absolute filesystem path",
+                  "format": "path",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cloudflare Origin Key File"
+            },
+            "mode": {
+              "default": "direct",
+              "enum": [
+                "direct",
+                "cloudflare"
+              ],
+              "title": "Mode",
+              "type": "string"
+            },
+            "public_base_url": {
+              "format": "uri",
+              "minLength": 1,
+              "title": "Public Base Url",
+              "type": "string"
+            },
+            "trusted_proxy_cidrs": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Trusted Proxy Cidrs",
+              "type": "array"
+            }
+          },
+          "required": [
+            "public_base_url"
+          ],
+          "title": "EdgeSettings",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "agent_enabled": {
+          "default": false,
+          "title": "Agent Enabled",
+          "type": "boolean"
+        },
+        "app_db_path": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "App Db Path",
+          "type": "string"
+        },
+        "app_token_pepper_file": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "App Token Pepper File",
+          "type": "string"
+        },
+        "bind_host": {
+          "default": "0.0.0.0",
+          "title": "Bind Host",
+          "type": "string"
+        },
+        "bind_port": {
+          "default": 8000,
+          "maximum": 65535,
+          "minimum": 1024,
+          "title": "Bind Port",
+          "type": "integer"
+        },
+        "catalog_db_path": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Catalog Db Path",
+          "type": "string"
+        },
+        "common": {
+          "$ref": "#/$defs/CommonSettings"
+        },
+        "cors_allowed_origins": {
+          "items": {
+            "format": "uri",
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Cors Allowed Origins",
+          "type": "array"
+        },
+        "edge": {
+          "$ref": "#/$defs/EdgeSettings"
+        },
+        "internal_callback_secret_file": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Internal Callback Secret File",
+          "type": "string"
+        },
+        "max_concurrent_requests": {
+          "default": 64,
+          "maximum": 512,
+          "minimum": 1,
+          "title": "Max Concurrent Requests",
+          "type": "integer"
+        },
+        "max_request_bytes": {
+          "default": 10000000,
+          "minimum": 1024,
+          "title": "Max Request Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "common",
+        "edge",
+        "cors_allowed_origins",
+        "catalog_db_path",
+        "app_db_path",
+        "internal_callback_secret_file",
+        "app_token_pepper_file"
+      ],
+      "title": "ApiSettings",
+      "type": "object"
+    },
+    "CommonSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_dir": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Cache Dir",
+          "type": "string"
+        },
+        "environment": {
+          "enum": [
+            "development",
+            "test",
+            "production"
+          ],
+          "title": "Environment",
+          "type": "string"
+        },
+        "litestream_enabled": {
+          "const": false,
+          "default": false,
+          "title": "Litestream Enabled",
+          "type": "boolean"
+        },
+        "log_level": {
+          "default": "INFO",
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR"
+          ],
+          "title": "Log Level",
+          "type": "string"
+        },
+        "release_id": {
+          "minLength": 1,
+          "title": "Release Id",
+          "type": "string"
+        },
+        "service_name": {
+          "minLength": 1,
+          "title": "Service Name",
+          "type": "string"
+        },
+        "state_dir": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "State Dir",
+          "type": "string"
+        },
+        "timezone": {
+          "const": "America/Bogota",
+          "default": "America/Bogota",
+          "title": "Timezone",
+          "type": "string"
+        },
+        "work_dir": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Work Dir",
+          "type": "string"
+        }
+      },
+      "required": [
+        "environment",
+        "release_id",
+        "service_name",
+        "state_dir",
+        "work_dir",
+        "cache_dir"
+      ],
+      "title": "CommonSettings",
+      "type": "object"
+    },
+    "DagsterSettings": {
+      "$defs": {
+        "CommonSettings": {
+          "additionalProperties": false,
+          "properties": {
+            "cache_dir": {
+              "description": "normalized absolute filesystem path",
+              "format": "path",
+              "title": "Cache Dir",
+              "type": "string"
+            },
+            "environment": {
+              "enum": [
+                "development",
+                "test",
+                "production"
+              ],
+              "title": "Environment",
+              "type": "string"
+            },
+            "litestream_enabled": {
+              "const": false,
+              "default": false,
+              "title": "Litestream Enabled",
+              "type": "boolean"
+            },
+            "log_level": {
+              "default": "INFO",
+              "enum": [
+                "DEBUG",
+                "INFO",
+                "WARNING",
+                "ERROR"
+              ],
+              "title": "Log Level",
+              "type": "string"
+            },
+            "release_id": {
+              "minLength": 1,
+              "title": "Release Id",
+              "type": "string"
+            },
+            "service_name": {
+              "minLength": 1,
+              "title": "Service Name",
+              "type": "string"
+            },
+            "state_dir": {
+              "description": "normalized absolute filesystem path",
+              "format": "path",
+              "title": "State Dir",
+              "type": "string"
+            },
+            "timezone": {
+              "const": "America/Bogota",
+              "default": "America/Bogota",
+              "title": "Timezone",
+              "type": "string"
+            },
+            "work_dir": {
+              "description": "normalized absolute filesystem path",
+              "format": "path",
+              "title": "Work Dir",
+              "type": "string"
+            }
+          },
+          "required": [
+            "environment",
+            "release_id",
+            "service_name",
+            "state_dir",
+            "work_dir",
+            "cache_dir"
+          ],
+          "title": "CommonSettings",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "catalog_db_path": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Catalog Db Path",
+          "type": "string"
+        },
+        "catalog_writer_limit": {
+          "const": 1,
+          "default": 1,
+          "title": "Catalog Writer Limit",
+          "type": "integer"
+        },
+        "common": {
+          "$ref": "#/$defs/CommonSettings"
+        },
+        "dagster_home": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Dagster Home",
+          "type": "string"
+        },
+        "ducklake_catalog_path": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Ducklake Catalog Path",
+          "type": "string"
+        },
+        "ducklake_writer_limit": {
+          "const": 1,
+          "default": 1,
+          "title": "Ducklake Writer Limit",
+          "type": "integer"
+        },
+        "free_slots_after_run_end_seconds": {
+          "default": 300,
+          "maximum": 3600,
+          "minimum": 30,
+          "title": "Free Slots After Run End Seconds",
+          "type": "integer"
+        },
+        "internal_callback_secret_file": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Internal Callback Secret File",
+          "type": "string"
+        },
+        "internal_callback_url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Internal Callback Url",
+          "type": "string"
+        },
+        "lance_writer_limit": {
+          "const": 1,
+          "default": 1,
+          "title": "Lance Writer Limit",
+          "type": "integer"
+        },
+        "max_concurrent_runs": {
+          "default": 2,
+          "maximum": 16,
+          "minimum": 1,
+          "title": "Max Concurrent Runs",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "common",
+        "dagster_home",
+        "catalog_db_path",
+        "ducklake_catalog_path",
+        "internal_callback_url",
+        "internal_callback_secret_file"
+      ],
+      "title": "DagsterSettings",
+      "type": "object"
+    },
+    "EdgeSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "cloudflare_origin_cert_file": {
+          "anyOf": [
+            {
+              "description": "normalized absolute filesystem path",
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cloudflare Origin Cert File"
+        },
+        "cloudflare_origin_key_file": {
+          "anyOf": [
+            {
+              "description": "normalized absolute filesystem path",
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cloudflare Origin Key File"
+        },
+        "mode": {
+          "default": "direct",
+          "enum": [
+            "direct",
+            "cloudflare"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "public_base_url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Public Base Url",
+          "type": "string"
+        },
+        "trusted_proxy_cidrs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Trusted Proxy Cidrs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "public_base_url"
+      ],
+      "title": "EdgeSettings",
+      "type": "object"
+    },
+    "QuerySettings": {
+      "additionalProperties": false,
+      "properties": {
+        "approved_schemas": {
+          "default": [
+            "gold",
+            "report"
+          ],
+          "items": {
+            "enum": [
+              "gold",
+              "report"
+            ],
+            "type": "string"
+          },
+          "title": "Approved Schemas",
+          "type": "array"
+        },
+        "default_max_rows": {
+          "default": 1000,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Default Max Rows",
+          "type": "integer"
+        },
+        "ducklake_catalog_path": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Ducklake Catalog Path",
+          "type": "string"
+        },
+        "hard_max_rows": {
+          "default": 10000,
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Hard Max Rows",
+          "type": "integer"
+        },
+        "max_result_bytes": {
+          "default": 5000000,
+          "minimum": 1024,
+          "title": "Max Result Bytes",
+          "type": "integer"
+        },
+        "max_threads": {
+          "default": 2,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Max Threads",
+          "type": "integer"
+        },
+        "memory_limit_mb": {
+          "default": 1024,
+          "minimum": 128,
+          "title": "Memory Limit Mb",
+          "type": "integer"
+        },
+        "temporary_directory": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Temporary Directory",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 15,
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ducklake_catalog_path",
+        "temporary_directory"
+      ],
+      "title": "QuerySettings",
+      "type": "object"
+    },
+    "StorageSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "access_key_id_file": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Access Key Id File",
+          "type": "string"
+        },
+        "bucket": {
+          "minLength": 1,
+          "title": "Bucket",
+          "type": "string"
+        },
+        "endpoint": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Endpoint",
+          "type": "string"
+        },
+        "geoparquet_prefix": {
+          "default": "geoparquet/",
+          "title": "Geoparquet Prefix",
+          "type": "string"
+        },
+        "lake_prefix": {
+          "default": "lake/",
+          "title": "Lake Prefix",
+          "type": "string"
+        },
+        "local_spool_dir": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Local Spool Dir",
+          "type": "string"
+        },
+        "manifest_prefix": {
+          "default": "manifests/",
+          "title": "Manifest Prefix",
+          "type": "string"
+        },
+        "raw_prefix": {
+          "default": "raw/",
+          "title": "Raw Prefix",
+          "type": "string"
+        },
+        "region": {
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "release_evidence_prefix": {
+          "default": "release-evidence/",
+          "title": "Release Evidence Prefix",
+          "type": "string"
+        },
+        "reports_prefix": {
+          "default": "reports/",
+          "title": "Reports Prefix",
+          "type": "string"
+        },
+        "search_prefix": {
+          "default": "search/",
+          "title": "Search Prefix",
+          "type": "string"
+        },
+        "secret_access_key_file": {
+          "description": "normalized absolute filesystem path",
+          "format": "path",
+          "title": "Secret Access Key File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "region",
+        "bucket",
+        "access_key_id_file",
+        "secret_access_key_file",
+        "local_spool_dir"
+      ],
+      "title": "StorageSettings",
+      "type": "object"
+    }
+  },
+  "rules": {
+    "environment_read_count_per_loader": 1,
+    "extra_fields": "forbid",
+    "frozen": true,
+    "litestream_enabled": false,
+    "secrets_from_external_files": true
+  },
+  "schema_version": "1.0"
+}

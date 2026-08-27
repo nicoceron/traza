@@ -1,6 +1,5 @@
 {
   "additionalProperties": false,
-  "description": "A single geography unit within a versioned scheme.",
   "properties": {
     "code": {
       "title": "Code",

@@ -1,0 +1,8 @@
+{
+  "blocking_result_ids": [],
+  "decision": "allow",
+  "rule_set_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "warning_result_ids": []
+}

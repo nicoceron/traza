@@ -1,0 +1,47 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "applied_at": {
+      "format": "date-time",
+      "title": "Applied At",
+      "type": "string"
+    },
+    "migration_id": {
+      "title": "Migration Id",
+      "type": "string"
+    },
+    "sha256": {
+      "$ref": "#/$defs/HashRef"
+    }
+  },
+  "required": [
+    "migration_id",
+    "sha256",
+    "applied_at"
+  ],
+  "title": "MigrationApplied",
+  "type": "object"
+}

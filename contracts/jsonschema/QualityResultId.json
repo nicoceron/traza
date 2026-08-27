@@ -1,5 +1,4 @@
 {
-  "description": "Typed identifier for a quality result.",
-  "title": "QualityResultId",
+  "minLength": 1,
   "type": "string"
 }

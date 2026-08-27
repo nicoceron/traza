@@ -1,0 +1,13 @@
+{
+  "question": "Compare the approved territorial demand metric.",
+  "tool": "analytics_query",
+  "tool_input": {
+    "sql": "SELECT department_code, demand_index FROM gold.territorial_profiles",
+    "parameters": [],
+    "limits": {
+      "max_rows": 25
+    }
+  },
+  "evidence_id": "evidence-query-1",
+  "answer_number": "1.7"
+}

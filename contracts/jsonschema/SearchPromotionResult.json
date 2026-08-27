@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "current_version": {
+      "title": "Current Version",
+      "type": "string"
+    },
+    "index_name": {
+      "title": "Index Name",
+      "type": "string"
+    },
+    "manifest_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "prior_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Prior Version"
+    },
+    "promoted_at": {
+      "format": "date-time",
+      "title": "Promoted At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "index_name",
+    "prior_version",
+    "current_version",
+    "manifest_hash",
+    "promoted_at"
+  ],
+  "title": "SearchPromotionResult",
+  "type": "object"
+}

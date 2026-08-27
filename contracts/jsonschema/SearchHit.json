@@ -1,13 +1,7 @@
 {
   "$defs": {
-    "EvidenceId": {
-      "description": "Typed identifier for an evidence record.",
-      "title": "EvidenceId",
-      "type": "string"
-    },
-    "EvidenceReference": {
+    "EvidenceRef": {
       "additionalProperties": false,
-      "description": "A pointer to an evidence record.\n\nEvidence references are the universal citation mechanism across packages.\nA URI is optional and never contains credentials.",
       "properties": {
         "access_class": {
           "title": "Access Class",
@@ -27,7 +21,9 @@
           "title": "As Of"
         },
         "evidence_id": {
-          "$ref": "#/$defs/EvidenceId"
+          "minLength": 1,
+          "title": "Evidence Id",
+          "type": "string"
         },
         "evidence_type": {
           "enum": [
@@ -53,13 +49,15 @@
         "source_revision_id": {
           "anyOf": [
             {
-              "$ref": "#/$defs/RevisionId"
+              "minLength": 1,
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Source Revision Id"
         },
         "uri": {
           "anyOf": [
@@ -81,17 +79,49 @@
         "label",
         "access_class"
       ],
-      "title": "EvidenceReference",
+      "title": "EvidenceRef",
       "type": "object"
     },
-    "RevisionId": {
-      "description": "Typed identifier for a source revision.",
-      "title": "RevisionId",
-      "type": "string"
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
     }
   },
   "additionalProperties": false,
-  "description": "A single search hit with snippet and score.",
   "properties": {
     "chunk_id": {
       "title": "Chunk Id",
@@ -102,7 +132,7 @@
       "type": "string"
     },
     "evidence": {
-      "$ref": "#/$defs/EvidenceReference"
+      "$ref": "#/$defs/EvidenceRef"
     },
     "fts_score": {
       "anyOf": [
@@ -116,7 +146,9 @@
       "title": "Fts Score"
     },
     "metadata": {
-      "additionalProperties": true,
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
       "title": "Metadata",
       "type": "object"
     },

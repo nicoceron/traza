@@ -1,0 +1,52 @@
+schema_version: "1.0"
+task_id: "P00-T00"
+package_id: "P00"
+objective: "One bounded implementation outcome"
+base_commit: "<git-sha>"
+contract_version: "1.0"
+status: "assigned"
+
+allowed_paths:
+  - "<package-owned-path>/**"
+
+required_inputs:
+  - path: "PACKAGE_CONTRACTS.md"
+    sha256: "<hash>"
+  - path: "PUBLIC_INTERFACES.md"
+    sha256: "<hash>"
+  - path: "INTERFACE_DTOS.md"
+    sha256: "<hash>"
+  - path: "PACKAGE_REGISTRY.json"
+    sha256: "<hash>"
+  - path: "PACKAGE_SURFACE_REGISTRY.json"
+    sha256: "<hash>"
+  - path: "TYPE_REGISTRY.json"
+    sha256: "<hash>"
+  - path: "TASK_REGISTRY.json"
+    sha256: "<hash>"
+  - path: "<package-specific-contract-or-fixture-path>"
+    sha256: "<hash>"
+
+required_public_outputs:
+  - "<exported-name-or-artifact>"
+
+required_tests:
+  - "happy-path fixture"
+  - "relevant failure/idempotency/redaction fixture"
+
+verification:
+  - "uv run ruff format --check <owned paths>"
+  - "uv run ruff check <owned paths>"
+  - "uv run python scripts/check_boundaries.py"
+  - "uv run python scripts/verify_package.py P00"
+  - "uv run python build_spec_registries.py --check when task changes a normative contract or integration artifact"
+
+forbidden:
+  - "edit uv.lock"
+  - "edit cpdi-contracts without an approved P01 task"
+  - "edit any path outside allowed_paths"
+  - "add an undeclared store, network call, service, or dependency"
+  - "import another package private module"
+
+handoff_path: "agent_tasks/handoffs/P00-T00.md"
+contract_change_path: "agent_tasks/contract_changes/P00/<change-id>.md"

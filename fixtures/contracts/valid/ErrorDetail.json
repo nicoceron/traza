@@ -1,5 +1,4 @@
 {
-  "code": "NOT_FOUND",
-  "retryable": false,
-  "safe_message": "asset not found"
+  "code": "x",
+  "safe_message": "x"
 }

@@ -1,5 +1,4 @@
 {
-  "description": "Typed identifier for an analytical query execution.",
-  "title": "QueryExecutionId",
+  "minLength": 1,
   "type": "string"
 }

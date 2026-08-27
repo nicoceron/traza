@@ -1,13 +1,45 @@
 {
   "$defs": {
-    "ReportId": {
-      "description": "Typed identifier for a report.",
-      "title": "ReportId",
-      "type": "string"
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
     }
   },
   "additionalProperties": false,
-  "description": "A request to generate a report from a template.",
   "properties": {
     "idempotency_key": {
       "title": "Idempotency Key",
@@ -19,12 +51,16 @@
       "type": "string"
     },
     "parameters": {
-      "additionalProperties": true,
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
       "title": "Parameters",
       "type": "object"
     },
     "report_id": {
-      "$ref": "#/$defs/ReportId"
+      "minLength": 1,
+      "title": "Report Id",
+      "type": "string"
     },
     "requested_by": {
       "title": "Requested By",
@@ -35,7 +71,6 @@
       "type": "string"
     },
     "template_version": {
-      "minimum": 1,
       "title": "Template Version",
       "type": "integer"
     },

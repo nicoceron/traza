@@ -1,0 +1,123 @@
+"""Bounded signed client for the P20 private callback listener."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import httpx
+from pydantic import BaseModel
+
+from cpdi_api import CallbackSigner
+from cpdi_contracts import (
+    AgentCompleteCallback,
+    AgentRunId,
+    DependencyUnavailable,
+    ReportCompleteCallback,
+    ReportFailCallback,
+    ReportRunningCallback,
+    canonical_json_dumps,
+)
+
+
+class SignedReportStateCallbackClient:
+    """Send only canonical, HMAC-bound callbacks to the private P20 listener."""
+
+    def __init__(
+        self,
+        base_url: str,
+        secret_file: Path,
+        *,
+        client: httpx.AsyncClient | None = None,
+        attempts: int = 3,
+        timeout_seconds: float = 10.0,
+        sleeper: Callable[[float], Any] = asyncio.sleep,
+    ) -> None:
+        if attempts < 1 or attempts > 5:
+            raise ValueError("CALLBACK_ATTEMPTS_INVALID")
+        self._base_url = base_url.rstrip("/")
+        parsed_base_url = httpx.URL(self._base_url)
+        if (
+            parsed_base_url.scheme not in {"http", "https"}
+            or parsed_base_url.host not in {"127.0.0.1", "localhost", "api"}
+            or parsed_base_url.query
+            or parsed_base_url.fragment
+        ):
+            raise ValueError("CALLBACK_BASE_URL_NOT_PRIVATE")
+        self._signer = CallbackSigner.from_file(secret_file)
+        self._client = client
+        self._attempts = attempts
+        self._timeout = timeout_seconds
+        self._sleeper = sleeper
+
+    async def _send(self, path: str, payload: BaseModel, run_id: str) -> None:
+        body = (canonical_json_dumps(payload) + "\n").encode()
+        signature = self._signer.sign(run_id, "POST", path, body)
+        headers = {
+            "Content-Type": "application/json",
+            "X-CPDI-Internal-Signature": signature,
+            "X-CPDI-Run-Id": run_id,
+        }
+        owned = self._client is None
+        client = self._client or httpx.AsyncClient(timeout=self._timeout)
+        try:
+            for attempt in range(1, self._attempts + 1):
+                try:
+                    response = await client.post(
+                        f"{self._base_url}{path}", content=body, headers=headers
+                    )
+                    if 200 <= response.status_code < 300:
+                        return
+                    if response.status_code < 500 and response.status_code != 429:
+                        raise DependencyUnavailable(
+                            "Internal callback was rejected.", code="CALLBACK_REJECTED"
+                        )
+                except (httpx.TimeoutException, httpx.TransportError):
+                    pass
+                if attempt < self._attempts:
+                    await self._sleeper(min(2 ** (attempt - 1), 4))
+        finally:
+            if owned:
+                await client.aclose()
+        raise DependencyUnavailable(
+            "Internal callback could not be delivered.", code="CALLBACK_DELIVERY_FAILED"
+        )
+
+    async def mark_running(self, payload: ReportRunningCallback, context: Any) -> None:
+        del context
+        await self._send(
+            f"/internal/v1/reports/{payload.report_id}:running",
+            payload,
+            payload.dagster_run_id,
+        )
+
+    async def complete(self, payload: ReportCompleteCallback, context: Any) -> None:
+        del context
+        await self._send(
+            f"/internal/v1/reports/{payload.result.report_id}:complete",
+            payload,
+            payload.dagster_run_id,
+        )
+
+    async def fail(self, payload: ReportFailCallback, context: Any) -> None:
+        del context
+        await self._send(
+            f"/internal/v1/reports/{payload.report_id}:fail",
+            payload,
+            payload.dagster_run_id,
+        )
+
+    async def complete_agent(
+        self,
+        agent_run_id: AgentRunId,
+        payload: AgentCompleteCallback,
+        dagster_run_id: str,
+    ) -> None:
+        await self._send(
+            f"/internal/v1/agent-runs/{agent_run_id}:complete", payload, dagster_run_id
+        )
+
+
+__all__ = ["SignedReportStateCallbackClient"]

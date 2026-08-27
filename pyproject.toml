@@ -90,7 +90,7 @@ web-contract = { workspace = true }
 line-length = 100
 target-version = "py312"
 src = ["packages", "apps", "scripts", "tests"]
-extend-exclude = ["artifacts", ".venv"]
+extend-exclude = ["artifacts", ".venv", "spec"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -105,6 +105,8 @@ select = ["E", "F", "W", "I", "UP", "B", "S", "TID", "RUF"]
 "tests/**/*.py" = ["S101", "S105", "S404", "S603", "S607"]
 "packages/*/tests/**/*.py" = ["S101", "S105", "S404", "S603", "S607"]
 "apps/*/tests/**/*.py" = ["S101", "S105", "S404", "S603", "S607"]
+"ops/tests/**/*.py" = ["S101", "S105", "S404", "S603", "S607"]
+"apps/api/src/cpdi_api/app.py" = ["B008"]
 "scripts/**/*.py" = ["S404", "S603", "S607"]
 
 [tool.ruff.lint.isort]

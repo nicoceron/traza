@@ -1,0 +1,6 @@
+{
+  "asset_id": "asset-quality",
+  "field_path": "/title",
+  "source_values": ["Producto Interno Bruto", "Cuentas nacionales trimestrales"],
+  "reviewed_value": "Producto Interno Bruto trimestral"
+}

@@ -1,0 +1,11 @@
+{
+  "__unexpected_field__": true,
+  "description": "x",
+  "mode": "observe",
+  "owner_package_id": "x",
+  "parameters": {},
+  "rule_id": "x",
+  "severity": "info",
+  "target_contract_id": "x",
+  "version": 0
+}

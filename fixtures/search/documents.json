@@ -1,0 +1,84 @@
+{
+  "documents": [
+    {
+      "document_id": "doc-001",
+      "object_type": "economic_report",
+      "object_id": "report-housing-2025",
+      "title": "Demanda de vivienda en Bogotá",
+      "text": "La demanda de vivienda nueva está creciendo en Bogotá y Cundinamarca. Las licencias y ventas muestran una tendencia positiva.",
+      "language": "es",
+      "source_revision_id": "revision-dane-housing-2025",
+      "access_class": "public",
+      "metadata": {
+        "source_system_codes": ["dane"],
+        "document_date": "2025-01-02",
+        "publisher_names": ["DANE"],
+        "geography_ids": ["CO-DC"],
+        "raw_object_path": "private/raw/path.pdf",
+        "secret_field": "must-not-leave-search"
+      }
+    },
+    {
+      "document_id": "doc-002",
+      "object_type": "market_report",
+      "object_id": "report-oil-2025",
+      "tenant_id": "tenant-a",
+      "title": "Mercado petrolero interno",
+      "text": "La demanda petrolera privada sube en el corredor oriental.",
+      "language": "es",
+      "source_revision_id": "revision-energy-2025",
+      "access_class": "restricted",
+      "metadata": {
+        "source_system_codes": ["minenergia"],
+        "document_date": "2025-02-03",
+        "publisher_names": ["Ministerio de Minas y Energía"]
+      }
+    },
+    {
+      "document_id": "doc-003",
+      "object_type": "market_report",
+      "object_id": "report-hidden-2025",
+      "tenant_id": "tenant-b",
+      "title": "Operación reservada",
+      "text": "La contraseña ultrasecreta y el proyecto cóndor pertenecen a otro arrendatario.",
+      "language": "es",
+      "source_revision_id": "revision-hidden-2025",
+      "access_class": "restricted",
+      "metadata": {
+        "source_system_codes": ["internal"],
+        "document_date": "2025-03-04"
+      }
+    },
+    {
+      "document_id": "doc-004",
+      "object_type": "statistical_bulletin",
+      "object_id": "bulletin-agriculture-2024",
+      "title": "Producción agrícola en Antioquia",
+      "text": "La producción agrícola cae en Antioquia mientras algunos precios mayoristas aumentan.",
+      "language": "es",
+      "source_revision_id": "revision-sipsa-2024",
+      "access_class": "public",
+      "metadata": {
+        "source_system_codes": ["dane", "sipsa"],
+        "document_date": "2024-05-10",
+        "publisher_names": ["DANE SIPSA"],
+        "geography_ids": ["CO-ANT"]
+      }
+    },
+    {
+      "document_id": "doc-005",
+      "object_type": "compliance_note",
+      "object_id": "case-prohibited-1",
+      "tenant_id": "tenant-a",
+      "title": "Texto prohibido para proveedor externo",
+      "text": "Este contenido confidencial jamás debe enviarse al proveedor de embeddings.",
+      "language": "es",
+      "source_revision_id": "revision-compliance-2025",
+      "access_class": "confidential",
+      "metadata": {
+        "source_system_codes": ["compliance"],
+        "document_date": "2025-04-05"
+      }
+    }
+  ]
+}

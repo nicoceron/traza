@@ -1,0 +1,29 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "agent_run_id": {
+      "minLength": 1,
+      "title": "Agent Run Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "running"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "status_url": {
+      "title": "Status Url",
+      "type": "string"
+    }
+  },
+  "required": [
+    "agent_run_id",
+    "status",
+    "status_url"
+  ],
+  "title": "AgentRunAccepted",
+  "type": "object"
+}

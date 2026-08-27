@@ -1,0 +1,154 @@
+{
+  "$defs": {
+    "ColumnContract": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_values": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accepted Values"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "logical_type": {
+          "title": "Logical Type",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "nullable": {
+          "title": "Nullable",
+          "type": "boolean"
+        },
+        "privacy_class": {
+          "default": "PUBLIC",
+          "title": "Privacy Class",
+          "type": "string"
+        },
+        "source_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Field"
+        }
+      },
+      "required": [
+        "name",
+        "logical_type",
+        "nullable",
+        "description"
+      ],
+      "title": "ColumnContract",
+      "type": "object"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "allowed_roles": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Roles",
+      "type": "array"
+    },
+    "columns": {
+      "items": {
+        "$ref": "#/$defs/ColumnContract"
+      },
+      "title": "Columns",
+      "type": "array"
+    },
+    "contract_version": {
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "evidence_columns": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Columns",
+      "type": "array"
+    },
+    "max_default_rows": {
+      "title": "Max Default Rows",
+      "type": "integer"
+    },
+    "owner_package_id": {
+      "title": "Owner Package Id",
+      "type": "string"
+    },
+    "view_name": {
+      "title": "View Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "view_name",
+    "owner_package_id",
+    "contract_version",
+    "allowed_roles",
+    "columns",
+    "max_default_rows",
+    "evidence_columns"
+  ],
+  "title": "ApprovedView",
+  "type": "object"
+}

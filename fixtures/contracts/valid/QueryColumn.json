@@ -1,4 +1,4 @@
 {
-  "logical_type": "double",
-  "name": "value"
+  "logical_type": "x",
+  "name": "x"
 }

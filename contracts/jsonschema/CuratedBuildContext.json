@@ -1,0 +1,296 @@
+{
+  "$defs": {
+    "ColumnContract": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_values": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accepted Values"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "logical_type": {
+          "title": "Logical Type",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "nullable": {
+          "title": "Nullable",
+          "type": "boolean"
+        },
+        "privacy_class": {
+          "default": "PUBLIC",
+          "title": "Privacy Class",
+          "type": "string"
+        },
+        "source_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Field"
+        }
+      },
+      "required": [
+        "name",
+        "logical_type",
+        "nullable",
+        "description"
+      ],
+      "title": "ColumnContract",
+      "type": "object"
+    },
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "LakeSnapshotRef": {
+      "additionalProperties": false,
+      "properties": {
+        "committed_at": {
+          "format": "date-time",
+          "title": "Committed At",
+          "type": "string"
+        },
+        "row_count": {
+          "minimum": 0,
+          "title": "Row Count",
+          "type": "integer"
+        },
+        "schema_hash": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "snapshot_id": {
+          "title": "Snapshot Id",
+          "type": "string"
+        },
+        "table_name": {
+          "title": "Table Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "table_name",
+        "snapshot_id",
+        "schema_hash",
+        "row_count",
+        "committed_at"
+      ],
+      "title": "LakeSnapshotRef",
+      "type": "object"
+    },
+    "TableContract": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/ColumnContract"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "contract_id": {
+          "minLength": 1,
+          "title": "Contract Id",
+          "type": "string"
+        },
+        "contract_version": {
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "key_columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Key Columns",
+          "type": "array"
+        },
+        "owner_package_id": {
+          "title": "Owner Package Id",
+          "type": "string"
+        },
+        "partition_columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Partition Columns",
+          "type": "array"
+        },
+        "quality_rule_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Quality Rule Ids",
+          "type": "array"
+        },
+        "source_dependencies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Dependencies",
+          "type": "array"
+        },
+        "table_name": {
+          "title": "Table Name",
+          "type": "string"
+        },
+        "write_mode": {
+          "enum": [
+            "append",
+            "replace_snapshot",
+            "replace_partition",
+            "merge"
+          ],
+          "title": "Write Mode",
+          "type": "string"
+        },
+        "zone": {
+          "enum": [
+            "bronze",
+            "silver",
+            "quality",
+            "gold",
+            "report"
+          ],
+          "title": "Zone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "contract_id",
+        "contract_version",
+        "zone",
+        "table_name",
+        "owner_package_id",
+        "columns",
+        "key_columns",
+        "partition_columns",
+        "write_mode",
+        "source_dependencies",
+        "quality_rule_ids"
+      ],
+      "title": "TableContract",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "model_id": {
+      "title": "Model Id",
+      "type": "string"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "pipeline_run_id": {
+      "minLength": 1,
+      "title": "Pipeline Run Id",
+      "type": "string"
+    },
+    "source_revision_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Source Revision Ids",
+      "type": "array"
+    },
+    "source_snapshots": {
+      "items": {
+        "$ref": "#/$defs/LakeSnapshotRef"
+      },
+      "title": "Source Snapshots",
+      "type": "array"
+    },
+    "target_contract": {
+      "$ref": "#/$defs/TableContract"
+    }
+  },
+  "required": [
+    "model_id",
+    "model_version",
+    "source_snapshots",
+    "source_revision_ids",
+    "target_contract",
+    "pipeline_run_id"
+  ],
+  "title": "CuratedBuildContext",
+  "type": "object"
+}

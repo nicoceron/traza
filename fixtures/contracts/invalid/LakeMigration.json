@@ -1,0 +1,9 @@
+{
+  "__unexpected_field__": true,
+  "migration_id": "x",
+  "package_id": "x",
+  "sha256": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "sql": "x"
+}

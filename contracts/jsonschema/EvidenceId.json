@@ -1,5 +1,4 @@
 {
-  "description": "Typed identifier for an evidence record.",
-  "title": "EvidenceId",
+  "minLength": 1,
   "type": "string"
 }

@@ -2,12 +2,13 @@
   "$defs": {
     "ColumnContract": {
       "additionalProperties": false,
-      "description": "A single column definition within a table contract.",
       "properties": {
         "accepted_values": {
           "anyOf": [
             {
-              "items": {},
+              "items": {
+                "$ref": "#/$defs/JsonValue"
+              },
               "type": "array"
             },
             {
@@ -60,14 +61,46 @@
       "title": "ColumnContract",
       "type": "object"
     },
-    "TableContractId": {
-      "description": "Typed identifier for a table contract.",
-      "title": "TableContractId",
-      "type": "string"
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
     }
   },
   "additionalProperties": false,
-  "description": "A frozen contract describing a lakehouse table's shape and ownership.",
   "properties": {
     "columns": {
       "items": {
@@ -77,7 +110,9 @@
       "type": "array"
     },
     "contract_id": {
-      "$ref": "#/$defs/TableContractId"
+      "minLength": 1,
+      "title": "Contract Id",
+      "type": "string"
     },
     "contract_version": {
       "title": "Contract Version",

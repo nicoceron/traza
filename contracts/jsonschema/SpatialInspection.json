@@ -1,0 +1,92 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "bounds": {
+      "anyOf": [
+        {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Bounds"
+    },
+    "geometry_column": {
+      "title": "Geometry Column",
+      "type": "string"
+    },
+    "geometry_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Geometry Type"
+    },
+    "invalid_geometry_count": {
+      "minimum": 0,
+      "title": "Invalid Geometry Count",
+      "type": "integer"
+    },
+    "null_geometry_count": {
+      "minimum": 0,
+      "title": "Null Geometry Count",
+      "type": "integer"
+    },
+    "row_count": {
+      "minimum": 0,
+      "title": "Row Count",
+      "type": "integer"
+    },
+    "source_crs": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Crs"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "geometry_column",
+    "geometry_type",
+    "source_crs",
+    "row_count",
+    "null_geometry_count",
+    "invalid_geometry_count",
+    "bounds",
+    "warnings"
+  ],
+  "title": "SpatialInspection",
+  "type": "object"
+}

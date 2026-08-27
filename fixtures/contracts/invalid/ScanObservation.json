@@ -1,0 +1,15 @@
+{
+  "__unexpected_field__": true,
+  "canonical_url": "https://example.com/data",
+  "external_id": "x",
+  "fingerprint": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "observation_id": "x",
+  "observed_at": "2024-01-01T00:00:00Z",
+  "resource_kind": "x",
+  "safe_code": "x",
+  "scan_run_id": "x",
+  "source_system_id": "x",
+  "status": "discovered"
+}

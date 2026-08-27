@@ -1,0 +1,35 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "degraded_features": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Degraded Features",
+      "type": "array"
+    },
+    "ready": {
+      "title": "Ready",
+      "type": "boolean"
+    },
+    "release_id": {
+      "title": "Release Id",
+      "type": "string"
+    },
+    "safe_codes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Safe Codes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "ready",
+    "release_id",
+    "degraded_features",
+    "safe_codes"
+  ],
+  "title": "ReadinessResponse",
+  "type": "object"
+}

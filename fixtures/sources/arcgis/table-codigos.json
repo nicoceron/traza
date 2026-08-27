@@ -1,0 +1,28 @@
+{
+  "currentVersion": 11.3,
+  "id": 2,
+  "name": "Codigos",
+  "type": "Table",
+  "objectIdField": "OBJECTID",
+  "fields": [
+    {
+      "name": "OBJECTID",
+      "alias": "OBJECTID",
+      "type": "esriFieldTypeOID",
+      "nullable": false
+    },
+    {
+      "name": "codigo",
+      "alias": "Codigo",
+      "type": "esriFieldTypeString",
+      "nullable": true
+    }
+  ],
+  "maxRecordCount": 1000,
+  "supportedQueryFormats": "JSON",
+  "capabilities": "Query",
+  "advancedQueryCapabilities": {
+    "supportsPagination": true,
+    "supportsOrderBy": true
+  }
+}

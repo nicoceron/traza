@@ -1,5 +1,4 @@
 {
-  "description": "Typed identifier for a source asset.",
-  "title": "AssetId",
+  "minLength": 1,
   "type": "string"
 }

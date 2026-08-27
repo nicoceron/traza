@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "release_id": {
+      "title": "Release Id",
+      "type": "string"
+    },
+    "status": {
+      "const": "ok",
+      "title": "Status",
+      "type": "string"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "release_id",
+    "timestamp"
+  ],
+  "title": "LivenessResponse",
+  "type": "object"
+}

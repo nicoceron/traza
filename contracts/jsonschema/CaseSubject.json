@@ -1,0 +1,64 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "added_at": {
+      "format": "date-time",
+      "title": "Added At",
+      "type": "string"
+    },
+    "added_by": {
+      "title": "Added By",
+      "type": "string"
+    },
+    "case_id": {
+      "title": "Case Id",
+      "type": "string"
+    },
+    "case_subject_id": {
+      "title": "Case Subject Id",
+      "type": "string"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Reason"
+    },
+    "subject_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Subject Id"
+    },
+    "subject_type": {
+      "title": "Subject Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "case_subject_id",
+    "case_id",
+    "subject_type",
+    "subject_id",
+    "label",
+    "reason",
+    "added_by",
+    "added_at"
+  ],
+  "title": "CaseSubject",
+  "type": "object"
+}

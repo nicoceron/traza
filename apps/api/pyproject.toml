@@ -4,7 +4,19 @@ version = "0.1.0"
 description = "FastAPI application"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cpdi-agent",
+    "cpdi-app-state",
+    "cpdi-catalog-state",
+    "cpdi-config",
+    "cpdi-contracts",
+    "cpdi-geography",
+    "cpdi-metrics",
+    "cpdi-quality",
+    "cpdi-query",
+    "cpdi-reports",
+    "cpdi-search",
     "fastapi>=0.115,<1",
+    "pydantic>=2,<3",
     "uvicorn[standard]>=0.30,<1",
 ]
 

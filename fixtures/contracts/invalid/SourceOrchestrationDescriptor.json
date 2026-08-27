@@ -1,0 +1,13 @@
+{
+  "__unexpected_field__": true,
+  "default_refresh_schedule": "x",
+  "default_scan_schedule": "x",
+  "discoverer_factory": "x",
+  "host_concurrency_key": "x",
+  "interpreter_factory": "x",
+  "package_id": "x",
+  "partitions": "none",
+  "planner_factory": "x",
+  "source_system_id": "x",
+  "table_contract_ids": []
+}

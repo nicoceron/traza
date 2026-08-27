@@ -2,11 +2,10 @@
   "$defs": {
     "HashRef": {
       "additionalProperties": false,
-      "description": "A content hash reference (SHA-256).",
       "properties": {
         "algorithm": {
+          "const": "sha256",
           "default": "sha256",
-          "pattern": "^sha256$",
           "title": "Algorithm",
           "type": "string"
         },
@@ -22,14 +21,46 @@
       "title": "HashRef",
       "type": "object"
     },
-    "MetricVersionId": {
-      "description": "Typed identifier for a metric version.",
-      "title": "MetricVersionId",
-      "type": "string"
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
     }
   },
   "additionalProperties": false,
-  "description": "A specific approved version of a metric definition.",
   "properties": {
     "approved_query_id": {
       "title": "Approved Query Id",
@@ -51,10 +82,14 @@
       "type": "string"
     },
     "metric_version_id": {
-      "$ref": "#/$defs/MetricVersionId"
+      "minLength": 1,
+      "title": "Metric Version Id",
+      "type": "string"
     },
     "parameter_schema": {
-      "additionalProperties": true,
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
       "title": "Parameter Schema",
       "type": "object"
     },

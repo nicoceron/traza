@@ -2,14 +2,15 @@
   "$defs": {
     "ErrorDetail": {
       "additionalProperties": false,
-      "description": "A safe, serializable error envelope.\n\nThe spec field name is ``safe_message``; ``message`` is accepted as an\nalias for ergonomic construction.",
       "properties": {
         "code": {
           "title": "Code",
           "type": "string"
         },
         "details": {
-          "additionalProperties": true,
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
           "title": "Details",
           "type": "object"
         },
@@ -42,14 +43,8 @@
       "title": "ErrorDetail",
       "type": "object"
     },
-    "EvidenceId": {
-      "description": "Typed identifier for an evidence record.",
-      "title": "EvidenceId",
-      "type": "string"
-    },
-    "EvidenceReference": {
+    "EvidenceRef": {
       "additionalProperties": false,
-      "description": "A pointer to an evidence record.\n\nEvidence references are the universal citation mechanism across packages.\nA URI is optional and never contains credentials.",
       "properties": {
         "access_class": {
           "title": "Access Class",
@@ -69,7 +64,9 @@
           "title": "As Of"
         },
         "evidence_id": {
-          "$ref": "#/$defs/EvidenceId"
+          "minLength": 1,
+          "title": "Evidence Id",
+          "type": "string"
         },
         "evidence_type": {
           "enum": [
@@ -95,13 +92,15 @@
         "source_revision_id": {
           "anyOf": [
             {
-              "$ref": "#/$defs/RevisionId"
+              "minLength": 1,
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Source Revision Id"
         },
         "uri": {
           "anyOf": [
@@ -123,22 +122,49 @@
         "label",
         "access_class"
       ],
-      "title": "EvidenceReference",
+      "title": "EvidenceRef",
       "type": "object"
     },
-    "RevisionId": {
-      "description": "Typed identifier for a source revision.",
-      "title": "RevisionId",
-      "type": "string"
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
-    "TraceId": {
-      "description": "Typed identifier for a request trace.",
-      "title": "TraceId",
-      "type": "string"
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
     }
   },
   "additionalProperties": false,
-  "description": "A generic envelope wrapping a typed tool result or error.\n\nInvariants:\n- ``ok=True`` requires ``data`` and prohibits ``error``;\n- ``ok=False`` requires ``error`` and prohibits a successful ``data`` payload;\n- evidence IDs are unique within an envelope.",
   "properties": {
     "contract_version": {
       "const": "1.0",
@@ -169,7 +195,7 @@
     },
     "evidence": {
       "items": {
-        "$ref": "#/$defs/EvidenceReference"
+        "$ref": "#/$defs/EvidenceRef"
       },
       "title": "Evidence",
       "type": "array"
@@ -179,7 +205,9 @@
       "type": "boolean"
     },
     "trace_id": {
-      "$ref": "#/$defs/TraceId"
+      "minLength": 1,
+      "title": "Trace Id",
+      "type": "string"
     },
     "warnings": {
       "items": {

@@ -1,10 +1,9 @@
 {
   "additionalProperties": false,
-  "description": "A content hash reference (SHA-256).",
   "properties": {
     "algorithm": {
+      "const": "sha256",
       "default": "sha256",
-      "pattern": "^sha256$",
       "title": "Algorithm",
       "type": "string"
     },

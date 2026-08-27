@@ -1,0 +1,19 @@
+{
+  "fixture_version": "1.0",
+  "package_id": "sipsa-public-2024",
+  "complete": true,
+  "members": [
+    {
+      "path": "data/precios.csv",
+      "size_bytes": 1024,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "media_type": "text/csv"
+    },
+    {
+      "path": "docs/diccionario.xlsx",
+      "size_bytes": 2048,
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "unknown_evidence_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Unknown Evidence Ids",
+      "type": "array"
+    },
+    "unsupported_claim_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unsupported Claim Ids",
+      "type": "array"
+    },
+    "valid": {
+      "title": "Valid",
+      "type": "boolean"
+    },
+    "verified_claim_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Verified Claim Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "valid",
+    "verified_claim_ids",
+    "unsupported_claim_ids",
+    "unknown_evidence_ids"
+  ],
+  "title": "CitationVerificationResult",
+  "type": "object"
+}

@@ -1,0 +1,15 @@
+{
+  "lake_snapshot": {
+    "committed_at": "2024-01-01T00:00:00Z",
+    "row_count": 0,
+    "schema_hash": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "snapshot_id": "x",
+    "table_name": "x"
+  },
+  "pipeline_run_id": "x",
+  "source_revision_ids": [],
+  "table_contract_id": "x",
+  "target_id": "x"
+}

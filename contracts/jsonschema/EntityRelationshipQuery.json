@@ -1,0 +1,37 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "as_of": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "As Of"
+    },
+    "direction": {
+      "default": "both",
+      "enum": [
+        "outgoing",
+        "incoming",
+        "both"
+      ],
+      "title": "Direction",
+      "type": "string"
+    },
+    "relationship_types": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Relationship Types",
+      "type": "array"
+    }
+  },
+  "title": "EntityRelationshipQuery",
+  "type": "object"
+}

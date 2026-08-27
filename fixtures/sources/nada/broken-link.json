@@ -1,0 +1,8 @@
+{
+  "fixture_version": "1.0",
+  "request_url": "https://microdatos.dane.gov.co/index.php/api/catalog/ddi/DANE-DIMPE-SIPSA-P-2013-2024",
+  "status_code": 400,
+  "response": {"status": "failed", "message": "IDNO-NOT-FOUND"},
+  "expected_required": false,
+  "expected_warning": "NADA_BROKEN_LINK_PRESERVED"
+}

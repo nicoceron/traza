@@ -4,6 +4,10 @@ version = "0.1.0"
 description = "Ingestion runtime"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cpdi-catalog-state",
+    "cpdi-config",
+    "cpdi-contracts",
+    "cpdi-object-store",
     "httpx>=0.28,<1",
 ]
 

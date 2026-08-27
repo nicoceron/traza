@@ -1,0 +1,96 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "allowed": {
+      "title": "Allowed",
+      "type": "boolean"
+    },
+    "enforced_limit": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Enforced Limit"
+    },
+    "normalized_sql": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Normalized Sql"
+    },
+    "query_hash": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HashRef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "referenced_functions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Referenced Functions",
+      "type": "array"
+    },
+    "referenced_objects": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Referenced Objects",
+      "type": "array"
+    },
+    "rejection_codes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Rejection Codes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "allowed",
+    "normalized_sql",
+    "query_hash",
+    "referenced_objects",
+    "referenced_functions",
+    "rejection_codes",
+    "enforced_limit"
+  ],
+  "title": "SqlPolicyDecision",
+  "type": "object"
+}

@@ -1,13 +1,7 @@
 {
   "$defs": {
-    "EvidenceId": {
-      "description": "Typed identifier for an evidence record.",
-      "title": "EvidenceId",
-      "type": "string"
-    },
-    "EvidenceReference": {
+    "EvidenceRef": {
       "additionalProperties": false,
-      "description": "A pointer to an evidence record.\n\nEvidence references are the universal citation mechanism across packages.\nA URI is optional and never contains credentials.",
       "properties": {
         "access_class": {
           "title": "Access Class",
@@ -27,7 +21,9 @@
           "title": "As Of"
         },
         "evidence_id": {
-          "$ref": "#/$defs/EvidenceId"
+          "minLength": 1,
+          "title": "Evidence Id",
+          "type": "string"
         },
         "evidence_type": {
           "enum": [
@@ -53,13 +49,15 @@
         "source_revision_id": {
           "anyOf": [
             {
-              "$ref": "#/$defs/RevisionId"
+              "minLength": 1,
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Source Revision Id"
         },
         "uri": {
           "anyOf": [
@@ -81,17 +79,11 @@
         "label",
         "access_class"
       ],
-      "title": "EvidenceReference",
+      "title": "EvidenceRef",
       "type": "object"
-    },
-    "RevisionId": {
-      "description": "Typed identifier for a source revision.",
-      "title": "RevisionId",
-      "type": "string"
     }
   },
   "additionalProperties": false,
-  "description": "A human review decision on an assertion, anomaly, or report.",
   "properties": {
     "created_at": {
       "format": "date-time",
@@ -110,7 +102,7 @@
     },
     "evidence": {
       "items": {
-        "$ref": "#/$defs/EvidenceReference"
+        "$ref": "#/$defs/EvidenceRef"
       },
       "title": "Evidence",
       "type": "array"

@@ -1,0 +1,239 @@
+{
+  "schema_version": "1.0",
+  "source_of_truth": "ARCHITECTURE.md and PUBLIC_INTERFACES.md#21-p22-runtime-operations-interface",
+  "launch_profile": {
+    "hosting": "one Hetzner VPS plus private Hetzner Object Storage",
+    "frontend": "Vercel",
+    "edge_mode": "direct",
+    "cloudflare_configuration_retained": true,
+    "litestream_enabled": false,
+    "off_host_mutable_state_recovery_claim": false,
+    "classification": "single-node R1 beta"
+  },
+  "component_roles": {
+    "Cloudflare": "edge: DNS/CDN/WAF/TLS/origin shielding after activation",
+    "Nginx": "public reverse proxy and direct-mode TLS termination",
+    "FastAPI": "application and API boundary",
+    "Dagster": "orchestration",
+    "Polars": "ingestion and deterministic tabular transforms",
+    "PyArrow": "Arrow/Parquet/GeoParquet/S3-compatible I/O",
+    "DuckDB": "analytical compute",
+    "DuckLake": "structured lake metadata/versioning",
+    "Parquet/GeoParquet": "structured object-storage files",
+    "Lance": "rebuildable document/FTS/vector search projection",
+    "SQLite": "lightweight catalog/application/DuckLake/Dagster state",
+    "SQLGlot": "SQL AST validation and normalization",
+    "OpenAI Agents SDK": "bounded reasoning over typed tools",
+    "Jinja2": "deterministic HTML reporting",
+    "WeasyPrint": "deterministic PDF rendering",
+    "Hetzner": "compute and bulk object storage",
+    "Tailscale": "private administration",
+    "Docker Compose": "application process composition",
+    "systemd": "boot ordering and lifecycle"
+  },
+  "native_host_services": [
+    "nginx.service",
+    "tailscaled.service",
+    "cpdi-compose.service"
+  ],
+  "compose_project": "cpdi",
+  "compose_services": [
+    {
+      "name": "api",
+      "role": "FastAPI/Uvicorn",
+      "ports": [
+        "8000/tcp internal or loopback only"
+      ],
+      "public": false
+    },
+    {
+      "name": "dagster-web",
+      "role": "private Dagster UI",
+      "ports": [
+        "3000/tcp tailnet/private Nginx only"
+      ],
+      "public": false
+    },
+    {
+      "name": "dagster-daemon",
+      "role": "schedules/sensors/queued-run coordination",
+      "ports": [],
+      "public": false
+    },
+    {
+      "name": "dagster-code",
+      "role": "single code location and run execution",
+      "ports": [
+        "gRPC compose-network only"
+      ],
+      "public": false
+    }
+  ],
+  "excluded_services": [
+    "database server",
+    "cache server",
+    "message broker",
+    "vector server",
+    "analytical server"
+  ],
+  "listeners": [
+    {
+      "listener": "Nginx 80",
+      "exposure": "public direct mode only",
+      "purpose": "redirect/ACME"
+    },
+    {
+      "listener": "Nginx 443",
+      "exposure": "public",
+      "purpose": "API and approved downloads"
+    },
+    {
+      "listener": "FastAPI 8000",
+      "exposure": "loopback/compose only",
+      "purpose": "Nginx upstream"
+    },
+    {
+      "listener": "Dagster web 3000",
+      "exposure": "Tailscale/private only",
+      "purpose": "administration"
+    },
+    {
+      "listener": "SSH",
+      "exposure": "Tailscale only",
+      "purpose": "host administration"
+    }
+  ],
+  "edge_modes": {
+    "direct": {
+      "active_at_launch": true,
+      "request_path": "user -> Nginx -> FastAPI",
+      "tls": "publicly trusted certificate at Nginx"
+    },
+    "cloudflare": {
+      "active_at_launch": false,
+      "request_path": "user -> Cloudflare -> Nginx -> FastAPI",
+      "activation_requires": [
+        "DNS proxy",
+        "WAF/rate rules",
+        "origin certificate",
+        "verified Cloudflare source ranges"
+      ],
+      "application_contract_change": false
+    }
+  },
+  "frontend_path": "browser -> Vercel web application; browser -> api.<domain> -> edge -> Nginx -> FastAPI",
+  "state": [
+    {
+      "path": "/srv/cpdi/state/catalog.sqlite",
+      "writer": "P04 through Dagster",
+      "readers": [
+        "P20 through P04",
+        "verification tools"
+      ]
+    },
+    {
+      "path": "/srv/cpdi/state/app.sqlite",
+      "writer": "P05 through FastAPI callbacks/routes only",
+      "readers": [
+        "P21 through P05 PendingReportRequestService"
+      ]
+    },
+    {
+      "path": "/srv/cpdi/state/ducklake_catalog.sqlite",
+      "writer": "P06 through Dagster, limit 1",
+      "readers": [
+        "P06 read services"
+      ]
+    },
+    {
+      "path": "/srv/cpdi/state/dagster/",
+      "writer": "Dagster services",
+      "readers": [
+        "Dagster services"
+      ]
+    }
+  ],
+  "work_paths": [
+    "/srv/cpdi/work/spool/",
+    "/srv/cpdi/work/extracts/",
+    "/srv/cpdi/work/parquet/",
+    "/srv/cpdi/work/reports/"
+  ],
+  "cache_paths": [
+    "/srv/cpdi/cache/duckdb/",
+    "/srv/cpdi/cache/lance/"
+  ],
+  "object_prefixes": [
+    "raw/",
+    "manifests/source/",
+    "manifests/scans/",
+    "lake/",
+    "geoparquet/",
+    "search/",
+    "reports/",
+    "release-evidence/",
+    "fixtures/recorded/"
+  ],
+  "ducklake_schemas": [
+    "bronze",
+    "silver",
+    "quality",
+    "gold",
+    "report"
+  ],
+  "one_writer_rules": {
+    "catalog.sqlite": {
+      "owner": "P04",
+      "limit": 1
+    },
+    "app.sqlite": {
+      "owner": "P05",
+      "limit": 1
+    },
+    "DuckLake": {
+      "owner": "P06",
+      "limit": 1
+    },
+    "Lance promotion": {
+      "owner": "P16",
+      "limit": 1
+    },
+    "Dagster state": {
+      "owner": "P21",
+      "limit": 1
+    }
+  },
+  "dagster_concurrency": {
+    "run_monitoring_enabled": true,
+    "free_slots_after_run_end_seconds": 300,
+    "cancelled_slot_reclamation_required": true
+  },
+  "search_snapshot_storage": {
+    "build_location": "run-scoped local directory",
+    "remote_objects_per_version": [
+      "manifest.json",
+      "snapshot.tar.zst"
+    ],
+    "public_request_path_reads_object_storage": false,
+    "promotion_after_archive_readback": true
+  },
+  "hetzner_capability_gate": {
+    "required_before_production_writes": true,
+    "operations": [
+      "put",
+      "stat",
+      "range_read",
+      "ordered_list",
+      "multipart_upload",
+      "idempotent_replay",
+      "conflicting_overwrite_rejection",
+      "staging_delete",
+      "ducklake_fresh_process_round_trip"
+    ]
+  },
+  "backup": {
+    "litestream_configuration_present": true,
+    "litestream_enabled": false,
+    "production_grade_recovery_status": "blocked until off-host replication and isolated restore test pass"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "created_at": "2024-01-01T00:00:00Z",
+  "idempotency_key_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "materialization_id": "x",
+  "partition_values": {},
+  "pipeline_run_id": "x",
+  "source_revision_ids": [],
+  "status": "pending",
+  "table_contract_id": "x",
+  "table_contract_version": "x",
+  "version": 0
+}

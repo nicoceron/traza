@@ -1,0 +1,16 @@
+{
+  "columns": [],
+  "duration_ms": 0,
+  "evidence": [],
+  "query_execution_id": "x",
+  "query_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "result_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "row_count": 0,
+  "rows": [],
+  "truncated": false,
+  "warnings": []
+}

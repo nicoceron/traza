@@ -1,0 +1,22 @@
+{
+  "currentVersion": 11.3,
+  "name": "Serv_DIVIPOLA_MGN_2025",
+  "capabilities": "Query",
+  "supportedExtensions": "WFSServer, WMSServer",
+  "maxRecordCount": 2000,
+  "layers": [
+    {
+      "id": 0,
+      "name": "Municipio",
+      "type": "Feature Layer",
+      "geometryType": "esriGeometryPolygon"
+    }
+  ],
+  "tables": [
+    {
+      "id": 2,
+      "name": "Codigos",
+      "type": "Table"
+    }
+  ]
+}

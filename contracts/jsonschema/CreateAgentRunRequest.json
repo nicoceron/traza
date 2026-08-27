@@ -1,0 +1,70 @@
+{
+  "$defs": {
+    "AgentRunRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "case_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Case Id"
+        },
+        "locale": {
+          "default": "es-CO",
+          "title": "Locale",
+          "type": "string"
+        },
+        "purpose_code": {
+          "title": "Purpose Code",
+          "type": "string"
+        },
+        "question": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "requested_output": {
+          "default": "answer",
+          "enum": [
+            "answer",
+            "analysis",
+            "report_draft"
+          ],
+          "title": "Requested Output",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "purpose_code"
+      ],
+      "title": "AgentRunRequest",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "idempotency_key": {
+      "maxLength": 200,
+      "minLength": 8,
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/AgentRunRequest"
+    }
+  },
+  "required": [
+    "request",
+    "idempotency_key"
+  ],
+  "title": "CreateAgentRunRequest",
+  "type": "object"
+}

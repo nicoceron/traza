@@ -1,0 +1,16 @@
+{
+  "cases": [
+    {
+      "code": "archive-byte-flip",
+      "expected": "SEARCH_ARCHIVE_HASH_MISMATCH"
+    },
+    {
+      "code": "dataset-file-byte-append",
+      "expected": "SEARCH_CACHE_CORRUPT"
+    },
+    {
+      "code": "archive-path-traversal",
+      "expected": "SEARCH_ARCHIVE_UNSAFE"
+    }
+  ]
+}

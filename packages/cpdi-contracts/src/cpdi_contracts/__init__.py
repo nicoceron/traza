@@ -1,39 +1,20 @@
-"""Shared contracts for the Colombian Public Data Intelligence Platform.
+"""Public P01 contracts for the Colombian Public Data Intelligence Platform.
 
-All cross-package Pydantic models, typed IDs, error envelopes, and domain
-DTOs are exported from this single public module.
+The R1 symbols are generated from the hash-pinned native-stack specification.
+Only dependency-neutral contracts, stable domain exceptions, and deterministic
+serialization helpers are exported here.
 """
+
+# ruff: noqa: F401
 
 from __future__ import annotations
 
-from cpdi_contracts.agent import (
-    AgentContext,
-    GuardrailResult,
-    ToolEnvelope,
-    ToolRequest,
-    ToolResponse,
-)
-from cpdi_contracts.api import (
-    APIError,
-    APIRequestEnvelope,
-    APIResponseEnvelope,
-    CursorPage,
-    CursorPageRequest,
-)
-from cpdi_contracts.auth import (
-    AuthorizationDecision,
-    BrowserAuthSettings,
-    CSRFToken,
-    Principal,
-    ResourceRef,
-    Session,
-)
+from cpdi_contracts import r1 as _r1
 from cpdi_contracts.canonical import canonical_json_dumps, canonical_json_hash
 from cpdi_contracts.errors import (
     Conflict,
     ContractViolation,
     DependencyUnavailable,
-    ErrorDetail,
     Forbidden,
     IntegrityFailure,
     NotFound,
@@ -45,195 +26,40 @@ from cpdi_contracts.errors import (
     Unauthorized,
     UnsupportedResource,
 )
-from cpdi_contracts.evidence import EvidenceRef, EvidenceReference
-from cpdi_contracts.geography import (
-    BoundaryReference,
-    CrosswalkCandidate,
-    GeographyCrosswalk,
-    GeographyUnit,
-    GeographyVersion,
-)
-from cpdi_contracts.ids import (
-    AgentRunId,
-    AssetId,
-    EvidenceId,
-    HashRef,
-    MetricVersionId,
-    ObjectId,
-    ObjectKey,
-    ObjectRef,
-    PipelineRunId,
-    QualityResultId,
-    QueryExecutionId,
-    ReportId,
-    RevisionId,
-    ScanRunId,
-    SourceSystemId,
-    TableContractId,
-    TraceId,
-)
-from cpdi_contracts.metrics import (
-    MetricDefinition,
-    MetricObservation,
-    MetricProfile,
-    MetricVersion,
-)
-from cpdi_contracts.parser import (
-    ArrowSchemaDeclaration,
-    BatchLineage,
-    ColumnContract,
-    LakeCommitRequest,
-    LakeCommitResult,
-    ParseSummary,
-    TableContract,
-)
-from cpdi_contracts.quality import (
-    Anomaly,
-    AssetAssertion,
-    QualityResult,
-    QualityRule,
-    QuarantineRecord,
-    ReviewDecision,
-)
-from cpdi_contracts.query import (
-    AnalyticalQueryResponse,
-    ApprovedAnalyticalQueryRequest,
-    ApprovedQueryDefinition,
-    ApprovedQueryParameter,
-    QueryColumn,
-    QueryLimits,
-)
-from cpdi_contracts.reports import (
-    Claim,
-    ReportArtifact,
-    ReportInput,
-    ReportRequest,
-    ReportResult,
-    ReportTemplate,
-)
-from cpdi_contracts.search import (
-    SearchDocumentChunk,
-    SearchFilters,
-    SearchHit,
-    SearchIndexManifest,
-    SearchQuery,
-    SearchResult,
-)
-from cpdi_contracts.source import (
-    FetchRequest,
-    HostPolicy,
-    HTTPObservation,
-    RawArtifactManifest,
-    RawObjectReference,
-    RedirectHop,
-    ResolvedHttpTarget,
-    SourceRevision,
-    SourceSystem,
-)
 from cpdi_contracts.time import utc_now
 from cpdi_contracts.version import CONTRACT_VERSION
 
-__all__ = [
-    "CONTRACT_VERSION",
-    "APIError",
-    "APIRequestEnvelope",
-    "APIResponseEnvelope",
-    "AgentContext",
-    "AgentRunId",
-    "AnalyticalQueryResponse",
-    "Anomaly",
-    "ApprovedAnalyticalQueryRequest",
-    "ApprovedQueryDefinition",
-    "ApprovedQueryParameter",
-    "ArrowSchemaDeclaration",
-    "AssetAssertion",
-    "AssetId",
-    "AuthorizationDecision",
-    "BatchLineage",
-    "BoundaryReference",
-    "BrowserAuthSettings",
-    "CSRFToken",
-    "Claim",
-    "ColumnContract",
+for _symbol_name in _r1.PUBLIC_SYMBOLS:
+    globals()[_symbol_name] = getattr(_r1, _symbol_name)
+
+# Direct compatibility aliases for code reading immutable pre-R1 evidence.
+# They are intentionally absent from __all__ and generated R1 schemas.
+EvidenceReference = _r1.EvidenceRef
+HTTPObservation = _r1.HttpObservation
+SourceSystem = _r1.SourceDescriptor
+
+_DOMAIN_EXCEPTIONS = (
     "Conflict",
     "ContractViolation",
-    "CrosswalkCandidate",
-    "CursorPage",
-    "CursorPageRequest",
     "DependencyUnavailable",
-    "ErrorDetail",
-    "EvidenceId",
-    "EvidenceRef",
-    "EvidenceReference",
-    "FetchRequest",
     "Forbidden",
-    "GeographyCrosswalk",
-    "GeographyUnit",
-    "GeographyVersion",
-    "GuardrailResult",
-    "HTTPObservation",
-    "HashRef",
-    "HostPolicy",
     "IntegrityFailure",
-    "LakeCommitRequest",
-    "LakeCommitResult",
-    "MetricDefinition",
-    "MetricObservation",
-    "MetricProfile",
-    "MetricVersion",
-    "MetricVersionId",
     "NotFound",
-    "ObjectId",
-    "ObjectKey",
-    "ObjectRef",
-    "ParseSummary",
     "PermanentOperationFailure",
-    "PipelineRunId",
     "PolicyRejected",
-    "Principal",
-    "QualityResult",
-    "QualityResultId",
-    "QualityRule",
-    "QuarantineRecord",
-    "QueryColumn",
-    "QueryExecutionId",
-    "QueryLimits",
     "RateLimited",
-    "RawArtifactManifest",
-    "RawObjectReference",
-    "RedirectHop",
-    "ReportArtifact",
-    "ReportId",
-    "ReportInput",
-    "ReportRequest",
-    "ReportResult",
-    "ReportTemplate",
-    "ResolvedHttpTarget",
     "ResourceLimitExceeded",
-    "ResourceRef",
     "RetryableOperationFailure",
-    "ReviewDecision",
-    "RevisionId",
-    "ScanRunId",
-    "SearchDocumentChunk",
-    "SearchFilters",
-    "SearchHit",
-    "SearchIndexManifest",
-    "SearchQuery",
-    "SearchResult",
-    "Session",
-    "SourceRevision",
-    "SourceSystem",
-    "SourceSystemId",
-    "TableContract",
-    "TableContractId",
-    "ToolEnvelope",
-    "ToolRequest",
-    "ToolResponse",
-    "TraceId",
     "Unauthorized",
     "UnsupportedResource",
+)
+_HELPERS = (
+    "CONTRACT_VERSION",
     "canonical_json_dumps",
     "canonical_json_hash",
     "utc_now",
-]
+)
+
+__all__ = [*_r1.PUBLIC_SYMBOLS, *_DOMAIN_EXCEPTIONS, *_HELPERS]
+
+del _symbol_name

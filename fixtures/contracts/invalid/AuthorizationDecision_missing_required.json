@@ -1,6 +1,0 @@
-{
-  "action": "query:execute",
-  "allowed": true,
-  "policy_version": "1.0",
-  "reason_code": "ALLOWED"
-}

@@ -1,0 +1,6 @@
+{
+  "idempotency_key": "xxxxxxxx",
+  "principal_id": "x",
+  "purpose_code": "x",
+  "trace_id": "x"
+}

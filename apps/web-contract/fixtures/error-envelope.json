@@ -1,0 +1,1 @@
+{"contract_version":"1.0","trace_id":"trace-public-safe-001","error":{"code":"QUERY_POLICY_REJECTED","safe_message":"The requested analytical query is not approved.","retryable":false,"field":null,"details":{}}}

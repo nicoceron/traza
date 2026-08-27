@@ -1,0 +1,29 @@
+{
+  "assertions": [],
+  "asset": {
+    "access_class": "x",
+    "asset_id": "x",
+    "canonical_url": "https://example.com/data",
+    "external_id": "x",
+    "materialization_tier": 0,
+    "resource_kind": "x",
+    "source_metadata": {},
+    "source_system_id": "x",
+    "title": "x"
+  },
+  "current_revision": {
+    "asset_id": "x",
+    "body_hash": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "retrieved_at": "2024-01-01T00:00:00Z",
+    "revision_id": "x",
+    "source_updated_at": "2024-01-01T00:00:00Z",
+    "status": "x"
+  },
+  "distributions": [],
+  "evidence": [],
+  "quality_results": [],
+  "schema": [],
+  "warnings": []
+}

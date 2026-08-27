@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {"rule_id": "required-columns", "version": 1, "mode": "block", "severity": "critical", "kind": "required_columns", "parameters": {"columns": ["id", "department", "value", "period", "source_revision_id"]}},
+    {"rule_id": "row-count", "version": 1, "mode": "block", "severity": "high", "kind": "row_count_reconciliation", "parameters": {"expected_count": 3}},
+    {"rule_id": "key-unique", "version": 1, "mode": "block", "severity": "high", "kind": "uniqueness", "parameters": {"columns": ["id"]}},
+    {"rule_id": "value-null", "version": 1, "mode": "warn", "severity": "medium", "kind": "null_rate", "parameters": {"column": "value", "max_rate": 0.2}},
+    {"rule_id": "department-domain", "version": 1, "mode": "warn", "severity": "medium", "kind": "domain", "parameters": {"column": "department", "allowed": ["05", "11"]}},
+    {"rule_id": "geometry-valid", "version": 1, "mode": "block", "severity": "critical", "kind": "geometry_validity", "parameters": {"column": "geometry_valid"}},
+    {"rule_id": "provenance-complete", "version": 1, "mode": "block", "severity": "critical", "kind": "provenance_completeness", "parameters": {"columns": ["source_revision_id"]}},
+    {"rule_id": "period-plausible", "version": 1, "mode": "warn", "severity": "high", "kind": "date_plausibility", "parameters": {"column": "period", "minimum_date": "2000-01-01", "maximum_date": "2026-12-31"}}
+  ]
+}

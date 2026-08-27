@@ -1,0 +1,9 @@
+{
+  "active": false,
+  "authenticated_at": "2024-01-01T00:00:00Z",
+  "permissions": [],
+  "principal_id": "x",
+  "principal_type": "user",
+  "roles": [],
+  "tenant_id": "x"
+}

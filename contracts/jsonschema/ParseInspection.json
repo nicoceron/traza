@@ -1,0 +1,135 @@
+{
+  "$defs": {
+    "ArchiveMemberInspection": {
+      "additionalProperties": false,
+      "properties": {
+        "compressed_size": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Compressed Size"
+        },
+        "media_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Media Type"
+        },
+        "member_path": {
+          "title": "Member Path",
+          "type": "string"
+        },
+        "rejection_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rejection Code"
+        },
+        "safe": {
+          "title": "Safe",
+          "type": "boolean"
+        },
+        "uncompressed_size": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Uncompressed Size"
+        }
+      },
+      "required": [
+        "member_path",
+        "compressed_size",
+        "uncompressed_size",
+        "media_type",
+        "safe"
+      ],
+      "title": "ArchiveMemberInspection",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "archive_members": {
+      "items": {
+        "$ref": "#/$defs/ArchiveMemberInspection"
+      },
+      "title": "Archive Members",
+      "type": "array"
+    },
+    "confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "detected_encoding": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Detected Encoding"
+    },
+    "detected_media_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Detected Media Type"
+    },
+    "parser_id": {
+      "title": "Parser Id",
+      "type": "string"
+    },
+    "sheet_names": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Sheet Names",
+      "type": "array"
+    },
+    "warning_codes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warning Codes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "parser_id",
+    "confidence",
+    "detected_media_type",
+    "detected_encoding"
+  ],
+  "title": "ParseInspection",
+  "type": "object"
+}

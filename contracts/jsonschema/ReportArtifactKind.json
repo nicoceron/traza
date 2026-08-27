@@ -1,0 +1,9 @@
+{
+  "enum": [
+    "input_json",
+    "evidence_json",
+    "html",
+    "pdf"
+  ],
+  "type": "string"
+}

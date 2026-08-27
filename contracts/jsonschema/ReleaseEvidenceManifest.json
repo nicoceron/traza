@@ -1,0 +1,223 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "ObjectKey": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$",
+      "title": "ObjectKey",
+      "type": "string"
+    },
+    "ObjectRef": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "title": "Bucket",
+          "type": "string"
+        },
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "etag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Etag"
+        },
+        "key": {
+          "$ref": "#/$defs/ObjectKey"
+        },
+        "sha256": {
+          "$ref": "#/$defs/HashRef"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bucket",
+        "key",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    },
+    "PackageVerificationRef": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "title": "Commit",
+          "type": "string"
+        },
+        "object_ref": {
+          "$ref": "#/$defs/ObjectRef"
+        },
+        "package_id": {
+          "title": "Package Id",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "sha256": {
+          "$ref": "#/$defs/HashRef"
+        }
+      },
+      "required": [
+        "package_id",
+        "commit",
+        "object_ref",
+        "sha256",
+        "passed"
+      ],
+      "title": "PackageVerificationRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "acceptance_summary": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Acceptance Summary",
+      "type": "object"
+    },
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/ObjectRef"
+      },
+      "title": "Artifacts",
+      "type": "array"
+    },
+    "build_id": {
+      "title": "Build Id",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "edge_mode": {
+      "enum": [
+        "direct",
+        "cloudflare"
+      ],
+      "title": "Edge Mode",
+      "type": "string"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "git_commit": {
+      "title": "Git Commit",
+      "type": "string"
+    },
+    "inputs_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "known_limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Known Limitations",
+      "type": "array"
+    },
+    "litestream_enabled": {
+      "const": false,
+      "default": false,
+      "title": "Litestream Enabled",
+      "type": "boolean"
+    },
+    "manifest_hash": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "off_host_mutable_state_recovery": {
+      "const": false,
+      "default": false,
+      "title": "Off Host Mutable State Recovery",
+      "type": "boolean"
+    },
+    "package_verifications": {
+      "items": {
+        "$ref": "#/$defs/PackageVerificationRef"
+      },
+      "title": "Package Verifications",
+      "type": "array"
+    },
+    "release_id": {
+      "title": "Release Id",
+      "type": "string"
+    },
+    "rollback_release_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Rollback Release Id"
+    }
+  },
+  "required": [
+    "release_id",
+    "git_commit",
+    "build_id",
+    "generated_at",
+    "inputs_hash",
+    "package_verifications",
+    "acceptance_summary",
+    "artifacts",
+    "edge_mode",
+    "known_limitations",
+    "rollback_release_id",
+    "manifest_hash"
+  ],
+  "title": "ReleaseEvidenceManifest",
+  "type": "object"
+}

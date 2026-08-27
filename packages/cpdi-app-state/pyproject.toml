@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "Application state"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cpdi-config",
+    "cpdi-contracts",
     "pwdlib[argon2]>=0.2,<1",
 ]
 

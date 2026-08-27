@@ -2,11 +2,10 @@
   "$defs": {
     "HashRef": {
       "additionalProperties": false,
-      "description": "A content hash reference (SHA-256).",
       "properties": {
         "algorithm": {
+          "const": "sha256",
           "default": "sha256",
-          "pattern": "^sha256$",
           "title": "Algorithm",
           "type": "string"
         },
@@ -23,13 +22,14 @@
       "type": "object"
     },
     "ObjectKey": {
-      "description": "A normalized POSIX-style relative object key.\n\nRejects empty, absolute (leading ``/``), parent traversal (``..``),\nand backslash-containing paths.",
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$",
       "title": "ObjectKey",
       "type": "string"
     },
     "ObjectRef": {
       "additionalProperties": false,
-      "description": "A reference to a stored object.",
       "properties": {
         "bucket": {
           "title": "Bucket",
@@ -79,15 +79,9 @@
       ],
       "title": "ObjectRef",
       "type": "object"
-    },
-    "RevisionId": {
-      "description": "Typed identifier for a source revision.",
-      "title": "RevisionId",
-      "type": "string"
     }
   },
   "additionalProperties": false,
-  "description": "A versioned set of geography units from a source revision.",
   "properties": {
     "boundary_object": {
       "anyOf": [
@@ -112,7 +106,9 @@
       "type": "string"
     },
     "source_revision_id": {
-      "$ref": "#/$defs/RevisionId"
+      "minLength": 1,
+      "title": "Source Revision Id",
+      "type": "string"
     },
     "status": {
       "enum": [

@@ -1,0 +1,34 @@
+{
+  "edges": [
+    {
+      "crosswalk_id": "crosswalk-old-north",
+      "source_geography_id": "geo-old-district",
+      "target_version_id": "divipola-2025",
+      "target_geography_id": "geo-split-north",
+      "relation": "split",
+      "weight": 0.6,
+      "method": "reviewed_fixture_area_weight",
+      "review_status": "approved"
+    },
+    {
+      "crosswalk_id": "crosswalk-old-south",
+      "source_geography_id": "geo-old-district",
+      "target_version_id": "divipola-2025",
+      "target_geography_id": "geo-split-south",
+      "relation": "split",
+      "weight": 0.4,
+      "method": "reviewed_fixture_area_weight",
+      "review_status": "approved"
+    },
+    {
+      "crosswalk_id": "crosswalk-unreviewed",
+      "source_geography_id": "geo-la-union-antioquia",
+      "target_version_id": "divipola-2025",
+      "target_geography_id": "geo-villa-nueva",
+      "relation": "overlap",
+      "weight": 0.1,
+      "method": "name_similarity_for_review",
+      "review_status": "proposed"
+    }
+  ]
+}

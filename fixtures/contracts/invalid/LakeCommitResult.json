@@ -1,0 +1,13 @@
+{
+  "__unexpected_field__": true,
+  "commit_id": "x",
+  "committed_at": "2024-01-01T00:00:00Z",
+  "files_written": 0,
+  "rows_written": 0,
+  "schema_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "snapshot_id": "x",
+  "source_revision_ids": [],
+  "target_table": "x"
+}

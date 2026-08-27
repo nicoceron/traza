@@ -1,28 +1,20 @@
 {
-  "$defs": {
-    "AgentRunId": {
-      "description": "Typed identifier for an agent run.",
-      "title": "AgentRunId",
-      "type": "string"
-    }
-  },
   "additionalProperties": false,
-  "description": "Runtime context for an agent run.",
   "properties": {
     "agent_run_id": {
-      "$ref": "#/$defs/AgentRunId"
+      "minLength": 1,
+      "title": "Agent Run Id",
+      "type": "string"
     },
     "locale": {
       "title": "Locale",
       "type": "string"
     },
     "max_query_rows": {
-      "minimum": 1,
       "title": "Max Query Rows",
       "type": "integer"
     },
     "max_tool_calls": {
-      "minimum": 1,
       "title": "Max Tool Calls",
       "type": "integer"
     },

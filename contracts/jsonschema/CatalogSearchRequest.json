@@ -1,0 +1,62 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "access_classes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Access Classes",
+      "type": "array"
+    },
+    "cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cursor"
+    },
+    "limit": {
+      "default": 20,
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "resource_kinds": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Resource Kinds",
+      "type": "array"
+    },
+    "source_system_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Source System Ids",
+      "type": "array"
+    },
+    "statuses": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Statuses",
+      "type": "array"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "title": "CatalogSearchRequest",
+  "type": "object"
+}

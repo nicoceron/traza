@@ -1,0 +1,51 @@
+{
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "migration_id": {
+      "title": "Migration Id",
+      "type": "string"
+    },
+    "package_id": {
+      "title": "Package Id",
+      "type": "string"
+    },
+    "sha256": {
+      "$ref": "#/$defs/HashRef"
+    },
+    "sql": {
+      "title": "Sql",
+      "type": "string"
+    }
+  },
+  "required": [
+    "migration_id",
+    "package_id",
+    "sql",
+    "sha256"
+  ],
+  "title": "LakeMigration",
+  "type": "object"
+}

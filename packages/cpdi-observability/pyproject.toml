@@ -3,7 +3,9 @@ name = "cpdi-observability"
 version = "0.1.0"
 description = "Observability and release evidence"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "cpdi-contracts",
+]
 
 [build-system]
 requires = ["hatchling"]

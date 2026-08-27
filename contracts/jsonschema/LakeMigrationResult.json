@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "applied": {
+      "title": "Applied",
+      "type": "boolean"
+    },
+    "applied_at": {
+      "format": "date-time",
+      "title": "Applied At",
+      "type": "string"
+    },
+    "catalog_version": {
+      "title": "Catalog Version",
+      "type": "string"
+    },
+    "migration_id": {
+      "title": "Migration Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "migration_id",
+    "applied",
+    "catalog_version",
+    "applied_at"
+  ],
+  "title": "LakeMigrationResult",
+  "type": "object"
+}

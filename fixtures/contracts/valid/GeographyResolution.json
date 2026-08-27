@@ -1,0 +1,15 @@
+{
+  "candidates": [],
+  "input_value": "x",
+  "reference_date": "2024-01-01",
+  "rule_version": "x",
+  "selected": {
+    "code": "x",
+    "evidence": [],
+    "geography_version_id": "x",
+    "name": "x",
+    "scheme": "x",
+    "score": 0
+  },
+  "status": "resolved"
+}

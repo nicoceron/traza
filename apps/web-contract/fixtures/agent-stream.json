@@ -1,0 +1,1 @@
+{"transport":"bounded_polling","endpoint":"/v1/agent/runs/{agent_run_id}","states":["queued","running","completed"],"terminal_states":["completed","failed","cancelled"],"minimum_interval_ms":250,"invented_sse_route":false}

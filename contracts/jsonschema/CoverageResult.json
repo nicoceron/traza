@@ -1,0 +1,86 @@
+{
+  "$defs": {
+    "CoverageBucket": {
+      "additionalProperties": false,
+      "properties": {
+        "classified": {
+          "minimum": 0,
+          "title": "Classified",
+          "type": "integer"
+        },
+        "dimensions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Dimensions",
+          "type": "object"
+        },
+        "discovered": {
+          "minimum": 0,
+          "title": "Discovered",
+          "type": "integer"
+        },
+        "inaccessible": {
+          "minimum": 0,
+          "title": "Inaccessible",
+          "type": "integer"
+        },
+        "unresolved": {
+          "minimum": 0,
+          "title": "Unresolved",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dimensions",
+        "discovered",
+        "classified",
+        "inaccessible",
+        "unresolved"
+      ],
+      "title": "CoverageBucket",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+    },
+    "buckets": {
+      "items": {
+        "$ref": "#/$defs/CoverageBucket"
+      },
+      "title": "Buckets",
+      "type": "array"
+    },
+    "scan_run_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Scan Run Ids",
+      "type": "array"
+    },
+    "totals": {
+      "$ref": "#/$defs/CoverageBucket"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "scan_run_ids",
+    "as_of",
+    "totals",
+    "buckets"
+  ],
+  "title": "CoverageResult",
+  "type": "object"
+}

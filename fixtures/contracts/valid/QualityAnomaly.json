@@ -1,0 +1,14 @@
+{
+  "anomaly_id": "x",
+  "anomaly_type": "x",
+  "evidence": [],
+  "first_seen_at": "2024-01-01T00:00:00Z",
+  "last_seen_at": "2024-01-01T00:00:00Z",
+  "rule_id": "x",
+  "rule_version": 0,
+  "severity": "info",
+  "status": "open",
+  "summary": "x",
+  "target_id": "x",
+  "target_type": "x"
+}

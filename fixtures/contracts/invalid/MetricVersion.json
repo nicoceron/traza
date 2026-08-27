@@ -1,0 +1,15 @@
+{
+  "__unexpected_field__": true,
+  "approved_query_id": "x",
+  "geography_scheme": "x",
+  "metric_code": "x",
+  "metric_version_id": "x",
+  "parameter_schema": {},
+  "query_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "source_dependencies": [],
+  "valid_from": "2024-01-01",
+  "valid_to": "2024-01-01",
+  "version": 1
+}

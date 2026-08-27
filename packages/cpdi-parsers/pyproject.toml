@@ -4,6 +4,11 @@ version = "0.1.0"
 description = "Parser runtime"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cpdi-contracts",
+    "cpdi-lakehouse",
+    "cpdi-object-store",
+    "defusedxml>=0.7,<1",
+    "fastexcel>=0.16,<1",
     "polars>=1,<2",
     "pyarrow>=18,<30",
 ]

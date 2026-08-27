@@ -1,9 +1,8 @@
 {
-  "bucket": "raw",
-  "key": "socrata/abc/body.bin",
+  "bucket": "x",
+  "key": "x",
   "sha256": {
-    "algorithm": "sha256",
-    "hex_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
   },
-  "size_bytes": 12
+  "size_bytes": 0
 }

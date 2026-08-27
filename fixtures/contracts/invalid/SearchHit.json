@@ -1,0 +1,18 @@
+{
+  "__unexpected_field__": true,
+  "chunk_id": "x",
+  "document_id": "x",
+  "evidence": {
+    "access_class": "x",
+    "evidence_id": "x",
+    "evidence_type": "source_revision",
+    "label": "x",
+    "object_id": "x"
+  },
+  "fts_score": 0,
+  "metadata": {},
+  "score": 0,
+  "snippet": "x",
+  "title": "x",
+  "vector_distance": 0
+}

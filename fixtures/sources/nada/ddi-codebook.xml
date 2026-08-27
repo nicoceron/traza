@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<codeBook xmlns="ddi:codebook:2_5" ID="DANE-DIMPE-SIPSA-P-2013-2024">
+  <stdyDscr>
+    <citation><titlStmt><titl>SIPSA precios mayoristas 2013-2024</titl></titlStmt></citation>
+  </stdyDscr>
+  <dataDscr>
+    <var ID="V1" name="producto" files="F1">
+      <labl>Producto observado</labl>
+      <universe>Productos vendidos en mercados mayoristas</universe>
+      <concept>Producto agropecuario</concept>
+      <catgry><catValu>1</catValu><labl>Fruta</labl></catgry>
+      <catgry missing="Y"><catValu>99</catValu><labl>Sin información</labl></catgry>
+    </var>
+  </dataDscr>
+</codeBook>

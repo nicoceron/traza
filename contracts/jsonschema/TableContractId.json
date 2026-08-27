@@ -1,5 +1,4 @@
 {
-  "description": "Typed identifier for a table contract.",
-  "title": "TableContractId",
+  "minLength": 1,
   "type": "string"
 }

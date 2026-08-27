@@ -4,6 +4,9 @@ version = "0.1.0"
 description = "SQL safety and query service"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cpdi-contracts",
+    "cpdi-lakehouse",
+    "pyarrow>=18,<30",
     "sqlglot>=26,<40",
 ]
 

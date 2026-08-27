@@ -1,0 +1,56 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "access_classes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Access Classes",
+      "type": "array"
+    },
+    "publisher_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Publisher Ids",
+      "type": "array"
+    },
+    "resource_kinds": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Resource Kinds",
+      "type": "array"
+    },
+    "scan_run_id": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Scan Run Id"
+    },
+    "source_system_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Source System Ids",
+      "type": "array"
+    },
+    "statuses": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Statuses",
+      "type": "array"
+    }
+  },
+  "title": "CoverageQuery",
+  "type": "object"
+}

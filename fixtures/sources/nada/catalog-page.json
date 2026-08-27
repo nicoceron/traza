@@ -1,0 +1,45 @@
+{
+  "fixture_version": "1.0",
+  "recorded_from": "https://microdatos.dane.gov.co/index.php/api/catalog/search",
+  "recorded_at": "2026-08-27T12:00:00Z",
+  "collections": [
+    {
+      "id": "37",
+      "repositoryid": "Agrop-Microdatos",
+      "title": "Agropecuario.",
+      "short_text": "Colección de microdatos agropecuarios."
+    }
+  ],
+  "result": {
+    "rows": [
+      {
+        "id": "776",
+        "idno": "DANE-DIMPE-SIPSA-P-2013-2024",
+        "title": "SIPSA precios mayoristas 2013-2024",
+        "nation": "Colombia",
+        "form_model": "direct",
+        "year_start": "2013",
+        "year_end": "2024",
+        "repositoryid": "Agrop-Microdatos",
+        "changed": "2025-01-10T12:00:00+00:00",
+        "url": "https://microdatos.dane.gov.co/index.php/catalog/776"
+      },
+      {
+        "id": "461",
+        "idno": "DANE-DIMPE-SIPSA-P-2012-2016",
+        "title": "SIPSA metadata-only historical study",
+        "nation": "Colombia",
+        "form_model": "data_na",
+        "year_start": "2012",
+        "year_end": "2016",
+        "repositoryid": "METADATOS",
+        "changed": "2017-01-10T12:00:00+00:00",
+        "url": "https://microdatos.dane.gov.co/index.php/catalog/461"
+      }
+    ],
+    "found": "2",
+    "total": "2",
+    "limit": "2",
+    "offset": 0
+  }
+}

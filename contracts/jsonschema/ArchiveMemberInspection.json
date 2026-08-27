@@ -1,0 +1,67 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "compressed_size": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Compressed Size"
+    },
+    "media_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Media Type"
+    },
+    "member_path": {
+      "title": "Member Path",
+      "type": "string"
+    },
+    "rejection_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rejection Code"
+    },
+    "safe": {
+      "title": "Safe",
+      "type": "boolean"
+    },
+    "uncompressed_size": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Uncompressed Size"
+    }
+  },
+  "required": [
+    "member_path",
+    "compressed_size",
+    "uncompressed_size",
+    "media_type",
+    "safe"
+  ],
+  "title": "ArchiveMemberInspection",
+  "type": "object"
+}

@@ -2,11 +2,10 @@
   "$defs": {
     "HashRef": {
       "additionalProperties": false,
-      "description": "A content hash reference (SHA-256).",
       "properties": {
         "algorithm": {
+          "const": "sha256",
           "default": "sha256",
-          "pattern": "^sha256$",
           "title": "Algorithm",
           "type": "string"
         },
@@ -21,15 +20,9 @@
       ],
       "title": "HashRef",
       "type": "object"
-    },
-    "RevisionId": {
-      "description": "Typed identifier for a source revision.",
-      "title": "RevisionId",
-      "type": "string"
     }
   },
   "additionalProperties": false,
-  "description": "The result of a successful lakehouse commit.",
   "properties": {
     "commit_id": {
       "title": "Commit Id",
@@ -41,12 +34,10 @@
       "type": "string"
     },
     "files_written": {
-      "minimum": 0,
       "title": "Files Written",
       "type": "integer"
     },
     "rows_written": {
-      "minimum": 0,
       "title": "Rows Written",
       "type": "integer"
     },
@@ -66,7 +57,8 @@
     },
     "source_revision_ids": {
       "items": {
-        "$ref": "#/$defs/RevisionId"
+        "minLength": 1,
+        "type": "string"
       },
       "title": "Source Revision Ids",
       "type": "array"

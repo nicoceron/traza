@@ -1,0 +1,32 @@
+{
+  "fixture_version": "1.0",
+  "recorded_from": "https://www.datos.gov.co/api/views/cb9c-h8sn",
+  "recorded_at": "2026-08-27T12:00:00Z",
+  "id": "cb9c-h8sn",
+  "name": "Recorded schema fixture",
+  "assetType": "dataset",
+  "viewType": "tabular",
+  "rowsUpdatedAt": 1787823317,
+  "row_count": 100001,
+  "soda3_query": true,
+  "soda3_export": true,
+  "soda2": true,
+  "columns": [
+    {
+      "id": 472551203,
+      "name": "Identificador",
+      "dataTypeName": "text",
+      "fieldName": "identificador",
+      "position": 1,
+      "format": {}
+    },
+    {
+      "id": 472551202,
+      "name": "Valor",
+      "dataTypeName": "number",
+      "fieldName": "valor",
+      "position": 2,
+      "format": {"precisionStyle": "currency", "currencyStyle": "COP"}
+    }
+  ]
+}

@@ -1,6 +1,5 @@
 {
   "additionalProperties": false,
-  "description": "An authenticated principal (user, API client, or internal service).",
   "properties": {
     "active": {
       "title": "Active",

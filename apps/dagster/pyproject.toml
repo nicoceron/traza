@@ -4,8 +4,18 @@ version = "0.1.0"
 description = "Dagster orchestration"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cpdi-api",
+    "cpdi-app-state",
+    "cpdi-config",
+    "cpdi-contracts",
+    "cpdi-ingest",
+    "cpdi-source-arcgis",
+    "cpdi-source-nada",
+    "cpdi-source-socrata",
+    "cpdi-source-web",
     "dagster>=1,<2",
     "dagster-webserver>=1,<2",
+    "httpx>=0.28,<1",
 ]
 
 [build-system]

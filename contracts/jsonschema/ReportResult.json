@@ -2,11 +2,10 @@
   "$defs": {
     "HashRef": {
       "additionalProperties": false,
-      "description": "A content hash reference (SHA-256).",
       "properties": {
         "algorithm": {
+          "const": "sha256",
           "default": "sha256",
-          "pattern": "^sha256$",
           "title": "Algorithm",
           "type": "string"
         },
@@ -23,13 +22,14 @@
       "type": "object"
     },
     "ObjectKey": {
-      "description": "A normalized POSIX-style relative object key.\n\nRejects empty, absolute (leading ``/``), parent traversal (``..``),\nand backslash-containing paths.",
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$",
       "title": "ObjectKey",
       "type": "string"
     },
     "ObjectRef": {
       "additionalProperties": false,
-      "description": "A reference to a stored object.",
       "properties": {
         "bucket": {
           "title": "Bucket",
@@ -82,7 +82,6 @@
     },
     "ReportArtifact": {
       "additionalProperties": false,
-      "description": "An immutable artifact produced by report rendering.",
       "properties": {
         "artifact_hash": {
           "$ref": "#/$defs/HashRef"
@@ -108,15 +107,9 @@
       ],
       "title": "ReportArtifact",
       "type": "object"
-    },
-    "ReportId": {
-      "description": "Typed identifier for a report.",
-      "title": "ReportId",
-      "type": "string"
     }
   },
   "additionalProperties": false,
-  "description": "The result of a report generation run.",
   "properties": {
     "artifacts": {
       "items": {
@@ -134,7 +127,9 @@
       "$ref": "#/$defs/HashRef"
     },
     "report_id": {
-      "$ref": "#/$defs/ReportId"
+      "minLength": 1,
+      "title": "Report Id",
+      "type": "string"
     },
     "status": {
       "enum": [

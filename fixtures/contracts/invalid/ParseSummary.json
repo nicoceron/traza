@@ -1,0 +1,19 @@
+{
+  "__unexpected_field__": true,
+  "input_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "parser_id": "x",
+  "parser_version": "x",
+  "quarantine_objects": [],
+  "rows_emitted": 0,
+  "rows_quarantined": 0,
+  "rows_seen": 0,
+  "schema_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "source_revision_id": "x",
+  "table_contract_id": "x",
+  "table_contract_version": "x",
+  "warning_codes": []
+}

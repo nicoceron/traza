@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "sources": ["journald", "dagster", "application_state"],
+  "required_fields": ["timestamp", "service", "package_id", "operation", "status", "trace_id", "safe_error_code"],
+  "routes": [
+    {"severity": "critical", "conditions": ["readiness_false", "integrity_failure", "secret_exposure"], "dedupe_key": ["safe_error_code", "service"], "runbook": "ops/runbooks/INCIDENTS.md"},
+    {"severity": "high", "conditions": ["source_failure", "writer_stalled", "report_failure"], "dedupe_key": ["safe_error_code", "resource_id"], "runbook": "ops/runbooks/INCIDENTS.md"},
+    {"severity": "warning", "conditions": ["freshness_lag", "quality_anomaly", "agent_disabled"], "dedupe_key": ["safe_error_code", "resource_id"], "runbook": "ops/runbooks/INCIDENTS.md"}
+  ],
+  "restricted_fields_forbidden": true
+}

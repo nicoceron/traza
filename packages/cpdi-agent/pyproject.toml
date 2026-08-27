@@ -4,6 +4,14 @@ version = "0.1.0"
 description = "Agent runtime"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cpdi-app-state",
+    "cpdi-catalog-state",
+    "cpdi-config",
+    "cpdi-contracts",
+    "cpdi-metrics",
+    "cpdi-query",
+    "cpdi-reports",
+    "cpdi-search",
     "openai-agents>=0.2,<1",
 ]
 

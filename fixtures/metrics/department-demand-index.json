@@ -1,0 +1,81 @@
+{
+  "definition": {
+    "metric_code": "department_demand_index",
+    "display_name": "Índice departamental de demanda",
+    "description": "Serie territorial aprobada para observar cambios de demanda; no implica causalidad ni pronóstico.",
+    "unit": "index_points",
+    "dimensions": ["geography", "period"],
+    "current_version_id": "metric-department-demand-v1",
+    "methodology_document_ids": ["methodology-department-demand-v1"]
+  },
+  "version": {
+    "metric_version_id": "metric-department-demand-v1",
+    "metric_code": "department_demand_index",
+    "version": 1,
+    "approved_query_id": "department_indicator_trend_v1",
+    "query_hash": {
+      "algorithm": "sha256",
+      "hex_digest": "4b3fce9704c06f4108aacaef1f8199a3f952d2c414b979787da35ef0e5197be4"
+    },
+    "parameter_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "geography_version_id": {"type": "string", "maxLength": 100, "pattern": "^[a-zA-Z0-9_-]+$"},
+        "period_start": {"type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+        "period_end": {"type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+      },
+      "required": ["geography_version_id", "period_start", "period_end"]
+    },
+    "source_dependencies": ["gold.approved_department_indicator_source"],
+    "geography_scheme": "DIVIPOLA",
+    "valid_from": "2025-01-01",
+    "valid_to": null
+  },
+  "policy": {
+    "approval_status": "approved",
+    "comparability_group": "department-demand-index-v1",
+    "period_semantics": "period",
+    "unit": "index_points",
+    "support_count_column": "support_count",
+    "suppression_threshold": 5,
+    "suppressed_value_columns": ["value_double"],
+    "quality_policy": "pass_only",
+    "limits": {
+      "max_rows": 1000,
+      "max_result_bytes": 5000000,
+      "timeout_seconds": 15,
+      "max_threads": 1,
+      "memory_limit_mb": 256
+    },
+    "result_columns": [
+      {"name": "geography_version_id", "logical_type": "string", "nullable": false, "description": "Effective geography version."},
+      {"name": "observation_start", "logical_type": "date", "nullable": false, "description": "Period start."},
+      {"name": "observation_end", "logical_type": "date", "nullable": false, "description": "Period end."},
+      {"name": "value_double", "logical_type": "float", "nullable": true, "description": "Index value."},
+      {"name": "unit", "logical_type": "string", "nullable": false, "description": "Metric unit."},
+      {"name": "estimate_status", "logical_type": "string", "nullable": false, "description": "Availability/suppression state."},
+      {"name": "support_count", "logical_type": "integer", "nullable": false, "description": "Contributing records."}
+    ]
+  },
+  "rows": [
+    {
+      "geography_version_id": "divipola-2025",
+      "observation_start": "2025-01-01",
+      "observation_end": "2025-03-31",
+      "value_double": 108.25,
+      "unit": "index_points",
+      "estimate_status": "final",
+      "support_count": 18
+    },
+    {
+      "geography_version_id": "divipola-2025",
+      "observation_start": "2025-04-01",
+      "observation_end": "2025-06-30",
+      "value_double": 111.75,
+      "unit": "index_points",
+      "estimate_status": "provisional",
+      "support_count": 2
+    }
+  ]
+}

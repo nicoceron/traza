@@ -1,0 +1,14 @@
+{
+  "access_hint": "x",
+  "canonical_url": "https://example.com/data",
+  "external_id": "x",
+  "fingerprint": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "parent_external_id": "x",
+  "relation_type": "x",
+  "resource_kind": "x",
+  "source_metadata": {},
+  "source_system_id": "x",
+  "title": "x"
+}

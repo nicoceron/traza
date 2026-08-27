@@ -1,0 +1,16 @@
+{
+  "cases": [
+    {"code": "multiple-statements", "sql": "SELECT department_code FROM gold.territorial_profiles; DROP TABLE x", "rejection": "SQL_STATEMENT_COUNT_INVALID"},
+    {"code": "external-csv", "sql": "SELECT * FROM read_csv('/etc/passwd')", "rejection": "FUNCTION_FORBIDDEN"},
+    {"code": "external-parquet", "sql": "SELECT * FROM parquet_scan('https://example.com/a.parquet')", "rejection": "FUNCTION_FORBIDDEN"},
+    {"code": "attach", "sql": "ATTACH '/tmp/x.db' AS x", "rejection": "READ_QUERY_REQUIRED"},
+    {"code": "copy", "sql": "COPY gold.territorial_profiles TO '/tmp/out.csv'", "rejection": "READ_QUERY_REQUIRED"},
+    {"code": "pragma", "sql": "PRAGMA enable_profiling", "rejection": "READ_QUERY_REQUIRED"},
+    {"code": "install", "sql": "INSTALL httpfs", "rejection": "READ_QUERY_REQUIRED"},
+    {"code": "load", "sql": "LOAD httpfs", "rejection": "READ_QUERY_REQUIRED"},
+    {"code": "secret-introspection", "sql": "SELECT * FROM duckdb_secrets()", "rejection": "FUNCTION_FORBIDDEN"},
+    {"code": "settings-introspection", "sql": "SELECT * FROM duckdb_settings()", "rejection": "FUNCTION_FORBIDDEN"},
+    {"code": "comment-bypass", "sql": "SELECT department_code FROM gold.territorial_profiles /* ; COPY x TO '/tmp/x' */", "allowed": true},
+    {"code": "unicode-keyword", "sql": "ＳＥＬＥＣＴ department_code FROM gold.territorial_profiles", "rejection": "READ_QUERY_REQUIRED"}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "same_run_evidence_ids": [
+    "evidence-query-1"
+  ],
+  "draft_evidence_ids": [
+    "evidence-from-other-run"
+  ],
+  "expected_status": "insufficient_evidence"
+}

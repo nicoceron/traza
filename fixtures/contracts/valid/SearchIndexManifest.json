@@ -1,0 +1,16 @@
+{
+  "built_at": "2024-01-01T00:00:00Z",
+  "embedding_dimensions": 0,
+  "embedding_model": "x",
+  "fts_columns": [],
+  "index_name": "x",
+  "index_version": "x",
+  "indexed_row_count": 0,
+  "manifest_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "object_prefix": "x",
+  "source_row_count": 0,
+  "source_table_snapshot_id": "x",
+  "vector_column": "x"
+}

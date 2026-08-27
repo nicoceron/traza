@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "classified": {
+      "minimum": 0,
+      "title": "Classified",
+      "type": "integer"
+    },
+    "dimensions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Dimensions",
+      "type": "object"
+    },
+    "discovered": {
+      "minimum": 0,
+      "title": "Discovered",
+      "type": "integer"
+    },
+    "inaccessible": {
+      "minimum": 0,
+      "title": "Inaccessible",
+      "type": "integer"
+    },
+    "unresolved": {
+      "minimum": 0,
+      "title": "Unresolved",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "dimensions",
+    "discovered",
+    "classified",
+    "inaccessible",
+    "unresolved"
+  ],
+  "title": "CoverageBucket",
+  "type": "object"
+}

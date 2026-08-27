@@ -1,0 +1,20 @@
+{
+  "__unexpected_field__": true,
+  "build_id": "x",
+  "contract_hashes": {},
+  "dagster_graph_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "edge_mode": "direct",
+  "git_commit": "x",
+  "image_digests": {},
+  "known_limitations": [],
+  "migration_hashes": {},
+  "openapi_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "package_verifications": [],
+  "release_id": "x",
+  "rollback_release_id": "x",
+  "spec_hashes": {}
+}

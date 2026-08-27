@@ -1,0 +1,18 @@
+{
+  "__unexpected_field__": true,
+  "batches": 0,
+  "discovered_count": 0,
+  "evidence": [],
+  "next_cursor": {
+    "token": "x"
+  },
+  "scan": {
+    "scan_run_id": "x",
+    "scanner_version": "x",
+    "source_system_id": "x",
+    "started_at": "2024-01-01T00:00:00Z",
+    "status": "running"
+  },
+  "terminal": false,
+  "warnings": []
+}

@@ -1,0 +1,12 @@
+{
+  "__unexpected_field__": true,
+  "assertion_id": "x",
+  "assertion_type": "SOURCE",
+  "asset_id": "x",
+  "created_at": "2024-01-01T00:00:00Z",
+  "evidence": [],
+  "field_path": "x",
+  "source_revision_id": "x",
+  "status": "active",
+  "value": "x"
+}

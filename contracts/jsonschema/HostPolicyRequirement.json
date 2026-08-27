@@ -1,0 +1,45 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "host_pattern": {
+      "title": "Host Pattern",
+      "type": "string"
+    },
+    "max_response_bytes_hint": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Response Bytes Hint"
+    },
+    "required_secret_names": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Required Secret Names",
+      "type": "array"
+    },
+    "requires_authentication": {
+      "default": false,
+      "title": "Requires Authentication",
+      "type": "boolean"
+    },
+    "source_system_id": {
+      "minLength": 1,
+      "title": "Source System Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source_system_id",
+    "host_pattern"
+  ],
+  "title": "HostPolicyRequirement",
+  "type": "object"
+}

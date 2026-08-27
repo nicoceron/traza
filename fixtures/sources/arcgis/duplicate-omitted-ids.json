@@ -1,0 +1,6 @@
+{
+  "expected_count": 5,
+  "expected_object_ids": [1, 2, 3, 4, 5],
+  "pages": [[1, 2, 3], [3, 5]],
+  "exceeded_transfer_limits": [false, false]
+}

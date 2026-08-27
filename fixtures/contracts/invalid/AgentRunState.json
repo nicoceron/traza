@@ -1,0 +1,29 @@
+{
+  "__unexpected_field__": true,
+  "agent_run_id": "x",
+  "created_at": "2024-01-01T00:00:00Z",
+  "model": "x",
+  "principal_id": "x",
+  "prompt_version": "x",
+  "request_hash": {
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "result": {
+    "agent_run_id": "x",
+    "answer_markdown": "x",
+    "caveats": [],
+    "claims": [],
+    "duration_ms": 0,
+    "estimated_cost_usd": "0",
+    "evidence": [],
+    "model": "x",
+    "prompt_version": "x",
+    "status": "completed",
+    "tool_call_count": 0,
+    "unresolved_questions": []
+  },
+  "safe_error_code": "x",
+  "status": "pending",
+  "tenant_id": "x",
+  "updated_at": "2024-01-01T00:00:00Z"
+}

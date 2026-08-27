@@ -1,0 +1,16 @@
+{
+  "__unexpected_field__": true,
+  "document_id": "x",
+  "language": "x",
+  "media_type": "x",
+  "object_ref": {
+    "bucket": "x",
+    "key": "x",
+    "sha256": {
+      "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "size_bytes": 0
+  },
+  "role": "x",
+  "title": "x"
+}

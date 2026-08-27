@@ -1,0 +1,10 @@
+{
+  "request_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/broken",
+  "final_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/broken",
+  "status_code": 404,
+  "content_type": "text/html",
+  "html": "<!doctype html><title>No encontrado</title><p>404</p>",
+  "selected_headers": {
+    "content-type": "text/html"
+  }
+}

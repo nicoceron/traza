@@ -1,21 +1,16 @@
 {
-  "author": "author-1",
+  "author": "x",
   "caveats": [],
   "claims": [],
-  "generated_at": "2024-06-01T12:00:00Z",
-  "generated_for": {
-    "geography_id": "geo-1"
-  },
-  "report_id": "rep-1",
-  "reviewer": null,
+  "generated_at": "2024-01-01T00:00:00Z",
+  "generated_for": {},
+  "report_id": "x",
+  "reviewer": "x",
   "sections": [],
-  "source_revision_ids": [
-    "rev-1"
-  ],
-  "template_code": "pop_report",
+  "source_revision_ids": [],
+  "template_code": "x",
   "template_hash": {
-    "algorithm": "sha256",
-    "hex_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "hex_digest": "0000000000000000000000000000000000000000000000000000000000000000"
   },
-  "template_version": 1
+  "template_version": 0
 }

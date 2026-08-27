@@ -1,0 +1,34 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "reference_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reference Date"
+    },
+    "schemes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Schemes",
+      "type": "array"
+    },
+    "statuses": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Statuses",
+      "type": "array"
+    }
+  },
+  "title": "GeographyVersionFilters",
+  "type": "object"
+}

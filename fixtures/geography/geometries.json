@@ -1,0 +1,10 @@
+{
+  "valid": [
+    {"source_id": "feature-1", "geometry": "POLYGON((-74 4,-73.99 4,-73.99 4.01,-74 4.01,-74 4))"}
+  ],
+  "mixed": [
+    {"source_id": "feature-1", "geometry": "POLYGON((-74 4,-73.99 4,-73.99 4.01,-74 4.01,-74 4))"},
+    {"source_id": "feature-2", "geometry": "POLYGON((-74 4,-73.99 4.01,-73.99 4,-74 4.01,-74 4))"},
+    {"source_id": "feature-3", "geometry": null}
+  ]
+}

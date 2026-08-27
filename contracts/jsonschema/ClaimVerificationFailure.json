@@ -1,0 +1,24 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "claim_id": {
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "safe_message": {
+      "title": "Safe Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "claim_id",
+    "code",
+    "safe_message"
+  ],
+  "title": "ClaimVerificationFailure",
+  "type": "object"
+}

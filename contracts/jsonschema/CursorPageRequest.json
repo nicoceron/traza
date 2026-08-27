@@ -1,6 +1,5 @@
 {
   "additionalProperties": false,
-  "description": "A cursor-based pagination request.",
   "properties": {
     "cursor": {
       "anyOf": [

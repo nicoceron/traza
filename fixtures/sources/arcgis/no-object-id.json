@@ -1,0 +1,28 @@
+{
+  "id": 7,
+  "name": "No stable identity",
+  "type": "Feature Layer",
+  "geometryType": "esriGeometryPoint",
+  "fields": [
+    {
+      "name": "label",
+      "type": "esriFieldTypeString",
+      "nullable": true
+    }
+  ],
+  "maxRecordCount": 500,
+  "supportedQueryFormats": "JSON",
+  "advancedQueryCapabilities": {
+    "supportsPagination": false,
+    "supportsOrderBy": false
+  },
+  "extent": {
+    "xmin": -80,
+    "ymin": -5,
+    "xmax": -65,
+    "ymax": 13,
+    "spatialReference": {
+      "wkid": 4326
+    }
+  }
+}
