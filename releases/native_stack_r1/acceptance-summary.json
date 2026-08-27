@@ -2,9 +2,9 @@
   "schema_version": "1.0",
   "release_id": "native-stack-r1-20260827",
   "counts": {
-    "blocked": 5,
+    "blocked": 4,
     "failed": 0,
-    "passed": 6
+    "passed": 7
   },
   "gates": [
     {
@@ -14,8 +14,8 @@
     },
     {
       "gate": "G1",
-      "status": "blocked",
-      "summary": "Application security controls pass and no fixable critical/high image finding remains, but SEC-023 awaits a signed disposition for 3 critical and 13 high findings with no fixed Debian package available; vendor severity and Debian urgency differ for several findings."
+      "status": "passed",
+      "summary": "Application security controls pass. Digest-pinned UBI 9 Micro runtimes were assembled with only the required Python 3.12 and native runtime packages; final API and Dagster Trivy scans each report zero critical and zero high findings, and SPDX SBOMs are retained."
     },
     {
       "gate": "G2",

@@ -242,7 +242,7 @@ def test_live_acceptance_receipt_is_current_complete_and_hash_linked() -> None:
         assert probe["http_status"] == status
         assert probe["sha256"] == hashlib.sha256((acceptance / filename).read_bytes()).hexdigest()
     assert receipt["supply_chain"]["repository_secret_findings"] == 0
-    assert receipt["supply_chain"]["sec_023"].startswith("blocked_")
+    assert receipt["supply_chain"]["sec_023"] == "passed_zero_critical_high"
 
 
 def test_release_corpus_summary_uses_the_verified_registry_contract() -> None:
