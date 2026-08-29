@@ -13,6 +13,9 @@ from releases.native_stack_r1.release_bundle import (
     EXPECTED_ACCEPTANCE_EVIDENCE,
     EXPECTED_ACCEPTANCE_PROBES,
     EXPECTED_SUPPLY_CHAIN_EVIDENCE,
+    VEX_FILENAME,
+    VEX_PRODUCT_PURL,
+    VEX_VULNERABILITY_ID,
     _copy_acceptance_evidence,
     _copy_supply_chain_evidence,
     _corpus_summary,
@@ -251,6 +254,7 @@ def test_release_builder_requires_checksums_packages_and_supply_chain_evidence()
     ):
         assert required in builder
     assert EXPECTED_SUPPLY_CHAIN_EVIDENCE == {
+        "CVE-2026-22020.openvex.json",
         "api.sbom.cdx.json",
         "dagster.sbom.cdx.json",
         "litestream.sbom.cdx.json",
@@ -266,6 +270,8 @@ def test_release_builder_requires_checksums_packages_and_supply_chain_evidence()
 
 def _supply_chain_fixture(path: Path, *, registry_status: str = "available") -> None:
     path.mkdir()
+    vex = path / VEX_FILENAME
+    shutil.copy2(ROOT / "ops/security/vex" / VEX_FILENAME, vex)
     images: dict[str, object] = {}
     for name, digest in IMAGE_DIGESTS.items():
         sbom = path / f"{name}.sbom.cdx.json"
@@ -298,6 +304,13 @@ def _supply_chain_fixture(path: Path, *, registry_status: str = "available") -> 
                 "production_registry_digest_status": registry_status,
                 "images": images,
                 "repository_secret_scan": secret_scan,
+                "vex": {
+                    "filename": VEX_FILENAME,
+                    "product_purl": VEX_PRODUCT_PURL,
+                    "sha256": hashlib.sha256(vex.read_bytes()).hexdigest(),
+                    "status": "not_affected",
+                    "vulnerability_id": VEX_VULNERABILITY_ID,
+                },
             }
         ),
         encoding="utf-8",
@@ -337,6 +350,34 @@ def test_release_builder_copies_complete_supply_chain_evidence(tmp_path: Path) -
         _copy_supply_chain_evidence(
             source,
             tmp_path / "bundle-extra",
+            image_digests=IMAGE_DIGESTS,
+        )
+
+
+def test_release_builder_rejects_invalid_or_unlinked_vex(tmp_path: Path) -> None:
+    invalid_source = tmp_path / "invalid-vex"
+    _supply_chain_fixture(invalid_source)
+    vex_path = invalid_source / VEX_FILENAME
+    vex = json.loads(vex_path.read_text(encoding="utf-8"))
+    vex["statements"][0]["status"] = "affected"
+    vex_path.write_text(json.dumps(vex), encoding="utf-8")
+    with pytest.raises(ValueError, match="RELEASE_SUPPLY_CHAIN_VEX_INVALID"):
+        _copy_supply_chain_evidence(
+            invalid_source,
+            tmp_path / "invalid-vex-bundle",
+            image_digests=IMAGE_DIGESTS,
+        )
+
+    unlinked_source = tmp_path / "unlinked-vex"
+    _supply_chain_fixture(unlinked_source)
+    manifest_path = unlinked_source / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["vex"]["sha256"] = "0" * 64
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="RELEASE_SUPPLY_CHAIN_VEX_HASH_MISMATCH"):
+        _copy_supply_chain_evidence(
+            unlinked_source,
+            tmp_path / "unlinked-vex-bundle",
             image_digests=IMAGE_DIGESTS,
         )
 

@@ -25,8 +25,12 @@ from cpdi_observability import ReleaseEvidenceBuilder, write_release_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS = ("catalog", "app", "ducklake")
+VEX_FILENAME = "CVE-2026-22020.openvex.json"
+VEX_VULNERABILITY_ID = "CVE-2026-22020"
+VEX_PRODUCT_PURL = "pkg:rpm/redhat/libpng@1.6.37-15.el9_8.2?arch=x86_64&distro=redhat-9.8&epoch=2"
 EXPECTED_SUPPLY_CHAIN_EVIDENCE = frozenset(
     {
+        VEX_FILENAME,
         "api.sbom.cdx.json",
         "dagster.sbom.cdx.json",
         "litestream.sbom.cdx.json",
@@ -186,6 +190,31 @@ def _validate_supply_chain_manifest(source: Path, image_digests: dict[str, str])
     images = manifest.get("images")
     if not isinstance(images, dict) or set(images) != set(image_digests):
         raise ValueError("RELEASE_SUPPLY_CHAIN_IMAGE_COVERAGE_MISMATCH")
+    vex_path = source / VEX_FILENAME
+    vex_payload = json.loads(vex_path.read_text(encoding="utf-8"))
+    statements = vex_payload.get("statements")
+    if not isinstance(statements, list) or len(statements) != 1:
+        raise ValueError("RELEASE_SUPPLY_CHAIN_VEX_INVALID")
+    statement = statements[0]
+    vulnerability = statement.get("vulnerability") if isinstance(statement, dict) else None
+    if (
+        not isinstance(statement, dict)
+        or not isinstance(vulnerability, dict)
+        or vulnerability.get("name") != VEX_VULNERABILITY_ID
+        or statement.get("products") != [{"@id": VEX_PRODUCT_PURL}]
+        or statement.get("status") != "not_affected"
+        or "rejected by the owning cna" not in str(statement.get("impact_statement", "")).casefold()
+    ):
+        raise ValueError("RELEASE_SUPPLY_CHAIN_VEX_INVALID")
+    expected_vex = {
+        "filename": VEX_FILENAME,
+        "product_purl": VEX_PRODUCT_PURL,
+        "sha256": sha256_file(vex_path),
+        "status": "not_affected",
+        "vulnerability_id": VEX_VULNERABILITY_ID,
+    }
+    if manifest.get("vex") != expected_vex:
+        raise ValueError("RELEASE_SUPPLY_CHAIN_VEX_HASH_MISMATCH")
     for name, supplied_digest in sorted(image_digests.items()):
         evidence = images.get(name)
         if not isinstance(evidence, dict):

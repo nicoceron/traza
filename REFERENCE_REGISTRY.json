@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "last_verified": "2026-08-14",
+  "last_verified": "2026-08-28",
   "authority": "Official upstream documentation. Local frozen contracts remain normative for product behavior.",
   "references": [
     {
@@ -1386,6 +1386,28 @@
       ],
       "forbidden_patterns": [
         "public SSH requirement"
+      ]
+    },
+    {
+      "id": "trivy.vex",
+      "title": "Trivy local VEX files",
+      "url": "https://trivy.dev/docs/latest/supply-chain/vex/file/",
+      "official_domain": "trivy.dev",
+      "packages": [
+        "P22",
+        "P25"
+      ],
+      "relevant_sections": [
+        "local OpenVEX files",
+        "package URL matching",
+        "not affected statements"
+      ],
+      "required_patterns": [
+        "package-version-specific VEX included in release evidence"
+      ],
+      "forbidden_patterns": [
+        "global CVE suppression without a matching package URL",
+        "unlinked VEX outside the release bundle"
       ]
     },
     {

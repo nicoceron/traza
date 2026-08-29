@@ -6,4 +6,4 @@ public_modules = []
 allowed_network = []
 declared_state_writes = ["integration lock, e2e evidence, release bundle"]
 verify_command = "uv run python scripts/verify_package.py P25"
-required_reference_ids = ["docker.compose-health", "uv.project-locking"]
+required_reference_ids = ["docker.compose-health", "trivy.vex", "uv.project-locking"]
