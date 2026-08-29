@@ -687,6 +687,8 @@ def test_reconciler_deletes_only_staging_and_can_register_verified_manifest(tmp_
     service = RawPreservationService(store, lambda _asset_id: asset(), tmp_path / "work")
     fetch = fetched(tmp_path)
     preserved = service.preserve(fetch.request, fetch, None, run_context())
+    raw_path = store_root / "local" / preserved.body.key.root
+    os.utime(raw_path, (NOW.timestamp(), NOW.timestamp()))
     registered: list[str] = []
 
     def resolver(ref):
