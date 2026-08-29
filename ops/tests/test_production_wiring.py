@@ -300,6 +300,14 @@ def test_production_overlay_disables_builds_and_requires_release_image_refs() ->
     assert "cpdi-litestream-meta" in overlay["volumes"]
 
 
+def test_base_compose_injects_the_operator_release_id_into_all_app_processes() -> None:
+    base = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+    expected = "${CPDI_RELEASE_ID:?CPDI_RELEASE_ID is required}"
+    services = base["services"]
+    for name in ("api", "dagster-code", "dagster-web", "dagster-daemon"):
+        assert services[name]["environment"]["CPDI_RELEASE_ID"] == expected
+
+
 def test_production_overlay_wires_real_geography_activation_and_report_assets() -> None:
     overlay = (ROOT / "compose.production.yaml").read_text(encoding="utf-8")
     assert "CPDI_API_ACTIVATION_FILE: /srv/cpdi/work/release-evidence/" in overlay

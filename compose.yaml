@@ -12,6 +12,7 @@ x-dagster-common: &dagster-common
     - path: ./ops/env/production.env
       required: true
   environment:
+    CPDI_RELEASE_ID: ${CPDI_RELEASE_ID:?CPDI_RELEASE_ID is required}
     DAGSTER_HOME: /etc/cpdi/dagster
     INTERNAL_CALLBACK_SECRET_FILE: /tmp/cpdi-secrets/internal_callback_secret
     CPDI_INTERNAL_CALLBACK_SECRET_INPUT_FILE: /run/secrets/internal_callback_secret
@@ -53,6 +54,7 @@ services:
       - path: ./ops/env/production.env
         required: true
     environment:
+      CPDI_RELEASE_ID: ${CPDI_RELEASE_ID:?CPDI_RELEASE_ID is required}
       INTERNAL_CALLBACK_SECRET_FILE: /tmp/cpdi-secrets/internal_callback_secret
       APP_TOKEN_PEPPER_FILE: /tmp/cpdi-secrets/app_token_pepper
       CPDI_INTERNAL_CALLBACK_SECRET_INPUT_FILE: /run/secrets/internal_callback_secret
