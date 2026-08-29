@@ -17,7 +17,8 @@ RUN mkdir -p /mnt/rootfs \
         --setopt install_weak_deps=false \
         --setopt=reposdir=/etc/yum.repos.d \
         --nodocs --assumeyes \
-        ca-certificates libgomp libstdc++ python3.12 python3.12-libs tzdata \
+        ca-certificates libgomp libstdc++ pango python3.12 python3.12-libs \
+        tzdata urw-base35-nimbus-sans-fonts \
     && dnf --installroot /mnt/rootfs clean all \
     && rm -rf /mnt/rootfs/var/cache/dnf /mnt/rootfs/var/log/dnf* /mnt/rootfs/var/log/yum.*
 
@@ -25,11 +26,13 @@ FROM registry.access.redhat.com/ubi9/ubi-micro@sha256:f332c99eb8f798a8486821c919
 COPY --from=runtime-rootfs /mnt/rootfs /
 WORKDIR /app
 COPY --from=build --chown=10001:10001 /app/.venv /app/.venv
+COPY --chown=10001:10001 templates/reports /app/templates/reports
 COPY --chown=10001:10001 ops/__init__.py /app/ops/__init__.py
 COPY --chown=10001:10001 ops/runtime /app/ops/runtime
 COPY --chown=10001:10001 migrations /app/migrations
 COPY --chown=10001:10001 releases/native_stack_r1/data /app/releases/native_stack_r1/data
-ENV PATH=/app/.venv/bin:$PATH HOME=/tmp LANG=C.UTF-8 LOGNAME=cpdi USER=cpdi PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ENV PATH=/app/.venv/bin:$PATH HOME=/tmp LANG=C.UTF-8 LOGNAME=cpdi USER=cpdi \
+    CPDI_REPORT_TEMPLATE_DIR=/app/templates/reports PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER 10001:10001
 EXPOSE 8000
 ENTRYPOINT ["python", "/app/ops/runtime/secure_entrypoint.py", "--", "uvicorn", "ops.runtime.api_entrypoint:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1"]

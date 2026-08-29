@@ -115,7 +115,10 @@ def test_images_are_digest_pinned_frozen_and_non_root() -> None:
         assert "uv sync --frozen --no-dev --no-editable" in content
         assert "registry.access.redhat.com/ubi9/ubi-micro@sha256:" in content
         assert "dnf install --installroot /mnt/rootfs" in content
-        assert "ca-certificates libgomp libstdc++ python3.12 python3.12-libs tzdata" in content
+        assert "ca-certificates libgomp libstdc++ pango python3.12 python3.12-libs" in content
+        assert "tzdata urw-base35-nimbus-sans-fonts" in content
+        assert "COPY --chown=10001:10001 templates/reports /app/templates/reports" in content
+        assert "CPDI_REPORT_TEMPLATE_DIR=/app/templates/reports" in content
         assert "apt-get" not in content
         assert "uv pip install" not in content
         assert "pip install" not in content

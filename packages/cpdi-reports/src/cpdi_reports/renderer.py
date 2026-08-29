@@ -9,6 +9,7 @@ import queue
 import re
 import resource
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -105,6 +106,7 @@ def _pdf_worker(
     max_cpu_seconds: int,
     result_queue: multiprocessing.Queue[Any],
 ) -> None:
+    font_cache: tempfile.TemporaryDirectory[str] | None = None
     try:
         diagnostics: list[str] = []
         if hasattr(resource, "RLIMIT_AS"):
@@ -128,8 +130,13 @@ def _pdf_worker(
                 else min(max_cpu_seconds, hard_cpu)
             )
             resource.setrlimit(resource.RLIMIT_CPU, (soft_cpu, hard_cpu))
+        font_cache = tempfile.TemporaryDirectory(
+            prefix=".cpdi-font-cache-", dir=str(Path(output_path).parent)
+        )
         os.environ.clear()
+        os.environ["HOME"] = font_cache.name
         os.environ["LANG"] = "C.UTF-8"
+        os.environ["XDG_CACHE_HOME"] = font_cache.name
         from weasyprint import HTML
         from weasyprint.urls import FatalURLFetchingError
 
@@ -145,6 +152,7 @@ def _pdf_worker(
         ).render()
         document.write_pdf(
             output_path,
+            full_fonts=True,
             pdf_identifier=hashlib.sha256(html).digest(),
         )
         result_queue.put(
@@ -156,6 +164,9 @@ def _pdf_worker(
         )
     except BaseException as error:
         result_queue.put({"ok": False, "error": type(error).__name__})
+    finally:
+        if font_cache is not None:
+            font_cache.cleanup()
 
 
 class PdfRenderer:
