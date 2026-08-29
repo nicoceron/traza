@@ -16,7 +16,7 @@ WEB = ROOT / "apps/web-contract"
 
 def test_typescript_client_compiles_strictly() -> None:
     result = subprocess.run(
-        ["tsc", "--project", "tsconfig.json", "--noEmit"],
+        ["npm", "run", "typecheck"],
         cwd=WEB,
         check=False,
         capture_output=True,
