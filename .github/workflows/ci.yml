@@ -103,6 +103,23 @@ jobs:
         uses: astral-sh/setup-uv@v5
       - name: Sync frozen default profile
         run: uv sync --frozen --no-group ingest-dlt
+      - name: Generate deterministic lock report
+        run: uv run python scripts/export_lock_report.py > /dev/null
+      - name: Install pinned DuckDB spatial extension
+        run: |
+          uv run python - <<'PY'
+          import duckdb
+
+          connection = duckdb.connect()
+          connection.execute("INSTALL spatial FROM core")
+          connection.execute("LOAD spatial")
+          loaded = connection.execute(
+              "SELECT loaded FROM duckdb_extensions() WHERE extension_name = 'spatial'"
+          ).fetchone()
+          connection.close()
+          if loaded != (True,):
+              raise SystemExit("DuckDB spatial extension did not load")
+          PY
       - name: Run offline tests
         run: uv run pytest -q
 
@@ -123,5 +140,7 @@ jobs:
         run: uv sync --frozen --no-group ingest-dlt
       - name: Validate reference registry
         run: uv run python scripts/check_references.py --all
+      - name: Generate deterministic lock report
+        run: uv run python scripts/export_lock_report.py > /dev/null
       - name: Validate lock report
         run: uv run python scripts/export_lock_report.py --check

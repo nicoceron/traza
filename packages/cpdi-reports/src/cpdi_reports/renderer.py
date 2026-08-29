@@ -143,7 +143,10 @@ def _pdf_worker(
             url_fetcher=deny_fetch,
             media_type="print",
         ).render()
-        document.write_pdf(output_path)
+        document.write_pdf(
+            output_path,
+            pdf_identifier=hashlib.sha256(html).digest(),
+        )
         result_queue.put(
             {
                 "ok": True,

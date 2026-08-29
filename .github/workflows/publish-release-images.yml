@@ -41,6 +41,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and publish immutable image
+        id: build
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
           context: .
@@ -52,3 +53,30 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=sha-${{ github.sha }}
+
+      - name: Export exact registry image for acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          registry_ref="${REGISTRY}/${GITHUB_REPOSITORY}/${{ matrix.image }}:sha-${GITHUB_SHA}"
+          registry_digest="${{ steps.build.outputs.digest }}"
+          immutable_ref="${REGISTRY}/${GITHUB_REPOSITORY}/${{ matrix.image }}@${registry_digest}"
+          mkdir -p export
+          docker pull --platform linux/amd64 "${immutable_ref}"
+          docker image inspect "${immutable_ref}" > "export/${{ matrix.image }}.inspect.json"
+          image_id=$(docker image inspect "${immutable_ref}" --format '{{.Id}}')
+          docker tag "${image_id}" "${registry_ref}"
+          docker save --platform linux/amd64 "${registry_ref}" | gzip -1 > "export/${{ matrix.image }}.image.tar.gz"
+          (
+            cd export
+            sha256sum "${{ matrix.image }}.inspect.json" "${{ matrix.image }}.image.tar.gz" > "${{ matrix.image }}.sha256"
+          )
+
+      - name: Upload one-day acceptance transfer
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-image-${{ matrix.image }}-${{ github.sha }}
+          path: export/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
