@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="generator" content="CPDI P18 deterministic reporter">
+  <title>Revisión de compañía y contraparte</title>
+  <style>
+/*__CPDI_PINNED_STYLESHEET__*/
+  </style>
+</head>
+<body>
+  <header class="cover">
+    <p class="eyebrow">Colombian Public Data Intelligence</p>
+    <h1>Revisión de compañía y contraparte</h1>
+    <p class="subtitle">Perfil evidence-native para revisión humana; no es una opinión legal.</p>
+    <dl class="metadata">
+      <dt>Informe</dt><dd>{{ report["report_id"] }}</dd>
+      <dt>Plantilla</dt><dd>{{ report["template_code"] }} v{{ report["template_version"] }}</dd>
+      <dt>Autor</dt><dd>{{ report["author"] }}</dd>
+      <dt>Estado</dt><dd>Listo para revisión humana</dd>
+    </dl>
+  </header>
+
+  <main>
+    <section>
+      <h2>Alcance y salvaguardas</h2>
+      <p>Se muestran hechos de fuente, métricas calculadas, relaciones y estado de calidad como señales revisables.</p>
+      <p class="warning">Una coincidencia, relación o señal pública no prueba conducta ilícita y no produce una conclusión automática de compliance.</p>
+    </section>
+
+    {% for claim in report["claims"] %}
+    <article class="claim">
+      <h3>{{ claim["claim_id"] }}</h3>
+      <p>{{ claim["text"] }}</p>
+      <p class="status">Tipo: {{ claim["claim_type"] }}. Estado: {% if claim["verified"] %}verificado{% else %}no verificado{% endif %}.</p>
+    </article>
+    {% endfor %}
+
+    {% for section in report["sections"] %}
+    <section class="data-section">
+      <h2>{{ section["title"] }}</h2>
+      <p class="status">Naturaleza: {{ section["classification"] }}. Estado de fuente: {{ section["source_status"] }}. Estado de observación: {{ section["observation_status"] }}.</p>
+      <p class="provenance">Vista gold aprobada: {{ section["approved_view_name"] }}; consulta: {{ section["approved_query_id"] }}; ejecución: {{ section["query_execution_id"] }}.</p>
+      <p class="provenance">Revisiones fuente: {% for revision in section["source_revision_ids"] %}{{ revision }} {% endfor %}</p>
+      <table>
+        <thead><tr>{% for column in section["columns"] %}<th>{{ column["name"] }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for row in section["rows"] %}<tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+      <p class="caption">Filas: {{ section["row_count"] }}. Truncado: {{ section["truncated"] }}. Evidencias: {% for evidence_id in section["evidence_ids"] %}{{ evidence_id }} {% endfor %}</p>
+      <p class="note"><strong>Nota analítica:</strong> {{ section["analyst_note"] }}</p>
+      <p class="note"><strong>Conclusión legal/compliance:</strong> {{ section["legal_compliance_conclusion"] }}</p>
+      <p class="note"><strong>Recomendación:</strong> {{ section["investment_recommendation"] }}</p>
+      {% if section["unresolved_joins"] %}<p class="warning">Uniones no resueltas: {% for issue in section["unresolved_joins"] %}{{ issue }} {% endfor %}</p>{% endif %}
+      {% if section["source_errors"] %}<p class="warning">Errores/advertencias de fuente: {% for issue in section["source_errors"] %}{{ issue }} {% endfor %}</p>{% endif %}
+    </section>
+    {% endfor %}
+
+    <section>
+      <h2>Cobertura y límites</h2>
+      {% for item in report["generated_for"]["coverage"] %}<p class="status">{{ item["label"] }}: {{ item["status"] }} — {{ item["note"] }}</p>{% endfor %}
+      <ul>{% for caveat in report["caveats"] %}<li>{{ caveat }}</li>{% endfor %}</ul>
+    </section>
+    <section><h2>Trazabilidad</h2><p>Revisiones fuente globales: {% for revision in report["source_revision_ids"] %}{{ revision }} {% endfor %}</p><p>Hash de plantilla: {{ report["template_hash"]["hex_digest"] }}</p></section>
+  </main>
+</body>
+</html>

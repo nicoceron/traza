@@ -1,0 +1,62 @@
+{
+  "drift": [
+    {
+      "period": "2024-01-01",
+      "precio": 10,
+      "price": 10,
+      "geography_code": "05001",
+      "geography_version_id": "divipola-2024-v1",
+      "unit": "COP_per_kg"
+    }
+  ],
+  "pii": [
+    {
+      "period": "2024-01-01",
+      "precio": 10,
+      "geography_code": "05001",
+      "geography_version_id": "divipola-2024-v1",
+      "unit": "COP_per_kg",
+      "email": "synthetic@example.invalid"
+    }
+  ],
+  "ambiguous_geography": [
+    {
+      "period": "2024-01-01",
+      "precio": 10,
+      "geography_code": "05001",
+      "municipality_code": "05001",
+      "geography_version_id": "divipola-2024-v1",
+      "unit": "COP_per_kg"
+    }
+  ],
+  "ambiguous_unit": [
+    {
+      "period": "2024-01-01",
+      "OBS_VALUE": 10,
+      "COUNTRY": "CO",
+      "geography_version_id": "country-2024-v1",
+      "unit": "COP_per_kg",
+      "CURRENCY": "COP_per_kg"
+    }
+  ],
+  "unsupported": {
+    "metadata_only": true
+  },
+  "missing_period": [
+    {
+      "precio": 10,
+      "geography_code": "05001",
+      "geography_version_id": "divipola-2024-v1",
+      "unit": "COP_per_kg"
+    }
+  ],
+  "unsupported_unit": [
+    {
+      "period": "2024-01-01",
+      "precio": 10,
+      "geography_code": "05001",
+      "geography_version_id": "divipola-2024-v1",
+      "unit": "COP_per_ton"
+    }
+  ]
+}

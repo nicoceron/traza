@@ -40,6 +40,7 @@ from cpdi_contracts import (
     ObjectKey,
     ObjectMetadata,
     ObjectRef,
+    PolicyRejected,
     PromotionTarget,
     QualityRuleSpec,
     QualityRunRequest,
@@ -275,7 +276,7 @@ def _application_state(tmp_path: Path) -> SQLiteApplicationState:
     return state
 
 
-def test_socrata_raw_to_quality_query_and_evidence_bound_report(tmp_path: Path) -> None:
+def test_socrata_raw_to_quality_query_rejects_stale_report_alias(tmp_path: Path) -> None:
     metadata = json.loads(
         (FIXTURES / "sources/socrata/dataset-schema.json").read_text(encoding="utf-8")
     )
@@ -295,7 +296,7 @@ def test_socrata_raw_to_quality_query_and_evidence_bound_report(tmp_path: Path) 
     )
     snapshot_plan = SocrataSnapshotPlanner(_deps()).plan_snapshot(asset, None)
     data_request = next(part.request for part in snapshot_plan.parts if part.role == "data")
-    assert ("query", "SELECT * ORDER BY :id ASC") in data_request.query
+    assert ("query", "SELECT :*, * ORDER BY :id ASC") in data_request.query
 
     csv_bytes = b"department_code,demand_index\nD11,1.7\nD05,1.2\n"
     spool = tmp_path / "socrata.csv.part"
@@ -468,19 +469,21 @@ def test_socrata_raw_to_quality_query_and_evidence_bound_report(tmp_path: Path) 
         workspace=tmp_path / "report-pdf",
         id_factory=lambda: "socrata-demand-001",
     )
-    report = report_service.prepare(
-        ReportDraftRequest(
-            template_code="decision-brief",
-            template_version=1,
-            locale="es-CO",
-            parameters={"department_code": "D11"},
-            idempotency_key="report-socrata-demand-001",
-        ),
-        _read(),
-    )
-    assert report.status == "ready_for_review"
-    assert report.unverified_material_claim_count == 0
-    assert {item.evidence_type for item in report.evidence} == {"query_execution"}
+    # The legacy query remains executable for this isolated P17 slice, but it
+    # is not backed by a current P15 gold contract. P18 must reject the stale
+    # report alias before rendering it as decision evidence.
+    with pytest.raises(PolicyRejected) as exc_info:
+        report_service.prepare(
+            ReportDraftRequest(
+                template_code="decision-brief",
+                template_version=1,
+                locale="es-CO",
+                parameters={"department_code": "D11"},
+                idempotency_key="report-socrata-demand-001",
+            ),
+            _read(),
+        )
+    assert exc_info.value.to_error_detail().code == "REPORT_QUERY_VIEW_UNAVAILABLE"
     del query
 
 

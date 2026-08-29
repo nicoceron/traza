@@ -1,4 +1,71 @@
 {
+  "$defs": {
+    "HashRef": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "hex_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Hex Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hex_digest"
+      ],
+      "title": "HashRef",
+      "type": "object"
+    },
+    "JsonObject": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "type": "object"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonScalar"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    }
+  },
   "additionalProperties": false,
   "properties": {
     "asset_id": {
@@ -28,6 +95,42 @@
       "title": "Idempotency Key",
       "type": "string"
     },
+    "json_body": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonObject"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "json_body_sha256": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HashRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "json_body_size_bytes": {
+      "anyOf": [
+        {
+          "maximum": 65536,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Json Body Size Bytes"
+    },
     "max_response_bytes": {
       "anyOf": [
         {
@@ -44,7 +147,8 @@
       "default": "GET",
       "enum": [
         "GET",
-        "HEAD"
+        "HEAD",
+        "POST"
       ],
       "title": "Method",
       "type": "string"

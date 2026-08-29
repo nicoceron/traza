@@ -2,12 +2,50 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import threading
+from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
-from cpdi_api import build_runtime_services, create_app
-from cpdi_config import load_api_settings
+from cpdi_api import ServingDependencies, build_runtime_services, create_app
+from cpdi_catalog_state import SQLiteCatalogState
+from cpdi_config import load_api_settings, load_query_settings, load_storage_settings
+from cpdi_contracts import (
+    DependencyUnavailable,
+    EvidenceRef,
+    ReadContext,
+    canonical_json_hash,
+)
+from cpdi_geography import (
+    GEOGRAPHY_APPROVED_VIEWS,
+    GEOGRAPHY_TABLE_CONTRACTS,
+    DivipolaReferenceLoader,
+    GeographyReferenceService,
+    GeometryService,
+)
+from cpdi_lakehouse import DuckLakeRuntime
+from cpdi_metrics import (
+    CURATED_DOMAIN_TABLE_CONTRACTS,
+    METRIC_TABLE_CONTRACTS,
+    P15_APPROVED_VIEWS,
+    MetricExecutionOutput,
+    MetricInputBinding,
+    MetricRegistry,
+    build_entity_read_service,
+    production_metric_catalog,
+)
+from cpdi_object_store import PyArrowS3ObjectStore
+from cpdi_query import (
+    LakeQueryExecutor,
+    production_approved_query_registry,
+)
+from cpdi_reports import default_report_registry
+from cpdi_search import SearchIndexReader, SearchSnapshotCache
 
 
 class JsonLogger:
@@ -43,7 +81,426 @@ class JsonLogger:
         self._write("ERROR", event, **fields)
 
 
+class JsonlQueryAuditSink:
+    """Append only safe P17 audit events; query values never enter the receipt."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._lock = threading.Lock()
+
+    def record(self, event: Mapping[str, Any]) -> None:
+        payload = json.dumps(dict(event), sort_keys=True, separators=(",", ":"), default=str)
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        with self._lock:
+            descriptor = os.open(self._path, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
+            try:
+                os.write(descriptor, (payload + "\n").encode("utf-8"))
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+
+
+class QueryAuditEvidenceResolver:
+    """Resolve report evidence only from succeeded, tenant-scoped query receipts."""
+
+    _MAX_SCAN_BYTES = 16 * 1024 * 1024
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def resolve(self, evidence: EvidenceRef, context: ReadContext) -> bool:
+        execution_id = str(evidence.object_id)
+        if (
+            evidence.evidence_type != "query_execution"
+            or str(evidence.evidence_id) != f"evidence_query_{execution_id}"
+            or not execution_id
+        ):
+            return False
+        try:
+            descriptor = self._path.stat()
+            if self._path.is_symlink() or not self._path.is_file() or descriptor.st_size <= 0:
+                return False
+            with self._path.open("rb") as stream:
+                offset = max(0, descriptor.st_size - self._MAX_SCAN_BYTES)
+                stream.seek(offset)
+                if offset:
+                    stream.readline()
+                lines = stream.readlines()
+        except OSError:
+            return False
+        for raw in reversed(lines):
+            try:
+                event = json.loads(raw)
+            except (UnicodeDecodeError, TypeError, ValueError, json.JSONDecodeError):
+                continue
+            if (
+                isinstance(event, dict)
+                and event.get("event_type") == "analytical_query"
+                and event.get("status") == "succeeded"
+                and event.get("query_execution_id") == execution_id
+                and event.get("tenant_id") == context.tenant_id
+            ):
+                return True
+        return False
+
+
+class RuntimeClock:
+    def now_utc(self) -> datetime:
+        return datetime.now(UTC)
+
+
+class RuntimeIds:
+    def new_uuid(self) -> str:
+        import uuid
+
+        return str(uuid.uuid4())
+
+
+def _read_entity_identifier_key() -> bytes | None:
+    """Read the entity HMAC key only from a private, operator-mounted file."""
+
+    raw_path = os.environ.get("ENTITY_IDENTIFIER_KEY_FILE", "").strip()
+    if not raw_path:
+        return None
+    path = Path(raw_path)
+    try:
+        descriptor = path.stat()
+        payload = path.read_bytes()
+    except OSError:
+        return None
+    if (
+        path.is_symlink()
+        or not path.is_absolute()
+        or not path.is_file()
+        or descriptor.st_mode & 0o077
+        or len(payload) < 16
+        or len(payload) > 4096
+        or not payload.strip()
+    ):
+        return None
+    return payload.strip()
+
+
+def _geography_path() -> Path | None:
+    configured = os.environ.get("CPDI_GEOGRAPHY_REFERENCE_PATH", "").strip()
+    if configured:
+        path = Path(configured)
+        return path if (path.exists() and path.is_file()) or path.is_dir() else None
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        candidate = parent / "releases" / "native_stack_r1" / "data" / "geography"
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def _load_geography_reference() -> GeographyReferenceService | None:
+    path = _geography_path()
+    if path is None:
+        return None
+    paths = (path,) if path.is_file() else tuple(sorted(path.glob("divipola-*.json")))
+    if not paths:
+        return None
+    loader = DivipolaReferenceLoader()
+    bundles = tuple(loader.load_json(item) for item in paths)
+    return GeographyReferenceService(
+        [bundle.version for bundle in bundles],
+        [unit for bundle in bundles for unit in bundle.units],
+        identifiers=[item for bundle in bundles for item in bundle.identifiers],
+        boundary_fingerprints={
+            key: value for bundle in bundles for key, value in bundle.boundary_fingerprints.items()
+        },
+    )
+
+
+def _unavailable_publisher(*_args: Any, **_kwargs: Any) -> Any:
+    raise DependencyUnavailable(
+        "A promoted geometry artifact publisher is not configured.",
+        code="GEOGRAPHY_ARTIFACT_NOT_PROMOTED",
+    )
+
+
+_CURATED_CONTRACT_BY_ID = {
+    str(contract.contract_id): contract for contract in CURATED_DOMAIN_TABLE_CONTRACTS
+}
+
+
+def _metric_source_evidence(
+    reader_factory: Any,
+    dependency: str,
+    *,
+    source_revision_id: str | None = None,
+) -> tuple[Any, tuple[str, ...], tuple[str, ...]] | None:
+    contract = _CURATED_CONTRACT_BY_ID.get(dependency)
+    if contract is None:
+        return None
+    table_name = str(contract.table_name)
+    try:
+        with reader_factory.open(
+            ReadContext(trace_id="metric-input-evidence", purpose_code="metric_plan"),
+            purpose="metric",
+        ) as reader:
+            snapshot = reader.current_snapshot(table_name)
+            sql = f"SELECT DISTINCT source_revision_id, quality_status FROM {table_name}"  # noqa: S608 - immutable P15 contract
+            parameters: tuple[object, ...] = ()
+            if source_revision_id is not None:
+                sql += " WHERE source_revision_id = ?"
+                parameters = (source_revision_id,)
+            rows = reader.execute_arrow_bounded(
+                sql,
+                parameters,
+                timeout_seconds=15,
+            ).to_pylist()
+    except Exception:
+        return None
+    revisions = tuple(
+        sorted(
+            {
+                str(row["source_revision_id"])
+                for row in rows
+                if row.get("source_revision_id") is not None
+            }
+        )
+    )
+    statuses = tuple(
+        sorted(
+            {
+                str(row["quality_status"]).strip().casefold()
+                for row in rows
+                if row.get("quality_status") is not None
+            }
+        )
+    )
+    if (
+        snapshot.row_count < 1
+        or not rows
+        or not revisions
+        or not statuses
+        or not set(statuses).issubset({"pass", "warning"})
+        or (source_revision_id is not None and set(revisions) != {source_revision_id})
+    ):
+        return None
+    return snapshot, revisions, statuses
+
+
+def _production_api_metric_registry(reader_factory: Any) -> MetricRegistry:
+    """Expose a version only when its current gold evidence is executable."""
+
+    catalog = production_metric_catalog()
+    policies = dict(catalog.policies)
+    for version in catalog.versions:
+        if all(
+            _metric_source_evidence(reader_factory, str(dependency)) is not None
+            for dependency in version.source_dependencies
+        ):
+            version_id = str(version.metric_version_id)
+            policies[version_id] = replace(
+                policies[version_id],
+                availability_status="available",
+                availability_reason="Promoted gold snapshot and P13 quality evidence verified.",
+            )
+    return MetricRegistry(catalog.definitions, catalog.versions, policies)
+
+
+def _metric_input_resolver(reader_factory: Any):
+    def resolve(version: Any, parameters: Mapping[str, Any], _as_of: Any) -> MetricInputBinding:
+        revision = str(parameters["source_revision_id"])
+        snapshots: list[Any] = []
+        statuses: set[str] = set()
+        for dependency in version.source_dependencies:
+            evidence = _metric_source_evidence(
+                reader_factory,
+                str(dependency),
+                source_revision_id=revision,
+            )
+            if evidence is None:
+                raise DependencyUnavailable(
+                    "Metric source revision has no promoted gold evidence.",
+                    code="METRIC_SOURCE_EVIDENCE_UNAVAILABLE",
+                )
+            snapshot, _revisions, observed_statuses = evidence
+            snapshots.append(snapshot)
+            statuses.update(observed_statuses)
+        return MetricInputBinding(
+            source_snapshots=tuple(snapshots),
+            source_revision_ids=(revision,),
+            geography_version_id=(
+                str(parameters["geography_version_id"])
+                if parameters.get("geography_version_id") is not None
+                else None
+            ),
+            source_contract_ids=tuple(str(item) for item in version.source_dependencies),
+            quality_statuses=tuple(sorted(statuses)),
+        )
+
+    return resolve
+
+
+def _metric_query_executor(reader_factory: Any):
+    lake_executor = LakeQueryExecutor(reader_factory)
+
+    def execute(
+        policy: Any, parameters: Mapping[str, Any], inputs: MetricInputBinding
+    ) -> MetricExecutionOutput:
+        ordered = (
+            parameters["geography_version_id"],
+            parameters["geography_code"],
+            parameters["period_start"],
+            parameters["period_end"],
+            parameters["unit"],
+            parameters["source_revision_id"],
+        )
+        table = lake_executor.execute(
+            policy.normalized_query,
+            ordered,
+            policy.limits,
+            ReadContext(trace_id="metric-execution", purpose_code="metric_run"),
+        )
+        execution_fingerprint = canonical_json_hash(
+            {"query": policy.normalized_query, "parameters": dict(parameters)}
+        )
+        execution_id = hashlib.sha256(execution_fingerprint.encode()).hexdigest()[:32]
+        evidence = tuple(
+            EvidenceRef(
+                evidence_id=f"metric-source-{canonical_json_hash(revision)[:32]}",
+                evidence_type="source_revision",
+                object_id=revision,
+                source_revision_id=revision,
+                label="PINNED_METRIC_INPUT",
+                access_class="PUBLIC",
+            )
+            for revision in inputs.source_revision_ids
+        )
+        return MetricExecutionOutput(
+            query_execution_id=f"metric-query-{execution_id}",
+            table=table,
+            evidence=evidence,
+            bytes_processed=table.nbytes,
+        )
+
+    return execute
+
+
+def compose_serving_dependencies(settings: Any, logger: JsonLogger) -> ServingDependencies:
+    """Build the closed P22 bundle from producer-owned public interfaces."""
+
+    clock = RuntimeClock()
+    ids = RuntimeIds()
+    query_settings = load_query_settings()
+    lake = DuckLakeRuntime(
+        query_settings.ducklake_catalog_path,
+        settings.common.work_dir / "lake-data",
+        table_contracts=(
+            *GEOGRAPHY_TABLE_CONTRACTS,
+            *METRIC_TABLE_CONTRACTS,
+            *CURATED_DOMAIN_TABLE_CONTRACTS,
+        ),
+        approved_views=(
+            *GEOGRAPHY_APPROVED_VIEWS,
+            *P15_APPROVED_VIEWS,
+        ),
+        clock=clock,
+        id_factory=ids,
+        memory_limit_mb=query_settings.memory_limit_mb,
+        threads=query_settings.max_threads,
+        temporary_directory=query_settings.temporary_directory,
+    )
+    try:
+        query_registry = production_approved_query_registry()
+    except (OSError, ValueError):
+        # A malformed producer registry must disable analytical queries rather
+        # than make the process discover or execute an unvalidated surface.
+        query_registry = None
+        logger.warning(
+            "api_serving_query_registry_not_composed",
+            safe_code="APPROVED_QUERY_REGISTRY_INVALID",
+        )
+    geography = _load_geography_reference()
+    profiles = None
+    if geography is not None:
+        profiles = GeometryService(
+            geography,
+            lake.spatial,
+            (),
+            artifact_directory=settings.common.work_dir / "geography",
+            publisher=_unavailable_publisher,
+        )
+
+    catalog = SQLiteCatalogState(
+        settings.catalog_db_path,
+        clock=clock,
+        id_factory=ids,
+        production=settings.common.environment == "production",
+    )
+    catalog.initialize()
+    search_reader = SearchIndexReader(
+        catalog,
+        SearchSnapshotCache(settings.common.cache_dir / "search"),
+    )
+
+    object_store = None
+    try:
+        object_store = PyArrowS3ObjectStore(
+            load_storage_settings(),
+            production=settings.common.environment == "production",
+        )
+    except (OSError, ValueError):
+        logger.warning(
+            "api_serving_object_store_not_composed",
+            safe_code="OBJECT_STORE_NOT_CONFIGURED",
+        )
+
+    # P15's lake service is exposed only after the release owner explicitly
+    # attests that reviewed gold entity views are initialized.  The service
+    # itself still enforces the gold/review/evidence predicates on every read.
+    entity_service = None
+    if os.environ.get("CPDI_ENTITY_GOLD_READY", "").casefold() == "true":
+        identifier_key = _read_entity_identifier_key()
+        if identifier_key is None:
+            logger.warning(
+                "api_entity_service_not_composed",
+                safe_code="ENTITY_IDENTIFIER_KEY_NOT_CONFIGURED",
+            )
+        else:
+            entity_service = build_entity_read_service(
+                lake.reader_factory,
+                identifier_key=identifier_key,
+            )
+
+    query_audit_path = settings.common.work_dir / "query-audit" / "events.jsonl"
+    return ServingDependencies(
+        lake_reader_factory=lake.reader_factory,
+        approved_views=tuple(P15_APPROVED_VIEWS),
+        approved_query_registry=query_registry,
+        query_audit_sink=JsonlQueryAuditSink(query_audit_path),
+        query_role_resolver=lambda context: tuple(context.roles),
+        geography_reference=geography,
+        geography_profiles=profiles,
+        metric_registry=(
+            _production_api_metric_registry(lake.reader_factory) if geography is not None else None
+        ),
+        metric_input_resolver=(
+            _metric_input_resolver(lake.reader_factory) if geography is not None else None
+        ),
+        metric_query_executor=(
+            _metric_query_executor(lake.reader_factory) if geography is not None else None
+        ),
+        search_reader=search_reader,
+        entities=entity_service,
+        report_object_store=object_store,
+        report_evidence=(
+            QueryAuditEvidenceResolver(query_audit_path) if object_store is not None else None
+        ),
+        report_templates=default_report_registry() if object_store is not None else None,
+        report_workspace=settings.common.work_dir / "reports",
+    )
+
+
 settings = load_api_settings()
 logger = JsonLogger()
-services = build_runtime_services(settings, logger)
+services = build_runtime_services(
+    settings,
+    logger,
+    serving_dependencies=compose_serving_dependencies(settings, logger),
+)
 app = create_app(settings, services)

@@ -7,6 +7,7 @@ import pytest
 from conftest import (
     FixedClock,
     FixtureQueryService,
+    executable_report_registry,
     full_request,
     query_evidence,
     read_context,
@@ -31,7 +32,6 @@ from cpdi_reports import (
     ReportDraftService,
     ReportInputBuilder,
     ReportReadService,
-    default_report_registry,
 )
 
 
@@ -99,7 +99,7 @@ def test_artifacts_are_four_content_addressed_objects_with_readback(
     tmp_path: Path, built_input
 ) -> None:
     report_input = verified(built_input)
-    template = default_report_registry().get("decision-brief", 1)
+    template = executable_report_registry().get("decision-brief", 1)
     html = JinjaReportRenderer().render(report_input, template)
     pdf = PdfRenderer(timeout_seconds=30).render(html, tmp_path / "pdf")
     store = LocalFilesystemObjectStore(tmp_path / "objects")
@@ -131,7 +131,7 @@ def test_artifacts_are_four_content_addressed_objects_with_readback(
 def test_finalizer_blocks_unsupported_claims_mismatch_and_dry_run(
     tmp_path: Path, built_input
 ) -> None:
-    template = default_report_registry().get("decision-brief", 1)
+    template = executable_report_registry().get("decision-brief", 1)
     html = JinjaReportRenderer().render(built_input, template)
     pdf = PdfRenderer(timeout_seconds=30).render(html, tmp_path / "pdf")
     store = LocalFilesystemObjectStore(tmp_path / "objects")
@@ -168,7 +168,7 @@ def test_p05_gateway_and_full_draft_flow_are_idempotent(tmp_path: Path) -> None:
     query = FixtureQueryService()
     resolver = InMemoryEvidenceResolver([query_evidence()])
     verifier = ClaimVerifier(resolver)
-    registry = default_report_registry()
+    registry = executable_report_registry()
     store = LocalFilesystemObjectStore(tmp_path / "objects")
     artifacts = ReportArtifactService(
         store, verifier, clock=FixedClock(), workspace=tmp_path / "artifact-work"
@@ -218,7 +218,7 @@ def test_missing_evidence_fails_state_without_rendering(tmp_path: Path) -> None:
     gateway = P05ReportStateGateway(app_state)
     query = FixtureQueryService(evidence=[])
     verifier = ClaimVerifier(InMemoryEvidenceResolver([]))
-    registry = default_report_registry()
+    registry = executable_report_registry()
     store = LocalFilesystemObjectStore(tmp_path / "objects")
     artifacts = ReportArtifactService(
         store, verifier, clock=FixedClock(), workspace=tmp_path / "artifact-work"
@@ -255,7 +255,7 @@ def test_correction_uses_new_report_id_and_preserves_prior_objects(tmp_path: Pat
     gateway = P05ReportStateGateway(app_state)
     query = FixtureQueryService()
     verifier = ClaimVerifier(InMemoryEvidenceResolver([query_evidence()]))
-    registry = default_report_registry()
+    registry = executable_report_registry()
     store = LocalFilesystemObjectStore(tmp_path / "objects")
     artifacts = ReportArtifactService(
         store, verifier, clock=FixedClock(), workspace=tmp_path / "artifact-work"

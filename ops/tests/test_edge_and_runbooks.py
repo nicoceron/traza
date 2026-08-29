@@ -9,6 +9,13 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class _ComposeLoader(yaml.SafeLoader):
+    pass
+
+
+_ComposeLoader.add_constructor("!reset", lambda loader, node: None)
+
+
 def test_direct_nginx_has_tls_limits_headers_and_streaming() -> None:
     config = (ROOT / "ops/nginx/direct.conf").read_text(encoding="utf-8")
     for required in (
@@ -55,8 +62,11 @@ def test_systemd_unit_is_bounded_oneshot_compose_controller() -> None:
         "RemainAfterExit=yes",
         "config --quiet",
         "up --detach --remove-orphans --wait",
+        "--no-build --pull always",
+        "ops/runtime/image_preflight.py",
         "down --timeout 30",
         "Restart=on-failure",
+        "--file /opt/cpdi/compose.production.yaml",
     ):
         assert required in unit
     assert "/bin/sh" not in unit
@@ -77,18 +87,27 @@ def test_tailnet_policy_is_narrow_and_ssh_requires_check() -> None:
     assert '"src": ["*"]' not in policy
 
 
-def test_litestream_is_disabled_and_risk_is_explicit() -> None:
-    config = yaml.safe_load(
-        (ROOT / "ops/litestream/litestream.yml.disabled").read_text(encoding="utf-8")
-    )
+def test_litestream_is_pinned_in_production_and_risk_is_explicit() -> None:
+    config = yaml.safe_load((ROOT / "ops/litestream/litestream.yml").read_text(encoding="utf-8"))
     risk = (ROOT / "ops/runbooks/STATE_RECOVERY_RISK.md").read_text(encoding="utf-8")
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-    assert config == {"enabled": False, "dbs": []}
-    assert "no automatic off-host recovery guarantee" in risk
+    overlay = (ROOT / "compose.production.yaml").read_text(encoding="utf-8")
+    assert len(config["dbs"]) == 4
+    assert config["dbs"][-1]["recursive"] is True
+    assert config["dbs"][-1]["pattern"] == "*.db"
+    assert 'CPDI_LITESTREAM_REQUIRED: "true"' in overlay
+    assert "${CPDI_LITESTREAM_IMAGE:?CPDI_LITESTREAM_IMAGE is required}" in overlay
+    assert "configured but" in risk
     assert "litestream:" not in compose
-    assert "LITESTREAM_ENABLED=false" in (ROOT / "ops/env/production.env").read_text(
+    assert "LITESTREAM_ENABLED=true" in (ROOT / "ops/env/production.env").read_text(
         encoding="utf-8"
     )
+    overlay_data = yaml.load(overlay, Loader=_ComposeLoader)  # noqa: S506 - SafeLoader subclass
+    api_environment = overlay_data["services"]["api"]["environment"]
+    assert api_environment["CPDI_RUN_PRODUCTION_PREFLIGHT"] == "true"
+    assert api_environment["CPDI_LITESTREAM_REQUIRED"] == "true"
+    assert api_environment["CPDI_LITESTREAM_CONFIG_PATH"] == "/etc/cpdi/litestream/litestream.yml"
+    assert "CPDI_RECOVERY_REPLICA_URI" in api_environment
 
 
 def test_required_runbooks_cover_operations_and_no_crash_recovery_claim() -> None:
@@ -105,7 +124,9 @@ def test_required_runbooks_cover_operations_and_no_crash_recovery_claim() -> Non
         "secret",
         "Cloudflare",
         "Full (strict)",
-        "LITESTREAM_ENABLED=false",
+        "LITESTREAM_ENABLED=true",
+        "CPDI_LITESTREAM_REQUIRED=true",
+        "isolated restore",
     ):
         assert topic.casefold() in runbooks.casefold()
     assert "does not guarantee automatic child-worker recovery" in runbooks

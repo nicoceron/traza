@@ -251,7 +251,7 @@
           "symbol": "AgentContext",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1216,
+          "line": 1228,
           "definition_sha256": "1fc9f3ee88655c9cceeda183a359268d55b818bdfae0f6cb9aab74abeeeb3b8f",
           "methods": [],
           "fields": [
@@ -363,7 +363,7 @@
           "symbol": "AnalyticalQueryRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1122,
+          "line": 1134,
           "definition_sha256": "ff74a94e3e673166b9e005c654754224e389dfa48b9d867a6d8a8d25ef5cbd70",
           "methods": [],
           "fields": [
@@ -376,7 +376,7 @@
           "symbol": "AnalyticalQueryResponse",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1135,
+          "line": 1147,
           "definition_sha256": "e63425060fed7328f2c56f49d3d2026b9e80f10b39a7b26fc070841eaef6506c",
           "methods": [],
           "fields": [
@@ -426,7 +426,7 @@
           "symbol": "ApprovedView",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 940,
+          "line": 952,
           "definition_sha256": "d2f16c4edf6ca9cc7974dcf8e075fc4300a0a56c9bc0ccca425f915b33289a27",
           "methods": [],
           "fields": [
@@ -443,7 +443,7 @@
           "symbol": "ArchiveMemberInspection",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 812,
+          "line": 824,
           "definition_sha256": "a6dc5802d8dd577f15469e5a7cbbd77e1e8c2c3778b723d4492d2b5ad5533127",
           "methods": [],
           "fields": [
@@ -479,7 +479,7 @@
           "symbol": "AssetAssertionCandidate",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 615,
+          "line": 627,
           "definition_sha256": "19edea79cbe69111fffaee6ed370ca35bc6bb18cf472bb2e06a1d5ef44e4aa87",
           "methods": [],
           "fields": [
@@ -494,7 +494,7 @@
           "symbol": "AssetDetail",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1262,
+          "line": 1274,
           "definition_sha256": "cd06ee3628abcd17aedcdbc7477775a6482be35b4cf753b3c12109c4e8587ccc",
           "methods": [],
           "fields": [
@@ -521,7 +521,7 @@
           "symbol": "AssetRelationCandidate",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 631,
+          "line": 643,
           "definition_sha256": "c5df595574f11758884716c4e137bfff474a769ecc94cf0b51ed6ea19c709aee",
           "methods": [],
           "fields": [
@@ -599,7 +599,7 @@
           "symbol": "BatchLineage",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 851,
+          "line": 863,
           "definition_sha256": "5429a5e45901303c332369abbaf1a4f447b3ead7676dbfe86db25f2a5b31cdae",
           "methods": [],
           "fields": [
@@ -756,7 +756,7 @@
           "symbol": "CatalogSearchItem",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1239,
+          "line": 1251,
           "definition_sha256": "82353d4f8bdc29d6591c549424233d01175d667a77ac1c95c28f4f4b079a66fa",
           "methods": [],
           "fields": [
@@ -775,7 +775,7 @@
           "symbol": "CatalogSearchRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1230,
+          "line": 1242,
           "definition_sha256": "af055ad76e72e5ff6a685cd292c0c2e6b86238179fd3bc730664c0f2acdbd251",
           "methods": [],
           "fields": [
@@ -792,7 +792,7 @@
           "symbol": "CatalogSearchResult",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1250,
+          "line": 1262,
           "definition_sha256": "15b10cb8eec47df2beb53cc74bf3ccfc252b98cc99a8c66acd9e9ea6e0dcb298",
           "methods": [],
           "fields": [
@@ -805,7 +805,7 @@
           "symbol": "CheckpointCandidate",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 593,
+          "line": 605,
           "definition_sha256": "926578b45165f07f404329ffa23f81ad3f126ecd3a053823540a3460b5bd8e30",
           "methods": [],
           "fields": [
@@ -889,7 +889,7 @@
           "symbol": "ColumnContract",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 784,
+          "line": 796,
           "definition_sha256": "b2faf79b11b29f165e0b92fdab01e234fc828da4795fbea4aa752ae9eb845816",
           "methods": [],
           "fields": [
@@ -1063,7 +1063,7 @@
           "symbol": "CursorPage",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 451,
+          "line": 452,
           "definition_sha256": "2d792d998a443e4b4c909ec8286621241a81581d69fe5128d92655e262fa081c",
           "methods": [],
           "fields": [
@@ -1075,7 +1075,7 @@
           "symbol": "CursorPageRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 447,
+          "line": 448,
           "definition_sha256": "39552e727fa22368c109f5b16ed1e56dde1302edbd8283d561d4299386993301",
           "methods": [],
           "fields": [
@@ -1125,7 +1125,7 @@
           "symbol": "DiscoveredResource",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 517,
+          "line": 524,
           "definition_sha256": "9a28e4e608565624700bd3af538742a33a5e036d81983bd3d12709aa09c932d2",
           "methods": [],
           "fields": [
@@ -1145,7 +1145,7 @@
           "symbol": "Discoverer",
           "kind": "protocol",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 747,
+          "line": 759,
           "definition_sha256": "d0ab7ded7e3c0b64bb06bb5c66943ca532a39a1e2e642f56fe640ed190e75ce8",
           "methods": [
             "discover"
@@ -1158,7 +1158,7 @@
           "symbol": "DiscoveryBatch",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 529,
+          "line": 536,
           "definition_sha256": "44d8c52fbf76f1bbe3c8fa71512bf7cc21b7697f0466f8ee318a5e4d4c98142c",
           "methods": [],
           "fields": [
@@ -1172,7 +1172,7 @@
           "symbol": "DiscoveryCursor",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 506,
+          "line": 513,
           "definition_sha256": "3830907ab5d0bb57802a14665fb7dc2734e88d1888813b0051834b7ac031a992",
           "methods": [],
           "fields": [
@@ -1184,7 +1184,7 @@
           "symbol": "DiscoveryRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 510,
+          "line": 517,
           "definition_sha256": "8e6fbcc4b00acba96c125f42844b18f66a58a9c475881925ce9ca5007ada6358",
           "methods": [],
           "fields": [
@@ -1216,7 +1216,7 @@
           "symbol": "DistributionCandidate",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 622,
+          "line": 634,
           "definition_sha256": "b3c0ceeec22eea1722bdb5988575ad36355d404d942c50958ec5254094a4213f",
           "methods": [],
           "fields": [
@@ -1250,7 +1250,7 @@
           "symbol": "DocumentCandidate",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 637,
+          "line": 649,
           "definition_sha256": "6fbd020ad82ca7694d31632496708484e15802d74084fb465b5c7b6478c88665",
           "methods": [],
           "fields": [
@@ -1266,7 +1266,7 @@
           "symbol": "DocumentChunk",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1027,
+          "line": 1039,
           "definition_sha256": "195ae13284119a3a5fd9faf2aa2e02ba04fbdc9f0d3f8ce017add8ab43216921",
           "methods": [],
           "fields": [
@@ -1452,8 +1452,8 @@
           "symbol": "FetchRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 575,
-          "definition_sha256": "b72afd28634a8e6bc84556008ce12c663ad139509b6717ce011372519f3edc9d",
+          "line": 582,
+          "definition_sha256": "6816dfff9e5c9eeedaf473c0bce321cc01aae8b74d3feee6fc9985e125b19f1a",
           "methods": [],
           "fields": [
             "source_system_id",
@@ -1465,14 +1465,17 @@
             "host_policy_id",
             "expected_content_types",
             "max_response_bytes",
-            "idempotency_key"
+            "idempotency_key",
+            "json_body",
+            "json_body_sha256",
+            "json_body_size_bytes"
           ]
         },
         {
           "symbol": "GeographyCandidate",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 985,
+          "line": 997,
           "definition_sha256": "759f83720bd1f0019559e8f1e942c1f63a33a63fd778844cb1195bf5938e7b4e",
           "methods": [],
           "fields": [
@@ -1504,7 +1507,7 @@
           "symbol": "GeographyResolution",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 993,
+          "line": 1005,
           "definition_sha256": "9335d2c602983a2e350cf5dd3e2226e11363e66eb7094ab457534ae475da687b",
           "methods": [],
           "fields": [
@@ -1630,7 +1633,7 @@
           "symbol": "GetAssetRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1255,
+          "line": 1267,
           "definition_sha256": "17e7ebc2e2dd9da05823c118450c80b9c36ea35a334bd1945b3c7eee824d0baa",
           "methods": [],
           "fields": [
@@ -1700,14 +1703,16 @@
           "symbol": "HostPolicy",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 485,
-          "definition_sha256": "2e479a6353eccbdaed1233aa836f1826298cdd6841b8479b1b18aff7cd5afe1a",
+          "line": 486,
+          "definition_sha256": "72ef4a2c0a1f44f0070cc37baa97d3b3db7c2774588f8f4660a4eafc8a5bcae7",
           "methods": [],
           "fields": [
             "host_policy_id",
             "allowed_schemes",
             "allowed_hosts",
             "allowed_redirect_hosts",
+            "allowed_methods",
+            "retryable_methods",
             "max_concurrency",
             "requests_per_second",
             "burst",
@@ -1738,7 +1743,7 @@
           "symbol": "HttpObservation",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 701,
+          "line": 713,
           "definition_sha256": "341fb9c32ea91654d25cdfdeda068c4ecaffc955f83de2517f88aad710684671",
           "methods": [],
           "fields": [
@@ -1809,7 +1814,7 @@
           "symbol": "LakeCommitRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 908,
+          "line": 920,
           "definition_sha256": "819beb7f5c70cf277ab248b2efe547ac4dabde8d8a6e152c71a9c6d18e9ebe73",
           "methods": [],
           "fields": [
@@ -1828,7 +1833,7 @@
           "symbol": "LakeCommitResult",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 919,
+          "line": 931,
           "definition_sha256": "1ca48f83ffbae4334a8d421fc58aa906d296bd364fec82aa6411072396a7eb15",
           "methods": [],
           "fields": [
@@ -1902,7 +1907,7 @@
           "symbol": "LocalArtifact",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 776,
+          "line": 788,
           "definition_sha256": "12c6b42b9f33658295c63e6c66718d68e712b920dd3d3ed1eedd3e6a9747c6ce",
           "methods": [],
           "fields": [
@@ -2006,7 +2011,7 @@
           "symbol": "MetricRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1007,
+          "line": 1019,
           "definition_sha256": "c5c9995ebdd6ab97f509c48e684cdc252397b50e85b57a3c42b3804621c85ae8",
           "methods": [],
           "fields": [
@@ -2019,7 +2024,7 @@
           "symbol": "MetricResult",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1012,
+          "line": 1024,
           "definition_sha256": "7c0b77e0e007043e0f39b0f1e640345db5d334f142ca90f14e93576e73591708",
           "methods": [],
           "fields": [
@@ -2105,7 +2110,7 @@
           "symbol": "MutationContext",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 430,
+          "line": 431,
           "definition_sha256": "0248b4595b8470075dd3904208e1476388b8dd3ed1434bafe2394175dca363c3",
           "methods": [],
           "fields": [
@@ -2131,7 +2136,7 @@
           "symbol": "ObjectKey",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 661,
+          "line": 673,
           "definition_sha256": "a067db4bc1dafb798c08869b980ba9595fe6d2575423a7ddfab49e1f515d7b41",
           "methods": [],
           "fields": [
@@ -2142,7 +2147,7 @@
           "symbol": "ObjectMetadata",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 667,
+          "line": 679,
           "definition_sha256": "6065414b048bef63f8d56fb122af598821f0d59a0b33742dcbb8f0fa86d86639",
           "methods": [],
           "fields": [
@@ -2156,7 +2161,7 @@
           "symbol": "ObjectRef",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 682,
+          "line": 694,
           "definition_sha256": "e642e25224cde5fd89638e13405f83f2a53082b52198fb57790a2d89ac4af4a7",
           "methods": [],
           "fields": [
@@ -2172,7 +2177,7 @@
           "symbol": "ObjectStat",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 673,
+          "line": 685,
           "definition_sha256": "1be97e725e37e07d7293ead7b96803897486fa560da4f0c33fe5bf0dc0970f02",
           "methods": [],
           "fields": [
@@ -2220,7 +2225,7 @@
           "symbol": "ParseInspection",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 820,
+          "line": 832,
           "definition_sha256": "4b8763583fb25e673fcf243b614ca830fd2d8ea2ca44b6605aadececcebdf998",
           "methods": [],
           "fields": [
@@ -2237,7 +2242,7 @@
           "symbol": "ParseSummary",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 865,
+          "line": 877,
           "definition_sha256": "1c56ff00d4fe3c433e1578f8110f6215684a34791a43990802d8112c84a0023e",
           "methods": [],
           "fields": [
@@ -2259,7 +2264,7 @@
           "symbol": "ParsedBatch",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 846,
+          "line": 858,
           "definition_sha256": "31f0b03614ec633424cd7abe5655dbcd58a215e5f63cbf65ec4b7c8481b85cdc",
           "methods": [],
           "fields": [
@@ -2272,7 +2277,7 @@
           "symbol": "Parser",
           "kind": "protocol",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 883,
+          "line": 895,
           "definition_sha256": "006423bb63d802e7b507e3ad94d966272ef9879dbfa2cc35b897c227db626db9",
           "methods": [
             "inspect",
@@ -2288,7 +2293,7 @@
           "symbol": "ParserPlan",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 829,
+          "line": 841,
           "definition_sha256": "b5d2b9c4936e1f63786a0307b53ecc2032180aa61995333784058f6783ed3af9",
           "methods": [],
           "fields": [
@@ -2315,7 +2320,7 @@
           "symbol": "PlannedFetch",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 598,
+          "line": 610,
           "definition_sha256": "ee234b61ba4e03849115d5152fbe47708300530a7633409063467ae7f73562ee",
           "methods": [],
           "fields": [
@@ -2474,7 +2479,7 @@
           "symbol": "QualityResult",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 967,
+          "line": 979,
           "definition_sha256": "bea200de811dd65bc2fcd76e64d1e2848fea61767c7069f22a49ac2372f4f771",
           "methods": [],
           "fields": [
@@ -2505,7 +2510,7 @@
           "symbol": "QualityRuleSpec",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 957,
+          "line": 969,
           "definition_sha256": "c14f160e60b975f11a2f3e1310e22e74d3638fa59a018fad1847af2158ebe6d8",
           "methods": [],
           "fields": [
@@ -2553,7 +2558,7 @@
           "symbol": "QueryColumn",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1131,
+          "line": 1143,
           "definition_sha256": "986073bb83cd3127d9cc4dbdceaa1c182e8d2e52144a4c2d8ad46663514b8a4f",
           "methods": [],
           "fields": [
@@ -2574,7 +2579,7 @@
           "symbol": "QueryLimits",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1115,
+          "line": 1127,
           "definition_sha256": "5d80672c51fddcd04b542c6651f687422adaeab49df0144a56303ad1cb497b56",
           "methods": [],
           "fields": [
@@ -2589,7 +2594,7 @@
           "symbol": "RawArtifactManifest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 717,
+          "line": 729,
           "definition_sha256": "2bb49324f4e72502d4becb81cfc5b3a737281cf7c4fe63af9398f7d8a0856b75",
           "methods": [],
           "fields": [
@@ -2615,12 +2620,13 @@
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
           "line": 423,
-          "definition_sha256": "ae861a788704772c8c6a443730161d086ba4e6eb06f7fcfc80b9935ca5152b72",
+          "definition_sha256": "d6be60b503b1b8b85d6bd26adfbddaaba90cd836c89257393d86dd7cc8d9f565",
           "methods": [],
           "fields": [
             "trace_id",
             "principal_id",
             "tenant_id",
+            "roles",
             "purpose_code",
             "as_of"
           ]
@@ -2679,7 +2685,7 @@
           "symbol": "RedirectHop",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 696,
+          "line": 708,
           "definition_sha256": "39acc7e16eee6dad1fdf7f75a456a0a4dbfa34c7811e4e3841148e3b9d5ca00f",
           "methods": [],
           "fields": [
@@ -2693,7 +2699,7 @@
           "kind": "dto",
           "source": "INTERFACE_DTOS.md",
           "line": 1118,
-          "definition_sha256": "2739b552ef1cccdbee9c2b9207d7c509802b30b95561ed1c9f09b1aa828fa44f",
+          "definition_sha256": "55aebf33633bbc70f9b077e438322ee870bf2f6410309ea1a9b5972213dde57d",
           "methods": [],
           "fields": [
             "release_id",
@@ -2708,6 +2714,8 @@
             "image_digests",
             "edge_mode",
             "litestream_enabled",
+            "off_host_mutable_state_recovery",
+            "recovery_evidence",
             "known_limitations",
             "rollback_release_id"
           ]
@@ -2716,8 +2724,8 @@
           "symbol": "ReleaseEvidenceManifest",
           "kind": "dto",
           "source": "INTERFACE_DTOS.md",
-          "line": 1134,
-          "definition_sha256": "78ca2345b066c9b06a44d746e75cae46c8251ca077ef23a8041934fff32298be",
+          "line": 1136,
+          "definition_sha256": "5f9267b8eac32c8b22bc1fdd7e118915926a2c377704fd45e636c240ebc38c9c",
           "methods": [],
           "fields": [
             "contract_version",
@@ -2732,6 +2740,7 @@
             "edge_mode",
             "litestream_enabled",
             "off_host_mutable_state_recovery",
+            "recovery_evidence",
             "known_limitations",
             "rollback_release_id",
             "manifest_hash"
@@ -2758,7 +2767,7 @@
           "symbol": "ReportArtifact",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1197,
+          "line": 1209,
           "definition_sha256": "90891d59b87e6a1e78664f6a5a192510694e6a35732e4f97a8630e0e760acbda",
           "methods": [],
           "fields": [
@@ -2780,7 +2789,7 @@
           "symbol": "ReportClaim",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1167,
+          "line": 1179,
           "definition_sha256": "4621b0b469713a6616f7a7b0e177b7bf889b663c9709b8da1b4806098d3df2dd",
           "methods": [],
           "fields": [
@@ -2810,7 +2819,7 @@
           "symbol": "ReportDraftRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1272,
+          "line": 1284,
           "definition_sha256": "3124e51b495113f0f74c85dae154f74c2a9aca18d4501a760b7cbbc4c16cef84",
           "methods": [],
           "fields": [
@@ -2825,7 +2834,7 @@
           "symbol": "ReportDraftResult",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1279,
+          "line": 1291,
           "definition_sha256": "78cdb71607f62116553ff2be553dca574217b9c83a92eb5499a6a5a219288c41",
           "methods": [],
           "fields": [
@@ -2865,7 +2874,7 @@
           "symbol": "ReportInput",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1176,
+          "line": 1188,
           "definition_sha256": "69286f94685eda920aa646edfd222149f6f2d70dd16b084e9dea6384d20a11cd",
           "methods": [],
           "fields": [
@@ -2888,7 +2897,7 @@
           "symbol": "ReportRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1153,
+          "line": 1165,
           "definition_sha256": "4d1a2f4e3726eed84139d69a8491616cb648346c24b1dad3ca25977e0e06fa22",
           "methods": [],
           "fields": [
@@ -2929,7 +2938,7 @@
           "symbol": "ReportResult",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1202,
+          "line": 1214,
           "definition_sha256": "75ce7cd9774d8769b0cd0f62b11610ac5b1207c535bfc6ed1c0ad7523d77437d",
           "methods": [],
           "fields": [
@@ -3026,7 +3035,7 @@
           "symbol": "RunContext",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 439,
+          "line": 440,
           "definition_sha256": "95828a3839aae80cd5799dc2e308a46d280d63fee0908bcb0f7bf2238a568a53",
           "methods": [],
           "fields": [
@@ -3090,7 +3099,7 @@
           "symbol": "SearchFilters",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1066,
+          "line": 1078,
           "definition_sha256": "ca7b92c2d1f430dc7cec036b6aec44f23368d8f62899fdf00b4a31cb3ce0a726",
           "methods": [],
           "fields": [
@@ -3105,7 +3114,7 @@
           "symbol": "SearchHit",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1079,
+          "line": 1091,
           "definition_sha256": "164c69594c8391bb5d7dafec3caea94f0572abc11618c82ffbddc4db3014d438",
           "methods": [],
           "fields": [
@@ -3124,7 +3133,7 @@
           "symbol": "SearchIndexManifest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1048,
+          "line": 1060,
           "definition_sha256": "fecd4f5a0fd9967046e28d7fd7d0fd663cd8471ba5ee2bd5b11e350f123fa4a1",
           "methods": [],
           "fields": [
@@ -3177,7 +3186,7 @@
           "symbol": "SearchRequest",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1073,
+          "line": 1085,
           "definition_sha256": "ce47b941c1771dde3ab0247f0b843852cdf24d3b8d0d1f06b87d2248e89a9f11",
           "methods": [],
           "fields": [
@@ -3191,7 +3200,7 @@
           "symbol": "SearchResponse",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1090,
+          "line": 1102,
           "definition_sha256": "db03d22bc28d17f937a448d4242b9e85ede240731ecb0cc5a23069f1ab813496",
           "methods": [],
           "fields": [
@@ -3218,7 +3227,7 @@
           "symbol": "SnapshotPlan",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 606,
+          "line": 618,
           "definition_sha256": "94ddaa2ab88a88afa5194dcbb67026fcddf015689bb688bc304590d9c5aef4e4",
           "methods": [],
           "fields": [
@@ -3235,7 +3244,7 @@
           "symbol": "SnapshotPlanner",
           "kind": "protocol",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 755,
+          "line": 767,
           "definition_sha256": "8fdd030428e87901950ab4e024b3ba4baf3db45a6ae5e114124af52d0b008825",
           "methods": [
             "plan_snapshot"
@@ -3263,7 +3272,7 @@
           "symbol": "SourceAsset",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 545,
+          "line": 552,
           "definition_sha256": "ea29be75d1d3b4266c80a0175c88c41667351ad26cabccd6565c435111c2cc5d",
           "methods": [],
           "fields": [
@@ -3283,7 +3292,7 @@
           "symbol": "SourceDescriptor",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 469,
+          "line": 470,
           "definition_sha256": "e38ad36141eaf9b5ee6923100514e3b9d3f0bdc58a0595c345a218d5d40f2f4d",
           "methods": [],
           "fields": [
@@ -3303,7 +3312,7 @@
           "symbol": "SourceInterpretation",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 645,
+          "line": 657,
           "definition_sha256": "1328279a6e8fe223861b6039f36f01b59a595b82a0a7a6d29da7e64986a8f911",
           "methods": [],
           "fields": [
@@ -3321,7 +3330,7 @@
           "symbol": "SourceInterpreter",
           "kind": "protocol",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 762,
+          "line": 774,
           "definition_sha256": "aee8cd99bf9920e56d5b8fec45d90c54361d404a936800a70b2cd57d60878f6e",
           "methods": [
             "interpret"
@@ -3365,7 +3374,7 @@
           "symbol": "SourceRevisionSummary",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 557,
+          "line": 564,
           "definition_sha256": "f46fbefea826aaa37888b55c998bcba71828440c7a967baa23751b0ee16cee40",
           "methods": [],
           "fields": [
@@ -3427,7 +3436,7 @@
           "symbol": "SqlPolicyDecision",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1102,
+          "line": 1114,
           "definition_sha256": "9eda111298b6ad5d7e0dd60307ce24669582845c7a9ef31c7775cecc7ea22029",
           "methods": [],
           "fields": [
@@ -3472,7 +3481,7 @@
           "symbol": "TableContract",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 793,
+          "line": 805,
           "definition_sha256": "531086d7bb49952dad21ff692bc1705b8bf839ed869996743fa1afba378ad6d7",
           "methods": [],
           "fields": [
@@ -3502,7 +3511,7 @@
           "symbol": "ToolEnvelope",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1293,
+          "line": 1305,
           "definition_sha256": "669bc9cb9926b5a73513bad1717fcbd7ddddae2fe6d06b8722d3e0c245510448",
           "methods": [],
           "fields": [
@@ -3713,7 +3722,7 @@
           "symbol": "AbsolutePath",
           "kind": "type_alias",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1548,
+          "line": 1560,
           "definition_sha256": "b395f989039256e63fb6e95857c169df05443fea760b048cc2d57a4b55b5b951",
           "methods": [],
           "fields": []
@@ -3722,7 +3731,7 @@
           "symbol": "AgentSettings",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1621,
+          "line": 1633,
           "definition_sha256": "55c2ae9145e162d1d42648aedf8df697cfd87595ba0bc189eb2292ba3e585f23",
           "methods": [],
           "fields": [
@@ -3741,7 +3750,7 @@
           "symbol": "ApiSettings",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1568,
+          "line": 1580,
           "definition_sha256": "df0002f808b939b2c32f9be65bf06ae62b08492f3d11bc6ca22c7762f1a5ad39",
           "methods": [],
           "fields": [
@@ -3763,8 +3772,8 @@
           "symbol": "CommonSettings",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1550,
-          "definition_sha256": "57b602e69ab1168080f7f858c73ebe4a44afbc58e4a14585a4468c8c4334ee84",
+          "line": 1562,
+          "definition_sha256": "ebe326be6988c290433260e59f84346311b7fca76a538d926d5b8538d4f34a9a",
           "methods": [],
           "fields": [
             "environment",
@@ -3782,7 +3791,7 @@
           "symbol": "DagsterSettings",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1582,
+          "line": 1594,
           "definition_sha256": "ba16aaa9004a9c7921672aa8b78a4b26e18fbf9e8b9feb3f29aa72f1782142aa",
           "methods": [],
           "fields": [
@@ -3803,7 +3812,7 @@
           "symbol": "EdgeSettings",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1561,
+          "line": 1573,
           "definition_sha256": "3809a11d67d270038e24363e95f37385ce3d3312df01f0129fa6253db8d29dc9",
           "methods": [],
           "fields": [
@@ -3818,7 +3827,7 @@
           "symbol": "QuerySettings",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1610,
+          "line": 1622,
           "definition_sha256": "1f4c181b605f15ba73eea122665d98018ac53c8440edec7b98e45c3d07f9ddd7",
           "methods": [],
           "fields": [
@@ -3837,7 +3846,7 @@
           "symbol": "StorageSettings",
           "kind": "dto",
           "source": "PACKAGE_CONTRACTS.md",
-          "line": 1595,
+          "line": 1607,
           "definition_sha256": "8f3548bce2ea27963228af49d69452ca5d816600137e8a7ae8544b6c81e8aafb",
           "methods": [],
           "fields": [
@@ -3909,7 +3918,7 @@
         {
           "task_id": "P02-T06",
           "sequence": 6,
-          "objective": "Record `LITESTREAM_ENABLED=false` as an explicit launch-state field.",
+          "objective": "Record `LITESTREAM_ENABLED` as an explicit launch-state field and require it in production.",
           "depends_on_tasks": [
             "P02-T05"
           ],
@@ -5115,7 +5124,7 @@
           "symbol": "DiscoveryRunner",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 764,
+          "line": 766,
           "definition_sha256": "94f939c731755ee90b51e928988b6483049f0a59a3e0f5b954f561dc04dc6e39",
           "methods": [
             "run"
@@ -5126,7 +5135,7 @@
           "symbol": "DltAdapter",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 809,
+          "line": 811,
           "definition_sha256": "2878f03956eb7d100bac9a9089d53eaca8fd859fc14caeaa1b4560cb1c944c1c",
           "methods": [
             "is_enabled_for",
@@ -5138,7 +5147,7 @@
           "symbol": "FetchReconciler",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 799,
+          "line": 801,
           "definition_sha256": "8a9a7de3d44da901ffacba969158a7a44ed1cf83a6e440057b22a6d58468a446",
           "methods": [
             "find_orphans",
@@ -5168,7 +5177,7 @@
           "symbol": "HostPolicyRegistry",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 739,
+          "line": 741,
           "definition_sha256": "4108e88bec658e824896c22b1111aef421abeba6117e35b4e65e6635722f6b93",
           "methods": [
             "get_for_url",
@@ -5209,7 +5218,7 @@
           "symbol": "RawPreservationService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 749,
+          "line": 751,
           "definition_sha256": "1e4af696332080395229da6077d920ecabaa40299829fa0fe1112bc3a36e9e9a",
           "methods": [
             "preserve"
@@ -5220,7 +5229,7 @@
           "symbol": "SnapshotRunner",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 778,
+          "line": 780,
           "definition_sha256": "7b3979cf252a932b9692df624feb0038337a02aebd1d26c426fde25d7caba22d",
           "methods": [
             "run"
@@ -5399,7 +5408,7 @@
           "symbol": "ParseService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 833,
+          "line": 835,
           "definition_sha256": "52fca1c23fa0e2d53672c497a08aaf72343d29f79d4d759e5b87dea73179bfae",
           "methods": [
             "prepare",
@@ -5413,7 +5422,7 @@
           "symbol": "ParserRegistry",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 821,
+          "line": 823,
           "definition_sha256": "ebee24be6af5f6f9741b05d77c0e5f63ce42855a6cbf2c464b938ddbad588a55",
           "methods": [
             "register",
@@ -6091,7 +6100,7 @@
           "symbol": "AssertionService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 933,
+          "line": 935,
           "definition_sha256": "da0ac62af0f666e24b2ce1a8b5730e876dbfe2170570a0429d2527cd4a95980d",
           "methods": [
             "append_source_assertions",
@@ -6104,7 +6113,7 @@
           "symbol": "PreferredAssertionSelector",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 942,
+          "line": 944,
           "definition_sha256": "9f1e1a3a0d635e2208153a293c349375ac89528edb744656aa6a8a4187bb3cf5",
           "methods": [
             "select"
@@ -6115,7 +6124,7 @@
           "symbol": "PromotionGate",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 974,
+          "line": 976,
           "definition_sha256": "c70a711f7b50d858e0e1045fe8135a572ec68e7a08ae56d8fc81c2ce51bf0a7c",
           "methods": [
             "evaluate"
@@ -6126,7 +6135,7 @@
           "symbol": "QualityReviewService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 966,
+          "line": 968,
           "definition_sha256": "d57e69b3e0bc9cae705fae0a994dc933fe336a926542128a0cf455b42f9fdf8e",
           "methods": [
             "list_anomalies",
@@ -6138,7 +6147,7 @@
           "symbol": "QualityRule",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 951,
+          "line": 953,
           "definition_sha256": "dfc1909cb52a1f0141731c8afeed73836f140743604a8f3292dd94f459cac492",
           "methods": [
             "evaluate"
@@ -6151,7 +6160,7 @@
           "symbol": "QualityRuleRegistry",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 955,
+          "line": 957,
           "definition_sha256": "b5e885458da5781c22cc8f195d88bc9f04e691c117c2d04df712cbe08c905ce5",
           "methods": [
             "get",
@@ -6163,7 +6172,7 @@
           "symbol": "QualityRunner",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 959,
+          "line": 961,
           "definition_sha256": "ce6f7a3979c5bfe202f057db16850f2f7b51b13c275a9fbc733c9b6fb441782f",
           "methods": [
             "run"
@@ -6305,7 +6314,7 @@
           "symbol": "GeographyCrosswalkService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1005,
+          "line": 1007,
           "definition_sha256": "d28181a5617af1a4471d6c9f00a86e1d62905a8ce7a49e0050cc7e6e8be6d14b",
           "methods": [
             "map"
@@ -6316,7 +6325,7 @@
           "symbol": "GeographyReferenceService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 985,
+          "line": 987,
           "definition_sha256": "f4a2bf11465f539ec1eb38d464390c6124121ab1079e0d75b73673055bfa92e1",
           "methods": [
             "search",
@@ -6330,7 +6339,7 @@
           "symbol": "GeographyResolver",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 995,
+          "line": 997,
           "definition_sha256": "dbb778600c2ab9264d9c124cb45a13e259ef4ef1dafe0ca03406a0ef529463be",
           "methods": [
             "resolve",
@@ -6342,7 +6351,7 @@
           "symbol": "GeometryService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1008,
+          "line": 1010,
           "definition_sha256": "aed1daa029da5a46a09540a5101fd61a408bbcbe20fdae43d987248afe0e8e3b",
           "methods": [
             "validate_revision",
@@ -6487,7 +6496,7 @@
           "symbol": "CuratedModel",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1049,
+          "line": 1051,
           "definition_sha256": "99c50a250b469194fd0b0eaa2b859d2039751e81f0ee4938c6e4e201e8aaff97",
           "methods": [
             "build"
@@ -6502,7 +6511,7 @@
           "symbol": "CuratedModelRegistry",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1055,
+          "line": 1057,
           "definition_sha256": "87032b0be2ba410fff3898a78be35221246c4825b3092ee39e01a37f32d589ef",
           "methods": [
             "get",
@@ -6515,7 +6524,7 @@
           "symbol": "EntityReadService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1018,
+          "line": 1020,
           "definition_sha256": "d9bcc52d5e8dfca6d2d9d9fed7b3e8ff4d019a1cce3a592b47fde99df038bcbb",
           "methods": [
             "search",
@@ -6528,7 +6537,7 @@
           "symbol": "MetricRegistry",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1029,
+          "line": 1031,
           "definition_sha256": "8e55beda0a021507f2b06aa534acc6164f9de4d3937c52ad3b43b6121f79c17f",
           "methods": [
             "get_definition",
@@ -6542,7 +6551,7 @@
           "symbol": "MetricService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1039,
+          "line": 1041,
           "definition_sha256": "94ddbba2b4523495df2d20c155333f0ffdf665aaa34bff545148562b0f09a283",
           "methods": [
             "plan",
@@ -6686,7 +6695,7 @@
           "symbol": "DocumentSearchService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1101,
+          "line": 1103,
           "definition_sha256": "de32d96edca00275801e1240214848b234ac10bc412013b28986651099042891",
           "methods": [
             "search"
@@ -6697,7 +6706,7 @@
           "symbol": "EmbeddingProvider",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1068,
+          "line": 1070,
           "definition_sha256": "a758d30a06efbb4cae5362404c9d888ca64b2c9af3d405b846269399c5da91a3",
           "methods": [
             "embed"
@@ -6712,7 +6721,7 @@
           "symbol": "LanceSearchSnapshot",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1093,
+          "line": 1095,
           "definition_sha256": "e02c21917b7f06e3a4a11ef1199f3a1fb239a846f5bb8e02b3cf5583847a9e15",
           "methods": [
             "search",
@@ -6726,7 +6735,7 @@
           "symbol": "SearchIndexBuilder",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1080,
+          "line": 1082,
           "definition_sha256": "0c6f34798aea76ae22f8d598f0d53624242ad456d48111bb4333ded2cce281d9",
           "methods": [
             "build"
@@ -6737,7 +6746,7 @@
           "symbol": "SearchIndexPromoter",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1083,
+          "line": 1085,
           "definition_sha256": "bd52d9c69571483a58cc43d631e0c470061877980fa6023a7758ac5f354b1037",
           "methods": [
             "promote",
@@ -6749,7 +6758,7 @@
           "symbol": "SearchIndexReader",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1098,
+          "line": 1100,
           "definition_sha256": "704189a019d599160e3973f42d8a6bca590ecaa998826bec02818402766f6e98",
           "methods": [
             "open_current"
@@ -6903,7 +6912,7 @@
           "symbol": "ApprovedQueryService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1136,
+          "line": 1138,
           "definition_sha256": "b577782bd2703b4f966de12341ce78972172b76b9f6c8c1552e107d074be960b",
           "methods": [
             "execute_by_id"
@@ -6914,7 +6923,7 @@
           "symbol": "QueryResultHasher",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1145,
+          "line": 1147,
           "definition_sha256": "946bcda26b4150ba60093a433d756f4448ca07ffa8e48081cb1be21a40eb9f4e",
           "methods": [
             "hash"
@@ -6925,7 +6934,7 @@
           "symbol": "QueryService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1133,
+          "line": 1135,
           "definition_sha256": "6ce89d515bc0976d48d5d023feeb772670969230390bc098b15b47aae1405abf",
           "methods": [
             "execute"
@@ -6936,7 +6945,7 @@
           "symbol": "SqlPolicy",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1112,
+          "line": 1114,
           "definition_sha256": "88f115ed13271fbb816ea78ae1ff87a80e5fd75473279b88dfd7cb7bc8b13f57",
           "methods": [
             "evaluate"
@@ -7091,7 +7100,7 @@
           "symbol": "ClaimVerifier",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1159,
+          "line": 1161,
           "definition_sha256": "40dc5f507253361f587754cf83a1455e8dd46bee94a19c83ea96a6ea584975d8",
           "methods": [
             "verify"
@@ -7102,7 +7111,7 @@
           "symbol": "JinjaReportRenderer",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1168,
+          "line": 1170,
           "definition_sha256": "9e655e78f45e540a609526d5cf4a91d886c6bf0c41b1813d817c3441af2f872c",
           "methods": [
             "render"
@@ -7113,7 +7122,7 @@
           "symbol": "PdfRenderer",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1171,
+          "line": 1173,
           "definition_sha256": "7cff68116dac761f47803c01a115265de79e0767d293107af63adc56af3899bb",
           "methods": [
             "render"
@@ -7153,7 +7162,7 @@
           "symbol": "ReportArtifactService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1188,
+          "line": 1190,
           "definition_sha256": "58f7f6e71dbae339ed92f6459b0f383615e7e4990f396ea257ed50f8e698df99",
           "methods": [
             "finalize"
@@ -7164,7 +7173,7 @@
           "symbol": "ReportDraftService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1174,
+          "line": 1176,
           "definition_sha256": "2176bb1561f3fa96e9e4bb61128ff99b6070765b6689af72294cbb8a7d75ca36",
           "methods": [
             "prepare"
@@ -7175,7 +7184,7 @@
           "symbol": "ReportInputBuilder",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1156,
+          "line": 1158,
           "definition_sha256": "28022ebda86c0cfb0dd3b37663dad921b0fed42de7b38d982462da67182fbe42",
           "methods": [
             "build"
@@ -7186,7 +7195,7 @@
           "symbol": "ReportReadService",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1177,
+          "line": 1179,
           "definition_sha256": "eec4e3bd38ffc9ef372460b501d84e52efec5f62669c638fa94dc01a35b47996",
           "methods": [
             "get",
@@ -7351,7 +7360,7 @@
           "symbol": "AgentAuditRecorder",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1254,
+          "line": 1256,
           "definition_sha256": "ed4c06ca089f3b261bf03a00531d92e2a5d8a01713d01af56096fcbf03b4e89d",
           "methods": [
             "start",
@@ -7365,7 +7374,7 @@
           "symbol": "AgentGuardrails",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1233,
+          "line": 1235,
           "definition_sha256": "983732d039ad15474fa18d5d50fed587982dc22b97bb0b7e4904ce4d473c0a4f",
           "methods": [
             "preflight",
@@ -7378,7 +7387,7 @@
           "symbol": "AgentRunner",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1245,
+          "line": 1247,
           "definition_sha256": "5d7ab70eb6dd81b1024014e4f10d1ce097793f78df3ee7b3e93a99bc6758b54f",
           "methods": [
             "run"
@@ -7389,7 +7398,7 @@
           "symbol": "AgentToolRegistry",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1222,
+          "line": 1224,
           "definition_sha256": "bf173ec08d9f8bb4437b582ec96545502e8954046a9dbe89fc400f9ebdfffe15",
           "methods": [
             "names",
@@ -7402,7 +7411,7 @@
           "symbol": "CitationVerifier",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1238,
+          "line": 1240,
           "definition_sha256": "374888ebf05313abd766bc5e254f8e4f5da5b0abd64f402f7e3344ffc3256518",
           "methods": [
             "verify"
@@ -7801,7 +7810,7 @@
           "symbol": "ReportStateCallbackClient",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1434,
+          "line": 1436,
           "definition_sha256": "90c4911481d10d881c8c70527b5d798a6b1cbb231e0738b6bb90e8340ced590d",
           "methods": [
             "mark_running",
@@ -8034,7 +8043,7 @@
         {
           "task_id": "P22-T08",
           "sequence": 8,
-          "objective": "Create disabled Litestream configuration and explicit risk banner.",
+          "objective": "Create production Litestream replication for every mutable store plus an isolated restore/RPO-RTO drill.",
           "depends_on_tasks": [
             "P22-T07"
           ],
@@ -8125,7 +8134,7 @@
           "symbol": "ReleaseEvidenceBuilder",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1576,
+          "line": 1580,
           "definition_sha256": "80fc7170b363cd122763a09bcc575a839c369f24b1cb7c529bc4a4708738713d",
           "methods": [
             "build"
@@ -8195,7 +8204,7 @@
         {
           "task_id": "P23-T07",
           "sequence": 7,
-          "objective": "Record Cloudflare mode and Litestream-disabled state in every release bundle.",
+          "objective": "Record Cloudflare mode, Litestream state, and evidence-gated off-host recovery status in every release bundle.",
           "depends_on_tasks": [
             "P23-T06"
           ],
@@ -8265,7 +8274,7 @@
           "symbol": "PublicApiClient",
           "kind": "protocol",
           "source": "PUBLIC_INTERFACES.md",
-          "line": 1605,
+          "line": 1609,
           "definition_sha256": "7642d9591d3584e3e9c065b80e8ae95eb400b0c8f62a572b2f5f997dfc599d22",
           "methods": [],
           "fields": []

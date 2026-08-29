@@ -226,6 +226,56 @@ def test_schema_mismatch_and_failed_commit_leave_previous_snapshot(tmp_path: Pat
         ).to_pylist() == [{"id": 1, "department": "11"}]
 
 
+def test_atomic_multi_partition_commit_rolls_back_every_partition_on_failure(
+    tmp_path: Path,
+) -> None:
+    contract = table_contract("replace_partition").model_copy(
+        update={"partition_columns": ["department"]}
+    )
+    lake = runtime(tmp_path, contract)
+    lake.initialize(run_context())
+    first = batch(contract, [(1, "11")], revision="revision-11")
+    second = batch(contract, [(2, "05")], revision="revision-05")
+    first_request = request(contract, first, key="atomic-partition-11").model_copy(
+        update={"partition_values": {"department": "11"}}
+    )
+    second_request = request(contract, second, key="atomic-partition-05").model_copy(
+        update={"partition_values": {"department": "05"}}
+    )
+
+    results = lake.commit_service.commit_many(
+        ((first_request, (first,)), (second_request, (second,))), run_context()
+    )
+    assert [result.rows_written for result in results] == [1, 1]
+
+    replacement = batch(contract, [(3, "11")], revision="revision-11-new")
+    replacement_request = request(contract, replacement, key="atomic-partition-11-new").model_copy(
+        update={"partition_values": {"department": "11"}}
+    )
+    wrong_arrow = pa.record_batch(
+        [pa.array([4], type=pa.int64()), pa.array([5], type=pa.int64())],
+        names=["id", "department"],
+    )
+    wrong = ParsedBatch(contract=contract, batch=wrong_arrow, lineage=second.lineage)
+    wrong_request = request(contract, second, key="atomic-partition-05-bad").model_copy(
+        update={"partition_values": {"department": "05"}}
+    )
+
+    with pytest.raises(ContractViolation):
+        lake.commit_service.commit_many(
+            ((replacement_request, (replacement,)), (wrong_request, (wrong,))),
+            run_context(),
+        )
+
+    with lake.reader_factory.open(ReadContext(trace_id="read-atomic"), purpose="query") as reader:
+        assert reader.execute_arrow(
+            f"SELECT * FROM lake.{contract.table_name} ORDER BY id"  # noqa: S608
+        ).to_pylist() == [
+            {"id": 1, "department": "11"},
+            {"id": 2, "department": "05"},
+        ]
+
+
 def test_reader_rejects_mutation_and_expires(tmp_path: Path) -> None:
     contract = table_contract()
     lake = runtime(tmp_path, contract)

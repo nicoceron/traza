@@ -5,7 +5,8 @@ from __future__ import annotations
 import dagster as dg
 from cpdi_orchestration.assets import ASSET_RECORDS, build_assets
 from cpdi_orchestration.descriptors import validate_descriptors
-from cpdi_orchestration.models import OrchestrationResources, unconfigured_resources
+from cpdi_orchestration.models import OrchestrationResources
+from cpdi_orchestration.runtime import lazy_resources
 from cpdi_orchestration.sensors import (
     build_projection_sensor,
     build_report_sensor,
@@ -112,7 +113,9 @@ def build_definitions(resources: OrchestrationResources) -> dg.Definitions:
     return definitions
 
 
-defs = build_definitions(unconfigured_resources())
+# Import remains loadable without credentials or writable state. Execution
+# resolves the explicit runtime factory through the lazy resource proxies.
+defs = build_definitions(lazy_resources())
 
 
 def validate_definitions_loadable() -> None:

@@ -1,11 +1,43 @@
 """Approved metrics, curated models, and evidence-backed entity graph reads."""
 
-from cpdi_metrics.contracts import METRIC_APPROVED_VIEWS, METRIC_TABLE_CONTRACTS
+from cpdi_metrics.contracts import (
+    CURATED_DOMAIN_APPROVED_VIEWS,
+    CURATED_DOMAIN_COLUMNS,
+    METRIC_APPROVED_VIEWS,
+    METRIC_TABLE_CONTRACTS,
+    OFAC_SANCTIONS_MATCH_CANDIDATE_APPROVED_VIEW,
+    OFAC_SANCTIONS_MATCH_CANDIDATE_COLUMNS,
+    OFAC_SANCTIONS_MATCH_CANDIDATE_TABLE_CONTRACT,
+    P15_APPROVED_VIEWS,
+    curated_domain_contract,
+)
 from cpdi_metrics.curation import CuratedModel, CuratedModelRegistry
+from cpdi_metrics.domains import (
+    CURATED_DOMAIN_SPECS,
+    CURATED_DOMAIN_TABLE_CONTRACTS,
+    CuratedDomainModel,
+    CuratedDomainSpec,
+    curated_domain_registry,
+)
 from cpdi_metrics.entities import (
     EntityReadService,
     identifier_search_token,
     normalize_entity_name,
+)
+from cpdi_metrics.entity_projection import (
+    EntityAssertion,
+    EntityGraphProjection,
+    RelationshipAssertion,
+    SourceEntityFact,
+    project_entity_graph,
+)
+from cpdi_metrics.lake_entities import (
+    ENTITY_READ_MAX_ROWS,
+    ENTITY_READ_TIMEOUT_SECONDS,
+    LakeEntityReader,
+    LakeEntityReaderFactory,
+    LakeEntityReadService,
+    build_entity_read_service,
 )
 from cpdi_metrics.models import (
     EntityIndexRecord,
@@ -18,17 +50,67 @@ from cpdi_metrics.models import (
     MetricPolicy,
     MetricQueryExecutor,
 )
+from cpdi_metrics.production import (
+    ProductionMetricCatalog,
+    production_metric_catalog,
+    production_metric_registry,
+)
 from cpdi_metrics.registry import MetricRegistry
+from cpdi_metrics.sanctions import (
+    OFAC_ENTITY_RESOLUTION_METHOD,
+    OFAC_ENTITY_RESOLUTION_STATUS,
+    OFAC_GOLD_TABLE,
+    OFAC_MATCH_REASON_CODES,
+    OFAC_MATCH_STATUS,
+    OFAC_PROMOTION_STATUS,
+    OFAC_REVIEW_STATUS,
+    OFAC_SANCTIONS_MATCH_CANDIDATE_MODEL_ID,
+    OFAC_SANCTIONS_MATCH_CANDIDATE_MODEL_VERSION,
+    OFAC_SOURCE_SYSTEM_ID,
+    OFAC_SOURCE_TABLE,
+    SanctionsMatchCandidate,
+    SanctionsMatchCandidateModel,
+    project_ofac_normalized_row,
+    sanctions_match_candidate_model,
+)
 from cpdi_metrics.service import MetricService
 
 __all__ = [
+    "CURATED_DOMAIN_APPROVED_VIEWS",
+    "CURATED_DOMAIN_COLUMNS",
+    "CURATED_DOMAIN_SPECS",
+    "CURATED_DOMAIN_TABLE_CONTRACTS",
+    "ENTITY_READ_MAX_ROWS",
+    "ENTITY_READ_TIMEOUT_SECONDS",
     "METRIC_APPROVED_VIEWS",
     "METRIC_TABLE_CONTRACTS",
+    "OFAC_ENTITY_RESOLUTION_METHOD",
+    "OFAC_ENTITY_RESOLUTION_STATUS",
+    "OFAC_GOLD_TABLE",
+    "OFAC_MATCH_REASON_CODES",
+    "OFAC_MATCH_STATUS",
+    "OFAC_PROMOTION_STATUS",
+    "OFAC_REVIEW_STATUS",
+    "OFAC_SANCTIONS_MATCH_CANDIDATE_APPROVED_VIEW",
+    "OFAC_SANCTIONS_MATCH_CANDIDATE_COLUMNS",
+    "OFAC_SANCTIONS_MATCH_CANDIDATE_MODEL_ID",
+    "OFAC_SANCTIONS_MATCH_CANDIDATE_MODEL_VERSION",
+    "OFAC_SANCTIONS_MATCH_CANDIDATE_TABLE_CONTRACT",
+    "OFAC_SOURCE_SYSTEM_ID",
+    "OFAC_SOURCE_TABLE",
+    "P15_APPROVED_VIEWS",
+    "CuratedDomainModel",
+    "CuratedDomainSpec",
     "CuratedModel",
     "CuratedModelRegistry",
+    "EntityAssertion",
+    "EntityGraphProjection",
     "EntityIndexRecord",
     "EntityReadService",
     "EvidenceAuthorizer",
+    "LakeEntityReadService",
+    "LakeEntityReader",
+    "LakeEntityReaderFactory",
     "MetricExecutionOutput",
     "MetricInputBinding",
     "MetricInputResolver",
@@ -38,6 +120,19 @@ __all__ = [
     "MetricQueryExecutor",
     "MetricRegistry",
     "MetricService",
+    "ProductionMetricCatalog",
+    "RelationshipAssertion",
+    "SanctionsMatchCandidate",
+    "SanctionsMatchCandidateModel",
+    "SourceEntityFact",
+    "build_entity_read_service",
+    "curated_domain_contract",
+    "curated_domain_registry",
     "identifier_search_token",
     "normalize_entity_name",
+    "production_metric_catalog",
+    "production_metric_registry",
+    "project_entity_graph",
+    "project_ofac_normalized_row",
+    "sanctions_match_candidate_model",
 ]

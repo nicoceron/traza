@@ -1,0 +1,25 @@
+{
+  "endpoints": [
+    {
+      "id": "open-data-landing",
+      "title": "Supersociedades datos abiertos",
+      "url": "https://www.supersociedades.gov.co/datos-abiertos",
+      "kind": "landing",
+      "resource_kind": "web_page",
+      "requestable": false,
+      "access_status": "catalog_only",
+      "status": "listed_without_download_href"
+    },
+    {
+      "id": "siis-public-landing",
+      "title": "SIIS Sistema Integrado de Información Societaria",
+      "url": "https://siis.ia.supersociedades.gov.co/",
+      "kind": "application",
+      "resource_kind": "web_application",
+      "requestable": false,
+      "access_status": "catalog_only",
+      "status": "public_query_or_registered_access"
+    }
+  ],
+  "records": [{"nit": "MUST NOT BE RETAINED"}]
+}

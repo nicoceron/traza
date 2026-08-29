@@ -17,8 +17,7 @@ from cpdi_contracts import (
 )
 
 NO_OFF_HOST_RECOVERY = (
-    "Mutable local state has no automatic off-host recovery guarantee in R1 because "
-    "LITESTREAM_ENABLED=false."
+    "Mutable local state has no verified off-host recovery guarantee for this release."
 )
 
 
@@ -51,7 +50,16 @@ class ReleaseEvidenceBuilder:
                 "Image digests must be immutable SHA-256 references.",
                 code="IMAGE_DIGEST_INVALID",
             )
-        limitations = sorted({*inputs.known_limitations, NO_OFF_HOST_RECOVERY})
+        if inputs.off_host_mutable_state_recovery and (
+            not inputs.litestream_enabled or inputs.recovery_evidence is None
+        ):
+            raise ContractViolation(
+                "Off-host recovery claims require Litestream and a restore evidence artifact.",
+                code="RECOVERY_EVIDENCE_REQUIRED",
+            )
+        limitations = set(inputs.known_limitations)
+        if not inputs.off_host_mutable_state_recovery:
+            limitations.add(NO_OFF_HOST_RECOVERY)
         generated_at = self._clock.now_utc() if hasattr(self._clock, "now_utc") else self._clock()
         base = {
             "contract_version": "1.0",
@@ -64,9 +72,10 @@ class ReleaseEvidenceBuilder:
             "acceptance_summary": self._acceptance,
             "artifacts": list(self._artifacts),
             "edge_mode": inputs.edge_mode,
-            "litestream_enabled": False,
-            "off_host_mutable_state_recovery": False,
-            "known_limitations": limitations,
+            "litestream_enabled": inputs.litestream_enabled,
+            "off_host_mutable_state_recovery": inputs.off_host_mutable_state_recovery,
+            "recovery_evidence": inputs.recovery_evidence,
+            "known_limitations": sorted(limitations),
             "rollback_release_id": inputs.rollback_release_id,
         }
         draft = ReleaseEvidenceManifest(

@@ -623,6 +623,51 @@ class LakeWriter:
         batches: Iterable[ParsedBatch],
     ) -> LakeCommitResult:
         self._check()
+        self._connection.execute("BEGIN TRANSACTION")
+        try:
+            result = self._commit_batches_in_transaction(request, batches)
+            self._connection.execute("COMMIT")
+            return result
+        except Exception:
+            self._connection.execute("ROLLBACK")
+            raise
+
+    def commit_many(
+        self,
+        operations: Sequence[tuple[LakeCommitRequest, Iterable[ParsedBatch]]],
+    ) -> tuple[LakeCommitResult, ...]:
+        """Commit several exact partitions in one database transaction."""
+
+        self._check()
+        if not operations:
+            raise ContractViolation(
+                "An atomic lake commit requires at least one operation.",
+                code="EMPTY_COMMIT_GROUP",
+            )
+        idempotency_keys = [request.idempotency_key for request, _ in operations]
+        if len(idempotency_keys) != len(set(idempotency_keys)):
+            raise ContractViolation(
+                "Atomic lake operations require distinct idempotency keys.",
+                code="DUPLICATE_COMMIT_IDEMPOTENCY_KEY",
+            )
+        self._connection.execute("BEGIN TRANSACTION")
+        try:
+            results = tuple(
+                self._commit_batches_in_transaction(request, batches)
+                for request, batches in operations
+            )
+            self._connection.execute("COMMIT")
+            return results
+        except Exception:
+            self._connection.execute("ROLLBACK")
+            raise
+
+    def _commit_batches_in_transaction(
+        self,
+        request: LakeCommitRequest,
+        batches: Iterable[ParsedBatch],
+    ) -> LakeCommitResult:
+        self._check()
         contract = self._contract(request)
         idempotency_hash = hashlib.sha256(request.idempotency_key.encode()).hexdigest()
         request_hash = hashlib.sha256(canonical_json_dumps(request).encode()).hexdigest()
@@ -646,7 +691,6 @@ class LakeWriter:
         files_written = 0
         seen_revisions: set[str] = set()
         registered: list[str] = []
-        self._connection.execute("BEGIN TRANSACTION")
         try:
             for ordinal, parsed in enumerate(batches):
                 expected_schema = self._validate_batch(request, contract, parsed, expected_schema)
@@ -746,11 +790,7 @@ class LakeWriter:
                     canonical_json_dumps(result),
                 ],
             )
-            self._connection.execute("COMMIT")
             return result
-        except Exception:
-            self._connection.execute("ROLLBACK")
-            raise
         finally:
             for name in registered:
                 self._connection.unregister(name)
@@ -823,6 +863,14 @@ class LakeCommitService:
     ) -> LakeCommitResult:
         with self._writer_factory.open(context) as writer:
             return writer.commit_batches(request, batches)
+
+    def commit_many(
+        self,
+        operations: Sequence[tuple[LakeCommitRequest, Iterable[ParsedBatch]]],
+        context: RunContext,
+    ) -> tuple[LakeCommitResult, ...]:
+        with self._writer_factory.open(context) as writer:
+            return writer.commit_many(operations)
 
 
 class LakeMigrationRunner:

@@ -2,19 +2,67 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
 from typing import Any
 
 import dagster as dg
-from cpdi_contracts import CursorPageRequest, ReadContext, canonical_json_hash
+from cpdi_contracts import (
+    ContractViolation,
+    CursorPageRequest,
+    ReadContext,
+    ReportRequest,
+    ReportRequestState,
+    canonical_json_hash,
+)
 from cpdi_orchestration.models import REQUIRED_RUN_TAGS
+
+_OPTIONAL_RUN_TAGS = frozenset(
+    {
+        "cpdi/table_contract_id",
+        "cpdi/silver_table_contract_id",
+        "cpdi/geography_value",
+        "cpdi/geography_scheme",
+        "cpdi/geography_code",
+        "cpdi/geography_reference_date",
+        "cpdi/geography_parent_code",
+        "cpdi/model_id",
+        "cpdi/model_version",
+        "cpdi/source_snapshot_id",
+        "cpdi/recommit_silver",
+        "cpdi/request_json",
+        "cpdi/metric_request_json",
+        "cpdi/search_request_json",
+        "cpdi/quality_result_json",
+        "cpdi/source_snapshots_json",
+        "cpdi/source_revision_ids_json",
+        "cpdi/partition_values_json",
+        "cpdi/activation_evidence_hashes_json",
+    }
+)
+_EVENT_SCALAR_FIELDS = (
+    ("source_system_id", "source_system_id"),
+    ("asset_id", "asset_id"),
+    ("revision_id", "revision_id"),
+    ("table_contract_id", "table_contract_id"),
+    ("silver_table_contract_id", "silver_table_contract_id"),
+)
+_EVENT_JSON_FIELDS = (
+    ("source_snapshots", "source_snapshots_json"),
+    ("source_revision_ids", "source_revision_ids_json"),
+    ("partition_values", "partition_values_json"),
+    ("activation_evidence_hashes", "activation_evidence_hashes_json"),
+)
 
 
 def safe_run_tags(**values: str | None) -> dict[str, str]:
     tags = {key: "unset" for key in REQUIRED_RUN_TAGS}
     for name, value in values.items():
         key = f"cpdi/{name}"
-        if key not in tags:
+        if key not in tags and key not in _OPTIONAL_RUN_TAGS:
             raise ValueError(f"RUN_TAG_NOT_APPROVED:{key}")
+        if value is not None and not isinstance(value, str):
+            raise ValueError(f"RUN_TAG_VALUE_INVALID:{key}")
         tags[key] = value or "unset"
     raw = tags["cpdi/idempotency_key_hash"]
     if raw != "unset" and (len(raw) != 64 or any(ch not in "0123456789abcdef" for ch in raw)):
@@ -31,6 +79,48 @@ def _pending_context(context: dg.SensorEvaluationContext) -> ReadContext:
     )
 
 
+def _configured_pending_context(
+    pending_reports: Any, context: dg.SensorEvaluationContext
+) -> ReadContext:
+    configured = getattr(pending_reports, "read_context", None)
+    return configured if isinstance(configured, ReadContext) else _pending_context(context)
+
+
+def _pending_request(
+    pending_reports: Any,
+    state: ReportRequestState,
+    context: ReadContext,
+) -> tuple[ReportRequest, str]:
+    getter = getattr(pending_reports, "get_request", None)
+    if not callable(getter):
+        raise ContractViolation(
+            "The pending-report facade cannot return a durable request.",
+            code="REPORT_REQUEST_READER_UNAVAILABLE",
+        )
+    request = getter(str(state.report_id), context)
+    if not isinstance(request, ReportRequest):
+        try:
+            request = ReportRequest.model_validate(request)
+        except (TypeError, ValueError) as error:
+            raise ContractViolation(
+                "The pending report request is invalid.", code="REPORT_REQUEST_INVALID"
+            ) from error
+    if (
+        str(request.report_id) != str(state.report_id)
+        or request.tenant_id != state.tenant_id
+        or request.requested_by != state.requested_by
+        or request.template_code != state.template_code
+        or request.template_version != state.template_version
+        or canonical_json_hash(request.parameters) != state.parameters_hash.hex_digest
+    ):
+        raise ContractViolation(
+            "The pending report request does not match its durable state.",
+            code="REPORT_REQUEST_STATE_MISMATCH",
+        )
+    request_hash = canonical_json_hash(request.model_dump(mode="json", exclude={"idempotency_key"}))
+    return request, request_hash
+
+
 def build_report_sensor(render_report_job: Any) -> dg.SensorDefinition:
     @dg.sensor(
         name="report_request_sensor",
@@ -41,30 +131,45 @@ def build_report_sensor(render_report_job: Any) -> dg.SensorDefinition:
     )
     def report_request_sensor(context: dg.SensorEvaluationContext):
         resources = context.resources.cpdi
-        read_context = _pending_context(context)
+        read_context = _configured_pending_context(resources.pending_reports, context)
         page = resources.pending_reports.list_pending(
             CursorPageRequest(limit=25, cursor=context.cursor), read_context
         )
         if not page.items:
             return dg.SkipReason("NO_PENDING_REPORT_REQUESTS")
-        requests = []
-        for item in page.items:
-            request_hash = item.parameters_hash.hex_digest
-            run_key = canonical_json_hash([str(item.report_id), request_hash])
+        requests: list[dg.RunRequest] = []
+        rejected = False
+        for state in page.items:
+            try:
+                request, request_hash = _pending_request(
+                    resources.pending_reports, state, read_context
+                )
+            except (ContractViolation, TypeError, ValueError):
+                rejected = True
+                continue
+            run_key = canonical_json_hash([str(request.report_id), request_hash])
             requests.append(
                 dg.RunRequest(
                     run_key=run_key,
                     tags=safe_run_tags(
+                        release_id="runtime",
                         package_id="P21",
-                        trace_id=str(read_context.trace_id),
-                        request_id=f"report-{item.report_id}",
-                        report_id=str(item.report_id),
-                        idempotency_key_hash=request_hash,
+                        trace_id=f"report-sensor-{run_key[:24]}",
+                        request_id=f"report-{request.report_id}",
+                        report_id=str(request.report_id),
+                        idempotency_key_hash=run_key,
                     ),
                 )
             )
-        context.update_cursor(page.next_cursor or context.cursor or "complete")
-        return requests
+        if rejected:
+            # Keep the cursor anchored until every item has a durable request;
+            # a malformed row must not hide later work or be silently dropped.
+            if requests:
+                return requests
+            return dg.SkipReason("REPORT_REQUEST_DATA_UNAVAILABLE")
+        if page.next_cursor is not None:
+            context.update_cursor(page.next_cursor)
+        return requests or dg.SkipReason("REPORT_REQUEST_DATA_UNAVAILABLE")
 
     return report_request_sensor
 
@@ -86,7 +191,13 @@ def build_projection_sensor(name: str, service_path: str, job: Any) -> dg.Sensor
             return dg.SkipReason("POLL_SERVICE_NOT_CONFIGURED")
         events, next_cursor = poll(context.cursor, 25)
         requests = []
+        rejected = False
         for event in events:
+            try:
+                projected = _project_event_tags(event)
+            except ValueError:
+                rejected = True
+                continue
             event_hash = canonical_json_hash(event)
             requests.append(
                 dg.RunRequest(
@@ -96,14 +207,59 @@ def build_projection_sensor(name: str, service_path: str, job: Any) -> dg.Sensor
                         trace_id=f"sensor-{event_hash[:24]}",
                         request_id=f"sensor-{event_hash[:24]}",
                         idempotency_key_hash=event_hash,
+                        **projected,
                     ),
                 )
             )
         if next_cursor is not None:
             context.update_cursor(str(next_cursor))
-        return requests or dg.SkipReason("NO_SENSOR_WORK")
+        if requests:
+            return requests
+        return dg.SkipReason("SENSOR_EVENT_INPUT_INVALID" if rejected else "NO_SENSOR_WORK")
 
     return projection_sensor
 
 
-__all__ = ["build_projection_sensor", "build_report_sensor", "safe_run_tags"]
+def _project_event_tags(event: Any) -> dict[str, str]:
+    """Project only source-backed event fields into approved run tags."""
+    if isinstance(event, Mapping):
+        values = dict(event)
+    else:
+        dump = getattr(event, "model_dump", None)
+        values = dump(mode="json") if callable(dump) else {}
+    nested = values.get("payload")
+    if isinstance(nested, Mapping):
+        values = {**nested, **values}
+
+    projected: dict[str, str] = {}
+    for event_name, tag_name in _EVENT_SCALAR_FIELDS:
+        value = values.get(event_name)
+        if value is None:
+            continue
+        if not isinstance(value, str) or not value or value == "unset":
+            raise ValueError("SENSOR_EVENT_SCALAR_INVALID")
+        projected[tag_name] = value
+    required = {"source_system_id", "asset_id", "revision_id"}
+    if not required.issubset(projected):
+        raise ValueError("SENSOR_EVENT_LINEAGE_REQUIRED")
+    for event_name, tag_name in _EVENT_JSON_FIELDS:
+        value = values.get(event_name)
+        if value is None:
+            continue
+        if not isinstance(value, (dict, list)):
+            raise ValueError("SENSOR_EVENT_JSON_INVALID")
+        try:
+            encoded = json.dumps(value, sort_keys=True, separators=(",", ":"))
+        except (TypeError, ValueError) as error:
+            raise ValueError("SENSOR_EVENT_JSON_INVALID") from error
+        if len(encoded.encode("utf-8")) > 100_000:
+            raise ValueError("SENSOR_EVENT_JSON_TOO_LARGE")
+        projected[tag_name] = encoded
+    return projected
+
+
+__all__ = [
+    "build_projection_sensor",
+    "build_report_sensor",
+    "safe_run_tags",
+]

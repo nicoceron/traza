@@ -1,0 +1,24 @@
+{
+  "contract": "cpdi.production-metric-catalog.v1",
+  "fixture_status": "CONTRACT_MANIFEST_NOT_SOURCE_OBSERVATIONS",
+  "source_backed_snapshots_included": false,
+  "availability_status": "source_pending",
+  "limits": {
+    "max_rows": 1000,
+    "max_result_bytes": 1000000,
+    "timeout_seconds": 15,
+    "max_threads": 2,
+    "memory_limit_mb": 1024
+  },
+  "metrics": [
+    {"metric_code": "departmental_gdp_activity", "metric_version_id": "metric-departmental-gdp-activity-v1", "policy_id": "policy-departmental-gdp-activity-v1", "approved_query_id": "departmental_gdp_activity_v1", "unit": "COP_millions", "geography_scheme": "DIVIPOLA"},
+    {"metric_code": "sipsa_price_availability_trends", "metric_version_id": "metric-sipsa-price-availability-trends-v1", "policy_id": "policy-sipsa-price-availability-trends-v1", "approved_query_id": "sipsa_price_availability_trends_v1", "unit": "COP_per_kg", "geography_scheme": "DIVIPOLA"},
+    {"metric_code": "labor_geih_aggregates", "metric_version_id": "metric-labor-geih-aggregates-v1", "policy_id": "policy-labor-geih-aggregates-v1", "approved_query_id": "labor_geih_aggregates_v1", "unit": "percent", "geography_scheme": "DIVIPOLA"},
+    {"metric_code": "cenu_business_density", "metric_version_id": "metric-cenu-business-density-v1", "policy_id": "policy-cenu-business-density-v1", "approved_query_id": "cenu_business_density_v1", "unit": "businesses_per_1000", "geography_scheme": "DIVIPOLA"},
+    {"metric_code": "population_projections", "metric_version_id": "metric-population-projections-v1", "policy_id": "policy-population-projections-v1", "approved_query_id": "population_projections_v1", "unit": "persons", "geography_scheme": "DIVIPOLA"},
+    {"metric_code": "dian_trade", "metric_version_id": "metric-dian-trade-v1", "policy_id": "policy-dian-trade-v1", "approved_query_id": "dian_trade_v1", "unit": "USD", "geography_scheme": "DIVIPOLA"},
+    {"metric_code": "banrep_macro_series", "metric_version_id": "metric-banrep-macro-series-v1", "policy_id": "policy-banrep-macro-series-v1", "approved_query_id": "banrep_macro_series_v1", "unit": "basis_points", "geography_scheme": "COUNTRY"},
+    {"metric_code": "secop_procurement_demand", "metric_version_id": "metric-secop-procurement-demand-v1", "policy_id": "policy-secop-procurement-demand-v1", "approved_query_id": "secop_procurement_demand_v1", "unit": "COP", "geography_scheme": "DIVIPOLA"},
+    {"metric_code": "supersociedades_company_financial_ratios", "metric_version_id": "metric-supersociedades-company-financial-ratios-v1", "policy_id": "policy-supersociedades-company-financial-ratios-v1", "approved_query_id": "supersociedades_company_financial_ratios_v1", "unit": "ratio", "geography_scheme": "DIVIPOLA"}
+  ]
+}

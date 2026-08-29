@@ -27,6 +27,8 @@ from cpdi_contracts import (
 from cpdi_geography import (
     GEOGRAPHY_APPROVED_VIEWS,
     GEOGRAPHY_TABLE_CONTRACTS,
+    BoundarySource,
+    CanonicalGeographyBackboneBuilder,
     CrosswalkEdge,
     DivipolaReferenceLoader,
     GeographyCrosswalkService,
@@ -34,6 +36,7 @@ from cpdi_geography import (
     GeographyResolver,
     GeometryRevisionRecord,
     GeometryService,
+    PopulationObservation,
     normalize_geography_text,
 )
 from cpdi_lakehouse import SpatialRuntime
@@ -480,3 +483,182 @@ def test_profile_exposes_version_boundary_and_comparability_caveats(tmp_path: Pa
     assert profile.boundary_version.geography_version_id == "divipola-2020"
     assert "HISTORICAL_TERRITORIAL_VERSION" in profile.caveats
     assert "CROSS_PERIOD_COMPARABILITY_REQUIRES_VERSION_AWARE_ANALYSIS" in profile.caveats
+
+
+def backbone_builder() -> CanonicalGeographyBackboneBuilder:
+    return CanonicalGeographyBackboneBuilder()
+
+
+def test_backbone_builds_evidence_linked_boundary_population_and_profile_projections() -> None:
+    boundary_fixture = json.loads(
+        (FIXTURES / "backbone-boundaries.json").read_text(encoding="utf-8")
+    )
+    population_fixture = json.loads(
+        (FIXTURES / "backbone-population.json").read_text(encoding="utf-8")
+    )
+    boundaries = [
+        BoundarySource(
+            geography_version_id="divipola-2025",
+            source_revision_id="revision-divipola-2025",
+            level="department",
+            records=boundary_fixture["departmental"],
+        ),
+        BoundarySource(
+            geography_version_id="divipola-2025",
+            source_revision_id="revision-divipola-2025",
+            level="municipality",
+            records=boundary_fixture["municipal"],
+        ),
+    ]
+    backbone = backbone_builder().build(
+        [bundles()[1]],
+        boundaries=boundaries,
+        population=population_fixture["observations"],
+    )
+    assert backbone.boundaries.num_rows == 3
+    assert backbone.population.num_rows == 3
+    assert backbone.profile.num_rows == len(backbone.units)
+    assert backbone.profile.schema.field("code").type == pa.string()
+    assert backbone.profile.schema.field("source_revision_ids").type == pa.list_(pa.string())
+    profile = next(
+        row
+        for row in backbone.profile.to_pylist()
+        if row["code"] == "05401" and row["population_series"] == "projection"
+    )
+    assert profile["population_value"] == 25000
+    assert profile["population_source_revision_id"] == "revision-dane-population-2025"
+    assert profile["evidence_ids"]
+    assert profile["profile_hash"]
+
+
+def test_backbone_preserves_historical_dates_and_emits_reused_code_crosswalk_issue() -> None:
+    backbone = backbone_builder().build(
+        bundles(),
+        population=[
+            PopulationObservation(
+                geography_code="05400",
+                geography_level="municipality",
+                reference_date=date(2020, 1, 1),
+                value=100,
+                series="denominator",
+                source_revision_id="revision-dane-2020",
+            ),
+            PopulationObservation(
+                geography_code="05400",
+                geography_level="municipality",
+                reference_date=date(2025, 1, 1),
+                value=200,
+                series="projection",
+                source_revision_id="revision-dane-2025",
+            ),
+        ],
+    )
+    rows = backbone.population.to_pylist()
+    assert {row["code"] for row in rows} == {"05400"}
+    assert {row["reference_date"] for row in rows} == {
+        date(2020, 1, 1),
+        date(2025, 1, 1),
+    }
+    issue = next(
+        item for item in backbone.issues if item.issue_type == "CODE_REUSED_REQUIRES_CROSSWALK"
+    )
+    assert issue.details["candidate_geography_ids"] == [
+        "geo-la-union-antioquia",
+        "geo-villa-nueva",
+    ]
+    assert issue.evidence
+    assert any(
+        item.issue_type == "BOUNDARY_CHANGE_REQUIRES_CROSSWALK"
+        and item.details["from_version_id"] == "divipola-2020"
+        and item.details["to_version_id"] == "divipola-2025"
+        for item in backbone.issues
+    )
+
+
+def test_backbone_never_merges_duplicate_boundary_or_population_rows() -> None:
+    duplicate_boundaries = BoundarySource(
+        geography_version_id="divipola-2025",
+        source_revision_id="revision-divipola-2025",
+        level="municipality",
+        records=[
+            {"source_id": "one", "code": "05401", "name": "La Unión"},
+            {"source_id": "two", "code": "05401", "name": "La Unión"},
+        ],
+    )
+    duplicate_population = [
+        {
+            "geography_version_id": "divipola-2025",
+            "geography_code": "05401",
+            "geography_level": "municipality",
+            "reference_date": "2025-01-01",
+            "population": 1,
+            "series": "projection",
+            "source_revision_id": "revision-dane-2025",
+        },
+        {
+            "geography_version_id": "divipola-2025",
+            "geography_code": "05401",
+            "geography_level": "municipality",
+            "reference_date": "2025-01-01",
+            "population": 2,
+            "series": "projection",
+            "source_revision_id": "revision-dane-2025",
+        },
+    ]
+    backbone = backbone_builder().build(
+        [bundles()[1]],
+        boundaries=[duplicate_boundaries],
+        population=duplicate_population,
+    )
+    assert backbone.boundaries.num_rows == 0
+    assert backbone.population.num_rows == 0
+    assert {item.issue_type for item in backbone.issues} >= {
+        "DUPLICATE_BOUNDARY_CODE",
+        "DUPLICATE_POPULATION_OBSERVATION",
+    }
+
+
+def test_backbone_retains_proposed_crosswalks_but_only_marks_them_for_review() -> None:
+    backbone = backbone_builder().build(bundles(), crosswalks=crosswalk_edges())
+    assert len(backbone.crosswalks) == 3
+    assert any(item.issue_type == "CROSSWALK_REVIEW_REQUIRED" for item in backbone.issues)
+    assert (
+        sum(
+            row["review_status"] == "proposed"
+            for row in backbone.to_arrow_tables()["geography_crosswalk"].to_pylist()
+        )
+        == 1
+    )
+
+
+def test_backbone_rejects_numeric_boundary_codes_before_zeroes_are_lost() -> None:
+    source = BoundarySource(
+        geography_version_id="divipola-2025",
+        source_revision_id="revision-divipola-2025",
+        level="municipality",
+        records=pa.table(
+            {"code": pa.array([5401], type=pa.int64()), "name": pa.array(["La Unión"])}
+        ),
+    )
+    with pytest.raises(ContractViolation, match="leading zeroes"):
+        backbone_builder().build([bundles()[1]], boundaries=[source])
+
+
+def test_backbone_is_deterministic_for_input_order_and_exposes_p15_tables() -> None:
+    fixture = json.loads((FIXTURES / "backbone-population.json").read_text(encoding="utf-8"))[
+        "observations"
+    ]
+    left = backbone_builder().build([bundles()[1]], population=fixture)
+    right = backbone_builder().build([bundles()[1]], population=list(reversed(fixture)))
+    assert left.content_hash == right.content_hash
+    assert left.profile.to_pylist() == right.profile.to_pylist()
+    assert set(left.to_arrow_tables()) == {
+        "geography_unit",
+        "geography_version",
+        "geography_identifier",
+        "geography_boundary",
+        "geography_population",
+        "geography_profile",
+        "geography_crosswalk",
+        "geography_reconciliation_issue",
+    }

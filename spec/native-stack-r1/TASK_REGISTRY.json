@@ -732,7 +732,7 @@
       "task_id": "P02-T06",
       "package_id": "P02",
       "sequence": 6,
-      "objective": "Record `LITESTREAM_ENABLED=false` as an explicit launch-state field.",
+      "objective": "Record `LITESTREAM_ENABLED` as an explicit launch-state field and require it in production.",
       "depends_on_tasks": [
         "P02-T05"
       ],
@@ -6001,7 +6001,7 @@
       "task_id": "P22-T08",
       "package_id": "P22",
       "sequence": 8,
-      "objective": "Create disabled Litestream configuration and explicit risk banner.",
+      "objective": "Create production Litestream replication for every mutable store plus an isolated restore/RPO-RTO drill.",
       "depends_on_tasks": [
         "P22-T07"
       ],
@@ -6272,7 +6272,7 @@
       "task_id": "P23-T07",
       "package_id": "P23",
       "sequence": 7,
-      "objective": "Record Cloudflare mode and Litestream-disabled state in every release bundle.",
+      "objective": "Record Cloudflare mode, Litestream state, and evidence-gated off-host recovery status in every release bundle.",
       "depends_on_tasks": [
         "P23-T06"
       ],

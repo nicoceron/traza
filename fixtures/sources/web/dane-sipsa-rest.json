@@ -1,0 +1,28 @@
+{
+  "endpoints": [
+    {
+      "id": "wholesale-price-observations",
+      "title": "SIPSA wholesale price observations",
+      "url": "https://sen.dane.gov.co/variacionPrecioMayoristaSipsa_ws/rest/SipsaServices/selectAllInfoProduct/",
+      "format": "json",
+      "content_type": "application/json",
+      "kind": "rest",
+      "method": "POST",
+      "query_template": "select-all-info-product",
+      "request_body_fields": ["depcod", "codmun", "codart", "archivoCsv", "fechaIni", "fechaFin", "tipoReporte"],
+      "schema_fields": ["fecha", "producto", "mercado", "precio"]
+    },
+    {
+      "id": "wholesale-supply-observations",
+      "title": "SIPSA wholesale supply observations",
+      "url": "https://sen.dane.gov.co/variacionPrecioMayoristaSipsa_ws/rest/SipsaServices/getMunicipios/05/",
+      "format": "json",
+      "content_type": "application/json",
+      "kind": "rest",
+      "method": "GET",
+      "path_parameters": ["depcod"],
+      "schema_fields": ["fecha", "producto", "mercado", "abastecimiento"]
+    }
+  ],
+  "data": [{"buyer_name": "MUST NOT BE RETAINED"}]
+}

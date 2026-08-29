@@ -1,0 +1,154 @@
+{
+  "contract_version": "1.0",
+  "policy": "explicit-host-allowlist",
+  "policies": [
+    {
+      "host_policy_id": "socrata-www-datos-gov-co-v1",
+      "allowed_hosts": ["www.datos.gov.co", "api.us.socrata.com"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["socrata-www-datos-gov-co"],
+      "profile_ids": [],
+      "portfolio_ids": ["datos-gov-co-catalog", "secop-core"]
+    },
+    {
+      "host_policy_id": "dane-anda-nada-v1",
+      "allowed_hosts": ["microdatos.dane.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["dane-anda-nada"],
+      "profile_ids": [],
+      "portfolio_ids": ["dane-geih-current"]
+    },
+    {
+      "host_policy_id": "dane-geoportal-arcgis-v1",
+      "allowed_hosts": ["geoportal.dane.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["dane-geoportal-arcgis"],
+      "profile_ids": [],
+      "portfolio_ids": ["dane-geography-backbone"]
+    },
+    {
+      "host_policy_id": "dane-web-publications-v1",
+      "allowed_hosts": ["www.dane.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["dane-population-projections"],
+      "profile_ids": [],
+      "portfolio_ids": ["dane-population-projections"]
+    },
+    {
+      "host_policy_id": "dane-official-attachments-v1",
+      "allowed_hosts": ["www.dane.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["dane-departmental-gdp"],
+      "profile_ids": ["dane-departmental-gdp"],
+      "portfolio_ids": ["dane-departmental-gdp"]
+    },
+    {
+      "host_policy_id": "dane-cenu-rest-v1",
+      "allowed_hosts": ["censoeconomiconacionalurbano.dane.gov.co"],
+      "allowed_methods": ["GET", "HEAD", "POST"],
+      "source_system_ids": ["dane-cenu-public-rest"],
+      "profile_ids": ["dane-cenu-public-rest"],
+      "portfolio_ids": ["dane-cenu-2024"]
+    },
+    {
+      "host_policy_id": "dane-sipsa-rest-v1",
+      "allowed_hosts": ["sen.dane.gov.co"],
+      "allowed_methods": ["GET", "HEAD", "POST"],
+      "source_system_ids": ["dane-sipsa-rest"],
+      "profile_ids": ["dane-sipsa-rest"],
+      "portfolio_ids": ["dane-sipsa"]
+    },
+    {
+      "host_policy_id": "dane-siep-sdmx-v1",
+      "allowed_hosts": ["siep.dane.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["dane-siep-sdmx"],
+      "profile_ids": [],
+      "portfolio_ids": ["dane-siep-sdmx"]
+    },
+    {
+      "host_policy_id": "banrep-sdmx-v1",
+      "allowed_hosts": ["totoro.banrep.gov.co", "suameca.banrep.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["banrep-sdmx"],
+      "profile_ids": ["banrep-sdmx"],
+      "portfolio_ids": ["banrep-macro-sdmx"]
+    },
+    {
+      "host_policy_id": "supersociedades-open-data-v1",
+      "allowed_hosts": ["www.supersociedades.gov.co", "siis.ia.supersociedades.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["supersociedades-open-data"],
+      "profile_ids": ["supersociedades-open-data"],
+      "portfolio_ids": ["supersoc-financial-statements"]
+    },
+    {
+      "host_policy_id": "dian-trade-attachments-v1",
+      "allowed_hosts": ["www.dian.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["dian-trade-attachments"],
+      "profile_ids": ["dian-trade-attachments"],
+      "portfolio_ids": ["dian-trade-statistics"]
+    },
+    {
+      "host_policy_id": "terridata-v1",
+      "allowed_hosts": ["terridata.dnp.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["dnp-terridata"],
+      "profile_ids": [],
+      "portfolio_ids": ["dnp-terridata"]
+    },
+    {
+      "host_policy_id": "rues-lookup-v1",
+      "allowed_hosts": ["www.rues.org.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["rues-public-lookup"],
+      "profile_ids": [],
+      "portfolio_ids": ["rues-public-lookup"]
+    },
+    {
+      "host_policy_id": "procuraduria-lookup-v1",
+      "allowed_hosts": ["www.procuraduria.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["procuraduria-certificate-lookup"],
+      "profile_ids": [],
+      "portfolio_ids": ["procuraduria-disciplinary-certificate"]
+    },
+    {
+      "host_policy_id": "rama-judicial-lookup-v1",
+      "allowed_hosts": ["consultaprocesos.ramajudicial.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["rama-judicial-process-lookup"],
+      "profile_ids": [],
+      "portfolio_ids": ["rama-judicial-process-lookup"]
+    },
+    {
+      "host_policy_id": "contraloria-v1",
+      "allowed_hosts": ["cfiscal.contraloria.gov.co"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["contraloria-fiscal-bulletins"],
+      "profile_ids": [],
+      "portfolio_ids": ["contraloria-fiscal-responsibility"]
+    },
+    {
+      "host_policy_id": "ofac-v1",
+      "allowed_hosts": [
+        "ofac.treasury.gov",
+        "sanctionslistservice.ofac.treas.gov",
+        "wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com"
+      ],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["ofac-sanctions-list-service"],
+      "profile_ids": [],
+      "portfolio_ids": ["ofac-sanctions-lists"]
+    },
+    {
+      "host_policy_id": "world-bank-v1",
+      "allowed_hosts": ["api.worldbank.org"],
+      "allowed_methods": ["GET", "HEAD"],
+      "source_system_ids": ["world-bank-colombia-indicators"],
+      "profile_ids": [],
+      "portfolio_ids": ["world-bank-colombia-indicators"]
+    }
+  ]
+}

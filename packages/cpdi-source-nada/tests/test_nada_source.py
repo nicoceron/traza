@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import hashlib
+import io
 import json
+import zipfile
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -25,12 +29,17 @@ from cpdi_source_nada import (
     NADA_TABLE_CONTRACTS,
     NadaAccessClassifier,
     NadaDiscoverer,
+    NadaIntakeValidationError,
     NadaInterpreter,
+    NadaPackageDescriptor,
     NadaPackageInventory,
     NadaSnapshotPlanner,
+    load_geih_2026_descriptor,
     nada_study_identity,
     normalize_variables,
+    plan_local_intake,
     split_nada_study_identity,
+    validate_local_package,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -55,6 +64,10 @@ def deps() -> SourcePureDependencies:
 
 def fixture(name: str) -> dict[str, Any]:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def geih_fixture() -> dict[str, Any]:
+    return fixture("geih-2026-study.json")
 
 
 def study_asset(name: str = "public-study.json") -> SourceAsset:
@@ -112,6 +125,129 @@ def test_descriptor_and_contracts() -> None:
     assert NADA_SOURCE_DESCRIPTOR.source_system_id == NADA_SOURCE_SYSTEM_ID
     assert len(NADA_TABLE_CONTRACTS) == 3
     assert {contract.zone for contract in NADA_TABLE_CONTRACTS} == {"bronze"}
+
+
+def test_geih_fixture_models_current_study_metadata_materials_and_six_blocked_packages() -> None:
+    descriptor = load_geih_2026_descriptor(geih_fixture())
+    assert descriptor.numeric_id == 900
+    assert descriptor.idno == "DANE-DIMPE-GEIH-2026"
+    assert descriptor.metadata["producer"].endswith("DANE")
+    assert len(descriptor.related_materials) == 7
+    assert len(descriptor.monthly_packages) == 6
+    assert [package.period for package in descriptor.monthly_packages] == [
+        "2026-01",
+        "2026-02",
+        "2026-03",
+        "2026-04",
+        "2026-05",
+        "2026-06",
+    ]
+    assert all(
+        package.automated_retrieval_status == "blocked" for package in descriptor.monthly_packages
+    )
+    assert all(
+        package.blocking_reason == "human_recaptcha_required"
+        for package in descriptor.monthly_packages
+    )
+    assert all(
+        package.official_url.startswith("https://microdatos.dane.gov.co/")
+        for package in descriptor.monthly_packages
+    )
+
+
+def test_geih_fixture_rejects_any_claim_of_automated_package_success() -> None:
+    payload = geih_fixture()
+    payload["monthly_packages"][0]["automated_retrieval_status"] = "retrieved"
+    with pytest.raises(NadaIntakeValidationError, match="must remain blocked") as error:
+        load_geih_2026_descriptor(payload)
+    assert error.value.code == "NADA_RECAPTCHA_BOUNDARY"
+
+
+def _zip_bytes() -> bytes:
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w") as archive:
+        archive.writestr("metadata/dictionary.txt", "variable,label\nOCCUPATION,Occupation\n")
+    return stream.getvalue()
+
+
+def _local_package_descriptor(*, expected_size: int | None = None) -> NadaPackageDescriptor:
+    package = load_geih_2026_descriptor(geih_fixture()).monthly_packages[0]
+    return replace(package, expected_size_bytes=expected_size)
+
+
+def test_local_intake_hashes_zip_and_returns_bounded_source_provenance(tmp_path: Path) -> None:
+    data = _zip_bytes()
+    path = tmp_path / "Enero 2026.zip"
+    path.write_bytes(data)
+    expected = hashlib.sha256(data).hexdigest()
+    descriptor = validate_local_package(
+        _local_package_descriptor(expected_size=len(data)), path, expected
+    )
+    assert descriptor.size_bytes == len(data)
+    assert descriptor.sha256.hex_digest == expected
+    assert descriptor.hash_verification == "verified"
+    assert descriptor.execution_mode == "local_only"
+    assert descriptor.zip_valid
+    assert descriptor.source_request.method == "GET"
+    assert descriptor.source_request.max_response_bytes == 512 * 1024 * 1024
+    assert descriptor.source_request.url.host == "microdatos.dane.gov.co"
+
+    planned = plan_local_intake(_local_package_descriptor(expected_size=len(data)), path, expected)
+    assert planned.sha256 == descriptor.sha256
+
+
+def test_local_intake_without_expected_hash_is_explicitly_computed_only(tmp_path: Path) -> None:
+    path = tmp_path / "Enero 2026.zip"
+    path.write_bytes(_zip_bytes())
+    descriptor = validate_local_package(_local_package_descriptor(), path)
+    assert descriptor.hash_verification == "computed_only"
+    assert len(descriptor.sha256.hex_digest) == 64
+
+
+@pytest.mark.parametrize(
+    ("filename", "expected_sha", "code"),
+    [
+        ("wrong.zip", None, "NADA_LOCAL_FILENAME_MISMATCH"),
+        ("Enero 2026.zip", "0" * 64, "NADA_LOCAL_HASH_MISMATCH"),
+        ("Enero 2026.zip", "not-a-sha", "NADA_LOCAL_HASH_FORMAT"),
+    ],
+)
+def test_local_intake_rejects_filename_and_hash_mismatches(
+    tmp_path: Path, filename: str, expected_sha: str | None, code: str
+) -> None:
+    path = tmp_path / filename
+    path.write_bytes(_zip_bytes())
+    with pytest.raises(NadaIntakeValidationError) as error:
+        validate_local_package(_local_package_descriptor(), path, expected_sha)
+    assert error.value.code == code
+
+
+def test_local_intake_rejects_official_size_mismatch_and_non_zip(tmp_path: Path) -> None:
+    path = tmp_path / "Enero 2026.zip"
+    path.write_bytes(b"not a zip")
+    with pytest.raises(NadaIntakeValidationError) as error:
+        validate_local_package(_local_package_descriptor(expected_size=99), path)
+    assert error.value.code == "NADA_LOCAL_SIZE_MISMATCH"
+
+    valid_path = tmp_path / "Enero 2026.zip"
+    valid_path.write_bytes(b"not a zip")
+    with pytest.raises(NadaIntakeValidationError) as error:
+        validate_local_package(_local_package_descriptor(), valid_path)
+    assert error.value.code == "NADA_LOCAL_NOT_ZIP"
+
+
+def test_local_intake_does_not_offer_a_network_success_path() -> None:
+    package = load_geih_2026_descriptor(geih_fixture()).monthly_packages[0]
+    assert package.automated_retrieval_status == "blocked"
+    assert package.blocking_reason == "human_recaptcha_required"
+
+
+def test_local_intake_requires_a_positive_size_bound(tmp_path: Path) -> None:
+    path = tmp_path / "Enero 2026.zip"
+    path.write_bytes(_zip_bytes())
+    with pytest.raises(NadaIntakeValidationError) as error:
+        validate_local_package(_local_package_descriptor(), path, max_package_bytes=0)
+    assert error.value.code == "NADA_LOCAL_SIZE_BOUND"
 
 
 def test_study_identity_round_trip() -> None:

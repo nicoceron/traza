@@ -1,0 +1,31 @@
+{
+  "observations": [
+    {
+      "geography_version_id": "divipola-2025",
+      "geography_code": "05",
+      "geography_level": "department",
+      "reference_date": "2025-01-01",
+      "population": 6900000,
+      "series": "denominator",
+      "source_revision_id": "revision-dane-population-2025"
+    },
+    {
+      "geography_version_id": "divipola-2025",
+      "geography_code": "05401",
+      "geography_level": "municipality",
+      "reference_date": "2025-01-01",
+      "population": 25000,
+      "series": "projection",
+      "source_revision_id": "revision-dane-population-2025"
+    },
+    {
+      "geography_version_id": "divipola-2025",
+      "geography_code": "05400",
+      "geography_level": "municipality",
+      "reference_date": "2025-01-01",
+      "population": 18000,
+      "series": "projection",
+      "source_revision_id": "revision-dane-population-2025"
+    }
+  ]
+}

@@ -465,9 +465,9 @@ This specification is not a Colombian legal opinion. Legislative and regulatory 
 | NFR-REL-004 | P0 | Scheduled critical scans target at least 99.5% successful executions per month, excluding documented upstream outages. |
 | NFR-REL-005 | P0 | Upstream, process, object-store, or embedded-engine failure does not delete or corrupt the last known good revision. |
 | NFR-REL-006 | P0 | Derived DuckLake tables, Parquet/GeoParquet projections, and Lance indexes can be rebuilt from immutable raw evidence, manifests, migrations, contracts, and version-controlled code. |
-| NFR-REL-007 | P0 | While Litestream/off-host state replication is disabled, the release is explicitly classified as a single-node beta and makes no off-host RPO/RTO claim for SQLite or Dagster state. |
+| NFR-REL-007 | P0 | Production enables off-host Litestream replication for every declared SQLite/Dagster store; any RPO/RTO claim is false unless a complete isolated restore receipt passes integrity and application sentinel checks. |
 | NFR-REL-008 | P0 | SQLite integrity checks, migration replay from empty, DuckLake snapshot readability, and projection rebuild procedures pass before release. |
-| NFR-REL-009 | P1 | Any future backup/recovery claim requires off-VPS replication plus a successful isolated restore and measured recovery evidence. |
+| NFR-REL-009 | P0 | Any backup/recovery claim requires off-VPS replication plus a successful isolated restore of every declared store and measured recovery evidence. |
 
 ### 8.2 Performance targets
 
@@ -614,7 +614,7 @@ These are not blockers for writing code, but they must be recorded as decisions 
 - Human approval roles for certified reports.
 - Public legal-entity identifiers that may be indexed and displayed.
 - Whether organization/counterparty profiles are enabled in the first UI or exposed initially through analyst workspaces only.
-- Explicit owner acceptance that Litestream/off-host replication is disabled and mutable local state has no off-host recovery guarantee at launch.
+- Off-host object-storage endpoint, region, bucket, credential files, retention decision, and a designated owner for the isolated restore/RPO-RTO evidence.
 
 ## 14. Research references
 
@@ -631,4 +631,3 @@ Primary and product-reference surfaces used to shape this release:
 - DatosCol product reference: `https://datoscol.co/es`
 - Algebra Labs / Algebra Data reference: `https://algebra.com.co/`
 - `br-acc` graph/OSINT reference: `https://github.com/nicoceron/br-acc`
-

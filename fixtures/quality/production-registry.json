@@ -1,0 +1,56 @@
+{
+  "contract_version": "1.0",
+  "purpose": "Offline policy inventory for P13 quality factory; no source rows or personal values.",
+  "curated_domain_ids": [
+    "departmental_gdp_activity",
+    "labor_geih_aggregates",
+    "sipsa_price_availability_trends",
+    "cenu_business_density",
+    "population_projections",
+    "secop_procurement_demand",
+    "supersociedades_company_financial_ratios",
+    "banrep_macro_series",
+    "dian_trade"
+  ],
+  "materialized_socrata_dataset_ids": [
+    "p6dx-8zbt",
+    "jbjy-vk9h",
+    "qmzu-gj57",
+    "it5q-hg94",
+    "4n4q-k399",
+    "6hqw-m3dm",
+    "pfdp-zks5",
+    "prwj-nzxa",
+    "ctcp-462n",
+    "y3gh-x5g7",
+    "6cat-2gcs"
+  ],
+  "priority_boundary_source_system_ids": [
+    "socrata-www-datos-gov-co",
+    "dane-anda-nada",
+    "dane-geoportal-arcgis",
+    "dane-departmental-gdp",
+    "dane-cenu-public-rest",
+    "dane-sipsa-rest",
+    "banrep-sdmx",
+    "dian-trade-attachments",
+    "dane-siep-sdmx",
+    "dane-population-projections",
+    "dnp-terridata",
+    "rues-public-lookup",
+    "contraloria-fiscal-bulletins",
+    "procuraduria-certificate-lookup",
+    "rama-judicial-process-lookup",
+    "ofac-sanctions-list-service",
+    "world-bank-colombia-indicators"
+  ],
+  "catalog_only_source_system_ids": [
+    "supersociedades-open-data"
+  ],
+  "sensitive_fixture_policy": {
+    "raw_rows": false,
+    "personal_values": false,
+    "contact_values": false,
+    "bank_values": false
+  }
+}

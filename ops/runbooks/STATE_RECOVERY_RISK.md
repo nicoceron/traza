@@ -1,3 +1,14 @@
-# R1 mutable-state recovery risk
+# Mutable-state recovery risk
 
-`LITESTREAM_ENABLED=false` is mandatory. No Litestream process exists in Compose or systemd. Therefore `catalog.sqlite`, `app.sqlite`, `ducklake_catalog.sqlite`, and Dagster state have no automatic off-host recovery guarantee at launch. Object-backed immutable artifacts may be recoverable, but mutable coordination and review state may require manual reconstruction. Every release manifest must repeat this accepted limitation.
+The production Compose overlay now starts a pinned Litestream 0.5.16 sidecar
+and makes its configuration mandatory through `CPDI_LITESTREAM_REQUIRED=true`.
+Non-production Compose intentionally has no sidecar. Production requires both
+`LITESTREAM_ENABLED=true` and the P22
+`CPDI_LITESTREAM_REQUIRED=true` operational gate.
+
+Replication is not the same as recovery evidence. A release owner must run the
+isolated restore drill, verify all required SQLite/Dagster files, and record
+measured RPO/RTO before treating off-host mutable-state recovery as proven.
+Until that happens, the release must report recovery as configured but
+unverified. A local MinIO round-trip does not prove the production Hetzner
+bucket, credentials, retention, or network path.

@@ -131,6 +131,7 @@ class ReadContext(BaseModel):
     trace_id: TraceId
     principal_id: str | None = None
     tenant_id: str | None = None
+    roles: list[str] = Field(default_factory=list)
     purpose_code: str | None = None
     as_of: datetime | None = None
 
@@ -182,6 +183,12 @@ class HostPolicy(BaseModel):
     allowed_schemes: set[Literal["https", "http"]]
     allowed_hosts: set[str]
     allowed_redirect_hosts: set[str]
+    allowed_methods: set[Literal["GET", "HEAD", "POST"]] = Field(
+        default_factory=lambda: {"GET", "HEAD"}
+    )
+    retryable_methods: set[Literal["GET", "HEAD", "POST"]] = Field(
+        default_factory=lambda: {"GET", "HEAD"}
+    )
     max_concurrency: int = Field(ge=1, le=32)
     requests_per_second: float = Field(gt=0)
     burst: int = Field(ge=1)
@@ -256,13 +263,16 @@ class FetchRequest(BaseModel):
     source_system_id: SourceSystemId
     asset_id: AssetId
     url: AnyHttpUrl
-    method: Literal["GET", "HEAD"] = "GET"
+    method: Literal["GET", "HEAD", "POST"] = "GET"
     query: list[tuple[str, str]] = Field(default_factory=list)
     headers: dict[str, str] = Field(default_factory=dict)
     host_policy_id: str
     expected_content_types: list[str] = Field(default_factory=list)
     max_response_bytes: int | None = None
     idempotency_key: str
+    json_body: JsonObject | None = None
+    json_body_sha256: HashRef | None = None
+    json_body_size_bytes: int | None = Field(default=None, ge=1, le=65_536)
 
 
 class CheckpointCandidate(BaseModel):
@@ -1871,7 +1881,9 @@ class ReleaseEvidenceInputs(BaseModel):
     dagster_graph_hash: HashRef
     image_digests: dict[str, str]
     edge_mode: Literal["direct", "cloudflare"]
-    litestream_enabled: Literal[False] = False
+    litestream_enabled: bool = False
+    off_host_mutable_state_recovery: bool = False
+    recovery_evidence: ObjectRef | None = None
     known_limitations: list[str]
     rollback_release_id: str | None
 
@@ -1887,8 +1899,9 @@ class ReleaseEvidenceManifest(BaseModel):
     acceptance_summary: dict[str, int]
     artifacts: list[ObjectRef]
     edge_mode: Literal["direct", "cloudflare"]
-    litestream_enabled: Literal[False] = False
-    off_host_mutable_state_recovery: Literal[False] = False
+    litestream_enabled: bool = False
+    off_host_mutable_state_recovery: bool = False
+    recovery_evidence: ObjectRef | None = None
     known_limitations: list[str]
     rollback_release_id: str | None
     manifest_hash: HashRef
@@ -2384,20 +2397,20 @@ DEFINITION_HASHES = {
     "ErrorDetail": "b2ced69f5d7a577751eded013f0a8dafcfc36cd86a6ac6fbe81edbb3afdb4d90",
     "ErrorEnvelope": "10b55bde09d56273cb433706ec65b9092f6e74273f51a83ce381910fb8a28dd2",
     "EvidenceRef": "b771d5da0f42836a92858c108c7ccbf70aeb371370db0e494e23d07793caa2cc",
-    "ReadContext": "ae861a788704772c8c6a443730161d086ba4e6eb06f7fcfc80b9935ca5152b72",
+    "ReadContext": "d6be60b503b1b8b85d6bd26adfbddaaba90cd836c89257393d86dd7cc8d9f565",
     "MutationContext": "0248b4595b8470075dd3904208e1476388b8dd3ed1434bafe2394175dca363c3",
     "RunContext": "95828a3839aae80cd5799dc2e308a46d280d63fee0908bcb0f7bf2238a568a53",
     "CursorPageRequest": "39552e727fa22368c109f5b16ed1e56dde1302edbd8283d561d4299386993301",
     "CursorPage": "2d792d998a443e4b4c909ec8286621241a81581d69fe5128d92655e262fa081c",
     "SourceDescriptor": "e38ad36141eaf9b5ee6923100514e3b9d3f0bdc58a0595c345a218d5d40f2f4d",
-    "HostPolicy": "2e479a6353eccbdaed1233aa836f1826298cdd6841b8479b1b18aff7cd5afe1a",
+    "HostPolicy": "72ef4a2c0a1f44f0070cc37baa97d3b3db7c2774588f8f4660a4eafc8a5bcae7",
     "DiscoveryCursor": "3830907ab5d0bb57802a14665fb7dc2734e88d1888813b0051834b7ac031a992",
     "DiscoveryRequest": "8e6fbcc4b00acba96c125f42844b18f66a58a9c475881925ce9ca5007ada6358",
     "DiscoveredResource": "9a28e4e608565624700bd3af538742a33a5e036d81983bd3d12709aa09c932d2",
     "DiscoveryBatch": "44d8c52fbf76f1bbe3c8fa71512bf7cc21b7697f0466f8ee318a5e4d4c98142c",
     "SourceAsset": "ea29be75d1d3b4266c80a0175c88c41667351ad26cabccd6565c435111c2cc5d",
     "SourceRevisionSummary": "f46fbefea826aaa37888b55c998bcba71828440c7a967baa23751b0ee16cee40",
-    "FetchRequest": "b72afd28634a8e6bc84556008ce12c663ad139509b6717ce011372519f3edc9d",
+    "FetchRequest": "6816dfff9e5c9eeedaf473c0bce321cc01aae8b74d3feee6fc9985e125b19f1a",
     "CheckpointCandidate": "926578b45165f07f404329ffa23f81ad3f126ecd3a053823540a3460b5bd8e30",
     "PlannedFetch": "ee234b61ba4e03849115d5152fbe47708300530a7633409063467ae7f73562ee",
     "SnapshotPlan": "94ddaa2ab88a88afa5194dcbb67026fcddf015689bb688bc304590d9c5aef4e4",
@@ -2574,8 +2587,8 @@ DEFINITION_HASHES = {
     "DetailedHealthResponse": "e3930e455e06af08838629297fc47b894b27a9c031bcccd6fbd0ba910eac58f7",
     "SourceOrchestrationDescriptor": "396b75af09c95b78be806d9b329c213f235adf60e5388f56d8f2ed4cba9c64eb",
     "PackageVerificationRef": "467784d0d958fccf7316b2f25c27c5918ccfb37ec808d60aa06712d343526373",
-    "ReleaseEvidenceInputs": "2739b552ef1cccdbee9c2b9207d7c509802b30b95561ed1c9f09b1aa828fa44f",
-    "ReleaseEvidenceManifest": "78ca2345b066c9b06a44d746e75cae46c8251ca077ef23a8041934fff32298be",
+    "ReleaseEvidenceInputs": "55aebf33633bbc70f9b077e438322ee870bf2f6410309ea1a9b5972213dde57d",
+    "ReleaseEvidenceManifest": "5f9267b8eac32c8b22bc1fdd7e118915926a2c377704fd45e636c240ebc38c9c",
     "Clock": "d3c858ff744c01f7a44c3117c141163d9dfefac4c984686108ff101696a6fdb3",
     "IdFactory": "1f0342eb0b0a29c5966f4ac19df32c40f5c72d4460d9cbc475e7dadb29c643c4",
     "StructuredLogger": "b3f8602157c0b665d7cd4e6d2d660325b63c6417ff2eea60e34f7c99d82ce77b",

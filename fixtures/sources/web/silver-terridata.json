@@ -1,0 +1,14 @@
+{
+  "fixture_kind": "synthetic_structural_test_from_live_archive_schema",
+  "records": [
+    {
+      "indicator": "STRUCTURAL_INDICATOR_LABEL",
+      "indicator_code": "INDICATOR_001",
+      "geography_code": "05",
+      "geography_name": "STRUCTURAL_DEPARTMENT_LABEL",
+      "period": "2022",
+      "value": 42.5,
+      "unit": "percent"
+    }
+  ]
+}

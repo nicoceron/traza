@@ -1,0 +1,17 @@
+{
+  "endpoints": [
+    {
+      "id": "rues-company-lookup",
+      "title": "RUES company public lookup",
+      "url": "https://www.rues.org.co/",
+      "format": "html",
+      "content_type": "text/html",
+      "kind": "lookup",
+      "resource_kind": "web_application",
+      "requestable": false,
+      "access_status": "lookup_receipt_only",
+      "status": "no_bulk_scraping",
+      "request_constraints": "analyst-supplied lookup only"
+    }
+  ]
+}

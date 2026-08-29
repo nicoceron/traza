@@ -80,6 +80,8 @@ _ROLE_PERMISSIONS = {
         "internal:agent_callback",
         "internal:report_callback",
         "internal:report_sensor",
+        "query:run",
+        "query:execute",
     },
 }
 

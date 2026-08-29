@@ -27,6 +27,8 @@ from cpdi_source_socrata import (
     SOCRATA_SOURCE_SYSTEM_ID,
     SOCRATA_TABLE_CONTRACTS,
     SocrataDiscoverer,
+    SocrataExtractionPolicy,
+    SocrataFilter,
     SocrataInterpreter,
     SocrataPaginationStrategy,
     SocrataSnapshotPlanner,
@@ -285,6 +287,7 @@ def test_soda3_page_plan_has_total_order_and_system_fields() -> None:
     )
     assert len(pages) == 3
     assert pages[0].ordering == ":id ASC"
+    assert ("query", "SELECT :*, * ORDER BY :id ASC") in pages[0].query
     assert ("includeSystem", "true") in pages[0].query
     assert ("pageNumber", "3") in pages[2].query
 
@@ -298,6 +301,7 @@ def test_soda2_fallback_uses_ordered_bounded_offsets() -> None:
         api_version="soda2",
     )
     assert len(pages) == 3
+    assert ("$select", ":*, *") in pages[0].query
     assert ("$order", ":id ASC") in pages[0].query
     assert ("$offset", "20") in pages[2].query
     count_url, count_query = strategy.reconciliation_query(
@@ -307,6 +311,237 @@ def test_soda2_fallback_uses_ordered_bounded_offsets() -> None:
     )
     assert count_url.endswith("/resource/cb9c-h8sn.json")
     assert ("$select", "count(*) AS count") in count_query
+
+
+def test_fixture_secop_policy_uses_projection_partitions_and_matching_counts() -> None:
+    fixture = load_fixture("extraction-policies.json")
+    metadata = load_fixture("dataset-schema.json")
+    metadata["extraction_policy"] = fixture["policies"]["secop"]["extraction_policy"]
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(asset(metadata=metadata), None)
+
+    assert plan.mode == "full_snapshot"
+    assert "SOCRATA_FULL_EXPORT_DISABLED_BY_POLICY" in plan.warnings
+    assert not any(part.part_id == "data-export" for part in plan.parts)
+    count_parts = [part for part in plan.parts if part.part_id.startswith("reconciliation-count")]
+    page_parts = [part for part in plan.parts if part.part_id.startswith("data-page")]
+    assert [part.part_id for part in count_parts] == [
+        "reconciliation-count-p000001",
+        "reconciliation-count-p000002",
+    ]
+    assert len(page_parts) == 3
+    assert all("SELECT *" not in dict(part.request.query).get("query", "") for part in page_parts)
+    assert all(
+        "ORDER BY :id ASC" in dict(part.request.query).get("query", "") for part in page_parts
+    )
+    assert all(
+        "estado_del_proceso = 'Publicado'" in dict(part.request.query).get("query", "")
+        for part in count_parts
+    )
+    assert (
+        dict(count_parts[0].request.query)["query"].split(" WHERE ", 1)[1]
+        == dict(page_parts[0].request.query)["query"]
+        .split(" WHERE ", 1)[1]
+        .rsplit(" ORDER BY ", 1)[0]
+    )
+    assert (
+        dict(count_parts[1].request.query)["query"].split(" WHERE ", 1)[1]
+        == dict(page_parts[-1].request.query)["query"]
+        .split(" WHERE ", 1)[1]
+        .rsplit(" ORDER BY ", 1)[0]
+    )
+    assert dict(page_parts[0].request.query)["query"].startswith(
+        "SELECT fecha_de_publicacion_del, estado_del_proceso, valor_del_contrato, :id, :version, "
+        ":created_at, :updated_at"
+    )
+
+
+def test_fixture_supersoc_policy_supports_soda2_with_shared_schema_fields() -> None:
+    fixture = load_fixture("extraction-policies.json")
+    metadata = load_fixture("dataset-schema.json")
+    metadata.update({"soda3_query": False, "soda3_export": False, "soda2": True})
+    metadata["extraction_policy"] = fixture["policies"]["supersoc"]["extraction_policy"]
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(asset(metadata=metadata), None)
+
+    count = next(part for part in plan.parts if part.part_id.startswith("reconciliation-count"))
+    page = next(part for part in plan.parts if part.part_id.startswith("data-page"))
+    select = dict(page.request.query)["$select"]
+    assert select.startswith("fecha_corte, codigo_instancia, nit, numero_radicado")
+    assert all(
+        field in select
+        for field in ["id_punto_entrada", "taxonomia", "concepto", "periodo", "valor"]
+    )
+    assert ":id" in select and ":updated_at" in select
+    assert dict(count.request.query)["$where"] == dict(page.request.query)["$where"]
+    assert dict(page.request.query)["$order"] == ":id ASC"
+
+
+def test_policy_can_be_supplied_at_source_metadata_level() -> None:
+    fixture = load_fixture("extraction-policies.json")
+    resource = load_fixture("dataset-schema.json")
+    source_metadata = {
+        "resource": resource,
+        "extraction_policy": fixture["policies"]["supersoc"]["extraction_policy"],
+    }
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(
+        asset(metadata=source_metadata), None
+    )
+    assert not any(part.part_id == "data-export" for part in plan.parts)
+    assert any(part.part_id.startswith("data-page") for part in plan.parts)
+
+
+def test_nested_source_policy_cannot_override_governed_top_level_policy() -> None:
+    fixture = load_fixture("extraction-policies.json")
+    governed = fixture["policies"]["supersoc"]["extraction_policy"]
+    resource = load_fixture("dataset-schema.json")
+    resource["extraction_policy"] = {
+        "columns": ["correo"],
+        "disable_full_export": True,
+    }
+    plan = SocrataSnapshotPlanner(dependencies()).plan_snapshot(
+        asset(metadata={"resource": resource, "extraction_policy": governed}), None
+    )
+
+    page = next(part for part in plan.parts if part.part_id.startswith("data-page"))
+    request_query = dict(page.request.query)
+    select = request_query.get("$select") or request_query["query"].split(" ORDER BY ", 1)[0]
+    assert "fecha_corte" in select
+    assert "correo" not in select
+
+
+def test_unknown_row_count_fails_closed_instead_of_planning_one_page() -> None:
+    metadata = load_fixture("dataset-schema.json")
+    metadata.pop("row_count", None)
+    metadata.update(
+        {
+            "soda3_export": False,
+            "extraction_policy": {
+                "columns": ["fecha_corte", "valor"],
+                "disable_full_export": True,
+            },
+        }
+    )
+
+    with pytest.raises(ContractViolation) as caught:
+        SocrataSnapshotPlanner(dependencies()).plan_snapshot(asset(metadata=metadata), None)
+
+    assert caught.value.to_error_detail().code == "SOCRATA_ROW_COUNT_REQUIRED"
+
+
+def test_zero_row_page_plan_emits_no_synthetic_data_request() -> None:
+    pages = SocrataPaginationStrategy(page_size=10).plan_pages(
+        domain="www.datos.gov.co",
+        socrata_id="cb9c-h8sn",
+        row_count=0,
+        api_version="soda2",
+    )
+
+    assert pages == ()
+
+
+@pytest.mark.parametrize("column", load_fixture("extraction-policies.json")["blocked_columns"])
+def test_fixture_policy_rejects_protected_columns(column: str) -> None:
+    with pytest.raises(ContractViolation, match="not extractable"):
+        SocrataExtractionPolicy.from_mapping({"columns": [column], "disable_full_export": True})
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        "nombre_entidad",
+        "nombre_proveedor",
+        "nombre_contratista",
+        "nit",
+        "codigo_instancia",
+        "codigo_proveedor",
+        "numero_de_contrato",
+        "numero_de_documento_contractual",
+        "documento_proceso",
+    ],
+)
+def test_policy_allows_organization_resolution_and_document_metadata(column: str) -> None:
+    policy = SocrataExtractionPolicy.from_mapping(
+        {"columns": [column], "disable_full_export": True}
+    )
+    assert column in policy.effective_columns
+
+
+def test_policy_rejects_invalid_identifiers_filters_and_partition_overlap() -> None:
+    with pytest.raises(ContractViolation, match="identifier"):
+        SocrataExtractionPolicy.from_mapping(
+            {"columns": ["valor); DROP TABLE datos"], "disable_full_export": True}
+        )
+    with pytest.raises(ContractViolation, match="operator"):
+        SocrataExtractionPolicy.from_mapping(
+            {
+                "filters": [{"column": "estado", "operator": "OR", "value": "x"}],
+                "disable_full_export": True,
+            }
+        )
+    with pytest.raises(ContractViolation, match="bounds"):
+        SocrataExtractionPolicy.from_mapping(
+            {
+                "filters": [
+                    {"column": "periodo", "operator": "between", "value": ["2025", "2024"]}
+                ],
+                "disable_full_export": True,
+            }
+        )
+    with pytest.raises(ContractViolation, match="non-overlapping"):
+        SocrataExtractionPolicy.from_mapping(
+            {
+                "partition_column": "fecha_corte",
+                "partition_windows": [
+                    {"start": "2024-01-01", "end": "2024-03-01", "row_count": 1},
+                    {"start": "2024-02-01", "end": "2024-04-01", "row_count": 1},
+                ],
+                "disable_full_export": True,
+            }
+        )
+
+
+def test_raw_legacy_filter_is_fail_closed_and_typed_values_are_escaped() -> None:
+    strategy = SocrataPaginationStrategy(page_size=10)
+    with pytest.raises(ContractViolation, match="Raw Socrata filters"):
+        strategy.plan_pages(
+            domain="www.datos.gov.co",
+            socrata_id="cb9c-h8sn",
+            row_count=1,
+            api_version="soda3",
+            where="estado = 'x' OR 1=1",
+        )
+    predicate = SocrataFilter.from_mapping(
+        {"column": "estado", "operator": "=", "value": "O'Reilly"}
+    )
+    assert predicate.to_soql() == "estado = 'O''Reilly'"
+
+
+def test_policy_requires_explicit_full_export_disable_and_page_plan_is_deterministic() -> None:
+    mapping = {
+        "columns": ["valor"],
+        "partition_column": "fecha_corte",
+        "partition_windows": [{"start": "2024-01-01", "end": "2024-02-01", "row_count": 1}],
+    }
+    with pytest.raises(ContractViolation, match="disablement"):
+        SocrataExtractionPolicy.from_mapping(mapping)
+    policy = SocrataExtractionPolicy.from_mapping({**mapping, "disable_full_export": True})
+    strategy = SocrataPaginationStrategy(page_size=1)
+    first = strategy.plan_pages(
+        domain="www.datos.gov.co",
+        socrata_id="cb9c-h8sn",
+        row_count=1,
+        api_version="soda3",
+        filters=policy.where_for(policy.partition_windows[0]),
+        select_columns=policy.effective_columns,
+    )
+    second = strategy.plan_pages(
+        domain="www.datos.gov.co",
+        socrata_id="cb9c-h8sn",
+        row_count=1,
+        api_version="soda3",
+        filters=policy.where_for(policy.partition_windows[0]),
+        select_columns=policy.effective_columns,
+    )
+    assert first == second
 
 
 def test_identity_reconciliation_detects_duplicates_order_and_gaps() -> None:
@@ -340,7 +575,7 @@ def test_first_snapshot_prefers_soda3_total_order_export_with_count() -> None:
     ]
     export = plan.parts[-1]
     assert export.request.url.path.endswith("/export.csv")
-    assert ("query", "SELECT * ORDER BY :id ASC") in export.request.query
+    assert ("query", "SELECT :*, * ORDER BY :id ASC") in export.request.query
     assert plan.checkpoint_candidate is not None
     assert plan.checkpoint_candidate.kind == "socrata.updated_at"
     assert "SOCRATA_APP_TOKEN_INJECTED_BY_P07" in plan.warnings

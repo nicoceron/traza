@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from conftest import query_evidence, read_context
+from conftest import executable_report_registry, query_evidence, read_context
 
 from cpdi_contracts import ContractViolation, HashRef
 from cpdi_reports import (
@@ -16,7 +16,6 @@ from cpdi_reports import (
     PdfRenderer,
     ReportTemplateDefinition,
     ReportTemplateRegistry,
-    default_report_registry,
 )
 
 
@@ -67,7 +66,7 @@ def test_html_renderer_is_deterministic_and_escapes_values(built_input) -> None:
         }
     )
     renderer = JinjaReportRenderer()
-    template = default_report_registry().get("decision-brief", 1)
+    template = executable_report_registry().get("decision-brief", 1)
     first = renderer.render(malicious, template)
     second = renderer.render(malicious, template)
     assert first == second
@@ -116,7 +115,7 @@ def test_strict_undefined_fails_closed(tmp_path: Path, built_input) -> None:
 
 def test_pdf_renderer_produces_valid_deterministic_pdf(tmp_path: Path, built_input) -> None:
     html = JinjaReportRenderer().render(
-        verified(built_input), default_report_registry().get("decision-brief", 1)
+        verified(built_input), executable_report_registry().get("decision-brief", 1)
     )
     renderer = PdfRenderer(timeout_seconds=30)
     first = renderer.render(html, tmp_path / "first")
@@ -129,7 +128,7 @@ def test_pdf_renderer_produces_valid_deterministic_pdf(tmp_path: Path, built_inp
 
 def test_pdf_renderer_timeout_is_bounded(tmp_path: Path, built_input) -> None:
     html = JinjaReportRenderer().render(
-        verified(built_input), default_report_registry().get("decision-brief", 1)
+        verified(built_input), executable_report_registry().get("decision-brief", 1)
     )
     with pytest.raises(ContractViolation) as caught:
         PdfRenderer(timeout_seconds=0.0001).render(html, tmp_path / "timeout")

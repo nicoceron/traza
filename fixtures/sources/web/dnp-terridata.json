@@ -1,0 +1,15 @@
+{
+  "endpoints": [
+    {
+      "id": "terridata-versioned-archive",
+      "title": "TerriData territorial indicator archive",
+      "url": "https://terridata.dnp.gov.co/assets/docs/txt/dimensiones/TerriData.txt.zip",
+      "format": "zip",
+      "content_type": "application/zip",
+      "kind": "attachment",
+      "requestable": true,
+      "schema_fields": ["indicator", "indicator_code", "geography_code", "period", "value", "unit"],
+      "coverage": "bounded large attachment; stream and partition before analytical use"
+    }
+  ]
+}

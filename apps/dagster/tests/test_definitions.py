@@ -17,6 +17,7 @@ from cpdi_orchestration.assets import (
 )
 from cpdi_orchestration.definitions import JOB_SELECTIONS, build_definitions, defs
 from cpdi_orchestration.descriptors import (
+    ALL_SOURCE_DESCRIPTORS,
     SOURCE_DESCRIPTORS,
     descriptor_for,
     validate_descriptors,
@@ -125,8 +126,10 @@ def test_resource_contract_field_order_is_frozen() -> None:
 
 def test_source_partitions_and_descriptors_are_exact() -> None:
     assert set(SOURCE_PARTITIONS.get_partition_keys()) == {
-        str(item.source_system_id) for item in SOURCE_DESCRIPTORS
+        str(item.source_system_id) for item in ALL_SOURCE_DESCRIPTORS
     }
+    assert len(ALL_SOURCE_DESCRIPTORS) == 19
+    assert len({str(item.source_system_id) for item in ALL_SOURCE_DESCRIPTORS}) == 19
     assert {item.package_id for item in SOURCE_DESCRIPTORS} == {"P09", "P10", "P11", "P12"}
     assert validate_descriptors() == SOURCE_DESCRIPTORS
     for item in SOURCE_DESCRIPTORS:
@@ -178,3 +181,43 @@ def test_source_scan_injects_validated_descriptor(services: dict[str, object]) -
     calls = services["stage"].calls
     assert [stage for stage, _ in calls] == ["catalog/source_scan", "catalog/source_assets"]
     assert calls[0][1]["source_descriptor"]["source_system_id"] == source_id
+
+
+def test_downstream_jobs_propagate_declared_source_backed_inputs(
+    services: dict[str, object],
+) -> None:
+    definitions = build_definitions(services["resources"])
+    request = json.dumps(
+        {
+            "metric_version_id": "departmental-gdp.v1",
+            "parameters": {"source_revision_id": "revision-1"},
+        }
+    )
+    search_request = json.dumps(
+        {
+            "index_name": "public-documents",
+            "index_version": "1",
+            "source_snapshot_id": "snapshot-1",
+            "mode": "fts",
+            "object_prefix": "search/public-documents/1",
+        }
+    )
+    result = definitions.resolve_job_def("materialize_metrics_job").execute_in_process(
+        tags={
+            "cpdi/geography_value": "05",
+            "cpdi/geography_scheme": "DIVIPOLA",
+            "cpdi/metric_request_json": request,
+        }
+    )
+    assert result.success
+    assert services["stage"].calls[0][1]["value"] == "05"
+    assert services["stage"].calls[1][1]["request"]["metric_version_id"] == "departmental-gdp.v1"
+
+    services["stage"].calls.clear()
+    result = definitions.resolve_job_def("rebuild_search_job").execute_in_process(
+        tags={"cpdi/search_request_json": search_request}
+    )
+    assert result.success
+    assert all(
+        call[1]["request"]["source_snapshot_id"] == "snapshot-1" for call in services["stage"].calls
+    )

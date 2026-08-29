@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
@@ -28,12 +29,18 @@ from cpdi_source_socrata.contracts import (
 from cpdi_source_socrata.discovery import split_external_identity
 from cpdi_source_socrata.models import (
     SocrataCapabilities,
+    SocrataExtractionPolicy,
+    SocrataFilter,
     SocrataPage,
     SocrataPaginationProof,
+    SocrataPartitionWindow,
+    policy_from_metadata,
 )
 
 _TABULAR_KINDS = frozenset({"native_dataset", "derived_view"})
 _SYSTEM_ORDER = ":id ASC"
+_SYSTEM_AND_DATA_WILDCARD = ":*, *"
+_SAFE_WHERE_PART = re.compile(r"^:?[A-Za-z_][A-Za-z0-9_]*\s*(?:=|!=|<=|>=|<|>)\s*'(?:''|[^'])*'$")
 
 
 def _metadata_resource(asset: SourceAsset) -> Mapping[str, Any]:
@@ -111,6 +118,50 @@ def _to_utc_iso(epoch: int) -> str:
     return datetime.fromtimestamp(epoch, UTC).isoformat().replace("+00:00", "Z")
 
 
+def _safe_legacy_where(where: str) -> str:
+    """Keep the legacy argument bounded while steering callers to typed filters."""
+    if (
+        not isinstance(where, str)
+        or not where
+        or any(marker in where for marker in (";", "--", "/*", "*/"))
+        or re.search(r"\bor\b", where, re.IGNORECASE)
+    ):
+        raise ContractViolation(
+            "Raw Socrata filters are not allowed.", code="SOCRATA_FILTER_INJECTION_BLOCKED"
+        )
+    parts = where.split(" AND ")
+    if not all(_SAFE_WHERE_PART.fullmatch(part) for part in parts):
+        raise ContractViolation(
+            "Raw Socrata filters are not allowed.", code="SOCRATA_FILTER_INJECTION_BLOCKED"
+        )
+    return where
+
+
+def _where_clause(filters: Sequence[SocrataFilter], where: str | None = None) -> str | None:
+    if filters and where is not None:
+        raise ContractViolation(
+            "Typed filters and raw filters cannot be combined.", code="SOCRATA_FILTER_INVALID"
+        )
+    if filters:
+        return " AND ".join(item.to_soql() for item in filters)
+    return _safe_legacy_where(where) if where is not None else None
+
+
+def _select_clause(columns: Sequence[str] | None) -> tuple[str, ...] | None:
+    if columns is None:
+        return None
+    policy = SocrataExtractionPolicy.from_mapping(
+        {"columns": list(columns), "disable_full_export": True}
+    )
+    return policy.effective_columns
+
+
+def _select_expression(columns: Sequence[str] | None) -> str:
+    """Select hidden row identities even when the source projection is otherwise unrestricted."""
+    selected = _select_clause(columns)
+    return _SYSTEM_AND_DATA_WILDCARD if selected is None else ", ".join(selected)
+
+
 class SocrataPaginationStrategy:
     """Build stable page requests and verify observed system-row identities."""
 
@@ -130,20 +181,25 @@ class SocrataPaginationStrategy:
         row_count: int,
         api_version: Literal["soda3", "soda2"],
         where: str | None = None,
+        filters: Sequence[SocrataFilter] = (),
+        select_columns: Sequence[str] | None = None,
     ) -> tuple[SocrataPage, ...]:
         """Plan every page from an observed count using ``:id`` total ordering."""
         if row_count < 0:
             raise ValueError("row_count cannot be negative")
-        page_count = max(1, math.ceil(row_count / self.page_size))
+        page_count = math.ceil(row_count / self.page_size)
         if page_count > self.max_pages:
             raise ContractViolation(
                 "Socrata page plan exceeds the configured cap.",
                 code="SOCRATA_PAGE_PLAN_LIMIT",
             )
         pages: list[SocrataPage] = []
-        base_select = "SELECT *"
-        if where:
-            base_select += f" WHERE {where}"
+        selected = _select_clause(select_columns)
+        select_expression = _SYSTEM_AND_DATA_WILDCARD if selected is None else ", ".join(selected)
+        base_select = "SELECT " + select_expression
+        rendered_where = _where_clause(filters, where)
+        if rendered_where:
+            base_select += f" WHERE {rendered_where}"
         query_text = f"{base_select} ORDER BY {_SYSTEM_ORDER}"
         for index in range(page_count):
             offset = index * self.page_size
@@ -160,13 +216,13 @@ class SocrataPaginationStrategy:
             else:
                 url = f"https://{domain}/resource/{socrata_id}.json"
                 query_items = [
-                    ("$select", "*"),
+                    ("$select", select_expression),
                     ("$order", _SYSTEM_ORDER),
                     ("$limit", str(self.page_size)),
                     ("$offset", str(offset)),
                 ]
-                if where:
-                    query_items.append(("$where", where))
+                if rendered_where:
+                    query_items.append(("$where", rendered_where))
                 query = tuple(query_items)
             pages.append(
                 SocrataPage(
@@ -189,19 +245,21 @@ class SocrataPaginationStrategy:
         socrata_id: str,
         api_version: Literal["soda3", "soda2"],
         where: str | None = None,
+        filters: Sequence[SocrataFilter] = (),
     ) -> tuple[str, tuple[tuple[str, str], ...]]:
         """Return a bounded count request paired with every page plan."""
+        rendered_where = _where_clause(filters, where)
         count = "SELECT count(*) AS count"
-        if where:
-            count += f" WHERE {where}"
+        if rendered_where:
+            count += f" WHERE {rendered_where}"
         if api_version == "soda3":
             return (
                 f"https://{domain}/api/v3/views/{socrata_id}/query.json",
                 (("query", count), ("includeSystem", "false")),
             )
         query_items = [("$select", "count(*) AS count")]
-        if where:
-            query_items.append(("$where", where))
+        if rendered_where:
+            query_items.append(("$where", rendered_where))
         return f"https://{domain}/resource/{socrata_id}.json", tuple(query_items)
 
     def verify_identities(
@@ -358,23 +416,28 @@ class SocrataSnapshotPlanner:
         domain: str,
         socrata_id: str,
         api_version: Literal["soda3", "soda2"],
-        where: str | None,
+        where: str | None = None,
+        *,
+        filters: Sequence[SocrataFilter] = (),
+        part_id: str = "reconciliation-count",
+        suffix: str = "count",
     ) -> PlannedFetch:
         url, query = self.pagination.reconciliation_query(
             domain=domain,
             socrata_id=socrata_id,
             api_version=api_version,
             where=where,
+            filters=filters,
         )
         return PlannedFetch(
-            part_id="reconciliation-count",
+            part_id=part_id,
             role="metadata",
             request=self._request(
                 asset,
                 url=url,
                 query=query,
                 accept="application/json",
-                suffix="count",
+                suffix=suffix,
                 max_response_bytes=1_048_576,
             ),
             parser_hint="json",
@@ -436,6 +499,10 @@ class SocrataSnapshotPlanner:
             return self._file_or_metadata_plan(asset, domain, socrata_id, metadata)
 
         capabilities = self._capabilities(metadata)
+        # Extraction policy is governance input injected at the trusted
+        # top-level orchestration boundary.  Nested source ``resource``
+        # metadata remains evidence only and must never override it.
+        policy = policy_from_metadata(asset.source_metadata)
         if not capabilities.soda3_query and not capabilities.soda2:
             return SnapshotPlan(
                 asset_id=asset.asset_id,
@@ -448,7 +515,7 @@ class SocrataSnapshotPlanner:
         schema_hash = _schema_fingerprint(metadata)
         replacement = self._replacement_suspected(asset, previous, metadata, schema_hash)
         current_epoch = _source_epoch(metadata)
-        where = None
+        incremental_filters: tuple[SocrataFilter, ...] = ()
         mode: Literal["full_snapshot", "incremental"] = "full_snapshot"
         previous_epoch = None
         if previous is not None and not replacement:
@@ -460,16 +527,62 @@ class SocrataSnapshotPlanner:
                 previous_epoch = int(previous.source_updated_at.timestamp())
             if previous_epoch is not None:
                 overlap_epoch = max(0, previous_epoch - self.overlap_seconds)
-                where = f":updated_at >= '{_to_utc_iso(overlap_epoch)}'"
+                incremental_filters = (
+                    SocrataFilter(":updated_at", ">=", (_to_utc_iso(overlap_epoch),)),
+                )
                 mode = "incremental"
 
         parts: list[PlannedFetch] = [self._metadata_part(asset, domain, socrata_id)]
-        parts.append(self._count_part(asset, domain, socrata_id, api_version, where))
         count = _row_count(metadata)
         warnings: list[str] = []
 
-        if mode == "full_snapshot" and api_version == "soda3" and capabilities.soda3_export:
-            export_query = f"SELECT * ORDER BY {_SYSTEM_ORDER}"
+        if policy is None:
+            policy_filters: tuple[SocrataFilter, ...] = ()
+            partitions: tuple[SocrataPartitionWindow, ...] = ()
+            selected_columns = None
+        else:
+            policy_filters = policy.filters
+            partitions = policy.partition_windows
+            selected_columns = policy.effective_columns if policy.projection_active else None
+
+        if (
+            mode == "full_snapshot"
+            and policy is not None
+            and policy.disable_full_export
+            and (policy.projection_active or policy.partitioning_active)
+        ):
+            warnings.append("SOCRATA_FULL_EXPORT_DISABLED_BY_POLICY")
+
+        if not partitions:
+            combined_filters = (*policy_filters, *incremental_filters)
+            parts.append(
+                self._count_part(
+                    asset,
+                    domain,
+                    socrata_id,
+                    api_version,
+                    filters=combined_filters,
+                )
+            )
+
+        export_allowed = policy is None or (
+            not policy.projection_active
+            and not policy.partitioning_active
+            and not policy.disable_full_export
+        )
+        if (
+            mode == "full_snapshot"
+            and api_version == "soda3"
+            and capabilities.soda3_export
+            and export_allowed
+            and not partitions
+        ):
+            combined_filters = (*policy_filters, *incremental_filters)
+            rendered_where = _where_clause(combined_filters)
+            export_select = "SELECT " + _select_expression(selected_columns)
+            export_query = f"{export_select} ORDER BY {_SYSTEM_ORDER}"
+            if rendered_where:
+                export_query = f"{export_select} WHERE {rendered_where} ORDER BY {_SYSTEM_ORDER}"
             parts.append(
                 PlannedFetch(
                     part_id="data-export",
@@ -487,16 +600,19 @@ class SocrataSnapshotPlanner:
                     required=True,
                 )
             )
-        else:
+        elif not partitions:
             if count is None:
-                count = self.pagination.page_size
-                warnings.append("SOCRATA_ROW_COUNT_UNKNOWN_CONTINUATION_REQUIRED")
+                raise ContractViolation(
+                    "A bounded Socrata page plan requires an observed row count.",
+                    code="SOCRATA_ROW_COUNT_REQUIRED",
+                )
             pages = self.pagination.plan_pages(
                 domain=domain,
                 socrata_id=socrata_id,
                 row_count=count,
                 api_version=api_version,
-                where=where,
+                filters=(*policy_filters, *incremental_filters),
+                select_columns=selected_columns,
             )
             for page in pages:
                 parts.append(
@@ -516,6 +632,57 @@ class SocrataSnapshotPlanner:
                         required=True,
                     )
                 )
+        else:
+            for partition_number, window in enumerate(partitions, start=1):
+                partition_filters = (
+                    (
+                        *policy_filters,
+                        *incremental_filters,
+                        SocrataFilter(policy.partition_column, ">=", (window.start,)),
+                        SocrataFilter(policy.partition_column, "<", (window.end,)),
+                    )
+                    if policy is not None and policy.partition_column is not None
+                    else ()
+                )
+                parts.append(
+                    self._count_part(
+                        asset,
+                        domain,
+                        socrata_id,
+                        api_version,
+                        filters=partition_filters,
+                        part_id=f"reconciliation-count-p{partition_number:06d}",
+                        suffix=f"count-p{partition_number:06d}",
+                    )
+                )
+                pages = self.pagination.plan_pages(
+                    domain=domain,
+                    socrata_id=socrata_id,
+                    row_count=window.row_count,
+                    api_version=api_version,
+                    filters=partition_filters,
+                    select_columns=selected_columns,
+                )
+                for page in pages:
+                    parts.append(
+                        PlannedFetch(
+                            part_id=f"data-page-p{partition_number:06d}-{page.page_number:06d}",
+                            role="data",
+                            request=self._request(
+                                asset,
+                                url=page.url,
+                                query=page.query,
+                                accept="application/json",
+                                suffix=f"partition-{partition_number:06d}-page-{page.page_number:06d}",
+                                max_response_bytes=self.max_response_bytes,
+                            ),
+                            parser_hint="json",
+                            expected_record_count=min(
+                                page.limit, max(0, window.row_count - page.offset)
+                            ),
+                            required=True,
+                        )
+                    )
 
         overlap_value = None
         if previous_epoch is not None:

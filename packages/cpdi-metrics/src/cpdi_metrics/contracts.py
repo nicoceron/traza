@@ -10,6 +10,7 @@ def column(
     *,
     nullable: bool = False,
     privacy_class: str = "PUBLIC",
+    accepted_values: list | None = None,
 ) -> ColumnContract:
     return ColumnContract(
         name=name,
@@ -17,6 +18,7 @@ def column(
         nullable=nullable,
         description=description,
         privacy_class=privacy_class,
+        accepted_values=accepted_values,
     )
 
 
@@ -26,8 +28,33 @@ ENTITY_COLUMNS = [
     column("preferred_name", "string", "Reviewed preferred name."),
     column("status", "string", "Active, inactive, merged, or review state."),
     column("identifier_summaries", "json", "Masked identifiers only."),
+    column("evidence", "json", "Authorized evidence references."),
+    column("names", "list<string>", "Reviewed preferred and alternate names."),
+    column("facts", "json", "Evidence-backed, public, non-personal facts."),
+    column("source_asset_ids", "list<string>", "Source assets supporting the entity."),
+    column("warnings", "list<string>", "Projection caveats and review warnings."),
     column("source_revision_ids", "list<string>", "Evidence source revisions."),
     column("updated_at", "timestamp", "Projection update time."),
+]
+
+ENTITY_STORAGE_COLUMNS = [
+    *ENTITY_COLUMNS[:4],
+    column("review_status", "string", "Approved or source-asserted projection state."),
+    *ENTITY_COLUMNS[4:9],
+    column("normalized_names", "list<string>", "Internal deterministic name-search keys."),
+    column(
+        "identifier_search_tokens",
+        "list<string>",
+        "Internal keyed exact-identifier search tokens; never exposed by an approved view.",
+        privacy_class="TOKENIZED",
+    ),
+    *ENTITY_COLUMNS[9:],
+]
+
+ENTITY_APPROVED_COLUMNS = [
+    *ENTITY_COLUMNS[:4],
+    column("review_status", "string", "Approved or source-asserted projection state."),
+    *ENTITY_COLUMNS[4:],
 ]
 
 RELATIONSHIP_COLUMNS = [
@@ -39,7 +66,14 @@ RELATIONSHIP_COLUMNS = [
     column("valid_to", "date", "Inclusive effective end.", nullable=True),
     column("confidence", "float", "Source/review confidence.", nullable=True),
     column("review_status", "string", "Review state."),
+    column("evidence", "json", "Authorized evidence references."),
     column("source_revision_ids", "list<string>", "Evidence source revisions."),
+]
+
+RELATIONSHIP_STORAGE_COLUMNS = [
+    *RELATIONSHIP_COLUMNS[:-1],
+    column("source_asset_ids", "list<string>", "Source assets supporting the edge."),
+    RELATIONSHIP_COLUMNS[-1],
 ]
 
 METRIC_OBSERVATION_COLUMNS = [
@@ -59,14 +93,103 @@ METRIC_OBSERVATION_COLUMNS = [
     column("quality_status", "string", "Input/output quality state."),
 ]
 
+OFAC_SANCTIONS_MATCH_CANDIDATE_COLUMNS = [
+    column(
+        "candidate_ref",
+        "string",
+        (
+            "Opaque P15 reference derived from source identity; raw candidate identifiers "
+            "are never exposed."
+        ),
+        privacy_class="PSEUDONYMOUS_RESTRICTED",
+    ),
+    column(
+        "candidate_type",
+        "string",
+        "Source-designated candidate type; not an entity resolution.",
+    ),
+    column("programs", "list<string>", "Source sanctions program literals."),
+    column(
+        "match_status",
+        "string",
+        "Always candidate_only; this surface never concludes a match or sanction.",
+        accepted_values=["candidate_only"],
+    ),
+    column(
+        "match_reason_codes",
+        "list<string>",
+        "Non-adverse reasons explaining that the row is only a source-list candidate.",
+    ),
+    column(
+        "review_status",
+        "string",
+        "Analyst review state; candidates require human review.",
+        accepted_values=["review_required"],
+    ),
+    column(
+        "promotion_status",
+        "string",
+        "Gold promotion state; no reviewed snapshot has been promoted.",
+        accepted_values=["source_pending"],
+    ),
+    column(
+        "quality_status",
+        "string",
+        "P12/P13 structural quality state of the normalized source row.",
+        accepted_values=["pass", "warning", "pending_review"],
+    ),
+    column(
+        "entity_resolution_status",
+        "string",
+        "Entity resolution is intentionally unresolved.",
+        accepted_values=["unresolved"],
+    ),
+    column(
+        "entity_resolution_method",
+        "string",
+        "Explicit no-merge policy for a source-list candidate.",
+        accepted_values=["candidate_only_no_merge"],
+    ),
+    column("source_system_id", "string", "Effective public source system."),
+    column("source_asset_id", "string", "P01 source asset reference."),
+    column("source_revision_id", "string", "Pinned immutable source revision reference."),
+    column("evidence_id", "string", "P01 evidence reference for the normalized source row."),
+    column(
+        "evidence_type",
+        "string",
+        "Evidence reference type for the normalized source row.",
+        accepted_values=["source_revision", "source_manifest", "query_execution"],
+    ),
+    column("source_row_number", "integer", "1-based normalized source row ordinal."),
+    column("normalization_version", "string", "P12 normalizer version that produced the input."),
+]
+
+OFAC_SANCTIONS_MATCH_CANDIDATE_TABLE_CONTRACT = TableContract(
+    contract_id="cpdi.gold.ofac_sanctions_match_candidate.v1",
+    contract_version="1.0",
+    zone="gold",
+    table_name="gold.ofac_sanctions_match_candidates",
+    owner_package_id="P15",
+    columns=OFAC_SANCTIONS_MATCH_CANDIDATE_COLUMNS,
+    key_columns=["candidate_ref", "source_revision_id"],
+    partition_columns=["candidate_type"],
+    write_mode="replace_snapshot",
+    source_dependencies=["cpdi.silver.ofac_match_candidates.v1"],
+    quality_rule_ids=[
+        "P15.ofac.provenance_complete",
+        "P15.ofac.candidate_only",
+        "P15.ofac.review_required",
+    ],
+)
+
 METRIC_TABLE_CONTRACTS = (
     TableContract(
         contract_id="cpdi.entity.current.v1",
         contract_version="1.0",
         zone="gold",
-        table_name="entity_current",
+        table_name="gold.entity_current",
         owner_package_id="P15",
-        columns=ENTITY_COLUMNS,
+        columns=ENTITY_STORAGE_COLUMNS,
         key_columns=["entity_id"],
         partition_columns=["entity_type"],
         write_mode="merge",
@@ -77,12 +200,12 @@ METRIC_TABLE_CONTRACTS = (
         contract_id="cpdi.entity.relationship.v1",
         contract_version="1.0",
         zone="gold",
-        table_name="entity_relationship",
+        table_name="gold.entity_relationship",
         owner_package_id="P15",
-        columns=RELATIONSHIP_COLUMNS,
+        columns=RELATIONSHIP_STORAGE_COLUMNS,
         key_columns=["relationship_id"],
         partition_columns=["relationship_type"],
-        write_mode="append",
+        write_mode="merge",
         source_dependencies=["cpdi.entity.current.v1"],
         quality_rule_ids=["entity.relationship.evidence", "entity.relationship.review"],
     ),
@@ -90,7 +213,7 @@ METRIC_TABLE_CONTRACTS = (
         contract_id="cpdi.metric.definition.v1",
         contract_version="1.0",
         zone="gold",
-        table_name="metric_definition",
+        table_name="gold.metric_definition",
         owner_package_id="P15",
         columns=[
             column("metric_code", "string", "Stable metric code."),
@@ -111,7 +234,7 @@ METRIC_TABLE_CONTRACTS = (
         contract_id="cpdi.metric.version.v1",
         contract_version="1.0",
         zone="gold",
-        table_name="metric_version",
+        table_name="gold.metric_version",
         owner_package_id="P15",
         columns=[
             column("metric_version_id", "string", "Immutable metric version ID."),
@@ -138,7 +261,7 @@ METRIC_TABLE_CONTRACTS = (
         contract_id="cpdi.metric.observation.v1",
         contract_version="1.0",
         zone="gold",
-        table_name="metric_observation",
+        table_name="gold.metric_observation",
         owner_package_id="P15",
         columns=METRIC_OBSERVATION_COLUMNS,
         key_columns=["metric_version_id", "query_result_hash"],
@@ -147,52 +270,124 @@ METRIC_TABLE_CONTRACTS = (
         source_dependencies=["cpdi.metric.version.v1", "cpdi.geography.version.v1"],
         quality_rule_ids=["metric.observation.provenance", "metric.observation.one_value"],
     ),
+    OFAC_SANCTIONS_MATCH_CANDIDATE_TABLE_CONTRACT,
 )
 
 
-def approved_view(name: str, columns: list[ColumnContract]) -> ApprovedView:
-    return ApprovedView(
-        view_name=name,
-        owner_package_id="P15",
+CURATED_DOMAIN_COLUMNS = [
+    column("domain", "string", "Stable analytical domain identifier."),
+    column("metric_code", "string", "Source-defined indicator code."),
+    column("geography_code", "string", "Resolved geography code."),
+    column("geography_version_id", "string", "Pinned P14 geography version."),
+    column("period_start", "date", "Inclusive observation period start."),
+    column("period_end", "date", "Inclusive observation period end."),
+    column("period_semantics", "string", "Instant, period, cumulative, or stock."),
+    column("entity_id", "string", "Optional P15 entity identifier.", nullable=True),
+    column("entity_type", "string", "Entity type when an entity dimension exists.", nullable=True),
+    column("value", "float", "Normalized numeric observation.", nullable=True),
+    column("unit", "string", "Explicit observation unit."),
+    column("estimate_status", "string", "Final, provisional, available, or suppressed."),
+    column("quality_status", "string", "P13 quality status."),
+    column("source_asset_id", "string", "P01 source asset identifier."),
+    column("source_revision_id", "string", "Pinned P01 source revision."),
+    column("evidence_id", "string", "P01 evidence reference identifier."),
+    column("evidence_type", "string", "Evidence reference type."),
+]
+
+
+def curated_domain_contract(model_id: str, source_table: str) -> TableContract:
+    """Build the shared gold contract for one domain-specific model."""
+
+    return TableContract(
+        contract_id=f"cpdi.curated.{model_id}.v1",
         contract_version="1.0",
-        allowed_roles=["analyst", "reviewer", "admin", "agent"],
-        columns=columns,
-        max_default_rows=1000,
-        evidence_columns=[
-            item.name
-            for item in columns
-            if item.name in {"source_revision_ids", "query_result_hash"}
+        zone="gold",
+        table_name=f"gold.curated_{model_id}_observations",
+        owner_package_id="P15",
+        columns=CURATED_DOMAIN_COLUMNS,
+        key_columns=[
+            "domain",
+            "metric_code",
+            "geography_code",
+            "period_start",
+            "entity_id",
+            "source_revision_id",
+        ],
+        partition_columns=["domain", "metric_code"],
+        write_mode="replace_snapshot",
+        source_dependencies=[source_table],
+        quality_rule_ids=[
+            "P13.provenance_completeness",
+            "P13.quality_status",
+            "P14.geography_resolution",
+            "P15.ambiguous_join",
+            "P15.personal_row",
         ],
     )
 
 
+def approved_view(
+    name: str,
+    columns: list[ColumnContract],
+    *,
+    evidence_columns: list[str] | None = None,
+    allowed_roles: list[str] | None = None,
+) -> ApprovedView:
+    return ApprovedView(
+        view_name=name,
+        owner_package_id="P15",
+        contract_version="1.0",
+        allowed_roles=(
+            list(allowed_roles)
+            if allowed_roles is not None
+            else [
+                "platform_admin",
+                "data_steward",
+                "analyst",
+                "api_client",
+                "internal_service",
+            ]
+        ),
+        columns=columns,
+        max_default_rows=1000,
+        evidence_columns=(
+            evidence_columns
+            if evidence_columns is not None
+            else [
+                item.name
+                for item in columns
+                if item.name in {"source_revision_ids", "query_result_hash"}
+            ]
+        ),
+    )
+
+
+CURATED_DOMAIN_APPROVED_VIEWS = tuple(
+    approved_view(
+        f"gold.curated_{model_id}_observations",
+        CURATED_DOMAIN_COLUMNS,
+        evidence_columns=["source_revision_id", "evidence_id"],
+    )
+    for model_id in (
+        "departmental_gdp_activity",
+        "labor_geih_aggregates",
+        "sipsa_price_availability_trends",
+        "cenu_business_density",
+        "population_projections",
+        "secop_procurement_demand",
+        "supersociedades_company_financial_ratios",
+        "banrep_macro_series",
+        "dian_trade",
+    )
+)
+
+
 METRIC_APPROVED_VIEWS = (
-    approved_view(
-        "gold.catalog_profiles",
-        [
-            column("asset_id", "string", "Catalog asset ID."),
-            column("title", "string", "Preferred reviewed title."),
-            column("publisher", "string", "Preferred reviewed publisher."),
-            column("quality_status", "string", "Current quality state."),
-            column("source_revision_ids", "list<string>", "Source revisions."),
-        ],
-    ),
-    approved_view(
-        "gold.territorial_profiles",
-        [
-            column("geography_id", "string", "Stable geography ID."),
-            column("geography_version_id", "string", "Effective geography version."),
-            column("metric_version_id", "string", "Metric version."),
-            column("period", "string", "Explicit observation period."),
-            column("value", "string", "Display-safe value.", nullable=True),
-            column("unit", "string", "Metric unit."),
-            column("source_revision_ids", "list<string>", "Source revisions."),
-            column("query_result_hash", "string", "Result hash."),
-        ],
-    ),
-    approved_view("gold.organization_profiles", ENTITY_COLUMNS),
-    approved_view("gold.entity_relationships", RELATIONSHIP_COLUMNS),
-    approved_view("gold.metric_observations", METRIC_OBSERVATION_COLUMNS),
+    # These names are exact P06 materialized targets.  Presentation aliases
+    # are not approved until the runtime actually installs and verifies them.
+    approved_view("gold.entity_current", ENTITY_APPROVED_COLUMNS),
+    approved_view("gold.entity_relationship", RELATIONSHIP_COLUMNS),
+    approved_view("gold.metric_observation", METRIC_OBSERVATION_COLUMNS),
     approved_view(
         "gold.quality_profiles",
         [
@@ -204,5 +399,28 @@ METRIC_APPROVED_VIEWS = (
     ),
 )
 
+OFAC_SANCTIONS_MATCH_CANDIDATE_APPROVED_VIEW = approved_view(
+    "gold.ofac_sanctions_match_candidates",
+    OFAC_SANCTIONS_MATCH_CANDIDATE_COLUMNS,
+    evidence_columns=["source_revision_id", "evidence_id"],
+    allowed_roles=["platform_admin", "data_steward", "analyst", "internal_service"],
+)
 
-__all__ = ["METRIC_APPROVED_VIEWS", "METRIC_TABLE_CONTRACTS"]
+P15_APPROVED_VIEWS = (
+    *CURATED_DOMAIN_APPROVED_VIEWS,
+    *METRIC_APPROVED_VIEWS,
+    OFAC_SANCTIONS_MATCH_CANDIDATE_APPROVED_VIEW,
+)
+
+
+__all__ = [
+    "CURATED_DOMAIN_APPROVED_VIEWS",
+    "CURATED_DOMAIN_COLUMNS",
+    "METRIC_APPROVED_VIEWS",
+    "METRIC_TABLE_CONTRACTS",
+    "OFAC_SANCTIONS_MATCH_CANDIDATE_APPROVED_VIEW",
+    "OFAC_SANCTIONS_MATCH_CANDIDATE_COLUMNS",
+    "OFAC_SANCTIONS_MATCH_CANDIDATE_TABLE_CONTRACT",
+    "P15_APPROVED_VIEWS",
+    "curated_domain_contract",
+]

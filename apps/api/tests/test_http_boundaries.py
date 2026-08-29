@@ -49,6 +49,7 @@ def test_authenticated_request_injects_tenant_context(api_bundle) -> None:
     assert request.query == "PIB"
     assert request.limit == 4
     assert context.tenant_id == "tenant-a"
+    assert context.roles == ["analyst"]
     assert context.purpose_code == "investment_analysis"
 
 
@@ -69,6 +70,20 @@ def test_nested_document_query_is_bounded_and_constructed(api_bundle) -> None:
     assert request.filters.object_types == ["study", "methodology"]
     assert request.top_k == 5
     assert response.json()["trace_id"] == context.trace_id
+
+
+def test_geography_query_parameters_are_flattened(api_bundle) -> None:
+    with TestClient(api_bundle.public) as client:
+        response = client.get(
+            "/v1/geographies",
+            params={"query": "Bogota", "schemes": ["DIVIPOLA"], "limit": 20},
+            headers=api_bundle.auth,
+        )
+    assert response.status_code == 200
+    request, _page, context = api_bundle.geographies.last
+    assert request.query == "Bogota"
+    assert request.schemes == ["DIVIPOLA"]
+    assert context.tenant_id == "tenant-a"
 
 
 def test_mutations_require_json_content_type(api_bundle) -> None:

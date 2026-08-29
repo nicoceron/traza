@@ -1,0 +1,14 @@
+{
+  "name": "cpdi-analyst-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs",
+    "test": "NEXT_PUBLIC_CPDI_API_BASE_URL=https://api.cpdi.test NEXT_PUBLIC_CPDI_RELEASE_ID=native-stack-r1-test npm run build && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

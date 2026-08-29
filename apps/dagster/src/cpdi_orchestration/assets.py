@@ -1,12 +1,13 @@
 """Frozen Dagster assets whose bodies delegate to package-owned services."""
 
 import inspect
+import json
 from dataclasses import dataclass
 from typing import Any
 
 import dagster as dg
 from cpdi_contracts import ContractViolation, RetryableOperationFailure
-from cpdi_orchestration.descriptors import SOURCE_DESCRIPTORS, descriptor_for
+from cpdi_orchestration.descriptors import ALL_SOURCE_DESCRIPTORS, descriptor_for
 from cpdi_orchestration.models import REQUIRED_RUN_TAGS, OrchestrationResources
 
 
@@ -107,7 +108,7 @@ ASSET_RECORDS = (
 )
 
 SOURCE_PARTITIONS = dg.StaticPartitionsDefinition(
-    sorted(str(item.source_system_id) for item in SOURCE_DESCRIPTORS)
+    sorted({str(item.source_system_id) for item in ALL_SOURCE_DESCRIPTORS})
 )
 ASSET_PARTITIONS = dg.DynamicPartitionsDefinition(name="cpdi_asset_ids")
 DATE_PARTITIONS = dg.DailyPartitionsDefinition(start_date="2026-01-01", timezone="America/Bogota")
@@ -138,13 +139,75 @@ def _payload(context: dg.AssetExecutionContext, record: AssetRecord) -> dict[str
         "asset_key": record.key,
         "partition_keys": list(record.partition_keys),
         "run_id": context.run.run_id,
+        "pipeline_run_id": context.run.run_id,
+        "idempotency_key": f"dagster:{context.run.run_id}",
+        "requested_by": "dagster",
         "tags": {key: tags.get(key, "") for key in REQUIRED_RUN_TAGS},
     }
     if context.has_partition_key:
         payload["partition_key"] = context.partition_key
     source_system_id = tags.get("cpdi/source_system_id")
+    report_id = tags.get("cpdi/report_id")
+    if report_id and report_id != "unset":
+        payload["report_id"] = report_id
+    for field, tag in (
+        ("source_system_id", "cpdi/source_system_id"),
+        ("asset_id", "cpdi/asset_id"),
+        ("revision_id", "cpdi/revision_id"),
+    ):
+        value = tags.get(tag)
+        if value and value != "unset":
+            payload[field] = value
     if source_system_id and source_system_id != "unset":
         payload["source_descriptor"] = descriptor_for(source_system_id).model_dump(mode="json")
+    # Downstream assets do not receive upstream Python return values in a
+    # stable way.  Their source-backed inputs are therefore explicit run
+    # configuration, carried in namespaced tags and copied only when present.
+    for field, tag in (
+        ("table_contract_id", "cpdi/table_contract_id"),
+        ("silver_table_contract_id", "cpdi/silver_table_contract_id"),
+        ("value", "cpdi/geography_value"),
+        ("scheme", "cpdi/geography_scheme"),
+        ("code", "cpdi/geography_code"),
+        ("reference_date", "cpdi/geography_reference_date"),
+        ("parent_code", "cpdi/geography_parent_code"),
+        ("model_id", "cpdi/model_id"),
+        ("model_version", "cpdi/model_version"),
+        ("source_snapshot_id", "cpdi/source_snapshot_id"),
+        ("recommit_silver", "cpdi/recommit_silver"),
+    ):
+        value = tags.get(tag)
+        if value and value != "unset":
+            if field == "recommit_silver":
+                if value.casefold() not in {"true", "false"}:
+                    raise ContractViolation(
+                        "A declared silver re-commit flag is invalid.",
+                        code="SILVER_RECOMMIT_CONFIG_INVALID",
+                    )
+                payload[field] = value.casefold() == "true"
+            else:
+                payload[field] = value
+    for field, tag in (
+        ("request", "cpdi/request_json"),
+        ("request", "cpdi/metric_request_json"),
+        ("request", "cpdi/search_request_json"),
+        ("quality_result", "cpdi/quality_result_json"),
+        ("source_snapshots", "cpdi/source_snapshots_json"),
+        ("source_revision_ids", "cpdi/source_revision_ids_json"),
+        ("partition_values", "cpdi/partition_values_json"),
+        ("activation_evidence_hashes", "cpdi/activation_evidence_hashes_json"),
+    ):
+        value = tags.get(tag)
+        if not value or value == "unset":
+            continue
+        try:
+            payload[field] = json.loads(value)
+        except (TypeError, json.JSONDecodeError) as error:
+            raise ContractViolation(
+                "A declared orchestration input is not valid JSON.",
+                code="RUN_INPUT_CONFIG_INVALID",
+                details={"tag": tag},
+            ) from error
     return payload
 
 

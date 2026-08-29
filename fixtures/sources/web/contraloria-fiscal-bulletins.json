@@ -1,0 +1,17 @@
+{
+  "endpoints": [
+    {
+      "id": "quarterly-fiscal-bulletins",
+      "title": "Contraloría quarterly fiscal responsibility bulletins",
+      "url": "https://cfiscal.contraloria.gov.co/reportes/consultaboletinestrimestrales.aspx",
+      "format": "html",
+      "content_type": "text/html",
+      "kind": "lookup",
+      "resource_kind": "web_page",
+      "requestable": false,
+      "access_status": "bounded_request_timeout",
+      "status": "degraded_source_error_preserved",
+      "request_constraints": "bounded retry and manual evidence receipt"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "fixture_status": "SYNTHETIC_TEST_DATA_NOT_OFFICIAL_OBSERVATIONS",
+  "purpose": "Offline P18 journey coverage and provenance tests.",
+  "raw_pii_included": false,
+  "journeys": [
+    {
+      "template_code": "territorial-investment-brief",
+      "required_sections": ["gdp-activity", "labor", "cenu", "sipsa", "population", "trade", "procurement"],
+      "required_gold_view_prefix": "gold."
+    },
+    {
+      "template_code": "company-counterparty-review",
+      "required_sections": ["financials", "secop-demand", "organization", "relationships", "source-status"],
+      "unpromoted_components_are_visible": true
+    },
+    {
+      "template_code": "market-monitoring",
+      "required_sections": ["sipsa", "banrep", "trade", "regional-demand"],
+      "required_gold_view_prefix": "gold."
+    }
+  ]
+}

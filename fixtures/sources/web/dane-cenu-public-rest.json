@@ -1,0 +1,38 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "CENU public API",
+    "version": "1.0"
+  },
+  "paths": {
+    "/backend/api/v1/structural/general": {
+      "post": {
+        "operationId": "structuralGeneralPost",
+        "summary": "CENU structural variable aggregates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "module": {"type": "string"},
+                  "variables": {"type": "array"},
+                  "granularity": {"type": "string"}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/backend/api/v1/geography/municipalities": {
+      "get": {
+        "operationId": "municipalityReference",
+        "summary": "CENU municipality reference"
+      }
+    }
+  },
+  "rows": [
+    {"municipio": "MUST NOT BE RETAINED", "economic_unit_count": 123}
+  ]
+}

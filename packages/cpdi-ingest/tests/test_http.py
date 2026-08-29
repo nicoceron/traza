@@ -11,10 +11,14 @@ import pytest
 from cpdi_contracts import (
     ContractViolation,
     FetchRequest,
+    HashRef,
     HostPolicy,
     RateLimited,
     ResourceLimitExceeded,
+    RetryableOperationFailure,
     RunContext,
+    canonical_json_dumps,
+    fetch_request_fingerprint,
 )
 from cpdi_ingest.http import HostPolicyRegistry, ManagedHttpClient
 
@@ -49,12 +53,23 @@ async def public_resolver(_host: str) -> list[str]:
     return ["93.184.216.34"]
 
 
-def policy(*, attempts: int = 3, max_bytes: int = 1024) -> HostPolicy:
+def policy(
+    *,
+    attempts: int = 3,
+    max_bytes: int = 1024,
+    host: str = "data.example.test",
+    policy_id: str = "source-policy",
+    allowed_methods: set[str] | None = None,
+    retryable_methods: set[str] | None = None,
+    allowed_redirect_hosts: set[str] | None = None,
+) -> HostPolicy:
     return HostPolicy(
-        host_policy_id="source-policy",
+        host_policy_id=policy_id,
         allowed_schemes={"https"},
-        allowed_hosts={"data.example.test"},
-        allowed_redirect_hosts={"cdn.example.test"},
+        allowed_hosts={host},
+        allowed_redirect_hosts=allowed_redirect_hosts or {"cdn.example.test"},
+        allowed_methods=allowed_methods or {"GET", "HEAD"},
+        retryable_methods=retryable_methods or {"GET", "HEAD"},
         max_concurrency=2,
         requests_per_second=100,
         burst=100,
@@ -90,6 +105,21 @@ def context(*, dry_run: bool = False) -> RunContext:
         requested_by="pytest",
         dry_run=dry_run,
     )
+
+
+def post_request(body: dict[str, object] | None = None, **updates: object) -> FetchRequest:
+    json_body = body or {"module": "economic", "variables": ["employment"]}
+    encoded = canonical_json_dumps(json_body).encode("utf-8")
+    values = {
+        "method": "POST",
+        "headers": {"Content-Type": "application/json"},
+        "json_body": json_body,
+        "json_body_sha256": HashRef(hex_digest=hashlib.sha256(encoded).hexdigest()),
+        "json_body_size_bytes": len(encoded),
+        "idempotency_key": "post-fetch-test-0001",
+    }
+    values.update(updates)
+    return request(**values)
 
 
 def managed(
@@ -148,7 +178,15 @@ def test_redirect_is_checked_before_following_and_query_is_not_duplicated(tmp_pa
     def handler(incoming: httpx.Request) -> httpx.Response:
         urls.append(str(incoming.url))
         if incoming.url.host == "data.example.test":
-            return httpx.Response(302, headers={"Location": "https://cdn.example.test/final.csv"})
+            return httpx.Response(
+                302,
+                headers={
+                    "Location": (
+                        "https://cdn.example.test/final.csv?"
+                        "X-Amz-Credential=temporary&X-Amz-Signature=secret"
+                    )
+                },
+            )
         return httpx.Response(200, headers={"Content-Type": "text/csv"}, content=b"x\n1\n")
 
     runtime = managed(tmp_path, handler)
@@ -156,10 +194,194 @@ def test_redirect_is_checked_before_following_and_query_is_not_duplicated(tmp_pa
 
     assert urls == [
         "https://data.example.test/file.csv?page=1",
-        "https://cdn.example.test/final.csv",
+        ("https://cdn.example.test/final.csv?X-Amz-Credential=temporary&X-Amz-Signature=secret"),
     ]
     assert len(result.observation.redirect_chain) == 1
     assert str(result.observation.final_url) == "https://cdn.example.test/final.csv"
+    assert str(result.observation.request_url) == "https://data.example.test/file.csv"
+    assert str(result.observation.redirect_chain[0].location) == (
+        "https://cdn.example.test/final.csv"
+    )
+    assert "temporary" not in result.observation.model_dump_json()
+    assert "secret" not in result.observation.model_dump_json()
+
+
+def test_url_embedded_query_is_preserved_when_typed_query_is_empty(tmp_path: Path) -> None:
+    urls: list[str] = []
+
+    def handler(incoming: httpx.Request) -> httpx.Response:
+        urls.append(str(incoming.url))
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "application/json"},
+            content=b"{}",
+        )
+
+    runtime = managed(tmp_path, handler)
+    result = asyncio.run(
+        runtime.fetch(
+            request(
+                url="https://data.example.test/file.csv?format=json&per_page=20000",
+                query=[],
+                expected_content_types=["application/json"],
+            ),
+            context(),
+        )
+    )
+
+    assert urls == ["https://data.example.test/file.csv?format=json&per_page=20000"]
+    assert str(result.observation.request_url) == "https://data.example.test/file.csv"
+    assert str(result.observation.final_url) == "https://data.example.test/file.csv"
+
+
+def test_content_type_parameter_whitespace_is_semantically_ignored(tmp_path: Path) -> None:
+    runtime = managed(
+        tmp_path,
+        lambda _incoming: httpx.Response(
+            200,
+            headers={"Content-Type": "application/vnd.sdmx.structure+xml; version=2.1"},
+            content=b"<Structure/>",
+        ),
+    )
+
+    result = asyncio.run(
+        runtime.fetch(
+            request(expected_content_types=["application/xml"]),
+            context(),
+        )
+    )
+
+    assert result.classification == "expected_data"
+    assert result.warning_codes == []
+
+
+def test_post_sends_canonical_json_only_to_explicitly_permitted_host(tmp_path: Path) -> None:
+    seen: list[tuple[str, str, str, bytes]] = []
+
+    def handler(incoming: httpx.Request) -> httpx.Response:
+        seen.append(
+            (
+                incoming.method,
+                str(incoming.url),
+                incoming.headers["content-type"],
+                incoming.content,
+            )
+        )
+        return httpx.Response(200, headers={"Content-Type": "application/json"}, content=b"{}")
+
+    body = {"variables": ["employment"], "module": "economic"}
+    post = post_request(body)
+    post_policy = policy(allowed_methods={"GET", "HEAD", "POST"})
+    runtime = managed(tmp_path, handler, host_policy=post_policy)
+    asyncio.run(runtime.fetch(post, context()))
+
+    assert seen == [
+        (
+            "POST",
+            "https://data.example.test/file.csv",
+            "application/json",
+            b'{"module":"economic","variables":["employment"]}',
+        )
+    ]
+    changed = post_request({"module": "economic", "variables": ["units"]})
+    assert fetch_request_fingerprint(post) != fetch_request_fingerprint(changed)
+
+
+def test_post_requires_policy_permission_and_valid_body_metadata_before_transport(
+    tmp_path: Path,
+) -> None:
+    calls = 0
+
+    def handler(_incoming: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, headers={"Content-Type": "application/json"}, content=b"{}")
+
+    post = post_request()
+    runtime = managed(tmp_path, handler)
+    with pytest.raises(ContractViolation, match="not permitted"):
+        asyncio.run(runtime.fetch(post, context()))
+    assert calls == 0
+
+    permitted = managed(
+        tmp_path,
+        handler,
+        host_policy=policy(allowed_methods={"GET", "HEAD", "POST"}),
+    )
+    with pytest.raises(ContractViolation, match="integrity metadata"):
+        asyncio.run(
+            permitted.fetch(
+                post.model_copy(update={"json_body_size_bytes": post.json_body_size_bytes + 1}),
+                context(),
+            )
+        )
+    assert calls == 0
+
+
+def test_post_redirect_does_not_replay_to_host_without_post_permission(tmp_path: Path) -> None:
+    urls: list[str] = []
+
+    def handler(incoming: httpx.Request) -> httpx.Response:
+        urls.append(str(incoming.url))
+        return httpx.Response(302, headers={"Location": "https://cdn.example.test/final.json"})
+
+    source_policy = policy(
+        allowed_methods={"GET", "HEAD", "POST"},
+        allowed_redirect_hosts={"cdn.example.test"},
+    )
+    redirect_policy = policy(
+        host="cdn.example.test",
+        policy_id="cdn-policy",
+        allowed_methods={"GET", "HEAD"},
+        allowed_redirect_hosts=set(),
+    )
+    runtime = ManagedHttpClient(
+        HostPolicyRegistry([source_policy, redirect_policy]),
+        tmp_path,
+        clock=FixedClock(),
+        client=httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False),
+        resolver=public_resolver,
+    )
+    with pytest.raises(ContractViolation, match="does not permit POST"):
+        asyncio.run(runtime.fetch(post_request(), context()))
+    assert urls == ["https://data.example.test/file.csv"]
+
+
+def test_post_retry_is_disabled_unless_policy_explicitly_allows_replay(tmp_path: Path) -> None:
+    calls = 0
+
+    def handler(_incoming: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(500, headers={"Content-Type": "application/json"}, content=b"error")
+
+    runtime = managed(
+        tmp_path,
+        handler,
+        host_policy=policy(allowed_methods={"GET", "HEAD", "POST"}),
+    )
+    with pytest.raises(RetryableOperationFailure, match="not enabled"):
+        asyncio.run(runtime.fetch(post_request(), context()))
+    assert calls == 1
+
+
+def test_post_body_is_redacted_from_validation_errors(tmp_path: Path) -> None:
+    body = {"secret_value": "MUST NOT APPEAR IN ERROR"}
+    post = post_request(body)
+    runtime = managed(
+        tmp_path,
+        lambda _incoming: httpx.Response(200),
+        host_policy=policy(allowed_methods={"GET", "HEAD", "POST"}),
+    )
+    with pytest.raises(ContractViolation) as caught:
+        asyncio.run(
+            runtime.fetch(
+                post.model_copy(update={"json_body_sha256": HashRef(hex_digest="0" * 64)}),
+                context(),
+            )
+        )
+    assert "MUST NOT APPEAR IN ERROR" not in str(caught.value)
+    assert "MUST NOT APPEAR IN ERROR" not in caught.value.to_error_detail().model_dump_json()
 
 
 def test_unapproved_redirect_and_private_dns_are_rejected_without_second_request(

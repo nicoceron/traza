@@ -1127,7 +1127,9 @@ class ReleaseEvidenceInputs(BaseModel):
     dagster_graph_hash: HashRef
     image_digests: dict[str, str]
     edge_mode: Literal["direct", "cloudflare"]
-    litestream_enabled: Literal[False] = False
+    litestream_enabled: bool = False
+    off_host_mutable_state_recovery: bool = False
+    recovery_evidence: ObjectRef | None = None
     known_limitations: list[str]
     rollback_release_id: str | None
 
@@ -1142,8 +1144,9 @@ class ReleaseEvidenceManifest(BaseModel):
     acceptance_summary: dict[str, int]
     artifacts: list[ObjectRef]
     edge_mode: Literal["direct", "cloudflare"]
-    litestream_enabled: Literal[False] = False
-    off_host_mutable_state_recovery: Literal[False] = False
+    litestream_enabled: bool = False
+    off_host_mutable_state_recovery: bool = False
+    recovery_evidence: ObjectRef | None = None
     known_limitations: list[str]
     rollback_release_id: str | None
     manifest_hash: HashRef

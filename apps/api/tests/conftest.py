@@ -18,6 +18,7 @@ from cpdi_contracts import (
     AnalyticalQueryResponse,
     CatalogSearchResult,
     CreateApiClientRequest,
+    CursorPage,
     HashRef,
     MutationContext,
     ObjectRef,
@@ -82,6 +83,15 @@ class Documents:
         return SearchResponse(
             index_version="test-v1", hits=[], warnings=[], trace_id=context.trace_id
         )
+
+
+class Geographies:
+    def __init__(self) -> None:
+        self.last: tuple[Any, Any, Any] | None = None
+
+    def search(self, request, page, context):
+        self.last = (request, page, context)
+        return CursorPage(items=[], next_cursor=None)
 
 
 class Queries:
@@ -209,13 +219,14 @@ def api_bundle(tmp_path: Path):
     logger = Logger()
     catalog = Catalog()
     documents = Documents()
+    geographies = Geographies()
     queries = Queries()
     reports = Reports()
     services = ApiServices(
         catalog=catalog,
         application_state=state,
         quality=SimpleNamespace(),
-        geographies=SimpleNamespace(),
+        geographies=geographies,
         geometry=SimpleNamespace(),
         entities=SimpleNamespace(),
         metric_registry=SimpleNamespace(),
@@ -241,6 +252,7 @@ def api_bundle(tmp_path: Path):
         logger=logger,
         catalog=catalog,
         documents=documents,
+        geographies=geographies,
         queries=queries,
         reports=reports,
     )

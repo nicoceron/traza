@@ -23,7 +23,7 @@ TOOLS = [
     "report_prepare_draft",
 ]
 DUCKLAKE_SCHEMAS = ["bronze", "silver", "quality", "gold", "report"]
-COMPOSE_SERVICES = ["api", "dagster-web", "dagster-daemon", "dagster-code"]
+COMPOSE_SERVICES = ["api", "dagster-web", "dagster-daemon", "dagster-code", "litestream"]
 OBJECT_PREFIXES = [
     "raw/",
     "manifests/source/",
@@ -445,9 +445,9 @@ def build_runtime_registry() -> dict[str, Any]:
             "frontend": "Vercel",
             "edge_mode": "direct",
             "cloudflare_configuration_retained": True,
-            "litestream_enabled": False,
+            "litestream_enabled": True,
             "off_host_mutable_state_recovery_claim": False,
-            "classification": "single-node R1 beta",
+            "classification": "single-node production release candidate",
         },
         "component_roles": {
             "Cloudflare": "edge: DNS/CDN/WAF/TLS/origin shielding after activation",
@@ -461,6 +461,7 @@ def build_runtime_registry() -> dict[str, Any]:
             "Parquet/GeoParquet": "structured object-storage files",
             "Lance": "rebuildable document/FTS/vector search projection",
             "SQLite": "lightweight catalog/application/DuckLake/Dagster state",
+            "Litestream": "continuous off-host replication and isolated restore for mutable SQLite state",
             "SQLGlot": "SQL AST validation and normalization",
             "OpenAI Agents SDK": "bounded reasoning over typed tools",
             "Jinja2": "deterministic HTML reporting",
@@ -477,6 +478,7 @@ def build_runtime_registry() -> dict[str, Any]:
             {"name": "dagster-web", "role": "private Dagster UI", "ports": ["3000/tcp tailnet/private Nginx only"], "public": False},
             {"name": "dagster-daemon", "role": "schedules/sensors/queued-run coordination", "ports": [], "public": False},
             {"name": "dagster-code", "role": "single code location and run execution", "ports": ["gRPC compose-network only"], "public": False},
+            {"name": "litestream", "role": "continuous off-host SQLite/Dagster-state replication", "ports": [], "public": False},
         ],
         "excluded_services": ["database server", "cache server", "message broker", "vector server", "analytical server"],
         "listeners": [
@@ -539,8 +541,8 @@ def build_runtime_registry() -> dict[str, Any]:
         },
         "backup": {
             "litestream_configuration_present": True,
-            "litestream_enabled": False,
-            "production_grade_recovery_status": "blocked until off-host replication and isolated restore test pass",
+            "litestream_enabled": True,
+            "production_grade_recovery_status": "evidence-gated until off-host replication and isolated restore test pass",
         },
     }
 
@@ -1009,7 +1011,13 @@ def validate(
     add("runtime.compose_services_exact", [item["name"] for item in runtime_registry["compose_services"]] == COMPOSE_SERVICES, [item["name"] for item in runtime_registry["compose_services"]])
     add("runtime.ducklake_schemas_exact", runtime_registry["ducklake_schemas"] == DUCKLAKE_SCHEMAS, runtime_registry["ducklake_schemas"])
     add("runtime.object_prefixes_exact", runtime_registry["object_prefixes"] == OBJECT_PREFIXES, runtime_registry["object_prefixes"])
-    add("runtime.no_backup_claim", runtime_registry["backup"]["litestream_enabled"] is False and runtime_registry["launch_profile"]["off_host_mutable_state_recovery_claim"] is False, runtime_registry["backup"])
+    add(
+        "runtime.recovery_claim_evidence_gated",
+        runtime_registry["backup"]["litestream_enabled"] is True
+        and runtime_registry["launch_profile"]["litestream_enabled"] is True
+        and runtime_registry["launch_profile"]["off_host_mutable_state_recovery_claim"] is False,
+        runtime_registry["backup"],
+    )
     add(
         "runtime.dagster_cancelled_slots_released",
         runtime_registry["dagster_concurrency"] == {

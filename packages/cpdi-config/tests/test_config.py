@@ -103,6 +103,15 @@ def test_api_loader_reads_environment_once(monkeypatch: pytest.MonkeyPatch, tmp_
     assert settings.catalog_db_path.is_absolute()
 
 
+def test_litestream_can_be_enabled_for_a_recovery_validated_release(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    environment = _base_environment(tmp_path)
+    environment["LITESTREAM_ENABLED"] = "true"
+    monkeypatch.setattr(loaders, "_snapshot_environment", lambda: environment)
+    assert load_api_settings().common.litestream_enabled is True
+
+
 def test_production_refuses_public_listener_and_weak_secret_permissions(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -218,7 +227,7 @@ def test_settings_contract_is_deterministic_and_checked_in() -> None:
     path = REPO_ROOT / "contracts" / "config" / "settings-v1.json"
     assert path.read_bytes() == canonical_contract_bytes()
     document = contract_document()
-    assert document["rules"]["litestream_enabled"] is False
+    assert document["rules"]["litestream_enabled"].startswith("boolean")
     assert document["environment_mapping"]["OPENAI_API_KEY_FILE"]["secret"] is True
 
 

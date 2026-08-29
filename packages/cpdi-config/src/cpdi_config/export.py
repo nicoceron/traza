@@ -33,7 +33,7 @@ ENVIRONMENT_MAPPING: dict[str, dict[str, Any]] = {
     "CPDI_STATE_DIR": {"profiles": ["api", "dagster"], "secret": False},
     "CPDI_WORK_DIR": {"profiles": ["api", "dagster"], "secret": False},
     "CPDI_CACHE_DIR": {"profiles": ["api", "dagster"], "secret": False},
-    "LITESTREAM_ENABLED": {"profiles": ["api", "dagster"], "secret": False, "constant": False},
+    "LITESTREAM_ENABLED": {"profiles": ["api", "dagster"], "secret": False},
     "EDGE_MODE": {"profiles": ["api"], "secret": False},
     "PUBLIC_BASE_URL": {"profiles": ["api"], "secret": False},
     "TRUSTED_PROXY_CIDRS": {"profiles": ["api"], "secret": False},
@@ -72,7 +72,7 @@ def contract_document() -> dict[str, Any]:
             "environment_read_count_per_loader": 1,
             "extra_fields": "forbid",
             "frozen": True,
-            "litestream_enabled": False,
+            "litestream_enabled": "boolean; production recovery claims require restore evidence",
             "secrets_from_external_files": True,
         },
     }

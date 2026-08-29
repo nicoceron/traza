@@ -25,6 +25,7 @@ FROM registry.access.redhat.com/ubi9/ubi-micro@sha256:f332c99eb8f798a8486821c919
 COPY --from=runtime-rootfs /mnt/rootfs /
 WORKDIR /app
 COPY --from=build --chown=10001:10001 /app/.venv /app/.venv
+COPY --chown=10001:10001 ops/__init__.py /app/ops/__init__.py
 COPY --chown=10001:10001 ops/runtime /app/ops/runtime
 COPY --chown=10001:10001 migrations /app/migrations
 COPY --chown=10001:10001 releases/native_stack_r1/data /app/releases/native_stack_r1/data

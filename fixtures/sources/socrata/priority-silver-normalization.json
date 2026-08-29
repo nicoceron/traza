@@ -1,0 +1,90 @@
+{
+  "fixture_version": "1.0",
+  "purpose": "Observed, value-free schema policy for the ten canonical priority Socrata silver inputs plus one supplemental company-profile input.",
+  "checked_at": "2026-08-27",
+  "source_system_id": "socrata-www-datos-gov-co",
+  "supplemental_company_profile_dataset_ids": ["6cat-2gcs"],
+  "probe": {
+    "metadata_endpoint": "/api/views/{dataset_id}",
+    "sample_endpoint": "/resource/{dataset_id}.json?$limit=3",
+    "metadata_requests": 11,
+    "sample_requests": 11,
+    "count_requests": 1,
+    "grouped_count_requests": 1,
+    "raw_values_retained": false,
+    "raw_pii_retained": false,
+    "errors": []
+  },
+  "datasets": {
+    "p6dx-8zbt": {
+      "table": "silver.secop_procurement_demand",
+      "coverage_state": "bounded_recent_activation",
+      "observed_schema_sha256": "bcb7eb955efaa38fea9ca66fd0253e5d3deecfabe9907d7a5c570491e3fc7d07",
+      "required_fields": {":id": "string", "nit_entidad": "text", "entidad": "text", "departamento_entidad": "text", "ciudad_entidad": "text", "fecha_de_publicacion_del": "calendar_date"},
+      "aliases": {"measure": ["precio_base"], "counterparty_id": ["nit_del_proveedor_adjudicado"], "counterparty_name": ["nombre_del_proveedor"], "status": ["estado_del_procedimiento"]},
+      "measure_semantics": "source_base_price"
+    },
+    "jbjy-vk9h": {
+      "table": "silver.secop_procurement_demand",
+      "coverage_state": "bounded_recent_activation",
+      "observed_schema_sha256": "ebd21c58eac2349ec5e25c66d4b0cac1137cbf25f5dfcd8e6a47d793075c1524",
+      "required_fields": {":id": "string", "nit_entidad": "number", "nombre_entidad": "text", "departamento": "text", "ciudad": "text", "fecha_de_firma": "calendar_date", "valor_del_contrato": "number"},
+      "aliases": {"counterparty_id": ["codigo_proveedor"], "counterparty_name": ["proveedor_adjudicado"], "status": ["estado_contrato"]}
+    },
+    "qmzu-gj57": {
+      "table": "silver.secop_procurement_demand",
+      "coverage_state": "bounded_recent_activation",
+      "observed_schema_sha256": "a56f298ff1a732ef3200a3346762878d94ef420a7618a6a2e620a9e71c5a136a",
+      "required_fields": {":id": "string", "nit": "text", "nombre": "text", "departamento": "text", "municipio": "text", "fecha_creacion": "calendar_date"},
+      "derived_measure": {"semantics": "source_row_presence", "unit": "record"},
+      "blocked_observed_fields": ["telefono", "fax", "correo", "direccion", "nombre_representante_legal", "n_mero_doc_representante_legal"]
+    },
+    "it5q-hg94": {
+      "table": "silver.secop_procurement_demand",
+      "coverage_state": "bounded_recent_activation",
+      "observed_schema_sha256": "1db81a058c7a712b09296cf4603cf1651d326eb0d26492d6e732d2d81e134c9e",
+      "required_fields": {":id": "string", "codigo_entidad_creadora": "number", "nombre_entidad_creadora": "text", "valor": "number", "fecha_evento": "calendar_date"},
+      "geography_state": "blocked_missing_source_geography",
+      "coverage_note": "53 observed null fecha_evento rows are excluded from automatic date windows; full coverage is not claimed.",
+      "normalization_state": "fail_closed_until_geography_and_date_review"
+    },
+    "4n4q-k399": {
+      "table": "silver.secop_procurement_demand",
+      "coverage_state": "bounded_recent_activation",
+      "observed_schema_sha256": "013151f5325b064c64e4f7a5b4ddfd9d8ac222aed426f0244e3fca80ab1c4d06",
+      "required_fields": {":id": "string", "nit_entidad": "text", "nombre_entidad": "text", "municipio": "text", "fecha_de_publicacion": "calendar_date", "valor_sancion": "number"},
+      "aliases": {"counterparty_name": ["nombre_contratista"]}
+    },
+    "6hqw-m3dm": {"table": "silver.supersociedades_company_financial_ratios", "coverage_state": "bounded_recent_activation", "observed_schema_sha256": "f101a24fc419c3bf6ae5fd777992042afb68761d986c30662a9339eb8cb7d5f4", "required_fields": {":id": "string", "nit": "number", "fecha_corte": "calendar_date", "periodo": "text", "concepto": "text", "valor": "text"}},
+    "pfdp-zks5": {"table": "silver.supersociedades_company_financial_ratios", "coverage_state": "bounded_recent_activation", "observed_schema_sha256": "f101a24fc419c3bf6ae5fd777992042afb68761d986c30662a9339eb8cb7d5f4", "required_fields": {":id": "string", "nit": "number", "fecha_corte": "calendar_date", "periodo": "text", "concepto": "text", "valor": "text"}},
+    "prwj-nzxa": {"table": "silver.supersociedades_company_financial_ratios", "coverage_state": "bounded_recent_activation", "observed_schema_sha256": "f101a24fc419c3bf6ae5fd777992042afb68761d986c30662a9339eb8cb7d5f4", "required_fields": {":id": "string", "nit": "number", "fecha_corte": "calendar_date", "periodo": "text", "concepto": "text", "valor": "text"}},
+    "ctcp-462n": {"table": "silver.supersociedades_company_financial_ratios", "coverage_state": "bounded_recent_activation", "observed_schema_sha256": "f101a24fc419c3bf6ae5fd777992042afb68761d986c30662a9339eb8cb7d5f4", "required_fields": {":id": "string", "nit": "number", "fecha_corte": "calendar_date", "periodo": "text", "concepto": "text", "valor": "text"}},
+    "y3gh-x5g7": {"table": "silver.supersociedades_company_financial_ratios", "coverage_state": "bounded_recent_activation", "observed_schema_sha256": "f101a24fc419c3bf6ae5fd777992042afb68761d986c30662a9339eb8cb7d5f4", "required_fields": {":id": "string", "nit": "number", "fecha_corte": "calendar_date", "periodo": "text", "concepto": "text", "valor": "text"}},
+    "6cat-2gcs": {
+      "table": "silver.supersociedades_company_profiles",
+      "coverage_state": "bounded_observed_year_partitions",
+      "preferred_for": ["company_profiles", "nit_to_company_name_resolution"],
+      "observed_schema_sha256": "fd03170dbf5372053009a07fa65902f94e2d745b3d7fa49391f29b3745ad6f0c",
+      "observed_row_count": 40000,
+      "observed_partition_counts": {"2021": 10000, "2022": 10000, "2023": 10000, "2024": 10000},
+      "required_fields": {
+        ":id": "string",
+        "nit": "number",
+        "raz_n_social": "text",
+        "regi_n": "text",
+        "departamento_domicilio": "text",
+        "ciudad_domicilio": "text",
+        "ciiu": "number",
+        "macrosector": "text",
+        "ingresos_operacionales": "text",
+        "ganancia_p_rdida": "text",
+        "total_activos": "text",
+        "total_pasivos": "text",
+        "total_patrimonio": "text",
+        "a_o_de_corte": "number"
+      },
+      "blocked_observed_fields": ["supervisor"],
+      "normalization_state": "review_gated_source_exact_company_profile;_no_legal_status_or_tie_inference"
+    }
+  }
+}

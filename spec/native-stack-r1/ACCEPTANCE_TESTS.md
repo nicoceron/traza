@@ -554,9 +554,9 @@ The agent feature may ship disabled. It may be enabled only if every AI P0 test 
 | REL-002 | P0 | Terminate scan/ingestion/transformation/report worker at controlled checkpoints. | Retry resumes or restarts safely; partial output is not promoted; checkpoints are consistent. |
 | REL-003 | P0 | Simulate source timeout, DNS failure, TLS error, `429`, `5xx`, malformed response, and outage. | Retry/classification matches runbook; last good revision is preserved; alerts and status are correct. |
 | REL-004 | P0 | Simulate `catalog.sqlite`, `app.sqlite`, DuckLake/DuckDB, Lance, and Hetzner Object Storage unavailability or transient failure at controlled commit points. | Workflows retry or fail safely without divergent committed state; checkpoints/current pointers do not advance; reconciliation detects orphan or partial artifacts. |
-| REL-005 | P0 | Inspect the launch recovery declaration and simulate loss of each local mutable store without off-host replication. | Release evidence explicitly states no off-host RPO/RTO; impact and rebuildability are accurate; the product is classified as single-node beta while replication is disabled. |
+| REL-005 | P0 | Simulate loss of each local mutable store and restore every declared SQLite/Dagster database from its off-host replica into an isolated directory. | Every restored database passes full SQLite integrity and the release-specific application sentinel probe; the receipt identifies every store and records measured RPO/RTO. |
 | REL-006 | P0 | Rebuild analytical tables and a sample report from raw evidence plus version-controlled code. | Rebuilt deterministic hashes match accepted outputs. |
-| REL-007 | P0 | Attempt to assert an RPO/RTO or production-grade backup status while Litestream/off-host replication is disabled. | Release gate rejects the claim. Any future recovery claim requires an isolated restore of every declared mutable store with measured evidence. |
+| REL-007 | P0 | Attempt to assert an RPO/RTO or production-grade recovery status without active Litestream replication or a complete passing isolated-restore receipt. | Release gate rejects the claim; configuration presence, replica listing, or a partial-store restore is insufficient. |
 | REL-008 | P0 | Fail a critical scheduled scan. | Alert is emitted within 15 minutes of the failed scheduled run and identifies source/run/failure/runbook. |
 | REL-009 | P0 | Measure critical scheduled execution reliability in soak/test history or equivalent fault campaign. | System design and evidence support 99.5% monthly target excluding documented upstream outages; no hidden failed runs. |
 | REL-010 | P0 | Deploy new version during active reads/jobs. | Public reads remain consistent; jobs use versioned code/config; incompatible migrations are prevented. |
@@ -827,7 +827,7 @@ The load profile must be recorded with the result: concurrent users, query mix, 
 | Data quality/statistical interpretation | Rule results, DANE methodology, geography and metric approvals | Data steward/statistical lead |
 | Security | Secret/permission/tenant/SSRF/archive/API findings and remediation | Security/technical lead |
 | Privacy and responsible use | Access classes, model data flow, personal-data/statistical-reserve review | Privacy/compliance owner |
-| Reliability/recovery posture | Load, fault, integrity, rebuild, no-off-host-backup declaration, runbook evidence | SRE/technical lead |
+| Reliability/recovery posture | Load, fault, integrity, rebuild, off-host replication and isolated restore/RPO-RTO evidence | SRE/technical lead |
 | Reports | Claim verification, provenance, templates, approval policy | Report/data owner |
 | Accessibility | Automated/manual evidence and resolved critical findings | Product/design owner |
 | Production release | Consolidated release manifest and all P0 gates | Release owner |
@@ -849,7 +849,7 @@ The load profile must be recorded with the result: concurrent users, query mix, 
 - [ ] Agent is disabled unless all AI P0 tests pass.
 - [ ] No restricted-data, personal-data, secret, raw-store mutation, or cross-tenant violation occurred.
 - [ ] Performance targets pass under the recorded R1 load profile.
-- [ ] Release evidence records `LITESTREAM_ENABLED=false`, the absence of an off-host RPO/RTO, local-state loss impact, and tested rebuild/integrity procedures.
+- [ ] Release evidence records `LITESTREAM_ENABLED=true` and a complete passing off-host restore receipt with store coverage, integrity, sentinel, measured RPO/RTO, and tested rebuild procedures.
 - [ ] Critical runbooks have been executed in staging.
 - [ ] Legal/regulatory/source-term status is re-verified for the go-live date.
 - [ ] All required sign-offs and release evidence hashes are retained.

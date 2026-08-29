@@ -1,0 +1,14 @@
+{
+  "fixture_kind": "synthetic_structural_test_from_live_json_shape",
+  "records": [
+    {
+      "indicator": {"id": "NY.GDP.MKTP.CD", "value": "STRUCTURAL_INDICATOR_LABEL"},
+      "country": {"id": "CO", "value": "STRUCTURAL_COUNTRY_LABEL"},
+      "countryiso3code": "COL",
+      "date": "2024",
+      "value": 1000000.0,
+      "unit": "USD",
+      "obs_status": ""
+    }
+  ]
+}

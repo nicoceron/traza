@@ -1,0 +1,122 @@
+{
+  "registry_version": "1.0",
+  "fixture_status": "CONTRACT_MANIFEST_NOT_SOURCE_OBSERVATIONS",
+  "purpose": "Closed P17 query and decision-journey release manifest.",
+  "raw_or_bronze_exposed": false,
+  "queries": [
+    {"approved_query_id": "departmental_gdp_activity_v1", "view_name": "gold.curated_departmental_gdp_activity_observations", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "sipsa_price_availability_trends_v1", "view_name": "gold.curated_sipsa_price_availability_trends_observations", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "labor_geih_aggregates_v1", "view_name": "gold.curated_labor_geih_aggregates_observations", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "cenu_business_density_v1", "view_name": "gold.curated_cenu_business_density_observations", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "population_projections_v1", "view_name": "gold.curated_population_projections_observations", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "dian_trade_v1", "view_name": "gold.curated_dian_trade_observations", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "banrep_macro_series_v1", "view_name": "gold.curated_banrep_macro_series_observations", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "secop_procurement_demand_v1", "view_name": "gold.curated_secop_procurement_demand_observations", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "supersociedades_company_financial_ratios_v1", "view_name": "gold.curated_supersociedades_company_financial_ratios_observations", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "organization-profile-v1", "view_name": "gold.entity_current", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "entity-relationships-v1", "view_name": "gold.entity_relationship", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "quality-profile-v1", "view_name": "gold.quality_profiles", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "ofac-sanctions-match-candidates-v1", "view_name": "gold.ofac_sanctions_match_candidates", "status": "source_pending", "source_readiness": "source_pending", "review_required": true, "auto_merge": false, "raw_identifiers_exposed": false, "match_status": "candidate_only"}
+  ],
+  "common_parameter_schema": [
+    {"name": "geography_version_id", "type": "string", "required": true},
+    {"name": "geography_code", "type": "string", "required": true},
+    {"name": "period_start", "type": "date", "required": true},
+    {"name": "period_end", "type": "date", "required": true},
+    {"name": "unit", "type": "string", "required": true},
+    {"name": "source_revision_id", "type": "string", "required": true}
+  ],
+  "result_columns": [
+    "domain", "metric_code", "geography_code", "geography_version_id",
+    "period_start", "period_end", "period_semantics", "entity_id",
+    "entity_type", "value", "unit", "estimate_status", "quality_status",
+    "source_asset_id", "source_revision_id", "evidence_id", "evidence_type"
+  ],
+  "release_columns": [
+    "estimate_status", "quality_status", "source_asset_id",
+    "source_revision_id", "evidence_id", "evidence_type"
+  ],
+  "grain": [
+    "domain", "metric_code", "geography_code", "geography_version_id",
+    "period_start", "period_end", "entity_id", "source_revision_id"
+  ],
+  "limits": {
+    "max_rows": 1000,
+    "max_result_bytes": 1000000,
+    "timeout_seconds": 15,
+    "max_threads": 2,
+    "memory_limit_mb": 1024,
+    "max_period_days": 3665
+  },
+  "sanctions_candidate_contract": "cpdi.gold.ofac_sanctions_match_candidate.v1",
+  "sanctions_candidate_source_table": "silver.ofac_match_candidates",
+  "sanctions_candidate_status": "source_pending",
+  "sanctions_candidate_promoted": false,
+  "sanctions_candidate_result_columns": [
+    "candidate_ref", "candidate_type", "programs", "match_status",
+    "match_reason_codes", "review_status", "promotion_status", "quality_status",
+    "entity_resolution_status", "entity_resolution_method", "source_system_id",
+    "source_asset_id", "source_revision_id", "evidence_id", "evidence_type",
+    "source_row_number", "normalization_version"
+  ],
+  "sanctions_candidate_release_columns": [
+    "match_reason_codes", "review_status", "promotion_status", "source_revision_id",
+    "evidence_id", "evidence_type"
+  ],
+  "sanctions_candidate_grain": ["candidate_ref", "source_revision_id"],
+  "sanctions_candidate_limits": {
+    "max_rows": 1000,
+    "max_result_bytes": 1000000,
+    "timeout_seconds": 15,
+    "max_threads": 2,
+    "memory_limit_mb": 1024
+  },
+  "journeys": [
+    {
+      "journey_id": "territorial-investment",
+      "status": "approved",
+      "source_readiness": "source_pending",
+      "required_query_ids": [
+        "departmental_gdp_activity_v1", "labor_geih_aggregates_v1",
+        "cenu_business_density_v1", "sipsa_price_availability_trends_v1",
+        "population_projections_v1", "dian_trade_v1", "secop_procurement_demand_v1"
+      ],
+      "missing_dependencies": []
+    },
+    {
+      "journey_id": "company-counterparty",
+      "status": "source_pending",
+      "source_readiness": "source_pending",
+      "required_query_ids": [
+        "supersociedades_company_financial_ratios_v1", "secop_procurement_demand_v1",
+        "organization-profile-v1", "entity-relationships-v1", "quality-profile-v1"
+      ],
+      "missing_dependencies": []
+    },
+    {
+      "journey_id": "market-monitoring",
+      "status": "approved",
+      "source_readiness": "source_pending",
+      "required_query_ids": [
+        "sipsa_price_availability_trends_v1", "banrep_macro_series_v1",
+        "dian_trade_v1", "secop_procurement_demand_v1"
+      ],
+      "missing_dependencies": []
+    }
+  ],
+  "report_query_coverage": [
+    {"report_query_id": "departmental_gdp_activity_v1", "status": "registered", "approved_query_id": "departmental_gdp_activity_v1", "view_name": "gold.curated_departmental_gdp_activity_observations", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "labor_geih_aggregates_v1", "status": "registered", "approved_query_id": "labor_geih_aggregates_v1", "view_name": "gold.curated_labor_geih_aggregates_observations", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "cenu_business_density_v1", "status": "registered", "approved_query_id": "cenu_business_density_v1", "view_name": "gold.curated_cenu_business_density_observations", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "population_projections_v1", "status": "registered", "approved_query_id": "population_projections_v1", "view_name": "gold.curated_population_projections_observations", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "sipsa_price_availability_trends_v1", "status": "registered", "approved_query_id": "sipsa_price_availability_trends_v1", "view_name": "gold.curated_sipsa_price_availability_trends_observations", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "dian_trade_v1", "status": "registered", "approved_query_id": "dian_trade_v1", "view_name": "gold.curated_dian_trade_observations", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "secop_procurement_demand_v1", "status": "registered", "approved_query_id": "secop_procurement_demand_v1", "view_name": "gold.curated_secop_procurement_demand_observations", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "supersociedades_company_financial_ratios_v1", "status": "registered", "approved_query_id": "supersociedades_company_financial_ratios_v1", "view_name": "gold.curated_supersociedades_company_financial_ratios_observations", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "banrep_macro_series_v1", "status": "registered", "approved_query_id": "banrep_macro_series_v1", "view_name": "gold.curated_banrep_macro_series_observations", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "territorial-demand-by-department", "status": "unavailable", "blocker_code": "P15_DEPARTMENT_DEMAND_CONTRACT_MISSING", "template_owner_package_id": "P18", "source_readiness": "source_pending", "blocker": "The template requires a department_code demand series, but the reviewed gold.territorial_profiles contract exposes only generic metric observations and no department-level demand field."},
+    {"report_query_id": "organization-profile-v1", "status": "registered", "approved_query_id": "organization-profile-v1", "view_name": "gold.entity_current", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "entity-relationships-v1", "status": "registered", "approved_query_id": "entity-relationships-v1", "view_name": "gold.entity_relationship", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "quality-profile-v1", "status": "registered", "approved_query_id": "quality-profile-v1", "view_name": "gold.quality_profiles", "template_owner_package_id": "P18", "source_readiness": "source_pending"}
+  ]
+}

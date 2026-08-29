@@ -424,6 +424,7 @@ class ReadContext(BaseModel):
     trace_id: TraceId
     principal_id: str | None = None
     tenant_id: str | None = None
+    roles: list[str] = Field(default_factory=list)
     purpose_code: str | None = None
     as_of: datetime | None = None
 
@@ -487,6 +488,12 @@ class HostPolicy(BaseModel):
     allowed_schemes: set[Literal["https", "http"]]
     allowed_hosts: set[str]
     allowed_redirect_hosts: set[str]
+    allowed_methods: set[Literal["GET", "HEAD", "POST"]] = Field(
+        default_factory=lambda: {"GET", "HEAD"}
+    )
+    retryable_methods: set[Literal["GET", "HEAD", "POST"]] = Field(
+        default_factory=lambda: {"GET", "HEAD"}
+    )
     max_concurrency: int = Field(ge=1, le=32)
     requests_per_second: float = Field(gt=0)
     burst: int = Field(ge=1)
@@ -576,16 +583,21 @@ class FetchRequest(BaseModel):
     source_system_id: SourceSystemId
     asset_id: AssetId
     url: AnyHttpUrl
-    method: Literal["GET", "HEAD"] = "GET"
+    method: Literal["GET", "HEAD", "POST"] = "GET"
     query: list[tuple[str, str]] = Field(default_factory=list)
     headers: dict[str, str] = Field(default_factory=dict)
     host_policy_id: str
     expected_content_types: list[str] = Field(default_factory=list)
     max_response_bytes: int | None = None
     idempotency_key: str
+    json_body: JsonObject | None = None
+    json_body_sha256: HashRef | None = None
+    json_body_size_bytes: int | None = Field(default=None, ge=1, le=65_536)
 ```
 
 Connectors may request safe headers such as `Accept` and conditional validators. Authentication headers are injected by P07 from secret references, never returned by source packages.
+
+For `POST`, P01 carries a typed JSON object plus its canonical UTF-8 SHA-256 and byte size. P07 verifies the canonical serialization and size before transmission. `POST` is valid only when the resolved `HostPolicy.allowed_methods` explicitly contains `POST`; its body is never encoded into the URL. The default policy remains GET/HEAD only, so existing requests are unchanged. `retryable_methods` defaults to GET/HEAD, and a source must explicitly opt into POST retry replay.
 
 ### 5.6 Snapshot plan and source interpretation
 
@@ -1556,7 +1568,7 @@ class CommonSettings(BaseModel):
     state_dir: AbsolutePath
     work_dir: AbsolutePath
     cache_dir: AbsolutePath
-    litestream_enabled: Literal[False] = False
+    litestream_enabled: bool = False
 
 class EdgeSettings(BaseModel):
     mode: Literal["direct", "cloudflare"] = "direct"
@@ -1652,7 +1664,7 @@ The exact environment-variable/file mapping is exported as `contracts/config/set
 - valid direct/cloudflare configurations load;
 - missing required secret fails safely;
 - secret values never appear in snapshots, logs, or validation errors;
-- launch profile records `LITESTREAM_ENABLED=false`.
+- launch profile records `LITESTREAM_ENABLED=true` and fails production preflight when disabled.
 
 ## P03 — Object storage
 
@@ -1806,6 +1818,7 @@ LakeReaderFactory
 LakeWriterFactory
 LakeMigrationRunner
 LakeCommitService
+LakeCommitService.commit_many
 ArrowRegistration
 SpatialRuntime
 ApprovedViewRegistry
@@ -1816,6 +1829,7 @@ ApprovedViewRegistry
 - SQLite-backed DuckLake catalog;
 - object-storage data path;
 - one global writer lock;
+- multi-partition replacements commit atomically or roll back as one unit;
 - production extensions installed/pinned during image build;
 - read-only connections cannot install/load/attach arbitrary extensions;
 - Arrow is the in-process handoff from Polars/PyArrow.
@@ -1861,6 +1875,8 @@ DltAdapter
 - response body streams to bounded local spool;
 - redirect host policy enforced at every hop;
 - checkpoint advances only after raw and catalog commit;
+- one reconciliation-count part plus one JSON data part is accepted only when P07 parses a strict non-negative source count, incrementally counts the top-level data array, preserves both raw bodies, and proves equality before interpretation or checkpoint advancement;
+- a plan with multiple data parts or a count assertion outside that one-page contract fails before any fetch until a typed logical-snapshot contract carries every part;
 - dlt path must emit the same contracts as plain Python.
 
 **Verification**
@@ -2189,6 +2205,7 @@ MetricService
 CuratedModelRegistry
 METRIC_TABLE_CONTRACTS
 METRIC_APPROVED_VIEWS
+P15_APPROVED_VIEWS
 ```
 
 **Rules**
@@ -2482,7 +2499,7 @@ concurrency-pool configuration
 - Tailscale setup/ACL documentation;
 - host firewall rules;
 - Cloudflare config retained but not applied by default;
-- Litestream config with disabled flag;
+- Litestream sidecar/configuration for every mutable SQLite/Dagster database plus isolated restore tooling;
 - runbooks for deploy, rollback, restart, disk pressure, secret rotation, direct-to-Cloudflare cutover.
 
 **Verification**
@@ -2525,7 +2542,7 @@ public/private port scan assertions
 - redaction corpus;
 - release bundle reproducible from fixtures;
 - health endpoint truth table;
-- launch bundle records Cloudflare mode and Litestream disabled state.
+- launch bundle records Cloudflare mode, Litestream state, and evidence-gated off-host recovery status.
 
 ## P24 — Vercel web integration
 
@@ -2581,7 +2598,7 @@ The actual frontend repository/path may be connected separately; this package ow
 5. Run migrations from empty and previous-release fixtures.
 6. Build containers and run the Compose stack.
 7. Execute vertical slices.
-8. Produce release evidence and checksums.
+8. Produce release evidence and checksums only after the explicitly supplied runtime receipt commit/image digests and registry-bound supply-chain manifest agree exactly; stale, tag-only, local-only, or hash-mismatched evidence fails closed.
 
 **Required vertical slices**
 

@@ -1,0 +1,32 @@
+{
+  "endpoints": [
+    {
+      "id": "siep-dataflow-catalog",
+      "title": "DANE SIEP SDMX dataflow catalog",
+      "url": "https://siep.dane.gov.co/nsi-jax-ws/rest/dataflow/all/all/latest",
+      "format": "sdmx",
+      "content_type": "application/vnd.sdmx.structure+xml",
+      "kind": "sdmx_rest",
+      "requestable": true,
+      "schema_fields": ["agencyID", "id", "version", "name"],
+      "data_url_template": "https://siep.dane.gov.co/nsi-jax-ws/rest/data/{agency},{flow},{version}/all",
+      "coverage": "dataflow structure followed by bounded time windows"
+    },
+    {
+      "id": "observed-flow-not-available",
+      "title": "Observed SIEP flow retained as unavailable evidence",
+      "url": "https://siep.dane.gov.co/nsi-jax-ws/rest/data/DANE,M_DEUE_EA_TS_SEX,1.0/all",
+      "format": "sdmx",
+      "content_type": "application/xml",
+      "kind": "sdmx_rest",
+      "requestable": false,
+      "access_status": "observed_not_available",
+      "status": "source_error_preserved",
+      "agency_id": "DANE",
+      "flow_id": "M_DEUE_EA_TS_SEX",
+      "version": "1.0",
+      "query_template": "period-window",
+      "request_constraints": "bounded startPeriod/endPeriod"
+    }
+  ]
+}

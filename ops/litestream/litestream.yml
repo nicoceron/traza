@@ -1,0 +1,58 @@
+# Litestream v0.5.16 production sidecar configuration.
+# Credentials are read by Litestream from its standard environment variables;
+# the wrapper exports them from Docker secret files without interpolating them
+# into this configuration document.
+# The endpoint is explicit because CPDI uses Hetzner S3-compatible storage.
+sync-interval: 1s
+
+dbs:
+  - path: /srv/cpdi/state/catalog.sqlite
+    meta-path: /srv/cpdi/state/.litestream-meta/catalog
+    checkpoint-interval: 1m
+    busy-timeout: 10s
+    replica:
+      type: s3
+      bucket: ${HETZNER_S3_BUCKET}
+      path: ${CPDI_LITESTREAM_PREFIX}/catalog.sqlite
+      endpoint: ${HETZNER_S3_ENDPOINT}
+      region: ${HETZNER_S3_REGION}
+      sign-payload: true
+
+  - path: /srv/cpdi/state/app.sqlite
+    meta-path: /srv/cpdi/state/.litestream-meta/app
+    checkpoint-interval: 1m
+    busy-timeout: 10s
+    replica:
+      type: s3
+      bucket: ${HETZNER_S3_BUCKET}
+      path: ${CPDI_LITESTREAM_PREFIX}/app.sqlite
+      endpoint: ${HETZNER_S3_ENDPOINT}
+      region: ${HETZNER_S3_REGION}
+      sign-payload: true
+
+  - path: /srv/cpdi/state/ducklake_catalog.sqlite
+    meta-path: /srv/cpdi/state/.litestream-meta/ducklake_catalog
+    checkpoint-interval: 1m
+    busy-timeout: 10s
+    replica:
+      type: s3
+      bucket: ${HETZNER_S3_BUCKET}
+      path: ${CPDI_LITESTREAM_PREFIX}/ducklake_catalog.sqlite
+      endpoint: ${HETZNER_S3_ENDPOINT}
+      region: ${HETZNER_S3_REGION}
+      sign-payload: true
+
+  - dir: /srv/cpdi/state/dagster
+    pattern: "*.db"
+    recursive: true
+    watch: true
+    meta-dir: /srv/cpdi/state/.litestream-meta/dagster
+    checkpoint-interval: 1m
+    busy-timeout: 10s
+    replica:
+      type: s3
+      bucket: ${HETZNER_S3_BUCKET}
+      path: ${CPDI_LITESTREAM_PREFIX}/dagster
+      endpoint: ${HETZNER_S3_ENDPOINT}
+      region: ${HETZNER_S3_REGION}
+      sign-payload: true

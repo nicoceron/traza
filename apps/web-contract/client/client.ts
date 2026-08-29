@@ -1,7 +1,10 @@
 import type {
   AgentRunState,
   ClientConfiguration,
+  CreateCaseRequest,
+  CreateReportRequest,
   ErrorEnvelope,
+  MetricRunBody,
   ReportArtifactDownload,
   RequestOptions,
 } from "./types.js";
@@ -16,6 +19,16 @@ export class CpdiApiError extends Error {
   ) {
     super(envelope?.error.safe_message ?? `CPDI request failed with HTTP ${status}`);
     this.name = "CpdiApiError";
+  }
+}
+
+export class CpdiTransportError extends Error {
+  constructor(
+    public readonly code: "API_NETWORK_ERROR" | "API_REQUEST_ABORTED",
+    cause: unknown,
+  ) {
+    super(code, { cause });
+    this.name = "CpdiTransportError";
   }
 }
 
@@ -75,15 +88,21 @@ export class PublicApiClient {
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
     if (options.purposeCode) headers.set("X-Purpose-Code", options.purposeCode);
     if (options.body !== undefined) headers.set("Content-Type", "application/json");
-    const response = await this.#fetch(this.#url(path, options.query), {
-      method,
-      headers,
-      credentials: "omit",
-      cache: "no-store",
-      redirect: "error",
-      ...(options.signal ? { signal: options.signal } : {}),
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    });
+    let response: Response;
+    try {
+      response = await this.#fetch(this.#url(path, options.query), {
+        method,
+        headers,
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      });
+    } catch (error) {
+      const aborted = options.signal?.aborted || (error instanceof DOMException && error.name === "AbortError");
+      throw new CpdiTransportError(aborted ? "API_REQUEST_ABORTED" : "API_NETWORK_ERROR", error);
+    }
     if (!response.ok) {
       const contentType = response.headers.get("content-type") ?? "";
       const envelope = contentType.includes("application/json")
@@ -98,6 +117,13 @@ export class PublicApiClient {
     this.#request<T>("GET", "/v1/catalog/assets", { ...options, query });
   catalogGetAsset = <T>(assetId: string, options?: RequestOptions) =>
     this.#request<T>("GET", `/v1/catalog/assets/${encodeURIComponent(assetId)}`, options);
+  catalogGetRevisions = <T>(assetId: string, query: Record<string, QueryValue>, options?: RequestOptions) =>
+    this.#request<T>("GET", `/v1/catalog/assets/${encodeURIComponent(assetId)}/revisions`, { ...options, query });
+  catalogCoverage = <T>(query: Record<string, QueryValue>, options?: RequestOptions) =>
+    this.#request<T>("GET", "/v1/catalog/coverage", { ...options, query });
+  healthLive = <T>(options?: RequestOptions) => this.#request<T>("GET", "/health/live", options);
+  healthReady = <T>(options?: RequestOptions) => this.#request<T>("GET", "/health/ready", options);
+  healthStartup = <T>(options?: RequestOptions) => this.#request<T>("GET", "/health/startup", options);
   documentSearch = <T>(query: Record<string, QueryValue>, options?: RequestOptions) =>
     this.#request<T>("GET", "/v1/search/documents", { ...options, query });
   geographyList = <T>(query: Record<string, QueryValue>, options?: RequestOptions) =>
@@ -108,19 +134,23 @@ export class PublicApiClient {
     this.#request<T>("GET", "/v1/entities", { ...options, query });
   entityGet = <T>(id: string, options?: RequestOptions) =>
     this.#request<T>("GET", `/v1/entities/${encodeURIComponent(id)}`, options);
+  entityRelationships = <T>(id: string, query: Record<string, QueryValue>, options?: RequestOptions) =>
+    this.#request<T>("GET", `/v1/entities/${encodeURIComponent(id)}/relationships`, { ...options, query });
   metricList = <T>(query: Record<string, QueryValue>, options?: RequestOptions) =>
     this.#request<T>("GET", "/v1/metrics", { ...options, query });
-  metricRun = <T>(id: string, body: unknown, options: RequestOptions) =>
+  metricRun = <T>(id: string, body: MetricRunBody, options: RequestOptions) =>
     this.#request<T>("POST", `/v1/metrics/${encodeURIComponent(id)}:run`, { ...options, body });
   queryExecute = <T>(body: unknown, options?: RequestOptions) =>
     this.#request<T>("POST", "/v1/query", { ...options, body });
-  reportCreate = <T>(body: unknown, options: RequestOptions) =>
+  reportCreate = <T>(body: CreateReportRequest, options: RequestOptions) =>
     this.#request<T>("POST", "/v1/reports", { ...options, body });
   reportGet = <T>(id: string, options?: RequestOptions) =>
     this.#request<T>("GET", `/v1/reports/${encodeURIComponent(id)}`, options);
   caseList = <T>(query: Record<string, QueryValue>, options?: RequestOptions) =>
     this.#request<T>("GET", "/v1/cases", { ...options, query });
-  caseCreate = <T>(body: unknown, options: RequestOptions) =>
+  caseGet = <T>(id: string, options?: RequestOptions) =>
+    this.#request<T>("GET", `/v1/cases/${encodeURIComponent(id)}`, options);
+  caseCreate = <T>(body: CreateCaseRequest, options: RequestOptions) =>
     this.#request<T>("POST", "/v1/cases", { ...options, body });
   caseAddNote = <T>(id: string, body: unknown, options: RequestOptions) =>
     this.#request<T>("POST", `/v1/cases/${encodeURIComponent(id)}/notes`, { ...options, body });
@@ -135,7 +165,7 @@ export class PublicApiClient {
 
   async reportArtifact(id: string, kind: string, options: RequestOptions = {}): Promise<ReportArtifactDownload> {
     const token = await this.#tokenProvider();
-    const headers = new Headers({ Accept: "application/octet-stream" });
+    const headers = new Headers({ Accept: "application/octet-stream", "X-CPDI-Release-ID": this.#releaseId });
     if (token) headers.set("Authorization", `Bearer ${token}`);
     const response = await this.#fetch(
       this.#url(`/v1/reports/${encodeURIComponent(id)}/artifacts/${encodeURIComponent(kind)}`),

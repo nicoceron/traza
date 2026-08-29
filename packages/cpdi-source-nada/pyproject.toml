@@ -5,6 +5,7 @@ description = "DANE ANDA/NADA source package"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "cpdi-contracts",
+    "pyarrow>=18,<30",
 ]
 
 [build-system]

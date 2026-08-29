@@ -1,0 +1,11 @@
+{
+  "fixture_kind": "synthetic_structural_test_from_live_csv_shape",
+  "records": [
+    {
+      "ent_num": "36",
+      "sdn_name": "STRUCTURAL_PUBLIC_DESIGNATED_NAME",
+      "sdn_type": "Entity",
+      "program": "PROGRAM_LITERAL"
+    }
+  ]
+}

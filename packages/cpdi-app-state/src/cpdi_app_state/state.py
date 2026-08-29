@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import secrets
 import sqlite3
 import stat
@@ -54,6 +55,7 @@ from cpdi_contracts import (
     CreateCaseRequest,
     CursorPage,
     CursorPageRequest,
+    DependencyUnavailable,
     Forbidden,
     IntegrityCheckResult,
     IntegrityFailure,
@@ -74,6 +76,16 @@ from cpdi_contracts import (
 
 type ApplicationContext = ReadContext | MutationContext
 type TokenFactory = Callable[[], str]
+
+
+def _load_report_state(value: str) -> ReportRequestState:
+    """Load the public state DTO while retaining the private request envelope."""
+
+    payload = parse_json(value)
+    if not isinstance(payload, dict):
+        raise ValueError("REPORT_STATE_PAYLOAD_INVALID")
+    payload.pop("_request", None)
+    return ReportRequestState.model_validate(payload)
 
 
 @dataclass
@@ -703,7 +715,7 @@ class ApplicationRepositories:
         if existing:
             if existing["request_hash"] != request_hash:
                 raise Conflict("Report idempotency key was reused for a different request.")
-            return load_model(ReportRequestState, existing["payload_json"])
+            return _load_report_state(existing["payload_json"])
         if db.execute(
             "SELECT 1 FROM reports_report_request WHERE report_id = ?", (str(request.report_id),)
         ).fetchone():
@@ -721,6 +733,12 @@ class ApplicationRepositories:
             updated_at=now,
             version=0,
         )
+        state_payload = state.model_dump(mode="json")
+        # The public state DTO intentionally exposes only a hash of report
+        # parameters. P21 still needs the original validated request to
+        # execute P18; keep that request in the same durable row, outside the
+        # public DTO, without persisting the caller's idempotency secret.
+        state_payload["_request"] = request_payload
         db.execute(
             "INSERT INTO reports_report_request VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?)",
             (
@@ -730,7 +748,7 @@ class ApplicationRepositories:
                 idempotency_hash,
                 request_hash,
                 utc_text(now),
-                dump_model(state),
+                canonical_json_dumps(state_payload),
             ),
         )
         return state
@@ -746,7 +764,101 @@ class ApplicationRepositories:
             ).fetchone(),
             "Report request",
         )
-        return load_model(ReportRequestState, row["payload_json"])
+        return _load_report_state(row["payload_json"])
+
+    def get_report_state(self, report_id: ReportId, context: ReadContext) -> ReportRequestState:
+        """Read one report state through the internal sensor permission."""
+
+        self._context_matches(context)
+        if context.tenant_id is not None:
+            return self.get_report(report_id, context)
+        principal = self._context_principal()
+        self._policy.require(
+            principal,
+            "internal:report_sensor",
+            ResourceRef(resource_type="report", resource_id=str(report_id)),
+        )
+        row = require_row(
+            self._db.execute(
+                "SELECT payload_json FROM reports_report_request WHERE report_id = ?",
+                (str(report_id),),
+            ).fetchone(),
+            "Report request",
+        )
+        return _load_report_state(row["payload_json"])
+
+    def get_report_request(self, report_id: ReportId, context: ReadContext) -> ReportRequest:
+        """Read the durable request envelope for the internal report worker."""
+
+        self._context_matches(context)
+        principal = self._context_principal()
+        if context.tenant_id is None:
+            self._policy.require(
+                principal,
+                "internal:report_sensor",
+                ResourceRef(resource_type="report", resource_id=str(report_id)),
+            )
+            row = require_row(
+                self._db.execute(
+                    "SELECT tenant_id, request_hash, payload_json "
+                    "FROM reports_report_request WHERE report_id = ?",
+                    (str(report_id),),
+                ).fetchone(),
+                "Report request",
+            )
+        else:
+            tenant_id = self._tenant_context(context)
+            self._require("report:read", "report", str(report_id), tenant_id)
+            row = require_row(
+                self._db.execute(
+                    "SELECT tenant_id, request_hash, payload_json "
+                    "FROM reports_report_request "
+                    "WHERE tenant_id = ? AND report_id = ?",
+                    (tenant_id, str(report_id)),
+                ).fetchone(),
+                "Report request",
+            )
+        try:
+            payload = parse_json(row["payload_json"])
+            request_payload = payload.get("_request")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise IntegrityFailure(
+                "The durable report request envelope is invalid.",
+                code="REPORT_REQUEST_ENVELOPE_INVALID",
+            ) from None
+        if not isinstance(request_payload, dict):
+            raise DependencyUnavailable(
+                "The pending report request payload is unavailable.",
+                code="REPORT_REQUEST_PAYLOAD_UNAVAILABLE",
+            )
+        if hash_ref(request_payload).hex_digest != row["request_hash"]:
+            raise IntegrityFailure(
+                "The durable report request hash does not match.",
+                code="REPORT_REQUEST_HASH_MISMATCH",
+            )
+        request_payload = dict(request_payload)
+        request_payload["idempotency_key"] = f"report-replay-{row['request_hash']}"
+        try:
+            request = ReportRequest.model_validate(request_payload)
+        except (TypeError, ValueError) as error:
+            raise IntegrityFailure(
+                "The durable report request does not satisfy its contract.",
+                code="REPORT_REQUEST_ENVELOPE_INVALID",
+            ) from error
+        if str(request.report_id) != str(report_id) or str(request.tenant_id) != str(
+            row["tenant_id"]
+        ):
+            raise IntegrityFailure(
+                "The durable report request identity does not match its row.",
+                code="REPORT_REQUEST_IDENTITY_MISMATCH",
+            )
+        state = _load_report_state(row["payload_json"])
+        if state.parameters_hash != hash_ref(request.parameters):
+            raise IntegrityFailure(
+                "The durable report parameter hash does not match.",
+                code="REPORT_PARAMETERS_HASH_MISMATCH",
+            )
+        return request
 
     def list_pending(
         self,
@@ -796,7 +908,7 @@ class ApplicationRepositories:
             )
             rows = rows[: page.limit]
         return CursorPage(
-            items=[load_model(ReportRequestState, row["payload_json"]) for row in rows],
+            items=[_load_report_state(row["payload_json"]) for row in rows],
             next_cursor=next_cursor,
         )
 
@@ -836,7 +948,7 @@ class ApplicationRepositories:
                 "Report request",
             )
         self._require("internal:report_callback", "report", str(report_id), tenant_id)
-        return load_model(ReportRequestState, row["payload_json"])
+        return _load_report_state(row["payload_json"])
 
     def mark_report_running(
         self,
@@ -907,6 +1019,18 @@ class ApplicationRepositories:
         return updated
 
     def _update_report(self, state: ReportRequestState) -> None:
+        row = self._db.execute(
+            "SELECT payload_json FROM reports_report_request WHERE tenant_id = ? AND report_id = ?",
+            (state.tenant_id, str(state.report_id)),
+        ).fetchone()
+        state_payload = state.model_dump(mode="json")
+        if row is not None:
+            try:
+                prior_payload = parse_json(row["payload_json"])
+            except (TypeError, ValueError, json.JSONDecodeError):
+                prior_payload = None
+            if isinstance(prior_payload, dict) and "_request" in prior_payload:
+                state_payload["_request"] = prior_payload["_request"]
         self._db.execute(
             "UPDATE reports_report_request SET status = ?, version = ?, updated_at = ?, "
             "payload_json = ? WHERE tenant_id = ? AND report_id = ?",
@@ -914,7 +1038,7 @@ class ApplicationRepositories:
                 state.status,
                 state.version,
                 utc_text(state.updated_at),
-                dump_model(state),
+                canonical_json_dumps(state_payload),
                 state.tenant_id,
                 str(state.report_id),
             ),
@@ -1407,6 +1531,12 @@ class _Reports:
     def get(self, report_id: ReportId, context: ReadContext) -> ReportRequestState:
         return self._r.get_report(report_id, context)
 
+    def get_request(self, report_id: ReportId, context: ReadContext) -> ReportRequest:
+        return self._r.get_report_request(report_id, context)
+
+    def get_state(self, report_id: ReportId, context: ReadContext) -> ReportRequestState:
+        return self._r.get_report_state(report_id, context)
+
     def list_pending(
         self, page: CursorPageRequest, context: ReadContext
     ) -> CursorPage[ReportRequestState]:
@@ -1658,6 +1788,12 @@ class SQLitePendingReportRequestService:
         self._state = state
         self._context = context
 
+    @property
+    def read_context(self) -> ReadContext:
+        """Return the fixed internal context used by this read-only facade."""
+
+        return self._context
+
     def list_pending(
         self,
         page: CursorPageRequest,
@@ -1667,6 +1803,22 @@ class SQLitePendingReportRequestService:
             raise Forbidden("Pending-report context changed.", code="CONTEXT_MISMATCH")
         with self._state.read(context) as session:
             return session.reports.list_pending(page, context)
+
+    def get_request(self, report_id: ReportId, context: ReadContext) -> ReportRequest:
+        """Return one request without exposing a writable P05 session."""
+
+        if context != self._context:
+            raise Forbidden("Pending-report context changed.", code="CONTEXT_MISMATCH")
+        with self._state.read(context) as session:
+            return session.reports.get_request(report_id, context)
+
+    def get_state(self, report_id: ReportId, context: ReadContext) -> ReportRequestState:
+        """Read current state for idempotent worker replays."""
+
+        if context != self._context:
+            raise Forbidden("Pending-report context changed.", code="CONTEXT_MISMATCH")
+        with self._state.read(context) as session:
+            return session.reports.get_state(report_id, context)
 
 
 __all__ = ["SQLiteApplicationState", "SQLitePendingReportRequestService", "TokenFactory"]

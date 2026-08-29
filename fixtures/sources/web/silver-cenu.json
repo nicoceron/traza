@@ -1,0 +1,15 @@
+{
+  "source_shape": "CENU structural aggregate JSON",
+  "records": [
+    {
+      "period": "2024",
+      "economic_unit_count": 18250,
+      "municipality_code": "05001",
+      "municipality_name": "Synthetic municipality",
+      "geography_version_id": "divipola-2024-v1",
+      "unit": "business_count",
+      "metric_code": "establishments",
+      "geography_resolution_status": "unresolved"
+    }
+  ]
+}

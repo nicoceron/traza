@@ -16,7 +16,7 @@
     "application_api": "FastAPI",
     "orchestration": "Dagster",
     "litestream_configuration_present": true,
-    "litestream_enabled": false,
+    "litestream_enabled": true,
     "off_host_mutable_state_recovery_claim": false
   },
   "fixed_roles": {

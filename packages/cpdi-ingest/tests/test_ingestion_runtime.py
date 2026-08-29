@@ -15,6 +15,7 @@ from cpdi_contracts import (
     BatchLineage,
     CheckpointCandidate,
     ContractViolation,
+    CursorPageRequest,
     DiscoveredResource,
     DiscoveryBatch,
     DiscoveryRequest,
@@ -47,6 +48,12 @@ from cpdi_ingest import (
     ManagedHttpClient,
     RawPreservationService,
     SnapshotRunner,
+)
+from cpdi_ingest.runners import (
+    _count_observation,
+    _json_array_record_count,
+    _snapshot_metadata,
+    _validate_snapshot_execution_shape,
 )
 from cpdi_object_store import LocalFilesystemObjectStore
 
@@ -328,6 +335,258 @@ class Interpreter:
         return SourceInterpretation(asset_id=manifest.asset_id, revision_id=manifest.revision_id)
 
 
+def test_snapshot_execution_shape_fails_closed_before_partial_or_unreconciled_fetches() -> None:
+    request = {
+        "source_system_id": "source-test",
+        "asset_id": "asset-test",
+        "url": "https://data.example.test/data.json",
+        "host_policy_id": "source-policy",
+        "expected_content_types": ["application/json"],
+        "idempotency_key": "snapshot-shape-test",
+    }
+    base = {
+        "asset_id": "asset-test",
+        "mode": "full_snapshot",
+        "access_class": "PUBLIC",
+    }
+
+    with pytest.raises(ContractViolation) as zero:
+        _validate_snapshot_execution_shape(SnapshotPlan(**base, parts=[]))
+    assert zero.value.to_error_detail().code == "SNAPSHOT_ZERO_ROW_RECONCILIATION_REQUIRED"
+
+    with pytest.raises(ContractViolation) as multipart:
+        _validate_snapshot_execution_shape(
+            SnapshotPlan(
+                **base,
+                parts=[
+                    {"part_id": "data-1", "role": "data", "request": request},
+                    {
+                        "part_id": "data-2",
+                        "role": "data",
+                        "request": {**request, "idempotency_key": "snapshot-shape-test-2"},
+                    },
+                ],
+            )
+        )
+    assert multipart.value.to_error_detail().code == "SNAPSHOT_MULTIPART_DATA_UNSUPPORTED"
+
+    with pytest.raises(ContractViolation) as count:
+        _validate_snapshot_execution_shape(
+            SnapshotPlan(
+                **base,
+                parts=[
+                    {
+                        "part_id": "data",
+                        "role": "data",
+                        "request": request,
+                        "expected_record_count": 1,
+                    }
+                ],
+            )
+        )
+    assert count.value.to_error_detail().code == "SNAPSHOT_COUNT_RECONCILIATION_REQUIRED"
+
+    _validate_snapshot_execution_shape(
+        SnapshotPlan(
+            **base,
+            parts=[
+                {
+                    "part_id": "reconciliation-count",
+                    "role": "metadata",
+                    "parser_hint": "json",
+                    "request": {
+                        **request,
+                        "idempotency_key": "snapshot-count-observation",
+                    },
+                },
+                {
+                    "part_id": "data",
+                    "role": "data",
+                    "parser_hint": "json",
+                    "expected_record_count": 1,
+                    "request": request,
+                },
+            ],
+        )
+    )
+
+    _validate_snapshot_execution_shape(
+        SnapshotPlan(
+            **base,
+            parts=[{"part_id": "data", "role": "data", "request": request}],
+        )
+    )
+
+
+def test_count_observations_are_strict_and_json_array_count_is_incremental(
+    tmp_path: Path,
+) -> None:
+    count_path = tmp_path / "count.json"
+    count_path.write_text('[{"count":"2"}]', encoding="utf-8")
+    data_path = tmp_path / "data.json"
+    data_path.write_text(
+        '[{"text":"comma, bracket ] and escape \\""}, {"nested":[1,2,3]}]',
+        encoding="utf-8",
+    )
+    assert _count_observation(count_path) == 2
+    assert _json_array_record_count(data_path) == 2
+
+    count_path.write_text('[{"count":true}]', encoding="utf-8")
+    with pytest.raises(ContractViolation) as invalid_count:
+        _count_observation(count_path)
+    assert invalid_count.value.to_error_detail().code == "SNAPSHOT_COUNT_OBSERVATION_INVALID"
+
+    data_path.write_text('[{"id":1},]', encoding="utf-8")
+    with pytest.raises(ContractViolation) as invalid_data:
+        _json_array_record_count(data_path)
+    assert invalid_data.value.to_error_detail().code == "SNAPSHOT_DATA_COUNT_INVALID"
+
+
+class CountedJsonPlanner:
+    def plan_snapshot(self, asset_value: SourceAsset, previous):
+        del previous
+        request = {
+            "source_system_id": asset_value.source_system_id,
+            "asset_id": asset_value.asset_id,
+            "host_policy_id": "source-policy",
+            "expected_content_types": ["application/json"],
+        }
+        return SnapshotPlan(
+            asset_id=asset_value.asset_id,
+            mode="full_snapshot",
+            parts=[
+                {
+                    "part_id": "reconciliation-count",
+                    "role": "metadata",
+                    "parser_hint": "json",
+                    "request": {
+                        **request,
+                        "url": "https://data.example.test/count.json",
+                        "idempotency_key": "snapshot-count-fetch-0001",
+                    },
+                },
+                {
+                    "part_id": "data-page-000001",
+                    "role": "data",
+                    "parser_hint": "json",
+                    "expected_record_count": 2,
+                    "request": {
+                        **request,
+                        "url": "https://data.example.test/data.json",
+                        "idempotency_key": "snapshot-data-fetch-0001",
+                    },
+                },
+            ],
+            checkpoint_candidate=CheckpointCandidate(kind="offset", value=2),
+            replacement_suspected=False,
+            access_class="public",
+        )
+
+
+@pytest.mark.parametrize(
+    ("count_body", "data_body", "expected_code"),
+    [
+        (b'[{"count":"3"}]', b'[{"id":1},{"id":2}]', "SNAPSHOT_COUNT_MISMATCH"),
+        (b'[{"count":true}]', b'[{"id":1},{"id":2}]', "SNAPSHOT_COUNT_OBSERVATION_INVALID"),
+        (b'[{"count":"2"}]', b'[{"id":1},]', "SNAPSHOT_DATA_COUNT_INVALID"),
+    ],
+)
+def test_count_reconciled_snapshot_preserves_evidence_and_never_checkpoints_failure(
+    tmp_path: Path,
+    count_body: bytes,
+    data_body: bytes,
+    expected_code: str,
+) -> None:
+    store = LocalFilesystemObjectStore(tmp_path / "objects")
+    state = catalog(tmp_path, store)
+    with state.write(run_context("discover-counted-asset")) as session:
+        scan = session.scans.begin_scan("source-test", "1.0.0", NOW)
+        catalog_asset = session.assets.upsert_discovered(resource(), scan.scan_run_id)
+
+    def load_asset(asset_id: str) -> SourceAsset:
+        with state.read(read_context()) as session:
+            return session.assets.get(asset_id)
+
+    def response(request: httpx.Request) -> httpx.Response:
+        body = count_body if request.url.path.endswith("count.json") else data_body
+        return httpx.Response(200, headers={"Content-Type": "application/json"}, content=body)
+
+    runner = SnapshotRunner(
+        ManagedHttpClient(
+            HostPolicyRegistry([http_policy()]),
+            tmp_path / "spool",
+            clock=FixedClock(),
+            client=httpx.AsyncClient(transport=httpx.MockTransport(response)),
+            resolver=public_resolver,
+        ),
+        RawPreservationService(store, load_asset, tmp_path / "work"),
+        state,
+    )
+    with pytest.raises(ContractViolation) as failure:
+        asyncio.run(
+            runner.run(
+                CountedJsonPlanner(),
+                Interpreter(),
+                catalog_asset,
+                None,
+                run_context("counted-snapshot-failure"),
+            )
+        )
+    assert failure.value.to_error_detail().code == expected_code
+    with state.read(read_context()) as session:
+        checkpoint = session.checkpoints.get("source-test", catalog_asset.asset_id, "offset")
+        revisions = session.assets.list_revisions(
+            catalog_asset.asset_id, CursorPageRequest(limit=10)
+        )
+    assert checkpoint is None
+    expected_revisions = 1 if expected_code == "SNAPSHOT_COUNT_OBSERVATION_INVALID" else 2
+    assert len(revisions.items) == expected_revisions
+
+
+def test_count_reconciled_snapshot_checkpoints_only_after_exact_match(tmp_path: Path) -> None:
+    store = LocalFilesystemObjectStore(tmp_path / "objects")
+    state = catalog(tmp_path, store)
+    with state.write(run_context("discover-counted-success")) as session:
+        scan = session.scans.begin_scan("source-test", "1.0.0", NOW)
+        catalog_asset = session.assets.upsert_discovered(resource(), scan.scan_run_id)
+
+    def load_asset(asset_id: str) -> SourceAsset:
+        with state.read(read_context()) as session:
+            return session.assets.get(asset_id)
+
+    def response(request: httpx.Request) -> httpx.Response:
+        body = (
+            b'[{"count":"2"}]'
+            if request.url.path.endswith("count.json")
+            else b'[{"id":1},{"id":2}]'
+        )
+        return httpx.Response(200, headers={"Content-Type": "application/json"}, content=body)
+
+    runner = SnapshotRunner(
+        ManagedHttpClient(
+            HostPolicyRegistry([http_policy()]),
+            tmp_path / "spool",
+            clock=FixedClock(),
+            client=httpx.AsyncClient(transport=httpx.MockTransport(response)),
+            resolver=public_resolver,
+        ),
+        RawPreservationService(store, load_asset, tmp_path / "work"),
+        state,
+    )
+    result = asyncio.run(
+        runner.run(
+            CountedJsonPlanner(),
+            Interpreter(),
+            catalog_asset,
+            None,
+            run_context("counted-snapshot-success"),
+        )
+    )
+    assert result.checkpoint is not None
+    assert result.warnings[-1] == "SNAPSHOT_COUNT_RECONCILED"
+    assert len(result.evidence) == 2
+
+
 def test_snapshot_orders_raw_catalog_interpretation_then_checkpoint_and_stops_on_failure(
     tmp_path: Path,
 ) -> None:
@@ -391,6 +650,26 @@ def test_snapshot_orders_raw_catalog_interpretation_then_checkpoint_and_stops_on
         checkpoint = session.checkpoints.get("source-test", catalog_asset.asset_id, "offset")
         assert checkpoint is not None
         assert checkpoint.version == 0
+
+
+def test_snapshot_metadata_does_not_persist_endpoint_json_values() -> None:
+    request_values = {"token_like_value": "MUST NOT BE SNAPSHOTTED"}
+    value = asset().model_copy(
+        update={
+            "source_metadata": {
+                "publisher": "fixture",
+                "normalized": {
+                    "query_values": request_values,
+                    "json_body": request_values,
+                },
+            }
+        }
+    )
+    safe = _snapshot_metadata(value).decode("utf-8")
+    assert "publisher" in safe
+    assert "MUST NOT BE SNAPSHOTTED" not in safe
+    assert "query_values" not in safe
+    assert "json_body" not in safe
 
 
 def test_reconciler_deletes_only_staging_and_can_register_verified_manifest(tmp_path: Path) -> None:

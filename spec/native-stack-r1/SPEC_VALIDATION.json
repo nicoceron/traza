@@ -250,7 +250,8 @@
         "api",
         "dagster-web",
         "dagster-daemon",
-        "dagster-code"
+        "dagster-code",
+        "litestream"
       ]
     },
     {
@@ -280,12 +281,12 @@
       ]
     },
     {
-      "id": "runtime.no_backup_claim",
+      "id": "runtime.recovery_claim_evidence_gated",
       "status": "pass",
       "detail": {
         "litestream_configuration_present": true,
-        "litestream_enabled": false,
-        "production_grade_recovery_status": "blocked until off-host replication and isolated restore test pass"
+        "litestream_enabled": true,
+        "production_grade_recovery_status": "evidence-gated until off-host replication and isolated restore test pass"
       }
     },
     {

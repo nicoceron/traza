@@ -15,3 +15,10 @@ htmlcov/
 *.log
 .uv-cache/
 artifacts/tmp/
+artifacts/p25-compose/tls/privkey.pem
+node_modules/
+artifacts/
+output/
+tmp/
+apps/dagster/verification/
+releases/native_stack_r1/bundle/

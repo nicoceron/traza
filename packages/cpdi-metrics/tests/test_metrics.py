@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -33,6 +34,7 @@ from cpdi_geography import DivipolaReferenceLoader, GeographyReferenceService
 from cpdi_metrics import (
     METRIC_APPROVED_VIEWS,
     METRIC_TABLE_CONTRACTS,
+    P15_APPROVED_VIEWS,
     CuratedModel,
     CuratedModelRegistry,
     EntityIndexRecord,
@@ -44,12 +46,24 @@ from cpdi_metrics import (
     MetricService,
     identifier_search_token,
     normalize_entity_name,
+    production_metric_catalog,
+    production_metric_registry,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "fixtures" / "metrics"
 QUERY = ROOT / "sql" / "metrics" / "department_indicator_trend_v1.sql"
+PRODUCTION_SQL = ROOT / "sql" / "metrics"
+P17_QUERIES = ROOT / "fixtures" / "sql" / "production_approved_queries.json"
+PRODUCTION_CATALOG_FIXTURE = FIXTURES / "production_metric_catalog.json"
 IDENTIFIER_KEY = b"fixture-entity-identifier-key"
+PRODUCTION_QUERY_ROLES = {
+    "platform_admin",
+    "data_steward",
+    "analyst",
+    "api_client",
+    "internal_service",
+}
 
 
 def context(*, as_of: datetime | None = None) -> ReadContext:
@@ -58,6 +72,24 @@ def context(*, as_of: datetime | None = None) -> ReadContext:
         principal_id="analyst",
         purpose_code="decision_support",
         as_of=as_of,
+    )
+
+
+def test_p15_approved_views_use_only_real_authorized_query_roles() -> None:
+    assert METRIC_APPROVED_VIEWS
+    candidate_views = {
+        view.view_name: view
+        for view in P15_APPROVED_VIEWS
+        if view.view_name == "gold.ofac_sanctions_match_candidates"
+    }
+    assert set(candidate_views) == {"gold.ofac_sanctions_match_candidates"}
+    assert all(
+        set(view.allowed_roles) == PRODUCTION_QUERY_ROLES
+        for view in P15_APPROVED_VIEWS
+        if view.view_name not in candidate_views
+    )
+    assert set(candidate_views["gold.ofac_sanctions_match_candidates"].allowed_roles) == (
+        PRODUCTION_QUERY_ROLES - {"api_client"}
     )
 
 
@@ -129,10 +161,12 @@ class FixtureInputs:
         table_name: str = "gold.approved_department_indicator_source",
         quality_statuses: tuple[str, ...] = ("pass",),
         geography_version_id: str | None = "divipola-2025",
+        source_contract_ids: tuple[str, ...] = (),
     ) -> None:
         self.table_name = table_name
         self.quality_statuses = quality_statuses
         self.geography_version_id = geography_version_id
+        self.source_contract_ids = source_contract_ids
         self.calls = 0
 
     def __call__(self, version, parameters, as_of) -> MetricInputBinding:
@@ -142,6 +176,7 @@ class FixtureInputs:
             source_snapshots=(snapshot(self.table_name),),
             source_revision_ids=("revision-demand-2025",),
             geography_version_id=self.geography_version_id,
+            source_contract_ids=self.source_contract_ids,
             quality_statuses=self.quality_statuses,
         )
 
@@ -233,9 +268,14 @@ def entity_service(**kwargs) -> EntityReadService:
 
 
 def test_contracts_and_approved_views_are_p15_owned_and_evidence_bearing() -> None:
-    assert len(METRIC_TABLE_CONTRACTS) == 5
+    assert len(METRIC_TABLE_CONTRACTS) == 6
     assert {item.owner_package_id for item in METRIC_TABLE_CONTRACTS} == {"P15"}
-    assert len(METRIC_APPROVED_VIEWS) == 6
+    assert {item.view_name for item in METRIC_APPROVED_VIEWS} == {
+        "gold.entity_current",
+        "gold.entity_relationship",
+        "gold.metric_observation",
+        "gold.quality_profiles",
+    }
     assert all(item.view_name.startswith("gold.") for item in METRIC_APPROVED_VIEWS)
     assert all(item.evidence_columns for item in METRIC_APPROVED_VIEWS)
 
@@ -322,6 +362,28 @@ def test_metric_rejects_missing_source_dependency_unpinned_geography_and_bad_qua
     failed, _, _ = service(inputs=FixtureInputs(quality_statuses=("fail",)))
     with pytest.raises(PolicyRejected, match="quality"):
         failed.plan(request(), context())
+
+
+def test_metric_binds_contract_dependency_to_its_physical_gold_snapshot() -> None:
+    metric_registry = registry(version_update={"source_dependencies": ["cpdi.curated.fixture.v1"]})
+    metric_service, _, _ = service(
+        metric_registry=metric_registry,
+        inputs=FixtureInputs(
+            table_name="gold.curated_fixture_observations",
+            source_contract_ids=("cpdi.curated.fixture.v1",),
+        ),
+    )
+    assert metric_service.plan(request(), context()).source_revision_ids == ["revision-demand-2025"]
+
+    invalid, _, _ = service(
+        metric_registry=metric_registry,
+        inputs=FixtureInputs(
+            table_name="gold.curated_fixture_observations",
+            source_contract_ids=("cpdi.curated.fixture.v1", "cpdi.curated.extra.v1"),
+        ),
+    )
+    with pytest.raises(ContractViolation, match="bindings are invalid"):
+        invalid.plan(request(), context())
 
 
 def test_metric_result_is_deterministic_and_evidence_complete() -> None:
@@ -547,3 +609,103 @@ def test_curated_registry_is_immutable_deterministic_and_version_addressable() -
     assert registry_one.get("fixture-model", "1.0.0") is model
     assert registry_one.registry_hash() == registry_two.registry_hash()
     assert registry_one.list() == (model,)
+
+
+def test_production_metric_catalog_covers_all_p17_domains() -> None:
+    catalog = production_metric_catalog()
+    fixture = json.loads(P17_QUERIES.read_text())
+    catalog_fixture = json.loads(PRODUCTION_CATALOG_FIXTURE.read_text())
+    expected = {item["metric_code"]: item for item in catalog_fixture["metrics"]}
+    p17_ids = {item["approved_query_id"] for item in fixture["queries"]}
+    expected_metric_query_ids = {item["approved_query_id"] for item in expected.values()}
+    assert len(catalog.definitions) == len(catalog.versions) == len(catalog.policies) == 9
+    assert {item.approved_query_id for item in catalog.versions} == expected_metric_query_ids
+    assert expected_metric_query_ids <= p17_ids
+    assert len({item.metric_code for item in catalog.definitions}) == 9
+    assert len({item.metric_version_id for item in catalog.versions}) == 9
+    assert {item.policy_id for item in catalog.policies.values()} == {
+        f"policy-{item.metric_code.replace('_', '-')}-v1" for item in catalog.definitions
+    }
+    assert all(item.availability_status == "source_pending" for item in catalog.policies.values())
+    assert all(item.availability_reason for item in catalog.policies.values())
+    for definition in catalog.definitions:
+        version = catalog.registry().get_version(definition.current_version_id)
+        policy = catalog.policies[str(version.metric_version_id)]
+        expected_row = expected[definition.metric_code]
+        assert definition.current_version_id == expected_row["metric_version_id"]
+        assert version.approved_query_id == expected_row["approved_query_id"]
+        assert policy.policy_id == expected_row["policy_id"]
+        assert definition.unit == expected_row["unit"]
+        assert version.geography_scheme == expected_row["geography_scheme"]
+
+
+def test_production_catalog_sql_and_parameters_match_p17_without_raw_access() -> None:
+    catalog = production_metric_catalog()
+    p17 = json.loads(P17_QUERIES.read_text())
+    query_rows = {item["approved_query_id"]: item for item in p17["queries"]}
+    expected_parameters = {item["name"]: item["type"] for item in p17["common_parameter_schema"]}
+    expected_columns = p17["result_columns"]
+    for version in catalog.versions:
+        policy = catalog.policies[str(version.metric_version_id)]
+        query = query_rows[version.approved_query_id]
+        sql_path = PRODUCTION_SQL / f"{version.approved_query_id}.sql"
+        sql = sql_path.read_text().strip()
+        assert sql == policy.normalized_query
+        assert query["view_name"] in sql
+        assert sql.casefold().startswith("select ")
+        assert "gold." in sql.casefold()
+        assert not any(token in sql.casefold() for token in ("raw", "bronze", " join ", " case "))
+        assert not any(token in sql.casefold() for token in ("*", " limit ", " offset "))
+        assert [item.name for item in policy.result_columns] == expected_columns
+        assert {
+            name: value["type"] for name, value in version.parameter_schema["properties"].items()
+        } == expected_parameters
+        assert version.parameter_schema["additionalProperties"] is False
+        assert version.query_hash.hex_digest == hashlib.sha256(sql.encode()).hexdigest()
+        assert policy.limits.max_rows == 1000
+        assert policy.limits.max_result_bytes == 1_000_000
+        assert policy.limits.timeout_seconds == 15
+        assert policy.limits.max_threads == 2
+        assert policy.limits.memory_limit_mb == 1024
+        assert policy.personal_row_policy == "reject"
+        assert not any(
+            name.casefold() in {"email", "phone", "address", "cedula", "birth"}
+            for name in (item.name for item in policy.result_columns)
+        )
+
+
+def test_production_metric_registry_is_repeatable_and_pending_source_is_not_executable() -> None:
+    first = production_metric_registry()
+    second = production_metric_registry()
+    assert first.registry_hash() == second.registry_hash()
+    for definition in first.list(MetricFilters(), CursorPageRequest(limit=20)).items:
+        version = first.get_version(definition.current_version_id)
+        assert first.get_policy(version.metric_version_id).approval_status == "approved"
+        assert first.get_policy(version.metric_version_id).availability_status == "source_pending"
+
+
+def test_metric_service_rejects_production_metric_until_gold_snapshot_is_promoted() -> None:
+    catalog = production_metric_catalog()
+
+    def resolver(*_args):
+        raise AssertionError("source resolver must not run for a source-pending metric")
+
+    def executor(*_args):
+        raise AssertionError("executor must not run for a source-pending metric")
+
+    metric_service = MetricService(
+        catalog.registry(), resolver, executor, geographies=geography_service()
+    )
+    production_request = MetricRequest(
+        metric_version_id="metric-departmental-gdp-activity-v1",
+        parameters={
+            "geography_version_id": "divipola-2025",
+            "geography_code": "11001",
+            "period_start": "2025-01-01",
+            "period_end": "2025-12-31",
+            "unit": "COP_millions",
+            "source_revision_id": "revision-gdp-2025",
+        },
+    )
+    with pytest.raises(PolicyRejected, match="not available"):
+        metric_service.plan(production_request, context())

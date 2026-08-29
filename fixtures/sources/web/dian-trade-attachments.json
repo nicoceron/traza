@@ -1,0 +1,26 @@
+{
+  "endpoints": [
+    {
+      "id": "foreign-trade-landing",
+      "title": "DIAN foreign trade statistics",
+      "url": "https://www.dian.gov.co/dian/cifras/Paginas/EstadisticasComEx.aspx",
+      "kind": "landing",
+      "resource_kind": "web_page",
+      "requestable": false,
+      "access_status": "redirects_to_login_for_anonymous_client",
+      "status": "access_error_preserved"
+    },
+    {
+      "id": "datos-open-fallback-y9ug-aa8r",
+      "title": "DIAN foreign trade fallback in Datos Abiertos",
+      "url": "https://www.datos.gov.co/d/y9ug-aa8r",
+      "kind": "federated",
+      "resource_kind": "federated_resource",
+      "requestable": false,
+      "access_status": "federated_fallback",
+      "next_source_family": "socrata",
+      "status": "handoff_to_p09"
+    }
+  ],
+  "values": [{"importer_contact": "MUST NOT BE RETAINED"}]
+}

@@ -1,0 +1,24 @@
+{
+  "endpoints": [
+    {
+      "id": "trm-daily",
+      "title": "TRM daily historical series",
+      "url": "https://totoro.banrep.gov.co/nsi-jax-ws/rest/data/ESTAT,DF_TRM_DAILY_HIST,1.0/all/ALL/",
+      "format": "sdmx",
+      "content_type": "application/vnd.sdmx.genericdata+xml;version=2.1",
+      "kind": "sdmx_rest",
+      "query_template": "period-window",
+      "schema_fields": ["TIME_PERIOD", "OBS_VALUE", "CURRENCY"]
+    },
+    {
+      "id": "dataflow-catalog",
+      "title": "SDMX dataflow catalog",
+      "url": "https://totoro.banrep.gov.co/nsi-jax-ws/rest/dataflow/all/all/latest",
+      "format": "xml",
+      "content_type": "application/xml",
+      "kind": "sdmx_rest",
+      "schema_fields": ["agencyID", "id", "version"]
+    }
+  ],
+  "results": [{"OBS_VALUE": "MUST NOT BE RETAINED"}]
+}

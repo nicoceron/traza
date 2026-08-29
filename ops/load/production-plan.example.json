@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "base_url": "https://api.example.invalid",
+  "concurrency": 8,
+  "timeout_seconds": 15,
+  "profile": {
+    "release_id": "replace-with-release-id",
+    "region": "replace-with-region",
+    "instance_type": "replace-with-instance-type",
+    "cpu_count": 4,
+    "memory_bytes": 8589934592,
+    "catalog_asset_count": 0,
+    "materialized_dataset_count": 0,
+    "data_volume_bytes": 0,
+    "cache_state": "warm",
+    "estimated_monthly_cost_usd": 0,
+    "load_test_cost_usd": 0
+  },
+  "scenarios": [
+    {
+      "scenario_id": "readiness",
+      "method": "GET",
+      "auth": "none",
+      "path": "/health/ready",
+      "request_count": 50,
+      "expected_statuses": [200],
+      "max_p95_ms": 2000,
+      "max_error_rate": 0.01
+    },
+    {
+      "scenario_id": "catalog-search",
+      "method": "GET",
+      "auth": "bearer",
+      "path": "/v1/catalog/assets?query=PIB&limit=20",
+      "request_count": 100,
+      "expected_statuses": [200],
+      "max_p95_ms": 2000,
+      "max_error_rate": 0.01
+    },
+    {
+      "scenario_id": "geography-list",
+      "method": "GET",
+      "auth": "bearer",
+      "path": "/v1/geographies?limit=20",
+      "request_count": 50,
+      "expected_statuses": [200],
+      "max_p95_ms": 5000,
+      "max_error_rate": 0.01
+    },
+    {
+      "scenario_id": "entity-search",
+      "method": "GET",
+      "auth": "bearer",
+      "path": "/v1/entities?query=empresa&limit=20",
+      "request_count": 50,
+      "expected_statuses": [200],
+      "max_p95_ms": 5000,
+      "max_error_rate": 0.01
+    }
+  ]
+}

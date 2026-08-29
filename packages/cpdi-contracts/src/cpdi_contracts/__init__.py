@@ -26,6 +26,7 @@ from cpdi_contracts.errors import (
     Unauthorized,
     UnsupportedResource,
 )
+from cpdi_contracts.source import fetch_request_fingerprint
 from cpdi_contracts.time import utc_now
 from cpdi_contracts.version import CONTRACT_VERSION
 
@@ -57,6 +58,7 @@ _HELPERS = (
     "CONTRACT_VERSION",
     "canonical_json_dumps",
     "canonical_json_hash",
+    "fetch_request_fingerprint",
     "utc_now",
 )
 

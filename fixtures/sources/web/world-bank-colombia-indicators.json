@@ -1,0 +1,26 @@
+{
+  "endpoints": [
+    {
+      "id": "colombia-gdp-current-usd",
+      "title": "World Bank Colombia GDP current US dollars",
+      "url": "https://api.worldbank.org/v2/country/COL/indicator/NY.GDP.MKTP.CD?format=json&per_page=20000",
+      "format": "json",
+      "content_type": "application/json",
+      "kind": "rest",
+      "method": "GET",
+      "requestable": true,
+      "schema_fields": ["indicator", "country", "date", "value"]
+    },
+    {
+      "id": "colombia-population",
+      "title": "World Bank Colombia population total",
+      "url": "https://api.worldbank.org/v2/country/COL/indicator/SP.POP.TOTL?format=json&per_page=20000",
+      "format": "json",
+      "content_type": "application/json",
+      "kind": "rest",
+      "method": "GET",
+      "requestable": true,
+      "schema_fields": ["indicator", "country", "date", "value"]
+    }
+  ]
+}

@@ -1,0 +1,247 @@
+name: cpdi
+
+# Production overlay. The base compose.yaml remains the local Docker
+# acceptance path. Every required value below is interpolated from the
+# operator-owned /etc/cpdi/compose.env; secret values are mounted as files.
+# Production image references are digest-qualified release artifacts. The
+# explicit reset build entries prevent systemd's compose up path from building
+# mutable working-tree images.
+services:
+  api:
+    image: ${CPDI_API_IMAGE:?CPDI_API_IMAGE is required}
+    build: !reset null
+    environment:
+      PUBLIC_BASE_URL: ${CPDI_PUBLIC_BASE_URL:?CPDI_PUBLIC_BASE_URL is required}
+      CORS_ALLOWED_ORIGINS: ${CPDI_CORS_ALLOWED_ORIGINS:?CPDI_CORS_ALLOWED_ORIGINS is required}
+      CPDI_RUN_PRODUCTION_PREFLIGHT: "true"
+      CPDI_LITESTREAM_REQUIRED: "true"
+      CPDI_LITESTREAM_CONFIG_PATH: /etc/cpdi/litestream/litestream.yml
+      CPDI_RECOVERY_REPLICA_URI: s3://${HETZNER_S3_BUCKET:?HETZNER_S3_BUCKET is required}/${CPDI_LITESTREAM_PREFIX:?CPDI_LITESTREAM_PREFIX is required}
+      CPDI_RECOVERY_RPO_SECONDS: ${CPDI_RECOVERY_RPO_SECONDS:?CPDI_RECOVERY_RPO_SECONDS is required}
+      CPDI_RECOVERY_RTO_SECONDS: ${CPDI_RECOVERY_RTO_SECONDS:?CPDI_RECOVERY_RTO_SECONDS is required}
+      CPDI_RECOVERY_SENTINEL_MANIFEST_FILE: /srv/cpdi/work/recovery/recovery-sentinel.json
+      CPDI_RECOVERY_SYNC_WAIT_SECONDS: ${CPDI_RECOVERY_SYNC_WAIT_SECONDS:?CPDI_RECOVERY_SYNC_WAIT_SECONDS is required}
+      CPDI_PRIORITY_PORTFOLIO_PATH: /etc/cpdi/portfolio/priority-source-portfolio.json
+      CPDI_RELEASE_PORTFOLIO_PATH: /etc/cpdi/portfolio/priority-source-portfolio.json
+      CPDI_HOST_POLICY_CONFIG_PATH: /etc/cpdi/source/host-policies.json
+      HETZNER_S3_ENDPOINT: ${HETZNER_S3_ENDPOINT:?HETZNER_S3_ENDPOINT is required}
+      HETZNER_S3_REGION: ${HETZNER_S3_REGION:?HETZNER_S3_REGION is required}
+      HETZNER_S3_BUCKET: ${HETZNER_S3_BUCKET:?HETZNER_S3_BUCKET is required}
+      OBJECT_STORE_LOCAL_SPOOL_DIR: /srv/cpdi/work/spool
+      CPDI_HETZNER_S3_ACCESS_KEY_ID_INPUT_FILE: /run/secrets/hetzner_s3_access_key_id
+      CPDI_HETZNER_S3_SECRET_ACCESS_KEY_INPUT_FILE: /run/secrets/hetzner_s3_secret_access_key
+      CPDI_ENTITY_IDENTIFIER_KEY_INPUT_FILE: /run/secrets/entity_identifier_key
+      CPDI_ENTITY_GOLD_READY: ${CPDI_ENTITY_GOLD_READY:-false}
+      CPDI_API_ACTIVATION_FILE: /srv/cpdi/work/release-evidence/${CPDI_RELEASE_ID:?CPDI_RELEASE_ID is required}/activation-manifest.json
+      CPDI_GEOGRAPHY_REFERENCE_PATH: /app/releases/native_stack_r1/data/geography
+    secrets:
+      - source: hetzner_s3_access_key_id
+        target: hetzner_s3_access_key_id
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+      - source: hetzner_s3_secret_access_key
+        target: hetzner_s3_secret_access_key
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+      - source: entity_identifier_key
+        target: entity_identifier_key
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+    volumes:
+      - ${CPDI_PRIORITY_PORTFOLIO_HOST_PATH:?CPDI_PRIORITY_PORTFOLIO_HOST_PATH is required}:/etc/cpdi/portfolio/priority-source-portfolio.json:ro
+      - ./ops/source/host-policies.json:/etc/cpdi/source/host-policies.json:ro
+      - ./ops/litestream/litestream.yml:/etc/cpdi/litestream/litestream.yml:ro
+      - ./releases/native_stack_r1/data/geography:/app/releases/native_stack_r1/data/geography:ro
+      - ./templates/reports:/app/templates/reports:ro
+
+  dagster-code:
+    image: ${CPDI_DAGSTER_IMAGE:?CPDI_DAGSTER_IMAGE is required}
+    build: !reset null
+    environment:
+      CPDI_RUN_PRODUCTION_PREFLIGHT: "true"
+      CPDI_LITESTREAM_REQUIRED: "true"
+      CPDI_LITESTREAM_CONFIG_PATH: /etc/cpdi/litestream/litestream.yml
+      CPDI_RECOVERY_REPLICA_URI: s3://${HETZNER_S3_BUCKET:?HETZNER_S3_BUCKET is required}/${CPDI_LITESTREAM_PREFIX:?CPDI_LITESTREAM_PREFIX is required}
+      CPDI_RECOVERY_RPO_SECONDS: ${CPDI_RECOVERY_RPO_SECONDS:?CPDI_RECOVERY_RPO_SECONDS is required}
+      CPDI_RECOVERY_RTO_SECONDS: ${CPDI_RECOVERY_RTO_SECONDS:?CPDI_RECOVERY_RTO_SECONDS is required}
+      CPDI_RECOVERY_SENTINEL_MANIFEST_FILE: /srv/cpdi/work/recovery/recovery-sentinel.json
+      CPDI_RECOVERY_SYNC_WAIT_SECONDS: ${CPDI_RECOVERY_SYNC_WAIT_SECONDS:?CPDI_RECOVERY_SYNC_WAIT_SECONDS is required}
+      CPDI_PRIORITY_PORTFOLIO_PATH: /etc/cpdi/portfolio/priority-source-portfolio.json
+      CPDI_RELEASE_PORTFOLIO_PATH: /etc/cpdi/portfolio/priority-source-portfolio.json
+      CPDI_HOST_POLICY_CONFIG_PATH: /etc/cpdi/source/host-policies.json
+      HETZNER_S3_ENDPOINT: ${HETZNER_S3_ENDPOINT:?HETZNER_S3_ENDPOINT is required}
+      HETZNER_S3_REGION: ${HETZNER_S3_REGION:?HETZNER_S3_REGION is required}
+      HETZNER_S3_BUCKET: ${HETZNER_S3_BUCKET:?HETZNER_S3_BUCKET is required}
+      OBJECT_STORE_LOCAL_SPOOL_DIR: /srv/cpdi/work/spool
+      CPDI_HETZNER_S3_ACCESS_KEY_ID_INPUT_FILE: /run/secrets/hetzner_s3_access_key_id
+      CPDI_HETZNER_S3_SECRET_ACCESS_KEY_INPUT_FILE: /run/secrets/hetzner_s3_secret_access_key
+      CPDI_ENTITY_IDENTIFIER_KEY_INPUT_FILE: /run/secrets/entity_identifier_key
+      CPDI_GEOGRAPHY_REFERENCE_PATH: /app/releases/native_stack_r1/data/geography
+    secrets:
+      - source: hetzner_s3_access_key_id
+        target: hetzner_s3_access_key_id
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+      - source: hetzner_s3_secret_access_key
+        target: hetzner_s3_secret_access_key
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+      - source: entity_identifier_key
+        target: entity_identifier_key
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+    volumes:
+      - ${CPDI_PRIORITY_PORTFOLIO_HOST_PATH:?CPDI_PRIORITY_PORTFOLIO_HOST_PATH is required}:/etc/cpdi/portfolio/priority-source-portfolio.json:ro
+      - ./ops/source/host-policies.json:/etc/cpdi/source/host-policies.json:ro
+      - ./ops/litestream/litestream.yml:/etc/cpdi/litestream/litestream.yml:ro
+      - ./releases/native_stack_r1/data/geography:/app/releases/native_stack_r1/data/geography:ro
+      - ./templates/reports:/app/templates/reports:ro
+
+  dagster-web:
+    image: ${CPDI_DAGSTER_IMAGE:?CPDI_DAGSTER_IMAGE is required}
+    build: !reset null
+    environment:
+      CPDI_RUN_PRODUCTION_PREFLIGHT: "true"
+      CPDI_LITESTREAM_REQUIRED: "true"
+      CPDI_LITESTREAM_CONFIG_PATH: /etc/cpdi/litestream/litestream.yml
+      CPDI_RECOVERY_REPLICA_URI: s3://${HETZNER_S3_BUCKET:?HETZNER_S3_BUCKET is required}/${CPDI_LITESTREAM_PREFIX:?CPDI_LITESTREAM_PREFIX is required}
+      CPDI_RECOVERY_RPO_SECONDS: ${CPDI_RECOVERY_RPO_SECONDS:?CPDI_RECOVERY_RPO_SECONDS is required}
+      CPDI_RECOVERY_RTO_SECONDS: ${CPDI_RECOVERY_RTO_SECONDS:?CPDI_RECOVERY_RTO_SECONDS is required}
+      CPDI_RECOVERY_SENTINEL_MANIFEST_FILE: /srv/cpdi/work/recovery/recovery-sentinel.json
+      CPDI_RECOVERY_SYNC_WAIT_SECONDS: ${CPDI_RECOVERY_SYNC_WAIT_SECONDS:?CPDI_RECOVERY_SYNC_WAIT_SECONDS is required}
+      CPDI_PRIORITY_PORTFOLIO_PATH: /etc/cpdi/portfolio/priority-source-portfolio.json
+      CPDI_RELEASE_PORTFOLIO_PATH: /etc/cpdi/portfolio/priority-source-portfolio.json
+      CPDI_HOST_POLICY_CONFIG_PATH: /etc/cpdi/source/host-policies.json
+      HETZNER_S3_ENDPOINT: ${HETZNER_S3_ENDPOINT:?HETZNER_S3_ENDPOINT is required}
+      HETZNER_S3_REGION: ${HETZNER_S3_REGION:?HETZNER_S3_REGION is required}
+      HETZNER_S3_BUCKET: ${HETZNER_S3_BUCKET:?HETZNER_S3_BUCKET is required}
+      OBJECT_STORE_LOCAL_SPOOL_DIR: /srv/cpdi/work/spool
+      CPDI_HETZNER_S3_ACCESS_KEY_ID_INPUT_FILE: /run/secrets/hetzner_s3_access_key_id
+      CPDI_HETZNER_S3_SECRET_ACCESS_KEY_INPUT_FILE: /run/secrets/hetzner_s3_secret_access_key
+      CPDI_GEOGRAPHY_REFERENCE_PATH: /app/releases/native_stack_r1/data/geography
+    secrets:
+      - source: hetzner_s3_access_key_id
+        target: hetzner_s3_access_key_id
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+      - source: hetzner_s3_secret_access_key
+        target: hetzner_s3_secret_access_key
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+    volumes:
+      - ${CPDI_PRIORITY_PORTFOLIO_HOST_PATH:?CPDI_PRIORITY_PORTFOLIO_HOST_PATH is required}:/etc/cpdi/portfolio/priority-source-portfolio.json:ro
+      - ./ops/source/host-policies.json:/etc/cpdi/source/host-policies.json:ro
+      - ./ops/litestream/litestream.yml:/etc/cpdi/litestream/litestream.yml:ro
+      - ./releases/native_stack_r1/data/geography:/app/releases/native_stack_r1/data/geography:ro
+      - ./templates/reports:/app/templates/reports:ro
+
+  dagster-daemon:
+    image: ${CPDI_DAGSTER_IMAGE:?CPDI_DAGSTER_IMAGE is required}
+    build: !reset null
+    environment:
+      CPDI_RUN_PRODUCTION_PREFLIGHT: "true"
+      CPDI_LITESTREAM_REQUIRED: "true"
+      CPDI_LITESTREAM_CONFIG_PATH: /etc/cpdi/litestream/litestream.yml
+      CPDI_RECOVERY_REPLICA_URI: s3://${HETZNER_S3_BUCKET:?HETZNER_S3_BUCKET is required}/${CPDI_LITESTREAM_PREFIX:?CPDI_LITESTREAM_PREFIX is required}
+      CPDI_RECOVERY_RPO_SECONDS: ${CPDI_RECOVERY_RPO_SECONDS:?CPDI_RECOVERY_RPO_SECONDS is required}
+      CPDI_RECOVERY_RTO_SECONDS: ${CPDI_RECOVERY_RTO_SECONDS:?CPDI_RECOVERY_RTO_SECONDS is required}
+      CPDI_RECOVERY_SENTINEL_MANIFEST_FILE: /srv/cpdi/work/recovery/recovery-sentinel.json
+      CPDI_RECOVERY_SYNC_WAIT_SECONDS: ${CPDI_RECOVERY_SYNC_WAIT_SECONDS:?CPDI_RECOVERY_SYNC_WAIT_SECONDS is required}
+      CPDI_PRIORITY_PORTFOLIO_PATH: /etc/cpdi/portfolio/priority-source-portfolio.json
+      CPDI_RELEASE_PORTFOLIO_PATH: /etc/cpdi/portfolio/priority-source-portfolio.json
+      CPDI_HOST_POLICY_CONFIG_PATH: /etc/cpdi/source/host-policies.json
+      HETZNER_S3_ENDPOINT: ${HETZNER_S3_ENDPOINT:?HETZNER_S3_ENDPOINT is required}
+      HETZNER_S3_REGION: ${HETZNER_S3_REGION:?HETZNER_S3_REGION is required}
+      HETZNER_S3_BUCKET: ${HETZNER_S3_BUCKET:?HETZNER_S3_BUCKET is required}
+      OBJECT_STORE_LOCAL_SPOOL_DIR: /srv/cpdi/work/spool
+      CPDI_HETZNER_S3_ACCESS_KEY_ID_INPUT_FILE: /run/secrets/hetzner_s3_access_key_id
+      CPDI_HETZNER_S3_SECRET_ACCESS_KEY_INPUT_FILE: /run/secrets/hetzner_s3_secret_access_key
+    secrets:
+      - source: hetzner_s3_access_key_id
+        target: hetzner_s3_access_key_id
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+      - source: hetzner_s3_secret_access_key
+        target: hetzner_s3_secret_access_key
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+    volumes:
+      - ${CPDI_PRIORITY_PORTFOLIO_HOST_PATH:?CPDI_PRIORITY_PORTFOLIO_HOST_PATH is required}:/etc/cpdi/portfolio/priority-source-portfolio.json:ro
+      - ./ops/source/host-policies.json:/etc/cpdi/source/host-policies.json:ro
+      - ./ops/litestream/litestream.yml:/etc/cpdi/litestream/litestream.yml:ro
+
+  litestream:
+    image: ${CPDI_LITESTREAM_IMAGE:?CPDI_LITESTREAM_IMAGE is required}
+    build: !reset null
+    restart: unless-stopped
+    init: true
+    user: "10001:10001"
+    command: ["replicate", "-config", "/etc/cpdi/litestream/litestream.yml"]
+    environment:
+      HETZNER_S3_ENDPOINT: ${HETZNER_S3_ENDPOINT:?HETZNER_S3_ENDPOINT is required}
+      HETZNER_S3_REGION: ${HETZNER_S3_REGION:?HETZNER_S3_REGION is required}
+      HETZNER_S3_BUCKET: ${HETZNER_S3_BUCKET:?HETZNER_S3_BUCKET is required}
+      CPDI_LITESTREAM_PREFIX: ${CPDI_LITESTREAM_PREFIX:?CPDI_LITESTREAM_PREFIX is required}
+    secrets:
+      - source: hetzner_s3_access_key_id
+        target: hetzner_s3_access_key_id
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+      - source: hetzner_s3_secret_access_key
+        target: hetzner_s3_secret_access_key
+        uid: "10001"
+        gid: "10001"
+        mode: 0400
+    volumes:
+      - cpdi-state:/srv/cpdi/state
+      - cpdi-litestream-meta:/srv/cpdi/state/.litestream-meta
+      - ./ops/litestream/litestream.yml:/etc/cpdi/litestream/litestream.yml:ro
+    networks:
+      - backend
+    tmpfs:
+      - /tmp:size=64m,mode=1770,uid=10001,gid=10001
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    logging:
+      driver: journald
+      options:
+        tag: "cpdi/{{.Name}}"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "test -r /etc/cpdi/litestream/litestream.yml && pidof litestream >/dev/null",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+secrets:
+  hetzner_s3_access_key_id:
+    file: ${CPDI_SECRETS_DIR:?CPDI_SECRETS_DIR is required}/hetzner_s3_access_key_id
+  hetzner_s3_secret_access_key:
+    file: ${CPDI_SECRETS_DIR:?CPDI_SECRETS_DIR is required}/hetzner_s3_secret_access_key
+  entity_identifier_key:
+    file: ${CPDI_SECRETS_DIR:?CPDI_SECRETS_DIR is required}/entity_identifier_key
+
+volumes:
+  cpdi-litestream-meta:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${CPDI_LITESTREAM_META_HOST_DIR:-/srv/cpdi/litestream-meta}

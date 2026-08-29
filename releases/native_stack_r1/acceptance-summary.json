@@ -2,20 +2,20 @@
   "schema_version": "1.0",
   "release_id": "native-stack-r1-20260827",
   "counts": {
-    "blocked": 4,
+    "blocked": 7,
     "failed": 0,
-    "passed": 7
+    "passed": 4
   },
   "gates": [
     {
       "gate": "G0",
-      "status": "passed",
-      "summary": "P00-P25 package DAG, boundaries, frozen lock, generated registries, and package evidence validated."
+      "status": "blocked",
+      "summary": "The package DAG and local boundary suites pass, but immutable package and release receipts are stale while the implementation worktree is dirty. The checked-in bundle/ directory is a historical receipt for the earlier pinned commit and its acceptance-summary.json is superseded by this current summary; it must not be used to approve the present worktree. Fresh receipts require an operator-approved clean release commit."
     },
     {
       "gate": "G1",
-      "status": "passed",
-      "summary": "Application security controls pass. Digest-pinned UBI 9 Micro runtimes were assembled with only the required Python 3.12 and native runtime packages; final API and Dagster Trivy scans each report zero critical and zero high findings, and SPDX SBOMs are retained."
+      "status": "blocked",
+      "summary": "Fresh linux/amd64 API, Dagster, and Litestream images have hash-verified CycloneDX SBOMs, zero critical/high Trivy findings, and a zero-finding reviewed repository secret scan. Production remains blocked until those exact images are pushed to the selected registry and deployment references use registry-issued immutable digests."
     },
     {
       "gate": "G2",
@@ -25,37 +25,37 @@
     {
       "gate": "G3",
       "status": "passed",
-      "summary": "Socrata, NADA/SIPSA, ArcGIS, and DANE web fixture-driven connector and interpretation suites pass."
+      "summary": "Connector and interpretation suites pass. Bounded live activation also validates DANE SIPSA, CENU, departmental GDP, population projections, Banco de la Republica SDMX, World Bank indicators, an ephemeral OFAC snapshot, and one governed raw-to-bronze-to-silver row for each of three released Socrata slices (SECOP process demand, Supersociedades company profiles, and Supersociedades financial ratios). These are activation smokes, not full materializations; promotion remains a separate quality/governance gate."
     },
     {
       "gate": "G4",
-      "status": "passed",
-      "summary": "Parser, DuckLake, quality, geography, metrics, search, query, report, and evidence vertical slices pass."
+      "status": "blocked",
+      "summary": "Deterministic vertical slices and multiple bounded live source activations pass. The three Socrata smokes reach isolated local silver with zero final errors, but they are bounded single-row proofs. P07 executes exactly one count-reconciled JSON page only when the live count matches the streamed data-row count; multi-page snapshots remain fail-closed, so no full Socrata materialization is claimed. No activation receipt has completed durable production object storage plus quality and gold promotion. The production catalog therefore still declares zero of nine decision metrics and zero of three decision journeys source-backed ready."
     },
     {
       "gate": "G5",
       "status": "passed",
-      "summary": "API and web-client contracts, typed errors, callbacks, OpenAPI snapshots, and browser boundary tests pass."
+      "summary": "Blocking quality and geography checks pass for the implemented fixtures; unavailable live domains remain source_pending and are not promoted."
     },
     {
       "gate": "G6",
-      "status": "passed",
-      "summary": "Agent guardrails and same-run safe-query evidence slice pass; the agent remains disabled at launch."
+      "status": "blocked",
+      "summary": "API and web-client journey contracts pass locally, but connected representative-user UAT and human accessibility review require a deployed API and web origin."
     },
     {
       "gate": "G7",
       "status": "blocked",
-      "summary": "Representative-user UAT and accessibility review require the separately deployed Vercel interface and human participants."
+      "summary": "Report generation and claim-safety orchestration pass on fixtures, but no production report can be approved while all three decision journeys remain source_pending."
     },
     {
       "gate": "G8",
-      "status": "blocked",
-      "summary": "Production load, cost, and government-source live runs require the target VPS/object-store environment."
+      "status": "passed",
+      "summary": "Agent policy, safe-query, evidence, and finite guardrail suites pass; the agent remains disabled at launch."
     },
     {
       "gate": "G9",
       "status": "blocked",
-      "summary": "Off-host restore and RPO/RTO acceptance remain blocked because LITESTREAM_ENABLED=false by R1 contract."
+      "summary": "The bounded load harness, Litestream replication, isolated restore drill, production Compose render, and eight-test Litestream container smoke pass locally. Production load, cost, live-source concurrency, off-host RPO/RTO, and alert acceptance still require the target host and object store."
     },
     {
       "gate": "G10",

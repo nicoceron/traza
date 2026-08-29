@@ -26,6 +26,25 @@ export interface RequestOptions {
   purposeCode?: string;
 }
 
+export interface MetricRunBody {
+  parameters: Record<string, JsonValue>;
+  as_of?: string | null;
+}
+
+export interface CreateReportRequest {
+  template_code: string;
+  template_version: number;
+  locale?: string;
+  parameters: Record<string, JsonValue>;
+}
+
+export interface CreateCaseRequest {
+  title: string;
+  description?: string | null;
+  purpose_code: string;
+  classification?: "standard" | "sensitive";
+}
+
 export interface ClientConfiguration {
   baseUrl: string;
   releaseId: string;

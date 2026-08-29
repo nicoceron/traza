@@ -1,0 +1,50 @@
+{
+  "profile_id": "dane-departmental-gdp",
+  "endpoints": [
+    {
+      "id": "pib-departamental-2025pr-total",
+      "title": "PIB departamental 2025pr - total departamentos",
+      "url": "https://www.dane.gov.co/files/operaciones/PIB/anex-PIBDep-TotalDep-2025pr.xlsx",
+      "format": "xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "kind": "attachment",
+      "schema_fields": ["departamento", "anio", "valor_pib"]
+    },
+    {
+      "id": "pib-departamental-2025pr-economic-activity",
+      "title": "PIB departamental 2025pr - actividad económica",
+      "url": "https://www.dane.gov.co/files/operaciones/PIB/anex-PIBDep-Activecono-2025pr.xlsx",
+      "format": "xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "kind": "attachment",
+      "schema_fields": ["departamento", "actividad", "anio", "valor_pib"]
+    },
+    {
+      "id": "pib-departamental-2025pr-department",
+      "title": "PIB departamental 2025pr - departamento",
+      "url": "https://www.dane.gov.co/files/operaciones/PIB/anex-PIBDep-departamento-2025pr.xlsx",
+      "format": "xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "kind": "attachment",
+      "schema_fields": ["departamento", "anio", "valor_pib"]
+    },
+    {
+      "id": "pib-departamental-2025pr-regions",
+      "title": "PIB departamental 2025pr - regiones",
+      "url": "https://www.dane.gov.co/files/operaciones/PIB/anex-PIBDep-Regiones-2025pr.xlsx",
+      "format": "xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "kind": "attachment",
+      "schema_fields": ["region", "anio", "valor_pib"]
+    },
+    {
+      "id": "pib-municipal-2011-2024p",
+      "title": "PIB municipal 2011-2024p",
+      "url": "https://www.dane.gov.co/files/operaciones/PIB/anex-PIB-municipal-2011-2024p.xlsx",
+      "format": "xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "kind": "attachment",
+      "schema_fields": ["municipio", "anio", "valor_pib"]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "endpoints": [
+    {
+      "id": "population-national-area",
+      "title": "Population projections 2018-2070 national area",
+      "url": "https://www.dane.gov.co/files/censo2018/proyecciones-de-poblacion/Nacional/PPED-AreaNac-2018-2070.xlsx",
+      "format": "xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "kind": "attachment",
+      "requestable": true,
+      "schema_fields": ["area", "year", "population"],
+      "coverage": "national geography and projection vintage"
+    },
+    {
+      "id": "population-department-age-sex",
+      "title": "Population projections 2018-2050 department by age and sex",
+      "url": "https://www.dane.gov.co/files/censo2018/proyecciones-de-poblacion/Departamental/PPED-AreaSexoEdadDep-2018-2050_VP.xlsx",
+      "format": "xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "kind": "attachment",
+      "requestable": true,
+      "schema_fields": ["department_code", "year", "sex", "age", "population"],
+      "coverage": "department geography, age, sex and projection vintage"
+    },
+    {
+      "id": "population-municipal-area",
+      "title": "Population projections 2018-2042 municipal area",
+      "url": "https://www.dane.gov.co/files/censo2018/proyecciones-de-poblacion/Municipal/PPED-AreaMun-2018-2042_VP.xlsx",
+      "format": "xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "kind": "attachment",
+      "requestable": true,
+      "schema_fields": ["municipality_code", "year", "population"],
+      "coverage": "municipal geography and projection vintage"
+    }
+  ]
+}

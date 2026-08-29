@@ -6,9 +6,9 @@
     "frontend": "Vercel",
     "edge_mode": "direct",
     "cloudflare_configuration_retained": true,
-    "litestream_enabled": false,
+    "litestream_enabled": true,
     "off_host_mutable_state_recovery_claim": false,
-    "classification": "single-node R1 beta"
+    "classification": "single-node production release candidate"
   },
   "component_roles": {
     "Cloudflare": "edge: DNS/CDN/WAF/TLS/origin shielding after activation",
@@ -22,6 +22,7 @@
     "Parquet/GeoParquet": "structured object-storage files",
     "Lance": "rebuildable document/FTS/vector search projection",
     "SQLite": "lightweight catalog/application/DuckLake/Dagster state",
+    "Litestream": "continuous off-host replication and isolated restore for mutable SQLite state",
     "SQLGlot": "SQL AST validation and normalization",
     "OpenAI Agents SDK": "bounded reasoning over typed tools",
     "Jinja2": "deterministic HTML reporting",
@@ -66,6 +67,12 @@
       "ports": [
         "gRPC compose-network only"
       ],
+      "public": false
+    },
+    {
+      "name": "litestream",
+      "role": "continuous off-host SQLite/Dagster-state replication",
+      "ports": [],
       "public": false
     }
   ],
@@ -233,7 +240,7 @@
   },
   "backup": {
     "litestream_configuration_present": true,
-    "litestream_enabled": false,
-    "production_grade_recovery_status": "blocked until off-host replication and isolated restore test pass"
+    "litestream_enabled": true,
+    "production_grade_recovery_status": "evidence-gated until off-host replication and isolated restore test pass"
   }
 }

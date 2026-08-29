@@ -28,6 +28,12 @@ from cpdi_query import (
     RecordingQueryAuditSink,
     SqlPolicy,
     assert_runtime_safe,
+    production_approved_query_registry,
+    production_curated_views,
+    production_query_definitions,
+    production_report_query_coverage,
+    production_report_query_definitions,
+    production_report_views,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -380,6 +386,27 @@ def test_retired_approved_query_is_not_executable() -> None:
     assert code(raised.value) == "APPROVED_QUERY_RETIRED"
 
 
+def test_source_pending_candidate_query_fails_closed_before_execution() -> None:
+    definition = next(
+        item
+        for item in production_query_definitions()
+        if item.approved_query_id == "ofac-sanctions-match-candidates-v1"
+    )
+    executor = FixtureExecutor()
+    approved = ApprovedQueryService(
+        ApprovedQueryRegistry([definition]),
+        service(executor, views=production_curated_views()),
+    )
+    with pytest.raises(PolicyRejected) as raised:
+        approved.execute_by_id(
+            definition.approved_query_id,
+            {"source_revision_id": "revision-ofac-fixture"},
+            context(),
+        )
+    assert code(raised.value) == "APPROVED_QUERY_SOURCE_PENDING"
+    assert executor.calls == []
+
+
 def test_result_hash_changes_with_schema_or_rows() -> None:
     hasher = QueryResultHasher()
     columns = [QueryColumn(name="x", logical_type="string")]
@@ -387,3 +414,270 @@ def test_result_hash_changes_with_schema_or_rows() -> None:
     assert hasher.hash(columns, [["a"]]) != hasher.hash(
         [QueryColumn(name="y", logical_type="string")], [["a"]]
     )
+
+
+def test_production_registry_contains_curated_and_reviewed_report_gold_views() -> None:
+    registry = production_approved_query_registry()
+    definitions = registry.query_registry.list()
+    views = (*production_curated_views(), *production_report_views())
+    expected_roles = {
+        "platform_admin",
+        "data_steward",
+        "analyst",
+        "api_client",
+        "internal_service",
+    }
+
+    assert len(definitions) == 13
+    assert {item.allowed_view_names[0] for item in definitions} == {
+        item.view_name for item in views
+    }
+    assert all(
+        set(item.allowed_roles)
+        == (
+            expected_roles - {"api_client"}
+            if item.view_name == "gold.ofac_sanctions_match_candidates"
+            else expected_roles
+        )
+        for item in views
+    )
+    assert {item.approved_query_id for item in production_report_query_definitions()} == {
+        "organization-profile-v1",
+        "entity-relationships-v1",
+        "quality-profile-v1",
+    }
+    assert all("raw" not in item.sql.casefold() for item in definitions)
+    assert all("bronze" not in item.sql.casefold() for item in definitions)
+    assert all("join" not in item.sql.casefold() for item in definitions)
+    assert all(item.limits.max_rows == 1000 for item in definitions)
+    assert all(
+        {"source_revision_id", "source_revision_ids"}.intersection(item.release_columns)
+        for item in definitions
+    )
+    assert all(
+        {"evidence_id", "evidence"}.intersection(item.release_columns)
+        for item in definitions
+        if item.approved_query_id not in {"quality-profile-v1"}
+    )
+
+
+def test_production_definitions_are_accepted_by_the_closed_view_policy() -> None:
+    views = (*production_curated_views(), *production_report_views())
+    parameters = {
+        "geography_version_id": "geo-v1",
+        "geography_code": "11",
+        "period_start": "2025-01-01",
+        "period_end": "2025-12-31",
+        "unit": "COP",
+        "source_revision_id": "revision-2025-01",
+    }
+    policy = SqlPolicy()
+    for definition in production_query_definitions():
+        definition_parameters = (
+            {"entity_id": "entity-001", "source_revision_id": "revision-2025-01"}
+            if definition.approved_query_id
+            in {
+                "organization-profile-v1",
+                "entity-relationships-v1",
+            }
+            else {"source_revision_id": "revision-2025-01"}
+            if definition.approved_query_id
+            in {"quality-profile-v1", "ofac-sanctions-match-candidates-v1"}
+            else parameters
+        )
+        decision = policy.evaluate(
+            request(
+                definition.sql,
+                parameters=definition_parameters,
+                limits=definition.limits,
+            ),
+            views,
+        )
+        assert decision.allowed, (definition.approved_query_id, decision.rejection_codes)
+        assert decision.enforced_limit == 1000
+        assert decision.referenced_objects == list(definition.allowed_view_names)
+
+
+def test_production_parameter_scope_rejects_invalid_identifier_and_date_range() -> None:
+    definition = production_query_definitions()[0]
+    with pytest.raises(ValueError, match="APPROVED_QUERY_PARAMETER_TYPE_MISMATCH"):
+        from cpdi_query.models import validate_approved_parameters
+
+        validate_approved_parameters(
+            definition,
+            {
+                "geography_version_id": "11; DROP TABLE x",
+                "geography_code": "11",
+                "period_start": "2025-01-01",
+                "period_end": "2025-12-31",
+                "unit": "COP",
+                "source_revision_id": "revision-2025-01",
+            },
+        )
+    with pytest.raises(ValueError, match="APPROVED_QUERY_PERIOD_ORDER_INVALID"):
+        from cpdi_query.models import validate_approved_parameters
+
+        validate_approved_parameters(
+            definition,
+            {
+                "geography_version_id": "geo-v1",
+                "geography_code": "11",
+                "period_start": "2026-01-01",
+                "period_end": "2025-12-31",
+                "unit": "COP",
+                "source_revision_id": "revision-2025-01",
+            },
+        )
+
+
+def test_decision_journeys_are_registered_with_explicit_pending_dependencies() -> None:
+    registry = production_approved_query_registry()
+    journeys = {item.journey_id: item for item in registry.list_journeys()}
+    assert set(journeys) == {
+        "territorial-investment",
+        "company-counterparty",
+        "market-monitoring",
+    }
+    assert journeys["territorial-investment"].status == "approved"
+    assert journeys["territorial-investment"].missing_dependencies == ()
+    assert journeys["company-counterparty"].status == "source_pending"
+    assert journeys["company-counterparty"].missing_dependencies == ()
+    assert journeys["market-monitoring"].status == "approved"
+    assert journeys["market-monitoring"].source_readiness == "source_pending"
+
+
+def test_production_fixture_is_a_non_pii_registry_manifest() -> None:
+    fixture = json.loads((FIXTURES / "production_approved_queries.json").read_text())
+    registry = production_approved_query_registry()
+    fixture_queries = {item["approved_query_id"]: item for item in fixture["queries"]}
+    assert fixture["raw_or_bronze_exposed"] is False
+    assert {item["approved_query_id"] for item in fixture["queries"]} == {
+        item.approved_query_id for item in registry.query_registry.list()
+    }
+    for definition in registry.query_registry.list():
+        item = fixture_queries[definition.approved_query_id]
+        assert item["view_name"] == definition.allowed_view_names[0]
+        expected_status = (
+            "source_pending"
+            if definition.approved_query_id == "ofac-sanctions-match-candidates-v1"
+            else "approved"
+        )
+        assert item["status"] == expected_status
+        assert item["source_readiness"] == "source_pending"
+    assert fixture["result_columns"] == list(registry.query_registry.list()[0].result_columns)
+    assert fixture["release_columns"] == list(registry.query_registry.list()[0].release_columns)
+    assert fixture["grain"] == list(registry.query_registry.list()[0].grain)
+    assert fixture["limits"]["max_rows"] == registry.query_registry.list()[0].limits.max_rows
+    assert fixture["sanctions_candidate_status"] == "source_pending"
+    assert fixture["sanctions_candidate_promoted"] is False
+    assert {item["journey_id"] for item in fixture["journeys"]} == {
+        item.journey_id for item in registry.list_journeys()
+    }
+    fixture_coverage = {item["report_query_id"]: item for item in fixture["report_query_coverage"]}
+    assert set(fixture_coverage) == {
+        item.report_query_id for item in registry.list_report_query_coverage()
+    }
+    for item in registry.list_report_query_coverage():
+        recorded = fixture_coverage[item.report_query_id]
+        assert recorded["status"] == item.status
+        assert recorded["template_owner_package_id"] == item.template_owner_package_id
+        assert recorded["source_readiness"] == item.source_readiness
+        if item.status == "registered":
+            assert recorded["approved_query_id"] == item.approved_query_id
+            assert recorded["view_name"] == item.backing_view
+        else:
+            assert recorded["blocker_code"] == item.blocker_code
+            assert recorded["blocker"] == item.blocker
+
+
+def test_ofac_candidate_query_manifest_is_review_required_and_non_promoted() -> None:
+    fixture = json.loads((FIXTURES / "production_approved_queries.json").read_text())
+    item = next(
+        query
+        for query in fixture["queries"]
+        if query["approved_query_id"] == "ofac-sanctions-match-candidates-v1"
+    )
+    definition = next(
+        query
+        for query in production_query_definitions()
+        if query.approved_query_id == "ofac-sanctions-match-candidates-v1"
+    )
+    assert item["status"] == "source_pending"
+    assert item["source_readiness"] == "source_pending"
+    assert item["review_required"] is True
+    assert item["auto_merge"] is False
+    assert item["raw_identifiers_exposed"] is False
+    assert item["match_status"] == "candidate_only"
+    assert "candidate_id" not in definition.result_columns
+    assert "candidate_name" not in definition.result_columns
+    assert definition.source_dependencies == ("cpdi.silver.ofac_match_candidates.v1",)
+    assert definition.source_readiness == "source_pending"
+    assert definition.release_columns == (
+        "match_reason_codes",
+        "review_status",
+        "promotion_status",
+        "source_revision_id",
+        "evidence_id",
+        "evidence_type",
+    )
+
+
+def test_every_production_report_query_is_registered_or_explicitly_unavailable() -> None:
+    import ast
+
+    defaults_path = ROOT / "packages" / "cpdi-reports" / "src" / "cpdi_reports" / "defaults.py"
+    tree = ast.parse(defaults_path.read_text(encoding="utf-8"))
+    template_query_ids = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and (
+            node.value.endswith(("-v1", "_v1")) or node.value == "territorial-demand-by-department"
+        )
+    }
+    coverage = production_report_query_coverage()
+    coverage_ids = {item.report_query_id for item in coverage}
+    assert template_query_ids <= coverage_ids
+    assert coverage_ids <= template_query_ids
+    assert {item.status for item in coverage} == {"registered", "unavailable"}
+    assert {item.report_query_id for item in coverage if item.status == "unavailable"} == {
+        "territorial-demand-by-department",
+    }
+
+
+def test_report_queries_are_parameterized_evidence_bearing_and_privacy_safe() -> None:
+    definitions = {item.approved_query_id: item for item in production_report_query_definitions()}
+    views = {item.view_name: item for item in production_report_views()}
+    for query_id, definition in definitions.items():
+        view = views[definition.allowed_view_names[0]]
+        names = {item.name for item in view.columns}
+        assert "source_revision_ids" in names
+        assert set(definition.release_columns) <= names
+        assert "$" in definition.sql
+        assert "personal" not in definition.sql.casefold()
+        assert "identifier_search_tokens" not in names
+        assert definition.limits.max_rows == 1000
+        assert definition.limits.max_result_bytes == 1_000_000
+        assert definition.limits.timeout_seconds == 15
+        assert definition.limits.memory_limit_mb == 1024
+        assert query_id != "territorial-demand-by-department"
+
+
+def test_unavailable_report_contracts_have_precise_blockers() -> None:
+    registry = production_approved_query_registry()
+    unavailable = {
+        item.report_query_id: item
+        for item in production_report_query_coverage()
+        if item.status == "unavailable"
+    }
+    assert unavailable["territorial-demand-by-department"].blocker_code == (
+        "P15_DEPARTMENT_DEMAND_CONTRACT_MISSING"
+    )
+    assert all(item.approved_query_id is None for item in unavailable.values())
+    assert all(item.backing_view is None for item in unavailable.values())
+    catalog = {item.approved_query_id: item for item in registry.list_entries()}
+    for query_id, item in unavailable.items():
+        assert catalog[query_id].status == "unavailable"
+        assert catalog[query_id].definition is None
+        assert catalog[query_id].reason_code == item.blocker_code

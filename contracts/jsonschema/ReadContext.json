@@ -38,6 +38,13 @@
       "default": null,
       "title": "Purpose Code"
     },
+    "roles": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Roles",
+      "type": "array"
+    },
     "tenant_id": {
       "anyOf": [
         {

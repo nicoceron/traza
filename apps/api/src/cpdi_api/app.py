@@ -416,10 +416,21 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     def geographies(
         request: Request,
         principal: geography_read,
-        geography: Annotated[GeographySearchRequest, Query()],
+        query: str | None = None,
+        schemes: list[str] = Query(default_factory=list),
+        levels: list[str] = Query(default_factory=list),
+        parent_geography_id: str | None = None,
+        reference_date: date | None = None,
         limit: int = Query(50, ge=1, le=100),
         cursor: str | None = None,
     ) -> CursorPage[GeographyUnit]:
+        geography = GeographySearchRequest(
+            query=query,
+            schemes=schemes,
+            levels=levels,
+            parent_geography_id=parent_geography_id,
+            reference_date=reference_date,
+        )
         return services.geographies.search(
             geography, _page(limit, cursor), security.read_context(request, principal)
         )

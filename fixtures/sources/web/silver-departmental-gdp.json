@@ -1,0 +1,16 @@
+{
+  "source_shape": "DANE departmental GDP workbook rows",
+  "records": [
+    {
+      "departamento": "Synthetic department",
+      "codigo_departamento": "05",
+      "anio": 2024,
+      "valor_pib": 987654.25,
+      "geography_version_id": "divipola-2024-v1",
+      "unit": "COP_millions",
+      "metric_code": "departmental_gdp",
+      "geography_resolution_status": "resolved",
+      "geography_resolution_method": "divipola_code"
+    }
+  ]
+}

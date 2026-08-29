@@ -1,0 +1,27 @@
+{
+  "departmental": [
+    {
+      "source_id": "dept-05",
+      "code": "05",
+      "name": "Antioquia",
+      "parent_code": null,
+      "boundary_fingerprint": "antioquia-boundary-2025"
+    }
+  ],
+  "municipal": [
+    {
+      "source_id": "mun-05401",
+      "code": "05401",
+      "name": "La Unión",
+      "parent_code": "05",
+      "boundary_fingerprint": "la-union-ant-boundary-2025"
+    },
+    {
+      "source_id": "mun-05400",
+      "code": "05400",
+      "name": "Villa Nueva",
+      "parent_code": "05",
+      "boundary_fingerprint": "villa-nueva-boundary-2025"
+    }
+  ]
+}

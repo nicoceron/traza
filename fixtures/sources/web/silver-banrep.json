@@ -1,0 +1,15 @@
+{
+  "source_shape": "BanRep SDMX CSV rows",
+  "records": [
+    {
+      "TIME_PERIOD": "2024-01-15",
+      "OBS_VALUE": 3925.4,
+      "COUNTRY": "CO",
+      "CURRENCY": "COP_per_USD",
+      "flow_id": "TRM_DAILY",
+      "geography_version_id": "country-2024-v1",
+      "geography_resolution_status": "resolved",
+      "geography_resolution_method": "iso_country_code"
+    }
+  ]
+}

@@ -62,4 +62,4 @@ P25 alone updates `uv.lock`, release registries, end-to-end tests, and release b
 
 ## Launch posture
 
-The target is a lean single-VPS beta with private bulk storage, direct Nginx ingress first, Cloudflare-ready edge configuration, Vercel frontend integration, one writer per mutable store, and no off-host recovery claim for mutable local state while Litestream is disabled.
+The target is a lean single-VPS production stack with private bulk storage, direct Nginx ingress first, Cloudflare-ready edge configuration, Vercel frontend integration, one writer per mutable store, and Litestream replication of every mutable local database with evidence-gated off-host recovery claims.

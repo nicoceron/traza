@@ -1,0 +1,155 @@
+{
+  "priority_dataset_ids": [
+    "p6dx-8zbt",
+    "jbjy-vk9h",
+    "qmzu-gj57",
+    "it5q-hg94",
+    "4n4q-k399",
+    "6hqw-m3dm",
+    "pfdp-zks5",
+    "prwj-nzxa",
+    "ctcp-462n",
+    "y3gh-x5g7"
+  ],
+  "supplemental_company_profile_dataset_ids": [
+    "6cat-2gcs"
+  ],
+  "policies": {
+    "secop": {
+      "dataset_id": "p6dx-8zbt",
+      "extraction_policy": {
+        "columns": [
+          "fecha_de_publicacion_del",
+          "estado_del_proceso",
+          "valor_del_contrato"
+        ],
+        "filters": [
+          {
+            "column": "estado_del_proceso",
+            "operator": "=",
+            "value": "Publicado"
+          }
+        ],
+        "partition_column": "fecha_de_publicacion_del",
+        "partition_windows": [
+          {
+            "start": "2024-01-01",
+            "end": "2024-02-01",
+            "row_count": 50001
+          },
+          {
+            "start": "2024-02-01",
+            "end": "2024-03-01",
+            "row_count": 50000
+          }
+        ],
+        "disable_full_export": true
+      }
+    },
+    "supersoc": {
+      "dataset_ids": [
+        "6hqw-m3dm",
+        "pfdp-zks5",
+        "prwj-nzxa",
+        "ctcp-462n",
+        "y3gh-x5g7"
+      ],
+      "extraction_policy": {
+        "columns": [
+          "fecha_corte",
+          "codigo_instancia",
+          "nit",
+          "numero_radicado",
+          "id_punto_entrada",
+          "punto_entrada",
+          "id_taxonomia",
+          "taxonomia",
+          "concepto",
+          "periodo",
+          "valor"
+        ],
+        "filters": [
+          {
+            "column": "periodo",
+            "operator": "=",
+            "value": "2024"
+          }
+        ],
+        "partition_column": "fecha_corte",
+        "partition_windows": [
+          {
+            "start": "2024-01-01",
+            "end": "2024-07-01",
+            "row_count": 2
+          }
+        ],
+        "disable_full_export": true
+      }
+    },
+    "supersoc_company_profiles": {
+      "dataset_ids": [
+        "6cat-2gcs"
+      ],
+      "preferred_for": [
+        "company_profiles",
+        "nit_to_company_name_resolution"
+      ],
+      "observed_schema_sha256": "fd03170dbf5372053009a07fa65902f94e2d745b3d7fa49391f29b3745ad6f0c",
+      "observed_row_count": 40000,
+      "observed_partition_counts": [
+        {
+          "source_year": "2021",
+          "row_count": 10000
+        },
+        {
+          "source_year": "2022",
+          "row_count": 10000
+        },
+        {
+          "source_year": "2023",
+          "row_count": 10000
+        },
+        {
+          "source_year": "2024",
+          "row_count": 10000
+        }
+      ],
+      "extraction_policy": {
+        "columns": [
+          "nit",
+          "raz_n_social",
+          "regi_n",
+          "departamento_domicilio",
+          "ciudad_domicilio",
+          "ciiu",
+          "macrosector",
+          "ingresos_operacionales",
+          "ganancia_p_rdida",
+          "total_activos",
+          "total_pasivos",
+          "total_patrimonio",
+          "a_o_de_corte"
+        ],
+        "filters": [],
+        "disable_full_export": true
+      },
+      "blocked_observed_fields": [
+        "supervisor"
+      ],
+      "coverage_note": "Projection-only API extraction; observed year partitions are 2021-2024. No full historical coverage is claimed."
+    }
+  },
+  "blocked_columns": [
+    "telefono",
+    "contacto",
+    "correo_electronico",
+    "direccion",
+    "nombre_representante_legal",
+    "nombre_del_banco",
+    "numero_de_cuenta",
+    "numero_de_documento_supervisor",
+    "nombre_ordenador_del_gasto",
+    "documento_personal",
+    "numero_de_cedula"
+  ]
+}

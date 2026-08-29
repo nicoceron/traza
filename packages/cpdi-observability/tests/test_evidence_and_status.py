@@ -68,6 +68,8 @@ def _inputs(**overrides: Any) -> ReleaseEvidenceInputs:
         "image_digests": {"api": f"sha256:{'b' * 64}"},
         "edge_mode": "direct",
         "litestream_enabled": False,
+        "off_host_mutable_state_recovery": False,
+        "recovery_evidence": None,
         "known_limitations": ["A bounded launch limitation."],
         "rollback_release_id": "r0",
     }
@@ -124,6 +126,28 @@ def test_release_mismatch_duplicate_package_and_mutable_image_fail_closed(clock:
         )
     with pytest.raises(ContractViolation, match="immutable"):
         builder.build("r1-20260827", _inputs(image_digests={"api": "cpdi-api:latest"}))
+
+
+def test_recovery_claim_requires_enabled_replication_and_evidence(clock: Any) -> None:
+    builder = ReleaseEvidenceBuilder(clock)
+    with pytest.raises(ContractViolation, match="restore evidence"):
+        builder.build(
+            "r1-20260827",
+            _inputs(off_host_mutable_state_recovery=True),
+        )
+    evidence = _object("restore-drill")
+    manifest = builder.build(
+        "r1-20260827",
+        _inputs(
+            litestream_enabled=True,
+            off_host_mutable_state_recovery=True,
+            recovery_evidence=evidence,
+        ),
+    )
+    assert manifest.litestream_enabled is True
+    assert manifest.off_host_mutable_state_recovery is True
+    assert manifest.recovery_evidence == evidence
+    assert NO_OFF_HOST_RECOVERY not in manifest.known_limitations
 
 
 def test_operational_query_vocabulary_is_exact() -> None:

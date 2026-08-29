@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
 from typing import Any, Literal
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 
@@ -29,6 +29,8 @@ from cpdi_contracts import (
     ResourceLimitExceeded,
     RetryableOperationFailure,
     RunContext,
+    canonical_json_dumps,
+    fetch_request_fingerprint,
 )
 
 type Resolver = Callable[[str], Awaitable[Sequence[str]]]
@@ -43,6 +45,8 @@ _SELECTED_RESPONSE_HEADERS = {
     "content-disposition",
     "retry-after",
 }
+_JSON_CONTENT_TYPE = "application/json"
+_MAX_JSON_BODY_BYTES = 65_536
 
 
 @dataclass(frozen=True)
@@ -219,12 +223,97 @@ class ManagedHttpClient:
         return self._semaphores[policy.host_policy_id], self._limiters[policy.host_policy_id]
 
     @staticmethod
+    def _canonical_json_body(request: FetchRequest) -> bytes | None:
+        if request.method != "POST":
+            if (
+                request.json_body is not None
+                or request.json_body_sha256 is not None
+                or request.json_body_size_bytes is not None
+            ):
+                raise ContractViolation(
+                    "JSON request bodies are only valid for POST.",
+                    code="JSON_BODY_METHOD_MISMATCH",
+                )
+            return None
+        if (
+            request.json_body is None
+            or request.json_body_sha256 is None
+            or request.json_body_size_bytes is None
+        ):
+            raise ContractViolation(
+                "POST requires a typed JSON body, canonical hash, and byte size.",
+                code="POST_JSON_BODY_REQUIRED",
+            )
+        try:
+            body = canonical_json_dumps(request.json_body).encode("utf-8")
+        except (TypeError, ValueError, OverflowError):
+            raise ContractViolation(
+                "POST JSON body is not safely serializable.", code="POST_JSON_BODY_INVALID"
+            ) from None
+        if len(body) > _MAX_JSON_BODY_BYTES:
+            raise ContractViolation(
+                "POST JSON body exceeds the configured byte bound.",
+                code="POST_JSON_BODY_TOO_LARGE",
+            )
+        digest = hashlib.sha256(body).hexdigest()
+        if (
+            len(body) != request.json_body_size_bytes
+            or digest != request.json_body_sha256.hex_digest
+        ):
+            raise ContractViolation(
+                "POST JSON body integrity metadata does not match the canonical body.",
+                code="POST_JSON_BODY_INTEGRITY_FAILED",
+            )
+        return body
+
+    @staticmethod
+    def _headers(request: FetchRequest, policy: HostPolicy) -> dict[str, str]:
+        content_types = [
+            value for key, value in request.headers.items() if key.casefold() == "content-type"
+        ]
+        if request.method == "POST" and any(value != _JSON_CONTENT_TYPE for value in content_types):
+            raise ContractViolation(
+                "POST Content-Type must be exactly application/json.",
+                code="POST_CONTENT_TYPE_INVALID",
+            )
+        headers = {
+            key: value for key, value in request.headers.items() if key.casefold() != "content-type"
+        }
+        if request.method == "POST":
+            headers["Content-Type"] = _JSON_CONTENT_TYPE
+        headers["User-Agent"] = policy.user_agent
+        return headers
+
+    @staticmethod
     def _backoff(attempt: int, response: httpx.Response | None = None) -> float:
         if response is not None:
             retry_after = response.headers.get("retry-after")
             if retry_after and retry_after.isdigit():
                 return min(float(retry_after), 60.0)
         return min(0.5 * (2 ** (attempt - 1)), 30.0)
+
+    @staticmethod
+    def _observed_url(value: Any) -> str:
+        """Return a receipt-safe URL without query credentials or fragments."""
+        split = urlsplit(str(value))
+        return urlunsplit((split.scheme, split.netloc, split.path, "", ""))
+
+    @staticmethod
+    def _content_type_matches(actual: str, expected: str) -> bool:
+        actual_parts = [part.strip().lower() for part in actual.split(";") if part.strip()]
+        expected_parts = [part.strip().lower() for part in expected.split(";") if part.strip()]
+        if not actual_parts or not expected_parts:
+            return False
+        actual_base, *actual_parameters = actual_parts
+        expected_base, *expected_parameters = expected_parts
+        base_matches = actual_base == expected_base
+        if expected_base == "application/json":
+            base_matches = actual_base == expected_base or actual_base.endswith("+json")
+        elif expected_base in {"application/xml", "text/xml"}:
+            base_matches = actual_base in {"application/xml", "text/xml"} or actual_base.endswith(
+                "+xml"
+            )
+        return base_matches and set(expected_parameters).issubset(actual_parameters)
 
     @staticmethod
     def _classification(
@@ -239,16 +328,21 @@ class ManagedHttpClient:
             return "empty", warnings
         if status >= 400:
             return "error_body", warnings
-        normalized = (content_type or "").split(";", 1)[0].strip().lower()
-        if expected and not any(normalized == item.lower() for item in expected):
+        normalized = ";".join(
+            part.strip().lower() for part in (content_type or "").split(";") if part.strip()
+        )
+        if expected and not any(
+            ManagedHttpClient._content_type_matches(normalized, item) for item in expected
+        ):
             warnings.append("CONTENT_TYPE_MISMATCH")
         lowered = prefix.lower()
-        if normalized == "text/html" and any(
+        media_type = normalized.split(";", 1)[0]
+        if media_type == "text/html" and any(
             token in lowered
             for token in (b"maintenance", b"temporarily unavailable", b"mantenimiento")
         ):
             return "maintenance_html", warnings
-        if normalized.startswith("text/html") or normalized.startswith("application/pdf"):
+        if media_type in {"text/html", "application/pdf"}:
             return "document", warnings
         if expected and "CONTENT_TYPE_MISMATCH" in warnings:
             return "unsupported", warnings
@@ -264,6 +358,13 @@ class ManagedHttpClient:
             raise ContractViolation(
                 "Fetch request host policy does not match URL.", code="HOST_POLICY_MISMATCH"
             )
+        if request.method not in policy.allowed_methods:
+            raise ContractViolation(
+                "Fetch method is not permitted by the source host policy.",
+                code="HTTP_METHOD_NOT_ALLOWED_BY_HOST_POLICY",
+            )
+        body = self._canonical_json_body(request)
+        request_fingerprint = fetch_request_fingerprint(request).hex_digest
         limit = min(
             policy.max_response_bytes,
             request.max_response_bytes or policy.max_response_bytes,
@@ -272,7 +373,7 @@ class ManagedHttpClient:
         last_error: Exception | None = None
         for attempt in range(1, policy.max_attempts + 1):
             spool_name = hashlib.sha256(
-                f"{context.pipeline_run_id}:{request.idempotency_key}:{attempt}".encode()
+                f"{context.pipeline_run_id}:{request.idempotency_key}:{request_fingerprint}:{attempt}".encode()
             ).hexdigest()[:24]
             path = self._spool_dir / f"fetch-{spool_name}.part"
             path.unlink(missing_ok=True)
@@ -291,14 +392,15 @@ class ManagedHttpClient:
                         write=active_policy.read_timeout_seconds,
                         pool=active_policy.connect_timeout_seconds,
                     )
-                    headers = {**request.headers, "User-Agent": active_policy.user_agent}
+                    headers = self._headers(request, active_policy)
                     async with (
                         semaphore,
                         self._client.stream(
                             request.method,
                             current_url,
-                            params=request.query if not redirects else None,
+                            params=request.query if not redirects and request.query else None,
                             headers=headers,
+                            content=body,
                             timeout=timeout,
                         ) as response,
                     ):
@@ -310,18 +412,39 @@ class ManagedHttpClient:
                                 )
                             target = urljoin(current_url, location)
                             next_policy = self._policies.require_redirect(original_url, target)
+                            if request.method == "POST":
+                                try:
+                                    next_policy = self._policies.get_for_url(target)
+                                except ContractViolation:
+                                    raise ContractViolation(
+                                        "POST redirect target is not an approved host.",
+                                        code="POST_REDIRECT_HOST_NOT_ALLOWED",
+                                    ) from None
+                                if request.method not in next_policy.allowed_methods:
+                                    raise ContractViolation(
+                                        "POST redirect target does not permit POST.",
+                                        code="POST_REDIRECT_METHOD_NOT_ALLOWED",
+                                    )
                             redirects.append(
                                 RedirectHop(
                                     status_code=response.status_code,
-                                    url=current_url,
-                                    location=location,
+                                    url=self._observed_url(current_url),
+                                    location=self._observed_url(target),
                                 )
                             )
                             current_url = target
                             active_policy = next_policy
                             continue
                         if response.status_code in active_policy.retryable_status_codes:
-                            if attempt == policy.max_attempts:
+                            if (
+                                attempt == policy.max_attempts
+                                or request.method not in policy.retryable_methods
+                            ):
+                                if request.method not in policy.retryable_methods:
+                                    raise RetryableOperationFailure(
+                                        "Source retry is not enabled for this HTTP method.",
+                                        code="HTTP_METHOD_RETRY_NOT_ALLOWED",
+                                    )
                                 if response.status_code == 429:
                                     raise RateLimited("Source rate limit persisted after retries.")
                                 raise RetryableOperationFailure(
@@ -355,8 +478,8 @@ class ManagedHttpClient:
                             request.expected_content_types,
                         )
                         observation = HttpObservation(
-                            request_url=request.url,
-                            final_url=current_url,
+                            request_url=self._observed_url(request.url),
+                            final_url=self._observed_url(current_url),
                             status_code=response.status_code,
                             retrieved_at=self._wall_clock.now_utc(),
                             duration_ms=max(0, round((self._clock() - started) * 1000)),
@@ -383,9 +506,14 @@ class ManagedHttpClient:
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_error = exc
                 path.unlink(missing_ok=True)
-                if attempt < policy.max_attempts:
+                if attempt < policy.max_attempts and request.method in policy.retryable_methods:
                     await self._sleep(self._backoff(attempt))
                     continue
+                if request.method not in policy.retryable_methods:
+                    raise RetryableOperationFailure(
+                        "Source retry is not enabled for this HTTP method.",
+                        code="HTTP_METHOD_RETRY_NOT_ALLOWED",
+                    ) from None
             except Exception:
                 path.unlink(missing_ok=True)
                 raise

@@ -1,0 +1,45 @@
+{
+  "fixture_kind": "SAFE_GOLD_CONTRACT_MANIFEST_NO_SOURCE_VALUES",
+  "contract_id": "cpdi.gold.ofac_sanctions_match_candidate.v1",
+  "source_table": "silver.ofac_match_candidates",
+  "gold_table": "gold.ofac_sanctions_match_candidates",
+  "source_system_id": "ofac-sanctions-list-service",
+  "status": "source_pending",
+  "promoted": false,
+  "review_status": "review_required",
+  "match_status": "candidate_only",
+  "entity_resolution_status": "unresolved",
+  "entity_resolution_method": "candidate_only_no_merge",
+  "match_reason_codes": [
+    "source_list_entry_only",
+    "no_subject_match_performed"
+  ],
+  "raw_identifiers_exposed": false,
+  "required_columns": [
+    "candidate_ref",
+    "candidate_type",
+    "programs",
+    "match_status",
+    "match_reason_codes",
+    "review_status",
+    "promotion_status",
+    "quality_status",
+    "entity_resolution_status",
+    "entity_resolution_method",
+    "source_system_id",
+    "source_asset_id",
+    "source_revision_id",
+    "evidence_id",
+    "evidence_type",
+    "source_row_number",
+    "normalization_version"
+  ],
+  "forbidden_output_columns": [
+    "candidate_id",
+    "candidate_name",
+    "email",
+    "phone",
+    "address",
+    "document_number"
+  ]
+}

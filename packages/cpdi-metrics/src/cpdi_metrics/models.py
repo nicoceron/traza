@@ -24,10 +24,19 @@ class EntityIndexRecord:
     detail: EntityDetail
     normalized_names: tuple[str, ...]
     identifier_tokens: Mapping[str, tuple[str, ...]]
+    review_status: Literal["approved", "source_asserted"] = "approved"
 
 
 @dataclass(frozen=True)
 class MetricPolicy:
+    """Immutable producer policy for one metric version.
+
+    ``policy_id`` and the availability/source fields are producer metadata.  A
+    source-pending policy is still useful to downstream composition because it
+    describes the exact execution contract without pretending that a gold
+    snapshot exists.
+    """
+
     approval_status: Literal["draft", "approved", "retired"]
     normalized_query: str
     result_columns: tuple[ColumnContract, ...]
@@ -39,6 +48,15 @@ class MetricPolicy:
     suppression_threshold: int | None = None
     suppressed_value_columns: tuple[str, ...] = ()
     quality_policy: Literal["pass_only", "allow_warnings", "allow_stale"] = "pass_only"
+    policy_id: str = ""
+    availability_status: Literal[
+        "available", "source_pending", "partially_available", "unavailable"
+    ] = "available"
+    availability_reason: str = ""
+    source_requirements: tuple[str, ...] = ()
+    geography_semantics: str = ""
+    coverage_notes: tuple[str, ...] = ()
+    personal_row_policy: Literal["reject"] = "reject"
 
 
 @dataclass(frozen=True)
@@ -46,6 +64,7 @@ class MetricInputBinding:
     source_snapshots: tuple[LakeSnapshotRef, ...]
     source_revision_ids: tuple[str, ...]
     geography_version_id: str | None
+    source_contract_ids: tuple[str, ...] = ()
     quality_statuses: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()
 

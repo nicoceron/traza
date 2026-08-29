@@ -1,5 +1,12 @@
 """Versioned DIVIPOLA, explicit crosswalks, and normalized geometry."""
 
+from cpdi_geography.backbone import (
+    BoundarySource,
+    CanonicalGeographyBackbone,
+    CanonicalGeographyBackboneBuilder,
+    GeographyReconciliationIssue,
+    PopulationObservation,
+)
 from cpdi_geography.contracts import GEOGRAPHY_APPROVED_VIEWS, GEOGRAPHY_TABLE_CONTRACTS
 from cpdi_geography.crosswalk import GeographyCrosswalkService
 from cpdi_geography.geometry import GeometryService
@@ -20,15 +27,20 @@ __all__ = [
     "GEOGRAPHY_TABLE_CONTRACTS",
     "ArtifactPublisher",
     "BoundaryChange",
+    "BoundarySource",
+    "CanonicalGeographyBackbone",
+    "CanonicalGeographyBackboneBuilder",
     "CrosswalkEdge",
     "DivipolaReferenceLoader",
     "GeographyCrosswalkService",
     "GeographyIdentifier",
+    "GeographyReconciliationIssue",
     "GeographyReferenceBundle",
     "GeographyReferenceService",
     "GeographyResolver",
     "GeometryRevisionRecord",
     "GeometryService",
     "MetricProfileProvider",
+    "PopulationObservation",
     "normalize_geography_text",
 ]

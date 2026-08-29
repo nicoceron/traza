@@ -1,0 +1,17 @@
+{
+  "endpoints": [
+    {
+      "id": "disciplinary-certificate-lookup",
+      "title": "Procuraduría disciplinary certificate lookup",
+      "url": "https://www.procuraduria.gov.co/pages/certificado-antecedentes.aspx",
+      "format": "html",
+      "content_type": "text/html",
+      "kind": "lookup",
+      "resource_kind": "web_application",
+      "requestable": false,
+      "access_status": "lookup_receipt_only",
+      "status": "human_security_question",
+      "request_constraints": "lawful case purpose; no bulk person index"
+    }
+  ]
+}

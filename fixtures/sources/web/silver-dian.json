@@ -1,0 +1,15 @@
+{
+  "source_shape": "Validated Socrata fallback aggregate rows",
+  "records": [
+    {
+      "period": "2024-01",
+      "trade_value": 1250000.75,
+      "partner_country_code": "US",
+      "geography_version_id": "iso-country-2024-v1",
+      "unit": "USD",
+      "metric_code": "exports",
+      "geography_resolution_status": "resolved",
+      "geography_resolution_method": "iso_country_code"
+    }
+  ]
+}

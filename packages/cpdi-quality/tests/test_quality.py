@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,8 @@ from cpdi_contracts import (
     SourceInterpretation,
 )
 from cpdi_quality import (
+    CURATED_DOMAIN_IDS,
+    PRIORITY_INGESTION_BOUNDARIES,
     AssertionService,
     PolarsQualityRule,
     PreferredAssertionSelector,
@@ -35,6 +37,7 @@ from cpdi_quality import (
     QualityReviewService,
     QualityRuleRegistry,
     QualityRunner,
+    build_production_quality_registry,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -533,3 +536,300 @@ def test_quality_projection_sql_is_read_only_and_exposes_required_views() -> Non
     assert "quality.preferred_assertions" in sql
     assert "DROP " not in sql.upper()
     assert "DELETE " not in sql.upper()
+
+
+def curated_frame(domain: str, *, value: float | None = 12.5) -> pl.DataFrame:
+    value_column = {
+        "departmental_gdp_activity": "gdp_value",
+        "labor_geih_aggregates": "indicator_value",
+        "sipsa_price_availability_trends": "indicator_value",
+        "cenu_business_density": "business_density",
+        "secop_procurement_demand": "demand_value",
+        "supersociedades_company_financial_ratios": "ratio_value",
+        "banrep_macro_series": "indicator_value",
+        "dian_trade": "trade_value",
+    }[domain]
+    return pl.DataFrame(
+        {
+            "domain": [domain],
+            "metric_code": ["metric.synthetic"],
+            "geography_code": ["11001"],
+            "geography_version_id": ["divipola-2025"],
+            "period_start": [date(2025, 1, 1)],
+            "period_end": [date(2025, 1, 31)],
+            "period_semantics": ["period"],
+            "entity_id": ["entity-synthetic"],
+            "entity_type": ["legal_entity"],
+            value_column: pl.Series(value_column, [value], dtype=pl.Float64),
+            "unit": [_unit_for(domain)],
+            "estimate_status": ["final" if value is not None else "suppressed"],
+            "quality_status": ["pass"],
+            "source_asset_id": ["asset-synthetic"],
+            "source_revision_id": ["revision-quality"],
+            "evidence_id": ["evidence-quality"],
+            "evidence_type": ["source_revision"],
+            "geography_resolution_status": ["resolved"],
+            "geography_resolution_method": ["DIVIPOLA_CODE"],
+            "entity_resolution_status": [
+                "resolved"
+                if domain not in {"labor_geih_aggregates", "sipsa_price_availability_trends"}
+                else "not_applicable"
+            ],
+        }
+    )
+
+
+def _unit_for(domain: str) -> str:
+    return {
+        "departmental_gdp_activity": "COP_millions",
+        "labor_geih_aggregates": "percent",
+        "sipsa_price_availability_trends": "COP_per_kg",
+        "cenu_business_density": "businesses_per_1000",
+        "secop_procurement_demand": "COP",
+        "supersociedades_company_financial_ratios": "ratio",
+        "banrep_macro_series": "percent",
+        "dian_trade": "USD",
+    }[domain]
+
+
+def _curated_evaluation(domain: str) -> QualityEvaluationContext:
+    return QualityEvaluationContext(
+        target_id=f"curated-{domain}",
+        table_contract_id=f"cpdi.curated.{domain}.v1",
+        source_revision_ids=["revision-quality"],
+        lake_snapshot=snapshot(),
+        pipeline_run_id="pipeline-quality",
+    )
+
+
+def test_production_factory_covers_exactly_all_curated_domains() -> None:
+    production_fixture = fixture("production-registry.json")
+    fixture_domains = production_fixture["curated_domain_ids"]
+    assert tuple(fixture_domains) == CURATED_DOMAIN_IDS
+    quality = build_production_quality_registry(
+        lambda _context: curated_frame("departmental_gdp_activity")
+    )
+    observed = {
+        domain for domain in CURATED_DOMAIN_IDS if quality.for_table(f"cpdi.curated.{domain}.v1")
+    }
+    assert observed == set(CURATED_DOMAIN_IDS)
+    fixture_sources = set(production_fixture["priority_boundary_source_system_ids"])
+    assert {item.source_system_id for item in PRIORITY_INGESTION_BOUNDARIES} == fixture_sources
+    assert len(PRIORITY_INGESTION_BOUNDARIES) == len(fixture_sources)
+
+
+def test_production_factory_wires_socrata_company_profile_and_excludes_catalog_only_boundary() -> (
+    None
+):
+    production_fixture = fixture("production-registry.json")
+    socrata = next(
+        item
+        for item in PRIORITY_INGESTION_BOUNDARIES
+        if item.source_system_id == "socrata-www-datos-gov-co"
+    )
+
+    assert set(socrata.identities) == set(production_fixture["materialized_socrata_dataset_ids"])
+    assert "6cat-2gcs" in socrata.identities
+    assert socrata.target_contract_id == "cpdi.socrata.row-envelope.v1"
+    assert "supersociedades-open-data" in production_fixture["catalog_only_source_system_ids"]
+    assert "supersociedades-open-data" not in {
+        item.source_system_id for item in PRIORITY_INGESTION_BOUNDARIES
+    }
+
+    source_frame = pl.DataFrame(
+        {
+            "socrata_domain": ["www.datos.gov.co"],
+            "socrata_id": ["6cat-2gcs"],
+            ":id": ["row-6cat"],
+            "_source_row_sha256": ["b" * 64],
+        }
+    )
+    quality = build_production_quality_registry(
+        lambda _context: source_frame,
+        source_count_receipts={
+            "6cat-2gcs": {
+                "receipt_id": "receipt-6cat-2gcs",
+                "evidence_id": "evidence-count-6cat-2gcs",
+                "object_id": "count-6cat-2gcs",
+                "expected_count": 1,
+                "source_revision_id": "revision-quality",
+                "target_ids": ["6cat-2gcs"],
+            }
+        },
+    )
+    count_rule = quality.get("ingestion.socrata-www-datos-gov-co.6cat-2gcs.count_reconciliation")
+    assert count_rule.spec.target_contract_id == "cpdi.socrata.row-envelope.v1"
+    result = count_rule.evaluate(
+        evaluation().model_copy(
+            update={
+                "target_id": "6cat-2gcs",
+                "table_contract_id": "cpdi.socrata.row-envelope.v1",
+            }
+        )
+    )
+    assert result.status == "pass"
+    assert result.sample_evidence[0].evidence_id == "evidence-count-6cat-2gcs"
+    assert result.sample_evidence[0].source_revision_id == "revision-quality"
+
+    with pytest.raises(KeyError):
+        quality.get("ingestion.supersociedades-open-data.required_schema")
+
+
+def test_production_factory_emits_pass_warning_and_blocking_results() -> None:
+    domain = "departmental_gdp_activity"
+    quality = build_production_quality_registry(lambda _context: curated_frame(domain))
+    results = {
+        rule.spec.rule_id: rule.evaluate(_curated_evaluation(domain))
+        for rule in quality.for_table(f"cpdi.curated.{domain}.v1")
+    }
+    assert results[f"curated.{domain}.required_schema"].status == "pass"
+    assert results[f"curated.{domain}.source_evidence"].status == "pass"
+    assert results[f"curated.{domain}.geography_resolution"].status == "pass"
+    assert results[f"curated.{domain}.period_order"].status == "pass"
+
+    warning_rule = quality.get(f"curated.{domain}.suppression_nulls")
+    warning_result = warning_rule.evaluate(_curated_evaluation(domain))
+    assert warning_rule.spec.mode == "warn"
+    assert warning_result.status == "pass"
+    warning_result = PolarsQualityRule(
+        warning_rule.spec,
+        lambda _context: curated_frame(domain, value=None).with_columns(
+            pl.lit("final").alias("estimate_status")
+        ),
+    ).evaluate(_curated_evaluation(domain))
+    assert warning_result.status == "fail"
+
+    bad = curated_frame(domain).with_columns(
+        pl.lit("name_only").alias("geography_resolution_method"),
+        pl.lit("2030-01-01").str.to_date().alias("period_end"),
+    )
+    bad_result = PolarsQualityRule(
+        quality.get(f"curated.{domain}.geography_resolution").spec,
+        lambda _context: bad,
+    ).evaluate(_curated_evaluation(domain))
+    assert bad_result.status == "fail"
+    assert quality.get(f"curated.{domain}.geography_resolution").spec.mode == "block"
+
+    wrong_type = curated_frame(domain).with_columns(pl.col("gdp_value").cast(pl.Int64))
+    type_result = PolarsQualityRule(
+        quality.get(f"curated.{domain}.types").spec,
+        lambda _context: wrong_type,
+    ).evaluate(_curated_evaluation(domain))
+    assert type_result.status == "fail"
+
+
+def test_production_factory_preserves_missing_evidence_as_error_and_reconciles_count() -> None:
+    quality = build_production_quality_registry(
+        lambda _context: pl.DataFrame(
+            {
+                "socrata_domain": ["www.datos.gov.co"],
+                "socrata_id": ["p6dx-8zbt"],
+                ":id": ["row-1"],
+                "_source_row_sha256": ["a" * 64],
+            }
+        ),
+        source_count_receipts={
+            "p6dx-8zbt": {
+                "receipt_id": "receipt-p6dx",
+                "evidence_id": "evidence-count-p6dx",
+                "object_id": "count-p6dx",
+                "expected_count": 1,
+                "source_revision_id": "revision-quality",
+                "target_ids": ["p6dx-8zbt"],
+            }
+        },
+    )
+    context = evaluation().model_copy(
+        update={
+            "target_id": "p6dx-8zbt",
+            "table_contract_id": "cpdi.socrata.row-envelope.v1",
+        }
+    )
+    count = quality.get("ingestion.socrata-www-datos-gov-co.p6dx-8zbt.count_reconciliation")
+    result = count.evaluate(context)
+    assert result.status == "pass"
+    assert result.sample_evidence[0].evidence_id == "evidence-count-p6dx"
+
+    missing_receipt_registry = build_production_quality_registry(
+        lambda _context: pl.DataFrame(
+            {
+                "socrata_domain": ["www.datos.gov.co"],
+                "socrata_id": ["p6dx-8zbt"],
+                ":id": ["row-1"],
+                "_source_row_sha256": ["a" * 64],
+            }
+        )
+    )
+    missing = missing_receipt_registry.get(
+        "ingestion.socrata-www-datos-gov-co.p6dx-8zbt.count_reconciliation"
+    ).evaluate(context)
+    assert missing.status == "error"
+
+    incomplete = curated_frame("departmental_gdp_activity").with_columns(
+        pl.lit(None).alias("evidence_id")
+    )
+    evidence_rule = build_production_quality_registry(lambda _context: incomplete).get(
+        "curated.departmental_gdp_activity.required_values"
+    )
+    assert evidence_rule.evaluate(_curated_evaluation("departmental_gdp_activity")).status == "fail"
+
+
+def test_production_factory_rejects_sensitive_columns_and_requires_entity_review() -> None:
+    domain = "secop_procurement_demand"
+    quality = build_production_quality_registry(lambda _context: curated_frame(domain))
+    frame = curated_frame(domain).with_columns(pl.lit(None).alias("correo"))
+    privacy = PolarsQualityRule(
+        quality.get(f"curated.{domain}.sensitive_columns").spec,
+        lambda _context: frame,
+    ).evaluate(_curated_evaluation(domain))
+    assert privacy.status == "fail"
+
+    ambiguous = curated_frame(domain).with_columns(
+        pl.lit("ambiguous").alias("entity_resolution_status")
+    )
+    entity = PolarsQualityRule(
+        quality.get(f"curated.{domain}.entity_ambiguity_review").spec,
+        lambda _context: ambiguous,
+    ).evaluate(_curated_evaluation(domain))
+    assert entity.status == "fail"
+    assert quality.get(f"curated.{domain}.entity_ambiguity_review").spec.mode == "warn"
+
+
+def test_quality_fixtures_contain_no_personal_contact_or_bank_field_names() -> None:
+    forbidden = {
+        "correo",
+        "email",
+        "telefono",
+        "direccion",
+        "nombre_del_banco",
+        "numero_de_cuenta",
+        "cedula",
+        "documento_personal",
+    }
+    for path in FIXTURES.glob("*.json"):
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        stack: list[Any] = [payload]
+        keys: list[str] = []
+        while stack:
+            item = stack.pop()
+            if isinstance(item, dict):
+                keys.extend(str(key).casefold() for key in item)
+                stack.extend(item.values())
+            elif isinstance(item, list):
+                stack.extend(item)
+        assert not forbidden.intersection(keys), path.name
+
+
+def test_production_registry_identity_is_deterministic_and_has_blocking_modes() -> None:
+    def loader(_context: QualityEvaluationContext) -> pl.DataFrame:
+        return curated_frame("banrep_macro_series")
+
+    first = build_production_quality_registry(loader)
+    second = build_production_quality_registry(loader)
+    assert first.registry_hash() == second.registry_hash()
+    modes = {
+        rule.spec.mode
+        for domain in CURATED_DOMAIN_IDS
+        for rule in first.for_table(f"cpdi.curated.{domain}.v1")
+    }
+    assert modes == {"block", "warn"}

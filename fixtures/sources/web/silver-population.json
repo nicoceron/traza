@@ -1,0 +1,11 @@
+{
+  "fixture_kind": "synthetic_structural_test_from_live_workbook_shape",
+  "records": [
+    {
+      "department_code": "05",
+      "department_name": "STRUCTURAL_DEPARTMENT_LABEL",
+      "year": 2024,
+      "population": 123456.0
+    }
+  ]
+}

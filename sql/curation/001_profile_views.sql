@@ -1,47 +1,11 @@
-CREATE SCHEMA IF NOT EXISTS gold;
-
-CREATE OR REPLACE VIEW gold.catalog_profiles AS
-SELECT
-    asset_id,
-    preferred_title AS title,
-    preferred_publisher AS publisher,
-    quality_status,
-    source_revision_ids
-FROM gold.catalog_asset_profile
-WHERE review_status = 'approved';
-
-CREATE OR REPLACE VIEW gold.organization_profiles AS
-SELECT
-    entity_id,
-    entity_type,
-    preferred_name,
-    status,
-    identifier_summaries,
-    source_revision_ids,
-    updated_at
-FROM gold.entity_current
-WHERE entity_type IN ('legal_entity', 'public_body')
-  AND review_status = 'approved';
-
-CREATE OR REPLACE VIEW gold.entity_relationships AS
-SELECT
-    relationship_id,
-    relationship_type,
-    source_entity_id,
-    target_entity_id,
-    valid_from,
-    valid_to,
-    confidence,
-    review_status,
-    source_revision_ids
-FROM gold.entity_relationship
-WHERE review_status IN ('approved', 'source_asserted')
-  AND cardinality(source_revision_ids) > 0;
-
-CREATE OR REPLACE VIEW gold.quality_profiles AS
-SELECT
-    target_id,
-    status,
-    severity,
-    source_revision_ids
-FROM quality.current_profile;
+-- Retired presentation-alias migration; intentionally no executable DDL.
+--
+-- P15 now approves and serves only exact P06 materialized targets:
+--   gold.entity_current
+--   gold.entity_relationship
+--   gold.quality_profiles
+-- plus the curated domain observation tables declared by cpdi-metrics.
+-- Reintroducing catalog_profiles, organization_profiles, entity_relationships,
+-- or a view over quality.current_profile requires a new reviewed contract and
+-- runtime installation receipt. This tombstone prevents operators from
+-- accidentally recreating unsupported release surfaces.

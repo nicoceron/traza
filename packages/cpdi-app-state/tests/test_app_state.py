@@ -195,7 +195,7 @@ def test_role_matrix_and_tenant_decision_are_framework_independent() -> None:
         "reviewer": ("report:review", True),
         "viewer": ("report:review", False),
         "api_client": ("query:run", True),
-        "internal_service": ("internal:report_callback", True),
+        "internal_service": ("query:execute", True),
     }
     assert set(expected) == set(ROLE_PERMISSIONS)
     for role, (action, allowed) in expected.items():
@@ -323,6 +323,9 @@ def test_report_idempotency_pending_facade_and_callback_ownership(tmp_path: Path
     )
     pending = SQLitePendingReportRequestService(state, sensor_context)
     assert pending.list_pending(CursorPageRequest(limit=10), sensor_context).items == [first]
+    durable_request = pending.get_request("report-1", sensor_context)
+    assert durable_request.parameters == request.parameters
+    assert durable_request.idempotency_key != request.idempotency_key
 
     callback = mutation(
         tenant="tenant-a",
@@ -332,6 +335,7 @@ def test_report_idempotency_pending_facade_and_callback_ownership(tmp_path: Path
     with state.write(callback) as session:
         running = session.reports.mark_running("report-1", "dagster-1", callback)
         assert running.status == "running"
+    assert pending.get_request("report-1", sensor_context).parameters == request.parameters
     assert pending.list_pending(CursorPageRequest(limit=10), sensor_context).items == []
 
     wrong = mutation(tenant="tenant-b", principal="report-callback", key="wrong-callback-01")

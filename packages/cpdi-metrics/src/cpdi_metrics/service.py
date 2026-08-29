@@ -80,7 +80,39 @@ class MetricService:
 
     def _validate_parameter(self, name: str, value: Any, schema: Mapping[str, Any]) -> Any:
         expected = schema.get("type")
-        if expected == "string":
+        if expected == "date":
+            if not isinstance(value, str):
+                raise ContractViolation(
+                    f"Metric parameter {name} must be an ISO date.",
+                    code="METRIC_PARAMETER_TYPE_INVALID",
+                    field=name,
+                )
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                raise ContractViolation(
+                    f"Metric parameter {name} must be an ISO date.",
+                    code="METRIC_PARAMETER_FORMAT_INVALID",
+                    field=name,
+                ) from None
+            normalized: Any = value
+        elif expected == "datetime":
+            if not isinstance(value, str):
+                raise ContractViolation(
+                    f"Metric parameter {name} must be an ISO datetime.",
+                    code="METRIC_PARAMETER_TYPE_INVALID",
+                    field=name,
+                )
+            try:
+                datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError:
+                raise ContractViolation(
+                    f"Metric parameter {name} must be an ISO datetime.",
+                    code="METRIC_PARAMETER_FORMAT_INVALID",
+                    field=name,
+                ) from None
+            normalized = value
+        elif expected == "string":
             if not isinstance(value, str):
                 raise ContractViolation(
                     f"Metric parameter {name} must be text.",
@@ -240,8 +272,20 @@ class MetricService:
             raise ContractViolation(
                 "Metric source revision IDs are duplicated.", code="METRIC_INPUTS_DUPLICATE"
             )
-        bound_tables = {item.table_name for item in binding.source_snapshots}
-        missing = set(version.source_dependencies) - bound_tables
+        if binding.source_contract_ids:
+            if len(binding.source_contract_ids) != len(binding.source_snapshots) or len(
+                set(binding.source_contract_ids)
+            ) != len(binding.source_contract_ids):
+                raise ContractViolation(
+                    "Metric source contract bindings are invalid.",
+                    code="METRIC_SOURCE_CONTRACT_BINDING_INVALID",
+                )
+            bound_dependencies = set(binding.source_contract_ids)
+        else:
+            # Compatibility for metrics whose declared dependency is already
+            # the physical approved table name.
+            bound_dependencies = {item.table_name for item in binding.source_snapshots}
+        missing = set(version.source_dependencies) - bound_dependencies
         if missing:
             raise ContractViolation(
                 "Metric input binding omits declared source dependencies.",
@@ -286,6 +330,11 @@ class MetricService:
             raise PolicyRejected(
                 "Metric version is not approved for execution.",
                 code="METRIC_VERSION_NOT_APPROVED",
+            )
+        if policy.availability_status in {"source_pending", "unavailable"}:
+            raise PolicyRejected(
+                "Metric source-backed gold snapshot is not available for execution.",
+                code="METRIC_SOURCE_NOT_AVAILABLE",
             )
         effective_at = request.as_of or context.as_of
         as_of = effective_at.date() if effective_at else None
@@ -337,6 +386,18 @@ class MetricService:
                 code="METRIC_RESULT_SCHEMA_MISMATCH",
             )
         rows = [_json_value(row) for row in output.table.to_pylist()]
+        if policy.personal_row_policy == "reject":
+            personal_rows = [
+                row
+                for row in rows
+                if str(row.get("entity_type", "")).casefold()
+                in {"person", "natural_person", "individual"}
+            ]
+            if personal_rows:
+                raise PolicyRejected(
+                    "Metric output contains personal rows disallowed by its policy.",
+                    code="METRIC_PERSONAL_ROW_REJECTED",
+                )
         warnings = [*inputs.warnings]
         if not rows:
             warnings.append("NOT_AVAILABLE_FOR_REQUESTED_COVERAGE")

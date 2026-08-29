@@ -5,7 +5,14 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from conftest import FixedClock, FixtureQueryService, full_request, query_evidence, read_context
+from conftest import (
+    FixedClock,
+    FixtureQueryService,
+    executable_report_registry,
+    full_request,
+    query_evidence,
+    read_context,
+)
 
 from cpdi_contracts import ContractViolation, ReportClaim
 from cpdi_reports import (
@@ -60,7 +67,7 @@ def test_template_hash_tampering_is_rejected(tmp_path: Path) -> None:
 )
 def test_closed_parameter_schema_rejects_missing_unknown_wrong_or_oversized(parameters) -> None:
     builder = ReportInputBuilder(
-        default_report_registry(), FixtureQueryService(), clock=FixedClock()
+        executable_report_registry(), FixtureQueryService(), clock=FixedClock()
     )
     with pytest.raises(ContractViolation):
         builder.build(full_request().model_copy(update={"parameters": parameters}), read_context())
@@ -68,10 +75,10 @@ def test_closed_parameter_schema_rejects_missing_unknown_wrong_or_oversized(para
 
 def test_builder_calls_only_approved_query_and_binds_closed_parameters() -> None:
     query = FixtureQueryService()
-    builder = ReportInputBuilder(default_report_registry(), query, clock=FixedClock())
+    builder = ReportInputBuilder(executable_report_registry(), query, clock=FixedClock())
     result = builder.build(full_request(), read_context())
     assert [(call[0], call[1]) for call in query.calls] == [
-        ("territorial-demand-by-department", {"department_code": "11"})
+        ("organization-profile-v1", {"department_code": "11"})
     ]
     assert result.contract_version == "1.0"
     assert result.sections[0]["rows"] == [["11", 1.7]]
@@ -81,17 +88,17 @@ def test_builder_calls_only_approved_query_and_binds_closed_parameters() -> None
 
 def test_builder_is_deterministic_for_same_receipts() -> None:
     first = ReportInputBuilder(
-        default_report_registry(), FixtureQueryService(), clock=FixedClock()
+        executable_report_registry(), FixtureQueryService(), clock=FixedClock()
     ).build(full_request(), read_context())
     second = ReportInputBuilder(
-        default_report_registry(), FixtureQueryService(), clock=FixedClock()
+        executable_report_registry(), FixtureQueryService(), clock=FixedClock()
     ).build(full_request(), read_context())
     assert first == second
 
 
 def test_builder_enforces_tenant_principal_and_locale() -> None:
     builder = ReportInputBuilder(
-        default_report_registry(), FixtureQueryService(), clock=FixedClock()
+        executable_report_registry(), FixtureQueryService(), clock=FixedClock()
     )
     with pytest.raises(ContractViolation) as tenant:
         builder.build(full_request(), read_context(tenant="tenant-b"))

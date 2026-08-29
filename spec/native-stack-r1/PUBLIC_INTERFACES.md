@@ -223,7 +223,7 @@ The exact fields are defined in `PACKAGE_CONTRACTS.md` P02. All models are froze
 | `CommonSettings.state_dir` | `CPDI_STATE_DIR` | always | no |
 | `CommonSettings.work_dir` | `CPDI_WORK_DIR` | always | no |
 | `CommonSettings.cache_dir` | `CPDI_CACHE_DIR` | always | no |
-| `CommonSettings.litestream_enabled` | `LITESTREAM_ENABLED` | always; must be false in R1 | no |
+| `CommonSettings.litestream_enabled` | `LITESTREAM_ENABLED` | always; must be true in production | no |
 | `EdgeSettings.mode` | `EDGE_MODE` | API/ops | no |
 | `EdgeSettings.public_base_url` | `PUBLIC_BASE_URL` | API/ops | no |
 | `EdgeSettings.trusted_proxy_cidrs` | `TRUSTED_PROXY_CIDRS` | cloudflare mode | no |
@@ -732,6 +732,8 @@ class ManagedHttpClient(Protocol):
 ```
 
 `FetchedResponse` contains `HttpObservation`, a bounded local spool path, size, SHA-256, detected media type, and classification. It never exposes the underlying `httpx.Response`.
+
+`ManagedHttpClient` may execute a `POST` only when the request method is present in the resolved `HostPolicy.allowed_methods`. POST requests carry the P01 canonical JSON-body fields and are sent with exactly `Content-Type: application/json`; P07 rejects mismatched body hash/size or non-JSON payloads before network I/O. Redirects are policy-checked before the next request and never send a POST body to an unapproved or POST-disallowed host. Retry replay of POST is disabled unless the originating policy explicitly includes POST in `retryable_methods`. Request bodies are excluded from URLs, safe observations, exceptions, and persisted source manifests.
 
 ### 9.2 Host policy
 
@@ -1488,6 +1490,7 @@ api
 dagster-web
 dagster-daemon
 dagster-code
+litestream
 ```
 
 No separate database, cache, broker, vector server, or analytical server service is introduced in R1.
@@ -1499,6 +1502,7 @@ api             8000/tcp, bound only to compose network/loopback origin path
 dagster-web     3000/tcp, exposed only through Tailscale/private Nginx
 dagster-code    internal gRPC port, compose network only
 dagster-daemon  no public listener
+litestream      no public listener
 ```
 
 Host public ports are only Nginx 80/443. SSH and detailed administration are tailnet-only.
@@ -1549,7 +1553,7 @@ Activating Cloudflare changes DNS/edge configuration and Nginx trust/origin cert
 
 ### 21.7 Litestream posture
 
-Configuration files may exist, but `LITESTREAM_ENABLED=false` is required and no systemd/Compose Litestream process runs. Release evidence states that local mutable state has no off-host recovery guarantee.
+Production requires `LITESTREAM_ENABLED=true` and a Compose Litestream sidecar that replicates every declared mutable SQLite/Dagster database to private off-host object storage. Release evidence asserts off-host recovery only when an isolated restore receipt covers every declared store, passes full SQLite integrity plus application sentinel checks, and records measured RPO/RTO; otherwise the recovery claim remains false.
 
 ## 22. P23 — Observability interface
 
@@ -1589,8 +1593,8 @@ container image digests
 Compose/Nginx/systemd validation
 acceptance result summary
 active EDGE_MODE
-LITESTREAM_ENABLED=false
-explicit no-off-host-state-recovery statement
+LITESTREAM_ENABLED=true
+off-host recovery claim plus isolated restore evidence reference, or an explicit false claim when evidence is absent
 object prefixes and state paths
 known limitations and rollback target
 ```

@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "canonical_portfolio_path": "releases/native_stack_r1/data/priority-source-portfolio.json",
+  "canonical_policy_registry_path": "releases/native_stack_r1/data/socrata-priority-extraction-policies.json",
+  "expected_entry_count": 19,
+  "expected_entries": {
+    "datos-gov-co-catalog": {"source_system_id": "socrata-www-datos-gov-co", "status": "active_existing"},
+    "secop-core": {"source_system_id": "socrata-www-datos-gov-co", "status": "activate"},
+    "supersoc-financial-statements": {"source_system_id": "socrata-www-datos-gov-co", "status": "activate"},
+    "dane-geih-current": {"source_system_id": "dane-anda-nada", "status": "activate_metadata_and_aggregates_human_package_import"},
+    "dane-sipsa": {"source_system_id": "dane-sipsa-rest", "status": "activate"},
+    "dane-cenu-2024": {"source_system_id": "dane-cenu-public-rest", "status": "activate"},
+    "dane-departmental-gdp": {"source_system_id": "dane-departmental-gdp", "status": "activate"},
+    "dane-geography-backbone": {"source_system_id": "dane-geoportal-arcgis", "status": "activate"},
+    "dane-siep-sdmx": {"source_system_id": "dane-siep-sdmx", "status": "activate"},
+    "banrep-macro-sdmx": {"source_system_id": "banrep-sdmx", "status": "activate"},
+    "dian-trade-statistics": {"source_system_id": "dian-trade-attachments", "status": "activate_with_source_error_fallback"},
+    "dnp-terridata": {"source_system_id": "dnp-terridata", "status": "activate_archive_service_root_degraded"},
+    "rues-public-lookup": {"source_system_id": "rues-public-lookup", "status": "lookup_only_no_bulk_scraping"},
+    "dane-population-projections": {"source_system_id": "dane-population-projections", "status": "activate"},
+    "contraloria-fiscal-responsibility": {"source_system_id": "contraloria-fiscal-bulletins", "status": "degraded_retry_and_manual_receipt"},
+    "procuraduria-disciplinary-certificate": {"source_system_id": "procuraduria-certificate-lookup", "status": "lookup_only_security_question"},
+    "rama-judicial-process-lookup": {"source_system_id": "rama-judicial-process-lookup", "status": "lookup_only_no_bulk_scraping"},
+    "ofac-sanctions-lists": {"source_system_id": "ofac-sanctions-list-service", "status": "activate"},
+    "world-bank-colombia-indicators": {"source_system_id": "world-bank-colombia-indicators", "status": "activate"}
+  },
+  "typed_access_statuses": [
+    "activate_metadata_and_aggregates_human_package_import",
+    "activate_with_source_error_fallback",
+    "activate_archive_service_root_degraded",
+    "lookup_only_no_bulk_scraping",
+    "degraded_retry_and_manual_receipt",
+    "lookup_only_security_question"
+  ],
+  "socrata_policy_dataset_ids": [
+    "p6dx-8zbt",
+    "jbjy-vk9h",
+    "qmzu-gj57",
+    "it5q-hg94",
+    "4n4q-k399",
+    "6cat-2gcs",
+    "6hqw-m3dm",
+    "pfdp-zks5",
+    "prwj-nzxa",
+    "ctcp-462n",
+    "y3gh-x5g7"
+  ],
+  "expected_partition_row_counts": {
+    "p6dx-8zbt": 4854674,
+    "jbjy-vk9h": 2001527,
+    "qmzu-gj57": 548986,
+    "it5q-hg94": 361,
+    "4n4q-k399": 58,
+    "6cat-2gcs": 40000,
+    "6hqw-m3dm": 1804949,
+    "pfdp-zks5": 3521976,
+    "prwj-nzxa": 1518518,
+    "ctcp-462n": 1167471,
+    "y3gh-x5g7": 336940
+  }
+}

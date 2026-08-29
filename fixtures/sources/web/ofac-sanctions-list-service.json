@@ -1,0 +1,15 @@
+{
+  "endpoints": [
+    {
+      "id": "sdn-csv",
+      "title": "OFAC Specially Designated Nationals CSV publication",
+      "url": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV",
+      "format": "csv",
+      "content_type": "text/csv",
+      "kind": "attachment",
+      "requestable": true,
+      "schema_fields": ["ent_num", "sdn_name", "sdn_type", "program"],
+      "coverage": "current public SDN publication; analyst match candidates only"
+    }
+  ]
+}

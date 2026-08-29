@@ -12,7 +12,7 @@ import pytest
 
 import dagster as dg
 from cpdi_api import CallbackSigner
-from cpdi_contracts import DependencyUnavailable, ReportRunningCallback
+from cpdi_contracts import DependencyUnavailable, ReportRunningCallback, canonical_json_hash
 from cpdi_orchestration.callbacks import SignedReportStateCallbackClient
 from cpdi_orchestration.definitions import build_definitions
 from cpdi_orchestration.models import REQUIRED_RUN_TAGS
@@ -42,7 +42,7 @@ def test_safe_run_tags_reject_unknown_and_raw_idempotency() -> None:
         safe_run_tags(idempotency_key_hash="raw-secret-key")
 
 
-def test_report_sensor_emits_deterministic_request_and_cursor(
+def test_report_sensor_launches_from_durable_request(
     services: dict[str, Any], report_state: Any
 ) -> None:
     services["pending"].items = [report_state]
@@ -55,9 +55,19 @@ def test_report_sensor_emits_deterministic_request_and_cursor(
     tick = sensor.evaluate_tick(context)
     assert len(tick.run_requests) == 1
     request = tick.run_requests[0]
-    assert len(request.run_key) == 64
+    request_hash = canonical_json_hash(
+        {
+            "locale": "es-CO",
+            "parameters": {"department_code": "11"},
+            "report_id": "report-001",
+            "requested_by": "analyst-001",
+            "template_code": "decision-brief",
+            "template_version": 1,
+            "tenant_id": "tenant-001",
+        }
+    )
+    assert request.run_key == canonical_json_hash(["report-001", request_hash])
     assert request.tags["cpdi/report_id"] == "report-001"
-    assert request.tags["cpdi/idempotency_key_hash"] == "a" * 64
     assert context.cursor == "cursor-2"
     request_page, read_context = services["pending"].calls[0]
     assert request_page.cursor == "cursor-1"
@@ -73,11 +83,55 @@ def test_report_sensor_skips_when_queue_is_empty(services: dict[str, Any]) -> No
     assert not tick.run_requests
 
 
+def test_projection_sensor_projects_source_lineage_and_contract_tags(
+    services: dict[str, Any],
+) -> None:
+    services["stage"].events = [
+        {
+            "event_id": "event-1",
+            "kind": "stale_asset",
+            "source_system_id": "dane-sipsa-rest",
+            "asset_id": "asset-1",
+            "revision_id": "revision-1",
+            "table_contract_id": "cpdi.silver.sipsa_price_availability_trends.v1",
+            "source_revision_ids": ["revision-1"],
+            "partition_values": {
+                "source_dataset_id": "pfdp-zks5",
+                "statement_date": "2024-12-31",
+            },
+        }
+    ]
+    definitions = build_definitions(services["resources"])
+    sensor = definitions.resolve_sensor_def("stale_asset_sensor")
+    context = dg.build_sensor_context(resources={"cpdi": services["resources"]})
+    tick = sensor.evaluate_tick(context)
+    assert len(tick.run_requests) == 1
+    tags = tick.run_requests[0].tags
+    assert tags["cpdi/source_system_id"] == "dane-sipsa-rest"
+    assert tags["cpdi/asset_id"] == "asset-1"
+    assert tags["cpdi/revision_id"] == "revision-1"
+    assert tags["cpdi/table_contract_id"] == "cpdi.silver.sipsa_price_availability_trends.v1"
+    assert json.loads(tags["cpdi/source_revision_ids_json"]) == ["revision-1"]
+    assert json.loads(tags["cpdi/partition_values_json"]) == {
+        "source_dataset_id": "pfdp-zks5",
+        "statement_date": "2024-12-31",
+    }
+
+
 @pytest.mark.parametrize("sensor_name", ["stale_asset_sensor", "reconciliation_sensor"])
 def test_projection_sensors_emit_hashed_run_requests(
     sensor_name: str, services: dict[str, Any]
 ) -> None:
-    services["stage"].events = [{"id": "event-1", "kind": sensor_name}]
+    services["stage"].events = [
+        {
+            "id": "event-1",
+            "kind": sensor_name,
+            "source_system_id": "dane-sipsa-rest",
+            "asset_id": "asset-1",
+            "revision_id": "revision-1",
+            "table_contract_id": "cpdi.silver.sipsa_price_availability_trends.v1",
+        }
+    ]
     services["stage"].next_cursor = "event-2"
     definitions = build_definitions(services["resources"])
     sensor = definitions.resolve_sensor_def(sensor_name)

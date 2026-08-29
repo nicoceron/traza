@@ -32,6 +32,7 @@ from cpdi_contracts import (
     canonical_json_hash,
 )
 from cpdi_object_store import ObjectStore, report_artifact_key
+from cpdi_reports.defaults import APPROVED_QUERY_VIEWS, report_journey_registry
 from cpdi_reports.models import (
     ApprovedQueryPort,
     EvidenceResolver,
@@ -64,6 +65,104 @@ def _safe_identifier(id_factory: Any, seed: dict[str, JsonValue]) -> str:
     return f"report-{value}"
 
 
+def _response_values(response: Any, column_name: str) -> list[Any]:
+    names = [item.name for item in response.columns]
+    try:
+        index = names.index(column_name)
+    except ValueError:
+        return []
+    return [row[index] for row in response.rows if len(row) > index]
+
+
+def _response_source_revisions(response: Any) -> set[str]:
+    """Read source revisions from the approved query result columns.
+
+    P17's generic query evidence identifies the durable query execution, while
+    report-facing gold queries carry their source lineage in result columns.
+    Keeping this extraction here lets P18 bind the two without trusting a
+    display label or inventing lineage when the result omits it.
+    """
+
+    revisions: set[str] = set()
+    names = [item.name for item in response.columns]
+    for name in ("source_revision_id", "source_revision_ids"):
+        if name not in names:
+            continue
+        for value in _response_values(response, name):
+            values = value if name == "source_revision_ids" and isinstance(value, list) else [value]
+            revisions.update(str(item) for item in values if item is not None and str(item))
+    return revisions
+
+
+def _observed_status(response: Any) -> tuple[str, str]:
+    statuses = {str(item).casefold() for item in _response_values(response, "estimate_status")}
+    if "suppressed" in statuses:
+        observation_status = "suppressed"
+    elif "provisional" in statuses:
+        observation_status = "provisional"
+    elif response.row_count == 0:
+        observation_status = "not_available"
+    else:
+        observation_status = "available"
+    quality = {str(item).casefold() for item in _response_values(response, "quality_status")}
+    if response.warnings or "warning" in quality:
+        source_status = "warning"
+    elif response.row_count == 0:
+        source_status = "not_available"
+    else:
+        source_status = "available"
+    return source_status, observation_status
+
+
+def _unresolved_joins(response: Any) -> list[str]:
+    names = [item.name for item in response.columns]
+    join_columns = [
+        name
+        for name in names
+        if any(token in name.casefold() for token in ("join", "resolution", "candidate"))
+    ]
+    unresolved = {"unresolved", "ambiguous", "review_required", "multiple", "failed"}
+    results: list[str] = []
+    for name in join_columns:
+        for value in _response_values(response, name):
+            if str(value).casefold() in unresolved:
+                results.append(f"{name}={value}")
+    return sorted(set(results))
+
+
+def _section_annotations(
+    response: Any,
+    query: Any,
+    approved_view_name: str,
+    source_revision_ids: set[str] | None = None,
+) -> dict[str, JsonValue]:
+    source_status, observation_status = _observed_status(response)
+    evidence_ids = sorted(str(item.evidence_id) for item in response.evidence)
+    observed_revisions = source_revision_ids or {
+        str(item.source_revision_id) for item in response.evidence if item.source_revision_id
+    }
+    source_revision_values = sorted(observed_revisions)
+    classification = {
+        "source_fact": "source_fact",
+        "metric": "computed_metric",
+        "inference": "inference",
+    }[query.claim_type]
+    return {
+        "claim_id": query.claim_id,
+        "classification": classification,
+        "approved_view_name": approved_view_name,
+        "source_status": source_status,
+        "observation_status": observation_status,
+        "source_revision_ids": source_revision_values,
+        "evidence_ids": evidence_ids,
+        "unresolved_joins": _unresolved_joins(response),
+        "source_errors": sorted(set(str(item) for item in response.warnings)),
+        "analyst_note": "Sin nota analítica aportada; requiere revisión humana.",
+        "legal_compliance_conclusion": "No emitida automáticamente; requiere revisión autorizada.",
+        "investment_recommendation": "No emitida automáticamente.",
+    }
+
+
 class ReportInputBuilder:
     def __init__(
         self,
@@ -91,6 +190,7 @@ class ReportInputBuilder:
         claims: list[ReportClaim] = []
         caveats: list[str] = []
         source_revisions: set[str] = set()
+        journey = report_journey_registry().get(request.template_code)
         for query in template.definition.queries:
             query_parameters: dict[str, JsonValue] = {}
             for query_name, report_name in query.parameter_bindings:
@@ -102,10 +202,41 @@ class ReportInputBuilder:
             response = self._queries.execute_by_id(
                 query.approved_query_id, query_parameters, context
             )
+            approved_view_name = APPROVED_QUERY_VIEWS.get(query.approved_query_id)
+            if approved_view_name is None:
+                raise PolicyRejected(
+                    "Report query is not backed by an approved gold view.",
+                    code="REPORT_QUERY_VIEW_UNAVAILABLE",
+                )
+            requested_revision = query_parameters.get("source_revision_id")
+            result_revisions = _response_source_revisions(response)
+            evidence_revisions = {
+                str(item.source_revision_id)
+                for item in response.evidence
+                if item.source_revision_id
+            }
+            response_revisions = result_revisions | evidence_revisions
+            if requested_revision is not None:
+                if response_revisions and response_revisions != {str(requested_revision)}:
+                    raise PolicyRejected(
+                        "Query evidence does not match the pinned source revision.",
+                        code="REPORT_QUERY_SOURCE_REVISION_MISMATCH",
+                    )
+                if not response_revisions and not response.row_count:
+                    # An empty result is still a valid, auditable observation
+                    # of the requested pinned revision. This is not used to
+                    # fill missing lineage on a non-empty result.
+                    response_revisions = {str(requested_revision)}
             evidence = sorted(response.evidence, key=lambda item: str(item.evidence_id))
-            for item in evidence:
-                if item.source_revision_id is not None:
-                    source_revisions.add(str(item.source_revision_id))
+            if len(response_revisions) == 1:
+                revision_id = next(iter(response_revisions))
+                evidence = [
+                    item.model_copy(update={"source_revision_id": revision_id})
+                    if item.source_revision_id is None
+                    else item
+                    for item in evidence
+                ]
+            source_revisions.update(response_revisions)
             section: dict[str, JsonValue] = {
                 "section_key": query.section_key,
                 "title": query.section_title,
@@ -118,6 +249,14 @@ class ReportInputBuilder:
                 "row_count": response.row_count,
                 "truncated": response.truncated,
             }
+            section.update(
+                _section_annotations(
+                    response,
+                    query,
+                    approved_view_name,
+                    response_revisions,
+                )
+            )
             sections.append(section)
             if response.truncated:
                 caveats.append(f"{query.section_key}:RESULT_TRUNCATED")
@@ -145,6 +284,13 @@ class ReportInputBuilder:
                 "locale": request.locale,
                 "parameters": parameters,
                 "input_schema_version": template.definition.input_schema_version,
+                "journey_code": journey.code if journey else "generic-decision-brief",
+                "journey_label": journey.label if journey else "Informe de decisión",
+                "coverage": [
+                    {"label": label, "status": status, "note": note}
+                    for label, status, note in (journey.coverage if journey else ())
+                ],
+                "approved_gold_views": list(journey.approved_gold_views) if journey else [],
             },
             claims=claims,
             sections=sections,
@@ -158,6 +304,7 @@ class ReportInputBuilder:
 
 class ClaimVerifier:
     MATERIAL_TYPES = frozenset({"source_fact", "metric", "inference"})
+    SECTION_MATERIAL_TYPES = frozenset({"source_fact", "computed_metric", "inference"})
     TYPE_EVIDENCE: ClassVar[dict[str, frozenset[str]]] = {
         "source_fact": frozenset(
             {
@@ -189,6 +336,35 @@ class ClaimVerifier:
         verified: list[str] = []
         seen: set[str] = set()
         evidence_ledger: list[dict[str, JsonValue]] = []
+        for section in report_input.sections:
+            claim_id = str(section.get("claim_id", ""))
+            classification = str(section.get("classification", ""))
+            if not claim_id or classification not in self.SECTION_MATERIAL_TYPES:
+                continue
+            if not section.get("source_revision_ids"):
+                failures.append(
+                    ClaimVerificationFailure(
+                        claim_id=claim_id,
+                        code="SECTION_SOURCE_REVISION_MISSING",
+                        safe_message="Factual report sections require pinned source revisions.",
+                    )
+                )
+            if not section.get("evidence_ids"):
+                failures.append(
+                    ClaimVerificationFailure(
+                        claim_id=claim_id,
+                        code="SECTION_EVIDENCE_MISSING",
+                        safe_message="Factual report sections require evidence identifiers.",
+                    )
+                )
+            if str(section.get("approved_view_name", "")) not in set(APPROVED_QUERY_VIEWS.values()):
+                failures.append(
+                    ClaimVerificationFailure(
+                        claim_id=claim_id,
+                        code="SECTION_GOLD_VIEW_UNAPPROVED",
+                        safe_message="Report sections must use a producer-approved gold view.",
+                    )
+                )
         for claim in report_input.claims:
             claim_id = claim.claim_id
             if not claim_id or claim_id in seen:
@@ -433,6 +609,82 @@ class ReportArtifactService:
         )
 
 
+class ReportExecutionService:
+    """Execute one already-created report request without mutating P05.
+
+    P21 owns the request lifecycle callbacks. P18 owns this typed,
+    evidence-gated build/render/finalize sequence so a worker cannot skip
+    query verification or persist a report assembled from in-memory claims.
+    """
+
+    def __init__(
+        self,
+        *,
+        registry: ReportTemplateRegistry,
+        input_builder: ReportInputBuilder,
+        verifier: ClaimVerifier,
+        html_renderer: JinjaReportRenderer,
+        pdf_renderer: PdfRenderer,
+        artifacts: ReportArtifactService,
+        workspace: Path,
+    ) -> None:
+        self._registry = registry
+        self._builder = input_builder
+        self._verifier = verifier
+        self._html = html_renderer
+        self._pdf = pdf_renderer
+        self._artifacts = artifacts
+        self._workspace = Path(workspace)
+
+    @property
+    def artifacts(self) -> ReportArtifactService:
+        """Expose the same P18 finalizer for the P21 asset adapter."""
+
+        return self._artifacts
+
+    def execute(
+        self,
+        request: ReportRequest,
+        context: ReadContext,
+        run_context: RunContext,
+    ) -> ReportResult:
+        report_input = self._builder.build(request, context)
+        verification = self._verifier.verify(report_input, context)
+        verified_ids = set(verification.verified_claim_ids)
+        failures_by_claim: dict[str, list[str]] = {}
+        for failure in verification.failures:
+            failures_by_claim.setdefault(failure.claim_id, []).append(failure.code)
+        report_input = report_input.model_copy(
+            update={
+                "claims": [
+                    claim.model_copy(
+                        update={
+                            "verified": claim.claim_id in verified_ids,
+                            "verification_codes": (
+                                ["VERIFIED"]
+                                if claim.claim_id in verified_ids
+                                else sorted(set(failures_by_claim.get(claim.claim_id, [])))
+                            ),
+                        }
+                    )
+                    for claim in report_input.claims
+                ]
+            }
+        )
+        if not verification.passed:
+            raise PolicyRejected(
+                "Report evidence did not satisfy the material-claim policy.",
+                code="REPORT_MATERIAL_CLAIM_UNSUPPORTED",
+            )
+        template = self._registry.get(request.template_code, request.template_version)
+        html = self._html.render(report_input, template)
+        pdf = self._pdf.render(
+            html,
+            self._workspace / canonical_json_hash(str(request.report_id)),
+        )
+        return self._artifacts.finalize(request, report_input, html, pdf, run_context)
+
+
 class P05ReportStateGateway:
     """The only P18 adapter allowed to mutate report state, through P05 sessions."""
 
@@ -649,6 +901,7 @@ __all__ = [
     "P05ReportStateGateway",
     "ReportArtifactService",
     "ReportDraftService",
+    "ReportExecutionService",
     "ReportInputBuilder",
     "ReportReadService",
 ]

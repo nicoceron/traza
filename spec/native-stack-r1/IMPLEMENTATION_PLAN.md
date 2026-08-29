@@ -22,7 +22,7 @@
 | Reporting | Jinja2 plus WeasyPrint |
 | Private administration | Tailscale |
 | Process management | Docker Compose controlled by systemd |
-| Launch backup posture | Litestream configuration present but disabled; no off-host backup claim for mutable local state |
+| Launch backup posture | Litestream enabled for every mutable SQLite/Dagster store; recovery claims require isolated restore evidence |
 
 ## 1. Delivery objective
 
@@ -64,7 +64,7 @@ The following rules apply from the first commit:
 9. **No shared-file drive-by edits.** Shared registries and lockfiles are edited only by their designated owner/integrator.
 10. **No unsupported SQL.** User- or model-originated SQL passes SQLGlot policy checks and a restricted DuckDB runtime.
 11. **No autonomous publication.** Agent output cannot certify facts or release a report without deterministic evidence checks.
-12. **No backup fiction.** Launch documentation must state that mutable local state has no off-host recovery guarantee while Litestream is disabled.
+12. **No backup fiction.** Production must replicate every declared mutable store off-host, and documentation may claim recovery only from passing isolated restore evidence with measured RPO/RTO.
 
 ## 3. Launch profile
 
@@ -77,6 +77,7 @@ api                 FastAPI/Uvicorn, one worker
 dagster-web         private administrative UI/API
 dagster-daemon      schedules, sensors, run coordination
 dagster-code        package resources and asset/job definitions
+litestream          continuous off-host SQLite/Dagster-state replication
 ```
 
 Host-native services:
@@ -382,7 +383,7 @@ Within a dependency layer, packages may merge independently after their own veri
 **Outputs:**
 
 - Dagster assets, jobs, schedules, sensors, partitions, resources, pools, run tags, backfills;
-- container images, Compose, Nginx modes, systemd, Tailscale and firewall runbooks, disabled Litestream config;
+- container images, Compose, Nginx modes, systemd, Tailscale and firewall runbooks, enabled Litestream replication and restore-drill tooling;
 - structured logs, health aggregation, release evidence;
 - Vercel client/OpenAPI compatibility and CORS fixtures.
 
@@ -450,7 +451,7 @@ Within a dependency layer, packages may merge independently after their own veri
 | P02-T03 | Implement secret-file and environment-reference loading with redacted values. | `uv run python scripts/verify_package.py P02` |
 | P02-T04 | Validate absolute host/container paths, URLs, ports, CORS, object prefixes, and launch mode. | `uv run python scripts/verify_package.py P02` |
 | P02-T05 | Refuse production defaults, wildcard CORS, public admin listener, and missing key material. | `uv run python scripts/verify_package.py P02` |
-| P02-T06 | Record `LITESTREAM_ENABLED=false` as an explicit launch-state field. | `uv run python scripts/verify_package.py P02` |
+| P02-T06 | Record `LITESTREAM_ENABLED` as an explicit launch-state field and require it in production. | `uv run python scripts/verify_package.py P02` |
 | P02-T07 | Create example settings with placeholders only. | `uv run python scripts/verify_package.py P02` |
 | P02-T08 | Test log/exception/snapshot redaction corpus. | `uv run python scripts/verify_package.py P02` |
 
@@ -763,7 +764,7 @@ Within a dependency layer, packages may merge independently after their own veri
 | P22-T05 | Create systemd unit with boot ordering, restart behavior, and safe stop. | `uv run python scripts/verify_package.py P22` |
 | P22-T06 | Create Tailscale administration, firewall, SSH, and Dagster access runbooks. | `uv run python scripts/verify_package.py P22` |
 | P22-T07 | Create secret provisioning/rotation and state directory ownership procedures. | `uv run python scripts/verify_package.py P22` |
-| P22-T08 | Create disabled Litestream configuration and explicit risk banner. | `uv run python scripts/verify_package.py P22` |
+| P22-T08 | Create production Litestream replication for every mutable store plus an isolated restore/RPO-RTO drill. | `uv run python scripts/verify_package.py P22` |
 | P22-T09 | Create deploy, rollback, reboot, disk-pressure, certificate, and edge-cutover runbooks. | `uv run python scripts/verify_package.py P22` |
 | P22-T10 | Verify Compose, Nginx, systemd, health, and public/private port assertions. | `uv run python scripts/verify_package.py P22` |
 
@@ -779,7 +780,7 @@ Within a dependency layer, packages may merge independently after their own veri
 | P23-T04 | Implement operational queries for coverage, freshness, failures, anomalies, writers, search snapshot, reports, and agent usage. | `uv run python scripts/verify_package.py P23` |
 | P23-T05 | Define journald/Dagster/API failure-record and alert-routing policy. | `uv run python scripts/verify_package.py P23` |
 | P23-T06 | Implement release-evidence manifest, file hashes, image digests, migration hashes, schema hashes, and configuration mode capture. | `uv run python scripts/verify_package.py P23` |
-| P23-T07 | Record Cloudflare mode and Litestream-disabled state in every release bundle. | `uv run python scripts/verify_package.py P23` |
+| P23-T07 | Record Cloudflare mode, Litestream state, and evidence-gated off-host recovery status in every release bundle. | `uv run python scripts/verify_package.py P23` |
 | P23-T08 | Test deterministic release bundle generation and health truth table. | `uv run python scripts/verify_package.py P23` |
 
 **Package handoff:** public API list, contract/schema hashes, migration hashes if any, fixture hashes, verification JSON, known limitations, and exact downstream unblock statement.
@@ -1059,7 +1060,7 @@ Dagster asset bodies call package services. They do not contain HTTP, parsing, S
 2. verify disk headroom and object-store access;
 3. stop new Dagster schedules/backfills;
 4. drain or cancel according to runbook;
-5. preserve a local pre-deploy state copy when disk allows, explicitly not calling it an off-host backup;
+5. verify current Litestream replica freshness and preserve a local pre-deploy state copy as an additional rollback aid;
 6. apply forward-compatible migrations;
 7. deploy immutable image digests;
 8. start services and run readiness;
@@ -1095,14 +1096,14 @@ At launch:
 
 - raw source objects, manifests, structured lake files, search snapshots, and released report artifacts reside in object storage;
 - mutable SQLite and Dagster state reside on the VPS;
-- Litestream configuration exists but is disabled;
-- therefore no off-host RPO/RTO is claimed for mutable local state.
+- Litestream continuously replicates every declared mutable SQLite/Dagster database to private off-host object storage;
+- release evidence asserts off-host recovery only after the isolated restore drill passes and records measured RPO/RTO.
 
-The release record must list the impact of losing each local database. Rebuildable data may be reconstructed from raw evidence and code; human-authored application state, review decisions, audit records, run history, and current checkpoints may not be fully recoverable.
+The release record must list the impact of losing each local database and reference the exact restore receipt. Rebuildable data may also be reconstructed from raw evidence and code; human-authored application state, review decisions, audit records, run history, and current checkpoints depend on the verified replicas.
 
 ### 20.2 Minimum launch safeguards
 
-Even without paid backup capacity:
+Production requires:
 
 1. separate persistent state from containers;
 2. use full SQLite durability settings where specified;
@@ -1111,11 +1112,12 @@ Even without paid backup capacity:
 5. keep migrations and schema hashes in the release bundle;
 6. export non-secret diagnostic/release metadata;
 7. maintain rebuild scripts for derived lake/search projections;
-8. display the no-off-host-backup risk in operator and release documentation.
+8. fail readiness when Litestream is required but its configuration, replica destination, or credentials are absent;
+9. run an isolated restore of every declared store and retain integrity, sentinel, RPO, and RTO receipts.
 
-### 20.3 Backup activation gate
+### 20.3 Recovery claim gate
 
-A future backup claim requires enabling replication for each mutable database, retaining copies off the VPS, restoring into an isolated environment, running integrity and application checks, and recording measured RPO/RTO. Configuration presence alone does not pass the gate.
+A recovery claim requires active replication for each mutable database, retained copies off the VPS, a successful isolated restore, full SQLite integrity and application sentinel checks, and measured RPO/RTO. Configuration presence alone does not pass the gate.
 
 ## 21. Test strategy
 
@@ -1264,7 +1266,7 @@ The release does not wait for:
 - automatic entity merging;
 - unrestricted user SQL;
 - automatic report certification;
-- off-host state recovery while its backing storage is unfunded.
+- multi-region or multi-node failover beyond the verified single-host/off-host-replica recovery design.
 
 ## 26. Release candidate checklist
 
@@ -1301,7 +1303,7 @@ The release does not wait for:
 - [ ] Reboot restores healthy direct-mode service.
 - [ ] Dagster administration is private.
 - [ ] Object-store live smoke is bounded and passing.
-- [ ] Litestream-disabled and no-off-host-backup risk is recorded.
+- [ ] Litestream replication is enabled for every declared mutable store and isolated restore evidence passes with measured RPO/RTO.
 
 ### Product
 

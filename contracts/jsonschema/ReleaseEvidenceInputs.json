@@ -156,7 +156,6 @@
       "type": "array"
     },
     "litestream_enabled": {
-      "const": false,
       "default": false,
       "title": "Litestream Enabled",
       "type": "boolean"
@@ -168,6 +167,11 @@
       "title": "Migration Hashes",
       "type": "object"
     },
+    "off_host_mutable_state_recovery": {
+      "default": false,
+      "title": "Off Host Mutable State Recovery",
+      "type": "boolean"
+    },
     "openapi_hash": {
       "$ref": "#/$defs/HashRef"
     },
@@ -177,6 +181,17 @@
       },
       "title": "Package Verifications",
       "type": "array"
+    },
+    "recovery_evidence": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ObjectRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "release_id": {
       "title": "Release Id",

@@ -1,0 +1,14 @@
+{
+  "fixture_kind": "synthetic_structural_test_from_live_sdmx_shape",
+  "records": [
+    {
+      "TIME_PERIOD": "2024",
+      "OBS_VALUE": "12.5",
+      "COUNTRY": "CO",
+      "UNIT_MEASURE": "percent",
+      "agency_id": "DANE",
+      "flow_id": "M_DEUE_EA_TS_SEX",
+      "version": "1.0"
+    }
+  ]
+}

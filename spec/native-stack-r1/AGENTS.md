@@ -302,7 +302,7 @@ Do not:
 - treat Lance as canonical source evidence;
 - mutate or overwrite raw evidence;
 - silently repair source values;
-- claim backup/recovery guarantees while Litestream is disabled;
+- claim backup/recovery guarantees without complete passing isolated-restore evidence;
 - skip tests because another package is unfinished;
 - commit generated artifacts whose generator/check mode fails;
 - modify another package to make your package pass.

@@ -44,7 +44,7 @@ class CommonSettings(FrozenSettings):
     state_dir: AbsolutePath
     work_dir: AbsolutePath
     cache_dir: AbsolutePath
-    litestream_enabled: Literal[False] = False
+    litestream_enabled: bool = False
 
 
 class EdgeSettings(FrozenSettings):

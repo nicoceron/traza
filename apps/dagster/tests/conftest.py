@@ -9,7 +9,13 @@ from typing import Any
 
 import pytest
 
-from cpdi_contracts import CursorPage, HashRef, ReportRequestState
+from cpdi_contracts import (
+    CursorPage,
+    HashRef,
+    ReportRequest,
+    ReportRequestState,
+    canonical_json_hash,
+)
 from cpdi_orchestration.models import IngestionServices, OrchestrationResources
 
 
@@ -39,6 +45,24 @@ class PendingReports:
     def list_pending(self, request: Any, context: Any) -> CursorPage[ReportRequestState]:
         self.calls.append((request, context))
         return CursorPage[ReportRequestState](items=self.items, next_cursor=self.next_cursor)
+
+    def get_request(self, report_id: str, context: Any) -> ReportRequest:
+        del context
+        state = next(item for item in self.items if str(item.report_id) == report_id)
+        return ReportRequest(
+            report_id=state.report_id,
+            template_code=state.template_code,
+            template_version=state.template_version,
+            tenant_id=state.tenant_id,
+            requested_by=state.requested_by,
+            locale="es-CO",
+            parameters={"department_code": "11"},
+            idempotency_key="report-sensor-fixture-001",
+        )
+
+    def get_state(self, report_id: str, context: Any) -> ReportRequestState:
+        del context
+        return next(item for item in self.items if str(item.report_id) == report_id)
 
 
 @pytest.fixture
@@ -83,7 +107,7 @@ def report_state() -> ReportRequestState:
         requested_by="analyst-001",
         template_code="decision-brief",
         template_version=1,
-        parameters_hash=HashRef(hex_digest="a" * 64),
+        parameters_hash=HashRef(hex_digest=canonical_json_hash({"department_code": "11"})),
         status="pending",
         created_at=now,
         updated_at=now,

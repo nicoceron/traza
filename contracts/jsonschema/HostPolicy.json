@@ -9,6 +9,19 @@
       "type": "array",
       "uniqueItems": true
     },
+    "allowed_methods": {
+      "items": {
+        "enum": [
+          "GET",
+          "HEAD",
+          "POST"
+        ],
+        "type": "string"
+      },
+      "title": "Allowed Methods",
+      "type": "array",
+      "uniqueItems": true
+    },
     "allowed_redirect_hosts": {
       "items": {
         "type": "string"
@@ -64,6 +77,19 @@
       "exclusiveMinimum": 0,
       "title": "Requests Per Second",
       "type": "number"
+    },
+    "retryable_methods": {
+      "items": {
+        "enum": [
+          "GET",
+          "HEAD",
+          "POST"
+        ],
+        "type": "string"
+      },
+      "title": "Retryable Methods",
+      "type": "array",
+      "uniqueItems": true
     },
     "retryable_status_codes": {
       "items": {

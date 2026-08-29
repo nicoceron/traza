@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from cpdi_contracts import (
     ReportRequestState,
     canonical_json_hash,
 )
-from cpdi_reports import ReportInputBuilder, default_report_registry
+from cpdi_reports import DECISION_BRIEF_V1, ReportInputBuilder, ReportTemplateRegistry
 
 NOW = datetime(2026, 8, 27, 15, 0, tzinfo=UTC)
 
@@ -47,6 +48,16 @@ class FixtureQueryService:
             duration_ms=7,
             warnings=[],
         )
+
+
+def executable_report_registry() -> ReportTemplateRegistry:
+    """Use an actually executable P17 query for offline P18 unit fixtures."""
+
+    query = replace(
+        DECISION_BRIEF_V1.queries[0],
+        approved_query_id="organization-profile-v1",
+    )
+    return ReportTemplateRegistry([replace(DECISION_BRIEF_V1, queries=(query,))])
 
 
 class FakeReportState:
@@ -151,7 +162,7 @@ def full_request(*, report_id: str = "report-001") -> ReportRequest:
 @pytest.fixture
 def built_input():
     query = FixtureQueryService()
-    builder = ReportInputBuilder(default_report_registry(), query, clock=FixedClock())
+    builder = ReportInputBuilder(executable_report_registry(), query, clock=FixedClock())
     return builder.build(full_request(), read_context())
 
 

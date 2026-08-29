@@ -314,6 +314,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pylance" },
+    { name = "pyyaml" },
     { name = "sqlglot" },
     { name = "uvicorn", extra = ["standard"] },
     { name = "weasyprint" },
@@ -366,6 +367,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "pydantic-settings", specifier = ">=2,<3" },
     { name = "pylance", specifier = ">=10,<11" },
+    { name = "pyyaml", specifier = ">=6,<7" },
     { name = "sqlglot", specifier = ">=26,<40" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30,<1" },
     { name = "weasyprint", specifier = ">=69,<70" },
@@ -616,9 +618,18 @@ source = { editable = "apps/dagster" }
 dependencies = [
     { name = "cpdi-api" },
     { name = "cpdi-app-state" },
+    { name = "cpdi-catalog-state" },
     { name = "cpdi-config" },
     { name = "cpdi-contracts" },
+    { name = "cpdi-geography" },
     { name = "cpdi-ingest" },
+    { name = "cpdi-lakehouse" },
+    { name = "cpdi-metrics" },
+    { name = "cpdi-object-store" },
+    { name = "cpdi-parsers" },
+    { name = "cpdi-quality" },
+    { name = "cpdi-reports" },
+    { name = "cpdi-search" },
     { name = "cpdi-source-arcgis" },
     { name = "cpdi-source-nada" },
     { name = "cpdi-source-socrata" },
@@ -632,9 +643,18 @@ dependencies = [
 requires-dist = [
     { name = "cpdi-api", editable = "apps/api" },
     { name = "cpdi-app-state", editable = "packages/cpdi-app-state" },
+    { name = "cpdi-catalog-state", editable = "packages/cpdi-catalog-state" },
     { name = "cpdi-config", editable = "packages/cpdi-config" },
     { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "cpdi-geography", editable = "packages/cpdi-geography" },
     { name = "cpdi-ingest", editable = "packages/cpdi-ingest" },
+    { name = "cpdi-lakehouse", editable = "packages/cpdi-lakehouse" },
+    { name = "cpdi-metrics", editable = "packages/cpdi-metrics" },
+    { name = "cpdi-object-store", editable = "packages/cpdi-object-store" },
+    { name = "cpdi-parsers", editable = "packages/cpdi-parsers" },
+    { name = "cpdi-quality", editable = "packages/cpdi-quality" },
+    { name = "cpdi-reports", editable = "packages/cpdi-reports" },
+    { name = "cpdi-search", editable = "packages/cpdi-search" },
     { name = "cpdi-source-arcgis", editable = "packages/cpdi-source-arcgis" },
     { name = "cpdi-source-nada", editable = "packages/cpdi-source-nada" },
     { name = "cpdi-source-socrata", editable = "packages/cpdi-source-socrata" },
@@ -756,10 +776,14 @@ version = "0.1.0"
 source = { editable = "packages/cpdi-source-nada" }
 dependencies = [
     { name = "cpdi-contracts" },
+    { name = "pyarrow" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "cpdi-contracts", editable = "packages/cpdi-contracts" }]
+requires-dist = [
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "pyarrow", specifier = ">=18,<30" },
+]
 
 [[package]]
 name = "cpdi-source-socrata"

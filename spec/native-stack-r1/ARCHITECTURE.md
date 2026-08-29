@@ -22,7 +22,7 @@
 | Reporting | Jinja2 plus WeasyPrint |
 | Private administration | Tailscale |
 | Process lifecycle | Docker Compose controlled by systemd; host Nginx and Tailscale remain native services |
-| Backup status | Litestream configuration exists but is disabled for the launch profile |
+| Backup status | Litestream replicates every mutable SQLite store off-host; recovery claims remain gated by isolated restore evidence |
 
 ## 1. Architecture objective
 
@@ -239,6 +239,7 @@ api                 FastAPI/Uvicorn, one worker
  dagster-web         Dagster UI, private only
  dagster-daemon      schedules, sensors, queued-run coordination
  dagster-code        one code location and run execution
+ litestream          continuous off-host SQLite/Dagster-state replication
 ```
 
 Optional one-shot Compose profiles:
@@ -1015,13 +1016,13 @@ The public edge exposes only the minimum health signal. Detailed health is tailn
 
 ### 16.5 Backup status
 
-Litestream configuration is present under operations ownership but launch sets:
+Litestream runs as a production Compose sidecar and launch sets:
 
 ```text
-LITESTREAM_ENABLED=false
+LITESTREAM_ENABLED=true
 ```
 
-No remote SQLite backup or restore claim is made. Bulk raw/lake/report artifacts remain in object storage. Rebuild manifests reduce analytical recovery work but do not protect all application or catalog state from total VPS-disk loss. This is an explicit accepted launch risk, not a hidden assumption.
+Every declared mutable SQLite and Dagster database is continuously replicated to private off-host object storage. Configuration presence or successful replication alone does not create an RPO/RTO claim: release evidence may assert off-host recovery only after an isolated restore of every declared store passes full SQLite integrity and application sentinel checks with measured RPO/RTO. Bulk raw/lake/report artifacts remain in object storage and rebuild manifests continue to protect reproducibility.
 
 ## 17. Repository architecture
 
@@ -1120,7 +1121,7 @@ Every package has its own `pyproject.toml`, `package.toml`, `src/`, `tests/`, pu
 
 **Decision:** keep DuckLake metadata in a dedicated local SQLite catalog and table files in Hetzner Object Storage.
 
-**Consequence:** one serialized writer; catalog reconstruction/backup is a later durability task.
+**Consequence:** one serialized writer; the catalog is included in continuous off-host replication and the evidence-gated restore drill.
 
 ### ADR-007 — Raw first, content addressed
 
@@ -1170,11 +1171,11 @@ Every package has its own `pyproject.toml`, `package.toml`, `src/`, `tests/`, pu
 
 **Decision:** each work package has exclusive paths, public contracts, forbidden dependencies, and a package verification command. Shared files are edited only by the integration owner.
 
-### ADR-017 — Litestream disabled at launch
+### ADR-017 — Litestream enabled with evidence-gated recovery claims
 
-**Decision:** retain configuration but do not run remote replication until storage budget is allocated.
+**Decision:** run Litestream in production for every declared mutable SQLite/Dagster database using the private object store.
 
-**Consequence:** document the state-loss risk; do not fabricate recovery guarantees.
+**Consequence:** deployment requires off-host storage credentials, and release recovery claims remain false until the isolated restore drill records passing integrity, sentinel, RPO, and RTO evidence.
 
 ## 19. Architecture definition of done
 
@@ -1192,4 +1193,4 @@ The architecture is implemented when:
 - the agent can use only approved typed tools and cannot cite unknown evidence;
 - every package passes its standalone verification command;
 - cross-package contract and end-to-end tests pass from a clean checkout; and
-- launch metadata explicitly records that Litestream is disabled.
+- launch metadata records Litestream as enabled and includes passing off-host restore evidence before asserting any recovery guarantee.

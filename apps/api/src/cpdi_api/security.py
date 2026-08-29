@@ -94,6 +94,7 @@ class ApiSecurity:
             trace_id=TraceId(request.state.trace_id),
             principal_id=principal.principal_id,
             tenant_id=principal.tenant_id,
+            roles=list(principal.roles),
             purpose_code=purpose,
             as_of=as_of,
         )

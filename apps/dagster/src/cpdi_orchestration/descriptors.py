@@ -10,16 +10,24 @@ from cpdi_contracts import ContractViolation, SourceOrchestrationDescriptor
 from cpdi_source_arcgis import ARCGIS_ORCHESTRATION_DESCRIPTOR
 from cpdi_source_nada import NADA_ORCHESTRATION_DESCRIPTOR
 from cpdi_source_socrata import SOCRATA_ORCHESTRATION_DESCRIPTOR
-from cpdi_source_web import WEB_ORCHESTRATION_DESCRIPTOR
+from cpdi_source_web import OFFICIAL_SOURCE_DESCRIPTORS, WEB_ORCHESTRATION_DESCRIPTOR
+
+_BASE_SOURCE_DESCRIPTORS = (
+    SOCRATA_ORCHESTRATION_DESCRIPTOR,
+    NADA_ORCHESTRATION_DESCRIPTOR,
+    ARCGIS_ORCHESTRATION_DESCRIPTOR,
+    WEB_ORCHESTRATION_DESCRIPTOR,
+)
 
 SOURCE_DESCRIPTORS = tuple(
     sorted(
-        (
-            SOCRATA_ORCHESTRATION_DESCRIPTOR,
-            NADA_ORCHESTRATION_DESCRIPTOR,
-            ARCGIS_ORCHESTRATION_DESCRIPTOR,
-            WEB_ORCHESTRATION_DESCRIPTOR,
-        ),
+        _BASE_SOURCE_DESCRIPTORS,
+        key=lambda item: str(item.source_system_id),
+    )
+)
+ALL_SOURCE_DESCRIPTORS = tuple(
+    sorted(
+        (*SOURCE_DESCRIPTORS, *OFFICIAL_SOURCE_DESCRIPTORS),
         key=lambda item: str(item.source_system_id),
     )
 )
@@ -69,7 +77,7 @@ def validate_descriptors(
 
 
 def descriptor_for(source_system_id: str) -> SourceOrchestrationDescriptor:
-    for descriptor in SOURCE_DESCRIPTORS:
+    for descriptor in ALL_SOURCE_DESCRIPTORS:
         if str(descriptor.source_system_id) == source_system_id:
             return descriptor
     raise ContractViolation(
@@ -77,4 +85,9 @@ def descriptor_for(source_system_id: str) -> SourceOrchestrationDescriptor:
     )
 
 
-__all__ = ["SOURCE_DESCRIPTORS", "descriptor_for", "validate_descriptors"]
+__all__ = [
+    "ALL_SOURCE_DESCRIPTORS",
+    "SOURCE_DESCRIPTORS",
+    "descriptor_for",
+    "validate_descriptors",
+]

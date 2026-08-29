@@ -1,0 +1,36 @@
+{
+  "mapping_id": "geih-2026-labor-headlines",
+  "mapping_version": "1.0",
+  "review_status": "reviewed",
+  "dictionary_sha256": "76657ef8645502aa12e9b24d710d80014e44f8ba8c7dafa88804553de51b0255",
+  "study_idno": "DANE-DIMPE-GEIH-2026",
+  "supported_package_periods": ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"],
+  "source_table_ids": {
+    "PERIODO": ["SAS50NAL2401", "SAS60NAL2401", "SAS70NAL2401"],
+    "PER": ["SAS50NAL2401", "SAS60NAL2401", "SAS70NAL2401"],
+    "MES": ["SAS50NAL2401", "SAS60NAL2401", "SAS70NAL2401"],
+    "DPTO": ["SAS50NAL2401", "SAS60NAL2401", "SAS70NAL2401"],
+    "AREA": ["SAS50NAL2401", "SAS60NAL2401", "SAS70NAL2401"],
+    "CLASE": ["SAS50NAL2401", "SAS60NAL2401", "SAS70NAL2401"],
+    "FEX_C18": ["SAS50NAL2401", "SAS60NAL2401", "SAS70NAL2401"],
+    "FT": ["SAS50NAL2401", "SAS60NAL2401"],
+    "FFT": ["SAS50NAL2401", "SAS70NAL2401"],
+    "PET": ["SAS50NAL2401"],
+    "OCI": ["SAS60NAL2401"],
+    "DSI": ["SAS70NAL2401"]
+  },
+  "variables": {
+    "expansion_factor": "FEX_C18",
+    "department": "DPTO",
+    "metro_area": "AREA",
+    "domain": "CLASE",
+    "survey_period": "PERIODO",
+    "year": "PER",
+    "month": "MES",
+    "labor_force": "FT",
+    "outside_labor_force": "FFT",
+    "working_age_population": "PET",
+    "employed": "OCI",
+    "non_employed": "DSI"
+  }
+}

@@ -33,7 +33,7 @@ from cpdi_query.models import (
     ApprovedQueryRegistry,
     QueryAuditSink,
     QueryExecutor,
-    validate_approved_parameter,
+    validate_approved_parameters,
 )
 from cpdi_query.policy import SqlPolicy, assert_runtime_safe
 
@@ -358,29 +358,24 @@ class ApprovedQueryService:
             raise PolicyRejected(
                 "Approved analytical query is not active.", code="APPROVED_QUERY_RETIRED"
             )
-        expected = {parameter.name: parameter for parameter in definition.parameters}
-        unknown = set(parameters) - set(expected)
-        missing = {
-            name
-            for name, parameter in expected.items()
-            if parameter.required and name not in parameters
-        }
-        if unknown or missing:
+        if definition.source_readiness != "validated_source":
             raise PolicyRejected(
-                "Approved query parameters do not match the closed schema.",
-                code="APPROVED_QUERY_PARAMETER_SET_MISMATCH",
+                "Approved analytical query is waiting for a reviewed source snapshot.",
+                code="APPROVED_QUERY_SOURCE_PENDING",
             )
-        validated: dict[str, JsonValue] = {}
         try:
-            for name, parameter in expected.items():
-                if name in parameters:
-                    validated[name] = validate_approved_parameter(parameter, parameters[name])  # type: ignore[assignment]
-                elif not parameter.required:
-                    validated[name] = None
-        except (TypeError, ValueError):
+            validated = validate_approved_parameters(definition, parameters)
+        except ValueError as error:
+            code = str(error)
+            if code not in {
+                "APPROVED_QUERY_PARAMETER_SET_MISMATCH",
+                "APPROVED_QUERY_PARAMETER_TYPE_MISMATCH",
+                "APPROVED_QUERY_PERIOD_ORDER_INVALID",
+                "APPROVED_QUERY_PERIOD_RANGE_EXCEEDED",
+            }:
+                code = "APPROVED_QUERY_PARAMETER_TYPE_MISMATCH"
             raise PolicyRejected(
-                "Approved query parameter has the wrong type.",
-                code="APPROVED_QUERY_PARAMETER_TYPE_MISMATCH",
+                "Approved query parameters do not satisfy the closed schema.", code=code
             ) from None
         request = AnalyticalQueryRequest(
             sql=definition.sql,

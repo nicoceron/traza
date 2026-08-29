@@ -1,0 +1,350 @@
+{
+  "contract_version": "1.0",
+  "checked_at": "2026-08-27",
+  "source_system_id": "socrata-www-datos-gov-co",
+  "policy": "recent_two_complete_years_plus_current_year_with_reviewed_projection",
+  "raw_or_bronze_public_api": false,
+  "historical_backfill": "resumable_review_queue",
+  "coverage_contract": {
+    "window_mode": "bounded_recent_activation_not_full_history",
+    "included_periods": "declared_per_dataset_below",
+    "historical_rows_outside_declared_windows": "queued_for_resumable_backfill",
+    "null_partition_values": "excluded_from_automatic_date_windows_and_recorded_for_review",
+    "full_coverage_claimed": false
+  },
+  "count_evidence": "anonymous bounded Socrata aggregate queries; no source rows or personal values retained",
+  "datasets": {
+    "p6dx-8zbt": {
+      "purpose": "SECOP procurement process demand",
+      "policy": {
+        "columns": [
+          "entidad",
+          "nit_entidad",
+          "departamento_entidad",
+          "ciudad_entidad",
+          "ordenentidad",
+          "codigo_pci",
+          "id_del_proceso",
+          "referencia_del_proceso",
+          "ppi",
+          "id_del_portafolio",
+          "nombre_del_procedimiento",
+          "descripci_n_del_procedimiento",
+          "fase",
+          "fecha_de_publicacion_del",
+          "fecha_de_ultima_publicaci",
+          "fecha_de_publicacion_fase",
+          "fecha_de_publicacion_fase_1",
+          "fecha_de_publicacion",
+          "fecha_de_publicacion_fase_2",
+          "fecha_de_publicacion_fase_3",
+          "precio_base",
+          "modalidad_de_contratacion",
+          "justificaci_n_modalidad_de",
+          "duracion",
+          "unidad_de_duracion",
+          "fecha_de_recepcion_de",
+          "fecha_de_apertura_de_respuesta",
+          "fecha_de_apertura_efectiva",
+          "ciudad_de_la_unidad_de",
+          "nombre_de_la_unidad_de",
+          "proveedores_invitados",
+          "proveedores_con_invitacion",
+          "visualizaciones_del",
+          "proveedores_que_manifestaron",
+          "respuestas_al_procedimiento",
+          "respuestas_externas",
+          "conteo_de_respuestas_a_ofertas",
+          "proveedores_unicos_con",
+          "numero_de_lotes",
+          "estado_del_procedimiento",
+          "id_estado_del_procedimiento",
+          "adjudicado",
+          "id_adjudicacion",
+          "codigoproveedor",
+          "departamento_proveedor",
+          "ciudad_proveedor",
+          "fecha_adjudicacion",
+          "valor_total_adjudicacion",
+          "nombre_del_proveedor",
+          "nit_del_proveedor_adjudicado",
+          "codigo_principal_de_categoria",
+          "estado_de_apertura_del_proceso",
+          "tipo_de_contrato",
+          "subtipo_de_contrato",
+          "categorias_adicionales",
+          "urlproceso",
+          "codigo_entidad",
+          "estado_resumen"
+        ],
+        "filters": [],
+        "partition_column": "fecha_de_publicacion_del",
+        "partition_windows": [
+          {"start": "2024-01-01", "end": "2025-01-01", "row_count": 1670369},
+          {"start": "2025-01-01", "end": "2026-01-01", "row_count": 1934889},
+          {"start": "2026-01-01", "end": "2027-01-01", "row_count": 1249416}
+        ],
+        "disable_full_export": true
+      }
+    },
+    "jbjy-vk9h": {
+      "purpose": "SECOP contracts and supplier relationships",
+      "policy": {
+        "columns": [
+          "nombre_entidad",
+          "nit_entidad",
+          "departamento",
+          "ciudad",
+          "localizaci_n",
+          "orden",
+          "sector",
+          "rama",
+          "entidad_centralizada",
+          "proceso_de_compra",
+          "id_contrato",
+          "referencia_del_contrato",
+          "estado_contrato",
+          "codigo_de_categoria_principal",
+          "descripcion_del_proceso",
+          "tipo_de_contrato",
+          "modalidad_de_contratacion",
+          "justificacion_modalidad_de",
+          "fecha_de_firma",
+          "fecha_de_inicio_del_contrato",
+          "fecha_de_fin_del_contrato",
+          "condiciones_de_entrega",
+          "proveedor_adjudicado",
+          "es_grupo",
+          "es_pyme",
+          "habilita_pago_adelantado",
+          "liquidaci_n",
+          "obligaci_n_ambiental",
+          "obligaciones_postconsumo",
+          "reversion",
+          "origen_de_los_recursos",
+          "destino_gasto",
+          "valor_del_contrato",
+          "valor_de_pago_adelantado",
+          "valor_facturado",
+          "valor_pendiente_de_pago",
+          "valor_pagado",
+          "valor_amortizado",
+          "valor_pendiente_de",
+          "valor_pendiente_de_ejecucion",
+          "saldo_cdp",
+          "saldo_vigencia",
+          "espostconflicto",
+          "dias_adicionados",
+          "puntos_del_acuerdo",
+          "pilares_del_acuerdo",
+          "urlproceso",
+          "presupuesto_general_de_la_nacion_pgn",
+          "sistema_general_de_participaciones",
+          "sistema_general_de_regal_as",
+          "recursos_propios_alcald_as_gobernaciones_y_resguardos_ind_genas_",
+          "recursos_de_credito",
+          "recursos_propios",
+          "ultima_actualizacion",
+          "codigo_entidad",
+          "codigo_proveedor",
+          "fecha_inicio_liquidacion",
+          "fecha_fin_liquidacion",
+          "objeto_del_contrato",
+          "duraci_n_del_contrato",
+          "el_contrato_puede_ser_prorrogado",
+          "fecha_de_notificaci_n_de_prorrogaci_n",
+          "documentos_tipo",
+          "descripcion_documentos_tipo"
+        ],
+        "filters": [],
+        "partition_column": "fecha_de_firma",
+        "partition_windows": [
+          {"start": "2024-01-01", "end": "2025-01-01", "row_count": 950670},
+          {"start": "2025-01-01", "end": "2026-01-01", "row_count": 1050857}
+        ],
+        "disable_full_export": true
+      }
+    },
+    "qmzu-gj57": {
+      "purpose": "SECOP supplier organization candidates",
+      "policy": {
+        "columns": [
+          "codigo",
+          "nombre",
+          "nit",
+          "es_entidad",
+          "es_grupo",
+          "esta_activa",
+          "fecha_creacion",
+          "codigo_categoria_principal",
+          "descripcion_categoria_principal",
+          "pais",
+          "departamento",
+          "municipio",
+          "sitio_web",
+          "tipo_empresa",
+          "espyme",
+          "ubicacion"
+        ],
+        "filters": [],
+        "partition_column": "fecha_creacion",
+        "partition_windows": [
+          {"start": "2024-01-01", "end": "2025-01-01", "row_count": 258729},
+          {"start": "2025-01-01", "end": "2026-01-01", "row_count": 183102},
+          {"start": "2026-01-01", "end": "2027-01-01", "row_count": 107155}
+        ],
+        "disable_full_export": true
+      }
+    },
+    "it5q-hg94": {
+      "purpose": "SECOP supplier sanction event candidates",
+      "coverage_note": {
+        "observed_null_fecha_evento_rows": 53,
+        "automatic_window_status": "excluded_pending_review",
+        "full_dataset_coverage_claimed": false
+      },
+      "policy": {
+        "columns": [
+          "id_proceso",
+          "referencia_proceso",
+          "id_contrato",
+          "codigo_entidad_creadora",
+          "nombre_entidad_creadora",
+          "as_codigo_proveedor_objeto",
+          "nombre_proveedor_objeto_de",
+          "valor",
+          "valor_pagado",
+          "fecha_evento",
+          "aplico_garantias",
+          "numero_de_acto",
+          "tipo_de_sancion",
+          "descripcion_otro_tipo_de",
+          "estado",
+          "tipo",
+          "numero_de_version"
+        ],
+        "filters": [],
+        "partition_column": "fecha_evento",
+        "partition_windows": [
+          {"start": "2024-01-01", "end": "2025-01-01", "row_count": 99},
+          {"start": "2025-01-01", "end": "2026-01-01", "row_count": 174},
+          {"start": "2026-01-01", "end": "2027-01-01", "row_count": 88}
+        ],
+        "disable_full_export": true
+      }
+    },
+    "4n4q-k399": {
+      "purpose": "legacy SECOP sanction publication candidates",
+      "policy": {
+        "columns": [
+          "nombre_entidad",
+          "nit_entidad",
+          "nivel",
+          "orden",
+          "municipio",
+          "numero_de_resolucion",
+          "nombre_contratista",
+          "numero_de_contrato",
+          "valor_sancion",
+          "fecha_de_publicacion",
+          "fecha_de_firmeza",
+          "fecha_de_cargue",
+          "ruta_de_proceso"
+        ],
+        "filters": [],
+        "partition_column": "fecha_de_publicacion",
+        "partition_windows": [
+          {"start": "2024-01-01", "end": "2025-01-01", "row_count": 21},
+          {"start": "2025-01-01", "end": "2026-01-01", "row_count": 34},
+          {"start": "2026-01-01", "end": "2027-01-01", "row_count": 3}
+        ],
+        "disable_full_export": true
+      }
+    },
+    "6cat-2gcs": {
+      "purpose": "Supersociedades public company profiles and NIT-to-name resolution",
+      "observed_row_count": 40000,
+      "observed_partition_counts": [
+        {"source_year": "2021", "row_count": 10000},
+        {"source_year": "2022", "row_count": 10000},
+        {"source_year": "2023", "row_count": 10000},
+        {"source_year": "2024", "row_count": 10000}
+      ],
+      "blocked_observed_fields": ["supervisor"],
+      "policy": {
+        "columns": ["nit", "raz_n_social", "regi_n", "departamento_domicilio", "ciudad_domicilio", "ciiu", "macrosector", "ingresos_operacionales", "ganancia_p_rdida", "total_activos", "total_pasivos", "total_patrimonio", "a_o_de_corte"],
+        "filters": [
+          {"column": "a_o_de_corte", "operator": "in", "value": ["2021", "2022", "2023", "2024"]}
+        ],
+        "partition_column": null,
+        "partition_windows": [],
+        "disable_full_export": true
+      }
+    },
+    "6hqw-m3dm": {
+      "purpose": "Supersociedades financial observations",
+      "policy": {
+        "columns": ["codigo_instancia", "nit", "numero_radicado", "id_punto_entrada", "punto_entrada", "id_taxonomia", "taxonomia", "fecha_corte", "concepto", "periodo", "valor"],
+        "filters": [],
+        "partition_column": "fecha_corte",
+        "partition_windows": [
+          {"start": "2024-01-01", "end": "2025-01-01", "row_count": 909465},
+          {"start": "2025-01-01", "end": "2026-01-01", "row_count": 895484}
+        ],
+        "disable_full_export": true
+      }
+    },
+    "pfdp-zks5": {
+      "purpose": "Supersociedades financial observations",
+      "policy": {
+        "columns": ["codigo_instancia", "nit", "numero_radicado", "id_punto_entrada", "punto_entrada", "id_taxonomia", "taxonomia", "fecha_corte", "concepto", "periodo", "valor"],
+        "filters": [],
+        "partition_column": "fecha_corte",
+        "partition_windows": [
+          {"start": "2024-01-01", "end": "2025-01-01", "row_count": 1812565},
+          {"start": "2025-01-01", "end": "2026-01-01", "row_count": 1709411}
+        ],
+        "disable_full_export": true
+      }
+    },
+    "prwj-nzxa": {
+      "purpose": "Supersociedades financial observations",
+      "policy": {
+        "columns": ["codigo_instancia", "nit", "numero_radicado", "id_punto_entrada", "punto_entrada", "id_taxonomia", "taxonomia", "fecha_corte", "concepto", "periodo", "valor"],
+        "filters": [],
+        "partition_column": "fecha_corte",
+        "partition_windows": [
+          {"start": "2024-01-01", "end": "2025-01-01", "row_count": 781172},
+          {"start": "2025-01-01", "end": "2026-01-01", "row_count": 737346}
+        ],
+        "disable_full_export": true
+      }
+    },
+    "ctcp-462n": {
+      "purpose": "Supersociedades financial observations",
+      "policy": {
+        "columns": ["codigo_instancia", "nit", "numero_radicado", "id_punto_entrada", "punto_entrada", "id_taxonomia", "taxonomia", "fecha_corte", "concepto", "periodo", "valor"],
+        "filters": [],
+        "partition_column": "fecha_corte",
+        "partition_windows": [
+          {"start": "2024-01-01", "end": "2025-01-01", "row_count": 599845},
+          {"start": "2025-01-01", "end": "2026-01-01", "row_count": 567626}
+        ],
+        "disable_full_export": true
+      }
+    },
+    "y3gh-x5g7": {
+      "purpose": "Supersociedades financial observations",
+      "policy": {
+        "columns": ["codigo_instancia", "nit", "numero_radicado", "id_punto_entrada", "punto_entrada", "id_taxonomia", "taxonomia", "fecha_corte", "concepto", "periodo", "valor"],
+        "filters": [],
+        "partition_column": "fecha_corte",
+        "partition_windows": [
+          {"start": "2024-01-01", "end": "2025-01-01", "row_count": 175076},
+          {"start": "2025-01-01", "end": "2026-01-01", "row_count": 161864}
+        ],
+        "disable_full_export": true
+      }
+    }
+  }
+}
