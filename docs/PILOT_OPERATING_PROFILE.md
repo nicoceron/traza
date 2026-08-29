@@ -2,6 +2,26 @@
 
 Status: active from 2026-08-29 until an upgrade trigger is met
 
+## Provisioning status
+
+Oracle provisioning is waiting on external host capacity as of 2026-08-29.
+Colombia Central (Bogota) is confirmed as the tenancy's home and only subscribed
+region, and Oracle permits Always Free compute only in the home region.
+
+- Two `VM.Standard.A1.Flex` attempts at 2 OCPUs and 12 GB failed with Oracle's
+  exact `Out of capacity ... in availability domain AD-1` API error.
+- One smaller A1 attempt at 1 OCPU and 6 GB failed with the same capacity error,
+  proving that the block is the regional A1 host pool rather than the requested
+  allocation size.
+- The Always Free `VM.Standard.E2.1.Micro` fallback is not offered by the shape
+  selector for compatible Oracle Linux images in this region/account.
+- No instance, VCN, subnet, boot volume, or other billable resource was created
+  by the failed attempts.
+- The `Retry CPDI Oracle Always Free` thread heartbeat retries the exact free A1
+  deployment every 30 minutes. It is forbidden from upgrading the account,
+  choosing a paid shape, or exceeding Always Free limits, and pauses after a
+  validated deployment succeeds.
+
 ## Decision
 
 CPDI currently has no client, contractual uptime commitment, irreplaceable customer
