@@ -1,0 +1,60 @@
+name: cpdi
+
+# Zero-client Oracle Always Free overlay. This deliberately does not use the
+# production overlay: pilot state is disposable and off-host replication is a
+# deferred gate documented in docs/PILOT_OPERATING_PROFILE.md.
+services:
+  api:
+    environment:
+      CPDI_RUN_PRODUCTION_PREFLIGHT: "false"
+      CPDI_LITESTREAM_REQUIRED: "false"
+      CPDI_ENTITY_GOLD_READY: "false"
+      QUERY_MAX_THREADS: "1"
+      QUERY_MEMORY_LIMIT_MB: "768"
+      DAGSTER_MAX_CONCURRENT_RUNS: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1536M
+    logging: &pilot-logging
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  dagster-code:
+    environment: &pilot-worker-environment
+      CPDI_RUN_PRODUCTION_PREFLIGHT: "false"
+      CPDI_LITESTREAM_REQUIRED: "false"
+      CPDI_ENTITY_GOLD_READY: "false"
+      QUERY_MAX_THREADS: "1"
+      QUERY_MEMORY_LIMIT_MB: "768"
+      DAGSTER_MAX_CONCURRENT_RUNS: "1"
+      CATALOG_WRITER_LIMIT: "1"
+      DUCKLAKE_WRITER_LIMIT: "1"
+      LANCE_WRITER_LIMIT: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 3G
+    logging: *pilot-logging
+
+  dagster-web:
+    environment: *pilot-worker-environment
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 768M
+    logging: *pilot-logging
+
+  dagster-daemon:
+    environment: *pilot-worker-environment
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1536M
+    logging: *pilot-logging

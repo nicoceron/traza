@@ -1,0 +1,21 @@
+[Unit]
+Description=CPDI zero-client Oracle pilot
+After=network-online.target docker.service
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/cpdi
+EnvironmentFile=/etc/cpdi/compose.env
+ExecStartPre=/usr/bin/docker compose --project-name cpdi --file /opt/cpdi/compose.yaml --file /opt/cpdi/ops/oracle/compose.pilot.yaml config --quiet
+ExecStart=/usr/bin/docker compose --project-name cpdi --file /opt/cpdi/compose.yaml --file /opt/cpdi/ops/oracle/compose.pilot.yaml up --detach --remove-orphans --wait --no-build
+ExecStop=/usr/bin/docker compose --project-name cpdi --file /opt/cpdi/compose.yaml --file /opt/cpdi/ops/oracle/compose.pilot.yaml down --timeout 30
+TimeoutStartSec=20min
+TimeoutStopSec=6min
+Restart=on-failure
+RestartSec=10s
+
+[Install]
+WantedBy=multi-user.target
