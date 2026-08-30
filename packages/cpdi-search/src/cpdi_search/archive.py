@@ -11,7 +11,6 @@ from contextlib import suppress
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-import lance
 import pyarrow as pa
 
 from cpdi_contracts import (
@@ -31,6 +30,7 @@ from cpdi_search.common import (
     validate_identifier,
     write_canonical_json,
 )
+from cpdi_search.lance_runtime import lance
 from cpdi_search.models import (
     SearchBuildPolicy,
     SearchCacheEntry,

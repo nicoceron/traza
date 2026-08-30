@@ -32,6 +32,20 @@ The runtime additionally limits DuckDB to one thread and 512 MiB and Dagster to
 one run. Every schedule is stopped by the checked-in definitions. Live ingestion
 therefore starts only through an explicit bounded operator run.
 
+## CPU compatibility
+
+Both laptops predate AVX2. The API and orchestration environments therefore use
+Polars' documented compatibility runtime. The published `pylance` 10.0.0 Linux
+x86_64 wheel still executes AVX2 while importing, so CPDI loads Lance only when
+the optional search domain is requested and rejects that request with
+`LANCE_CPU_UNSUPPORTED` before the native module can crash the process. Search is
+disabled in this pilot. Catalog, cases, source ingestion, metrics, entity review
+and reports do not depend on loading Lance at process startup.
+
+Enabling Lance search on these nodes requires an upstream pre-Haswell-compatible
+wheel or moving that workload to an AVX2-capable node; it must not be enabled by
+removing the CPU guard.
+
 ## Bootstrap and verify
 
 The API and Dagster images were built for `linux/amd64` from release commit

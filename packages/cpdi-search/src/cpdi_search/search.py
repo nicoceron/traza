@@ -8,9 +8,6 @@ from contextlib import contextmanager
 from datetime import date
 from typing import Any
 
-import lance
-from lance.query import MatchQuery
-
 from cpdi_contracts import (
     ContractViolation,
     DependencyUnavailable,
@@ -24,6 +21,7 @@ from cpdi_contracts import (
 )
 from cpdi_search.archive import DATASET_DIRECTORY_NAME, SearchSnapshotCache
 from cpdi_search.common import validate_embeddings
+from cpdi_search.lance_runtime import lance, match_query
 from cpdi_search.models import (
     EmbeddingProvider,
     SearchAccessPolicy,
@@ -153,7 +151,7 @@ class LanceSearchSnapshot:
         table = self._dataset.scanner(
             columns=[*RESULT_COLUMNS, "_score"],
             filter=predicate,
-            full_text_query=MatchQuery(query, "search_text"),
+            full_text_query=match_query(query, "search_text"),
             prefilter=True,
             limit=limit,
             disable_scoring_autoprojection=True,

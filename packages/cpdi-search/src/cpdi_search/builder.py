@@ -9,7 +9,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
-import lance
 import pyarrow as pa
 
 from cpdi_contracts import (
@@ -49,6 +48,7 @@ from cpdi_search.common import (
     validate_identifier,
     write_canonical_json,
 )
+from cpdi_search.lance_runtime import lance
 from cpdi_search.models import (
     DocumentChunkSource,
     EmbeddingProvider,
