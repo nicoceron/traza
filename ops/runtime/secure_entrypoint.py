@@ -54,21 +54,43 @@ def _copy_secret(source: Path, destination: Path) -> None:
 
 
 def _prepare_secret_directory(secret_dir: Path) -> None:
+    created = False
     try:
         secret_dir.mkdir(mode=0o700, parents=False, exist_ok=False)
-        return
+        created = True
     except FileExistsError:
         pass
 
     directory_stat = secret_dir.lstat()
+    directory_mode = stat.S_IMODE(directory_stat.st_mode)
     if (
         not stat.S_ISDIR(directory_stat.st_mode)
         or secret_dir.is_symlink()
         or directory_stat.st_uid != os.getuid()
         or directory_stat.st_gid != os.getgid()
-        or stat.S_IMODE(directory_stat.st_mode) != 0o700
+        or directory_mode not in {0o700, stat.S_ISGID | 0o700}
     ):
         raise RuntimeError("SECRET_DIRECTORY_INVALID")
+
+    # Kubernetes sets the setgid bit on fsGroup-owned volume directories so
+    # children inherit the volume group.  A private child created inside the
+    # mounted emptyDir can inherit that bit even when mkdir requested 0700.
+    # Accept only that one additional bit, then remove it and revalidate the
+    # exact owner-only mode before secrets are copied or reused.
+    if directory_mode != 0o700:
+        secret_dir.chmod(0o700)
+        directory_stat = secret_dir.lstat()
+        if (
+            not stat.S_ISDIR(directory_stat.st_mode)
+            or secret_dir.is_symlink()
+            or directory_stat.st_uid != os.getuid()
+            or directory_stat.st_gid != os.getgid()
+            or stat.S_IMODE(directory_stat.st_mode) != 0o700
+        ):
+            raise RuntimeError("SECRET_DIRECTORY_INVALID")
+
+    if created:
+        return
 
     allowed_names = {filename for _, _, filename in SECRET_BINDINGS}
     entries = list(secret_dir.iterdir())

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -277,6 +278,25 @@ def test_entrypoint_rejects_unexpected_content_in_reused_secret_directory(
 
     with pytest.raises(RuntimeError, match="SECRET_DIRECTORY_CONTENT_INVALID"):
         prepare_secret_environment(private_dir)
+
+
+def test_entrypoint_normalizes_kubernetes_fsgroup_setgid_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "mounted-secret"
+    source.write_text("s" * 32, encoding="utf-8")
+    source.chmod(0o400)
+    private_dir = tmp_path / "private-secrets"
+    private_dir.mkdir(mode=0o700)
+    private_dir.chmod(stat.S_ISGID | 0o700)
+
+    monkeypatch.setenv("CPDI_INTERNAL_CALLBACK_SECRET_INPUT_FILE", str(source))
+    assert prepare_secret_environment(private_dir) == 1
+    assert stat.S_IMODE(private_dir.stat().st_mode) == 0o700
+
+    monkeypatch.setenv("CPDI_INTERNAL_CALLBACK_SECRET_INPUT_FILE", str(source))
+    assert prepare_secret_environment(private_dir) == 1
+    assert stat.S_IMODE(private_dir.stat().st_mode) == 0o700
 
 
 def test_overlay_keeps_secrets_out_of_environment_file() -> None:
