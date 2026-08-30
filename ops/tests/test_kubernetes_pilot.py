@@ -172,8 +172,8 @@ def test_manifest_images_are_release_scoped_and_no_secret_value_is_committed() -
     rendered = "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(KUBERNETES.glob("*.yaml"))
     )
-    assert "ghcr.io/nicoceron/col-data-engine/api:sha-294e4c2" in rendered
-    assert "ghcr.io/nicoceron/col-data-engine/dagster:sha-294e4c2" in rendered
+    assert "ghcr.io/nicoceron/col-data-engine/api:sha-5b0b98c" in rendered
+    assert "ghcr.io/nicoceron/col-data-engine/dagster:sha-5b0b98c" in rendered
     assert "RELEASE_SHA" not in rendered
     assert "imagePullSecrets" not in rendered
     assert "kind: Secret" not in rendered

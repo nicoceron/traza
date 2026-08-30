@@ -35,7 +35,7 @@ therefore starts only through an explicit bounded operator run.
 ## Bootstrap and verify
 
 The API and Dagster images were built for `linux/amd64` from release commit
-`294e4c271b4a3c150a153f44ef12d6c422c2c7ab`. The deployment uses that immutable
+`5b0b98cbf84b0992990125df02394ab990d53f58`. The deployment uses that immutable
 SHA tag. For a private GHCR package, download the workflow's exact one-day API
 and Dagster acceptance artifacts and import them without persisting a broad
 GitHub credential in the cluster:
