@@ -4,7 +4,7 @@ set -euo pipefail
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 namespace=cpdi
 
-for command in kubectl ssh gh openssl python3; do
+for command in kubectl gh openssl python3; do
   command -v "${command}" >/dev/null 2>&1 || {
     echo "KUBERNETES_BOOTSTRAP_TOOL_MISSING:${command}" >&2
     exit 1
@@ -28,14 +28,11 @@ kubectl apply -f "${root_dir}/ops/kubernetes/namespace.yaml" >/dev/null
 kubectl label node thinker cpdi.platform/role=brain --overwrite >/dev/null
 kubectl label node pegasus cpdi.platform/role=data cpdi.platform/storage=large --overwrite >/dev/null
 
-ssh pegasus sudo install -d -o 10001 -g 10001 -m 0750 \
-  /srv/cpdi \
-  /srv/cpdi/state \
-  /srv/cpdi/state/dagster \
-  /srv/cpdi/work \
-  /srv/cpdi/work/object-store \
-  /srv/cpdi/work/query-temp \
-  /srv/cpdi/cache
+kubectl -n kube-system delete job cpdi-pegasus-bootstrap \
+  --ignore-not-found --wait=true >/dev/null
+kubectl apply -f "${root_dir}/ops/kubernetes/node-bootstrap.yaml" >/dev/null
+kubectl -n kube-system wait job/cpdi-pegasus-bootstrap \
+  --for=condition=complete --timeout=120s >/dev/null
 
 if ! kubectl -n "${namespace}" get secret cpdi-runtime-secrets >/dev/null 2>&1; then
   secret_dir=$(mktemp -d /tmp/cpdi-secrets.XXXXXX)

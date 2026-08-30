@@ -48,6 +48,23 @@ def test_static_local_volume_is_retained_and_bound_to_pegasus() -> None:
     assert pvc["spec"]["resources"]["requests"]["storage"] == "300Gi"
 
 
+def test_node_bootstrap_is_one_shot_narrow_and_pinned_to_pegasus() -> None:
+    job = _documents("node-bootstrap.yaml")[0]
+    assert job["kind"] == "Job"
+    assert job["metadata"]["namespace"] == "kube-system"
+    assert job["spec"]["ttlSecondsAfterFinished"] == 300
+    pod = job["spec"]["template"]["spec"]
+    assert pod["automountServiceAccountToken"] is False
+    assert pod["nodeSelector"] == {"kubernetes.io/hostname": "pegasus"}
+    assert pod["restartPolicy"] == "Never"
+    container = pod["containers"][0]
+    assert "@sha256:" in container["image"]
+    assert container["securityContext"]["allowPrivilegeEscalation"] is False
+    assert container["securityContext"]["readOnlyRootFilesystem"] is True
+    host_path = pod["volumes"][0]["hostPath"]
+    assert host_path == {"path": "/srv", "type": "DirectoryOrCreate"}
+
+
 def test_every_stateful_process_is_recreated_on_the_large_storage_node() -> None:
     deployments = _deployments()
     assert {item["metadata"]["name"] for item in deployments} == {

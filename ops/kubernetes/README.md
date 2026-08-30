@@ -42,9 +42,12 @@ Run:
 ops/kubernetes/bootstrap.sh
 ```
 
-The script verifies both expected nodes, labels them, prepares `/srv/cpdi` on
-Pegasus as UID/GID 10001, creates non-committed runtime and GHCR pull secrets,
-applies the manifests, waits for every rollout, and runs `verify.sh`.
+The script verifies both expected nodes, labels them, and uses a bounded one-shot
+Job to prepare `/srv/cpdi` on Pegasus as UID/GID 10001. That Job mounts only
+`/srv`, receives no service-account token, has a five-minute cleanup TTL, and is
+not part of the steady-state Kustomize set. The script then creates non-committed
+runtime and GHCR pull secrets, applies the manifests, waits for every rollout,
+and runs `verify.sh`.
 
 The LAN ingress is deliberately HTTP-only and host-bound during this profile:
 
