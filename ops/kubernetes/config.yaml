@@ -7,7 +7,7 @@ metadata:
     app.kubernetes.io/part-of: cpdi
 data:
   CPDI_ENVIRONMENT: development
-  CPDI_RELEASE_ID: sha-5b0b98cbf84b0992990125df02394ab990d53f58
+  CPDI_RELEASE_ID: sha-230560cd9a5d3723f943197020466e0895745ca1
   CPDI_STATE_DIR: /srv/cpdi/state
   CPDI_WORK_DIR: /srv/cpdi/work
   CPDI_CACHE_DIR: /srv/cpdi/cache
