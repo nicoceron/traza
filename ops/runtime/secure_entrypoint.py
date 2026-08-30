@@ -53,10 +53,45 @@ def _copy_secret(source: Path, destination: Path) -> None:
         raise RuntimeError("SECRET_COPY_PERMISSIONS_INVALID")
 
 
+def _prepare_secret_directory(secret_dir: Path) -> None:
+    try:
+        secret_dir.mkdir(mode=0o700, parents=False, exist_ok=False)
+        return
+    except FileExistsError:
+        pass
+
+    directory_stat = secret_dir.lstat()
+    if (
+        not stat.S_ISDIR(directory_stat.st_mode)
+        or secret_dir.is_symlink()
+        or directory_stat.st_uid != os.getuid()
+        or directory_stat.st_gid != os.getgid()
+        or stat.S_IMODE(directory_stat.st_mode) != 0o700
+    ):
+        raise RuntimeError("SECRET_DIRECTORY_INVALID")
+
+    allowed_names = {filename for _, _, filename in SECRET_BINDINGS}
+    entries = list(secret_dir.iterdir())
+    for entry in entries:
+        entry_stat = entry.lstat()
+        if (
+            entry.name not in allowed_names
+            or not stat.S_ISREG(entry_stat.st_mode)
+            or entry.is_symlink()
+            or entry_stat.st_uid != os.getuid()
+            or entry_stat.st_gid != os.getgid()
+            or entry_stat.st_nlink != 1
+            or stat.S_IMODE(entry_stat.st_mode) != 0o600
+        ):
+            raise RuntimeError("SECRET_DIRECTORY_CONTENT_INVALID")
+    for entry in entries:
+        entry.unlink()
+
+
 def prepare_secret_environment(secret_dir: Path) -> int:
     """Copy mounted secret inputs and replace them with private file paths."""
 
-    secret_dir.mkdir(mode=0o700, parents=False, exist_ok=False)
+    _prepare_secret_directory(secret_dir)
     copied = 0
     for input_name, output_name, filename in SECRET_BINDINGS:
         raw_source = os.environ.get(input_name)

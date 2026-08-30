@@ -252,6 +252,32 @@ def test_entrypoint_translation_produces_preflight_effective_environment(
     assert effective["ENTITY_IDENTIFIER_KEY_FILE"] == str(private_dir / "entity_identifier_key")
     assert run_preflight(effective)["status"] == "pass"
 
+    access_input.chmod(0o600)
+    access_input.write_text("b" * 32, encoding="utf-8")
+    access_input.chmod(0o400)
+    monkeypatch.setenv("CPDI_HETZNER_S3_ACCESS_KEY_ID_INPUT_FILE", str(access_input))
+    monkeypatch.setenv("CPDI_HETZNER_S3_SECRET_ACCESS_KEY_INPUT_FILE", str(secret_input))
+    monkeypatch.setenv("CPDI_ENTITY_IDENTIFIER_KEY_INPUT_FILE", str(entity_input))
+    assert prepare_secret_environment(private_dir) == 3
+    assert (private_dir / "hetzner_s3_access_key_id").read_text(encoding="utf-8") == "b" * 32
+
+
+def test_entrypoint_rejects_unexpected_content_in_reused_secret_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "mounted-secret"
+    source.write_text("s" * 32, encoding="utf-8")
+    source.chmod(0o400)
+    monkeypatch.setenv("CPDI_INTERNAL_CALLBACK_SECRET_INPUT_FILE", str(source))
+    private_dir = tmp_path / "private-secrets"
+    private_dir.mkdir(mode=0o700)
+    unexpected = private_dir / "unexpected"
+    unexpected.write_text("blocked", encoding="utf-8")
+    unexpected.chmod(0o600)
+
+    with pytest.raises(RuntimeError, match="SECRET_DIRECTORY_CONTENT_INVALID"):
+        prepare_secret_environment(private_dir)
+
 
 def test_overlay_keeps_secrets_out_of_environment_file() -> None:
     overlay = (ROOT / "compose.production.yaml").read_text(encoding="utf-8")
