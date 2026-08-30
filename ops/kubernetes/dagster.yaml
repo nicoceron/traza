@@ -46,7 +46,7 @@ spec:
         - name: cpdi-ghcr
       containers:
         - name: dagster-code
-          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-RELEASE_SHA
+          image: ghcr.io/nicoceron/col-data-engine/dagster@sha256:fc1fee11cba1c4081f003a5558fcf58269ae0eaa3be35fbf80ee21eec47a678a
           imagePullPolicy: IfNotPresent
           args:
             - dagster
@@ -221,7 +221,7 @@ spec:
         - name: cpdi-ghcr
       containers:
         - name: dagster-web
-          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-RELEASE_SHA
+          image: ghcr.io/nicoceron/col-data-engine/dagster@sha256:fc1fee11cba1c4081f003a5558fcf58269ae0eaa3be35fbf80ee21eec47a678a
           imagePullPolicy: IfNotPresent
           args:
             - dagster-webserver
@@ -376,7 +376,7 @@ spec:
         - name: cpdi-ghcr
       containers:
         - name: dagster-daemon
-          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-RELEASE_SHA
+          image: ghcr.io/nicoceron/col-data-engine/dagster@sha256:fc1fee11cba1c4081f003a5558fcf58269ae0eaa3be35fbf80ee21eec47a678a
           imagePullPolicy: IfNotPresent
           args:
             - dagster-daemon

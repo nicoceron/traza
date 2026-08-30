@@ -46,7 +46,7 @@ spec:
         - name: cpdi-ghcr
       containers:
         - name: api
-          image: ghcr.io/nicoceron/col-data-engine/api:sha-RELEASE_SHA
+          image: ghcr.io/nicoceron/col-data-engine/api@sha256:497999007fdd220e71ebc1fcd60e6c54654004eb8b8ba56d44ae690ac299d79c
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:

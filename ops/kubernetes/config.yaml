@@ -7,7 +7,7 @@ metadata:
     app.kubernetes.io/part-of: cpdi
 data:
   CPDI_ENVIRONMENT: development
-  CPDI_RELEASE_ID: kubernetes-pilot
+  CPDI_RELEASE_ID: sha-d08ec4c6ce1bf5e0d8d0fa5ec9be11cc66d9f768
   CPDI_STATE_DIR: /srv/cpdi/state
   CPDI_WORK_DIR: /srv/cpdi/work
   CPDI_CACHE_DIR: /srv/cpdi/cache

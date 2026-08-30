@@ -34,8 +34,9 @@ therefore starts only through an explicit bounded operator run.
 
 ## Bootstrap and verify
 
-Images must be immutable GHCR release images for `linux/amd64`. Replace the
-`sha-RELEASE_SHA` placeholders before applying the manifests. Then run:
+The API and Dagster images are pinned by GHCR manifest digest and were built for
+`linux/amd64` from release commit `d08ec4c6ce1bf5e0d8d0fa5ec9be11cc66d9f768`.
+Run:
 
 ```bash
 ops/kubernetes/bootstrap.sh
