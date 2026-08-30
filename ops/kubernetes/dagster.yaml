@@ -73,41 +73,20 @@ spec:
               containerPort: 4000
               protocol: TCP
           startupProbe:
-            exec:
-              command:
-                - dagster
-                - api
-                - grpc-health-check
-                - --host
-                - 127.0.0.1
-                - --port
-                - "4000"
+            grpc:
+              port: 4000
             failureThreshold: 30
             periodSeconds: 5
             timeoutSeconds: 3
           readinessProbe:
-            exec:
-              command:
-                - dagster
-                - api
-                - grpc-health-check
-                - --host
-                - 127.0.0.1
-                - --port
-                - "4000"
+            grpc:
+              port: 4000
             failureThreshold: 3
             periodSeconds: 10
             timeoutSeconds: 3
           livenessProbe:
-            exec:
-              command:
-                - dagster
-                - api
-                - grpc-health-check
-                - --host
-                - 127.0.0.1
-                - --port
-                - "4000"
+            grpc:
+              port: 4000
             failureThreshold: 3
             periodSeconds: 20
             timeoutSeconds: 3
@@ -399,22 +378,6 @@ spec:
               value: /run/secrets/internal_callback_secret
             - name: CPDI_APP_TOKEN_PEPPER_INPUT_FILE
               value: /run/secrets/app_token_pepper
-          startupProbe:
-            exec:
-              command:
-                - dagster-daemon
-                - liveness-check
-            failureThreshold: 30
-            periodSeconds: 5
-            timeoutSeconds: 3
-          livenessProbe:
-            exec:
-              command:
-                - dagster-daemon
-                - liveness-check
-            failureThreshold: 3
-            periodSeconds: 20
-            timeoutSeconds: 3
           resources:
             requests:
               cpu: 100m

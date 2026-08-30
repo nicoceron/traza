@@ -16,6 +16,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: cpdi-api
+                name: api
                 port:
                   name: http

@@ -25,7 +25,22 @@ reclaim_policy=$(kubectl get pv cpdi-pegasus-data -o jsonpath='{.spec.persistent
   exit 1
 }
 
-thinker_ip=$(kubectl get node thinker -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+thinker_ip=$(kubectl get node thinker -o json | python3 -c '
+import ipaddress
+import json
+import sys
+
+node = json.load(sys.stdin)
+addresses = [
+    item["address"]
+    for item in node["status"]["addresses"]
+    if item.get("type") == "InternalIP"
+    and ipaddress.ip_address(item["address"]).version == 4
+]
+if len(addresses) != 1:
+    raise SystemExit(f"THINKER_IPV4_INVALID:{addresses!r}")
+print(addresses[0])
+')
 ready=$(curl --fail --silent --show-error \
   --connect-timeout 5 --max-time 15 \
   --header 'Host: cpdi.local' \

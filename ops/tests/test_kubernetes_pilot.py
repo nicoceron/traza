@@ -152,7 +152,7 @@ def test_only_api_has_an_ingress_and_dagster_remains_cluster_private() -> None:
     assert len(ingress) == 1
     rule = ingress[0]["spec"]["rules"][0]
     assert rule["host"] == "cpdi.local"
-    assert rule["http"]["paths"][0]["backend"]["service"]["name"] == "cpdi-api"
+    assert rule["http"]["paths"][0]["backend"]["service"]["name"] == "api"
 
     services = [
         item
@@ -162,10 +162,30 @@ def test_only_api_has_an_ingress_and_dagster_remains_cluster_private() -> None:
     ]
     assert all(item["spec"]["type"] == "ClusterIP" for item in services)
     assert {item["metadata"]["name"] for item in services} == {
-        "cpdi-api",
+        "api",
         "dagster-code",
         "dagster-web",
     }
+
+
+def test_dagster_probes_do_not_spawn_slow_cli_processes() -> None:
+    by_name = {item["metadata"]["name"]: item for item in _deployments()}
+    code = by_name["dagster-code"]["spec"]["template"]["spec"]["containers"][0]
+    for probe_name in ("startupProbe", "readinessProbe", "livenessProbe"):
+        probe = code[probe_name]
+        assert probe["grpc"] == {"port": 4000}
+        assert "exec" not in probe
+
+    daemon = by_name["dagster-daemon"]["spec"]["template"]["spec"]["containers"][0]
+    assert "startupProbe" not in daemon
+    assert "readinessProbe" not in daemon
+    assert "livenessProbe" not in daemon
+
+
+def test_verifier_selects_one_ipv4_address_on_dual_stack_nodes() -> None:
+    verifier = (KUBERNETES / "verify.sh").read_text(encoding="utf-8")
+    assert 'ipaddress.ip_address(item["address"]).version == 4' in verifier
+    assert "len(addresses) != 1" in verifier
 
 
 def test_manifest_images_are_release_scoped_and_no_secret_value_is_committed() -> None:

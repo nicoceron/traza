@@ -4,6 +4,11 @@ This profile deploys the current embedded CPDI modular monolith onto the two-nod
 home K3s cluster without pretending that its SQLite and DuckLake files are a
 distributed database.
 
+The secret-free live acceptance evidence is recorded in
+[`LIVE_RECEIPT.md`](LIVE_RECEIPT.md). The product requirements extracted from
+the local compliance reference are kept separately in
+[`docs/COMPLIANCE_REFERENCE_GAP_MAP.md`](../../docs/COMPLIANCE_REFERENCE_GAP_MAP.md).
+
 ## Placement
 
 - `thinker`: K3s control plane, CoreDNS, metrics, local-path provisioner and the
@@ -45,6 +50,13 @@ and reports do not depend on loading Lance at process startup.
 Enabling Lance search on these nodes requires an upstream pre-Haswell-compatible
 wheel or moving that workload to an AVX2-capable node; it must not be enabled by
 removing the CPU guard.
+
+Dagster code health uses Kubernetes' native gRPC probe instead of launching a
+fresh Python CLI process for every check. The latter exceeded its three-second
+timeout on Pegasus even while the server was healthy. Dagster daemon CLI probes
+are omitted, matching the official Helm default; an exited daemon is still
+restarted by the Deployment, while daemon health is observed through Dagster's
+persisted heartbeat and the pilot verification journey.
 
 ## Bootstrap and verify
 

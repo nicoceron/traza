@@ -24,7 +24,7 @@ data:
   API_MAX_CONCURRENT_REQUESTS: "16"
   CATALOG_DB_PATH: /srv/cpdi/state/catalog.sqlite
   APP_DB_PATH: /srv/cpdi/state/app.sqlite
-  INTERNAL_CALLBACK_URL: http://cpdi-api.cpdi.svc.cluster.local:8000
+  INTERNAL_CALLBACK_URL: http://api:8000
   DAGSTER_HOME: /etc/cpdi/dagster
   DUCKLAKE_CATALOG_PATH: /srv/cpdi/state/ducklake_catalog.sqlite
   QUERY_TEMPORARY_DIRECTORY: /srv/cpdi/work/query-temp
