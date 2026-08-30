@@ -1,0 +1,74 @@
+{
+  "contract_version": 1,
+  "name": "Pilot Colombia Public Data Operational Ontology",
+  "purpose": "Connect source evidence to reviewable world, analytical, and decision objects without promoting source labels or machine guesses to facts.",
+  "invariants": [
+    "Every non-reference assertion has an evidence object and provenance locator.",
+    "Source titles, descriptions, publishers, field names, and declared types remain untrusted claims.",
+    "Machine-generated semantic candidates are never auto-usable or auto-merged.",
+    "Potential personal data is represented by aggregate risk evidence, never copied into this ontology build.",
+    "Object identity, semantic equivalence, and entity identity are separate decisions.",
+    "Valid time, observation time, and ingestion time are not collapsed into one timestamp.",
+    "Forecasts and scenarios are decision objects, never source facts."
+  ],
+  "layers": {
+    "catalog": ["Dataset", "EvidenceProfile", "SourceRecord"],
+    "world": ["Territory", "Organization", "Person", "Industry", "Product", "Facility", "Contract", "Project", "Event"],
+    "analytical": ["StatisticalMetric", "MetricSeries", "MetricSeriesCandidate", "TerritorialObservationCandidate", "EntityRegisterCandidate"],
+    "decision": ["Scenario", "Forecast", "RiskSignal", "DecisionProduct", "Watchlist"]
+  },
+  "object_types": [
+    {"name": "Dataset", "layer": "catalog", "identity_rule": "source_system plus immutable source dataset id"},
+    {"name": "EvidenceProfile", "layer": "catalog", "identity_rule": "dataset id plus audit version plus response hashes"},
+    {"name": "SourceRecord", "layer": "catalog", "identity_rule": "source locator plus source row identity when materialized"},
+    {"name": "Territory", "layer": "world", "identity_rule": "reviewed DIVIPOLA level and code"},
+    {"name": "Organization", "layer": "world", "identity_rule": "reviewed legal identifier; names alone prohibited"},
+    {"name": "Person", "layer": "world", "identity_rule": "restricted reviewed identity resolution; public names alone prohibited", "restricted": true},
+    {"name": "Industry", "layer": "world", "identity_rule": "reviewed classification system and code"},
+    {"name": "Product", "layer": "world", "identity_rule": "reviewed classification system and code"},
+    {"name": "Facility", "layer": "world", "identity_rule": "reviewed source identifier and location evidence"},
+    {"name": "Contract", "layer": "world", "identity_rule": "reviewed procurement system and contract identifier"},
+    {"name": "Project", "layer": "world", "identity_rule": "reviewed source system and project identifier"},
+    {"name": "Event", "layer": "world", "identity_rule": "event type, actors, valid time, and source evidence"},
+    {"name": "StatisticalMetric", "layer": "analytical", "identity_rule": "reviewed measure, unit, population, geography, frequency, and methodology"},
+    {"name": "MetricSeries", "layer": "analytical", "identity_rule": "reviewed metric plus dimensions and methodology version"},
+    {"name": "MetricSeriesCandidate", "layer": "analytical", "identity_rule": "dataset, hashed observed measure field, and audit version"},
+    {"name": "TerritorialObservationCandidate", "layer": "analytical", "identity_rule": "dataset and value-backed territorial profile"},
+    {"name": "EntityRegisterCandidate", "layer": "analytical", "identity_rule": "dataset and value-backed identifier profile"},
+    {"name": "Scenario", "layer": "decision", "identity_rule": "scenario id and immutable version"},
+    {"name": "Forecast", "layer": "decision", "identity_rule": "series, model, training cutoff, horizon, and run id"},
+    {"name": "RiskSignal", "layer": "decision", "identity_rule": "rule or model version, subject, event time, and run id"},
+    {"name": "DecisionProduct", "layer": "decision", "identity_rule": "product id and certified version"},
+    {"name": "Watchlist", "layer": "decision", "identity_rule": "owner, purpose, policy, and version", "restricted": true}
+  ],
+  "link_types": [
+    {"name": "SUPPORTED_BY", "from": ["*"], "to": ["EvidenceProfile", "SourceRecord"], "cardinality": "many_to_many"},
+    {"name": "DERIVED_FROM", "from": ["*"], "to": ["Dataset", "SourceRecord", "MetricSeries"], "cardinality": "many_to_many"},
+    {"name": "LOCATED_IN", "from": ["Territory", "Facility", "Organization", "Project", "Event"], "to": ["Territory"], "cardinality": "many_to_many"},
+    {"name": "MEASURES", "from": ["MetricSeries", "MetricSeriesCandidate"], "to": ["StatisticalMetric", "Territory", "Organization", "Industry", "Product"], "cardinality": "many_to_many"},
+    {"name": "OBSERVED_FOR", "from": ["SourceRecord", "MetricSeries"], "to": ["Territory", "Organization", "Person", "Contract", "Project"], "cardinality": "many_to_many"},
+    {"name": "CONTRACTED_BY", "from": ["Contract"], "to": ["Organization"], "cardinality": "many_to_many"},
+    {"name": "REPRESENTED_BY", "from": ["Organization"], "to": ["Person"], "cardinality": "many_to_many", "restricted": true},
+    {"name": "CONTROLS", "from": ["Organization", "Person"], "to": ["Organization"], "cardinality": "many_to_many", "restricted": true},
+    {"name": "PARTICIPATES_IN", "from": ["Organization", "Person"], "to": ["Contract", "Project", "Event"], "cardinality": "many_to_many"},
+    {"name": "CANDIDATE_MATCHES", "from": ["*"], "to": ["*"], "cardinality": "many_to_many", "requires_review": true},
+    {"name": "EVALUATES", "from": ["Scenario", "Forecast", "RiskSignal"], "to": ["Territory", "Organization", "Industry", "Product", "Project"], "cardinality": "many_to_many"}
+  ],
+  "action_types": [
+    {"name": "REQUEST_MATERIALIZATION", "writes": ["SourceRecord", "EvidenceProfile"], "requires": ["purpose", "scope", "retention_policy", "requester"]},
+    {"name": "APPROVE_SEMANTIC_MAPPING", "writes": ["StatisticalMetric", "MetricSeries"], "requires": ["reviewer", "evidence", "unit", "population", "methodology"]},
+    {"name": "REJECT_CANDIDATE", "writes": ["review_decision"], "requires": ["reviewer", "reason", "candidate_id"]},
+    {"name": "APPROVE_ENTITY_MATCH", "writes": ["reviewed_identity_link"], "requires": ["authorized_reviewer", "purpose", "independent_evidence"], "restricted": true},
+    {"name": "CREATE_SCENARIO", "writes": ["Scenario"], "requires": ["assumptions", "owner", "version"]},
+    {"name": "RUN_FORECAST", "writes": ["Forecast"], "requires": ["approved_series", "training_cutoff", "model_receipt", "backtest"]},
+    {"name": "WATCH_OBJECT", "writes": ["Watchlist"], "requires": ["lawful_purpose", "owner", "expiry", "notification_policy"], "restricted": true},
+    {"name": "CERTIFY_DECISION_PRODUCT", "writes": ["DecisionProduct"], "requires": ["reviewer", "source_manifest", "limitations", "valid_until"]}
+  ],
+  "trust_classes": [
+    {"name": "reference_snapshot", "auto_usable": true, "meaning": "Exact code relationship observed in pinned reviewed reference bytes."},
+    {"name": "source_observation", "auto_usable": false, "meaning": "Observed response shape or aggregate profile; semantics not established."},
+    {"name": "source_claim", "auto_usable": false, "meaning": "Publisher-provided label, description, schema, or attribution."},
+    {"name": "machine_candidate", "auto_usable": false, "meaning": "Derived capability, topic, mapping, or identity candidate requiring review."},
+    {"name": "reviewed", "auto_usable": true, "meaning": "Approved by an authorized reviewer with retained evidence."}
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "contract_version": "1.0.0",
+  "scope": "Datos.gov.co catalog snapshot with 8,387 canonical dataset IDs",
+  "trust_policy": {
+    "metadata_names_labels_descriptions_publishers_are_claims": true,
+    "raw_sample_values_must_not_be_retained": true,
+    "unsupported_semantics_map_to_unknown": true,
+    "candidate_joins_require_observed_value_evidence": true,
+    "automatic_semantic_promotion": false,
+    "automatic_entity_merge": false,
+    "automatic_dataset_deletion": false,
+    "all_outputs_auto_usable": false
+  },
+  "identity": {
+    "dataset_id": "datos_gov_co:{dataset_id}",
+    "field_id": "field:{dataset_id}:{source_field_key_sha256}",
+    "candidate_id": "candidate:{sha256(dataset_id, field_id_or_empty, candidate_type, canonical_value, evidence_hash)}",
+    "join_id": "join:{sha256(left_dataset_id, left_field_id, right_reference, join_kind, evidence_hash)}",
+    "issue_id": "issue:{sha256(dataset_id, field_id_or_empty, issue_type, evidence_hash)}"
+  },
+  "enums": {
+    "evidence_status": ["complete", "partial", "blocked"],
+    "semantic_disposition": [
+      "use_case_candidate",
+      "privacy_review",
+      "catalog_only",
+      "insufficient_evidence",
+      "quality_review",
+      "blocked_access"
+    ],
+    "trust_class": ["observed_value", "observed_structure", "machine_candidate", "source_claim_untrusted"],
+    "observed_type": ["text", "integer", "decimal", "boolean", "date", "timestamp", "geometry", "json", "array", "null", "mixed", "unknown"],
+    "field_role": [
+      "identifier_candidate",
+      "measure_candidate",
+      "time_dimension_candidate",
+      "geographic_dimension_candidate",
+      "categorical_dimension_candidate",
+      "text_attribute",
+      "geometry_candidate",
+      "personal_data_signal",
+      "unknown"
+    ],
+    "domain": [
+      "agriculture", "business", "culture", "demographics", "economy", "education",
+      "energy", "environment", "geography", "government", "health", "housing", "infrastructure",
+      "justice", "labor", "land", "prices", "procurement", "public_finance", "security", "social",
+      "technology", "tourism", "trade", "transport", "cross_domain", "unknown"
+    ],
+    "entity_type": [
+      "territory", "organization", "person", "industry", "product", "facility", "contract", "project",
+      "event", "statistical_metric", "generic_record", "unknown"
+    ],
+    "geographic_grain": [
+      "country", "department", "municipality", "district", "locality", "population_center", "address",
+      "coordinates", "geometry", "multi_grain", "unknown"
+    ],
+    "temporal_grain": [
+      "instant", "date", "day", "week", "month", "quarter", "semester", "year", "period",
+      "multi_grain", "timeless", "unknown"
+    ],
+    "measure_type": [
+      "count", "amount", "percentage", "rate", "ratio", "index", "quantity", "duration", "area",
+      "distance", "weight", "volume", "price", "coordinate", "generic_numeric", "unknown"
+    ],
+    "decision_use": [
+      "demand_signal", "economic_growth", "market_sizing", "investment_screening", "entity_due_diligence",
+      "procurement_compliance", "supply_price_monitoring", "territorial_benchmarking", "policy_monitoring",
+      "risk_monitoring", "operational_planning", "descriptive_lookup", "unknown"
+    ],
+    "join_kind": ["reference_match", "identifier_candidate", "structural_duplicate_candidate", "sample_duplicate_candidate"],
+    "reference_type": [
+      "divipola_department_code", "divipola_department_name", "divipola_municipality_code",
+      "divipola_municipality_name", "divipola_population_center_code", "divipola_population_center_name",
+      "country_code", "geographic_coordinates", "generic_identifier", "dataset_field", "unknown"
+    ],
+    "privacy_level": ["none_observed", "possible", "high", "restricted_review"],
+    "severity": ["info", "warning", "error", "critical"]
+  },
+  "files": {
+    "datasets": {
+      "name": "normalized-datasets.jsonl.gz",
+      "required": [
+        "contract_version", "catalog_ordinal", "dataset_id", "canonical_dataset_id", "batch_number",
+        "evidence_status", "semantic_disposition", "confidence", "semantic_summary", "row_count",
+        "sample_rows_observed", "observed_field_count", "domains", "entity_types", "geographic_grains",
+        "temporal_grains", "decision_uses", "privacy_level", "quality_flags", "source_record_sha256",
+        "source_review_file", "auto_usable"
+      ]
+    },
+    "fields": {
+      "name": "normalized-fields.jsonl.gz",
+      "required": [
+        "contract_version", "field_id", "dataset_id", "source_field_key_sha256", "field_name_untrusted",
+        "field_ordinal", "observed_type", "observed_type_counts", "non_null_values", "distinct_values",
+        "null_fraction", "roles", "reference_matches", "privacy_signals", "quality_flags", "evidence_hash",
+        "confidence", "auto_usable"
+      ]
+    },
+    "candidates": {
+      "name": "normalized-semantic-candidates.jsonl.gz",
+      "required": [
+        "contract_version", "candidate_id", "dataset_id", "field_id", "candidate_type", "canonical_value",
+        "trust_class", "confidence", "evidence_count", "evidence_hash", "review_required", "auto_usable"
+      ]
+    },
+    "joins": {
+      "name": "normalized-joins.jsonl.gz",
+      "required": [
+        "contract_version", "join_id", "left_dataset_id", "left_field_id", "right_reference", "join_kind",
+        "tested_count", "matched_count", "observed_match_ratio", "confidence", "evidence_hash",
+        "review_required", "auto_usable"
+      ]
+    },
+    "issues": {
+      "name": "normalization-issues.jsonl.gz",
+      "required": [
+        "contract_version", "issue_id", "dataset_id", "field_id", "issue_type", "severity", "detail",
+        "evidence_hash", "review_required"
+      ]
+    }
+  },
+  "normalization_rules": [
+    "Emit exactly one dataset record per canonical catalog ordinal and ID.",
+    "Use only retained live-value profiles and request receipts to establish observed types, roles, matches, counts, and evidence status.",
+    "A source field name may be preserved only in field_name_untrusted and may not establish a role, entity type, measure type, domain, geography, time grain, or join by itself.",
+    "Hash a field name or source key when a retained stable field hash does not already exist; never use a display label as field identity.",
+    "A DIVIPOLA join requires observed normalized value matches. Preserve tested, matched, and ratio. Ratios below 0.5 must not be emitted as joins.",
+    "A generic identifier candidate is not a NIT, document number, company, or person identity without independent reviewed evidence.",
+    "Numeric shape alone may produce generic_numeric, never price, GDP, amount, rate, or another named measure.",
+    "Date shape alone may produce a temporal dimension candidate and observed temporal grain, never an event meaning.",
+    "PII signals create privacy review requirements and never create person identities.",
+    "Unknown is a valid normalized value and is preferable to metadata-led guessing.",
+    "Every output record must retain provenance and auto_usable=false."
+  ]
+}

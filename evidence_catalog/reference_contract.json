@@ -1,0 +1,30 @@
+{
+  "contract_version": 1,
+  "policy": "Source field mappings in this file are explicit reviewed contracts. Dataset names, descriptions, and declared source types are not used to infer these mappings.",
+  "references": [
+    {
+      "dataset_id": "gdxc-w37w",
+      "url": "https://www.datos.gov.co/resource/gdxc-w37w.json?$limit=50000&$order=:id",
+      "fields": {
+        "cod_dpto": "concept:geo:divipola:department_code",
+        "cod_mpio": "concept:geo:divipola:municipality_code"
+      }
+    },
+    {
+      "dataset_id": "vcjz-niiq",
+      "url": "https://www.datos.gov.co/resource/vcjz-niiq.json?$limit=50000&$order=:id",
+      "fields": {
+        "codigo_departamento": "concept:geo:divipola:department_code"
+      }
+    },
+    {
+      "dataset_id": "xaxy-8nri",
+      "url": "https://www.datos.gov.co/resource/xaxy-8nri.json?$limit=50000&$order=:id",
+      "fields": {
+        "codigo_departamento": "concept:geo:divipola:department_code",
+        "codigo_municipio": "concept:geo:divipola:municipality_code",
+        "codigo_centro_poblado": "concept:geo:divipola:populated_center_code"
+      }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+.DS_Store
+.env
+.env.*
+.pytest_cache/
+.venv/
+**/__pycache__/
+*.py[cod]
+
+# Generated public-data artifacts stay outside Git.
+outputs/
+tmp/
+*.duckdb
+*.sqlite
+*.sqlite3
+*.parquet
+*.geoparquet
+*.jsonl
+*.jsonl.gz
+*.csv.gz
+*.zip
+*.tar
+*.tar.gz
+*.tar.zst
+
+# Runtime secrets and local credentials.
+credentials/
+secrets/
+*.pem
+*.key

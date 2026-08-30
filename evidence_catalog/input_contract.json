@@ -1,0 +1,31 @@
+{
+  "contract_version": 1,
+  "artifacts": [
+    {"path": "datos-gov-co-datasets.jsonl.gz", "family": "datos_gov_co_socrata", "role": "dataset_catalog", "adapter": "socrata", "record_kind": "dataset"},
+    {"path": "dane-anda-studies-final.jsonl.gz", "family": "dane_anda", "role": "study_catalog", "adapter": "generic_jsonl", "record_kind": "study"},
+    {"path": "dane-geoportal-services.jsonl.gz", "family": "dane_geoportal", "role": "geospatial_catalog", "adapter": "generic_jsonl", "record_kind": "service"},
+    {"path": "dane-cdge-catalog.jsonl.gz", "family": "dane_cdge", "role": "dataset_catalog", "adapter": "generic_jsonl", "record_kind": "catalog_item"},
+    {"path": "dane-thematic-downloads.jsonl.gz", "family": "dane_thematic_downloads", "role": "download_catalog", "adapter": "generic_jsonl", "record_kind": "distribution"},
+    {"path": "dane-site-viewer-assets.jsonl.gz", "family": "dane_site_viewers", "role": "viewer_catalog", "adapter": "generic_jsonl", "record_kind": "viewer_asset"},
+    {"path": "dane-siep-sdmx-dataflows.jsonl.gz", "family": "dane_siep_sdmx", "role": "dataflow_catalog", "adapter": "generic_jsonl", "record_kind": "dataflow"},
+    {"path": "dane-sipsa-api.jsonl.gz", "family": "dane_sipsa", "role": "api_inventory", "adapter": "generic_jsonl", "record_kind": "endpoint"},
+    {"path": "dane-sen-catalogs.jsonl.gz", "family": "dane_sen", "role": "standards_catalog", "adapter": "generic_jsonl", "record_kind": "catalog_item"},
+    {"path": "dane-certified-operations.jsonl.gz", "family": "dane_certified_operations", "role": "semantic_model", "adapter": "generic_jsonl", "record_kind": "dataset"},
+    {"path": "dane-powerbi-viewer-tables.jsonl.gz", "family": "dane_powerbi", "role": "semantic_model", "adapter": "generic_jsonl", "record_kind": "table"},
+    {"path": "dane-national-accounts-embedded.jsonl.gz", "family": "dane_national_accounts", "role": "embedded_viewer", "adapter": "generic_jsonl", "record_kind": "visual"},
+    {"path": "dane-technical-library.jsonl.gz", "family": "dane_technical_library", "role": "document_catalog", "adapter": "generic_jsonl", "record_kind": "catalog_item"},
+    {"path": "dane-population-certificates.jsonl.gz", "family": "dane_population_certificates", "role": "dataset_catalog", "adapter": "generic_jsonl", "record_kind": "dataset"},
+    {"path": "dane-cenu-api.jsonl.gz", "family": "dane_cenu", "role": "api_inventory", "adapter": "generic_jsonl", "record_kind": "endpoint"},
+    {"path": "dane-sieat-historical-catalog.jsonl.gz", "family": "dane_sieat_historical", "role": "historical_catalog", "adapter": "generic_jsonl", "record_kind": "dataset"},
+    {"path": "dane-sieat-terridata-alternate.jsonl.gz", "family": "terridata_alternate", "role": "authoritative_alternate", "adapter": "generic_jsonl", "record_kind": "endpoint"},
+    {"path": "colombia-global-source-candidates.jsonl.gz", "family": "global_colombia_sources", "role": "external_dataset_catalog", "adapter": "generic_jsonl", "record_kind": "dataset"},
+    {"path": "colombia-granular-registry-direct-endpoint-verification.jsonl.gz", "family": "registry_direct_endpoints", "role": "registry_evidence", "adapter": "generic_jsonl", "record_kind": "endpoint"},
+    {"path": "colombia-granular-registry-socrata-verification.jsonl.gz", "family": "registry_socrata_assets", "role": "registry_evidence", "adapter": "generic_jsonl", "record_kind": "asset_pointer"},
+    {"path": "colombia-granular-registry-discovery-seed-verification.jsonl.gz", "family": "registry_discovery_seeds", "role": "discovery_evidence", "adapter": "generic_jsonl", "record_kind": "discovery_seed"},
+    {"path": "colombia-priority-gap-verification.jsonl.gz", "family": "registry_priority_gaps", "role": "discovery_evidence", "adapter": "generic_jsonl", "record_kind": "coverage_gap"},
+    {"path": "datos-gov-co-export-manifest.json", "family": "datos_gov_co_socrata", "role": "run_manifest", "adapter": "artifact_only", "record_kind": "manifest"},
+    {"path": "dane-export-manifest.json", "family": "dane", "role": "run_manifest", "adapter": "artifact_only", "record_kind": "manifest"},
+    {"path": "dane-error-report.json", "family": "dane", "role": "error_evidence", "adapter": "artifact_only", "record_kind": "error_report"},
+    {"path": "outputs/registry-cleanup-20260825/colombia_canonical_data_registry_v3.xlsx", "family": "registry", "role": "curated_registry_claims", "adapter": "artifact_only", "record_kind": "workbook"}
+  ]
+}

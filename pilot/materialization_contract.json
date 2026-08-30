@@ -1,0 +1,52 @@
+{
+  "contract_version": "1.0.1",
+  "purpose": "Select and fully materialize public Datos.gov.co datasets for the investment, regional-economy, and compliance intelligence pilot.",
+  "selection": {
+    "minimum_value_score": 65,
+    "maximum_selected_datasets": 250,
+    "maximum_total_upper_estimate_bytes": 12884901888,
+    "maximum_single_upper_estimate_bytes": 8589934592,
+    "minimum_free_disk_after_bytes": 21474836480,
+    "allowed_automatic_privacy_levels": ["none_observed"],
+    "required_evidence_status": "complete",
+    "verified_duplicate_policy": "materialize one deterministic representative only for same-lineage manual-consolidation candidates",
+    "untrusted_metadata_policy": "topics, titles, publishers, freshness, and licenses may add weak ranking evidence but never establish value alone"
+  },
+  "size_estimation": {
+    "basis": "mean canonical JSON bytes across the retained first three rows multiplied by observed live row count",
+    "minimum_estimated_bytes_per_row": 64,
+    "parquet_lower_ratio": 0.10,
+    "parquet_central_ratio": 0.25,
+    "parquet_upper_ratio": 0.60,
+    "warning": "These are planning estimates, not measured full-export sizes. Materialization records actual bytes and row counts."
+  },
+  "materialization": {
+    "format": "parquet_zstd",
+    "page_target_bytes": 33554432,
+    "minimum_page_rows": 500,
+    "maximum_page_rows": 50000,
+    "maximum_attempts": 5,
+    "request_timeout_seconds": 120,
+    "order": ":id",
+    "select": ":*,*",
+    "retain_raw_api_pages": false,
+    "retain_source_values": true,
+    "source_scalar_storage": "lossless_string_representation",
+    "nested_value_storage": "canonical_json_string",
+    "detect_source_change": true
+  },
+  "use_cases": {
+    "regional_investment_demand": {
+      "required_observed_shape": ["time_series_analysis", "territorial_metric_analysis"],
+      "supporting_untrusted_topics": ["commerce_industry", "labor_income", "agriculture_food", "land_housing", "transport_mobility", "territory_infrastructure", "demography", "environment"]
+    },
+    "regional_gdp_public_finance": {
+      "required_observed_shape": ["time_series_analysis", "territorial_metric_analysis"],
+      "supporting_untrusted_topics": ["macroeconomy_public_finance"]
+    },
+    "company_person_compliance": {
+      "required_observed_shape": ["entity_linkage_candidate", "transaction_or_registry_analysis"],
+      "supporting_untrusted_topics": ["procurement_public_entities", "commerce_industry", "justice_security"]
+    }
+  }
+}

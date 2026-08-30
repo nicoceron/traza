@@ -1,0 +1,68 @@
+{
+  "contract_version": "1.0.0",
+  "scope": "327 normalized structural duplicate groups containing 2,141 Datos.gov.co datasets",
+  "purpose": "Distinguish reusable schemas and publication templates from actual duplicate content without trusting titles or metadata.",
+  "trust_policy": {
+    "metadata_is_untrusted_lineage_context": true,
+    "raw_rows_retained": false,
+    "raw_pii_retained": false,
+    "automatic_dataset_deletion": false,
+    "automatic_merge": false,
+    "content_equivalence_requires_value_hash_evidence": true
+  },
+  "request_policy": {
+    "count_query": "select count(*) as count",
+    "sample_order": ":id",
+    "sample_windows": ["start", "middle", "end"],
+    "sample_rows_per_window": 30,
+    "max_attempts_per_request": 3,
+    "retry_after_honored": true,
+    "full_hash_row_limit": 5000,
+    "full_hash_response_limit_bytes_per_dataset": 26214400,
+    "full_hash_page_size": 1000,
+    "system_fields_excluded_from_content_hash": [":id", ":created_at", ":updated_at", ":version"]
+  },
+  "enums": {
+    "dataset_status": ["full_hashed", "sampled", "empty", "partial", "blocked"],
+    "group_verdict": [
+      "verified_full_content_duplicate",
+      "mixed_full_duplicate_clusters",
+      "strong_sample_duplicate_unverified_full",
+      "same_schema_different_data",
+      "common_template_distinct_publishers",
+      "empty_equivalent",
+      "mixed_or_inconclusive",
+      "blocked"
+    ],
+    "cluster_evidence": ["full_content_hash", "three_window_sample_hash", "empty_count", "insufficient"],
+    "deletion_disposition": ["do_not_delete", "manual_consolidation_candidate", "inconclusive"]
+  },
+  "identity_rules": {
+    "dataset_fingerprint_id": "fingerprint:{dataset_id}:{retrieval_date}:{sha256(request_policy)}",
+    "content_cluster_id": "content_cluster:{duplicate_group_id}:{evidence_kind}:{content_or_sample_hash}",
+    "group_review_id": "group_review:{duplicate_group_id}:{sha256(sorted dataset fingerprint ids)}"
+  },
+  "dataset_fingerprint_required": [
+    "contract_version", "dataset_fingerprint_id", "duplicate_group_id", "group_rank", "dataset_id",
+    "dataset_status", "row_count", "observed_field_signature", "sample_offsets", "sample_window_hashes",
+    "combined_sample_hash", "full_content_hash", "full_hash_rows", "metadata_lineage_claims_untrusted",
+    "request_receipts", "retrieved_at", "raw_rows_retained", "auto_delete"
+  ],
+  "group_review_required": [
+    "contract_version", "group_review_id", "duplicate_group_id", "group_rank", "member_count",
+    "dataset_ids", "dataset_status_counts", "row_count_distribution", "content_clusters", "group_verdict",
+    "deletion_disposition", "reasoning", "errors_count", "retrieved_at", "auto_delete"
+  ],
+  "rules": [
+    "Use live values for content comparison; titles, publishers, descriptions, declared schemas, and lineage metadata are context only.",
+    "Canonicalize each row by removing listed Socrata system fields, sorting object keys, hashing the canonical JSON, and never retaining the row itself.",
+    "A window hash is the SHA-256 of the sorted row hashes in that window, making comparison independent of response order inside the window.",
+    "A full content hash is the SHA-256 of all sorted canonical row hashes and is permitted only within the row and byte caps.",
+    "Different row counts or any different comparable sample/full hash prove same-schema/different-data for those datasets.",
+    "A matching three-window sample hash is strong evidence but not a verified full duplicate.",
+    "Verified full duplicates require equal row count, equal observed field signature, and equal full content hash.",
+    "Common mandated templates from distinct publishers remain do_not_delete unless full content and lineage review support consolidation.",
+    "Every access failure, timeout, retry, truncation, and cap decision is retained.",
+    "No result authorizes deletion or merge; manual consolidation candidates must name a survivor-selection review requirement."
+  ]
+}
