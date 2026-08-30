@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -129,6 +130,12 @@ def test_images_are_digest_pinned_frozen_and_non_root() -> None:
         assert "pip install" not in content
         assert "USER 10001:10001" in content
         assert "--mount=type=cache" in content
+
+
+def test_runtime_apps_select_polars_legacy_cpu_compatibility() -> None:
+    for path in (ROOT / "apps/api/pyproject.toml", ROOT / "apps/dagster/pyproject.toml"):
+        project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
+        assert "polars[rtcompat]>=1,<2" in project["dependencies"]
 
 
 def test_dagster_workspace_is_one_private_grpc_location() -> None:

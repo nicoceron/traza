@@ -34,9 +34,22 @@ therefore starts only through an explicit bounded operator run.
 
 ## Bootstrap and verify
 
-The API and Dagster images are pinned by GHCR manifest digest and were built for
-`linux/amd64` from release commit `d08ec4c6ce1bf5e0d8d0fa5ec9be11cc66d9f768`.
-Run:
+The API and Dagster images were built for `linux/amd64` from release commit
+`d08ec4c6ce1bf5e0d8d0fa5ec9be11cc66d9f768`. The deployment uses that immutable
+SHA tag. For a private GHCR package, download the workflow's exact one-day API
+and Dagster acceptance artifacts and import them without persisting a broad
+GitHub credential in the cluster:
+
+```bash
+ops/kubernetes/import-release-images.sh /path/to/downloaded/artifact-root
+```
+
+The importer verifies the workflow checksums, copies only the two compressed
+image archives to Pegasus over the LAN, and uses a bounded one-shot Job to call
+the host's static K3s client against its containerd socket. That Job is pinned
+to Pegasus, receives no service-account token, mounts only the exact transfer
+directory, K3s `ctr` client and containerd socket, and is removed by a five-minute
+TTL. Then run:
 
 ```bash
 ops/kubernetes/bootstrap.sh
@@ -46,8 +59,8 @@ The script verifies both expected nodes, labels them, and uses a bounded one-sho
 Job to prepare `/srv/cpdi` on Pegasus as UID/GID 10001. That Job mounts only
 `/srv`, receives no service-account token, has a five-minute cleanup TTL, and is
 not part of the steady-state Kustomize set. The script then creates non-committed
-runtime and GHCR pull secrets, applies the manifests, waits for every rollout,
-and runs `verify.sh`.
+runtime secrets, applies the manifests, waits for every rollout, and runs
+`verify.sh`.
 
 The LAN ingress is deliberately HTTP-only and host-bound during this profile:
 

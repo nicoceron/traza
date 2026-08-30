@@ -16,6 +16,7 @@ dependencies = [
     "cpdi-reports",
     "cpdi-search",
     "fastapi>=0.115,<1",
+    "polars[rtcompat]>=1,<2",
     "pydantic>=2,<3",
     "uvicorn[standard]>=0.30,<1",
 ]

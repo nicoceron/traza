@@ -42,11 +42,9 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
-      imagePullSecrets:
-        - name: cpdi-ghcr
       containers:
         - name: dagster-code
-          image: ghcr.io/nicoceron/col-data-engine/dagster@sha256:fc1fee11cba1c4081f003a5558fcf58269ae0eaa3be35fbf80ee21eec47a678a
+          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-d08ec4c6ce1bf5e0d8d0fa5ec9be11cc66d9f768
           imagePullPolicy: IfNotPresent
           args:
             - dagster
@@ -132,7 +130,12 @@ spec:
             - name: data
               mountPath: /srv/cpdi
             - name: runtime-secrets
-              mountPath: /run/secrets
+              mountPath: /run/secrets/internal_callback_secret
+              subPath: internal_callback_secret
+              readOnly: true
+            - name: runtime-secrets
+              mountPath: /run/secrets/app_token_pepper
+              subPath: app_token_pepper
               readOnly: true
             - name: dagster-config
               mountPath: /etc/cpdi/dagster
@@ -217,11 +220,9 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
-      imagePullSecrets:
-        - name: cpdi-ghcr
       containers:
         - name: dagster-web
-          image: ghcr.io/nicoceron/col-data-engine/dagster@sha256:fc1fee11cba1c4081f003a5558fcf58269ae0eaa3be35fbf80ee21eec47a678a
+          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-d08ec4c6ce1bf5e0d8d0fa5ec9be11cc66d9f768
           imagePullPolicy: IfNotPresent
           args:
             - dagster-webserver
@@ -287,7 +288,12 @@ spec:
             - name: data
               mountPath: /srv/cpdi
             - name: runtime-secrets
-              mountPath: /run/secrets
+              mountPath: /run/secrets/internal_callback_secret
+              subPath: internal_callback_secret
+              readOnly: true
+            - name: runtime-secrets
+              mountPath: /run/secrets/app_token_pepper
+              subPath: app_token_pepper
               readOnly: true
             - name: dagster-config
               mountPath: /etc/cpdi/dagster
@@ -372,11 +378,9 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
-      imagePullSecrets:
-        - name: cpdi-ghcr
       containers:
         - name: dagster-daemon
-          image: ghcr.io/nicoceron/col-data-engine/dagster@sha256:fc1fee11cba1c4081f003a5558fcf58269ae0eaa3be35fbf80ee21eec47a678a
+          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-d08ec4c6ce1bf5e0d8d0fa5ec9be11cc66d9f768
           imagePullPolicy: IfNotPresent
           args:
             - dagster-daemon
@@ -430,7 +434,12 @@ spec:
             - name: data
               mountPath: /srv/cpdi
             - name: runtime-secrets
-              mountPath: /run/secrets
+              mountPath: /run/secrets/internal_callback_secret
+              subPath: internal_callback_secret
+              readOnly: true
+            - name: runtime-secrets
+              mountPath: /run/secrets/app_token_pepper
+              subPath: app_token_pepper
               readOnly: true
             - name: dagster-config
               mountPath: /etc/cpdi/dagster

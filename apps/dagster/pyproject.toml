@@ -25,6 +25,7 @@ dependencies = [
     "dagster>=1,<2",
     "dagster-webserver>=1,<2",
     "httpx>=0.28,<1",
+    "polars[rtcompat]>=1,<2",
 ]
 
 [build-system]

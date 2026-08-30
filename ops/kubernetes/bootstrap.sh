@@ -4,7 +4,7 @@ set -euo pipefail
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 namespace=cpdi
 
-for command in kubectl gh openssl python3; do
+for command in kubectl openssl; do
   command -v "${command}" >/dev/null 2>&1 || {
     echo "KUBERNETES_BOOTSTRAP_TOOL_MISSING:${command}" >&2
     exit 1
@@ -50,38 +50,6 @@ if ! kubectl -n "${namespace}" get secret cpdi-runtime-secrets >/dev/null 2>&1; 
     --from-file="${secret_dir}/app_token_pepper" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 fi
-
-gh auth token | python3 -c '
-import base64
-import json
-import sys
-
-token = sys.stdin.read().strip()
-if not token:
-    raise SystemExit("GITHUB_TOKEN_UNAVAILABLE")
-username = "nicoceron"
-docker = {
-    "auths": {
-        "ghcr.io": {
-            "username": username,
-            "password": token,
-            "auth": base64.b64encode(f"{username}:{token}".encode()).decode(),
-        }
-    }
-}
-secret = {
-    "apiVersion": "v1",
-    "kind": "Secret",
-    "metadata": {"name": "cpdi-ghcr", "namespace": "cpdi"},
-    "type": "kubernetes.io/dockerconfigjson",
-    "data": {
-        ".dockerconfigjson": base64.b64encode(
-            json.dumps(docker, separators=(",", ":")).encode()
-        ).decode()
-    },
-}
-print(json.dumps(secret, separators=(",", ":")))
-' | kubectl apply -f - >/dev/null
 
 kubectl apply -k "${root_dir}/ops/kubernetes"
 kubectl -n "${namespace}" wait pvc/cpdi-data \

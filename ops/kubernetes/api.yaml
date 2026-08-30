@@ -42,11 +42,9 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
-      imagePullSecrets:
-        - name: cpdi-ghcr
       containers:
         - name: api
-          image: ghcr.io/nicoceron/col-data-engine/api@sha256:497999007fdd220e71ebc1fcd60e6c54654004eb8b8ba56d44ae690ac299d79c
+          image: ghcr.io/nicoceron/col-data-engine/api:sha-d08ec4c6ce1bf5e0d8d0fa5ec9be11cc66d9f768
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
@@ -104,7 +102,12 @@ spec:
             - name: data
               mountPath: /srv/cpdi
             - name: runtime-secrets
-              mountPath: /run/secrets
+              mountPath: /run/secrets/internal_callback_secret
+              subPath: internal_callback_secret
+              readOnly: true
+            - name: runtime-secrets
+              mountPath: /run/secrets/app_token_pepper
+              subPath: app_token_pepper
               readOnly: true
             - name: tmp
               mountPath: /tmp

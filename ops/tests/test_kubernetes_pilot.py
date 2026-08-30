@@ -65,6 +65,32 @@ def test_node_bootstrap_is_one_shot_narrow_and_pinned_to_pegasus() -> None:
     assert host_path == {"path": "/srv", "type": "DirectoryOrCreate"}
 
 
+def test_image_import_is_one_shot_local_and_has_no_credentials() -> None:
+    job = _documents("image-import.yaml")[0]
+    assert job["kind"] == "Job"
+    assert job["metadata"]["namespace"] == "kube-system"
+    assert job["spec"]["ttlSecondsAfterFinished"] == 300
+    pod = job["spec"]["template"]["spec"]
+    assert pod["automountServiceAccountToken"] is False
+    assert pod["nodeSelector"] == {"kubernetes.io/hostname": "pegasus"}
+    container = pod["containers"][0]
+    assert container["securityContext"]["capabilities"] == {
+        "drop": ["ALL"],
+        "add": ["DAC_OVERRIDE"],
+    }
+    host_paths = {item["name"]: item["hostPath"] for item in pod["volumes"]}
+    assert host_paths["transfer"]["path"].startswith("/home/ceron/cpdi-image-transfer/")
+    assert host_paths["containerd-socket"] == {
+        "path": "/run/k3s/containerd/containerd.sock",
+        "type": "Socket",
+    }
+    assert host_paths["host-ctr"] == {
+        "path": "/var/lib/rancher/k3s/data/current/bin/k3s",
+        "type": "File",
+    }
+    assert "kind: Secret" not in (KUBERNETES / "image-import.yaml").read_text(encoding="utf-8")
+
+
 def test_every_stateful_process_is_recreated_on_the_large_storage_node() -> None:
     deployments = _deployments()
     assert {item["metadata"]["name"] for item in deployments} == {
@@ -92,6 +118,13 @@ def test_every_stateful_process_is_recreated_on_the_large_storage_node() -> None
             assert security["allowPrivilegeEscalation"] is False
             assert security["readOnlyRootFilesystem"] is True
             assert security["capabilities"]["drop"] == ["ALL"]
+            secret_mounts = [
+                item for item in container["volumeMounts"] if item["name"] == "runtime-secrets"
+            ]
+            assert {(item["mountPath"], item["subPath"]) for item in secret_mounts} == {
+                ("/run/secrets/internal_callback_secret", "internal_callback_secret"),
+                ("/run/secrets/app_token_pepper", "app_token_pepper"),
+            }
 
 
 def test_pilot_limits_fit_pegasus_and_keep_all_concurrency_at_one() -> None:
@@ -139,9 +172,10 @@ def test_manifest_images_are_release_scoped_and_no_secret_value_is_committed() -
     rendered = "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(KUBERNETES.glob("*.yaml"))
     )
-    assert "ghcr.io/nicoceron/col-data-engine/api@sha256:" in rendered
-    assert "ghcr.io/nicoceron/col-data-engine/dagster@sha256:" in rendered
+    assert "ghcr.io/nicoceron/col-data-engine/api:sha-d08ec4c" in rendered
+    assert "ghcr.io/nicoceron/col-data-engine/dagster:sha-d08ec4c" in rendered
     assert "RELEASE_SHA" not in rendered
+    assert "imagePullSecrets" not in rendered
     assert "kind: Secret" not in rendered
     assert "stringData:" not in rendered
     assert "password:" not in rendered.casefold()
