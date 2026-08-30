@@ -1,0 +1,454 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dagster-code
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: dagster-code
+    app.kubernetes.io/component: orchestration
+    app.kubernetes.io/part-of: cpdi
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dagster-code
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dagster-code
+        app.kubernetes.io/component: orchestration
+        app.kubernetes.io/part-of: cpdi
+    spec:
+      serviceAccountName: cpdi-runtime
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 300
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: cpdi.platform/storage
+                    operator: In
+                    values:
+                      - large
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      imagePullSecrets:
+        - name: cpdi-ghcr
+      containers:
+        - name: dagster-code
+          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-RELEASE_SHA
+          imagePullPolicy: IfNotPresent
+          args:
+            - dagster
+            - api
+            - grpc
+            - --host
+            - 0.0.0.0
+            - --port
+            - "4000"
+            - --module-name
+            - cpdi_orchestration.definitions
+          envFrom:
+            - configMapRef:
+                name: cpdi-runtime
+          env:
+            - name: INTERNAL_CALLBACK_SECRET_FILE
+              value: /tmp/cpdi-secrets/internal_callback_secret
+            - name: APP_TOKEN_PEPPER_FILE
+              value: /tmp/cpdi-secrets/app_token_pepper
+            - name: CPDI_INTERNAL_CALLBACK_SECRET_INPUT_FILE
+              value: /run/secrets/internal_callback_secret
+            - name: CPDI_APP_TOKEN_PEPPER_INPUT_FILE
+              value: /run/secrets/app_token_pepper
+          ports:
+            - name: grpc
+              containerPort: 4000
+              protocol: TCP
+          startupProbe:
+            exec:
+              command:
+                - dagster
+                - api
+                - grpc-health-check
+                - --host
+                - 127.0.0.1
+                - --port
+                - "4000"
+            failureThreshold: 30
+            periodSeconds: 5
+            timeoutSeconds: 3
+          readinessProbe:
+            exec:
+              command:
+                - dagster
+                - api
+                - grpc-health-check
+                - --host
+                - 127.0.0.1
+                - --port
+                - "4000"
+            failureThreshold: 3
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command:
+                - dagster
+                - api
+                - grpc-health-check
+                - --host
+                - 127.0.0.1
+                - --port
+                - "4000"
+            failureThreshold: 3
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+              ephemeral-storage: 256Mi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+              ephemeral-storage: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: data
+              mountPath: /srv/cpdi
+            - name: runtime-secrets
+              mountPath: /run/secrets
+              readOnly: true
+            - name: dagster-config
+              mountPath: /etc/cpdi/dagster
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: cpdi-data
+        - name: runtime-secrets
+          secret:
+            secretName: cpdi-runtime-secrets
+            defaultMode: 0440
+        - name: dagster-config
+          configMap:
+            name: cpdi-dagster
+            defaultMode: 0440
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dagster-code
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: dagster-code
+    app.kubernetes.io/part-of: cpdi
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dagster-code
+  ports:
+    - name: grpc
+      port: 4000
+      targetPort: grpc
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dagster-web
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: dagster-web
+    app.kubernetes.io/component: orchestration-ui
+    app.kubernetes.io/part-of: cpdi
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dagster-web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dagster-web
+        app.kubernetes.io/component: orchestration-ui
+        app.kubernetes.io/part-of: cpdi
+    spec:
+      serviceAccountName: cpdi-runtime
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: cpdi.platform/storage
+                    operator: In
+                    values:
+                      - large
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      imagePullSecrets:
+        - name: cpdi-ghcr
+      containers:
+        - name: dagster-web
+          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-RELEASE_SHA
+          imagePullPolicy: IfNotPresent
+          args:
+            - dagster-webserver
+            - --host
+            - 0.0.0.0
+            - --port
+            - "3000"
+            - --workspace
+            - /etc/cpdi/dagster/workspace.yaml
+          envFrom:
+            - configMapRef:
+                name: cpdi-runtime
+          env:
+            - name: INTERNAL_CALLBACK_SECRET_FILE
+              value: /tmp/cpdi-secrets/internal_callback_secret
+            - name: APP_TOKEN_PEPPER_FILE
+              value: /tmp/cpdi-secrets/app_token_pepper
+            - name: CPDI_INTERNAL_CALLBACK_SECRET_INPUT_FILE
+              value: /run/secrets/internal_callback_secret
+            - name: CPDI_APP_TOKEN_PEPPER_INPUT_FILE
+              value: /run/secrets/app_token_pepper
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /server_info
+              port: http
+            failureThreshold: 30
+            periodSeconds: 5
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /server_info
+              port: http
+            failureThreshold: 3
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /server_info
+              port: http
+            failureThreshold: 3
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: 250m
+              memory: 512Mi
+              ephemeral-storage: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: data
+              mountPath: /srv/cpdi
+            - name: runtime-secrets
+              mountPath: /run/secrets
+              readOnly: true
+            - name: dagster-config
+              mountPath: /etc/cpdi/dagster
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: cpdi-data
+        - name: runtime-secrets
+          secret:
+            secretName: cpdi-runtime-secrets
+            defaultMode: 0440
+        - name: dagster-config
+          configMap:
+            name: cpdi-dagster
+            defaultMode: 0440
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dagster-web
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: dagster-web
+    app.kubernetes.io/part-of: cpdi
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dagster-web
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dagster-daemon
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: dagster-daemon
+    app.kubernetes.io/component: orchestration-daemon
+    app.kubernetes.io/part-of: cpdi
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dagster-daemon
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dagster-daemon
+        app.kubernetes.io/component: orchestration-daemon
+        app.kubernetes.io/part-of: cpdi
+    spec:
+      serviceAccountName: cpdi-runtime
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 300
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: cpdi.platform/storage
+                    operator: In
+                    values:
+                      - large
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      imagePullSecrets:
+        - name: cpdi-ghcr
+      containers:
+        - name: dagster-daemon
+          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-RELEASE_SHA
+          imagePullPolicy: IfNotPresent
+          args:
+            - dagster-daemon
+            - run
+            - --workspace
+            - /etc/cpdi/dagster/workspace.yaml
+          envFrom:
+            - configMapRef:
+                name: cpdi-runtime
+          env:
+            - name: INTERNAL_CALLBACK_SECRET_FILE
+              value: /tmp/cpdi-secrets/internal_callback_secret
+            - name: APP_TOKEN_PEPPER_FILE
+              value: /tmp/cpdi-secrets/app_token_pepper
+            - name: CPDI_INTERNAL_CALLBACK_SECRET_INPUT_FILE
+              value: /run/secrets/internal_callback_secret
+            - name: CPDI_APP_TOKEN_PEPPER_INPUT_FILE
+              value: /run/secrets/app_token_pepper
+          startupProbe:
+            exec:
+              command:
+                - dagster-daemon
+                - liveness-check
+            failureThreshold: 30
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command:
+                - dagster-daemon
+                - liveness-check
+            failureThreshold: 3
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+              ephemeral-storage: 128Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+              ephemeral-storage: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: data
+              mountPath: /srv/cpdi
+            - name: runtime-secrets
+              mountPath: /run/secrets
+              readOnly: true
+            - name: dagster-config
+              mountPath: /etc/cpdi/dagster
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: cpdi-data
+        - name: runtime-secrets
+          secret:
+            secretName: cpdi-runtime-secrets
+            defaultMode: 0440
+        - name: dagster-config
+          configMap:
+            name: cpdi-dagster
+            defaultMode: 0440
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

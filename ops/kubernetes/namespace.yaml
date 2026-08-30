@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cpdi
+  labels:
+    app.kubernetes.io/part-of: cpdi
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cpdi-runtime
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/part-of: cpdi
+automountServiceAccountToken: false

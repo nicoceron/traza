@@ -119,6 +119,11 @@ def test_images_are_digest_pinned_frozen_and_non_root() -> None:
         assert "tzdata urw-base35-nimbus-sans-fonts" in content
         assert "COPY --chown=10001:10001 templates/reports /app/templates/reports" in content
         assert "CPDI_REPORT_TEMPLATE_DIR=/app/templates/reports" in content
+        assert "INSTALL ducklake FROM core" in content
+        assert "INSTALL sqlite FROM core" in content
+        assert "INSTALL spatial FROM core" in content
+        assert "COPY --from=build --chown=10001:10001 /app/.duckdb /app/.duckdb" in content
+        assert "HOME=/app" in content
         assert "apt-get" not in content
         assert "uv pip install" not in content
         assert "pip install" not in content
@@ -148,12 +153,30 @@ def test_dagster_reads_checked_in_instance_config_and_api_image_has_migrations()
         assert "./ops/dagster:/etc/cpdi/dagster:ro" in compose["services"][name]["volumes"]
     api_dockerfile = (ROOT / "Dockerfile.api").read_text(encoding="utf-8")
     assert "COPY --chown=10001:10001 migrations /app/migrations" in api_dockerfile
+    dagster_dockerfile = (ROOT / "Dockerfile.dagster").read_text(encoding="utf-8")
+    assert "COPY --chown=10001:10001 migrations /app/migrations" in dagster_dockerfile
+    assert (
+        "COPY --chown=10001:10001 releases/native_stack_r1/data /app/releases/native_stack_r1/data"
+    ) in dagster_dockerfile
     for name in ("Dockerfile.api", "Dockerfile.dagster"):
         dockerfile = (ROOT / name).read_text(encoding="utf-8")
         assert "secure_entrypoint.py" in dockerfile
     entrypoint = (ROOT / "ops/runtime/secure_entrypoint.py").read_text(encoding="utf-8")
     assert "0o600" in entrypoint
     assert "os.execvpe" in entrypoint
+
+
+def test_dagster_execution_receives_the_p05_pepper_through_a_private_file() -> None:
+    compose = _compose()
+    for name in ("dagster-code", "dagster-web", "dagster-daemon"):
+        service = compose["services"][name]
+        assert service["environment"]["APP_TOKEN_PEPPER_FILE"] == (
+            "/tmp/cpdi-secrets/app_token_pepper"  # noqa: S108 - bounded container tmpfs
+        )
+        assert service["environment"]["CPDI_APP_TOKEN_PEPPER_INPUT_FILE"] == (
+            "/run/secrets/app_token_pepper"
+        )
+        assert any(item["source"] == "app_token_pepper" for item in service["secrets"])
 
 
 def test_dagster_instance_is_bounded_and_monitored() -> None:

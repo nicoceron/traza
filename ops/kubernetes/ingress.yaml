@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cpdi-api
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: cpdi-api
+    app.kubernetes.io/part-of: cpdi
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: cpdi.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: cpdi-api
+                port:
+                  name: http

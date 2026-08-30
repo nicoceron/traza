@@ -15,10 +15,17 @@ x-dagster-common: &dagster-common
     CPDI_RELEASE_ID: ${CPDI_RELEASE_ID:?CPDI_RELEASE_ID is required}
     DAGSTER_HOME: /etc/cpdi/dagster
     INTERNAL_CALLBACK_SECRET_FILE: /tmp/cpdi-secrets/internal_callback_secret
+    APP_TOKEN_PEPPER_FILE: /tmp/cpdi-secrets/app_token_pepper
     CPDI_INTERNAL_CALLBACK_SECRET_INPUT_FILE: /run/secrets/internal_callback_secret
+    CPDI_APP_TOKEN_PEPPER_INPUT_FILE: /run/secrets/app_token_pepper
   secrets:
     - source: internal_callback_secret
       target: internal_callback_secret
+      uid: "10001"
+      gid: "10001"
+      mode: 0400
+    - source: app_token_pepper
+      target: app_token_pepper
       uid: "10001"
       gid: "10001"
       mode: 0400

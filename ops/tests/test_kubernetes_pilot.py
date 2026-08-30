@@ -1,0 +1,130 @@
+"""Static acceptance for the two-node K3s pilot."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+KUBERNETES = ROOT / "ops" / "kubernetes"
+
+
+def _documents(name: str) -> list[dict[str, Any]]:
+    return [
+        item
+        for item in yaml.safe_load_all((KUBERNETES / name).read_text(encoding="utf-8"))
+        if isinstance(item, dict)
+    ]
+
+
+def _deployments() -> list[dict[str, Any]]:
+    return [
+        item
+        for name in ("api.yaml", "dagster.yaml")
+        for item in _documents(name)
+        if item["kind"] == "Deployment"
+    ]
+
+
+def test_static_local_volume_is_retained_and_bound_to_pegasus() -> None:
+    documents = _documents("storage.yaml")
+    pv = next(item for item in documents if item["kind"] == "PersistentVolume")
+    pvc = next(item for item in documents if item["kind"] == "PersistentVolumeClaim")
+
+    assert pv["spec"]["local"]["path"] == "/srv/cpdi"
+    assert pv["spec"]["persistentVolumeReclaimPolicy"] == "Retain"
+    assert pv["spec"]["accessModes"] == ["ReadWriteOnce"]
+    expression = pv["spec"]["nodeAffinity"]["required"]["nodeSelectorTerms"][0]["matchExpressions"][
+        0
+    ]
+    assert expression == {
+        "key": "kubernetes.io/hostname",
+        "operator": "In",
+        "values": ["pegasus"],
+    }
+    assert pvc["spec"]["volumeName"] == pv["metadata"]["name"]
+    assert pvc["spec"]["resources"]["requests"]["storage"] == "300Gi"
+
+
+def test_every_stateful_process_is_recreated_on_the_large_storage_node() -> None:
+    deployments = _deployments()
+    assert {item["metadata"]["name"] for item in deployments} == {
+        "cpdi-api",
+        "dagster-code",
+        "dagster-web",
+        "dagster-daemon",
+    }
+    for deployment in deployments:
+        assert deployment["spec"]["strategy"] == {"type": "Recreate"}
+        pod = deployment["spec"]["template"]["spec"]
+        expression = pod["affinity"]["nodeAffinity"][
+            "requiredDuringSchedulingIgnoredDuringExecution"
+        ]["nodeSelectorTerms"][0]["matchExpressions"][0]
+        assert expression == {
+            "key": "cpdi.platform/storage",
+            "operator": "In",
+            "values": ["large"],
+        }
+        assert pod["automountServiceAccountToken"] is False
+        assert pod["securityContext"]["runAsUser"] == 10001
+        assert pod["securityContext"]["seccompProfile"] == {"type": "RuntimeDefault"}
+        for container in pod["containers"]:
+            security = container["securityContext"]
+            assert security["allowPrivilegeEscalation"] is False
+            assert security["readOnlyRootFilesystem"] is True
+            assert security["capabilities"]["drop"] == ["ALL"]
+
+
+def test_pilot_limits_fit_pegasus_and_keep_all_concurrency_at_one() -> None:
+    by_name = {item["metadata"]["name"]: item for item in _deployments()}
+    expected_memory = {
+        "cpdi-api": "1Gi",
+        "dagster-code": "3Gi",
+        "dagster-web": "512Mi",
+        "dagster-daemon": "1Gi",
+    }
+    for name, memory in expected_memory.items():
+        container = by_name[name]["spec"]["template"]["spec"]["containers"][0]
+        assert container["resources"]["limits"]["memory"] == memory
+
+    config = next(item for item in _documents("config.yaml") if item["kind"] == "ConfigMap")
+    assert config["data"]["DAGSTER_MAX_CONCURRENT_RUNS"] == "1"
+    assert config["data"]["QUERY_MAX_THREADS"] == "1"
+    assert config["data"]["QUERY_MEMORY_LIMIT_MB"] == "512"
+    assert config["data"]["LITESTREAM_ENABLED"] == "false"
+    assert config["data"]["AGENT_ENABLED"] == "false"
+
+
+def test_only_api_has_an_ingress_and_dagster_remains_cluster_private() -> None:
+    ingress = _documents("ingress.yaml")
+    assert len(ingress) == 1
+    rule = ingress[0]["spec"]["rules"][0]
+    assert rule["host"] == "cpdi.local"
+    assert rule["http"]["paths"][0]["backend"]["service"]["name"] == "cpdi-api"
+
+    services = [
+        item
+        for name in ("api.yaml", "dagster.yaml")
+        for item in _documents(name)
+        if item["kind"] == "Service"
+    ]
+    assert all(item["spec"]["type"] == "ClusterIP" for item in services)
+    assert {item["metadata"]["name"] for item in services} == {
+        "cpdi-api",
+        "dagster-code",
+        "dagster-web",
+    }
+
+
+def test_manifest_images_are_release_scoped_and_no_secret_value_is_committed() -> None:
+    rendered = "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted(KUBERNETES.glob("*.yaml"))
+    )
+    assert "ghcr.io/nicoceron/col-data-engine/api:sha-" in rendered
+    assert "ghcr.io/nicoceron/col-data-engine/dagster:sha-" in rendered
+    assert "kind: Secret" not in rendered
+    assert "stringData:" not in rendered
+    assert "password:" not in rendered.casefold()
+    assert "gho_" not in rendered

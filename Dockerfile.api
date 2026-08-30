@@ -10,6 +10,8 @@ COPY packages ./packages
 COPY apps ./apps
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-editable --package cpdi-api
+RUN HOME=/app /app/.venv/bin/python -c \
+    "import duckdb; connection = duckdb.connect(); [connection.execute(statement) for statement in ('INSTALL ducklake FROM core', 'INSTALL sqlite FROM core', 'INSTALL spatial FROM core')]; connection.close()"
 
 FROM registry.access.redhat.com/ubi9/ubi@sha256:b8c53f907b7ea8934d6bb23b319ca7b5ab567e61a0806ffc80170631cabc7563 AS runtime-rootfs
 RUN mkdir -p /mnt/rootfs \
@@ -26,12 +28,13 @@ FROM registry.access.redhat.com/ubi9/ubi-micro@sha256:f332c99eb8f798a8486821c919
 COPY --from=runtime-rootfs /mnt/rootfs /
 WORKDIR /app
 COPY --from=build --chown=10001:10001 /app/.venv /app/.venv
+COPY --from=build --chown=10001:10001 /app/.duckdb /app/.duckdb
 COPY --chown=10001:10001 templates/reports /app/templates/reports
 COPY --chown=10001:10001 ops/__init__.py /app/ops/__init__.py
 COPY --chown=10001:10001 ops/runtime /app/ops/runtime
 COPY --chown=10001:10001 migrations /app/migrations
 COPY --chown=10001:10001 releases/native_stack_r1/data /app/releases/native_stack_r1/data
-ENV PATH=/app/.venv/bin:$PATH HOME=/tmp LANG=C.UTF-8 LOGNAME=cpdi USER=cpdi \
+ENV PATH=/app/.venv/bin:$PATH HOME=/app LANG=C.UTF-8 LOGNAME=cpdi USER=cpdi \
     CPDI_REPORT_TEMPLATE_DIR=/app/templates/reports PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER 10001:10001
 EXPOSE 8000
