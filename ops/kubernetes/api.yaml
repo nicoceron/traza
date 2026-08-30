@@ -44,7 +44,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: ghcr.io/nicoceron/col-data-engine/api:sha-d08ec4c6ce1bf5e0d8d0fa5ec9be11cc66d9f768
+          image: ghcr.io/nicoceron/col-data-engine/api:sha-294e4c271b4a3c150a153f44ef12d6c422c2c7ab
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:

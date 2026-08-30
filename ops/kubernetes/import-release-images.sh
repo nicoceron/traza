@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-release_sha=d08ec4c6ce1bf5e0d8d0fa5ec9be11cc66d9f768
+release_sha=294e4c271b4a3c150a153f44ef12d6c422c2c7ab
 artifact_root=${1:-}
 
 [[ -n "${artifact_root}" && -d "${artifact_root}" ]] || {
