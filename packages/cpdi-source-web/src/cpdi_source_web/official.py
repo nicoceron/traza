@@ -883,6 +883,13 @@ def _endpoint_records(document: Mapping[str, Any], *, base_url: str) -> list[Map
     paths = document.get("paths")
     if not isinstance(paths, Mapping):
         return []
+    server_base: str | None = None
+    servers = document.get("servers")
+    if isinstance(servers, list) and servers:
+        first = servers[0]
+        raw_server = first.get("url") if isinstance(first, Mapping) else None
+        if isinstance(raw_server, str) and raw_server.strip():
+            server_base = canonicalize_web_url(raw_server, base_url=base_url)
     records: list[Mapping[str, Any]] = []
     for raw_path, operations in sorted(paths.items(), key=lambda item: str(item[0])):
         if not isinstance(operations, Mapping):
@@ -892,7 +899,14 @@ def _endpoint_records(document: Mapping[str, Any], *, base_url: str) -> list[Map
                 continue
             path = str(raw_path)
             endpoint_url = (
-                path if path.startswith("http") else canonicalize_web_url(path, base_url=base_url)
+                path
+                if path.startswith("http")
+                else canonicalize_web_url(
+                    f"{server_base.rstrip('/')}/{path.lstrip('/')}",
+                    base_url=base_url,
+                )
+                if server_base is not None
+                else canonicalize_web_url(path, base_url=base_url)
             )
             body_fields: list[str] = []
             request_body = operation.get("requestBody")

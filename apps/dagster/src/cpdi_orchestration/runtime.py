@@ -977,6 +977,41 @@ class _ManagedSourceProvider:
             )
         return value
 
+    async def official_json(self, source_id: str, url: str) -> Mapping[str, Any]:
+        """Load a JSON discovery surface without retaining response rows as metadata."""
+
+        try:
+            value = json.loads(await self._fetch(self._request(source_id, url)))
+        except (TypeError, ValueError) as error:
+            raise ContractViolation(
+                "Official source returned invalid JSON.", code="SOURCE_PROVIDER_JSON_INVALID"
+            ) from error
+        if isinstance(value, Mapping) and (
+            isinstance(value.get("paths"), Mapping) or isinstance(value.get("endpoints"), list)
+        ):
+            return value
+        if not isinstance(value, Mapping | list):
+            raise ContractViolation(
+                "Official source returned an unsupported JSON document.",
+                code="SOURCE_PROVIDER_SHAPE",
+            )
+        # Some official APIs expose data (often a top-level array) at their
+        # discovery URL rather than an OpenAPI document.  Catalog the bounded
+        # endpoint itself and intentionally discard all response rows here.
+        return {
+            "endpoints": [
+                {
+                    "id": f"{source_id}:discovery-endpoint",
+                    "url": url,
+                    "method": "GET",
+                    "kind": "rest",
+                    "format": "json",
+                    "content_type": "application/json",
+                    "requestable": True,
+                }
+            ]
+        }
+
     async def socrata(self, domain: str, offset: int, limit: int) -> Mapping[str, Any]:
         return await self.json(
             "socrata-www-datos-gov-co",
@@ -1216,8 +1251,18 @@ def _source_bindings(
     for profile, descriptor in zip(
         OFFICIAL_ENDPOINT_PROFILES, OFFICIAL_SOURCE_DESCRIPTORS, strict=True
     ):
+        document_loader = provider.web
+        if profile.format == "json":
+
+            async def load_official_json(
+                url: str,
+                source_system_id: str = profile.source_system_id,
+            ) -> Mapping[str, Any]:
+                return await provider.official_json(source_system_id, url)
+
+            document_loader = load_official_json
         discoverer, planner, interpreter = build_official_connector(
-            profile.profile_id, dependencies, provider.web
+            profile.profile_id, dependencies, document_loader
         )
         result[str(descriptor.source_system_id)] = _SourceBinding(
             descriptor=descriptor,
@@ -1746,6 +1791,30 @@ class RuntimeStageRunner:
             raise ContractViolation("Source has no table contract.", code="TABLE_CONTRACT_REQUIRED")
         return contracts[str(binding.descriptor.table_contract_ids[0])]
 
+    def _ensure_source_descriptor(
+        self,
+        binding: _SourceBinding,
+        context: RunContext,
+    ) -> Any:
+        """Register a released descriptor before the first scan of a fresh catalog.
+
+        Catalog enablement remains operator-owned: descriptor upserts update only
+        the payload and never re-enable a source that an operator disabled.
+        """
+
+        descriptor = binding.discoverer.descriptor
+        try:
+            with self.catalog.read(
+                ReadContext(trace_id=context.trace_id, purpose_code="source_bootstrap")
+            ) as session:
+                current = session.source_systems.get(descriptor.source_system_id)
+        except NotFound:
+            current = None
+        if current == descriptor:
+            return current
+        with self.catalog.write(context) as session:
+            return session.source_systems.upsert_descriptor(descriptor)
+
     def _run_discovery(self, payload: Mapping[str, Any], context: RunContext) -> Any:
         source_id = self._source_id(payload)
         binding = self.source_bindings.get(source_id)
@@ -1753,6 +1822,7 @@ class RuntimeStageRunner:
             raise ContractViolation(
                 "Source descriptor is not configured.", code="SOURCE_NOT_CONFIGURED"
             )
+        self._ensure_source_descriptor(binding, context)
         request = DiscoveryRequest(
             source_system_id=source_id,
             seed=str(payload.get("seed") or binding.descriptor.base_urls[0]),
@@ -1769,8 +1839,7 @@ class RuntimeStageRunner:
             raise ContractViolation(
                 "Source descriptor is not configured.", code="SOURCE_NOT_CONFIGURED"
             )
-        with self.catalog.write(context) as session:
-            return session.source_systems.upsert_descriptor(binding.discoverer.descriptor)
+        return self._ensure_source_descriptor(binding, context)
 
     @staticmethod
     def _safe_error_code(error: Exception) -> str:

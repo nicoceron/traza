@@ -489,6 +489,30 @@ def test_planner_emits_host_policy_and_preserves_source_request_shapes() -> None
     assert gdp_plan.parts[1].request.host_policy_id == "dane-official-attachments-v1"
 
 
+def test_openapi_discovery_resolves_paths_against_declared_server_base() -> None:
+    profile = official_profile("dane-cenu-public-rest")
+    document = {
+        "openapi": "3.1.0",
+        "servers": [{"url": "/backend"}],
+        "paths": {"/api/v1/structural/modules-universes": {"get": {"summary": "Module universes"}}},
+    }
+    discoverer = build_official_discoverer(profile.profile_id, deps(), lambda _: document)
+    request = DiscoveryRequest(
+        source_system_id=profile.source_system_id,
+        seed=profile.discovery_url,
+        scan_run_id="scan-openapi-server-base",
+        max_items=10,
+    )
+
+    batch = asyncio.run(_collect(discoverer, request))[0]
+
+    assert len(batch.items) == 1
+    assert str(batch.items[0].canonical_url) == (
+        "https://censoeconomiconacionalurbano.dane.gov.co/"
+        "backend/api/v1/structural/modules-universes"
+    )
+
+
 def test_additional_automatic_profiles_emit_bounded_plans_and_exact_host_policies() -> None:
     population = asset(
         "dane-population-projections",

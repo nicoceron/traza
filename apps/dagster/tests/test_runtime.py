@@ -17,11 +17,13 @@ import pytest
 from cpdi_config import ApiSettings, CommonSettings, DagsterSettings, EdgeSettings, QuerySettings
 from cpdi_contracts import (
     BatchLineage,
+    CatalogSearchRequest,
     ContractViolation,
     CuratedBuildContext,
     CursorPageRequest,
     DependencyUnavailable,
     DiscoveredResource,
+    DiscoveryBatch,
     EvidenceRef,
     FetchRequest,
     HashRef,
@@ -528,6 +530,51 @@ class RecordedHttp:
         )
 
 
+class RecordedDiscoveryJsonHttp:
+    def __init__(self, workspace: Path) -> None:
+        self.workspace = workspace
+        self.calls: list[FetchRequest] = []
+
+    async def fetch(self, request: FetchRequest, context: RunContext) -> FetchedResponse:
+        del context
+        self.calls.append(request)
+        self.workspace.mkdir(parents=True, exist_ok=True)
+        path = self.workspace / "cenu-openapi.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "openapi": "3.1.0",
+                    "paths": {
+                        "/api/v1/structural/modules-universes": {
+                            "get": {"summary": "Module universes"}
+                        }
+                    },
+                    "rows": [{"must_not": "enter_catalog_metadata"}],
+                }
+            ),
+            encoding="utf-8",
+        )
+        return FetchedResponse(
+            request=request,
+            observation=HttpObservation(
+                request_url=request.url,
+                final_url=request.url,
+                status_code=200,
+                retrieved_at=datetime(2026, 8, 29, tzinfo=UTC),
+                duration_ms=1,
+                selected_headers={"content-type": "application/json"},
+                redirect_chain=[],
+                content_signature=None,
+            ),
+            local_spool_path=path,
+            sha256=HashRef(hex_digest=hashlib.sha256(path.read_bytes()).hexdigest()),
+            size_bytes=path.stat().st_size,
+            detected_content_type="application/json",
+            classification="expected_data",
+            warning_codes=[],
+        )
+
+
 class RecordedPlanner:
     def plan_snapshot(self, asset, previous):
         del previous
@@ -557,6 +604,18 @@ class RecordedInterpreter:
             asset_id=manifest.asset_id,
             revision_id=manifest.revision_id,
             parser_contract_ids=[SOCRATA_TABLE_CONTRACTS[0].contract_id],
+        )
+
+
+class EmptyRecordedDiscoverer:
+    descriptor = SOCRATA_SOURCE_DESCRIPTOR
+
+    async def discover(self, request):
+        yield DiscoveryBatch(
+            items=[],
+            next_cursor=None,
+            terminal=True,
+            observations={"source_system_id": str(request.source_system_id)},
         )
 
 
@@ -595,6 +654,92 @@ def _settings(root: Path) -> tuple[DagsterSettings, ApiSettings, QuerySettings]:
         temporary_directory=root / "query-tmp",
     )
     return dagster, api, query
+
+
+def test_first_discovery_bootstraps_released_source_descriptor(tmp_path: Path) -> None:
+    dagster, api, query = _settings(tmp_path)
+    binding = _SourceBinding(
+        descriptor=SOCRATA_SOURCE_DESCRIPTOR,
+        discoverer=EmptyRecordedDiscoverer(),
+        planner=RecordedPlanner(),
+        interpreter=RecordedInterpreter(),
+    )
+    resources = build_configured_resources(
+        dagster,
+        api,
+        None,
+        query,
+        local_object_store_root=tmp_path / "objects",
+        overrides=RuntimeOverrides(
+            object_store=LocalFilesystemObjectStore(tmp_path / "objects"),
+            source_bindings={str(SOCRATA_SOURCE_DESCRIPTOR.source_system_id): binding},
+        ),
+    )
+    context = RunContext(
+        trace_id="first-discovery",
+        pipeline_run_id="first-discovery-pipeline",
+        package_id="P21",
+        idempotency_key="first-discovery-0001",
+        requested_by="pytest",
+    )
+
+    result = resources.ingestion.discovery.run_stage(
+        "catalog/source_scan",
+        {
+            "source_system_id": str(SOCRATA_SOURCE_DESCRIPTOR.source_system_id),
+            "run_context": context,
+        },
+    )
+
+    assert result.scan.status == "completed"
+    with resources.catalog_state._runner.catalog.read(
+        ReadContext(trace_id="first-discovery-check", purpose_code="test")
+    ) as session:
+        registered = session.source_systems.get(SOCRATA_SOURCE_DESCRIPTOR.source_system_id)
+    assert registered == SOCRATA_SOURCE_DESCRIPTOR
+
+
+def test_official_json_discovery_uses_managed_document_and_discards_rows(
+    tmp_path: Path,
+) -> None:
+    dagster, api, query = _settings(tmp_path)
+    recorded_http = RecordedDiscoveryJsonHttp(tmp_path / "recorded-json")
+    resources = build_configured_resources(
+        dagster,
+        api,
+        None,
+        query,
+        local_object_store_root=tmp_path / "objects",
+        overrides=RuntimeOverrides(http=recorded_http),
+    )
+    context = RunContext(
+        trace_id="official-json-discovery",
+        pipeline_run_id="official-json-discovery-pipeline",
+        package_id="P21",
+        idempotency_key="official-json-discovery-0001",
+        requested_by="pytest",
+    )
+
+    result = resources.ingestion.discovery.run_stage(
+        "catalog/source_scan",
+        {"source_system_id": "dane-cenu-public-rest", "run_context": context},
+    )
+
+    assert result.discovered_count == 1
+    assert len(recorded_http.calls) == 1
+    with resources.catalog_state._runner.catalog.read(
+        ReadContext(trace_id="official-json-check", purpose_code="test")
+    ) as session:
+        page = session.assets.search(
+            CatalogSearchRequest(
+                query="",
+                source_system_ids=["dane-cenu-public-rest"],
+                limit=10,
+            )
+        )
+        asset = session.assets.get(page.items[0].asset_id)
+    assert "must_not" not in json.dumps(asset.source_metadata)
+    assert str(asset.canonical_url).endswith("/api/v1/structural/modules-universes")
 
 
 def test_silver_rejects_missing_source_normalizer(tmp_path: Path) -> None:
