@@ -10,9 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_oracle_pilot_stays_within_memory_budget_and_single_run_concurrency() -> None:
-    overlay = yaml.safe_load(
-        (ROOT / "ops/oracle/compose.pilot.yaml").read_text(encoding="utf-8")
-    )
+    overlay = yaml.safe_load((ROOT / "ops/oracle/compose.pilot.yaml").read_text(encoding="utf-8"))
     services = overlay["services"]
     expected_mebibytes = {
         "api": 1536,
@@ -51,5 +49,5 @@ def test_oracle_pilot_nginx_denies_internal_paths_and_has_bounded_logs() -> None
     assert "limit_req_zone" in nginx
     assert "location ~ ^/(internal|admin|srv|state|cache|work)/" in nginx
     assert "proxy_pass http://127.0.0.1:8000" in nginx
-    assert "max-size: \"10m\"" in overlay
-    assert "max-file: \"3\"" in overlay
+    assert 'max-size: "10m"' in overlay
+    assert 'max-file: "3"' in overlay

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -20,6 +20,7 @@ from cpdi_contracts import (
     ContractViolation,
     CuratedBuildContext,
     CursorPageRequest,
+    DependencyUnavailable,
     DiscoveredResource,
     EvidenceRef,
     FetchRequest,
@@ -495,8 +496,11 @@ class RecordedHttp:
         self.workspace = workspace
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.calls: list[FetchRequest] = []
+        self.failure: Exception | None = None
 
     async def fetch(self, request: FetchRequest, context: RunContext) -> FetchedResponse:
+        if self.failure is not None:
+            raise self.failure
         self.calls.append(request)
         path = self.workspace / f"recorded-{len(self.calls)}.csv"
         path.write_bytes(
@@ -648,8 +652,63 @@ def test_silver_rejects_missing_source_normalizer(tmp_path: Path) -> None:
         "asset_id": str(asset.asset_id),
         "run_context": context,
         "table_contract_id": str(SOCRATA_TABLE_CONTRACTS[0].contract_id),
+        "request": {"execution_intent": "analysis"},
     }
     raw = resources.ingestion.snapshots.run_stage("raw/source_revisions", payload)
+    resources.catalog_state._runner.clock = SimpleNamespace(
+        now_utc=lambda: raw.revision.retrieved_at + timedelta(seconds=1)
+    )
+    cache_context = context.model_copy(
+        update={
+            "pipeline_run_id": "runtime-cache-pipeline",
+            "idempotency_key": "runtime-cache-0001",
+        }
+    )
+    cached = resources.ingestion.snapshots.run_stage(
+        "raw/source_revisions", {**payload, "run_context": cache_context}
+    )
+    assert cached.revision.revision_id == raw.revision.revision_id
+    assert cached.warnings == ["MATERIALIZATION_CACHE_HIT"]
+    assert len(recorded_http.calls) == 1
+
+    resources.catalog_state._runner.clock = SimpleNamespace(
+        now_utc=lambda: raw.revision.retrieved_at + timedelta(days=2)
+    )
+    recorded_http.failure = DependencyUnavailable(
+        "The recorded source is unavailable.", code="FETCH_RETRIES_EXHAUSTED"
+    )
+    stale_context = context.model_copy(
+        update={
+            "pipeline_run_id": "runtime-stale-pipeline",
+            "idempotency_key": "runtime-stale-0001",
+        }
+    )
+    stale = resources.ingestion.snapshots.run_stage(
+        "raw/source_revisions",
+        {
+            **payload,
+            "run_context": stale_context,
+            "request": {"execution_intent": "force_refresh"},
+        },
+    )
+    assert stale.revision.revision_id == raw.revision.revision_id
+    assert stale.warnings == ["MATERIALIZATION_STALE_FALLBACK_FETCH_RETRIES_EXHAUSTED"]
+    with resources.catalog_state._runner.catalog.read(
+        ReadContext(trace_id="materialization-events", purpose_code="test")
+    ) as session:
+        current = session.revisions.get_current(asset.asset_id)
+        event_types = {
+            event.event_type
+            for event in session.events.list_for_object(
+                "asset", str(asset.asset_id), CursorPageRequest(limit=100)
+            ).items
+        }
+    assert current is not None and current.revision_id == raw.revision.revision_id
+    assert {
+        "materialization_cache_hit",
+        "materialization_stale_fallback",
+    }.issubset(event_types)
+
     payload["revision_id"] = str(raw.revision.revision_id)
     bronze = resources.parsers.run_stage("lake/bronze_tables", payload)
     assert raw.status == "created"
@@ -726,6 +785,7 @@ def test_injected_source_normalizer_writes_transformed_silver(tmp_path: Path) ->
         "asset_id": str(asset.asset_id),
         "run_context": context,
         "table_contract_id": str(SOCRATA_TABLE_CONTRACTS[0].contract_id),
+        "request": {"execution_intent": "analysis"},
     }
     raw = resources.ingestion.snapshots.run_stage("raw/source_revisions", payload)
     payload["revision_id"] = str(raw.revision.revision_id)
@@ -768,6 +828,46 @@ def test_canonical_socrata_registry_enriches_secop_and_supersoc() -> None:
         assert isinstance(policy, dict)
         assert policy["columns"]
         assert policy["disable_full_export"] is True
+        execution = portfolio.execution_policy(asset)
+        assert execution is not None
+        assert execution.strategy == "scheduled_materialization"
+        assert execution.portfolio_id in {"secop-core", "supersoc-financial-statements"}
+
+    generic = SourceAsset(
+        asset_id="ast_00000000000000000000000000000000",
+        source_system_id="socrata-www-datos-gov-co",
+        external_id="www.datos.gov.co:abcd-1234",
+        canonical_url="https://www.datos.gov.co/d/abcd-1234",
+        resource_kind="native_dataset",
+        title="generic fixture",
+        access_class="PUBLIC",
+        materialization_tier=0,
+        source_metadata={},
+    )
+    generic_execution = portfolio.execution_policy(generic)
+    assert generic_execution is not None
+    assert generic_execution.portfolio_id == "datos-gov-co-catalog"
+    assert generic_execution.strategy == "cache_on_demand"
+
+
+def test_released_portfolio_execution_policy_is_required_and_valid(tmp_path: Path) -> None:
+    path = tmp_path / "portfolio.json"
+    path.write_text(
+        json.dumps(
+            {
+                "source_portfolio": [
+                    {
+                        "portfolio_id": "broken",
+                        "source_system_id": "fixture",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeConfigurationError) as error:
+        _PortfolioPolicy(path)
+    assert error.value.to_error_detail().code == "SOURCE_EXECUTION_POLICY_INVALID"
 
 
 def test_referenced_socrata_registry_missing_or_invalid_fails_closed(tmp_path: Path) -> None:
@@ -1372,6 +1472,7 @@ def test_quality_stage_can_recommit_actual_silver_with_p13_result(tmp_path: Path
         "asset_id": str(asset.asset_id),
         "run_context": initial_context,
         "table_contract_id": source_contract_id,
+        "request": {"execution_intent": "analysis"},
     }
     raw = resources.ingestion.snapshots.run_stage("raw/source_revisions", payload)
     payload["revision_id"] = str(raw.revision.revision_id)

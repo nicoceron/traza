@@ -40,6 +40,7 @@ from cpdi_contracts import (
     ColumnContract,
     Conflict,
     ContractViolation,
+    CursorPageRequest,
     DependencyUnavailable,
     DiscoveryRequest,
     EvidenceRef,
@@ -61,6 +62,7 @@ from cpdi_contracts import (
     ReadContext,
     RunContext,
     SnapshotPlan,
+    SnapshotRunResult,
     SourceAsset,
     SourcePureDependencies,
     SourceRevisionSummary,
@@ -107,6 +109,11 @@ from cpdi_object_store import (
 from cpdi_orchestration.callbacks import SignedReportStateCallbackClient
 from cpdi_orchestration.descriptors import SOURCE_DESCRIPTORS
 from cpdi_orchestration.entity_graph import project_public_entity_graph
+from cpdi_orchestration.materialization import (
+    MaterializationController,
+    MaterializationDecision,
+    MaterializationPolicy,
+)
 from cpdi_orchestration.models import IngestionServices, OrchestrationResources
 from cpdi_parsers import ParseService, default_parser_registry
 from cpdi_quality import QualityRunner, build_production_quality_registry
@@ -519,6 +526,7 @@ class _PortfolioPolicy:
         self._records: tuple[Mapping[str, Any], ...] = ()
         self._registry_policies: dict[str, Mapping[str, Any]] = {}
         self._count_receipts: dict[str, Mapping[str, Any]] = {}
+        self._execution_policies: tuple[tuple[Mapping[str, Any], MaterializationPolicy], ...] = ()
         if path is None:
             return
         if not path.is_file():
@@ -534,10 +542,24 @@ class _PortfolioPolicy:
             ):
                 raise ValueError("source_portfolio must be a list of objects")
             self._records = tuple(records)
+            self._load_execution_policies()
             self._load_referenced_registries(path)
         except (OSError, TypeError, ValueError) as error:
             raise RuntimeConfigurationError(
                 "The released source portfolio could not be read.", code="SOURCE_PORTFOLIO_INVALID"
+            ) from error
+
+    def _load_execution_policies(self) -> None:
+        try:
+            self._execution_policies = tuple(
+                (record, MaterializationPolicy.from_record(record))
+                for record in self._records
+                if "portfolio_id" in record
+            )
+        except ValueError as error:
+            raise RuntimeConfigurationError(
+                "A released source execution policy is invalid.",
+                code="SOURCE_EXECUTION_POLICY_INVALID",
             ) from error
 
     @property
@@ -796,6 +818,30 @@ class _PortfolioPolicy:
         metadata["portfolio_id"] = str(record.get("portfolio_id", ""))
         return asset.model_copy(update={"source_metadata": metadata})
 
+    def execution_policy(self, asset: SourceAsset) -> MaterializationPolicy | None:
+        """Select a dataset-specific record before its source-wide fallback."""
+
+        dataset_id = self._dataset_id(asset)
+        source_id = str(asset.source_system_id)
+        source_matches = [
+            (record, policy)
+            for record, policy in self._execution_policies
+            if str(record.get("source_system_id", "")) == source_id
+        ]
+        if dataset_id is not None:
+            for record, policy in source_matches:
+                dataset_ids = {
+                    str(value).lower()
+                    for value in (record.get("dataset_ids") or [])
+                    if isinstance(value, str)
+                }
+                if dataset_id in dataset_ids:
+                    return policy
+        for record, policy in source_matches:
+            if not record.get("dataset_ids"):
+                return policy
+        return None
+
 
 class _PlannerAdapter:
     def __init__(
@@ -829,6 +875,17 @@ class _PlannerAdapter:
             for part in plan.parts
         ]
         return plan.model_copy(update={"parts": parts})
+
+
+class _FixedSnapshotPlanner:
+    """Return the policy-inspected plan without planning the source twice."""
+
+    def __init__(self, plan: SnapshotPlan) -> None:
+        self._plan = plan
+
+    def plan_snapshot(self, asset: SourceAsset, previous: Any) -> SnapshotPlan:
+        del asset, previous
+        return self._plan
 
 
 class _PolicyAliasHttpClient:
@@ -1566,6 +1623,8 @@ class RuntimeStageRunner:
         source_bindings: Mapping[str, _SourceBinding],
         provider: _ManagedSourceProvider,
         work_dir: Path,
+        portfolio: _PortfolioPolicy | None = None,
+        clock: Any | None = None,
         normalizer_registry: Any | None = None,
         report_execution: Any | None = None,
         report_request_reader: Any | None = None,
@@ -1590,6 +1649,9 @@ class RuntimeStageRunner:
         self.source_bindings = dict(source_bindings)
         self.provider = provider
         self.work_dir = Path(work_dir)
+        self.portfolio = portfolio
+        self.clock = clock or _SystemClock()
+        self.materialization = MaterializationController() if portfolio is not None else None
         self.normalizer_registry = normalizer_registry
 
     @staticmethod
@@ -1710,6 +1772,142 @@ class RuntimeStageRunner:
         with self.catalog.write(context) as session:
             return session.source_systems.upsert_descriptor(binding.discoverer.descriptor)
 
+    @staticmethod
+    def _safe_error_code(error: Exception) -> str:
+        detail = getattr(error, "to_error_detail", None)
+        if callable(detail):
+            with contextlib.suppress(Exception):
+                code = detail().code
+                if isinstance(code, str) and code:
+                    return code[:100]
+        code = getattr(error, "code", None)
+        return str(code or type(error).__name__).upper()[:100]
+
+    @classmethod
+    def _is_stale_fallback_error(cls, error: Exception) -> bool:
+        if isinstance(error, DependencyUnavailable | TimeoutError | ConnectionError):
+            return True
+        return cls._safe_error_code(error) in {
+            "DNS_FAILED",
+            "DNS_EMPTY",
+            "FETCH_RETRIES_EXHAUSTED",
+            "FETCH_MAINTENANCE_HTML",
+            "FETCH_ERROR_BODY",
+            "FETCH_UNSUPPORTED",
+            "RESPONSE_TOO_LARGE",
+            "SNAPSHOT_COUNT_OBSERVATION_INVALID",
+            "SNAPSHOT_DATA_COUNT_INVALID",
+            "SNAPSHOT_COUNT_RECONCILIATION_INCOMPLETE",
+            "SNAPSHOT_COUNT_MISMATCH",
+            "SNAPSHOT_NO_REVISION",
+        }
+
+    def _record_materialization_event(
+        self,
+        event_type: str,
+        asset_id: str,
+        decision: MaterializationDecision,
+        context: RunContext,
+        **extra: Any,
+    ) -> None:
+        if context.dry_run:
+            return
+        payload = {**decision.event_payload(), **extra}
+        with self.catalog.write(context) as session:
+            session.events.append(event_type, "asset", asset_id, payload)
+
+    def _maybe_record_promotion_candidate(
+        self,
+        asset_id: str,
+        decision: MaterializationDecision,
+        context: RunContext,
+    ) -> None:
+        threshold = decision.policy.promotion_review_after_requests
+        if (
+            threshold is None
+            or decision.intent not in {"preview", "analysis", "report"}
+            or context.dry_run
+        ):
+            return
+        with self.catalog.read(
+            ReadContext(trace_id=context.trace_id, purpose_code="materialization_policy")
+        ) as session:
+            events = session.events.list_for_object(
+                "asset", asset_id, CursorPageRequest(limit=100)
+            ).items
+        candidates = [
+            event
+            for event in events
+            if event.event_type == "materialization_promotion_candidate"
+            and event.payload.get("portfolio_id") == decision.policy.portfolio_id
+        ]
+        if candidates:
+            return
+        demand_events = [
+            event
+            for event in events
+            if event.event_type in {"materialization_fetch_started", "materialization_cache_hit"}
+            and event.payload.get("portfolio_id") == decision.policy.portfolio_id
+            and event.payload.get("execution_intent") in {"preview", "analysis", "report"}
+        ]
+        if len(demand_events) < threshold:
+            return
+        with self.catalog.write(context) as session:
+            session.events.append(
+                "materialization_promotion_candidate",
+                "asset",
+                asset_id,
+                {
+                    "portfolio_id": decision.policy.portfolio_id,
+                    "source_system_id": decision.policy.source_system_id,
+                    "observed_demand_requests": len(demand_events),
+                    "promotion_review_after_requests": threshold,
+                    "review_required": True,
+                    "automatic_promotion": False,
+                },
+            )
+
+    def _reused_snapshot_result(
+        self,
+        *,
+        binding: _SourceBinding,
+        asset: SourceAsset,
+        revision: SourceRevisionSummary,
+        warning: str,
+    ) -> SnapshotRunResult:
+        manifest = self._manifest(
+            str(asset.source_system_id), str(asset.asset_id), str(revision.revision_id)
+        )
+        interpretation = binding.interpreter.interpret(manifest)
+        if interpretation.revision_id != revision.revision_id:
+            raise ContractViolation(
+                "Cached interpretation revision does not match the catalog.",
+                code="INTERPRETATION_REVISION_MISMATCH",
+            )
+        manifest_key = source_manifest_key(
+            asset.source_system_id, asset.asset_id, revision.revision_id
+        )
+        return SnapshotRunResult(
+            asset_id=asset.asset_id,
+            revision=revision,
+            interpretation=interpretation,
+            checkpoint=None,
+            status="unchanged",
+            evidence=[
+                EvidenceRef(
+                    evidence_id=f"manifest-{revision.revision_id}",
+                    evidence_type="source_manifest",
+                    object_id=manifest_key.root,
+                    source_revision_id=revision.revision_id,
+                    label="Reused immutable raw source manifest",
+                    access_class=asset.access_class,
+                    as_of=revision.retrieved_at,
+                    uri=f"object://{manifest.body.bucket}/{manifest_key.root}",
+                )
+            ],
+            warnings=[warning],
+        )
+
     def _run_snapshot(self, payload: Mapping[str, Any], context: RunContext) -> Any:
         source_id = self._source_id(payload)
         asset_id = self._asset_id(payload)
@@ -1724,11 +1922,132 @@ class RuntimeStageRunner:
             asset = session.assets.get(asset_id)
             previous = session.revisions.get_current(asset_id)
         with self.provider.bind(context):
-            return _run_async(
-                self.ingestion.snapshots.run(
-                    binding.planner, binding.interpreter, asset, previous, context
+            plan = binding.planner.plan_snapshot(asset, previous)
+            if plan.asset_id != asset.asset_id:
+                raise ContractViolation(
+                    "Snapshot plan does not match asset.", code="SNAPSHOT_ASSET_MISMATCH"
                 )
+            policy = self.portfolio.execution_policy(asset) if self.portfolio else None
+            controller = self.materialization
+            if policy is None or controller is None:
+                return _run_async(
+                    self.ingestion.snapshots.run(
+                        _FixedSnapshotPlanner(plan),
+                        binding.interpreter,
+                        asset,
+                        previous,
+                        context,
+                    )
+                )
+
+            now = self.clock.now_utc()
+            decision = controller.decide(
+                policy=policy,
+                plan=plan,
+                previous=previous,
+                request=payload.get("request"),
+                now=now,
             )
+            if decision.action == "defer":
+                self._record_materialization_event(
+                    "materialization_deferred", asset_id, decision, context
+                )
+                code = (
+                    "MATERIALIZATION_CATALOG_ONLY"
+                    if decision.reason_code == "CATALOG_ONLY_DATA_BLOCKED"
+                    else "MATERIALIZATION_ON_DEMAND_REQUIRED"
+                )
+                raise ContractViolation(
+                    "The released materialization policy deferred this data snapshot.",
+                    code=code,
+                    details={
+                        "portfolio_id": policy.portfolio_id,
+                        "reason_code": decision.reason_code,
+                    },
+                )
+            if decision.action == "reuse":
+                if previous is None:  # Defensive: the controller cannot emit this state.
+                    raise RuntimeConfigurationError(
+                        "A cache decision had no revision.",
+                        code="MATERIALIZATION_DECISION_INVALID",
+                    )
+                self._record_materialization_event(
+                    "materialization_cache_hit",
+                    asset_id,
+                    decision,
+                    context,
+                    revision_id=str(previous.revision_id),
+                )
+                self._maybe_record_promotion_candidate(asset_id, decision, context)
+                return self._reused_snapshot_result(
+                    binding=binding,
+                    asset=asset,
+                    revision=previous,
+                    warning="MATERIALIZATION_CACHE_HIT",
+                )
+
+            self._record_materialization_event(
+                "materialization_fetch_started", asset_id, decision, context
+            )
+            self._maybe_record_promotion_candidate(asset_id, decision, context)
+            try:
+                result = _run_async(
+                    self.ingestion.snapshots.run(
+                        _FixedSnapshotPlanner(plan),
+                        binding.interpreter,
+                        asset,
+                        previous,
+                        context,
+                    )
+                )
+            except Exception as error:
+                safe_code = self._safe_error_code(error)
+                with self.catalog.read(
+                    ReadContext(trace_id=context.trace_id, purpose_code="snapshot_fallback")
+                ) as session:
+                    current = session.revisions.get_current(asset.asset_id)
+                prior_is_still_current = (
+                    previous is not None
+                    and current is not None
+                    and current.revision_id == previous.revision_id
+                )
+                if (
+                    prior_is_still_current
+                    and self._is_stale_fallback_error(error)
+                    and controller.permits_stale_fallback(policy, previous, self.clock.now_utc())
+                ):
+                    self._record_materialization_event(
+                        "materialization_stale_fallback",
+                        asset_id,
+                        decision,
+                        context,
+                        revision_id=str(previous.revision_id),
+                        upstream_error_code=safe_code,
+                    )
+                    return self._reused_snapshot_result(
+                        binding=binding,
+                        asset=asset,
+                        revision=previous,
+                        warning=f"MATERIALIZATION_STALE_FALLBACK_{safe_code}",
+                    )
+                self._record_materialization_event(
+                    "materialization_fetch_failed",
+                    asset_id,
+                    decision,
+                    context,
+                    upstream_error_code=safe_code,
+                    prior_revision_remained_current=prior_is_still_current,
+                )
+                raise
+            self._record_materialization_event(
+                "materialization_fetch_completed",
+                asset_id,
+                decision,
+                context,
+                revision_id=str(result.revision.revision_id),
+                snapshot_status=result.status,
+            )
+            return result
 
     def _silver_normalizer(
         self,
@@ -4104,6 +4423,8 @@ def _configured_resources(
         source_bindings=bindings,
         provider=provider,
         work_dir=dagster_settings.common.work_dir,
+        portfolio=portfolio,
+        clock=clock,
         normalizer_registry=normalizer_registry,
         report_execution=getattr(report_runtime, "execution", report_runtime),
         report_request_reader=pending,

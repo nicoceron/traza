@@ -106,6 +106,39 @@ def test_priority_fixture_is_only_a_canonical_reference_and_contains_no_secrets(
     assert b"bronze" not in fixture
 
 
+def test_every_priority_source_has_a_bounded_hybrid_execution_policy() -> None:
+    entries = _portfolio()["source_portfolio"]
+    strategies = {
+        str(entry["portfolio_id"]): str(entry["execution_policy"]["strategy"]) for entry in entries
+    }
+    assert set(strategies.values()) == {
+        "catalog_only",
+        "cache_on_demand",
+        "scheduled_materialization",
+    }
+    assert {
+        portfolio_id for portfolio_id, strategy in strategies.items() if strategy == "catalog_only"
+    } == {
+        "rues-public-lookup",
+        "procuraduria-disciplinary-certificate",
+        "rama-judicial-process-lookup",
+    }
+
+    for entry in entries:
+        policy = entry["execution_policy"]
+        assert isinstance(policy["freshness_ttl_seconds"], int)
+        assert isinstance(policy["stale_if_error_seconds"], int)
+        assert policy["freshness_ttl_seconds"] >= 0
+        assert policy["stale_if_error_seconds"] >= policy["freshness_ttl_seconds"]
+        assert policy["scratch_retention_seconds"] == 0
+        assert policy["retain_raw_evidence"] is True
+        threshold = policy["promotion_review_after_requests"]
+        if policy["strategy"] == "cache_on_demand":
+            assert isinstance(threshold, int) and 2 <= threshold <= 100
+        else:
+            assert threshold is None
+
+
 def test_every_portfolio_entry_has_exact_runtime_descriptor_or_typed_access_state() -> None:
     expectations = _expectations()
     descriptors = _runtime_source_descriptors()

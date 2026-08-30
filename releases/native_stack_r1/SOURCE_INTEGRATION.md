@@ -60,6 +60,38 @@ not silently change an answer.
 - DIAN trade tables are statistical inputs, not evidence for sanctions, control or
   adjudication.
 
+### Cheap and reliable execution profile
+
+R1 uses the components already present in the native stack instead of adding a
+second query cluster or catalog service. Source adapters and managed HTTP perform
+bounded retrieval, content-addressed raw objects provide reproducible evidence,
+DuckDB provides session-scoped joins and bounded disk spill, DuckLake holds the
+selected analytical state, and Dagster applies the released execution policy.
+The optional `dlt` adapter remains subordinate to the same raw-first and managed
+HTTP boundary; it is not a parallel route around source controls.
+
+Every one of the 19 priority source families now declares one strategy in
+`execution_policy`:
+
+| Strategy | Sources | Runtime behavior |
+| --- | ---: | --- |
+| `scheduled_materialization` | 9 | Refresh a valuable shared backbone only after its source-specific TTL. |
+| `cache_on_demand` | 7 | Keep metadata discoverable; fetch data for preview, analysis or report demand. |
+| `catalog_only` | 3 | Permit metadata refreshes but reject automated data-bearing snapshots. |
+
+Fresh immutable revisions are reused without contacting the source. On-demand
+data uses `execution_intent` set to `preview`, `analysis` or `report`; an operator
+may use `force_refresh` when a source must be checked despite its TTL. Repeated
+on-demand use creates a review candidate after the released threshold, never an
+automatic promotion.
+
+If an upstream refresh fails, the last revision may be served with an explicit
+stale warning only inside that source's time allowance and only when the failed
+attempt did not advance the catalog's current-revision pointer. Temporary query
+and join spill has zero retention. Any response that is fetched is still retained
+as immutable, content-addressed evidence; this is normally deduplicated and is not
+the same as indiscriminately copying every public dataset.
+
 ## Join policy
 
 Names and publisher metadata are untrusted. Automatic joins require a normalized,
