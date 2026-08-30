@@ -47,6 +47,7 @@ FRAMEWORK_OWNERS: dict[str, frozenset[str]] = {
     "lance": frozenset({"P16"}),
     "lancedb": frozenset(),
     "agents": frozenset({"P19"}),
+    "splink": frozenset({"P15"}),
 }
 
 CHECK_CHOICES: tuple[str, ...] = ("dag", "imports", "paths")

@@ -93,6 +93,102 @@ METRIC_OBSERVATION_COLUMNS = [
     column("quality_status", "string", "Input/output quality state."),
 ]
 
+ENTITY_MATCH_CANDIDATE_COLUMNS = [
+    column("candidate_pair_id", "string", "Stable model-and-pair candidate identifier."),
+    column(
+        "left_observation_ref",
+        "string",
+        "Opaque source-observation reference; no literal identifier or name.",
+        privacy_class="PSEUDONYMOUS_RESTRICTED",
+    ),
+    column(
+        "right_observation_ref",
+        "string",
+        "Opaque source-observation reference; no literal identifier or name.",
+        privacy_class="PSEUDONYMOUS_RESTRICTED",
+    ),
+    column("source_system_ids", "list<string>", "Source systems contributing the pair."),
+    column("source_asset_ids", "list<string>", "Source assets contributing the pair."),
+    column("source_revision_ids", "list<string>", "Pinned source revisions for the pair."),
+    column("evidence_ids", "list<string>", "Evidence references supporting the observations."),
+    column("blocking_rule_id", "string", "Versioned rule that generated the pair."),
+    column("match_probability", "float", "Bootstrap-model probability used only for ranking."),
+    column("match_weight", "float", "Splink pairwise match weight used only for ranking."),
+    column(
+        "feature_bayes_factors",
+        "json",
+        "Per-feature Bayes factors without raw comparison values.",
+    ),
+    column(
+        "identifier_signal",
+        "string",
+        "Comparable trusted-identifier agreement state.",
+        accepted_values=["exact_agreement", "conflict", "not_comparable"],
+    ),
+    column(
+        "candidate_status",
+        "string",
+        "Proposed pair or a pair blocked by conflicting exact identifiers.",
+        accepted_values=["proposed", "blocked_identifier_conflict"],
+    ),
+    column(
+        "decision_constraint",
+        "string",
+        "Hard decision boundary retained with the candidate.",
+        accepted_values=["probabilistic_review_only", "exact_identifier_conflict"],
+    ),
+    column(
+        "review_status",
+        "string",
+        "Every probabilistic candidate requires review.",
+        accepted_values=["review_required"],
+    ),
+    column(
+        "promotion_status",
+        "string",
+        "Candidate has not changed canonical identity state.",
+        accepted_values=["not_promoted"],
+    ),
+    column(
+        "auto_usable",
+        "boolean",
+        "Always false; no candidate can support an automatic conclusion.",
+        accepted_values=[False],
+    ),
+    column("model_id", "string", "Versioned entity-resolution model identifier."),
+    column("model_version", "string", "Versioned model contract."),
+    column("model_hash", "string", "Canonical hash of the packaged Splink settings."),
+    column("splink_version", "string", "Pinned Splink runtime version."),
+    column(
+        "calibration_status",
+        "string",
+        "Bootstrap model is not yet calibrated on labeled Colombian organization pairs.",
+        accepted_values=["bootstrap_unvalidated"],
+    ),
+]
+
+ENTITY_MATCH_CANDIDATE_TABLE_CONTRACT = TableContract(
+    contract_id="cpdi.entity.match_candidate.v1",
+    contract_version="1.0",
+    zone="gold",
+    table_name="gold.entity_match_candidates",
+    owner_package_id="P15",
+    columns=ENTITY_MATCH_CANDIDATE_COLUMNS,
+    key_columns=["candidate_pair_id"],
+    partition_columns=["blocking_rule_id"],
+    write_mode="replace_snapshot",
+    source_dependencies=[
+        "cpdi.silver.supersociedades_company_profiles.v1",
+        "cpdi.silver.secop_procurement_demand.v1",
+    ],
+    quality_rule_ids=[
+        "P15.entity_match.provenance_complete",
+        "P15.entity_match.review_required",
+        "P15.entity_match.no_auto_use",
+        "P15.entity_match.identifier_conflict_blocked",
+    ],
+)
+
 OFAC_SANCTIONS_MATCH_CANDIDATE_COLUMNS = [
     column(
         "candidate_ref",
@@ -270,6 +366,7 @@ METRIC_TABLE_CONTRACTS = (
         source_dependencies=["cpdi.metric.version.v1", "cpdi.geography.version.v1"],
         quality_rule_ids=["metric.observation.provenance", "metric.observation.one_value"],
     ),
+    ENTITY_MATCH_CANDIDATE_TABLE_CONTRACT,
     OFAC_SANCTIONS_MATCH_CANDIDATE_TABLE_CONTRACT,
 )
 
@@ -406,9 +503,17 @@ OFAC_SANCTIONS_MATCH_CANDIDATE_APPROVED_VIEW = approved_view(
     allowed_roles=["platform_admin", "data_steward", "analyst", "internal_service"],
 )
 
+ENTITY_MATCH_CANDIDATE_APPROVED_VIEW = approved_view(
+    "gold.entity_match_candidates",
+    ENTITY_MATCH_CANDIDATE_COLUMNS,
+    evidence_columns=["source_revision_ids", "evidence_ids"],
+    allowed_roles=["platform_admin", "data_steward", "analyst", "internal_service"],
+)
+
 P15_APPROVED_VIEWS = (
     *CURATED_DOMAIN_APPROVED_VIEWS,
     *METRIC_APPROVED_VIEWS,
+    ENTITY_MATCH_CANDIDATE_APPROVED_VIEW,
     OFAC_SANCTIONS_MATCH_CANDIDATE_APPROVED_VIEW,
 )
 
@@ -416,6 +521,9 @@ P15_APPROVED_VIEWS = (
 __all__ = [
     "CURATED_DOMAIN_APPROVED_VIEWS",
     "CURATED_DOMAIN_COLUMNS",
+    "ENTITY_MATCH_CANDIDATE_APPROVED_VIEW",
+    "ENTITY_MATCH_CANDIDATE_COLUMNS",
+    "ENTITY_MATCH_CANDIDATE_TABLE_CONTRACT",
     "METRIC_APPROVED_VIEWS",
     "METRIC_TABLE_CONTRACTS",
     "OFAC_SANCTIONS_MATCH_CANDIDATE_APPROVED_VIEW",

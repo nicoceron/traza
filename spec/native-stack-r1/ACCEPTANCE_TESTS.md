@@ -437,6 +437,8 @@ A failure in ARC-001 through ARC-026 blocks the release because independent impl
 | ENT-010 | P0 | Search an unavailable/restricted fact. | Result is absent or safely summarized according to authorization; no count/snippet leak occurs. |
 | ENT-011 | P1 | Index source metadata in Spanish with common variants. | Search quality evaluation meets agreed relevance threshold for curated test queries and reports zero critical missing exact matches. |
 | ENT-012 | P0 | Reindex from authoritative stores. | Search index can be rebuilt without data loss and is not the source of truth. |
+| ENT-013 | P0 | Score similar legal-entity observations with Splink, including exact and conflicting same-scheme identifiers. | Persisted candidates contain opaque refs, model/version/hash, feature evidence and source revisions; every row is review-required/not-promoted/auto-unusable, and conflicting identifiers are hard-blocked. |
+| ENT-014 | P0 | Configure observations whose blocking groups exceed the comparison cap. | Blocking analysis rejects the run before prediction; no unbounded pair set or partial candidate snapshot is produced. |
 
 ## 15. Metrics and analytical query acceptance tests
 

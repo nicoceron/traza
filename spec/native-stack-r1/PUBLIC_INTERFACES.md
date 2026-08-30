@@ -1025,7 +1025,78 @@ class EntityReadService(Protocol):
 
 Entity resolution and canonical-link writes occur in curated Dagster work, not in these read methods.
 
-### 14.2 Metric definitions
+### 14.2 Entity match candidates
+
+```python
+class EntityResolutionObservation:
+    source_system_id: str
+    source_asset_id: str
+    source_revision_id: str
+    source_record_id: str
+    evidence_id: str
+    legal_name: str
+    identifier_scheme: str | None
+    identifier_value: str | None
+    department: str | None
+    city: str | None
+    ciiu: str | None
+    quality_status: Literal["pass", "warning"]
+    access_class: Literal["PUBLIC"]
+
+class EntityResolutionModelReceipt:
+    model_id: str
+    model_version: str
+    model_hash: str
+    splink_version: str
+    calibration_status: Literal["bootstrap_unvalidated"]
+    blocking_rule_ids: tuple[str, ...]
+
+class EntityMatchCandidate:
+    candidate_pair_id: str
+    left_observation_ref: str
+    right_observation_ref: str
+    source_system_ids: tuple[str, ...]
+    source_asset_ids: tuple[str, ...]
+    source_revision_ids: tuple[str, ...]
+    evidence_ids: tuple[str, ...]
+    blocking_rule_id: str
+    match_probability: float
+    match_weight: float
+    feature_bayes_factors: dict[str, float]
+    identifier_signal: Literal["exact_agreement", "conflict", "not_comparable"]
+    candidate_status: Literal["proposed", "blocked_identifier_conflict"]
+    decision_constraint: Literal["probabilistic_review_only", "exact_identifier_conflict"]
+    model_receipt: EntityResolutionModelReceipt
+    review_status: Literal["review_required"]
+    promotion_status: Literal["not_promoted"]
+    auto_usable: Literal[False]
+
+class EntityMatchCandidateBatch:
+    candidates: tuple[EntityMatchCandidate, ...]
+    model_receipt: EntityResolutionModelReceipt
+    observation_count: int
+    comparison_count: int
+    minimum_match_probability: float
+    result_hash: str
+
+class EntityCandidateResolver(Protocol):
+    def resolve(
+        self,
+        observations: Iterable[EntityResolutionObservation],
+        *,
+        token_key: bytes,
+        minimum_match_probability: float,
+        max_comparisons: int,
+    ) -> EntityMatchCandidateBatch: ...
+```
+
+Splink runs only as a bounded candidate scorer. Its output retains opaque
+observation references, model/version/hash, source revisions, evidence,
+blocking rule, comparison evidence, and an explicit review-only constraint.
+Conflicting comparable identifiers are blocked, and no probabilistic output is
+auto-usable or promoted into canonical identity state.
+
+### 14.3 Metric definitions
 
 ```python
 class MetricRegistry(Protocol):
@@ -1035,7 +1106,7 @@ class MetricRegistry(Protocol):
     def registry_hash(self) -> HashRef: ...
 ```
 
-### 14.3 Execution
+### 14.4 Execution
 
 ```python
 class MetricService(Protocol):
@@ -1045,7 +1116,7 @@ class MetricService(Protocol):
 
 The plan pins metric version, approved SQL hash, parameters, source snapshot/revisions, geography version, and query limits. Result evidence includes the query execution and source revision identities.
 
-### 14.4 Curated models
+### 14.5 Curated models
 
 ```python
 class CuratedModel(Protocol):
@@ -1060,7 +1131,10 @@ class CuratedModelRegistry(Protocol):
     def registry_hash(self) -> HashRef: ...
 ```
 
-P15 owns SQL under `/sql/curation/**`; it calls P06 and does not open DuckDB itself.
+P15 owns SQL under `/sql/curation/**`; durable lake access goes through P06.
+The sole embedded-engine exception is Splink's private in-memory DuckDB backend
+for bounded, transient entity-candidate scoring. It has no listener and cannot
+write canonical entity state.
 
 ## 15. P16 — Lance search interfaces
 

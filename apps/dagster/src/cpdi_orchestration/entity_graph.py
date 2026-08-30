@@ -8,11 +8,16 @@ from typing import Any
 
 from cpdi_contracts import ContractViolation
 from cpdi_metrics import (
+    ENTITY_RESOLUTION_DEFAULT_MAX_COMPARISONS,
+    ENTITY_RESOLUTION_DEFAULT_MIN_PROBABILITY,
     EntityAssertion,
     EntityGraphProjection,
+    EntityMatchCandidateBatch,
+    EntityResolutionObservation,
     RelationshipAssertion,
     SourceEntityFact,
     project_entity_graph,
+    resolve_entity_match_candidates,
 )
 
 _RELEASABLE_QUALITY = frozenset({"pass", "warning"})
@@ -259,4 +264,124 @@ def project_public_entity_graph(
     return project_entity_graph(assertions, relationships, identifier_key=identifier_key)
 
 
-__all__ = ["project_public_entity_graph"]
+def resolve_public_entity_candidates(
+    company_rows: Sequence[Mapping[str, Any]],
+    procurement_rows: Sequence[Mapping[str, Any]],
+    *,
+    token_key: bytes,
+    minimum_match_probability: float = ENTITY_RESOLUTION_DEFAULT_MIN_PROBABILITY,
+    max_comparisons: int = ENTITY_RESOLUTION_DEFAULT_MAX_COMPARISONS,
+) -> EntityMatchCandidateBatch:
+    """Generate opaque Splink candidates from the same reviewed public silver rows."""
+
+    observations: list[EntityResolutionObservation] = []
+    for row in company_rows:
+        if not _quality(row):
+            continue
+        dataset = str(_text(row.get("source_dataset_id"), field="source_dataset_id", required=True))
+        source_row_id = str(_text(row.get("source_row_id"), field="source_row_id", required=True))
+        observations.append(
+            EntityResolutionObservation(
+                source_system_id="socrata-supersociedades-company-profile",
+                source_asset_id=str(
+                    _text(row.get("source_asset_id"), field="source_asset_id", required=True)
+                ),
+                source_revision_id=str(
+                    _text(
+                        row.get("source_revision_id"),
+                        field="source_revision_id",
+                        required=True,
+                    )
+                ),
+                source_record_id=f"{dataset}:{source_row_id}:company",
+                evidence_id=str(_text(row.get("evidence_id"), field="evidence_id", required=True)),
+                legal_name=str(_text(row.get("company_name"), field="company_name", required=True)),
+                identifier_scheme="NIT_CO",
+                identifier_value=str(
+                    _text(row.get("company_id"), field="company_id", required=True)
+                ),
+                department=_text(row.get("department"), field="department"),
+                city=_text(row.get("city"), field="city"),
+                ciiu=_text(row.get("ciiu"), field="ciiu"),
+                quality_status=str(row.get("quality_state", row.get("quality_status")))
+                .strip()
+                .casefold(),  # type: ignore[arg-type]
+            )
+        )
+    for row in procurement_rows:
+        if not _quality(row):
+            continue
+        dataset = str(_text(row.get("source_dataset_id"), field="source_dataset_id", required=True))
+        schemes = _SECOP_SCHEMES.get(dataset)
+        if schemes is None:
+            raise ContractViolation(
+                "SECOP entity identifier semantics are not registered.",
+                code="ENTITY_GRAPH_IDENTIFIER_SCHEME_UNREGISTERED",
+            )
+        organization_scheme, counterparty_scheme = schemes
+        source_row_id = str(_text(row.get("source_row_id"), field="source_row_id", required=True))
+        common = {
+            "source_system_id": f"socrata-secop-{dataset}",
+            "source_asset_id": str(
+                _text(row.get("source_asset_id"), field="source_asset_id", required=True)
+            ),
+            "source_revision_id": str(
+                _text(
+                    row.get("source_revision_id"),
+                    field="source_revision_id",
+                    required=True,
+                )
+            ),
+            "evidence_id": str(_text(row.get("evidence_id"), field="evidence_id", required=True)),
+            "quality_status": str(row.get("quality_state", row.get("quality_status")))
+            .strip()
+            .casefold(),
+        }
+        observations.append(
+            EntityResolutionObservation(
+                **common,  # type: ignore[arg-type]
+                source_record_id=f"{dataset}:{source_row_id}:organization",
+                legal_name=str(
+                    _text(
+                        row.get("organization_name"),
+                        field="organization_name",
+                        required=True,
+                    )
+                ),
+                identifier_scheme=organization_scheme,
+                identifier_value=str(
+                    _text(
+                        row.get("organization_id"),
+                        field="organization_id",
+                        required=True,
+                    )
+                ),
+            )
+        )
+        counterparty_id = _text(row.get("counterparty_id"), field="counterparty_id")
+        counterparty_name = _text(row.get("counterparty_name"), field="counterparty_name")
+        if counterparty_id is None and counterparty_name is None:
+            continue
+        if counterparty_id is None or counterparty_name is None or counterparty_scheme is None:
+            raise ContractViolation(
+                "SECOP counterparty identity is incomplete or semantically unregistered.",
+                code="ENTITY_GRAPH_COUNTERPARTY_INCOMPLETE",
+            )
+        observations.append(
+            EntityResolutionObservation(
+                **common,  # type: ignore[arg-type]
+                source_record_id=f"{dataset}:{source_row_id}:counterparty",
+                legal_name=counterparty_name,
+                identifier_scheme=counterparty_scheme,
+                identifier_value=counterparty_id,
+            )
+        )
+    return resolve_entity_match_candidates(
+        observations,
+        token_key=token_key,
+        minimum_match_probability=minimum_match_probability,
+        max_comparisons=max_comparisons,
+    )
+
+
+__all__ = ["project_public_entity_graph", "resolve_public_entity_candidates"]

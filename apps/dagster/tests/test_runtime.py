@@ -47,7 +47,12 @@ from cpdi_contracts import (
 )
 from cpdi_ingest import FetchedResponse, HostPolicyRegistry
 from cpdi_lakehouse import schema_hash
-from cpdi_metrics import P15_APPROVED_VIEWS, curated_domain_registry
+from cpdi_metrics import (
+    P15_APPROVED_VIEWS,
+    EntityResolutionObservation,
+    curated_domain_registry,
+    resolve_entity_match_candidates,
+)
 from cpdi_object_store import LocalFilesystemObjectStore
 from cpdi_orchestration.runtime import (
     QUALITY_PROFILE_TABLE_CONTRACT,
@@ -1419,6 +1424,10 @@ def test_entity_graph_stage_materializes_exact_identity_with_complete_lineage(
     )
     assert result["entity_count"] == 2
     assert result["relationship_count"] == 1
+    assert result["entity_match_candidate_count"] == 1
+    assert result["entity_match_comparison_count"] == 1
+    assert result["probabilistic_candidates_auto_usable"] is False
+    assert result["entity_match_model"]["calibration_status"] == "bootstrap_unvalidated"
     assert result["literal_identifiers_retained"] is False
     assert result["name_only_joins"] is False
     assert set(result["entity_commit"].source_revision_ids) == {
@@ -1426,6 +1435,10 @@ def test_entity_graph_stage_materializes_exact_identity_with_complete_lineage(
         "revision-secop",
     }
     assert result["relationship_commit"].source_revision_ids == ["revision-secop"]
+    assert set(result["entity_match_candidate_commit"].source_revision_ids) == {
+        "revision-company",
+        "revision-secop",
+    }
 
     with resources.lake_reader_factory.open(
         ReadContext(trace_id="entity-graph-read", purpose_code="query"), purpose="query"
@@ -1439,6 +1452,11 @@ def test_entity_graph_stage_materializes_exact_identity_with_complete_lineage(
             "SELECT relationship_type, source_revision_ids FROM gold.entity_relationship",
             timeout_seconds=15,
         ).to_pylist()
+        candidates = reader.execute_arrow_bounded(
+            "SELECT identifier_signal, review_status, promotion_status, auto_usable, "
+            "calibration_status, source_revision_ids FROM gold.entity_match_candidates",
+            timeout_seconds=15,
+        ).to_pylist()
     assert len(entities) == 2
     assert relationships == [
         {
@@ -1446,9 +1464,64 @@ def test_entity_graph_stage_materializes_exact_identity_with_complete_lineage(
             "source_revision_ids": ["revision-secop"],
         }
     ]
-    serialized = json.dumps(entities, sort_keys=True)
+    assert candidates == [
+        {
+            "identifier_signal": "exact_agreement",
+            "review_status": "review_required",
+            "promotion_status": "not_promoted",
+            "auto_usable": False,
+            "calibration_status": "bootstrap_unvalidated",
+            "source_revision_ids": ["revision-company", "revision-secop"],
+        }
+    ]
+    serialized = json.dumps([entities, candidates], sort_keys=True)
     assert "900111222" not in serialized
     assert "900333444" not in serialized
+
+    empty_candidates = resolve_entity_match_candidates(
+        [
+            EntityResolutionObservation(
+                source_system_id="empty-snapshot-test",
+                source_asset_id="asset-company",
+                source_revision_id="revision-company",
+                source_record_id="only-observation",
+                evidence_id="evidence-company",
+                legal_name="Empresa Solitaria SAS",
+                identifier_scheme="NIT_CO",
+                identifier_value="901999999",
+            )
+        ],
+        token_key=b"runtime-entity-key-0123456789",
+    )
+    monkeypatch.setattr(
+        "cpdi_orchestration.runtime.resolve_public_entity_candidates",
+        lambda *_args, **_kwargs: empty_candidates,
+    )
+    empty_context = context.model_copy(
+        update={
+            "trace_id": "entity-graph-runtime-empty",
+            "pipeline_run_id": "entity-graph-runtime-empty-pipeline",
+            "idempotency_key": "entity-graph-runtime-0002",
+        }
+    )
+    empty_result = resources.metrics.run_stage(
+        "metrics/materializations",
+        {"model_id": "entity_graph", "run_context": empty_context},
+    )
+    assert empty_result["entity_match_candidate_count"] == 0
+    assert empty_result["entity_match_candidate_commit"].rows_written == 0
+    assert set(empty_result["entity_match_candidate_commit"].source_revision_ids) == {
+        "revision-company",
+        "revision-secop",
+    }
+    with resources.lake_reader_factory.open(
+        ReadContext(trace_id="entity-graph-empty-read", purpose_code="query"),
+        purpose="query",
+    ) as reader:
+        assert reader.execute_arrow_bounded(
+            "SELECT count(*) AS row_count FROM gold.entity_match_candidates",
+            timeout_seconds=15,
+        ).to_pylist() == [{"row_count": 0}]
 
 
 def test_quality_run_result_can_recommit_silver_with_reviewed_state(tmp_path: Path) -> None:

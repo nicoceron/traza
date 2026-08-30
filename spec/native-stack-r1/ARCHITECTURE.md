@@ -138,6 +138,8 @@ source response
   -> schema and quality validation
   -> serialized DuckLake commit
   -> downstream quality/search/metric assets
+  -> bounded Splink legal-entity candidate projection (review-only)
+  -> exact-ID/reviewed canonical entity projection
 ```
 
 A parsed or curated table is never committed before the raw object and manifest exist.
@@ -182,7 +184,7 @@ A package may become a service later only when measured isolation, scaling, or s
 
 ### 4.2 Embedded engines are libraries
 
-DuckDB, DuckLake, Lance, and SQLite run inside controlled Python processes. They are not exposed as network services. No public or tailnet database port exists.
+DuckDB, DuckLake, Lance, and SQLite run inside controlled Python processes. They are not exposed as network services. No public or tailnet database port exists. P15 may invoke Splink's pinned private in-memory DuckDB backend for bounded, transient entity-candidate scoring; all durable lake reads and writes still pass through P06.
 
 ### 4.3 One writer per mutable store
 

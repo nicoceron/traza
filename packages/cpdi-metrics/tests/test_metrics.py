@@ -80,16 +80,24 @@ def test_p15_approved_views_use_only_real_authorized_query_roles() -> None:
     candidate_views = {
         view.view_name: view
         for view in P15_APPROVED_VIEWS
-        if view.view_name == "gold.ofac_sanctions_match_candidates"
+        if view.view_name
+        in {
+            "gold.entity_match_candidates",
+            "gold.ofac_sanctions_match_candidates",
+        }
     }
-    assert set(candidate_views) == {"gold.ofac_sanctions_match_candidates"}
+    assert set(candidate_views) == {
+        "gold.entity_match_candidates",
+        "gold.ofac_sanctions_match_candidates",
+    }
     assert all(
         set(view.allowed_roles) == PRODUCTION_QUERY_ROLES
         for view in P15_APPROVED_VIEWS
         if view.view_name not in candidate_views
     )
-    assert set(candidate_views["gold.ofac_sanctions_match_candidates"].allowed_roles) == (
-        PRODUCTION_QUERY_ROLES - {"api_client"}
+    assert all(
+        set(view.allowed_roles) == PRODUCTION_QUERY_ROLES - {"api_client"}
+        for view in candidate_views.values()
     )
 
 
@@ -268,7 +276,7 @@ def entity_service(**kwargs) -> EntityReadService:
 
 
 def test_contracts_and_approved_views_are_p15_owned_and_evidence_bearing() -> None:
-    assert len(METRIC_TABLE_CONTRACTS) == 6
+    assert len(METRIC_TABLE_CONTRACTS) == 7
     assert {item.owner_package_id for item in METRIC_TABLE_CONTRACTS} == {"P15"}
     assert {item.view_name for item in METRIC_APPROVED_VIEWS} == {
         "gold.entity_current",

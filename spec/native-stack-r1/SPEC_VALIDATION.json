@@ -112,7 +112,7 @@
       "id": "types.resolve_once",
       "status": "pass",
       "detail": {
-        "symbols": 331,
+        "symbols": 336,
         "duplicates": 0,
         "unresolved": 0
       }
@@ -409,7 +409,7 @@
       "detail": {
         "packages": 26,
         "tasks": 229,
-        "symbols": 331
+        "symbols": 336
       }
     },
     {

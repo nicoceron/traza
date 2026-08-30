@@ -108,7 +108,10 @@ from cpdi_object_store import (
 )
 from cpdi_orchestration.callbacks import SignedReportStateCallbackClient
 from cpdi_orchestration.descriptors import SOURCE_DESCRIPTORS
-from cpdi_orchestration.entity_graph import project_public_entity_graph
+from cpdi_orchestration.entity_graph import (
+    project_public_entity_graph,
+    resolve_public_entity_candidates,
+)
 from cpdi_orchestration.materialization import (
     MaterializationController,
     MaterializationDecision,
@@ -2472,10 +2475,23 @@ class RuntimeStageRunner:
                 "Entity graph source-row bound is invalid.",
                 code="ENTITY_GRAPH_ROW_LIMIT_INVALID",
             ) from None
+        try:
+            max_comparisons = int(payload.get("max_entity_comparisons", 2_000_000))
+            minimum_match_probability = float(payload.get("minimum_entity_match_probability", 0.02))
+        except (TypeError, ValueError):
+            raise ContractViolation(
+                "Entity-resolution runtime bound is invalid.",
+                code="ENTITY_RESOLUTION_RUNTIME_CONFIG_INVALID",
+            ) from None
         if not 1 <= max_rows <= 250_000:
             raise ContractViolation(
                 "Entity graph source-row bound is invalid.",
                 code="ENTITY_GRAPH_ROW_LIMIT_INVALID",
+            )
+        if not 1 <= max_comparisons <= 20_000_000 or not (0 <= minimum_match_probability <= 1):
+            raise ContractViolation(
+                "Entity-resolution runtime bound is invalid.",
+                code="ENTITY_RESOLUTION_RUNTIME_CONFIG_INVALID",
             )
         sources = {
             "silver.supersociedades_company_profiles": (
@@ -2548,16 +2564,26 @@ class RuntimeStageRunner:
                 observed_by_revision[revision_id] = session.revisions.get_revision(
                     revision_id
                 ).retrieved_at
+        identifier_key = self._entity_identifier_key()
+        candidate_batch = resolve_public_entity_candidates(
+            rows_by_table["silver.supersociedades_company_profiles"],
+            rows_by_table["silver.secop_procurement_demand"],
+            token_key=identifier_key,
+            minimum_match_probability=minimum_match_probability,
+            max_comparisons=max_comparisons,
+        )
         projection = project_public_entity_graph(
             rows_by_table["silver.supersociedades_company_profiles"],
             rows_by_table["silver.secop_procurement_demand"],
             observed_by_revision=observed_by_revision,
-            identifier_key=self._entity_identifier_key(),
+            identifier_key=identifier_key,
         )
         entity_rows = list(projection.entity_rows())
         relationship_rows = list(projection.relationship_rows())
+        candidate_rows = list(candidate_batch.candidate_rows())
         entity_contract = self.lake_contracts["cpdi.entity.current.v1:gold"]
         relationship_contract = self.lake_contracts["cpdi.entity.relationship.v1:gold"]
+        candidate_contract = self.lake_contracts["cpdi.entity.match_candidate.v1:gold"]
         entity_schema = pa.schema(
             [
                 pa.field("entity_id", pa.string(), nullable=False),
@@ -2585,6 +2611,8 @@ class RuntimeStageRunner:
             *,
             suffix: str,
             contributing_revision_ids: Sequence[str],
+            receipt_hash: str = projection.projection_hash,
+            parser_id: str = "cpdi-p21.entity-graph",
         ) -> Any:
             declared_revisions = sorted(set(contributing_revision_ids))
             if not declared_revisions or any(
@@ -2605,12 +2633,11 @@ class RuntimeStageRunner:
                             source_asset_id=asset_by_revision[revision_id],
                             source_revision_id=revision_id,
                             source_file_key=(
-                                f"gold-projection/{suffix}/{projection.projection_hash}/"
-                                f"revision-{ordinal}"
+                                f"gold-projection/{suffix}/{receipt_hash}/revision-{ordinal}"
                             ),
                             source_row_start=0,
                             source_row_end=revision_batch.num_rows,
-                            parser_id="cpdi-p21.entity-graph",
+                            parser_id=parser_id,
                             parser_version="1.0.0",
                             pipeline_run_id=context.pipeline_run_id,
                         ),
@@ -2619,8 +2646,7 @@ class RuntimeStageRunner:
             return self.lake_commit.commit(
                 LakeCommitRequest(
                     idempotency_key=(
-                        f"{context.idempotency_key}:entity-graph:{suffix}:"
-                        f"{projection.projection_hash}"
+                        f"{context.idempotency_key}:entity-graph:{suffix}:{receipt_hash}"
                     ),
                     table_contract_id=contract.contract_id,
                     table_contract_version=contract.contract_version,
@@ -2676,16 +2702,57 @@ class RuntimeStageRunner:
                     }
                 ),
             )
+        candidate_schema = pa.schema(
+            [
+                pa.field("candidate_pair_id", pa.string(), nullable=False),
+                pa.field("left_observation_ref", pa.string(), nullable=False),
+                pa.field("right_observation_ref", pa.string(), nullable=False),
+                pa.field("source_system_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("source_asset_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("source_revision_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("evidence_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("blocking_rule_id", pa.string(), nullable=False),
+                pa.field("match_probability", pa.float64(), nullable=False),
+                pa.field("match_weight", pa.float64(), nullable=False),
+                pa.field("feature_bayes_factors", pa.string(), nullable=False),
+                pa.field("identifier_signal", pa.string(), nullable=False),
+                pa.field("candidate_status", pa.string(), nullable=False),
+                pa.field("decision_constraint", pa.string(), nullable=False),
+                pa.field("review_status", pa.string(), nullable=False),
+                pa.field("promotion_status", pa.string(), nullable=False),
+                pa.field("auto_usable", pa.bool_(), nullable=False),
+                pa.field("model_id", pa.string(), nullable=False),
+                pa.field("model_version", pa.string(), nullable=False),
+                pa.field("model_hash", pa.string(), nullable=False),
+                pa.field("splink_version", pa.string(), nullable=False),
+                pa.field("calibration_status", pa.string(), nullable=False),
+            ]
+        )
+        candidate_batch_arrow = pa.RecordBatch.from_pylist(candidate_rows, schema=candidate_schema)
+        candidate_commit = commit_projection(
+            candidate_contract,
+            candidate_batch_arrow,
+            suffix="entity-match-candidates",
+            contributing_revision_ids=revision_ids,
+            receipt_hash=candidate_batch.result_hash,
+            parser_id="cpdi-p21.entity-resolution",
+        )
         return {
             "projection_hash": projection.projection_hash,
             "entity_count": len(entity_rows),
             "relationship_count": len(relationship_rows),
+            "entity_match_candidate_count": len(candidate_rows),
+            "entity_match_comparison_count": candidate_batch.comparison_count,
+            "entity_match_result_hash": candidate_batch.result_hash,
+            "entity_match_model": candidate_batch.model_receipt.to_dict(),
             "source_snapshot_ids": [item.snapshot_id for item in snapshots],
             "source_revision_ids": revision_ids,
             "entity_commit": entity_commit,
             "relationship_commit": relationship_commit,
+            "entity_match_candidate_commit": candidate_commit,
             "literal_identifiers_retained": False,
             "name_only_joins": False,
+            "probabilistic_candidates_auto_usable": False,
         }
 
     def _run_curated(self, payload: Mapping[str, Any], context: RunContext) -> Any:

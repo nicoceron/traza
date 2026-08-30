@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "last_verified": "2026-08-28",
+  "last_verified": "2026-08-29",
   "authority": "Official upstream documentation. Local frozen contracts remain normative for product behavior.",
   "references": [
     {
@@ -1328,6 +1328,50 @@
       ],
       "forbidden_patterns": [
         "assuming persisted connection settings"
+      ]
+    },
+    {
+      "id": "splink.blocking",
+      "title": "Splink blocking rules",
+      "url": "https://moj-analytical-services.github.io/splink/topic_guides/blocking/blocking_rules.html",
+      "official_domain": "moj-analytical-services.github.io",
+      "packages": [
+        "P15"
+      ],
+      "relevant_sections": [
+        "prediction blocking rules",
+        "candidate-pair count analysis",
+        "runtime performance"
+      ],
+      "required_patterns": [
+        "bounded comparison count before prediction",
+        "multiple strict blocking rules"
+      ],
+      "forbidden_patterns": [
+        "unbounded all-pairs comparison",
+        "treating a blocking hit as an entity merge"
+      ]
+    },
+    {
+      "id": "splink.inference",
+      "title": "Splink inference API",
+      "url": "https://moj-analytical-services.github.io/splink/api_docs/inference.html",
+      "official_domain": "moj-analytical-services.github.io",
+      "packages": [
+        "P15"
+      ],
+      "relevant_sections": [
+        "predict",
+        "match probability and weight",
+        "saved model settings"
+      ],
+      "required_patterns": [
+        "versioned review-only candidate scores",
+        "no automatic canonical merge from probabilistic output"
+      ],
+      "forbidden_patterns": [
+        "using a probability as a compliance conclusion",
+        "discarding model and source-revision provenance"
       ]
     },
     {

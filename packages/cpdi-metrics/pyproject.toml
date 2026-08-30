@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "polars>=1,<2",
     "pyarrow>=18,<30",
+    "splink==4.0.16",
 ]
 
 [build-system]
