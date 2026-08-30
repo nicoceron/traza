@@ -49,7 +49,7 @@ removing the CPU guard.
 ## Bootstrap and verify
 
 The API and Dagster images were built for `linux/amd64` from release commit
-`230560cd9a5d3723f943197020466e0895745ca1`. The deployment uses that immutable
+`c2f6dc8e236e0fef6150bc05343aea61982ce1b3`. The deployment uses that immutable
 SHA tag. For a private GHCR package, download the workflow's exact one-day API
 and Dagster acceptance artifacts and import them without persisting a broad
 GitHub credential in the cluster:
