@@ -42,6 +42,11 @@ def _schema_hash(schema: pa.Schema) -> HashRef:
     return HashRef(hex_digest=hashlib.sha256(canonical).hexdigest())
 
 
+def _remove_local_file(path: Path) -> None:
+    if path.is_file() or path.is_symlink():
+        path.unlink(missing_ok=True)
+
+
 class ParseService:
     def __init__(
         self,
@@ -67,21 +72,37 @@ class ParseService:
         filename = Path(object_ref.key.root).name
         suffix = Path(filename).suffix
         destination = workspace / f"{object_ref.sha256.hex_digest}{suffix}"
-        self._store.download(object_ref, destination)
-        if not destination.is_file() or destination.is_symlink():
-            raise IntegrityFailure(
-                "Prepared parser artifact is unsafe.", code="LOCAL_ARTIFACT_UNSAFE"
+        try:
+            self._store.download(object_ref, destination)
+            if not destination.is_file() or destination.is_symlink():
+                raise IntegrityFailure(
+                    "Prepared parser artifact is unsafe.", code="LOCAL_ARTIFACT_UNSAFE"
+                )
+            return LocalArtifact(
+                object_ref=object_ref,
+                local_path=destination,
+                filename=filename,
+                media_type=object_ref.content_type,
+                size_bytes=object_ref.size_bytes,
+                sha256=object_ref.sha256,
             )
-        return LocalArtifact(
-            object_ref=object_ref,
-            local_path=destination,
-            filename=filename,
-            media_type=object_ref.content_type,
-            size_bytes=object_ref.size_bytes,
-            sha256=object_ref.sha256,
-        )
+        except BaseException:
+            _remove_local_file(destination)
+            raise
 
     def plan(
+        self,
+        artifact: LocalArtifact,
+        table_contract: TableContract,
+        options: Mapping[str, JsonValue],
+    ) -> ParserPlan:
+        try:
+            return self._plan(artifact, table_contract, options)
+        except BaseException:
+            _remove_local_file(artifact.local_path)
+            raise
+
+    def _plan(
         self,
         artifact: LocalArtifact,
         table_contract: TableContract,
@@ -158,6 +179,17 @@ class ParseService:
                 temporary.unlink(missing_ok=True)
 
     def parse(
+        self,
+        artifact: LocalArtifact,
+        plan: ParserPlan,
+        context: RunContext,
+    ) -> Iterator[ParsedBatch]:
+        try:
+            yield from self._parse(artifact, plan, context)
+        finally:
+            _remove_local_file(artifact.local_path)
+
+    def _parse(
         self,
         artifact: LocalArtifact,
         plan: ParserPlan,

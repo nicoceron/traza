@@ -56,6 +56,18 @@ class JourneyQueryService:
 
 
 def request(template_code: str) -> ReportRequest:
+    parameters = {
+        "geography_version_id": "divipola-2025",
+        "geography_code": "05001",
+        "period_start": "2025-01-01",
+        "period_end": "2025-12-31",
+        "unit": "percent",
+        "source_revision_id": "revision-synthetic-001",
+        "entity_id": "entity-synthetic-001",
+    }
+    if template_code == "company-counterparty-review":
+        parameters.pop("source_revision_id")
+        parameters["materialization_id"] = "company-materialization-synthetic-001"
     return ReportRequest(
         report_id=f"report-{template_code}",
         template_code=template_code,
@@ -63,15 +75,7 @@ def request(template_code: str) -> ReportRequest:
         tenant_id="tenant-a",
         requested_by="analyst-a",
         locale="es-CO",
-        parameters={
-            "geography_version_id": "divipola-2025",
-            "geography_code": "05001",
-            "period_start": "2025-01-01",
-            "period_end": "2025-12-31",
-            "unit": "percent",
-            "source_revision_id": "revision-synthetic-001",
-            "entity_id": "entity-synthetic-001",
-        },
+        parameters=parameters,
         idempotency_key=f"idempotency-{template_code}-001",
     )
 

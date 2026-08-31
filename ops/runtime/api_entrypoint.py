@@ -181,6 +181,89 @@ def _read_entity_identifier_key() -> bytes | None:
     return payload.strip()
 
 
+_ENTITY_GOLD_TABLES = ("gold.entity_current", "gold.entity_relationship")
+
+
+def _entity_lineage_sql(table_name: str) -> str:
+    # Keep each relation literal so this readiness probe cannot become a
+    # caller-controlled SQL construction site.
+    if table_name == "gold.entity_current":
+        return """
+            SELECT
+                count(*) AS row_count,
+                count(*) FILTER (
+                    WHERE coalesce(cardinality(source_revision_ids), 0) > 0
+                      AND coalesce(cardinality(source_asset_ids), 0) > 0
+                ) AS lineage_count
+            FROM gold.entity_current
+        """.strip()
+    if table_name == "gold.entity_relationship":
+        return """
+            SELECT
+                count(*) AS row_count,
+                count(*) FILTER (
+                    WHERE coalesce(cardinality(source_revision_ids), 0) > 0
+                      AND coalesce(cardinality(source_asset_ids), 0) > 0
+                ) AS lineage_count
+            FROM gold.entity_relationship
+        """.strip()
+    raise ValueError(f"Unsupported entity gold table: {table_name}")
+
+
+def entity_gold_readiness_code(reader_factory: Any, identifier_key: bytes | None) -> str | None:
+    """Return a safe reason when entity gold cannot be exposed by the API.
+
+    P22 is the composition boundary that has both the private identifier key
+    and the P06 reader factory.  The probe reads only snapshot aggregates and
+    lineage counts; entity rows never leave the lake reader.
+    """
+
+    if not isinstance(identifier_key, bytes) or len(identifier_key) < 16:
+        return "ENTITY_IDENTIFIER_KEY_NOT_CONFIGURED"
+    try:
+        with reader_factory.open(
+            ReadContext(trace_id="api-entity-gold-readiness", purpose_code="release_activation"),
+            purpose="query",
+        ) as reader:
+            if any(
+                not callable(getattr(reader, method, None))
+                for method in ("current_snapshot", "execute_arrow_bounded")
+            ):
+                return "ENTITY_GOLD_SNAPSHOT_UNAVAILABLE"
+            snapshots = {
+                table_name: reader.current_snapshot(table_name)
+                for table_name in _ENTITY_GOLD_TABLES
+            }
+            for table_name, snapshot in snapshots.items():
+                if snapshot.table_name != table_name:
+                    return "ENTITY_GOLD_SNAPSHOT_UNAVAILABLE"
+                if table_name == "gold.entity_current" and snapshot.row_count < 1:
+                    return "ENTITY_GOLD_SNAPSHOT_UNAVAILABLE"
+                if snapshot.row_count < 0:
+                    return "ENTITY_GOLD_SNAPSHOT_UNAVAILABLE"
+                result = reader.execute_arrow_bounded(
+                    _entity_lineage_sql(table_name),
+                    (),
+                    timeout_seconds=2,
+                )
+                rows = result.to_pylist()
+                if len(rows) != 1:
+                    return "ENTITY_GOLD_SOURCE_LINEAGE_UNAVAILABLE"
+                observed_rows = rows[0].get("row_count")
+                lineage_rows = rows[0].get("lineage_count")
+                if observed_rows != snapshot.row_count:
+                    return "ENTITY_GOLD_SNAPSHOT_UNAVAILABLE"
+                if (
+                    not isinstance(lineage_rows, int)
+                    or lineage_rows < 0
+                    or lineage_rows < observed_rows
+                ):
+                    return "ENTITY_GOLD_SOURCE_LINEAGE_UNAVAILABLE"
+    except Exception:
+        return "ENTITY_GOLD_SNAPSHOT_UNAVAILABLE"
+    return None
+
+
 def _geography_path() -> Path | None:
     configured = os.environ.get("CPDI_GEOGRAPHY_REFERENCE_PATH", "").strip()
     if configured:
@@ -450,22 +533,24 @@ def compose_serving_dependencies(settings: Any, logger: JsonLogger) -> ServingDe
             safe_code="OBJECT_STORE_NOT_CONFIGURED",
         )
 
-    # P15's lake service is exposed only after the release owner explicitly
-    # attests that reviewed gold entity views are initialized.  The service
-    # itself still enforces the gold/review/evidence predicates on every read.
+    # P15's lake service is exposed only after runtime evidence proves that the
+    # current gold snapshots, source lineage, and identifier key are usable.
+    # The old CPDI_ENTITY_GOLD_READY flag is intentionally not a readiness
+    # decision; the service itself still enforces the gold/review/evidence
+    # predicates on every read.
     entity_service = None
-    if os.environ.get("CPDI_ENTITY_GOLD_READY", "").casefold() == "true":
-        identifier_key = _read_entity_identifier_key()
-        if identifier_key is None:
-            logger.warning(
-                "api_entity_service_not_composed",
-                safe_code="ENTITY_IDENTIFIER_KEY_NOT_CONFIGURED",
-            )
-        else:
-            entity_service = build_entity_read_service(
-                lake.reader_factory,
-                identifier_key=identifier_key,
-            )
+    identifier_key = _read_entity_identifier_key()
+    readiness_code = entity_gold_readiness_code(lake.reader_factory, identifier_key)
+    if readiness_code is not None or identifier_key is None:
+        logger.warning(
+            "api_entity_service_not_composed",
+            safe_code=readiness_code,
+        )
+    else:
+        entity_service = build_entity_read_service(
+            lake.reader_factory,
+            identifier_key=identifier_key,
+        )
 
     query_audit_path = settings.common.work_dir / "query-audit" / "events.jsonl"
     return ServingDependencies(

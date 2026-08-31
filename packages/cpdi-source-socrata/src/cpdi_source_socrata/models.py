@@ -14,6 +14,13 @@ from typing import Any, Literal
 from cpdi_contracts import ContractViolation
 
 _IDENTIFIER = re.compile(r"^:?[A-Za-z_][A-Za-z0-9_]*$")
+_ASCII_DIGITS = re.compile(r"[0-9]+")
+_ISO_DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+_ISO_DATETIME = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ]"
+    r"[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?"
+    r"(?:Z|[+-][0-9]{2}:[0-9]{2})?$"
+)
 _MAX_FILTER_TEXT = 512
 _MAX_FILTER_VALUES = 100
 _MAX_PARTITIONS = 10_000
@@ -133,6 +140,20 @@ def _safe_filter_value(value: object, *, field: str) -> str | int | float | bool
     raise _violation("Socrata filter value is invalid.", "SOCRATA_FILTER_INVALID", field=field)
 
 
+def _normalized_digits_filter_value(value: object, *, field: str) -> str:
+    if (
+        not isinstance(value, str)
+        or not 0 < len(value) <= _MAX_FILTER_TEXT
+        or _ASCII_DIGITS.fullmatch(value) is None
+    ):
+        raise _violation(
+            "Socrata normalized-digits filter value must be a non-empty ASCII digits-only string.",
+            "SOCRATA_FILTER_INVALID",
+            field=field,
+        )
+    return value
+
+
 def _quote(value: str | int | float | bool) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -141,7 +162,19 @@ def _quote(value: str | int | float | bool) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
-FilterOperator = Literal["=", "!=", "<", "<=", ">", ">=", "in", "between", "is_null", "is_not_null"]
+FilterOperator = Literal[
+    "=",
+    "!=",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "in",
+    "between",
+    "is_null",
+    "is_not_null",
+    "normalized_digits_eq",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +216,7 @@ class SocrataFilter:
             "between",
             "is_null",
             "is_not_null",
+            "normalized_digits_eq",
         }:
             raise _violation(
                 "Socrata filter operator is not allowed.",
@@ -214,6 +248,8 @@ class SocrataFilter:
                     "SOCRATA_FILTER_INVALID",
                     field="value",
                 )
+        elif operator == "normalized_digits_eq":
+            values = (_normalized_digits_filter_value(raw_value, field="value"),)
         else:
             values = (_safe_filter_value(raw_value, field="value"),)
         return cls(column=column, operator=operator, value=values)
@@ -223,6 +259,11 @@ class SocrataFilter:
             return f"{self.column} IS NULL"
         if self.operator == "is_not_null":
             return f"{self.column} IS NOT NULL"
+        if self.operator == "normalized_digits_eq":
+            normalized_column = (
+                f"replace(replace(replace({self.column}, '.', ''), '-', ''), ' ', '')"
+            )
+            return f"{normalized_column} = {_quote(self.value[0])}"
         if self.operator == "in":
             return f"{self.column} IN (" + ", ".join(_quote(value) for value in self.value) + ")"
         if self.operator == "between":
@@ -254,6 +295,7 @@ class SocrataFilter:
             "between",
             "is_null",
             "is_not_null",
+            "normalized_digits_eq",
         }:
             raise _violation(
                 "Socrata filter operator is not allowed.",
@@ -283,7 +325,10 @@ class SocrataFilter:
                 "Socrata filter value count is invalid.", "SOCRATA_FILTER_INVALID", field="value"
             )
         for item in self.value:
-            _safe_filter_value(item, field="value")
+            if self.operator == "normalized_digits_eq":
+                _normalized_digits_filter_value(item, field="value")
+            else:
+                _safe_filter_value(item, field="value")
         if self.operator == "between" and self.value[0] >= self.value[1]:
             raise _violation(
                 "Between filter bounds must be ordered.", "SOCRATA_FILTER_INVALID", field="value"
@@ -325,11 +370,12 @@ class SocrataPartitionWindow:
 
 
 def _parse_datetime(value: str) -> datetime:
-    parsed = (
-        datetime.fromisoformat(value.replace("Z", "+00:00"))
-        if "T" in value or " " in value
-        else datetime.combine(date.fromisoformat(value), datetime.min.time())
-    )
+    if _ISO_DATE.fullmatch(value):
+        parsed = datetime.combine(date.fromisoformat(value), datetime.min.time())
+    elif _ISO_DATETIME.fullmatch(value):
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    else:
+        raise ValueError("invalid ISO date/time")
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=UTC)
     return parsed.astimezone(UTC)

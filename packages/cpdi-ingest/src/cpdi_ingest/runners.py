@@ -319,46 +319,53 @@ class SnapshotRunner:
         count_observation: int | None = None
         data_observation: int | None = None
         has_count_reconciliation = any(_is_reconciliation_count_part(part) for part in plan.parts)
-        for part in plan.parts:
-            fetched = await self._http.fetch(part.request, context)
-            if fetched.classification in {"maintenance_html", "error_body", "unsupported"}:
-                if part.required:
-                    raise ContractViolation(
-                        "A required snapshot part was not usable.",
-                        code=f"FETCH_{fetched.classification.upper()}",
+        spool_paths: set[Path] = set()
+        try:
+            for part in plan.parts:
+                fetched = await self._http.fetch(part.request, context)
+                spool_paths.add(Path(fetched.local_spool_path))
+                if fetched.classification in {"maintenance_html", "error_body", "unsupported"}:
+                    if part.required:
+                        raise ContractViolation(
+                            "A required snapshot part was not usable.",
+                            code=f"FETCH_{fetched.classification.upper()}",
+                        )
+                    warnings.append(f"OPTIONAL_{part.part_id}_{fetched.classification}".upper())
+                    fetched.local_spool_path.unlink(missing_ok=True)
+                    continue
+                observation_error: ContractViolation | None = None
+                try:
+                    if _is_reconciliation_count_part(part):
+                        count_observation = _count_observation(fetched.local_spool_path)
+                    elif has_count_reconciliation and part.role == "data":
+                        data_observation = _json_array_record_count(fetched.local_spool_path)
+                except ContractViolation as error:
+                    # Preserve and register the offending body before failing so
+                    # operators can audit the source response without a checkpoint.
+                    observation_error = error
+                preserved = self._raw.preserve(part.request, fetched, metadata, context)
+                with self._catalog.write(context) as state:
+                    revision = state.revisions.register_raw_revision(preserved.manifest)
+                final_preserved = preserved
+                final_revision = revision
+                evidence.append(
+                    EvidenceRef(
+                        evidence_id=f"manifest-{revision.revision_id}",
+                        evidence_type="source_manifest",
+                        object_id=str(preserved.manifest_ref.key.root),
+                        source_revision_id=revision.revision_id,
+                        label=f"Raw source manifest for {part.part_id}",
+                        access_class=asset.access_class,
+                        as_of=revision.retrieved_at,
+                        uri=f"object://{preserved.manifest_ref.bucket}/{preserved.manifest_ref.key.root}",
                     )
-                warnings.append(f"OPTIONAL_{part.part_id}_{fetched.classification}".upper())
-                fetched.local_spool_path.unlink(missing_ok=True)
-                continue
-            observation_error: ContractViolation | None = None
-            try:
-                if _is_reconciliation_count_part(part):
-                    count_observation = _count_observation(fetched.local_spool_path)
-                elif has_count_reconciliation and part.role == "data":
-                    data_observation = _json_array_record_count(fetched.local_spool_path)
-            except ContractViolation as error:
-                # Preserve and register the offending body before failing so
-                # operators can audit the source response without a checkpoint.
-                observation_error = error
-            preserved = self._raw.preserve(part.request, fetched, metadata, context)
-            with self._catalog.write(context) as state:
-                revision = state.revisions.register_raw_revision(preserved.manifest)
-            final_preserved = preserved
-            final_revision = revision
-            evidence.append(
-                EvidenceRef(
-                    evidence_id=f"manifest-{revision.revision_id}",
-                    evidence_type="source_manifest",
-                    object_id=str(preserved.manifest_ref.key.root),
-                    source_revision_id=revision.revision_id,
-                    label=f"Raw source manifest for {part.part_id}",
-                    access_class=asset.access_class,
-                    as_of=revision.retrieved_at,
-                    uri=f"object://{preserved.manifest_ref.bucket}/{preserved.manifest_ref.key.root}",
                 )
-            )
-            if observation_error is not None:
-                raise observation_error
+                if observation_error is not None:
+                    raise observation_error
+        finally:
+            for spool in spool_paths:
+                if spool.is_file() or spool.is_symlink():
+                    spool.unlink(missing_ok=True)
 
         if final_preserved is None or final_revision is None:
             raise ContractViolation(

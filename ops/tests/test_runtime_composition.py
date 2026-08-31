@@ -5,14 +5,14 @@ from __future__ import annotations
 import importlib
 import json
 import sys
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
-from cpdi_contracts import EvidenceRef, ReadContext
+from cpdi_contracts import EvidenceRef, HashRef, LakeSnapshotRef, ReadContext
 
 
-def test_real_divipola_release_binds_geography_and_metric_dependencies(
-    tmp_path: Path, monkeypatch
-) -> None:
+def _entrypoint(tmp_path: Path, monkeypatch):
     secret_dir = tmp_path / "secrets"
     secret_dir.mkdir()
     callback = secret_dir / "callback"
@@ -53,9 +53,68 @@ def test_real_divipola_release_binds_geography_and_metric_dependencies(
     }
     for name, value in values.items():
         monkeypatch.setenv(name, value)
-
     sys.modules.pop("ops.runtime.api_entrypoint", None)
-    module = importlib.import_module("ops.runtime.api_entrypoint")
+    return importlib.import_module("ops.runtime.api_entrypoint")
+
+
+class _ReadinessResult:
+    def __init__(self, row_count: int, lineage_count: int) -> None:
+        self._rows = [{"row_count": row_count, "lineage_count": lineage_count}]
+
+    def to_pylist(self) -> list[dict[str, int]]:
+        return self._rows
+
+
+class _ReadinessReader:
+    def __init__(self) -> None:
+        self.snapshots = {
+            table_name: LakeSnapshotRef(
+                table_name=table_name,
+                snapshot_id=f"snapshot-{table_name}",
+                schema_hash=HashRef(hex_digest="a" * 64),
+                row_count=row_count,
+                committed_at=datetime(2026, 8, 30, tzinfo=UTC),
+            )
+            for table_name, row_count in (
+                ("gold.entity_current", 3),
+                ("gold.entity_relationship", 0),
+            )
+        }
+        self.lineage = {
+            "gold.entity_current": (3, 3),
+            "gold.entity_relationship": (0, 0),
+        }
+
+    def current_snapshot(self, table_name: str) -> LakeSnapshotRef:
+        return self.snapshots[table_name]
+
+    def execute_arrow_bounded(
+        self,
+        sql: str,
+        parameters: tuple[object, ...],
+        *,
+        timeout_seconds: int,
+    ) -> _ReadinessResult:
+        del parameters, timeout_seconds
+        table_name = next(name for name in self.lineage if name in sql)
+        row_count, lineage_count = self.lineage[table_name]
+        return _ReadinessResult(row_count, lineage_count)
+
+
+class _ReadinessReaderFactory:
+    def __init__(self, reader: _ReadinessReader) -> None:
+        self.reader = reader
+
+    @contextmanager
+    def open(self, context: ReadContext, *, purpose: str):
+        del context, purpose
+        yield self.reader
+
+
+def test_real_divipola_release_binds_geography_and_metric_dependencies(
+    tmp_path: Path, monkeypatch
+) -> None:
+    module = _entrypoint(tmp_path, monkeypatch)
     geography = module._load_geography_reference()
     assert geography is not None
     assert len(geography.all_units()) == 9316
@@ -66,15 +125,40 @@ def test_real_divipola_release_binds_geography_and_metric_dependencies(
     assert dependencies.metric_registry is not None
     assert dependencies.metric_input_resolver is not None
     assert dependencies.metric_query_executor is not None
-    assert dependencies.entities is not None
-    assert callable(dependencies.entities.search)
+    # The legacy boolean attestation is insufficient: this fixture has no
+    # readable, lineage-complete entity gold snapshot, so P15 remains absent.
+    assert dependencies.entities is None
+
+
+def test_entity_gold_readiness_requires_snapshot_key_and_lineage(
+    tmp_path: Path, monkeypatch
+) -> None:
+    module = _entrypoint(tmp_path, monkeypatch)
+    reader = _ReadinessReader()
+    factory = _ReadinessReaderFactory(reader)
+    key = b"entity-readiness-test-key"
+
+    assert module.entity_gold_readiness_code(factory, key) is None
+    assert (
+        module.entity_gold_readiness_code(factory, None) == "ENTITY_IDENTIFIER_KEY_NOT_CONFIGURED"
+    )
+
+    reader.lineage["gold.entity_current"] = (3, 2)
+    assert (
+        module.entity_gold_readiness_code(factory, key) == "ENTITY_GOLD_SOURCE_LINEAGE_UNAVAILABLE"
+    )
+
+    reader.snapshots["gold.entity_current"] = reader.snapshots["gold.entity_current"].model_copy(
+        update={"row_count": 0}
+    )
+    reader.lineage["gold.entity_current"] = (0, 0)
+    assert module.entity_gold_readiness_code(factory, key) == "ENTITY_GOLD_SNAPSHOT_UNAVAILABLE"
 
 
 def test_entity_service_stays_disabled_without_reviewed_gold_attestation(
     tmp_path: Path, monkeypatch
 ) -> None:
-    test_real_divipola_release_binds_geography_and_metric_dependencies(tmp_path, monkeypatch)
-    module = importlib.import_module("ops.runtime.api_entrypoint")
+    module = _entrypoint(tmp_path, monkeypatch)
     monkeypatch.delenv("CPDI_ENTITY_GOLD_READY")
     dependencies = module.compose_serving_dependencies(module.settings, module.logger)
     assert dependencies.entities is None
@@ -83,8 +167,7 @@ def test_entity_service_stays_disabled_without_reviewed_gold_attestation(
 def test_report_evidence_resolves_only_succeeded_tenant_scoped_query_receipt(
     tmp_path: Path, monkeypatch
 ) -> None:
-    test_real_divipola_release_binds_geography_and_metric_dependencies(tmp_path, monkeypatch)
-    module = importlib.import_module("ops.runtime.api_entrypoint")
+    module = _entrypoint(tmp_path, monkeypatch)
     audit = tmp_path / "query-audit.jsonl"
     audit.write_text(
         "\n".join(

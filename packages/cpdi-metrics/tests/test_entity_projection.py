@@ -18,6 +18,7 @@ from cpdi_metrics import (
     SourceEntityFact,
     project_entity_graph,
 )
+from cpdi_metrics.entity_projection import RelationshipSourceEvidence
 
 KEY = b"production-entity-index-key-32b"
 NOW = datetime(2026, 8, 27, tzinfo=UTC)
@@ -137,6 +138,104 @@ def test_exact_identifier_relationship_is_visible_with_evidence() -> None:
     row = projection.relationship_rows()[0]
     assert row["source_asset_ids"] == ["asset-contract"]
     assert "revision-contract" in row["evidence"]
+
+
+def test_relationship_id_is_stable_when_source_evidence_is_refreshed() -> None:
+    public_body = EntityAssertion(
+        source_system_id="secop",
+        source_asset_id="asset-buyer",
+        source_revision_id="revision-buyer",
+        evidence_id="evidence-buyer",
+        evidence_label="SECOP buyer identity",
+        entity_type="public_body",
+        identifier_scheme="NIT",
+        identifier_value="899999001",
+        preferred_name="Entidad Pública",
+        observed_at=NOW,
+    )
+    first = RelationshipAssertion(
+        source_scheme="NIT",
+        source_value="900123456",
+        target_scheme="NIT",
+        target_value="899999001",
+        relationship_type="contracted_with",
+        source_asset_id="asset-contract",
+        source_revision_id="revision-contract",
+        evidence_id="evidence-contract",
+        evidence_label="SECOP exact contract row",
+        valid_from=date(2026, 1, 1),
+        relationship_key="jbjy-vk9h:contract-1",
+        supporting_evidence=(
+            RelationshipSourceEvidence(
+                source_dataset_id="qmzu-gj57",
+                source_asset_id="asset-provider",
+                source_revision_id="revision-provider",
+                source_row_id="provider-1",
+                evidence_id="evidence-provider",
+                evidence_label="SECOP exact bridge row",
+            ),
+            RelationshipSourceEvidence(
+                source_dataset_id="jbjy-vk9h",
+                source_asset_id="asset-contract",
+                source_revision_id="revision-contract",
+                source_row_id="contract-1",
+                evidence_id="evidence-contract",
+                evidence_label="SECOP exact contract row",
+            ),
+        ),
+    )
+    refreshed = replace(
+        first,
+        source_asset_id="asset-contract-refresh",
+        source_revision_id="revision-contract-refresh",
+        evidence_id="evidence-contract-refresh",
+        supporting_evidence=(
+            RelationshipSourceEvidence(
+                source_dataset_id="qmzu-gj57",
+                source_asset_id="asset-provider-refresh",
+                source_revision_id="revision-provider-refresh",
+                source_row_id="provider-1",
+                evidence_id="evidence-provider-refresh",
+                evidence_label="SECOP exact bridge row",
+            ),
+            RelationshipSourceEvidence(
+                source_dataset_id="jbjy-vk9h",
+                source_asset_id="asset-contract-refresh",
+                source_revision_id="revision-contract-refresh",
+                source_row_id="contract-1",
+                evidence_id="evidence-contract-refresh",
+                evidence_label="SECOP exact contract row",
+            ),
+        ),
+    )
+
+    first_projection = project_entity_graph([assertion(), public_body], [first], identifier_key=KEY)
+    refreshed_projection = project_entity_graph(
+        [assertion(), public_body], [refreshed], identifier_key=KEY
+    )
+
+    first_relationship = first_projection.relationships[0]
+    refreshed_relationship = refreshed_projection.relationships[0]
+    assert first_relationship.relationship_id == refreshed_relationship.relationship_id
+    assert {item.source_revision_id for item in first_relationship.evidence} == {
+        "revision-contract",
+        "revision-provider",
+    }
+    assert {item.source_revision_id for item in refreshed_relationship.evidence} == {
+        "revision-contract-refresh",
+        "revision-provider-refresh",
+    }
+    assert first_projection.relationship_rows()[0]["source_asset_ids"] == [
+        "asset-contract",
+        "asset-provider",
+    ]
+    assert refreshed_projection.relationship_rows()[0]["source_asset_ids"] == [
+        "asset-contract-refresh",
+        "asset-provider-refresh",
+    ]
+    safe = canonical_rows(refreshed_projection.relationship_rows())
+    assert "900123456" not in safe
+    assert "899999001" not in safe
 
 
 def test_proposed_identifier_and_name_only_relationship_fail_closed() -> None:

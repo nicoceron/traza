@@ -45,7 +45,9 @@ spec:
       containers:
         - name: api
           image: ghcr.io/nicoceron/col-data-engine/api:sha-c2f6dc8e236e0fef6150bc05343aea61982ce1b3
-          imagePullPolicy: IfNotPresent
+          # Images are hash-verified and imported into the local K3s runtime.
+          # Never lets a mutable registry tag replace that accepted archive.
+          imagePullPolicy: Never
           envFrom:
             - configMapRef:
                 name: cpdi-runtime
@@ -58,6 +60,8 @@ spec:
               value: /run/secrets/internal_callback_secret
             - name: CPDI_APP_TOKEN_PEPPER_INPUT_FILE
               value: /run/secrets/app_token_pepper
+            - name: CPDI_ENTITY_IDENTIFIER_KEY_INPUT_FILE
+              value: /run/secrets/entity_identifier_key
           ports:
             - name: http
               containerPort: 8000
@@ -109,6 +113,10 @@ spec:
               mountPath: /run/secrets/app_token_pepper
               subPath: app_token_pepper
               readOnly: true
+            - name: entity-secrets
+              mountPath: /run/secrets/entity_identifier_key
+              subPath: entity_identifier_key
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -119,8 +127,13 @@ spec:
           secret:
             secretName: cpdi-runtime-secrets
             defaultMode: 0440
+        - name: entity-secrets
+          secret:
+            secretName: cpdi-entity-secrets
+            defaultMode: 0440
         - name: tmp
           emptyDir:
+            medium: Memory
             sizeLimit: 256Mi
 ---
 apiVersion: v1

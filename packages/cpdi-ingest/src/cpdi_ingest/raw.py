@@ -39,6 +39,13 @@ def _hash_file(path: Path) -> tuple[HashRef, int]:
     return HashRef(hex_digest=digest.hexdigest()), size
 
 
+def _remove_file(path: Path) -> None:
+    """Remove one disposable file without treating a directory as a spool."""
+
+    if path.is_file() or path.is_symlink():
+        path.unlink(missing_ok=True)
+
+
 def _source_updated_at(headers: Mapping[str, str]) -> datetime | None:
     value = headers.get("last-modified")
     if not value:
@@ -105,80 +112,85 @@ class RawPreservationService:
                 code="FETCH_REQUEST_MISMATCH",
             )
         spool = fetched.local_spool_path
-        if not spool.is_file() or spool.is_symlink():
-            raise IntegrityFailure(
-                "The bounded spool artifact is unavailable.", code="SPOOL_MISSING"
-            )
-        digest, size = _hash_file(spool)
-        if digest != fetched.sha256 or size != fetched.size_bytes:
-            raise IntegrityFailure(
-                "The bounded spool artifact changed.", code="SPOOL_INTEGRITY_FAILED"
-            )
+        try:
+            if not spool.is_file() or spool.is_symlink():
+                raise IntegrityFailure(
+                    "The bounded spool artifact is unavailable.", code="SPOOL_MISSING"
+                )
+            digest, size = _hash_file(spool)
+            if digest != fetched.sha256 or size != fetched.size_bytes:
+                raise IntegrityFailure(
+                    "The bounded spool artifact changed.", code="SPOOL_INTEGRITY_FAILED"
+                )
 
-        asset = self._asset_loader(str(request.asset_id))
-        if asset.asset_id != request.asset_id or asset.source_system_id != request.source_system_id:
-            raise ContractViolation(
-                "Asset lineage does not match fetch request.", code="ASSET_LINEAGE"
-            )
+            asset = self._asset_loader(str(request.asset_id))
+            if (
+                asset.asset_id != request.asset_id
+                or asset.source_system_id != request.source_system_id
+            ):
+                raise ContractViolation(
+                    "Asset lineage does not match fetch request.", code="ASSET_LINEAGE"
+                )
 
-        body_ref = self._store.put_file(
-            spool,
-            raw_body_key(request.source_system_id, request.asset_id, fetched.sha256),
-            ObjectMetadata(content_type=fetched.detected_content_type),
-        )
-        if body_ref.sha256 != fetched.sha256 or body_ref.size_bytes != fetched.size_bytes:
-            raise IntegrityFailure(
-                "Stored raw body identity changed.", code="RAW_BODY_INTEGRITY_FAILED"
+            body_ref = self._store.put_file(
+                spool,
+                raw_body_key(request.source_system_id, request.asset_id, fetched.sha256),
+                ObjectMetadata(content_type=fetched.detected_content_type),
             )
+            if body_ref.sha256 != fetched.sha256 or body_ref.size_bytes != fetched.size_bytes:
+                raise IntegrityFailure(
+                    "Stored raw body identity changed.", code="RAW_BODY_INTEGRITY_FAILED"
+                )
 
-        metadata_ref = None
-        if source_metadata is not None:
-            metadata_hash = HashRef(hex_digest=hashlib.sha256(source_metadata).hexdigest())
-            metadata_ref = self._put_bytes(
-                source_metadata,
-                raw_http_key(request.source_system_id, request.asset_id, metadata_hash),
+            metadata_ref = None
+            if source_metadata is not None:
+                metadata_hash = HashRef(hex_digest=hashlib.sha256(source_metadata).hexdigest())
+                metadata_ref = self._put_bytes(
+                    source_metadata,
+                    raw_http_key(request.source_system_id, request.asset_id, metadata_hash),
+                    "application/json",
+                )
+
+            revision_seed = {
+                "asset_id": str(request.asset_id),
+                "body": body_ref.model_dump(mode="json"),
+                "http": fetched.observation.model_dump(mode="json"),
+                "pipeline_run_id": str(context.pipeline_run_id),
+                "source_metadata": (
+                    metadata_ref.model_dump(mode="json") if metadata_ref is not None else None
+                ),
+                "source_system_id": str(request.source_system_id),
+            }
+            revision_id = f"rev-{canonical_json_hash(revision_seed)[:40]}"
+            manifest = RawArtifactManifest(
+                source_system_id=request.source_system_id,
+                asset_id=request.asset_id,
+                revision_id=revision_id,
+                external_id=asset.external_id,
+                canonical_url=asset.canonical_url,
+                access_class=asset.access_class,
+                retrieved_at=fetched.observation.retrieved_at,
+                source_updated_at=_source_updated_at(fetched.observation.selected_headers),
+                http=fetched.observation,
+                body=body_ref,
+                source_metadata=metadata_ref,
+                software=self._software,
+                scan_run_id=None,
+                pipeline_run_id=context.pipeline_run_id,
+            )
+            manifest_ref = self._put_bytes(
+                canonical_json_dumps(manifest).encode("utf-8"),
+                source_manifest_key(request.source_system_id, request.asset_id, revision_id),
                 "application/json",
             )
-
-        revision_seed = {
-            "asset_id": str(request.asset_id),
-            "body": body_ref.model_dump(mode="json"),
-            "http": fetched.observation.model_dump(mode="json"),
-            "pipeline_run_id": str(context.pipeline_run_id),
-            "source_metadata": (
-                metadata_ref.model_dump(mode="json") if metadata_ref is not None else None
-            ),
-            "source_system_id": str(request.source_system_id),
-        }
-        revision_id = f"rev-{canonical_json_hash(revision_seed)[:40]}"
-        manifest = RawArtifactManifest(
-            source_system_id=request.source_system_id,
-            asset_id=request.asset_id,
-            revision_id=revision_id,
-            external_id=asset.external_id,
-            canonical_url=asset.canonical_url,
-            access_class=asset.access_class,
-            retrieved_at=fetched.observation.retrieved_at,
-            source_updated_at=_source_updated_at(fetched.observation.selected_headers),
-            http=fetched.observation,
-            body=body_ref,
-            source_metadata=metadata_ref,
-            software=self._software,
-            scan_run_id=None,
-            pipeline_run_id=context.pipeline_run_id,
-        )
-        manifest_ref = self._put_bytes(
-            canonical_json_dumps(manifest).encode("utf-8"),
-            source_manifest_key(request.source_system_id, request.asset_id, revision_id),
-            "application/json",
-        )
-        spool.unlink(missing_ok=True)
-        return PreservedRawArtifact(
-            body=body_ref,
-            source_metadata=metadata_ref,
-            manifest=manifest,
-            manifest_ref=manifest_ref,
-        )
+            return PreservedRawArtifact(
+                body=body_ref,
+                source_metadata=metadata_ref,
+                manifest=manifest,
+                manifest_ref=manifest_ref,
+            )
+        finally:
+            _remove_file(spool)
 
 
 __all__ = ["RawPreservationService"]

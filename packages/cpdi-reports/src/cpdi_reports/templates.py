@@ -12,6 +12,9 @@ from cpdi_contracts import HashRef, JsonValue, NotFound, PolicyRejected, canonic
 from cpdi_reports.models import LoadedReportTemplate, ReportParameterSpec, ReportTemplateDefinition
 
 CSS_MARKER = "/*__CPDI_PINNED_STYLESHEET__*/"
+COMPANY_REVIEW_SIGNAL_SECTION_KEY = "review-required-signals"
+COMPANY_REVIEW_SIGNAL_STATUS = "review_required"
+COMPANY_REVIEW_SIGNAL_MARKER = f'data-section="{COMPANY_REVIEW_SIGNAL_SECTION_KEY}"'
 MAX_TEMPLATE_BYTES = 512_000
 MAX_STYLESHEET_BYTES = 256_000
 
@@ -24,6 +27,13 @@ def _read_pinned(path: Path, expected_sha256: str, *, max_bytes: int, code: str)
     if len(data) > max_bytes or hashlib.sha256(data).hexdigest() != expected_sha256:
         raise PolicyRejected("Pinned report asset failed integrity validation.", code=code)
     return data
+
+
+def _validate_company_review_contract(template: str) -> None:
+    if template.count(COMPANY_REVIEW_SIGNAL_MARKER) != 1 or (
+        COMPANY_REVIEW_SIGNAL_STATUS not in template
+    ):
+        raise ValueError("REPORT_COMPANY_REVIEW_SIGNAL_CONTRACT_INVALID")
 
 
 class ReportTemplateRegistry:
@@ -56,6 +66,8 @@ class ReportTemplateRegistry:
             ).decode("utf-8")
             if template.count(CSS_MARKER) != 1:
                 raise ValueError("REPORT_STYLESHEET_MARKER_INVALID")
+            if definition.template_code == "company-counterparty-review":
+                _validate_company_review_contract(template)
             source = template.replace(CSS_MARKER, stylesheet)
             composite_hash = canonical_json_hash(
                 {
@@ -147,4 +159,10 @@ class ReportTemplateRegistry:
         return HashRef(hex_digest=template.composite_hash)
 
 
-__all__ = ["CSS_MARKER", "ReportTemplateRegistry"]
+__all__ = [
+    "COMPANY_REVIEW_SIGNAL_MARKER",
+    "COMPANY_REVIEW_SIGNAL_SECTION_KEY",
+    "COMPANY_REVIEW_SIGNAL_STATUS",
+    "CSS_MARKER",
+    "ReportTemplateRegistry",
+]

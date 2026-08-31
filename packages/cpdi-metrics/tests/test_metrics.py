@@ -82,11 +82,13 @@ def test_p15_approved_views_use_only_real_authorized_query_roles() -> None:
         for view in P15_APPROVED_VIEWS
         if view.view_name
         in {
+            "gold.company_counterparty_match_candidates",
             "gold.entity_match_candidates",
             "gold.ofac_sanctions_match_candidates",
         }
     }
     assert set(candidate_views) == {
+        "gold.company_counterparty_match_candidates",
         "gold.entity_match_candidates",
         "gold.ofac_sanctions_match_candidates",
     }
@@ -276,7 +278,7 @@ def entity_service(**kwargs) -> EntityReadService:
 
 
 def test_contracts_and_approved_views_are_p15_owned_and_evidence_bearing() -> None:
-    assert len(METRIC_TABLE_CONTRACTS) == 7
+    assert len(METRIC_TABLE_CONTRACTS) == 14
     assert {item.owner_package_id for item in METRIC_TABLE_CONTRACTS} == {"P15"}
     assert {item.view_name for item in METRIC_APPROVED_VIEWS} == {
         "gold.entity_current",

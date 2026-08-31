@@ -1,0 +1,343 @@
+{
+  "schema_version": "2.0",
+  "checked_at": "2026-08-31T06:09:32.649157+00:00",
+  "status": "pass",
+  "scope": "bounded_live_source_to_atomic_gold_and_approved_queries",
+  "execution_environment": "local_development_release_candidate",
+  "base_commit": "cf4dd7c766142a3516398193535592f5a6db8975",
+  "worktree_under_test": true,
+  "privacy": {
+    "contains_company_nit": false,
+    "contains_names": false,
+    "contains_raw_rows": false,
+    "contains_credentials": false,
+    "raw_or_bronze_public_api": false
+  },
+  "catalog_scan": {
+    "discovered_count": 8391,
+    "terminal": true,
+    "warning_codes": []
+  },
+  "lane": {
+    "status": "complete",
+    "receipt_status": "complete",
+    "receipt_hash": "a451d98c2bf24dcb536407f504e3c2734e0f1d3697a2cce86b883d500dee9479",
+    "source_receipt_count": 4,
+    "provider_reverse_verification_receipts": 2,
+    "per_request_page_bound": 1,
+    "full_coverage_claimed": false
+  },
+  "sources": [
+    {
+      "source_system_id": "socrata-www-datos-gov-co",
+      "dataset_id": "6cat-2gcs",
+      "asset_id": "ast_f2a2edd78728dab80274b65d4bea7ccf",
+      "revision_id": "rev-6bbc28ac034db944b179de5bcd794ba7f97da98e",
+      "row_count": 1,
+      "byte_count": 496,
+      "page_count": 1,
+      "coverage_state": "bounded_observed_year_partitions",
+      "full_coverage_claimed": false,
+      "body_sha256": "0fd4b4ca027c3c93000ac3897ca5473f861d144a99c904e6cec65c1b471326fa",
+      "row_hash": "a1e152f3a6d160b49176cf799755af01bb1af5c6f82fbe21a61959a2a5d4a48c",
+      "manifest_hash": "f66ec917c41de644654073bb77c8948dd0c6bb1a3daaddfb876c43a7265a3d82",
+      "source_updated_at": null,
+      "freshness": {
+        "retrieved_at": "2026-08-31T06:09:27.573727+00:00",
+        "source_updated_at": null,
+        "status": "unknown"
+      }
+    },
+    {
+      "source_system_id": "socrata-www-datos-gov-co",
+      "dataset_id": "qmzu-gj57",
+      "asset_id": "ast_39ec3b73d3689d6cde9c9bbbaa4a7d5a",
+      "revision_id": "rev-f82992cb8268ae19bd78dd6370fad10c82e283c6",
+      "row_count": 1,
+      "byte_count": 531,
+      "page_count": 1,
+      "coverage_state": "bounded_exact_identifier_lookup",
+      "full_coverage_claimed": false,
+      "body_sha256": "a98d896f5a9c25b175739ffd7ca08945fc8a2c8cab2b93ea05e5bcd8e678ee8a",
+      "row_hash": "93f37c3bef9ed18466e5aa1758a6873b97e3a9246f2459e12e5eb42b16314155",
+      "manifest_hash": "95e4211b8e673b1b1ab5d8b1d27acea7b1425d4043a561c112e22147f8d876f1",
+      "source_updated_at": null,
+      "freshness": {
+        "retrieved_at": "2026-08-31T06:09:32.185370+00:00",
+        "source_updated_at": null,
+        "status": "unknown"
+      }
+    },
+    {
+      "source_system_id": "socrata-www-datos-gov-co",
+      "dataset_id": "qmzu-gj57",
+      "asset_id": "ast_39ec3b73d3689d6cde9c9bbbaa4a7d5a",
+      "revision_id": "rev-0c16bad73e1f36e15b429cf48e0dddac6e69a771",
+      "row_count": 1,
+      "byte_count": 531,
+      "page_count": 1,
+      "coverage_state": "bounded_exact_identifier_lookup",
+      "full_coverage_claimed": false,
+      "body_sha256": "a98d896f5a9c25b175739ffd7ca08945fc8a2c8cab2b93ea05e5bcd8e678ee8a",
+      "row_hash": "93f37c3bef9ed18466e5aa1758a6873b97e3a9246f2459e12e5eb42b16314155",
+      "manifest_hash": "2e55cf68ba5abdda7b29525226bb42afea59e043d21572f347376410e8643084",
+      "source_updated_at": null,
+      "freshness": {
+        "retrieved_at": "2026-08-31T06:09:32.431044+00:00",
+        "source_updated_at": null,
+        "status": "unknown"
+      }
+    },
+    {
+      "source_system_id": "socrata-www-datos-gov-co",
+      "dataset_id": "jbjy-vk9h",
+      "asset_id": "ast_f41a7c4aa3f7d32069591e3b937e219c",
+      "revision_id": "rev-306739fc0dbacb6bcc4540c68601d78fe7541778",
+      "row_count": 1,
+      "byte_count": 449,
+      "page_count": 1,
+      "coverage_state": "bounded_recent_activation",
+      "full_coverage_claimed": false,
+      "body_sha256": "139bbd97e7f29cf51ce2cefc0ac3954caba46dacd3f06d8dd5ec7c0510070355",
+      "row_hash": "30eb7160de88c0c26fb9629445795293a918adced60cd61f3fd408d9406e89ac",
+      "manifest_hash": "bf7d1c02b4a50bf77c8efd4da13b54a1b5d245ef1c38514e66ea6e2b17dfec58",
+      "source_updated_at": null,
+      "freshness": {
+        "retrieved_at": "2026-08-31T06:09:32.649157+00:00",
+        "source_updated_at": null,
+        "status": "unknown"
+      }
+    }
+  ],
+  "graph": {
+    "company_row_count": 1,
+    "provider_registry_row_count": 2,
+    "procurement_row_count": 1,
+    "bridge_observation_count": 2,
+    "relationship_count": 1,
+    "candidate_count": 3,
+    "candidate_auto_usable": false,
+    "name_only_auto_merge": false,
+    "projection_hash": "a896a903b2ce85b47db06d15c550cc5fd6f6b1a2f03a58374c5efa77014c859d",
+    "candidate_result_hash": "8cc16ea2c4ab6134e0757bad14020b5cbbb54f0ad5eae4970ec68cd034e57542",
+    "receipt_hash": "0db48932acf277baa2a2c84186078a70464704084dd62ff960083b2613d08adf"
+  },
+  "materialization": {
+    "materialization_id": "company-counterparty-run-b348af8d2d225c5ebc9fb6dc58fca36b",
+    "atomic_commit_count": 10,
+    "raw_evidence_persisted": true,
+    "transient_silver_persisted": false,
+    "financial_observation_count": 5,
+    "procurement_observation_count": 2,
+    "review_signal_count": 2,
+    "entity_match_candidate_count": 3,
+    "composite_lineage_count": 19,
+    "entity_current": {
+      "target_table": "gold.entity_current",
+      "rows_written": 2,
+      "files_written": 1,
+      "snapshot_id": "2",
+      "schema_hash": "b7040ade4c82e433b5de0b9cae71d7e883e31143f2c7015c5aae54b157ce5bf4",
+      "source_revision_ids": [
+        "rev-0c16bad73e1f36e15b429cf48e0dddac6e69a771",
+        "rev-306739fc0dbacb6bcc4540c68601d78fe7541778",
+        "rev-6bbc28ac034db944b179de5bcd794ba7f97da98e",
+        "rev-f82992cb8268ae19bd78dd6370fad10c82e283c6"
+      ]
+    },
+    "entity_relationship": {
+      "target_table": "gold.entity_relationship",
+      "rows_written": 1,
+      "files_written": 1,
+      "snapshot_id": "2",
+      "schema_hash": "7d78edfa95d80a5662946877137f9048186ff6f3c30dad5502a36ac876266a0b",
+      "source_revision_ids": [
+        "rev-0c16bad73e1f36e15b429cf48e0dddac6e69a771",
+        "rev-306739fc0dbacb6bcc4540c68601d78fe7541778",
+        "rev-f82992cb8268ae19bd78dd6370fad10c82e283c6"
+      ]
+    },
+    "quality_profiles": {
+      "target_table": "gold.quality_profiles",
+      "rows_written": 1,
+      "files_written": 1,
+      "snapshot_id": "2",
+      "schema_hash": "bbe5dc12b4996a65043736d8a295565928237c4d0c85aff9b61f6b151db806d7",
+      "source_revision_ids": [
+        "rev-0c16bad73e1f36e15b429cf48e0dddac6e69a771",
+        "rev-306739fc0dbacb6bcc4540c68601d78fe7541778",
+        "rev-6bbc28ac034db944b179de5bcd794ba7f97da98e",
+        "rev-f82992cb8268ae19bd78dd6370fad10c82e283c6"
+      ]
+    },
+    "company_entity_profiles": {
+      "target_table": "gold.company_counterparty_entity_profiles",
+      "rows_written": 2,
+      "files_written": 1,
+      "snapshot_id": "2",
+      "schema_hash": "7998e63710f106d528392e1a3ea9644d5b7972b1895d6431dea0f45deb84a9ad",
+      "source_revision_ids": [
+        "rev-0c16bad73e1f36e15b429cf48e0dddac6e69a771",
+        "rev-306739fc0dbacb6bcc4540c68601d78fe7541778",
+        "rev-6bbc28ac034db944b179de5bcd794ba7f97da98e",
+        "rev-f82992cb8268ae19bd78dd6370fad10c82e283c6"
+      ]
+    },
+    "company_entity_relationships": {
+      "target_table": "gold.company_counterparty_entity_relationships",
+      "rows_written": 1,
+      "files_written": 1,
+      "snapshot_id": "2",
+      "schema_hash": "bb03d696fa6b6c9ce02fee71419b8af7ad7804783f06b9b24f0fa2436d40bb43",
+      "source_revision_ids": [
+        "rev-0c16bad73e1f36e15b429cf48e0dddac6e69a771",
+        "rev-306739fc0dbacb6bcc4540c68601d78fe7541778",
+        "rev-f82992cb8268ae19bd78dd6370fad10c82e283c6"
+      ]
+    },
+    "company_match_candidates": {
+      "target_table": "gold.company_counterparty_match_candidates",
+      "rows_written": 3,
+      "files_written": 1,
+      "snapshot_id": "2",
+      "schema_hash": "e2c9ac7fe8ffd0326be4992e9641a822ed555f7f8f04d31cbfec23a213102c35",
+      "source_revision_ids": [
+        "rev-0c16bad73e1f36e15b429cf48e0dddac6e69a771",
+        "rev-6bbc28ac034db944b179de5bcd794ba7f97da98e",
+        "rev-f82992cb8268ae19bd78dd6370fad10c82e283c6"
+      ]
+    },
+    "company_financial_observations": {
+      "target_table": "gold.company_counterparty_financial_observations",
+      "rows_written": 5,
+      "files_written": 1,
+      "snapshot_id": "2",
+      "schema_hash": "942dedddce27f2105a26c30b15fc225f1cbb402e61e989802765edcc0b55a14e",
+      "source_revision_ids": [
+        "rev-6bbc28ac034db944b179de5bcd794ba7f97da98e"
+      ]
+    },
+    "company_procurement_observations": {
+      "target_table": "gold.company_counterparty_procurement_observations",
+      "rows_written": 2,
+      "files_written": 1,
+      "snapshot_id": "2",
+      "schema_hash": "942dedddce27f2105a26c30b15fc225f1cbb402e61e989802765edcc0b55a14e",
+      "source_revision_ids": [
+        "rev-306739fc0dbacb6bcc4540c68601d78fe7541778"
+      ]
+    },
+    "company_review_signals": {
+      "target_table": "gold.company_counterparty_review_signals",
+      "rows_written": 2,
+      "files_written": 1,
+      "snapshot_id": "2",
+      "schema_hash": "3f3a2205319809e9fc5ed86845202398379e97124f89b988b641af077a239926",
+      "source_revision_ids": [
+        "rev-0c16bad73e1f36e15b429cf48e0dddac6e69a771",
+        "rev-306739fc0dbacb6bcc4540c68601d78fe7541778",
+        "rev-6bbc28ac034db944b179de5bcd794ba7f97da98e",
+        "rev-f82992cb8268ae19bd78dd6370fad10c82e283c6"
+      ]
+    },
+    "company_composite_lineage": {
+      "target_table": "gold.company_counterparty_composite_lineage",
+      "rows_written": 19,
+      "files_written": 1,
+      "snapshot_id": "2",
+      "schema_hash": "15f9dec3071c3aa91a4f176725fa0580fc3877fd83f985a3ec507c24c6ce8ff5",
+      "source_revision_ids": [
+        "rev-0c16bad73e1f36e15b429cf48e0dddac6e69a771",
+        "rev-306739fc0dbacb6bcc4540c68601d78fe7541778",
+        "rev-6bbc28ac034db944b179de5bcd794ba7f97da98e",
+        "rev-f82992cb8268ae19bd78dd6370fad10c82e283c6"
+      ]
+    }
+  },
+  "approved_query_verification": {
+    "contains_rows": false,
+    "queries": {
+      "company-counterparty-financials-v1": {
+        "column_count": 17,
+        "evidence_count": 1,
+        "query_hash": "2adbafdf20fb23b72d069f0d6d7d990b3873b4ebd5353e1aeb74bb535221146c",
+        "row_count": 5,
+        "truncated": false
+      },
+      "company-counterparty-procurement-v1": {
+        "column_count": 17,
+        "evidence_count": 1,
+        "query_hash": "9350c5c7db033ae5095571066a220ee40355c081f643f35adac717830108c4bf",
+        "row_count": 2,
+        "truncated": false
+      },
+      "company-counterparty-profile-v1": {
+        "column_count": 12,
+        "evidence_count": 1,
+        "query_hash": "dab14f9f363214cb728f06543cced151e7922a4c019b3ff9967d078434ad0301",
+        "row_count": 1,
+        "truncated": false
+      },
+      "company-counterparty-relationships-v1": {
+        "column_count": 10,
+        "evidence_count": 1,
+        "query_hash": "49547bccc3c8e1014721e2d3111d259fc0bb8257002148de42b48d11be34677a",
+        "row_count": 1,
+        "truncated": false
+      },
+      "company-counterparty-review-signals-v1": {
+        "column_count": 11,
+        "evidence_count": 1,
+        "query_hash": "721641c139838d34e85424e5080dcb053c7b85f61f4f4a4b5167c6e9f34763cb",
+        "row_count": 2,
+        "truncated": false
+      }
+    },
+    "status": "pass"
+  },
+  "review_controls": {
+    "normalization_issues": [
+      {
+        "dataset_id": "6cat-2gcs",
+        "field": "ciiu",
+        "code": "optional_source_value_quarantined",
+        "affected_rows": 1,
+        "review_required": true
+      }
+    ],
+    "pattern_signals": [
+      {
+        "signal_type": "bounded_source_coverage",
+        "reason_code": "coverage_is_bounded",
+        "review_status": "review_required",
+        "rule_id": "company_counterparty.source_coverage",
+        "rule_version": "1.1.0"
+      },
+      {
+        "signal_type": "identifier_name_variation",
+        "reason_code": "multiple_public_names_for_exact_identifier",
+        "review_status": "review_required",
+        "rule_id": "company_counterparty.exact_identifier_name_variation",
+        "rule_version": "1.1.0"
+      }
+    ]
+  },
+  "cleanup": {
+    "status": "clean",
+    "tracked_paths": 0,
+    "removed_paths": 0,
+    "remaining_paths": 0,
+    "receipt_hash": "8720a660fb03b30a520e11220c34989ddd4234b769f66bd7336c50f290558789"
+  },
+  "resolution_semantics": {
+    "machine_disposition_coverage": "complete",
+    "human_semantic_approval": "not_asserted",
+    "full_historical_coverage": false,
+    "candidates_and_signals_auto_usable": false
+  },
+  "input_evidence": {
+    "activation_sha256": "b391fb82976b05661216d7600fda48584a92342862bdb9ec3648da53e62b6e17",
+    "registry_acceptance_sha256": "29317aa3ab9e7386f1af80b16f732676a3d4f699a8a97ff0ee1e254dd0c2b3ab",
+    "source_portfolio_manifest_sha256": "42721d8fe1ed7133a946fc6179f3aab6bb7d8e70d2d0ffb100bbbdd198ddfba6"
+  }
+}

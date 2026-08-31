@@ -27,6 +27,9 @@ type InventoryDocument = Mapping[str, Any]
 type InventoryPageLoader = Callable[
     [str, int, int], InventoryDocument | Awaitable[InventoryDocument]
 ]
+type InventoryScrollPageLoader = Callable[
+    [str, str, int], InventoryDocument | Awaitable[InventoryDocument]
+]
 
 _FOUR_BY_FOUR_LENGTH = 9
 
@@ -127,6 +130,7 @@ class SocrataDiscoverer:
         self,
         dependencies: SourcePureDependencies,
         page_loader: InventoryPageLoader | None = None,
+        scroll_page_loader: InventoryScrollPageLoader | None = None,
         *,
         page_size: int = 1_000,
     ) -> None:
@@ -134,6 +138,7 @@ class SocrataDiscoverer:
             raise ValueError("Socrata catalog page_size must be between 1 and 1000")
         self._dependencies = dependencies
         self._page_loader = page_loader
+        self._scroll_page_loader = scroll_page_loader
         self._page_size = page_size
 
     @staticmethod
@@ -156,6 +161,38 @@ class SocrataDiscoverer:
             )
         return raw_offset
 
+    @staticmethod
+    def _scroll_cursor_token(domain: str, scroll_id: str, seed: str) -> str:
+        return canonical_json_hash(
+            {
+                "connector": "socrata",
+                "domain": domain,
+                "pagination": "resource_id_deep_scroll",
+                "scroll_id": scroll_id,
+                "seed": seed,
+            }
+        )
+
+    def _read_scroll_cursor(self, request: DiscoveryRequest, domain: str) -> str:
+        if request.cursor is None:
+            return "0"
+        scroll_id = request.cursor.state.get("scroll_id")
+        cursor_domain = request.cursor.state.get("domain")
+        mode = request.cursor.state.get("pagination")
+        if (
+            not isinstance(scroll_id, str)
+            or (scroll_id != "0" and not is_socrata_id(scroll_id))
+            or cursor_domain != domain
+            or mode != "resource_id_deep_scroll"
+        ):
+            raise ContractViolation("Invalid Socrata discovery cursor.", code="SOCRATA_BAD_CURSOR")
+        expected = self._scroll_cursor_token(domain, scroll_id, request.seed)
+        if request.cursor.token != expected:
+            raise ContractViolation(
+                "Socrata discovery cursor integrity failed.", code="SOCRATA_CURSOR_INTEGRITY"
+            )
+        return scroll_id
+
     async def _load_page(self, domain: str, offset: int, limit: int) -> InventoryDocument:
         if self._page_loader is None:
             raise ContractViolation(
@@ -163,6 +200,22 @@ class SocrataDiscoverer:
                 code="SOCRATA_INVENTORY_PROVIDER_REQUIRED",
             )
         result = self._page_loader(domain, offset, limit)
+        if inspect.isawaitable(result):
+            result = await result
+        if not isinstance(result, Mapping):
+            raise ContractViolation(
+                "Socrata catalog provider returned a non-object document.",
+                code="SOCRATA_CATALOG_SHAPE",
+            )
+        return result
+
+    async def _load_scroll_page(self, domain: str, scroll_id: str, limit: int) -> InventoryDocument:
+        if self._scroll_page_loader is None:
+            raise ContractViolation(
+                "A managed Socrata deep-scroll provider must be injected by composition.",
+                code="SOCRATA_INVENTORY_PROVIDER_REQUIRED",
+            )
+        result = self._scroll_page_loader(domain, scroll_id, limit)
         if inspect.isawaitable(result):
             result = await result
         if not isinstance(result, Mapping):
@@ -208,6 +261,10 @@ class SocrataDiscoverer:
                 "Discovery request source does not match Socrata.", code="SOCRATA_SOURCE_MISMATCH"
             )
         domain = normalize_domain(request.seed)
+        if self._scroll_page_loader is not None:
+            async for batch in self._discover_deep_scroll(request, domain):
+                yield batch
+            return
         offset = self._read_cursor(request, domain)
         emitted = 0
         seen: set[str] = set()
@@ -272,6 +329,91 @@ class SocrataDiscoverer:
                 break
             offset = next_offset
 
+    async def _discover_deep_scroll(self, request: DiscoveryRequest, domain: str):
+        scroll_id = self._read_scroll_cursor(request, domain)
+        emitted = 0
+        seen: set[str] = set()
+        previous_id = scroll_id if scroll_id != "0" else None
+        while emitted < request.max_items:
+            limit = min(self._page_size, request.max_items - emitted)
+            document = await self._load_scroll_page(domain, scroll_id, limit)
+            raw_results = document.get("results")
+            if not isinstance(raw_results, list):
+                raise ContractViolation(
+                    "Socrata catalog document is missing results[].",
+                    code="SOCRATA_CATALOG_SHAPE",
+                )
+            if len(raw_results) > limit:
+                raise ContractViolation(
+                    "Socrata catalog provider exceeded the requested page limit.",
+                    code="SOCRATA_CATALOG_LIMIT",
+                )
+            items: list[DiscoveredResource] = []
+            page_ids: list[str] = []
+            for raw_record in raw_results:
+                if not isinstance(raw_record, Mapping):
+                    raise ContractViolation(
+                        "Socrata catalog result is not an object.",
+                        code="SOCRATA_CATALOG_SHAPE",
+                    )
+                item = self._resource(domain, raw_record)
+                if item.external_id is None:
+                    raise ContractViolation(
+                        "Socrata deep-scroll inventory requires a 4x4 resource ID.",
+                        code="SOCRATA_SCROLL_ID_REQUIRED",
+                    )
+                dataset_id = item.external_id.rsplit(":", 1)[-1]
+                if dataset_id in seen or (previous_id is not None and dataset_id <= previous_id):
+                    raise ContractViolation(
+                        "Socrata deep-scroll traversal repeated or reordered an asset.",
+                        code="SOCRATA_DISCOVERY_DUPLICATE",
+                    )
+                seen.add(dataset_id)
+                previous_id = dataset_id
+                page_ids.append(dataset_id)
+                items.append(item)
+            emitted += len(items)
+            terminal = len(raw_results) < limit
+            capped = emitted >= request.max_items and not terminal
+            next_cursor = None
+            next_scroll_id = page_ids[-1] if page_ids else scroll_id
+            if not terminal:
+                if not page_ids:
+                    raise ContractViolation(
+                        "Socrata deep-scroll traversal did not advance.",
+                        code="SOCRATA_SCROLL_DID_NOT_ADVANCE",
+                    )
+                next_cursor = DiscoveryCursor(
+                    token=self._scroll_cursor_token(domain, next_scroll_id, request.seed),
+                    state={
+                        "domain": domain,
+                        "pagination": "resource_id_deep_scroll",
+                        "scroll_id": next_scroll_id,
+                    },
+                )
+            reported_total = document.get("resultSetSize")
+            yield DiscoveryBatch(
+                items=items,
+                next_cursor=next_cursor,
+                terminal=terminal,
+                observations={
+                    "domain": domain,
+                    "pagination": "resource_id_deep_scroll",
+                    "scroll_id": scroll_id,
+                    "next_scroll_id": next_scroll_id,
+                    "requested_limit": limit,
+                    "received": len(raw_results),
+                    "reported_result_set_size": (
+                        reported_total if isinstance(reported_total, int) else None
+                    ),
+                    "max_items_reached": capped,
+                    "observed_at": self._dependencies.clock.now_utc().isoformat(),
+                },
+            )
+            if terminal or capped:
+                break
+            scroll_id = next_scroll_id
+
 
 def build_discoverer(dependencies: SourcePureDependencies) -> SocrataDiscoverer:
     """Build the pure discoverer; composition injects its managed page loader."""
@@ -280,6 +422,7 @@ def build_discoverer(dependencies: SourcePureDependencies) -> SocrataDiscoverer:
 
 __all__ = [
     "InventoryPageLoader",
+    "InventoryScrollPageLoader",
     "SocrataDiscoverer",
     "build_discoverer",
     "classify_catalog_record",

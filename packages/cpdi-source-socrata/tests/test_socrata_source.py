@@ -240,6 +240,96 @@ def test_discovery_cursor_is_resumable_and_integrity_checked() -> None:
         asyncio.run(one(tampered))
 
 
+def test_discovery_deep_scroll_resumes_from_last_resource_id() -> None:
+    records = [
+        {
+            "resource": {"id": dataset_id, "type": "dataset", "name": dataset_id},
+            "permalink": f"https://www.datos.gov.co/d/{dataset_id}",
+        }
+        for dataset_id in (
+            "aaaa-0001",
+            "bbbb-0002",
+            "cccc-0003",
+            "dddd-0004",
+            "eeee-0005",
+        )
+    ]
+    calls: list[str] = []
+
+    def scroll_loader(_domain: str, scroll_id: str, limit: int) -> dict[str, Any]:
+        calls.append(scroll_id)
+        start = 0
+        if scroll_id != "0":
+            start = (
+                next(
+                    index
+                    for index, record in enumerate(records)
+                    if record["resource"]["id"] == scroll_id
+                )
+                + 1
+            )
+        return {"resultSetSize": len(records), "results": records[start : start + limit]}
+
+    discoverer = SocrataDiscoverer(dependencies(), scroll_page_loader=scroll_loader, page_size=2)
+    request = DiscoveryRequest(
+        source_system_id=SOCRATA_SOURCE_SYSTEM_ID,
+        seed="www.datos.gov.co",
+        scan_run_id="deep-scroll-one",
+        max_items=2,
+    )
+
+    async def collect(value: DiscoveryRequest):
+        return [batch async for batch in discoverer.discover(value)]
+
+    first = asyncio.run(collect(request))
+    assert [item.external_id for item in first[0].items] == [
+        "www.datos.gov.co:aaaa-0001",
+        "www.datos.gov.co:bbbb-0002",
+    ]
+    cursor = first[-1].next_cursor
+    assert cursor is not None
+    assert cursor.state == {
+        "domain": "www.datos.gov.co",
+        "pagination": "resource_id_deep_scroll",
+        "scroll_id": "bbbb-0002",
+    }
+    resumed = request.model_copy(
+        update={"cursor": cursor, "scan_run_id": "deep-scroll-two", "max_items": 10}
+    )
+    remaining = asyncio.run(collect(resumed))
+    assert [item.external_id for batch in remaining for item in batch.items] == [
+        "www.datos.gov.co:cccc-0003",
+        "www.datos.gov.co:dddd-0004",
+        "www.datos.gov.co:eeee-0005",
+    ]
+    assert remaining[-1].terminal is True
+    assert calls == ["0", "bbbb-0002", "dddd-0004"]
+
+
+def test_discovery_deep_scroll_rejects_non_advancing_order() -> None:
+    record = {
+        "resource": {"id": "aaaa-0001", "type": "dataset", "name": "A"},
+        "permalink": "https://www.datos.gov.co/d/aaaa-0001",
+    }
+
+    def loader(_domain: str, _scroll_id: str, _limit: int) -> dict[str, Any]:
+        return {"resultSetSize": 2, "results": [record, record]}
+
+    discoverer = SocrataDiscoverer(dependencies(), scroll_page_loader=loader, page_size=2)
+    request = DiscoveryRequest(
+        source_system_id=SOCRATA_SOURCE_SYSTEM_ID,
+        seed="www.datos.gov.co",
+        scan_run_id="deep-scroll-duplicate",
+        max_items=2,
+    )
+
+    async def collect():
+        return [batch async for batch in discoverer.discover(request)]
+
+    with pytest.raises(ContractViolation, match="repeated or reordered"):
+        asyncio.run(collect())
+
+
 def test_discovery_requires_managed_inventory_provider() -> None:
     discoverer = SocrataDiscoverer(dependencies())
     request = DiscoveryRequest(
@@ -499,6 +589,22 @@ def test_policy_rejects_invalid_identifiers_filters_and_partition_overlap() -> N
         )
 
 
+@pytest.mark.parametrize("malformed_bound", ["2024-01-01garbage", "2024-02-01T00:00:00garbage"])
+def test_policy_rejects_malformed_partition_date_suffix(malformed_bound: str) -> None:
+    with pytest.raises(ContractViolation) as captured:
+        SocrataExtractionPolicy.from_mapping(
+            {
+                "partition_column": "fecha_corte",
+                "partition_windows": [
+                    {"start": "2024-01-01", "end": malformed_bound, "row_count": 1}
+                ],
+                "disable_full_export": True,
+            }
+        )
+
+    assert captured.value.to_error_detail().code == "SOCRATA_PARTITION_INVALID"
+
+
 def test_raw_legacy_filter_is_fail_closed_and_typed_values_are_escaped() -> None:
     strategy = SocrataPaginationStrategy(page_size=10)
     with pytest.raises(ContractViolation, match="Raw Socrata filters"):
@@ -513,6 +619,61 @@ def test_raw_legacy_filter_is_fail_closed_and_typed_values_are_escaped() -> None
         {"column": "estado", "operator": "=", "value": "O'Reilly"}
     )
     assert predicate.to_soql() == "estado = 'O''Reilly'"
+
+
+def test_normalized_digits_filter_renders_a_typed_normalization_expression() -> None:
+    predicate = SocrataFilter.from_mapping(
+        {
+            "column": "nit",
+            "operator": "normalized_digits_eq",
+            "value": "900123456",
+        }
+    )
+
+    assert predicate.to_soql() == (
+        "replace(replace(replace(nit, '.', ''), '-', ''), ' ', '') = '900123456'"
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        "900.123.456",
+        "900-123-456",
+        "900 123 456",
+        "900' OR 1=1",
+        "900); DROP TABLE datos",
+        "\uff19\uff10\uff10\uff11\uff12\uff13\uff14\uff15\uff16",
+        900123456,
+        True,
+        None,
+    ],
+)
+def test_normalized_digits_filter_rejects_injection_and_invalid_values(value: object) -> None:
+    with pytest.raises(ContractViolation, match="digits-only"):
+        SocrataFilter.from_mapping(
+            {"column": "numero_de_contrato", "operator": "normalized_digits_eq", "value": value}
+        )
+    with pytest.raises(ContractViolation, match="digits-only"):
+        SocrataFilter("numero_de_contrato", "normalized_digits_eq", (value,))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        "replace(numero_de_contrato, '.', '')",
+        "numero_de_contrato OR 1=1",
+        "numero_de_contrato; DROP TABLE datos",
+    ],
+)
+def test_normalized_digits_filter_rejects_raw_column_expressions(column: str) -> None:
+    with pytest.raises(ContractViolation, match="identifier"):
+        SocrataFilter.from_mapping(
+            {"column": column, "operator": "normalized_digits_eq", "value": "900123456"}
+        )
+    with pytest.raises(ContractViolation, match="identifier"):
+        SocrataFilter(column, "normalized_digits_eq", ("900123456",))
 
 
 def test_policy_requires_explicit_full_export_disable_and_page_plan_is_deterministic() -> None:

@@ -189,6 +189,199 @@ ENTITY_MATCH_CANDIDATE_TABLE_CONTRACT = TableContract(
     ],
 )
 
+
+# Company 360 is an on-demand, entity-scoped lane.  It must not write a bounded
+# request into the shared ``replace_snapshot`` curated tables because doing so
+# would erase observations produced by other requests.  These contracts retain
+# only Gold-safe values and merge by deterministic opaque identifiers.
+COMPANY_COUNTERPARTY_OBSERVATION_COLUMNS = [
+    column("materialization_id", "string", "Stable bounded Company 360 materialization ID."),
+    column("observation_id", "string", "Stable opaque source-observation identifier."),
+    column("domain", "string", "Stable Company 360 analytical domain."),
+    column("metric_code", "string", "Source-defined company metric code."),
+    column("geography_code", "string", "Governed national context code."),
+    column("geography_version_id", "string", "Pinned national context version."),
+    column("period_start", "date", "Inclusive observation period start."),
+    column("period_end", "date", "Inclusive observation period end."),
+    column("period_semantics", "string", "Instant, period, cumulative, or stock."),
+    column("entity_id", "string", "Resolved legal-entity identifier."),
+    column("entity_type", "string", "Resolved entity type."),
+    column("value", "float", "Normalized numeric source observation.", nullable=True),
+    column("unit", "string", "Explicit source unit or source_unit_unspecified."),
+    column("estimate_status", "string", "Source observation availability state."),
+    column("quality_status", "string", "P13 quality status."),
+    column("source_asset_id", "string", "P01 source asset identifier."),
+    column("source_revision_id", "string", "Pinned P01 source revision."),
+    column("evidence_id", "string", "P01 evidence reference identifier."),
+    column("evidence_type", "string", "Evidence reference type."),
+]
+
+COMPANY_COUNTERPARTY_FINANCIAL_TABLE_CONTRACT = TableContract(
+    contract_id="cpdi.company_counterparty.financial_observation.v1",
+    contract_version="1.0",
+    zone="gold",
+    table_name="gold.company_counterparty_financial_observations",
+    owner_package_id="P15",
+    columns=COMPANY_COUNTERPARTY_OBSERVATION_COLUMNS,
+    key_columns=["observation_id"],
+    partition_columns=["entity_id"],
+    write_mode="merge",
+    source_dependencies=["cpdi.silver.supersociedades_company_profiles.v1"],
+    quality_rule_ids=[
+        "P13.provenance_completeness",
+        "P13.quality_status",
+        "P15.company_counterparty.exact_identifier",
+    ],
+)
+
+COMPANY_COUNTERPARTY_PROCUREMENT_TABLE_CONTRACT = TableContract(
+    contract_id="cpdi.company_counterparty.procurement_observation.v1",
+    contract_version="1.0",
+    zone="gold",
+    table_name="gold.company_counterparty_procurement_observations",
+    owner_package_id="P15",
+    columns=COMPANY_COUNTERPARTY_OBSERVATION_COLUMNS,
+    key_columns=["observation_id"],
+    partition_columns=["entity_id"],
+    write_mode="merge",
+    source_dependencies=["cpdi.silver.secop_procurement_demand.v1"],
+    quality_rule_ids=[
+        "P13.provenance_completeness",
+        "P13.quality_status",
+        "P15.company_counterparty.exact_provider_bridge",
+    ],
+)
+
+COMPANY_COUNTERPARTY_SIGNAL_COLUMNS = [
+    column("materialization_id", "string", "Stable bounded Company 360 materialization ID."),
+    column("signal_id", "string", "Stable deterministic signal identifier."),
+    column("entity_id", "string", "Legal entity receiving the signal."),
+    column("signal_type", "string", "Non-adverse review signal type."),
+    column("reason_code", "string", "Machine-readable review reason."),
+    column("summary", "string", "Non-conclusive signal explanation."),
+    column(
+        "review_status",
+        "string",
+        "Signals always require human review.",
+        accepted_values=["review_required"],
+    ),
+    column("rule_id", "string", "Versioned deterministic rule identifier."),
+    column("rule_version", "string", "Deterministic rule version."),
+    column("input_hash", "string", "Canonical hash of non-sensitive rule inputs."),
+    column("evidence_ids", "list<string>", "Evidence references supporting the signal."),
+    column("source_revision_ids", "list<string>", "Pinned supporting source revisions."),
+]
+
+COMPANY_COUNTERPARTY_SIGNAL_TABLE_CONTRACT = TableContract(
+    contract_id="cpdi.company_counterparty.review_signal.v1",
+    contract_version="1.0",
+    zone="gold",
+    table_name="gold.company_counterparty_review_signals",
+    owner_package_id="P15",
+    columns=COMPANY_COUNTERPARTY_SIGNAL_COLUMNS,
+    key_columns=["signal_id"],
+    partition_columns=["entity_id"],
+    write_mode="merge",
+    source_dependencies=[
+        "cpdi.entity.current.v1",
+        "cpdi.entity.relationship.v1",
+    ],
+    quality_rule_ids=[
+        "P15.company_counterparty.review_required",
+        "P15.company_counterparty.evidence_complete",
+    ],
+)
+
+COMPANY_COUNTERPARTY_LINEAGE_COLUMNS = [
+    column("materialization_id", "string", "Stable bounded Company 360 materialization ID."),
+    column("lineage_id", "string", "Stable composite-lineage record identifier."),
+    column("target_table", "string", "Gold table receiving the output row."),
+    column("target_row_id", "string", "Opaque key of the materialized output row."),
+    column("source_asset_ids", "list<string>", "Exact source assets contributing to the row."),
+    column(
+        "source_revision_ids",
+        "list<string>",
+        "Exact immutable source revisions contributing to the row.",
+    ),
+    column("evidence_ids", "list<string>", "Exact evidence references contributing to the row."),
+]
+
+COMPANY_COUNTERPARTY_LINEAGE_TABLE_CONTRACT = TableContract(
+    contract_id="cpdi.company_counterparty.composite_lineage.v1",
+    contract_version="1.0",
+    zone="gold",
+    table_name="gold.company_counterparty_composite_lineage",
+    owner_package_id="P15",
+    columns=COMPANY_COUNTERPARTY_LINEAGE_COLUMNS,
+    key_columns=["lineage_id"],
+    partition_columns=["target_table"],
+    write_mode="merge",
+    source_dependencies=[
+        "cpdi.entity.current.v1",
+        "cpdi.entity.relationship.v1",
+        "cpdi.company_counterparty.financial_observation.v1",
+        "cpdi.company_counterparty.procurement_observation.v1",
+        "cpdi.company_counterparty.review_signal.v1",
+    ],
+    quality_rule_ids=["P15.company_counterparty.composite_lineage_complete"],
+)
+
+COMPANY_COUNTERPARTY_CANDIDATE_TABLE_CONTRACT = ENTITY_MATCH_CANDIDATE_TABLE_CONTRACT.model_copy(
+    update={
+        "contract_id": "cpdi.company_counterparty.match_candidate.v1",
+        "table_name": "gold.company_counterparty_match_candidates",
+        "columns": [
+            column(
+                "materialization_id",
+                "string",
+                "Stable bounded Company 360 materialization ID.",
+            ),
+            *ENTITY_MATCH_CANDIDATE_COLUMNS,
+        ],
+        "key_columns": ["materialization_id", "candidate_pair_id"],
+        "write_mode": "merge",
+        "partition_columns": ["materialization_id"],
+    }
+)
+
+COMPANY_COUNTERPARTY_PROFILE_COLUMNS = [
+    column("materialization_id", "string", "Stable bounded Company 360 materialization ID."),
+    *ENTITY_STORAGE_COLUMNS,
+]
+
+COMPANY_COUNTERPARTY_PROFILE_TABLE_CONTRACT = TableContract(
+    contract_id="cpdi.company_counterparty.entity_profile.v1",
+    contract_version="1.0",
+    zone="gold",
+    table_name="gold.company_counterparty_entity_profiles",
+    owner_package_id="P15",
+    columns=COMPANY_COUNTERPARTY_PROFILE_COLUMNS,
+    key_columns=["materialization_id", "entity_id"],
+    partition_columns=["materialization_id"],
+    write_mode="merge",
+    source_dependencies=["cpdi.entity.current.v1"],
+    quality_rule_ids=["P15.company_counterparty.composite_lineage_complete"],
+)
+
+COMPANY_COUNTERPARTY_RELATIONSHIP_COLUMNS = [
+    column("materialization_id", "string", "Stable bounded Company 360 materialization ID."),
+    *RELATIONSHIP_STORAGE_COLUMNS,
+]
+
+COMPANY_COUNTERPARTY_RELATIONSHIP_TABLE_CONTRACT = TableContract(
+    contract_id="cpdi.company_counterparty.entity_relationship.v1",
+    contract_version="1.0",
+    zone="gold",
+    table_name="gold.company_counterparty_entity_relationships",
+    owner_package_id="P15",
+    columns=COMPANY_COUNTERPARTY_RELATIONSHIP_COLUMNS,
+    key_columns=["materialization_id", "relationship_id"],
+    partition_columns=["materialization_id"],
+    write_mode="merge",
+    source_dependencies=["cpdi.entity.relationship.v1"],
+    quality_rule_ids=["P15.company_counterparty.composite_lineage_complete"],
+)
+
 OFAC_SANCTIONS_MATCH_CANDIDATE_COLUMNS = [
     column(
         "candidate_ref",
@@ -367,6 +560,13 @@ METRIC_TABLE_CONTRACTS = (
         quality_rule_ids=["metric.observation.provenance", "metric.observation.one_value"],
     ),
     ENTITY_MATCH_CANDIDATE_TABLE_CONTRACT,
+    COMPANY_COUNTERPARTY_CANDIDATE_TABLE_CONTRACT,
+    COMPANY_COUNTERPARTY_FINANCIAL_TABLE_CONTRACT,
+    COMPANY_COUNTERPARTY_LINEAGE_TABLE_CONTRACT,
+    COMPANY_COUNTERPARTY_PROFILE_TABLE_CONTRACT,
+    COMPANY_COUNTERPARTY_PROCUREMENT_TABLE_CONTRACT,
+    COMPANY_COUNTERPARTY_RELATIONSHIP_TABLE_CONTRACT,
+    COMPANY_COUNTERPARTY_SIGNAL_TABLE_CONTRACT,
     OFAC_SANCTIONS_MATCH_CANDIDATE_TABLE_CONTRACT,
 )
 
@@ -510,15 +710,63 @@ ENTITY_MATCH_CANDIDATE_APPROVED_VIEW = approved_view(
     allowed_roles=["platform_admin", "data_steward", "analyst", "internal_service"],
 )
 
+COMPANY_COUNTERPARTY_APPROVED_VIEWS = (
+    approved_view(
+        "gold.company_counterparty_financial_observations",
+        COMPANY_COUNTERPARTY_OBSERVATION_COLUMNS,
+        evidence_columns=["source_revision_id", "evidence_id"],
+    ),
+    approved_view(
+        "gold.company_counterparty_procurement_observations",
+        COMPANY_COUNTERPARTY_OBSERVATION_COLUMNS,
+        evidence_columns=["source_revision_id", "evidence_id"],
+    ),
+    approved_view(
+        "gold.company_counterparty_review_signals",
+        COMPANY_COUNTERPARTY_SIGNAL_COLUMNS,
+        evidence_columns=["source_revision_ids", "evidence_ids"],
+    ),
+    approved_view(
+        "gold.company_counterparty_entity_profiles",
+        COMPANY_COUNTERPARTY_PROFILE_COLUMNS,
+        evidence_columns=["evidence", "source_revision_ids"],
+    ),
+    approved_view(
+        "gold.company_counterparty_entity_relationships",
+        COMPANY_COUNTERPARTY_RELATIONSHIP_COLUMNS,
+        evidence_columns=["evidence", "source_revision_ids"],
+    ),
+    approved_view(
+        "gold.company_counterparty_match_candidates",
+        ENTITY_MATCH_CANDIDATE_COLUMNS,
+        evidence_columns=["source_revision_ids", "evidence_ids"],
+        allowed_roles=["platform_admin", "data_steward", "analyst", "internal_service"],
+    ),
+)
+
 P15_APPROVED_VIEWS = (
     *CURATED_DOMAIN_APPROVED_VIEWS,
     *METRIC_APPROVED_VIEWS,
+    *COMPANY_COUNTERPARTY_APPROVED_VIEWS,
     ENTITY_MATCH_CANDIDATE_APPROVED_VIEW,
     OFAC_SANCTIONS_MATCH_CANDIDATE_APPROVED_VIEW,
 )
 
 
 __all__ = [
+    "COMPANY_COUNTERPARTY_APPROVED_VIEWS",
+    "COMPANY_COUNTERPARTY_CANDIDATE_TABLE_CONTRACT",
+    "COMPANY_COUNTERPARTY_FINANCIAL_TABLE_CONTRACT",
+    "COMPANY_COUNTERPARTY_LINEAGE_COLUMNS",
+    "COMPANY_COUNTERPARTY_LINEAGE_TABLE_CONTRACT",
+    "COMPANY_COUNTERPARTY_OBSERVATION_COLUMNS",
+    "COMPANY_COUNTERPARTY_PROCUREMENT_TABLE_CONTRACT",
+    "COMPANY_COUNTERPARTY_PROFILE_COLUMNS",
+    "COMPANY_COUNTERPARTY_PROFILE_TABLE_CONTRACT",
+    "COMPANY_COUNTERPARTY_RELATIONSHIP_COLUMNS",
+    "COMPANY_COUNTERPARTY_RELATIONSHIP_TABLE_CONTRACT",
+    "COMPANY_COUNTERPARTY_SIGNAL_COLUMNS",
+    "COMPANY_COUNTERPARTY_SIGNAL_TABLE_CONTRACT",
     "CURATED_DOMAIN_APPROVED_VIEWS",
     "CURATED_DOMAIN_COLUMNS",
     "ENTITY_MATCH_CANDIDATE_APPROVED_VIEW",

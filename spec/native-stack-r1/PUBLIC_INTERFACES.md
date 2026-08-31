@@ -252,7 +252,7 @@ The exact fields are defined in `PACKAGE_CONTRACTS.md` P02. All models are froze
 
 ```text
 uv run python scripts/verify_package.py P02
-artifacts/verification/P02.json
+artifacts/verification/packages/P02.json
 contracts/config/settings-v1.json
 ```
 
@@ -1727,7 +1727,7 @@ preflight methods/headers -> exact route needs only
 
 ### 24.1 Package verification evidence
 
-Every package emits `artifacts/verification/<package-id>.json`:
+Every package emits `artifacts/verification/packages/<package-id>.json`:
 
 ```json
 {

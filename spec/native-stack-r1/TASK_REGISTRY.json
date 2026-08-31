@@ -29,7 +29,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/P00-T01.md",
       "live_network_default": false
     },
@@ -60,7 +60,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/P00-T02.md",
       "live_network_default": false
     },
@@ -91,7 +91,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/P00-T03.md",
       "live_network_default": false
     },
@@ -122,7 +122,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/P00-T04.md",
       "live_network_default": false
     },
@@ -153,7 +153,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/P00-T05.md",
       "live_network_default": false
     },
@@ -184,7 +184,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/P00-T06.md",
       "live_network_default": false
     },
@@ -215,7 +215,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/P00-T07.md",
       "live_network_default": false
     },
@@ -246,7 +246,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/P00-T08.md",
       "live_network_default": false
     },
@@ -277,7 +277,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/P00-T09.md",
       "live_network_default": false
     },
@@ -308,7 +308,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/P00-T10.md",
       "live_network_default": false
     },
@@ -334,7 +334,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/P01-T01.md",
       "live_network_default": false
     },
@@ -362,7 +362,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/P01-T02.md",
       "live_network_default": false
     },
@@ -390,7 +390,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/P01-T03.md",
       "live_network_default": false
     },
@@ -418,7 +418,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/P01-T04.md",
       "live_network_default": false
     },
@@ -446,7 +446,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/P01-T05.md",
       "live_network_default": false
     },
@@ -474,7 +474,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/P01-T06.md",
       "live_network_default": false
     },
@@ -502,7 +502,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/P01-T07.md",
       "live_network_default": false
     },
@@ -530,7 +530,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/P01-T08.md",
       "live_network_default": false
     },
@@ -558,7 +558,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/P01-T09.md",
       "live_network_default": false
     },
@@ -586,7 +586,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/P01-T10.md",
       "live_network_default": false
     },
@@ -612,7 +612,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P02",
-      "verification_artifact": "artifacts/verification/P02.json",
+      "verification_artifact": "artifacts/verification/packages/P02.json",
       "handoff_path": "agent_tasks/handoffs/P02-T01.md",
       "live_network_default": false
     },
@@ -640,7 +640,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P02",
-      "verification_artifact": "artifacts/verification/P02.json",
+      "verification_artifact": "artifacts/verification/packages/P02.json",
       "handoff_path": "agent_tasks/handoffs/P02-T02.md",
       "live_network_default": false
     },
@@ -668,7 +668,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P02",
-      "verification_artifact": "artifacts/verification/P02.json",
+      "verification_artifact": "artifacts/verification/packages/P02.json",
       "handoff_path": "agent_tasks/handoffs/P02-T03.md",
       "live_network_default": false
     },
@@ -696,7 +696,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P02",
-      "verification_artifact": "artifacts/verification/P02.json",
+      "verification_artifact": "artifacts/verification/packages/P02.json",
       "handoff_path": "agent_tasks/handoffs/P02-T04.md",
       "live_network_default": false
     },
@@ -724,7 +724,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P02",
-      "verification_artifact": "artifacts/verification/P02.json",
+      "verification_artifact": "artifacts/verification/packages/P02.json",
       "handoff_path": "agent_tasks/handoffs/P02-T05.md",
       "live_network_default": false
     },
@@ -752,7 +752,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P02",
-      "verification_artifact": "artifacts/verification/P02.json",
+      "verification_artifact": "artifacts/verification/packages/P02.json",
       "handoff_path": "agent_tasks/handoffs/P02-T06.md",
       "live_network_default": false
     },
@@ -780,7 +780,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P02",
-      "verification_artifact": "artifacts/verification/P02.json",
+      "verification_artifact": "artifacts/verification/packages/P02.json",
       "handoff_path": "agent_tasks/handoffs/P02-T07.md",
       "live_network_default": false
     },
@@ -808,7 +808,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P02",
-      "verification_artifact": "artifacts/verification/P02.json",
+      "verification_artifact": "artifacts/verification/packages/P02.json",
       "handoff_path": "agent_tasks/handoffs/P02-T08.md",
       "live_network_default": false
     },
@@ -833,7 +833,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P03",
-      "verification_artifact": "artifacts/verification/P03.json",
+      "verification_artifact": "artifacts/verification/packages/P03.json",
       "handoff_path": "agent_tasks/handoffs/P03-T01.md",
       "live_network_default": false
     },
@@ -860,7 +860,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P03",
-      "verification_artifact": "artifacts/verification/P03.json",
+      "verification_artifact": "artifacts/verification/packages/P03.json",
       "handoff_path": "agent_tasks/handoffs/P03-T02.md",
       "live_network_default": false
     },
@@ -887,7 +887,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P03",
-      "verification_artifact": "artifacts/verification/P03.json",
+      "verification_artifact": "artifacts/verification/packages/P03.json",
       "handoff_path": "agent_tasks/handoffs/P03-T03.md",
       "live_network_default": false
     },
@@ -914,7 +914,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P03",
-      "verification_artifact": "artifacts/verification/P03.json",
+      "verification_artifact": "artifacts/verification/packages/P03.json",
       "handoff_path": "agent_tasks/handoffs/P03-T04.md",
       "live_network_default": false
     },
@@ -941,7 +941,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P03",
-      "verification_artifact": "artifacts/verification/P03.json",
+      "verification_artifact": "artifacts/verification/packages/P03.json",
       "handoff_path": "agent_tasks/handoffs/P03-T05.md",
       "live_network_default": false
     },
@@ -968,7 +968,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P03",
-      "verification_artifact": "artifacts/verification/P03.json",
+      "verification_artifact": "artifacts/verification/packages/P03.json",
       "handoff_path": "agent_tasks/handoffs/P03-T06.md",
       "live_network_default": false
     },
@@ -995,7 +995,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P03",
-      "verification_artifact": "artifacts/verification/P03.json",
+      "verification_artifact": "artifacts/verification/packages/P03.json",
       "handoff_path": "agent_tasks/handoffs/P03-T07.md",
       "live_network_default": false
     },
@@ -1022,7 +1022,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P03",
-      "verification_artifact": "artifacts/verification/P03.json",
+      "verification_artifact": "artifacts/verification/packages/P03.json",
       "handoff_path": "agent_tasks/handoffs/P03-T08.md",
       "live_network_default": false
     },
@@ -1048,7 +1048,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P04",
-      "verification_artifact": "artifacts/verification/P04.json",
+      "verification_artifact": "artifacts/verification/packages/P04.json",
       "handoff_path": "agent_tasks/handoffs/P04-T01.md",
       "live_network_default": false
     },
@@ -1076,7 +1076,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P04",
-      "verification_artifact": "artifacts/verification/P04.json",
+      "verification_artifact": "artifacts/verification/packages/P04.json",
       "handoff_path": "agent_tasks/handoffs/P04-T02.md",
       "live_network_default": false
     },
@@ -1104,7 +1104,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P04",
-      "verification_artifact": "artifacts/verification/P04.json",
+      "verification_artifact": "artifacts/verification/packages/P04.json",
       "handoff_path": "agent_tasks/handoffs/P04-T03.md",
       "live_network_default": false
     },
@@ -1132,7 +1132,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P04",
-      "verification_artifact": "artifacts/verification/P04.json",
+      "verification_artifact": "artifacts/verification/packages/P04.json",
       "handoff_path": "agent_tasks/handoffs/P04-T04.md",
       "live_network_default": false
     },
@@ -1160,7 +1160,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P04",
-      "verification_artifact": "artifacts/verification/P04.json",
+      "verification_artifact": "artifacts/verification/packages/P04.json",
       "handoff_path": "agent_tasks/handoffs/P04-T05.md",
       "live_network_default": false
     },
@@ -1188,7 +1188,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P04",
-      "verification_artifact": "artifacts/verification/P04.json",
+      "verification_artifact": "artifacts/verification/packages/P04.json",
       "handoff_path": "agent_tasks/handoffs/P04-T06.md",
       "live_network_default": false
     },
@@ -1216,7 +1216,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P04",
-      "verification_artifact": "artifacts/verification/P04.json",
+      "verification_artifact": "artifacts/verification/packages/P04.json",
       "handoff_path": "agent_tasks/handoffs/P04-T07.md",
       "live_network_default": false
     },
@@ -1244,7 +1244,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P04",
-      "verification_artifact": "artifacts/verification/P04.json",
+      "verification_artifact": "artifacts/verification/packages/P04.json",
       "handoff_path": "agent_tasks/handoffs/P04-T08.md",
       "live_network_default": false
     },
@@ -1270,7 +1270,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P05",
-      "verification_artifact": "artifacts/verification/P05.json",
+      "verification_artifact": "artifacts/verification/packages/P05.json",
       "handoff_path": "agent_tasks/handoffs/P05-T01.md",
       "live_network_default": false
     },
@@ -1298,7 +1298,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P05",
-      "verification_artifact": "artifacts/verification/P05.json",
+      "verification_artifact": "artifacts/verification/packages/P05.json",
       "handoff_path": "agent_tasks/handoffs/P05-T02.md",
       "live_network_default": false
     },
@@ -1326,7 +1326,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P05",
-      "verification_artifact": "artifacts/verification/P05.json",
+      "verification_artifact": "artifacts/verification/packages/P05.json",
       "handoff_path": "agent_tasks/handoffs/P05-T03.md",
       "live_network_default": false
     },
@@ -1354,7 +1354,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P05",
-      "verification_artifact": "artifacts/verification/P05.json",
+      "verification_artifact": "artifacts/verification/packages/P05.json",
       "handoff_path": "agent_tasks/handoffs/P05-T04.md",
       "live_network_default": false
     },
@@ -1382,7 +1382,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P05",
-      "verification_artifact": "artifacts/verification/P05.json",
+      "verification_artifact": "artifacts/verification/packages/P05.json",
       "handoff_path": "agent_tasks/handoffs/P05-T05.md",
       "live_network_default": false
     },
@@ -1410,7 +1410,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P05",
-      "verification_artifact": "artifacts/verification/P05.json",
+      "verification_artifact": "artifacts/verification/packages/P05.json",
       "handoff_path": "agent_tasks/handoffs/P05-T06.md",
       "live_network_default": false
     },
@@ -1438,7 +1438,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P05",
-      "verification_artifact": "artifacts/verification/P05.json",
+      "verification_artifact": "artifacts/verification/packages/P05.json",
       "handoff_path": "agent_tasks/handoffs/P05-T07.md",
       "live_network_default": false
     },
@@ -1466,7 +1466,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P05",
-      "verification_artifact": "artifacts/verification/P05.json",
+      "verification_artifact": "artifacts/verification/packages/P05.json",
       "handoff_path": "agent_tasks/handoffs/P05-T08.md",
       "live_network_default": false
     },
@@ -1494,7 +1494,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P06",
-      "verification_artifact": "artifacts/verification/P06.json",
+      "verification_artifact": "artifacts/verification/packages/P06.json",
       "handoff_path": "agent_tasks/handoffs/P06-T01.md",
       "live_network_default": false
     },
@@ -1524,7 +1524,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P06",
-      "verification_artifact": "artifacts/verification/P06.json",
+      "verification_artifact": "artifacts/verification/packages/P06.json",
       "handoff_path": "agent_tasks/handoffs/P06-T02.md",
       "live_network_default": false
     },
@@ -1554,7 +1554,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P06",
-      "verification_artifact": "artifacts/verification/P06.json",
+      "verification_artifact": "artifacts/verification/packages/P06.json",
       "handoff_path": "agent_tasks/handoffs/P06-T03.md",
       "live_network_default": false
     },
@@ -1584,7 +1584,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P06",
-      "verification_artifact": "artifacts/verification/P06.json",
+      "verification_artifact": "artifacts/verification/packages/P06.json",
       "handoff_path": "agent_tasks/handoffs/P06-T04.md",
       "live_network_default": false
     },
@@ -1614,7 +1614,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P06",
-      "verification_artifact": "artifacts/verification/P06.json",
+      "verification_artifact": "artifacts/verification/packages/P06.json",
       "handoff_path": "agent_tasks/handoffs/P06-T05.md",
       "live_network_default": false
     },
@@ -1644,7 +1644,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P06",
-      "verification_artifact": "artifacts/verification/P06.json",
+      "verification_artifact": "artifacts/verification/packages/P06.json",
       "handoff_path": "agent_tasks/handoffs/P06-T06.md",
       "live_network_default": false
     },
@@ -1674,7 +1674,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P06",
-      "verification_artifact": "artifacts/verification/P06.json",
+      "verification_artifact": "artifacts/verification/packages/P06.json",
       "handoff_path": "agent_tasks/handoffs/P06-T07.md",
       "live_network_default": false
     },
@@ -1704,7 +1704,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P06",
-      "verification_artifact": "artifacts/verification/P06.json",
+      "verification_artifact": "artifacts/verification/packages/P06.json",
       "handoff_path": "agent_tasks/handoffs/P06-T08.md",
       "live_network_default": false
     },
@@ -1734,7 +1734,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P06",
-      "verification_artifact": "artifacts/verification/P06.json",
+      "verification_artifact": "artifacts/verification/packages/P06.json",
       "handoff_path": "agent_tasks/handoffs/P06-T09.md",
       "live_network_default": false
     },
@@ -1761,7 +1761,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/P07-T01.md",
       "live_network_default": false
     },
@@ -1790,7 +1790,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/P07-T02.md",
       "live_network_default": false
     },
@@ -1819,7 +1819,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/P07-T03.md",
       "live_network_default": false
     },
@@ -1848,7 +1848,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/P07-T04.md",
       "live_network_default": false
     },
@@ -1877,7 +1877,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/P07-T05.md",
       "live_network_default": false
     },
@@ -1906,7 +1906,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/P07-T06.md",
       "live_network_default": false
     },
@@ -1935,7 +1935,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/P07-T07.md",
       "live_network_default": false
     },
@@ -1964,7 +1964,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/P07-T08.md",
       "live_network_default": false
     },
@@ -1993,7 +1993,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/P07-T09.md",
       "live_network_default": false
     },
@@ -2022,7 +2022,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/P07-T10.md",
       "live_network_default": false
     },
@@ -2049,7 +2049,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/P08-T01.md",
       "live_network_default": false
     },
@@ -2078,7 +2078,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/P08-T02.md",
       "live_network_default": false
     },
@@ -2107,7 +2107,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/P08-T03.md",
       "live_network_default": false
     },
@@ -2136,7 +2136,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/P08-T04.md",
       "live_network_default": false
     },
@@ -2165,7 +2165,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/P08-T05.md",
       "live_network_default": false
     },
@@ -2194,7 +2194,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/P08-T06.md",
       "live_network_default": false
     },
@@ -2223,7 +2223,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/P08-T07.md",
       "live_network_default": false
     },
@@ -2252,7 +2252,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/P08-T08.md",
       "live_network_default": false
     },
@@ -2281,7 +2281,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/P08-T09.md",
       "live_network_default": false
     },
@@ -2310,7 +2310,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/P08-T10.md",
       "live_network_default": false
     },
@@ -2337,7 +2337,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P09",
-      "verification_artifact": "artifacts/verification/P09.json",
+      "verification_artifact": "artifacts/verification/packages/P09.json",
       "handoff_path": "agent_tasks/handoffs/P09-T01.md",
       "live_network_default": false
     },
@@ -2366,7 +2366,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P09",
-      "verification_artifact": "artifacts/verification/P09.json",
+      "verification_artifact": "artifacts/verification/packages/P09.json",
       "handoff_path": "agent_tasks/handoffs/P09-T02.md",
       "live_network_default": false
     },
@@ -2395,7 +2395,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P09",
-      "verification_artifact": "artifacts/verification/P09.json",
+      "verification_artifact": "artifacts/verification/packages/P09.json",
       "handoff_path": "agent_tasks/handoffs/P09-T03.md",
       "live_network_default": false
     },
@@ -2424,7 +2424,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P09",
-      "verification_artifact": "artifacts/verification/P09.json",
+      "verification_artifact": "artifacts/verification/packages/P09.json",
       "handoff_path": "agent_tasks/handoffs/P09-T04.md",
       "live_network_default": false
     },
@@ -2453,7 +2453,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P09",
-      "verification_artifact": "artifacts/verification/P09.json",
+      "verification_artifact": "artifacts/verification/packages/P09.json",
       "handoff_path": "agent_tasks/handoffs/P09-T05.md",
       "live_network_default": false
     },
@@ -2482,7 +2482,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P09",
-      "verification_artifact": "artifacts/verification/P09.json",
+      "verification_artifact": "artifacts/verification/packages/P09.json",
       "handoff_path": "agent_tasks/handoffs/P09-T06.md",
       "live_network_default": false
     },
@@ -2511,7 +2511,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P09",
-      "verification_artifact": "artifacts/verification/P09.json",
+      "verification_artifact": "artifacts/verification/packages/P09.json",
       "handoff_path": "agent_tasks/handoffs/P09-T07.md",
       "live_network_default": false
     },
@@ -2540,7 +2540,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P09",
-      "verification_artifact": "artifacts/verification/P09.json",
+      "verification_artifact": "artifacts/verification/packages/P09.json",
       "handoff_path": "agent_tasks/handoffs/P09-T08.md",
       "live_network_default": false
     },
@@ -2567,7 +2567,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P10",
-      "verification_artifact": "artifacts/verification/P10.json",
+      "verification_artifact": "artifacts/verification/packages/P10.json",
       "handoff_path": "agent_tasks/handoffs/P10-T01.md",
       "live_network_default": false
     },
@@ -2596,7 +2596,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P10",
-      "verification_artifact": "artifacts/verification/P10.json",
+      "verification_artifact": "artifacts/verification/packages/P10.json",
       "handoff_path": "agent_tasks/handoffs/P10-T02.md",
       "live_network_default": false
     },
@@ -2625,7 +2625,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P10",
-      "verification_artifact": "artifacts/verification/P10.json",
+      "verification_artifact": "artifacts/verification/packages/P10.json",
       "handoff_path": "agent_tasks/handoffs/P10-T03.md",
       "live_network_default": false
     },
@@ -2654,7 +2654,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P10",
-      "verification_artifact": "artifacts/verification/P10.json",
+      "verification_artifact": "artifacts/verification/packages/P10.json",
       "handoff_path": "agent_tasks/handoffs/P10-T04.md",
       "live_network_default": false
     },
@@ -2683,7 +2683,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P10",
-      "verification_artifact": "artifacts/verification/P10.json",
+      "verification_artifact": "artifacts/verification/packages/P10.json",
       "handoff_path": "agent_tasks/handoffs/P10-T05.md",
       "live_network_default": false
     },
@@ -2712,7 +2712,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P10",
-      "verification_artifact": "artifacts/verification/P10.json",
+      "verification_artifact": "artifacts/verification/packages/P10.json",
       "handoff_path": "agent_tasks/handoffs/P10-T06.md",
       "live_network_default": false
     },
@@ -2741,7 +2741,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P10",
-      "verification_artifact": "artifacts/verification/P10.json",
+      "verification_artifact": "artifacts/verification/packages/P10.json",
       "handoff_path": "agent_tasks/handoffs/P10-T07.md",
       "live_network_default": false
     },
@@ -2770,7 +2770,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P10",
-      "verification_artifact": "artifacts/verification/P10.json",
+      "verification_artifact": "artifacts/verification/packages/P10.json",
       "handoff_path": "agent_tasks/handoffs/P10-T08.md",
       "live_network_default": false
     },
@@ -2798,7 +2798,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P11",
-      "verification_artifact": "artifacts/verification/P11.json",
+      "verification_artifact": "artifacts/verification/packages/P11.json",
       "handoff_path": "agent_tasks/handoffs/P11-T01.md",
       "live_network_default": false
     },
@@ -2828,7 +2828,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P11",
-      "verification_artifact": "artifacts/verification/P11.json",
+      "verification_artifact": "artifacts/verification/packages/P11.json",
       "handoff_path": "agent_tasks/handoffs/P11-T02.md",
       "live_network_default": false
     },
@@ -2858,7 +2858,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P11",
-      "verification_artifact": "artifacts/verification/P11.json",
+      "verification_artifact": "artifacts/verification/packages/P11.json",
       "handoff_path": "agent_tasks/handoffs/P11-T03.md",
       "live_network_default": false
     },
@@ -2888,7 +2888,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P11",
-      "verification_artifact": "artifacts/verification/P11.json",
+      "verification_artifact": "artifacts/verification/packages/P11.json",
       "handoff_path": "agent_tasks/handoffs/P11-T04.md",
       "live_network_default": false
     },
@@ -2918,7 +2918,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P11",
-      "verification_artifact": "artifacts/verification/P11.json",
+      "verification_artifact": "artifacts/verification/packages/P11.json",
       "handoff_path": "agent_tasks/handoffs/P11-T05.md",
       "live_network_default": false
     },
@@ -2948,7 +2948,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P11",
-      "verification_artifact": "artifacts/verification/P11.json",
+      "verification_artifact": "artifacts/verification/packages/P11.json",
       "handoff_path": "agent_tasks/handoffs/P11-T06.md",
       "live_network_default": false
     },
@@ -2978,7 +2978,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P11",
-      "verification_artifact": "artifacts/verification/P11.json",
+      "verification_artifact": "artifacts/verification/packages/P11.json",
       "handoff_path": "agent_tasks/handoffs/P11-T07.md",
       "live_network_default": false
     },
@@ -3008,7 +3008,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P11",
-      "verification_artifact": "artifacts/verification/P11.json",
+      "verification_artifact": "artifacts/verification/packages/P11.json",
       "handoff_path": "agent_tasks/handoffs/P11-T08.md",
       "live_network_default": false
     },
@@ -3035,7 +3035,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P12",
-      "verification_artifact": "artifacts/verification/P12.json",
+      "verification_artifact": "artifacts/verification/packages/P12.json",
       "handoff_path": "agent_tasks/handoffs/P12-T01.md",
       "live_network_default": false
     },
@@ -3064,7 +3064,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P12",
-      "verification_artifact": "artifacts/verification/P12.json",
+      "verification_artifact": "artifacts/verification/packages/P12.json",
       "handoff_path": "agent_tasks/handoffs/P12-T02.md",
       "live_network_default": false
     },
@@ -3093,7 +3093,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P12",
-      "verification_artifact": "artifacts/verification/P12.json",
+      "verification_artifact": "artifacts/verification/packages/P12.json",
       "handoff_path": "agent_tasks/handoffs/P12-T03.md",
       "live_network_default": false
     },
@@ -3122,7 +3122,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P12",
-      "verification_artifact": "artifacts/verification/P12.json",
+      "verification_artifact": "artifacts/verification/packages/P12.json",
       "handoff_path": "agent_tasks/handoffs/P12-T04.md",
       "live_network_default": false
     },
@@ -3151,7 +3151,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P12",
-      "verification_artifact": "artifacts/verification/P12.json",
+      "verification_artifact": "artifacts/verification/packages/P12.json",
       "handoff_path": "agent_tasks/handoffs/P12-T05.md",
       "live_network_default": false
     },
@@ -3180,7 +3180,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P12",
-      "verification_artifact": "artifacts/verification/P12.json",
+      "verification_artifact": "artifacts/verification/packages/P12.json",
       "handoff_path": "agent_tasks/handoffs/P12-T06.md",
       "live_network_default": false
     },
@@ -3209,7 +3209,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P12",
-      "verification_artifact": "artifacts/verification/P12.json",
+      "verification_artifact": "artifacts/verification/packages/P12.json",
       "handoff_path": "agent_tasks/handoffs/P12-T07.md",
       "live_network_default": false
     },
@@ -3238,7 +3238,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P12",
-      "verification_artifact": "artifacts/verification/P12.json",
+      "verification_artifact": "artifacts/verification/packages/P12.json",
       "handoff_path": "agent_tasks/handoffs/P12-T08.md",
       "live_network_default": false
     },
@@ -3266,7 +3266,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P13",
-      "verification_artifact": "artifacts/verification/P13.json",
+      "verification_artifact": "artifacts/verification/packages/P13.json",
       "handoff_path": "agent_tasks/handoffs/P13-T01.md",
       "live_network_default": false
     },
@@ -3296,7 +3296,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P13",
-      "verification_artifact": "artifacts/verification/P13.json",
+      "verification_artifact": "artifacts/verification/packages/P13.json",
       "handoff_path": "agent_tasks/handoffs/P13-T02.md",
       "live_network_default": false
     },
@@ -3326,7 +3326,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P13",
-      "verification_artifact": "artifacts/verification/P13.json",
+      "verification_artifact": "artifacts/verification/packages/P13.json",
       "handoff_path": "agent_tasks/handoffs/P13-T03.md",
       "live_network_default": false
     },
@@ -3356,7 +3356,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P13",
-      "verification_artifact": "artifacts/verification/P13.json",
+      "verification_artifact": "artifacts/verification/packages/P13.json",
       "handoff_path": "agent_tasks/handoffs/P13-T04.md",
       "live_network_default": false
     },
@@ -3386,7 +3386,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P13",
-      "verification_artifact": "artifacts/verification/P13.json",
+      "verification_artifact": "artifacts/verification/packages/P13.json",
       "handoff_path": "agent_tasks/handoffs/P13-T05.md",
       "live_network_default": false
     },
@@ -3416,7 +3416,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P13",
-      "verification_artifact": "artifacts/verification/P13.json",
+      "verification_artifact": "artifacts/verification/packages/P13.json",
       "handoff_path": "agent_tasks/handoffs/P13-T06.md",
       "live_network_default": false
     },
@@ -3446,7 +3446,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P13",
-      "verification_artifact": "artifacts/verification/P13.json",
+      "verification_artifact": "artifacts/verification/packages/P13.json",
       "handoff_path": "agent_tasks/handoffs/P13-T07.md",
       "live_network_default": false
     },
@@ -3476,7 +3476,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P13",
-      "verification_artifact": "artifacts/verification/P13.json",
+      "verification_artifact": "artifacts/verification/packages/P13.json",
       "handoff_path": "agent_tasks/handoffs/P13-T08.md",
       "live_network_default": false
     },
@@ -3505,7 +3505,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P14",
-      "verification_artifact": "artifacts/verification/P14.json",
+      "verification_artifact": "artifacts/verification/packages/P14.json",
       "handoff_path": "agent_tasks/handoffs/P14-T01.md",
       "live_network_default": false
     },
@@ -3536,7 +3536,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P14",
-      "verification_artifact": "artifacts/verification/P14.json",
+      "verification_artifact": "artifacts/verification/packages/P14.json",
       "handoff_path": "agent_tasks/handoffs/P14-T02.md",
       "live_network_default": false
     },
@@ -3567,7 +3567,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P14",
-      "verification_artifact": "artifacts/verification/P14.json",
+      "verification_artifact": "artifacts/verification/packages/P14.json",
       "handoff_path": "agent_tasks/handoffs/P14-T03.md",
       "live_network_default": false
     },
@@ -3598,7 +3598,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P14",
-      "verification_artifact": "artifacts/verification/P14.json",
+      "verification_artifact": "artifacts/verification/packages/P14.json",
       "handoff_path": "agent_tasks/handoffs/P14-T04.md",
       "live_network_default": false
     },
@@ -3629,7 +3629,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P14",
-      "verification_artifact": "artifacts/verification/P14.json",
+      "verification_artifact": "artifacts/verification/packages/P14.json",
       "handoff_path": "agent_tasks/handoffs/P14-T05.md",
       "live_network_default": false
     },
@@ -3660,7 +3660,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P14",
-      "verification_artifact": "artifacts/verification/P14.json",
+      "verification_artifact": "artifacts/verification/packages/P14.json",
       "handoff_path": "agent_tasks/handoffs/P14-T06.md",
       "live_network_default": false
     },
@@ -3691,7 +3691,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P14",
-      "verification_artifact": "artifacts/verification/P14.json",
+      "verification_artifact": "artifacts/verification/packages/P14.json",
       "handoff_path": "agent_tasks/handoffs/P14-T07.md",
       "live_network_default": false
     },
@@ -3722,7 +3722,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P14",
-      "verification_artifact": "artifacts/verification/P14.json",
+      "verification_artifact": "artifacts/verification/packages/P14.json",
       "handoff_path": "agent_tasks/handoffs/P14-T08.md",
       "live_network_default": false
     },
@@ -3752,7 +3752,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P15",
-      "verification_artifact": "artifacts/verification/P15.json",
+      "verification_artifact": "artifacts/verification/packages/P15.json",
       "handoff_path": "agent_tasks/handoffs/P15-T01.md",
       "live_network_default": false
     },
@@ -3784,7 +3784,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P15",
-      "verification_artifact": "artifacts/verification/P15.json",
+      "verification_artifact": "artifacts/verification/packages/P15.json",
       "handoff_path": "agent_tasks/handoffs/P15-T02.md",
       "live_network_default": false
     },
@@ -3816,7 +3816,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P15",
-      "verification_artifact": "artifacts/verification/P15.json",
+      "verification_artifact": "artifacts/verification/packages/P15.json",
       "handoff_path": "agent_tasks/handoffs/P15-T03.md",
       "live_network_default": false
     },
@@ -3848,7 +3848,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P15",
-      "verification_artifact": "artifacts/verification/P15.json",
+      "verification_artifact": "artifacts/verification/packages/P15.json",
       "handoff_path": "agent_tasks/handoffs/P15-T04.md",
       "live_network_default": false
     },
@@ -3880,7 +3880,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P15",
-      "verification_artifact": "artifacts/verification/P15.json",
+      "verification_artifact": "artifacts/verification/packages/P15.json",
       "handoff_path": "agent_tasks/handoffs/P15-T05.md",
       "live_network_default": false
     },
@@ -3912,7 +3912,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P15",
-      "verification_artifact": "artifacts/verification/P15.json",
+      "verification_artifact": "artifacts/verification/packages/P15.json",
       "handoff_path": "agent_tasks/handoffs/P15-T06.md",
       "live_network_default": false
     },
@@ -3944,7 +3944,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P15",
-      "verification_artifact": "artifacts/verification/P15.json",
+      "verification_artifact": "artifacts/verification/packages/P15.json",
       "handoff_path": "agent_tasks/handoffs/P15-T07.md",
       "live_network_default": false
     },
@@ -3976,7 +3976,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P15",
-      "verification_artifact": "artifacts/verification/P15.json",
+      "verification_artifact": "artifacts/verification/packages/P15.json",
       "handoff_path": "agent_tasks/handoffs/P15-T08.md",
       "live_network_default": false
     },
@@ -4004,7 +4004,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/P16-T01.md",
       "live_network_default": false
     },
@@ -4034,7 +4034,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/P16-T02.md",
       "live_network_default": false
     },
@@ -4064,7 +4064,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/P16-T03.md",
       "live_network_default": false
     },
@@ -4094,7 +4094,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/P16-T04.md",
       "live_network_default": false
     },
@@ -4124,7 +4124,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/P16-T05.md",
       "live_network_default": false
     },
@@ -4154,7 +4154,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/P16-T06.md",
       "live_network_default": false
     },
@@ -4184,7 +4184,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/P16-T07.md",
       "live_network_default": false
     },
@@ -4214,7 +4214,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/P16-T08.md",
       "live_network_default": false
     },
@@ -4244,7 +4244,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/P16-T09.md",
       "live_network_default": false
     },
@@ -4274,7 +4274,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/P16-T10.md",
       "live_network_default": false
     },
@@ -4300,7 +4300,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P17",
-      "verification_artifact": "artifacts/verification/P17.json",
+      "verification_artifact": "artifacts/verification/packages/P17.json",
       "handoff_path": "agent_tasks/handoffs/P17-T01.md",
       "live_network_default": false
     },
@@ -4328,7 +4328,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P17",
-      "verification_artifact": "artifacts/verification/P17.json",
+      "verification_artifact": "artifacts/verification/packages/P17.json",
       "handoff_path": "agent_tasks/handoffs/P17-T02.md",
       "live_network_default": false
     },
@@ -4356,7 +4356,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P17",
-      "verification_artifact": "artifacts/verification/P17.json",
+      "verification_artifact": "artifacts/verification/packages/P17.json",
       "handoff_path": "agent_tasks/handoffs/P17-T03.md",
       "live_network_default": false
     },
@@ -4384,7 +4384,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P17",
-      "verification_artifact": "artifacts/verification/P17.json",
+      "verification_artifact": "artifacts/verification/packages/P17.json",
       "handoff_path": "agent_tasks/handoffs/P17-T04.md",
       "live_network_default": false
     },
@@ -4412,7 +4412,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P17",
-      "verification_artifact": "artifacts/verification/P17.json",
+      "verification_artifact": "artifacts/verification/packages/P17.json",
       "handoff_path": "agent_tasks/handoffs/P17-T05.md",
       "live_network_default": false
     },
@@ -4440,7 +4440,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P17",
-      "verification_artifact": "artifacts/verification/P17.json",
+      "verification_artifact": "artifacts/verification/packages/P17.json",
       "handoff_path": "agent_tasks/handoffs/P17-T06.md",
       "live_network_default": false
     },
@@ -4468,7 +4468,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P17",
-      "verification_artifact": "artifacts/verification/P17.json",
+      "verification_artifact": "artifacts/verification/packages/P17.json",
       "handoff_path": "agent_tasks/handoffs/P17-T07.md",
       "live_network_default": false
     },
@@ -4496,7 +4496,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P17",
-      "verification_artifact": "artifacts/verification/P17.json",
+      "verification_artifact": "artifacts/verification/packages/P17.json",
       "handoff_path": "agent_tasks/handoffs/P17-T08.md",
       "live_network_default": false
     },
@@ -4524,7 +4524,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P17",
-      "verification_artifact": "artifacts/verification/P17.json",
+      "verification_artifact": "artifacts/verification/packages/P17.json",
       "handoff_path": "agent_tasks/handoffs/P17-T09.md",
       "live_network_default": false
     },
@@ -4553,7 +4553,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P18",
-      "verification_artifact": "artifacts/verification/P18.json",
+      "verification_artifact": "artifacts/verification/packages/P18.json",
       "handoff_path": "agent_tasks/handoffs/P18-T01.md",
       "live_network_default": false
     },
@@ -4584,7 +4584,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P18",
-      "verification_artifact": "artifacts/verification/P18.json",
+      "verification_artifact": "artifacts/verification/packages/P18.json",
       "handoff_path": "agent_tasks/handoffs/P18-T02.md",
       "live_network_default": false
     },
@@ -4615,7 +4615,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P18",
-      "verification_artifact": "artifacts/verification/P18.json",
+      "verification_artifact": "artifacts/verification/packages/P18.json",
       "handoff_path": "agent_tasks/handoffs/P18-T03.md",
       "live_network_default": false
     },
@@ -4646,7 +4646,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P18",
-      "verification_artifact": "artifacts/verification/P18.json",
+      "verification_artifact": "artifacts/verification/packages/P18.json",
       "handoff_path": "agent_tasks/handoffs/P18-T04.md",
       "live_network_default": false
     },
@@ -4677,7 +4677,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P18",
-      "verification_artifact": "artifacts/verification/P18.json",
+      "verification_artifact": "artifacts/verification/packages/P18.json",
       "handoff_path": "agent_tasks/handoffs/P18-T05.md",
       "live_network_default": false
     },
@@ -4708,7 +4708,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P18",
-      "verification_artifact": "artifacts/verification/P18.json",
+      "verification_artifact": "artifacts/verification/packages/P18.json",
       "handoff_path": "agent_tasks/handoffs/P18-T06.md",
       "live_network_default": false
     },
@@ -4739,7 +4739,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P18",
-      "verification_artifact": "artifacts/verification/P18.json",
+      "verification_artifact": "artifacts/verification/packages/P18.json",
       "handoff_path": "agent_tasks/handoffs/P18-T07.md",
       "live_network_default": false
     },
@@ -4770,7 +4770,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P18",
-      "verification_artifact": "artifacts/verification/P18.json",
+      "verification_artifact": "artifacts/verification/packages/P18.json",
       "handoff_path": "agent_tasks/handoffs/P18-T08.md",
       "live_network_default": false
     },
@@ -4801,7 +4801,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P18",
-      "verification_artifact": "artifacts/verification/P18.json",
+      "verification_artifact": "artifacts/verification/packages/P18.json",
       "handoff_path": "agent_tasks/handoffs/P18-T09.md",
       "live_network_default": false
     },
@@ -4833,7 +4833,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P19",
-      "verification_artifact": "artifacts/verification/P19.json",
+      "verification_artifact": "artifacts/verification/packages/P19.json",
       "handoff_path": "agent_tasks/handoffs/P19-T01.md",
       "live_network_default": false
     },
@@ -4867,7 +4867,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P19",
-      "verification_artifact": "artifacts/verification/P19.json",
+      "verification_artifact": "artifacts/verification/packages/P19.json",
       "handoff_path": "agent_tasks/handoffs/P19-T02.md",
       "live_network_default": false
     },
@@ -4901,7 +4901,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P19",
-      "verification_artifact": "artifacts/verification/P19.json",
+      "verification_artifact": "artifacts/verification/packages/P19.json",
       "handoff_path": "agent_tasks/handoffs/P19-T03.md",
       "live_network_default": false
     },
@@ -4935,7 +4935,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P19",
-      "verification_artifact": "artifacts/verification/P19.json",
+      "verification_artifact": "artifacts/verification/packages/P19.json",
       "handoff_path": "agent_tasks/handoffs/P19-T04.md",
       "live_network_default": false
     },
@@ -4969,7 +4969,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P19",
-      "verification_artifact": "artifacts/verification/P19.json",
+      "verification_artifact": "artifacts/verification/packages/P19.json",
       "handoff_path": "agent_tasks/handoffs/P19-T05.md",
       "live_network_default": false
     },
@@ -5003,7 +5003,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P19",
-      "verification_artifact": "artifacts/verification/P19.json",
+      "verification_artifact": "artifacts/verification/packages/P19.json",
       "handoff_path": "agent_tasks/handoffs/P19-T06.md",
       "live_network_default": false
     },
@@ -5037,7 +5037,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P19",
-      "verification_artifact": "artifacts/verification/P19.json",
+      "verification_artifact": "artifacts/verification/packages/P19.json",
       "handoff_path": "agent_tasks/handoffs/P19-T07.md",
       "live_network_default": false
     },
@@ -5071,7 +5071,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P19",
-      "verification_artifact": "artifacts/verification/P19.json",
+      "verification_artifact": "artifacts/verification/packages/P19.json",
       "handoff_path": "agent_tasks/handoffs/P19-T08.md",
       "live_network_default": false
     },
@@ -5105,7 +5105,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P20",
-      "verification_artifact": "artifacts/verification/P20.json",
+      "verification_artifact": "artifacts/verification/packages/P20.json",
       "handoff_path": "agent_tasks/handoffs/P20-T01.md",
       "live_network_default": false
     },
@@ -5141,7 +5141,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P20",
-      "verification_artifact": "artifacts/verification/P20.json",
+      "verification_artifact": "artifacts/verification/packages/P20.json",
       "handoff_path": "agent_tasks/handoffs/P20-T02.md",
       "live_network_default": false
     },
@@ -5177,7 +5177,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P20",
-      "verification_artifact": "artifacts/verification/P20.json",
+      "verification_artifact": "artifacts/verification/packages/P20.json",
       "handoff_path": "agent_tasks/handoffs/P20-T03.md",
       "live_network_default": false
     },
@@ -5213,7 +5213,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P20",
-      "verification_artifact": "artifacts/verification/P20.json",
+      "verification_artifact": "artifacts/verification/packages/P20.json",
       "handoff_path": "agent_tasks/handoffs/P20-T04.md",
       "live_network_default": false
     },
@@ -5249,7 +5249,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P20",
-      "verification_artifact": "artifacts/verification/P20.json",
+      "verification_artifact": "artifacts/verification/packages/P20.json",
       "handoff_path": "agent_tasks/handoffs/P20-T05.md",
       "live_network_default": false
     },
@@ -5285,7 +5285,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P20",
-      "verification_artifact": "artifacts/verification/P20.json",
+      "verification_artifact": "artifacts/verification/packages/P20.json",
       "handoff_path": "agent_tasks/handoffs/P20-T06.md",
       "live_network_default": false
     },
@@ -5321,7 +5321,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P20",
-      "verification_artifact": "artifacts/verification/P20.json",
+      "verification_artifact": "artifacts/verification/packages/P20.json",
       "handoff_path": "agent_tasks/handoffs/P20-T07.md",
       "live_network_default": false
     },
@@ -5357,7 +5357,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P20",
-      "verification_artifact": "artifacts/verification/P20.json",
+      "verification_artifact": "artifacts/verification/packages/P20.json",
       "handoff_path": "agent_tasks/handoffs/P20-T08.md",
       "live_network_default": false
     },
@@ -5393,7 +5393,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P20",
-      "verification_artifact": "artifacts/verification/P20.json",
+      "verification_artifact": "artifacts/verification/packages/P20.json",
       "handoff_path": "agent_tasks/handoffs/P20-T09.md",
       "live_network_default": false
     },
@@ -5434,7 +5434,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P21",
-      "verification_artifact": "artifacts/verification/P21.json",
+      "verification_artifact": "artifacts/verification/packages/P21.json",
       "handoff_path": "agent_tasks/handoffs/P21-T01.md",
       "live_network_default": false
     },
@@ -5477,7 +5477,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P21",
-      "verification_artifact": "artifacts/verification/P21.json",
+      "verification_artifact": "artifacts/verification/packages/P21.json",
       "handoff_path": "agent_tasks/handoffs/P21-T02.md",
       "live_network_default": false
     },
@@ -5520,7 +5520,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P21",
-      "verification_artifact": "artifacts/verification/P21.json",
+      "verification_artifact": "artifacts/verification/packages/P21.json",
       "handoff_path": "agent_tasks/handoffs/P21-T03.md",
       "live_network_default": false
     },
@@ -5563,7 +5563,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P21",
-      "verification_artifact": "artifacts/verification/P21.json",
+      "verification_artifact": "artifacts/verification/packages/P21.json",
       "handoff_path": "agent_tasks/handoffs/P21-T04.md",
       "live_network_default": false
     },
@@ -5606,7 +5606,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P21",
-      "verification_artifact": "artifacts/verification/P21.json",
+      "verification_artifact": "artifacts/verification/packages/P21.json",
       "handoff_path": "agent_tasks/handoffs/P21-T05.md",
       "live_network_default": false
     },
@@ -5649,7 +5649,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P21",
-      "verification_artifact": "artifacts/verification/P21.json",
+      "verification_artifact": "artifacts/verification/packages/P21.json",
       "handoff_path": "agent_tasks/handoffs/P21-T06.md",
       "live_network_default": false
     },
@@ -5692,7 +5692,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P21",
-      "verification_artifact": "artifacts/verification/P21.json",
+      "verification_artifact": "artifacts/verification/packages/P21.json",
       "handoff_path": "agent_tasks/handoffs/P21-T07.md",
       "live_network_default": false
     },
@@ -5735,7 +5735,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P21",
-      "verification_artifact": "artifacts/verification/P21.json",
+      "verification_artifact": "artifacts/verification/packages/P21.json",
       "handoff_path": "agent_tasks/handoffs/P21-T08.md",
       "live_network_default": false
     },
@@ -5778,7 +5778,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P21",
-      "verification_artifact": "artifacts/verification/P21.json",
+      "verification_artifact": "artifacts/verification/packages/P21.json",
       "handoff_path": "agent_tasks/handoffs/P21-T09.md",
       "live_network_default": false
     },
@@ -5807,7 +5807,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/P22-T01.md",
       "live_network_default": false
     },
@@ -5838,7 +5838,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/P22-T02.md",
       "live_network_default": false
     },
@@ -5869,7 +5869,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/P22-T03.md",
       "live_network_default": false
     },
@@ -5900,7 +5900,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/P22-T04.md",
       "live_network_default": false
     },
@@ -5931,7 +5931,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/P22-T05.md",
       "live_network_default": false
     },
@@ -5962,7 +5962,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/P22-T06.md",
       "live_network_default": false
     },
@@ -5993,7 +5993,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/P22-T07.md",
       "live_network_default": false
     },
@@ -6024,7 +6024,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/P22-T08.md",
       "live_network_default": false
     },
@@ -6055,7 +6055,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/P22-T09.md",
       "live_network_default": false
     },
@@ -6086,7 +6086,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/P22-T10.md",
       "live_network_default": false
     },
@@ -6114,7 +6114,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P23",
-      "verification_artifact": "artifacts/verification/P23.json",
+      "verification_artifact": "artifacts/verification/packages/P23.json",
       "handoff_path": "agent_tasks/handoffs/P23-T01.md",
       "live_network_default": false
     },
@@ -6144,7 +6144,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P23",
-      "verification_artifact": "artifacts/verification/P23.json",
+      "verification_artifact": "artifacts/verification/packages/P23.json",
       "handoff_path": "agent_tasks/handoffs/P23-T02.md",
       "live_network_default": false
     },
@@ -6174,7 +6174,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P23",
-      "verification_artifact": "artifacts/verification/P23.json",
+      "verification_artifact": "artifacts/verification/packages/P23.json",
       "handoff_path": "agent_tasks/handoffs/P23-T03.md",
       "live_network_default": false
     },
@@ -6204,7 +6204,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P23",
-      "verification_artifact": "artifacts/verification/P23.json",
+      "verification_artifact": "artifacts/verification/packages/P23.json",
       "handoff_path": "agent_tasks/handoffs/P23-T04.md",
       "live_network_default": false
     },
@@ -6234,7 +6234,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P23",
-      "verification_artifact": "artifacts/verification/P23.json",
+      "verification_artifact": "artifacts/verification/packages/P23.json",
       "handoff_path": "agent_tasks/handoffs/P23-T05.md",
       "live_network_default": false
     },
@@ -6264,7 +6264,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P23",
-      "verification_artifact": "artifacts/verification/P23.json",
+      "verification_artifact": "artifacts/verification/packages/P23.json",
       "handoff_path": "agent_tasks/handoffs/P23-T06.md",
       "live_network_default": false
     },
@@ -6294,7 +6294,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P23",
-      "verification_artifact": "artifacts/verification/P23.json",
+      "verification_artifact": "artifacts/verification/packages/P23.json",
       "handoff_path": "agent_tasks/handoffs/P23-T07.md",
       "live_network_default": false
     },
@@ -6324,7 +6324,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P23",
-      "verification_artifact": "artifacts/verification/P23.json",
+      "verification_artifact": "artifacts/verification/packages/P23.json",
       "handoff_path": "agent_tasks/handoffs/P23-T08.md",
       "live_network_default": false
     },
@@ -6350,7 +6350,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P24",
-      "verification_artifact": "artifacts/verification/P24.json",
+      "verification_artifact": "artifacts/verification/packages/P24.json",
       "handoff_path": "agent_tasks/handoffs/P24-T01.md",
       "live_network_default": false
     },
@@ -6378,7 +6378,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P24",
-      "verification_artifact": "artifacts/verification/P24.json",
+      "verification_artifact": "artifacts/verification/packages/P24.json",
       "handoff_path": "agent_tasks/handoffs/P24-T02.md",
       "live_network_default": false
     },
@@ -6406,7 +6406,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P24",
-      "verification_artifact": "artifacts/verification/P24.json",
+      "verification_artifact": "artifacts/verification/packages/P24.json",
       "handoff_path": "agent_tasks/handoffs/P24-T03.md",
       "live_network_default": false
     },
@@ -6434,7 +6434,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P24",
-      "verification_artifact": "artifacts/verification/P24.json",
+      "verification_artifact": "artifacts/verification/packages/P24.json",
       "handoff_path": "agent_tasks/handoffs/P24-T04.md",
       "live_network_default": false
     },
@@ -6462,7 +6462,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P24",
-      "verification_artifact": "artifacts/verification/P24.json",
+      "verification_artifact": "artifacts/verification/packages/P24.json",
       "handoff_path": "agent_tasks/handoffs/P24-T05.md",
       "live_network_default": false
     },
@@ -6490,7 +6490,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P24",
-      "verification_artifact": "artifacts/verification/P24.json",
+      "verification_artifact": "artifacts/verification/packages/P24.json",
       "handoff_path": "agent_tasks/handoffs/P24-T06.md",
       "live_network_default": false
     },
@@ -6518,7 +6518,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P24",
-      "verification_artifact": "artifacts/verification/P24.json",
+      "verification_artifact": "artifacts/verification/packages/P24.json",
       "handoff_path": "agent_tasks/handoffs/P24-T07.md",
       "live_network_default": false
     },
@@ -6546,7 +6546,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P24",
-      "verification_artifact": "artifacts/verification/P24.json",
+      "verification_artifact": "artifacts/verification/packages/P24.json",
       "handoff_path": "agent_tasks/handoffs/P24-T08.md",
       "live_network_default": false
     },
@@ -6596,7 +6596,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T01.md",
       "live_network_default": false
     },
@@ -6648,7 +6648,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T02.md",
       "live_network_default": false
     },
@@ -6700,7 +6700,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T03.md",
       "live_network_default": false
     },
@@ -6752,7 +6752,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T04.md",
       "live_network_default": false
     },
@@ -6804,7 +6804,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T05.md",
       "live_network_default": false
     },
@@ -6856,7 +6856,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T06.md",
       "live_network_default": false
     },
@@ -6908,7 +6908,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T07.md",
       "live_network_default": false
     },
@@ -6960,7 +6960,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T08.md",
       "live_network_default": false
     },
@@ -7012,7 +7012,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T09.md",
       "live_network_default": false
     },
@@ -7064,7 +7064,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T10.md",
       "live_network_default": false
     },
@@ -7116,7 +7116,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T11.md",
       "live_network_default": false
     },
@@ -7168,7 +7168,7 @@
         "INTERFACE_REGISTRY.json"
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/P25-T12.md",
       "live_network_default": false
     }

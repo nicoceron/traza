@@ -16,6 +16,11 @@
     {"approved_query_id": "organization-profile-v1", "view_name": "gold.entity_current", "status": "approved", "source_readiness": "source_pending"},
     {"approved_query_id": "entity-relationships-v1", "view_name": "gold.entity_relationship", "status": "approved", "source_readiness": "source_pending"},
     {"approved_query_id": "quality-profile-v1", "view_name": "gold.quality_profiles", "status": "approved", "source_readiness": "source_pending"},
+    {"approved_query_id": "company-counterparty-financials-v1", "view_name": "gold.company_counterparty_financial_observations", "status": "approved", "source_readiness": "validated_source"},
+    {"approved_query_id": "company-counterparty-procurement-v1", "view_name": "gold.company_counterparty_procurement_observations", "status": "approved", "source_readiness": "validated_source"},
+    {"approved_query_id": "company-counterparty-profile-v1", "view_name": "gold.company_counterparty_entity_profiles", "status": "approved", "source_readiness": "validated_source"},
+    {"approved_query_id": "company-counterparty-relationships-v1", "view_name": "gold.company_counterparty_entity_relationships", "status": "approved", "source_readiness": "validated_source"},
+    {"approved_query_id": "company-counterparty-review-signals-v1", "view_name": "gold.company_counterparty_review_signals", "status": "approved", "source_readiness": "validated_source"},
     {"approved_query_id": "ofac-sanctions-match-candidates-v1", "view_name": "gold.ofac_sanctions_match_candidates", "status": "source_pending", "source_readiness": "source_pending", "review_required": true, "auto_merge": false, "raw_identifiers_exposed": false, "match_status": "candidate_only"}
   ],
   "common_parameter_schema": [
@@ -85,11 +90,12 @@
     },
     {
       "journey_id": "company-counterparty",
-      "status": "source_pending",
-      "source_readiness": "source_pending",
+      "status": "approved",
+      "source_readiness": "validated_source",
       "required_query_ids": [
-        "supersociedades_company_financial_ratios_v1", "secop_procurement_demand_v1",
-        "organization-profile-v1", "entity-relationships-v1", "quality-profile-v1"
+        "company-counterparty-financials-v1", "company-counterparty-procurement-v1",
+        "company-counterparty-profile-v1", "company-counterparty-relationships-v1",
+        "company-counterparty-review-signals-v1"
       ],
       "missing_dependencies": []
     },
@@ -117,6 +123,11 @@
     {"report_query_id": "territorial-demand-by-department", "status": "unavailable", "blocker_code": "P15_DEPARTMENT_DEMAND_CONTRACT_MISSING", "template_owner_package_id": "P18", "source_readiness": "source_pending", "blocker": "The template requires a department_code demand series, but the reviewed gold.territorial_profiles contract exposes only generic metric observations and no department-level demand field."},
     {"report_query_id": "organization-profile-v1", "status": "registered", "approved_query_id": "organization-profile-v1", "view_name": "gold.entity_current", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
     {"report_query_id": "entity-relationships-v1", "status": "registered", "approved_query_id": "entity-relationships-v1", "view_name": "gold.entity_relationship", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
-    {"report_query_id": "quality-profile-v1", "status": "registered", "approved_query_id": "quality-profile-v1", "view_name": "gold.quality_profiles", "template_owner_package_id": "P18", "source_readiness": "source_pending"}
+    {"report_query_id": "quality-profile-v1", "status": "registered", "approved_query_id": "quality-profile-v1", "view_name": "gold.quality_profiles", "template_owner_package_id": "P18", "source_readiness": "source_pending"},
+    {"report_query_id": "company-counterparty-financials-v1", "status": "registered", "approved_query_id": "company-counterparty-financials-v1", "view_name": "gold.company_counterparty_financial_observations", "template_owner_package_id": "P18", "source_readiness": "validated_source"},
+    {"report_query_id": "company-counterparty-procurement-v1", "status": "registered", "approved_query_id": "company-counterparty-procurement-v1", "view_name": "gold.company_counterparty_procurement_observations", "template_owner_package_id": "P18", "source_readiness": "validated_source"},
+    {"report_query_id": "company-counterparty-profile-v1", "status": "registered", "approved_query_id": "company-counterparty-profile-v1", "view_name": "gold.company_counterparty_entity_profiles", "template_owner_package_id": "P18", "source_readiness": "validated_source"},
+    {"report_query_id": "company-counterparty-relationships-v1", "status": "registered", "approved_query_id": "company-counterparty-relationships-v1", "view_name": "gold.company_counterparty_entity_relationships", "template_owner_package_id": "P18", "source_readiness": "validated_source"},
+    {"report_query_id": "company-counterparty-review-signals-v1", "status": "registered", "approved_query_id": "company-counterparty-review-signals-v1", "view_name": "gold.company_counterparty_review_signals", "template_owner_package_id": "P18", "source_readiness": "validated_source"}
   ]
 }

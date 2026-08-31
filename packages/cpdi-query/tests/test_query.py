@@ -428,7 +428,7 @@ def test_production_registry_contains_curated_and_reviewed_report_gold_views() -
         "internal_service",
     }
 
-    assert len(definitions) == 13
+    assert len(definitions) == 18
     assert {item.allowed_view_names[0] for item in definitions} == {
         item.view_name for item in views
     }
@@ -445,6 +445,11 @@ def test_production_registry_contains_curated_and_reviewed_report_gold_views() -
         "organization-profile-v1",
         "entity-relationships-v1",
         "quality-profile-v1",
+        "company-counterparty-financials-v1",
+        "company-counterparty-procurement-v1",
+        "company-counterparty-profile-v1",
+        "company-counterparty-relationships-v1",
+        "company-counterparty-review-signals-v1",
     }
     assert all("raw" not in item.sql.casefold() for item in definitions)
     assert all("bronze" not in item.sql.casefold() for item in definitions)
@@ -457,7 +462,8 @@ def test_production_registry_contains_curated_and_reviewed_report_gold_views() -
     assert all(
         {"evidence_id", "evidence"}.intersection(item.release_columns)
         for item in definitions
-        if item.approved_query_id not in {"quality-profile-v1"}
+        if item.approved_query_id
+        not in {"quality-profile-v1", "company-counterparty-review-signals-v1"}
     )
 
 
@@ -474,7 +480,19 @@ def test_production_definitions_are_accepted_by_the_closed_view_policy() -> None
     policy = SqlPolicy()
     for definition in production_query_definitions():
         definition_parameters = (
-            {"entity_id": "entity-001", "source_revision_id": "revision-2025-01"}
+            {
+                "entity_id": "entity-001",
+                "materialization_id": "company-materialization-001",
+            }
+            if definition.approved_query_id
+            in {
+                "company-counterparty-financials-v1",
+                "company-counterparty-procurement-v1",
+                "company-counterparty-profile-v1",
+                "company-counterparty-relationships-v1",
+                "company-counterparty-review-signals-v1",
+            }
+            else {"entity_id": "entity-001", "source_revision_id": "revision-2025-01"}
             if definition.approved_query_id
             in {
                 "organization-profile-v1",
@@ -540,7 +558,8 @@ def test_decision_journeys_are_registered_with_explicit_pending_dependencies() -
     }
     assert journeys["territorial-investment"].status == "approved"
     assert journeys["territorial-investment"].missing_dependencies == ()
-    assert journeys["company-counterparty"].status == "source_pending"
+    assert journeys["company-counterparty"].status == "approved"
+    assert journeys["company-counterparty"].source_readiness == "validated_source"
     assert journeys["company-counterparty"].missing_dependencies == ()
     assert journeys["market-monitoring"].status == "approved"
     assert journeys["market-monitoring"].source_readiness == "source_pending"
@@ -563,7 +582,7 @@ def test_production_fixture_is_a_non_pii_registry_manifest() -> None:
             else "approved"
         )
         assert item["status"] == expected_status
-        assert item["source_readiness"] == "source_pending"
+        assert item["source_readiness"] == definition.source_readiness
     assert fixture["result_columns"] == list(registry.query_registry.list()[0].result_columns)
     assert fixture["release_columns"] == list(registry.query_registry.list()[0].release_columns)
     assert fixture["grain"] == list(registry.query_registry.list()[0].grain)
@@ -652,7 +671,7 @@ def test_report_queries_are_parameterized_evidence_bearing_and_privacy_safe() ->
     for query_id, definition in definitions.items():
         view = views[definition.allowed_view_names[0]]
         names = {item.name for item in view.columns}
-        assert "source_revision_ids" in names
+        assert {"source_revision_id", "source_revision_ids"}.intersection(names)
         assert set(definition.release_columns) <= names
         assert "$" in definition.sql
         assert "personal" not in definition.sql.casefold()

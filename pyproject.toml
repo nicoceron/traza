@@ -161,7 +161,7 @@ addopts = [
     "--strict-config",
     "--basetemp=artifacts/tmp",
     "-m",
-    "not live and not requires_hetzner and not requires_openai",
+    "not live and not requires_hetzner and not requires_openai and not release_evidence",
 ]
 markers = [
     "live: bounded external source request; opt-in",
@@ -169,4 +169,5 @@ markers = [
     "requires_openai: real model request; opt-in",
     "slow: intentionally long",
     "end_to_end: full stack",
+    "release_evidence: explicit P25 gate requiring all current package receipts",
 ]

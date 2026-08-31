@@ -48,8 +48,12 @@ from cpdi_contracts import (
 from cpdi_ingest import FetchedResponse, HostPolicyRegistry
 from cpdi_lakehouse import schema_hash
 from cpdi_metrics import (
+    COMPANY_PROFILE_DATASET_ID,
     P15_APPROVED_VIEWS,
+    SECOP_CONTRACT_DATASET_ID,
+    SECOP_PROVIDER_BRIDGE_DATASET_ID,
     EntityResolutionObservation,
+    build_company_counterparty_graph,
     curated_domain_registry,
     resolve_entity_match_candidates,
 )
@@ -1522,6 +1526,225 @@ def test_entity_graph_stage_materializes_exact_identity_with_complete_lineage(
             "SELECT count(*) AS row_count FROM gold.entity_match_candidates",
             timeout_seconds=15,
         ).to_pylist() == [{"row_count": 0}]
+
+
+def test_company_360_materializes_all_request_scoped_gold_tables_atomically(
+    tmp_path: Path,
+) -> None:
+    dagster, api, query = _settings(tmp_path)
+    resources = build_configured_resources(
+        dagster,
+        api,
+        None,
+        query,
+        local_object_store_root=tmp_path / "objects",
+    )
+    runner = resources.metrics._runner
+    context = RunContext(
+        trace_id="company-360-runtime",
+        pipeline_run_id="company-360-runtime-pipeline",
+        package_id="P21",
+        idempotency_key="company-360-runtime-0001",
+        requested_by="pytest",
+    )
+    observed_by_revision = {
+        "revision-profile": datetime(2026, 8, 27, tzinfo=UTC),
+        "revision-provider": datetime(2026, 8, 28, tzinfo=UTC),
+        "revision-contract": datetime(2026, 8, 29, tzinfo=UTC),
+    }
+    profile = {
+        "source_dataset_id": COMPANY_PROFILE_DATASET_ID,
+        "source_row_id": "profile-1",
+        "company_id": "900111222",
+        "company_name": "Acme Colombia SAS",
+        "department": "ANTIOQUIA",
+        "city": "MEDELLIN",
+        "ciiu": "6201",
+        "macrosector": "SERVICIOS",
+        "financial_year": 2024,
+        "operating_revenue": 1000.0,
+        "profit_loss": 100.0,
+        "total_assets": 2000.0,
+        "total_liabilities": 800.0,
+        "total_equity": 1200.0,
+        "source_asset_id": "asset-profile",
+        "source_revision_id": "revision-profile",
+        "evidence_id": "evidence-profile",
+        "quality_state": "pass",
+        "coverage_state": "bounded_observed_year_partitions",
+    }
+    provider = {
+        "source_dataset_id": SECOP_PROVIDER_BRIDGE_DATASET_ID,
+        "source_row_id": "provider-1",
+        "organization_id": "900.111.222",
+        "organization_name": "Acme Colombia SAS",
+        "counterparty_id": "PROV-77",
+        "counterparty_name": "Acme Colombia SAS",
+        "event_date": date(2023, 6, 1),
+        "source_asset_id": "asset-provider",
+        "source_revision_id": "revision-provider",
+        "evidence_id": "evidence-provider",
+        "quality_state": "pass",
+        "coverage_state": "bounded_exact_identifier_lookup",
+    }
+    procurement = {
+        "source_dataset_id": SECOP_CONTRACT_DATASET_ID,
+        "source_row_id": "contract-1",
+        "organization_id": "899999999",
+        "organization_name": "Public Buyer",
+        "counterparty_id": "PROV-77",
+        "counterparty_name": "Acme Colombia SAS",
+        "geography_code": "ANTIOQUIA",
+        "geography_name": "MEDELLIN",
+        "event_date": date(2026, 4, 2),
+        "measure_value": 1000.0,
+        "measure_unit": "source_currency_unspecified",
+        "measure_semantics": "source_monetary_value",
+        "status": "Activo",
+        "source_asset_id": "asset-contract",
+        "source_revision_id": "revision-contract",
+        "evidence_id": "evidence-contract",
+        "quality_state": "pass",
+        "coverage_state": "bounded_recent_activation",
+    }
+    graph_receipts = tuple(
+        {
+            "dataset_id": dataset_id,
+            "revision_id": revision_id,
+            "evidence_id": evidence_id,
+            "coverage_state": coverage_state,
+            "full_coverage_claimed": False,
+            "row_count": 1,
+        }
+        for dataset_id, revision_id, evidence_id, coverage_state in (
+            (
+                COMPANY_PROFILE_DATASET_ID,
+                "revision-profile",
+                "evidence-profile",
+                "bounded_observed_year_partitions",
+            ),
+            (
+                SECOP_PROVIDER_BRIDGE_DATASET_ID,
+                "revision-provider",
+                "evidence-provider",
+                "bounded_exact_identifier_lookup",
+            ),
+            (
+                SECOP_CONTRACT_DATASET_ID,
+                "revision-contract",
+                "evidence-contract",
+                "bounded_recent_activation",
+            ),
+        )
+    )
+    graph = build_company_counterparty_graph(
+        [profile],
+        [provider],
+        [procurement],
+        company_nit="900111222",
+        observed_by_revision=observed_by_revision,
+        identifier_key=b"company-360-runtime-key-32bytes",
+        source_receipts=graph_receipts,
+    )
+    source_receipts = tuple(
+        SimpleNamespace(
+            dataset_id=item["dataset_id"],
+            revision_id=item["revision_id"],
+            asset_id={
+                COMPANY_PROFILE_DATASET_ID: "asset-profile",
+                SECOP_PROVIDER_BRIDGE_DATASET_ID: "asset-provider",
+                SECOP_CONTRACT_DATASET_ID: "asset-contract",
+            }[str(item["dataset_id"])],
+            evidence_id=item["evidence_id"],
+            revision_evidence_id=f"revision-{item['evidence_id']}",
+        )
+        for item in graph_receipts
+    )
+    materialization_id = "company-360-materialization-001"
+    committed = runner._commit_company_graph(
+        SimpleNamespace(
+            source_receipts=source_receipts,
+            receipt=SimpleNamespace(run_id=materialization_id),
+            graph=graph,
+            normalized_rows_by_dataset={
+                COMPANY_PROFILE_DATASET_ID: (profile,),
+                SECOP_PROVIDER_BRIDGE_DATASET_ID: (provider,),
+                SECOP_CONTRACT_DATASET_ID: (procurement,),
+            },
+        ),
+        context,
+    )
+
+    assert committed["materialization_id"] == materialization_id
+    assert committed["atomic_commit_count"] == 10
+    assert committed["financial_observation_count"] == 5
+    assert committed["procurement_observation_count"] == 2
+    assert committed["composite_lineage_count"] > 0
+    assert committed["company_entity_profile_commit"]["rows_written"] == 2
+    assert committed["company_entity_relationship_commit"]["rows_written"] == 1
+    assert committed["transient_silver_persisted"] is False
+    assert committed["raw_evidence_persisted"] is True
+
+    with resources.lake_reader_factory.open(
+        ReadContext(trace_id="company-360-lineage", purpose_code="query"),
+        purpose="query",
+    ) as reader:
+        scoped_counts = reader.execute_arrow_bounded(
+            "SELECT "
+            "(SELECT count(*) FROM gold.company_counterparty_financial_observations "
+            "WHERE materialization_id = ?) AS financials, "
+            "(SELECT count(*) FROM gold.company_counterparty_procurement_observations "
+            "WHERE materialization_id = ?) AS procurement, "
+            "(SELECT count(*) FROM gold.company_counterparty_entity_profiles "
+            "WHERE materialization_id = ?) AS profiles, "
+            "(SELECT count(*) FROM gold.company_counterparty_entity_relationships "
+            "WHERE materialization_id = ?) AS relationships, "
+            "(SELECT count(*) FROM gold.company_counterparty_review_signals "
+            "WHERE materialization_id = ?) AS signals",
+            parameters=(materialization_id,) * 5,
+            timeout_seconds=15,
+        ).to_pylist()
+        lineage = reader.execute_arrow_bounded(
+            "SELECT target_table, source_asset_ids, source_revision_ids, evidence_ids "
+            "FROM gold.company_counterparty_composite_lineage "
+            "WHERE materialization_id = ? ORDER BY target_table, target_row_id",
+            parameters=(materialization_id,),
+            timeout_seconds=15,
+        ).to_pylist()
+        candidates = reader.execute_arrow_bounded(
+            "SELECT review_status, promotion_status, auto_usable "
+            "FROM gold.company_counterparty_match_candidates "
+            "WHERE materialization_id = ?",
+            parameters=(materialization_id,),
+            timeout_seconds=15,
+        ).to_pylist()
+    assert scoped_counts == [
+        {
+            "financials": 5,
+            "procurement": 2,
+            "profiles": 2,
+            "relationships": 1,
+            "signals": 1,
+        }
+    ]
+    assert lineage
+    assert all(row["source_asset_ids"] for row in lineage)
+    assert all(row["source_revision_ids"] for row in lineage)
+    assert all(row["evidence_ids"] for row in lineage)
+    assert candidates == [
+        {
+            "review_status": "review_required",
+            "promotion_status": "not_promoted",
+            "auto_usable": False,
+        }
+    ]
+    safe_payload = json.dumps(
+        {"committed": committed, "lineage": lineage},
+        default=str,
+        sort_keys=True,
+    )
+    assert "900111222" not in safe_payload
+    assert "PROV-77" not in safe_payload
 
 
 def test_quality_run_result_can_recommit_silver_with_reviewed_state(tmp_path: Path) -> None:

@@ -70,7 +70,7 @@ class ReaderFactory:
 
 class MissingSnapshotReader(Reader):
     def current_snapshot(self, table_name: str) -> LakeSnapshotRef:
-        if table_name == "gold.quality_profiles":
+        if table_name == "gold.company_counterparty_financial_observations":
             raise RuntimeError("fixture snapshot absent")
         return super().current_snapshot(table_name)
 
@@ -278,7 +278,7 @@ def test_runtime_composes_real_producer_objects_only_when_promoted(
     assert services.documents.__class__.__name__ == "_EvidenceCheckedService"
     assert services.report_drafts.__class__.__name__ == "_EvidenceCheckedService"
     assert services.agents.__class__.__name__ == "_EvidenceCheckedService"
-    assert services.entities.__class__.__name__ == "EntityReadService"
+    assert services.entities.__class__.__name__ == "DisabledDomainService"
 
     response = services.queries.execute(
         AnalyticalQueryRequest.model_validate(

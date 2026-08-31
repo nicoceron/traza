@@ -1,0 +1,158 @@
+{
+  "artifact_set": "20260830",
+  "checks": {
+    "canonical_ids_references_and_review_flags": "pass",
+    "cross_source_asset_and_endpoint_classification": "pass",
+    "cross_source_asset_family_coverage": "pass",
+    "cross_source_column_dispositions": "pass",
+    "dataset_resolution_and_metadata_accounting": "pass",
+    "duplicate_review_only_policy": "pass",
+    "field_disposition_coverage": "pass",
+    "live_catalog_refresh_accounting": "pass",
+    "manifest_count_reconciliation": "pass",
+    "manifests_and_output_hashes": "pass",
+    "source_family_resolution_classification": "pass"
+  },
+  "contract_version": "registry-acceptance/1.0.0",
+  "counts": {
+    "asset_metadata_gaps": 0,
+    "asset_ontology_gaps": 0,
+    "canonical_candidate_ids": 128456,
+    "canonical_join_ids": 9107,
+    "canonical_reference_gaps": 0,
+    "cross_source_asset_families": 22,
+    "cross_source_assets": 13782,
+    "cross_source_column_disposition_gaps": 0,
+    "cross_source_columns": 1637751,
+    "cross_source_family_coverage_gaps": 0,
+    "cross_source_family_coverage_records": 22,
+    "current_exact_count_unavailable": 50,
+    "current_field_disposition_gaps": 0,
+    "current_nonempty_sample_count_unavailable": 168,
+    "current_resolution_gaps": 0,
+    "current_unresolved_count_requirements": 0,
+    "duplicate_representatives": 0,
+    "duplicate_review_candidates": 2342,
+    "field_dispositions": 104001,
+    "field_dispositions_current": 103978,
+    "joins": 9107,
+    "materialized_external_datasets": 213,
+    "metadata_absence_rows_current": 3258,
+    "metadata_claim_disposition_gaps": 0,
+    "metadata_full_path_rows": 8289,
+    "metadata_key_disposition_gaps": 0,
+    "metadata_keyset_hash_only_rows": 104,
+    "resolution_gaps": 0,
+    "semantic_candidates": 128456,
+    "socrata_added": 6,
+    "socrata_current": 8391,
+    "socrata_frozen": 8387,
+    "socrata_historical": 8393,
+    "socrata_withdrawn": 2,
+    "source_families": 19
+  },
+  "cross_source_column_dispositions": {
+    "insufficient_evidence": 299826,
+    "quality_review": 193738,
+    "semantic_review": 1144187
+  },
+  "cross_source_family_dispositions": {
+    "observed_in_evidence_catalog": 22
+  },
+  "endpoint_classifications": {
+    "dane_cenu|api_inventory|endpoint": 92,
+    "dane_sipsa|api_inventory|endpoint": 4,
+    "registry_direct_endpoints|registry_evidence|endpoint": 42,
+    "terridata_alternate|authoritative_alternate|endpoint": 4
+  },
+  "evidence_hashes": {
+    "live_manifest": "f15aeac02b0e8f387b059f9847785ce6b4d84cb9d3e7468aa395c1aa5adc5f4a",
+    "portfolio": "c7a90c6889d80fa044e1dc78b0d0bda5eec97ad6756288ba93c726dd5d109c78",
+    "prior_source_receipt": "de71bb20c30362f8bdf4fcee78d76b22a50fc58f5bd758eaea1134527974444a",
+    "registry_manifest": "d01efadb3f7aebf1087d6c74e482ea9c23089463cf259a7e8196f9bc5d3f7144",
+    "source_manifest": "42721d8fe1ed7133a946fc6179f3aab6bb7d8e70d2d0ffb100bbbdd198ddfba6"
+  },
+  "evidence_recomputation": {
+    "at_generation": "performed_against_ignored_local_bundle",
+    "clean_checkout": "not_evaluated_without_ignored_bundle"
+  },
+  "failed_checks": [],
+  "human_semantic_approval": "not_asserted",
+  "ignored_bundle_required_for_recomputation": true,
+  "metadata_absence_counts": {
+    "attribution": 17,
+    "attribution_link": 2763,
+    "category": 290,
+    "columns": 1,
+    "description": 572,
+    "license": 23
+  },
+  "review_dispositions": {
+    "candidates": {
+      "auto_usable_false": 128456,
+      "canonical_id_records": 128456,
+      "canonical_id_unique": true,
+      "review_required": 128456,
+      "semantic": {
+        "insufficient_evidence": 995,
+        "privacy_review": 1748,
+        "quality_review": 2236,
+        "semantic_review": 123477
+      },
+      "trust_classes": {
+        "machine_candidate": 78085,
+        "observed_structure": 10214,
+        "observed_value": 36946,
+        "source_claim_untrusted": 3211
+      },
+      "types": {
+        "decision_use": 2689,
+        "domain": 4259,
+        "entity_type": 2930,
+        "field_role": 75095,
+        "geographic_grain": 1784,
+        "measure_type": 14080,
+        "observed_type": 17339,
+        "privacy_signal": 1748,
+        "reference_type": 5443,
+        "temporal_grain": 3089
+      }
+    },
+    "fields": {
+      "auto_usable_false": 104001,
+      "review_required": 104001,
+      "semantic": {
+        "catalog_only": 909,
+        "insufficient_evidence": 302,
+        "privacy_review": 5735,
+        "quality_review": 40237,
+        "semantic_review": 56818
+      }
+    },
+    "joins": {
+      "auto_usable_false": 9107,
+      "canonical_id_records": 9107,
+      "canonical_id_unique": true,
+      "dispositions": {
+        "review_required": 9107
+      },
+      "kinds": {
+        "identifier_candidate": 479,
+        "reference_match": 8628
+      },
+      "review_required": 9107,
+      "reviewed_false": 9107,
+      "reviewed_missing": 0,
+      "reviewed_true": 0
+    }
+  },
+  "schema_version": "1.0",
+  "scope": "machine_resolution_coverage_only",
+  "source_family_dispositions": {
+    "degraded_explicit": 1,
+    "human_interaction_required": 1,
+    "live_reachable": 14,
+    "lookup_only": 3
+  },
+  "status": "pass"
+}

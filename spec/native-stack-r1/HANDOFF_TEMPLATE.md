@@ -34,7 +34,7 @@
 <exact command> -> <exit code/result>
 ```
 
-Verification artifact: `artifacts/verification/<package-id>.json`  
+Verification artifact: `artifacts/verification/packages/<package-id>.json`
 SHA-256: `<hash>`
 
 ## Fixtures

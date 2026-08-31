@@ -204,7 +204,7 @@ Do not edit `uv.lock` unless the assignment is P25 integration. A needed depende
 A completed task/package produces:
 
 ```text
-artifacts/verification/<package-id>.json
+artifacts/verification/packages/<package-id>.json
 ```
 
 It must include package/contract version, base and result commit, commands and exit codes, test counts, schema and fixture hashes, migration hashes if applicable, generated timestamp, and `status=pass`.

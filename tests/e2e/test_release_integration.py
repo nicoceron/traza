@@ -75,6 +75,7 @@ def _head() -> str:
     return result.stdout.strip()
 
 
+@pytest.mark.release_evidence
 def test_dependency_evidence_is_complete_current_and_topological() -> None:
     registry = json.loads(
         (ROOT / "spec/native-stack-r1/PACKAGE_REGISTRY.json").read_text(encoding="utf-8")
@@ -84,8 +85,7 @@ def test_dependency_evidence_is_complete_current_and_topological() -> None:
     position = {item["id"]: index for index, item in enumerate(registry["packages"])}
     head = _head()
     evidence_root = ROOT / "artifacts/verification/packages"
-    if not evidence_root.is_dir():
-        pytest.skip("release-only package receipts are absent from this clean checkout")
+    assert evidence_root.is_dir(), "RELEASE_PACKAGE_EVIDENCE_MISSING"
     for item in dependencies:
         package_id = item["id"]
         evidence_path = evidence_root / f"{package_id}.json"

@@ -76,6 +76,36 @@ class SocrataNormalizationContext:
     source_asset: SourceAsset
     source_revision: SourceRevisionSummary
     evidence: tuple[EvidenceRef, ...]
+    source_updated_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        revision_updated_at = self.source_revision.source_updated_at
+        if self.source_updated_at is not None and (
+            not isinstance(self.source_updated_at, datetime)
+            or self.source_updated_at.tzinfo is None
+        ):
+            raise SocrataNormalizationError(
+                "Source freshness timestamp must be timezone-aware.",
+                code="SOURCE_UPDATED_AT_INVALID",
+            )
+        if revision_updated_at is not None and (
+            not isinstance(revision_updated_at, datetime) or revision_updated_at.tzinfo is None
+        ):
+            raise SocrataNormalizationError(
+                "Source revision freshness timestamp must be timezone-aware.",
+                code="SOURCE_UPDATED_AT_INVALID",
+            )
+        if (
+            self.source_updated_at is not None
+            and revision_updated_at is not None
+            and self.source_updated_at != revision_updated_at
+        ):
+            raise SocrataNormalizationError(
+                "Source freshness timestamps disagree.",
+                code="SOURCE_UPDATED_AT_MISMATCH",
+            )
+        if self.source_updated_at is None and revision_updated_at is not None:
+            object.__setattr__(self, "source_updated_at", revision_updated_at)
 
 
 @dataclass(frozen=True, slots=True)
@@ -290,6 +320,12 @@ _ROW_ID = _field(":id", types=("string", "large_string"), logical_type="string")
 _DATE = ("calendar_date", "date", "timestamp", "string", "large_string")
 _TEXT = ("text", "string", "large_string")
 _NUMBER = ("number", "float", "double", "integer", "int64", "string", "large_string")
+_ISO_DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+_ISO_DATETIME = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ]"
+    r"[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?"
+    r"(?:Z|[+-][0-9]{2}:[0-9]{2})?$"
+)
 
 
 def _secop_policy(
@@ -368,12 +404,24 @@ SOCRATA_OBSERVED_FIELD_POLICIES: dict[str, SocrataSilverPolicy] = {
         {
             "organization_id": _field("nit", types=_TEXT, logical_type="string"),
             "organization_name": _field("nombre", types=_TEXT, logical_type="string"),
+            # ``codigo`` is the supplier identifier used by the SECOP contract
+            # dataset.  It is an alternate identifier for this registry row,
+            # not proof of a procurement relationship by itself.
+            "counterparty_id": _field("codigo", types=_TEXT, logical_type="string"),
+            "counterparty_name": _field("nombre", types=_TEXT, logical_type="string"),
             "geography_code": _field("departamento", types=_TEXT, logical_type="string"),
             "geography_name": _field("municipio", types=_TEXT, logical_type="string"),
             "event_date": _field("fecha_creacion", types=_DATE, logical_type="date"),
             "status": _field("esta_activa", types=_TEXT, logical_type="string"),
         },
-        ("organization_id", "organization_name", "geography_code", "geography_name", "event_date"),
+        (
+            "organization_id",
+            "organization_name",
+            "counterparty_id",
+            "geography_code",
+            "geography_name",
+            "event_date",
+        ),
         ("geography_code", "geography_name"),
         measure_field=None,
         measure_semantics="source_row_presence",
@@ -600,6 +648,11 @@ def _present_field(
     actual = str(source.type)
     accepted = set(field_policy.observed_types)
     if actual not in accepted:
+        # Arrow infers an all-null observed column as ``null``.  Permit the
+        # value layer to decide whether null is valid: required identity/date
+        # readers still fail closed, while nullable source fields remain null.
+        if pa.types.is_null(source.type):
+            return present[0]
         if pa.types.is_string(source.type) and "string" in accepted:
             return present[0]
         if pa.types.is_floating(source.type) and "float" in accepted:
@@ -674,8 +727,15 @@ def _date(value: Any, *, field: str) -> date:
         return value.date()
     if isinstance(value, date):
         return value
+    if not isinstance(value, str):
+        raise _error("Source date is invalid.", "SCHEMA_TYPE_MISMATCH", field=field)
+    literal = value
     try:
-        return date.fromisoformat(str(value)[:10])
+        if _ISO_DATE.fullmatch(literal):
+            return date.fromisoformat(literal)
+        if _ISO_DATETIME.fullmatch(literal):
+            return datetime.fromisoformat(literal.replace("Z", "+00:00")).date()
+        raise ValueError("invalid ISO date/time")
     except ValueError as exc:
         raise _error("Source date is invalid.", "SCHEMA_TYPE_MISMATCH", field=field) from exc
 
@@ -806,6 +866,22 @@ class SocrataSilverNormalizer:
             raise _error(
                 "Parsed batch revision lineage does not match context.", "PROVENANCE_MISMATCH"
             )
+        if context.source_revision.source_updated_at is not None and (
+            not isinstance(context.source_revision.source_updated_at, datetime)
+            or context.source_revision.source_updated_at.tzinfo is None
+        ):
+            raise _error("Source freshness timestamp is invalid.", "SOURCE_UPDATED_AT_INVALID")
+        if context.source_updated_at is not None and (
+            not isinstance(context.source_updated_at, datetime)
+            or context.source_updated_at.tzinfo is None
+        ):
+            raise _error("Source freshness timestamp is invalid.", "SOURCE_UPDATED_AT_INVALID")
+        if (
+            context.source_updated_at is not None
+            and context.source_revision.source_updated_at is not None
+            and context.source_updated_at != context.source_revision.source_updated_at
+        ):
+            raise _error("Source freshness timestamps disagree.", "SOURCE_UPDATED_AT_MISMATCH")
         if not context.evidence:
             raise _error("Silver normalization requires source evidence.", "EVIDENCE_REQUIRED")
         if not any(
@@ -877,7 +953,7 @@ class SocrataSilverNormalizer:
             source_revision_id=context.source_revision.revision_id,
             label="Deterministic Socrata silver normalization evidence",
             access_class=context.source_asset.access_class,
-            as_of=context.source_revision.retrieved_at,
+            as_of=(context.source_updated_at or context.source_revision.retrieved_at),
             uri=str(context.source_asset.canonical_url),
         )
         output: list[dict[str, Any]] = []

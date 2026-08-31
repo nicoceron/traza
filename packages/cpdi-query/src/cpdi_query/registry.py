@@ -254,6 +254,23 @@ _OFAC_RELEASE_COLUMNS = (
 )
 _OFAC_GRAIN = ("candidate_ref", "source_revision_id")
 
+_COMPANY_COUNTERPARTY_QUERY_IDS = (
+    "company-counterparty-financials-v1",
+    "company-counterparty-procurement-v1",
+    "company-counterparty-profile-v1",
+    "company-counterparty-relationships-v1",
+    "company-counterparty-review-signals-v1",
+)
+_COMPANY_COUNTERPARTY_OBSERVATION_COLUMNS = tuple(
+    (
+        name,
+        logical_type,
+        "Company-scoped entity identifier." if name == "entity_id" else description,
+        False if name == "entity_id" else nullable,
+    )
+    for name, logical_type, description, nullable in _CURATED_COLUMNS
+)
+
 _REPORT_QUERY_COLUMNS: dict[str, tuple[tuple[str, str, str, bool], ...]] = {
     "organization-profile-v1": (
         ("entity_id", "string", "Stable reviewed entity identifier.", False),
@@ -287,6 +304,47 @@ _REPORT_QUERY_COLUMNS: dict[str, tuple[tuple[str, str, str, bool], ...]] = {
         ("severity", "string", "Highest open severity.", False),
         ("source_revision_ids", "list<string>", "Supporting source revisions.", False),
     ),
+    "company-counterparty-financials-v1": _COMPANY_COUNTERPARTY_OBSERVATION_COLUMNS,
+    "company-counterparty-procurement-v1": _COMPANY_COUNTERPARTY_OBSERVATION_COLUMNS,
+    "company-counterparty-profile-v1": (
+        ("entity_id", "string", "Stable reviewed company identifier.", False),
+        ("entity_type", "string", "Entity classification.", False),
+        ("preferred_name", "string", "Reviewed preferred name.", False),
+        ("status", "string", "Reviewed entity status.", False),
+        ("identifier_summaries", "json", "Masked identifier summaries only.", False),
+        ("evidence", "json", "Authorized evidence references.", False),
+        ("names", "list<string>", "Reviewed public names.", False),
+        ("facts", "json", "Reviewed public, non-personal facts.", False),
+        ("source_asset_ids", "list<string>", "Supporting source assets.", False),
+        ("warnings", "list<string>", "Projection caveats.", False),
+        ("source_revision_ids", "list<string>", "Supporting source revisions.", False),
+        ("updated_at", "timestamp", "Projection update time.", False),
+    ),
+    "company-counterparty-relationships-v1": (
+        ("relationship_id", "string", "Stable relationship identifier.", False),
+        ("relationship_type", "string", "Typed relationship predicate.", False),
+        ("source_entity_id", "string", "Source entity identifier.", False),
+        ("target_entity_id", "string", "Target entity identifier.", False),
+        ("valid_from", "date", "Inclusive relationship start.", True),
+        ("valid_to", "date", "Inclusive relationship end.", True),
+        ("confidence", "float", "Reviewed relationship confidence.", True),
+        ("review_status", "string", "Approved or source-asserted state.", False),
+        ("evidence", "json", "Authorized evidence references.", False),
+        ("source_revision_ids", "list<string>", "Supporting source revisions.", False),
+    ),
+    "company-counterparty-review-signals-v1": (
+        ("signal_id", "string", "Stable deterministic signal identifier.", False),
+        ("entity_id", "string", "Company identifier receiving the signal.", False),
+        ("signal_type", "string", "Non-adverse deterministic signal type.", False),
+        ("reason_code", "string", "Machine-readable review reason.", False),
+        ("summary", "string", "Non-conclusive signal explanation.", False),
+        ("review_status", "string", "Deterministic review-required state.", False),
+        ("rule_id", "string", "Versioned deterministic rule identifier.", False),
+        ("rule_version", "string", "Deterministic rule version.", False),
+        ("input_hash", "string", "Canonical non-sensitive input hash.", False),
+        ("evidence_ids", "list<string>", "Supporting evidence references.", False),
+        ("source_revision_ids", "list<string>", "Supporting source revisions.", False),
+    ),
 }
 
 _REPORT_QUERY_SQL: dict[str, str] = {
@@ -310,6 +368,46 @@ _REPORT_QUERY_SQL: dict[str, str] = {
         "SELECT target_id, status, severity, source_revision_ids FROM gold.quality_profiles "
         "WHERE $source_revision_id = ANY(source_revision_ids) ORDER BY target_id"
     ),
+    "company-counterparty-financials-v1": (
+        "SELECT domain, metric_code, geography_code, geography_version_id, period_start, "
+        "period_end, period_semantics, entity_id, entity_type, value, unit, estimate_status, "
+        "quality_status, source_asset_id, source_revision_id, "
+        "evidence_id, evidence_type "
+        "FROM gold.company_counterparty_financial_observations "
+        "WHERE entity_id = $entity_id AND materialization_id = $materialization_id "
+        "ORDER BY period_start, period_end, metric_code, source_revision_id"
+    ),
+    "company-counterparty-procurement-v1": (
+        "SELECT domain, metric_code, geography_code, geography_version_id, period_start, "
+        "period_end, period_semantics, entity_id, entity_type, value, unit, estimate_status, "
+        "quality_status, source_asset_id, source_revision_id, "
+        "evidence_id, evidence_type "
+        "FROM gold.company_counterparty_procurement_observations "
+        "WHERE entity_id = $entity_id AND materialization_id = $materialization_id "
+        "ORDER BY period_start, period_end, metric_code, source_revision_id"
+    ),
+    "company-counterparty-profile-v1": (
+        "SELECT entity_id, entity_type, preferred_name, status, identifier_summaries, "
+        "evidence, names, facts, source_asset_ids, warnings, source_revision_ids, updated_at "
+        "FROM gold.company_counterparty_entity_profiles WHERE entity_id = $entity_id "
+        "AND entity_type IN ('legal_entity', 'public_body') "
+        "AND review_status IN ('approved', 'source_asserted') "
+        "AND materialization_id = $materialization_id ORDER BY entity_id"
+    ),
+    "company-counterparty-relationships-v1": (
+        "SELECT relationship_id, relationship_type, source_entity_id, target_entity_id, "
+        "valid_from, valid_to, confidence, review_status, evidence, source_revision_ids "
+        "FROM gold.company_counterparty_entity_relationships WHERE (source_entity_id = $entity_id "
+        "OR target_entity_id = $entity_id) "
+        "AND review_status IN ('approved', 'source_asserted') "
+        "AND materialization_id = $materialization_id ORDER BY relationship_id"
+    ),
+    "company-counterparty-review-signals-v1": (
+        "SELECT signal_id, entity_id, signal_type, reason_code, summary, review_status, "
+        "rule_id, rule_version, input_hash, evidence_ids, source_revision_ids "
+        "FROM gold.company_counterparty_review_signals WHERE entity_id = $entity_id "
+        "AND materialization_id = $materialization_id ORDER BY signal_type, signal_id"
+    ),
 }
 
 _REPORT_QUERY_METADATA: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...]]] = {
@@ -331,12 +429,61 @@ _REPORT_QUERY_METADATA: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ..
         ("source_revision_id",),
         ("source_revision_ids",),
     ),
+    "company-counterparty-financials-v1": (
+        "Company 360: financieros de Supersociedades",
+        "cpdi.company_counterparty.financial_observation.v1",
+        ("entity_id", "materialization_id"),
+        (
+            "estimate_status",
+            "quality_status",
+            "source_asset_id",
+            "source_revision_id",
+            "evidence_id",
+            "evidence_type",
+        ),
+    ),
+    "company-counterparty-procurement-v1": (
+        "Company 360: demanda SECOP",
+        "cpdi.company_counterparty.procurement_observation.v1",
+        ("entity_id", "materialization_id"),
+        (
+            "estimate_status",
+            "quality_status",
+            "source_asset_id",
+            "source_revision_id",
+            "evidence_id",
+            "evidence_type",
+        ),
+    ),
+    "company-counterparty-profile-v1": (
+        "Company 360: perfil de compañía",
+        "cpdi.company_counterparty.entity_profile.v1",
+        ("entity_id", "materialization_id"),
+        ("evidence", "source_revision_ids"),
+    ),
+    "company-counterparty-relationships-v1": (
+        "Company 360: relaciones de compañía",
+        "cpdi.company_counterparty.entity_relationship.v1",
+        ("entity_id", "materialization_id"),
+        ("evidence", "source_revision_ids"),
+    ),
+    "company-counterparty-review-signals-v1": (
+        "Company 360: señales deterministas de revisión",
+        "cpdi.company_counterparty.review_signal.v1",
+        ("entity_id", "materialization_id"),
+        ("review_status", "evidence_ids", "source_revision_ids"),
+    ),
 }
 
 _REPORT_VIEW_NAMES = {
     "organization-profile-v1": "gold.entity_current",
     "entity-relationships-v1": "gold.entity_relationship",
     "quality-profile-v1": "gold.quality_profiles",
+    "company-counterparty-financials-v1": "gold.company_counterparty_financial_observations",
+    "company-counterparty-procurement-v1": "gold.company_counterparty_procurement_observations",
+    "company-counterparty-profile-v1": "gold.company_counterparty_entity_profiles",
+    "company-counterparty-relationships-v1": "gold.company_counterparty_entity_relationships",
+    "company-counterparty-review-signals-v1": "gold.company_counterparty_review_signals",
 }
 
 
@@ -520,43 +667,81 @@ def _report_columns(query_id: str) -> list[ColumnContract]:
     ]
 
 
+def _report_view_columns(query_id: str) -> list[ColumnContract]:
+    columns = _report_columns(query_id)
+    if query_id in _COMPANY_COUNTERPARTY_QUERY_IDS:
+        columns.append(
+            ColumnContract(
+                name="materialization_id",
+                logical_type="string",
+                nullable=False,
+                description="Stable bounded Company 360 materialization ID.",
+            )
+        )
+    if query_id in {"organization-profile-v1", "company-counterparty-profile-v1"}:
+        columns.append(
+            ColumnContract(
+                name="review_status",
+                logical_type="string",
+                nullable=False,
+                description="Approved or source-asserted projection state.",
+            )
+        )
+    return columns
+
+
 def production_report_views() -> tuple[ApprovedView, ...]:
     """Return only report-facing views with reviewed P15 backing contracts."""
 
-    return tuple(
-        ApprovedView(
-            view_name=_REPORT_VIEW_NAMES[query_id],
-            owner_package_id="P15",
-            contract_version="1.0",
-            allowed_roles=[
-                "platform_admin",
-                "data_steward",
-                "analyst",
-                "api_client",
-                "internal_service",
-            ],
-            columns=(
-                [
-                    *_report_columns(query_id),
-                    ColumnContract(
-                        name="review_status",
-                        logical_type="string",
-                        nullable=False,
-                        description="Approved or source-asserted projection state.",
-                    ),
-                ]
-                if query_id == "organization-profile-v1"
-                else _report_columns(query_id)
-            ),
-            max_default_rows=1000,
-            evidence_columns=[
-                name
-                for name, _logical_type, _description, _nullable in _REPORT_QUERY_COLUMNS[query_id]
-                if name in {"evidence", "source_revision_ids"}
-            ],
+    views: dict[str, ApprovedView] = {}
+    for query_id in _REPORT_QUERY_COLUMNS:
+        view_name = _REPORT_VIEW_NAMES[query_id]
+        evidence_columns = [
+            name
+            for name, _logical_type, _description, _nullable in _REPORT_QUERY_COLUMNS[query_id]
+            if name
+            in {
+                "evidence",
+                "evidence_id",
+                "source_revision_id",
+                "source_revision_ids",
+            }
+        ]
+        current = views.get(view_name)
+        if current is None:
+            views[view_name] = ApprovedView(
+                view_name=view_name,
+                owner_package_id="P15",
+                contract_version="1.0",
+                allowed_roles=[
+                    "platform_admin",
+                    "data_steward",
+                    "analyst",
+                    "api_client",
+                    "internal_service",
+                ],
+                columns=_report_view_columns(query_id),
+                max_default_rows=1000,
+                evidence_columns=evidence_columns,
+            )
+            continue
+
+        known_columns = {column.name for column in current.columns}
+        merged_columns = [*current.columns]
+        merged_columns.extend(
+            column for column in _report_view_columns(query_id) if column.name not in known_columns
         )
-        for query_id in _REPORT_QUERY_COLUMNS
-    )
+        merged_evidence = list(dict.fromkeys([*current.evidence_columns, *evidence_columns]))
+        views[view_name] = ApprovedView(
+            view_name=current.view_name,
+            owner_package_id=current.owner_package_id,
+            contract_version=current.contract_version,
+            allowed_roles=list(current.allowed_roles),
+            columns=merged_columns,
+            max_default_rows=current.max_default_rows,
+            evidence_columns=merged_evidence,
+        )
+    return tuple(views.values())
 
 
 def _parameters() -> tuple[ApprovedQueryParameter, ...]:
@@ -595,6 +780,19 @@ def _parameters() -> tuple[ApprovedQueryParameter, ...]:
 
 
 def _report_parameters(query_id: str) -> tuple[ApprovedQueryParameter, ...]:
+    if query_id in _COMPANY_COUNTERPARTY_QUERY_IDS:
+        return (
+            ApprovedQueryParameter(
+                "entity_id", "string", min_length=1, max_length=200, pattern=_IDENTIFIER_PATTERN
+            ),
+            ApprovedQueryParameter(
+                "materialization_id",
+                "string",
+                min_length=1,
+                max_length=200,
+                pattern=_IDENTIFIER_PATTERN,
+            ),
+        )
     if query_id in {"organization-profile-v1", "entity-relationships-v1"}:
         return (
             ApprovedQueryParameter(
@@ -701,7 +899,11 @@ def production_report_query_definitions() -> tuple[ApprovedQueryDefinition, ...]
                 source_dependencies=(source_dependency,),
                 release_columns=release_columns,
                 result_columns=tuple(item[0] for item in _REPORT_QUERY_COLUMNS[query_id]),
-                source_readiness="source_pending",
+                source_readiness=(
+                    "validated_source"
+                    if query_id in _COMPANY_COUNTERPARTY_QUERY_IDS
+                    else "source_pending"
+                ),
             )
         )
     return tuple(definitions)
@@ -779,6 +981,7 @@ def production_report_query_coverage() -> tuple[ProductionReportQueryCoverage, .
             approved_query_id=definition.approved_query_id,
             backing_view=definition.allowed_view_names[0],
             template_owner_package_id="P18",
+            source_readiness=definition.source_readiness,
         )
         for definition in production_query_definitions()
         if definition.approved_query_id in report_query_ids
@@ -836,7 +1039,7 @@ class ProductionApprovedQueryRegistry:
                     if definition.source_readiness == "source_pending"
                     else "approved"
                 ),
-                source_readiness="source_pending",
+                source_readiness=definition.source_readiness,
                 definition=definition,
             )
             for definition in definitions
@@ -945,7 +1148,7 @@ class ProductionApprovedQueryRegistry:
                 raise ValueError("PRODUCTION_JOURNEY_QUERY_SET_INVALID")
             if journey.status == "approved" and journey.missing_dependencies:
                 raise ValueError("PRODUCTION_JOURNEY_STATUS_INVALID")
-            if journey.status == "approved" and journey.source_readiness != "source_pending":
+            if journey.source_readiness == "validated_source" and journey.status != "approved":
                 raise ValueError("PRODUCTION_JOURNEY_READINESS_INVALID")
 
     @staticmethod
@@ -1030,19 +1233,19 @@ def production_decision_journeys() -> tuple[DecisionJourneyDefinition, ...]:
             journey_id="company-counterparty",
             display_name="Revisión de compañía y contraparte",
             required_query_ids=(
-                "supersociedades_company_financial_ratios_v1",
-                "secop_procurement_demand_v1",
-                "organization-profile-v1",
-                "entity-relationships-v1",
-                "quality-profile-v1",
+                "company-counterparty-financials-v1",
+                "company-counterparty-procurement-v1",
+                "company-counterparty-profile-v1",
+                "company-counterparty-relationships-v1",
+                "company-counterparty-review-signals-v1",
             ),
             missing_dependencies=(),
-            status="source_pending",
-            source_readiness="source_pending",
-            reason_code="SOURCE_MATERIALIZATION_PENDING",
+            status="approved",
+            source_readiness="validated_source",
+            reason_code=None,
             reason=(
-                "Organization, relationship, and quality profile views are registered; source "
-                "promotion and owning-service availability remain pending."
+                "Company-scoped observations, profile, relationships, and review signals are "
+                "materialized atomically from bounded, raw-preserved public-source requests."
             ),
         ),
         DecisionJourneyDefinition(

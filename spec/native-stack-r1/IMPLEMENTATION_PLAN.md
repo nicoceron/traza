@@ -182,7 +182,7 @@ Bulk and immutable artifacts use Hetzner Object Storage prefixes defined in `ARC
 │   ├── assigned/
 │   ├── contract_changes/
 │   └── handoffs/
-├── artifacts/verification/
+├── artifacts/verification/packages/
 └── releases/
 ```
 

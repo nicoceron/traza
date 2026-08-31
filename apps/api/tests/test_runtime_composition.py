@@ -66,6 +66,7 @@ def test_runtime_composition_seeds_verified_catalog_and_reports_degraded_domains
             "agent",
             "analytical_query",
             "document_search",
+            "entities",
             "geography_profiles",
             "metric_execution",
             "report_drafts",

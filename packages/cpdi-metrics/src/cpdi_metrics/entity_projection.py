@@ -79,6 +79,19 @@ class EntityAssertion:
 
 
 @dataclass(frozen=True, slots=True)
+class RelationshipSourceEvidence:
+    """Safe lineage for one source row supporting an exact relationship."""
+
+    source_dataset_id: str
+    source_asset_id: str
+    source_revision_id: str
+    source_row_id: str
+    evidence_id: str
+    evidence_label: str
+    access_class: str = "PUBLIC"
+
+
+@dataclass(frozen=True, slots=True)
 class RelationshipAssertion:
     """An edge whose endpoints are exact identifiers, never source names."""
 
@@ -96,6 +109,8 @@ class RelationshipAssertion:
     confidence: float | None = None
     review_status: Literal["reviewed", "source_asserted", "proposed"] = "source_asserted"
     access_class: str = "PUBLIC"
+    supporting_evidence: tuple[RelationshipSourceEvidence, ...] = ()
+    relationship_key: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -239,6 +254,67 @@ def _evidence(
         source_revision_id=_required(revision_id, "ENTITY_REVISION_REQUIRED"),
         label=_required(label, "ENTITY_EVIDENCE_LABEL_REQUIRED"),
         access_class="PUBLIC",
+    )
+
+
+def _relationship_source_evidence(value: RelationshipSourceEvidence) -> EvidenceRef:
+    dataset_id = _required(value.source_dataset_id, "RELATIONSHIP_DATASET_REQUIRED")
+    _required(value.source_asset_id, "RELATIONSHIP_SOURCE_ASSET_REQUIRED")
+    row_id = _required(value.source_row_id, "RELATIONSHIP_ROW_REQUIRED")
+    return _evidence(
+        value.evidence_id,
+        value.source_revision_id,
+        f"{dataset_id}:{row_id}",
+        value.evidence_label,
+        value.access_class,
+    )
+
+
+def _relationship_evidence(
+    assertion: RelationshipAssertion, relationship_id: str
+) -> list[EvidenceRef]:
+    if not assertion.supporting_evidence:
+        return [
+            _evidence(
+                assertion.evidence_id,
+                assertion.source_revision_id,
+                relationship_id,
+                assertion.evidence_label,
+                assertion.access_class,
+            )
+        ]
+
+    by_evidence_id: dict[str, RelationshipSourceEvidence] = {}
+    for item in assertion.supporting_evidence:
+        existing = by_evidence_id.get(item.evidence_id)
+        if existing is not None and existing != item:
+            raise ContractViolation(
+                "Evidence ID resolves to conflicting relationship source rows.",
+                code="RELATIONSHIP_EVIDENCE_CONFLICT",
+            )
+        by_evidence_id[item.evidence_id] = item
+
+    primary = [
+        item for item in assertion.supporting_evidence if item.evidence_id == assertion.evidence_id
+    ]
+    if not primary:
+        raise ContractViolation(
+            "Relationship supporting evidence must include its primary source row.",
+            code="RELATIONSHIP_PRIMARY_EVIDENCE_MISSING",
+        )
+    primary_asset_id = _required(assertion.source_asset_id, "RELATIONSHIP_ASSET_REQUIRED")
+    primary_revision_id = _required(assertion.source_revision_id, "RELATIONSHIP_REVISION_REQUIRED")
+    if any(
+        item.source_asset_id.strip() != primary_asset_id
+        or item.source_revision_id.strip() != primary_revision_id
+        for item in primary
+    ):
+        raise ContractViolation(
+            "Relationship primary evidence lineage conflicts with the assertion.",
+            code="RELATIONSHIP_PRIMARY_EVIDENCE_CONFLICT",
+        )
+    return _dedupe_evidence(
+        _relationship_source_evidence(item) for item in assertion.supporting_evidence
     )
 
 
@@ -464,6 +540,12 @@ def project_entity_graph(
         relationship_type = _required(
             assertion.relationship_type, "RELATIONSHIP_TYPE_REQUIRED"
         ).upper()
+        source_asset_id = _required(assertion.source_asset_id, "RELATIONSHIP_ASSET_REQUIRED")
+        relationship_key = assertion.relationship_key
+        if relationship_key is None:
+            relationship_key = f"source-asset:{source_asset_id}"
+        else:
+            relationship_key = _required(relationship_key, "RELATIONSHIP_KEY_REQUIRED")
         relationship_hash = canonical_json_hash(
             [
                 relationship_type,
@@ -471,7 +553,7 @@ def project_entity_graph(
                 target,
                 assertion.valid_from.isoformat() if assertion.valid_from else None,
                 assertion.valid_to.isoformat() if assertion.valid_to else None,
-                assertion.evidence_id,
+                relationship_key,
             ]
         )
         relationship_id = f"relationship-{relationship_hash[:32]}"
@@ -481,8 +563,14 @@ def project_entity_graph(
                 code="RELATIONSHIP_DUPLICATE",
             )
         relationship_ids.add(relationship_id)
-        relationship_assets[relationship_id] = (
-            _required(assertion.source_asset_id, "RELATIONSHIP_ASSET_REQUIRED"),
+        evidence = _relationship_evidence(assertion, relationship_id)
+        relationship_assets[relationship_id] = tuple(
+            sorted(
+                {
+                    source_asset_id,
+                    *(item.source_asset_id for item in assertion.supporting_evidence),
+                }
+            )
         )
         relationships.append(
             EntityRelationship(
@@ -496,15 +584,7 @@ def project_entity_graph(
                 review_status=(
                     "approved" if assertion.review_status == "reviewed" else "source_asserted"
                 ),
-                evidence=[
-                    _evidence(
-                        assertion.evidence_id,
-                        assertion.source_revision_id,
-                        relationship_id,
-                        assertion.evidence_label,
-                        assertion.access_class,
-                    )
-                ],
+                evidence=evidence,
             )
         )
     relationships.sort(key=lambda item: item.relationship_id)
@@ -525,6 +605,7 @@ __all__ = [
     "EntityAssertion",
     "EntityGraphProjection",
     "RelationshipAssertion",
+    "RelationshipSourceEvidence",
     "SourceEntityFact",
     "project_entity_graph",
 ]

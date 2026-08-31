@@ -39,7 +39,7 @@ from cpdi_contracts import (
     SourceDescriptor,
     canonical_json_hash,
 )
-from cpdi_metrics import EntityReadService, MetricRegistry, MetricService, curated_domain_registry
+from cpdi_metrics import MetricRegistry, MetricService, curated_domain_registry
 from cpdi_quality import QualityReviewService
 from cpdi_query import (
     ApprovedQueryService,
@@ -138,17 +138,23 @@ def _validated_views(dependencies: ServingDependencies) -> tuple[Any, ...]:
         ("open",),
         code="LAKE_READER_UNAVAILABLE",
     )
+    required_views = {
+        definition.allowed_view_names[0]
+        for entry in dependencies.approved_query_registry.list_entries()
+        if (definition := entry.definition) is not None
+        and definition.source_readiness == "validated_source"
+    }
     try:
         with reader_factory.open(
             ReadContext(trace_id="api-serving-views", purpose_code="release_activation"),
             purpose="query",
         ) as reader:
             _require_methods(reader, ("current_snapshot",), code="LAKE_READER_UNAVAILABLE")
-            for view in views:
-                snapshot = reader.current_snapshot(view.view_name)
-                if snapshot.table_name != view.view_name or snapshot.row_count < 1:
+            for view_name in sorted(required_views):
+                snapshot = reader.current_snapshot(view_name)
+                if snapshot.table_name != view_name or snapshot.row_count < 0:
                     raise DependencyUnavailable(
-                        "A P15-approved gold surface has no non-empty promoted snapshot.",
+                        "A source-validated P15 Gold surface has no promoted snapshot.",
                         code="APPROVED_VIEW_SNAPSHOT_UNAVAILABLE",
                     )
     except ContractViolation:
@@ -500,6 +506,53 @@ class ActivatedContributor:
         )
 
 
+class Company360Contributor:
+    """Feature health for the bounded, atomically materialized Company 360 read model."""
+
+    name = "company_360"
+    critical_for_startup = False
+    critical_for_readiness = False
+    _TABLES = (
+        "gold.company_counterparty_entity_profiles",
+        "gold.company_counterparty_entity_relationships",
+        "gold.company_counterparty_financial_observations",
+        "gold.company_counterparty_procurement_observations",
+        "gold.company_counterparty_review_signals",
+        "gold.company_counterparty_composite_lineage",
+    )
+
+    def __init__(self, reader_factory: Any, clock: RuntimeClock) -> None:
+        self._reader_factory = reader_factory
+        self._clock = clock
+
+    def check(self) -> DependencyCheck:
+        available = False
+        try:
+            with self._reader_factory.open(
+                ReadContext(trace_id="health-company-360", purpose_code="health_check"),
+                purpose="query",
+            ) as reader:
+                snapshots = {
+                    table_name: reader.current_snapshot(table_name) for table_name in self._TABLES
+                }
+            available = (
+                snapshots["gold.company_counterparty_entity_profiles"].row_count > 0
+                and snapshots["gold.company_counterparty_composite_lineage"].row_count > 0
+                and all(
+                    snapshot.table_name == table_name and snapshot.row_count >= 0
+                    for table_name, snapshot in snapshots.items()
+                )
+            )
+        except Exception:
+            available = False
+        return DependencyCheck(
+            name=self.name,
+            status="ok" if available else "unavailable",
+            safe_code=None if available else "COMPANY_360_GOLD_NOT_MATERIALIZED",
+            checked_at=self._clock.now_utc(),
+        )
+
+
 def _write_secret_once(path: Path, value: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -703,7 +756,7 @@ def build_runtime_services(
         quality=QualityReviewService(clock.now_utc),
         geographies=disabled["geography_profiles"],
         geometry=disabled["geography_profiles"],
-        entities=EntityReadService([], [], identifier_key=b"cpdi-runtime-entity-key-32-bytes"),
+        entities=DisabledDomainService("entities", "ENTITY_GOLD_NOT_READY"),
         metric_registry=MetricRegistry([], [], {}),
         metrics=disabled["metric_execution"],
         documents=disabled["document_search"],
@@ -759,6 +812,17 @@ def build_runtime_services(
             and serving_dependencies.lake_reader_factory is not None
             and active.intersection({"analytical_query", "geography_profiles", "metric_execution"})
             else ()
+        ),
+        *(
+            (Company360Contributor(serving_dependencies.lake_reader_factory, clock),)
+            if serving_dependencies is not None
+            and serving_dependencies.lake_reader_factory is not None
+            else ()
+        ),
+        *(
+            (ActivatedContributor("entities", clock),)
+            if serving_dependencies is not None and serving_dependencies.entities is not None
+            else (DisabledContributor("entities", "ENTITY_GOLD_NOT_READY", clock),)
         ),
         *(
             ActivatedContributor(name, clock)

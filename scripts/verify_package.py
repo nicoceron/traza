@@ -101,17 +101,22 @@ def default_commands(package_id: str) -> list[list[str]]:
         commands.append(list(generate))
     test_paths = PACKAGE_TESTS.get(package_id)
     if test_paths:
-        commands.append(
-            [
-                "uv",
-                "run",
-                "pytest",
-                *test_paths,
-                "-q",
-                "--tb=no",
-                "--ignore=tests/foundation/test_verification.py",
-            ]
-        )
+        pytest_command = [
+            "uv",
+            "run",
+            "pytest",
+            *test_paths,
+            "-q",
+            "--tb=no",
+            "--ignore=tests/foundation/test_verification.py",
+        ]
+        if package_id == "P25":
+            # The default workspace suite deliberately deselects the release-only
+            # evidence gate. P25 is the explicit release runner and must execute it.
+            pytest_command.extend(
+                ["-m", "not live and not requires_hetzner and not requires_openai"]
+            )
+        commands.append(pytest_command)
     else:
         commands.append(["uv", "run", "pytest", "--collect-only", "-q"])
     return commands

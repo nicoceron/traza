@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -125,6 +126,94 @@ def test_every_stateful_process_is_recreated_on_the_large_storage_node() -> None
                 ("/run/secrets/internal_callback_secret", "internal_callback_secret"),
                 ("/run/secrets/app_token_pepper", "app_token_pepper"),
             }
+            assert container["imagePullPolicy"] == "Never"
+        tmp = next(item for item in pod["volumes"] if item["name"] == "tmp")
+        assert tmp["emptyDir"]["medium"] == "Memory"
+
+
+def test_entity_identifier_key_is_stable_and_shared_only_with_graph_readers_and_writers() -> None:
+    by_name = {item["metadata"]["name"]: item for item in _deployments()}
+    for name in ("cpdi-api", "dagster-code"):
+        pod = by_name[name]["spec"]["template"]["spec"]
+        container = pod["containers"][0]
+        assert {
+            item["name"]: item["value"]
+            for item in container["env"]
+            if item["name"] == "CPDI_ENTITY_IDENTIFIER_KEY_INPUT_FILE"
+        } == {"CPDI_ENTITY_IDENTIFIER_KEY_INPUT_FILE": "/run/secrets/entity_identifier_key"}
+        assert {
+            (item["name"], item["mountPath"], item.get("subPath"))
+            for item in container["volumeMounts"]
+            if item["name"] == "entity-secrets"
+        } == {("entity-secrets", "/run/secrets/entity_identifier_key", "entity_identifier_key")}
+        volume = next(item for item in pod["volumes"] if item["name"] == "entity-secrets")
+        assert volume["secret"] == {
+            "secretName": "cpdi-entity-secrets",
+            "defaultMode": 0o440,
+        }
+
+    for name in ("dagster-web", "dagster-daemon"):
+        pod = by_name[name]["spec"]["template"]["spec"]
+        rendered = yaml.safe_dump(pod)
+        assert "CPDI_ENTITY_IDENTIFIER_KEY" not in rendered
+        assert "cpdi-entity-secrets" not in rendered
+
+    bootstrap = (KUBERNETES / "bootstrap.sh").read_text(encoding="utf-8")
+    assert "if ! kubectl" in bootstrap
+    assert "get secret cpdi-entity-secrets" in bootstrap
+    assert "openssl rand -hex 32" in bootstrap
+    assert '--from-file="${entity_secret_dir}/entity_identifier_key"' in bootstrap
+    assert "KUBERNETES_RUNTIME_SECRET_SCHEMA_INVALID" in bootstrap
+    assert "KUBERNETES_ENTITY_SECRET_SCHEMA_INVALID" in bootstrap
+
+
+def test_company_counterparty_job_is_bounded_suspended_and_data_local() -> None:
+    job = _documents("company-counterparty-job.yaml")[0]
+    assert job["kind"] == "Job"
+    assert job["metadata"]["name"] == "company-counterparty-run"
+    assert "generateName" not in job["metadata"]
+    assert job["metadata"]["namespace"] == "cpdi"
+    assert job["spec"]["suspend"] is True
+    assert job["spec"]["parallelism"] == 1
+    assert job["spec"]["completions"] == 1
+    assert job["spec"]["backoffLimit"] == 0
+    assert job["spec"]["activeDeadlineSeconds"] == 1800
+
+    pod = job["spec"]["template"]["spec"]
+    assert pod["restartPolicy"] == "Never"
+    assert pod["automountServiceAccountToken"] is False
+    expressions = pod["affinity"]["nodeAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"][
+        "nodeSelectorTerms"
+    ][0]["matchExpressions"]
+    assert {item["key"]: item["values"] for item in expressions} == {
+        "cpdi.platform/role": ["data"],
+        "cpdi.platform/storage": ["large"],
+    }
+
+    container = pod["containers"][0]
+    assert container["resources"]["limits"] == {
+        "cpu": "500m",
+        "memory": "1536Mi",
+        "ephemeral-storage": "1Gi",
+    }
+    assert container["imagePullPolicy"] == "Never"
+    script = container["args"][-1]
+    assert "--max-rows 5000" in script
+    assert "--max-bytes 25000000" in script
+    assert "--refresh-catalog" in script
+    assert 'exec "$@"' in script
+
+    volumes = {item["name"]: item for item in pod["volumes"]}
+    assert volumes["data"]["persistentVolumeClaim"]["claimName"] == "cpdi-data"
+    assert volumes["company-counterparty-request-secret"]["secret"]["secretName"] == (
+        "company-counterparty-request-secret"
+    )
+    assert volumes["company-counterparty-request-secret"]["secret"]["items"] == [
+        {"key": "company_nit", "path": "company_nit"}
+    ]
+    assert volumes["entity-secrets"]["secret"]["secretName"] == "cpdi-entity-secrets"
+    assert volumes["tmp"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "128Mi"}
+    assert "company_nit" not in yaml.safe_dump(container["env"])
 
 
 def test_pilot_limits_fit_pegasus_and_keep_all_concurrency_at_one() -> None:
@@ -138,6 +227,13 @@ def test_pilot_limits_fit_pegasus_and_keep_all_concurrency_at_one() -> None:
     for name, memory in expected_memory.items():
         container = by_name[name]["spec"]["template"]["spec"]["containers"][0]
         assert container["resources"]["limits"]["memory"] == memory
+
+    job = _documents("company-counterparty-job.yaml")[0]
+    job_limits = job["spec"]["template"]["spec"]["containers"][0]["resources"]["limits"]
+    # Steady-state limits plus the one on-demand lane do not exceed the
+    # observed 4 CPU / 7.16 GiB Pegasus envelope.
+    assert job_limits["cpu"] == "500m"
+    assert job_limits["memory"] == "1536Mi"
 
     config = next(item for item in _documents("config.yaml") if item["kind"] == "ConfigMap")
     assert config["data"]["DAGSTER_MAX_CONCURRENT_RUNS"] == "1"
@@ -192,8 +288,13 @@ def test_manifest_images_are_release_scoped_and_no_secret_value_is_committed() -
     rendered = "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(KUBERNETES.glob("*.yaml"))
     )
-    assert "ghcr.io/nicoceron/col-data-engine/api:sha-c2f6dc8" in rendered
-    assert "ghcr.io/nicoceron/col-data-engine/dagster:sha-c2f6dc8" in rendered
+    release_images = re.findall(
+        r"ghcr\.io/nicoceron/col-data-engine/(api|dagster):sha-([0-9a-f]{40})",
+        rendered,
+    )
+    assert {image for image, _sha in release_images} == {"api", "dagster"}
+    assert len({_sha for _image, _sha in release_images}) == 1
+    assert len(release_images) == 5
     assert "RELEASE_SHA" not in rendered
     assert "imagePullSecrets" not in rendered
     assert "kind: Secret" not in rendered

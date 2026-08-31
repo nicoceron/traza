@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "checked_at": "2026-08-31T06:09:32.649157+00:00",
+  "status": "resolved_with_one_review_required_source_quality_issue",
+  "contains_raw_values": false,
+  "contains_credentials": false,
+  "entries": [
+    {
+      "error_class": "empty_local_secret_fixture",
+      "safe_error_code": "RUNTIME_CONFIGURATION_REQUIRED",
+      "resolution": "fresh private non-empty secret files were generated",
+      "final_state": "resolved"
+    },
+    {
+      "error_class": "unexpected_socrata_system_columns",
+      "safe_error_code": null,
+      "resolution": "the fixed Socrata system-column allowlist was added without allowing arbitrary columns",
+      "final_state": "resolved"
+    },
+    {
+      "error_class": "malformed_optional_ciiu_values",
+      "safe_error_code": null,
+      "resolution": "raw evidence is preserved first, then malformed optional values are quarantined as review-required normalization issues",
+      "final_state": "resolved_with_review_issue"
+    },
+    {
+      "error_class": "arrow_all_null_inference",
+      "safe_error_code": null,
+      "resolution": "the governed schema is supplied explicitly instead of relying on all-null type inference",
+      "final_state": "resolved"
+    },
+    {
+      "error_class": "async_client_reused_across_event_loops",
+      "safe_error_code": null,
+      "resolution": "each run receives a fresh run-scoped HTTP client and runner",
+      "final_state": "resolved"
+    },
+    {
+      "error_class": "parallel_pytest_shared_basetemp_collision",
+      "safe_error_code": null,
+      "resolution": "acceptance suites use unique workspace-local basetemp directories and live evidence uses a non-test path",
+      "final_state": "resolved"
+    },
+    {
+      "error_class": "operator_wrapper_literal_path",
+      "safe_error_code": "COMPANY_COUNTERPARTY_IDENTIFIER_FILE_INVALID",
+      "resolution": "the mistyped wrapper was quarantined and rerun with an absolute mode-0600 identifier file",
+      "final_state": "resolved"
+    },
+    {
+      "error_class": "reverse_lookup_consumed_shared_page_budget",
+      "safe_error_code": "COMPANY_COUNTERPARTY_CONTRACT_VERIFICATION_BOUND_EXCEEDED",
+      "resolution": "the one-page cap is now enforced independently on every allowlisted bounded request while aggregate row and byte expansion caps remain shared",
+      "final_state": "resolved"
+    },
+    {
+      "error_class": "match_candidates_missing_materialization_scope",
+      "safe_error_code": null,
+      "resolution": "the Company 360 candidate contract, key, partition, writer, lineage, and acceptance query now include the request materialization identifier",
+      "final_state": "resolved"
+    },
+    {
+      "error_class": "atomic_commit_receipt_omitted_two_outputs",
+      "safe_error_code": null,
+      "resolution": "the runtime result now exposes receipts for all ten atomic Gold commits including the request-scoped entity profile and relationship tables",
+      "final_state": "resolved"
+    },
+    {
+      "error_class": "registry_source_evidence_hash_drift",
+      "safe_error_code": null,
+      "resolution": "the 19-family source resolution was rerun live and the 8393-record registry acceptance receipt was recomputed with all eleven checks passing",
+      "final_state": "resolved"
+    },
+    {
+      "error_class": "dane_siep_rest_alias_drift",
+      "safe_error_code": null,
+      "resolution": "the released discovery and data bindings use the official NSI resource base path while the versioned path remains only the OpenAPI specification alias",
+      "final_state": "resolved"
+    }
+  ]
+}

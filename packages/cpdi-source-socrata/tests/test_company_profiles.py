@@ -186,6 +186,13 @@ def test_profile_normalizers_accept_observed_dollar_decimal_without_locale_infer
     assert result.batch.column("operating_revenue_source_literal")[0].as_py() == "$123.45"
 
 
+def test_generic_profile_normalizer_preserves_all_null_optional_source_column() -> None:
+    result = normalize_socrata_silver(_parsed(_values(ciiu=None)), _context())
+
+    assert result.batch.column("ciiu")[0].as_py() is None
+    assert result.batch.column("ciiu_source_literal")[0].as_py() is None
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [

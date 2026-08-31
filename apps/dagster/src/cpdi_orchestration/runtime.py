@@ -27,8 +27,9 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
+import polars as pl
 import pyarrow as pa
 import pyarrow.compute as pc
 
@@ -56,6 +57,7 @@ from cpdi_contracts import (
     ParsedBatch,
     PolicyRejected,
     QualityEvaluationContext,
+    QualityRuleSpec,
     QualityRunRequest,
     QualityRunResult,
     RawArtifactManifest,
@@ -80,6 +82,7 @@ from cpdi_geography import (
 from cpdi_ingest import (
     DiscoveryRunner,
     DltAdapter,
+    FetchedResponse,
     FetchReconciler,
     HostPolicyRegistry,
     ManagedHttpClient,
@@ -88,9 +91,12 @@ from cpdi_ingest import (
 )
 from cpdi_lakehouse import DuckLakeRuntime, LakeCommitService, schema_hash
 from cpdi_metrics import (
+    COMPANY_PROFILE_DATASET_ID,
     CURATED_DOMAIN_TABLE_CONTRACTS,
     METRIC_TABLE_CONTRACTS,
     P15_APPROVED_VIEWS,
+    SECOP_CONTRACT_DATASET_ID,
+    SECOP_PROVIDER_REGISTRY_DATASET_ID,
     MetricExecutionOutput,
     MetricInputBinding,
     MetricObservation,
@@ -107,6 +113,17 @@ from cpdi_object_store import (
     source_manifest_key,
 )
 from cpdi_orchestration.callbacks import SignedReportStateCallbackClient
+from cpdi_orchestration.company_counterparty import (
+    BoundedSocrataResponse,
+    CompanyCounterpartyActivation,
+    CompanyCounterpartyRequest,
+    QualityDecision,
+    RawEvidenceCommit,
+    SourceEvidenceReceipt,
+    SourceFetchRequest,
+    load_activation_policy,
+    run_company_counterparty,
+)
 from cpdi_orchestration.descriptors import SOURCE_DESCRIPTORS
 from cpdi_orchestration.entity_graph import (
     project_public_entity_graph,
@@ -119,7 +136,7 @@ from cpdi_orchestration.materialization import (
 )
 from cpdi_orchestration.models import IngestionServices, OrchestrationResources
 from cpdi_parsers import ParseService, default_parser_registry
-from cpdi_quality import QualityRunner, build_production_quality_registry
+from cpdi_quality import PolarsQualityRule, QualityRunner, build_production_quality_registry
 from cpdi_reports import ReportArtifactService, build_production_report_runtime
 from cpdi_search import LakeDocumentChunkSource, SearchIndexBuilder, SearchSnapshotCache
 
@@ -1022,6 +1039,19 @@ class _ManagedSourceProvider:
             [("search_context", domain), ("limit", str(limit)), ("offset", str(offset))],
         )
 
+    async def socrata_scroll(self, domain: str, scroll_id: str, limit: int) -> Mapping[str, Any]:
+        return await self.json(
+            "socrata-www-datos-gov-co",
+            "https://api.us.socrata.com/api/catalog/v1",
+            [
+                ("domains", domain),
+                ("search_context", domain),
+                ("only", "datasets"),
+                ("scroll_id", scroll_id),
+                ("limit", str(limit)),
+            ],
+        )
+
     async def nada(self, domain: str, page: int, page_size: int) -> Mapping[str, Any]:
         return await self.json(
             "dane-anda-nada",
@@ -1228,11 +1258,16 @@ def _source_bindings(
     for descriptor in SOURCE_DESCRIPTORS:
         if str(descriptor.source_system_id) in official_source_ids:
             continue
-        discoverer = _bind_provider(
-            _factory(descriptor.discoverer_factory)(dependencies),
-            dependencies,
-            providers[descriptor.package_id],
-        )
+        instance = _factory(descriptor.discoverer_factory)(dependencies)
+        if descriptor.package_id == "P09":
+            # Keep the legacy offset loader available to injected tests while
+            # production composition explicitly selects resource-ID scrolling.
+            discoverer = type(instance)(
+                dependencies,
+                scroll_page_loader=provider.socrata_scroll,
+            )
+        else:
+            discoverer = _bind_provider(instance, dependencies, providers[descriptor.package_id])
         result[str(descriptor.source_system_id)] = _SourceBinding(
             descriptor=discoverer.descriptor,
             discoverer=discoverer,
@@ -1647,6 +1682,309 @@ def _resolve_sync(value: Any) -> Any:
     """Resolve an async package callback at the synchronous Dagster boundary."""
 
     return _run_async(value) if inspect.isawaitable(value) else value
+
+
+class _ManagedCompanySourceAdapter:
+    """Bind the bounded company lane to P07 HTTP and P03 immutable raw storage."""
+
+    def __init__(
+        self,
+        *,
+        http: Any,
+        raw: RawPreservationService,
+        catalog: SQLiteCatalogState,
+        context: RunContext,
+    ) -> None:
+        self._http = http
+        self._raw = raw
+        self._catalog = catalog
+        self._context = context
+        self._pending: dict[str, tuple[FetchRequest, FetchedResponse]] = {}
+        self._async_runner = asyncio.Runner()
+        self._closed = False
+
+    @staticmethod
+    def _filters(request: SourceFetchRequest) -> tuple[Any, ...]:
+        from cpdi_source_socrata import SocrataFilter
+
+        operators = {
+            "eq": "=",
+            "gte": ">=",
+            "lte": "<=",
+            "normalized_nit_eq": "normalized_digits_eq",
+        }
+        return tuple(
+            SocrataFilter.from_mapping(
+                {
+                    "column": item.field,
+                    "operator": operators[item.operator],
+                    "value": item.value,
+                }
+            )
+            for item in request.filters
+        )
+
+    def fetch(self, request: SourceFetchRequest) -> BoundedSocrataResponse:
+        from cpdi_source_socrata import SocrataPaginationStrategy
+
+        if request.max_rows > 50_000:
+            raise ContractViolation(
+                "Company source row bound exceeds one deterministic Socrata page.",
+                code="COMPANY_COUNTERPARTY_PAGE_BOUND_UNSUPPORTED",
+            )
+        strategy = SocrataPaginationStrategy(page_size=request.max_rows, max_pages=1)
+        pages = strategy.plan_pages(
+            domain="www.datos.gov.co",
+            socrata_id=request.dataset_id,
+            row_count=request.max_rows,
+            api_version="soda2",
+            filters=self._filters(request),
+            select_columns=request.columns,
+        )
+        if len(pages) != 1:
+            raise ContractViolation(
+                "Company source request did not produce one bounded Socrata page.",
+                code="COMPANY_COUNTERPARTY_PAGE_PLAN_INVALID",
+            )
+        page = pages[0]
+        fetch_request = FetchRequest(
+            source_system_id=request.source_system_id,
+            asset_id=request.asset_id,
+            url=page.url,
+            query=list(page.query),
+            headers={"Accept": "application/json"},
+            host_policy_id=request.host_policy_id,
+            expected_content_types=["application/json"],
+            max_response_bytes=request.max_bytes,
+            idempotency_key=request.idempotency_key,
+        )
+        fetched = self._async_runner.run(self._http.fetch(fetch_request, self._context))
+        try:
+            body = fetched.local_spool_path.read_bytes()
+            try:
+                decoded = json.loads(body)
+            except (UnicodeDecodeError, TypeError, ValueError, json.JSONDecodeError):
+                raise ContractViolation(
+                    "Managed Socrata response is not valid JSON.",
+                    code="COMPANY_COUNTERPARTY_SOURCE_JSON_INVALID",
+                ) from None
+            if not isinstance(decoded, list) or any(
+                not isinstance(row, Mapping) for row in decoded
+            ):
+                raise ContractViolation(
+                    "Managed Socrata response is not a row array.",
+                    code="COMPANY_COUNTERPARTY_SOURCE_SHAPE_INVALID",
+                )
+            if fetched.observation.status_code != 200 or fetched.classification not in {
+                "expected_data",
+                "empty",
+            }:
+                raise ContractViolation(
+                    "Managed Socrata response is not releasable data.",
+                    code="COMPANY_COUNTERPARTY_SOURCE_RESPONSE_INVALID",
+                )
+            pending_hash = canonical_json_hash([request.idempotency_key, fetched.sha256.hex_digest])
+            pending_id = f"pending-{pending_hash[:40]}"
+            if pending_id in self._pending:
+                raise Conflict("Company source response token is duplicated.")
+            self._pending[pending_id] = (fetch_request, fetched)
+            return BoundedSocrataResponse(
+                source_system_id=request.source_system_id,
+                dataset_id=request.dataset_id,
+                asset_id=request.asset_id,
+                revision_id=pending_id,
+                url=request.url,
+                status_code=fetched.observation.status_code,
+                content_type=fetched.detected_content_type or "",
+                body=body,
+                rows=tuple(dict(row) for row in decoded),
+                retrieved_at=fetched.observation.retrieved_at,
+                page_count=1,
+            )
+        except BaseException:
+            if all(value[1] is not fetched for value in self._pending.values()):
+                fetched.local_spool_path.unlink(missing_ok=True)
+            raise
+
+    def preserve(
+        self,
+        *,
+        response: BoundedSocrataResponse,
+        manifest: Mapping[str, object],
+    ) -> RawEvidenceCommit:
+        try:
+            fetch_request, fetched = self._pending.pop(response.revision_id)
+        except KeyError:
+            raise ContractViolation(
+                "Managed company raw response is not pending preservation.",
+                code="COMPANY_COUNTERPARTY_RAW_RESPONSE_UNKNOWN",
+            ) from None
+        safe_metadata = {
+            key: value
+            for key, value in manifest.items()
+            if key not in {"revision_id", "request_url"}
+        }
+        preserved = self._raw.preserve(
+            fetch_request,
+            fetched,
+            canonical_json_dumps(safe_metadata).encode("utf-8"),
+            self._context,
+        )
+        with self._catalog.write(self._context) as session:
+            revision = session.revisions.register_raw_revision(preserved.manifest)
+        return RawEvidenceCommit(
+            raw_commit_id=str(preserved.manifest_ref.key),
+            revision_id=str(revision.revision_id),
+            manifest_hash=preserved.manifest_ref.sha256.hex_digest,
+        )
+
+    def cleanup_pending(self) -> None:
+        """Remove fetched spools that never crossed the raw-preservation boundary."""
+
+        pending = tuple(self._pending.values())
+        self._pending.clear()
+        for _request, fetched in pending:
+            fetched.local_spool_path.unlink(missing_ok=True)
+        if not self._closed:
+            close = getattr(self._http, "close", None)
+            if callable(close):
+                self._async_runner.run(close())
+            self._async_runner.close()
+            self._closed = True
+
+
+class _P13CompanyQualityGate:
+    """Evaluate normalized organization rows with versioned P13 rules."""
+
+    _REQUIRED: ClassVar[Mapping[str, tuple[str, ...]]] = {
+        "6cat-2gcs": ("source_dataset_id", "source_row_id", "company_id", "company_name"),
+        "qmzu-gj57": (
+            "source_dataset_id",
+            "source_row_id",
+            "organization_id",
+            "counterparty_id",
+            "counterparty_name",
+        ),
+        "jbjy-vk9h": (
+            "source_dataset_id",
+            "source_row_id",
+            "counterparty_id",
+            "counterparty_name",
+            "event_date",
+        ),
+    }
+    _FORBIDDEN: ClassVar[tuple[str, ...]] = (
+        "account",
+        "address",
+        "bank",
+        "birth",
+        "cedula",
+        "contact",
+        "correo",
+        "email",
+        "fax",
+        "phone",
+        "representante",
+        "supervisor",
+        "telefono",
+    )
+
+    def __init__(self, context: RunContext) -> None:
+        self._context = context
+
+    def evaluate(
+        self,
+        *,
+        dataset_id: str,
+        rows: Sequence[Mapping[str, Any]],
+        source_receipt: SourceEvidenceReceipt,
+    ) -> QualityDecision:
+        if dataset_id not in self._REQUIRED:
+            raise ContractViolation(
+                "Company quality target is not allowlisted.",
+                code="COMPANY_COUNTERPARTY_QUALITY_TARGET_INVALID",
+            )
+        if not rows:
+            return QualityDecision(
+                decision_id=(
+                    "quality-"
+                    + canonical_json_hash([dataset_id, source_receipt.revision_id, "empty"])[:40]
+                ),
+                status="warning",
+                rule_version="P13.company-counterparty.v1",
+                reason_codes=("bounded_lookup_returned_no_rows",),
+            )
+        frame = pl.DataFrame([dict(row) for row in rows], infer_schema_length=len(rows))
+        observed_schema = {name: str(dtype) for name, dtype in frame.schema.items()}
+        evaluation = QualityEvaluationContext(
+            target_id=dataset_id,
+            table_contract_id=(
+                "cpdi.silver.supersociedades_company_profiles.v1"
+                if dataset_id == "6cat-2gcs"
+                else "cpdi.silver.secop_procurement_demand.v1"
+            ),
+            source_revision_ids=[source_receipt.revision_id],
+            lake_snapshot=LakeSnapshotRef(
+                table_name=f"transient.company_counterparty_{dataset_id.replace('-', '_')}",
+                snapshot_id=f"transient-{source_receipt.revision_id}",
+                schema_hash=HashRef(hex_digest=canonical_json_hash(observed_schema)),
+                row_count=len(rows),
+                committed_at=source_receipt.retrieved_at,
+            ),
+            pipeline_run_id=self._context.pipeline_run_id,
+        )
+        specs = (
+            QualityRuleSpec(
+                rule_id=f"P13.company-counterparty.{dataset_id}.required_values",
+                version=1,
+                owner_package_id="P13",
+                target_contract_id=evaluation.table_contract_id,
+                mode="block",
+                severity="high",
+                description="Required normalized organization values are present.",
+                parameters={"kind": "required_values", "columns": list(self._REQUIRED[dataset_id])},
+            ),
+            QualityRuleSpec(
+                rule_id=f"P13.company-counterparty.{dataset_id}.sensitive_columns",
+                version=1,
+                owner_package_id="P13",
+                target_contract_id=evaluation.table_contract_id,
+                mode="block",
+                severity="critical",
+                description="Personal and contact columns are excluded.",
+                parameters={
+                    "kind": "sensitive_columns_excluded",
+                    "forbidden_columns": list(self._FORBIDDEN),
+                },
+            ),
+            QualityRuleSpec(
+                rule_id=f"P13.company-counterparty.{dataset_id}.unique_source_rows",
+                version=1,
+                owner_package_id="P13",
+                target_contract_id=evaluation.table_contract_id,
+                mode="block",
+                severity="high",
+                description="Source row identities are unique inside the bounded response.",
+                parameters={
+                    "kind": "uniqueness",
+                    "columns": ["source_dataset_id", "source_row_id"],
+                },
+            ),
+        )
+        results = tuple(
+            PolarsQualityRule(spec, lambda _context: frame).evaluate(evaluation) for spec in specs
+        )
+        failures = tuple(
+            sorted(result.rule_id for result in results if result.status in {"fail", "error"})
+        )
+        return QualityDecision(
+            decision_id=(
+                "quality-" + canonical_json_hash([item.quality_result_id for item in results])[:40]
+            ),
+            status="fail" if failures else "pass",
+            rule_version="P13.company-counterparty.v1",
+            reason_codes=failures,
+        )
 
 
 class RuntimeStageRunner:
@@ -2466,6 +2804,752 @@ class RuntimeStageRunner:
                 code="ENTITY_IDENTIFIER_KEY_INVALID",
             )
         return payload
+
+    @staticmethod
+    def _company_activation_path() -> Path:
+        for parent in Path(__file__).resolve().parents:
+            candidate = (
+                parent
+                / "releases"
+                / "native_stack_r1"
+                / "data"
+                / "company-counterparty-activation.json"
+            )
+            if candidate.is_file():
+                return candidate
+        raise RuntimeConfigurationError(
+            "Company-counterparty activation is unavailable.",
+            code="COMPANY_COUNTERPARTY_ACTIVATION_REQUIRED",
+        )
+
+    @staticmethod
+    def _commit_result_dict(value: Any | None) -> dict[str, Any] | None:
+        if value is None:
+            return None
+        return {
+            "commit_id": str(value.commit_id),
+            "target_table": str(value.target_table),
+            "snapshot_id": str(value.snapshot_id) if value.snapshot_id is not None else None,
+            "rows_written": int(value.rows_written),
+            "files_written": int(value.files_written),
+            "schema_hash": value.schema_hash.hex_digest,
+            "source_revision_ids": [str(item) for item in value.source_revision_ids],
+        }
+
+    def _commit_company_graph(self, result: Any, context: RunContext) -> dict[str, Any]:
+        receipts = tuple(result.source_receipts)
+        revision_ids = sorted({str(item.revision_id) for item in receipts})
+        assets_by_revision: dict[str, set[str]] = {}
+        evidence_by_revision: dict[str, set[str]] = {}
+        dataset_revisions: dict[str, set[str]] = {}
+        for item in receipts:
+            revision_id = str(item.revision_id)
+            assets_by_revision.setdefault(revision_id, set()).add(str(item.asset_id))
+            evidence_by_revision.setdefault(revision_id, set()).update(
+                {str(item.evidence_id), str(item.revision_evidence_id)}
+            )
+            dataset_revisions.setdefault(str(item.dataset_id), set()).add(revision_id)
+        if not revision_ids or any(len(values) != 1 for values in assets_by_revision.values()):
+            raise ContractViolation(
+                "Company graph lacks complete source revision lineage.",
+                code="COMPANY_COUNTERPARTY_LINEAGE_INCOMPLETE",
+            )
+        asset_by_revision = {
+            revision_id: next(iter(values)) for revision_id, values in assets_by_revision.items()
+        }
+        materialization_id = str(result.receipt.run_id)
+
+        def row_revisions(row: Mapping[str, Any], *, fallback: Sequence[str] = ()) -> list[str]:
+            values = row.get("source_revision_ids")
+            if isinstance(values, list | tuple):
+                selected = sorted({str(item) for item in values if str(item)})
+            elif row.get("source_revision_id") is not None:
+                selected = [str(row["source_revision_id"])]
+            else:
+                selected = sorted({str(item) for item in fallback})
+            if not selected or any(item not in asset_by_revision for item in selected):
+                raise ContractViolation(
+                    "A Company 360 output row lacks exact source revision lineage.",
+                    code="COMPANY_COUNTERPARTY_OUTPUT_LINEAGE_INCOMPLETE",
+                )
+            return selected
+
+        def evidence_ids(row: Mapping[str, Any], revisions: Sequence[str]) -> list[str]:
+            values: set[str] = set()
+            direct = row.get("evidence_ids")
+            if isinstance(direct, list | tuple):
+                values.update(str(item) for item in direct if str(item))
+            if row.get("evidence_id") is not None:
+                values.add(str(row["evidence_id"]))
+            encoded = row.get("evidence")
+            if isinstance(encoded, str):
+                try:
+                    payload = json.loads(encoded)
+                except json.JSONDecodeError:
+                    payload = None
+                if isinstance(payload, list):
+                    values.update(
+                        str(item["evidence_id"])
+                        for item in payload
+                        if isinstance(item, Mapping) and item.get("evidence_id")
+                    )
+            for revision_id in revisions:
+                values.update(evidence_by_revision.get(revision_id, set()))
+            return sorted(values)
+
+        def finite_number(value: Any, *, field: str) -> float | None:
+            if value is None:
+                return None
+            try:
+                parsed = float(value)
+            except (TypeError, ValueError):
+                raise ContractViolation(
+                    "A Company 360 numeric source value is invalid.",
+                    code="COMPANY_COUNTERPARTY_NUMERIC_VALUE_INVALID",
+                    field=field,
+                ) from None
+            if not math.isfinite(parsed):
+                raise ContractViolation(
+                    "A Company 360 numeric source value is invalid.",
+                    code="COMPANY_COUNTERPARTY_NUMERIC_VALUE_INVALID",
+                    field=field,
+                )
+            return parsed
+
+        entity_rows = tuple(result.graph.projection.entity_rows())
+        relationship_rows = tuple(result.graph.projection.relationship_rows())
+        entity_schema = pa.schema(
+            [
+                pa.field("entity_id", pa.string(), nullable=False),
+                pa.field("entity_type", pa.string(), nullable=False),
+                pa.field("preferred_name", pa.string(), nullable=False),
+                pa.field("status", pa.string(), nullable=False),
+                pa.field("review_status", pa.string(), nullable=False),
+                pa.field("identifier_summaries", pa.string(), nullable=False),
+                pa.field("evidence", pa.string(), nullable=False),
+                pa.field("names", pa.list_(pa.string()), nullable=False),
+                pa.field("facts", pa.string(), nullable=False),
+                pa.field("source_asset_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("normalized_names", pa.list_(pa.string()), nullable=False),
+                pa.field("identifier_search_tokens", pa.list_(pa.string()), nullable=False),
+                pa.field("warnings", pa.list_(pa.string()), nullable=False),
+                pa.field("source_revision_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("updated_at", pa.timestamp("us", tz="UTC"), nullable=False),
+            ]
+        )
+        relationship_schema = pa.schema(
+            [
+                pa.field("relationship_id", pa.string(), nullable=False),
+                pa.field("relationship_type", pa.string(), nullable=False),
+                pa.field("source_entity_id", pa.string(), nullable=False),
+                pa.field("target_entity_id", pa.string(), nullable=False),
+                pa.field("valid_from", pa.date32(), nullable=True),
+                pa.field("valid_to", pa.date32(), nullable=True),
+                pa.field("confidence", pa.float64(), nullable=True),
+                pa.field("review_status", pa.string(), nullable=False),
+                pa.field("evidence", pa.string(), nullable=False),
+                pa.field("source_asset_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("source_revision_ids", pa.list_(pa.string()), nullable=False),
+            ]
+        )
+        legal_entity_ids = sorted(
+            str(row["entity_id"]) for row in entity_rows if row.get("entity_type") == "legal_entity"
+        )
+        if len(legal_entity_ids) != 1:
+            raise ContractViolation(
+                "Company 360 requires exactly one exact-identifier legal entity.",
+                code="COMPANY_COUNTERPARTY_SUBJECT_ENTITY_AMBIGUOUS",
+            )
+        subject_entity_id = legal_entity_ids[0]
+        profile_rows = [
+            {
+                "target_id": entity_id,
+                "status": "warning" if result.graph.pattern_signals else "pass",
+                "severity": "info" if result.graph.pattern_signals else "none",
+                "source_revision_ids": revision_ids,
+            }
+            for entity_id in legal_entity_ids
+        ]
+        profile_schema = pa.schema(
+            [
+                pa.field("target_id", pa.string(), nullable=False),
+                pa.field("status", pa.string(), nullable=False),
+                pa.field("severity", pa.string(), nullable=False),
+                pa.field("source_revision_ids", pa.list_(pa.string()), nullable=False),
+            ]
+        )
+        company_profile_rows = tuple(
+            {"materialization_id": materialization_id, **dict(row)} for row in entity_rows
+        )
+        company_relationship_rows = tuple(
+            {"materialization_id": materialization_id, **dict(row)} for row in relationship_rows
+        )
+        company_profile_schema = pa.schema(
+            [pa.field("materialization_id", pa.string(), nullable=False), *entity_schema]
+        )
+        company_relationship_schema = pa.schema(
+            [pa.field("materialization_id", pa.string(), nullable=False), *relationship_schema]
+        )
+
+        observation_schema = pa.schema(
+            [
+                pa.field("materialization_id", pa.string(), nullable=False),
+                pa.field("observation_id", pa.string(), nullable=False),
+                pa.field("domain", pa.string(), nullable=False),
+                pa.field("metric_code", pa.string(), nullable=False),
+                pa.field("geography_code", pa.string(), nullable=False),
+                pa.field("geography_version_id", pa.string(), nullable=False),
+                pa.field("period_start", pa.date32(), nullable=False),
+                pa.field("period_end", pa.date32(), nullable=False),
+                pa.field("period_semantics", pa.string(), nullable=False),
+                pa.field("entity_id", pa.string(), nullable=False),
+                pa.field("entity_type", pa.string(), nullable=False),
+                pa.field("value", pa.float64(), nullable=True),
+                pa.field("unit", pa.string(), nullable=False),
+                pa.field("estimate_status", pa.string(), nullable=False),
+                pa.field("quality_status", pa.string(), nullable=False),
+                pa.field("source_asset_id", pa.string(), nullable=False),
+                pa.field("source_revision_id", pa.string(), nullable=False),
+                pa.field("evidence_id", pa.string(), nullable=False),
+                pa.field("evidence_type", pa.string(), nullable=False),
+            ]
+        )
+
+        financial_rows: list[dict[str, Any]] = []
+        financial_metrics = (
+            ("operating_revenue", "operating_revenue", "period"),
+            ("profit_loss", "profit_loss", "period"),
+            ("total_assets", "total_assets", "stock"),
+            ("total_liabilities", "total_liabilities", "stock"),
+            ("total_equity", "total_equity", "stock"),
+        )
+        for source_row in result.normalized_rows_by_dataset.get(COMPANY_PROFILE_DATASET_ID, ()):
+            try:
+                year = int(source_row["financial_year"])
+            except (KeyError, TypeError, ValueError):
+                raise ContractViolation(
+                    "A Company 360 financial year is invalid.",
+                    code="COMPANY_COUNTERPARTY_FINANCIAL_PERIOD_INVALID",
+                ) from None
+            if not 1900 <= year <= 2200:
+                raise ContractViolation(
+                    "A Company 360 financial year is invalid.",
+                    code="COMPANY_COUNTERPARTY_FINANCIAL_PERIOD_INVALID",
+                )
+            revision_id = str(source_row["source_revision_id"])
+            asset_id = str(source_row["source_asset_id"])
+            evidence_id = str(source_row["evidence_id"])
+            row_id = str(source_row["source_row_id"])
+            quality_status = str(source_row.get("quality_status") or source_row["quality_state"])
+            for field, metric_code, period_semantics in financial_metrics:
+                value = finite_number(source_row.get(field), field=field)
+                if value is None:
+                    continue
+                observation_id = (
+                    "company-observation-"
+                    + canonical_json_hash(
+                        {
+                            "materialization_id": materialization_id,
+                            "dataset_id": COMPANY_PROFILE_DATASET_ID,
+                            "source_revision_id": revision_id,
+                            "source_row_id": row_id,
+                            "entity_id": subject_entity_id,
+                            "metric_code": metric_code,
+                        }
+                    )[:32]
+                )
+                financial_rows.append(
+                    {
+                        "materialization_id": materialization_id,
+                        "observation_id": observation_id,
+                        "domain": "company_counterparty_financials",
+                        "metric_code": metric_code,
+                        "geography_code": "CO",
+                        "geography_version_id": "country-iso3166-1-alpha2-v1",
+                        "period_start": date(year, 1, 1),
+                        "period_end": date(year, 12, 31),
+                        "period_semantics": period_semantics,
+                        "entity_id": subject_entity_id,
+                        "entity_type": "legal_entity",
+                        "value": value,
+                        "unit": "source_unit_unspecified",
+                        "estimate_status": "source_reported",
+                        "quality_status": quality_status,
+                        "source_asset_id": asset_id,
+                        "source_revision_id": revision_id,
+                        "evidence_id": evidence_id,
+                        "evidence_type": "source_revision",
+                    }
+                )
+
+        procurement_rows: list[dict[str, Any]] = []
+        for source_row in result.normalized_rows_by_dataset.get(SECOP_CONTRACT_DATASET_ID, ()):
+            event_date = source_row.get("event_date")
+            if not isinstance(event_date, date):
+                raise ContractViolation(
+                    "A Company 360 procurement date is invalid.",
+                    code="COMPANY_COUNTERPARTY_PROCUREMENT_PERIOD_INVALID",
+                )
+            revision_id = str(source_row["source_revision_id"])
+            asset_id = str(source_row["source_asset_id"])
+            evidence_id = str(source_row["evidence_id"])
+            row_id = str(source_row["source_row_id"])
+            quality_status = str(source_row.get("quality_status") or source_row["quality_state"])
+            measures = [("contract_observation_count", 1.0, "record")]
+            source_value = finite_number(source_row.get("measure_value"), field="measure_value")
+            if source_value is not None:
+                measures.append(
+                    (
+                        "contract_value",
+                        source_value,
+                        str(source_row.get("measure_unit") or "source_currency_unspecified"),
+                    )
+                )
+            for metric_code, value, unit in measures:
+                observation_id = (
+                    "company-observation-"
+                    + canonical_json_hash(
+                        {
+                            "materialization_id": materialization_id,
+                            "dataset_id": SECOP_CONTRACT_DATASET_ID,
+                            "source_revision_id": revision_id,
+                            "source_row_id": row_id,
+                            "entity_id": subject_entity_id,
+                            "metric_code": metric_code,
+                        }
+                    )[:32]
+                )
+                procurement_rows.append(
+                    {
+                        "materialization_id": materialization_id,
+                        "observation_id": observation_id,
+                        "domain": "company_counterparty_procurement",
+                        "metric_code": metric_code,
+                        "geography_code": "CO",
+                        "geography_version_id": "country-iso3166-1-alpha2-v1",
+                        "period_start": event_date,
+                        "period_end": event_date,
+                        "period_semantics": "instant",
+                        "entity_id": subject_entity_id,
+                        "entity_type": "legal_entity",
+                        "value": value,
+                        "unit": unit,
+                        "estimate_status": "source_reported",
+                        "quality_status": quality_status,
+                        "source_asset_id": asset_id,
+                        "source_revision_id": revision_id,
+                        "evidence_id": evidence_id,
+                        "evidence_type": "source_revision",
+                    }
+                )
+
+        candidate_rows = tuple(
+            {"materialization_id": materialization_id, **dict(row)}
+            for row in result.graph.candidates.candidate_rows()
+        )
+        candidate_schema = pa.schema(
+            [
+                pa.field("materialization_id", pa.string(), nullable=False),
+                pa.field("candidate_pair_id", pa.string(), nullable=False),
+                pa.field("left_observation_ref", pa.string(), nullable=False),
+                pa.field("right_observation_ref", pa.string(), nullable=False),
+                pa.field("source_system_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("source_asset_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("source_revision_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("evidence_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("blocking_rule_id", pa.string(), nullable=False),
+                pa.field("match_probability", pa.float64(), nullable=False),
+                pa.field("match_weight", pa.float64(), nullable=False),
+                pa.field("feature_bayes_factors", pa.string(), nullable=False),
+                pa.field("identifier_signal", pa.string(), nullable=False),
+                pa.field("candidate_status", pa.string(), nullable=False),
+                pa.field("decision_constraint", pa.string(), nullable=False),
+                pa.field("review_status", pa.string(), nullable=False),
+                pa.field("promotion_status", pa.string(), nullable=False),
+                pa.field("auto_usable", pa.bool_(), nullable=False),
+                pa.field("model_id", pa.string(), nullable=False),
+                pa.field("model_version", pa.string(), nullable=False),
+                pa.field("model_hash", pa.string(), nullable=False),
+                pa.field("splink_version", pa.string(), nullable=False),
+                pa.field("calibration_status", pa.string(), nullable=False),
+            ]
+        )
+        signal_rows = tuple(
+            {
+                "materialization_id": materialization_id,
+                "signal_id": item.signal_id,
+                "entity_id": subject_entity_id,
+                "signal_type": item.signal_type,
+                "reason_code": item.reason_code,
+                "summary": item.summary,
+                "review_status": item.review_status,
+                "rule_id": item.rule_id,
+                "rule_version": item.rule_version,
+                "input_hash": item.input_hash,
+                "evidence_ids": list(item.evidence_ids),
+                "source_revision_ids": list(item.source_revision_ids),
+            }
+            for item in result.graph.pattern_signals
+        )
+        signal_schema = pa.schema(
+            [
+                pa.field("materialization_id", pa.string(), nullable=False),
+                pa.field("signal_id", pa.string(), nullable=False),
+                pa.field("entity_id", pa.string(), nullable=False),
+                pa.field("signal_type", pa.string(), nullable=False),
+                pa.field("reason_code", pa.string(), nullable=False),
+                pa.field("summary", pa.string(), nullable=False),
+                pa.field("review_status", pa.string(), nullable=False),
+                pa.field("rule_id", pa.string(), nullable=False),
+                pa.field("rule_version", pa.string(), nullable=False),
+                pa.field("input_hash", pa.string(), nullable=False),
+                pa.field("evidence_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("source_revision_ids", pa.list_(pa.string()), nullable=False),
+            ]
+        )
+
+        lineage_rows: list[dict[str, Any]] = []
+
+        def add_lineage(
+            target_table: str,
+            target_row_id: str,
+            row: Mapping[str, Any],
+            *,
+            fallback: Sequence[str] = (),
+        ) -> None:
+            revisions = row_revisions(row, fallback=fallback)
+            assets = row.get("source_asset_ids")
+            source_assets = (
+                sorted({str(item) for item in assets})
+                if isinstance(assets, list | tuple)
+                else sorted({asset_by_revision[item] for item in revisions})
+            )
+            row_evidence = evidence_ids(row, revisions)
+            lineage_id = (
+                "company-lineage-"
+                + canonical_json_hash(
+                    {
+                        "materialization_id": materialization_id,
+                        "target_table": target_table,
+                        "target_row_id": target_row_id,
+                        "source_asset_ids": source_assets,
+                        "source_revision_ids": revisions,
+                        "evidence_ids": row_evidence,
+                    }
+                )[:32]
+            )
+            lineage_rows.append(
+                {
+                    "materialization_id": materialization_id,
+                    "lineage_id": lineage_id,
+                    "target_table": target_table,
+                    "target_row_id": target_row_id,
+                    "source_asset_ids": source_assets,
+                    "source_revision_ids": revisions,
+                    "evidence_ids": row_evidence,
+                }
+            )
+
+        for row in entity_rows:
+            add_lineage("gold.entity_current", str(row["entity_id"]), row)
+        for row in relationship_rows:
+            add_lineage("gold.entity_relationship", str(row["relationship_id"]), row)
+        for row in company_profile_rows:
+            add_lineage("gold.company_counterparty_entity_profiles", str(row["entity_id"]), row)
+        for row in company_relationship_rows:
+            add_lineage(
+                "gold.company_counterparty_entity_relationships",
+                str(row["relationship_id"]),
+                row,
+            )
+        for row in profile_rows:
+            add_lineage("gold.quality_profiles", str(row["target_id"]), row, fallback=revision_ids)
+        for row in candidate_rows:
+            add_lineage(
+                "gold.company_counterparty_match_candidates",
+                str(row["candidate_pair_id"]),
+                row,
+            )
+        for row in financial_rows:
+            add_lineage(
+                "gold.company_counterparty_financial_observations",
+                str(row["observation_id"]),
+                row,
+            )
+        for row in procurement_rows:
+            add_lineage(
+                "gold.company_counterparty_procurement_observations",
+                str(row["observation_id"]),
+                row,
+            )
+        for row in signal_rows:
+            add_lineage("gold.company_counterparty_review_signals", str(row["signal_id"]), row)
+        lineage_schema = pa.schema(
+            [
+                pa.field("materialization_id", pa.string(), nullable=False),
+                pa.field("lineage_id", pa.string(), nullable=False),
+                pa.field("target_table", pa.string(), nullable=False),
+                pa.field("target_row_id", pa.string(), nullable=False),
+                pa.field("source_asset_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("source_revision_ids", pa.list_(pa.string()), nullable=False),
+                pa.field("evidence_ids", pa.list_(pa.string()), nullable=False),
+            ]
+        )
+
+        operations: list[tuple[LakeCommitRequest, tuple[ParsedBatch, ...]]] = []
+        operation_names: list[str] = []
+
+        def queue_operation(
+            contract_id: str,
+            rows: Sequence[Mapping[str, Any]],
+            schema: pa.Schema,
+            *,
+            suffix: str,
+            fallback_revisions: Sequence[str],
+        ) -> None:
+            contract = self.lake_contracts[contract_id]
+            materialized_rows = [dict(row) for row in rows]
+            grouped: dict[str, list[dict[str, Any]]] = {}
+            declared: set[str] = set()
+            for row in materialized_rows:
+                contributing = row_revisions(row, fallback=fallback_revisions)
+                declared.update(contributing)
+                grouped.setdefault(contributing[0], []).append(row)
+            if not declared:
+                declared.update(str(item) for item in fallback_revisions)
+            if not declared or any(item not in asset_by_revision for item in declared):
+                raise ContractViolation(
+                    "A Company 360 Gold operation lacks source revisions.",
+                    code="COMPANY_COUNTERPARTY_OUTPUT_LINEAGE_INCOMPLETE",
+                )
+            all_batch = pa.RecordBatch.from_pylist(materialized_rows, schema=schema)
+            sink = pa.BufferOutputStream()
+            with pa.ipc.new_stream(sink, schema) as writer:
+                writer.write_batch(all_batch)
+            content_hash = hashlib.sha256(sink.getvalue().to_pybytes()).hexdigest()
+            parsed: list[ParsedBatch] = []
+            for revision_id in sorted(declared):
+                batch_rows = grouped.get(revision_id, [])
+                batch = pa.RecordBatch.from_pylist(batch_rows, schema=schema)
+                parsed.append(
+                    ParsedBatch(
+                        contract=contract,
+                        batch=batch,
+                        lineage=BatchLineage(
+                            source_asset_id=asset_by_revision[revision_id],
+                            source_revision_id=revision_id,
+                            source_file_key=(
+                                f"company-counterparty/{materialization_id}/{suffix}/"
+                                f"composite-{content_hash[:24]}/{revision_id}"
+                            ),
+                            source_row_start=0 if batch.num_rows else None,
+                            source_row_end=batch.num_rows - 1 if batch.num_rows else None,
+                            parser_id="cpdi-p21.company-counterparty",
+                            parser_version="1.1.0",
+                            pipeline_run_id=context.pipeline_run_id,
+                        ),
+                    )
+                )
+            operations.append(
+                (
+                    LakeCommitRequest(
+                        idempotency_key=(
+                            f"{context.idempotency_key}:company-counterparty:{suffix}:"
+                            f"{content_hash[:24]}"
+                        ),
+                        table_contract_id=contract.contract_id,
+                        table_contract_version=contract.contract_version,
+                        target_table=contract.table_name,
+                        write_mode=contract.write_mode,
+                        source_revision_ids=sorted(declared),
+                        partition_values={},
+                        expected_schema_hash=schema_hash(schema),
+                        pipeline_run_id=context.pipeline_run_id,
+                    ),
+                    tuple(parsed),
+                )
+            )
+            operation_names.append(suffix)
+
+        profile_revisions = sorted(dataset_revisions.get(COMPANY_PROFILE_DATASET_ID, set()))
+        provider_revisions = sorted(
+            dataset_revisions.get(SECOP_PROVIDER_REGISTRY_DATASET_ID, set())
+        )
+        contract_revisions = sorted(dataset_revisions.get(SECOP_CONTRACT_DATASET_ID, set()))
+        queue_operation(
+            "cpdi.entity.current.v1:gold",
+            entity_rows,
+            entity_schema,
+            suffix="entities",
+            fallback_revisions=revision_ids,
+        )
+        queue_operation(
+            "cpdi.entity.relationship.v1:gold",
+            relationship_rows,
+            relationship_schema,
+            suffix="relationships",
+            fallback_revisions=provider_revisions or revision_ids,
+        )
+        queue_operation(
+            _QUALITY_PROFILE_TABLE_CONTRACT_ID,
+            profile_rows,
+            profile_schema,
+            suffix="quality-profiles",
+            fallback_revisions=revision_ids,
+        )
+        queue_operation(
+            "cpdi.company_counterparty.entity_profile.v1:gold",
+            company_profile_rows,
+            company_profile_schema,
+            suffix="company-profiles",
+            fallback_revisions=revision_ids,
+        )
+        queue_operation(
+            "cpdi.company_counterparty.entity_relationship.v1:gold",
+            company_relationship_rows,
+            company_relationship_schema,
+            suffix="company-relationships",
+            fallback_revisions=provider_revisions or revision_ids,
+        )
+        queue_operation(
+            "cpdi.company_counterparty.match_candidate.v1:gold",
+            candidate_rows,
+            candidate_schema,
+            suffix="match-candidates",
+            fallback_revisions=revision_ids,
+        )
+        queue_operation(
+            "cpdi.company_counterparty.financial_observation.v1:gold",
+            financial_rows,
+            observation_schema,
+            suffix="financial-observations",
+            fallback_revisions=profile_revisions or revision_ids,
+        )
+        queue_operation(
+            "cpdi.company_counterparty.procurement_observation.v1:gold",
+            procurement_rows,
+            observation_schema,
+            suffix="procurement-observations",
+            fallback_revisions=contract_revisions or provider_revisions or revision_ids,
+        )
+        queue_operation(
+            "cpdi.company_counterparty.review_signal.v1:gold",
+            signal_rows,
+            signal_schema,
+            suffix="review-signals",
+            fallback_revisions=revision_ids,
+        )
+        queue_operation(
+            "cpdi.company_counterparty.composite_lineage.v1:gold",
+            lineage_rows,
+            lineage_schema,
+            suffix="composite-lineage",
+            fallback_revisions=revision_ids,
+        )
+        commit_many = getattr(self.lake_commit, "commit_many", None)
+        if not callable(commit_many):
+            raise ContractViolation(
+                "Company 360 requires an atomic lake commit service.",
+                code="COMPANY_COUNTERPARTY_ATOMIC_COMMIT_REQUIRED",
+            )
+        commit_results = tuple(commit_many(tuple(operations), context))
+        if len(commit_results) != len(operations):
+            raise ContractViolation(
+                "Company 360 atomic commit returned incomplete results.",
+                code="COMPANY_COUNTERPARTY_ATOMIC_COMMIT_INCOMPLETE",
+            )
+        commits = {
+            name: self._commit_result_dict(commit)
+            for name, commit in zip(operation_names, commit_results, strict=True)
+        }
+        return {
+            "materialization_id": materialization_id,
+            "entity_ids": legal_entity_ids,
+            "entity_commit": commits["entities"],
+            "relationship_commit": commits["relationships"],
+            "quality_profile_commit": commits["quality-profiles"],
+            "company_entity_profile_commit": commits["company-profiles"],
+            "company_entity_relationship_commit": commits["company-relationships"],
+            "entity_match_candidate_commit": commits["match-candidates"],
+            "financial_observation_commit": commits["financial-observations"],
+            "procurement_observation_commit": commits["procurement-observations"],
+            "review_signal_commit": commits["review-signals"],
+            "composite_lineage_commit": commits["composite-lineage"],
+            "atomic_commit_count": len(commit_results),
+            "financial_observation_count": len(financial_rows),
+            "procurement_observation_count": len(procurement_rows),
+            "review_signal_count": len(signal_rows),
+            "entity_match_candidate_count": len(candidate_rows),
+            "composite_lineage_count": len(lineage_rows),
+            "transient_silver_persisted": False,
+            "raw_evidence_persisted": True,
+        }
+
+    def _run_company_counterparty(
+        self, payload: Mapping[str, Any], context: RunContext
+    ) -> dict[str, Any]:
+        if payload.get("allow_live_network") is not True:
+            raise ContractViolation(
+                "Company-counterparty live retrieval requires explicit run activation.",
+                code="COMPANY_COUNTERPARTY_LIVE_ACTIVATION_REQUIRED",
+            )
+        value = payload.get("request")
+        if not isinstance(value, Mapping):
+            raise ContractViolation(
+                "Company-counterparty request is required.",
+                code="COMPANY_COUNTERPARTY_REQUEST_REQUIRED",
+            )
+        try:
+            request = CompanyCounterpartyRequest(
+                request_id=str(value.get("request_id") or context.pipeline_run_id),
+                company_nit=str(value["company_nit"]),
+                period_start=date.fromisoformat(str(value["period_start"])),
+                period_end=date.fromisoformat(str(value["period_end"])),
+                max_rows=int(value.get("max_rows", 5_000)),
+                max_bytes=int(value.get("max_bytes", 25_000_000)),
+                max_pages=int(value.get("max_pages", 10)),
+            )
+        except (KeyError, TypeError, ValueError):
+            raise ContractViolation(
+                "Company-counterparty request is invalid.",
+                code="COMPANY_COUNTERPARTY_REQUEST_INVALID",
+            ) from None
+        activation: CompanyCounterpartyActivation = load_activation_policy(
+            self._company_activation_path()
+        )
+        identifier_key = self._entity_identifier_key()
+        company_http = ManagedHttpClient(
+            self.ingestion.host_policies,
+            self.work_dir / "company-counterparty-http-spool",
+            clock=self.clock,
+        )
+        adapter = _ManagedCompanySourceAdapter(
+            http=company_http,
+            raw=self.ingestion.raw_preservation,
+            catalog=self.catalog,
+            context=context,
+        )
+        scratch = (
+            self.work_dir
+            / "company-counterparty"
+            / canonical_json_hash([str(context.pipeline_run_id), request.request_id])[:32]
+        )
+        try:
+            result = run_company_counterparty(
+                request,
+                activation=activation,
+                source_reader=adapter,
+                raw_writer=adapter,
+                quality_gate=_P13CompanyQualityGate(context),
+                identifier_key=identifier_key,
+                scratch_root=scratch,
+            )
+        finally:
+            adapter.cleanup_pending()
+        materialization = self._commit_company_graph(result, context)
+        safe = result.to_safe_dict(identifier_key=identifier_key)
+        safe["materialization"] = materialization
+        return safe
 
     def _run_entity_graph(self, payload: Mapping[str, Any], context: RunContext) -> Any:
         try:
@@ -3688,6 +4772,8 @@ class RuntimeStageRunner:
 
     def run_stage(self, stage: str, payload: dict[str, Any]) -> Any:
         context = self._context(payload)
+        if stage == "company/counterparty":
+            return self._run_company_counterparty(payload, context)
         if stage == "catalog/source_scan":
             return self._run_discovery(payload, context)
         if stage == "catalog/source_assets":

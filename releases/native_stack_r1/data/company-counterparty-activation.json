@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0",
+  "lane_id": "company-counterparty",
+  "lane_version": "1.0.0",
+  "checked_at": "2026-08-30",
+  "source_system_id": "socrata-www-datos-gov-co",
+  "host_allowlist": ["www.datos.gov.co"],
+  "host_policy_id": "socrata-www-datos-gov-co-v1",
+  "live_network_default": false,
+  "bounds": {
+    "max_rows": 5000,
+    "max_bytes": 25000000,
+    "max_pages": 10,
+    "max_provider_codes": 20
+  },
+  "policy": {
+    "raw_or_bronze_public_api": false,
+    "allow_name_only_auto_merge": false,
+    "pattern_signal_status": "review_required",
+    "full_coverage_claimed": false,
+    "personal_row_policy": "reject"
+  },
+  "assets": [
+    {
+      "dataset_id": "6cat-2gcs",
+      "asset_id": "ast_f2a2edd78728dab80274b65d4bea7ccf",
+      "role": "company_profile",
+      "table_name": "silver.supersociedades_company_profiles",
+      "source_url": "https://www.datos.gov.co/resource/6cat-2gcs.json",
+      "filter_field": "nit",
+      "date_field": "a_o_de_corte",
+      "date_encoding": "year",
+      "coverage_state": "bounded_observed_year_partitions",
+      "columns": [
+        ":id",
+        "nit",
+        "raz_n_social",
+        "regi_n",
+        "departamento_domicilio",
+        "ciudad_domicilio",
+        "ciiu",
+        "macrosector",
+        "ingresos_operacionales",
+        "ganancia_p_rdida",
+        "total_activos",
+        "total_pasivos",
+        "total_patrimonio",
+        "a_o_de_corte"
+      ]
+    },
+    {
+      "dataset_id": "qmzu-gj57",
+      "asset_id": "ast_39ec3b73d3689d6cde9c9bbbaa4a7d5a",
+      "role": "provider_registry",
+      "table_name": "silver.secop_procurement_demand",
+      "source_url": "https://www.datos.gov.co/resource/qmzu-gj57.json",
+      "filter_field": "nit",
+      "date_field": null,
+      "date_encoding": null,
+      "coverage_state": "bounded_exact_identifier_lookup",
+      "columns": [
+        ":id",
+        "codigo",
+        "nombre",
+        "nit",
+        "es_entidad",
+        "es_grupo",
+        "esta_activa",
+        "fecha_creacion",
+        "codigo_categoria_principal",
+        "descripcion_categoria_principal",
+        "pais",
+        "departamento",
+        "municipio",
+        "tipo_empresa",
+        "espyme"
+      ]
+    },
+    {
+      "dataset_id": "jbjy-vk9h",
+      "asset_id": "ast_f41a7c4aa3f7d32069591e3b937e219c",
+      "role": "procurement_contracts",
+      "table_name": "silver.secop_procurement_demand",
+      "source_url": "https://www.datos.gov.co/resource/jbjy-vk9h.json",
+      "filter_field": "codigo_proveedor",
+      "date_field": "fecha_de_firma",
+      "date_encoding": "iso_date",
+      "coverage_state": "bounded_recent_activation",
+      "columns": [
+        ":id",
+        "nit_entidad",
+        "nombre_entidad",
+        "departamento",
+        "ciudad",
+        "fecha_de_firma",
+        "valor_del_contrato",
+        "codigo_proveedor",
+        "proveedor_adjudicado",
+        "estado_contrato"
+      ]
+    }
+  ],
+  "deferred_sources": [
+    {
+      "source_system_id": "rues-public-lookup",
+      "access": "lookup_only_no_bulk_scraping"
+    },
+    {
+      "source_system_id": "contraloria-fiscal-bulletins",
+      "access": "manual_or_separately_approved_receipt"
+    },
+    {
+      "source_system_id": "procuraduria-certificate-lookup",
+      "access": "case_restricted_lookup_only"
+    },
+    {
+      "source_system_id": "rama-judicial-process-lookup",
+      "access": "case_restricted_lookup_only"
+    }
+  ]
+}

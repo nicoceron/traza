@@ -10,7 +10,7 @@ from cpdi_reports.models import (
     ReportQuerySpec,
     ReportTemplateDefinition,
 )
-from cpdi_reports.templates import ReportTemplateRegistry
+from cpdi_reports.templates import COMPANY_REVIEW_SIGNAL_SECTION_KEY, ReportTemplateRegistry
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 REPORT_TEMPLATE_DIR = Path(
@@ -72,6 +72,20 @@ _JOURNEY_PARAMETERS = (
     ReportParameterSpec("unit", "string", min_length=1, max_length=64),
     ReportParameterSpec("source_revision_id", "string", min_length=1, max_length=200),
     ReportParameterSpec("entity_id", "string", required=False, min_length=1, max_length=200),
+)
+
+_COMPANY_COUNTERPARTY_PARAMETERS = (
+    ReportParameterSpec("entity_id", "string", min_length=1, max_length=200),
+    ReportParameterSpec("materialization_id", "string", min_length=1, max_length=200),
+    # These optional fields are retained so callers can reuse a journey request
+    # envelope without weakening the entity/revision bindings below.
+    ReportParameterSpec(
+        "geography_version_id", "string", required=False, min_length=1, max_length=120
+    ),
+    ReportParameterSpec("geography_code", "string", required=False, min_length=1, max_length=32),
+    ReportParameterSpec("period_start", "date", required=False),
+    ReportParameterSpec("period_end", "date", required=False),
+    ReportParameterSpec("unit", "string", required=False, min_length=1, max_length=64),
 )
 
 
@@ -157,46 +171,63 @@ COMPANY_COUNTERPARTY_REVIEW_V1 = ReportTemplateDefinition(
     input_schema_version="1.0",
     locale="es-CO",
     template_path=REPORT_TEMPLATE_DIR / "company_counterparty_review_v1.html",
-    template_sha256="e9652ac902116c4bf7a3e3ca0dedb9334f01dc15827ac5dc4998bd96d0278383",
+    template_sha256="e1fa922f034b6ade920679870cd4c788cfd0072a92e0f379c60bcb36fa6a1929",
     stylesheet_path=REPORT_TEMPLATE_DIR / "decision_brief_v1.css",
     stylesheet_sha256="65db37df4c73d9f2d4e715b12c78a59cbdb448b4f30095126ebaf2dfd597b52d",
-    parameters=_JOURNEY_PARAMETERS,
+    parameters=_COMPANY_COUNTERPARTY_PARAMETERS,
     queries=(
         _metric_query(
-            "supersociedades_company_financial_ratios_v1",
+            "company-counterparty-financials-v1",
             "financials",
-            "Ratios financieros de Supersociedades",
+            "Company 360: financieros de Supersociedades",
             "counterparty-financials",
+            bindings=(
+                ("entity_id", "entity_id"),
+                ("materialization_id", "materialization_id"),
+            ),
         ),
         _metric_query(
-            "secop_procurement_demand_v1",
+            "company-counterparty-procurement-v1",
             "secop-demand",
-            "Demanda agregada de contratación SECOP",
+            "Company 360: demanda SECOP",
             "counterparty-secop-demand",
+            bindings=(
+                ("entity_id", "entity_id"),
+                ("materialization_id", "materialization_id"),
+            ),
         ),
         _metric_query(
-            "organization-profile-v1",
+            "company-counterparty-profile-v1",
             "organization",
-            "Perfil de organización",
+            "Company 360: perfil de compañía",
             "counterparty-organization",
             claim_type="source_fact",
-            bindings=(("entity_id", "entity_id"), ("source_revision_id", "source_revision_id")),
+            bindings=(
+                ("entity_id", "entity_id"),
+                ("materialization_id", "materialization_id"),
+            ),
         ),
         _metric_query(
-            "entity-relationships-v1",
+            "company-counterparty-relationships-v1",
             "relationships",
-            "Relaciones de entidad",
+            "Company 360: relaciones de compañía",
             "counterparty-relationships",
             claim_type="source_fact",
-            bindings=(("entity_id", "entity_id"), ("source_revision_id", "source_revision_id")),
+            bindings=(
+                ("entity_id", "entity_id"),
+                ("materialization_id", "materialization_id"),
+            ),
         ),
         _metric_query(
-            "quality-profile-v1",
-            "source-status",
-            "Estado de calidad y disponibilidad de fuentes",
-            "counterparty-source-status",
+            "company-counterparty-review-signals-v1",
+            COMPANY_REVIEW_SIGNAL_SECTION_KEY,
+            "Company 360: señales deterministas de revisión requerida",
+            "counterparty-review-required-signals",
             claim_type="source_fact",
-            bindings=(("source_revision_id", "source_revision_id"),),
+            bindings=(
+                ("entity_id", "entity_id"),
+                ("materialization_id", "materialization_id"),
+            ),
         ),
     ),
 )
@@ -266,17 +297,17 @@ REPORT_JOURNEYS = (
         label="Revisión de compañía y contraparte",
         template=COMPANY_COUNTERPARTY_REVIEW_V1,
         approved_gold_views=(
-            "gold.curated_supersociedades_company_financial_ratios_observations",
-            "gold.curated_secop_procurement_demand_observations",
-            "gold.entity_current",
-            "gold.entity_relationship",
-            "gold.quality_profiles",
+            "gold.company_counterparty_financial_observations",
+            "gold.company_counterparty_procurement_observations",
+            "gold.company_counterparty_entity_profiles",
+            "gold.company_counterparty_entity_relationships",
+            "gold.company_counterparty_review_signals",
         ),
         coverage=(
             (
-                "Financieros Supersociedades, SECOP agregado y relaciones",
+                "Financieros Supersociedades, SECOP, perfil, relaciones y señales",
                 "queryable",
-                "Vistas gold P15 aprobadas.",
+                "Consultas Company 360 sobre una materialización Gold atómica y acotada.",
             ),
             (
                 "SECOP contratos/procesos/sanciones a nivel de registro",
@@ -284,7 +315,7 @@ REPORT_JOURNEYS = (
                 "No existe una vista gold P15 aprobada para exponerlos en este reporte.",
             ),
             (
-                "Conclusión de compliance",
+                "Decisión final",
                 "human_review",
                 "Nunca se genera automáticamente; requiere revisión y decisión autorizada.",
             ),
@@ -333,6 +364,11 @@ APPROVED_QUERY_VIEWS = {
     "organization-profile-v1": "gold.entity_current",
     "entity-relationships-v1": "gold.entity_relationship",
     "quality-profile-v1": "gold.quality_profiles",
+    "company-counterparty-financials-v1": "gold.company_counterparty_financial_observations",
+    "company-counterparty-procurement-v1": "gold.company_counterparty_procurement_observations",
+    "company-counterparty-profile-v1": "gold.company_counterparty_entity_profiles",
+    "company-counterparty-relationships-v1": "gold.company_counterparty_entity_relationships",
+    "company-counterparty-review-signals-v1": "gold.company_counterparty_review_signals",
 }
 
 

@@ -101,7 +101,7 @@ Source packages P09–P12 return fetch plans; they do not call the network direc
 Every package verification writes:
 
 ```text
-artifacts/verification/<package_id>.json
+artifacts/verification/packages/<package_id>.json
 ```
 
 Required fields:

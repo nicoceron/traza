@@ -141,7 +141,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P00",
-      "verification_artifact": "artifacts/verification/P00.json",
+      "verification_artifact": "artifacts/verification/packages/P00.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -3676,7 +3676,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P01",
-      "verification_artifact": "artifacts/verification/P01.json",
+      "verification_artifact": "artifacts/verification/packages/P01.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -3947,7 +3947,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P02",
-      "verification_artifact": "artifacts/verification/P02.json",
+      "verification_artifact": "artifacts/verification/packages/P02.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -4091,7 +4091,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P03",
-      "verification_artifact": "artifacts/verification/P03.json",
+      "verification_artifact": "artifacts/verification/packages/P03.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -4525,7 +4525,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P04",
-      "verification_artifact": "artifacts/verification/P04.json",
+      "verification_artifact": "artifacts/verification/packages/P04.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -4785,7 +4785,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P05",
-      "verification_artifact": "artifacts/verification/P05.json",
+      "verification_artifact": "artifacts/verification/packages/P05.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -5070,7 +5070,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P06",
-      "verification_artifact": "artifacts/verification/P06.json",
+      "verification_artifact": "artifacts/verification/packages/P06.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -5338,7 +5338,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P07",
-      "verification_artifact": "artifacts/verification/P07.json",
+      "verification_artifact": "artifacts/verification/packages/P07.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -5547,7 +5547,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P08",
-      "verification_artifact": "artifacts/verification/P08.json",
+      "verification_artifact": "artifacts/verification/packages/P08.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -5672,7 +5672,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P09",
-      "verification_artifact": "artifacts/verification/P09.json",
+      "verification_artifact": "artifacts/verification/packages/P09.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -5797,7 +5797,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P10",
-      "verification_artifact": "artifacts/verification/P10.json",
+      "verification_artifact": "artifacts/verification/packages/P10.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -5924,7 +5924,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P11",
-      "verification_artifact": "artifacts/verification/P11.json",
+      "verification_artifact": "artifacts/verification/packages/P11.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -6049,7 +6049,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P12",
-      "verification_artifact": "artifacts/verification/P12.json",
+      "verification_artifact": "artifacts/verification/packages/P12.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -6261,7 +6261,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P13",
-      "verification_artifact": "artifacts/verification/P13.json",
+      "verification_artifact": "artifacts/verification/packages/P13.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -6441,7 +6441,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P14",
-      "verification_artifact": "artifacts/verification/P14.json",
+      "verification_artifact": "artifacts/verification/packages/P14.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -6735,7 +6735,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P15",
-      "verification_artifact": "artifacts/verification/P15.json",
+      "verification_artifact": "artifacts/verification/packages/P15.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -6961,7 +6961,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P16",
-      "verification_artifact": "artifacts/verification/P16.json",
+      "verification_artifact": "artifacts/verification/packages/P16.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -7138,7 +7138,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P17",
-      "verification_artifact": "artifacts/verification/P17.json",
+      "verification_artifact": "artifacts/verification/packages/P17.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -7390,7 +7390,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P18",
-      "verification_artifact": "artifacts/verification/P18.json",
+      "verification_artifact": "artifacts/verification/packages/P18.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -7594,7 +7594,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P19",
-      "verification_artifact": "artifacts/verification/P19.json",
+      "verification_artifact": "artifacts/verification/packages/P19.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -7785,7 +7785,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P20",
-      "verification_artifact": "artifacts/verification/P20.json",
+      "verification_artifact": "artifacts/verification/packages/P20.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -8005,7 +8005,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P21",
-      "verification_artifact": "artifacts/verification/P21.json",
+      "verification_artifact": "artifacts/verification/packages/P21.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -8166,7 +8166,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P22",
-      "verification_artifact": "artifacts/verification/P22.json",
+      "verification_artifact": "artifacts/verification/packages/P22.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -8317,7 +8317,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P23",
-      "verification_artifact": "artifacts/verification/P23.json",
+      "verification_artifact": "artifacts/verification/packages/P23.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -8455,7 +8455,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P24",
-      "verification_artifact": "artifacts/verification/P24.json",
+      "verification_artifact": "artifacts/verification/packages/P24.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     },
     {
@@ -8658,7 +8658,7 @@
         }
       ],
       "verify_command": "uv run python scripts/verify_package.py P25",
-      "verification_artifact": "artifacts/verification/P25.json",
+      "verification_artifact": "artifacts/verification/packages/P25.json",
       "handoff_path": "agent_tasks/handoffs/<task-id>.md"
     }
   ]

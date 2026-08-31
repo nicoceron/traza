@@ -54,7 +54,10 @@ def _asset(dataset_id: str) -> SourceAsset:
 
 
 def _context(
-    dataset_id: str, *, evidence: tuple[EvidenceRef, ...] | None = None
+    dataset_id: str,
+    *,
+    evidence: tuple[EvidenceRef, ...] | None = None,
+    source_updated_at: datetime | None = None,
 ) -> SocrataNormalizationContext:
     asset = _asset(dataset_id)
     revision = SourceRevisionSummary(
@@ -62,7 +65,7 @@ def _context(
         asset_id=asset.asset_id,
         body_hash=HashRef(hex_digest="1" * 64),
         retrieved_at=datetime(2026, 8, 27, tzinfo=UTC),
-        source_updated_at=None,
+        source_updated_at=source_updated_at,
         status="created",
     )
     return SocrataNormalizationContext(
@@ -80,6 +83,7 @@ def _context(
                 access_class="PUBLIC",
             ),
         ),
+        source_updated_at=source_updated_at,
     )
 
 
@@ -290,6 +294,28 @@ def test_missing_date_fails_closed_without_emitting_a_partial_claim() -> None:
     with pytest.raises(SocrataNormalizationError) as caught:
         normalize_socrata_silver(_parsed("p6dx-8zbt", values), _context("p6dx-8zbt"))
     assert caught.value.to_error_detail().code in {"MISSING_DATE", "SCHEMA_TYPE_MISMATCH"}
+
+
+@pytest.mark.parametrize("literal", ["2026-01-02garbage", "2026-01-02T00:00:00garbage"])
+def test_malformed_date_suffix_is_rejected_without_truncation(literal: str) -> None:
+    values = _values("p6dx-8zbt")
+    values["fecha_de_publicacion_del"] = literal
+
+    with pytest.raises(SocrataNormalizationError) as caught:
+        normalize_socrata_silver(_parsed("p6dx-8zbt", values), _context("p6dx-8zbt"))
+
+    assert caught.value.to_error_detail().code == "SCHEMA_TYPE_MISMATCH"
+
+
+def test_source_updated_at_is_carried_into_silver_freshness_evidence() -> None:
+    source_updated_at = datetime(2026, 8, 29, 12, 0, tzinfo=UTC)
+
+    result = normalize_socrata_silver(
+        _parsed("p6dx-8zbt", _values("p6dx-8zbt")),
+        _context("p6dx-8zbt", source_updated_at=source_updated_at),
+    )
+
+    assert result.evidence[-1].as_of == source_updated_at
 
 
 def test_silver_contracts_are_explicit_and_have_three_target_tables() -> None:

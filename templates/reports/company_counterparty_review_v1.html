@@ -12,7 +12,7 @@
   <header class="cover">
     <p class="eyebrow">Colombian Public Data Intelligence</p>
     <h1>Revisión de compañía y contraparte</h1>
-    <p class="subtitle">Perfil evidence-native para revisión humana; no es una opinión legal.</p>
+    <p class="subtitle">Perfil evidence-native para revisión humana y decisión autorizada.</p>
     <dl class="metadata">
       <dt>Informe</dt><dd>{{ report["report_id"] }}</dd>
       <dt>Plantilla</dt><dd>{{ report["template_code"] }} v{{ report["template_version"] }}</dd>
@@ -25,7 +25,8 @@
     <section>
       <h2>Alcance y salvaguardas</h2>
       <p>Se muestran hechos de fuente, métricas calculadas, relaciones y estado de calidad como señales revisables.</p>
-      <p class="warning">Una coincidencia, relación o señal pública no prueba conducta ilícita y no produce una conclusión automática de compliance.</p>
+      <p class="warning">Cada coincidencia, relación o señal pública conserva su evidencia y requiere interpretación humana.</p>
+      <p class="warning">Este informe no constituye una opinión legal ni una conclusión de compliance, cumplimiento, sanción o idoneidad.</p>
     </section>
 
     {% for claim in report["claims"] %}
@@ -48,12 +49,35 @@
       </table>
       <p class="caption">Filas: {{ section["row_count"] }}. Truncado: {{ section["truncated"] }}. Evidencias: {% for evidence_id in section["evidence_ids"] %}{{ evidence_id }} {% endfor %}</p>
       <p class="note"><strong>Nota analítica:</strong> {{ section["analyst_note"] }}</p>
-      <p class="note"><strong>Conclusión legal/compliance:</strong> {{ section["legal_compliance_conclusion"] }}</p>
-      <p class="note"><strong>Recomendación:</strong> {{ section["investment_recommendation"] }}</p>
+      <p class="note"><strong>Siguiente paso:</strong> {{ section["investment_recommendation"] }}</p>
       {% if section["unresolved_joins"] %}<p class="warning">Uniones no resueltas: {% for issue in section["unresolved_joins"] %}{{ issue }} {% endfor %}</p>{% endif %}
       {% if section["source_errors"] %}<p class="warning">Errores/advertencias de fuente: {% for issue in section["source_errors"] %}{{ issue }} {% endfor %}</p>{% endif %}
     </section>
     {% endfor %}
+
+    <section id="review-required-signals" data-section="review-required-signals">
+      <h2>Señales deterministas de revisión requerida</h2>
+      <p class="status">Además de las señales materializadas con evidencia, esta tabla marca problemas de disponibilidad, advertencias, truncamiento y uniones no resueltas que requieren revisión.</p>
+      <table>
+        <thead><tr><th>Sección</th><th>Estado</th><th>Señales observadas</th></tr></thead>
+        <tbody>
+        {% for section in report["sections"] %}
+        <tr>
+          <td>{{ section["section_key"] }}</td>
+          <td>{% if section["source_status"] != "available" or section["observation_status"] != "available" or section["unresolved_joins"] or section["source_errors"] or section["truncated"] %}review_required{% else %}no_signal_observed{% endif %}</td>
+          <td>
+            {% if section["source_status"] != "available" %}source_status={{ section["source_status"] }}; {% endif %}
+            {% if section["observation_status"] != "available" %}observation_status={{ section["observation_status"] }}; {% endif %}
+            {% for issue in section["unresolved_joins"] %}{{ issue }}; {% endfor %}
+            {% for issue in section["source_errors"] %}source_warning={{ issue }}; {% endfor %}
+            {% if section["truncated"] %}result_truncated; {% endif %}
+            {% if section["source_status"] == "available" and section["observation_status"] == "available" and not section["unresolved_joins"] and not section["source_errors"] and not section["truncated"] %}No se observó una señal automática en esta sección.{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
 
     <section>
       <h2>Cobertura y límites</h2>

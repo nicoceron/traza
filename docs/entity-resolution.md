@@ -46,6 +46,32 @@ table and Splink's in-memory backend. Persisted rows contain:
 Raw names, source record IDs, and literal identifiers are not emitted to
 `gold.entity_match_candidates`.
 
+## Company-counterparty exact-edge contract
+
+The `SOURCE_PROCUREMENT_COUNTERPARTY` graph edge is a deterministic exact
+projection, not a name-resolution result. It is emitted only when the contract
+row's provider code has an exact NIT-to-provider-code bridge in the allowlisted
+SECOP provider registry. The relationship's safe evidence must contain both
+source rows: the bridge and the contract. Their source dataset/row identity is
+carried in the evidence object reference, while both source assets and all
+source revisions are carried in the relationship projection. These references
+contain no company names, NIT literals, provider-code literals, or contract
+values.
+
+Provider-code history is evaluated at the contract event date. A bridge is
+eligible only when its observation date is not after that event; the latest
+eligible observation is selected, and same-date observations for the same NIT
+are retained as lineage. A provider code observed for more than one normalized
+NIT fails closed, including across historical assignments. No name can create
+or repair an edge, and unresolved/probabilistic candidates remain review-only.
+
+Relationship IDs use the exact resolved endpoints, relationship type, validity
+period, and stable source-row key. They do not use changing evidence IDs or
+observation timestamps, so a refreshed source revision can update lineage
+without changing the business edge ID. NIT normalization removes punctuation
+only; leading-zero forms are rejected because the remote exact lookup preserves
+those zeroes and cannot be safely equated locally.
+
 ## Hard safety rules
 
 1. Same-scheme exact identifiers are compared before any decision.

@@ -191,51 +191,68 @@ class PdfRenderer:
         if workspace.is_symlink() or not workspace.is_dir():
             raise PolicyRejected("PDF workspace is invalid.", code="REPORT_WORKSPACE_INVALID")
         output = workspace / f"{html.sha256}.pdf"
-        context = multiprocessing.get_context("spawn")
-        result_queue = context.Queue(maxsize=1)
-        process = context.Process(
-            target=_pdf_worker,
-            args=(html.content, str(output), self._memory, self._cpu, result_queue),
-            daemon=True,
-        )
-        process.start()
-        process.join(self._timeout)
-        if process.is_alive():
-            process.terminate()
-            process.join(2)
-            if process.is_alive():
-                process.kill()
-                process.join(2)
-            raise ResourceLimitExceeded(
-                "PDF rendering exceeded the time limit.", code="REPORT_PDF_TIMEOUT"
-            )
+        process: Any | None = None
+        result_queue: Any | None = None
+        started = False
         try:
-            result = result_queue.get(timeout=1)
-        except queue.Empty:
-            raise DependencyUnavailable(
-                "PDF renderer did not return diagnostics.", code="REPORT_PDF_WORKER_FAILED"
-            ) from None
+            context = multiprocessing.get_context("spawn")
+            result_queue = context.Queue(maxsize=1)
+            process = context.Process(
+                target=_pdf_worker,
+                args=(html.content, str(output), self._memory, self._cpu, result_queue),
+                daemon=True,
+            )
+            process.start()
+            started = True
+            process.join(self._timeout)
+            if process.is_alive():
+                process.terminate()
+                process.join(2)
+                if process.is_alive():
+                    process.kill()
+                    process.join(2)
+                raise ResourceLimitExceeded(
+                    "PDF rendering exceeded the time limit.", code="REPORT_PDF_TIMEOUT"
+                )
+            try:
+                result = result_queue.get(timeout=1)
+            except queue.Empty:
+                raise DependencyUnavailable(
+                    "PDF renderer did not return diagnostics.", code="REPORT_PDF_WORKER_FAILED"
+                ) from None
+            if not result.get("ok"):
+                raise PolicyRejected(
+                    "PDF rendering failed safely.", code="REPORT_PDF_RENDER_FAILED"
+                )
+            if not output.is_file() or output.is_symlink():
+                raise DependencyUnavailable(
+                    "PDF renderer did not produce an artifact.", code="REPORT_PDF_MISSING"
+                )
+            content = output.read_bytes()
+            if len(content) > self._max_pdf:
+                raise ResourceLimitExceeded(
+                    "Rendered PDF exceeds the configured limit.", code="REPORT_PDF_TOO_LARGE"
+                )
+            if not content.startswith(b"%PDF-") or b"%%EOF" not in content[-1024:]:
+                raise PolicyRejected("Rendered PDF is invalid.", code="REPORT_PDF_INVALID")
+            return RenderedPdf(
+                content=content,
+                sha256=hashlib.sha256(content).hexdigest(),
+                page_count=int(result["page_count"]),
+                diagnostics=tuple(str(item) for item in result.get("diagnostics", [])),
+            )
         finally:
-            result_queue.close()
-        if not result.get("ok"):
-            raise PolicyRejected("PDF rendering failed safely.", code="REPORT_PDF_RENDER_FAILED")
-        if not output.is_file() or output.is_symlink():
-            raise DependencyUnavailable(
-                "PDF renderer did not produce an artifact.", code="REPORT_PDF_MISSING"
-            )
-        content = output.read_bytes()
-        if len(content) > self._max_pdf:
-            raise ResourceLimitExceeded(
-                "Rendered PDF exceeds the configured limit.", code="REPORT_PDF_TOO_LARGE"
-            )
-        if not content.startswith(b"%PDF-") or b"%%EOF" not in content[-1024:]:
-            raise PolicyRejected("Rendered PDF is invalid.", code="REPORT_PDF_INVALID")
-        return RenderedPdf(
-            content=content,
-            sha256=hashlib.sha256(content).hexdigest(),
-            page_count=int(result["page_count"]),
-            diagnostics=tuple(str(item) for item in result.get("diagnostics", [])),
-        )
+            if process is not None and started:
+                if process.is_alive():
+                    process.terminate()
+                    process.join(2)
+                    if process.is_alive():
+                        process.kill()
+                        process.join(2)
+            if result_queue is not None:
+                result_queue.close()
+            if output.is_file() or output.is_symlink():
+                output.unlink(missing_ok=True)
 
 
 __all__ = ["JinjaReportRenderer", "PdfRenderer"]

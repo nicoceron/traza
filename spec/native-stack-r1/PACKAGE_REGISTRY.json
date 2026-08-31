@@ -38,7 +38,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P00.json"
+      "verification_artifact": "artifacts/verification/packages/P00.json"
     },
     {
       "id": "P01",
@@ -58,7 +58,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P01.json"
+      "verification_artifact": "artifacts/verification/packages/P01.json"
     },
     {
       "id": "P02",
@@ -78,7 +78,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P02.json"
+      "verification_artifact": "artifacts/verification/packages/P02.json"
     },
     {
       "id": "P03",
@@ -101,7 +101,7 @@
         "declared object-store keys/prefixes through ObjectStore"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P03.json"
+      "verification_artifact": "artifacts/verification/packages/P03.json"
     },
     {
       "id": "P04",
@@ -123,7 +123,7 @@
         "/srv/cpdi/state/catalog.sqlite"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P04.json"
+      "verification_artifact": "artifacts/verification/packages/P04.json"
     },
     {
       "id": "P05",
@@ -145,7 +145,7 @@
         "/srv/cpdi/state/app.sqlite"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P05.json"
+      "verification_artifact": "artifacts/verification/packages/P05.json"
     },
     {
       "id": "P06",
@@ -170,7 +170,7 @@
         "object-store lake/ prefix"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P06.json"
+      "verification_artifact": "artifacts/verification/packages/P06.json"
     },
     {
       "id": "P07",
@@ -196,7 +196,7 @@
         "raw/manifests through P03"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P07.json"
+      "verification_artifact": "artifacts/verification/packages/P07.json"
     },
     {
       "id": "P08",
@@ -217,7 +217,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P08.json"
+      "verification_artifact": "artifacts/verification/packages/P08.json"
     },
     {
       "id": "P09",
@@ -238,7 +238,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P09.json"
+      "verification_artifact": "artifacts/verification/packages/P09.json"
     },
     {
       "id": "P10",
@@ -259,7 +259,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P10.json"
+      "verification_artifact": "artifacts/verification/packages/P10.json"
     },
     {
       "id": "P11",
@@ -281,7 +281,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P11.json"
+      "verification_artifact": "artifacts/verification/packages/P11.json"
     },
     {
       "id": "P12",
@@ -302,7 +302,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P12.json"
+      "verification_artifact": "artifacts/verification/packages/P12.json"
     },
     {
       "id": "P13",
@@ -324,7 +324,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P13.json"
+      "verification_artifact": "artifacts/verification/packages/P13.json"
     },
     {
       "id": "P14",
@@ -347,7 +347,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P14.json"
+      "verification_artifact": "artifacts/verification/packages/P14.json"
     },
     {
       "id": "P15",
@@ -371,7 +371,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P15.json"
+      "verification_artifact": "artifacts/verification/packages/P15.json"
     },
     {
       "id": "P16",
@@ -396,7 +396,7 @@
         "catalog current pointer through P04"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P16.json"
+      "verification_artifact": "artifacts/verification/packages/P16.json"
     },
     {
       "id": "P17",
@@ -416,7 +416,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P17.json"
+      "verification_artifact": "artifacts/verification/packages/P17.json"
     },
     {
       "id": "P18",
@@ -442,7 +442,7 @@
         "report state through P05"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P18.json"
+      "verification_artifact": "artifacts/verification/packages/P18.json"
     },
     {
       "id": "P19",
@@ -470,7 +470,7 @@
       ],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P19.json"
+      "verification_artifact": "artifacts/verification/packages/P19.json"
     },
     {
       "id": "P20",
@@ -502,7 +502,7 @@
         "application mutations through P05 only"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P20.json"
+      "verification_artifact": "artifacts/verification/packages/P20.json"
     },
     {
       "id": "P21",
@@ -543,7 +543,7 @@
         "no direct application-state writes; signed P20 callbacks invoke P05"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P21.json"
+      "verification_artifact": "artifacts/verification/packages/P21.json"
     },
     {
       "id": "P22",
@@ -568,7 +568,7 @@
         "host/runtime configuration and declared persistent directories"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P22.json"
+      "verification_artifact": "artifacts/verification/packages/P22.json"
     },
     {
       "id": "P23",
@@ -590,7 +590,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P23.json"
+      "verification_artifact": "artifacts/verification/packages/P23.json"
     },
     {
       "id": "P24",
@@ -610,7 +610,7 @@
       "allowed_network": [],
       "declared_state_writes": [],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P24.json"
+      "verification_artifact": "artifacts/verification/packages/P24.json"
     },
     {
       "id": "P25",
@@ -656,7 +656,7 @@
         "integration lock, e2e evidence, release bundle"
       ],
       "handoff_path": "agent_tasks/handoffs/<task-id>.md",
-      "verification_artifact": "artifacts/verification/P25.json"
+      "verification_artifact": "artifacts/verification/packages/P25.json"
     }
   ]
 }
