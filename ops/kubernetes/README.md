@@ -5,7 +5,9 @@ home K3s cluster without pretending that its SQLite and DuckLake files are a
 distributed database.
 
 The secret-free live acceptance evidence is recorded in
-[`LIVE_RECEIPT.md`](LIVE_RECEIPT.md). The product requirements extracted from
+[`LIVE_RECEIPT.md`](LIVE_RECEIPT.md) and the machine-readable
+[`company-counterparty-k3s-verification-2026-08-31.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-08-31.json).
+The product requirements extracted from
 the local compliance reference are kept separately in
 [`docs/COMPLIANCE_REFERENCE_GAP_MAP.md`](../../docs/COMPLIANCE_REFERENCE_GAP_MAP.md).
 
@@ -61,10 +63,12 @@ persisted heartbeat and the pilot verification journey.
 ## Bootstrap and verify
 
 The API and Dagster images were built for `linux/amd64` from release commit
-`c2f6dc8e236e0fef6150bc05343aea61982ce1b3`. The deployment uses that immutable
-SHA tag. For a private GHCR package, download the workflow's exact one-day API
-and Dagster acceptance artifacts and import them without persisting a broad
-GitHub credential in the cluster:
+`670c2919e754132a99f3cf587d8f880d5b967bb9`. The deployment uses that immutable
+SHA tag with `imagePullPolicy: Never`. Exact archive, OCI-manifest, and scan
+hashes are in the machine-readable live receipt. The accepted images were
+transferred over the LAN and imported into Pegasus containerd; no registry
+credential is stored in the cluster. For a private GHCR package, the same
+importer accepts the workflow's exact API and Dagster artifacts:
 
 ```bash
 ops/kubernetes/import-release-images.sh /path/to/downloaded/artifact-root
@@ -75,18 +79,28 @@ image archives to Pegasus over the LAN, and uses a bounded one-shot Job to call
 the host's static K3s client against its containerd socket. That Job is pinned
 to Pegasus, receives no service-account token, mounts only the exact transfer
 directory, K3s `ctr` client and containerd socket, and is removed by a five-minute
-TTL. Then run:
+TTL. After a clean cluster installation, configure and verify the home-network
+path before bootstrapping CPDI:
 
 ```bash
+ops/kubernetes/configure-home-cluster-network.sh
 ops/kubernetes/bootstrap.sh
 ```
 
-The script verifies both expected nodes, labels them, and uses a bounded one-shot
-Job to prepare `/srv/cpdi` on Pegasus as UID/GID 10001. That Job mounts only
-`/srv`, receives no service-account token, has a five-minute cleanup TTL, and is
-not part of the steady-state Kustomize set. The script then creates non-committed
-runtime secrets, applies the manifests, waits for every rollout, and runs
-`verify.sh`.
+The networking workflow keeps UFW enabled, permits only the pod/service/routed
+cluster networks between the two known LAN nodes, and verifies CoreDNS plus
+cross-node pod and service traffic. It prefers passwordless SSH sudo. When that
+is unavailable, it uses a digest-pinned, transient privileged DaemonSet only for
+the root-owned host checks and UFW rules, and removes that helper on every exit.
+It does not open an Internet-facing application port.
+The server kubeconfig, Thinker user copy, and operator copy are mode `0600`;
+the K3s unit now persists `--write-kubeconfig-mode 600` across restarts.
+The bootstrap script verifies both expected nodes, labels them, and uses a
+bounded one-shot Job to prepare `/srv/cpdi` on Pegasus as UID/GID 10001. That
+Job mounts only `/srv`, receives no service-account token, has a five-minute
+cleanup TTL, and is not part of the steady-state Kustomize set. The script then
+creates non-committed runtime secrets, applies the manifests, waits for every
+rollout, and runs `verify.sh`.
 
 The LAN ingress is deliberately HTTP-only and host-bound during this profile:
 
@@ -98,12 +112,22 @@ kubectl -n cpdi port-forward service/dagster-web 3000:3000
 Do not expose Dagster. Add a Cloudflare Tunnel on Thinker only after a domain and
 tunnel token exist; the tunnel should target Traefik, not a pod or a database.
 
+The static manifests intentionally start without an activation-file path. Run a
+bounded Company 360 materialization, reconcile its evidence, and then execute
+`ops/kubernetes/promote-company-counterparty.sh`. Promotion is a separate
+fail-closed step because a fresh deployment cannot point at evidence that has
+not been generated yet. See [`COMPANY_COUNTERPARTY.md`](COMPANY_COUNTERPARTY.md).
+
 ## Truthful limitations
 
 - This is a non-production pilot with no backup or off-host recovery claim.
 - One Pegasus failure stops the application and data plane.
-- The cluster is new and has not passed a long soak or production load test.
-- Analytical, search, entity, report and agent domains remain fail-closed until
-  reviewed source-backed activation evidence is promoted.
+- The cluster passed the recorded bounded probe soak and live Company 360
+  journey, but it has not passed a production-duration soak or production load
+  test.
+- Company 360 analytical views and entity reads are active only for the exact
+  reviewed Gold snapshots and release-bound evidence. Generic metric execution,
+  geography profiles, report drafts, document search, and the agent remain
+  fail-closed.
 - No dataset is bulk-ingested automatically. The API-first/catalog-first and
   selective-materialization policy remains in force.

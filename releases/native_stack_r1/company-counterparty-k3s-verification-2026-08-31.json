@@ -1,0 +1,381 @@
+{
+  "schema_version": "1.0",
+  "checked_at": "2026-08-31T08:43:10Z",
+  "status": "pass",
+  "scope": "home_k3s_pilot_registry_and_company_360_acceptance",
+  "release": {
+    "source_commit": "670c2919e754132a99f3cf587d8f880d5b967bb9",
+    "release_id": "sha-670c2919e754132a99f3cf587d8f880d5b967bb9",
+    "git_branch": "main",
+    "image_pull_policy": "Never",
+    "linux_platform": "linux/amd64"
+  },
+  "cluster": {
+    "kubernetes_version": "v1.36.4+k3s1",
+    "context": "default",
+    "nodes": [
+      {
+        "name": "thinker",
+        "role": "control-plane,worker",
+        "status": "Ready",
+        "internal_ipv4": "192.168.80.178"
+      },
+      {
+        "name": "pegasus",
+        "role": "worker,data",
+        "status": "Ready",
+        "internal_ipv4": "192.168.80.142"
+      }
+    ],
+    "application_pods": 4,
+    "ready_application_pods": 4,
+    "application_container_restarts": 0,
+    "application_node": "pegasus",
+    "persistent_volume": {
+      "name": "cpdi-pegasus-data",
+      "claim": "cpdi-data",
+      "capacity": "300Gi",
+      "access_mode": "ReadWriteOnce",
+      "reclaim_policy": "Retain",
+      "local_path": "/srv/cpdi",
+      "node_affinity": "pegasus"
+    },
+    "observed_cpdi_storage": "54M",
+    "observed_pegasus_root_available": "373G",
+    "kubeconfig_permissions": {
+      "thinker_root_copy": "0600",
+      "thinker_user_copy": "0600",
+      "operator_local_copy": "0600",
+      "persistent_write_kubeconfig_mode": "0600"
+    },
+    "pegasus_network_binding": {
+      "internal_ipv4": "192.168.80.142",
+      "flannel_interface": "wlp2s0",
+      "persistent_systemd_drop_in": true,
+      "ssh_alias_updated": true,
+      "persistent_configuration_conflicts": 0,
+      "home_network_acceptance": "pass",
+      "ufw_fail_closed": true,
+      "coredns_cluster_and_external_resolution": true,
+      "cross_node_pod_and_service_connectivity": true
+    },
+    "cluster_credential_hygiene": {
+      "server_join_token_rotated": true,
+      "server_agent_token_hash_match": true,
+      "agent_environment_permissions": "0600",
+      "replacement_token_retained_in_receipt": false
+    },
+    "backup_or_restore_claim": false
+  },
+  "images": {
+    "api": {
+      "repository": "ghcr.io/nicoceron/col-data-engine/api",
+      "release_id": "sha-670c2919e754132a99f3cf587d8f880d5b967bb9",
+      "local_image_id": "sha256:752134f2a5f850c51a33d6dc07a9a8a7018fe880196958c2b5adeae48f974020",
+      "imported_platform_manifest": "sha256:0303f231a7f7b21b512ab589917e739c958f030329b7d0fe8e0b1f952e1a86ca",
+      "transfer_archive_sha256": "321672e0dbe16ff9ae05814080f70db208b15df71655f9c20fbf120b1282fddc"
+    },
+    "dagster": {
+      "repository": "ghcr.io/nicoceron/col-data-engine/dagster",
+      "release_id": "sha-670c2919e754132a99f3cf587d8f880d5b967bb9",
+      "local_image_id": "sha256:14fdd0fb9ce94b8a9bacdba7b2c2e681cf7ab78155a7f7f9dc0b54c39ed0345c",
+      "imported_platform_manifest": "sha256:c7f74a553ea5d8ed1223d740c4f813999ecf8b3d12b3622bad1f2c95c39c1c54",
+      "transfer_archive_sha256": "e5a8c66f1c320d1e93e371be912985930a8597842b00f701a32ddc40289efbe0"
+    },
+    "labels_match_source_commit": true,
+    "archive_checksums_verified": true,
+    "registry_credential_stored_in_cluster": false
+  },
+  "security_scan": {
+    "raw": {
+      "api": {
+        "critical": 0,
+        "high": 1,
+        "report_sha256": "e216bbd5d25b558bfa8366ca50d5ddc364ad2ce60643086a5ad5e0b68954e402"
+      },
+      "dagster": {
+        "critical": 0,
+        "high": 1,
+        "report_sha256": "43d6b3e2cf127a22136a0b6b1af29f4be64f8fcc8f5bb3bb352049bd61f55bd5"
+      },
+      "only_critical_or_high_id": "CVE-2026-22020"
+    },
+    "package_specific_vex": {
+      "api": {
+        "critical": 0,
+        "high": 0,
+        "report_sha256": "dd3707ed100c7448bdb79cd4205e8dc338ec850e60287edd22d6493ce4607491"
+      },
+      "dagster": {
+        "critical": 0,
+        "high": 0,
+        "report_sha256": "4537078eb136a25a92f9c2dbf0b47fe4bc3abb647ee0096e973538f9c5ad211c"
+      },
+      "disposition": "not_affected",
+      "basis": "owning_CNA_rejected_record_and_no_fixed_installed_package_version"
+    }
+  },
+  "registry_acceptance": {
+    "status": "pass",
+    "receipt_sha256": "29317aa3ab9e7386f1af80b16f732676a3d4f699a8a97ff0ee1e254dd0c2b3ab",
+    "checks_passed": 11,
+    "checks_total": 11,
+    "focused_tests_passed": 8,
+    "socrata_historical": 8393,
+    "socrata_current": 8391,
+    "socrata_frozen": 8387,
+    "socrata_added": 6,
+    "socrata_withdrawn": 2,
+    "current_resolution_gaps": 0,
+    "metadata_claim_disposition_gaps": 0,
+    "metadata_key_disposition_gaps": 0,
+    "current_field_disposition_gaps": 0,
+    "canonical_reference_gaps": 0,
+    "asset_metadata_gaps": 0,
+    "asset_ontology_gaps": 0,
+    "cross_source_column_disposition_gaps": 0,
+    "cross_source_family_coverage_gaps": 0,
+    "field_dispositions": 104001,
+    "field_dispositions_current": 103978,
+    "semantic_candidates": 128456,
+    "joins": 9107,
+    "cross_source_assets_captured": 13776,
+    "cross_source_assets_historical": 13782,
+    "cross_source_assets_current": 13780,
+    "cross_source_asset_families": 22,
+    "cross_source_columns": 1637751,
+    "priority_source_families": 19,
+    "priority_source_dispositions": {
+      "live_reachable": 14,
+      "lookup_only": 3,
+      "human_interaction_required": 1,
+      "degraded_explicit": 1
+    },
+    "live_catalog_accounting": {
+      "records": 8391,
+      "refresh_receipts": 311,
+      "error_records": 50,
+      "error_stage": "count",
+      "unresolved_requirements": 0
+    },
+    "explicit_source_metadata_absences": {
+      "datasets_with_absence_rows": 3258,
+      "exact_count_unavailable": 50,
+      "nonempty_sample_count_unavailable": 168,
+      "full_key_path_profiles": 8289,
+      "aggregate_keyset_profiles": 104,
+      "unresolved_count_requirements": 0
+    },
+    "machine_resolution_coverage": "complete_for_dated_evidence_set",
+    "human_semantic_approval": "not_asserted",
+    "all_candidates_review_required": true,
+    "all_candidates_auto_usable": false,
+    "all_joins_review_required": true,
+    "joins_reviewed_true": 0,
+    "duplicate_review_candidates": 2342,
+    "automatic_duplicate_representatives": 0,
+    "all_colombian_public_data_exhaustive_claim": false,
+    "ignored_evidence_bundle_required_for_recomputation": true
+  },
+  "company_360": {
+    "materialization_id": "company-counterparty-run-5823c5f4bba20edc336253b4a2c9c1e5",
+    "catalog_discovered": 8391,
+    "catalog_terminal": true,
+    "bounded_source_receipts": 4,
+    "full_source_coverage_claimed": false,
+    "raw_evidence_persisted": true,
+    "transient_silver_persisted": false,
+    "atomic_gold_commits": 10,
+    "gold_counts": {
+      "entity_current": 2,
+      "entity_relationship": 1,
+      "financial_observations": 5,
+      "procurement_observations": 2,
+      "company_profiles": 2,
+      "company_relationships": 1,
+      "match_candidates": 3,
+      "review_signals": 2,
+      "composite_lineage": 19,
+      "quality_profiles": 1
+    },
+    "api_journey": {
+      "financials": {
+        "status": 200,
+        "rows": 5,
+        "evidence": 1,
+        "truncated": false
+      },
+      "procurement": {
+        "status": 200,
+        "rows": 2,
+        "evidence": 1,
+        "truncated": false
+      },
+      "profile": {
+        "status": 200,
+        "rows": 1,
+        "evidence": 1,
+        "truncated": false
+      },
+      "relationships_query": {
+        "status": 200,
+        "rows": 1,
+        "evidence": 1,
+        "truncated": false
+      },
+      "review_signals": {
+        "status": 200,
+        "rows": 2,
+        "evidence": 1,
+        "truncated": false
+      },
+      "wrong_materialization": {
+        "status": 200,
+        "rows": 0
+      },
+      "entity_detail": {
+        "status": 200,
+        "evidence": 3,
+        "facts": 11,
+        "warnings": 1
+      },
+      "entity_relationships": {
+        "status": 200,
+        "rows": 1
+      },
+      "unauthenticated_entity_detail_status": 401
+    },
+    "identity_policy": {
+      "name_only_merge": false,
+      "candidate_auto_usable": false,
+      "provider_collision_fails_closed": true,
+      "temporal_bridge_selection": true,
+      "compliance_conclusion_automatic": false
+    }
+  },
+  "activation": {
+    "manifest_path": "/srv/cpdi/work/release-evidence/sha-670c2919e754132a99f3cf587d8f880d5b967bb9/activation-manifest.json",
+    "manifest_sha256": "ec40b92f4ad3778da56fc7d0a1a9b03fc7c358a7425a1a803ee8eb9b74863cd1",
+    "analytical_evidence_sha256": "0247db5d86dee2e1ec66cec10085f9f0b931955a025d1f289f19e63c578e6e00",
+    "analytical_views": 21,
+    "source_revisions": 4,
+    "quality_profiles": 1,
+    "analytical_query": "promoted",
+    "entities": "active",
+    "intentionally_disabled_domains": [
+      "agent",
+      "document_search",
+      "geography_profiles",
+      "metric_execution",
+      "report_drafts"
+    ]
+  },
+  "probe_soak": {
+    "samples": 4,
+    "interval_seconds": 20,
+    "duration_seconds": 60,
+    "http_statuses": [
+      200,
+      200,
+      200,
+      200
+    ],
+    "latency_seconds": [
+      0.261698,
+      0.1616,
+      0.134192,
+      0.168686
+    ],
+    "ready_pods_each_sample": 4,
+    "container_restarts_each_sample": 0,
+    "required_domains_active_each_sample": true
+  },
+  "observed_resources": {
+    "cpdi_pod_memory_mib": {
+      "api": 140,
+      "dagster_code": 208,
+      "dagster_daemon": 112,
+      "dagster_web": 126,
+      "total": 586
+    },
+    "cpdi_pod_cpu_millicores": {
+      "api": 202,
+      "dagster_code": 25,
+      "dagster_daemon": 24,
+      "dagster_web": 13,
+      "total": 264
+    },
+    "node_memory_mib": {
+      "pegasus": 1440,
+      "thinker": 1254
+    }
+  },
+  "resolved_error_ledger": [
+    {
+      "error": "GHCR push denied because the available token lacked write_packages scope",
+      "resolution": "exact locally built archives were hash_verified and imported into Pegasus without storing a registry credential"
+    },
+    {
+      "error": "first Company 360 catalog run was incomplete after pod DNS and cross_node traffic failures",
+      "resolution": "CoreDNS upstreams, UFW routed pod/service rules, and Pegasus WiFi node IP were corrected and the bounded run completed"
+    },
+    {
+      "error": "Pegasus retained two conflicting K3s sources for the retired Ethernet node address",
+      "resolution": "the obsolete drop_in was disabled, the root_owned agent environment was atomically updated to the WiFi address, systemd was reloaded, and the strict network workflow passed"
+    },
+    {
+      "error": "the original K3s server join credential appeared in local operator output during network diagnosis",
+      "resolution": "the credential was rotated with the official K3s workflow, thinker and pegasus were restarted in order, and normalized server_agent token hashes matched without retaining the replacement value"
+    },
+    {
+      "error": "DuckDB list columns were checked with map_only cardinality",
+      "resolution": "array_length is used and covered by a real DuckDB list regression"
+    },
+    {
+      "error": "DuckDB TIMESTAMPTZ conversion lacked pytz at runtime",
+      "resolution": "pytz is an explicit locked runtime dependency"
+    },
+    {
+      "error": "APPROVED_VIEWS_NOT_PROMOTED",
+      "resolution": "the official release_evidence stage generated and validated a release_bound activation manifest"
+    },
+    {
+      "error": "health probes repeatedly opened the expensive DuckLake attachment after activation",
+      "resolution": "readiness contributors are primed before serving and use a single background refresh with cached nonblocking health state"
+    }
+  ],
+  "cleanup": {
+    "per_run_secret_present": false,
+    "per_run_configmap_present": false,
+    "per_run_job_present": false,
+    "network_debug_daemonset_present": false,
+    "transient_root_helper_present": false,
+    "transient_network_verify_pod_present": false,
+    "local_sensitive_working_copy_present": false,
+    "local_image_transfer_archives_present": false,
+    "pegasus_image_transfer_archives_present": false,
+    "retained_pegasus_evidence_present": true,
+    "persistent_volume_deleted": false
+  },
+  "privacy": {
+    "contains_company_identifier": false,
+    "contains_company_name": false,
+    "contains_api_token": false,
+    "contains_credentials": false,
+    "contains_raw_rows": false,
+    "contains_raw_values": false,
+    "raw_or_bronze_public_api": false
+  },
+  "limitations": {
+    "production_ready": false,
+    "home_pilot": true,
+    "single_data_node": true,
+    "backup_configured": false,
+    "off_host_restore_verified": false,
+    "public_tls_hostname": false,
+    "cloudflare_tunnel_configured": false,
+    "production_load_tested": false,
+    "human_uat_accessibility_approved": false,
+    "legal_privacy_source_terms_approved": false
+  }
+}

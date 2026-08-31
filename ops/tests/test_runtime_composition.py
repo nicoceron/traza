@@ -9,9 +9,8 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-import duckdb
-
 from cpdi_contracts import EvidenceRef, HashRef, LakeSnapshotRef, ReadContext
+from cpdi_lakehouse import DuckLakeRuntime
 
 
 def _entrypoint(tmp_path: Path, monkeypatch):
@@ -161,7 +160,19 @@ def test_entity_gold_lineage_sql_executes_against_duckdb_list_columns(
     tmp_path: Path, monkeypatch
 ) -> None:
     module = _entrypoint(tmp_path, monkeypatch)
-    connection = duckdb.connect()
+    lakehouse = DuckLakeRuntime(
+        tmp_path / "lineage-catalog.sqlite",
+        tmp_path / "lineage-data",
+        table_contracts=(),
+        approved_views=(),
+        clock=None,
+        id_factory=None,
+        migrations_dir=tmp_path / "lineage-migrations",
+        memory_limit_mb=128,
+        threads=1,
+        temporary_directory=tmp_path / "lineage-temp",
+    )
+    connection = lakehouse.connect(read_only=False)
     try:
         connection.execute("CREATE SCHEMA gold")
         for table_name in ("entity_current", "entity_relationship"):

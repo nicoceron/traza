@@ -1,119 +1,98 @@
 # CPDI home K3s live deployment receipt
 
-Captured: 2026-08-30T07:39:23Z
+Captured: 2026-08-31T08:43:10Z
 
 ## Acceptance result
 
-The pinned CPDI pilot release is live on the two-node home K3s cluster. All four
-application pods are Ready on Pegasus, the API is reachable through Traefik on
-Thinker, the retained PV is Bound, an authenticated catalog query succeeds, and
-a bounded live Datos Abiertos Colombia metadata scan completed successfully.
+Release `sha-670c2919e754132a99f3cf587d8f880d5b967bb9` is live on the
+two-node home K3s cluster. Both nodes are Ready; the API, Dagster code server,
+web server, and daemon are Ready on Pegasus with zero restarts; and the 300 GiB
+local PV is Bound with `Retain` policy. The exact release's reviewed Company 360
+analytical views and entity projection are promoted.
 
-This receipt contains no credentials, API tokens, raw source rows or raw PII.
+This is a home pilot acceptance, not a production approval. The receipt contains
+no credentials, API tokens, company identifiers, names, raw source rows, or raw
+values. The complete machine-readable evidence is
+[`company-counterparty-k3s-verification-2026-08-31.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-08-31.json).
 
-## Cluster and placement
+## Registry, metadata, and ontology acceptance
 
-- Server: K3s/Kubernetes `v1.36.4+k3s1`, `linux/amd64`.
-- `thinker`: control plane and Traefik; 4 allocatable CPUs, 11,532,624 KiB
-  allocatable memory, LAN IPv4 `192.168.80.178`.
-- `pegasus`: data-plane worker; Intel i5-2430M, 4 allocatable CPUs, 7,505,628
-  KiB allocatable memory, LAN IPv4 `192.168.80.130`.
-- Every CPDI pod was observed on `pegasus`.
-- PVC `cpdi-data`: Bound to `cpdi-pegasus-data`, 300 GiB, RWO.
-- PV `cpdi-pegasus-data`: `Retain`, local path `/srv/cpdi`, immutable hostname
-  affinity to `pegasus`.
+The independent fail-closed recomputation passed all 11 registry checks and all
+eight focused tests. It reconciled:
 
-## Release provenance
+- 8,393 historical Socrata datasets, 8,391 current datasets, and the 8,387-record
+  frozen baseline, with six additions and two withdrawals;
+- 104,001 field dispositions, 128,456 semantic/ontology candidates, and 9,107
+  join candidates;
+- 13,782 historical cross-source assets in 22 evidence families, 19 priority
+  source-family records, and 1,637,751 cross-source columns; and
+- zero machine-resolution, metadata-disposition, ontology, canonical-reference,
+  field-disposition, family-coverage, or cross-source-column disposition gaps.
 
-- Source commit and immutable image tag:
-  `c2f6dc8e236e0fef6150bc05343aea61982ce1b3`.
-- GitHub Actions publish run: `33298195683`, successful.
-- API artifact `9728100101`:
-  - archive payload SHA-256
-    `4664feb17603deccccb2af6707a3fd6f61e199e2d75d9d75b963acfffc6a4e48`;
-  - image config digest
-    `sha256:9b1fb1feda667de306bfb7bdcc30bd2665d4a297b763b1cc8be9544f6cfd558b`;
-  - imported OCI manifest digest
-    `sha256:c6f30fbdd568e9fed352466fa2b1a1a18a51c03498e34141552a42ab9a80b9f8`.
-- Dagster artifact `9728101938`:
-  - archive payload SHA-256
-    `41aa1c27b170b8df6bef32cc2c64a04474fba43d8daee076b3547fe487b4ed12`;
-  - image config digest
-    `sha256:40e1c2774abbd9e9ed7f128e1dd83d64b6d0cf983685910052ea7ddfefa61295`;
-  - imported OCI manifest digest
-    `sha256:6d3116be949b24db1138bf67ea031565b219f0cd313542cd7889512bddd538c7`.
-- Workflow checksums, image inspection receipts and both compressed images
-  passed SHA-256 verification before import.
-- Images were imported locally into Pegasus K3s; no GHCR credential was stored
-  in the cluster.
+Absence is represented rather than hidden: 3,258 current datasets have explicit
+metadata-absence records, 50 exact counts are unavailable, 168 nonempty-sample
+counts are unavailable, and 104 datasets have aggregate keyset profiles instead
+of full key-path profiles. There are zero unresolved count requirements.
 
-## Live checks
+“Resolved” here means every record in the dated evidence universe has a
+machine-readable disposition. It does not mean the source supplied every value
+or that a human approved a semantic claim. Every candidate, field, and join is
+still review-required and non-auto-usable; no join is human-approved. The
+registry is not an assertion that every Colombian public dataset outside the
+inventoried source families has been discovered.
 
-- `ops/kubernetes/verify.sh`: `CPDI_KUBERNETES_VERIFY_PASS`.
-- LAN readiness through Traefik and host `cpdi.local`: HTTP 200,
-  `ready=true`, exact pinned release ID.
-- `app.sqlite` and `catalog.sqlite`: `PRAGMA quick_check` returned `ok`.
-- Dagster definitions import: `DAGSTER_DEFINITIONS_IMPORT_PASS`.
-- Legacy CPU guard: `LANCE_CPU_UNSUPPORTED`; the process remained healthy.
-- Forced API PID 1 termination: the container restarted exactly once, became
-  Ready, retained the release ID and did not emit `SECRET_DIRECTORY_INVALID`.
-- After the controlled rollout, all four current pods were Ready with zero
-  restarts.
-- Namespace-local `api` Service DNS resolved from the Dagster pod and full
-  orchestration composition returned `ORCHESTRATION_RUNTIME_COMPOSITION_PASS`.
-- All five schedules were listed as stopped:
-  `daily_source_scan_schedule`, `priority_asset_refresh_schedule`,
-  `nightly_quality_schedule`, `daily_search_refresh_schedule` and
-  `weekly_maintenance_schedule`.
-- Kubernetes pilot acceptance: 9 tests passed; Ruff lint and format checks,
-  shell syntax, manifest server dry-run and diff checks passed.
-- Full repository suite: 1,779 passed and one release-evidence freshness test
-  failed. The checked-in release-only package receipts name commit
-  `1316ffe099ceb126b9051a3bfcc6be57135de040`, while the branch is newer. No
-  functional or second test failure occurred; new release receipts were not
-  fabricated for this deployment-only change.
+## Live Company 360 journey
 
-## Source-to-API journey
+The bounded operator run completed a terminal 8,391-record catalog scan,
+preserved four immutable source receipts, removed transient Silver state, and
+published ten atomic Gold commits. The authenticated API journey returned:
 
-- First run `b59022f4-ae76-4b44-839b-27e1e51b8382` failed before any source
-  request with `RUNTIME_CONFIGURATION_INVALID`. Root cause:
-  `CALLBACK_BASE_URL_NOT_PRIVATE` for an unrecognized Kubernetes FQDN.
-- The internal Service was renamed to the already allowlisted, namespace-local
-  name `api`; DNS and complete runtime composition were verified before retry.
-- Successful Dagster run:
-  `8b0ec3d4-7c7f-4966-b2e9-044bdc25d774`.
-- Source: `socrata-www-datos-gov-co`.
-- Scope: metadata discovery only, bounded to 1,000 resources; no dataset rows
-  or bulk exports were requested.
-- Coverage API result: 1,000 discovered, 1,000 classified, zero inaccessible,
-  zero unresolved, no warnings.
-- Authenticated catalog search for `SECOP`: HTTP 200, 3 items returned from a
-  total estimate of 52.
+| Surface | HTTP | Rows | Evidence refs |
+| --- | ---: | ---: | ---: |
+| Financial observations | 200 | 5 | 1 |
+| Procurement observations | 200 | 2 | 1 |
+| Company profile | 200 | 1 | 1 |
+| Relationships query | 200 | 1 | 1 |
+| Review signals | 200 | 2 | 1 |
 
-## Measured footprint
+All query responses were untruncated. An incorrect materialization ID returned
+zero rows, entity detail carried three evidence references, the relationship
+endpoint returned one row, and unauthenticated entity detail returned 401.
+Candidate matches remain review-only and name-only merging is forbidden.
 
-Measurement immediately after the live journey:
+## Runtime and supply-chain evidence
 
-| Pod | CPU | Memory |
-| --- | ---: | ---: |
-| API | 7 mCPU | 143 MiB |
-| Dagster code | 25 mCPU | 202 MiB |
-| Dagster daemon | 33 mCPU | 108 MiB |
-| Dagster web | 147 mCPU | 128 MiB |
-| **CPDI total** | **212 mCPU** | **581 MiB** |
-
-- Pegasus node: 296 mCPU (7%), 1,227 MiB (16%).
-- Thinker node: 257 mCPU (6%), 1,220 MiB (10%).
-- Pegasus CPDI requests: 500 mCPU and 1,152 MiB.
-- Pegasus CPDI limits: 3,500 mCPU and 5,632 MiB.
-- Persistent CPDI footprint: 8.3 MiB.
-- Pegasus root filesystem: 438 GiB total, 386 GiB available at capture time.
+- Both immutable images are `linux/amd64`, carry the exact source-revision
+  label, and are loaded locally with `imagePullPolicy: Never`.
+- Archive and imported-manifest hashes were verified before deployment. No GHCR
+  credential is stored in the cluster.
+- Raw Trivy reports contain zero critical and one high record per image:
+  CVE-2026-22020. The package-specific VEX reports contain zero critical/high;
+  the owning CNA rejected that CVE record and the installed package has no fixed
+  version.
+- Four post-promotion readiness samples over 60 seconds returned HTTP 200 in
+  0.134–0.262 s.
+  Every sample observed four Ready pods and zero restarts. `analytical_query`
+  and `entities` remained active.
+- The fail-closed home-network workflow passed the persistent Pegasus Wi-Fi
+  binding, UFW, CoreDNS, cross-node pod, and Kubernetes service probes. No
+  transient root helper or probe pod remained afterward.
+- The K3s join credential was rotated after it appeared in local operator
+  output. Thinker and Pegasus restarted in order, the normalized server/agent
+  credential hashes matched, the Pegasus environment is root-only `0600`, and
+  no credential value is present in this receipt or repository.
+- Observed CPDI steady-state usage was 264 mCPU and 586 MiB across all four
+  pods. `/srv/cpdi` used 54 MiB at capture time.
 
 ## Accepted limitations
 
-- LAN HTTP only; no public hostname, TLS or Cloudflare Tunnel yet.
-- No backup or off-host restore claim by explicit pilot decision.
-- Pegasus is a single point of failure for application and data-plane state.
-- Lance document search is unavailable on the pre-AVX2 nodes.
-- No production load/soak, human UAT/accessibility, legal/privacy/source-terms or
-  release-owner approval claim is made.
+- No backup or off-host restore claim, by explicit pilot decision.
+- Pegasus is a single point of failure for the application and data plane.
+- LAN HTTP only; no public TLS hostname or Cloudflare Tunnel yet.
+- No production-duration soak, production load test, human UAT/accessibility,
+  or legal/privacy/source-terms approval.
+- Generic metric execution, geography profiles, report drafts, document search,
+  and the model agent remain fail-closed.
+- No bulk ingestion of all 8,391 current datasets. The system retains the
+  catalog and reviewed evidence, materializes bounded data needed for a use case,
+  and can clean transient working data after publication.
