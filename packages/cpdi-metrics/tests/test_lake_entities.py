@@ -24,10 +24,21 @@ from cpdi_metrics import (
     identifier_search_token,
     project_entity_graph,
 )
+from cpdi_metrics.lake_entities import (
+    _GET_ENTITY_SQL,
+    _SEARCH_IDENTIFIER_SQL,
+    _SEARCH_NAME_SQL,
+)
 
 KEY = b"lake-entity-test-key-32-bytes-long"
 NOW = datetime(2026, 8, 27, 12, 0, tzinfo=UTC)
 CONTEXT = ReadContext(trace_id="lake-entity-test", principal_id="analyst", tenant_id="tenant")
+
+
+def test_entity_queries_use_duckdb_list_length_not_map_cardinality() -> None:
+    for sql in (_GET_ENTITY_SQL, _SEARCH_NAME_SQL, _SEARCH_IDENTIFIER_SQL):
+        assert "array_length(source_revision_ids)" in sql
+        assert "cardinality(" not in sql
 
 
 class FakeReader:

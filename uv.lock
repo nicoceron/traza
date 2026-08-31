@@ -580,6 +580,7 @@ dependencies = [
     { name = "cpdi-object-store" },
     { name = "duckdb" },
     { name = "pyarrow" },
+    { name = "pytz" },
 ]
 
 [package.metadata]
@@ -589,6 +590,7 @@ requires-dist = [
     { name = "cpdi-object-store", editable = "packages/cpdi-object-store" },
     { name = "duckdb", specifier = ">=1.4,<2" },
     { name = "pyarrow", specifier = ">=18,<30" },
+    { name = "pytz", specifier = ">=2025.2,<2027" },
 ]
 
 [[package]]

@@ -9,6 +9,7 @@ dependencies = [
     "cpdi-object-store",
     "duckdb>=1.4,<2",
     "pyarrow>=18,<30",
+    "pytz>=2025.2,<2027",
 ]
 
 [build-system]

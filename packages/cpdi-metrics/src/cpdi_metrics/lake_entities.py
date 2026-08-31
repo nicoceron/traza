@@ -57,7 +57,7 @@ FROM gold.entity_current
 WHERE entity_id = ?
   AND entity_type IN ('legal_entity', 'public_body')
   AND review_status IN ('approved', 'source_asserted')
-  AND cardinality(source_revision_ids) > 0
+  AND array_length(source_revision_ids) > 0
 LIMIT 1
 """.strip()
 _SEARCH_NAME_SQL = """
@@ -67,7 +67,7 @@ SELECT entity_id, entity_type, preferred_name, status, review_status,
 FROM gold.entity_current
 WHERE entity_type IN ('legal_entity', 'public_body')
   AND review_status IN ('approved', 'source_asserted')
-  AND cardinality(source_revision_ids) > 0
+  AND array_length(source_revision_ids) > 0
   AND EXISTS (
       SELECT 1 FROM unnest(normalized_names) AS candidate(name)
       WHERE regexp_matches(candidate.name, ?)
@@ -82,7 +82,7 @@ SELECT entity_id, entity_type, preferred_name, status, review_status,
 FROM gold.entity_current
 WHERE entity_type IN ('legal_entity', 'public_body')
   AND review_status IN ('approved', 'source_asserted')
-  AND cardinality(source_revision_ids) > 0
+  AND array_length(source_revision_ids) > 0
   AND list_contains(identifier_search_tokens, ?)
 ORDER BY preferred_name, entity_id
 LIMIT 1001

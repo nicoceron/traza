@@ -9,6 +9,8 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+import duckdb
+
 from cpdi_contracts import EvidenceRef, HashRef, LakeSnapshotRef, ReadContext
 
 
@@ -153,6 +155,29 @@ def test_entity_gold_readiness_requires_snapshot_key_and_lineage(
     )
     reader.lineage["gold.entity_current"] = (0, 0)
     assert module.entity_gold_readiness_code(factory, key) == "ENTITY_GOLD_SNAPSHOT_UNAVAILABLE"
+
+
+def test_entity_gold_lineage_sql_executes_against_duckdb_list_columns(
+    tmp_path: Path, monkeypatch
+) -> None:
+    module = _entrypoint(tmp_path, monkeypatch)
+    connection = duckdb.connect()
+    try:
+        connection.execute("CREATE SCHEMA gold")
+        for table_name in ("entity_current", "entity_relationship"):
+            connection.execute(
+                f"CREATE TABLE gold.{table_name} "
+                "(source_revision_ids VARCHAR[], source_asset_ids VARCHAR[])"
+            )
+            connection.execute(
+                f"INSERT INTO gold.{table_name} VALUES (['revision-1'], ['asset-1'])"  # noqa: S608 - fixed fixture relation
+            )
+            observed = connection.execute(
+                module._entity_lineage_sql(f"gold.{table_name}")
+            ).fetchone()
+            assert observed == (1, 1)
+    finally:
+        connection.close()
 
 
 def test_entity_service_stays_disabled_without_reviewed_gold_attestation(

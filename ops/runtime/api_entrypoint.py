@@ -192,8 +192,8 @@ def _entity_lineage_sql(table_name: str) -> str:
             SELECT
                 count(*) AS row_count,
                 count(*) FILTER (
-                    WHERE coalesce(cardinality(source_revision_ids), 0) > 0
-                      AND coalesce(cardinality(source_asset_ids), 0) > 0
+                    WHERE coalesce(array_length(source_revision_ids), 0) > 0
+                      AND coalesce(array_length(source_asset_ids), 0) > 0
                 ) AS lineage_count
             FROM gold.entity_current
         """.strip()
@@ -202,8 +202,8 @@ def _entity_lineage_sql(table_name: str) -> str:
             SELECT
                 count(*) AS row_count,
                 count(*) FILTER (
-                    WHERE coalesce(cardinality(source_revision_ids), 0) > 0
-                      AND coalesce(cardinality(source_asset_ids), 0) > 0
+                    WHERE coalesce(array_length(source_revision_ids), 0) > 0
+                      AND coalesce(array_length(source_asset_ids), 0) > 0
                 ) AS lineage_count
             FROM gold.entity_relationship
         """.strip()
