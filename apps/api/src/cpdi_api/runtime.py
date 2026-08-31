@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import json
 import os
+import threading
+import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -553,6 +555,72 @@ class Company360Contributor:
         )
 
 
+class RefreshingContributor:
+    """Cache expensive health checks and refresh one stale value off-request."""
+
+    def __init__(
+        self,
+        delegate: Any,
+        *,
+        refresh_interval_seconds: float = 30.0,
+        monotonic: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if refresh_interval_seconds <= 0:
+            raise ValueError("HEALTH_REFRESH_INTERVAL_INVALID")
+        self.name = delegate.name
+        self.critical_for_startup = delegate.critical_for_startup
+        self.critical_for_readiness = delegate.critical_for_readiness
+        self._delegate = delegate
+        self._refresh_interval_seconds = refresh_interval_seconds
+        self._monotonic = monotonic
+        self._lock = threading.Lock()
+        self._cached: DependencyCheck | None = None
+        self._checked_at = 0.0
+        self._refreshing = False
+
+    def _refresh(self) -> DependencyCheck:
+        try:
+            result = self._delegate.check()
+            with self._lock:
+                self._cached = result
+                self._checked_at = self._monotonic()
+            return result
+        finally:
+            with self._lock:
+                self._refreshing = False
+
+    def prime(self) -> RefreshingContributor:
+        with self._lock:
+            self._refreshing = True
+        self._refresh()
+        return self
+
+    def check(self) -> DependencyCheck:
+        now = self._monotonic()
+        synchronous_fallback = False
+        with self._lock:
+            cached = self._cached
+            fresh = cached is not None and now - self._checked_at < self._refresh_interval_seconds
+            if fresh:
+                return cached
+            if self._refreshing:
+                if cached is not None:
+                    return cached
+                synchronous_fallback = True
+            else:
+                self._refreshing = True
+        if synchronous_fallback:
+            return self._delegate.check()
+        if cached is None:
+            return self._refresh()
+        threading.Thread(
+            target=self._refresh,
+            name=f"health-refresh-{self.name}",
+            daemon=True,
+        ).start()
+        return cached
+
+
 def _write_secret_once(path: Path, value: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -803,22 +871,23 @@ def build_runtime_services(
         agent_enabled=settings.agent_enabled,
         curated_registry=curated_registry,
     )
+    expensive_contributors: list[Any] = []
+    if serving_dependencies is not None and serving_dependencies.lake_reader_factory is not None:
+        if active.intersection({"analytical_query", "geography_profiles", "metric_execution"}):
+            expensive_contributors.append(
+                RefreshingContributor(
+                    LakeReadContributor(serving_dependencies.lake_reader_factory, clock)
+                ).prime()
+            )
+        expensive_contributors.append(
+            RefreshingContributor(
+                Company360Contributor(serving_dependencies.lake_reader_factory, clock)
+            ).prime()
+        )
     contributors = (
         IntegrityContributor("application_state", application_state, clock),
         IntegrityContributor("catalog_state", catalog_state, clock),
-        *(
-            (LakeReadContributor(serving_dependencies.lake_reader_factory, clock),)
-            if serving_dependencies is not None
-            and serving_dependencies.lake_reader_factory is not None
-            and active.intersection({"analytical_query", "geography_profiles", "metric_execution"})
-            else ()
-        ),
-        *(
-            (Company360Contributor(serving_dependencies.lake_reader_factory, clock),)
-            if serving_dependencies is not None
-            and serving_dependencies.lake_reader_factory is not None
-            else ()
-        ),
+        *expensive_contributors,
         *(
             (ActivatedContributor("entities", clock),)
             if serving_dependencies is not None and serving_dependencies.entities is not None

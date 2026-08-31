@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from contextlib import contextmanager
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -20,8 +20,10 @@ from cpdi_api.activation import (
     P15_CURATED_REGISTRY_HASH,
     P15_CURATED_TABLE_CONTRACTS_HASH,
 )
+from cpdi_api.runtime import RefreshingContributor
 from cpdi_contracts import (
     AnalyticalQueryRequest,
+    DependencyCheck,
     DependencyUnavailable,
     GeographyUnit,
     GeographyVersion,
@@ -36,6 +38,60 @@ from cpdi_reports import InMemoryEvidenceResolver, default_report_registry
 
 ROOT = Path(__file__).resolve().parents[3]
 REGISTRY = ROOT / "releases/native_stack_r1/data/materialized-socrata-registry.json"
+
+
+class SequencedHealthContributor:
+    name = "slow_lake"
+    critical_for_startup = False
+    critical_for_readiness = True
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def check(self) -> DependencyCheck:
+        self.calls += 1
+        available = self.calls == 1
+        return DependencyCheck(
+            name=self.name,
+            status="ok" if available else "unavailable",
+            safe_code=None if available else "SLOW_LAKE_UNAVAILABLE",
+            checked_at=datetime(2026, 8, 31, tzinfo=UTC),
+        )
+
+
+def test_expensive_health_contributor_returns_cached_value_while_refreshing(
+    monkeypatch,
+) -> None:
+    now = [0.0]
+    queued: list[Any] = []
+
+    class DeferredThread:
+        def __init__(self, *, target, name: str, daemon: bool) -> None:
+            del name, daemon
+            self.target = target
+
+        def start(self) -> None:
+            queued.append(self.target)
+
+    monkeypatch.setattr("cpdi_api.runtime.threading.Thread", DeferredThread)
+    delegate = SequencedHealthContributor()
+    contributor = RefreshingContributor(
+        delegate,
+        refresh_interval_seconds=10,
+        monotonic=lambda: now[0],
+    ).prime()
+
+    now[0] = 11.0
+    cached = contributor.check()
+
+    assert cached.status == "ok"
+    assert delegate.calls == 1
+    assert len(queued) == 1
+
+    queued[0]()
+    refreshed = contributor.check()
+    assert refreshed.status == "unavailable"
+    assert refreshed.safe_code == "SLOW_LAKE_UNAVAILABLE"
 
 
 class Reader:
