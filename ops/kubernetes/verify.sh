@@ -10,14 +10,28 @@ for command in kubectl curl python3; do
   }
 done
 
-unexpected_nodes=$(kubectl -n "${namespace}" get pods \
-  -l app.kubernetes.io/part-of=cpdi \
-  -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.nodeName}{"\n"}{end}' \
-  | awk '$2 != "pegasus" {print $1 ":" $2}')
-[[ -z "${unexpected_nodes}" ]] || {
-  echo "CPDI_POD_PLACEMENT_INVALID:${unexpected_nodes}" >&2
-  exit 1
-}
+kubectl -n "${namespace}" get pods -l app.kubernetes.io/part-of=cpdi -o json \
+  | python3 -c '
+import json
+import sys
+
+pods = json.load(sys.stdin).get("items", [])
+edge_count = 0
+invalid = []
+for pod in pods:
+    metadata = pod.get("metadata", {})
+    labels = metadata.get("labels", {})
+    application = labels.get("app.kubernetes.io/name")
+    expected_node = "thinker" if application == "cloudflared-quick-tunnel" else "pegasus"
+    edge_count += int(application == "cloudflared-quick-tunnel")
+    observed_node = pod.get("spec", {}).get("nodeName")
+    if observed_node != expected_node:
+        invalid.append(f"{metadata.get('"'"'name'"'"')}:{observed_node}:{expected_node}")
+if edge_count > 1:
+    invalid.append(f"cloudflared-quick-tunnel-count:{edge_count}:0-or-1")
+if invalid:
+    raise SystemExit("CPDI_POD_PLACEMENT_INVALID:" + ",".join(invalid))
+'
 
 reclaim_policy=$(kubectl get pv cpdi-pegasus-data -o jsonpath='{.spec.persistentVolumeReclaimPolicy}')
 [[ "${reclaim_policy}" == "Retain" ]] || {

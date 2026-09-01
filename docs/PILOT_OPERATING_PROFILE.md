@@ -13,7 +13,7 @@ light on Thinker.
 
 | Node | Role | CPDI placement |
 | --- | --- | --- |
-| `thinker` | K3s control plane, CoreDNS, metrics and Traefik | No CPDI data-plane pod; future Cloudflare Tunnel only |
+| `thinker` | K3s control plane, CoreDNS, metrics and Traefik | No CPDI data-plane pod; temporary Cloudflare connector only |
 | `pegasus` | Worker with the large local disk | API, Dagster code/web/daemon and the retained 300 GiB PV |
 
 Both nodes are `linux/amd64`. The deployed image release is pinned to
@@ -68,7 +68,11 @@ point-in-time pilot observations, not capacity guarantees.
 
 ## Network boundary
 
-Traefik on Thinker exposes only the API over LAN HTTP with host `cpdi.local`.
+Traefik on Thinker exposes the API over LAN HTTP with host `cpdi.local`.
+The analyst console is deployed at `https://cpdi-analyst.vercel.app`. A
+single, digest-pinned Quick Tunnel pod on Thinker currently gives that console
+a temporary HTTPS path to Traefik for public acceptance. The connector targets
+Traefik with the `cpdi.local` host header; it does not route Dagster.
 Dagster remains a private ClusterIP service. The internal callback listener is
 reached through the namespace-local Kubernetes Service `api`; HMAC callback
 signing remains mandatory.
@@ -76,18 +80,20 @@ signing remains mandatory.
 CoreDNS uses reviewed non-loopback upstreams because the node-local systemd
 stub is not reachable from the pod network. UFW stays enabled on both nodes and
 permits only the K3s pod, service, and routed cross-node networks required by
-this two-node topology. Pegasus advertises its live Wi-Fi address and interface
-through the persistent K3s agent drop-in and root-owned agent environment. The
-two conflicting sources for the retired Ethernet address were disabled or
-corrected, and the fail-closed network workflow passed persistent-binding,
-CoreDNS, cross-node pod, and Kubernetes service probes. The K3s join credential
-was rotated after local operator-output exposure; Thinker and Pegasus restarted
-with matching normalized credential hashes, while the replacement value was not
-retained in this repository or its evidence receipt.
+this two-node topology. Pegasus advertises `192.168.80.130` on `enp4s0` through
+the persistent K3s agent drop-in and root-owned agent environment. The stale
+Wi-Fi override was replaced, and the fail-closed network workflow passed
+persistent-binding, CoreDNS, cross-node pod, and Kubernetes service probes. The
+K3s join credential was rotated after local operator-output exposure; Thinker
+and Pegasus restarted with matching normalized credential hashes, while the
+replacement value was not retained in this repository or its evidence receipt.
 
-There is no public hostname or TLS endpoint yet. Public access requires a domain
-or subdomain and a Cloudflare Tunnel on Thinker targeting Traefik. Router port
-forwarding and direct Dagster exposure are out of scope.
+The current `trycloudflare.com` hostname is explicitly temporary: it has no SLA,
+changes whenever the connector is recreated, and is excluded from the default
+Kustomize set. Stable public access still requires choosing a domain or
+subdomain, delegating it to Cloudflare, and replacing the Quick Tunnel with a
+named remotely managed tunnel. Router port forwarding and direct Dagster
+exposure remain out of scope.
 
 ## Upgrade triggers
 

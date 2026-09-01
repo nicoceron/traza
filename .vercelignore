@@ -1,0 +1,12 @@
+# Deploy only the analyst frontend and its pinned typed API client.
+/*
+!/apps
+/apps/*
+!/apps/web
+!/apps/web-contract
+/apps/web-contract/*
+!/apps/web-contract/client
+!/apps/web-contract/package.json
+!/ops
+/ops/*
+!/ops/vercel

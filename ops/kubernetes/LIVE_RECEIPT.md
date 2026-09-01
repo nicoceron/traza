@@ -76,7 +76,8 @@ Company 360 receipt remains evidence for its own older release only.
 
 ## Accepted limitations
 
-- LAN HTTP only; no public TLS hostname or Cloudflare Tunnel yet.
+- Public acceptance currently uses a restart-unstable Cloudflare Quick Tunnel;
+  no stable custom hostname or named tunnel exists yet.
 - No backup or off-host recovery claim, by explicit pilot decision.
 - Pegasus is a single point of failure for the application and data plane.
 - No production-duration soak, production load test, human UAT/accessibility,
@@ -87,3 +88,51 @@ Company 360 receipt remains evidence for its own older release only.
 - Company 360, generic metric execution, geography profiles, report drafts,
   document search, and the model agent remain fail-closed until their own
   release-bound acceptance requirements pass.
+
+## Post-reboot Ethernet verification
+
+On 2026-09-01 Pegasus was rebooted after replacing the stale Wi-Fi K3s override.
+The worker rejoined with InternalIP `192.168.80.130`; K3s and Flannel both use
+`enp4s0`. The retained PV rebound, all four deployments became Ready, both node
+ingress addresses returned the same release health payload, and the catalog
+reconciliation verifier passed again.
+
+## Public analyst-console activation
+
+On 2026-09-01 the `cpdi-analyst` Vercel project was created and production
+deployment `dpl_5jtvKTENFtsBdEhp4vXJmF37khEb` was aliased to
+`https://cpdi-analyst.vercel.app`. The build uploaded 17.8 KiB of allowlisted
+source rather than repository archives or data artifacts. Browser-visible
+configuration contains only the public API origin and immutable release ID.
+
+A digest-pinned `cloudflared` Quick Tunnel pod runs on Thinker with a 20 mCPU /
+32 MiB request and 200 mCPU / 128 MiB limit. It targets the Traefik service with
+host `cpdi.local`; Dagster remains private. Public readiness returned HTTP 200.
+An unauthenticated catalog request returned the typed HTTP 401 boundary.
+
+Real-browser acceptance found and corrected two deployment defects before
+approval: the remote TypeScript build emitted the shared client as CommonJS
+when its parent package declaration was excluded, and the client sent an unused
+header outside the frozen CORS contract. The production browser now renders the
+release readiness response, reports protected views as `BEARER_REQUIRED`, and
+has no CORS loading failure. Authenticated public-path probes returned HTTP 200
+for a three-item DANE catalog page and catalog coverage, with the exact Vercel
+origin in `Access-Control-Allow-Origin`. No bearer value was retained in this
+receipt or browser storage.
+
+The Quick Tunnel is Cloudflare's testing-only path: it has no SLA and its random
+hostname changes after pod recreation. The checked-in base keeps the LAN public
+URL; the live ConfigMap is temporarily patched to the current tunnel. Stable
+cutover remains blocked only on selecting a domain/subdomain and creating a
+named remotely managed tunnel.
+
+## Local Docker cleanup
+
+The obsolete local acceptance containers `cpdi-api-1`,
+`cpdi-dagster-code-1`, `cpdi-dagster-web-1`, `cpdi-dagster-daemon-1`, and
+`cpdi-nginx-p25` were stopped and removed. Their unused `cpdi-backend` network
+and release-83193ec API/Dagster image tags were removed. The named volumes
+`cpdi_cpdi-state`, `cpdi_cpdi-work`, and `cpdi_cpdi-cache` were preserved, as
+were every non-CPDI Docker container and project. The removed containers can be
+recreated from the Compose contract; their preserved volume data was not
+deleted.

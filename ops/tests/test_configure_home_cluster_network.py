@@ -27,7 +27,7 @@ def _nodes() -> list[dict[str, object]]:
     return [
         _node(
             "pegasus",
-            "192.168.80.142",
+            "192.168.80.130",
             "10.42.1.0/24",
             {"node-role.kubernetes.io/worker": "true"},
         ),
@@ -138,8 +138,8 @@ if "bash" in command and "-s" in command:
             print("PERSISTENCE_OK")
             raise SystemExit(0)
         raise SystemExit(23)
-    if "WIFI_OK" in body:
-        print("WIFI_OK")
+    if "INTERFACE_OK" in body:
+        print("INTERFACE_OK")
         raise SystemExit(0)
     if "HOST_NETWORK_OK" in body:
         print("HOST_NETWORK_OK")
@@ -186,7 +186,7 @@ def _run_script(
             "FAKE_SSH_LOG": str(ssh_log),
             "FAKE_SSH_MUTATION_LOG": str(mutation_log),
             "HOME_K3S_CONTEXT": "default",
-            "HOME_K3S_PEGASUS_WIFI_INTERFACE": "wlp2s0",
+            "HOME_K3S_PEGASUS_INTERFACE": "enp4s0",
         }
     )
     result = subprocess.run(
@@ -255,8 +255,8 @@ def test_missing_pegasus_persistence_has_explicit_manual_instruction(tmp_path: P
 
     assert result.returncode != 0
     assert "HOME_K3S_PEGASUS_NETWORK_PERSISTENCE_REQUIRED" in result.stderr
-    assert "node-ip: 192.168.80.142" in result.stderr
-    assert "flannel-iface: wlp2s0" in result.stderr
+    assert "node-ip: 192.168.80.130" in result.stderr
+    assert "flannel-iface: enp4s0" in result.stderr
     assert "sudo systemctl restart k3s-agent" in result.stderr
     assert "No UFW rule or CoreDNS change was made." in result.stderr
     assert mutation_log.read_text(encoding="utf-8") == ""

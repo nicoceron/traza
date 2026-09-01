@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { productionConfig } from "../build-config.mjs";
 
 test("requires a real HTTPS API origin and release ID", () => {
@@ -41,4 +42,13 @@ test("normalizes the connected production configuration", () => {
       releaseId: "native-stack-r1-test",
     },
   );
+});
+
+test("emits the typed browser client as native ESM", async () => {
+  const clientIndex = await readFile(
+    new URL("../dist/web-contract/client/index.js", import.meta.url),
+    "utf8",
+  );
+  assert.match(clientIndex, /export \* from ["']\.\/client\.js["']/);
+  assert.doesNotMatch(clientIndex, /\brequire\s*\(|\bexports\./);
 });

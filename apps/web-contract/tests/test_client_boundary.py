@@ -70,6 +70,11 @@ def test_browser_client_never_uses_persistent_or_cookie_credentials() -> None:
     assert "MemoryBearerToken" in source
 
 
+def test_browser_client_does_not_send_headers_outside_the_cors_contract() -> None:
+    source = (WEB / "client/client.ts").read_text(encoding="utf-8")
+    assert "X-CPDI-Release-ID" not in source
+
+
 def test_production_browser_environment_is_exact() -> None:
     result = validate_browser_environment(
         {

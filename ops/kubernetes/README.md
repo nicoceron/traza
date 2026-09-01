@@ -16,7 +16,7 @@ the local compliance reference are kept separately in
 ## Placement
 
 - `thinker`: K3s control plane, CoreDNS, metrics, local-path provisioner and the
-  Traefik edge. A future Cloudflare Tunnel belongs here.
+  Traefik edge. Cloudflare connectors belong here.
 - `pegasus`: CPDI API, Dagster code/web/daemon, and the retained `/srv/cpdi`
   local persistent volume. Pegasus is selected by both a node label and the
   local PV's immutable hostname affinity.
@@ -83,8 +83,8 @@ into Pegasus containerd. The Job is pinned to Pegasus, receives no service-accou
 token, mounts only the exact release transfer directory, K3s `ctr` client and
 containerd socket, and is removed by a five-minute TTL. No registry credential is
 stored in the cluster. The transfer defaults to the `pegasus` SSH alias, which is
-the dedicated Ethernet path (`192.168.80.130`); Kubernetes and cross-node pod
-traffic continue to use Pegasus Wi-Fi (`192.168.80.142`). Set
+the dedicated Ethernet path (`192.168.80.130`); Kubernetes, Flannel, and
+cross-node pod traffic use the same `enp4s0` path. Set
 `CPDI_PEGASUS_SSH_TARGET` only when that operator alias is unavailable. After a
 clean cluster installation, configure and verify the home-network path before
 bootstrapping CPDI:
@@ -118,8 +118,11 @@ curl -H 'Host: cpdi.local' http://192.168.80.178/health/ready
 kubectl -n cpdi port-forward service/dagster-web 3000:3000
 ```
 
-Do not expose Dagster. Add a Cloudflare Tunnel on Thinker only after a domain and
-tunnel token exist; the tunnel should target Traefik, not a pod or a database.
+Do not expose Dagster. `cloudflared-quick-tunnel.yaml` is a testing-only bridge
+that targets Traefik and is deliberately excluded from the default Kustomize
+set. Its random URL changes after recreation. Replace it with a named,
+remotely-managed tunnel on Thinker after a domain and tunnel token exist; every
+tunnel must target Traefik, not an application pod or database.
 
 The static manifests intentionally start without an activation-file path. Run a
 bounded Company 360 materialization, reconcile its evidence, and then execute

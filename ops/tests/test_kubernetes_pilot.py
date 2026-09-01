@@ -297,6 +297,34 @@ def test_only_api_has_an_ingress_and_dagster_remains_cluster_private() -> None:
     }
 
 
+def test_quick_tunnel_is_hardened_thinker_only_and_excluded_from_default_rollout() -> None:
+    deployment = _documents("cloudflared-quick-tunnel.yaml")[0]
+    assert deployment["kind"] == "Deployment"
+    assert deployment["spec"]["strategy"] == {"type": "Recreate"}
+    pod = deployment["spec"]["template"]["spec"]
+    assert pod["automountServiceAccountToken"] is False
+    assert pod["nodeSelector"] == {"kubernetes.io/hostname": "thinker"}
+    container = pod["containers"][0]
+    assert container["image"].startswith("docker.io/cloudflare/cloudflared@sha256:")
+    assert container["resources"] == {
+        "requests": {"cpu": "20m", "memory": "32Mi"},
+        "limits": {"cpu": "200m", "memory": "128Mi"},
+    }
+    assert container["securityContext"] == {
+        "allowPrivilegeEscalation": False,
+        "capabilities": {"drop": ["ALL"]},
+        "readOnlyRootFilesystem": True,
+        "runAsNonRoot": True,
+        "seccompProfile": {"type": "RuntimeDefault"},
+    }
+    args = container["args"]
+    assert "http://traefik.kube-system.svc.cluster.local:80" in args
+    assert "cpdi.local" in args
+    assert all("token" not in str(item).casefold() for item in args)
+    kustomization = (KUBERNETES / "kustomization.yaml").read_text(encoding="utf-8")
+    assert "cloudflared-quick-tunnel.yaml" not in kustomization
+
+
 def test_dagster_probes_do_not_spawn_slow_cli_processes() -> None:
     by_name = {item["metadata"]["name"]: item for item in _deployments()}
     code = by_name["dagster-code"]["spec"]["template"]["spec"]["containers"][0]
@@ -315,6 +343,15 @@ def test_verifier_selects_one_ipv4_address_on_dual_stack_nodes() -> None:
     verifier = (KUBERNETES / "verify.sh").read_text(encoding="utf-8")
     assert 'ipaddress.ip_address(item["address"]).version == 4' in verifier
     assert "len(addresses) != 1" in verifier
+
+
+def test_verifier_enforces_data_and_optional_edge_placement_separately() -> None:
+    verifier = (KUBERNETES / "verify.sh").read_text(encoding="utf-8")
+    assert 'application == "cloudflared-quick-tunnel"' in verifier
+    assert 'expected_node = "thinker"' in verifier
+    assert 'else "pegasus"' in verifier
+    assert "edge_count > 1" in verifier
+    assert "CPDI_POD_PLACEMENT_INVALID" in verifier
 
 
 def test_verifier_enforces_catalog_reconciliation_invariants() -> None:

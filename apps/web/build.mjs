@@ -18,6 +18,11 @@ await new Promise((resolve, reject) => {
 await mkdir(dist, { recursive: true });
 await cp(join(root, "index.html"), join(dist, "index.html"));
 await cp(join(root, "src", "styles.css"), join(dist, "web", "src", "styles.css"));
+const browserClientIndexPath = join(dist, "web-contract", "client", "index.js");
+const browserClientIndex = await readFile(browserClientIndexPath, "utf8");
+if (/\brequire\s*\(|\bexports\./.test(browserClientIndex)) {
+  throw new Error("CPDI_BROWSER_CLIENT_NOT_ESM");
+}
 const indexPath = join(dist, "index.html");
 const index = (await readFile(indexPath, "utf8")).replace(
   "__CPDI_API_ORIGIN__",

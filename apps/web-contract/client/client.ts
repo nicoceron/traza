@@ -83,7 +83,7 @@ export class PublicApiClient {
     options: RequestOptions & { query?: Record<string, QueryValue>; body?: unknown } = {},
   ): Promise<T> {
     const token = await this.#tokenProvider();
-    const headers = new Headers({ Accept: "application/json", "X-CPDI-Release-ID": this.#releaseId });
+    const headers = new Headers({ Accept: "application/json" });
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
     if (options.purposeCode) headers.set("X-Purpose-Code", options.purposeCode);
@@ -165,7 +165,7 @@ export class PublicApiClient {
 
   async reportArtifact(id: string, kind: string, options: RequestOptions = {}): Promise<ReportArtifactDownload> {
     const token = await this.#tokenProvider();
-    const headers = new Headers({ Accept: "application/octet-stream", "X-CPDI-Release-ID": this.#releaseId });
+    const headers = new Headers({ Accept: "application/octet-stream" });
     if (token) headers.set("Authorization", `Bearer ${token}`);
     const response = await this.#fetch(
       this.#url(`/v1/reports/${encodeURIComponent(id)}/artifacts/${encodeURIComponent(kind)}`),

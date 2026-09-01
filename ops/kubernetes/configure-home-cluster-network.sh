@@ -20,22 +20,22 @@ manual_pegasus_persistence() {
   cat >&2 <<EOF
 HOME_K3S_PEGASUS_NETWORK_PERSISTENCE_REQUIRED
 ${reason}
-The current Kubernetes node address is ${pegasus_ip} on Wi-Fi interface ${wifi_iface}.
+The current Kubernetes node address is ${pegasus_ip} on interface ${pegasus_iface}.
 No unambiguous, root-owned persistent K3s binding for that address and interface was
 verified. No UFW rule or CoreDNS change was made.
 
 Manually remediate Pegasus before rerunning this script:
   1. Ensure the router has a DHCP reservation, or configure a static address, so
-     ${pegasus_ip} remains assigned to ${wifi_iface} after reboot and reconnect.
+     ${pegasus_ip} remains assigned to ${pegasus_iface} after reboot and reconnect.
   2. Create or replace a root-owned, non-group-writable persistent K3s config/drop-in
      containing exactly these reviewed settings:
        node-ip: ${pegasus_ip}
-       flannel-iface: ${wifi_iface}
+       flannel-iface: ${pegasus_iface}
   3. Remove or correct any older node-ip/flannel-iface drop-in that names another
      address or interface (including runtime-only /run-based fallbacks).
   4. Run on Pegasus: sudo systemctl daemon-reload, then sudo systemctl restart k3s-agent.
   5. Confirm kubectl reports ${pegasus_ip} as Pegasus's InternalIP and that the
-     Wi-Fi interface is present before rerunning this script.
+     interface is present before rerunning this script.
 EOF
   exit 1
 }
@@ -57,7 +57,7 @@ Optional environment variables:
                                     (default: 192.168.80.1 1.1.1.1)
   HOME_K3S_THINKER_SSH_TARGET      SSH target override (default: node InternalIP)
   HOME_K3S_PEGASUS_SSH_TARGET      SSH target override (default: node InternalIP)
-  HOME_K3S_PEGASUS_WIFI_INTERFACE  Expected Pegasus Wi-Fi interface (optional)
+  HOME_K3S_PEGASUS_INTERFACE       Expected Pegasus cluster interface (optional)
   HOME_K3S_DNS_PROBE_NAME          External name for the upstream DNS check
                                     (default: example.com)
   HOME_K3S_NETWORK_VERIFY_IMAGE    Immutable image for the temporary probe pod
@@ -434,10 +434,15 @@ REMOTE_HOST_NETWORK
   [[ "${host_network_result}" == "HOST_NETWORK_OK" ]] || die "REMOTE_NODE_NETWORK_INVALID:${node}"
 done
 
-wifi_iface=${HOME_K3S_PEGASUS_WIFI_INTERFACE:-}
-if [[ -n "${wifi_iface}" ]]; then
-  [[ "${wifi_iface}" =~ ^[A-Za-z0-9_.-]+$ ]] || die "PEGASUS_WIFI_INTERFACE_INVALID"
-  if ! wifi_check=$(ssh_node_script pegasus "${pegasus_ip}" "${wifi_iface}" <<'REMOTE_WIFI_CHECK'
+legacy_pegasus_iface=${HOME_K3S_PEGASUS_WIFI_INTERFACE:-}
+pegasus_iface=${HOME_K3S_PEGASUS_INTERFACE:-${legacy_pegasus_iface}}
+if [[ -n "${HOME_K3S_PEGASUS_INTERFACE:-}" && -n "${legacy_pegasus_iface}" \
+  && "${HOME_K3S_PEGASUS_INTERFACE}" != "${legacy_pegasus_iface}" ]]; then
+  die "PEGASUS_INTERFACE_CONFLICT"
+fi
+if [[ -n "${pegasus_iface}" ]]; then
+  [[ "${pegasus_iface}" =~ ^[A-Za-z0-9_.-]+$ ]] || die "PEGASUS_INTERFACE_INVALID"
+  if ! interface_check=$(ssh_node_script pegasus "${pegasus_ip}" "${pegasus_iface}" <<'REMOTE_INTERFACE_CHECK'
 set -euo pipefail
 expected_ip=$1
 expected_interface=$2
@@ -445,16 +450,15 @@ ip -4 -o addr show dev "${expected_interface}" scope global | awk -v expected="$
   index($4, expected "/") == 1 {found=1}
   END {exit(found ? 0 : 1)}
 '
-[[ -d "/sys/class/net/${expected_interface}/wireless" ]]
 [[ "$(cat "/sys/class/net/${expected_interface}/operstate")" == "up" ]]
-printf '%s\n' WIFI_OK
-REMOTE_WIFI_CHECK
+printf '%s\n' INTERFACE_OK
+REMOTE_INTERFACE_CHECK
   ); then
-    manual_pegasus_persistence "The configured Wi-Fi interface did not carry the current Pegasus address or is not an active wireless interface."
+    manual_pegasus_persistence "The configured interface did not carry the current Pegasus address or was not active."
   fi
-  [[ "${wifi_check}" == "WIFI_OK" ]] || manual_pegasus_persistence "The configured Wi-Fi interface could not be verified."
+  [[ "${interface_check}" == "INTERFACE_OK" ]] || manual_pegasus_persistence "The configured Pegasus interface could not be verified."
 else
-  if ! wifi_iface=$(ssh_node_script pegasus "${pegasus_ip}" <<'REMOTE_WIFI_DISCOVERY'
+  if ! pegasus_iface=$(ssh_node_script pegasus "${pegasus_ip}" <<'REMOTE_INTERFACE_DISCOVERY'
 set -euo pipefail
 expected_ip=$1
 matches=$(ip -4 -o addr show scope global | awk -v expected="${expected_ip}" '
@@ -462,18 +466,17 @@ matches=$(ip -4 -o addr show scope global | awk -v expected="${expected_ip}" '
 ')
 [[ "$(wc -l <<< "${matches}")" -eq 1 ]]
 interface=${matches}
-[[ -d "/sys/class/net/${interface}/wireless" ]]
 [[ "$(cat "/sys/class/net/${interface}/operstate")" == "up" ]]
 printf '%s\n' "${interface}"
-REMOTE_WIFI_DISCOVERY
+REMOTE_INTERFACE_DISCOVERY
   ); then
-    wifi_iface=unknown
-    manual_pegasus_persistence "The current Pegasus address was not found on exactly one active Wi-Fi interface."
+    pegasus_iface=unknown
+    manual_pegasus_persistence "The current Pegasus address was not found on exactly one active interface."
   fi
-  [[ "${wifi_iface}" =~ ^[A-Za-z0-9_.-]+$ ]] || manual_pegasus_persistence "The discovered Pegasus Wi-Fi interface name is invalid."
+  [[ "${pegasus_iface}" =~ ^[A-Za-z0-9_.-]+$ ]] || manual_pegasus_persistence "The discovered Pegasus interface name is invalid."
 fi
 
-if ! ssh_node_sudo_script pegasus "${pegasus_ip}" "${wifi_iface}" <<'REMOTE_PERSISTENCE'
+if ! ssh_node_sudo_script pegasus "${pegasus_ip}" "${pegasus_iface}" <<'REMOTE_PERSISTENCE'
 set -euo pipefail
 expected_ip=$1
 expected_iface=$2
@@ -503,9 +506,8 @@ done
 
 netplan_ok=false
 while IFS= read -r file; do
-  if grep -Eq '^[[:space:]]*wifis:[[:space:]]*$' "${file}" \
-    && grep -Eq "^[[:space:]]*${expected_iface}:[[:space:]]*$" "${file}" \
-    && grep -Eq '^[[:space:]]*access-points:[[:space:]]*$' "${file}"; then
+  if grep -Eq '^[[:space:]]*(ethernets|wifis):[[:space:]]*$' "${file}" \
+    && grep -Eq "^[[:space:]]*${expected_iface}:[[:space:]]*$" "${file}"; then
     netplan_ok=true
   fi
 done < <(find /etc/netplan -maxdepth 1 -type f \( -name '*.yaml' -o -name '*.yml' \) -print | sort)
@@ -567,7 +569,7 @@ done
 printf '%s\n' PERSISTENCE_OK
 REMOTE_PERSISTENCE
 then
-  manual_pegasus_persistence "A persistent Pegasus Wi-Fi/K3s binding was missing, stale, conflicting, or not safely owned."
+  manual_pegasus_persistence "A persistent Pegasus network/K3s binding was missing, stale, conflicting, or not safely owned."
 fi
 
 for node in thinker pegasus; do
