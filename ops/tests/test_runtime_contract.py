@@ -114,6 +114,9 @@ def test_images_are_digest_pinned_frozen_and_non_root() -> None:
         content = (ROOT / name).read_text(encoding="utf-8")
         assert content.count("@sha256:") >= 3
         assert "uv sync --frozen --no-dev --no-editable" in content
+        assert content.count("uv sync ") == 2
+        assert "--no-install-workspace" in content
+        assert "uv sync --locked --no-dev --no-editable --package" in content
         assert "registry.access.redhat.com/ubi9/ubi-micro@sha256:" in content
         assert "dnf install --installroot /mnt/rootfs" in content
         assert "ca-certificates libgomp libstdc++ pango python3.12 python3.12-libs" in content

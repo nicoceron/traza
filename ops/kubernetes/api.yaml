@@ -44,7 +44,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: ghcr.io/nicoceron/col-data-engine/api:sha-670c2919e754132a99f3cf587d8f880d5b967bb9 # gitleaks:allow -- immutable Git SHA tag
+          image: ghcr.io/nicoceron/col-data-engine/api:sha-9626fe798e1c1437676d1e6e6e91e3370a4b3858 # gitleaks:allow -- immutable Git SHA tag
           # Images are hash-verified and imported into the local K3s runtime.
           # Never lets a mutable registry tag replace that accepted archive.
           imagePullPolicy: Never
@@ -70,7 +70,10 @@ spec:
             httpGet:
               path: /health/startup
               port: http
-            failureThreshold: 30
+            # First boot streams and validates the metadata-only national
+            # catalog on Pegasus. Give the bounded transaction ten minutes;
+            # steady-state readiness and liveness remain strict below.
+            failureThreshold: 120
             periodSeconds: 5
             timeoutSeconds: 3
           readinessProbe:

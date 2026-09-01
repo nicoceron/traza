@@ -146,9 +146,9 @@ def test_migrations_from_empty_are_idempotent_and_integrity_passes(tmp_path: Pat
     second = state.initialize()
 
     assert first.database == "catalog"
-    assert [item.migration_id for item in first.applied] == ["p04_0001"]
+    assert [item.migration_id for item in first.applied] == ["p04_0001", "p04_0002"]
     assert second.applied == []
-    assert second.prior_version == "p04_0001"
+    assert second.prior_version == "p04_0002"
     assert state.integrity_check().status == "pass"
 
     with sqlite3.connect(tmp_path / "catalog.sqlite") as connection:
@@ -203,6 +203,86 @@ def test_catalog_round_trip_search_coverage_and_session_expiry(tmp_path: Path) -
     with pytest.raises(ContractViolation) as closed_error:
         retained.get(asset.asset_id)
     assert closed_error.value.to_error_detail().code == "SESSION_CLOSED"
+
+
+def test_exact_canonical_aliases_are_superseded_without_deleting_unique_assets(
+    tmp_path: Path,
+) -> None:
+    state = make_state(tmp_path)
+    state.initialize()
+    _scan, canonical = seed_asset(state)
+    legacy_source = source().model_copy(
+        update={
+            "source_system_id": "source-legacy",
+            "code": "legacy",
+            "display_name": "Legacy catalog",
+        }
+    )
+    duplicate = resource().model_copy(
+        update={"source_system_id": "source-legacy", "external_id": "legacy-duplicate"}
+    )
+    unique = duplicate.model_copy(
+        update={
+            "external_id": "legacy-unique",
+            "canonical_url": "https://example.com/d/legacy-unique",
+            "title": "Unique legacy map",
+            "resource_kind": "map",
+        }
+    )
+    stale = duplicate.model_copy(
+        update={
+            "external_id": "legacy-stale",
+            "canonical_url": "https://example.com/d/legacy-stale",
+            "title": "Withdrawn legacy dataset",
+        }
+    )
+    with state.write(mutation_context("seed-legacy-0001")) as session:
+        session.source_systems.upsert_descriptor(legacy_source)
+        scan = session.scans.begin_scan("source-legacy", "legacy-v1", NOW)
+        for item in (duplicate, unique, stale):
+            session.scans.record_observation(scan.scan_run_id, item)
+            session.assets.upsert_discovered(item, scan.scan_run_id)
+        assert session.assets.reconcile_canonical_assets(
+            "source-legacy",
+            "source-test",
+            "EXACT_CANONICAL_URL_ALIAS",
+            ["dataset"],
+        ) == {"superseded": 1, "missing": 1}
+        assert session.assets.reconcile_canonical_assets(
+            "source-legacy",
+            "source-test",
+            "EXACT_CANONICAL_URL_ALIAS",
+            ["dataset"],
+        ) == {"superseded": 0, "missing": 0}
+
+    query = SQLiteCatalogQueryService(state, clock=FixedClock())
+    default = query.search_assets(CatalogSearchRequest(query="employment"), read_context())
+    assert [item.asset_id for item in default.items] == [canonical.asset_id]
+    superseded = query.search_assets(
+        CatalogSearchRequest(
+            query="employment",
+            source_system_ids=["source-legacy"],
+            statuses=["superseded"],
+        ),
+        read_context(),
+    )
+    assert len(superseded.items) == 1
+    assert superseded.items[0].status == "superseded"
+    missing = query.search_assets(
+        CatalogSearchRequest(
+            query="withdrawn legacy dataset",
+            source_system_ids=["source-legacy"],
+            statuses=["missing"],
+        ),
+        read_context(),
+    )
+    assert len(missing.items) == 1
+    assert missing.items[0].status == "missing"
+    unique_result = query.search_assets(
+        CatalogSearchRequest(query="unique legacy map"), read_context()
+    )
+    assert len(unique_result.items) == 1
+    assert unique_result.items[0].source_system_id == "source-legacy"
 
 
 def test_optimistic_lock_and_single_writer_rollback(tmp_path: Path) -> None:
@@ -349,6 +429,16 @@ def test_migration_file_header_is_exact() -> None:
         "-- package: P04",
         "-- migration: p04_0001",
         "-- depends-on: none",
+        "-- reversible: no",
+    ]
+    second_lines = (
+        (MIGRATIONS / "p04_0002__canonical_asset_reconciliation.sql").read_text().splitlines()[:5]
+    )
+    assert second_lines == [
+        "-- database: catalog",
+        "-- package: P04",
+        "-- migration: p04_0002",
+        "-- depends-on: p04_0001",
         "-- reversible: no",
     ]
     assert json.loads((FIXTURES / "CatalogScan.json").read_text())

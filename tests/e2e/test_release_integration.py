@@ -159,7 +159,10 @@ def test_catalog_and_app_migrations_from_empty_and_previous_state(tmp_path: Path
         migrations_dir=ROOT / "migrations/catalog",
         production=True,
     )
-    assert [item.migration_id for item in catalog.initialize().applied] == ["p04_0001"]
+    assert [item.migration_id for item in catalog.initialize().applied] == [
+        "p04_0001",
+        "p04_0002",
+    ]
     assert catalog.initialize().applied == []
     assert catalog.integrity_check().status == "pass"
 

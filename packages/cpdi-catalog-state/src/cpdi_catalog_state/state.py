@@ -385,6 +385,104 @@ class CatalogRepositories:
         )
         return asset
 
+    def reconcile_canonical_assets(
+        self,
+        legacy_source_system_id: SourceSystemId,
+        canonical_source_system_id: SourceSystemId,
+        reason_code: str,
+        legacy_dataset_kinds: Sequence[str],
+    ) -> dict[str, int]:
+        """Retain legacy evidence while reconciling aliases and withdrawn datasets."""
+
+        if legacy_source_system_id == canonical_source_system_id:
+            raise ContractViolation(
+                "Legacy and canonical source systems must differ.",
+                code="CANONICAL_RECONCILIATION_SOURCE_COLLISION",
+            )
+        if not reason_code.strip() or len(reason_code) > 100:
+            raise ContractViolation(
+                "Canonical reconciliation requires a bounded reason code.",
+                code="CANONICAL_RECONCILIATION_REASON_INVALID",
+            )
+        if not legacy_dataset_kinds or any(not item.strip() for item in legacy_dataset_kinds):
+            raise ContractViolation(
+                "Canonical reconciliation requires explicit legacy dataset kinds.",
+                code="CANONICAL_RECONCILIATION_KINDS_INVALID",
+            )
+        db = self._write()
+        self.get_source_system(legacy_source_system_id)
+        self.get_source_system(canonical_source_system_id)
+        rows = db.execute(
+            "SELECT legacy.asset_id AS legacy_asset_id, "
+            "canonical.asset_id AS canonical_asset_id "
+            "FROM registry_source_asset AS legacy "
+            "JOIN registry_source_asset AS canonical "
+            "ON canonical.canonical_url = legacy.canonical_url "
+            "WHERE legacy.source_system_id = ? AND legacy.status = 'active' "
+            "AND canonical.source_system_id = ? AND canonical.status = 'active' "
+            "ORDER BY legacy.asset_id, canonical.asset_id",
+            (str(legacy_source_system_id), str(canonical_source_system_id)),
+        ).fetchall()
+        replacements: dict[str, str] = {}
+        for row in rows:
+            legacy_asset_id = str(row["legacy_asset_id"])
+            canonical_asset_id = str(row["canonical_asset_id"])
+            prior = replacements.setdefault(legacy_asset_id, canonical_asset_id)
+            if prior != canonical_asset_id:
+                raise ContractViolation(
+                    "A legacy asset matched multiple canonical assets.",
+                    code="CANONICAL_RECONCILIATION_AMBIGUOUS",
+                )
+        for legacy_asset_id, canonical_asset_id in replacements.items():
+            db.execute(
+                "UPDATE registry_source_asset SET status = 'superseded', version = version + 1 "
+                "WHERE asset_id = ? AND status = 'active'",
+                (legacy_asset_id,),
+            )
+            self._append_event(
+                "asset_superseded",
+                "asset",
+                legacy_asset_id,
+                {
+                    "canonical_asset_id": canonical_asset_id,
+                    "canonical_source_system_id": str(canonical_source_system_id),
+                    "reason_code": reason_code,
+                },
+            )
+        unmatched_rows = db.execute(
+            "SELECT legacy.asset_id, legacy.resource_kind "
+            "FROM registry_source_asset AS legacy "
+            "WHERE legacy.source_system_id = ? AND legacy.status = 'active' "
+            "AND NOT EXISTS ("
+            "SELECT 1 FROM registry_source_asset AS canonical "
+            "WHERE canonical.source_system_id = ? AND canonical.status = 'active' "
+            "AND canonical.canonical_url = legacy.canonical_url"
+            ") ORDER BY legacy.asset_id",
+            (
+                str(legacy_source_system_id),
+                str(canonical_source_system_id),
+            ),
+        ).fetchall()
+        dataset_kinds = set(legacy_dataset_kinds)
+        missing_rows = [row for row in unmatched_rows if row["resource_kind"] in dataset_kinds]
+        for row in missing_rows:
+            legacy_asset_id = str(row["asset_id"])
+            db.execute(
+                "UPDATE registry_source_asset SET status = 'missing', version = version + 1 "
+                "WHERE asset_id = ? AND status = 'active'",
+                (legacy_asset_id,),
+            )
+            self._append_event(
+                "asset_missing_from_canonical_catalog",
+                "asset",
+                legacy_asset_id,
+                {
+                    "canonical_source_system_id": str(canonical_source_system_id),
+                    "reason_code": "ABSENT_FROM_CURRENT_CANONICAL_CATALOG",
+                },
+            )
+        return {"superseded": len(replacements), "missing": len(missing_rows)}
+
     def search(self, request: CatalogSearchRequest) -> CatalogSearchResult:
         clauses = ["1 = 1"]
         parameters: list[Any] = []
@@ -401,6 +499,8 @@ class CatalogRepositories:
             if values:
                 clauses.append(f"{column} IN ({','.join('?' for _ in values)})")
                 parameters.extend(str(value) for value in values)
+        if not request.statuses:
+            clauses.append("status = 'active'")
         scope_hash = hashlib.sha256(
             canonical_json_dumps(request.model_dump(mode="json", exclude={"cursor"})).encode()
         ).hexdigest()[:16]
@@ -1423,6 +1523,20 @@ class _Assets:
 
     def mark_missing(self, asset_id: AssetId, scan_run_id: ScanRunId) -> SourceAsset:
         return self._r.mark_missing(asset_id, scan_run_id)
+
+    def reconcile_canonical_assets(
+        self,
+        legacy_source_system_id: SourceSystemId,
+        canonical_source_system_id: SourceSystemId,
+        reason_code: str,
+        legacy_dataset_kinds: Sequence[str],
+    ) -> dict[str, int]:
+        return self._r.reconcile_canonical_assets(
+            legacy_source_system_id,
+            canonical_source_system_id,
+            reason_code,
+            legacy_dataset_kinds,
+        )
 
 
 class _Scans:

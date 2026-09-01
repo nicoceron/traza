@@ -87,6 +87,15 @@ entity_secret_ready=$(kubectl -n "${namespace}" get secret cpdi-entity-secrets \
   exit 1
 }
 
+if kubectl -n "${namespace}" get configmap cpdi-runtime >/dev/null 2>&1; then
+  activation_file=$(kubectl -n "${namespace}" get configmap cpdi-runtime \
+    -o jsonpath='{.data.CPDI_API_ACTIVATION_FILE}')
+  if [[ -n "${activation_file}" ]]; then
+    kubectl -n "${namespace}" patch configmap cpdi-runtime --type=json \
+      -p='[{"op":"remove","path":"/data/CPDI_API_ACTIVATION_FILE"}]' >/dev/null
+  fi
+fi
+
 kubectl apply -k "${root_dir}/ops/kubernetes"
 kubectl -n "${namespace}" wait pvc/cpdi-data \
   --for=jsonpath='{.status.phase}'=Bound --timeout=120s

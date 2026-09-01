@@ -1,9 +1,9 @@
 # Company 360 on-demand lane
 
 Status: deployed and live on the home K3s pilot at release
-`sha-670c2919e754132a99f3cf587d8f880d5b967bb9`.
+`sha-9626fe798e1c1437676d1e6e6e91e3370a4b3858`.
 
-The lane is deliberately selective. It does not ingest the complete 8,391-record
+The lane is deliberately selective. It does not ingest the complete 8,390-record
 current Socrata catalog. An operator submits one company identifier and period;
 the runner discovers the exact allowlisted source records, preserves immutable
 raw evidence, validates and links the bounded observations, writes ten atomic
@@ -108,9 +108,11 @@ revisions, and approved-view registry; invokes the repository's official
 release-evidence stage inside the Dagster code pod; validates the generated
 manifest and hash; patches `CPDI_API_ACTIVATION_FILE`; rolls the API; and proves
 that `analytical_query` and `entities` are no longer degraded. A later
-`kubectl apply -k ops/kubernetes` intentionally removes that runtime promotion,
-so rerun this step after applying static manifests and after every new accepted
-materialization or release.
+`ops/kubernetes/bootstrap.sh` intentionally removes an existing runtime promotion
+before applying a static release, so rerun this step after every new accepted
+materialization or release. A plain `kubectl apply -k ops/kubernetes` is not a
+promotion-cleanup command because server-side fields added after the prior apply
+can be preserved.
 
 Finally remove only the per-run control objects:
 

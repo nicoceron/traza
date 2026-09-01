@@ -89,7 +89,17 @@ def test_image_import_is_one_shot_local_and_has_no_credentials() -> None:
         "path": "/var/lib/rancher/k3s/data/current/bin/k3s",
         "type": "File",
     }
-    assert "kind: Secret" not in (KUBERNETES / "image-import.yaml").read_text(encoding="utf-8")
+    source = (KUBERNETES / "image-import.yaml").read_text(encoding="utf-8")
+    assert "images import /transfer/api.image.tar.gz" in source
+    assert "images import /transfer/dagster.image.tar.gz" in source
+    assert "kind: Secret" not in source
+    importer = (KUBERNETES / "import-release-images.sh").read_text(encoding="utf-8")
+    assert "rsync -a --partial --inplace" in importer
+    assert "KUBERNETES_IMAGE_REMOTE_CHECKSUM_MISMATCH" in importer
+    assert "CPDI_PEGASUS_SSH_TARGET:-pegasus" in importer
+    assert "kubectl get node pegasus" not in importer
+    assert "gh auth token" not in importer
+    assert "gho_" not in importer
 
 
 def test_every_stateful_process_is_recreated_on_the_large_storage_node() -> None:
@@ -165,6 +175,17 @@ def test_entity_identifier_key_is_stable_and_shared_only_with_graph_readers_and_
     assert '--from-file="${entity_secret_dir}/entity_identifier_key"' in bootstrap
     assert "KUBERNETES_RUNTIME_SECRET_SCHEMA_INVALID" in bootstrap
     assert "KUBERNETES_ENTITY_SECRET_SCHEMA_INVALID" in bootstrap
+
+
+def test_bootstrap_clears_release_bound_activation_before_static_rollout() -> None:
+    bootstrap = (KUBERNETES / "bootstrap.sh").read_text(encoding="utf-8")
+    remove = '-p=\'[{"op":"remove","path":"/data/CPDI_API_ACTIVATION_FILE"}]\''
+    assert "get configmap cpdi-runtime" in bootstrap
+    assert "activation_file=" in bootstrap
+    assert remove in bootstrap
+    assert bootstrap.index(remove) < bootstrap.index(
+        'kubectl apply -k "${root_dir}/ops/kubernetes"'
+    )
 
 
 def test_company_counterparty_job_is_bounded_suspended_and_data_local() -> None:
@@ -247,6 +268,12 @@ def test_pilot_limits_fit_pegasus_and_keep_all_concurrency_at_one() -> None:
     assert config["data"]["CPDI_SOCRATA_PUBLIC_METADATA_MANIFEST_PATH"] == (
         "/app/releases/native_stack_r1/data/socrata-public-metadata-manifest.json"
     )
+
+    api = by_name["cpdi-api"]["spec"]["template"]["spec"]["containers"][0]
+    assert api["startupProbe"]["failureThreshold"] == 120
+    assert api["startupProbe"]["periodSeconds"] == 5
+    assert api["readinessProbe"]["failureThreshold"] == 3
+    assert api["livenessProbe"]["failureThreshold"] == 3
 
 
 def test_only_api_has_an_ingress_and_dagster_remains_cluster_private() -> None:

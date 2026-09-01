@@ -6,10 +6,12 @@ COPY --from=uv /uv /uvx /bin/
 WORKDIR /app
 ENV UV_LINK_MODE=copy
 COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-editable --no-install-workspace --package cpdi-api
 COPY packages ./packages
 COPY apps ./apps
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-editable --package cpdi-api
+    uv sync --locked --no-dev --no-editable --package cpdi-api
 RUN HOME=/app /app/.venv/bin/python -c \
     "import duckdb; connection = duckdb.connect(); [connection.execute(statement) for statement in ('INSTALL ducklake FROM core', 'INSTALL sqlite FROM core', 'INSTALL spatial FROM core')]; connection.close()"
 

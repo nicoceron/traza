@@ -41,6 +41,7 @@ from cpdi_contracts import (
     DiscoveredResource,
     HashRef,
     MutationContext,
+    NotFound,
     ReadContext,
     SourceDescriptor,
     canonical_json_hash,
@@ -97,6 +98,10 @@ class DisabledObjectStore:
             "Report artifact storage is not configured.",
             code="REPORT_PIPELINE_NOT_PROMOTED",
         )
+
+
+LEGACY_SOCRATA_CATALOG_SOURCE_ID = "socrata-www-datos-gov-co"
+CANONICAL_SOCRATA_CATALOG_SOURCE_ID = "source-socrata-materialized"
 
 
 def _unconfigured_curated_source_loader(_context: Any) -> Mapping[str, Any]:
@@ -1018,6 +1023,32 @@ def _seed_socrata_public_metadata_registry(
     return observed_records
 
 
+def _reconcile_legacy_socrata_catalog_aliases(state: SQLiteCatalogState) -> dict[str, int]:
+    """Supersede exact canonical-URL aliases without deleting historical evidence."""
+
+    context = MutationContext.model_validate(
+        {
+            "trace_id": "runtime-socrata-canonical-reconciliation",
+            "principal_id": "bootstrap-admin",
+            "purpose_code": "catalog_reconciliation",
+            "idempotency_key": "socrata-canonical-url-alias-reconciliation-v1",
+        }
+    )
+    read_context = ReadContext.model_validate({"trace_id": "runtime-socrata-legacy-source-check"})
+    with state.read(read_context) as session:
+        try:
+            session.source_systems.get(LEGACY_SOCRATA_CATALOG_SOURCE_ID)
+        except NotFound:
+            return {"superseded": 0, "missing": 0}
+    with state.write(context) as session:
+        return session.assets.reconcile_canonical_assets(
+            LEGACY_SOCRATA_CATALOG_SOURCE_ID,
+            CANONICAL_SOCRATA_CATALOG_SOURCE_ID,
+            "EXACT_CANONICAL_URL_ALIAS",
+            ["native_dataset"],
+        )
+
+
 def _load_external_metadata_manifest(path: Path) -> tuple[dict[str, Any], Path]:
     manifest = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict):
@@ -1303,6 +1334,12 @@ def build_runtime_services(
             clock=clock,
         )
         logger.info("socrata_public_metadata_registry_seeded", dataset_count=seeded)
+        alias_reconciliation = _reconcile_legacy_socrata_catalog_aliases(catalog_state)
+        logger.info(
+            "legacy_socrata_catalog_aliases_reconciled",
+            superseded_count=alias_reconciliation["superseded"],
+            missing_count=alias_reconciliation["missing"],
+        )
     elif configured_socrata_manifest:
         raise DependencyUnavailable(
             "Configured Socrata public metadata manifest does not exist.",

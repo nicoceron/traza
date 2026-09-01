@@ -63,7 +63,7 @@ persisted heartbeat and the pilot verification journey.
 ## Bootstrap and verify
 
 The API and Dagster images were built for `linux/amd64` from release commit
-`670c2919e754132a99f3cf587d8f880d5b967bb9`. The deployment uses that immutable
+`9626fe798e1c1437676d1e6e6e91e3370a4b3858`. The deployment uses that immutable
 SHA tag with `imagePullPolicy: Never`. Exact archive, OCI-manifest, and scan
 hashes are in the machine-readable live receipt. The accepted images were
 transferred over the LAN and imported into Pegasus containerd; no registry
@@ -74,13 +74,18 @@ importer accepts the workflow's exact API and Dagster artifacts:
 ops/kubernetes/import-release-images.sh /path/to/downloaded/artifact-root
 ```
 
-The importer verifies the workflow checksums, copies only the two compressed
-image archives to Pegasus over the LAN, and uses a bounded one-shot Job to call
-the host's static K3s client against its containerd socket. That Job is pinned
-to Pegasus, receives no service-account token, mounts only the exact transfer
-directory, K3s `ctr` client and containerd socket, and is removed by a five-minute
-TTL. After a clean cluster installation, configure and verify the home-network
-path before bootstrapping CPDI:
+The importer verifies the workflow checksums, immutable tag and registry digest,
+then resumes only missing or checksum-mismatched compressed archives over the
+LAN. It verifies the remote copies before a bounded one-shot Job imports them
+into Pegasus containerd. The Job is pinned to Pegasus, receives no service-account
+token, mounts only the exact release transfer directory, K3s `ctr` client and
+containerd socket, and is removed by a five-minute TTL. No registry credential is
+stored in the cluster. The transfer defaults to the `pegasus` SSH alias, which is
+the dedicated Ethernet path (`192.168.80.130`); Kubernetes and cross-node pod
+traffic continue to use Pegasus Wi-Fi (`192.168.80.142`). Set
+`CPDI_PEGASUS_SSH_TARGET` only when that operator alias is unavailable. After a
+clean cluster installation, configure and verify the home-network path before
+bootstrapping CPDI:
 
 ```bash
 ops/kubernetes/configure-home-cluster-network.sh

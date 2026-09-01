@@ -56,7 +56,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: run-company-counterparty
-          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-670c2919e754132a99f3cf587d8f880d5b967bb9
+          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-9626fe798e1c1437676d1e6e6e91e3370a4b3858
           imagePullPolicy: Never
           # Keep the image entrypoint: it copies mounted secret inputs into
           # /tmp/cpdi-secrets with private permissions before this shell runs.
