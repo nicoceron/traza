@@ -147,6 +147,12 @@ per-user analyst token; mutations are not proxied. The literal upstream error
 15-test web/proxy suite passes. No bearer value was retained in this receipt or
 browser storage.
 
+Credential hygiene also reconciled the live API-client ledger: the Vercel proxy
+has one active, expiring viewer client; the mode-600 server bootstrap file still
+resolves to the current analyst/reviewer client; and one superseded broad client
+from the previous bootstrap was revoked. The public catalog was retested after
+revocation and remained HTTP 200.
+
 The Quick Tunnel is Cloudflare's testing-only path: it has no SLA and its random
 hostname changes after pod recreation. The checked-in base keeps the LAN public
 URL; the live ConfigMap is temporarily patched to the current tunnel. Stable
