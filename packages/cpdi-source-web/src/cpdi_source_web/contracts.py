@@ -11,6 +11,56 @@ from cpdi_contracts import (
 WEB_SOURCE_SYSTEM_ID = "dane-web-publications"
 WEB_HOST_POLICY_ID = "dane-web-publications-v1"
 
+ICDE_GEONETWORK_SOURCE_SYSTEM_ID = "icde-geonetwork"
+ICDE_GEOSERVICE_SOURCE_SYSTEM_ID = "icde-geoservices"
+
+ICDE_SOURCE_DESCRIPTORS = (
+    SourceDescriptor(
+        source_system_id=ICDE_GEONETWORK_SOURCE_SYSTEM_ID,
+        code="icde_geonetwork",
+        display_name="ICDE GeoNetwork metadata catalogue",
+        source_kind="geonetwork",
+        base_urls=["https://metadatos.icde.gov.co/geonetwork/"],
+        authoritative_scope=(
+            "ICDE metadata records only; provider feature rows remain federated and on demand"
+        ),
+        default_access_class="PUBLIC_METADATA",
+        connector_version="1.0.0",
+        supported_resource_kinds=["metadata_record", "dataset", "map", "service"],
+    ),
+    SourceDescriptor(
+        source_system_id=ICDE_GEOSERVICE_SOURCE_SYSTEM_ID,
+        code="icde_geoservices",
+        display_name="ICDE public geoservice catalogue",
+        source_kind="geoservice_catalog",
+        base_urls=["https://www.icde.gov.co/geoservicio"],
+        authoritative_scope=(
+            "ICDE-published WMS, WFS and WMTS service locators; capabilities and feature "
+            "payloads remain provider-owned"
+        ),
+        default_access_class="PUBLIC_SERVICE",
+        connector_version="1.0.0",
+        supported_resource_kinds=["geoservice_wms", "geoservice_wfs", "geoservice_wmts"],
+    ),
+)
+
+ICDE_HOST_POLICY_REQUIREMENTS = (
+    HostPolicyRequirement(
+        source_system_id=ICDE_GEONETWORK_SOURCE_SYSTEM_ID,
+        host_pattern="metadatos.icde.gov.co",
+        requires_authentication=False,
+        required_secret_names=[],
+        max_response_bytes_hint=16_777_216,
+    ),
+    HostPolicyRequirement(
+        source_system_id=ICDE_GEOSERVICE_SOURCE_SYSTEM_ID,
+        host_pattern="www.icde.gov.co",
+        requires_authentication=False,
+        required_secret_names=[],
+        max_response_bytes_hint=8_388_608,
+    ),
+)
+
 WEB_SOURCE_DESCRIPTOR = SourceDescriptor(
     source_system_id=WEB_SOURCE_SYSTEM_ID,
     code="dane_web_publications",
@@ -203,6 +253,10 @@ TABLE_CONTRACTS = WEB_TABLE_CONTRACTS
 
 __all__ = [
     "HOST_POLICY_REQUIREMENTS",
+    "ICDE_GEONETWORK_SOURCE_SYSTEM_ID",
+    "ICDE_GEOSERVICE_SOURCE_SYSTEM_ID",
+    "ICDE_HOST_POLICY_REQUIREMENTS",
+    "ICDE_SOURCE_DESCRIPTORS",
     "SOURCE_DESCRIPTOR",
     "TABLE_CONTRACTS",
     "WEB_HOST_POLICY_ID",

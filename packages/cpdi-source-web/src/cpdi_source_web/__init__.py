@@ -7,6 +7,10 @@ from cpdi_source_web.classification import (
 )
 from cpdi_source_web.contracts import (
     HOST_POLICY_REQUIREMENTS,
+    ICDE_GEONETWORK_SOURCE_SYSTEM_ID,
+    ICDE_GEOSERVICE_SOURCE_SYSTEM_ID,
+    ICDE_HOST_POLICY_REQUIREMENTS,
+    ICDE_SOURCE_DESCRIPTORS,
     SOURCE_DESCRIPTOR,
     TABLE_CONTRACTS,
     WEB_HOST_POLICY_ID,
@@ -21,6 +25,17 @@ from cpdi_source_web.discovery import (
     web_external_identity,
 )
 from cpdi_source_web.html import parse_web_page
+from cpdi_source_web.icde import (
+    ICDE_GEONETWORK_RECORD_BASE_URL,
+    ICDE_GEONETWORK_SEARCH_URL,
+    ICDE_GEOSERVICE_CATALOG_URL,
+    canonical_public_url,
+    extract_external_candidates,
+    geonetwork_search_body,
+    normalized_title_key,
+    parse_geonetwork_search_page,
+    parse_icde_geoservice_page,
+)
 from cpdi_source_web.interpretation import WebInterpreter, build_interpreter
 from cpdi_source_web.models import (
     FederatedResourceDecision,
@@ -66,6 +81,13 @@ from cpdi_source_web.planning import WebSnapshotPlanner, build_snapshot_planner
 
 __all__ = [
     "HOST_POLICY_REQUIREMENTS",
+    "ICDE_GEONETWORK_RECORD_BASE_URL",
+    "ICDE_GEONETWORK_SEARCH_URL",
+    "ICDE_GEONETWORK_SOURCE_SYSTEM_ID",
+    "ICDE_GEOSERVICE_CATALOG_URL",
+    "ICDE_GEOSERVICE_SOURCE_SYSTEM_ID",
+    "ICDE_HOST_POLICY_REQUIREMENTS",
+    "ICDE_SOURCE_DESCRIPTORS",
     "OFFICIAL_ENDPOINT_PROFILES",
     "OFFICIAL_HOST_POLICY_IDS",
     "OFFICIAL_HOST_POLICY_REQUIREMENTS",
@@ -112,10 +134,16 @@ __all__ = [
     "build_silver_normalizer",
     "build_silver_normalizer_for_identity",
     "build_snapshot_planner",
+    "canonical_public_url",
     "canonicalize_web_url",
+    "extract_external_candidates",
+    "geonetwork_search_body",
     "is_approved_dane_page",
     "normalize_to_silver",
+    "normalized_title_key",
     "official_profile",
+    "parse_geonetwork_search_page",
+    "parse_icde_geoservice_page",
     "parse_web_page",
     "web_external_identity",
 ]

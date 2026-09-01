@@ -1,0 +1,48 @@
+{
+  "assets": {
+    "path": "socrata-public-metadata-registry.jsonl.gz",
+    "records": 8390,
+    "sha256": "72ee42ef73b8085b37382cc19ccb9771d5f33741e47bae6d66273056a5ce60df"
+  },
+  "contract_version": "socrata-public-metadata-catalog/1.0.0",
+  "counts": {
+    "datasets": 8390,
+    "exact_count_gaps": 0,
+    "exact_counts": 8390,
+    "exact_row_count_sum": 3258355766,
+    "materialized_snapshots": 213,
+    "metadata_gaps": 0,
+    "metadata_records": 8390
+  },
+  "evidence": {
+    "materialized_registry_sha256": "69c40a2cec2e04bd25fec9802a3d46bbf6b19af6a322f60f7dd9b4daca22f0c6",
+    "snapshot_manifest_sha256": "26f21421363f60a63e52c138275d874df4943cd18652869a398c81f468dc6830",
+    "snapshot_sha256": "e5065f0495e323ddc69580596de01fb55422e75a5aa99eb91b5c3261894319cf"
+  },
+  "invariants": {
+    "account_contact_fields_retained": false,
+    "all_auto_queryable_false": true,
+    "all_materialization_tier_zero": true,
+    "all_review_required": true,
+    "metadata_bounds_fail_closed": true,
+    "sample_rows_included": false,
+    "value_profiles_retained": false
+  },
+  "registry_sha256": "72993c0a2756eafcfde87ab2c00d560ba0ae2239ab1670ebf49f8373ad452899",
+  "source": {
+    "authoritative_scope": "Current public Socrata dataset metadata, schemas and exact row-count evidence; dataset rows remain on demand",
+    "base_urls": [
+      "https://www.datos.gov.co/"
+    ],
+    "code": "socrata_materialized",
+    "connector_version": "1.0.0",
+    "contract_version": "1.0",
+    "default_access_class": "PUBLIC_METADATA",
+    "display_name": "Datos Abiertos Colombia public catalog and exact counts",
+    "source_kind": "socrata",
+    "source_system_id": "source-socrata-materialized",
+    "supported_resource_kinds": [
+      "dataset"
+    ]
+  }
+}

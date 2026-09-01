@@ -12,6 +12,88 @@ The machine-readable portfolio is
 source packages remain responsible for connector behavior and do not contain a
 hard-coded list of business priorities.
 
+## Complete Socrata public catalog
+
+The API-safe Socrata projection is described by
+`data/socrata-public-metadata-manifest.json` and streamed from
+`data/socrata-public-metadata-registry.jsonl.gz`. It contains all 8,390 current
+datos.gov.co datasets from the accepted 2026-08-31 snapshot, all 8,390 metadata
+records, and all 8,390 exact row counts. The exact counts sum to 3,258,355,766
+logical source rows; those rows are not copied into the catalog.
+
+Only 213 selected datasets have an available materialized snapshot. That status
+is carried inside each catalog record instead of creating a second duplicate
+source. The deployed `source-socrata-materialized` identity is intentionally kept
+stable so an existing 213-item pilot catalog upgrades in place to the complete
+8,390-item metadata catalog.
+
+The serving projection removes Socrata owner/account/reviewer/contact objects,
+redacts email addresses, and reduces `cachedContents` to cardinality and null/count
+summaries. Top, smallest, largest and other sampled values are excluded. Startup
+validates the manifest and compressed registry hashes, then streams JSONL records
+into P04; it never loads the 171 MB accepted audit snapshot as one in-memory object.
+
+Rebuild the safe projection from the accepted audit snapshot with:
+
+```sh
+uv run python releases/native_stack_r1/socrata_public_catalog.py
+```
+
+The default rebuild command requires the dated, ignored audit inputs under
+`artifacts/registry-snapshot-20260831/`. A clean checkout is runtime-complete
+because the safe projection and its manifest are checked in, but it cannot recreate
+the projection without that immutable audit snapshot. Alternate inputs must be
+passed explicitly with `--snapshot` and `--snapshot-manifest`; their hashes and
+accepted counts are verified before any release file is replaced.
+
+## External metadata frontier
+
+The release also ships `data/external-metadata-manifest.json` and the streamed
+`data/external-metadata-registry.jsonl.gz`, a metadata-only catalog seed produced
+by `external_catalog_reconciliation.py`. It is deliberately separate from the
+Socrata catalog. The API validates both hashes and streams these records into
+the generic catalog at startup but leaves every asset at materialization tier 0,
+review-required and not auto-queryable.
+
+The 2026-08-31 live run reconciles three independent ICDE counts:
+
+- 10,003 GeoNetwork records from the documented POST search interface;
+- 10,003 records from CSW `GetRecords` and 10,003 across the five sitemap pages;
+- 4,340 public ICDE geoservice listings, collapsed to 3,655 exact source
+  identities after 685 repeated listings were preserved as duplicate evidence.
+
+It also rechecks all 72 reviewed non-Socrata source seeds and records every
+transport, HTTP, redirect and candidate-endpoint failure. These 72 records are
+discovery descriptors, not datasets and not row-count evidence. GeoNetwork
+records, geoservice listings and discovery seeds therefore carry explicit
+`countability=non_countable` reasons and null exact-count fields.
+
+Refresh with:
+
+```sh
+uv run python releases/native_stack_r1/external_catalog_reconciliation.py
+```
+
+That refresh is intentionally evidence-dependent. Its defaults require the
+reviewed 72-source seed registry in the sibling audit workspace plus the dated,
+ignored cross-source and Socrata resolution artifacts under `artifacts/`. A clean
+checkout can serve and validate the checked-in catalog, but a new live
+reconciliation must supply equivalent inputs through `--seed-registry`,
+`--cross-source-registry` and `--socrata-registry`. The runner hashes every one of
+those inputs into its output manifest.
+
+The ignored `artifacts/external-catalog-reconciliation-20260831/` directory keeps
+the full metadata JSONL, request receipts, dedupe candidates and seed resolutions.
+The checked-in manifest, gzip JSONL and `data/external-metadata-errors.jsonl` are
+the API seed and exact secret-free error ledger. The manifest binds both files by
+hash and record count. Contact and GeoNetwork user-account record fields, aggregate
+`userSavedCount`, raw feature rows, sample values and URL credentials are excluded;
+public organization-ownership metadata remains catalog evidence. Both catalog
+builders fail closed on metadata bounds instead of silently truncating a record.
+Exact locator equality links
+provenance; title equality never performs an automatic merge. Refresh scans also
+mark formerly active assets missing when they disappear from a newer exact catalog.
+
 ## Production path
 
 ```text

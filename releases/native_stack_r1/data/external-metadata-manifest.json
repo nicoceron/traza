@@ -1,0 +1,174 @@
+{
+  "assets": {
+    "path": "external-metadata-registry.jsonl.gz",
+    "records": 13730,
+    "sha256": "edc0fc1d226c25e84df00ee2d83681d1320f82c3d16dd253ce67ff2cd98dad73"
+  },
+  "contract_version": "external-catalog-reconciliation/1.0.0",
+  "counts": {
+    "assets": 13730,
+    "by_source": {
+      "icde-geonetwork": 10003,
+      "icde-geoservices": 3655,
+      "priority-public-source-seeds": 72
+    },
+    "sources": 3
+  },
+  "errors": {
+    "path": "external-metadata-errors.jsonl",
+    "records": 26,
+    "sha256": "dacf58ac33a150af103124909026ecfdd4e5fb1402d2f3fa52b7fa91df2b13da"
+  },
+  "evidence": {
+    "cross_source_registry_sha256": "6ad917c4f0872cef402fd97f34dc7dbfba98794c53a11e43692b8a702c3b8a4e",
+    "csw_exact_count": 10003,
+    "icde_geonetwork_exact_count": 10003,
+    "icde_geoservice_listing_exact_count": 4340,
+    "priority_seed_registry_sha256": "69c0738514a330e88fa07962705a75d330606b1c1d48801afa3dfb4403f625d7",
+    "recovery_overrides_sha256": "dece7f83c06bf526af43822f8a3c108f77b873ad358006efe5e6d813a3afa7f1",
+    "sitemap_exact_count": 10003,
+    "sitemap_page_counts": [
+      2500,
+      2500,
+      2500,
+      2500,
+      3
+    ],
+    "socrata_registry_sha256": "e7283f4776f46e672b3a0f2a96dc7b194cd2673fbec778eb515ac1344b350bcb"
+  },
+  "generated_at": "2026-09-01T03:37:37.940717Z",
+  "invariants": {
+    "all_auto_queryable_false": true,
+    "all_materialization_tier_zero": true,
+    "all_review_required": true,
+    "metadata_only": true,
+    "raw_pii_retained": false,
+    "raw_rows_retained": false
+  },
+  "registry_sha256": "bd0d8ebb46297932e0a380dc9600a94b41ebb4f6f726ede1e8d8e54830ffc93f",
+  "sources": [
+    {
+      "authoritative_scope": "ICDE metadata records only; provider feature rows remain federated and on demand",
+      "base_urls": [
+        "https://metadatos.icde.gov.co/geonetwork/"
+      ],
+      "code": "icde_geonetwork",
+      "connector_version": "1.0.0",
+      "contract_version": "1.0",
+      "default_access_class": "PUBLIC_METADATA",
+      "display_name": "ICDE GeoNetwork metadata catalogue",
+      "source_kind": "geonetwork",
+      "source_system_id": "icde-geonetwork",
+      "supported_resource_kinds": [
+        "metadata_record",
+        "dataset",
+        "map",
+        "service"
+      ]
+    },
+    {
+      "authoritative_scope": "ICDE-published WMS, WFS and WMTS service locators; capabilities and feature payloads remain provider-owned",
+      "base_urls": [
+        "https://www.icde.gov.co/geoservicio"
+      ],
+      "code": "icde_geoservices",
+      "connector_version": "1.0.0",
+      "contract_version": "1.0",
+      "default_access_class": "PUBLIC_SERVICE",
+      "display_name": "ICDE public geoservice catalogue",
+      "source_kind": "geoservice_catalog",
+      "source_system_id": "icde-geoservices",
+      "supported_resource_kinds": [
+        "geoservice_wms",
+        "geoservice_wfs",
+        "geoservice_wmts"
+      ]
+    },
+    {
+      "authoritative_scope": "Discovery and access evidence only; target data remains owned by each provider",
+      "base_urls": [
+        "https://ansv.gov.co/es/observatorio",
+        "https://biodiversidad.co/",
+        "https://colombiatic.mintic.gov.co/679/w3-propertyvalue-227897.html",
+        "https://conceptos.dane.gov.co/",
+        "https://datos.sgc.gov.co/",
+        "https://dev.socrata.com/foundry/www.datos.gov.co",
+        "https://geoportal.dane.gov.co/geovisores/territorio/consulta-divipola-division-politico-administrativa-de-colombia/",
+        "https://geovisor.anh.gov.co/",
+        "https://ideam.gov.co/dhime",
+        "https://microdatos.dane.gov.co/index.php/catalog/central/about",
+        "https://micrositios.centrodememoriahistorica.gov.co/observatorio/",
+        "https://odc.minjusticia.gov.co/odc",
+        "https://portal.gestiondelriesgo.gov.co/Paginas/Datos-Abiertos.aspx",
+        "https://siata.gov.co/",
+        "https://siis.ia.supersociedades.gov.co/",
+        "https://sisaire.ideam.gov.co/ideam-sisaire-web/publicaciones.xhtml?clase=DOCUMENTOS",
+        "https://standard.open-contracting.org/",
+        "https://suameca.banrep.gov.co/estadisticas-economicas/",
+        "https://sui.superservicios.gov.co/Datos%20abiertos/Filtro",
+        "https://suifp.dnp.gov.co/",
+        "https://upra.gov.co/es-co/eva",
+        "https://www.adres.gov.co/transparencia/datos-abiertos",
+        "https://www.anla.gov.co/administrativa-y-financiera/instrumentos-gestion-informacion-datos-abiertos",
+        "https://www.ant.gov.co/transparencia-y-acceso-a-la-informacion-publica/datos-abiertos",
+        "https://www.camara.gov.co/",
+        "https://www.colombiacompra.gov.co/transparencia/datos-abiertos",
+        "https://www.contraloria.gov.co/web/guest/boletin-pdf",
+        "https://www.dane.gov.co/index.php/categoria-economicas/5399-censo-economico-nacional-urbano",
+        "https://www.dane.gov.co/index.php/estadisticas-por-tema/agropecuario",
+        "https://www.dane.gov.co/index.php/estadisticas-por-tema/comercio-internacional",
+        "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/consumo-cultural/encuesta-de-consumo-cultural?catid=96&id=1673%3Ainventario-de-operaciones-estadisticas&view=article",
+        "https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/censo-nacional-de-poblacion-y-vivenda-2018/herramientas",
+        "https://www.dane.gov.co/index.php/estadisticas-por-tema/precios-y-costos",
+        "https://www.dane.gov.co/index.php/servicios-al-ciudadano/servicios-informacion/registro-estadistico-de-empresas",
+        "https://www.dane.gov.co/index.php/servicios-al-ciudadano/servicios-informacion/registro-estadistico-de-empresas/directorio-estadistico-del-sector-publico",
+        "https://www.dian.gov.co/dian/cifras/Paginas/Bases-Estadisticas-de-Comercio-Exterior-Importaciones-y-Exportaciones.aspx",
+        "https://www.dian.gov.co/dian/cifras/Paginas/Directorio-de-Importadores-Exportadores.aspx",
+        "https://www.dian.gov.co/dian/cifras/Paginas/EstadisticasRecaudo.aspx",
+        "https://www.dnp.gov.co/",
+        "https://www.funcionpublica.gov.co/es/sigep2/directorio-entidades",
+        "https://www.funcionpublica.gov.co/sie/entidades-del-estado",
+        "https://www.gleif.org/en/lei-data",
+        "https://www.gov.co/transparencia",
+        "https://www.ica.gov.co/transparencia/8-datos-abiertos",
+        "https://www.icbf.gov.co/transparencia-y-acceso-informacion-publica/que-son-datos-abiertos",
+        "https://www.icfes.gov.co/investigaciones/data-icfes/",
+        "https://www.ideam.gov.co/geoportal-ambiental-institucional",
+        "https://www.ideam.gov.co/nuestra-entidad/ecosistemas-e-informacion-ambiental/sistema-monitoreo-bosques-carbono",
+        "https://www.igac.gov.co/",
+        "https://www.igac.gov.co/datos-abiertos/datos-abiertos-geoespaciales",
+        "https://www.imprenta.gov.co/diario-oficial",
+        "https://www.inpec.gov.co/es/web/guest/atencion-y-servicio-a-la-ciudadania/estadisticas/tableros-estadisticos",
+        "https://www.ins.gov.co/buscador-eventos/Paginas/Info-Evento.aspx",
+        "https://www.invima.gov.co/alertas-sanitarias",
+        "https://www.invima.gov.co/consulta-registros-sanitarios",
+        "https://www.invima.gov.co/productos-vigilados/medicamentos-y-productos-biologicos/autorizacion-de-comercializacion-registros",
+        "https://www.medicinalegal.gov.co/cifras-estadisticas/boletines-estadisticos-mensuales",
+        "https://www.mincit.gov.co/estudios-economicos/estadisticas-e-informes",
+        "https://www.policia.gov.co/grupo-informacion-criminalidad",
+        "https://www.r4v.info/es/colombia",
+        "https://www.ramajudicial.gov.co/web/estadisticas-judiciales",
+        "https://www.sen.gov.co/",
+        "https://www.sen.gov.co/oferta-estadistica/sistema-oferta-demanda-estad%C3%ADstica",
+        "https://www.senado.gov.co/index.php/transparencia/datos-abiertos",
+        "https://www.simur.gov.co/datos-abiertos",
+        "https://www.superfinanciera.gov.co/publicaciones/80102/industrias-supervisadas-entidades-vigiladas-por-la-superintendencia-financiera-de-colombia/",
+        "https://www.supernotariado.gov.co/observatorio-de-datos-de-la-superintendencia-de-notariado-registro/",
+        "https://www.supersalud.gov.co/",
+        "https://www.upme.gov.co/simec/",
+        "https://www.upme.gov.co/simec/geovisores/",
+        "https://www2.sgc.gov.co/sgc/mapas/Paginas/geoportal.aspx"
+      ],
+      "code": "priority_public_source_seeds",
+      "connector_version": "1.0.0",
+      "contract_version": "1.0",
+      "default_access_class": "UNKNOWN_REVIEW_REQUIRED",
+      "display_name": "Reviewed Colombian public-source discovery frontier",
+      "source_kind": "federated_metadata_seed",
+      "source_system_id": "priority-public-source-seeds",
+      "supported_resource_kinds": [
+        "public_source_seed"
+      ]
+    }
+  ]
+}

@@ -241,6 +241,12 @@ def test_pilot_limits_fit_pegasus_and_keep_all_concurrency_at_one() -> None:
     assert config["data"]["QUERY_MEMORY_LIMIT_MB"] == "512"
     assert config["data"]["LITESTREAM_ENABLED"] == "false"
     assert config["data"]["AGENT_ENABLED"] == "false"
+    assert config["data"]["CPDI_EXTERNAL_METADATA_MANIFEST_PATH"] == (
+        "/app/releases/native_stack_r1/data/external-metadata-manifest.json"
+    )
+    assert config["data"]["CPDI_SOCRATA_PUBLIC_METADATA_MANIFEST_PATH"] == (
+        "/app/releases/native_stack_r1/data/socrata-public-metadata-manifest.json"
+    )
 
 
 def test_only_api_has_an_ingress_and_dagster_remains_cluster_private() -> None:

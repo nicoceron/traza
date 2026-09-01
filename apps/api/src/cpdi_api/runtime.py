@@ -4,11 +4,14 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
 import os
 import threading
 import time
 import uuid
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -29,6 +32,7 @@ from cpdi_api.services import StaticHealthService
 from cpdi_app_state import SQLiteApplicationState
 from cpdi_catalog_state import SQLiteCatalogQueryService, SQLiteCatalogState
 from cpdi_contracts import (
+    CatalogSearchRequest,
     ContractViolation,
     CoverageBucket,
     CreateApiClientRequest,
@@ -762,6 +766,498 @@ def _seed_materialized_registry(
     return count
 
 
+def _sha256_path(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _active_asset_ids(session: Any, source_system_id: str) -> set[Any]:
+    """Collect active assets before a replacement scan so withdrawals stay explicit."""
+
+    active: set[Any] = set()
+    cursor: str | None = None
+    while True:
+        page = session.assets.search(
+            CatalogSearchRequest(
+                query="",
+                source_system_ids=[source_system_id],
+                statuses=["active"],
+                limit=100,
+                cursor=cursor,
+            )
+        )
+        active.update(item.asset_id for item in page.items)
+        cursor = page.next_cursor
+        if cursor is None:
+            return active
+
+
+def _load_socrata_public_manifest(path: Path) -> tuple[dict[str, Any], Path]:
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ContractViolation(
+            "Socrata public metadata manifest is not an object.",
+            code="SOCRATA_PUBLIC_MANIFEST_INVALID",
+        )
+    required = {
+        "contract_version",
+        "source",
+        "assets",
+        "evidence",
+        "counts",
+        "invariants",
+        "registry_sha256",
+    }
+    if not required.issubset(manifest):
+        raise ContractViolation(
+            "Socrata public metadata manifest is incomplete.",
+            code="SOCRATA_PUBLIC_MANIFEST_INVALID",
+        )
+    stable_core = {key: manifest[key] for key in required if key != "registry_sha256"}
+    if canonical_json_hash(stable_core) != manifest["registry_sha256"]:
+        raise ContractViolation(
+            "Socrata public metadata manifest hash does not match its contents.",
+            code="SOCRATA_PUBLIC_MANIFEST_HASH_MISMATCH",
+        )
+    assets = manifest["assets"]
+    counts = manifest["counts"]
+    invariants = manifest["invariants"]
+    if not all(isinstance(item, Mapping) for item in (assets, counts, invariants)):
+        raise ContractViolation(
+            "Socrata public metadata manifest sections are invalid.",
+            code="SOCRATA_PUBLIC_MANIFEST_INVALID",
+        )
+    records = assets.get("records")
+    if (
+        not isinstance(records, int)
+        or records <= 0
+        or counts.get("datasets") != records
+        or counts.get("metadata_records") != records
+        or counts.get("exact_counts") != records
+        or counts.get("metadata_gaps") != 0
+        or counts.get("exact_count_gaps") != 0
+        or invariants.get("sample_rows_included") is not False
+        or invariants.get("value_profiles_retained") is not False
+        or invariants.get("account_contact_fields_retained") is not False
+        or invariants.get("metadata_bounds_fail_closed") is not True
+        or invariants.get("all_review_required") is not True
+        or invariants.get("all_auto_queryable_false") is not True
+        or invariants.get("all_materialization_tier_zero") is not True
+    ):
+        raise ContractViolation(
+            "Socrata public metadata manifest violates the serving policy.",
+            code="SOCRATA_PUBLIC_MANIFEST_POLICY_VIOLATION",
+        )
+    asset_name = assets.get("path")
+    if not isinstance(asset_name, str) or Path(asset_name).name != asset_name:
+        raise ContractViolation(
+            "Socrata public metadata registry path is invalid.",
+            code="SOCRATA_PUBLIC_REGISTRY_PATH_INVALID",
+        )
+    registry_path = (path.parent / asset_name).resolve(strict=True)
+    if registry_path.parent != path.parent.resolve(strict=True):
+        raise ContractViolation(
+            "Socrata public metadata registry escaped its manifest directory.",
+            code="SOCRATA_PUBLIC_REGISTRY_PATH_INVALID",
+        )
+    if _sha256_path(registry_path) != assets.get("sha256"):
+        raise ContractViolation(
+            "Socrata public metadata registry hash does not match its manifest.",
+            code="SOCRATA_PUBLIC_REGISTRY_HASH_MISMATCH",
+        )
+    return manifest, registry_path
+
+
+def _seed_socrata_public_metadata_registry(
+    state: SQLiteCatalogState,
+    manifest_path: Path,
+    *,
+    clock: RuntimeClock,
+) -> int:
+    """Stream the complete safe Socrata catalog into P04 without retaining rows."""
+
+    manifest, registry_path = _load_socrata_public_manifest(manifest_path)
+    registry_hash = str(manifest["registry_sha256"])
+    source = SourceDescriptor.model_validate(manifest["source"])
+    write_context = MutationContext.model_validate(
+        {
+            "trace_id": "runtime-socrata-public-seed",
+            "principal_id": "bootstrap-admin",
+            "purpose_code": "catalog_seed",
+            "idempotency_key": f"socrata-public-registry-{registry_hash}",
+        }
+    )
+    with state.write(write_context) as session:
+        session.source_systems.upsert_descriptor(source)
+    read_context = ReadContext.model_validate({"trace_id": "runtime-socrata-public-check"})
+    with state.read(read_context) as session:
+        latest = session.scans.latest_scan(source.source_system_id)
+    if (
+        latest is not None
+        and latest.status == "completed"
+        and latest.scanner_version == registry_hash
+    ):
+        return latest.classified_count
+
+    expected_records = int(manifest["assets"]["records"])
+    expected_row_count_sum = int(manifest["counts"]["exact_row_count_sum"])
+    expected_materialized = int(manifest["counts"]["materialized_snapshots"])
+    observed_ids: set[str] = set()
+    observed_row_count_sum = 0
+    observed_materialized = 0
+    with state.write(write_context) as session:
+        scan = session.scans.begin_scan(source.source_system_id, registry_hash, clock.now_utc())
+        missing = _active_asset_ids(session, str(source.source_system_id))
+        with gzip.open(registry_path, "rt", encoding="utf-8") as handle:
+            for ordinal, line in enumerate(handle, start=1):
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError as error:
+                    raise ContractViolation(
+                        "Socrata public metadata registry contains invalid JSONL.",
+                        code="SOCRATA_PUBLIC_REGISTRY_INVALID",
+                        details={"ordinal": ordinal},
+                    ) from error
+                if not isinstance(item, dict):
+                    raise ContractViolation(
+                        "Socrata public metadata registry record is not an object.",
+                        code="SOCRATA_PUBLIC_REGISTRY_INVALID",
+                        details={"ordinal": ordinal},
+                    )
+                metadata = item.get("source_metadata")
+                external_id = item.get("external_id")
+                if (
+                    item.get("source_system_id") != str(source.source_system_id)
+                    or not isinstance(external_id, str)
+                    or not external_id
+                    or external_id in observed_ids
+                    or item.get("materialization_tier") != 0
+                    or item.get("review_required") is not True
+                    or item.get("auto_queryable") is not False
+                    or item.get("access_class") != "PUBLIC_METADATA"
+                    or not isinstance(metadata, dict)
+                    or metadata.get("review_required") is not True
+                    or metadata.get("auto_queryable") is not False
+                    or metadata.get("countability") != "countable"
+                    or metadata.get("count_status") != "exact"
+                    or metadata.get("raw_rows_retained") is not False
+                    or metadata.get("raw_pii_retained") is not False
+                    or metadata.get("value_profiles_retained") is not False
+                ):
+                    raise ContractViolation(
+                        "Socrata public metadata registry record violates serving policy.",
+                        code="SOCRATA_PUBLIC_REGISTRY_POLICY_VIOLATION",
+                        details={"ordinal": ordinal},
+                    )
+                exact_count = metadata.get("exact_count")
+                materialization = metadata.get("materialized_snapshot")
+                if (
+                    not isinstance(exact_count, int)
+                    or isinstance(exact_count, bool)
+                    or exact_count < 0
+                    or not isinstance(materialization, dict)
+                    or not isinstance(materialization.get("available"), bool)
+                ):
+                    raise ContractViolation(
+                        "Socrata public metadata registry evidence is invalid.",
+                        code="SOCRATA_PUBLIC_REGISTRY_EVIDENCE_INVALID",
+                        details={"ordinal": ordinal},
+                    )
+                observed_ids.add(external_id)
+                observed_row_count_sum += exact_count
+                observed_materialized += int(materialization["available"])
+                metadata["socrata_public_registry_sha256"] = registry_hash
+                metadata["materialization_tier"] = 0
+                resource = DiscoveredResource.model_validate(
+                    {
+                        "source_system_id": source.source_system_id,
+                        "external_id": external_id,
+                        "canonical_url": item["canonical_url"],
+                        "resource_kind": item["resource_kind"],
+                        "title": item.get("title_untrusted"),
+                        "parent_external_id": None,
+                        "relation_type": None,
+                        "source_metadata": metadata,
+                        "access_hint": item["access_class"],
+                        "fingerprint": HashRef(hex_digest=item["fingerprint_sha256"]),
+                    }
+                )
+                session.scans.record_observation(scan.scan_run_id, resource)
+                asset = session.assets.upsert_discovered(resource, scan.scan_run_id)
+                missing.discard(asset.asset_id)
+        observed_records = len(observed_ids)
+        if (
+            observed_records != expected_records
+            or observed_row_count_sum != expected_row_count_sum
+            or observed_materialized != expected_materialized
+        ):
+            raise ContractViolation(
+                "Socrata public metadata registry does not reconcile to its manifest.",
+                code="SOCRATA_PUBLIC_REGISTRY_RECONCILIATION_FAILED",
+            )
+        for asset_id in sorted(missing, key=str):
+            session.assets.mark_missing(asset_id, scan.scan_run_id)
+        session.scans.finish_scan(
+            scan.scan_run_id,
+            CoverageBucket(
+                dimensions={
+                    "registry_sha256": registry_hash,
+                    "materialization": "metadata_only_on_demand_rows",
+                    "exact_counts": str(observed_records),
+                },
+                discovered=observed_records,
+                classified=observed_records,
+                inaccessible=0,
+                unresolved=0,
+            ),
+            clock.now_utc(),
+        )
+    return observed_records
+
+
+def _load_external_metadata_manifest(path: Path) -> tuple[dict[str, Any], Path]:
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ContractViolation(
+            "External metadata manifest is not an object.",
+            code="EXTERNAL_METADATA_MANIFEST_INVALID",
+        )
+    core_keys = {
+        "contract_version",
+        "sources",
+        "assets",
+        "errors",
+        "evidence",
+        "counts",
+        "invariants",
+    }
+    if not core_keys.issubset(manifest) or "registry_sha256" not in manifest:
+        raise ContractViolation(
+            "External metadata manifest is incomplete.",
+            code="EXTERNAL_METADATA_MANIFEST_INVALID",
+        )
+    stable_core = {key: manifest[key] for key in core_keys}
+    if canonical_json_hash(stable_core) != manifest["registry_sha256"]:
+        raise ContractViolation(
+            "External metadata manifest hash does not match its contents.",
+            code="EXTERNAL_METADATA_MANIFEST_HASH_MISMATCH",
+        )
+    sources = manifest["sources"]
+    assets = manifest["assets"]
+    errors = manifest["errors"]
+    counts = manifest["counts"]
+    invariants = manifest["invariants"]
+    if (
+        not isinstance(sources, list)
+        or not isinstance(assets, Mapping)
+        or not isinstance(errors, Mapping)
+        or not isinstance(counts, Mapping)
+        or not isinstance(invariants, Mapping)
+        or counts.get("sources") != len(sources)
+        or counts.get("assets") != assets.get("records")
+        or not isinstance(counts.get("by_source"), Mapping)
+        or sum(counts["by_source"].values()) != counts.get("assets")
+        or invariants.get("metadata_only") is not True
+        or invariants.get("raw_rows_retained") is not False
+        or invariants.get("raw_pii_retained") is not False
+        or invariants.get("all_review_required") is not True
+        or invariants.get("all_auto_queryable_false") is not True
+        or invariants.get("all_materialization_tier_zero") is not True
+    ):
+        raise ContractViolation(
+            "External metadata manifest violates the serving policy.",
+            code="EXTERNAL_METADATA_MANIFEST_POLICY_VIOLATION",
+        )
+    asset_name = assets.get("path")
+    if not isinstance(asset_name, str) or Path(asset_name).name != asset_name:
+        raise ContractViolation(
+            "External metadata registry path is invalid.",
+            code="EXTERNAL_METADATA_REGISTRY_PATH_INVALID",
+        )
+    registry_path = (path.parent / asset_name).resolve(strict=True)
+    if registry_path.parent != path.parent.resolve(strict=True):
+        raise ContractViolation(
+            "External metadata registry escaped its manifest directory.",
+            code="EXTERNAL_METADATA_REGISTRY_PATH_INVALID",
+        )
+    if _sha256_path(registry_path) != assets.get("sha256"):
+        raise ContractViolation(
+            "External metadata registry hash does not match its manifest.",
+            code="EXTERNAL_METADATA_REGISTRY_HASH_MISMATCH",
+        )
+    error_name = errors.get("path")
+    if not isinstance(error_name, str) or Path(error_name).name != error_name:
+        raise ContractViolation(
+            "External metadata error-ledger path is invalid.",
+            code="EXTERNAL_METADATA_ERROR_LEDGER_PATH_INVALID",
+        )
+    error_path = (path.parent / error_name).resolve(strict=True)
+    if error_path.parent != path.parent.resolve(strict=True):
+        raise ContractViolation(
+            "External metadata error ledger escaped its manifest directory.",
+            code="EXTERNAL_METADATA_ERROR_LEDGER_PATH_INVALID",
+        )
+    if _sha256_path(error_path) != errors.get("sha256"):
+        raise ContractViolation(
+            "External metadata error ledger hash does not match its manifest.",
+            code="EXTERNAL_METADATA_ERROR_LEDGER_HASH_MISMATCH",
+        )
+    return manifest, registry_path
+
+
+def _seed_external_metadata_manifest(
+    state: SQLiteCatalogState,
+    manifest_path: Path,
+    *,
+    clock: RuntimeClock,
+) -> dict[str, int]:
+    """Stream the external metadata frontier into P04 without holding it in RAM."""
+
+    manifest, registry_path = _load_external_metadata_manifest(manifest_path)
+    registry_hash = str(manifest["registry_sha256"])
+    descriptors = {
+        str(source.source_system_id): source
+        for item in manifest["sources"]
+        for source in [SourceDescriptor.model_validate(item)]
+    }
+    expected = {str(key): int(value) for key, value in manifest["counts"]["by_source"].items()}
+    if set(descriptors) != set(expected):
+        raise ContractViolation(
+            "External metadata source counts do not match its descriptors.",
+            code="EXTERNAL_METADATA_MANIFEST_SOURCE_MISMATCH",
+        )
+    write_context = MutationContext.model_validate(
+        {
+            "trace_id": "runtime-external-metadata-stream-seed",
+            "principal_id": "bootstrap-admin",
+            "purpose_code": "catalog_seed",
+            "idempotency_key": f"external-metadata-manifest-{registry_hash}",
+        }
+    )
+    with state.write(write_context) as session:
+        for source in descriptors.values():
+            session.source_systems.upsert_descriptor(source)
+
+    pending: dict[str, str] = {}
+    for source_id in descriptors:
+        scanner_version = canonical_json_hash([registry_hash, source_id])
+        read_context = ReadContext.model_validate(
+            {"trace_id": f"runtime-external-metadata-stream-check-{source_id}"}
+        )
+        with state.read(read_context) as session:
+            latest = session.scans.latest_scan(source_id)
+        if (
+            latest is None
+            or latest.status != "completed"
+            or latest.scanner_version != scanner_version
+        ):
+            pending[source_id] = scanner_version
+    if not pending:
+        return expected
+
+    observed: Counter[str] = Counter()
+    identities: set[tuple[str, str]] = set()
+    with state.write(write_context) as session:
+        scans = {
+            source_id: session.scans.begin_scan(source_id, scanner_version, clock.now_utc())
+            for source_id, scanner_version in pending.items()
+        }
+        missing = {source_id: _active_asset_ids(session, source_id) for source_id in pending}
+        with gzip.open(registry_path, "rt", encoding="utf-8") as handle:
+            for ordinal, line in enumerate(handle, start=1):
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError as error:
+                    raise ContractViolation(
+                        "External metadata registry contains invalid JSONL.",
+                        code="EXTERNAL_METADATA_REGISTRY_INVALID",
+                        details={"ordinal": ordinal},
+                    ) from error
+                if not isinstance(item, dict):
+                    raise ContractViolation(
+                        "External metadata registry record is not an object.",
+                        code="EXTERNAL_METADATA_REGISTRY_INVALID",
+                        details={"ordinal": ordinal},
+                    )
+                source_id = str(item.get("source_system_id") or "")
+                external_id = str(item.get("external_id") or "")
+                identity = (source_id, external_id)
+                metadata = item.get("source_metadata")
+                if (
+                    source_id not in descriptors
+                    or not external_id
+                    or identity in identities
+                    or item.get("materialization_tier") != 0
+                    or item.get("review_required") is not True
+                    or item.get("auto_queryable") is not False
+                    or not isinstance(metadata, dict)
+                    or metadata.get("review_required", True) is not True
+                    or metadata.get("auto_queryable", False) is not False
+                    or metadata.get("countability") != "non_countable"
+                    or metadata.get("exact_count") is not None
+                    or metadata.get("raw_rows_retained") is not False
+                    or metadata.get("raw_pii_retained") is not False
+                ):
+                    raise ContractViolation(
+                        "External metadata registry record violates serving policy.",
+                        code="EXTERNAL_METADATA_REGISTRY_POLICY_VIOLATION",
+                        details={"ordinal": ordinal},
+                    )
+                identities.add(identity)
+                observed[source_id] += 1
+                if source_id not in pending:
+                    continue
+                metadata["external_metadata_registry_sha256"] = registry_hash
+                metadata["review_required"] = True
+                metadata["auto_queryable"] = False
+                metadata["materialization_tier"] = 0
+                resource = DiscoveredResource.model_validate(
+                    {
+                        "source_system_id": source_id,
+                        "external_id": external_id,
+                        "canonical_url": item["canonical_url"],
+                        "resource_kind": item["resource_kind"],
+                        "title": item.get("title_untrusted"),
+                        "parent_external_id": None,
+                        "relation_type": None,
+                        "source_metadata": metadata,
+                        "access_hint": item["access_class"],
+                        "fingerprint": HashRef(hex_digest=item["fingerprint_sha256"]),
+                    }
+                )
+                scan = scans[source_id]
+                session.scans.record_observation(scan.scan_run_id, resource)
+                asset = session.assets.upsert_discovered(resource, scan.scan_run_id)
+                missing[source_id].discard(asset.asset_id)
+        if dict(observed) != expected or len(identities) != int(manifest["counts"]["assets"]):
+            raise ContractViolation(
+                "External metadata registry does not reconcile to its manifest.",
+                code="EXTERNAL_METADATA_REGISTRY_RECONCILIATION_FAILED",
+            )
+        for source_id, scan in scans.items():
+            count = expected[source_id]
+            for asset_id in sorted(missing[source_id], key=str):
+                session.assets.mark_missing(asset_id, scan.scan_run_id)
+            session.scans.finish_scan(
+                scan.scan_run_id,
+                CoverageBucket(
+                    dimensions={
+                        "registry_sha256": registry_hash,
+                        "materialization": "metadata_only",
+                    },
+                    discovered=count,
+                    classified=count,
+                    inaccessible=0,
+                    unresolved=0,
+                ),
+                clock.now_utc(),
+            )
+    return expected
+
+
 def build_runtime_services(
     settings: Any,
     logger: Any,
@@ -795,14 +1291,63 @@ def build_runtime_services(
         production=settings.common.environment == "production",
     )
     catalog_state.initialize()
-    registry_path = Path(
-        os.environ.get(
-            "CPDI_MATERIALIZED_REGISTRY_PATH",
-            "/app/releases/native_stack_r1/data/materialized-socrata-registry.json",
+    configured_socrata_manifest = os.environ.get("CPDI_SOCRATA_PUBLIC_METADATA_MANIFEST_PATH")
+    socrata_manifest_path = Path(
+        configured_socrata_manifest
+        or "/app/releases/native_stack_r1/data/socrata-public-metadata-manifest.json"
+    ).resolve(strict=False)
+    if socrata_manifest_path.is_file():
+        seeded = _seed_socrata_public_metadata_registry(
+            catalog_state,
+            socrata_manifest_path,
+            clock=clock,
         )
-    ).resolve(strict=True)
-    seeded = _seed_materialized_registry(catalog_state, registry_path, clock=clock)
-    logger.info("materialized_registry_seeded", dataset_count=seeded)
+        logger.info("socrata_public_metadata_registry_seeded", dataset_count=seeded)
+    elif configured_socrata_manifest:
+        raise DependencyUnavailable(
+            "Configured Socrata public metadata manifest does not exist.",
+            code="SOCRATA_PUBLIC_MANIFEST_NOT_FOUND",
+        )
+    else:
+        registry_path = Path(
+            os.environ.get(
+                "CPDI_MATERIALIZED_REGISTRY_PATH",
+                "/app/releases/native_stack_r1/data/materialized-socrata-registry.json",
+            )
+        ).resolve(strict=True)
+        seeded = _seed_materialized_registry(catalog_state, registry_path, clock=clock)
+        logger.warning(
+            "legacy_materialized_registry_seeded",
+            dataset_count=seeded,
+            reason="socrata_public_metadata_manifest_not_configured",
+        )
+
+    configured_external_manifest = os.environ.get("CPDI_EXTERNAL_METADATA_MANIFEST_PATH")
+    external_manifest_path = Path(
+        configured_external_manifest
+        or "/app/releases/native_stack_r1/data/external-metadata-manifest.json"
+    ).resolve(strict=False)
+    if external_manifest_path.is_file():
+        external_seeded = _seed_external_metadata_manifest(
+            catalog_state,
+            external_manifest_path,
+            clock=clock,
+        )
+        logger.info(
+            "external_metadata_manifest_seeded",
+            dataset_count=sum(external_seeded.values()),
+            sources=external_seeded,
+        )
+    elif configured_external_manifest:
+        raise DependencyUnavailable(
+            "Configured external metadata manifest does not exist.",
+            code="EXTERNAL_METADATA_MANIFEST_NOT_FOUND",
+        )
+    else:
+        logger.warning(
+            "external_metadata_manifest_not_configured",
+            path=str(external_manifest_path),
+        )
 
     disabled_codes = {
         "document_search": "SEARCH_INDEX_NOT_PROMOTED",

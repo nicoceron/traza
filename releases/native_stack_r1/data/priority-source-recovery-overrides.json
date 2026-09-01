@@ -1,0 +1,469 @@
+{
+  "contract_version": "priority-source-recovery-overrides/1.0.0",
+  "reviewed_at": "2026-08-31",
+  "overrides": [
+    {
+      "seed_id": 4,
+      "replacement_url": "https://www.funcionpublica.gov.co/sie/entidades-del-estado",
+      "reason": "The legacy SIE route is WAF-blocked. The current directory remains first-party and its VisualSIE report returned HTTP 200 with an export control; no JSON API was verified.",
+      "direct_candidates": [
+        {
+          "url": "https://www.funcionpublica.gov.co/VisualSIE/faces/reporte/publico.xhtml?externo=true&idConsulta=Pr&idReporte=61",
+          "kind": "api_or_catalog"
+        }
+      ]
+    },
+    {
+      "seed_id": 5,
+      "replacement_url": "https://www.funcionpublica.gov.co/es/sigep2/directorio-entidades",
+      "reason": "The legacy SIGEP2 directory timed out. The current first-party directory and bounded public index query were recovered; the query returns HTML rather than a documented JSON API.",
+      "direct_candidates": [
+        {
+          "url": "https://www.funcionpublica.gov.co/dafpIndexerBHV/hvSigep/index?query=&offset=0&max=10",
+          "kind": "api_or_catalog"
+        }
+      ]
+    },
+    {
+      "seed_id": 20,
+      "replacement_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/censo-nacional-de-poblacion-y-vivenda-2018/herramientas",
+      "reason": "The legacy CNPV route returns HTTP 404. DANE's current tools page, ANDA study catalog and parameterized CNPV JSON service returned HTTP 200.",
+      "direct_candidates": [
+        {
+          "url": "https://microdatos.dane.gov.co/index.php/catalog/643",
+          "kind": "api_or_catalog"
+        },
+        {
+          "url": "https://geoportal.dane.gov.co/laboratorio/serviciosjson/cnpv/divipola.php?cod_depto=11",
+          "kind": "api_or_catalog"
+        }
+      ]
+    },
+    {
+      "seed_id": 29,
+      "replacement_url": "https://www.dane.gov.co/index.php/servicios-al-ciudadano/servicios-informacion/registro-estadistico-de-empresas",
+      "reason": "The legacy business-demography route returns HTTP 404. DANE's Registro Estadístico de Empresas page and its parameterized coordinate and CIIU aggregation JSON routes returned HTTP 200; the coordinate route correctly rejects missing parameters with HTTP 500.",
+      "direct_candidates": [
+        {
+          "url": "https://geoportal.dane.gov.co/laboratorio/serviciosjson/directoriodeempresas/coordenadas1.php?cod_dpto=11&cod_mpio=-1&grupo=101",
+          "kind": "api_or_catalog"
+        },
+        {
+          "url": "https://geoportal.dane.gov.co/laboratorio/serviciosjson/directoriodeempresas/conteociiu.php?tipociiu=ciiu4",
+          "kind": "api_or_catalog"
+        }
+      ]
+    },
+    {
+      "seed_id": 32,
+      "replacement_url": "https://www.dane.gov.co/index.php/categoria-economicas/5399-censo-economico-nacional-urbano",
+      "reason": "The dedicated CENU host returns HTTP 200 but only a DANE maintenance page. The current first-party CENU landing is live; no public 2024 CENU API was exposed. The retained FeatureServer is explicitly related historical CNUE/MGN2020 coverage, not a substitute for CENU 2024.",
+      "direct_candidates": [
+        {
+          "url": "https://microdatos.dane.gov.co/index.php/catalog/central/about",
+          "kind": "related_machine_interface"
+        },
+        {
+          "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_ConteoUE_Agrupado/FeatureServer?f=pjson",
+          "kind": "related_machine_interface"
+        }
+      ]
+    },
+    {
+      "seed_id": 33,
+      "reason": "The DIVIPOLA geovisor is still current and returned HTTP 200 in focused recovery after a bounded runner timeout. Its official anonymous MGN 2025 FeatureServer returned HTTP 200 and exposes department, municipality and populated-center layers.",
+      "direct_candidates": [
+        {
+          "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_DIVIPOLA_MGN_2025/FeatureServer?f=pjson",
+          "kind": "geoservice"
+        }
+      ]
+    },
+    {
+      "seed_id": 36,
+      "replacement_url": "https://www.igac.gov.co/datos-abiertos/datos-abiertos-geoespaciales",
+      "reason": "The legacy IGAC catastro route returns HTTP 404. The current IGAC open-geodata page and SINIC FeatureServer returned HTTP 200 and support bounded query/extract operations; the service also has an exact ICDE metadata overlap.",
+      "direct_candidates": [
+        {
+          "url": "https://sigi.igac.gov.co/habilitacion/rest/services/sinic/SINIC_DA/FeatureServer?f=pjson",
+          "kind": "geoservice"
+        }
+      ]
+    },
+    {
+      "seed_id": 40,
+      "replacement_url": "https://www.supernotariado.gov.co/observatorio-de-datos-de-la-superintendencia-de-notariado-registro/",
+      "reason": "The former SNR statistics route returns HTTP 404. The current Observatorio page and bulletin PDF returned HTTP 200; no stable public row-level JSON or CSV API was verified.",
+      "direct_candidates": [
+        {
+          "url": "https://servicios.supernotariado.gov.co/files/portal/portal-boletinregistro2025.pdf",
+          "kind": "data_download"
+        }
+      ]
+    },
+    {
+      "seed_id": 56,
+      "reason": "SUIFP is not dead: it returns HTTP 200 and redirects to DNP SAML login. MapaInversiones is the current public alternative and its first-party proxy returned bounded JSON, while the direct backend did not resolve.",
+      "direct_candidates": [
+        {
+          "url": "https://mapainversiones.dnp.gov.co/",
+          "kind": "related_machine_interface"
+        }
+      ]
+    },
+    {
+      "seed_id": 64,
+      "replacement_url": "https://www.contraloria.gov.co/web/guest/boletin-pdf",
+      "reason": "The former Contraloría bulletin route returns HTTP 404. The current first-party bulletin page returned HTTP 200; the official query UI redirected to HTTPS and then timed out during TLS negotiation, and no JSON or CSV API was found.",
+      "direct_candidates": [
+        {
+          "url": "https://cfiscal.contraloria.gov.co/Reportes/ConsultaBoletinesTrimestrales.aspx",
+          "kind": "api_or_catalog"
+        }
+      ]
+    },
+    {
+      "seed_id": 71,
+      "reason": "The no-slash SUAMECA path returns HTTP 404, while the slash-preserving official path and SDMX UI return HTTP 200. Banco de la República's public SDMX 2.1 REST dataflow and data endpoints work anonymously with XML representations; CSV negotiation returned HTTP 406.",
+      "direct_candidates": [
+        {
+          "url": "https://totoro.banrep.gov.co/nsi-jax-ws/rest/dataflow",
+          "kind": "api_or_catalog",
+          "access_requirement": "public_sdmx_xml"
+        },
+        {
+          "url": "https://totoro.banrep.gov.co/nsi-jax-ws/rest/data",
+          "kind": "api_or_catalog",
+          "access_requirement": "public_sdmx_xml"
+        }
+      ]
+    },
+    {
+      "seed_id": 76,
+      "replacement_url": "https://siis.ia.supersociedades.gov.co/",
+      "reason": "The former Supersociedades financial route returns HTTP 404. Current SIIS and its count/search API returned HTTP 200 when called with POST JSON; GET returns HTTP 405 and is not evidence of endpoint failure.",
+      "direct_candidates": [
+        {
+          "url": "https://siis.ia.supersociedades.gov.co/siis_backend/api/v1/qr/siis_empresas/_count",
+          "kind": "api_or_catalog",
+          "http_method": "POST"
+        }
+      ]
+    },
+    {
+      "seed_id": 78,
+      "replacement_url": "https://www.dian.gov.co/dian/cifras/Paginas/Directorio-de-Importadores-Exportadores.aspx",
+      "reason": "The legacy DIAN directory route returns HTTP 404. The current official directory page and its 2026 importer/exporter ZIP downloads returned HTTP 200; no public API was found, so one-hop discovery must retain the annual files.",
+      "direct_candidates": []
+    },
+    {
+      "seed_id": 107,
+      "replacement_url": "https://www.invima.gov.co/consulta-registros-sanitarios",
+      "reason": "The INVIMA registry is not dead: it redirects to the current first-party app. The lightweight query UI and InvímÁgil search returned HTTP 200, but registry searches require POST plus reCAPTCHA and are not auto-queryable.",
+      "direct_candidates": [
+        {
+          "url": "https://consultaregistro.invima.gov.co/registrosconsultaligera/registrosanitario/consultar",
+          "kind": "access_gated_interface",
+          "http_method": "POST",
+          "access_requirement": "recaptcha"
+        },
+        {
+          "url": "https://invimagil.invima.gov.co/searchRegister",
+          "kind": "access_gated_interface",
+          "access_requirement": "interactive_query"
+        }
+      ]
+    },
+    {
+      "seed_id": 109,
+      "replacement_url": "https://www.invima.gov.co/productos-vigilados/medicamentos-y-productos-biologicos/autorizacion-de-comercializacion-registros",
+      "reason": "The former INVIMA medicines route returns HTTP 404. The current authorization/registry page and an official registry-file download returned HTTP 200.",
+      "direct_candidates": [
+        {
+          "url": "https://www.invima.gov.co/biblioteca/download/145643",
+          "kind": "data_download"
+        }
+      ]
+    },
+    {
+      "seed_id": 117,
+      "replacement_url": "https://www.icfes.gov.co/investigaciones/data-icfes/",
+      "reason": "The generic Socrata browse page is reachable but not a machine catalog. Current DataIcfes and official-statistics pages returned HTTP 200. Public ICFES-owned Socrata assets and an aggregate XLSX are directly accessible; microdata still requires registration and emailed credentials.",
+      "direct_candidates": [
+        {
+          "url": "https://www.datos.gov.co/d/kgxf-xxbe",
+          "kind": "socrata_dataset",
+          "socrata_dataset_id": "kgxf-xxbe"
+        },
+        {
+          "url": "https://www.icfes.gov.co/wp-content/uploads/2026/01/Resultados-Agregados-2025-2.xlsx",
+          "kind": "data_download"
+        },
+        {
+          "url": "https://forms.office.com/r/XbtUa5CbsY?origin=lprLink",
+          "kind": "access_gated_interface",
+          "access_requirement": "registration_and_emailed_credentials"
+        }
+      ]
+    },
+    {
+      "seed_id": 132,
+      "replacement_url": "https://www.icbf.gov.co/transparencia-y-acceso-informacion-publica/que-son-datos-abiertos",
+      "reason": "The generic Socrata browse page is reachable but hides direct links from the server-side extractor. ICBF's current open-data page links the institution-owned UDS dataset, whose metadata, zero-row probe and exact aggregate count returned HTTP 200 without authentication.",
+      "direct_candidates": [
+        {
+          "url": "https://www.datos.gov.co/d/i8ww-5mcf",
+          "kind": "socrata_dataset",
+          "socrata_dataset_id": "i8ww-5mcf"
+        }
+      ]
+    },
+    {
+      "seed_id": 144,
+      "reason": "The Medicina Legal bulletin page now returns HTTP 200. The current monthly PDF and XLSX artifacts were verified directly; the spreadsheet is the preferred machine-readable download.",
+      "direct_candidates": [
+        {
+          "url": "https://www.medicinalegal.gov.co/documents/20143/1273727/Boletin_junio_2026.pdf",
+          "kind": "data_download"
+        },
+        {
+          "url": "https://www.medicinalegal.gov.co/documents/20143/1273727/Cuadros_boletin_junio_2026.xlsx",
+          "kind": "data_download"
+        }
+      ]
+    },
+    {
+      "seed_id": 147,
+      "replacement_url": "https://www.inpec.gov.co/es/web/guest/atencion-y-servicio-a-la-ciudadania/estadisticas/tableros-estadisticos",
+      "reason": "The legacy INPEC statistics route timed out. Current first-party dashboard and report routes also timed out from this environment and no public API was confirmed; a representative INPEC Socrata endpoint remained reachable.",
+      "direct_candidates": [
+        {
+          "url": "https://www.datos.gov.co/resource/ux6v-gpit.json?$limit=0",
+          "kind": "related_machine_interface",
+          "socrata_dataset_id": "ux6v-gpit"
+        }
+      ]
+    },
+    {
+      "seed_id": 148,
+      "replacement_url": "https://odc.minjusticia.gov.co/odc",
+      "reason": "The former ODC URL redirects to the current first-party site. SIDCO's geospatial catalog and application metadata API returned HTTP 200, while the ArcGIS service timed out.",
+      "direct_candidates": [
+        {
+          "url": "https://www.minjusticia.gov.co/programas-co/ODC/SIDCO/SiteAssets/catalogo/index.html",
+          "kind": "api_or_catalog"
+        },
+        {
+          "url": "https://utu.minjusticia.gov.co/ministry/code/ae1bce7c-929b-42ab-a028-a0fbc9301e03",
+          "kind": "api_or_catalog"
+        }
+      ]
+    },
+    {
+      "seed_id": 165,
+      "reason": "The CNMH Observatorio now returns HTTP 200. Its official Memoria y Conflicto package download was verified, while the related ArcGIS FeatureServer timed out.",
+      "direct_candidates": [
+        {
+          "url": "https://micrositios.centrodememoriahistorica.gov.co/observatorio/download/victimas-vs/?wpdmdl=1274",
+          "kind": "data_download"
+        }
+      ]
+    },
+    {
+      "seed_id": 169,
+      "reason": "R4V remains current but returns HTTP 403 to automated clients. The official HDX API returned HTTP 200 and exact bounded catalog counts, so it is the usable machine interface.",
+      "direct_candidates": [
+        {
+          "url": "https://data.humdata.org/api/3/action/package_search?fq=organization%3Ar4v&rows=0",
+          "kind": "api_or_catalog"
+        }
+      ]
+    },
+    {
+      "seed_id": 176,
+      "replacement_url": "https://upra.gov.co/es-co/eva",
+      "reason": "The former UPRA EVA route returns HTTP 404. Current EVA and AGRONET pages returned HTTP 200; SIPRA timed out and a representative EVA Socrata endpoint remained reachable.",
+      "direct_candidates": [
+        {
+          "url": "https://www.datos.gov.co/resource/uejq-wxrr.json?$limit=0",
+          "kind": "socrata_dataset",
+          "socrata_dataset_id": "uejq-wxrr"
+        }
+      ]
+    },
+    {
+      "seed_id": 185,
+      "replacement_url": "https://ideam.gov.co/dhime",
+      "reason": "The former DHIME host now redirects to an HTTP 404 portal route. IDEAM's current DHIME page returned HTTP 200; the public portal redirects to login and therefore remains authentication-gated.",
+      "direct_candidates": [
+        {
+          "url": "https://modulopersonalizado.ideam.gov.co/dhimeweb/",
+          "kind": "access_gated_interface",
+          "access_requirement": "login"
+        }
+      ]
+    },
+    {
+      "seed_id": 186,
+      "replacement_url": "https://www.ideam.gov.co/geoportal-ambiental-institucional",
+      "reason": "The former IDEAM geoportal route returns HTTP 404. The current institutional geoportal, ArcGIS REST root and GeoNetwork catalog returned HTTP 200.",
+      "direct_candidates": [
+        {
+          "url": "https://visualizador.ideam.gov.co/gisserver/rest/services?f=pjson",
+          "kind": "geoservice"
+        }
+      ]
+    },
+    {
+      "seed_id": 177,
+      "replacement_url": "https://www.ica.gov.co/transparencia/8-datos-abiertos",
+      "reason": "The former ICA route now renders a semantic 404. The replacement page and bounded Socrata and ICA ArcGIS interfaces returned HTTP 200 during official-site recovery.",
+      "direct_candidates": [
+        {
+          "url": "https://api.us.socrata.com/api/catalog/v1?search_context=www.datos.gov.co&q=Instituto%20Colombiano%20Agropecuario&limit=0",
+          "kind": "api_or_catalog"
+        },
+        {
+          "url": "https://geoportal.ica.gov.co/server/rest/services/Hosted/plagas/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=pjson",
+          "kind": "geoservice"
+        }
+      ]
+    },
+    {
+      "seed_id": 188,
+      "replacement_url": "https://www.anla.gov.co/administrativa-y-financiera/instrumentos-gestion-informacion-datos-abiertos",
+      "reason": "The former ANLA route returns HTTP 404. The current official page, ArcGIS Hub and OPENDATA REST catalog returned HTTP 200 and expose 19 service entries.",
+      "direct_candidates": [
+        {
+          "url": "https://datosabiertos-anla.hub.arcgis.com/",
+          "kind": "api_or_catalog"
+        },
+        {
+          "url": "https://portalsig.anla.gov.co/publico/rest/services/OPENDATA?f=pjson",
+          "kind": "geoservice"
+        }
+      ]
+    },
+    {
+      "seed_id": 189,
+      "replacement_url": "https://biodiversidad.co/",
+      "reason": "SiB Colombia moved to biodiversidad.co. The current site, API documentation, Swagger document and bounded count query returned HTTP 200; some resources still require an API key.",
+      "direct_candidates": [
+        {
+          "url": "https://api.catalogo.biodiversidad.co/swagger.json",
+          "kind": "api_or_catalog"
+        },
+        {
+          "url": "https://api.catalogo.biodiversidad.co/record_search/search?q=Colombia&count=true",
+          "kind": "api_or_catalog"
+        }
+      ]
+    },
+    {
+      "seed_id": 193,
+      "replacement_url": "https://www.ideam.gov.co/nuestra-entidad/ecosistemas-e-informacion-ambiental/sistema-monitoreo-bosques-carbono",
+      "reason": "The former SMByC host timed out. IDEAM's current official SMByC page and forest-change MapServer returned HTTP 200.",
+      "direct_candidates": [
+        {
+          "url": "https://visualizador.ideam.gov.co/gisserver/rest/services/Dinamica_Cambio_Cobertura_Bosque/MapServer?f=pjson",
+          "kind": "geoservice"
+        }
+      ]
+    },
+    {
+      "seed_id": 196,
+      "replacement_url": "https://sisaire.ideam.gov.co/ideam-sisaire-web/publicaciones.xhtml?clase=DOCUMENTOS",
+      "reason": "The former IDEAM SISAIRE page returns HTTP 404. The current public SISAIRE application and the IDEAM station FeatureServer returned HTTP 200; no stable unauthenticated bulk measurement API was verified.",
+      "direct_candidates": [
+        {
+          "url": "https://visualizador.ideam.gov.co/gisserver/rest/services/Capas_Ideam/FeatureServer/0?f=pjson",
+          "kind": "geoservice"
+        }
+      ]
+    },
+    {
+      "seed_id": 219,
+      "replacement_url": "https://www.upme.gov.co/simec/",
+      "reason": "The former www1 UPME host no longer resolves. Current SIMEC and official UPME ArcGIS interfaces returned HTTP 200.",
+      "direct_candidates": [
+        {
+          "url": "https://sig.upme.gov.co/portal/sharing/rest/search?q=UPME&num=0&f=json",
+          "kind": "api_or_catalog"
+        },
+        {
+          "url": "https://geo.upme.gov.co/server/rest/services/SITIOSUPME/UPME_BC_Sitios_UPME_Division_Politica/MapServer?f=pjson",
+          "kind": "geoservice"
+        }
+      ]
+    },
+    {
+      "seed_id": 220,
+      "replacement_url": "https://www.upme.gov.co/simec/geovisores/",
+      "reason": "The former www1 geovisor route no longer resolves. The current UPME geovisor page and official ArcGIS interfaces returned HTTP 200.",
+      "direct_candidates": [
+        {
+          "url": "https://sig.upme.gov.co/portal/sharing/rest/search?q=UPME&num=0&f=json",
+          "kind": "api_or_catalog"
+        },
+        {
+          "url": "https://geo.upme.gov.co/server/rest/services/SITIOSUPME/UPME_BC_Sitios_UPME_Division_Politica/MapServer?f=pjson",
+          "kind": "geoservice"
+        }
+      ]
+    },
+    {
+      "seed_id": 226,
+      "replacement_url": "https://sui.superservicios.gov.co/Datos%20abiertos/Filtro",
+      "reason": "The current SUI catalog is WAF-protected for automated clients but works in a browser. A representative linked Superservicios Socrata dataset and exact-count API returned HTTP 200; additional heavy SUI data remains outside datos.gov.co.",
+      "direct_candidates": [
+        {
+          "url": "https://www.datos.gov.co/Minas-y-Energ-a/Superservicios-Informaci-n-de-Accidentes-de-Origen/es62-3x6p",
+          "kind": "related_machine_interface",
+          "socrata_dataset_id": "es62-3x6p"
+        }
+      ]
+    },
+    {
+      "seed_id": 241,
+      "replacement_url": "https://colombiatic.mintic.gov.co/679/w3-propertyvalue-227897.html",
+      "reason": "The Colombia TIC root is reachable but only meta-refreshes, and its legacy opendata route returns HTTP 500. The current official open-data page, linked metadata XLSX and MinTIC-owned Socrata asset returned HTTP 200 without authentication.",
+      "direct_candidates": [
+        {
+          "url": "https://www.datos.gov.co/d/9mey-c8s8",
+          "kind": "socrata_dataset",
+          "socrata_dataset_id": "9mey-c8s8"
+        },
+        {
+          "url": "https://colombiatic.mintic.gov.co/679/articles-334702_metadatos.xlsx",
+          "kind": "data_download"
+        }
+      ]
+    },
+    {
+      "seed_id": 254,
+      "replacement_url": "https://www.simur.gov.co/datos-abiertos",
+      "reason": "The former Movilidad Bogotá SIMUR route returns HTTP 404. The current SIMUR page and official DatosAbiertos ArcGIS REST catalog returned HTTP 200.",
+      "direct_candidates": [
+        {
+          "url": "https://sig.simur.gov.co/arcgis/rest/services/DatosAbiertos?f=pjson",
+          "kind": "geoservice"
+        },
+        {
+          "url": "https://sig.simur.gov.co/arcgis/rest/services/DatosAbiertos/RedSemaforica/FeatureServer/0?f=pjson",
+          "kind": "geoservice"
+        }
+      ]
+    },
+    {
+      "seed_id": 272,
+      "replacement_url": "https://www.funcionpublica.gov.co/sie/entidades-del-estado",
+      "reason": "The current SIE directory is WAF-protected for this client. Its official public report interface returned HTTP 200, but no JSON API was verified.",
+      "direct_candidates": [
+        {
+          "url": "https://www.funcionpublica.gov.co/VisualSIE/faces/reporte/publico.xhtml?externo=true&idConsulta=Pr&idReporte=61",
+          "kind": "api_or_catalog"
+        }
+      ]
+    }
+  ]
+}
