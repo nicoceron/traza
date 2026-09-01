@@ -1,8 +1,10 @@
 # Oracle Always Free pilot
 
-This runbook implements the active decision in
-`docs/PILOT_OPERATING_PROFILE.md`. It is a real public pilot deployment, not a
-production-readiness claim.
+This runbook defines the optional Oracle Always Free contingency profile. The
+active deployment remains the two-node home K3s pilot documented in
+`docs/PILOT_OPERATING_PROFILE.md`; Oracle becomes an active host only after a
+live VM passes every acceptance receipt below. It is not a production-readiness
+claim.
 
 ## Fixed host profile
 
@@ -17,6 +19,22 @@ production-readiness claim.
 The tenancy must have no conflicting Always Free A1 or block-volume allocation.
 Oracle's estimate panel does not apply Free Tier unit pricing, so inventory and
 the Always Free eligibility label are checked before creation.
+
+## Provisioning receipts
+
+On 2026-09-01 the Bogotá tenancy inventory contained no compute instance, VCN,
+or boot volume. The creation form showed zero of two Standard A1 cores and zero
+of 12 GB Standard A1 memory in use. A launch was attempted with the exact fixed
+host profile above, a new `cpdi-pilot-vcn`, a new
+`cpdi-pilot-public-subnet` (`10.0.0.0/24`), and the prepared CPDI public SSH
+key. Oracle rejected it with:
+
+> Out of capacity for shape VM.Standard.A1.Flex in availability domain AD-1.
+
+Post-failure inventory again showed no instance, VCN, or boot volume. No paid
+shape, account upgrade, custom volume, or other fallback was selected. The
+bounded Always Free retry remains active; capacity is established only by a
+successful launch, never by the shape appearing in the form.
 
 ## Host bootstrap
 
