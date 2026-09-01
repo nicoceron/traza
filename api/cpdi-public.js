@@ -1,0 +1,166 @@
+"use strict";
+
+const MAX_RESPONSE_BYTES = 5_000_000;
+const MAX_URL_LENGTH = 8_192;
+const ASSET_ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,255}";
+
+function safeEnvelope(code, message, retryable) {
+  return {
+    contract_version: "1.0",
+    trace_id: "trace-public-catalog-proxy",
+    error: {
+      code,
+      safe_message: message,
+      retryable,
+      field: null,
+      details: {},
+    },
+  };
+}
+
+function sendJson(response, status, payload) {
+  const body = JSON.stringify(payload);
+  response.statusCode = status;
+  response.setHeader("Cache-Control", "no-store");
+  response.setHeader("Content-Type", "application/json; charset=utf-8");
+  response.setHeader("Content-Length", Buffer.byteLength(body));
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  response.end(body);
+}
+
+function routePolicy(rawPath) {
+  let path;
+  try {
+    path = decodeURIComponent(rawPath);
+  } catch {
+    return null;
+  }
+  if (["/health/live", "/health/startup", "/health/ready"].includes(path)) {
+    return { path, authenticated: false, query: new Set() };
+  }
+  if (path === "/v1/catalog/assets") {
+    return {
+      path,
+      authenticated: true,
+      query: new Set([
+        "query",
+        "resource_kinds",
+        "source_system_ids",
+        "access_classes",
+        "statuses",
+        "limit",
+        "cursor",
+      ]),
+    };
+  }
+  if (path === "/v1/catalog/coverage") {
+    return {
+      path,
+      authenticated: true,
+      query: new Set(["source_system_ids", "scan_run_id"]),
+    };
+  }
+  if (new RegExp(`^/v1/catalog/assets/${ASSET_ID}/revisions$`).test(path)) {
+    return { path, authenticated: true, query: new Set(["limit", "cursor"]) };
+  }
+  if (new RegExp(`^/v1/catalog/assets/${ASSET_ID}$`).test(path)) {
+    return { path, authenticated: true, query: new Set(["include_quality", "as_of"]) };
+  }
+  return null;
+}
+
+function upstreamBase() {
+  const value = (process.env.CPDI_UPSTREAM_API_BASE_URL || "").trim();
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return null;
+  }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    parsed.pathname !== "/" ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+async function handler(request, response) {
+  if (request.method !== "GET") {
+    response.setHeader("Allow", "GET");
+    sendJson(response, 405, safeEnvelope("METHOD_NOT_ALLOWED", "Only GET is allowed.", false));
+    return;
+  }
+  const incoming = new URL(request.url || "/", "https://cpdi-public.invalid");
+  if (incoming.toString().length > MAX_URL_LENGTH) {
+    sendJson(response, 414, safeEnvelope("REQUEST_URI_TOO_LONG", "The request URI is too long.", false));
+    return;
+  }
+  const rawPath = incoming.searchParams.get("path") || "";
+  incoming.searchParams.delete("path");
+  const policy = routePolicy(rawPath);
+  if (!policy) {
+    sendJson(response, 404, safeEnvelope("PUBLIC_ROUTE_NOT_FOUND", "This route is not public.", false));
+    return;
+  }
+  for (const key of incoming.searchParams.keys()) {
+    if (!policy.query.has(key)) {
+      sendJson(response, 400, safeEnvelope("QUERY_PARAMETER_NOT_ALLOWED", "A query parameter is not allowed.", false));
+      return;
+    }
+  }
+  const base = upstreamBase();
+  const token = (process.env.CPDI_PUBLIC_CATALOG_BEARER || "").trim();
+  if (!base || (policy.authenticated && !token)) {
+    sendJson(response, 503, safeEnvelope("PUBLIC_CATALOG_SESSION_UNAVAILABLE", "The public catalog session is temporarily unavailable.", true));
+    return;
+  }
+  const upstreamUrl = new URL(policy.path, base);
+  for (const [key, value] of incoming.searchParams.entries()) {
+    upstreamUrl.searchParams.append(key, value);
+  }
+  const headers = new Headers({ Accept: "application/json", "X-Purpose-Code": "public_catalog_pilot" });
+  if (policy.authenticated) headers.set("Authorization", `Bearer ${token}`);
+  let upstream;
+  try {
+    upstream = await fetch(upstreamUrl, {
+      method: "GET",
+      headers,
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    sendJson(response, 503, safeEnvelope("PUBLIC_CATALOG_UPSTREAM_UNAVAILABLE", "The public catalog is temporarily unavailable.", true));
+    return;
+  }
+  if (policy.authenticated && [401, 403].includes(upstream.status)) {
+    sendJson(response, 503, safeEnvelope("PUBLIC_CATALOG_SESSION_UNAVAILABLE", "The public catalog session is temporarily unavailable.", true));
+    return;
+  }
+  const contentType = upstream.headers.get("content-type") || "";
+  const body = Buffer.from(await upstream.arrayBuffer());
+  if (!contentType.toLowerCase().includes("application/json") || body.byteLength > MAX_RESPONSE_BYTES) {
+    sendJson(response, 502, safeEnvelope("PUBLIC_CATALOG_RESPONSE_INVALID", "The public catalog returned an invalid response.", true));
+    return;
+  }
+  response.statusCode = upstream.status;
+  response.setHeader("Cache-Control", "no-store");
+  response.setHeader("Content-Type", contentType);
+  response.setHeader("Content-Length", body.byteLength);
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  for (const name of ["etag", "x-request-id", "x-trace-id"]) {
+    const value = upstream.headers.get(name);
+    if (value) response.setHeader(name, value);
+  }
+  response.end(body);
+}
+
+module.exports = handler;
+module.exports.routePolicy = routePolicy;
+module.exports.upstreamBase = upstreamBase;

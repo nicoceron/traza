@@ -21,8 +21,20 @@ vercel deploy --prod --yes -A ops/vercel/analyst.json \
   --build-env NEXT_PUBLIC_CPDI_RELEASE_ID=sha-<release>
 ```
 
-Both values are browser-visible identifiers, never credentials. Do not add a
-bearer token, callback secret, tunnel token, data file or `.env.local` to the
-deployment. A Quick Tunnel URL is acceptable only for bounded public acceptance
-and requires a redeployment whenever that random URL changes. A stable release
+Both build values are browser-visible identifiers, never credentials. Do not add
+a bearer token, callback secret, tunnel token, data file or `.env.local` to the
+frontend build.
+
+The public console routes health and the four redacted catalog GET shapes through
+`api/cpdi-public.js`. The function accepts no mutations, rejects every non-catalog
+path and unknown query parameter, forwards no browser cookies or authorization
+header, and injects a server-only viewer credential. Configure
+`CPDI_UPSTREAM_API_BASE_URL` as a runtime value and
+`CPDI_PUBLIC_CATALOG_BEARER` as a Vercel sensitive environment variable. The
+credential must never use a `NEXT_PUBLIC_` name. Protected analyst, entity, case,
+query and report routes continue directly to the API and require a real in-memory
+analyst token.
+
+A Quick Tunnel URL is acceptable only for bounded public acceptance and requires
+updating the runtime variable whenever that random URL changes. A stable release
 uses a named tunnel and stable API hostname.

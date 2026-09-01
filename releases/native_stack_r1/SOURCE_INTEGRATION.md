@@ -113,6 +113,14 @@ retrieval mechanism, not the platform's evidence store. Repeated analysis uses a
 pinned revision or approved projection so a government outage or replacement does
 not silently change an answer.
 
+The live home pilot currently implements the metadata/catalog half of this path,
+not universal row-level activation. Its 300 GiB PVC uses only 402 MiB, almost all
+of it the reconciled metadata catalog. Execution policies and owned connector
+packages exist, but a source becomes queryable only when its named use case runs
+the bounded retrieval, evidence, normalization, key-resolution and promotion
+steps above. A catalog hit therefore proves discoverability, not that every row
+is already local or joined.
+
 ## Priority decision products
 
 1. **Territorial investment:** departmental and municipal GDP/activity, labor

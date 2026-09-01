@@ -66,6 +66,27 @@ available for provenance and audit queries.
 - `PRAGMA quick_check` passed for the application and catalog SQLite databases.
 - The 300 GiB PV is Bound, retained, and hostname-affined to Pegasus.
 
+## Persistent-volume inventory
+
+The `300 GiB` PVC is allocated headroom, not current consumption. A fresh
+secret-safe inventory on 2026-09-01 measured 402 MiB total. The 419,880,960-byte
+`catalog.sqlite` file accounts for effectively all of it; `app.sqlite` is
+188,416 bytes, `ducklake_catalog.sqlite` is 286,720 bytes, Dagster state is
+484 KiB, and the local object store, Gold files and release evidence are tiny.
+
+The catalog database contains source descriptors, revisions, metadata, reported
+counts and provenance. It does not contain the 3,258,355,766 logical Socrata
+rows. Live catalog state has zero materialization records and zero quality
+results/anomalies. The DuckLake catalog has 12 tables, three snapshots and one
+data-file reference, all in a sub-megabyte pilot footprint. The 213 datasets
+marked materialization-available in release metadata are not deployed source-row
+copies.
+
+Application contracts, connectors, OpenAPI and release policy are in the
+immutable images/repository. Mutable application/authentication/orchestration
+state and small evidence artifacts are on the PV. No credential value or raw row
+was read or retained for this inventory.
+
 ## Current activation boundary
 
 Company 360 is not promoted for this immutable release. Bootstrap intentionally
@@ -99,26 +120,32 @@ reconciliation verifier passed again.
 
 ## Public analyst-console activation
 
-On 2026-09-01 the `cpdi-analyst` Vercel project was created and production
-deployment `dpl_5jtvKTENFtsBdEhp4vXJmF37khEb` was aliased to
-`https://cpdi-analyst.vercel.app`. The build uploaded 17.8 KiB of allowlisted
-source rather than repository archives or data artifacts. Browser-visible
-configuration contains only the public API origin and immutable release ID.
+On 2026-09-01 the `cpdi-analyst` Vercel project was created. Production
+deployment `dpl_7y6yzWjdB4FFhNVRusG3bSvoByr5` is currently aliased to
+`https://cpdi-analyst.vercel.app`; it uploaded 78.9 KiB of allowlisted source,
+not repository archives or data artifacts. Browser-visible configuration
+contains only the public API origin and immutable release ID.
 
 A digest-pinned `cloudflared` Quick Tunnel pod runs on Thinker with a 20 mCPU /
 32 MiB request and 200 mCPU / 128 MiB limit. It targets the Traefik service with
 host `cpdi.local`; Dagster remains private. Public readiness returned HTTP 200.
-An unauthenticated catalog request returned the typed HTTP 401 boundary.
+The console now routes readiness and the redacted catalog GET shapes through a
+same-origin Vercel function with an exact route/query allowlist and a server-only,
+viewer-role credential expiring after 90 days. The browser never receives that
+credential. Anonymous production acceptance returned HTTP 200 for readiness and
+a three-item DANE search (56 estimated matches). A POST returned 405, a
+non-catalog path returned 404, and an unknown query parameter returned 400.
 
 Real-browser acceptance found and corrected two deployment defects before
 approval: the remote TypeScript build emitted the shared client as CommonJS
 when its parent package declaration was excluded, and the client sent an unused
 header outside the frozen CORS contract. The production browser now renders the
-release readiness response, reports protected views as `BEARER_REQUIRED`, and
-has no CORS loading failure. Authenticated public-path probes returned HTTP 200
-for a three-item DANE catalog page and catalog coverage, with the exact Vercel
-origin in `Access-Control-Allow-Origin`. No bearer value was retained in this
-receipt or browser storage.
+release readiness response and exposes Overview/Catalog as a public session.
+Protected entity, metric, case, query and report workspaces still require a real
+per-user analyst token; mutations are not proxied. The literal upstream error
+`A bearer token is required` is no longer in the production page, and the
+15-test web/proxy suite passes. No bearer value was retained in this receipt or
+browser storage.
 
 The Quick Tunnel is Cloudflare's testing-only path: it has no SLA and its random
 hostname changes after pod recreation. The checked-in base keeps the LAN public

@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const handler = require("../../../api/cpdi-public.js");
+
+function responseRecorder() {
+  return {
+    statusCode: 200,
+    headers: new Map(),
+    body: Buffer.alloc(0),
+    setHeader(name, value) { this.headers.set(name.toLowerCase(), String(value)); },
+    end(value = "") { this.body = Buffer.isBuffer(value) ? value : Buffer.from(value); },
+    json() { return JSON.parse(this.body.toString("utf8")); },
+  };
+}
+
+test("server proxy rejects every route outside the public GET allowlist", async () => {
+  const response = responseRecorder();
+  await handler({ method: "GET", url: "/api/cpdi-public?path=%2Fv1%2Fentities" }, response);
+  assert.equal(response.statusCode, 404);
+  assert.equal(response.json().error.code, "PUBLIC_ROUTE_NOT_FOUND");
+
+  const mutation = responseRecorder();
+  await handler({ method: "POST", url: "/api/cpdi-public?path=%2Fv1%2Fcatalog%2Fassets" }, mutation);
+  assert.equal(mutation.statusCode, 405);
+});
+
+test("server proxy injects its token only for allowlisted catalog requests", async () => {
+  const priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  const priorToken = process.env.CPDI_PUBLIC_CATALOG_BEARER;
+  const priorFetch = globalThis.fetch;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.cpdi.test";
+  process.env.CPDI_PUBLIC_CATALOG_BEARER = "client_test.test-secret-not-real";
+  let observed;
+  globalThis.fetch = async (url, init) => {
+    observed = { url: String(url), init };
+    return new Response('{"items":[],"next_cursor":null,"total_estimate":0}', {
+      status: 200,
+      headers: { "Content-Type": "application/json", "X-Trace-ID": "trace-test" },
+    });
+  };
+  try {
+    const response = responseRecorder();
+    await handler({ method: "GET", url: "/api/cpdi-public?path=%2Fv1%2Fcatalog%2Fassets&query=DANE&limit=3" }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(observed.url, "https://api.cpdi.test/v1/catalog/assets?query=DANE&limit=3");
+    assert.equal(observed.init.headers.get("Authorization"), "Bearer client_test.test-secret-not-real");
+    assert.equal(observed.init.headers.get("X-Purpose-Code"), "public_catalog_pilot");
+    assert.deepEqual(response.json(), { items: [], next_cursor: null, total_estimate: 0 });
+  } finally {
+    globalThis.fetch = priorFetch;
+    if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL;
+    else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase;
+    if (priorToken === undefined) delete process.env.CPDI_PUBLIC_CATALOG_BEARER;
+    else process.env.CPDI_PUBLIC_CATALOG_BEARER = priorToken;
+  }
+});
+
+test("server proxy never forwards unknown query parameters", async () => {
+  const response = responseRecorder();
+  await handler({ method: "GET", url: "/api/cpdi-public?path=%2Fv1%2Fcatalog%2Fassets&query=DANE&target=https%3A%2F%2Fevil.test" }, response);
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.json().error.code, "QUERY_PARAMETER_NOT_ALLOWED");
+});

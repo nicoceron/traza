@@ -47,6 +47,28 @@ Pegasus exposes `/srv/cpdi` through a static 300 GiB local PV with
 to Pegasus through hostname affinity. Deleting a workload does not move its
 SQLite or DuckLake files to Thinker.
 
+The 300 GiB value is a capacity ceiling, not preloaded data. The live inventory
+on 2026-09-01 used 402 MiB:
+
+| Persistent item | Live size or state | Purpose |
+| --- | ---: | --- |
+| `catalog.sqlite` | 419,880,960 bytes | Searchable source metadata, provenance, revisions and reported counts |
+| `app.sqlite` | 188,416 bytes | Principals, roles, API-client verifiers and empty application/case state |
+| `ducklake_catalog.sqlite` | 286,720 bytes | Tiny pilot lake catalog: 12 tables, three snapshots and one data-file reference |
+| Dagster SQLite state | 484 KiB | Runs, schedules and orchestration state |
+| Object store, Gold and release evidence | under 0.5 MiB combined working footprint | Small accepted pilot artifacts and receipts |
+
+There are zero live `materialization_state`, `quality_result`, and
+`quality_anomaly` records. The release registry's 213 materialization-available
+Socrata datasets are discovery facts; they are not 213 source-row copies on this
+volume. The 3.258 billion source-reported Socrata rows are not stored here.
+
+Contracts, connector implementations, OpenAPI, policies and checked-in release
+manifests live in immutable container images and the repository. The PV holds
+mutable runtime state, a server-only mode-600 bootstrap credential file, and
+small evidence artifacts; it is not a copy of the source-code repository or the
+national public-data corpus.
+
 There is deliberately no backup or off-host recovery claim in this pilot. The
 user explicitly deferred backups while there is no client state. A Pegasus disk
 or node failure can require a clean rebuild and must not be represented as a
@@ -76,6 +98,13 @@ Traefik with the `cpdi.local` host header; it does not route Dagster.
 Dagster remains a private ClusterIP service. The internal callback listener is
 reached through the namespace-local Kubernetes Service `api`; HMAC callback
 signing remains mandatory.
+
+The public console reaches only health and redacted catalog GET routes through
+a narrow Vercel function. That server-side function has an exact path/query
+allowlist and a time-bounded viewer client; its credential is sensitive runtime
+configuration and never enters the browser bundle. Entity, query, case, report,
+quality and mutation routes bypass that proxy and still require a real analyst
+or reviewer session.
 
 CoreDNS uses reviewed non-loopback upstreams because the node-local systemd
 stub is not reachable from the pod network. UFW stays enabled on both nodes and

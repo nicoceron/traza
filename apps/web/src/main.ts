@@ -6,6 +6,7 @@ import type {
   MetricDefinition, MetricResult, Page, Relationship, ReportState, Revision,
 } from "./models.js";
 import { errorKind, formatNumber, humanizeStatus, metricDomain, statusFromRows } from "./ui-model.js";
+import { createPilotFetch } from "./public-proxy.js";
 
 type AnyRecord = Record<string, unknown>;
 type View = "overview" | "catalog" | "territorial" | "counterparty" | "market" | "cases" | "reports";
@@ -144,7 +145,7 @@ function errorPanel(error: unknown, retry?: () => void): HTMLElement {
   if (error instanceof CpdiApiError) {
     const kind = errorKind(error.status);
     title = kind === "auth" ? "Authentication required" : kind === "forbidden" ? "Access denied" : kind === "degraded" ? "Service degraded" : "Source or API error";
-    detail = error.envelope?.error.safe_message ?? detail;
+    detail = kind === "auth" ? "This protected workspace requires an analyst session. The public catalog remains available without a token." : error.envelope?.error.safe_message ?? detail;
     code = error.envelope?.error.code ?? `HTTP_${error.status}`;
     trace = error.traceId ? `Trace ${error.traceId}` : "";
     tone = kind === "degraded" ? "warning" : "danger";
@@ -214,12 +215,16 @@ function renderShell(): void {
   top.append(crumb);
   const session = el("div", "session");
   session.append(el("small", "muted", runtime.releaseId ? `Release ${runtime.releaseId}` : "Release not configured"));
+  session.append(badge("public catalog", "success"));
+  const operatorSession = el("details", "operator-session");
+  operatorSession.append(el("summary", undefined, "Connect protected analyst session"));
   const tokenInput = field("Bearer token", "password", "", "In-memory only");
   tokenInput.classList.add("token-field");
   const tokenAction = el("div", "token-actions");
   tokenAction.append(button("Use token", () => { try { tokenStore.set(tokenInput.value); tokenInput.value = ""; refreshConnection(); } catch { tokenAction.append(el("small", "error-text", "Token must be a compact bearer value.")); } }, "button button-primary"));
   tokenAction.append(button("Clear", () => { tokenStore.clear(); refreshConnection(); }));
-  session.append(tokenInput.parentElement as HTMLElement, tokenAction);
+  operatorSession.append(tokenInput.parentElement as HTMLElement, tokenAction);
+  session.append(operatorSession);
   top.append(session);
   content.append(top);
   const viewRoot = el("div", "view");
@@ -230,16 +235,21 @@ function renderShell(): void {
 }
 
 function refreshConnection(): void {
-  const status = document.querySelector(".connection-status");
-  if (status) { clear(status); status.append(badge(tokenStore.get() ? "token loaded in memory" : "anonymous", tokenStore.get() ? "success" : "neutral")); }
+  renderShell();
 }
 
 async function renderView(root: HTMLElement): Promise<void> {
   const statusLine = el("div", "view-status");
   statusLine.classList.add("connection-status");
   statusLine.setAttribute("aria-live", "polite");
-  statusLine.append(badge(tokenStore.get() ? "token loaded in memory" : "anonymous", tokenStore.get() ? "success" : "neutral"));
+  statusLine.append(badge(tokenStore.get() ? "protected analyst session" : "public catalog session", tokenStore.get() ? "success" : "neutral"));
   root.append(statusLine);
+  if (!tokenStore.get() && !["overview", "catalog"].includes(activeView)) {
+    const gate = panel("Protected analyst workspace", "Company review, metrics, cases and reports require an authenticated analyst identity.");
+    gate.append(el("p", "muted", "This pilot exposes the redacted public catalog without a token. A real user session is not configured yet, and the browser never receives the service credential used by the catalog proxy."));
+    root.append(gate);
+    return;
+  }
   if (activeView === "overview") await renderOverview(root);
   if (activeView === "catalog") await renderCatalog(root);
   if (activeView === "territorial") await renderTerritorial(root);
@@ -265,9 +275,11 @@ async function renderOverview(root: HTMLElement): Promise<void> {
   const [coverage, readiness, anomalies] = await Promise.allSettled([
     client.catalogCoverage<CoverageResult>({}, requestOptions("catalog_review")),
     client.healthReady<HealthReady>(requestOptions("catalog_review")),
-    client.anomalyList<Page<Anomaly>>({ statuses: ["open"], limit: 50 }, requestOptions("catalog_review")),
+    tokenStore.get() ? client.anomalyList<Page<Anomaly>>({ statuses: ["open"], limit: 50 }, requestOptions("catalog_review")) : Promise.resolve<Page<Anomaly> | null>(null),
   ]);
   clear(coveragePanel);
+  clear(readinessPanel);
+  clear(errorsPanel);
   coveragePanel.append(el("div", "panel-heading", ""));
   if (coverage.status === "fulfilled") {
     const totals = coverage.value.totals;
@@ -285,8 +297,13 @@ async function renderOverview(root: HTMLElement): Promise<void> {
     if (!readiness.value.degraded_features.length) readinessPanel.append(el("p", "muted", "No degraded features were reported by the release."));
   } else readinessPanel.append(errorPanel(readiness.reason, () => renderShell()));
   if (anomalies.status === "fulfilled") {
-    if (!anomalies.value.items.length) errorsPanel.append(emptyState("No open anomalies returned."));
-    for (const item of anomalies.value.items.slice(0, 8)) {
+    const anomalyPage = anomalies.value;
+    if (anomalyPage === null) {
+      errorsPanel.append(emptyState("The source-error queue is reviewer-only. Connect an analyst session to inspect it."));
+      return;
+    }
+    if (!anomalyPage.items.length) errorsPanel.append(emptyState("No open anomalies returned."));
+    for (const item of anomalyPage.items.slice(0, 8)) {
       const row = el("div", "alert-row");
       row.append(badge(item.severity, item.severity === "critical" ? "danger" : "warning"), el("div", undefined, item.summary), el("small", "muted", `${item.target_type} · ${item.target_id}`));
       errorsPanel.append(row);
@@ -586,7 +603,7 @@ async function downloadArtifact(reportId: string, kind: string, client: PublicAp
 
 function boot(): void {
   if (runtime.apiBaseUrl && runtime.releaseId && !runtime.apiBaseUrl.startsWith("__")) {
-    try { api = new PublicApiClient({ baseUrl: runtime.apiBaseUrl, releaseId: runtime.releaseId, tokenProvider: tokenStore.get }); } catch (error) { console.error("CPDI client configuration rejected", error); }
+    try { api = new PublicApiClient({ baseUrl: runtime.apiBaseUrl, releaseId: runtime.releaseId, tokenProvider: tokenStore.get, fetch: createPilotFetch(runtime.apiBaseUrl, window.location.origin) }); } catch (error) { console.error("CPDI client configuration rejected", error); }
   }
   renderShell();
 }
