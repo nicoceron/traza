@@ -17,7 +17,7 @@ light on Thinker.
 | `pegasus` | Worker with the large local disk | API, Dagster code/web/daemon and the retained 300 GiB PV |
 
 Both nodes are `linux/amd64`. The deployed image release is pinned to
-`670c2919e754132a99f3cf587d8f880d5b967bb9`; no mutable image tag or registry
+`52f6c67c6183f2f0601cf4ed7f0b41f5557316aa`; no mutable image tag or registry
 credential is required by the cluster.
 
 ## Runtime boundary
@@ -31,9 +31,10 @@ credential is required by the cluster.
 - Do not retain production credentials, regulated customer case files or data
   with a contractual retention obligation in this profile.
 
-The API, catalog, orchestration, cases, bounded Company 360 analytical queries,
-and entity review boundaries are live. Generic metric execution, geography
-profiles, report drafts, document search, and the model agent stay fail-closed.
+The API, reconciled catalog, orchestration, and cases boundaries are live.
+Company 360 analytical queries/entity reads, generic metric execution,
+geography profiles, report drafts, document search, and the model agent stay
+fail-closed until their release-bound activation requirements pass.
 Lance-backed document search is disabled because both laptops predate AVX2 and
 the published Lance wheel is incompatible. The runtime returns
 `LANCE_CPU_UNSUPPORTED` before loading the native module rather than crashing the
@@ -61,10 +62,9 @@ passing RPO/RTO posture.
 | Dagster daemon | 0.10 / 0.50 | 256 MiB / 1 GiB |
 | **Total** | **0.50 / 3.50** | **1.125 GiB / 5.5 GiB** |
 
-The measured post-materialization footprint on 2026-08-31 was 586 MiB and
-264 mCPU across the four CPDI pods. Pegasus used 1,440 MiB total node memory and
-10% CPU at the sample instant. Retained CPDI state used 54 MiB after the bounded
-Company 360 source-to-Gold journey.
+The measured post-reconciliation footprint on 2026-09-01 was 788 MiB and
+317 mCPU across the four CPDI pods. Retained CPDI state used 402 MiB. These are
+point-in-time pilot observations, not capacity guarantees.
 
 ## Network boundary
 

@@ -317,6 +317,15 @@ def test_verifier_selects_one_ipv4_address_on_dual_stack_nodes() -> None:
     assert "len(addresses) != 1" in verifier
 
 
+def test_verifier_enforces_catalog_reconciliation_invariants() -> None:
+    verifier = (KUBERNETES / "verify.sh").read_text(encoding="utf-8")
+    assert "CPDI_CATALOG_RECONCILIATION_PASS" in verifier
+    assert "SOCRATA_ACTIVE_COUNT_MISMATCH" in verifier
+    assert "EXTERNAL_ACTIVE_COUNT_MISMATCH" in verifier
+    assert "SOCRATA_ACTIVE_ALIAS_OVERLAP" in verifier
+    assert "SOCRATA_LEGACY_DATASETS_STILL_ACTIVE" in verifier
+
+
 def test_manifest_images_are_release_scoped_and_no_secret_value_is_committed() -> None:
     rendered = "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(KUBERNETES.glob("*.yaml"))

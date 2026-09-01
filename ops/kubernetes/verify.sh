@@ -55,6 +55,8 @@ if payload.get("ready") is not True:
 ' <<< "${ready}"
 
 kubectl -n "${namespace}" exec deployment/cpdi-api -- python -c '
+import json
+import os
 import sqlite3
 from pathlib import Path
 
@@ -68,6 +70,89 @@ for path in (Path("/srv/cpdi/state/app.sqlite"), Path("/srv/cpdi/state/catalog.s
         connection.close()
     if result != ("ok",):
         raise SystemExit(f"STATE_INTEGRITY_FAILED:{path.name}")
+
+catalog_path = Path(os.environ["CATALOG_DB_PATH"])
+socrata_manifest = json.loads(
+    Path(os.environ["CPDI_SOCRATA_PUBLIC_METADATA_MANIFEST_PATH"]).read_text(encoding="utf-8")
+)
+external_manifest = json.loads(
+    Path(os.environ["CPDI_EXTERNAL_METADATA_MANIFEST_PATH"]).read_text(encoding="utf-8")
+)
+connection = sqlite3.connect(f"file:{catalog_path}?mode=ro", uri=True)
+connection.row_factory = sqlite3.Row
+try:
+    canonical_active = connection.execute(
+        "SELECT count(*) FROM registry_source_asset "
+        "WHERE source_system_id = ? AND status = ?",
+        ("source-socrata-materialized", "active"),
+    ).fetchone()[0]
+    expected_canonical = int(socrata_manifest["counts"]["datasets"])
+    if canonical_active != expected_canonical:
+        raise SystemExit(
+            f"SOCRATA_ACTIVE_COUNT_MISMATCH:{canonical_active}:{expected_canonical}"
+        )
+
+    external_active = {}
+    for source_id, expected_count in sorted(external_manifest["counts"]["by_source"].items()):
+        observed_count = connection.execute(
+            "SELECT count(*) FROM registry_source_asset "
+            "WHERE source_system_id = ? AND status = ?",
+            (source_id, "active"),
+        ).fetchone()[0]
+        if observed_count != int(expected_count):
+            raise SystemExit(
+                f"EXTERNAL_ACTIVE_COUNT_MISMATCH:{source_id}:{observed_count}:{expected_count}"
+            )
+        external_active[source_id] = observed_count
+
+    active_overlap = connection.execute(
+        "SELECT count(DISTINCT legacy.asset_id) "
+        "FROM registry_source_asset AS legacy "
+        "JOIN registry_source_asset AS canonical "
+        "ON canonical.canonical_url = legacy.canonical_url "
+        "WHERE legacy.source_system_id = ? AND legacy.status = ? "
+        "AND canonical.source_system_id = ? AND canonical.status = ?",
+        (
+            "socrata-www-datos-gov-co",
+            "active",
+            "source-socrata-materialized",
+            "active",
+        ),
+    ).fetchone()[0]
+    if active_overlap:
+        raise SystemExit(f"SOCRATA_ACTIVE_ALIAS_OVERLAP:{active_overlap}")
+
+    legacy_active_datasets = connection.execute(
+        "SELECT count(*) FROM registry_source_asset "
+        "WHERE source_system_id = ? AND status = ? AND resource_kind = ?",
+        ("socrata-www-datos-gov-co", "active", "native_dataset"),
+    ).fetchone()[0]
+    if legacy_active_datasets:
+        raise SystemExit(f"SOCRATA_LEGACY_DATASETS_STILL_ACTIVE:{legacy_active_datasets}")
+
+    legacy_statuses = {
+        row["status"]: row["asset_count"]
+        for row in connection.execute(
+            "SELECT status, count(*) AS asset_count FROM registry_source_asset "
+            "WHERE source_system_id = ? GROUP BY status ORDER BY status",
+            ("socrata-www-datos-gov-co",),
+        ).fetchall()
+    }
+finally:
+    connection.close()
+
+print(
+    "CPDI_CATALOG_RECONCILIATION_PASS:"
+    + json.dumps(
+        {
+            "canonical_socrata_active": canonical_active,
+            "external_active": external_active,
+            "legacy_socrata_statuses": legacy_statuses,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+)
 '
 
 kubectl -n "${namespace}" get pods -o wide

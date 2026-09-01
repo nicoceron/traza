@@ -1,0 +1,162 @@
+{
+  "schema_version": "cpdi.catalog-k3s-verification.v1",
+  "checked_at": "2026-09-01T07:29:16Z",
+  "status": "pass",
+  "release": {
+    "source_commit": "52f6c67c6183f2f0601cf4ed7f0b41f5557316aa",
+    "release_id": "sha-52f6c67c6183f2f0601cf4ed7f0b41f5557316aa",
+    "ci": {
+      "conclusion": "success",
+      "run_id": 33477808570,
+      "url": "https://github.com/nicoceron/col-data-engine/actions/runs/33477808570"
+    },
+    "image_publication": {
+      "conclusion": "success",
+      "run_id": 33477906823,
+      "url": "https://github.com/nicoceron/col-data-engine/actions/runs/33477906823"
+    }
+  },
+  "images": {
+    "api": {
+      "tag": "ghcr.io/nicoceron/col-data-engine/api:sha-52f6c67c6183f2f0601cf4ed7f0b41f5557316aa",
+      "registry_digest": "sha256:c6308f40302c4234c102e21eb559a7313c87db2601bcbc7ab7ca2e84acb6c80a",
+      "runtime_image_id": "sha256:464ad0a8e69f4d239407e51cead06fe7e671c9570b08ab778a1c8485b520811f",
+      "archive_sha256": "4af5c2594e8fb7f688136853eafd1391312fac95a25e2e0f02cdd017f83d73aa",
+      "inspect_sha256": "d8c6ea44f2ae4fb0e48ea5588450d4ec9c0e5c1a55e272ebd4051851d94e6d0e"
+    },
+    "dagster": {
+      "tag": "ghcr.io/nicoceron/col-data-engine/dagster:sha-52f6c67c6183f2f0601cf4ed7f0b41f5557316aa",
+      "registry_digest": "sha256:6943a76946d6b17c51a47113254fbafd037114e2ba8e1cbd4262a3e10938bc44",
+      "runtime_image_id": "sha256:ce133e6e1881b97e32ee2b62976627b23a3aad9f244a339af93a275c8f282c1a",
+      "archive_sha256": "739aad30f73e5320c42312d9ea2951f7108d752b19ebb8f3bf3dfd3e008c0ee9",
+      "inspect_sha256": "e57eb635c8fcbc39ea92e5f23cb4fba20ddc6676f4563f8945cc3c0aab17c8f3"
+    },
+    "image_pull_policy": "Never",
+    "cluster_registry_credential_present": false
+  },
+  "catalog": {
+    "active_assets": 22318,
+    "all_assets_including_history": 30709,
+    "canonical_socrata": {
+      "source_system_id": "source-socrata-materialized",
+      "active": 8390,
+      "metadata_records": 8390,
+      "exact_counts": 8390,
+      "exact_row_count_sum": 3258355766,
+      "metadata_gaps": 0,
+      "exact_count_gaps": 0
+    },
+    "external_active": {
+      "icde-geonetwork": 10003,
+      "icde-geoservices": 3655,
+      "priority-public-source-seeds": 72
+    },
+    "legacy_socrata": {
+      "source_system_id": "socrata-www-datos-gov-co",
+      "active_unique_non_dataset_assets": 198,
+      "missing_native_datasets": 2,
+      "superseded_exact_url_aliases": 8389,
+      "active_exact_url_alias_overlap": 0,
+      "active_native_datasets": 0,
+      "active_resource_kinds": {
+        "derived_view": 145,
+        "external_link": 3,
+        "file": 1,
+        "map": 7,
+        "story": 39,
+        "unknown_asset": 3
+      }
+    },
+    "authenticated_api_filtering": {
+      "canonical_default": {
+        "http_status": 200,
+        "total": 8390,
+        "returned_statuses": [
+          "active"
+        ]
+      },
+      "legacy_default": {
+        "http_status": 200,
+        "total": 198,
+        "returned_statuses": [
+          "active"
+        ]
+      },
+      "legacy_missing_explicit": {
+        "http_status": 200,
+        "total": 2,
+        "returned_statuses": [
+          "missing"
+        ]
+      },
+      "legacy_superseded_explicit": {
+        "http_status": 200,
+        "total": 8389,
+        "returned_statuses": [
+          "superseded"
+        ]
+      }
+    }
+  },
+  "runtime": {
+    "cluster": "home-k3s",
+    "nodes_ready": [
+      "thinker",
+      "pegasus"
+    ],
+    "application_node": "pegasus",
+    "ready_pods": 4,
+    "pod_restarts": 0,
+    "health_samples": [
+      {
+        "http_status": 200,
+        "seconds": 4.657035
+      },
+      {
+        "http_status": 200,
+        "seconds": 2.079764
+      },
+      {
+        "http_status": 200,
+        "seconds": 2.971479
+      },
+      {
+        "http_status": 200,
+        "seconds": 1.810948
+      }
+    ],
+    "observed_resources": {
+      "cpu_millicores": 317,
+      "memory_mib": 788,
+      "retained_state": "402Mi"
+    },
+    "persistent_volume": {
+      "name": "cpdi-pegasus-data",
+      "capacity": "300Gi",
+      "status": "Bound",
+      "reclaim_policy": "Retain",
+      "node_affinity": "pegasus"
+    },
+    "catalog_sqlite_quick_check": "pass",
+    "app_sqlite_quick_check": "pass"
+  },
+  "activation": {
+    "company_360_promoted_for_release": false,
+    "activation_file_configured": false,
+    "reason": "A new immutable release requires a fresh bounded run and release-bound evidence before promotion."
+  },
+  "privacy": {
+    "raw_rows_retained_in_receipt": false,
+    "raw_values_retained_in_receipt": false,
+    "credentials_retained_in_receipt": false,
+    "person_or_company_identifiers_retained_in_receipt": false
+  },
+  "limitations": [
+    "LAN HTTP only; no public TLS hostname or Cloudflare Tunnel is configured.",
+    "No backup or off-host recovery claim by explicit pilot decision.",
+    "Pegasus remains a single point of failure for the application and data plane.",
+    "No production-duration soak, production load test, human UAT/accessibility, or legal/privacy/source-terms approval is claimed.",
+    "The catalog is metadata-first; rows are materialized only for bounded approved use cases.",
+    "Company 360 analytical views remain fail-closed until fresh release-bound evidence is promoted."
+  ]
+}

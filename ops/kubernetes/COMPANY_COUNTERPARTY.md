@@ -1,7 +1,9 @@
 # Company 360 on-demand lane
 
-Status: deployed and live on the home K3s pilot at release
-`sha-9626fe798e1c1437676d1e6e6e91e3370a4b3858`.
+Status: runtime lane deployed on the home K3s pilot at release
+`sha-52f6c67c6183f2f0601cf4ed7f0b41f5557316aa`; analytical/entity activation is
+intentionally absent until a fresh bounded run is reviewed and promoted for
+this exact release.
 
 The lane is deliberately selective. It does not ingest the complete 8,390-record
 current Socrata catalog. An operator submits one company identifier and period;
@@ -127,9 +129,9 @@ kubectl -n cpdi delete job company-counterparty-run --ignore-not-found
 These commands do not delete `/srv/cpdi`. The PV reclaim policy is `Retain`.
 There is intentionally no backup claim for this pilot.
 
-## Accepted live proof
+## Historical accepted live proof
 
-The current home-cluster run reached a terminal 8,391-record catalog scan and
+The 2026-08-31 home-cluster run reached a terminal 8,391-record catalog scan and
 published ten atomic Gold commits. Authenticated API acceptance observed five
 financial rows, two procurement rows, one company profile, one relationship,
 two review signals, and 19 lineage records. An incorrect materialization ID
@@ -139,4 +141,5 @@ are excluded from the tracked receipt.
 
 See
 [`company-counterparty-k3s-verification-2026-08-31.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-08-31.json)
-for the exact secret-free deployment evidence.
+for the exact secret-free evidence of that older immutable release. It must not
+be used to activate the current release.

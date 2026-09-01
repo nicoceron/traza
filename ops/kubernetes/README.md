@@ -6,7 +6,9 @@ distributed database.
 
 The secret-free live acceptance evidence is recorded in
 [`LIVE_RECEIPT.md`](LIVE_RECEIPT.md) and the machine-readable
-[`company-counterparty-k3s-verification-2026-08-31.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-08-31.json).
+[`catalog-reconciliation-k3s-verification-2026-09-01.json`](../../releases/native_stack_r1/catalog-reconciliation-k3s-verification-2026-09-01.json).
+The older Company 360 receipt remains historical evidence for its own immutable
+release and is not an activation receipt for the current deployment.
 The product requirements extracted from
 the local compliance reference are kept separately in
 [`docs/COMPLIANCE_REFERENCE_GAP_MAP.md`](../../docs/COMPLIANCE_REFERENCE_GAP_MAP.md).
@@ -63,7 +65,7 @@ persisted heartbeat and the pilot verification journey.
 ## Bootstrap and verify
 
 The API and Dagster images were built for `linux/amd64` from release commit
-`9626fe798e1c1437676d1e6e6e91e3370a4b3858`. The deployment uses that immutable
+`52f6c67c6183f2f0601cf4ed7f0b41f5557316aa`. The deployment uses that immutable
 SHA tag with `imagePullPolicy: Never`. Exact archive, OCI-manifest, and scan
 hashes are in the machine-readable live receipt. The accepted images were
 transferred over the LAN and imported into Pegasus containerd; no registry
@@ -105,7 +107,9 @@ bounded one-shot Job to prepare `/srv/cpdi` on Pegasus as UID/GID 10001. That
 Job mounts only `/srv`, receives no service-account token, has a five-minute
 cleanup TTL, and is not part of the steady-state Kustomize set. The script then
 creates non-committed runtime secrets, applies the manifests, waits for every
-rollout, and runs `verify.sh`.
+rollout, and runs `verify.sh`. The verifier compares live active counts with the
+shipped Socrata and external manifests, rejects active legacy/canonical URL
+overlap, and rejects any active legacy native dataset.
 
 The LAN ingress is deliberately HTTP-only and host-bound during this profile:
 
