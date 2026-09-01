@@ -21,6 +21,17 @@ vercel deploy --prod --yes -A ops/vercel/analyst.json \
   --build-env NEXT_PUBLIC_CPDI_RELEASE_ID=sha-<release>
 ```
 
+Do not run a root deployment without `-A ops/vercel/analyst.json`: Vercel can
+otherwise publish the serverless function without the analyst static build.
+After every deployment, verify the page and the public proxy independently:
+
+```bash
+curl --fail --silent --show-error https://cpdi-analyst.vercel.app/ >/dev/null
+curl --fail --silent --show-error \
+  'https://cpdi-analyst.vercel.app/api/cpdi-public?path=%2Fhealth%2Fready' \
+  >/dev/null
+```
+
 Both build values are browser-visible identifiers, never credentials. Do not add
 a bearer token, callback secret, tunnel token, data file or `.env.local` to the
 frontend build.

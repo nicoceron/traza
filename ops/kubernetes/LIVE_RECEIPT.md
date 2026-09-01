@@ -121,7 +121,7 @@ reconciliation verifier passed again.
 ## Public analyst-console activation
 
 On 2026-09-01 the `cpdi-analyst` Vercel project was created. Production
-deployment `dpl_LxxKkNFPQvZ2PNXpbj9EGvPxywTm` is currently aliased to
+deployment `dpl_6Kva5XTPrx9hUgNqMWrTskNVXrcq` is currently aliased to
 `https://cpdi-analyst.vercel.app`; it uploaded only the allowlisted application
 source, not repository archives or data artifacts. Browser-visible
 configuration contains only the public API origin and immutable release ID.
@@ -164,10 +164,15 @@ The temporary-tunnel limitation produced a real acceptance incident later on
 hostname, and the Vercel upstream still referenced the prior hostname. Public
 readiness and catalog requests returned Cloudflare HTTP 530 / error 1033 until
 the sensitive production upstream variable was replaced and the console was
-redeployed. Post-repair probes returned 200 for readiness and catalog, 404 for a
-non-public entity route, 405 for POST, and 400 for an unapproved query parameter;
-response bodies contained no bearer value. This is evidence that a Quick Tunnel
-is suitable only for temporary acceptance, not a stable production ingress.
+redeployed. The first redeploy omitted the required
+`-A ops/vercel/analyst.json` deployment contract: the function was healthy but
+the root page returned 404. The documented root deployment was then run and
+real-browser acceptance completed. Final probes returned 200 for the root,
+readiness, and catalog; 404 for a non-public entity route; 405 for POST; and 400
+for an unapproved query parameter. Response bodies contained no bearer value.
+This is evidence that a Quick Tunnel is suitable only for temporary acceptance,
+not a stable production ingress, and that both the page and API function must be
+tested after every Vercel deployment.
 
 ## Local Docker cleanup
 
