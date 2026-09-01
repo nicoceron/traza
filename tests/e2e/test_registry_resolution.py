@@ -345,7 +345,10 @@ def test_refresh_checkpoint_reuses_successful_stages_and_retries_only_failure(
     assert client.urls == ["https://www.datos.gov.co/resource/aaaa-0001.json"]
     assert record["checkpoint_reused"] is True
     assert record["metadata"] == previous["metadata"]
-    assert record["count"] == previous["count"]
+    assert record["count"] == {
+        "status": "not_requested",
+        "disposition": "delegated_to_revision_checked_exact_count_snapshot",
+    }
     assert record["sample"]["status"] == "ok"
 
     checkpoint = tmp_path / "refresh-checkpoint" / "aaaa-0001.json"
@@ -353,11 +356,117 @@ def test_refresh_checkpoint_reuses_successful_stages_and_retries_only_failure(
     assert module._read_checkpoint(checkpoint) == record
 
 
+def test_nonempty_sample_never_substitutes_for_an_exact_count() -> None:
+    module = _module()
+    catalog = _catalog_item(
+        "aaaa-0001",
+        metadata_at="2026-08-24T00:00:00Z",
+        data_at="2026-08-24T00:00:00Z",
+    )
+    rows = module._socrata_resolution_rows(
+        {
+            "aaaa-0001": {
+                "catalog": catalog,
+                "complete": True,
+                "metadata_sha256": "a" * 64,
+                "sample_sha256": "b" * 64,
+                "metadata_profile": {
+                    "metadata_key_count": 1,
+                    "metadata_keyset_sha256": "c" * 64,
+                    "metadata_key_path_count": 1,
+                    "metadata_key_dispositions": [
+                        {
+                            "key_hash": "d" * 64,
+                            "hash_kind": "key_path",
+                            "disposition": "observed_path",
+                        }
+                    ],
+                    "column_count": 1,
+                    "missing_claims": [],
+                },
+            }
+        },
+        {"aaaa-0001": catalog},
+        {
+            "aaaa-0001": {
+                "sample": {
+                    "status": "ok",
+                    "response_sha256": "e" * 64,
+                    "row_count": 3,
+                },
+                "count": {"status": "not_requested"},
+            }
+        },
+        {
+            "aaaa-0001": {
+                "metadata": {"name": "Example", "columns": [{"fieldName": "value"}]},
+                "metadata_response_sha256": "f" * 64,
+            }
+        },
+        {
+            "aaaa-0001": {
+                "contract_version": "socrata-exact-count/1.0.0",
+                "status": "unavailable",
+            }
+        },
+        {
+            "aaaa-0001": {
+                "evidence_status": "complete",
+                "semantic_disposition": "catalog_only",
+                "privacy_level": "none_observed",
+            }
+        },
+        {},
+    )
+
+    assert rows[0]["count_status"] == "unavailable"
+    assert rows[0]["count_resolution"] == "exact_count_missing"
+    assert rows[0]["row_count"] is None
+    assert rows[0]["resolution_status"] == "gap"
+
+
+def test_data_change_delegates_exact_count_to_snapshot() -> None:
+    module = _module()
+    catalog = _catalog_item("aaaa-0001", metadata_at="m1", data_at="d2")
+
+    class Client:
+        def __init__(self) -> None:
+            self.params: list[dict[str, str]] = []
+
+        def get(self, url: str, *, params: dict[str, str] | None = None) -> httpx.Response:
+            assert url.endswith("/resource/aaaa-0001.json")
+            assert params is not None
+            self.params.append(params)
+            payload = [{"value": "1"}]
+            return httpx.Response(
+                200,
+                request=httpx.Request("GET", url),
+                json=payload,
+            )
+
+    client = Client()
+    record = module._refresh_dataset(
+        client,
+        "aaaa-0001",
+        catalog,
+        ["data_changed"],
+    )
+
+    assert record["sample"]["status"] == "ok"
+    assert record["count"] == {
+        "status": "not_requested",
+        "disposition": "delegated_to_revision_checked_exact_count_snapshot",
+    }
+    assert all("$select" not in params for params in client.params)
+
+
 def test_build_resolution_covers_current_withdrawn_assets_and_fields(tmp_path: Path) -> None:
     module = _module()
     baseline = tmp_path / "baseline.jsonl.gz"
     live = tmp_path / "live.jsonl.gz"
     refresh = tmp_path / "refresh.jsonl.gz"
+    metadata_snapshot = tmp_path / "metadata-and-counts.jsonl.gz"
+    count_receipts = tmp_path / "counts.jsonl.gz"
     normalized = tmp_path / "normalized.jsonl.gz"
     fields = tmp_path / "fields.jsonl.gz"
     candidates = tmp_path / "candidates.jsonl.gz"
@@ -422,6 +531,56 @@ def test_build_resolution_covers_current_withdrawn_assets_and_fields(tmp_path: P
                 "count": {"status": "ok", "http_status": 200, "row_count": 1},
                 "retrieved_at": "2026-08-30T00:00:00Z",
             }
+        ],
+    )
+    _write_jsonl(
+        count_receipts,
+        [
+            {
+                "contract_version": "socrata-exact-count/1.0.0",
+                "dataset_id": dataset_id,
+                "canonical_dataset_id": f"datos_gov_co:{dataset_id}",
+                "status": "exact",
+                "row_count": 1,
+                "count_observed_at": "2026-08-30T00:00:00Z",
+                "count_response_sha256": digest * 64,
+                "count_evidence_source": "test_receipt",
+                "count_source_artifact_sha256": None,
+                "catalog_data_updated_at": data_updated_at,
+                "revision_disposition": ("count_observed_at_or_after_catalog_data_revision"),
+                "raw_response_retained": False,
+            }
+            for dataset_id, digest, data_updated_at in (
+                ("aaaa-0001", "a", old_time),
+                ("cccc-0003", "b", "2026-08-30"),
+            )
+        ],
+    )
+    _write_jsonl(
+        metadata_snapshot,
+        [
+            {
+                "contract_version": "socrata-registry-snapshot/1.0.0",
+                "dataset_id": f"datos_gov_co:{dataset_id}",
+                "source_dataset_id": dataset_id,
+                "metadata_status": "current_revision_snapshot",
+                "metadata": {
+                    "name": dataset_id,
+                    "description": "test",
+                    "columns": [{"fieldName": "value", "dataTypeName": "number"}],
+                    "category": "test",
+                    "license": "test",
+                    "attribution": "test",
+                    "attributionLink": "https://example.test",
+                    "owner": {"id": "test"},
+                },
+                "metadata_response_sha256": "c" * 64,
+                "count_status": "exact",
+                "row_count": 1,
+                "count_response_sha256": digest * 64,
+                "sample_rows_included": False,
+            }
+            for dataset_id, digest in (("aaaa-0001", "a"), ("cccc-0003", "b"))
         ],
     )
     _write_jsonl(
@@ -519,6 +678,8 @@ def test_build_resolution_covers_current_withdrawn_assets_and_fields(tmp_path: P
         baseline_path=baseline,
         live_catalog_path=live,
         live_refresh_path=refresh,
+        metadata_snapshot_path=metadata_snapshot,
+        count_receipts_path=count_receipts,
         normalized_datasets_path=normalized,
         normalized_fields_path=fields,
         semantic_candidates_path=candidates,
@@ -536,6 +697,10 @@ def test_build_resolution_covers_current_withdrawn_assets_and_fields(tmp_path: P
     assert manifest["counts"]["socrata_added"] == 1
     assert manifest["counts"]["socrata_withdrawn"] == 1
     assert manifest["counts"]["current_resolution_gaps"] == 0
+    assert manifest["counts"]["current_source_metadata_records"] == 2
+    assert manifest["counts"]["current_source_metadata_gaps"] == 0
+    assert manifest["counts"]["current_exact_count_records"] == 2
+    assert manifest["counts"]["current_exact_count_gaps"] == 0
     assert manifest["counts"]["broad_assets_captured"] == 3
     assert manifest["counts"]["broad_assets_current_union"] == 3
     assert manifest["counts"]["broad_assets_historical_union"] == 4
@@ -555,9 +720,12 @@ def test_build_resolution_covers_current_withdrawn_assets_and_fields(tmp_path: P
 
     datasets = _read_jsonl(output / "socrata-dataset-resolution.jsonl.gz")
     by_id = {row["dataset_id"]: row for row in datasets}
-    assert by_id["datos_gov_co:aaaa-0001"]["metadata_status"] == "current_version_unchanged"
+    assert by_id["datos_gov_co:aaaa-0001"]["metadata_status"] == "current_source_snapshot"
     assert by_id["datos_gov_co:bbbb-0002"]["inventory_state"] == "withdrawn"
-    assert by_id["datos_gov_co:cccc-0003"]["metadata_status"] == "refreshed"
+    assert by_id["datos_gov_co:cccc-0003"]["metadata_status"] == "current_source_snapshot"
+    assert by_id["datos_gov_co:aaaa-0001"]["row_count"] == 1
+    assert by_id["datos_gov_co:cccc-0003"]["count_resolution"] == ("exact_count_observed")
+    assert by_id["datos_gov_co:bbbb-0002"]["count_resolution"] == ("not_applicable_withdrawn")
     assert all(row["resolution_status"] == "resolved" for row in datasets)
 
     field_rows = _read_jsonl(output / "field-ontology-dispositions.jsonl.gz")
@@ -602,7 +770,7 @@ def test_build_resolution_covers_current_withdrawn_assets_and_fields(tmp_path: P
         {
             "authoritative_auto_usable": False,
             "authoritative_review_required": True,
-            "contract_version": "registry-resolution/1.0.0",
+            "contract_version": "registry-resolution/1.1.0",
             "correction_code": "SOURCE_OBSERVATION_REQUIRES_REVIEW",
             "dataset_id": "datos_gov_co:aaaa-0001",
             "layer": "catalog",

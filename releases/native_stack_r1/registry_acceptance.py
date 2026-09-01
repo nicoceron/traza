@@ -20,8 +20,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-CONTRACT_VERSION = "registry-acceptance/1.0.0"
-RESOLUTION_CONTRACT = "registry-resolution/1.0.0"
+CONTRACT_VERSION = "registry-acceptance/1.1.0"
+RESOLUTION_CONTRACT = "registry-resolution/1.1.0"
+LIVE_RESOLUTION_CONTRACTS = frozenset({"registry-resolution/1.0.0", "registry-resolution/1.1.0"})
 SOURCE_CONTRACT = "source-portfolio-resolution/1.0.0"
 ARTIFACT_SET = "20260830"
 
@@ -178,9 +179,10 @@ class DatasetSummary:
     current_absence_counts: collections.Counter[str] = field(default_factory=collections.Counter)
     resolution_gaps: int = 0
     current_resolution_gaps: int = 0
-    exact_count_unavailable: int = 0
-    nonempty_sample_count_unavailable: int = 0
-    unresolved_count_requirements: int = 0
+    exact_count_records: int = 0
+    exact_count_gaps: int = 0
+    current_metadata_records: int = 0
+    current_metadata_gaps: int = 0
     current_metadata_absence_rows: int = 0
     metadata_claim_disposition_gaps: int = 0
     metadata_key_disposition_gaps: int = 0
@@ -412,6 +414,9 @@ def _check_bundle_manifests(
             or bundle["policies"].get("assets_auto_usable") is not False
             or bundle["policies"].get("withdrawn_is_explicit_resolution") is not True
             or bundle["policies"].get("metadata_only_is_not_row_queryable") is not True
+            or bundle["policies"].get("exact_count_required_for_every_current_dataset") is not True
+            or bundle["policies"].get("sample_is_never_count_evidence") is not True
+            or bundle["policies"].get("current_full_source_metadata_required") is not True
             or bundle["policies"].get("family_live_reachability_asserted") is not False
             or bundle["policies"].get("family_coverage_separate_from_priority_portfolio")
             is not True
@@ -435,7 +440,7 @@ def _check_bundle_manifests(
         ):
             raise AcceptanceInputError("SOURCE_MANIFEST_POLICY_INVALID")
         if (
-            live.get("contract_version") != RESOLUTION_CONTRACT
+            live.get("contract_version") not in LIVE_RESOLUTION_CONTRACTS
             or live.get("status") != "pass"
             or live.get("source_domain") != "www.datos.gov.co"
             or live.get("pagination") != "resource_id_deep_scroll"
@@ -738,11 +743,30 @@ def _check_dataset_resolution(
                 elif key_dispositions or record.get("metadata_key_path_count") not in {None, 0}:
                     invalid += 1
             if current is True:
+                current_metadata = bool(
+                    metadata_status == "current_source_snapshot"
+                    and _require_hash(record.get("metadata_evidence_sha256"))
+                    and key_coverage == "full_observed_paths"
+                    and isinstance(key_dispositions, list)
+                    and bool(key_dispositions)
+                )
+                if current_metadata:
+                    summary.current_metadata_records += 1
+                else:
+                    summary.current_metadata_gaps += 1
+                    row_gap = True
+                if (
+                    record.get("countability") != "countable"
+                    or record.get("countability_reason") != "current_socrata_dataset_resource"
+                ):
+                    invalid += 1
                 if claims:
                     summary.current_metadata_absence_rows += 1
                     summary.current_absence_counts.update(claims)
                 if record.get("metadata_completeness") != (
-                    "source_claims_explicitly_absent" if claims else "source_claims_present"
+                    "source_payload_present_with_explicit_claim_absences"
+                    if claims
+                    else "source_payload_present"
                 ):
                     invalid += 1
                 if metadata_status == "gap" or record.get("sample_status") == "gap":
@@ -752,18 +776,42 @@ def _check_dataset_resolution(
                     or record.get("ontology_status") == "gap"
                 ):
                     row_gap = True
-                if record.get("count_status") == "error":
-                    summary.exact_count_unavailable += 1
-                if record.get("count_resolution") == "nonempty_sample_count_unavailable":
-                    summary.nonempty_sample_count_unavailable += 1
-                if record.get("count_resolution") == "unresolved":
-                    summary.unresolved_count_requirements += 1
+                exact_count = bool(
+                    record.get("count_status") == "exact"
+                    and record.get("count_resolution") == "exact_count_observed"
+                    and isinstance(record.get("row_count"), int)
+                    and not isinstance(record.get("row_count"), bool)
+                    and int(record["row_count"]) >= 0
+                    and isinstance(record.get("count_observed_at"), str)
+                    and bool(record.get("count_observed_at"))
+                    and _require_hash(record.get("count_evidence_sha256"))
+                    and isinstance(record.get("count_evidence_source"), str)
+                    and bool(record.get("count_evidence_source"))
+                    and record.get("count_error_type") is None
+                )
+                if exact_count:
+                    summary.exact_count_records += 1
+                else:
+                    summary.exact_count_gaps += 1
                     row_gap = True
+            elif (
+                record.get("countability") != "not_applicable_withdrawn"
+                or record.get("countability_reason") != "withdrawn_from_current_catalog"
+                or record.get("count_status") != "not_applicable"
+                or record.get("count_resolution") != "not_applicable_withdrawn"
+                or record.get("row_count") is not None
+                or record.get("count_evidence_sha256") is not None
+            ):
+                invalid += 1
             for name, counter in summary.counts.items():
                 value = record.get(name)
                 if value is not None:
                     counter[str(value)] += 1
-            for hash_name in ("metadata_evidence_sha256", "sample_evidence_sha256"):
+            for hash_name in (
+                "metadata_evidence_sha256",
+                "sample_evidence_sha256",
+                "count_evidence_sha256",
+            ):
                 value = record.get(hash_name)
                 if value is not None and not _require_hash(value):
                     invalid += 1
@@ -780,7 +828,13 @@ def _check_dataset_resolution(
             for source_id in catalog_ids
             if (canonical_id := _canonical_dataset(source_id)) is not None
         }
-        if summary.current_ids != expected_current_ids or summary.records != len(summary.ids):
+        if (
+            summary.current_ids != expected_current_ids
+            or summary.records != len(summary.ids)
+            or summary.current_resolution_gaps
+            or summary.current_metadata_gaps
+            or summary.exact_count_gaps
+        ):
             invalid += 1
         if invalid:
             raise AcceptanceInputError("DATASET_RESOLUTION_INVALID")
@@ -1149,6 +1203,14 @@ def _check_assets(
                     or external_id.casefold() not in known_external_ids
                 ):
                     invalid += 1
+                if current is True and (
+                    not isinstance(record.get("observed_row_count"), int)
+                    or isinstance(record.get("observed_row_count"), bool)
+                    or int(record["observed_row_count"]) < 0
+                    or record.get("row_count_disposition") != "exact_current_source_count"
+                    or not _require_hash(record.get("row_count_evidence_sha256"))
+                ):
+                    invalid += 1
         endpoint_groups = {group for group in summary.family_role_kind if group[2] == "endpoint"}
         endpoint_counts = {
             group: summary.family_role_kind[group]
@@ -1512,9 +1574,10 @@ def _compare_claimed_counts(
         "socrata_historical_union": len(dataset.ids),
         "current_resolution_gaps": dataset.current_resolution_gaps,
         "current_datasets_with_source_metadata_absences": dataset.current_metadata_absence_rows,
-        "current_exact_count_unavailable": dataset.exact_count_unavailable,
-        "current_nonempty_sample_count_unavailable": dataset.nonempty_sample_count_unavailable,
-        "current_unresolved_count_requirements": dataset.unresolved_count_requirements,
+        "current_source_metadata_records": dataset.current_metadata_records,
+        "current_source_metadata_gaps": dataset.current_metadata_gaps,
+        "current_exact_count_records": dataset.exact_count_records,
+        "current_exact_count_gaps": dataset.exact_count_gaps,
         "dataset_resolution_records": dataset.records,
         "field_dispositions": field_records,
         "current_field_dispositions": current_field_records,
@@ -1599,11 +1662,10 @@ def _receipt(
             "socrata_added": len(dataset.current_ids - canonical.canonical_dataset_ids),
             "socrata_withdrawn": len(dataset.withdrawn_ids),
             "metadata_absence_rows_current": dataset.current_metadata_absence_rows,
-            "current_exact_count_unavailable": dataset.exact_count_unavailable,
-            "current_nonempty_sample_count_unavailable": (
-                dataset.nonempty_sample_count_unavailable
-            ),
-            "current_unresolved_count_requirements": dataset.unresolved_count_requirements,
+            "current_source_metadata_records": dataset.current_metadata_records,
+            "current_source_metadata_gaps": dataset.current_metadata_gaps,
+            "current_exact_count_records": dataset.exact_count_records,
+            "current_exact_count_gaps": dataset.exact_count_gaps,
             "current_resolution_gaps": dataset.current_resolution_gaps,
             "metadata_claim_disposition_gaps": dataset.metadata_claim_disposition_gaps,
             "metadata_key_disposition_gaps": dataset.metadata_key_disposition_gaps,

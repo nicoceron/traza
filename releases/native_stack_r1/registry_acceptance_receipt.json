@@ -13,7 +13,7 @@
     "manifests_and_output_hashes": "pass",
     "source_family_resolution_classification": "pass"
   },
-  "contract_version": "registry-acceptance/1.0.0",
+  "contract_version": "registry-acceptance/1.1.0",
   "counts": {
     "asset_metadata_gaps": 0,
     "asset_ontology_gaps": 0,
@@ -21,34 +21,35 @@
     "canonical_join_ids": 9107,
     "canonical_reference_gaps": 0,
     "cross_source_asset_families": 22,
-    "cross_source_assets": 13782,
+    "cross_source_assets": 13783,
     "cross_source_column_disposition_gaps": 0,
     "cross_source_columns": 1637751,
     "cross_source_family_coverage_gaps": 0,
     "cross_source_family_coverage_records": 22,
-    "current_exact_count_unavailable": 50,
+    "current_exact_count_gaps": 0,
+    "current_exact_count_records": 8390,
     "current_field_disposition_gaps": 0,
-    "current_nonempty_sample_count_unavailable": 168,
     "current_resolution_gaps": 0,
-    "current_unresolved_count_requirements": 0,
+    "current_source_metadata_gaps": 0,
+    "current_source_metadata_records": 8390,
     "duplicate_representatives": 0,
     "duplicate_review_candidates": 2342,
-    "field_dispositions": 104001,
-    "field_dispositions_current": 103978,
+    "field_dispositions": 104006,
+    "field_dispositions_current": 103964,
     "joins": 9107,
     "materialized_external_datasets": 213,
-    "metadata_absence_rows_current": 3258,
+    "metadata_absence_rows_current": 3259,
     "metadata_claim_disposition_gaps": 0,
-    "metadata_full_path_rows": 8289,
+    "metadata_full_path_rows": 8394,
     "metadata_key_disposition_gaps": 0,
-    "metadata_keyset_hash_only_rows": 104,
+    "metadata_keyset_hash_only_rows": 0,
     "resolution_gaps": 0,
     "semantic_candidates": 128456,
-    "socrata_added": 6,
-    "socrata_current": 8391,
+    "socrata_added": 7,
+    "socrata_current": 8390,
     "socrata_frozen": 8387,
-    "socrata_historical": 8393,
-    "socrata_withdrawn": 2,
+    "socrata_historical": 8394,
+    "socrata_withdrawn": 4,
     "source_families": 19
   },
   "cross_source_column_dispositions": {
@@ -66,10 +67,10 @@
     "terridata_alternate|authoritative_alternate|endpoint": 4
   },
   "evidence_hashes": {
-    "live_manifest": "f15aeac02b0e8f387b059f9847785ce6b4d84cb9d3e7468aa395c1aa5adc5f4a",
+    "live_manifest": "bf9b203037f1bc273f93c703b13102ceca2abc14757343c77d0fe4a1eed0eaf5",
     "portfolio": "c7a90c6889d80fa044e1dc78b0d0bda5eec97ad6756288ba93c726dd5d109c78",
     "prior_source_receipt": "de71bb20c30362f8bdf4fcee78d76b22a50fc58f5bd758eaea1134527974444a",
-    "registry_manifest": "d01efadb3f7aebf1087d6c74e482ea9c23089463cf259a7e8196f9bc5d3f7144",
+    "registry_manifest": "9a7f1b749e25316e467f68095f365eaa0ab24d85b6383a6f2f0b6bb14982ebb3",
     "source_manifest": "42721d8fe1ed7133a946fc6179f3aab6bb7d8e70d2d0ffb100bbbdd198ddfba6"
   },
   "evidence_recomputation": {
@@ -81,7 +82,7 @@
   "ignored_bundle_required_for_recomputation": true,
   "metadata_absence_counts": {
     "attribution": 17,
-    "attribution_link": 2763,
+    "attribution_link": 2764,
     "category": 290,
     "columns": 1,
     "description": 572,
@@ -119,14 +120,14 @@
       }
     },
     "fields": {
-      "auto_usable_false": 104001,
-      "review_required": 104001,
+      "auto_usable_false": 104006,
+      "review_required": 104006,
       "semantic": {
-        "catalog_only": 909,
-        "insufficient_evidence": 302,
-        "privacy_review": 5735,
+        "catalog_only": 939,
+        "insufficient_evidence": 284,
+        "privacy_review": 5739,
         "quality_review": 40237,
-        "semantic_review": 56818
+        "semantic_review": 56807
       }
     },
     "joins": {

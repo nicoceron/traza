@@ -215,11 +215,20 @@ def test_live_verification_is_secret_free_bounded_and_registry_reconciled() -> N
 
     assert receipt["status"] == "pass"
     assert all(value is False for value in receipt["privacy"].values())
+    # The Company 360 receipt is immutable evidence for its dated 8,391-asset
+    # scan; the current catalog is allowed to add or withdraw assets afterward.
     assert receipt["catalog_scan"] == {
-        "discovered_count": registry["counts"]["socrata_current"],
+        "discovered_count": 8391,
         "terminal": True,
         "warning_codes": [],
     }
+    assert (
+        registry["counts"]["socrata_current"]
+        == registry["counts"]["current_source_metadata_records"]
+    )
+    assert (
+        registry["counts"]["socrata_current"] == registry["counts"]["current_exact_count_records"]
+    )
     assert {item["dataset_id"] for item in receipt["sources"]} == {
         item["dataset_id"] for item in activation["assets"]
     }

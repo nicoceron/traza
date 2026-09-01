@@ -31,8 +31,9 @@ from typing import Any
 import httpx
 import polars as pl
 
-CONTRACT_VERSION = "registry-resolution/1.0.0"
-REFRESH_CONTRACT_VERSION = "registry-resolution-refresh/1.1.0"
+CONTRACT_VERSION = "registry-resolution/1.1.0"
+REFRESH_CONTRACT_VERSION = "registry-resolution-refresh/1.2.0"
+COUNT_CONTRACT_VERSION = "socrata-exact-count/1.0.0"
 SOCRATA_CATALOG_URL = "https://api.us.socrata.com/api/catalog/v1"
 SOCRATA_DOMAIN = "www.datos.gov.co"
 SOCRATA_PAGE_SIZE = 1_000
@@ -593,37 +594,10 @@ def _refresh_dataset(
                 record["sample"] = _safe_failure(error)
     else:
         record["sample"] = {"status": "not_requested"}
-    if "recheck" in reasons or "new" in reasons:
-        prior_count = previous.get("count") if reusable and previous else None
-        if isinstance(prior_count, Mapping) and prior_count.get("status") == "ok":
-            record["count"] = dict(prior_count)
-        else:
-            try:
-                response = client.get(
-                    f"https://{SOCRATA_DOMAIN}/resource/{dataset_id}.json",
-                    params={"$select": "count(*)"},
-                )
-                payload, response_hash = _json_response(response)
-                row_count: int | None = None
-                if (
-                    response.status_code == 200
-                    and isinstance(payload, list)
-                    and payload
-                    and isinstance(payload[0], Mapping)
-                ):
-                    raw_count = payload[0].get("count")
-                    if str(raw_count).isdigit():
-                        row_count = int(str(raw_count))
-                record["count"] = {
-                    "status": "ok" if row_count is not None else "error",
-                    "http_status": response.status_code,
-                    "response_sha256": response_hash,
-                    "row_count": row_count,
-                }
-            except Exception as error:
-                record["count"] = _safe_failure(error)
-    else:
-        record["count"] = {"status": "not_requested"}
+    record["count"] = {
+        "status": "not_requested",
+        "disposition": "delegated_to_revision_checked_exact_count_snapshot",
+    }
     return record
 
 
@@ -1244,6 +1218,8 @@ def _socrata_resolution_rows(
     baseline: Mapping[str, Mapping[str, Any]],
     live: Mapping[str, Mapping[str, Any]],
     refresh: Mapping[str, Mapping[str, Any]],
+    metadata_snapshots: Mapping[str, Mapping[str, Any]],
+    count_receipts: Mapping[str, Mapping[str, Any]],
     normalized: Mapping[str, Mapping[str, Any]],
     ontology: Mapping[str, Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
@@ -1253,18 +1229,14 @@ def _socrata_resolution_rows(
         previous = baseline.get(dataset_id)
         current_catalog = live.get(dataset_id)
         refreshed = refresh.get(dataset_id)
+        metadata_snapshot = metadata_snapshots.get(dataset_id)
+        count_receipt = count_receipts.get(dataset_id)
         normalized_record = normalized.get(dataset_id)
         ontology_record = ontology.get(dataset_id)
         prior_evidence_status = (
             str(normalized_record.get("evidence_status") or "unknown")
             if normalized_record
             else "unknown"
-        )
-        metadata_same = bool(
-            previous
-            and current_catalog
-            and _version_token(previous["catalog"], "metadata")
-            == _version_token(current_catalog, "metadata")
         )
         data_same = bool(
             previous
@@ -1278,11 +1250,7 @@ def _socrata_resolution_rows(
             access_state = "withdrawn_from_live_catalog"
         else:
             metadata_status = (
-                "refreshed"
-                if _refresh_ok(refreshed, "metadata")
-                else "current_version_unchanged"
-                if previous and previous["complete"] and metadata_same
-                else "gap"
+                "current_source_snapshot" if isinstance(metadata_snapshot, Mapping) else "gap"
             )
             sample_status = (
                 "refreshed"
@@ -1313,25 +1281,26 @@ def _socrata_resolution_rows(
             ontology_disposition = "insufficient_evidence"
             ontology_status = "gap"
         recovery_required = current and prior_evidence_status in {"partial", "blocked"}
-        sample_nonempty = bool(
-            _refresh_ok(refreshed, "sample")
-            and isinstance(refreshed.get("sample"), Mapping)
-            and int(refreshed.get("sample", {}).get("row_count") or 0) > 0
+        count_available = bool(
+            current
+            and isinstance(count_receipt, Mapping)
+            and count_receipt.get("contract_version") == COUNT_CONTRACT_VERSION
+            and count_receipt.get("status") == "exact"
+            and isinstance(count_receipt.get("row_count"), int)
+            and not isinstance(count_receipt.get("row_count"), bool)
+            and int(count_receipt["row_count"]) >= 0
+            and isinstance(count_receipt.get("count_response_sha256"), str)
+            and re.fullmatch(r"[0-9a-f]{64}", str(count_receipt["count_response_sha256"]))
+            and count_receipt.get("revision_disposition")
+            == "count_observed_at_or_after_catalog_data_revision"
         )
-        count_available = _refresh_ok(refreshed, "count")
-        count_required = bool(
-            recovery_required
-            or (
-                refreshed
-                and "new" in refreshed.get("refresh_reasons", [])
-                and _refresh_ok(refreshed, "sample")
-                and not sample_nonempty
+        recovery_complete = bool(_refresh_ok(refreshed, "sample"))
+        if current and isinstance(metadata_snapshot, Mapping):
+            raw_metadata = metadata_snapshot.get("metadata")
+            metadata_profile = (
+                _metadata_profile(raw_metadata) if isinstance(raw_metadata, Mapping) else {}
             )
-        )
-        recovery_complete = bool(
-            _refresh_ok(refreshed, "sample") and (count_available or sample_nonempty)
-        )
-        if _refresh_ok(refreshed, "metadata"):
+        elif _refresh_ok(refreshed, "metadata"):
             metadata_profile = dict(refreshed.get("metadata", {}))
         elif previous:
             metadata_profile = dict(previous.get("metadata_profile", {}))
@@ -1354,7 +1323,7 @@ def _socrata_resolution_rows(
             and access_state != "blocked"
             and ontology_status != "gap"
             and (not recovery_required or recovery_complete)
-            and (not count_required or count_available or sample_nonempty)
+            and (not current or count_available)
         )
         rows.append(
             {
@@ -1365,7 +1334,9 @@ def _socrata_resolution_rows(
                 "inventory_state": "current" if current else "withdrawn",
                 "metadata_status": metadata_status,
                 "metadata_evidence_sha256": (
-                    refreshed.get("metadata", {}).get("response_sha256")
+                    metadata_snapshot.get("metadata_response_sha256")
+                    if current and isinstance(metadata_snapshot, Mapping)
+                    else refreshed.get("metadata", {}).get("response_sha256")
                     if _refresh_ok(refreshed, "metadata")
                     else previous.get("metadata_sha256")
                     if previous
@@ -1382,9 +1353,9 @@ def _socrata_resolution_rows(
                 "metadata_key_disposition_coverage": metadata_key_disposition_coverage,
                 "metadata_key_dispositions": metadata_key_dispositions,
                 "metadata_completeness": (
-                    "source_claims_explicitly_absent"
+                    "source_payload_present_with_explicit_claim_absences"
                     if missing_metadata_claims
-                    else "source_claims_present"
+                    else "source_payload_present"
                     if metadata_status != "gap"
                     else "unavailable"
                 ),
@@ -1400,8 +1371,6 @@ def _socrata_resolution_rows(
                 "access_state": access_state,
                 "evidence_status": (
                     "complete_live_recheck"
-                    if recovery_required and recovery_complete and count_available
-                    else "complete_live_sample_count_unavailable"
                     if recovery_required and recovery_complete
                     else prior_evidence_status
                     if normalized_record
@@ -1409,20 +1378,34 @@ def _socrata_resolution_rows(
                     if current
                     else "historical"
                 ),
+                "row_count": count_receipt.get("row_count") if count_available else None,
+                "count_observed_at": (
+                    count_receipt.get("count_observed_at") if count_available else None
+                ),
+                "count_evidence_sha256": (
+                    count_receipt.get("count_response_sha256") if count_available else None
+                ),
+                "count_evidence_source": (
+                    count_receipt.get("count_evidence_source") if count_available else None
+                ),
+                "countability": "countable" if current else "not_applicable_withdrawn",
+                "countability_reason": (
+                    "current_socrata_dataset_resource"
+                    if current
+                    else "withdrawn_from_current_catalog"
+                ),
                 "count_status": (
-                    refreshed.get("count", {}).get("status") if refreshed else "not_requested"
+                    "exact" if count_available else "unavailable" if current else "not_applicable"
                 ),
                 "count_error_type": (
-                    refreshed.get("count", {}).get("error_type") if refreshed else None
+                    None if count_available or not current else "EXACT_COUNT_MISSING_OR_STALE"
                 ),
                 "count_resolution": (
                     "exact_count_observed"
                     if count_available
-                    else "nonempty_sample_count_unavailable"
-                    if sample_nonempty
-                    else "not_required"
-                    if not count_required
-                    else "unresolved"
+                    else "exact_count_missing"
+                    if current
+                    else "not_applicable_withdrawn"
                 ),
                 "ontology_status": ontology_status,
                 "ontology_disposition": ontology_disposition,
@@ -1667,6 +1650,7 @@ def _asset_rows(
     live: Mapping[str, Mapping[str, Any]],
     baseline_ids: set[str],
     refresh: Mapping[str, Mapping[str, Any]],
+    count_receipts: Mapping[str, Mapping[str, Any]],
 ) -> tuple[list[dict[str, Any]], int]:
     assets = _audit_scan(evidence_catalog_path, "assets").select(
         "asset_id",
@@ -1759,6 +1743,12 @@ def _asset_rows(
         if is_socrata:
             seen_socrata.add(dataset_id)
         current = not is_socrata or dataset_id in live
+        count_receipt = count_receipts.get(dataset_id) if is_socrata and current else None
+        exact_current_count = bool(
+            isinstance(count_receipt, Mapping)
+            and count_receipt.get("status") == "exact"
+            and isinstance(count_receipt.get("row_count"), int)
+        )
         rows.append(
             {
                 "contract_version": CONTRACT_VERSION,
@@ -1787,7 +1777,19 @@ def _asset_rows(
                 ),
                 "record_sha256": record_hash,
                 "evidence_status": evidence_status,
-                "observed_row_count": observed_rows,
+                "observed_row_count": (
+                    count_receipt.get("row_count") if exact_current_count else observed_rows
+                ),
+                "row_count_disposition": (
+                    "exact_current_source_count"
+                    if exact_current_count
+                    else "historical_evidence_observation"
+                    if is_socrata
+                    else "captured_asset_observation"
+                ),
+                "row_count_evidence_sha256": (
+                    count_receipt.get("count_response_sha256") if exact_current_count else None
+                ),
                 "table_count": table_count,
                 "graph_node_count": graph_nodes,
                 "graph_edge_count": graph_edges,
@@ -1807,6 +1809,12 @@ def _asset_rows(
         current = dataset_id in live
         catalog = live.get(dataset_id)
         refreshed = refresh.get(dataset_id)
+        count_receipt = count_receipts.get(dataset_id) if current else None
+        exact_current_count = bool(
+            isinstance(count_receipt, Mapping)
+            and count_receipt.get("status") == "exact"
+            and isinstance(count_receipt.get("row_count"), int)
+        )
         record_hash = canonical_hash(catalog) if catalog else None
         metadata_complete = bool(
             (current and _refresh_ok(refreshed, "metadata"))
@@ -1837,7 +1845,17 @@ def _asset_rows(
                 "record_sha256": record_hash,
                 "evidence_status": "live_delta" if current else "historical_snapshot",
                 "observed_row_count": (
-                    refreshed.get("sample", {}).get("row_count") if refreshed else None
+                    count_receipt.get("row_count") if exact_current_count else None
+                ),
+                "row_count_disposition": (
+                    "exact_current_source_count"
+                    if exact_current_count
+                    else "historical_evidence_observation"
+                    if not current
+                    else "exact_count_unavailable"
+                ),
+                "row_count_evidence_sha256": (
+                    count_receipt.get("count_response_sha256") if exact_current_count else None
                 ),
                 "table_count": 1,
                 "graph_node_count": 1,
@@ -2016,8 +2034,10 @@ def _report(manifest: Mapping[str, Any]) -> str:
     unresolved_corrections = counts["unresolved_ontology_policy_conflicts"]
     legacy_id_mismatches = counts["legacy_dataset_id_contract_mismatches"]
     metadata_absences = counts["current_datasets_with_source_metadata_absences"]
-    count_unavailable = counts["current_exact_count_unavailable"]
-    nonempty_count_unavailable = counts["current_nonempty_sample_count_unavailable"]
+    exact_counts = counts["current_exact_count_records"]
+    exact_count_gaps = counts["current_exact_count_gaps"]
+    metadata_records = counts["current_source_metadata_records"]
+    metadata_gaps = counts["current_source_metadata_gaps"]
     return f"""# National registry resolution acceptance
 
 Status: **{manifest["status"].upper()}**
@@ -2043,9 +2063,11 @@ Observed at: `{manifest["observed_at"]}`
 - Current metadata/sample/access/ontology resolution gaps: {counts["current_resolution_gaps"]}
 - Dataset metadata-claim disposition gaps: {counts["metadata_claim_disposition_gaps"]}
 - Observed metadata-key disposition gaps: {counts["metadata_key_disposition_gaps"]}
-- Current datasets with explicitly absent source metadata claims: {metadata_absences}
-- Current exact-count requests unavailable: {count_unavailable}
-- Those resolved by a successful nonempty sample: {nonempty_count_unavailable}
+- Current source metadata payloads: {metadata_records}
+- Current source metadata payload gaps: {metadata_gaps}
+- Current datasets whose source omits one or more governed optional claims: {metadata_absences}
+- Current datasets with an exact row count: {exact_counts}
+- Current exact row-count gaps: {exact_count_gaps}
 - Current field-disposition gaps: {counts["current_field_disposition_gaps"]}
 - Cross-source metadata receipt gaps: {counts["asset_metadata_gaps"]}
 - Cross-source ontology-disposition gaps: {counts["asset_ontology_gaps"]}
@@ -2061,10 +2083,11 @@ Observed at: `{manifest["observed_at"]}`
 - Canonicalized issues: {counts["canonicalized_issue_records"]}
 - Canonicalized child-reference gaps: {counts["canonicalization_reference_gaps"]}
 
-`resolved` means an explicit evidence-backed state exists. It does not mean that a
-review-required semantic candidate is approved, that metadata-only assets are row-queryable,
-or that withdrawn assets are still live. The correction ledger supersedes the legacy
-Dataset-object auto-use flag. No field, join, dataset, or asset is auto-usable here.
+An omitted optional claim is not a missing metadata record: the complete source payload is
+preserved and the source omission is explicit. A sample never substitutes for an exact row
+count. `resolved` still does not mean that a review-required semantic candidate is approved,
+that metadata-only assets are row-queryable, or that withdrawn assets are still live. No
+field, join, dataset, or asset is auto-usable here.
 """
 
 
@@ -2073,6 +2096,8 @@ def build_resolution_bundle(
     baseline_path: Path,
     live_catalog_path: Path,
     live_refresh_path: Path,
+    metadata_snapshot_path: Path,
+    count_receipts_path: Path,
     normalized_datasets_path: Path,
     normalized_fields_path: Path,
     semantic_candidates_path: Path,
@@ -2092,9 +2117,38 @@ def build_resolution_bundle(
     if len(live) != len(live_records) or len(live) != live_reported_total:
         raise ValueError("LIVE_CATALOG_DENOMINATOR_MISMATCH")
     refresh = _load_unique(live_refresh_path, "dataset_id")
+    metadata_snapshots = _load_unique(metadata_snapshot_path, "source_dataset_id")
+    count_receipts = _load_unique(count_receipts_path, "dataset_id")
+    if set(metadata_snapshots) != set(live):
+        raise ValueError("METADATA_SNAPSHOT_DENOMINATOR_MISMATCH")
+    if set(count_receipts) != set(live):
+        raise ValueError("COUNT_RECEIPT_DENOMINATOR_MISMATCH")
+    for dataset_id, record in metadata_snapshots.items():
+        metadata = record.get("metadata")
+        receipt = count_receipts[dataset_id]
+        if (
+            record.get("contract_version") != "socrata-registry-snapshot/1.0.0"
+            or record.get("dataset_id") != _canonical_dataset_id(dataset_id)
+            or record.get("metadata_status") != "current_revision_snapshot"
+            or not isinstance(metadata, Mapping)
+            or not re.fullmatch(r"[0-9a-f]{64}", str(record.get("metadata_response_sha256") or ""))
+            or record.get("count_status") != "exact"
+            or record.get("row_count") != receipt.get("row_count")
+            or record.get("count_response_sha256") != receipt.get("count_response_sha256")
+            or record.get("sample_rows_included") is not False
+        ):
+            raise ValueError(f"METADATA_SNAPSHOT_RECORD_INVALID:{dataset_id}")
     normalized = _load_unique(normalized_datasets_path, "dataset_id")
     ontology = _ontology_evidence(ontology_path)
-    dataset_rows = _socrata_resolution_rows(baseline, live, refresh, normalized, ontology)
+    dataset_rows = _socrata_resolution_rows(
+        baseline,
+        live,
+        refresh,
+        metadata_snapshots,
+        count_receipts,
+        normalized,
+        ontology,
+    )
     ontology_corrections, unresolved_ontology_corrections = _ontology_policy_corrections(
         ontology_path,
         resolved_dataset_ids={str(row["source_dataset_id"]) for row in dataset_rows},
@@ -2112,6 +2166,7 @@ def build_resolution_bundle(
         live=live,
         baseline_ids=set(baseline),
         refresh=refresh,
+        count_receipts=count_receipts,
     )
     family_rows = _family_coverage_rows(asset_rows)
     family_dispositions = Counter(row["family_disposition"] for row in family_rows)
@@ -2169,15 +2224,17 @@ def build_resolution_bundle(
         "current_datasets_with_source_metadata_absences": sum(
             bool(row["metadata_missing_claims"]) for row in current_dataset_rows
         ),
-        "current_exact_count_unavailable": sum(
-            row["count_status"] == "error" for row in current_dataset_rows
+        "current_source_metadata_records": sum(
+            row["metadata_status"] == "current_source_snapshot" for row in current_dataset_rows
         ),
-        "current_nonempty_sample_count_unavailable": sum(
-            row["count_resolution"] == "nonempty_sample_count_unavailable"
-            for row in current_dataset_rows
+        "current_source_metadata_gaps": sum(
+            row["metadata_status"] != "current_source_snapshot" for row in current_dataset_rows
         ),
-        "current_unresolved_count_requirements": sum(
-            row["count_resolution"] == "unresolved" for row in current_dataset_rows
+        "current_exact_count_records": sum(
+            row["count_resolution"] == "exact_count_observed" for row in current_dataset_rows
+        ),
+        "current_exact_count_gaps": sum(
+            row["count_resolution"] != "exact_count_observed" for row in current_dataset_rows
         ),
         "dataset_resolution_records": len(dataset_rows),
         "field_dispositions": len(field_rows),
@@ -2204,6 +2261,8 @@ def build_resolution_bundle(
     status = (
         "pass"
         if counts["current_resolution_gaps"] == 0
+        and counts["current_source_metadata_gaps"] == 0
+        and counts["current_exact_count_gaps"] == 0
         and counts["metadata_claim_disposition_gaps"] == 0
         and counts["metadata_key_disposition_gaps"] == 0
         and counts["current_field_disposition_gaps"] == 0
@@ -2252,6 +2311,9 @@ def build_resolution_bundle(
             "assets_auto_usable": False,
             "withdrawn_is_explicit_resolution": True,
             "metadata_only_is_not_row_queryable": True,
+            "exact_count_required_for_every_current_dataset": True,
+            "sample_is_never_count_evidence": True,
+            "current_full_source_metadata_required": True,
             "family_live_reachability_asserted": False,
             "family_coverage_separate_from_priority_portfolio": True,
         },
@@ -2262,6 +2324,8 @@ def build_resolution_bundle(
                     baseline_path,
                     live_catalog_path,
                     live_refresh_path,
+                    metadata_snapshot_path,
+                    count_receipts_path,
                     normalized_datasets_path,
                     normalized_fields_path,
                     semantic_candidates_path,
@@ -2318,6 +2382,8 @@ def _parser() -> argparse.ArgumentParser:
         "baseline",
         "live-catalog",
         "live-refresh",
+        "metadata-snapshot",
+        "count-receipts",
         "normalized-datasets",
         "normalized-fields",
         "semantic-candidates",
@@ -2356,6 +2422,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             baseline_path=args.baseline,
             live_catalog_path=args.live_catalog,
             live_refresh_path=args.live_refresh,
+            metadata_snapshot_path=args.metadata_snapshot,
+            count_receipts_path=args.count_receipts,
             normalized_datasets_path=args.normalized_datasets,
             normalized_fields_path=args.normalized_fields,
             semantic_candidates_path=args.semantic_candidates,

@@ -70,7 +70,7 @@ def test_committed_receipt_is_a_summary_not_a_clean_checkout_recomputation() -> 
         "not_evaluated_without_ignored_bundle"
     )
     assert receipt["ignored_bundle_required_for_recomputation"] is True
-    assert receipt["counts"]["socrata_current"] == 8391
+    assert receipt["counts"]["socrata_current"] == 8390
     assert receipt["counts"]["cross_source_columns"] == 1637751
     assert receipt["counts"]["resolution_gaps"] == 0
     assert "https://" not in json.dumps(receipt, sort_keys=True)
@@ -97,34 +97,35 @@ def test_dated_resolution_receipt_recomputes_only_with_ignored_evidence() -> Non
         "canonical_join_ids": 9107,
         "canonical_reference_gaps": 0,
         "cross_source_asset_families": 22,
-        "cross_source_assets": 13782,
+        "cross_source_assets": 13783,
         "cross_source_column_disposition_gaps": 0,
         "cross_source_columns": 1637751,
         "cross_source_family_coverage_gaps": 0,
         "cross_source_family_coverage_records": 22,
-        "current_exact_count_unavailable": 50,
+        "current_exact_count_gaps": 0,
+        "current_exact_count_records": 8390,
         "current_field_disposition_gaps": 0,
-        "current_nonempty_sample_count_unavailable": 168,
         "current_resolution_gaps": 0,
-        "current_unresolved_count_requirements": 0,
+        "current_source_metadata_gaps": 0,
+        "current_source_metadata_records": 8390,
         "duplicate_review_candidates": 2342,
         "duplicate_representatives": 0,
-        "field_dispositions": 104001,
-        "field_dispositions_current": 103978,
+        "field_dispositions": 104006,
+        "field_dispositions_current": 103964,
         "joins": 9107,
         "materialized_external_datasets": 213,
-        "metadata_absence_rows_current": 3258,
+        "metadata_absence_rows_current": 3259,
         "metadata_claim_disposition_gaps": 0,
-        "metadata_full_path_rows": 8289,
+        "metadata_full_path_rows": 8394,
         "metadata_key_disposition_gaps": 0,
-        "metadata_keyset_hash_only_rows": 104,
+        "metadata_keyset_hash_only_rows": 0,
         "resolution_gaps": 0,
         "semantic_candidates": 128456,
-        "socrata_current": 8391,
-        "socrata_added": 6,
+        "socrata_current": 8390,
+        "socrata_added": 7,
         "socrata_frozen": 8387,
-        "socrata_historical": 8393,
-        "socrata_withdrawn": 2,
+        "socrata_historical": 8394,
+        "socrata_withdrawn": 4,
         "source_families": 19,
     }
     assert receipt["review_dispositions"]["joins"]["reviewed_true"] == 0
