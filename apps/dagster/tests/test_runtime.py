@@ -1664,21 +1664,21 @@ def test_company_360_materializes_all_request_scoped_gold_tables_atomically(
         for item in graph_receipts
     )
     materialization_id = "company-360-materialization-001"
-    committed = runner._commit_company_graph(
-        SimpleNamespace(
-            source_receipts=source_receipts,
-            receipt=SimpleNamespace(run_id=materialization_id),
-            graph=graph,
-            normalized_rows_by_dataset={
-                COMPANY_PROFILE_DATASET_ID: tuple(profile_rows),
-                SECOP_PROVIDER_BRIDGE_DATASET_ID: (provider,),
-                SECOP_CONTRACT_DATASET_ID: (procurement,),
-            },
-        ),
-        context,
+    materialization = SimpleNamespace(
+        source_receipts=source_receipts,
+        receipt=SimpleNamespace(run_id=materialization_id),
+        graph=graph,
+        normalized_rows_by_dataset={
+            COMPANY_PROFILE_DATASET_ID: tuple(profile_rows),
+            SECOP_PROVIDER_BRIDGE_DATASET_ID: (provider,),
+            SECOP_CONTRACT_DATASET_ID: (procurement,),
+        },
     )
+    committed = runner._commit_company_graph(materialization, context)
+    replayed = runner._commit_company_graph(materialization, context)
 
     assert committed["materialization_id"] == materialization_id
+    assert replayed == committed
     assert committed["atomic_commit_count"] == 10
     assert committed["financial_observation_count"] == (5 if profile_observed else 0)
     assert committed["procurement_observation_count"] == 2
@@ -1687,6 +1687,74 @@ def test_company_360_materializes_all_request_scoped_gold_tables_atomically(
     assert committed["company_entity_relationship_commit"]["rows_written"] == 1
     assert committed["transient_silver_persisted"] is False
     assert committed["raw_evidence_persisted"] is True
+
+    if not profile_observed:
+        revision_map = {
+            "revision-profile": "revision-profile-fresh",
+            "revision-provider": "revision-provider-fresh",
+            "revision-contract": "revision-contract-fresh",
+        }
+        fresh_provider = {
+            **provider,
+            "source_revision_id": revision_map["revision-provider"],
+            "evidence_id": "evidence-provider-fresh",
+        }
+        fresh_procurement = {
+            **procurement,
+            "source_revision_id": revision_map["revision-contract"],
+            "evidence_id": "evidence-contract-fresh",
+        }
+        fresh_graph_receipts = tuple(
+            {
+                **item,
+                "revision_id": revision_map[str(item["revision_id"])],
+                "evidence_id": f"{item['evidence_id']}-fresh",
+            }
+            for item in graph_receipts
+        )
+        fresh_graph = build_company_counterparty_graph(
+            [],
+            [fresh_provider],
+            [fresh_procurement],
+            company_nit="900111222",
+            observed_by_revision={
+                revision_map[revision_id]: observed_at
+                for revision_id, observed_at in observed_by_revision.items()
+            },
+            identifier_key=b"company-360-runtime-key-32bytes",
+            source_receipts=fresh_graph_receipts,
+        )
+        fresh_source_receipts = tuple(
+            SimpleNamespace(
+                dataset_id=item["dataset_id"],
+                revision_id=item["revision_id"],
+                asset_id={
+                    COMPANY_PROFILE_DATASET_ID: "asset-profile",
+                    SECOP_PROVIDER_BRIDGE_DATASET_ID: "asset-provider",
+                    SECOP_CONTRACT_DATASET_ID: "asset-contract",
+                }[str(item["dataset_id"])],
+                evidence_id=item["evidence_id"],
+                revision_evidence_id=f"revision-{item['evidence_id']}",
+            )
+            for item in fresh_graph_receipts
+        )
+        fresh_materialization_id = "company-360-materialization-002"
+        fresh_committed = runner._commit_company_graph(
+            SimpleNamespace(
+                source_receipts=fresh_source_receipts,
+                receipt=SimpleNamespace(run_id=fresh_materialization_id),
+                graph=fresh_graph,
+                normalized_rows_by_dataset={
+                    COMPANY_PROFILE_DATASET_ID: (),
+                    SECOP_PROVIDER_BRIDGE_DATASET_ID: (fresh_provider,),
+                    SECOP_CONTRACT_DATASET_ID: (fresh_procurement,),
+                },
+            ),
+            context,
+        )
+        assert fresh_committed["atomic_commit_count"] == 10
+        assert fresh_committed["financial_observation_count"] == 0
+        assert fresh_committed["financial_observation_commit"]["rows_written"] == 0
 
     with resources.lake_reader_factory.open(
         ReadContext(trace_id="company-360-lineage", purpose_code="query"),

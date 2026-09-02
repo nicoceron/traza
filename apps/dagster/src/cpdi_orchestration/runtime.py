@@ -3350,12 +3350,25 @@ class RuntimeStageRunner:
                         ),
                     )
                 )
+            commit_identity_hash = canonical_json_hash(
+                {
+                    "materialization_id": materialization_id,
+                    "suffix": suffix,
+                    "table_contract_id": contract.contract_id,
+                    "table_contract_version": contract.contract_version,
+                    "target_table": contract.table_name,
+                    "write_mode": contract.write_mode,
+                    "source_revision_ids": sorted(declared),
+                    "content_hash": content_hash,
+                    "pipeline_run_id": context.pipeline_run_id,
+                }
+            )
             operations.append(
                 (
                     LakeCommitRequest(
                         idempotency_key=(
                             f"{context.idempotency_key}:company-counterparty:{suffix}:"
-                            f"{content_hash[:24]}"
+                            f"{commit_identity_hash[:40]}"
                         ),
                         table_contract_id=contract.contract_id,
                         table_contract_version=contract.contract_version,
