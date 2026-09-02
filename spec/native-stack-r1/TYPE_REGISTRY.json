@@ -142,7 +142,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 1005,
+      "line": 1007,
       "definition_sha256": "bcae57e62595af510e43e8b780e4a5ac0d60796650b8b0bd76c57debdcdf7be9",
       "methods": [],
       "fields": [
@@ -435,7 +435,7 @@
       "kind": "runtime_dataclass",
       "owner": "P20",
       "source": "INTERFACE_DTOS.md",
-      "line": 1036,
+      "line": 1038,
       "definition_sha256": "6f4ffd5d318581b20c3f68369f96ee430a8933d31d7951e849fd81aadb720bee",
       "methods": [],
       "fields": [
@@ -1281,7 +1281,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 965,
+      "line": 967,
       "definition_sha256": "a46162b189e3c20d0d0792bf7428dc0e68e1a781442f28ce45bd5d509e7adb5f",
       "methods": [],
       "fields": [
@@ -1310,7 +1310,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 916,
+      "line": 918,
       "definition_sha256": "a45a881303ce205d232d0c01dff990fb9d1895d9bddad8baf72abc6d0ea60ce1",
       "methods": [],
       "fields": [
@@ -1325,7 +1325,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 921,
+      "line": 923,
       "definition_sha256": "f74ab9384cc17fe62c69a80a434914794529198c90f8221213387ef1497a992c",
       "methods": [],
       "fields": [
@@ -1506,7 +1506,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 981,
+      "line": 983,
       "definition_sha256": "ae2bd2b2b93d16bbf7f2974db5ec5f2a67ac9004b697104641b7cb01b60cbdf3",
       "methods": [],
       "fields": [
@@ -1569,7 +1569,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 880,
+      "line": 882,
       "definition_sha256": "08cafa51d1ab86fed7497421336c4a3466c1d9a17044922d0faa7302730182d8",
       "methods": [],
       "fields": [
@@ -1698,7 +1698,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 1025,
+      "line": 1027,
       "definition_sha256": "e3930e455e06af08838629297fc47b894b27a9c031bcccd6fbd0ba910eac58f7",
       "methods": [],
       "fields": [
@@ -2100,13 +2100,15 @@
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
       "line": 817,
-      "definition_sha256": "1eeb85d5a654d1c15c5d5a39220e9b588a4683a3ab406715019f0b117459a54a",
+      "definition_sha256": "bf7646bf6e60905e72573abf1737606a5d021e85f35763f68ec052d76baa8a29",
       "methods": [],
       "fields": [
         "relationship_id",
         "relationship_type",
         "source_entity_id",
         "target_entity_id",
+        "source_entity_name",
+        "target_entity_name",
         "valid_from",
         "valid_to",
         "confidence",
@@ -2120,7 +2122,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 834,
+      "line": 836,
       "definition_sha256": "6066b4ef9cff25a29e66e8a54d18704ffc77eaaaf549e09d2e9de7a0aeb8e7da",
       "methods": [],
       "fields": [
@@ -2178,7 +2180,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 828,
+      "line": 830,
       "definition_sha256": "67c468fef170ace63dc2103dea74ddd26e899d4f515021afb11ee664722ec696",
       "methods": [],
       "fields": [
@@ -2606,7 +2608,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 947,
+      "line": 949,
       "definition_sha256": "93778a3134d122183dedb07a92dab3a2a6a077e103867c0b9c3f6006a47251cd",
       "methods": [],
       "fields": [
@@ -2760,7 +2762,7 @@
       "kind": "runtime_dataclass",
       "owner": "P07",
       "source": "INTERFACE_DTOS.md",
-      "line": 1096,
+      "line": 1098,
       "definition_sha256": "d512a9a6f56acd796c81562896683f171df09caf9874b4399e46d6213f0a350d",
       "methods": [],
       "fields": [
@@ -3031,7 +3033,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 1009,
+      "line": 1011,
       "definition_sha256": "58e56ae65225499a9a4b6f4cbadb2a1f3afe2a8a2b2cfedb0d99ad287bd45658",
       "methods": [],
       "fields": [
@@ -3149,7 +3151,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 843,
+      "line": 845,
       "definition_sha256": "186b13c6c3f935e3540fed25658c78118519dbd0366ca5db4af81def09fb8f5e",
       "methods": [],
       "fields": [
@@ -3168,7 +3170,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 869,
+      "line": 871,
       "definition_sha256": "55abc377040cfa8f697c7293ef8059e2e4950365296a2de265631e29ba8ac064",
       "methods": [],
       "fields": [
@@ -3189,7 +3191,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 864,
+      "line": 866,
       "definition_sha256": "8f10625f79c9e41e24c90f7b82639019e8043928a226ee73c24af84de261700d",
       "methods": [],
       "fields": [
@@ -3254,7 +3256,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 977,
+      "line": 979,
       "definition_sha256": "4922ce171d74395e3da274268395a1a933667d1dc13eb9bbe0bc0174b1c7a1e6",
       "methods": [],
       "fields": [
@@ -3282,7 +3284,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 852,
+      "line": 854,
       "definition_sha256": "3e8ae62463beb917c582aad22521b899802f17d941a63dab868c16cb2f096df9",
       "methods": [],
       "fields": [
@@ -3463,7 +3465,7 @@
       "kind": "runtime_dataclass",
       "owner": "P21",
       "source": "INTERFACE_DTOS.md",
-      "line": 1076,
+      "line": 1078,
       "definition_sha256": "eccd5e9d8eae19cb5695b50f0c54a73a61715a97fc1ac8235c240d38d83122fa",
       "methods": [],
       "fields": [
@@ -3508,7 +3510,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 1111,
+      "line": 1113,
       "definition_sha256": "467784d0d958fccf7316b2f25c27c5918ccfb37ec808d60aa06712d343526373",
       "methods": [],
       "fields": [
@@ -4279,7 +4281,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 1019,
+      "line": 1021,
       "definition_sha256": "3b766b58b2c19e15d295c043ef656a9787713eb1d793447954508aa356c24b5c",
       "methods": [],
       "fields": [
@@ -4363,7 +4365,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 1118,
+      "line": 1120,
       "definition_sha256": "55aebf33633bbc70f9b077e438322ee870bf2f6410309ea1a9b5972213dde57d",
       "methods": [],
       "fields": [
@@ -4391,7 +4393,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 1136,
+      "line": 1138,
       "definition_sha256": "5f9267b8eac32c8b22bc1fdd7e118915926a2c377704fd45e636c240ebc38c9c",
       "methods": [],
       "fields": [
@@ -4419,7 +4421,7 @@
       "kind": "runtime_dataclass",
       "owner": "P18",
       "source": "INTERFACE_DTOS.md",
-      "line": 928,
+      "line": 930,
       "definition_sha256": "1c42a86e6f56bdf50c7c6d4310ee1b1894d36dac64f842e98c9292eabaafb291",
       "methods": [],
       "fields": [
@@ -4436,7 +4438,7 @@
       "kind": "runtime_dataclass",
       "owner": "P18",
       "source": "INTERFACE_DTOS.md",
-      "line": 935,
+      "line": 937,
       "definition_sha256": "bfcfb339a71a05fd6a759d8a95259f36f7d798acae025a2d428654b73dd501cb",
       "methods": [],
       "fields": [
@@ -4486,7 +4488,7 @@
       "kind": "type_alias",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 914,
+      "line": 916,
       "definition_sha256": "5970e2de3c5435b361f50b116340d19a6eab8bc40e08fb0897ae29faa7e3717c",
       "methods": [],
       "fields": [],
@@ -4529,7 +4531,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 993,
+      "line": 995,
       "definition_sha256": "dee5dcf060e61bc7154f93f0dce1bda9dbb3dc787d09a5e7163d93568e08d492",
       "methods": [],
       "fields": [
@@ -4592,7 +4594,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 998,
+      "line": 1000,
       "definition_sha256": "9c59745203bb8797114b510144fca4bcf93673e17a83b1bd50dba38cdf5f2063",
       "methods": [],
       "fields": [
@@ -4754,7 +4756,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 987,
+      "line": 989,
       "definition_sha256": "c05fb22cfad9024d32e15226af50ca378d2cab7e7890dfe788e54ee4f4bb5878",
       "methods": [],
       "fields": [
@@ -4972,7 +4974,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 892,
+      "line": 894,
       "definition_sha256": "4841562b31664d5d675b0355699d2c1b2ef13610b412389a3d07cd80dd88aa29",
       "methods": [],
       "fields": [
@@ -5141,7 +5143,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 903,
+      "line": 905,
       "definition_sha256": "f4f78c0b899f3c1e86ef298ea87fb7c8ef4393c384cb32128dfad3d30441c4d6",
       "methods": [],
       "fields": [
@@ -5346,7 +5348,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 1059,
+      "line": 1061,
       "definition_sha256": "396b75af09c95b78be806d9b329c213f235adf60e5388f56d8f2ed4cba9c64eb",
       "methods": [],
       "fields": [
@@ -5547,7 +5549,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 1014,
+      "line": 1016,
       "definition_sha256": "f1e18d6784d318d37d2d9dca30ef6b07739584814c88bb07cafab8a80d686236",
       "methods": [],
       "fields": [
@@ -5657,7 +5659,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 961,
+      "line": 963,
       "definition_sha256": "d31a25fca91e4900452dccdf278991f20af7cfb2925627f42f6bf4d2deca2d1c",
       "methods": [],
       "fields": [
@@ -5671,7 +5673,7 @@
       "kind": "dto",
       "owner": "P01",
       "source": "INTERFACE_DTOS.md",
-      "line": 953,
+      "line": 955,
       "definition_sha256": "673c9cc514cb7d2bb76a8b74c34477f62328ff9530a86e4d001c03525f972b1a",
       "methods": [],
       "fields": [

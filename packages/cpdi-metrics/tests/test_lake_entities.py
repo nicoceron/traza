@@ -80,6 +80,7 @@ class FakeReader:
                     {
                         **row,
                         "endpoint_entity_id": endpoint["entity_id"],
+                        "endpoint_preferred_name": endpoint["preferred_name"],
                         "endpoint_entity_type": endpoint["entity_type"],
                         "endpoint_review_status": endpoint["review_status"],
                         "endpoint_evidence": endpoint["evidence"],
@@ -265,11 +266,14 @@ def test_relationships_require_visible_endpoint_and_return_evidence() -> None:
 
     assert len(result.items) == 1
     assert result.items[0].relationship_type == "CONTRACTED_WITH"
+    assert result.items[0].source_entity_name == "ACME Colombia S.A.S."
+    assert result.items[0].target_entity_name == "Ministerio de Comercio"
     assert result.items[0].evidence[0].source_revision_id == "revision-contract"
     assert [purpose for _trace_id, purpose in factory.opened] == ["query", "query"]
     assert len(factory.calls) == 2
     relationship_sql, parameters, _timeout = factory.calls[1]
     assert "JOIN gold.entity_current AS endpoint" in relationship_sql
+    assert "endpoint_preferred_name" in relationship_sql
     assert "endpoint_evidence" in relationship_sql
     assert parameters == (entity_id, entity_id, entity_id)
 

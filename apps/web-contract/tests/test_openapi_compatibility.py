@@ -21,7 +21,7 @@ def _load(path: Path = PINNED_PATH) -> dict:
 def test_frontend_snapshot_is_byte_exact_p20_output() -> None:
     assert PINNED_PATH.read_bytes() == PRODUCER_PATH.read_bytes()
     assert hashlib.sha256(PINNED_PATH.read_bytes()).hexdigest() == (
-        "08b46f60d1802424936bc785dfda785cfcd74ceba9535150de000c284fd670a2"
+        "f744e5c44a378a6952dde7f1a0f4bda5e0511e12135d18d6e8ee07394215414d"
     )
 
 

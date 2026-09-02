@@ -129,6 +129,8 @@ export interface Relationship {
   relationship_type: string;
   source_entity_id: string;
   target_entity_id: string;
+  source_entity_name?: string | null;
+  target_entity_name?: string | null;
   valid_from?: string | null;
   valid_to?: string | null;
   review_status: string;

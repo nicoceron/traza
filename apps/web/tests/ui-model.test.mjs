@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   companyCoverageCards,
   counterpartyId,
+  counterpartyName,
   errorKind,
   financialYearRows,
   formatNumber,
@@ -112,6 +113,8 @@ test("summarizes relationship evidence around the selected subject", () => {
       relationship_type: "SOURCE_PROCUREMENT_COUNTERPARTY",
       source_entity_id: "company",
       target_entity_id: "buyer-1",
+      source_entity_name: "Selected Company",
+      target_entity_name: "Buyer One",
       valid_from: "2024-01-10",
       valid_to: "2024-12-31",
       review_status: "source_asserted",
@@ -122,6 +125,8 @@ test("summarizes relationship evidence around the selected subject", () => {
       relationship_type: "SOURCE_PROCUREMENT_COUNTERPARTY",
       source_entity_id: "buyer-2",
       target_entity_id: "company",
+      source_entity_name: "Buyer Two",
+      target_entity_name: "Selected Company",
       valid_from: "2023-05-04",
       valid_to: null,
       review_status: "source_asserted",
@@ -141,6 +146,8 @@ test("summarizes relationship evidence around the selected subject", () => {
 
   assert.equal(counterpartyId(relationships[0], "company"), "buyer-1");
   assert.equal(counterpartyId(relationships[1], "company"), "buyer-2");
+  assert.equal(counterpartyName(relationships[0], "company"), "Buyer One");
+  assert.equal(counterpartyName(relationships[1], "company"), "Buyer Two");
   assert.deepEqual(relationshipSummary(relationships, "company"), {
     total: 3,
     uniqueCounterparties: 2,

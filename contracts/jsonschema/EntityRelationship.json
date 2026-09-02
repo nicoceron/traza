@@ -122,9 +122,33 @@
       "title": "Source Entity Id",
       "type": "string"
     },
+    "source_entity_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Entity Name"
+    },
     "target_entity_id": {
       "title": "Target Entity Id",
       "type": "string"
+    },
+    "target_entity_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target Entity Name"
     },
     "valid_from": {
       "anyOf": [

@@ -819,6 +819,8 @@ class EntityRelationship(BaseModel):
     relationship_type: str
     source_entity_id: str
     target_entity_id: str
+    source_entity_name: str | None = None
+    target_entity_name: str | None = None
     valid_from: date | None
     valid_to: date | None
     confidence: float | None = Field(default=None, ge=0, le=1)

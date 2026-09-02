@@ -94,6 +94,7 @@ SELECT relationship.relationship_id, relationship.relationship_type,
        relationship.review_status, relationship.evidence,
        relationship.source_revision_ids,
        endpoint.entity_id AS endpoint_entity_id,
+       endpoint.preferred_name AS endpoint_preferred_name,
        endpoint.entity_type AS endpoint_entity_type,
        endpoint.review_status AS endpoint_review_status,
        endpoint.evidence AS endpoint_evidence,
@@ -451,7 +452,7 @@ class LakeEntityReadService:
         page: CursorPageRequest,
         context: ReadContext,
     ) -> CursorPage[EntityRelationship]:
-        self.get(entity_id, context)
+        subject = self.get(entity_id, context)
         rows = self._execute(
             _RELATIONSHIPS_SQL,
             (entity_id, entity_id, entity_id),
@@ -487,18 +488,31 @@ class LakeEntityReadService:
                 endpoint_evidence = _parse_evidence(row["endpoint_evidence"])
                 endpoint_is_visible = (
                     str(row["endpoint_entity_id"]) == other_id
+                    and isinstance(row["endpoint_preferred_name"], str)
+                    and bool(row["endpoint_preferred_name"].strip())
                     and row["endpoint_entity_type"] in _ALLOWED_ENTITY_TYPES
                     and row["endpoint_review_status"] in _ALLOWED_REVIEW
                     and bool(endpoint_revision_ids)
-                    and all(
-                        isinstance(item, str) and bool(item) for item in endpoint_revision_ids
-                    )
+                    and all(isinstance(item, str) and bool(item) for item in endpoint_revision_ids)
                     and any(self._authorize(context, item) for item in endpoint_evidence)
                 )
             except (KeyError, TypeError, ValueError, ContractViolation):
                 raise _malformed() from None
             if endpoint_is_visible:
-                visible.append(relationship.model_copy(update={"evidence": evidence}))
+                endpoint_name = row["endpoint_preferred_name"].strip()
+                visible.append(
+                    relationship.model_copy(
+                        update={
+                            "evidence": evidence,
+                            "source_entity_name": (
+                                subject.preferred_name if outgoing else endpoint_name
+                            ),
+                            "target_entity_name": (
+                                endpoint_name if outgoing else subject.preferred_name
+                            ),
+                        }
+                    )
+                )
         visible.sort(key=lambda item: (item.relationship_type, item.relationship_id))
         fingerprint = canonical_json_hash(
             {

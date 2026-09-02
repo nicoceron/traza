@@ -1649,6 +1649,8 @@ class EntityRelationship(BaseModel):
     relationship_type: str
     source_entity_id: str
     target_entity_id: str
+    source_entity_name: str | None = None
+    target_entity_name: str | None = None
     valid_from: date | None
     valid_to: date | None
     confidence: float | None = Field(default=None, ge=0, le=1)
@@ -2558,7 +2560,7 @@ DEFINITION_HASHES = {
     "EntitySummary": "1de4d4169ddbe4f986e7c1bdbbca325e2f1021b8af8f321655f9eb3707a57986",
     "EntityFact": "5cabe7c946862c9d0f9d0a0fed8d3e0bc83103159114dc727adabdf16cd23584",
     "EntityDetail": "660037e1ce863c9622b5ab65ad99bac0c6d417a06810439c323df91ca5fc6b6b",
-    "EntityRelationship": "1eeb85d5a654d1c15c5d5a39220e9b588a4683a3ab406715019f0b117459a54a",
+    "EntityRelationship": "bf7646bf6e60905e72573abf1737606a5d021e85f35763f68ec052d76baa8a29",
     "EntitySearchRequest": "67c468fef170ace63dc2103dea74ddd26e899d4f515021afb11ee664722ec696",
     "EntityRelationshipQuery": "6066b4ef9cff25a29e66e8a54d18704ffc77eaaaf549e09d2e9de7a0aeb8e7da",
     "MetricDefinition": "186b13c6c3f935e3540fed25658c78118519dbd0366ca5db4af81def09fb8f5e",

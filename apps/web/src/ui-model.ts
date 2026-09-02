@@ -32,6 +32,8 @@ export interface RelationshipLike {
   relationship_type: string;
   source_entity_id: string;
   target_entity_id: string;
+  source_entity_name?: string | null;
+  target_entity_name?: string | null;
   valid_from?: string | null;
   valid_to?: string | null;
   review_status: string;
@@ -170,6 +172,16 @@ export function counterpartyId(relationship: RelationshipLike, subjectEntityId: 
   return relationship.source_entity_id === subjectEntityId
     ? relationship.target_entity_id
     : relationship.source_entity_id;
+}
+
+export function counterpartyName(
+  relationship: RelationshipLike,
+  subjectEntityId: string,
+): string | null {
+  const value = relationship.source_entity_id === subjectEntityId
+    ? relationship.target_entity_name
+    : relationship.source_entity_name;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
 export function relationshipSummary(

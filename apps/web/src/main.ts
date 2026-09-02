@@ -17,6 +17,7 @@ import {
   FINANCIAL_METRICS,
   companyCoverageCards,
   counterpartyId,
+  counterpartyName,
   errorKind,
   financialYearRows,
   formatNumber,
@@ -37,13 +38,12 @@ interface CompanySnapshot {
   relationshipsComplete: boolean;
   relationshipPages: number;
   relationshipError: unknown | null;
-  counterparties: ReadonlyMap<string, EntityDetail>;
+  counterpartyNames: ReadonlyMap<string, string>;
 }
 
 const DEFAULT_COMPANY_QUERY = "DISTRACOM";
 const RELATIONSHIP_PAGE_LIMIT = 100;
 const MAX_RELATIONSHIP_PAGES = 8;
-const MAX_NAMED_COUNTERPARTIES = 12;
 const NAV_ITEMS: Array<{ view: View; label: string; eyebrow: string }> = [
   { view: "company", label: "Company 360", eyebrow: "Identity & scope" },
   { view: "financials", label: "Financials", eyebrow: "Supersoc history" },
@@ -389,22 +389,13 @@ async function ensureCompany(client: PublicApiClient): Promise<CompanySnapshot> 
       relationshipError = error;
     }
 
-    const frequencies = new Map<string, number>();
+    const counterpartyNames = new Map<string, string>();
     for (const relationship of relationships) {
       const id = counterpartyId(relationship, detail.entity_id);
-      frequencies.set(id, (frequencies.get(id) ?? 0) + 1);
+      const name = counterpartyName(relationship, detail.entity_id);
+      if (name) counterpartyNames.set(id, name);
     }
-    const topIds = [...frequencies.entries()]
-      .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
-      .slice(0, MAX_NAMED_COUNTERPARTIES)
-      .map(([id]) => id);
-    const counterparties = new Map<string, EntityDetail>();
-    const details = await Promise.allSettled(topIds.map((id) => client.entityGet<EntityDetail>(id, requestOptions())));
-    details.forEach((result, index) => {
-      const id = topIds[index];
-      if (result.status === "fulfilled" && id) counterparties.set(id, result.value);
-    });
-    return { detail, relationships, relationshipsComplete, relationshipPages, relationshipError, counterparties };
+    return { detail, relationships, relationshipsComplete, relationshipPages, relationshipError, counterpartyNames };
   })();
   try {
     companySnapshot = await companyLoadPromise;
@@ -630,7 +621,7 @@ function renderProcurementRows(output: HTMLElement, snapshot: CompanySnapshot, f
   const sorted = [...snapshot.relationships].sort((left, right) => String(right.valid_from ?? "").localeCompare(String(left.valid_from ?? "")));
   const filtered = sorted.filter((relationship) => {
     const id = counterpartyId(relationship, snapshot.detail.entity_id);
-    const name = snapshot.counterparties.get(id)?.preferred_name ?? "";
+    const name = snapshot.counterpartyNames.get(id) ?? "";
     const evidence = relationship.evidence.map((item) => item.label).join(" ");
     return !query || `${id} ${name} ${relationship.valid_from ?? ""} ${relationship.valid_to ?? ""} ${relationship.review_status} ${evidence}`.toLocaleLowerCase().includes(query);
   });
@@ -647,10 +638,10 @@ function renderProcurementRows(output: HTMLElement, snapshot: CompanySnapshot, f
   const body = el("tbody");
   for (const relationship of filtered.slice(0, procurementVisibleCount)) {
     const id = counterpartyId(relationship, snapshot.detail.entity_id);
-    const counterpart = snapshot.counterparties.get(id);
+    const name = snapshot.counterpartyNames.get(id);
     const tr = el("tr");
     const identity = el("td");
-    identity.append(el("strong", undefined, counterpart?.preferred_name ?? shortId(id, 10)), el("small", "muted mono", counterpart ? shortId(id, 7) : "Name not loaded"));
+    identity.append(el("strong", undefined, name ?? shortId(id, 10)), el("small", "muted mono", name ? shortId(id, 7) : "Name unavailable in source"));
     tr.append(identity);
     tr.append(el("td", undefined, relationship.source_entity_id === snapshot.detail.entity_id ? "Outgoing" : "Incoming"));
     tr.append(el("td", undefined, formatDate(relationship.valid_from)), el("td", undefined, formatDate(relationship.valid_to)));
@@ -676,10 +667,10 @@ function renderProcurementRows(output: HTMLElement, snapshot: CompanySnapshot, f
 
 function relationshipCompactRow(relationship: Relationship, snapshot: CompanySnapshot): HTMLElement {
   const id = counterpartyId(relationship, snapshot.detail.entity_id);
-  const counterpart = snapshot.counterparties.get(id);
+  const name = snapshot.counterpartyNames.get(id);
   const row = el("div", "compact-row");
   const copy = el("div");
-  copy.append(el("strong", undefined, counterpart?.preferred_name ?? shortId(id, 9)), el("small", "muted", `${formatDate(relationship.valid_from)} · ${humanizeStatus(relationship.review_status)}`));
+  copy.append(el("strong", undefined, name ?? shortId(id, 9)), el("small", "muted", `${formatDate(relationship.valid_from)} · ${humanizeStatus(relationship.review_status)}`));
   row.append(copy, badge(relationship.source_entity_id === snapshot.detail.entity_id ? "outgoing" : "incoming"));
   return row;
 }
@@ -711,7 +702,7 @@ function renderRelationships(snapshot: CompanySnapshot, target: HTMLElement): vo
   map.append(center);
   for (const group of groups.slice(0, 10)) {
     const node = el("div", "graph-node");
-    node.append(el("strong", undefined, snapshot.counterparties.get(group.id)?.preferred_name ?? shortId(group.id, 8)), el("small", "muted", `${formatNumber(group.count)} relationship${group.count === 1 ? "" : "s"}`));
+    node.append(el("strong", undefined, snapshot.counterpartyNames.get(group.id) ?? shortId(group.id, 8)), el("small", "muted", `${formatNumber(group.count)} relationship${group.count === 1 ? "" : "s"}`));
     map.append(node);
   }
   if (!groups.length) map.append(emptyState(snapshot.relationshipError ? "Relationship graph unavailable." : "No promoted edges were returned."));
@@ -729,13 +720,13 @@ function renderRelationships(snapshot: CompanySnapshot, target: HTMLElement): vo
   head.append(headRow);
   const body = el("tbody");
   for (const group of groups) {
-    const detail = snapshot.counterparties.get(group.id);
+    const nameValue = snapshot.counterpartyNames.get(group.id);
     const row = el("tr");
     const name = el("td");
-    name.append(el("strong", undefined, detail?.preferred_name ?? shortId(group.id, 10)), el("small", "muted mono", shortId(group.id, 7)));
+    name.append(el("strong", undefined, nameValue ?? shortId(group.id, 10)), el("small", "muted mono", shortId(group.id, 7)));
     row.append(name, el("td", "numeric", formatNumber(group.count)), el("td", undefined, `${formatDate(group.earliest)} → ${formatDate(group.latest)}`), el("td", "numeric", formatNumber(group.evidence)));
     const state = el("td");
-    state.append(badge(detail ? "promoted endpoint" : "ID-only endpoint", detail ? "success" : "neutral"));
+    state.append(badge(nameValue ? "promoted endpoint" : "source ID only", nameValue ? "success" : "neutral"));
     row.append(state);
     body.append(row);
   }
