@@ -101,6 +101,15 @@ def test_image_import_is_one_shot_local_and_has_no_credentials() -> None:
     assert "gh auth token" not in importer
     assert "gho_" not in importer
 
+    web_job = _documents("image-import-web.yaml")[0]
+    web_pod = web_job["spec"]["template"]["spec"]
+    assert web_pod["nodeSelector"] == {"kubernetes.io/hostname": "thinker"}
+    assert web_pod["automountServiceAccountToken"] is False
+    web_source = (KUBERNETES / "image-import-web.yaml").read_text(encoding="utf-8")
+    assert "images import /transfer/web.image.tar.gz" in web_source
+    assert "kind: Secret" not in web_source
+    assert "CPDI_THINKER_SSH_TARGET:-thinker" in importer
+
 
 def test_every_stateful_process_is_recreated_on_the_large_storage_node() -> None:
     deployments = _deployments()
@@ -276,24 +285,49 @@ def test_pilot_limits_fit_pegasus_and_keep_all_concurrency_at_one() -> None:
     assert api["livenessProbe"]["failureThreshold"] == 3
 
 
-def test_only_api_has_an_ingress_and_dagster_remains_cluster_private() -> None:
+def test_web_and_api_share_ingress_while_dagster_remains_cluster_private() -> None:
     ingress = _documents("ingress.yaml")
     assert len(ingress) == 1
-    rule = ingress[0]["spec"]["rules"][0]
-    assert rule["host"] == "cpdi.local"
-    assert rule["http"]["paths"][0]["backend"]["service"]["name"] == "api"
+    rules = ingress[0]["spec"]["rules"]
+    assert len(rules) == 2
+    assert rules[0]["host"] == "cpdi.local"
+    assert "host" not in rules[1]
+    for rule in rules:
+        routes = {
+            item["path"]: item["backend"]["service"]["name"] for item in rule["http"]["paths"]
+        }
+        assert routes == {"/health": "api", "/v1": "api", "/": "web"}
 
     services = [
         item
-        for name in ("api.yaml", "dagster.yaml")
+        for name in ("api.yaml", "web.yaml", "dagster.yaml")
         for item in _documents(name)
         if item["kind"] == "Service"
     ]
     assert all(item["spec"]["type"] == "ClusterIP" for item in services)
     assert {item["metadata"]["name"] for item in services} == {
         "api",
+        "web",
         "dagster-code",
         "dagster-web",
+    }
+
+
+def test_web_is_a_read_only_thinker_edge_with_server_only_viewer_secret() -> None:
+    deployment = _documents("web.yaml")[0]
+    assert deployment["metadata"]["name"] == "cpdi-web"
+    pod = deployment["spec"]["template"]["spec"]
+    assert pod["nodeSelector"] == {"kubernetes.io/hostname": "thinker"}
+    assert pod["automountServiceAccountToken"] is False
+    container = pod["containers"][0]
+    assert container["imagePullPolicy"] == "Never"
+    assert container["securityContext"]["readOnlyRootFilesystem"] is True
+    env = {item["name"]: item for item in container["env"]}
+    assert env["CPDI_UPSTREAM_API_BASE_URL"]["value"] == ("http://api.cpdi.svc.cluster.local:8000")
+    assert env["CPDI_ALLOW_CLUSTER_HTTP_UPSTREAM"]["value"] == "true"
+    assert env["CPDI_PUBLIC_READ_BEARER"]["valueFrom"]["secretKeyRef"] == {
+        "name": "cpdi-public-reader",
+        "key": "bearer",
     }
 
 
@@ -348,6 +382,7 @@ def test_verifier_selects_one_ipv4_address_on_dual_stack_nodes() -> None:
 def test_verifier_enforces_data_and_optional_edge_placement_separately() -> None:
     verifier = (KUBERNETES / "verify.sh").read_text(encoding="utf-8")
     assert 'application == "cloudflared-quick-tunnel"' in verifier
+    assert '"cpdi-web"' in verifier
     assert 'expected_node = "thinker"' in verifier
     assert 'else "pegasus"' in verifier
     assert "edge_count > 1" in verifier
@@ -368,12 +403,12 @@ def test_manifest_images_are_release_scoped_and_no_secret_value_is_committed() -
         path.read_text(encoding="utf-8") for path in sorted(KUBERNETES.glob("*.yaml"))
     )
     release_images = re.findall(
-        r"ghcr\.io/nicoceron/col-data-engine/(api|dagster):sha-([0-9a-f]{40})",
+        r"ghcr\.io/nicoceron/col-data-engine/(api|dagster|web):sha-([0-9a-f]{40})",
         rendered,
     )
-    assert {image for image, _sha in release_images} == {"api", "dagster"}
+    assert {image for image, _sha in release_images} == {"api", "dagster", "web"}
     assert len({_sha for _image, _sha in release_images}) == 1
-    assert len(release_images) == 5
+    assert len(release_images) == 6
     assert "RELEASE_SHA" not in rendered
     assert "imagePullSecrets" not in rendered
     assert "kind: Secret" not in rendered

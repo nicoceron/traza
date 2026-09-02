@@ -2,9 +2,10 @@
 set -euo pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-release_sha=e22febc57ff621022b5a6bb2e36cfe61d98c9192
-api_digest=sha256:27d5096b541243e9af47562ad06a0f631542e706db2535055efb0e98c2da6a92
-dagster_digest=sha256:fc79423339fea0b62f32557170d46976fbf16eee9febb2fb816f6a3daa478b5d
+release_sha=392f55fe319d3751643f63fd7aa06dc57e2bcf12
+api_digest=sha256:19e0cbd874c77ddb40b2087d8b8bb996fa3df25b28a4b16d783c3255199cf1c7
+dagster_digest=sha256:836aa51d296af9c9b17a6b07782c5440417b30a82753bb7506049944ab546c2e
+web_digest=sha256:cb30b2f864a72a0e0b6fd0b08269a620a1db90f94bfef78d72493f5aa75a81b6
 artifact_root=${1:-}
 
 [[ -n "${artifact_root}" && -d "${artifact_root}" ]] || {
@@ -19,7 +20,7 @@ for command in jq kubectl rsync sha256sum ssh; do
   }
 done
 
-for image in api dagster; do
+for image in api dagster web; do
   artifact_dir="${artifact_root}/release-image-${image}-${release_sha}"
   [[ -d "${artifact_dir}" ]] || {
     echo "KUBERNETES_IMAGE_ARTIFACT_MISSING:${image}" >&2
@@ -46,23 +47,29 @@ for image in api dagster; do
   }
 done
 
-remote_dir="/home/ceron/cpdi-image-transfer/${release_sha}"
 pegasus_ssh_target=${CPDI_PEGASUS_SSH_TARGET:-pegasus}
-ssh "${pegasus_ssh_target}" install -d -m 0700 "${remote_dir}"
-for image in api dagster; do
-  local_archive="${artifact_root}/release-image-${image}-${release_sha}/${image}.image.tar.gz"
-  remote_archive="${remote_dir}/${image}.image.tar.gz"
+thinker_ssh_target=${CPDI_THINKER_SSH_TARGET:-thinker}
+
+transfer_image() {
+  local image=$1
+  local ssh_target=$2
+  local remote_dir="/home/ceron/cpdi-image-transfer/${release_sha}"
+  local local_archive="${artifact_root}/release-image-${image}-${release_sha}/${image}.image.tar.gz"
+  local remote_archive="${remote_dir}/${image}.image.tar.gz"
+  ssh "${ssh_target}" install -d -m 0700 "${remote_dir}"
+  local local_checksum
+  local remote_checksum
   local_checksum=$(sha256sum "${local_archive}" | awk '{print $1}')
   remote_checksum=$(
-    ssh "${pegasus_ssh_target}" \
+    ssh "${ssh_target}" \
       "test -f '${remote_archive}' && sha256sum '${remote_archive}' | cut -d ' ' -f 1" \
       2>/dev/null || true
   )
   if [[ "${remote_checksum}" != "${local_checksum}" ]]; then
     rsync -a --partial --inplace \
-      "${local_archive}" "${pegasus_ssh_target}:${remote_archive}"
+      "${local_archive}" "${ssh_target}:${remote_archive}"
     remote_checksum=$(
-      ssh "${pegasus_ssh_target}" \
+      ssh "${ssh_target}" \
         "sha256sum '${remote_archive}' | cut -d ' ' -f 1"
     )
   fi
@@ -70,7 +77,12 @@ for image in api dagster; do
     echo "KUBERNETES_IMAGE_REMOTE_CHECKSUM_MISMATCH:${image}" >&2
     exit 1
   }
+}
+
+for image in api dagster; do
+  transfer_image "${image}" "${pegasus_ssh_target}"
 done
+transfer_image web "${thinker_ssh_target}"
 
 kubectl -n kube-system delete job cpdi-release-image-import \
   --ignore-not-found --wait=true >/dev/null
@@ -97,5 +109,31 @@ done
   exit 1
 }
 kubectl -n kube-system logs job/cpdi-release-image-import
+
+kubectl -n kube-system delete job cpdi-web-image-import \
+  --ignore-not-found --wait=true >/dev/null
+kubectl apply -f "${root_dir}/ops/kubernetes/image-import-web.yaml" >/dev/null
+web_import_complete=false
+for ((attempt = 1; attempt <= 180; attempt++)); do
+  complete=$(kubectl -n kube-system get job cpdi-web-image-import \
+    -o jsonpath='{.status.conditions[?(@.type=="Complete")].status}')
+  failed=$(kubectl -n kube-system get job cpdi-web-image-import \
+    -o jsonpath='{.status.conditions[?(@.type=="Failed")].status}')
+  if [[ "${complete}" == "True" ]]; then
+    web_import_complete=true
+    break
+  fi
+  if [[ "${failed}" == "True" ]]; then
+    kubectl -n kube-system logs job/cpdi-web-image-import >&2
+    echo "CPDI_WEB_IMAGE_IMPORT_FAILED" >&2
+    exit 1
+  fi
+  sleep 5
+done
+[[ "${web_import_complete}" == "true" ]] || {
+  echo "CPDI_WEB_IMAGE_IMPORT_TIMEOUT" >&2
+  exit 1
+}
+kubectl -n kube-system logs job/cpdi-web-image-import
 
 echo "CPDI_RELEASE_IMAGE_IMPORT_PASS:${release_sha}"

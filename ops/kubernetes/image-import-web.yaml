@@ -1,0 +1,79 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cpdi-web-image-import
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: cpdi-web-image-import
+    app.kubernetes.io/component: image-import
+    app.kubernetes.io/part-of: cpdi
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cpdi-web-image-import
+        app.kubernetes.io/component: image-import
+        app.kubernetes.io/part-of: cpdi
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: thinker
+      restartPolicy: Never
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: import-web-image
+          image: registry.access.redhat.com/ubi9/ubi@sha256:b8c53f907b7ea8934d6bb23b319ca7b5ab567e61a0806ffc80170631cabc7563
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ceu
+            - |
+              /host-bin/ctr --address /run/k3s/containerd/containerd.sock \
+                images import /transfer/web.image.tar.gz
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+              ephemeral-storage: 32Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+              ephemeral-storage: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - DAC_OVERRIDE
+          volumeMounts:
+            - name: transfer
+              mountPath: /transfer
+              readOnly: true
+            - name: host-ctr
+              mountPath: /host-bin/ctr
+              readOnly: true
+            - name: containerd-socket
+              mountPath: /run/k3s/containerd/containerd.sock
+      volumes:
+        - name: transfer
+          hostPath:
+            path: /home/ceron/cpdi-image-transfer/392f55fe319d3751643f63fd7aa06dc57e2bcf12
+            type: Directory
+        - name: host-ctr
+          hostPath:
+            path: /var/lib/rancher/k3s/data/current/bin/k3s
+            type: File
+        - name: containerd-socket
+          hostPath:
+            path: /run/k3s/containerd/containerd.sock
+            type: Socket

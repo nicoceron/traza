@@ -44,7 +44,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: dagster-code
-          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-e22febc57ff621022b5a6bb2e36cfe61d98c9192
+          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-392f55fe319d3751643f63fd7aa06dc57e2bcf12
           imagePullPolicy: Never
           args:
             - dagster
@@ -212,7 +212,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: dagster-web
-          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-e22febc57ff621022b5a6bb2e36cfe61d98c9192
+          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-392f55fe319d3751643f63fd7aa06dc57e2bcf12
           imagePullPolicy: Never
           args:
             - dagster-webserver
@@ -371,7 +371,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: dagster-daemon
-          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-e22febc57ff621022b5a6bb2e36cfe61d98c9192
+          image: ghcr.io/nicoceron/col-data-engine/dagster:sha-392f55fe319d3751643f63fd7aa06dc57e2bcf12
           imagePullPolicy: Never
           args:
             - dagster-daemon

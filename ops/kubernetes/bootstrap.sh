@@ -99,7 +99,7 @@ fi
 kubectl apply -k "${root_dir}/ops/kubernetes"
 kubectl -n "${namespace}" wait pvc/cpdi-data \
   --for=jsonpath='{.status.phase}'=Bound --timeout=120s
-for deployment in cpdi-api dagster-code dagster-web dagster-daemon; do
+for deployment in cpdi-api cpdi-web dagster-code dagster-web dagster-daemon; do
   kubectl -n "${namespace}" rollout status "deployment/${deployment}" --timeout=10m
 done
 

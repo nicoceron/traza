@@ -8,20 +8,21 @@ The secret-free live acceptance evidence is recorded in
 [`LIVE_RECEIPT.md`](LIVE_RECEIPT.md) and the machine-readable
 [`catalog-reconciliation-k3s-verification-2026-09-01.json`](../../releases/native_stack_r1/catalog-reconciliation-k3s-verification-2026-09-01.json).
 The current release's bounded Company 360 acceptance is recorded separately in
-[`company-counterparty-k3s-verification-2026-09-01-e22febc.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-01-e22febc.json).
+[`company-counterparty-k3s-verification-2026-09-02-392f55f.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-02-392f55f.json).
 The product requirements extracted from
 the local compliance reference are kept separately in
 [`docs/COMPLIANCE_REFERENCE_GAP_MAP.md`](../../docs/COMPLIANCE_REFERENCE_GAP_MAP.md).
 
 ## Placement
 
-- `thinker`: K3s control plane, CoreDNS, metrics, local-path provisioner and the
-  Traefik edge. Cloudflare connectors belong here.
+- `thinker`: K3s control plane, CoreDNS, metrics, local-path provisioner,
+  Traefik, and the stateless CPDI analyst web/BFF pod.
 - `pegasus`: CPDI API, Dagster code/web/daemon, and the retained `/srv/cpdi`
   local persistent volume. Pegasus is selected by both a node label and the
   local PV's immutable hostname affinity.
 - No live SQLite database is mounted through NFS. `ReadWriteOnce` still allows
-  the four CPDI pods to share the volume because all four run on the same node.
+  the API and three Dagster pods to share the volume because all four run on
+  Pegasus. The web/BFF pod on Thinker is stateless.
 
 The static 300 GiB PV uses `persistentVolumeReclaimPolicy: Retain`. Deleting the
 PVC or uninstalling these manifests does not erase `/srv/cpdi`; manual operator
@@ -31,11 +32,12 @@ action is required to reclaim the directory.
 
 | Process | CPU request/limit | Memory request/limit |
 | --- | ---: | ---: |
+| Analyst web and read-only BFF | 0.02 / 0.25 | 48 MiB / 256 MiB |
 | API | 0.10 / 0.75 | 256 MiB / 1 GiB |
 | Dagster code and run execution | 0.25 / 2.0 | 512 MiB / 3 GiB |
 | Dagster web | 0.05 / 0.25 | 128 MiB / 512 MiB |
 | Dagster daemon | 0.10 / 0.50 | 256 MiB / 1 GiB |
-| **Total** | **0.50 / 3.50** | **1.125 GiB / 5.5 GiB** |
+| **Total** | **0.52 / 3.75** | **1.172 GiB / 5.75 GiB** |
 
 The runtime additionally limits DuckDB to one thread and 512 MiB and Dagster to
 one run. Every schedule is stopped by the checked-in definitions. Live ingestion
@@ -64,13 +66,14 @@ persisted heartbeat and the pilot verification journey.
 
 ## Bootstrap and verify
 
-The API and Dagster images were built for `linux/amd64` from release commit
-`e22febc57ff621022b5a6bb2e36cfe61d98c9192`. The deployment uses that immutable
+The API, Dagster, and web images were built for `linux/amd64` from release commit
+`392f55fe319d3751643f63fd7aa06dc57e2bcf12`. The deployment uses that immutable
 SHA tag with `imagePullPolicy: Never`. Exact archive, OCI-manifest, and scan
 hashes are in the machine-readable live receipt. The accepted images were
-transferred over the LAN and imported into Pegasus containerd; no registry
-credential is stored in the cluster. For a private GHCR package, the same
-importer accepts the workflow's exact API and Dagster artifacts:
+transferred over the LAN. API and Dagster were imported into Pegasus containerd;
+web was imported into Thinker containerd. No registry credential is stored in
+the cluster. For a private GHCR package, the same importer accepts the workflow's
+exact API, Dagster, and web artifacts:
 
 ```bash
 ops/kubernetes/import-release-images.sh /path/to/downloaded/artifact-root
@@ -78,16 +81,15 @@ ops/kubernetes/import-release-images.sh /path/to/downloaded/artifact-root
 
 The importer verifies the workflow checksums, immutable tag and registry digest,
 then resumes only missing or checksum-mismatched compressed archives over the
-LAN. It verifies the remote copies before a bounded one-shot Job imports them
-into Pegasus containerd. The Job is pinned to Pegasus, receives no service-account
-token, mounts only the exact release transfer directory, K3s `ctr` client and
-containerd socket, and is removed by a five-minute TTL. No registry credential is
-stored in the cluster. The transfer defaults to the `pegasus` SSH alias, which is
-the dedicated Ethernet path (`192.168.80.130`); Kubernetes, Flannel, and
-cross-node pod traffic use the same `enp4s0` path. Set
-`CPDI_PEGASUS_SSH_TARGET` only when that operator alias is unavailable. After a
-clean cluster installation, configure and verify the home-network path before
-bootstrapping CPDI:
+LAN. It verifies the remote copies before bounded one-shot Jobs import the data
+images on Pegasus and the web image on Thinker. Each Job receives no
+service-account token, mounts only the exact release transfer directory, K3s
+`ctr` client and containerd socket, and is removed by a five-minute TTL. The
+data transfer defaults to the `pegasus` Ethernet SSH alias
+(`192.168.80.130`); Kubernetes, Flannel, and cross-node pod traffic use the same
+`enp4s0` path. The web transfer defaults to `thinker`. After a clean cluster
+installation, configure and verify the home-network path before bootstrapping
+CPDI:
 
 ```bash
 ops/kubernetes/configure-home-cluster-network.sh
@@ -111,18 +113,20 @@ rollout, and runs `verify.sh`. The verifier compares live active counts with the
 shipped Socrata and external manifests, rejects active legacy/canonical URL
 overlap, and rejects any active legacy native dataset.
 
-The LAN ingress is deliberately HTTP-only and host-bound during this profile:
+The LAN ingress is deliberately HTTP-only. It accepts `cpdi.local` and direct
+LAN-IP requests, routes `/health` and `/v1` to the API, and routes the
+remaining application paths to the web/BFF pod:
 
 ```bash
-curl -H 'Host: cpdi.local' http://192.168.80.178/health/ready
+open http://192.168.80.178/
+curl http://192.168.80.178/health/ready
 kubectl -n cpdi port-forward service/dagster-web 3000:3000
 ```
 
-Do not expose Dagster. `cloudflared-quick-tunnel.yaml` is a testing-only bridge
-that targets Traefik and is deliberately excluded from the default Kustomize
-set. Its random URL changes after recreation. Replace it with a named,
-remotely-managed tunnel on Thinker after a domain and tunnel token exist; every
-tunnel must target Traefik, not an application pod or database.
+Do not expose Dagster. Cloudflare is not required for LAN use and its Deployment
+is stopped. `cloudflared-quick-tunnel.yaml` remains a testing-only manifest,
+excluded from the default Kustomize set. If public access is approved later, a
+named tunnel must target Traefik rather than an application pod or database.
 
 The static manifests intentionally start without an activation-file path. The
 live release currently has a reviewed Company 360 promotion, but a clean
@@ -146,3 +150,6 @@ that has not been generated yet. See
   fail-closed.
 - No dataset is bulk-ingested automatically. The API-first/catalog-first and
   selective-materialization policy remains in force.
+- Fresh Company 360 loading currently takes about 25–30 seconds for 478
+  relationships over five bounded API pages. This is pilot behavior, not a
+  production SLO.

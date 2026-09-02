@@ -1,220 +1,197 @@
 # CPDI home K3s live deployment receipt
 
-Captured: 2026-09-02T02:58:08Z
+Captured: 2026-09-02T15:58:55Z
 
 ## Acceptance result
 
-Release `sha-e22febc57ff621022b5a6bb2e36cfe61d98c9192` is live on the
-two-node home K3s cluster. CI and immutable image publication passed. The API,
-Dagster code server, web server, and daemon are Ready on Pegasus with zero
-restarts. The 300 GiB local PV is Bound to Pegasus with `Retain` policy.
+The LAN analyst application is live at http://192.168.80.178/ on immutable
+runtime release sha-392f55fe319d3751643f63fd7aa06dc57e2bcf12.
 
-This is a home-pilot acceptance, not a production approval. The receipt contains
-no credentials, API tokens, company identifiers, names, raw source rows, or raw
-values. Machine-readable evidence is in
-[`catalog-reconciliation-k3s-verification-2026-09-01.json`](../../releases/native_stack_r1/catalog-reconciliation-k3s-verification-2026-09-01.json)
-and
-[`company-counterparty-k3s-verification-2026-09-01-e22febc.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-01-e22febc.json).
+The browser receives no bearer credential. The web pod on Thinker serves the
+application and holds the read-only viewer credential only in server-side
+runtime configuration. Its same-origin proxy exposes an exact GET allowlist.
+The API and all stateful or orchestration workloads remain on Pegasus. Dagster
+has no ingress. Cloudflare is not in the active path: the cloudflared Deployment
+has zero desired and zero available replicas.
+
+This is accepted as a functioning home-LAN pilot, not as a production or
+compliance approval. No backup, high-availability, RPO/RTO, legal-clearance, or
+complete-source-coverage claim is made.
+
+Machine-readable evidence:
+
+- [catalog reconciliation](../../releases/native_stack_r1/catalog-reconciliation-k3s-verification-2026-09-01.json)
+- [current Company 360 receipt](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-02-392f55f.json)
+
+The Company 360 receipt SHA-256 is
+125229f5f4a22704a8b65504568c6ca97c3a965f4b7b1f9c7d34e230783c6931.
+The live activation manifest SHA-256 is
+0f96dae731ef4fa6ffdf0f1adc265109c854c3184fb70318d0a146aaf46acbe0.
+
+## Runtime and image evidence
+
+GitHub CI run
+[33646699161](https://github.com/nicoceron/col-data-engine/actions/runs/33646699161)
+and release-image run
+[33646739053](https://github.com/nicoceron/col-data-engine/actions/runs/33646739053)
+both completed successfully for source SHA
+392f55fe319d3751643f63fd7aa06dc57e2bcf12.
+
+| Image | Registry digest | Imported runtime image ID |
+| --- | --- | --- |
+| API | sha256:19e0cbd874c77ddb40b2087d8b8bb996fa3df25b28a4b16d783c3255199cf1c7 | sha256:13072fe370fe327a3f7cbbc7ebc330e2ce316dee2fd7f587527db562db6036c4 |
+| Dagster | sha256:836aa51d296af9c9b17a6b07782c5440417b30a82753bb7506049944ab546c2e | sha256:aa1a4f7c8db317e0603427e6eac6cb781c7fb3c58ceec15e9d02009454759f08 |
+| Web | sha256:cb30b2f864a72a0e0b6fd0b08269a620a1db90f94bfef78d72493f5aa75a81b6 | sha256:9f3fed99b1a90ee44f7238feeb280cea75ae68b9a62a35a2acc9ee0e5f1e2618 |
+
+All five steady-state pods were Ready with zero restarts:
+
+| Workload | Node | Observed CPU | Observed memory |
+| --- | --- | ---: | ---: |
+| CPDI API | Pegasus | 76 mCPU | 150 MiB |
+| CPDI web and read-only BFF | Thinker | 1 mCPU | 21 MiB |
+| Dagster code | Pegasus | 12 mCPU | 330 MiB |
+| Dagster daemon | Pegasus | 25 mCPU | 115 MiB |
+| Dagster web | Pegasus | 13 mCPU | 128 MiB |
+
+At capture, all CPDI pods together used about 127 mCPU and 744 MiB. Kubernetes
+reported Pegasus at 201 mCPU and 1,977 MiB and Thinker at 260 mCPU and 1,288
+MiB. Thinker had 100 GiB disk free; Pegasus had 337 GiB free.
+
+The 300 GiB local PV is Bound, has Retain reclaim policy, is hostname-affined
+to Pegasus, and maps to /srv/cpdi. Current retained CPDI state is 408 MiB. The
+capacity is headroom, not preloaded public rows.
+
+After runtime and browser acceptance, the exact d0e308f and 392f55f compressed
+transfer archives were removed from the Mac, Pegasus, and Thinker. This
+reclaimed about 4.45 GiB without removing imported containerd images, pods,
+catalog state, Gold projections, or /srv/cpdi evidence. The Mac Docker daemon
+was not running and no local Docker workload was required for this acceptance.
 
 ## Catalog reconciliation
 
-The deployed catalog has 22,318 active assets and 30,709 records when preserved
-historical states are included:
+The currently reconciled inventory has 22,318 active unique assets and 30,709
+records when preserved missing and superseded states are included:
 
-| Source/status | Records |
+| Source or state | Records |
 | --- | ---: |
-| Current canonical Socrata datasets | 8,390 active |
-| ICDE GeoNetwork | 10,003 active |
+| Canonical Socrata datasets | 8,390 active |
+| ICDE GeoNetwork metadata | 10,003 active |
 | ICDE geoservices | 3,655 active |
 | Priority public-source seeds | 72 active |
-| Unique legacy Socrata non-dataset assets | 198 active |
-| Exact legacy Socrata URL aliases | 8,389 superseded |
+| Unique legacy non-dataset assets | 198 active |
+| Exact legacy Socrata aliases | 8,389 superseded |
 | Legacy native datasets absent from the current catalog | 2 missing |
 
-The canonical Socrata manifest contains metadata and exact counts for all 8,390
-current datasets, zero metadata/count gaps, and a source-reported aggregate of
-3,258,355,766 logical rows. The retained 198 legacy assets are 145 derived views,
-3 external links, 1 file, 7 maps, 39 stories, and 3 unknown assets. There are
-zero active legacy native datasets and zero active canonical-URL overlaps.
+The canonical Socrata manifest has source metadata and exact counts for all
+8,390 current datasets and reports 3,258,355,766 logical source rows in
+aggregate. Those rows are not stored on Pegasus.
 
-The verifier reads the shipped manifests and live SQLite state after every
-bootstrap. A count mismatch, active alias overlap, or active legacy native
-dataset now fails deployment acceptance. Historical evidence is retained rather
-than deleted.
+The Catalog UI currently displays 31,724 discovered and classified observations
+with zero inaccessible and zero unresolved. These are cumulative terminal scan
+counters, not a unique-dataset total; the reconciled unique asset counts above
+are the inventory totals.
 
-## Authenticated API behavior
+A SIPSA search returns the active DANE agricultural-statistics/SIPSA source
+seed and its official producer link. That seed currently has no pinned revision,
+schema, quality receipt, or row materialization. The UI shows that absence
+explicitly; it does not pretend SIPSA row-level data has been integrated.
 
-The live API returned HTTP 200 and active-only defaults:
+## Bounded Company 360 proof
 
-| Query | Total | Returned status |
-| --- | ---: | --- |
-| Canonical Socrata, default status | 8,390 | active |
-| Legacy Socrata, default status | 198 | active |
-| Legacy Socrata, explicit `missing` | 2 | missing |
-| Legacy Socrata, explicit `superseded` | 8,389 | superseded |
+The current release ran one bounded organization journey from source request to
+reviewed Gold projection and public redacted UI. It made four one-page requests:
+one Supersociedades profile lookup, a SECOP provider lookup plus reverse
+verification, and one SECOP contracts lookup.
 
-This proves the 8,389 aliases no longer pollute normal search while remaining
-available for provenance and audit queries.
+The reconciled result contains:
 
-## Runtime and supply-chain evidence
+| Result | Count |
+| --- | ---: |
+| Source receipts | 4 |
+| Source company rows | 4 |
+| SECOP provider bridge observations | 2 |
+| SECOP contract rows | 478 |
+| Financial observations | 20 |
+| Procurement observations | 956 |
+| Relationships | 478 |
+| Promoted entity profiles | 175 |
+| Review-required match candidates | 3,773 |
+| Composite lineage rows | 6,057 |
+| Review signals | 1 |
+| Atomic Gold commits | 10 |
 
-- The immutable API and Dagster tags match source commit `e22febc...`; workflow
-  checksums, registry digests, archive hashes, and runtime image IDs reconcile.
-- Images were imported into Pegasus containerd with `imagePullPolicy: Never`.
-  No GHCR credential is stored in the cluster.
-- Internal and public readiness probes returned HTTP 200 with `ready=true`, the
-  exact `e22febc` release, and no readiness safe code.
-- All four application pods were Ready on Pegasus with zero restarts.
-- Observed aggregate application use at capture was 114 mCPU and 598 MiB. The
-  Quick Tunnel used another 2 mCPU and 15 MiB on Thinker.
-- `PRAGMA quick_check` passed for the application and catalog SQLite databases.
-- The 300 GiB PV is Bound, retained, and hostname-affined to Pegasus.
+The five approved queries passed with one profile row, 20 financial rows, 956
+procurement rows, 478 relationship rows, and one review-signal row. Each query
+returned evidence and none was truncated. Raw evidence was retained; transient
+Silver was deleted. Candidates are not auto-usable, name-only matches cannot
+merge entities, and four optional CIIU values remain quarantined for review.
 
-## Persistent-volume inventory
+The tracked receipt contains no company identifier, company name, credentials,
+raw row, or public raw/Bronze API. It does not claim full historical coverage or
+human semantic approval.
 
-The `300 GiB` PVC is allocated headroom, not current consumption. A fresh
-secret-safe inventory after the accepted Company 360 run measured 403 MiB
-total. The approximately 401 MiB `catalog.sqlite` file accounts for effectively
-all of it; `app.sqlite` is about 184 KiB, `ducklake_catalog.sqlite` is about
-356 KiB, Dagster state is 484 KiB, and bounded raw evidence, Gold files and
-release evidence together use about 808 KiB.
+## Browser acceptance
 
-The catalog database contains source descriptors, revisions, metadata, reported
-counts and provenance. It does not contain the 3,258,355,766 logical Socrata
-rows. The DuckLake catalog now contains the small cumulative Company 360 Gold
-snapshots in addition to the prior pilot state. The 213 datasets marked
-materialization-available in release metadata are not deployed source-row
-copies.
+Chrome loaded the LAN application anonymously and showed the exact runtime
+release. All seven navigation targets were exercised:
 
-Application contracts, connectors, OpenAPI and release policy are in the
-immutable images/repository. Mutable application/authentication/orchestration
-state and small evidence artifacts are on the PV. No credential value or raw row
-was read or retained for this inventory.
+| Tab | Accepted live behavior |
+| --- | --- |
+| Company 360 | Masked identifier, organization profile, four financial years, 478 relationships, 174 counterparties, observed dates, and explicit coverage |
+| Financials | Five measures across 2021–2024, source unit explicitly unspecified, and trend deltas |
+| Procurement | 478 records over five bounded API pages, 174 counterparties, filter control, and incremental 40-row display |
+| Relationships | Evidence graph and counterparty clusters with counts, periods, evidence totals, and review state |
+| Sources and evidence | Two promoted source assets, four unique receipts, and unconnected source families stated explicitly |
+| Review dossier | Observed facts, fail-closed conclusion, evidence appendix, print control, and downloadable evidence JSON |
+| Data catalog | Searchable normalized inventory, coverage counters, quick filters, asset cards, and metadata detail |
 
-## Current activation boundary
+The downloaded JSON passed an independent structural check:
 
-Company 360 is promoted for this immutable release. The accepted bounded run
-issued four one-page requests across three allowlisted datasets. It observed two
-SECOP provider-registry rows and no Supersociedades profile or SECOP contract
-row. Ten atomic commits retained one company profile, one match candidate,
-three review-required limitation signals, seven lineage rows, and no financial,
-procurement, or relationship observation. Transient Silver state was not
-retained.
+- schema cpdi.public-company-dossier.v1;
+- release ID exactly matches the live release;
+- all 478 relationships are present and relationships_complete is true;
+- 1,472 nested evidence items are present;
+- the sole public identifier is emitted only as value_masked;
+- no bearer, authorization, password, token, secret, raw-row, or raw-value key
+  is present.
 
-All five approved Company 360 views were queried against the committed state and
-returned evidence. The API exposes one under-review entity with two public
-provider-registry evidence receipts and no relationship. The activation manifest
-is bound to the exact `e22febc` release. A future clean bootstrap intentionally
-removes this runtime-only activation and requires a fresh reviewed promotion.
+The browser-runtime download event hook did not observe the client-side blob
+event, but Chrome wrote the file to Downloads and the file itself passed the
+checks above. No console warning or error was recorded.
 
-## Accepted limitations
+## Verification and defects caught
 
-- Public acceptance currently uses a restart-unstable Cloudflare Quick Tunnel;
-  no stable custom hostname or named tunnel exists yet.
-- No backup or off-host recovery claim, by explicit pilot decision.
-- Pegasus is a single point of failure for the application and data plane.
-- No production-duration soak, production load test, human UAT/accessibility,
-  or legal/privacy/source-terms approval.
-- The catalog is metadata-first. CPDI does not bulk-ingest every source row;
-  bounded use cases materialize only what they need and may remove transient
-  working data after reviewed publication.
-- Generic metric execution, geography profiles, report drafts, document search,
-  sanctions/restrictive-list screening, and the model agent remain fail-closed
-  until their own release-bound acceptance requirements pass.
+- Full default CI: 1,897 passed and one expected deselection.
+- Web unit suite: 27 passed.
+- Web typecheck: passed.
+- Kubernetes pilot suite: 16 passed.
+- Live bootstrap and ops/kubernetes/verify.sh: CPDI_KUBERNETES_VERIFY_PASS.
+- API readiness, HTML shell, and same-origin BFF readiness all returned the
+  exact runtime release.
+- SQLite quick checks, catalog reconciliation, activation, and all five approved
+  Company 360 queries passed.
 
-## Post-reboot Ethernet verification
+Acceptance caught and corrected two release defects: the browser export now
+attaches its temporary anchor before clicking it, and ingress routing no longer
+lets the API health prefix swallow the web pod's private /healthz endpoint.
+The verifier now checks the UI shell, BFF health, and exact release identity in
+addition to API readiness.
 
-On 2026-09-01 Pegasus was rebooted after replacing the stale Wi-Fi K3s override.
-The worker rejoined with InternalIP `192.168.80.130`; K3s and Flannel both use
-`enp4s0`. The retained PV rebound, all four deployments became Ready, both node
-ingress addresses returned the same release health payload, and the catalog
-reconciliation verifier passed again.
+## Known boundaries
 
-## Public analyst-console activation
-
-On 2026-09-01 the `cpdi-analyst` Vercel project was created. Production
-deployment `dpl_4JsRL3w3L1Z5djmC3S2cN2FKjE5j` is currently aliased to
-`https://cpdi-analyst.vercel.app`; it uploaded only the allowlisted application
-source, not repository archives or data artifacts. Browser-visible
-configuration contains only the public API origin and immutable release ID.
-
-A digest-pinned `cloudflared` Quick Tunnel pod runs on Thinker with a 20 mCPU /
-32 MiB request and 200 mCPU / 128 MiB limit. It targets the Traefik service with
-host `cpdi.local`; Dagster remains private. Public readiness returned HTTP 200.
-The console routes readiness, the redacted catalog GET shapes, and read-only
-entity search/detail/relationship GETs through a same-origin Vercel function
-with an exact route/query allowlist and a dedicated server-only viewer credential
-expiring after 30 days. The browser never receives that credential. Anonymous
-production acceptance returned HTTP 200 for readiness, catalog search, and the
-bounded organization journey. A query route returned 404 and a POST returned
-405.
-
-Real-browser acceptance found and corrected two deployment defects before
-approval: the remote TypeScript build emitted the shared client as CommonJS
-when its parent package declaration was excluded, and the client sent an unused
-header outside the frozen CORS contract. The production browser now renders the
-release readiness response and exposes Overview, Catalog, and read-only
-Counterparty review as a public session. Protected metric, case, query and
-report workspaces still require a real per-user analyst token; mutations are not
-proxied. The literal upstream error `A bearer token is required` is no longer in
-the public Company 360 journey, and the 22-test web/proxy/model suite passes. No
-bearer value was retained in this receipt or browser storage.
-
-Final browser acceptance searched for a real public organization, opened its
-under-review entity record, and displayed two SECOP provider-registry receipts.
-It also caught and corrected a semantic UI defect: the first build treated any
-entity evidence as evidence for every domain. The current build requires the
-exact source-role contract independently. It shows provider identity evidence,
-bounded `not observed` states for the Supersociedades profile and SECOP
-contracts, and `not connected` for sanctions. None is presented as a compliance
-conclusion.
-
-The first post-cleanup fresh-page rerun then exposed a real transport failure:
-the entity search exceeded the proxy's original 10-second upstream deadline and
-returned `PUBLIC_READ_UPSTREAM_UNAVAILABLE` while independent health and entity
-probes remained healthy. The proxy now makes at most two idempotent GET attempts,
-each capped at 20 seconds, and retries only transport errors or upstream
-502/503/504/530 responses. Routes, query parameters, purpose codes, credentials,
-and mutation blocking are unchanged. A fresh browser search and detail journey
-passed on the replacement deployment.
-
-Credential hygiene also reconciled the live API-client ledger: the Vercel proxy
-has one active, expiring public-read viewer client; the mode-600 server bootstrap
-file still resolves to the current analyst/reviewer client; and one superseded
-broad client from the previous bootstrap was revoked. The public catalog was
-retested after revocation and remained HTTP 200. The obsolete Vercel catalog
-credential was removed, and the production deployment was rebuilt after
-removal.
-
-The Quick Tunnel is Cloudflare's testing-only path: it has no SLA and its random
-hostname changes after pod recreation. The checked-in base keeps the LAN public
-URL; the live ConfigMap is temporarily patched to the current tunnel. Stable
-cutover remains blocked only on selecting a domain/subdomain and creating a
-named remotely managed tunnel.
-
-The temporary-tunnel limitation produced a real acceptance incident later on
-2026-09-01: the connector pod restarted, Cloudflare assigned a new random
-hostname, and the Vercel upstream still referenced the prior hostname. Public
-readiness and catalog requests returned Cloudflare HTTP 530 / error 1033 until
-the sensitive production upstream variable was replaced and the console was
-redeployed. The first redeploy omitted the required
-`-A ops/vercel/analyst.json` deployment contract: the function was healthy but
-the root page returned 404. The documented root deployment was then run and
-real-browser acceptance completed. At that catalog-only stage, probes returned
-200 for the root, readiness, and catalog; 404 for an entity route; 405 for POST;
-and 400 for an unapproved query parameter. Response bodies contained no bearer
-value. The later narrow read-only entity activation has its own acceptance above.
-This is evidence that a Quick Tunnel is suitable only for temporary acceptance,
-not a stable production ingress, and that both the page and API function must be
-tested after every Vercel deployment.
-
-## Local Docker cleanup
-
-The obsolete local acceptance containers `cpdi-api-1`,
-`cpdi-dagster-code-1`, `cpdi-dagster-web-1`, `cpdi-dagster-daemon-1`, and
-`cpdi-nginx-p25` were stopped and removed. Their unused `cpdi-backend` network
-and release-83193ec API/Dagster image tags were removed. The named volumes
-`cpdi_cpdi-state`, `cpdi_cpdi-work`, and `cpdi_cpdi-cache` were preserved, as
-were every non-CPDI Docker container and project. The removed containers can be
-recreated from the Compose contract; their preserved volume data was not
-deleted.
+- This is LAN HTTP only. It is not reachable as a supported public service.
+- Cloudflare is stopped and Vercel is not the active runtime target.
+- A Pegasus failure stops the API, orchestration, and retained data.
+- There is no backup or off-host restore claim, by current pilot decision.
+- Fresh dossier loading takes roughly 25–30 seconds because the current
+  relationship contract pages 478 rows through five sequential bounded reads.
+  This is accepted pilot latency, not a production SLO.
+- Sanctions, judicial and disciplinary records, PEP screening, beneficial
+  ownership, adverse media, and continuous monitoring are not connected.
+- Generic metrics, geography profiles, report drafts, document search, and the
+  model agent remain fail-closed.
+- The inventory is broad and reconciled for its named sources, but it is not a
+  proof that every public dataset in Colombia has been discovered.
+- Production-duration load, representative human UAT and accessibility, legal
+  and source-terms approval, backup, and high availability remain external
+  production gates.

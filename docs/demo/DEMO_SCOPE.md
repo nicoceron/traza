@@ -1,25 +1,32 @@
 # CPDI demo scope
 
-Status: superseded on 2026-08-27 by the production-integration profile
+Status: superseded; the active runtime is the home K3s LAN pilot
 
 This document is retained only as a historical record of the earlier disposable
-demo boundary. It is not the active delivery target. The active source and runtime
-requirements are recorded in
-`releases/native_stack_r1/SOURCE_INTEGRATION.md` and
-`releases/native_stack_r1/data/priority-source-portfolio.json`.
+demo boundary. It is not the active delivery target. The active source and
+runtime requirements are recorded in
+`releases/native_stack_r1/SOURCE_INTEGRATION.md`,
+`releases/native_stack_r1/data/priority-source-portfolio.json`, and
+`docs/PILOT_OPERATING_PROFILE.md`. Current live evidence is in
+`ops/kubernetes/LIVE_RECEIPT.md`.
 
 This profile described a Colombian Public Data Intelligence Platform demonstration
 without a production-readiness claim. The production acceptance record remains
 unchanged until replacement evidence is generated; the deferrals below are no
 longer treated as accepted scope reductions.
 
-## Runtime
+## Historical runtime described by this file
 
-- The API and Dagster services run locally in Docker Compose.
-- The browser interface is deployed separately to Vercel.
-- A CPDI Vercel project still needs to be created or linked.
+- The earlier profile expected the API and Dagster services in local Docker
+  Compose.
+- It expected a separately hosted browser interface.
 - Only bounded public-source requests are permitted during the demo.
 - The agent remains disabled unless a separately approved demo enables it.
+
+That topology is no longer current. The accepted pilot now runs the web/BFF on
+Thinker and the API, Dagster, and retained data on Pegasus. It is available over
+LAN HTTP at `http://192.168.80.178/`; Cloudflare is stopped and Vercel is not
+the active runtime target.
 
 ## Demo gate disposition
 

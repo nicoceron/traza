@@ -22,7 +22,8 @@ for pod in pods:
     metadata = pod.get("metadata", {})
     labels = metadata.get("labels", {})
     application = labels.get("app.kubernetes.io/name")
-    expected_node = "thinker" if application == "cloudflared-quick-tunnel" else "pegasus"
+    edge_applications = {"cloudflared-quick-tunnel", "cpdi-web"}
+    expected_node = "thinker" if application in edge_applications else "pegasus"
     edge_count += int(application == "cloudflared-quick-tunnel")
     observed_node = pod.get("spec", {}).get("nodeName")
     if observed_node != expected_node:
@@ -59,6 +60,12 @@ ready=$(curl --fail --silent --show-error \
   --connect-timeout 5 --max-time 15 \
   --header 'Host: cpdi.local' \
   "http://${thinker_ip}/health/ready")
+expected_release=$(kubectl -n "${namespace}" get configmap/cpdi-runtime \
+  -o jsonpath='{.data.CPDI_RELEASE_ID}')
+[[ "${expected_release}" =~ ^sha-[0-9a-f]{40}$ ]] || {
+  echo "CPDI_RELEASE_ID_INVALID" >&2
+  exit 1
+}
 python3 -c '
 import json
 import sys
@@ -66,7 +73,33 @@ import sys
 payload = json.loads(sys.stdin.read())
 if payload.get("ready") is not True:
     raise SystemExit("CPDI_API_NOT_READY")
-' <<< "${ready}"
+if payload.get("release_id") != sys.argv[1]:
+    raise SystemExit("CPDI_API_RELEASE_MISMATCH")
+' "${expected_release}" <<< "${ready}"
+
+analyst_page=$(curl --fail --silent --show-error \
+  --connect-timeout 5 --max-time 15 \
+  --header 'Host: cpdi.local' \
+  "http://${thinker_ip}/")
+grep -Fq '<title>CPDI · Colombian Public Intelligence</title>' <<< "${analyst_page}" || {
+  echo "CPDI_WEB_PAGE_INVALID" >&2
+  exit 1
+}
+
+public_ready=$(curl --fail --silent --show-error \
+  --connect-timeout 5 --max-time 30 \
+  --header 'Host: cpdi.local' \
+  "http://${thinker_ip}/api/cpdi-public?path=%2Fhealth%2Fready")
+python3 -c '
+import json
+import sys
+
+payload = json.loads(sys.stdin.read())
+if payload.get("ready") is not True:
+    raise SystemExit("CPDI_PUBLIC_PROXY_NOT_READY")
+if payload.get("release_id") != sys.argv[1]:
+    raise SystemExit("CPDI_PUBLIC_PROXY_RELEASE_MISMATCH")
+' "${expected_release}" <<< "${public_ready}"
 
 kubectl -n "${namespace}" exec deployment/cpdi-api -- python -c '
 import json

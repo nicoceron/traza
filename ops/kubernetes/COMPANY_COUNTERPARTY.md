@@ -1,7 +1,7 @@
 # Company 360 on-demand lane
 
 Status: runtime lane deployed on the home K3s pilot at release
-`sha-e22febc57ff621022b5a6bb2e36cfe61d98c9192`. A fresh bounded organization
+`sha-392f55fe319d3751643f63fd7aa06dc57e2bcf12`. A fresh bounded organization
 run was reconciled and promoted for this exact release, so Company 360
 analytical views and entity reads are active. The checked-in static manifests
 still contain no activation path; a clean bootstrap therefore fails closed and
@@ -162,19 +162,22 @@ There is intentionally no backup claim for this pilot.
 The 2026-09-02 release-bound run reused the accepted current catalog and issued
 four one-page bounded source requests: one Supersociedades company-profile
 lookup, a SECOP provider-registry lookup plus reverse verification, and one
-SECOP contracts lookup. It observed two provider-registry rows, no company
-profile row, and no contract row. Ten Gold commits published one company
-profile, one review candidate, three review-required limitation signals, seven
-lineage rows, and zero financial, procurement, or relationship observations.
+SECOP contracts lookup. It observed four company-profile source rows, two
+provider bridge observations, and 478 contract rows. Ten Gold commits published
+175 entity profiles, 20 financial observations, 956 procurement observations,
+478 relationships, 3,773 review-required match candidates, one review signal,
+and 6,057 composite lineage rows.
 
 All five approved views were queried after commit and returned evidence: one
-profile row, three review signals, and zero financial, procurement, and
-relationship rows. The tracked receipt contains no company identifier, name,
-credential, or raw source value; transient Silver state was not retained. See
-[`company-counterparty-k3s-verification-2026-09-01-e22febc.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-01-e22febc.json).
+profile row, 20 financial rows, 956 procurement rows, 478 relationship rows,
+and one review-signal row. None was truncated. Raw evidence was retained and
+transient Silver was deleted. Four optional CIIU values were quarantined rather
+than coerced. The tracked receipt contains no company identifier, name,
+credential, raw row, or raw source value. See
+[`company-counterparty-k3s-verification-2026-09-02-392f55f.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-02-392f55f.json).
 
 The activation manifest is release-bound at
-`/srv/cpdi/work/release-evidence/sha-e22febc57ff621022b5a6bb2e36cfe61d98c9192/activation-manifest.json`.
+`/srv/cpdi/work/release-evidence/sha-392f55fe319d3751643f63fd7aa06dc57e2bcf12/activation-manifest.json`.
 Removing the per-run Job, Secret, and ConfigMap after acceptance did not delete
 the retained evidence or cumulative Gold state.
 
@@ -191,4 +194,4 @@ are excluded from the tracked receipt.
 See
 [`company-counterparty-k3s-verification-2026-08-31.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-08-31.json)
 for the exact secret-free evidence of that older immutable release. It must not
-be used to activate release `e22febc`.
+be used to activate release `392f55f`.

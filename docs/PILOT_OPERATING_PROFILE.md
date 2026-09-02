@@ -13,11 +13,11 @@ light on Thinker.
 
 | Node | Role | CPDI placement |
 | --- | --- | --- |
-| `thinker` | K3s control plane, CoreDNS, metrics and Traefik | No CPDI data-plane pod; temporary Cloudflare connector only |
+| `thinker` | K3s control plane, CoreDNS, metrics and Traefik | Stateless analyst web/BFF; no retained data |
 | `pegasus` | Worker with the large local disk | API, Dagster code/web/daemon and the retained 300 GiB PV |
 
 Both nodes are `linux/amd64`. The deployed image release is pinned to
-`e22febc57ff621022b5a6bb2e36cfe61d98c9192`; no mutable image tag or registry
+`392f55fe319d3751643f63fd7aa06dc57e2bcf12`; no mutable image tag or registry
 credential is required by the cluster.
 
 ## Runtime boundary
@@ -48,15 +48,15 @@ to Pegasus through hostname affinity. Deleting a workload does not move its
 SQLite or DuckLake files to Thinker.
 
 The 300 GiB value is a capacity ceiling, not preloaded data. The live inventory
-after the first accepted on-demand organization run used 403 MiB:
+after the current accepted on-demand organization run used 408 MiB:
 
 | Persistent item | Live size or state | Purpose |
 | --- | ---: | --- |
 | `catalog.sqlite` | 419,880,960 bytes | Searchable source metadata, provenance, revisions and reported counts |
 | `app.sqlite` | about 184 KiB | Principals, roles, API-client verifiers and small application/case state |
-| `ducklake_catalog.sqlite` | about 356 KiB | Tiny pilot lake catalog plus reviewed Company 360 snapshots |
-| Dagster SQLite state | 484 KiB | Runs, schedules and orchestration state |
-| Bounded raw evidence, Gold and release evidence | about 808 KiB combined working footprint | Small accepted pilot artifacts and receipts; transient Silver is deleted |
+| `ducklake_catalog.sqlite` and Gold files | small bounded state within the 408 MiB total | Reviewed Company 360 snapshots and lineage |
+| Dagster SQLite state | small bounded state within the 408 MiB total | Runs, schedules and orchestration state |
+| Bounded raw and release evidence | retained within the 408 MiB total | Accepted source and activation receipts; transient Silver is deleted |
 
 The release registry's 213 materialization-available Socrata datasets are
 discovery facts; they are not 213 source-row copies on this volume. The first
@@ -79,34 +79,28 @@ passing RPO/RTO posture.
 
 | Process | CPU request/limit | Memory request/limit |
 | --- | ---: | ---: |
+| Analyst web and read-only BFF | 0.02 / 0.25 | 48 MiB / 256 MiB |
 | API | 0.10 / 0.75 | 256 MiB / 1 GiB |
 | Dagster code and run execution | 0.25 / 2.0 | 512 MiB / 3 GiB |
 | Dagster web | 0.05 / 0.25 | 128 MiB / 512 MiB |
 | Dagster daemon | 0.10 / 0.50 | 256 MiB / 1 GiB |
-| **Total** | **0.50 / 3.50** | **1.125 GiB / 5.5 GiB** |
+| **Total** | **0.52 / 3.75** | **1.172 GiB / 5.75 GiB** |
 
-The measured post-reconciliation footprint on 2026-09-01 was 788 MiB and
-317 mCPU across the four CPDI pods. Retained CPDI state used 402 MiB. These are
+The measured post-reconciliation footprint on 2026-09-02 was 744 MiB and
+127 mCPU across the five CPDI pods. Retained CPDI state used 408 MiB. These are
 point-in-time pilot observations, not capacity guarantees.
 
 ## Network boundary
 
-Traefik on Thinker exposes the API over LAN HTTP with host `cpdi.local`.
-The analyst console is deployed at `https://cpdi-analyst.vercel.app`. A
-single, digest-pinned Quick Tunnel pod on Thinker currently gives that console
-a temporary HTTPS path to Traefik for public acceptance. The connector targets
-Traefik with the `cpdi.local` host header; it does not route Dagster.
-Dagster remains a private ClusterIP service. The internal callback listener is
-reached through the namespace-local Kubernetes Service `api`; HMAC callback
-signing remains mandatory.
-
-The public console reaches health, redacted catalog GET routes, and read-only
-public-organization search/detail/relationships through a narrow Vercel
-function. That server-side function has an exact path/query allowlist and a
-time-bounded `viewer` client; its credential is sensitive runtime configuration
-and never enters the browser bundle. Query, case, report, metric, quality,
-reviewer and mutation routes bypass that proxy and still require a real analyst
-or reviewer session.
+Traefik on Thinker exposes the application over LAN HTTP at
+`http://192.168.80.178/` and through the optional `cpdi.local` host. It routes
+`/health` and `/v1` to the API and the remaining application paths to the
+stateless web/BFF pod on Thinker. The BFF reaches health, redacted catalog GET
+routes, and read-only public-organization search/detail/relationships through
+an exact path/query allowlist. Its viewer credential comes from a Kubernetes
+Secret and never enters the browser bundle. Dagster remains a private ClusterIP
+service. The internal callback listener is reached through the namespace-local
+Kubernetes Service `api`; HMAC callback signing remains mandatory.
 
 CoreDNS uses reviewed non-loopback upstreams because the node-local systemd
 stub is not reachable from the pod network. UFW stays enabled on both nodes and
@@ -119,12 +113,13 @@ K3s join credential was rotated after local operator-output exposure; Thinker
 and Pegasus restarted with matching normalized credential hashes, while the
 replacement value was not retained in this repository or its evidence receipt.
 
-The current `trycloudflare.com` hostname is explicitly temporary: it has no SLA,
-changes whenever the connector is recreated, and is excluded from the default
-Kustomize set. Stable public access still requires choosing a domain or
-subdomain, delegating it to Cloudflare, and replacing the Quick Tunnel with a
-named remotely managed tunnel. Router port forwarding and direct Dagster
-exposure remain out of scope.
+Cloudflare is not in the active runtime path: the cloudflared Deployment has
+zero desired replicas and the quick-tunnel manifest is excluded from the
+default Kustomize set. The prior Vercel deployment is not the accepted runtime
+target because a hosted service cannot call this private LAN address. Stable
+public access can be designed later without changing the current LAN
+acceptance. Router port forwarding and direct Dagster exposure remain out of
+scope.
 
 ## Upgrade triggers
 
