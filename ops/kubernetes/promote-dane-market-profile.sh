@@ -41,7 +41,7 @@ kubectl -n "${namespace}" rollout restart deployment/cpdi-api >/dev/null || \
 kubectl -n "${namespace}" rollout status deployment/cpdi-api --timeout="${timeout_seconds}s" >/dev/null || \
   fail "CPDI_DANE_PROMOTION_ROLLOUT_FAILED"
 
-kubectl -n "${namespace}" exec deployment/cpdi-api -c api -- python - "${release_id}" <<'PY' || \
+kubectl -n "${namespace}" exec -i deployment/cpdi-api -c api -- python - "${release_id}" <<'PY' || \
   fail "CPDI_DANE_PROMOTION_LIVE_VERIFY_FAILED"
 import json
 import sys

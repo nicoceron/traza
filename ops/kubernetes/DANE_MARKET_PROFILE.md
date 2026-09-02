@@ -64,3 +64,18 @@ This is not generic metric execution and it is not a claim that all DANE product
 have been analytically normalized. The broader catalog remains metadata-first;
 additional DANE products require their own grain, revision and promotion
 contracts.
+
+## Current accepted live proof
+
+Release `sha-81d0858a30dae054152e0a3f028b5b42be42a465` is active on the home
+K3s pilot. The actual in-pod verifier returned department `05`, five metric
+groups, and six source revisions. Browser acceptance exercised Territory &
+Market and the DANE-filtered catalog without exposing a bearer credential.
+
+The provider artifact SHA-256 is
+`acfad2ca628a0864d26a46a152c4107e2d74d0bcba989cb054bfd8853a141196`.
+The combined activation manifest SHA-256 is
+`5218fee45326a7d1236e1e15c40ec656cdc65c207da86a996c2d1f34785668e1`.
+See
+[`dane-market-profile-k3s-verification-2026-09-02-81d0858.json`](../../releases/native_stack_r1/dane-market-profile-k3s-verification-2026-09-02-81d0858.json)
+for the secret-free acceptance receipt.

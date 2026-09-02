@@ -197,6 +197,14 @@ def test_bootstrap_clears_release_bound_activation_before_static_rollout() -> No
     )
 
 
+def test_dane_promotion_streams_and_executes_its_live_verifier() -> None:
+    promotion = (KUBERNETES / "promote-dane-market-profile.sh").read_text(encoding="utf-8")
+
+    assert 'exec -i deployment/cpdi-api -c api -- python - "${release_id}"' in promotion
+    assert "DANE_PROFILE_COVERAGE_INVALID" in promotion
+    assert "DANE_PROFILE_HEALTH_INVALID" in promotion
+
+
 def test_company_counterparty_job_is_bounded_suspended_and_data_local() -> None:
     job = _documents("company-counterparty-job.yaml")[0]
     assert job["kind"] == "Job"

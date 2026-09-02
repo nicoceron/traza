@@ -1,0 +1,369 @@
+{
+  "approved_query_verification": {
+    "contains_rows": false,
+    "queries": {
+      "company-counterparty-financials-v1": {
+        "column_count": 17,
+        "evidence_count": 1,
+        "query_hash": "e513d94034bbba3c7afebadda13950119edc7eede076afb8c4ac800f9417b3d7",
+        "row_count": 20,
+        "truncated": false
+      },
+      "company-counterparty-procurement-v1": {
+        "column_count": 17,
+        "evidence_count": 1,
+        "query_hash": "d96622aec52a840cb9886aa60c16ce7cfda6ad45eb5eded6d4caea956f124447",
+        "row_count": 956,
+        "truncated": false
+      },
+      "company-counterparty-profile-v1": {
+        "column_count": 12,
+        "evidence_count": 1,
+        "query_hash": "e44685f9cc39965f4a2a8dc472ddb7476bf26f290e196834f65edf6b28d8917f",
+        "row_count": 1,
+        "truncated": false
+      },
+      "company-counterparty-relationships-v1": {
+        "column_count": 10,
+        "evidence_count": 1,
+        "query_hash": "5998477202bf79900008c2402d25259cf692318edd208d0442b270b3a5da6b35",
+        "row_count": 478,
+        "truncated": false
+      },
+      "company-counterparty-review-signals-v1": {
+        "column_count": 11,
+        "evidence_count": 1,
+        "query_hash": "ac1ffa3cb4cc7dc9f530342240ff982629b4ec586cc42016b64474c0a9e84bfc",
+        "row_count": 1,
+        "truncated": false
+      }
+    },
+    "status": "pass"
+  },
+  "base_commit": "81d0858a30dae054152e0a3f028b5b42be42a465",
+  "catalog_scan": {
+    "performed": false,
+    "reason_code": "reused_accepted_current_catalog"
+  },
+  "checked_at": "2026-09-02T19:44:12.473572+00:00",
+  "cleanup": {
+    "receipt_hash": "8720a660fb03b30a520e11220c34989ddd4234b769f66bd7336c50f290558789",
+    "remaining_paths": 0,
+    "removed_paths": 0,
+    "status": "clean",
+    "tracked_paths": 0
+  },
+  "execution_environment": "home_k3s_pegasus",
+  "graph": {
+    "bridge_observation_count": 2,
+    "candidate_auto_usable": false,
+    "candidate_count": 3773,
+    "candidate_result_hash": "0a3ad82af11af80f7c1a4d0db70d0f9e99808016f0ab9887b5e8a1837b822332",
+    "company_row_count": 4,
+    "name_only_auto_merge": false,
+    "procurement_row_count": 478,
+    "projection_hash": "4f5f822f74725392b4482f2b9ff7174a778858273fe5630b998eb82e71e62aa4",
+    "provider_registry_row_count": 2,
+    "receipt_hash": "8ce8adef920e15a3fabec77bf430fda23152e31b4b6199a3296c7b86630df4e8",
+    "relationship_count": 478
+  },
+  "input_evidence": {
+    "activation_sha256": "b391fb82976b05661216d7600fda48584a92342862bdb9ec3648da53e62b6e17",
+    "reconciliation_tool_sha256": "07942be1b008edb4773013e66771ef2226bbf5583bf4791949bf37dd4a7a6f88",
+    "registry_acceptance_sha256": "746e6ef927d92690d72a075088139f713dcc0f0cfa18973bd529e28de7552072",
+    "source_portfolio_manifest_sha256": "c7a90c6889d80fa044e1dc78b0d0bda5eec97ad6756288ba93c726dd5d109c78"
+  },
+  "lane": {
+    "full_coverage_claimed": false,
+    "per_request_page_bound": 1,
+    "provider_reverse_verification_receipts": 2,
+    "receipt_hash": "d782b6660a77275c3561b2d06f3217600ca1928733f0f464574f5bdd74569d32",
+    "receipt_status": "complete",
+    "source_receipt_count": 4,
+    "status": "complete"
+  },
+  "materialization": {
+    "atomic_commit_count": 10,
+    "company_composite_lineage": {
+      "commit_id": "commit_8544429d-a6b1-41a4-8fb6-edfba0f0e7fc",
+      "files_written": 1,
+      "rows_written": 6057,
+      "schema_hash": "15f9dec3071c3aa91a4f176725fa0580fc3877fd83f985a3ec507c24c6ce8ff5",
+      "snapshot_id": "9",
+      "source_revision_ids": [
+        "rev-595e61634713f129c9560ad611d450e101f75256",
+        "rev-b61c1b0ca4d092cdb1ff098975805ef88e84741e",
+        "rev-c5e4b37a0649291a8c66f23f3b3aba274437c324",
+        "rev-f33a165fd93b5b7e155ab5c056a09815631fd5e7"
+      ],
+      "target_table": "gold.company_counterparty_composite_lineage"
+    },
+    "company_entity_profiles": {
+      "commit_id": "commit_a4adc809-2276-4e88-8b52-8a5b0920e1cc",
+      "files_written": 1,
+      "rows_written": 175,
+      "schema_hash": "7998e63710f106d528392e1a3ea9644d5b7972b1895d6431dea0f45deb84a9ad",
+      "snapshot_id": "9",
+      "source_revision_ids": [
+        "rev-595e61634713f129c9560ad611d450e101f75256",
+        "rev-b61c1b0ca4d092cdb1ff098975805ef88e84741e",
+        "rev-c5e4b37a0649291a8c66f23f3b3aba274437c324",
+        "rev-f33a165fd93b5b7e155ab5c056a09815631fd5e7"
+      ],
+      "target_table": "gold.company_counterparty_entity_profiles"
+    },
+    "company_entity_relationships": {
+      "commit_id": "commit_68f53ea4-4425-47b0-809a-b885ddaf60bc",
+      "files_written": 1,
+      "rows_written": 478,
+      "schema_hash": "bb03d696fa6b6c9ce02fee71419b8af7ad7804783f06b9b24f0fa2436d40bb43",
+      "snapshot_id": "9",
+      "source_revision_ids": [
+        "rev-595e61634713f129c9560ad611d450e101f75256",
+        "rev-c5e4b37a0649291a8c66f23f3b3aba274437c324",
+        "rev-f33a165fd93b5b7e155ab5c056a09815631fd5e7"
+      ],
+      "target_table": "gold.company_counterparty_entity_relationships"
+    },
+    "company_financial_observations": {
+      "commit_id": "commit_df85fff2-7b9d-4f91-af44-a31e671d7364",
+      "files_written": 1,
+      "rows_written": 20,
+      "schema_hash": "942dedddce27f2105a26c30b15fc225f1cbb402e61e989802765edcc0b55a14e",
+      "snapshot_id": "9",
+      "source_revision_ids": [
+        "rev-b61c1b0ca4d092cdb1ff098975805ef88e84741e"
+      ],
+      "target_table": "gold.company_counterparty_financial_observations"
+    },
+    "company_match_candidates": {
+      "commit_id": "commit_5125d594-db23-45fd-87a7-d427667571a3",
+      "files_written": 1,
+      "rows_written": 3773,
+      "schema_hash": "e2c9ac7fe8ffd0326be4992e9641a822ed555f7f8f04d31cbfec23a213102c35",
+      "snapshot_id": "9",
+      "source_revision_ids": [
+        "rev-595e61634713f129c9560ad611d450e101f75256",
+        "rev-b61c1b0ca4d092cdb1ff098975805ef88e84741e",
+        "rev-c5e4b37a0649291a8c66f23f3b3aba274437c324",
+        "rev-f33a165fd93b5b7e155ab5c056a09815631fd5e7"
+      ],
+      "target_table": "gold.company_counterparty_match_candidates"
+    },
+    "company_procurement_observations": {
+      "commit_id": "commit_6150cb82-ca91-4755-a1c4-abcf7d6ca3eb",
+      "files_written": 1,
+      "rows_written": 956,
+      "schema_hash": "942dedddce27f2105a26c30b15fc225f1cbb402e61e989802765edcc0b55a14e",
+      "snapshot_id": "9",
+      "source_revision_ids": [
+        "rev-c5e4b37a0649291a8c66f23f3b3aba274437c324"
+      ],
+      "target_table": "gold.company_counterparty_procurement_observations"
+    },
+    "company_review_signals": {
+      "commit_id": "commit_50fba02a-3f2f-4585-bbc6-c7b8f34570b9",
+      "files_written": 1,
+      "rows_written": 1,
+      "schema_hash": "3f3a2205319809e9fc5ed86845202398379e97124f89b988b641af077a239926",
+      "snapshot_id": "9",
+      "source_revision_ids": [
+        "rev-595e61634713f129c9560ad611d450e101f75256",
+        "rev-b61c1b0ca4d092cdb1ff098975805ef88e84741e",
+        "rev-c5e4b37a0649291a8c66f23f3b3aba274437c324",
+        "rev-f33a165fd93b5b7e155ab5c056a09815631fd5e7"
+      ],
+      "target_table": "gold.company_counterparty_review_signals"
+    },
+    "composite_lineage_count": 6057,
+    "entity_current": {
+      "commit_id": "commit_4a49cd7b-9da7-49a2-9cb6-9a8a4a5edd9c",
+      "files_written": 1,
+      "rows_written": 175,
+      "schema_hash": "b7040ade4c82e433b5de0b9cae71d7e883e31143f2c7015c5aae54b157ce5bf4",
+      "snapshot_id": "9",
+      "source_revision_ids": [
+        "rev-595e61634713f129c9560ad611d450e101f75256",
+        "rev-b61c1b0ca4d092cdb1ff098975805ef88e84741e",
+        "rev-c5e4b37a0649291a8c66f23f3b3aba274437c324",
+        "rev-f33a165fd93b5b7e155ab5c056a09815631fd5e7"
+      ],
+      "target_table": "gold.entity_current"
+    },
+    "entity_match_candidate_count": 3773,
+    "entity_relationship": {
+      "commit_id": "commit_970ce14e-1486-43be-892c-d2c5f331f156",
+      "files_written": 1,
+      "rows_written": 478,
+      "schema_hash": "7d78edfa95d80a5662946877137f9048186ff6f3c30dad5502a36ac876266a0b",
+      "snapshot_id": "9",
+      "source_revision_ids": [
+        "rev-595e61634713f129c9560ad611d450e101f75256",
+        "rev-c5e4b37a0649291a8c66f23f3b3aba274437c324",
+        "rev-f33a165fd93b5b7e155ab5c056a09815631fd5e7"
+      ],
+      "target_table": "gold.entity_relationship"
+    },
+    "financial_observation_count": 20,
+    "materialization_id": "company-counterparty-run-973e1422448fd1fcfae924b356c09665",
+    "procurement_observation_count": 956,
+    "quality_profiles": {
+      "commit_id": "commit_748e6865-c0e9-47a0-88eb-b8b80b259c17",
+      "files_written": 1,
+      "rows_written": 1,
+      "schema_hash": "bbe5dc12b4996a65043736d8a295565928237c4d0c85aff9b61f6b151db806d7",
+      "snapshot_id": "9",
+      "source_revision_ids": [
+        "rev-595e61634713f129c9560ad611d450e101f75256",
+        "rev-b61c1b0ca4d092cdb1ff098975805ef88e84741e",
+        "rev-c5e4b37a0649291a8c66f23f3b3aba274437c324",
+        "rev-f33a165fd93b5b7e155ab5c056a09815631fd5e7"
+      ],
+      "target_table": "gold.quality_profiles"
+    },
+    "raw_evidence_persisted": true,
+    "review_signal_count": 1,
+    "transient_silver_persisted": false
+  },
+  "privacy": {
+    "contains_company_nit": false,
+    "contains_credentials": false,
+    "contains_names": false,
+    "contains_raw_rows": false,
+    "raw_or_bronze_public_api": false
+  },
+  "resolution_semantics": {
+    "candidates_and_signals_auto_usable": false,
+    "full_historical_coverage": false,
+    "human_semantic_approval": "not_asserted",
+    "machine_disposition_coverage": "complete"
+  },
+  "review_controls": {
+    "normalization_issues": [
+      {
+        "affected_rows": 4,
+        "code": "optional_source_value_quarantined",
+        "dataset_id": "6cat-2gcs",
+        "field": "ciiu",
+        "issue_id": "normalization-issue-cffe78d18b88277c9e4c2cfa83f579f1",
+        "review_required": true,
+        "revision_id": "rev-b61c1b0ca4d092cdb1ff098975805ef88e84741e"
+      }
+    ],
+    "pattern_signals": [
+      {
+        "reason_code": "coverage_is_bounded",
+        "review_status": "review_required",
+        "rule_id": "company_counterparty.source_coverage",
+        "rule_version": "1.1.0",
+        "signal_type": "bounded_source_coverage"
+      }
+    ]
+  },
+  "schema_version": "2.0",
+  "scope": "bounded_live_source_to_atomic_gold_and_approved_queries",
+  "sources": [
+    {
+      "asset_id": "ast_f2a2edd78728dab80274b65d4bea7ccf",
+      "body_sha256": "0fd9c6c9bb71c78bdeef4c2030ab99797b59fc5c5974ef673ca97474568259a6",
+      "byte_count": 1921,
+      "coverage_state": "bounded_observed_year_partitions",
+      "dataset_id": "6cat-2gcs",
+      "evidence_id": "company-counterparty-manifest-d4ad636adf0775df205f7803a86a8759",
+      "freshness": {
+        "retrieved_at": "2026-09-02T19:43:00.551547+00:00",
+        "source_updated_at": null,
+        "status": "unknown"
+      },
+      "full_coverage_claimed": false,
+      "manifest_hash": "d4ad636adf0775df205f7803a86a87594f502c313c974034f3dc068dbb5b0eb7",
+      "page_count": 1,
+      "raw_commit_id": "root='manifests/source/socrata-www-datos-gov-co/ast_f2a2edd78728dab80274b65d4bea7ccf/rev-b61c1b0ca4d092cdb1ff098975805ef88e84741e.json'",
+      "retrieved_at": "2026-09-02T19:43:00.551547+00:00",
+      "revision_evidence_id": "company-counterparty-revision-f0f00ab93c624134c76dd884c761f3e1",
+      "revision_id": "rev-b61c1b0ca4d092cdb1ff098975805ef88e84741e",
+      "row_count": 4,
+      "row_hash": "c7e084dd28e21ddb971864cafa9a80ee421c42dd9f37aa43506ac39b942c3151",
+      "source_system_id": "socrata-www-datos-gov-co",
+      "source_updated_at": null,
+      "url": "https://www.datos.gov.co/resource/6cat-2gcs.json"
+    },
+    {
+      "asset_id": "ast_39ec3b73d3689d6cde9c9bbbaa4a7d5a",
+      "body_sha256": "9e23d839b490313a3ca2f3bf4417c4d5279e4d2e99954733a0a18f4f92034e2f",
+      "byte_count": 531,
+      "coverage_state": "bounded_exact_identifier_lookup",
+      "dataset_id": "qmzu-gj57",
+      "evidence_id": "company-counterparty-manifest-a577501c20dc6cedb2e6450cf8beda3e",
+      "freshness": {
+        "retrieved_at": "2026-09-02T19:43:25.093597+00:00",
+        "source_updated_at": null,
+        "status": "unknown"
+      },
+      "full_coverage_claimed": false,
+      "manifest_hash": "a577501c20dc6cedb2e6450cf8beda3eea53727db2c2a2a73230c9c063ad086a",
+      "page_count": 1,
+      "raw_commit_id": "root='manifests/source/socrata-www-datos-gov-co/ast_39ec3b73d3689d6cde9c9bbbaa4a7d5a/rev-595e61634713f129c9560ad611d450e101f75256.json'",
+      "retrieved_at": "2026-09-02T19:43:25.093597+00:00",
+      "revision_evidence_id": "company-counterparty-revision-d498d62d46faccff86131540428c7155",
+      "revision_id": "rev-595e61634713f129c9560ad611d450e101f75256",
+      "row_count": 1,
+      "row_hash": "7b6a23d5403898cab42870fc33d02f30754c99ba382ce712609bfc2e5f2c7f7e",
+      "source_system_id": "socrata-www-datos-gov-co",
+      "source_updated_at": null,
+      "url": "https://www.datos.gov.co/resource/qmzu-gj57.json"
+    },
+    {
+      "asset_id": "ast_39ec3b73d3689d6cde9c9bbbaa4a7d5a",
+      "body_sha256": "9e23d839b490313a3ca2f3bf4417c4d5279e4d2e99954733a0a18f4f92034e2f",
+      "byte_count": 531,
+      "coverage_state": "bounded_exact_identifier_lookup",
+      "dataset_id": "qmzu-gj57",
+      "evidence_id": "company-counterparty-manifest-a10ece01466b42485350d65e358e0381",
+      "freshness": {
+        "retrieved_at": "2026-09-02T19:43:26.427238+00:00",
+        "source_updated_at": null,
+        "status": "unknown"
+      },
+      "full_coverage_claimed": false,
+      "manifest_hash": "a10ece01466b42485350d65e358e0381f283c22426f9568705cfdef335c4fa98",
+      "page_count": 1,
+      "raw_commit_id": "root='manifests/source/socrata-www-datos-gov-co/ast_39ec3b73d3689d6cde9c9bbbaa4a7d5a/rev-f33a165fd93b5b7e155ab5c056a09815631fd5e7.json'",
+      "retrieved_at": "2026-09-02T19:43:26.427238+00:00",
+      "revision_evidence_id": "company-counterparty-revision-657b51baf5d2a172c3bcb50fea22d635",
+      "revision_id": "rev-f33a165fd93b5b7e155ab5c056a09815631fd5e7",
+      "row_count": 1,
+      "row_hash": "7b6a23d5403898cab42870fc33d02f30754c99ba382ce712609bfc2e5f2c7f7e",
+      "source_system_id": "socrata-www-datos-gov-co",
+      "source_updated_at": null,
+      "url": "https://www.datos.gov.co/resource/qmzu-gj57.json"
+    },
+    {
+      "asset_id": "ast_f41a7c4aa3f7d32069591e3b937e219c",
+      "body_sha256": "7441164002de8d032b492664e7ca69d3e30cab37281df1d24c59de2ccc555654",
+      "byte_count": 220673,
+      "coverage_state": "bounded_recent_activation",
+      "dataset_id": "jbjy-vk9h",
+      "evidence_id": "company-counterparty-manifest-50388b61304af6d70cfa2b223dab79e4",
+      "freshness": {
+        "retrieved_at": "2026-09-02T19:43:26.968929+00:00",
+        "source_updated_at": null,
+        "status": "unknown"
+      },
+      "full_coverage_claimed": false,
+      "manifest_hash": "50388b61304af6d70cfa2b223dab79e4d77bf3504a5a62bec8d151ae3f89e4ba",
+      "page_count": 1,
+      "raw_commit_id": "root='manifests/source/socrata-www-datos-gov-co/ast_f41a7c4aa3f7d32069591e3b937e219c/rev-c5e4b37a0649291a8c66f23f3b3aba274437c324.json'",
+      "retrieved_at": "2026-09-02T19:43:26.968929+00:00",
+      "revision_evidence_id": "company-counterparty-revision-f226956d4599bb5b9beae61ff7c28df5",
+      "revision_id": "rev-c5e4b37a0649291a8c66f23f3b3aba274437c324",
+      "row_count": 478,
+      "row_hash": "f24cf1da8d83a50f57989e7c4b641cc52b48f1d7b6b415b514784f5af3de504f",
+      "source_system_id": "socrata-www-datos-gov-co",
+      "source_updated_at": null,
+      "url": "https://www.datos.gov.co/resource/jbjy-vk9h.json"
+    }
+  ],
+  "status": "pass",
+  "worktree_under_test": false
+}

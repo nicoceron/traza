@@ -17,7 +17,7 @@ light on Thinker.
 | `pegasus` | Worker with the large local disk | API, Dagster code/web/daemon and the retained 300 GiB PV |
 
 Both nodes are `linux/amd64`. The deployed image release is pinned to
-`392f55fe319d3751643f63fd7aa06dc57e2bcf12`; no mutable image tag or registry
+`81d0858a30dae054152e0a3f028b5b42be42a465`; no mutable image tag or registry
 credential is required by the cluster.
 
 ## Runtime boundary
@@ -31,10 +31,10 @@ credential is required by the cluster.
 - Do not retain production credentials, regulated customer case files or data
   with a contractual retention obligation in this profile.
 
-The API, reconciled catalog, orchestration, Company 360 analytical views, and
-entity reads are live. Generic metric execution, geography profiles, report
-drafts, document search, and the model agent stay fail-closed until their own
-release-bound activation requirements pass.
+The API, reconciled catalog, orchestration, Company 360 analytical views,
+entity reads, and the reviewed DANE Territory & Market profile are live.
+Generic metric execution, report drafts, document search, and the model agent
+stay fail-closed until their own release-bound activation requirements pass.
 Lance-backed document search is disabled because both laptops predate AVX2 and
 the published Lance wheel is incompatible. The runtime returns
 `LANCE_CPU_UNSUPPORTED` before loading the native module rather than crashing the
@@ -48,15 +48,16 @@ to Pegasus through hostname affinity. Deleting a workload does not move its
 SQLite or DuckLake files to Thinker.
 
 The 300 GiB value is a capacity ceiling, not preloaded data. The live inventory
-after the current accepted on-demand organization run used 408 MiB:
+after the current Company 360 and DANE activation used 409 MiB:
 
 | Persistent item | Live size or state | Purpose |
 | --- | ---: | --- |
 | `catalog.sqlite` | 419,880,960 bytes | Searchable source metadata, provenance, revisions and reported counts |
 | `app.sqlite` | about 184 KiB | Principals, roles, API-client verifiers and small application/case state |
-| `ducklake_catalog.sqlite` and Gold files | small bounded state within the 408 MiB total | Reviewed Company 360 snapshots and lineage |
-| Dagster SQLite state | small bounded state within the 408 MiB total | Runs, schedules and orchestration state |
-| Bounded raw and release evidence | retained within the 408 MiB total | Accepted source and activation receipts; transient Silver is deleted |
+| `ducklake_catalog.sqlite` and Gold files | small bounded state within the 409 MiB total | Reviewed Company 360 snapshots and lineage |
+| Compact DANE provider | 273,328 bytes within the image | Reviewed department profile; source workbooks are not on the PV |
+| Dagster SQLite state | small bounded state within the 409 MiB total | Runs, schedules and orchestration state |
+| Bounded raw and release evidence | retained within the 409 MiB total | Accepted source and activation receipts; transient Silver is deleted |
 
 The release registry's 213 materialization-available Socrata datasets are
 discovery facts; they are not 213 source-row copies on this volume. The first
@@ -86,8 +87,8 @@ passing RPO/RTO posture.
 | Dagster daemon | 0.10 / 0.50 | 256 MiB / 1 GiB |
 | **Total** | **0.52 / 3.75** | **1.172 GiB / 5.75 GiB** |
 
-The measured post-reconciliation footprint on 2026-09-02 was 744 MiB and
-127 mCPU across the five CPDI pods. Retained CPDI state used 408 MiB. These are
+The measured post-activation footprint on 2026-09-02 was 726 MiB and 121 mCPU
+across the five CPDI pods. Retained CPDI state used 409 MiB. These are
 point-in-time pilot observations, not capacity guarantees.
 
 ## Network boundary

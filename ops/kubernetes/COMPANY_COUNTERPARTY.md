@@ -1,7 +1,7 @@
 # Company 360 on-demand lane
 
 Status: runtime lane deployed on the home K3s pilot at release
-`sha-392f55fe319d3751643f63fd7aa06dc57e2bcf12`. A fresh bounded organization
+`sha-81d0858a30dae054152e0a3f028b5b42be42a465`. A fresh bounded organization
 run was reconciled and promoted for this exact release, so Company 360
 analytical views and entity reads are active. The checked-in static manifests
 still contain no activation path; a clean bootstrap therefore fails closed and
@@ -174,10 +174,10 @@ and one review-signal row. None was truncated. Raw evidence was retained and
 transient Silver was deleted. Four optional CIIU values were quarantined rather
 than coerced. The tracked receipt contains no company identifier, name,
 credential, raw row, or raw source value. See
-[`company-counterparty-k3s-verification-2026-09-02-392f55f.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-02-392f55f.json).
+[`company-counterparty-k3s-verification-2026-09-02-81d0858.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-02-81d0858.json).
 
 The activation manifest is release-bound at
-`/srv/cpdi/work/release-evidence/sha-392f55fe319d3751643f63fd7aa06dc57e2bcf12/activation-manifest.json`.
+`/srv/cpdi/work/release-evidence/sha-81d0858a30dae054152e0a3f028b5b42be42a465/activation-manifest-with-dane.json`.
 Removing the per-run Job, Secret, and ConfigMap after acceptance did not delete
 the retained evidence or cumulative Gold state.
 
@@ -194,4 +194,4 @@ are excluded from the tracked receipt.
 See
 [`company-counterparty-k3s-verification-2026-08-31.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-08-31.json)
 for the exact secret-free evidence of that older immutable release. It must not
-be used to activate release `392f55f`.
+be used to activate the current release.
