@@ -5,7 +5,7 @@ import type {
   EntityDetail, EntitySummary, EvidenceRef, GeographyProfile, GeographyUnit, HealthReady,
   MetricDefinition, MetricResult, Page, Relationship, ReportState, Revision,
 } from "./models.js";
-import { errorKind, formatNumber, humanizeStatus, metricDomain, statusFromRows } from "./ui-model.js";
+import { companyCoverageCards, errorKind, formatNumber, humanizeStatus, metricDomain, statusFromRows } from "./ui-model.js";
 import { createPilotFetch } from "./public-proxy.js";
 
 type AnyRecord = Record<string, unknown>;
@@ -215,7 +215,7 @@ function renderShell(): void {
   top.append(crumb);
   const session = el("div", "session");
   session.append(el("small", "muted", runtime.releaseId ? `Release ${runtime.releaseId}` : "Release not configured"));
-  session.append(badge("public catalog", "success"));
+  session.append(badge("public data demo", "success"));
   const operatorSession = el("details", "operator-session");
   operatorSession.append(el("summary", undefined, "Connect protected analyst session"));
   const tokenInput = field("Bearer token", "password", "", "In-memory only");
@@ -242,11 +242,11 @@ async function renderView(root: HTMLElement): Promise<void> {
   const statusLine = el("div", "view-status");
   statusLine.classList.add("connection-status");
   statusLine.setAttribute("aria-live", "polite");
-  statusLine.append(badge(tokenStore.get() ? "protected analyst session" : "public catalog session", tokenStore.get() ? "success" : "neutral"));
+  statusLine.append(badge(tokenStore.get() ? "protected analyst session" : "public read-only session", tokenStore.get() ? "success" : "neutral"));
   root.append(statusLine);
-  if (!tokenStore.get() && !["overview", "catalog"].includes(activeView)) {
-    const gate = panel("Protected analyst workspace", "Company review, metrics, cases and reports require an authenticated analyst identity.");
-    gate.append(el("p", "muted", "This pilot exposes the redacted public catalog without a token. A real user session is not configured yet, and the browser never receives the service credential used by the catalog proxy."));
+  if (!tokenStore.get() && !["overview", "catalog", "counterparty"].includes(activeView)) {
+    const gate = panel("Protected analyst workspace", "Metrics, cases, reports and reviewer actions require an authenticated analyst identity.");
+    gate.append(el("p", "muted", "This pilot exposes the redacted public catalog and read-only organization evidence without a token. Metrics, cases, reports, raw queries and reviewer actions still require a real analyst session. The browser never receives the server-side viewer credential."));
     root.append(gate);
     return;
   }
@@ -488,11 +488,10 @@ async function loadEntity(root: HTMLElement): Promise<void> {
     clear(review); review.append(button("Close review", () => review.remove()), el("h2", "panel-title", detail.preferred_name), badge(`status · ${detail.status}`, "neutral"));
     review.append(el("p", "notice notice-warning", "Candidate signal only. Verify against official sources. This is not a legal or compliance conclusion."));
     const sourceGrid = el("div", "journey-grid");
-    for (const label of ["Supersoc financials", "SECOP contracts / processes", "Sanctions / official lookup"] as const) {
-      const card = el("article", "journey-card"); card.append(el("h3", undefined, label));
-      const hasSource = detail.source_asset_ids.length > 0 || detail.evidence.length > 0;
-      card.append(badge(hasSource ? "evidence present" : "not promoted", hasSource ? "success" : "neutral"));
-      card.append(el("p", "muted", hasSource ? "Inspect returned receipts and official links; the frontend does not infer a finding." : "No promoted evidence was returned for this domain.")); sourceGrid.append(card);
+    for (const coverage of companyCoverageCards(detail.source_asset_ids, detail.facts, relationships.items)) {
+      const card = el("article", "journey-card"); card.append(el("h3", undefined, coverage.title));
+      card.append(badge(coverage.status, coverage.tone));
+      card.append(el("p", "muted", coverage.description)); sourceGrid.append(card);
     }
     review.append(sourceGrid);
     const relationshipsPanel = panel("Organization relationships", "Unresolved and review-required joins remain visible.");

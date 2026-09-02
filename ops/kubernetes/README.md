@@ -7,8 +7,8 @@ distributed database.
 The secret-free live acceptance evidence is recorded in
 [`LIVE_RECEIPT.md`](LIVE_RECEIPT.md) and the machine-readable
 [`catalog-reconciliation-k3s-verification-2026-09-01.json`](../../releases/native_stack_r1/catalog-reconciliation-k3s-verification-2026-09-01.json).
-The older Company 360 receipt remains historical evidence for its own immutable
-release and is not an activation receipt for the current deployment.
+The current release's bounded Company 360 acceptance is recorded separately in
+[`company-counterparty-k3s-verification-2026-09-01-e22febc.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-01-e22febc.json).
 The product requirements extracted from
 the local compliance reference are kept separately in
 [`docs/COMPLIANCE_REFERENCE_GAP_MAP.md`](../../docs/COMPLIANCE_REFERENCE_GAP_MAP.md).
@@ -65,7 +65,7 @@ persisted heartbeat and the pilot verification journey.
 ## Bootstrap and verify
 
 The API and Dagster images were built for `linux/amd64` from release commit
-`52f6c67c6183f2f0601cf4ed7f0b41f5557316aa`. The deployment uses that immutable
+`e22febc57ff621022b5a6bb2e36cfe61d98c9192`. The deployment uses that immutable
 SHA tag with `imagePullPolicy: Never`. Exact archive, OCI-manifest, and scan
 hashes are in the machine-readable live receipt. The accepted images were
 transferred over the LAN and imported into Pegasus containerd; no registry
@@ -124,11 +124,14 @@ set. Its random URL changes after recreation. Replace it with a named,
 remotely-managed tunnel on Thinker after a domain and tunnel token exist; every
 tunnel must target Traefik, not an application pod or database.
 
-The static manifests intentionally start without an activation-file path. Run a
-bounded Company 360 materialization, reconcile its evidence, and then execute
-`ops/kubernetes/promote-company-counterparty.sh`. Promotion is a separate
-fail-closed step because a fresh deployment cannot point at evidence that has
-not been generated yet. See [`COMPANY_COUNTERPARTY.md`](COMPANY_COUNTERPARTY.md).
+The static manifests intentionally start without an activation-file path. The
+live release currently has a reviewed Company 360 promotion, but a clean
+bootstrap removes that runtime-only activation. After every bootstrap or image
+release, run a bounded Company 360 materialization, reconcile its evidence, and
+then execute `ops/kubernetes/promote-company-counterparty.sh`. Promotion is a
+separate fail-closed step because a fresh deployment cannot point at evidence
+that has not been generated yet. See
+[`COMPANY_COUNTERPARTY.md`](COMPANY_COUNTERPARTY.md).
 
 ## Truthful limitations
 

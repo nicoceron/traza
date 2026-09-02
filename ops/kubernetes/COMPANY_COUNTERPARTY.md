@@ -1,9 +1,11 @@
 # Company 360 on-demand lane
 
 Status: runtime lane deployed on the home K3s pilot at release
-`sha-52f6c67c6183f2f0601cf4ed7f0b41f5557316aa`; analytical/entity activation is
-intentionally absent until a fresh bounded run is reviewed and promoted for
-this exact release.
+`sha-e22febc57ff621022b5a6bb2e36cfe61d98c9192`. A fresh bounded organization
+run was reconciled and promoted for this exact release, so Company 360
+analytical views and entity reads are active. The checked-in static manifests
+still contain no activation path; a clean bootstrap therefore fails closed and
+requires a new reviewed promotion.
 
 The lane is deliberately selective. It does not ingest the complete 8,390-record
 current Socrata catalog. An operator submits one company identifier and period;
@@ -155,6 +157,27 @@ kubectl -n cpdi delete job company-counterparty-run --ignore-not-found
 These commands do not delete `/srv/cpdi`. The PV reclaim policy is `Retain`.
 There is intentionally no backup claim for this pilot.
 
+## Current accepted live proof
+
+The 2026-09-02 release-bound run reused the accepted current catalog and issued
+four one-page bounded source requests: one Supersociedades company-profile
+lookup, a SECOP provider-registry lookup plus reverse verification, and one
+SECOP contracts lookup. It observed two provider-registry rows, no company
+profile row, and no contract row. Ten Gold commits published one company
+profile, one review candidate, three review-required limitation signals, seven
+lineage rows, and zero financial, procurement, or relationship observations.
+
+All five approved views were queried after commit and returned evidence: one
+profile row, three review signals, and zero financial, procurement, and
+relationship rows. The tracked receipt contains no company identifier, name,
+credential, or raw source value; transient Silver state was not retained. See
+[`company-counterparty-k3s-verification-2026-09-01-e22febc.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-01-e22febc.json).
+
+The activation manifest is release-bound at
+`/srv/cpdi/work/release-evidence/sha-e22febc57ff621022b5a6bb2e36cfe61d98c9192/activation-manifest.json`.
+Removing the per-run Job, Secret, and ConfigMap after acceptance did not delete
+the retained evidence or cumulative Gold state.
+
 ## Historical accepted live proof
 
 The 2026-08-31 home-cluster run reached a terminal 8,391-record catalog scan and
@@ -168,4 +191,4 @@ are excluded from the tracked receipt.
 See
 [`company-counterparty-k3s-verification-2026-08-31.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-08-31.json)
 for the exact secret-free evidence of that older immutable release. It must not
-be used to activate the current release.
+be used to activate release `e22febc`.

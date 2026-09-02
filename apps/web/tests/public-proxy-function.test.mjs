@@ -18,7 +18,7 @@ function responseRecorder() {
 
 test("server proxy rejects every route outside the public GET allowlist", async () => {
   const response = responseRecorder();
-  await handler({ method: "GET", url: "/api/cpdi-public?path=%2Fv1%2Fentities" }, response);
+  await handler({ method: "GET", url: "/api/cpdi-public?path=%2Fv1%2Fquery" }, response);
   assert.equal(response.statusCode, 404);
   assert.equal(response.json().error.code, "PUBLIC_ROUTE_NOT_FOUND");
 
@@ -27,12 +27,26 @@ test("server proxy rejects every route outside the public GET allowlist", async 
   assert.equal(mutation.statusCode, 405);
 });
 
+test("entity route policy is exact and read-only", () => {
+  assert.equal(handler.routePolicy("/v1/entities").purposeCode, "public_company_demo");
+  assert.equal(
+    handler.routePolicy("/v1/entities/entity-001").purposeCode,
+    "public_company_demo",
+  );
+  assert.deepEqual(
+    [...handler.routePolicy("/v1/entities/entity-001/relationships").query].sort(),
+    ["cursor", "direction", "limit", "relationship_types", "valid_on"],
+  );
+  assert.equal(handler.routePolicy("/v1/entities/entity-001/relationships/extra"), null);
+  assert.equal(handler.routePolicy("/v1/entities/entity-001%2Frelationships"), null);
+});
+
 test("server proxy injects its token only for allowlisted catalog requests", async () => {
   const priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
-  const priorToken = process.env.CPDI_PUBLIC_CATALOG_BEARER;
+  const priorToken = process.env.CPDI_PUBLIC_READ_BEARER;
   const priorFetch = globalThis.fetch;
   process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.cpdi.test";
-  process.env.CPDI_PUBLIC_CATALOG_BEARER = "client_test.test-secret-not-real";
+  process.env.CPDI_PUBLIC_READ_BEARER = "client_test.test-secret-not-real";
   let observed;
   globalThis.fetch = async (url, init) => {
     observed = { url: String(url), init };
@@ -53,8 +67,38 @@ test("server proxy injects its token only for allowlisted catalog requests", asy
     globalThis.fetch = priorFetch;
     if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL;
     else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase;
-    if (priorToken === undefined) delete process.env.CPDI_PUBLIC_CATALOG_BEARER;
-    else process.env.CPDI_PUBLIC_CATALOG_BEARER = priorToken;
+    if (priorToken === undefined) delete process.env.CPDI_PUBLIC_READ_BEARER;
+    else process.env.CPDI_PUBLIC_READ_BEARER = priorToken;
+  }
+});
+
+test("server proxy exposes only read-only entity routes with a public demo purpose", async () => {
+  const priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  const priorToken = process.env.CPDI_PUBLIC_READ_BEARER;
+  const priorFetch = globalThis.fetch;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.cpdi.test";
+  process.env.CPDI_PUBLIC_READ_BEARER = "client_test.test-secret-not-real";
+  let observed;
+  globalThis.fetch = async (url, init) => {
+    observed = { url: String(url), init };
+    return new Response('{"items":[],"next_cursor":null}', {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  try {
+    const response = responseRecorder();
+    await handler({ method: "GET", url: "/api/cpdi-public?path=%2Fv1%2Fentities&query=BUK&limit=20" }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(observed.url, "https://api.cpdi.test/v1/entities?query=BUK&limit=20");
+    assert.equal(observed.init.headers.get("Authorization"), "Bearer client_test.test-secret-not-real");
+    assert.equal(observed.init.headers.get("X-Purpose-Code"), "public_company_demo");
+  } finally {
+    globalThis.fetch = priorFetch;
+    if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL;
+    else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase;
+    if (priorToken === undefined) delete process.env.CPDI_PUBLIC_READ_BEARER;
+    else process.env.CPDI_PUBLIC_READ_BEARER = priorToken;
   }
 });
 

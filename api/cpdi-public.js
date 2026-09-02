@@ -3,6 +3,7 @@
 const MAX_RESPONSE_BYTES = 5_000_000;
 const MAX_URL_LENGTH = 8_192;
 const ASSET_ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,255}";
+const ENTITY_ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,255}";
 
 function safeEnvelope(code, message, retryable) {
   return {
@@ -29,19 +30,16 @@ function sendJson(response, status, payload) {
 }
 
 function routePolicy(rawPath) {
-  let path;
-  try {
-    path = decodeURIComponent(rawPath);
-  } catch {
-    return null;
-  }
+  if (typeof rawPath !== "string" || rawPath.includes("%")) return null;
+  const path = rawPath;
   if (["/health/live", "/health/startup", "/health/ready"].includes(path)) {
-    return { path, authenticated: false, query: new Set() };
+    return { path, authenticated: false, purposeCode: "public_health", query: new Set() };
   }
   if (path === "/v1/catalog/assets") {
     return {
       path,
       authenticated: true,
+      purposeCode: "public_catalog_pilot",
       query: new Set([
         "query",
         "resource_kinds",
@@ -57,14 +55,62 @@ function routePolicy(rawPath) {
     return {
       path,
       authenticated: true,
+      purposeCode: "public_catalog_pilot",
       query: new Set(["source_system_ids", "scan_run_id"]),
     };
   }
   if (new RegExp(`^/v1/catalog/assets/${ASSET_ID}/revisions$`).test(path)) {
-    return { path, authenticated: true, query: new Set(["limit", "cursor"]) };
+    return {
+      path,
+      authenticated: true,
+      purposeCode: "public_catalog_pilot",
+      query: new Set(["limit", "cursor"]),
+    };
   }
   if (new RegExp(`^/v1/catalog/assets/${ASSET_ID}$`).test(path)) {
-    return { path, authenticated: true, query: new Set(["include_quality", "as_of"]) };
+    return {
+      path,
+      authenticated: true,
+      purposeCode: "public_catalog_pilot",
+      query: new Set(["include_quality", "as_of"]),
+    };
+  }
+  if (path === "/v1/entities") {
+    return {
+      path,
+      authenticated: true,
+      purposeCode: "public_company_demo",
+      query: new Set([
+        "query",
+        "entity_types",
+        "identifier_scheme",
+        "statuses",
+        "limit",
+        "cursor",
+      ]),
+    };
+  }
+  if (new RegExp(`^/v1/entities/${ENTITY_ID}/relationships$`).test(path)) {
+    return {
+      path,
+      authenticated: true,
+      purposeCode: "public_company_demo",
+      query: new Set([
+        "direction",
+        "relationship_types",
+        "valid_on",
+        "limit",
+        "cursor",
+      ]),
+    };
+  }
+  if (new RegExp(`^/v1/entities/${ENTITY_ID}$`).test(path)) {
+    return {
+      path,
+      authenticated: true,
+      purposeCode: "public_company_demo",
+      query: new Set(),
+    };
   }
   return null;
 }
@@ -115,16 +161,16 @@ async function handler(request, response) {
     }
   }
   const base = upstreamBase();
-  const token = (process.env.CPDI_PUBLIC_CATALOG_BEARER || "").trim();
+  const token = (process.env.CPDI_PUBLIC_READ_BEARER || "").trim();
   if (!base || (policy.authenticated && !token)) {
-    sendJson(response, 503, safeEnvelope("PUBLIC_CATALOG_SESSION_UNAVAILABLE", "The public catalog session is temporarily unavailable.", true));
+    sendJson(response, 503, safeEnvelope("PUBLIC_READ_SESSION_UNAVAILABLE", "The public data session is temporarily unavailable.", true));
     return;
   }
   const upstreamUrl = new URL(policy.path, base);
   for (const [key, value] of incoming.searchParams.entries()) {
     upstreamUrl.searchParams.append(key, value);
   }
-  const headers = new Headers({ Accept: "application/json", "X-Purpose-Code": "public_catalog_pilot" });
+  const headers = new Headers({ Accept: "application/json", "X-Purpose-Code": policy.purposeCode });
   if (policy.authenticated) headers.set("Authorization", `Bearer ${token}`);
   let upstream;
   try {
@@ -136,17 +182,17 @@ async function handler(request, response) {
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    sendJson(response, 503, safeEnvelope("PUBLIC_CATALOG_UPSTREAM_UNAVAILABLE", "The public catalog is temporarily unavailable.", true));
+    sendJson(response, 503, safeEnvelope("PUBLIC_READ_UPSTREAM_UNAVAILABLE", "The public data service is temporarily unavailable.", true));
     return;
   }
   if (policy.authenticated && [401, 403].includes(upstream.status)) {
-    sendJson(response, 503, safeEnvelope("PUBLIC_CATALOG_SESSION_UNAVAILABLE", "The public catalog session is temporarily unavailable.", true));
+    sendJson(response, 503, safeEnvelope("PUBLIC_READ_SESSION_UNAVAILABLE", "The public data session is temporarily unavailable.", true));
     return;
   }
   const contentType = upstream.headers.get("content-type") || "";
   const body = Buffer.from(await upstream.arrayBuffer());
   if (!contentType.toLowerCase().includes("application/json") || body.byteLength > MAX_RESPONSE_BYTES) {
-    sendJson(response, 502, safeEnvelope("PUBLIC_CATALOG_RESPONSE_INVALID", "The public catalog returned an invalid response.", true));
+    sendJson(response, 502, safeEnvelope("PUBLIC_READ_RESPONSE_INVALID", "The public data service returned an invalid response.", true));
     return;
   }
   response.statusCode = upstream.status;

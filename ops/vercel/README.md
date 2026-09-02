@@ -36,15 +36,17 @@ Both build values are browser-visible identifiers, never credentials. Do not add
 a bearer token, callback secret, tunnel token, data file or `.env.local` to the
 frontend build.
 
-The public console routes health and the four redacted catalog GET shapes through
-`api/cpdi-public.js`. The function accepts no mutations, rejects every non-catalog
-path and unknown query parameter, forwards no browser cookies or authorization
-header, and injects a server-only viewer credential. Configure
+The public console routes health, the four redacted catalog GET shapes, and
+read-only organization search/detail/relationship GETs through
+`api/cpdi-public.js`. The function accepts no mutations, rejects every path and
+query parameter outside that exact allowlist, forwards no browser cookies or
+authorization header, and injects a server-only viewer credential. Configure
 `CPDI_UPSTREAM_API_BASE_URL` as a runtime value and
-`CPDI_PUBLIC_CATALOG_BEARER` as a Vercel sensitive environment variable. The
-credential must never use a `NEXT_PUBLIC_` name. Protected analyst, entity, case,
-query and report routes continue directly to the API and require a real in-memory
-analyst token.
+`CPDI_PUBLIC_READ_BEARER` as a Vercel sensitive environment variable. The
+credential must have only the `viewer` role and must never use a `NEXT_PUBLIC_`
+name. Entity mutations do not exist in this proxy; cases, queries, reports,
+quality review, metrics and every mutation continue directly to the API and
+require a real in-memory analyst token.
 
 A Quick Tunnel URL is acceptable only for bounded public acceptance and requires
 updating the runtime variable whenever that random URL changes. A stable release

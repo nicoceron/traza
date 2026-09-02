@@ -17,7 +17,7 @@ light on Thinker.
 | `pegasus` | Worker with the large local disk | API, Dagster code/web/daemon and the retained 300 GiB PV |
 
 Both nodes are `linux/amd64`. The deployed image release is pinned to
-`52f6c67c6183f2f0601cf4ed7f0b41f5557316aa`; no mutable image tag or registry
+`e22febc57ff621022b5a6bb2e36cfe61d98c9192`; no mutable image tag or registry
 credential is required by the cluster.
 
 ## Runtime boundary
@@ -31,10 +31,10 @@ credential is required by the cluster.
 - Do not retain production credentials, regulated customer case files or data
   with a contractual retention obligation in this profile.
 
-The API, reconciled catalog, orchestration, and cases boundaries are live.
-Company 360 analytical queries/entity reads, generic metric execution,
-geography profiles, report drafts, document search, and the model agent stay
-fail-closed until their release-bound activation requirements pass.
+The API, reconciled catalog, orchestration, Company 360 analytical views, and
+entity reads are live. Generic metric execution, geography profiles, report
+drafts, document search, and the model agent stay fail-closed until their own
+release-bound activation requirements pass.
 Lance-backed document search is disabled because both laptops predate AVX2 and
 the published Lance wheel is incompatible. The runtime returns
 `LANCE_CPU_UNSUPPORTED` before loading the native module rather than crashing the
@@ -48,20 +48,21 @@ to Pegasus through hostname affinity. Deleting a workload does not move its
 SQLite or DuckLake files to Thinker.
 
 The 300 GiB value is a capacity ceiling, not preloaded data. The live inventory
-on 2026-09-01 used 402 MiB:
+after the first accepted on-demand organization run used 403 MiB:
 
 | Persistent item | Live size or state | Purpose |
 | --- | ---: | --- |
 | `catalog.sqlite` | 419,880,960 bytes | Searchable source metadata, provenance, revisions and reported counts |
-| `app.sqlite` | 188,416 bytes | Principals, roles, API-client verifiers and empty application/case state |
-| `ducklake_catalog.sqlite` | 286,720 bytes | Tiny pilot lake catalog: 12 tables, three snapshots and one data-file reference |
+| `app.sqlite` | about 184 KiB | Principals, roles, API-client verifiers and small application/case state |
+| `ducklake_catalog.sqlite` | about 356 KiB | Tiny pilot lake catalog plus reviewed Company 360 snapshots |
 | Dagster SQLite state | 484 KiB | Runs, schedules and orchestration state |
-| Object store, Gold and release evidence | under 0.5 MiB combined working footprint | Small accepted pilot artifacts and receipts |
+| Bounded raw evidence, Gold and release evidence | about 808 KiB combined working footprint | Small accepted pilot artifacts and receipts; transient Silver is deleted |
 
-There are zero live `materialization_state`, `quality_result`, and
-`quality_anomaly` records. The release registry's 213 materialization-available
-Socrata datasets are discovery facts; they are not 213 source-row copies on this
-volume. The 3.258 billion source-reported Socrata rows are not stored here.
+The release registry's 213 materialization-available Socrata datasets are
+discovery facts; they are not 213 source-row copies on this volume. The first
+accepted Company 360 run retained only its bounded raw evidence, cumulative Gold
+views, lineage, and release evidence. The 3.258 billion source-reported Socrata
+rows are not stored here.
 
 Contracts, connector implementations, OpenAPI, policies and checked-in release
 manifests live in immutable container images and the repository. The PV holds
@@ -99,11 +100,12 @@ Dagster remains a private ClusterIP service. The internal callback listener is
 reached through the namespace-local Kubernetes Service `api`; HMAC callback
 signing remains mandatory.
 
-The public console reaches only health and redacted catalog GET routes through
-a narrow Vercel function. That server-side function has an exact path/query
-allowlist and a time-bounded viewer client; its credential is sensitive runtime
-configuration and never enters the browser bundle. Entity, query, case, report,
-quality and mutation routes bypass that proxy and still require a real analyst
+The public console reaches health, redacted catalog GET routes, and read-only
+public-organization search/detail/relationships through a narrow Vercel
+function. That server-side function has an exact path/query allowlist and a
+time-bounded `viewer` client; its credential is sensitive runtime configuration
+and never enters the browser bundle. Query, case, report, metric, quality,
+reviewer and mutation routes bypass that proxy and still require a real analyst
 or reviewer session.
 
 CoreDNS uses reviewed non-loopback upstreams because the node-local systemd

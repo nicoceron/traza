@@ -2,9 +2,9 @@
 set -euo pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-release_sha=4917fb69a8b14f31361d11822ffd420bbb41825d
-api_digest=sha256:f0f22feec07c6ce2910debf439a0eb16b94665db81b212396385ede7c26e4d55
-dagster_digest=sha256:a5d7ec93b042d42ec65a541befd060e46ba1c4ded5575f378f85c1635591d1ba
+release_sha=e22febc57ff621022b5a6bb2e36cfe61d98c9192
+api_digest=sha256:27d5096b541243e9af47562ad06a0f631542e706db2535055efb0e98c2da6a92
+dagster_digest=sha256:fc79423339fea0b62f32557170d46976fbf16eee9febb2fb816f6a3daa478b5d
 artifact_root=${1:-}
 
 [[ -n "${artifact_root}" && -d "${artifact_root}" ]] || {

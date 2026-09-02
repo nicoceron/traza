@@ -11,7 +11,7 @@ function recorder() {
   return { calls, transport };
 }
 
-test("routes only public catalog GETs through the same-origin proxy", async () => {
+test("routes public catalog GETs through the same-origin proxy", async () => {
   const { calls, transport } = recorder();
   const pilotFetch = createPilotFetch(
     "https://api.cpdi.test",
@@ -32,6 +32,33 @@ test("routes only public catalog GETs through the same-origin proxy", async () =
   assert.equal(new Headers(calls[0].init.headers).has("Authorization"), false);
 });
 
+test("routes read-only entity GETs without forwarding browser credentials", async () => {
+  const { calls, transport } = recorder();
+  const pilotFetch = createPilotFetch(
+    "https://api.cpdi.test",
+    "https://cpdi-analyst.vercel.app",
+    transport,
+  );
+  await pilotFetch("https://api.cpdi.test/v1/entities?query=BUK&limit=20", {
+    headers: { Authorization: "Bearer must-not-cross" },
+  });
+  await pilotFetch("https://api.cpdi.test/v1/entities/entity-001/relationships?direction=both", {
+    headers: { Authorization: "Bearer must-not-cross" },
+  });
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    const proxied = new URL(call.url);
+    assert.equal(proxied.origin, "https://cpdi-analyst.vercel.app");
+    assert.equal(proxied.pathname, "/api/cpdi-public");
+    assert.equal(new Headers(call.init.headers).has("Authorization"), false);
+  }
+  assert.equal(new URL(calls[0].url).searchParams.get("path"), "/v1/entities");
+  assert.equal(
+    new URL(calls[1].url).searchParams.get("path"),
+    "/v1/entities/entity-001/relationships",
+  );
+});
+
 test("keeps protected and mutating requests on the configured API", async () => {
   const { calls, transport } = recorder();
   const pilotFetch = createPilotFetch(
@@ -39,11 +66,11 @@ test("keeps protected and mutating requests on the configured API", async () => 
     "https://cpdi-analyst.vercel.app",
     transport,
   );
-  await pilotFetch("https://api.cpdi.test/v1/entities?query=ACME", {
+  await pilotFetch("https://api.cpdi.test/v1/cases?query=ACME", {
     headers: { Authorization: "Bearer operator" },
   });
   await pilotFetch("https://api.cpdi.test/v1/catalog/assets", { method: "POST" });
-  assert.equal(calls[0].url, "https://api.cpdi.test/v1/entities?query=ACME");
+  assert.equal(calls[0].url, "https://api.cpdi.test/v1/cases?query=ACME");
   assert.equal(new Headers(calls[0].init.headers).get("Authorization"), "Bearer operator");
   assert.equal(calls[1].url, "https://api.cpdi.test/v1/catalog/assets");
   assert.equal(calls[1].init.method, "POST");
