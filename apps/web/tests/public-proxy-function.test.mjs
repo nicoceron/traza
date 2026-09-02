@@ -102,6 +102,38 @@ test("server proxy exposes only read-only entity routes with a public demo purpo
   }
 });
 
+test("server proxy retries one transient read failure without widening access", async () => {
+  const priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  const priorToken = process.env.CPDI_PUBLIC_READ_BEARER;
+  const priorFetch = globalThis.fetch;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.cpdi.test";
+  process.env.CPDI_PUBLIC_READ_BEARER = "client_test.test-secret-not-real";
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (calls.length === 1) throw new TypeError("transient network failure");
+    return new Response('{"items":[],"next_cursor":null}', {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  try {
+    const response = responseRecorder();
+    await handler({ method: "GET", url: "/api/cpdi-public?path=%2Fv1%2Fentities&query=BUK&limit=20" }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, calls[1].url);
+    assert.equal(calls[0].init.method, "GET");
+    assert.equal(calls[1].init.headers.get("X-Purpose-Code"), "public_company_demo");
+  } finally {
+    globalThis.fetch = priorFetch;
+    if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL;
+    else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase;
+    if (priorToken === undefined) delete process.env.CPDI_PUBLIC_READ_BEARER;
+    else process.env.CPDI_PUBLIC_READ_BEARER = priorToken;
+  }
+});
+
 test("server proxy never forwards unknown query parameters", async () => {
   const response = responseRecorder();
   await handler({ method: "GET", url: "/api/cpdi-public?path=%2Fv1%2Fcatalog%2Fassets&query=DANE&target=https%3A%2F%2Fevil.test" }, response);

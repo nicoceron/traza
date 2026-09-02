@@ -48,6 +48,12 @@ name. Entity mutations do not exist in this proxy; cases, queries, reports,
 quality review, metrics and every mutation continue directly to the API and
 require a real in-memory analyst token.
 
+Every allowlisted request is an idempotent GET. The proxy uses at most two
+upstream attempts, each capped at 20 seconds, and retries only a transport error
+or an upstream 502/503/504/530 response. This is a bounded tolerance for the
+temporary home tunnel, not an availability claim or a substitute for the named
+tunnel below.
+
 A Quick Tunnel URL is acceptable only for bounded public acceptance and requires
 updating the runtime variable whenever that random URL changes. A stable release
 uses a named tunnel and stable API hostname.

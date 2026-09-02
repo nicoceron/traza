@@ -2,6 +2,9 @@
 
 const MAX_RESPONSE_BYTES = 5_000_000;
 const MAX_URL_LENGTH = 8_192;
+const UPSTREAM_ATTEMPTS = 2;
+const UPSTREAM_TIMEOUT_MS = 20_000;
+const RETRYABLE_UPSTREAM_STATUSES = new Set([502, 503, 504, 530]);
 const ASSET_ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,255}";
 const ENTITY_ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,255}";
 
@@ -136,6 +139,29 @@ function upstreamBase() {
   return parsed;
 }
 
+async function fetchUpstream(upstreamUrl, headers) {
+  let lastError;
+  for (let attempt = 1; attempt <= UPSTREAM_ATTEMPTS; attempt += 1) {
+    try {
+      const upstream = await fetch(upstreamUrl, {
+        method: "GET",
+        headers,
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
+      if (!RETRYABLE_UPSTREAM_STATUSES.has(upstream.status) || attempt === UPSTREAM_ATTEMPTS) {
+        return upstream;
+      }
+      if (upstream.body) await upstream.body.cancel();
+    } catch (error) {
+      lastError = error;
+      if (attempt === UPSTREAM_ATTEMPTS) throw error;
+    }
+  }
+  throw lastError || new Error("PUBLIC_READ_UPSTREAM_UNAVAILABLE");
+}
+
 async function handler(request, response) {
   if (request.method !== "GET") {
     response.setHeader("Allow", "GET");
@@ -174,13 +200,7 @@ async function handler(request, response) {
   if (policy.authenticated) headers.set("Authorization", `Bearer ${token}`);
   let upstream;
   try {
-    upstream = await fetch(upstreamUrl, {
-      method: "GET",
-      headers,
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-    });
+    upstream = await fetchUpstream(upstreamUrl, headers);
   } catch {
     sendJson(response, 503, safeEnvelope("PUBLIC_READ_UPSTREAM_UNAVAILABLE", "The public data service is temporarily unavailable.", true));
     return;
@@ -208,5 +228,6 @@ async function handler(request, response) {
 }
 
 module.exports = handler;
+module.exports.fetchUpstream = fetchUpstream;
 module.exports.routePolicy = routePolicy;
 module.exports.upstreamBase = upstreamBase;

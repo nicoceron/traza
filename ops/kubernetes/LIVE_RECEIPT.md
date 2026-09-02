@@ -133,7 +133,7 @@ reconciliation verifier passed again.
 ## Public analyst-console activation
 
 On 2026-09-01 the `cpdi-analyst` Vercel project was created. Production
-deployment `dpl_DiXbfpTTxmqDe6qGfvAz6LXWb8DE` is currently aliased to
+deployment `dpl_4JsRL3w3L1Z5djmC3S2cN2FKjE5j` is currently aliased to
 `https://cpdi-analyst.vercel.app`; it uploaded only the allowlisted application
 source, not repository archives or data artifacts. Browser-visible
 configuration contains only the public API origin and immutable release ID.
@@ -157,7 +157,7 @@ release readiness response and exposes Overview, Catalog, and read-only
 Counterparty review as a public session. Protected metric, case, query and
 report workspaces still require a real per-user analyst token; mutations are not
 proxied. The literal upstream error `A bearer token is required` is no longer in
-the public Company 360 journey, and the 21-test web/proxy/model suite passes. No
+the public Company 360 journey, and the 22-test web/proxy/model suite passes. No
 bearer value was retained in this receipt or browser storage.
 
 Final browser acceptance searched for a real public organization, opened its
@@ -168,6 +168,15 @@ exact source-role contract independently. It shows provider identity evidence,
 bounded `not observed` states for the Supersociedades profile and SECOP
 contracts, and `not connected` for sanctions. None is presented as a compliance
 conclusion.
+
+The first post-cleanup fresh-page rerun then exposed a real transport failure:
+the entity search exceeded the proxy's original 10-second upstream deadline and
+returned `PUBLIC_READ_UPSTREAM_UNAVAILABLE` while independent health and entity
+probes remained healthy. The proxy now makes at most two idempotent GET attempts,
+each capped at 20 seconds, and retries only transport errors or upstream
+502/503/504/530 responses. Routes, query parameters, purpose codes, credentials,
+and mutation blocking are unchanged. A fresh browser search and detail journey
+passed on the replacement deployment.
 
 Credential hygiene also reconciled the live API-client ledger: the Vercel proxy
 has one active, expiring public-read viewer client; the mode-600 server bootstrap
