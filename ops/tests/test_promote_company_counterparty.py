@@ -46,6 +46,13 @@ def test_promotion_script_is_shell_valid_and_uses_closed_release_path() -> None:
         '"company_360"',
         "manifest_sha256",
         "sha256",
+        "supersociedades_profile_not_observed",
+        "bounded_contract_query_returned_no_rows",
+        "FINANCIAL_ABSENCE_NOT_EXPLAINED",
+        "PROCUREMENT_ABSENCE_NOT_EXPLAINED",
+        "QUERY_MATERIALIZATION_COUNT_MISMATCH",
+        "materialization_revisions.issubset(observed_revisions)",
+        'contract.write_mode == "merge"',
     )
     for fragment in required_fragments:
         assert fragment in source

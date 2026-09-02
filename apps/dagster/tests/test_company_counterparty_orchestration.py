@@ -183,6 +183,30 @@ class PassQualityGate:
         )
 
 
+class EmptyProfileQualityGate(PassQualityGate):
+    def evaluate(
+        self,
+        *,
+        dataset_id: str,
+        rows: list[dict[str, Any]] | tuple[dict[str, Any], ...],
+        source_receipt: SourceEvidenceReceipt,
+    ) -> QualityDecision:
+        if dataset_id == "6cat-2gcs" and not rows:
+            self.events.append(f"quality:{dataset_id}")
+            assert source_receipt.revision_id == f"revision-{dataset_id}"
+            return QualityDecision(
+                decision_id="quality-6cat-2gcs-empty",
+                status="warning",
+                rule_version="p13-recorded-company-fixture-v1",
+                reason_codes=("bounded_lookup_returned_no_rows",),
+            )
+        return super().evaluate(
+            dataset_id=dataset_id,
+            rows=rows,
+            source_receipt=source_receipt,
+        )
+
+
 class FailBridgeQualityGate(PassQualityGate):
     def evaluate(
         self,
@@ -210,13 +234,19 @@ def _run(
     tmp_path: Path,
     *,
     quality_gate: PassQualityGate | None = None,
+    profile_rows: list[dict[str, object]] | None = None,
     provider_reverse_rows: list[dict[str, object]] | None = None,
     contract_rows: list[dict[str, object]] | None = None,
 ):
     activation = load_activation_policy(ACTIVATION_PATH)
     scratch_root = tmp_path / "scratch"
     responses = {
-        "6cat-2gcs": _response("6cat-2gcs", ASSET_IDS["6cat-2gcs"], [_profile_row()], scratch_root),
+        "6cat-2gcs": _response(
+            "6cat-2gcs",
+            ASSET_IDS["6cat-2gcs"],
+            [_profile_row()] if profile_rows is None else profile_rows,
+            scratch_root,
+        ),
         "qmzu-gj57": _response(
             "qmzu-gj57", ASSET_IDS["qmzu-gj57"], [_provider_registry_row()], scratch_root
         ),
@@ -402,6 +432,33 @@ def test_recorded_sources_normalize_before_exact_graph_and_clean_scratch(tmp_pat
     assert len(result.plan.requests) == 4
     assert len(result.plan.to_dict()["requests"]) == 4
     assert len(result.receipt.to_dict()["source_receipt_ids"]) == 4
+
+    safe = json.dumps(result.to_safe_dict(identifier_key=KEY), sort_keys=True)
+    assert "900111222" not in safe
+    assert "PROV-77" not in safe
+
+
+def test_exact_provider_identity_survives_missing_supersociedades_profile(
+    tmp_path: Path,
+) -> None:
+    events: list[str] = []
+    result, _reader, _writer, _events, scratch_root = _run(
+        tmp_path,
+        profile_rows=[],
+        quality_gate=EmptyProfileQualityGate(events),
+    )
+
+    assert result.graph.receipt.company_row_count == 0
+    assert result.graph.receipt.provider_registry_row_count == 2
+    assert result.graph.receipt.bridge_count == 1
+    assert len(result.graph.projection.records) == 2
+    assert len(result.graph.projection.relationships) == 1
+    assert {signal.reason_code for signal in result.graph.pattern_signals} >= {
+        "supersociedades_profile_not_observed"
+    }
+    assert all(signal.review_status == "review_required" for signal in result.graph.pattern_signals)
+    assert result.cleanup.status == "clean"
+    assert not list(scratch_root.iterdir())
 
     safe = json.dumps(result.to_safe_dict(identifier_key=KEY), sort_keys=True)
     assert "900111222" not in safe

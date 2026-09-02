@@ -251,12 +251,22 @@ def entity_gold_readiness_code(reader_factory: Any, identifier_key: bytes | None
                     return "ENTITY_GOLD_SOURCE_LINEAGE_UNAVAILABLE"
                 observed_rows = rows[0].get("row_count")
                 lineage_rows = rows[0].get("lineage_count")
-                if observed_rows != snapshot.row_count:
+                # Both entity tables are contractually merge-mode. A snapshot
+                # receipt reports rows written by the latest commit, while the
+                # live table intentionally retains previously accepted
+                # entities and relationships. The total must therefore cover
+                # at least the latest commit, not equal it.
+                if (
+                    not isinstance(observed_rows, int)
+                    or observed_rows < 0
+                    or observed_rows < snapshot.row_count
+                    or (table_name == "gold.entity_current" and observed_rows < 1)
+                ):
                     return "ENTITY_GOLD_SNAPSHOT_UNAVAILABLE"
                 if (
                     not isinstance(lineage_rows, int)
                     or lineage_rows < 0
-                    or lineage_rows < observed_rows
+                    or lineage_rows != observed_rows
                 ):
                     return "ENTITY_GOLD_SOURCE_LINEAGE_UNAVAILABLE"
     except Exception:

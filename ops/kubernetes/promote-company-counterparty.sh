@@ -420,15 +420,48 @@ def validate() -> None:
         require(all(safe_id(item) for item in revisions), "MATERIALIZATION_REVISION_INVALID")
         materialization_revisions.update(revisions)
 
+    review = evidence.get("review_controls")
+    cleanup = evidence.get("cleanup")
+    require(isinstance(review, dict) and isinstance(cleanup, dict), "REVIEW_EVIDENCE_REQUIRED")
+    normalization_issues = review.get("normalization_issues")
+    pattern_signals = review.get("pattern_signals")
+    require(isinstance(normalization_issues, list), "NORMALIZATION_EVIDENCE_INVALID")
+    require(isinstance(pattern_signals, list), "PATTERN_EVIDENCE_INVALID")
+    require(
+        all(isinstance(item, dict) and item.get("review_required") is True for item in normalization_issues),
+        "NORMALIZATION_REVIEW_BYPASSED",
+    )
+    require(
+        all(isinstance(item, dict) and item.get("review_status") == "review_required" for item in pattern_signals),
+        "PATTERN_REVIEW_BYPASSED",
+    )
+    absence_reason_codes = {
+        item.get("reason_code") for item in pattern_signals if isinstance(item, dict)
+    }
+
     for key in (
         "entity_current",
         "quality_profiles",
         "company_entity_profiles",
-        "company_financial_observations",
-        "company_procurement_observations",
         "company_composite_lineage",
     ):
         require(materialization[key]["rows_written"] > 0, "MATERIALIZATION_REQUIRED_TABLE_EMPTY")
+    if materialization["company_financial_observations"]["rows_written"] == 0:
+        require(
+            "supersociedades_profile_not_observed" in absence_reason_codes,
+            "FINANCIAL_ABSENCE_NOT_EXPLAINED",
+        )
+    if materialization["company_procurement_observations"]["rows_written"] == 0:
+        require(
+            bool(
+                {
+                    "secop_provider_code_not_observed",
+                    "bounded_contract_query_returned_no_rows",
+                }
+                & absence_reason_codes
+            ),
+            "PROCUREMENT_ABSENCE_NOT_EXPLAINED",
+        )
     require(materialization_revisions == source_revisions, "MATERIALIZATION_SOURCE_LINEAGE_MISMATCH")
 
     queries = evidence.get("approved_query_verification")
@@ -436,13 +469,25 @@ def validate() -> None:
     require(queries.get("contains_rows") is False, "QUERY_EVIDENCE_CONTAINS_ROWS")
     query_items = queries.get("queries")
     require(isinstance(query_items, dict) and set(query_items) == REQUIRED_QUERIES, "QUERY_EVIDENCE_SET_INVALID")
-    for query in query_items.values():
+    for query_id, query in query_items.items():
         require(isinstance(query, dict), "QUERY_EVIDENCE_INVALID")
         require(safe_hash(query.get("query_hash")), "QUERY_HASH_INVALID")
         require(integer(query.get("row_count")), "QUERY_ROW_COUNT_INVALID")
         require(integer(query.get("column_count"), minimum=1), "QUERY_COLUMN_COUNT_INVALID")
         require(integer(query.get("evidence_count"), minimum=1), "QUERY_RECEIPT_MISSING")
         require(query.get("truncated") is False, "QUERY_EVIDENCE_TRUNCATED")
+        if query_id == "company-counterparty-financials-v1":
+            require(
+                query["row_count"]
+                == materialization["company_financial_observations"]["rows_written"],
+                "QUERY_MATERIALIZATION_COUNT_MISMATCH",
+            )
+        elif query_id == "company-counterparty-procurement-v1":
+            require(
+                query["row_count"]
+                == materialization["company_procurement_observations"]["rows_written"],
+                "QUERY_MATERIALIZATION_COUNT_MISMATCH",
+            )
 
     graph = evidence.get("graph")
     semantics = evidence.get("resolution_semantics")
@@ -452,19 +497,6 @@ def validate() -> None:
     require(semantics.get("candidates_and_signals_auto_usable") is False, "SIGNAL_AUTO_USE_ENABLED")
     require(semantics.get("machine_disposition_coverage") == "complete", "GRAPH_DISPOSITION_INCOMPLETE")
 
-    review = evidence.get("review_controls")
-    cleanup = evidence.get("cleanup")
-    require(isinstance(review, dict) and isinstance(cleanup, dict), "REVIEW_EVIDENCE_REQUIRED")
-    require(isinstance(review.get("normalization_issues"), list), "NORMALIZATION_EVIDENCE_INVALID")
-    require(isinstance(review.get("pattern_signals"), list), "PATTERN_EVIDENCE_INVALID")
-    require(
-        all(item.get("review_required") is True for item in review["normalization_issues"]),
-        "NORMALIZATION_REVIEW_BYPASSED",
-    )
-    require(
-        all(item.get("review_status") == "review_required" for item in review["pattern_signals"]),
-        "PATTERN_REVIEW_BYPASSED",
-    )
     require(cleanup.get("status") == "clean", "SCRATCH_CLEANUP_INCOMPLETE")
     for field in ("remaining_paths", "tracked_paths"):
         require(cleanup.get(field) == 0, "SCRATCH_CLEANUP_INCOMPLETE")
@@ -578,8 +610,6 @@ MINIMUM_ROWS = {
     "gold.entity_current",
     "gold.quality_profiles",
     "gold.company_counterparty_entity_profiles",
-    "gold.company_counterparty_financial_observations",
-    "gold.company_counterparty_procurement_observations",
     "gold.company_counterparty_composite_lineage",
 }
 ACTIVATION_DOMAINS = {
@@ -694,6 +724,16 @@ try:
     resources = load_configured_resources()
     reader_factory = getattr(resources, "lake_reader_factory", None)
     require(callable(getattr(reader_factory, "open", None)), "LAKE_READER_UNAVAILABLE")
+    metrics_runner = getattr(resources.metrics, "_runner", None)
+    lake_contracts = getattr(metrics_runner, "lake_contracts", None)
+    require(callable(getattr(lake_contracts, "values", None)), "LAKE_CONTRACTS_UNAVAILABLE")
+    contracts_by_table = {
+        str(contract.table_name): contract for contract in lake_contracts.values()
+    }
+    for table_name in QUALITY_TARGETS:
+        contract = contracts_by_table.get(table_name)
+        require(contract is not None, "QUALITY_TABLE_CONTRACT_MISSING")
+        require(contract.write_mode == "merge", "QUALITY_TABLE_NOT_CUMULATIVE")
     current_snapshots = {}
     quality_statuses = set()
     observed_revisions = set()
@@ -764,7 +804,16 @@ try:
         require(observed_revisions, "QUALITY_SOURCE_LINEAGE_MISSING")
         materialization_revisions = observed_revisions
     else:
-        require(observed_revisions == materialization_revisions, "QUALITY_SOURCE_LINEAGE_MISMATCH")
+        # These are explicitly merge-mode, multi-company Gold tables. Prior
+        # accepted materializations remain queryable, so their source revisions
+        # legitimately remain in the current table lineage. The new bounded
+        # materialization must be fully represented; an unrelated or missing
+        # current revision is still rejected by the local evidence validator
+        # and the materialization-scoped approved-query receipts above.
+        require(
+            materialization_revisions.issubset(observed_revisions),
+            "QUALITY_SOURCE_LINEAGE_MISMATCH",
+        )
     require(quality_statuses and quality_statuses.issubset({"pass", "warning"}), "QUALITY_STATUS_NOT_PASSING")
 
     views = [item.model_dump(mode="json") for item in P15_APPROVED_VIEWS]

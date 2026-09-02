@@ -39,6 +39,12 @@ operator on Thinker
   placed in a ConfigMap, command line, receipt, or log.
 - Candidate identity matches and inferred relationships stay review-required.
   Name-only matches cannot merge entities or support a compliance conclusion.
+- Supersociedades financial rows and SECOP contract rows are optional evidence,
+  not prerequisites for a valid exact-identifier company profile. A zero-row
+  bounded lookup is retained as source evidence, materializes an empty typed
+  Gold snapshot, and must carry the corresponding review-required absence
+  signal before promotion. Absence never becomes a legal-status or no-contract
+  conclusion.
 - The Job has no Service, Ingress, listener, public port, backup sidecar, or
   backup volume.
 
@@ -94,6 +100,26 @@ kubectl -n cpdi wait --for=condition=complete \
 Do not print the Job log into a shared transcript. Reconcile its secret-free
 run receipt, source revisions, raw evidence, ten Gold commit receipts, and
 transient cleanup before another run.
+
+Generate the checked, secret-free release candidate receipt while the completed
+Job still exists. The reconciler reads the log only in memory, drops the
+provider bridge rows, executes all five closed approved queries against the
+committed Gold snapshot, cross-checks zero-row source limitations, and writes
+only the privacy-scanned evidence object:
+
+```bash
+ops/kubernetes/reconcile_company_counterparty.py \
+  --output /absolute/path/company-counterparty-verification.json \
+  --release-id sha-<deployed-commit>
+```
+
+Company 360 Gold tables use reviewed `merge` contracts so one customer's
+materialization never erases another's. Promotion therefore requires the new
+run's exact source revisions to be a subset of the current cumulative Gold
+lineage, validates that the relevant contracts are still `merge`, and proves
+the selected materialization independently through all five scoped approved
+queries. It does not interpret historical revisions as evidence for the new
+company.
 
 ## Promote reviewed output
 

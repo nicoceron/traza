@@ -149,6 +149,24 @@ def test_entity_gold_readiness_requires_snapshot_key_and_lineage(
         module.entity_gold_readiness_code(factory, key) == "ENTITY_GOLD_SOURCE_LINEAGE_UNAVAILABLE"
     )
 
+    # Merge-mode entity tables retain prior accepted rows. The current
+    # snapshot count is the latest commit delta, so a larger fully-lineaged
+    # live table is valid.
+    reader.snapshots["gold.entity_current"] = reader.snapshots["gold.entity_current"].model_copy(
+        update={"row_count": 1}
+    )
+    reader.snapshots["gold.entity_relationship"] = reader.snapshots[
+        "gold.entity_relationship"
+    ].model_copy(update={"row_count": 0})
+    reader.lineage["gold.entity_current"] = (3, 3)
+    reader.lineage["gold.entity_relationship"] = (2, 2)
+    assert module.entity_gold_readiness_code(factory, key) is None
+
+    reader.snapshots["gold.entity_current"] = reader.snapshots["gold.entity_current"].model_copy(
+        update={"row_count": 4}
+    )
+    assert module.entity_gold_readiness_code(factory, key) == "ENTITY_GOLD_SNAPSHOT_UNAVAILABLE"
+
     reader.snapshots["gold.entity_current"] = reader.snapshots["gold.entity_current"].model_copy(
         update={"row_count": 0}
     )

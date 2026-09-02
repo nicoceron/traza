@@ -1528,8 +1528,10 @@ def test_entity_graph_stage_materializes_exact_identity_with_complete_lineage(
         ).to_pylist() == [{"row_count": 0}]
 
 
+@pytest.mark.parametrize("profile_observed", [True, False])
 def test_company_360_materializes_all_request_scoped_gold_tables_atomically(
     tmp_path: Path,
+    profile_observed: bool,
 ) -> None:
     dagster, api, query = _settings(tmp_path)
     resources = build_configured_resources(
@@ -1637,8 +1639,9 @@ def test_company_360_materializes_all_request_scoped_gold_tables_atomically(
             ),
         )
     )
+    profile_rows = [profile] if profile_observed else []
     graph = build_company_counterparty_graph(
-        [profile],
+        profile_rows,
         [provider],
         [procurement],
         company_nit="900111222",
@@ -1667,7 +1670,7 @@ def test_company_360_materializes_all_request_scoped_gold_tables_atomically(
             receipt=SimpleNamespace(run_id=materialization_id),
             graph=graph,
             normalized_rows_by_dataset={
-                COMPANY_PROFILE_DATASET_ID: (profile,),
+                COMPANY_PROFILE_DATASET_ID: tuple(profile_rows),
                 SECOP_PROVIDER_BRIDGE_DATASET_ID: (provider,),
                 SECOP_CONTRACT_DATASET_ID: (procurement,),
             },
@@ -1677,7 +1680,7 @@ def test_company_360_materializes_all_request_scoped_gold_tables_atomically(
 
     assert committed["materialization_id"] == materialization_id
     assert committed["atomic_commit_count"] == 10
-    assert committed["financial_observation_count"] == 5
+    assert committed["financial_observation_count"] == (5 if profile_observed else 0)
     assert committed["procurement_observation_count"] == 2
     assert committed["composite_lineage_count"] > 0
     assert committed["company_entity_profile_commit"]["rows_written"] == 2
@@ -1720,24 +1723,26 @@ def test_company_360_materializes_all_request_scoped_gold_tables_atomically(
         ).to_pylist()
     assert scoped_counts == [
         {
-            "financials": 5,
+            "financials": 5 if profile_observed else 0,
             "procurement": 2,
             "profiles": 2,
             "relationships": 1,
-            "signals": 1,
+            "signals": 1 if profile_observed else 2,
         }
     ]
     assert lineage
     assert all(row["source_asset_ids"] for row in lineage)
     assert all(row["source_revision_ids"] for row in lineage)
     assert all(row["evidence_ids"] for row in lineage)
-    assert candidates == [
-        {
+    assert all(
+        row
+        == {
             "review_status": "review_required",
             "promotion_status": "not_promoted",
             "auto_usable": False,
         }
-    ]
+        for row in candidates
+    )
     safe_payload = json.dumps(
         {"committed": committed, "lineage": lineage},
         default=str,
