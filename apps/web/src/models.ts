@@ -100,10 +100,18 @@ export interface GeographyUnit {
 
 export interface GeographyProfile {
   geography: GeographyUnit;
-  as_of: string;
-  metrics: Array<Record<string, unknown>>;
+  as_of?: string | null;
+  metrics: MetricResult[];
   source_revision_ids: string[];
-  boundary_version?: string | null;
+  boundary_version?: {
+    geography_version_id: string;
+    scheme: string;
+    label: string;
+    valid_from?: string | null;
+    valid_to?: string | null;
+    source_revision_id: string;
+    status: string;
+  } | null;
   caveats: string[];
 }
 

@@ -9,6 +9,7 @@ from cpdi_geography.backbone import (
 )
 from cpdi_geography.contracts import GEOGRAPHY_APPROVED_VIEWS, GEOGRAPHY_TABLE_CONTRACTS
 from cpdi_geography.crosswalk import GeographyCrosswalkService
+from cpdi_geography.dane_profile import DaneMarketProfileProvider
 from cpdi_geography.geometry import GeometryService
 from cpdi_geography.loader import DivipolaReferenceLoader, GeographyReferenceBundle
 from cpdi_geography.models import (
@@ -31,6 +32,7 @@ __all__ = [
     "CanonicalGeographyBackbone",
     "CanonicalGeographyBackboneBuilder",
     "CrosswalkEdge",
+    "DaneMarketProfileProvider",
     "DivipolaReferenceLoader",
     "GeographyCrosswalkService",
     "GeographyIdentifier",

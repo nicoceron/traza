@@ -8,7 +8,10 @@ import type {
   EntityDetail,
   EntitySummary,
   EvidenceRef,
+  GeographyProfile,
+  GeographyUnit,
   HealthReady,
+  MetricResult,
   Page,
   Relationship,
   Revision,
@@ -30,7 +33,7 @@ import {
 import type { FinancialMetricKey } from "./ui-model.js";
 import { createPilotFetch } from "./public-proxy.js";
 
-type View = "company" | "financials" | "procurement" | "relationships" | "sources" | "dossier" | "catalog";
+type View = "company" | "territory" | "financials" | "procurement" | "relationships" | "sources" | "dossier" | "catalog";
 
 interface CompanySnapshot {
   detail: EntityDetail;
@@ -46,6 +49,7 @@ const RELATIONSHIP_PAGE_LIMIT = 100;
 const MAX_RELATIONSHIP_PAGES = 8;
 const NAV_ITEMS: Array<{ view: View; label: string; eyebrow: string }> = [
   { view: "company", label: "Company 360", eyebrow: "Identity & scope" },
+  { view: "territory", label: "Territory & market", eyebrow: "DANE intelligence" },
   { view: "financials", label: "Financials", eyebrow: "Supersoc history" },
   { view: "procurement", label: "Procurement", eyebrow: "SECOP activity" },
   { view: "relationships", label: "Relationships", eyebrow: "Evidence graph" },
@@ -61,6 +65,7 @@ let companySnapshot: CompanySnapshot | null = null;
 let companyLoadPromise: Promise<CompanySnapshot> | null = null;
 let healthPromise: Promise<HealthReady> | null = null;
 let procurementVisibleCount = 40;
+let selectedGeographyId: string | null = null;
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("APP_ROOT_MISSING");
@@ -290,6 +295,10 @@ async function renderHealth(target: HTMLElement): Promise<void> {
 }
 
 async function renderView(root: HTMLElement): Promise<void> {
+  if (activeView === "territory") {
+    await renderTerritory(root);
+    return;
+  }
   if (activeView === "catalog") {
     await renderCatalog(root);
     return;
@@ -868,6 +877,318 @@ function downloadDossier(snapshot: CompanySnapshot): void {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const DANE_PROFILE_IDS = {
+  gdp: "profile-dane-department-gdp-v1",
+  population: "profile-dane-department-population-v1",
+  cenu: "profile-dane-department-cenu-v1",
+  labor: "profile-dane-national-geih-comparator-v1",
+  sipsa: "profile-dane-national-sipsa-pulse-v1",
+} as const;
+
+interface ChartSeries {
+  key: string;
+  label: string;
+  color: string;
+}
+
+function numberValue(value: unknown): number | null {
+  const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
+  return Number.isFinite(number) ? number : null;
+}
+
+function metricResult(profile: GeographyProfile, id: string): MetricResult | null {
+  return profile.metrics.find((item) => item.metric_version_id === id) ?? null;
+}
+
+function latestRow(result: MetricResult | null): Record<string, unknown> | null {
+  return result?.rows.at(-1) ?? null;
+}
+
+function formatPercent(value: unknown): string {
+  const number = numberValue(value);
+  return number === null ? "—" : `${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(number)}%`;
+}
+
+function formatCompact(value: unknown): string {
+  const number = numberValue(value);
+  return number === null
+    ? "—"
+    : new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 2 }).format(number);
+}
+
+function lineChart(
+  title: string,
+  rows: Array<Record<string, unknown>>,
+  series: ChartSeries[],
+  valueFormatter: (value: unknown) => string = formatNumber,
+): HTMLElement {
+  const card = panel(title, undefined, "panel chart-panel");
+  const usable = rows.filter((row) => typeof row.period === "string");
+  const values = usable.flatMap((row) => series.map((item) => numberValue(row[item.key])).filter((item): item is number => item !== null));
+  if (!usable.length || !values.length) {
+    card.append(emptyState("No source-backed observations are available for this chart."));
+    return card;
+  }
+  const width = 900;
+  const height = 250;
+  const inset = { left: 54, right: 18, top: 18, bottom: 36 };
+  const minimum = Math.min(...values);
+  const maximum = Math.max(...values);
+  const span = maximum - minimum || 1;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "line-chart");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `${title}. ${usable.length} published periods.`);
+  for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+    const y = inset.top + (height - inset.top - inset.bottom) * fraction;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", String(inset.left));
+    line.setAttribute("x2", String(width - inset.right));
+    line.setAttribute("y1", String(y));
+    line.setAttribute("y2", String(y));
+    line.setAttribute("class", "chart-grid-line");
+    svg.append(line);
+  }
+  series.forEach((item) => {
+    const points: string[] = [];
+    usable.forEach((row, index) => {
+      const value = numberValue(row[item.key]);
+      if (value === null) return;
+      const x = inset.left + (usable.length === 1 ? 0 : index / (usable.length - 1)) * (width - inset.left - inset.right);
+      const y = inset.top + (1 - (value - minimum) / span) * (height - inset.top - inset.bottom);
+      points.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+    });
+    const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    polyline.setAttribute("points", points.join(" "));
+    polyline.setAttribute("fill", "none");
+    polyline.setAttribute("stroke", item.color);
+    polyline.setAttribute("stroke-width", "3");
+    polyline.setAttribute("stroke-linecap", "round");
+    polyline.setAttribute("stroke-linejoin", "round");
+    svg.append(polyline);
+  });
+  const start = usable[0]?.period;
+  const end = usable.at(-1)?.period;
+  const axis = el("div", "chart-axis");
+  axis.append(el("small", "muted mono", String(start ?? "")), el("small", "muted mono", String(end ?? "")));
+  const legend = el("div", "chart-legend");
+  for (const item of series) {
+    const label = el("span", "chart-legend-item");
+    const swatch = el("i", "chart-swatch");
+    swatch.style.background = item.color;
+    label.append(swatch, document.createTextNode(item.label));
+    legend.append(label);
+  }
+  const latest = usable.at(-1);
+  if (latest) {
+    for (const item of series) {
+      legend.append(badge(`${item.label}: ${valueFormatter(latest[item.key])}`, "neutral"));
+    }
+  }
+  card.append(svg, axis, legend);
+  return card;
+}
+
+function metricWarnings(profile: GeographyProfile): string[] {
+  return [...new Set([...profile.caveats, ...profile.metrics.flatMap((item) => item.warnings)])];
+}
+
+async function renderTerritory(root: HTMLElement): Promise<void> {
+  const intro = panel(
+    "DANE territory profile",
+    "Choose a department to inspect source-pinned GDP, population, and CENU aggregates, plus clearly separated national GEIH and SIPSA context.",
+  );
+  const controls = el("div", "form-row");
+  const label = el("label", "field");
+  label.append(el("span", "field-label", "Department"));
+  const selector = el("select", "select-input") as HTMLSelectElement;
+  selector.disabled = true;
+  selector.setAttribute("aria-label", "Select a Colombian department");
+  selector.append(new Option("Loading DANE DIVIPOLA departments…", ""));
+  label.append(selector);
+  const provenance = el("div", "territory-provenance");
+  provenance.append(badge("source pinned", "success"), badge("review required", "warning"));
+  controls.append(label, provenance);
+  intro.append(controls);
+  const output = el("div", "territory-workspace");
+  output.append(skeleton("Loading territorial reference and DANE observations…"));
+  root.append(intro, output);
+  const client = requireApi(output);
+  if (!client) return;
+  try {
+    const page = await client.geographyList<Page<GeographyUnit>>(
+      { schemes: ["DIVIPOLA"], levels: ["department"], limit: 100 },
+      requestOptions("public_territory_pilot"),
+    );
+    if (!root.isConnected) return;
+    const departments = [...page.items].sort((left, right) => left.name.localeCompare(right.name, "es"));
+    if (!departments.length) throw new Error("No promoted DIVIPOLA departments were returned.");
+    clear(selector);
+    for (const department of departments) {
+      selector.append(new Option(`${department.name} · ${department.code}`, department.geography_id));
+    }
+    const selected = departments.some((item) => item.geography_id === selectedGeographyId)
+      ? selectedGeographyId
+      : departments[0]?.geography_id ?? null;
+    if (!selected) throw new Error("No selectable department was returned.");
+    selectedGeographyId = selected;
+    selector.value = selected;
+    selector.disabled = false;
+    const load = async () => {
+      selectedGeographyId = selector.value;
+      clear(output);
+      output.append(skeleton("Loading source-backed DANE territory profile…"));
+      try {
+        const profile = await client.geographyProfile<GeographyProfile>(
+          selector.value,
+          {},
+          requestOptions("public_territory_pilot"),
+        );
+        if (!output.isConnected || selector.value !== profile.geography.geography_id) return;
+        clear(output);
+        renderTerritoryProfile(profile, output);
+      } catch (error) {
+        if (!output.isConnected) return;
+        clear(output);
+        output.append(errorPanel(error, () => void load()));
+      }
+    };
+    selector.addEventListener("change", () => void load());
+    await load();
+  } catch (error) {
+    if (!output.isConnected) return;
+    clear(output);
+    output.append(errorPanel(error, () => {
+      clear(root);
+      void renderTerritory(root);
+    }));
+  }
+}
+
+function renderTerritoryProfile(profile: GeographyProfile, target: HTMLElement): void {
+  const gdp = metricResult(profile, DANE_PROFILE_IDS.gdp);
+  const population = metricResult(profile, DANE_PROFILE_IDS.population);
+  const cenu = metricResult(profile, DANE_PROFILE_IDS.cenu);
+  const labor = metricResult(profile, DANE_PROFILE_IDS.labor);
+  const sipsa = metricResult(profile, DANE_PROFILE_IDS.sipsa);
+  const latestGdp = latestRow(gdp);
+  const population2026 = population?.rows.find((row) => row.period === "2026") ?? latestRow(population);
+  const latestCenu = latestRow(cenu);
+  const latestLabor = latestRow(labor);
+
+  const hero = el("section", "territory-hero");
+  const copy = el("div");
+  copy.append(
+    el("span", "eyebrow", "DANE · DIVIPOLA " + profile.geography.code),
+    el("h2", "territory-name", profile.geography.name),
+    el("p", "muted", "Reusable national backbone · official aggregate sources · no personal microdata"),
+  );
+  const identity = el("div", "tags");
+  identity.append(badge(profile.geography.level), badge(profile.boundary_version?.status ?? "reference current", "success"));
+  copy.append(identity);
+  const sourceBox = el("div", "territory-source-box");
+  sourceBox.append(
+    detailFact("Profile observations", formatNumber(profile.metrics.reduce((total, item) => total + item.rows.length, 0))),
+    detailFact("Pinned revisions", formatNumber(profile.source_revision_ids.length)),
+  );
+  hero.append(copy, sourceBox);
+  target.append(hero);
+
+  const stats = el("div", "stat-grid territory-stat-grid");
+  stats.append(
+    detailFact("PIB 2025pr", latestGdp ? `${formatNumber(latestGdp.current_price_cop_billions)} mil millones COP` : "—", "DANE · precios corrientes"),
+    detailFact("Crecimiento real 2025pr", formatPercent(latestGdp?.annual_real_growth_percent), "Volumen encadenado"),
+    detailFact("Población 2026", formatCompact(population2026?.total_population), "Proyección DANE"),
+    detailFact("Unidades económicas", formatCompact(latestCenu?.business_unit_count), latestCenu ? `${formatNumber(latestCenu.business_units_per_1000_people)} por 1.000 habitantes` : "CENU 2024"),
+  );
+  target.append(stats);
+
+  if (gdp) {
+    target.append(
+      lineChart(
+        "PIB departamental · crecimiento real anual",
+        gdp.rows,
+        [{ key: "annual_real_growth_percent", label: "Crecimiento real", color: "#55dccf" }],
+        formatPercent,
+      ),
+    );
+  }
+  if (population) {
+    target.append(
+      lineChart(
+        "Población departamental · proyección 2018–2050",
+        population.rows,
+        [{ key: "total_population", label: "Población total", color: "#efc472" }],
+        formatCompact,
+      ),
+    );
+  }
+
+  const national = panel("National market context", "These indicators describe Colombia as a whole. They are deliberately not presented as estimates for the selected department.");
+  national.append(el("div", "notice notice-warning", "Scope guard: GEIH and the current SIPSA pulse below are national comparators. Department-level interpretation would require separately promoted estimates or market/product selections."));
+  if (latestLabor) {
+    const laborStats = el("div", "stat-grid");
+    laborStats.append(
+      detailFact("GEIH period", String(latestLabor.period ?? "—"), "Total nacional"),
+      detailFact("Participation", formatPercent(latestLabor.participation_rate_percent), "TGP"),
+      detailFact("Employment", formatPercent(latestLabor.employment_rate_percent), "TO"),
+      detailFact("Unemployment", formatPercent(latestLabor.unemployment_rate_percent), "TD"),
+    );
+    national.append(laborStats);
+  }
+  if (labor) {
+    national.append(
+      lineChart(
+        "GEIH · latest 36 national monthly observations",
+        labor.rows.slice(-36),
+        [
+          { key: "participation_rate_percent", label: "TGP", color: "#55dccf" },
+          { key: "employment_rate_percent", label: "TO", color: "#7ee2a1" },
+          { key: "unemployment_rate_percent", label: "TD", color: "#f1848d" },
+        ],
+        formatPercent,
+      ),
+    );
+  }
+  if (sipsa) national.append(sipsaPulse(sipsa));
+  target.append(national);
+
+  const caveats = metricWarnings(profile);
+  const limitations = panel("Interpretation and release caveats", "The platform keeps uncertainty and scope visible instead of turning aggregates into unsupported recommendations.");
+  const list = el("ul", "finding-list");
+  for (const caveat of caveats) list.append(el("li", undefined, caveat));
+  limitations.append(list);
+  target.append(limitations);
+  target.append(evidenceRail(profile.metrics.flatMap((item) => item.evidence), "Official DANE evidence", 20));
+}
+
+function sipsaPulse(result: MetricResult): HTMLElement {
+  const node = el("section", "sipsa-section");
+  const heading = el("div", "panel-heading");
+  const copy = el("div");
+  copy.append(
+    el("h3", "panel-title", "SIPSA wholesale price pulse"),
+    el("p", "panel-subtitle", "Median change across matched markets for the same product. This is not an official price index and absolute product prices are not mixed."),
+  );
+  heading.append(copy, badge(result.rows[0]?.latest_period ?? "latest", "warning"));
+  node.append(heading);
+  const grid = el("div", "sipsa-grid");
+  for (const row of result.rows) {
+    const change = numberValue(row.median_market_change_percent);
+    const card = el("article", "sipsa-card");
+    card.append(
+      el("span", "eyebrow", String(row.group ?? "SIPSA")),
+      el("strong", undefined, String(row.product ?? "Product")),
+      badge(`${change !== null && change >= 0 ? "+" : ""}${formatPercent(change)}`, change !== null && change >= 0 ? "warning" : "success"),
+      el("small", "muted", `${formatNumber(row.comparable_markets)} matched markets · ${String(row.previous_period)} → ${String(row.latest_period)}`),
+    );
+    grid.append(card);
+  }
+  node.append(grid);
+  return node;
 }
 
 async function renderCatalog(root: HTMLElement): Promise<void> {

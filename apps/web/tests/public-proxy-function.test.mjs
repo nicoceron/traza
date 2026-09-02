@@ -41,6 +41,53 @@ test("entity route policy is exact and read-only", () => {
   assert.equal(handler.routePolicy("/v1/entities/entity-001%2Frelationships"), null);
 });
 
+test("geography route policy is exact, bounded, and read-only", () => {
+  assert.deepEqual(
+    [...handler.routePolicy("/v1/geographies").query].sort(),
+    ["cursor", "levels", "limit", "parent_geography_id", "query", "reference_date", "schemes"],
+  );
+  assert.equal(
+    handler.routePolicy("/v1/geographies/geo-divipola-05/profile").purposeCode,
+    "public_territory_pilot",
+  );
+  assert.deepEqual(
+    [...handler.routePolicy("/v1/geographies/geo-divipola-05/profile").query],
+    ["as_of"],
+  );
+  assert.equal(handler.routePolicy("/v1/geographies/geo-divipola-05/profile/extra"), null);
+  assert.equal(handler.routePolicy("/v1/geographies/geo-divipola-05%2Fprofile"), null);
+});
+
+test("server proxy injects its token for an allowlisted geography profile", async () => {
+  const priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  const priorToken = process.env.CPDI_PUBLIC_READ_BEARER;
+  const priorFetch = globalThis.fetch;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.cpdi.test";
+  process.env.CPDI_PUBLIC_READ_BEARER = "client_test.test-secret-not-real";
+  let observed;
+  globalThis.fetch = async (url, init) => {
+    observed = { url: String(url), init };
+    return new Response('{"geography":{"code":"05"},"metrics":[],"source_revision_ids":["revision-1"],"caveats":[]}', {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  try {
+    const response = responseRecorder();
+    await handler({ method: "GET", url: "/api/cpdi-public?path=%2Fv1%2Fgeographies%2Fgeo-divipola-05%2Fprofile" }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(observed.url, "https://api.cpdi.test/v1/geographies/geo-divipola-05/profile");
+    assert.equal(observed.init.headers.get("Authorization"), "Bearer client_test.test-secret-not-real");
+    assert.equal(observed.init.headers.get("X-Purpose-Code"), "public_territory_pilot");
+  } finally {
+    globalThis.fetch = priorFetch;
+    if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL;
+    else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase;
+    if (priorToken === undefined) delete process.env.CPDI_PUBLIC_READ_BEARER;
+    else process.env.CPDI_PUBLIC_READ_BEARER = priorToken;
+  }
+});
+
 test("server proxy injects its token only for allowlisted catalog requests", async () => {
   const priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
   const priorToken = process.env.CPDI_PUBLIC_READ_BEARER;

@@ -163,6 +163,9 @@ class ObjectStore:
 
 
 class GeographyProfiles:
+    provider_version = "divipola-test-v1"
+    source_revision_ids = ("geo-revision-1",)
+
     def build_profile(self, geography_id: str, as_of: Any, context: ReadContext) -> Any:
         del geography_id, as_of, context
         return SimpleNamespace(source_revision_ids=["geo-revision-1"])

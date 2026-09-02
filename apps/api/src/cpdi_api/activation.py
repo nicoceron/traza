@@ -300,6 +300,9 @@ def _validate_evidence_payload(domain: str, artifact: EvidenceArtifact) -> None:
         return
     if domain == "geography_profiles":
         _safe_text(payload.get("provider_version"), field="provider_version")
+        artifact_hash = payload.get("provider_artifact_sha256")
+        if artifact_hash is not None:
+            _safe_sha(artifact_hash, field="provider_artifact_sha256")
         revisions = payload.get("source_revision_ids")
         if (
             not isinstance(revisions, list)
@@ -617,6 +620,25 @@ def activated_domains(
             except (AttributeError, ContractViolation):
                 continue
             if actual != config.domains[domain].evidence[0].payload.get("registry_hash"):
+                continue
+        if domain == "geography_profiles":
+            expected = config.domains[domain].evidence[0].payload
+            geometry = services.geometry
+            if getattr(geometry, "provider_version", None) != expected.get("provider_version"):
+                continue
+            actual_revisions = tuple(
+                sorted(str(item) for item in getattr(geometry, "source_revision_ids", ()))
+            )
+            expected_revisions = tuple(
+                sorted(str(item) for item in expected["source_revision_ids"])
+            )
+            if not actual_revisions or actual_revisions != expected_revisions:
+                continue
+            expected_artifact_hash = expected.get("provider_artifact_sha256")
+            if (
+                expected_artifact_hash is not None
+                and getattr(geometry, "provider_artifact_sha256", None) != expected_artifact_hash
+            ):
                 continue
         if all(
             _service_satisfies(getattr(services, field), REQUIRED_METHODS[domain].get(field, ()))

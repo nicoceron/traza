@@ -174,8 +174,8 @@ def test_url_canonicalization_rejects_active_private_credentialed_and_insecure_t
 @pytest.mark.parametrize(
     ("url", "kind", "parser_hint"),
     [
-        ("/files/a.csv", "web_attachment", "delimited"),
-        ("/files/a.xlsx", "web_attachment", "xlsx"),
+        ("/files/a.csv", "web_attachment", "delimited-text"),
+        ("/files/a.xlsx", "web_attachment", "spreadsheet"),
         ("/files/a.zip", "web_attachment", "archive"),
         ("/files/a.json", "web_attachment", "json"),
         ("/files/a.xml", "web_attachment", "xml-ddi"),
@@ -398,7 +398,7 @@ def test_page_and_attachment_plans_are_bounded_and_parser_specific() -> None:
     )
     plan = planner.plan_snapshot(attachment, None)
     assert [part.request.method for part in plan.parts] == ["HEAD", "GET"]
-    assert plan.parts[1].parser_hint == "xlsx"
+    assert plan.parts[1].parser_hint == "spreadsheet"
     assert all(part.request.max_response_bytes is not None for part in plan.parts)
 
 

@@ -1,4 +1,4 @@
-const PUBLIC_GET_PATH = /^(?:\/health\/(?:live|startup|ready)|\/v1\/catalog\/(?:assets(?:\/.*)?|coverage)|\/v1\/entities(?:\/[^/]+(?:\/relationships)?)?)$/;
+const PUBLIC_GET_PATH = /^(?:\/health\/(?:live|startup|ready)|\/v1\/catalog\/(?:assets(?:\/.*)?|coverage)|\/v1\/entities(?:\/[^/]+(?:\/relationships)?)?|\/v1\/geographies(?:\/[^/]+\/profile)?)$/;
 
 export function createPilotFetch(
   apiBaseUrl: string,

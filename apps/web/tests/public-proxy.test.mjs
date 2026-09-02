@@ -59,6 +59,29 @@ test("routes read-only entity GETs without forwarding browser credentials", asyn
   );
 });
 
+test("routes only read-only geography list and profile GETs through the proxy", async () => {
+  const { calls, transport } = recorder();
+  const pilotFetch = createPilotFetch(
+    "https://api.cpdi.test",
+    "https://cpdi-analyst.vercel.app",
+    transport,
+  );
+  await pilotFetch("https://api.cpdi.test/v1/geographies?schemes=DIVIPOLA&levels=department", {
+    headers: { Authorization: "Bearer must-not-cross" },
+  });
+  await pilotFetch("https://api.cpdi.test/v1/geographies/geo-divipola-05/profile", {
+    headers: { Authorization: "Bearer must-not-cross" },
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(new URL(calls[0].url).searchParams.get("path"), "/v1/geographies");
+  assert.equal(
+    new URL(calls[1].url).searchParams.get("path"),
+    "/v1/geographies/geo-divipola-05/profile",
+  );
+  assert.equal(new Headers(calls[0].init.headers).has("Authorization"), false);
+  assert.equal(new Headers(calls[1].init.headers).has("Authorization"), false);
+});
+
 test("keeps protected and mutating requests on the configured API", async () => {
   const { calls, transport } = recorder();
   const pilotFetch = createPilotFetch(

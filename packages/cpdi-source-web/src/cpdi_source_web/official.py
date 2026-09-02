@@ -89,14 +89,16 @@ _FORMAT_MEDIA_TYPES: dict[OfficialFormat, tuple[str, ...]] = {
     ),
     "html": ("text/html",),
 }
-_PARSER_HINTS: dict[OfficialFormat, str] = {
+_PARSER_HINTS: dict[OfficialFormat, str | None] = {
     "json": "json",
-    "csv": "delimited",
-    "xlsx": "xlsx",
+    "csv": "delimited-text",
+    "xlsx": "spreadsheet",
     "zip": "archive",
-    "xml": "xml",
-    "sdmx": "sdmx",
-    "html": "html-metadata",
+    "xml": "xml-ddi",
+    # SDMX is deliberately catalog-only until a real SDMX parser is owned by
+    # P08. Treating statistical SDMX XML as DDI would be semantically false.
+    "sdmx": None,
+    "html": "html-text",
 }
 _SAFE_METADATA_KEYS = frozenset(
     {
@@ -402,7 +404,7 @@ class OfficialEndpointProfile:
             raise ValueError("official endpoint query template names must be unique")
 
     @property
-    def parser_hint(self) -> str:
+    def parser_hint(self) -> str | None:
         return _PARSER_HINTS[self.format]
 
     @property
@@ -1287,6 +1289,14 @@ class OfficialEndpointSnapshotPlanner:
         metadata = _asset_metadata(asset)
         format_name = self._asset_format(asset)
         media_types = _FORMAT_MEDIA_TYPES[format_name]
+        if format_name == "sdmx":
+            return SnapshotPlan(
+                asset_id=asset.asset_id,
+                mode="metadata_only",
+                parts=[],
+                access_class=asset.access_class,
+                warnings=["OFFICIAL_SDMX_PARSER_UNAVAILABLE"],
+            )
         if self.profile.access_mode != "automatic_public":
             mode_warning = {
                 "lookup_receipt_only": "OFFICIAL_LOOKUP_RECEIPT_ONLY",

@@ -17,12 +17,12 @@ _APPROVED_ROOTS = (
 )
 _TRACKING_QUERY_KEYS = frozenset({"fbclid", "gclid", "highlight"})
 _ATTACHMENTS: dict[str, tuple[str, str]] = {
-    ".csv": ("text/csv", "delimited"),
-    ".tsv": ("text/tab-separated-values", "delimited"),
-    ".xls": ("application/vnd.ms-excel", "xlsx"),
+    ".csv": ("text/csv", "delimited-text"),
+    ".tsv": ("text/tab-separated-values", "delimited-text"),
+    ".xls": ("application/vnd.ms-excel", "spreadsheet"),
     ".xlsx": (
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "xlsx",
+        "spreadsheet",
     ),
     ".zip": ("application/zip", "archive"),
     ".json": ("application/json", "json"),

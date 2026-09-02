@@ -72,6 +72,25 @@ class GeometryService:
         self._artifact_directory = Path(artifact_directory).resolve(strict=False)
         self._publisher = publisher
         self._metrics = metrics or (lambda _geography, _as_of: ())
+        self.provider_version = str(
+            getattr(self._metrics, "provider_version", "geography-reference-only-v1")
+        )
+        self.provider_artifact_sha256 = getattr(self._metrics, "artifact_sha256", None)
+        self.source_revision_ids = tuple(
+            sorted(
+                {
+                    *(str(item) for item in getattr(self._metrics, "source_revision_ids", ())),
+                    *(
+                        str(
+                            self._references.get_version(
+                                unit.geography_version_id
+                            ).source_revision_id
+                        )
+                        for unit in self._references.all_units()
+                    ),
+                }
+            )
+        )
         self._crosswalks = crosswalks
         self._validation_status: dict[str, str] = {}
         self._locks: Mapping[str, threading.Lock] = {

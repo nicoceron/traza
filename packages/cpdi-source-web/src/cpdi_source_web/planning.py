@@ -18,6 +18,12 @@ from cpdi_contracts import (
 )
 from cpdi_source_web.contracts import WEB_HOST_POLICY_ID, WEB_SOURCE_SYSTEM_ID
 
+_LEGACY_PARSER_HINTS = {
+    "delimited": "delimited-text",
+    "xlsx": "spreadsheet",
+    "html-metadata": "html-text",
+}
+
 
 def _normalized(asset: SourceAsset) -> Mapping[str, Any]:
     value = asset.source_metadata.get("normalized")
@@ -140,9 +146,10 @@ class WebSnapshotPlanner:
                 "Web resource kind is unsupported.", code="WEB_KIND_UNSUPPORTED"
             )
         media_type = str(normalized.get("media_type") or "application/octet-stream")
-        parser_hint = (
+        raw_parser_hint = (
             str(normalized["parser_hint"]) if normalized.get("parser_hint") is not None else None
         )
+        parser_hint = _LEGACY_PARSER_HINTS.get(raw_parser_hint, raw_parser_hint)
         role = "document" if media_type == "application/pdf" else "data"
         replacement, checkpoint = self._replacement(normalized, previous)
         warnings = ["WEB_ATTACHMENT_CHANGED"] if replacement else []

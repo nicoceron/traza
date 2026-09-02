@@ -24,6 +24,7 @@ from cpdi_contracts import (
 from cpdi_geography import (
     GEOGRAPHY_APPROVED_VIEWS,
     GEOGRAPHY_TABLE_CONTRACTS,
+    DaneMarketProfileProvider,
     DivipolaReferenceLoader,
     GeographyReferenceService,
     GeometryService,
@@ -306,6 +307,26 @@ def _load_geography_reference() -> GeographyReferenceService | None:
     )
 
 
+def _dane_market_profile_path() -> Path | None:
+    configured = os.environ.get("CPDI_DANE_MARKET_PROFILE_PATH", "").strip()
+    if configured:
+        candidate = Path(configured)
+        return candidate if candidate.is_file() else None
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        candidate = (
+            parent / "releases" / "native_stack_r1" / "data" / "dane-market-profile-2026-09-02.json"
+        )
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _load_dane_market_profile() -> DaneMarketProfileProvider | None:
+    path = _dane_market_profile_path()
+    return DaneMarketProfileProvider(path) if path is not None else None
+
+
 def _unavailable_publisher(*_args: Any, **_kwargs: Any) -> Any:
     raise DependencyUnavailable(
         "A promoted geometry artifact publisher is not configured.",
@@ -511,12 +532,34 @@ def compose_serving_dependencies(settings: Any, logger: JsonLogger) -> ServingDe
     geography = _load_geography_reference()
     profiles = None
     if geography is not None:
+        dane_profile = None
+        try:
+            dane_profile = _load_dane_market_profile()
+            if (
+                dane_profile is not None
+                and geography.get_version(dane_profile.geography_version_id).status != "current"
+            ):
+                raise DependencyUnavailable(
+                    "DANE market profile geography version is not current.",
+                    code="DANE_PROFILE_GEOGRAPHY_VERSION_INVALID",
+                )
+        except Exception as error:
+            logger.warning(
+                "api_dane_market_profile_not_composed",
+                safe_code=(
+                    error.to_error_detail().code
+                    if isinstance(error, DependencyUnavailable)
+                    else "DANE_PROFILE_ARTIFACT_INVALID"
+                ),
+            )
+            dane_profile = None
         profiles = GeometryService(
             geography,
             lake.spatial,
             (),
             artifact_directory=settings.common.work_dir / "geography",
             publisher=_unavailable_publisher,
+            metrics=dane_profile,
         )
 
     catalog = SQLiteCatalogState(

@@ -131,11 +131,19 @@ named tunnel must target Traefik rather than an application pod or database.
 The static manifests intentionally start without an activation-file path. The
 live release currently has a reviewed Company 360 promotion, but a clean
 bootstrap removes that runtime-only activation. After every bootstrap or image
-release, run a bounded Company 360 materialization, reconcile its evidence, and
-then execute `ops/kubernetes/promote-company-counterparty.sh`. Promotion is a
-separate fail-closed step because a fresh deployment cannot point at evidence
-that has not been generated yet. See
-[`COMPANY_COUNTERPARTY.md`](COMPANY_COUNTERPARTY.md).
+release, restore the reviewed Company 360 activation and then add the independently
+verified DANE territory profile:
+
+```bash
+ops/kubernetes/promote-company-counterparty.sh
+ops/kubernetes/promote-dane-market-profile.sh
+```
+
+Each promotion is a separate fail-closed step because a fresh deployment cannot
+point at evidence that has not been generated and validated. The second workflow
+preserves the first workflow's domains and promotes only the exact tracked DANE
+profile. See [`COMPANY_COUNTERPARTY.md`](COMPANY_COUNTERPARTY.md) and
+[`DANE_MARKET_PROFILE.md`](DANE_MARKET_PROFILE.md).
 
 ## Truthful limitations
 
@@ -144,10 +152,9 @@ that has not been generated yet. See
 - The cluster passed the recorded bounded probe soak and live Company 360
   journey, but it has not passed a production-duration soak or production load
   test.
-- Company 360 analytical views and entity reads are active only for the exact
-  reviewed Gold snapshots and release-bound evidence. Generic metric execution,
-  geography profiles, report drafts, document search, and the agent remain
-  fail-closed.
+- Company 360 analytical views, entity reads, and DANE geography profiles are
+  active only after their independent release-bound promotions. Generic metric
+  execution, report drafts, document search, and the agent remain fail-closed.
 - No dataset is bulk-ingested automatically. The API-first/catalog-first and
   selective-materialization policy remains in force.
 - Fresh Company 360 loading currently takes about 25–30 seconds for 478

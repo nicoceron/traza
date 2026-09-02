@@ -470,7 +470,7 @@ def test_planner_emits_host_policy_and_preserves_source_request_shapes() -> None
     supersoc_plan = build_official_snapshot_planner(
         "supersociedades-open-data", deps()
     ).plan_snapshot(supersoc, None)
-    assert supersoc_plan.parts[1].parser_hint == "xlsx"
+    assert supersoc_plan.parts[1].parser_hint == "spreadsheet"
     assert (
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         in supersoc_plan.parts[1].request.expected_content_types
@@ -485,7 +485,7 @@ def test_planner_emits_host_policy_and_preserves_source_request_shapes() -> None
     gdp_plan = build_official_snapshot_planner(gdp.profile_id, deps()).plan_snapshot(
         gdp_asset, None
     )
-    assert [part.parser_hint for part in gdp_plan.parts] == [None, "xlsx"]
+    assert [part.parser_hint for part in gdp_plan.parts] == [None, "spreadsheet"]
     assert gdp_plan.parts[1].request.host_policy_id == "dane-official-attachments-v1"
 
 
@@ -577,9 +577,9 @@ def test_banrep_sdmx_prefers_the_official_xml_representation() -> None:
     )
     plan = build_official_snapshot_planner("banrep-sdmx", deps()).plan_snapshot(banrep_asset, None)
 
-    request = plan.parts[0].request
-    assert request.headers["Accept"] == "application/vnd.sdmx.genericdata+xml;version=2.1"
-    assert request.query == [("startPeriod", "2024"), ("endPeriod", "2025")]
+    assert plan.mode == "metadata_only"
+    assert plan.parts == []
+    assert plan.warnings == ["OFFICIAL_SDMX_PARSER_UNAVAILABLE"]
 
 
 def test_query_and_pagination_templates_reject_unbounded_or_incomplete_inputs() -> None:

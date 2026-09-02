@@ -7,6 +7,7 @@ const UPSTREAM_TIMEOUT_MS = 20_000;
 const RETRYABLE_UPSTREAM_STATUSES = new Set([502, 503, 504, 530]);
 const ASSET_ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,255}";
 const ENTITY_ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,255}";
+const GEOGRAPHY_ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,255}";
 
 function safeEnvelope(code, message, retryable) {
   return {
@@ -113,6 +114,30 @@ function routePolicy(rawPath) {
       authenticated: true,
       purposeCode: "public_company_demo",
       query: new Set(),
+    };
+  }
+  if (path === "/v1/geographies") {
+    return {
+      path,
+      authenticated: true,
+      purposeCode: "public_territory_pilot",
+      query: new Set([
+        "query",
+        "schemes",
+        "levels",
+        "parent_geography_id",
+        "reference_date",
+        "limit",
+        "cursor",
+      ]),
+    };
+  }
+  if (new RegExp(`^/v1/geographies/${GEOGRAPHY_ID}/profile$`).test(path)) {
+    return {
+      path,
+      authenticated: true,
+      purposeCode: "public_territory_pilot",
+      query: new Set(["as_of"]),
     };
   }
   return null;
