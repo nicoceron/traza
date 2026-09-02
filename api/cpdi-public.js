@@ -126,8 +126,13 @@ function upstreamBase() {
   } catch {
     return null;
   }
+  const privateClusterHttp =
+    process.env.CPDI_ALLOW_CLUSTER_HTTP_UPSTREAM === "true" &&
+    parsed.protocol === "http:" &&
+    parsed.hostname === "api.cpdi.svc.cluster.local" &&
+    parsed.port === "8000";
   if (
-    parsed.protocol !== "https:" ||
+    (parsed.protocol !== "https:" && !privateClusterHttp) ||
     parsed.username ||
     parsed.password ||
     parsed.pathname !== "/" ||

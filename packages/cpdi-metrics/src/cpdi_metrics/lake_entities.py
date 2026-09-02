@@ -88,12 +88,28 @@ ORDER BY preferred_name, entity_id
 LIMIT 1001
 """.strip()
 _RELATIONSHIPS_SQL = """
-SELECT relationship_id, relationship_type, source_entity_id, target_entity_id,
-       valid_from, valid_to, confidence, review_status, evidence, source_revision_ids
-FROM gold.entity_relationship
-WHERE review_status IN ('approved', 'source_asserted')
-  AND (source_entity_id = ? OR target_entity_id = ?)
-ORDER BY relationship_type, relationship_id
+SELECT relationship.relationship_id, relationship.relationship_type,
+       relationship.source_entity_id, relationship.target_entity_id,
+       relationship.valid_from, relationship.valid_to, relationship.confidence,
+       relationship.review_status, relationship.evidence,
+       relationship.source_revision_ids,
+       endpoint.entity_id AS endpoint_entity_id,
+       endpoint.entity_type AS endpoint_entity_type,
+       endpoint.review_status AS endpoint_review_status,
+       endpoint.evidence AS endpoint_evidence,
+       endpoint.source_revision_ids AS endpoint_source_revision_ids
+FROM gold.entity_relationship AS relationship
+JOIN gold.entity_current AS endpoint
+  ON endpoint.entity_id = CASE
+       WHEN relationship.source_entity_id = ? THEN relationship.target_entity_id
+       ELSE relationship.source_entity_id
+     END
+ AND endpoint.entity_type IN ('legal_entity', 'public_body')
+ AND endpoint.review_status IN ('approved', 'source_asserted')
+ AND array_length(endpoint.source_revision_ids) > 0
+WHERE relationship.review_status IN ('approved', 'source_asserted')
+  AND (relationship.source_entity_id = ? OR relationship.target_entity_id = ?)
+ORDER BY relationship.relationship_type, relationship.relationship_id
 LIMIT 1001
 """.strip()
 
@@ -438,12 +454,11 @@ class LakeEntityReadService:
         self.get(entity_id, context)
         rows = self._execute(
             _RELATIONSHIPS_SQL,
-            (entity_id, entity_id),
+            (entity_id, entity_id, entity_id),
             context,
             purpose="query",
         )
         visible: list[EntityRelationship] = []
-        endpoint_cache: dict[str, bool] = {entity_id: True}
         for row in rows:
             relationship = _parse_relationship_row(row)
             if relationship is None:
@@ -467,14 +482,22 @@ class LakeEntityReadService:
             if not evidence:
                 continue
             other_id = relationship.target_entity_id if outgoing else relationship.source_entity_id
-            if other_id not in endpoint_cache:
-                try:
-                    self.get(other_id, context)
-                except NotFound:
-                    endpoint_cache[other_id] = False
-                else:
-                    endpoint_cache[other_id] = True
-            if endpoint_cache[other_id]:
+            try:
+                endpoint_revision_ids = _list_value(row["endpoint_source_revision_ids"])
+                endpoint_evidence = _parse_evidence(row["endpoint_evidence"])
+                endpoint_is_visible = (
+                    str(row["endpoint_entity_id"]) == other_id
+                    and row["endpoint_entity_type"] in _ALLOWED_ENTITY_TYPES
+                    and row["endpoint_review_status"] in _ALLOWED_REVIEW
+                    and bool(endpoint_revision_ids)
+                    and all(
+                        isinstance(item, str) and bool(item) for item in endpoint_revision_ids
+                    )
+                    and any(self._authorize(context, item) for item in endpoint_evidence)
+                )
+            except (KeyError, TypeError, ValueError, ContractViolation):
+                raise _malformed() from None
+            if endpoint_is_visible:
                 visible.append(relationship.model_copy(update={"evidence": evidence}))
         visible.sort(key=lambda item: (item.relationship_type, item.relationship_id))
         fingerprint = canonical_json_hash(

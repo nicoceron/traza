@@ -1,6 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { companyCoverageCards, errorKind, formatNumber, metricDomain, statusFromRows } from "../dist/web/src/ui-model.js";
+import {
+  companyCoverageCards,
+  counterpartyId,
+  errorKind,
+  financialYearRows,
+  formatNumber,
+  latestFactValue,
+  metricDomain,
+  numericChangePercent,
+  relationshipSummary,
+  shortId,
+  statusFromRows,
+} from "../dist/web/src/ui-model.js";
 
 test("formats numeric values without inventing missing values", () => {
   assert.equal(formatNumber(1234567.89), "1,234,567.89");
@@ -72,4 +84,72 @@ test("shows financial and procurement evidence only from their exact contracts",
   assert.equal(cards[0].status, "evidence present");
   assert.equal(cards[1].status, "not observed");
   assert.equal(cards[2].status, "relationship evidence present");
+});
+
+test("builds chronological financial rows from dated source facts", () => {
+  const facts = [
+    { fact_id: "revenue-2024", fact_type: "operating_revenue", value: 150, valid_from: "2024-01-01", assertion_type: "SOURCE", evidence: [{}] },
+    { fact_id: "assets-2023", fact_type: "total_assets", value: 80, valid_from: "2023-01-01", assertion_type: "SOURCE", evidence: [{}] },
+    { fact_id: "revenue-2023", fact_type: "operating_revenue", value: 100, valid_from: "2023-01-01", assertion_type: "SOURCE", evidence: [{}] },
+    { fact_id: "ignored", fact_type: "domicile_city", value: "Bogotá", valid_from: "2024-01-01", assertion_type: "SOURCE", evidence: [{}] },
+  ];
+
+  const rows = financialYearRows(facts);
+
+  assert.deepEqual(rows.map((row) => row.year), [2023, 2024]);
+  assert.equal(rows[0].values.operating_revenue, 100);
+  assert.equal(rows[0].values.total_assets, 80);
+  assert.equal(rows[1].facts.operating_revenue.fact_id, "revenue-2024");
+  assert.equal(numericChangePercent(rows, "operating_revenue"), 50);
+  assert.equal(numericChangePercent(rows, "profit_loss"), null);
+  assert.equal(latestFactValue(facts, "operating_revenue"), 150);
+});
+
+test("summarizes relationship evidence around the selected subject", () => {
+  const relationships = [
+    {
+      relationship_id: "rel-1",
+      relationship_type: "SOURCE_PROCUREMENT_COUNTERPARTY",
+      source_entity_id: "company",
+      target_entity_id: "buyer-1",
+      valid_from: "2024-01-10",
+      valid_to: "2024-12-31",
+      review_status: "source_asserted",
+      evidence: [{}],
+    },
+    {
+      relationship_id: "rel-2",
+      relationship_type: "SOURCE_PROCUREMENT_COUNTERPARTY",
+      source_entity_id: "buyer-2",
+      target_entity_id: "company",
+      valid_from: "2023-05-04",
+      valid_to: null,
+      review_status: "source_asserted",
+      evidence: [{}],
+    },
+    {
+      relationship_id: "rel-3",
+      relationship_type: "SOURCE_PROCUREMENT_COUNTERPARTY",
+      source_entity_id: "company",
+      target_entity_id: "buyer-1",
+      valid_from: "2025-02-01",
+      valid_to: null,
+      review_status: "source_asserted",
+      evidence: [{}],
+    },
+  ];
+
+  assert.equal(counterpartyId(relationships[0], "company"), "buyer-1");
+  assert.equal(counterpartyId(relationships[1], "company"), "buyer-2");
+  assert.deepEqual(relationshipSummary(relationships, "company"), {
+    total: 3,
+    uniqueCounterparties: 2,
+    earliestDate: "2023-05-04",
+    latestDate: "2025-02-01",
+  });
+});
+
+test("shortens internal IDs without changing short values", () => {
+  assert.equal(shortId("short-id"), "short-id");
+  assert.equal(shortId("entity-0123456789abcdef"), "entity-0…89abcdef");
 });

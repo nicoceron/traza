@@ -140,3 +140,25 @@ test("server proxy never forwards unknown query parameters", async () => {
   assert.equal(response.statusCode, 400);
   assert.equal(response.json().error.code, "QUERY_PARAMETER_NOT_ALLOWED");
 });
+
+test("server proxy permits only the explicit in-cluster HTTP API", () => {
+  const priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  const priorFlag = process.env.CPDI_ALLOW_CLUSTER_HTTP_UPSTREAM;
+  try {
+    process.env.CPDI_ALLOW_CLUSTER_HTTP_UPSTREAM = "true";
+    process.env.CPDI_UPSTREAM_API_BASE_URL = "http://api.cpdi.svc.cluster.local:8000";
+    assert.equal(handler.upstreamBase()?.origin, "http://api.cpdi.svc.cluster.local:8000");
+
+    process.env.CPDI_UPSTREAM_API_BASE_URL = "http://api.cpdi.svc.cluster.local:8080";
+    assert.equal(handler.upstreamBase(), null);
+    process.env.CPDI_UPSTREAM_API_BASE_URL = "http://other.cpdi.svc.cluster.local:8000";
+    assert.equal(handler.upstreamBase(), null);
+    process.env.CPDI_UPSTREAM_API_BASE_URL = "http://127.0.0.1:8000";
+    assert.equal(handler.upstreamBase(), null);
+  } finally {
+    if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL;
+    else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase;
+    if (priorFlag === undefined) delete process.env.CPDI_ALLOW_CLUSTER_HTTP_UPSTREAM;
+    else process.env.CPDI_ALLOW_CLUSTER_HTTP_UPSTREAM = priorFlag;
+  }
+});

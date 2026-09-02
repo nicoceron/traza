@@ -1,0 +1,23 @@
+FROM docker.io/library/node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94 AS build
+
+WORKDIR /workspace
+COPY apps/web/package.json apps/web/package-lock.json apps/web/
+RUN npm --prefix apps/web ci
+COPY apps/web apps/web
+COPY apps/web-contract apps/web-contract
+ENV NEXT_PUBLIC_CPDI_API_BASE_URL=https://api.cpdi.internal
+ARG CPDI_RELEASE_ID=local-pilot
+ENV NEXT_PUBLIC_CPDI_RELEASE_ID=${CPDI_RELEASE_ID}
+RUN npm --prefix apps/web run build
+
+FROM docker.io/library/node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+
+ENV NODE_ENV=production
+ENV PORT=3000
+WORKDIR /app
+COPY --chown=node:node api/cpdi-public.js api/cpdi-public.js
+COPY --chown=node:node apps/web/server.mjs apps/web/server.mjs
+COPY --from=build --chown=node:node /workspace/apps/web/dist apps/web/dist
+USER node
+EXPOSE 3000
+CMD ["node", "apps/web/server.mjs"]

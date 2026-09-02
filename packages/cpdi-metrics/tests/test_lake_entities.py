@@ -26,6 +26,7 @@ from cpdi_metrics import (
 )
 from cpdi_metrics.lake_entities import (
     _GET_ENTITY_SQL,
+    _RELATIONSHIPS_SQL,
     _SEARCH_IDENTIFIER_SQL,
     _SEARCH_NAME_SQL,
 )
@@ -36,8 +37,9 @@ CONTEXT = ReadContext(trace_id="lake-entity-test", principal_id="analyst", tenan
 
 
 def test_entity_queries_use_duckdb_list_length_not_map_cardinality() -> None:
-    for sql in (_GET_ENTITY_SQL, _SEARCH_NAME_SQL, _SEARCH_IDENTIFIER_SQL):
-        assert "array_length(source_revision_ids)" in sql
+    for sql in (_GET_ENTITY_SQL, _SEARCH_NAME_SQL, _SEARCH_IDENTIFIER_SQL, _RELATIONSHIPS_SQL):
+        assert "array_length(" in sql
+        assert "source_revision_ids" in sql
         assert "cardinality(" not in sql
 
 
@@ -53,19 +55,38 @@ class FakeReader:
         timeout_seconds: float,
     ) -> pa.Table:
         self.owner.calls.append((sql, tuple(parameters), timeout_seconds))
-        if "gold.entity_current" in sql:
-            rows = self.owner.entity_rows
-        elif "gold.entity_relationship" in sql:
+        if "gold.entity_relationship" in sql:
             rows = self.owner.relationship_rows
+        elif "gold.entity_current" in sql:
+            rows = self.owner.entity_rows
         else:
             raise AssertionError("uncontrolled P15 table in query")
         if "gold.entity_relationship" in sql:
             entity_id = parameters[0]
-            rows = [
-                row
-                for row in rows
-                if entity_id in {row["source_entity_id"], row["target_entity_id"]}
-            ]
+            joined_rows = []
+            entities = {row["entity_id"]: row for row in self.owner.entity_rows}
+            for row in rows:
+                if entity_id not in {row["source_entity_id"], row["target_entity_id"]}:
+                    continue
+                other_id = (
+                    row["target_entity_id"]
+                    if row["source_entity_id"] == entity_id
+                    else row["source_entity_id"]
+                )
+                endpoint = entities.get(other_id)
+                if endpoint is None:
+                    continue
+                joined_rows.append(
+                    {
+                        **row,
+                        "endpoint_entity_id": endpoint["entity_id"],
+                        "endpoint_entity_type": endpoint["entity_type"],
+                        "endpoint_review_status": endpoint["review_status"],
+                        "endpoint_evidence": endpoint["evidence"],
+                        "endpoint_source_revision_ids": endpoint["source_revision_ids"],
+                    }
+                )
+            rows = joined_rows
         elif "entity_id = ?" in sql:
             rows = [row for row in rows if row["entity_id"] == parameters[0]]
         elif "list_contains(identifier_search_tokens" in sql:
@@ -245,7 +266,12 @@ def test_relationships_require_visible_endpoint_and_return_evidence() -> None:
     assert len(result.items) == 1
     assert result.items[0].relationship_type == "CONTRACTED_WITH"
     assert result.items[0].evidence[0].source_revision_id == "revision-contract"
-    assert factory.opened[0][1] == "query"
+    assert [purpose for _trace_id, purpose in factory.opened] == ["query", "query"]
+    assert len(factory.calls) == 2
+    relationship_sql, parameters, _timeout = factory.calls[1]
+    assert "JOIN gold.entity_current AS endpoint" in relationship_sql
+    assert "endpoint_evidence" in relationship_sql
+    assert parameters == (entity_id, entity_id, entity_id)
 
 
 def test_relationship_evidence_authorizer_can_hide_source_asserted_edge() -> None:

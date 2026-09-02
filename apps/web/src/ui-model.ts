@@ -17,6 +17,50 @@ export interface CompanyCoverageCard {
   description: string;
 }
 
+export interface EntityFactLike {
+  fact_id: string;
+  fact_type: string;
+  value: unknown;
+  valid_from?: string | null;
+  valid_to?: string | null;
+  assertion_type: string;
+  evidence: unknown[];
+}
+
+export interface RelationshipLike {
+  relationship_id: string;
+  relationship_type: string;
+  source_entity_id: string;
+  target_entity_id: string;
+  valid_from?: string | null;
+  valid_to?: string | null;
+  review_status: string;
+  evidence: unknown[];
+}
+
+export const FINANCIAL_METRICS = [
+  { key: "operating_revenue", label: "Operating revenue" },
+  { key: "total_assets", label: "Total assets" },
+  { key: "total_liabilities", label: "Total liabilities" },
+  { key: "total_equity", label: "Total equity" },
+  { key: "profit_loss", label: "Profit / loss" },
+] as const;
+
+export type FinancialMetricKey = typeof FINANCIAL_METRICS[number]["key"];
+
+export interface FinancialYearRow {
+  year: number;
+  values: Partial<Record<FinancialMetricKey, unknown>>;
+  facts: Partial<Record<FinancialMetricKey, EntityFactLike>>;
+}
+
+export interface RelationshipSummary {
+  total: number;
+  uniqueCounterparties: number;
+  earliestDate: string | null;
+  latestDate: string | null;
+}
+
 // Canonical IDs from the reviewed Company 360 activation contract. They are
 // evidence boundaries, not classifications inferred from source titles.
 const COMPANY_PROFILE_ASSET_ID = "ast_f2a2edd78728dab80274b65d4bea7ccf";
@@ -85,6 +129,70 @@ export function companyCoverageCards(
       description: "No sanctions or restrictive-list source is active in this release, so this view cannot provide a sanctions-screening conclusion.",
     },
   ];
+}
+
+export function financialYearRows(facts: EntityFactLike[]): FinancialYearRow[] {
+  const metricKeys = new Set<string>(FINANCIAL_METRICS.map((metric) => metric.key));
+  const rows = new Map<number, FinancialYearRow>();
+  for (const fact of facts) {
+    if (!metricKeys.has(fact.fact_type)) continue;
+    const rawYear = fact.valid_from?.slice(0, 4) ?? "";
+    const year = Number(rawYear);
+    if (!Number.isInteger(year) || year < 1900 || year > 2200) continue;
+    const row = rows.get(year) ?? { year, values: {}, facts: {} };
+    const key = fact.fact_type as FinancialMetricKey;
+    row.values[key] = fact.value;
+    row.facts[key] = fact;
+    rows.set(year, row);
+  }
+  return [...rows.values()].sort((left, right) => left.year - right.year);
+}
+
+export function latestFactValue(facts: EntityFactLike[], factType: string): unknown {
+  const candidates = facts
+    .filter((fact) => fact.fact_type === factType)
+    .sort((left, right) => String(right.valid_from ?? "").localeCompare(String(left.valid_from ?? "")));
+  return candidates[0]?.value;
+}
+
+export function numericChangePercent(rows: FinancialYearRow[], key: FinancialMetricKey): number | null {
+  const values = rows
+    .map((row) => row.values[key])
+    .map((value) => typeof value === "number" ? value : Number(value))
+    .filter((value) => Number.isFinite(value));
+  const first = values[0];
+  const last = values.at(-1);
+  if (first === undefined || last === undefined || first === 0 || values.length < 2) return null;
+  return ((last - first) / Math.abs(first)) * 100;
+}
+
+export function counterpartyId(relationship: RelationshipLike, subjectEntityId: string): string {
+  return relationship.source_entity_id === subjectEntityId
+    ? relationship.target_entity_id
+    : relationship.source_entity_id;
+}
+
+export function relationshipSummary(
+  relationships: RelationshipLike[],
+  subjectEntityId: string,
+): RelationshipSummary {
+  const dates = relationships
+    .flatMap((relationship) => [relationship.valid_from, relationship.valid_to])
+    .filter((value): value is string => typeof value === "string" && value.length >= 10)
+    .sort();
+  return {
+    total: relationships.length,
+    uniqueCounterparties: new Set(
+      relationships.map((relationship) => counterpartyId(relationship, subjectEntityId)),
+    ).size,
+    earliestDate: dates[0] ?? null,
+    latestDate: dates.at(-1) ?? null,
+  };
+}
+
+export function shortId(value: string, visible = 8): string {
+  if (value.length <= visible * 2 + 1) return value;
+  return `${value.slice(0, visible)}…${value.slice(-visible)}`;
 }
 
 export function formatNumber(value: unknown): string {

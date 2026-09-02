@@ -29,6 +29,8 @@ jobs:
             dockerfile: Dockerfile.dagster
           - image: litestream
             dockerfile: Dockerfile.litestream
+          - image: web
+            dockerfile: Dockerfile.web
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -49,6 +51,8 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.image }}:sha-${{ github.sha }}
+          build-args: |
+            CPDI_RELEASE_ID=sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
