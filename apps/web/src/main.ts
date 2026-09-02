@@ -863,7 +863,10 @@ function downloadDossier(snapshot: CompanySnapshot): void {
   const link = el("a") as HTMLAnchorElement;
   link.href = url;
   link.download = `cpdi-${snapshot.detail.entity_id}-dossier.json`;
+  link.hidden = true;
+  document.body.append(link);
   link.click();
+  link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
