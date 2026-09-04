@@ -231,12 +231,14 @@ def test_release_tree_contains_no_embedded_private_keys_or_tokens() -> None:
         b"AKIA",
     )
     roots = [ROOT / "releases", ROOT / "ops", ROOT / "apps", ROOT / "packages"]
+    generated_or_vendor_parts = {"__pycache__", "dist", "node_modules"}
     for base in roots:
         for path in base.rglob("*"):
+            relative_parts = path.relative_to(ROOT).parts
             if (
                 not path.is_file()
-                or "__pycache__" in path.parts
-                or "tests" in path.relative_to(ROOT).parts
+                or generated_or_vendor_parts.intersection(relative_parts)
+                or "tests" in relative_parts
             ):
                 continue
             payload = path.read_bytes()

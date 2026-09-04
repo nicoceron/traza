@@ -8,6 +8,10 @@ const require = createRequire(import.meta.url);
 const proxyHandler = require("../../api/cpdi-public.js");
 const moduleDirectory = dirname(fileURLToPath(import.meta.url));
 const distributionRoot = resolve(moduleDirectory, "dist");
+const DANE_DEPARTMENT_BOUNDARIES_URL = "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_DIVIPOLA_MGN_2025/FeatureServer/319/query?where=1%3D1&outFields=DPTO_CCDGO%2CDPTO_CNMBRE&returnGeometry=true&f=geojson&outSR=4326&geometryPrecision=3&maxAllowableOffset=0.005";
+const DANE_BOUNDARY_CACHE_MS = 6 * 60 * 60 * 1000;
+const DANE_BOUNDARY_MAX_BYTES = 2_000_000;
+let daneBoundaryCache = null;
 const contentTypes = new Map([
   [".css", "text/css; charset=utf-8"],
   [".html", "text/html; charset=utf-8"],
@@ -15,6 +19,7 @@ const contentTypes = new Map([
   [".json", "application/json; charset=utf-8"],
   [".map", "application/json; charset=utf-8"],
   [".svg", "image/svg+xml"],
+  [".woff2", "font/woff2"],
 ]);
 
 export function staticFileForRequest(rawUrl) {
@@ -57,14 +62,23 @@ async function serveStatic(request, response) {
     return;
   }
   try {
-    const metadata = await stat(candidate);
+    let resolvedCandidate = candidate;
+    let metadata;
+    try {
+      metadata = await stat(resolvedCandidate);
+    } catch (error) {
+      const acceptsHtml = String(request.headers.accept || "").includes("text/html");
+      if (!acceptsHtml || extname(resolvedCandidate)) throw error;
+      resolvedCandidate = resolve(distributionRoot, "index.html");
+      metadata = await stat(resolvedCandidate);
+    }
     if (!metadata.isFile()) throw new Error("NOT_A_FILE");
-    const body = await readFile(candidate);
+    const body = await readFile(resolvedCandidate);
     setSecurityHeaders(response);
     response.statusCode = 200;
-    response.setHeader("Content-Type", contentTypes.get(extname(candidate)) || "application/octet-stream");
+    response.setHeader("Content-Type", contentTypes.get(extname(resolvedCandidate)) || "application/octet-stream");
     response.setHeader("Content-Length", body.byteLength);
-    response.setHeader("Cache-Control", candidate.endsWith("index.html") ? "no-store" : "public, max-age=300");
+    response.setHeader("Cache-Control", resolvedCandidate.endsWith("index.html") ? "no-store" : "public, max-age=300");
     response.end(request.method === "HEAD" ? undefined : body);
   } catch {
     response.statusCode = 404;
@@ -73,11 +87,99 @@ async function serveStatic(request, response) {
   }
 }
 
+export function normalizeDaneDepartmentBoundaries(payload) {
+  if (!payload || payload.type !== "FeatureCollection" || !Array.isArray(payload.features)) {
+    throw new Error("DANE_BOUNDARY_RESPONSE_INVALID");
+  }
+  const features = payload.features.map((feature) => {
+    const code = feature?.properties?.DPTO_CCDGO;
+    const name = feature?.properties?.DPTO_CNMBRE;
+    const geometry = feature?.geometry;
+    if (
+      typeof code !== "string" || !/^\d{2}$/.test(code) ||
+      typeof name !== "string" || !name.trim() ||
+      !geometry || !["Polygon", "MultiPolygon"].includes(geometry.type) ||
+      !Array.isArray(geometry.coordinates)
+    ) {
+      throw new Error("DANE_BOUNDARY_FEATURE_INVALID");
+    }
+    return {
+      type: "Feature",
+      id: code,
+      properties: { code, name: name.trim() },
+      geometry,
+    };
+  });
+  const codes = new Set(features.map((feature) => feature.properties.code));
+  if (features.length !== 33 || codes.size !== 33) {
+    throw new Error("DANE_BOUNDARY_COVERAGE_INVALID");
+  }
+  return {
+    type: "FeatureCollection",
+    source: {
+      publisher: "DANE",
+      product: "DIVIPOLA MGN 2025",
+      url: DANE_DEPARTMENT_BOUNDARIES_URL,
+    },
+    features,
+  };
+}
+
+async function loadDaneDepartmentBoundaries() {
+  const now = Date.now();
+  if (daneBoundaryCache && now - daneBoundaryCache.loadedAt < DANE_BOUNDARY_CACHE_MS) {
+    return daneBoundaryCache.payload;
+  }
+  const upstream = await fetch(DANE_DEPARTMENT_BOUNDARIES_URL, {
+    method: "GET",
+    headers: { Accept: "application/geo+json, application/json" },
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!upstream.ok) throw new Error(`DANE_BOUNDARY_HTTP_${upstream.status}`);
+  const body = Buffer.from(await upstream.arrayBuffer());
+  if (body.byteLength > DANE_BOUNDARY_MAX_BYTES) throw new Error("DANE_BOUNDARY_RESPONSE_TOO_LARGE");
+  const payload = normalizeDaneDepartmentBoundaries(JSON.parse(body.toString("utf8")));
+  daneBoundaryCache = { loadedAt: now, payload };
+  return payload;
+}
+
+async function serveDaneBoundaries(request, response) {
+  if (!['GET', 'HEAD'].includes(request.method || "")) {
+    response.statusCode = 405;
+    response.setHeader("Allow", "GET, HEAD");
+    response.end();
+    return;
+  }
+  try {
+    const payload = JSON.stringify(await loadDaneDepartmentBoundaries());
+    response.statusCode = 200;
+    response.setHeader("Content-Type", "application/geo+json; charset=utf-8");
+    response.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=21600");
+    response.setHeader("Content-Length", Buffer.byteLength(payload));
+    response.end(request.method === "HEAD" ? undefined : payload);
+  } catch {
+    const payload = JSON.stringify({
+      code: "DANE_BOUNDARY_UPSTREAM_UNAVAILABLE",
+      message: "El límite departamental oficial no está disponible temporalmente.",
+    });
+    response.statusCode = 503;
+    response.setHeader("Content-Type", "application/json; charset=utf-8");
+    response.setHeader("Cache-Control", "no-store");
+    response.end(payload);
+  }
+}
+
 export function createCpdiWebServer() {
   return createServer(async (request, response) => {
     setSecurityHeaders(response);
     if (request.url?.startsWith("/api/cpdi-public")) {
       await proxyHandler(request, response);
+      return;
+    }
+    if (request.url === "/api/dane-department-boundaries") {
+      await serveDaneBoundaries(request, response);
       return;
     }
     if (request.url === "/healthz") {

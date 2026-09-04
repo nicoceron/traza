@@ -1,0 +1,53 @@
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
+import { AppShell } from "./AppShell";
+import { HomeScreen } from "./screens/HomeScreen";
+
+const screeningTabs = ["overview", "financials", "procurement", "network", "evidence", "dossier"] as const;
+
+const rootRoute = createRootRoute({ component: AppShell });
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeScreen });
+const screeningRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/screening",
+  validateSearch: (search: Record<string, unknown>) => ({
+    q: typeof search.q === "string" ? search.q.slice(0, 160) : "DISTRACOM",
+    entity: typeof search.entity === "string" ? search.entity.slice(0, 300) : undefined,
+    tab: screeningTabs.includes(search.tab as typeof screeningTabs[number]) ? search.tab as typeof screeningTabs[number] : "overview",
+  }),
+  component: lazyRouteComponent(() => import("./screens/ScreeningScreen"), "ScreeningScreen"),
+});
+const marketsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/markets",
+  validateSearch: (search: Record<string, unknown>) => ({
+    department: typeof search.department === "string" ? search.department.slice(0, 300) : undefined,
+  }),
+  component: lazyRouteComponent(() => import("./screens/TerritoryScreen"), "TerritoryScreen"),
+});
+const investigationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/investigations",
+  validateSearch: (search: Record<string, unknown>) => ({
+    q: typeof search.q === "string" ? search.q.slice(0, 500) : "",
+  }),
+  component: lazyRouteComponent(() => import("./screens/InvestigationScreen"), "InvestigationScreen"),
+});
+const sourcesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sources",
+  validateSearch: (search: Record<string, unknown>) => ({
+    q: typeof search.q === "string" ? search.q.slice(0, 160) : "DANE",
+    asset: typeof search.asset === "string" ? search.asset.slice(0, 300) : undefined,
+  }),
+  component: lazyRouteComponent(() => import("./screens/SourcesScreen"), "SourcesScreen"),
+});
+
+const routeTree = rootRoute.addChildren([homeRoute, screeningRoute, marketsRoute, investigationsRoute, sourcesRoute]);
+
+export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}

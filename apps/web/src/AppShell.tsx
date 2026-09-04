@@ -1,0 +1,98 @@
+import { Link, Outlet } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Building2,
+  Database,
+  Landmark,
+  Menu,
+  SearchCode,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { useState } from "react";
+import { api, publicReadOptions, runtimeConfig } from "./api";
+import type { HealthReady } from "./models";
+import { Badge } from "./components/ui";
+
+const navigation = [
+  { to: "/", label: "Inicio", icon: Landmark },
+  { to: "/screening", label: "Empresa 360", icon: ShieldCheck },
+  { to: "/markets", label: "Territorio y mercado", icon: Building2 },
+  { to: "/investigations", label: "Investigar", icon: SearchCode },
+  { to: "/sources", label: "Explorar fuentes", icon: Database },
+] as const;
+
+export function AppShell() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const health = useQuery({
+    queryKey: ["health", "ready"],
+    queryFn: () => api.healthReady<HealthReady>(publicReadOptions("public_health")),
+    refetchInterval: 60_000,
+    retry: 1,
+  });
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">Saltar al contenido</a>
+      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
+        <div className="brand-block">
+          <div className="brand-mark" aria-hidden="true">C</div>
+          <div>
+            <strong>CPDI</strong>
+            <span>Inteligencia pública colombiana</span>
+          </div>
+          <button className="icon-button sidebar-close" onClick={() => setMobileOpen(false)} aria-label="Cerrar navegación">
+            <X size={18} />
+          </button>
+        </div>
+        <nav className="primary-nav" aria-label="Navegación principal">
+          <span className="nav-section-label">Decisiones</span>
+          {navigation.slice(0, 4).map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              activeOptions={{ exact: item.to === "/" }}
+              activeProps={{ className: "nav-link nav-link-active" }}
+              inactiveProps={{ className: "nav-link" }}
+              onClick={() => setMobileOpen(false)}
+            >
+              <item.icon size={18} aria-hidden="true" />
+              <span>{item.label}</span>
+            </Link>
+          ))}
+          <span className="nav-section-label nav-section-secondary">Infraestructura de evidencia</span>
+          {navigation.slice(4).map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              activeProps={{ className: "nav-link nav-link-active" }}
+              inactiveProps={{ className: "nav-link" }}
+              onClick={() => setMobileOpen(false)}
+            >
+              <item.icon size={18} aria-hidden="true" />
+              <span>{item.label}</span>
+            </Link>
+          ))}
+        </nav>
+        <div className="sidebar-status">
+          <div className="status-line">
+            <span className={`status-dot ${health.data?.ready ? "status-ready" : health.isError ? "status-error" : ""}`} />
+            <strong>{health.data?.ready ? "Motor local listo" : health.isError ? "Motor no disponible" : "Verificando motor"}</strong>
+          </div>
+          <code>{runtimeConfig.releaseId}</code>
+          <span>Lectura pública · evidencia revisable</span>
+        </div>
+      </aside>
+      {mobileOpen ? <button className="sidebar-backdrop" aria-label="Cerrar navegación" onClick={() => setMobileOpen(false)} /> : null}
+      <div className="app-main">
+        <header className="mobile-header">
+          <button className="icon-button" onClick={() => setMobileOpen(true)} aria-label="Abrir navegación"><Menu size={20} /></button>
+          <div className="mobile-brand">CPDI</div>
+          <Badge tone={health.data?.ready ? "success" : "warning"}>{health.data?.ready ? "Listo" : "Local"}</Badge>
+        </header>
+        <main id="main-content" className="page" tabIndex={-1}>
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

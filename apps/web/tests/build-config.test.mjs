@@ -44,11 +44,9 @@ test("normalizes the connected production configuration", () => {
   );
 });
 
-test("emits the typed browser client as native ESM", async () => {
-  const clientIndex = await readFile(
-    new URL("../dist/web-contract/client/index.js", import.meta.url),
-    "utf8",
-  );
-  assert.match(clientIndex, /export \* from ["']\.\/client\.js["']/);
-  assert.doesNotMatch(clientIndex, /\brequire\s*\(|\bexports\./);
+test("emits a bundled application without browser credentials", async () => {
+  const index = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+  assert.match(index, /\/assets\/index-[A-Za-z0-9_-]+\.js/);
+  assert.doesNotMatch(index, /Bearer\s+/i);
+  assert.doesNotMatch(index, /__CPDI_(?:API_ORIGIN|API_BASE_URL|RELEASE_ID)__/);
 });
