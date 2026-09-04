@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
@@ -32,4 +32,5 @@ const index = (await readFile(indexPath, "utf8")).replace(
   runtimeConfig.apiBaseUrl,
 );
 await writeFile(indexPath, index);
+await copyFile(join(root, "src/components/ui/LICENSE"), join(dist, "shadcn-ui-LICENSE.txt"));
 console.log(`Built CPDI analyst console at ${dist}`);
