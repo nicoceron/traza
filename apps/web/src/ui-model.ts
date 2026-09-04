@@ -41,11 +41,11 @@ export interface RelationshipLike {
 }
 
 export const FINANCIAL_METRICS = [
-  { key: "operating_revenue", label: "Operating revenue" },
-  { key: "total_assets", label: "Total assets" },
-  { key: "total_liabilities", label: "Total liabilities" },
-  { key: "total_equity", label: "Total equity" },
-  { key: "profit_loss", label: "Profit / loss" },
+  { key: "operating_revenue", label: "Ingresos operacionales" },
+  { key: "total_assets", label: "Activos totales" },
+  { key: "total_liabilities", label: "Pasivos totales" },
+  { key: "total_equity", label: "Patrimonio" },
+  { key: "profit_loss", label: "Utilidad / pérdida" },
 ] as const;
 
 export type FinancialMetricKey = typeof FINANCIAL_METRICS[number]["key"];
@@ -87,48 +87,48 @@ export function companyCoverageCards(
   return [
     assets.has(COMPANY_PROFILE_ASSET_ID)
       ? {
-        title: "Supersoc financial profile",
-        status: "evidence present",
+        title: "Finanzas · Supersociedades",
+        status: "Evidencia disponible",
         tone: "success",
-        description: "A promoted Supersociedades company-profile receipt is attached to this entity. Inspect the receipt before using any financial fact.",
+        description: "Esta entidad tiene un perfil financiero de Supersociedades con recibo fuente. Revísalo antes de utilizar los hechos.",
       }
       : {
-        title: "Supersoc financial profile",
-        status: "not observed",
+        title: "Finanzas · Supersociedades",
+        status: "Sin observaciones",
         tone: "neutral",
-        description: "No Supersociedades profile receipt is attached to this promoted entity. This bounded absence is not proof that no official record exists.",
+        description: "No se recibió un perfil de Supersociedades para esta entidad. No prueba que no exista un registro oficial.",
       },
     providerRegistryObserved
       ? {
-        title: "SECOP provider identity",
-        status: "identity evidence present",
+        title: "Identidad · SECOP",
+        status: "Identidad observada",
         tone: "success",
-        description: "The promoted record contains an exact public-identifier bridge from the SECOP provider registry. It remains source-asserted and under review.",
+        description: "El registro incluye un puente por identificador público exacto del registro SECOP. Es una afirmación de la fuente, sujeta a revisión.",
       }
       : {
-        title: "SECOP provider identity",
-        status: "not observed",
+        title: "Identidad · SECOP",
+        status: "Sin observaciones",
         tone: "neutral",
-        description: "No exact SECOP provider-registry bridge is attached to this entity. Name-only matching is not treated as identity evidence.",
+        description: "No se observó un puente por identificador exacto. Una coincidencia de nombre no demuestra identidad.",
       },
     procurementObserved
       ? {
-        title: "SECOP contracts / processes",
-        status: "relationship evidence present",
+        title: "Contratación · SECOP",
+        status: "Relaciones observadas",
         tone: "success",
-        description: "At least one promoted procurement relationship has a source receipt. Each relationship still requires analyst review.",
+        description: "Al menos una relación contractual cuenta con un recibo fuente. Cada relación sigue sujeta a revisión.",
       }
       : {
-        title: "SECOP contracts / processes",
-        status: "not observed in bounded period",
+        title: "Contratación · SECOP",
+        status: "Sin observaciones en la ventana",
         tone: "neutral",
-        description: "No SECOP contract relationship was returned for this entity in the materialized request period. Absence is not proof of no contracting.",
+        description: "No se devolvieron relaciones SECOP para el periodo consultado. No prueba ausencia de contratación.",
       },
     {
-      title: "Sanctions / official lists",
-      status: "not connected",
+      title: "Sanciones y listas oficiales",
+      status: "No conectado",
       tone: "warning",
-      description: "No sanctions or restrictive-list source is active in this release, so this view cannot provide a sanctions-screening conclusion.",
+      description: "No hay una fuente de sanciones o listas restrictivas activa. Esta vista no puede emitir un resultado de verificación de sanciones.",
     },
   ];
 }
@@ -160,7 +160,7 @@ export function latestFactValue(facts: EntityFactLike[], factType: string): unkn
 export function numericChangePercent(rows: FinancialYearRow[], key: FinancialMetricKey): number | null {
   const values = rows
     .map((row) => row.values[key])
-    .map((value) => typeof value === "number" ? value : Number(value))
+    .map((value) => typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN)
     .filter((value) => Number.isFinite(value));
   const first = values[0];
   const last = values.at(-1);
@@ -208,9 +208,9 @@ export function shortId(value: string, visible = 8): string {
 }
 
 export function formatNumber(value: unknown): string {
-  if (typeof value === "number" && Number.isFinite(value)) return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
+  if (typeof value === "number" && Number.isFinite(value)) return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(value);
   if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) {
-    return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value));
+    return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(Number(value));
   }
   return value === null || value === undefined || value === "" ? "—" : String(value);
 }

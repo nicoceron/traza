@@ -9,6 +9,8 @@ import { Badge, CoverageNotice, EmptyState, ErrorState, LoadingState, PageIntro,
 import type { CatalogResult } from "../models";
 import { buildInvestigationPlan, deduplicateCatalogItems } from "../product-model";
 import { humanizeStatus, shortId } from "../ui-model";
+import { InvestigationWorkbench } from "../components/InvestigationWorkbench";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
 
 const route = getRouteApi("/investigations");
 const questionSchema = z.object({ q: z.string().trim().min(8, "Describe la decisión con un poco más de detalle.").max(500) });
@@ -36,12 +38,16 @@ export function InvestigationScreen() {
   });
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<QuestionValues>({
     resolver: zodResolver(questionSchema),
-    defaultValues: { q: search.q },
+    values: { q: search.q },
   });
   const submit = ({ q }: QuestionValues) => void navigate({ search: { q } });
   return (
     <>
       <PageIntro eyebrow="Espacio de investigación" title="Investigaciones" description="Define una pregunta y encuentra las fuentes que necesitas para responderla." />
+      <Tabs defaultValue={search.q ? "discovery" : "guided"} className="workspace-tabs">
+      <TabsList className="workspace-tablist" aria-label="Modo de investigación"><TabsTrigger value="guided">Consulta guiada</TabsTrigger><TabsTrigger value="discovery">Descubrir fuentes</TabsTrigger></TabsList>
+      <TabsContent value="guided"><InvestigationWorkbench /></TabsContent>
+      <TabsContent value="discovery">
       <div className="investigation-capability"><Badge tone="info">Planificación y descubrimiento</Badge><span>La ejecución de investigaciones completas todavía está en desarrollo.</span></div>
       <Panel title="¿Qué decisión necesitas tomar?" subtitle="Incluye sujeto, territorio, sector, producto y periodo cuando los conozcas." className="investigation-entry">
         <form onSubmit={handleSubmit(submit)}>
@@ -93,6 +99,7 @@ export function InvestigationScreen() {
           </Panel>
         </div>
       ) : null}
+      </TabsContent></Tabs>
     </>
   );
 }

@@ -24,11 +24,11 @@ const workflows = [
   {
     number: "03",
     icon: SearchCode,
-    title: "Investigar una pregunta",
-    text: "Traducir una decisión en un plan reproducible de fuentes, alcance, evidencia y pasos analíticos.",
+    title: "Preparar un expediente",
+    text: "Consultar una empresa y su contexto, revisar relaciones acotadas y exportar un expediente con sus recibos.",
     to: "/investigations" as const,
-    action: "Crear investigación",
-    availability: "Descubrimiento verificable activo",
+    action: "Iniciar consulta guiada",
+    availability: "Consulta temporal · exportable",
   },
 ];
 
@@ -37,8 +37,8 @@ export function HomeScreen() {
     <>
       <PageIntro
         eyebrow="Centro de decisiones"
-        title="De datos públicos a decisiones defendibles."
-        description="Empieza por la decisión. CPDI resuelve qué datos necesita, conserva su procedencia y separa evidencia, inferencias y vacíos de cobertura."
+        title="Tu espacio de inteligencia"
+        description="Investiga una organización, compara territorios o prepara un expediente. Trabaja con evidencia pública y revisa las limitaciones antes de decidir."
         actions={<Link className="button button-secondary" to="/sources" search={{ q: "DANE", asset: undefined }}><DatabaseZap size={16} /> Explorar fuentes</Link>}
       />
       <section className="workflow-grid" aria-label="Flujos de inteligencia">

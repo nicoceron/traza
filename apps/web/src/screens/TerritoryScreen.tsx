@@ -6,6 +6,8 @@ import { useMemo, useState } from "react";
 import { api, publicReadOptions } from "../api";
 import { EChart } from "../components/EChart";
 import { TerritoryMap } from "../components/TerritoryMap";
+import { TerritoryComparison } from "../components/TerritoryComparison";
+import { finiteObservation } from "../territory-comparison";
 import { Badge, CoverageNotice, EmptyState, ErrorState, EvidenceList, LoadingState, PageIntro, Panel, Stat } from "../components/ui";
 import type { GeographyProfile, GeographyUnit, MetricResult, Page } from "../models";
 import { formatNumber } from "../ui-model";
@@ -37,8 +39,7 @@ function metric(profile: GeographyProfile | undefined, id: string): MetricResult
 }
 
 function numeric(value: unknown): number | null {
-  const parsed = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+  return finiteObservation(value);
 }
 
 function compact(value: unknown): string {
@@ -59,18 +60,18 @@ function lineOption(
   return {
     backgroundColor: "transparent",
     tooltip: { trigger: "axis" },
-    legend: { top: 0, textStyle: { color: "#aebbd0" } },
+    legend: { top: 0, textStyle: { color: "#536577" } },
     grid: { left: 26, right: 18, top: 48, bottom: 26, containLabel: true },
     xAxis: {
       type: "category",
       data: rows.map((row) => String(row.period ?? "")),
-      axisLabel: { color: "#8d9bb2", hideOverlap: true },
-      axisLine: { lineStyle: { color: "#2d3c56" } },
+      axisLabel: { color: "#586979", hideOverlap: true },
+      axisLine: { lineStyle: { color: "#d5dde5" } },
     },
     yAxis: {
       type: "value",
-      axisLabel: { color: "#8d9bb2", formatter: axisFormatter },
-      splitLine: { lineStyle: { color: "#1c2a40" } },
+      axisLabel: { color: "#586979", formatter: axisFormatter },
+      splitLine: { lineStyle: { color: "#e5ebf0" } },
     },
     series: series.map((item) => ({
       type: "line",
@@ -96,14 +97,14 @@ function horizontalBarOption(
     backgroundColor: "transparent",
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
     grid: { left: 12, right: 40, top: 12, bottom: 20, containLabel: true },
-    xAxis: { type: "value", axisLabel: { color: "#8d9bb2", formatter }, splitLine: { lineStyle: { color: "#1c2a40" } } },
+    xAxis: { type: "value", axisLabel: { color: "#586979", formatter }, splitLine: { lineStyle: { color: "#e5ebf0" } } },
     yAxis: {
       type: "category",
       data: ordered.map((row) => String(row[labelKey] ?? "").slice(0, 48)),
-      axisLabel: { color: "#aebbd0", width: 210, overflow: "truncate" },
-      axisLine: { lineStyle: { color: "#2d3c56" } },
+      axisLabel: { color: "#536577", width: 210, overflow: "truncate" },
+      axisLine: { lineStyle: { color: "#d5dde5" } },
     },
-    series: [{ type: "bar", data: ordered.map((row) => numeric(row[valueKey])), barMaxWidth: 22, itemStyle: { color: "#35d6c0", borderRadius: [0, 3, 3, 0] } }],
+    series: [{ type: "bar", data: ordered.map((row) => numeric(row[valueKey])), barMaxWidth: 22, itemStyle: { color: "#007f73", borderRadius: [0, 3, 3, 0] } }],
   };
 }
 
@@ -281,6 +282,7 @@ function TerritoryProfileView({ profile, onSelectCode }: { profile: GeographyPro
 }
 
 export function TerritoryScreen() {
+  const [compare, setCompare] = useState(false);
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const geographies = useQuery({
@@ -312,7 +314,7 @@ export function TerritoryScreen() {
   };
   return (
     <>
-      <PageIntro eyebrow="Inteligencia territorial" title="Territorio y mercado" description="Evalúa actividad económica, población y condiciones del mercado con los indicadores oficiales de DANE." />
+      <PageIntro eyebrow="Inteligencia territorial" title="Territorio y mercado" description="Evalúa actividad económica, población y condiciones del mercado con los indicadores oficiales de DANE." actions={<button className="button button-secondary" aria-pressed={compare} onClick={() => setCompare(!compare)}>{compare ? "Cerrar comparación" : "Comparar departamentos"}</button>} />
       <Panel className="territory-filters">
         <div className="territory-selector territory-selector-grid">
           <label><span>Departamento</span><select value={selected?.geography_id ?? ""} disabled={!departments.length} onChange={(event) => void navigate({ search: { department: event.target.value, municipality: undefined } })}>{departments.map((department) => <option key={department.geography_id} value={department.geography_id}>{department.name} · {department.code}</option>)}</select></label>
@@ -325,6 +327,7 @@ export function TerritoryScreen() {
       {!geographies.isLoading && !geographies.isError && !selected ? <EmptyState title="Sin departamentos promovidos" detail="El perfil territorial no está disponible en este release." /> : null}
       {selected && profile.isLoading ? <LoadingState label={`Construyendo perfil de ${selected.name}…`} /> : null}
       {profile.isError ? <ErrorState error={profile.error} retry={() => void profile.refetch()} /> : null}
+      {profile.data && compare ? <div className="territory-filters"><TerritoryComparison key={profile.data.geography.geography_id} profile={profile.data} departments={departments} /></div> : null}
       {profile.data ? <TerritoryProfileView profile={profile.data} onSelectCode={selectCode} /> : null}
       {selectedMunicipality && municipalProfile.isLoading ? <LoadingState label={`Cargando municipio ${selectedMunicipality.name}…`} /> : null}
       {municipalProfile.isError ? <ErrorState error={municipalProfile.error} retry={() => void municipalProfile.refetch()} /> : null}

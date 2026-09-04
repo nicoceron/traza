@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { ArrowRight, Database, ExternalLink, Search, X } from "lucide-react";
+import { ArrowRight, Database, ExternalLink, Search } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "../components/ui/sheet";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { api, publicReadOptions } from "../api";
@@ -20,8 +21,8 @@ function AssetDrawer({ assetId, close }: { assetId: string; close: () => void })
     queryFn: () => api.catalogGetAsset<AssetDetail>(assetId, publicReadOptions("public_catalog_pilot")),
   });
   return (
-    <section className="asset-drawer" aria-label="Detalle del activo">
-      <button className="icon-button drawer-close" onClick={close} aria-label="Cerrar detalle"><X size={20} /></button>
+    <Sheet open onOpenChange={open => { if (!open) close(); }}><SheetContent className="source-inspector">
+      <SheetHeader><SheetTitle>Detalle del activo</SheetTitle><SheetDescription>Contrato, revisión y evidencia del productor.</SheetDescription></SheetHeader><div className="inspector-body">
       {detail.isLoading ? <LoadingState label="Cargando contrato del activo…" /> : null}
       {detail.isError ? <ErrorState error={detail.error} retry={() => void detail.refetch()} /> : null}
       {detail.data ? (
@@ -46,7 +47,7 @@ function AssetDrawer({ assetId, close }: { assetId: string; close: () => void })
           <EvidenceList evidence={detail.data.evidence} title="Evidencia del activo" limit={20} />
         </div>
       ) : null}
-    </section>
+    </div></SheetContent></Sheet>
   );
 }
 
@@ -55,7 +56,7 @@ export function SourcesScreen() {
   const navigate = route.useNavigate();
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<SearchValues>({
     resolver: zodResolver(searchSchema),
-    defaultValues: { q: search.q },
+    values: { q: search.q },
   });
   const coverage = useQuery({
     queryKey: ["catalog-coverage"],

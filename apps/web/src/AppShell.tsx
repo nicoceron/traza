@@ -13,6 +13,8 @@ import { useState } from "react";
 import { api, publicReadOptions } from "./api";
 import type { HealthReady } from "./models";
 import { Badge } from "./components/ui";
+import { WorkspaceCommand } from "./components/WorkspaceCommand";
+import { EvidenceInspectorProvider } from "./components/EvidenceInspector";
 
 const navigation = [
   { to: "/", label: "Inicio", icon: Landmark },
@@ -31,7 +33,7 @@ export function AppShell() {
     retry: 1,
   });
   return (
-    <div className="app-shell">
+    <EvidenceInspectorProvider><div className="app-shell">
       <a className="skip-link" href="#main-content">Saltar al contenido</a>
       <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
         <div className="brand-block">
@@ -83,6 +85,7 @@ export function AppShell() {
       </aside>
       {mobileOpen ? <button className="sidebar-backdrop" aria-label="Cerrar navegación" onClick={() => setMobileOpen(false)} /> : null}
       <div className="app-main">
+        <header className="workspace-header"><span className="workspace-breadcrumb">Inteligencia pública <span>/</span> Espacio de análisis</span><WorkspaceCommand /><Badge tone="info">Acceso público · lectura</Badge></header>
         <header className="mobile-header">
           <button className="icon-button" onClick={() => setMobileOpen(true)} aria-label="Abrir navegación"><Menu size={20} /></button>
           <div className="mobile-brand">CPDI</div>
@@ -92,6 +95,6 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-    </div>
+    </div></EvidenceInspectorProvider>
   );
 }
