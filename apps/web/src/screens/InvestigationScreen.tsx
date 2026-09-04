@@ -41,7 +41,8 @@ export function InvestigationScreen() {
   const submit = ({ q }: QuestionValues) => void navigate({ search: { q } });
   return (
     <>
-      <PageIntro eyebrow="Producto 03 · Investigación" title="Convierte una pregunta en un proceso auditable." description="CPDI identifica dominios y fuentes candidatas, hace explícito el alcance y prepara el camino hacia una conclusión respaldada." />
+      <PageIntro eyebrow="Espacio de investigación" title="Investigaciones" description="Define una pregunta y encuentra las fuentes que necesitas para responderla." />
+      <div className="investigation-capability"><Badge tone="info">Planificación y descubrimiento</Badge><span>La ejecución de investigaciones completas todavía está en desarrollo.</span></div>
       <Panel title="¿Qué decisión necesitas tomar?" subtitle="Incluye sujeto, territorio, sector, producto y periodo cuando los conozcas." className="investigation-entry">
         <form onSubmit={handleSubmit(submit)}>
           <label>
@@ -49,7 +50,7 @@ export function InvestigationScreen() {
             <textarea {...register("q")} rows={4} placeholder="Ej. Quiero saber si la demanda de software está creciendo en Antioquia y qué entidades están comprando…" />
           </label>
           {errors.q ? <p className="form-error">{errors.q.message}</p> : null}
-          <div className="investigation-submit"><span>La respuesta final nunca se genera sin evidencia.</span><button className="button button-primary" type="submit"><Search size={17} /> Diseñar investigación</button></div>
+          <div className="investigation-submit"><span>Obtendrás un plan y fuentes candidatas.</span><button className="button button-primary" type="submit"><Search size={17} /> Buscar fuentes y preparar plan</button></div>
         </form>
         <div className="example-questions">{examples.map((example) => <button key={example} onClick={() => { setValue("q", example); void navigate({ search: { q: example } }); }}>{example}</button>)}</div>
       </Panel>
@@ -66,14 +67,14 @@ export function InvestigationScreen() {
             <div><span className="eyebrow">Pregunta activa</span><h2>{search.q}</h2><div className="tag-row">{plan.domains.map((domain) => <Badge key={domain} tone="info">{humanizeStatus(domain)}</Badge>)}</div></div>
             <div className="investigation-status"><span>01</span><strong>Plan y descubrimiento</strong><small>Sin conclusión todavía</small></div>
           </section>
-          <CoverageNotice>El agente generativo y la ejecución genérica de métricas siguen desactivados en este release. Este flujo ejecuta descubrimiento real y produce un plan verificable; no simula una respuesta.</CoverageNotice>
+          <CoverageNotice>Este resultado contiene un plan y fuentes candidatas. Para consultar datos disponibles, abre Empresa 360 o Territorio y mercado. La ejecución de una investigación completa aún no está disponible.</CoverageNotice>
           <section className="investigation-grid">
             <Panel title="Plan de trabajo" subtitle="Orden sugerido para responder sin saltar de metadatos a conclusiones.">
               <ol className="plan-steps">{plan.steps.map((step, index) => <li key={step}><span>{String(index + 1).padStart(2, "0")}</span><p>{step}</p></li>)}</ol>
             </Panel>
             <Panel title="Próximos flujos" subtitle="Abre una herramienta de decisión cuando el sujeto o territorio ya esté definido.">
               <div className="workflow-links">
-                {plan.domains.some((domain) => ["company", "procurement", "compliance"].includes(domain)) ? <Link to="/screening" search={{ q: "DISTRACOM", entity: undefined, tab: "overview" }}>Abrir Empresa 360 <ArrowRight size={16} /></Link> : null}
+                {plan.domains.some((domain) => ["company", "procurement", "compliance"].includes(domain)) ? <Link to="/screening" search={{ q: "", entity: undefined, tab: "overview" }}>Elegir empresa para investigar <ArrowRight size={16} /></Link> : null}
                 {plan.domains.some((domain) => ["territory", "labor", "prices", "trade"].includes(domain)) ? <Link to="/markets" search={{ department: undefined, municipality: undefined }}>Abrir Territorio y mercado <ArrowRight size={16} /></Link> : null}
                 <Link to="/sources" search={{ q: plan.sourceQueries[0] ?? "DANE", asset: undefined }}>Explorar catálogo completo <ArrowRight size={16} /></Link>
               </div>

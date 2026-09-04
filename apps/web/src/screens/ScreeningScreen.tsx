@@ -176,7 +176,7 @@ function Financials({ detail }: { detail: EntityDetail }) {
     series: FINANCIAL_METRICS.map((metric, index) => ({
       name: metric.label,
       type: "line",
-      smooth: 0.22,
+      smooth: false,
       showSymbol: true,
       symbolSize: 7,
       data: rows.map((row) => row.values[metric.key] ?? null),

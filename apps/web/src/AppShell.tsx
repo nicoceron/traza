@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import { api, publicReadOptions, runtimeConfig } from "./api";
+import { api, publicReadOptions } from "./api";
 import type { HealthReady } from "./models";
 import { Badge } from "./components/ui";
 
@@ -59,7 +59,7 @@ export function AppShell() {
               <span>{item.label}</span>
             </Link>
           ))}
-          <span className="nav-section-label nav-section-secondary">Infraestructura de evidencia</span>
+          <span className="nav-section-label nav-section-secondary">Fuentes de información</span>
           {navigation.slice(4).map((item) => (
             <Link
               key={item.to}
@@ -76,10 +76,9 @@ export function AppShell() {
         <div className="sidebar-status">
           <div className="status-line">
             <span className={`status-dot ${health.data?.ready ? "status-ready" : health.isError ? "status-error" : ""}`} />
-            <strong>{health.data?.ready ? "Motor local listo" : health.isError ? "Motor no disponible" : "Verificando motor"}</strong>
+            <strong>{health.data?.ready ? "Datos disponibles" : health.isError ? "Servicio no disponible" : "Verificando conexión"}</strong>
           </div>
-          <code>{runtimeConfig.releaseId}</code>
-          <span>Lectura pública · evidencia revisable</span>
+          <span>Espacio local · fuentes públicas</span>
         </div>
       </aside>
       {mobileOpen ? <button className="sidebar-backdrop" aria-label="Cerrar navegación" onClick={() => setMobileOpen(false)} /> : null}

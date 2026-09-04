@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import type { EChartsOption } from "echarts";
 import { Building2, CircleDollarSign, Factory, MapPinned, TrendingUp, Users } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { api, publicReadOptions } from "../api";
 import { EChart } from "../components/EChart";
 import { TerritoryMap } from "../components/TerritoryMap";
@@ -76,7 +76,7 @@ function lineOption(
       type: "line",
       name: item.name,
       data: rows.map((row) => numeric(row[item.key])),
-      smooth: 0.22,
+      smooth: false,
       showSymbol: false,
       lineStyle: { width: 3 },
       areaStyle: { opacity: series.length === 1 ? 0.08 : 0 },
@@ -103,7 +103,7 @@ function horizontalBarOption(
       axisLabel: { color: "#aebbd0", width: 210, overflow: "truncate" },
       axisLine: { lineStyle: { color: "#2d3c56" } },
     },
-    series: [{ type: "bar", data: ordered.map((row) => numeric(row[valueKey])), itemStyle: { color: "#35d6c0", borderRadius: [0, 4, 4, 0] } }],
+    series: [{ type: "bar", data: ordered.map((row) => numeric(row[valueKey])), barMaxWidth: 22, itemStyle: { color: "#35d6c0", borderRadius: [0, 3, 3, 0] } }],
   };
 }
 
@@ -167,6 +167,7 @@ function MunicipalProfile({ profile }: { profile: GeographyProfile }) {
 }
 
 function TerritoryProfileView({ profile, onSelectCode }: { profile: GeographyProfile; onSelectCode: (code: string) => void }) {
+  const [view, setView] = useState("overview");
   const gdp = metric(profile, metricIds.gdp);
   const activity = metric(profile, metricIds.activity);
   const population = metric(profile, metricIds.population);
@@ -213,14 +214,22 @@ function TerritoryProfileView({ profile, onSelectCode }: { profile: GeographyPro
         <div>
           <span className="eyebrow">DANE · DIVIPOLA {profile.geography.code}</span>
           <h2>{profile.geography.name}</h2>
-          <p>Backbone reutilizable de economía, sectores, población, empresas, pobreza, empleo y precios.</p>
-          <div className="tag-row"><Badge tone="success">{profile.boundary_version?.status ?? "Referencia promovida"}</Badge><Badge tone="warning">Alcance visible por indicador</Badge></div>
+          <p>Economía, población y condiciones del mercado con evidencia oficial.</p>
+          <div className="tag-row"><Badge tone="info">DANE</Badge><Badge>Periodos y cobertura por indicador</Badge></div>
         </div>
         <div className="hero-stat-grid">
           <Stat label="Observaciones" value={formatNumber(profile.metrics.reduce((total, item) => total + item.rows.length, 0))} note={`En ${profile.metrics.length} grupos analíticos`} />
           <Stat label="Revisiones fuente" value={formatNumber(profile.source_revision_ids.length)} note="Identificadores fijados" />
         </div>
       </section>
+      <nav className="workspace-sections" aria-label="Secciones del perfil territorial">
+        {[
+          ["overview", "Resumen"], ["economy", "Economía y sectores"],
+          ["population", "Población e ingresos"], ["prices", "Precios"],
+          ["labor", "Empleo"], ["sources", "Fuentes y metodología"],
+        ].map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value!)}>{label}</button>)}
+      </nav>
+      {view === "overview" ? <>
       <section className="territory-overview-grid">
         <Panel title="Mapa departamental" subtitle="Límite oficial DANE DIVIPOLA MGN 2025; selecciona otro departamento en el mapa.">
           <TerritoryMap selectedCode={profile.geography.code} onSelect={onSelectCode} />
@@ -236,10 +245,16 @@ function TerritoryProfileView({ profile, onSelectCode }: { profile: GeographyPro
           </div>
         </Panel>
       </section>
+      </> : null}
+      {view === "economy" ? <>
       {gdp?.rows.length ? <Panel title="Actividad económica total" subtitle="PIB departamental y variación real anual; 2024 y 2025 conservan su condición provisional/preliminar."><EChart option={gdpOption} label={`Crecimiento real del PIB de ${profile.geography.name}`} height={330} /></Panel> : null}
       {latestActivities.length ? <Panel title={`Qué mueve la economía · ${latestActivityPeriod}`} subtitle="Participación de cada grupo de actividad en el PIB departamental; códigos enlazados a la publicación CIIU Rev. 4 A.C."><EChart option={activityOption} label={`Composición económica de ${profile.geography.name}`} height={460} /></Panel> : null}
+      </> : null}
+      {view === "population" ? <>
       {population?.rows.length ? <Panel title="Trayectoria demográfica" subtitle="Proyecciones de población DANE por área, 2018–2050."><EChart option={populationOption} label={`Proyección de población de ${profile.geography.name}`} height={350} /></Panel> : null}
       {poverty?.rows.length ? <Panel title="Ingreso, pobreza y desigualdad" subtitle={`Cobertura oficial 2021–2025. Ingreso per cápita más reciente: ${latestPoverty ? `$${formatNumber(latestPoverty.per_capita_income_cop)}` : "—"}.`}><EChart option={povertyOption} label={`Pobreza monetaria de ${profile.geography.name}`} height={300} /></Panel> : <CoverageNotice>DANE no publica una estimación departamental de pobreza para este territorio en el anexo 2025. La ausencia se conserva explícitamente.</CoverageNotice>}
+      </> : null}
+      {view === "prices" ? <>
       <Panel title="Inflación y presión de costos" subtitle="IPC nacional, divisiones de gasto y—cuando existe—comparador de la ciudad capital.">
         <CoverageNotice>El IPC de una ciudad no se atribuye al departamento completo. SIPSA queda separado como pulso mayorista de productos, no como inflación oficial.</CoverageNotice>
         {currentIpc ? <div className="stat-grid national-kpis"><Stat label="Periodo IPC" value={String(currentIpc.period)} note="Total nacional" /><Stat label="Mensual" value={percent(currentIpc.monthly_variation_percent)} /><Stat label="Año corrido" value={percent(currentIpc.year_to_date_variation_percent)} /><Stat label="Anual" value={percent(currentIpc.annual_variation_percent)} /></div> : null}
@@ -247,15 +262,20 @@ function TerritoryProfileView({ profile, onSelectCode }: { profile: GeographyPro
         {capitalIpc?.rows.length ? <EChart option={capitalIpcOption} label={`Variación mensual del IPC en ${String(latestCapitalIpc?.city_name ?? "ciudad capital")}`} height={290} /> : null}
         {ipcDivisions?.rows.length ? <EChart option={divisionOption} label="Variación anual del IPC por división" height={430} /> : null}
       </Panel>
+      {sipsa?.rows.length ? <Panel title="Pulso mayorista SIPSA" subtitle="Cambios de precios por producto en mercados comparables; alcance nacional."><div className="sipsa-grid compact-sipsa">{sipsa.rows.slice(0, 4).map((row, index) => { const change = numeric(row.median_market_change_percent); return <article key={`${String(row.product)}-${index}`}><span>{String(row.group ?? "SIPSA")}</span><strong>{String(row.product ?? "Producto")}</strong><Badge tone={change !== null && change >= 0 ? "warning" : "success"}>{change !== null && change >= 0 ? "+" : ""}{percent(change)}</Badge><small>{formatNumber(row.comparable_markets)} mercados · {String(row.previous_period)} → {String(row.latest_period)}</small></article>; })}</div></Panel> : null}
+      </> : null}
+      {view === "labor" ? <>
       <Panel title="Mercado laboral nacional" subtitle="GEIH se mantiene como comparador nacional hasta promover estimaciones territoriales con su dominio correcto.">
         {latestLabor ? <div className="stat-grid national-kpis"><Stat label="Periodo GEIH" value={String(latestLabor.period ?? "—")} note="Total nacional" /><Stat label="Participación" value={percent(latestLabor.participation_rate_percent)} /><Stat label="Ocupación" value={percent(latestLabor.employment_rate_percent)} /><Stat label="Desempleo" value={percent(latestLabor.unemployment_rate_percent)} /></div> : null}
         {labor?.rows.length ? <EChart option={laborOption} label="Series nacionales GEIH" height={330} /> : null}
       </Panel>
-      {sipsa?.rows.length ? <Panel title="Pulso mayorista SIPSA" subtitle="Señales extremas resumidas; ya no domina el perfil territorial."><div className="sipsa-grid compact-sipsa">{sipsa.rows.slice(0, 4).map((row, index) => { const change = numeric(row.median_market_change_percent); return <article key={`${String(row.product)}-${index}`}><span>{String(row.group ?? "SIPSA")}</span><strong>{String(row.product ?? "Producto")}</strong><Badge tone={change !== null && change >= 0 ? "warning" : "success"}>{change !== null && change >= 0 ? "+" : ""}{percent(change)}</Badge><small>{formatNumber(row.comparable_markets)} mercados · {String(row.previous_period)} → {String(row.latest_period)}</small></article>; })}</div></Panel> : null}
-      <Panel title="Caveats de interpretación" subtitle="Las limitaciones viajan con los datos y no quedan escondidas en una nota metodológica.">
+      </> : null}
+      {view === "sources" ? <>
+      <Panel title="Cobertura y metodología" subtitle="Limitaciones de alcance, periodos y comparabilidad de las fuentes consultadas.">
         <ul className="principle-list">{[...new Set([...profile.caveats, ...profile.metrics.flatMap((item) => item.warnings)])].map((caveat) => <li key={caveat}>{caveatCopy[caveat] ?? caveat}</li>)}</ul>
       </Panel>
       <EvidenceList evidence={evidence} title="Evidencia oficial del perfil" limit={36} />
+      </> : null}
     </div>
   );
 }
@@ -292,8 +312,8 @@ export function TerritoryScreen() {
   };
   return (
     <>
-      <PageIntro eyebrow="Producto 02 · Territorio y mercado" title="Entiende dónde está cambiando la oportunidad." description="Economía, sectores, municipios, población, pobreza, empleo y precios en un backbone DANE conectado por códigos y periodos." />
-      <Panel title="Definir territorio" subtitle="El departamento carga el contexto compartido; el municipio trae solo su perfil relevante.">
+      <PageIntro eyebrow="Inteligencia territorial" title="Territorio y mercado" description="Evalúa actividad económica, población y condiciones del mercado con los indicadores oficiales de DANE." />
+      <Panel className="territory-filters">
         <div className="territory-selector territory-selector-grid">
           <label><span>Departamento</span><select value={selected?.geography_id ?? ""} disabled={!departments.length} onChange={(event) => void navigate({ search: { department: event.target.value, municipality: undefined } })}>{departments.map((department) => <option key={department.geography_id} value={department.geography_id}>{department.name} · {department.code}</option>)}</select></label>
           <label><span>Municipio opcional</span><select value={selectedMunicipality?.geography_id ?? ""} disabled={!municipalityItems.length} onChange={(event) => void navigate({ search: { department: selected?.geography_id, municipality: event.target.value || undefined } })}><option value="">Todos / solo departamento</option>{municipalityItems.map((municipality) => <option key={municipality.geography_id} value={municipality.geography_id}>{municipality.name} · {municipality.code}</option>)}</select></label>

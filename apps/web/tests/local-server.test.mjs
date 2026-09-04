@@ -1,6 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeDaneDepartmentBoundaries, staticFileForRequest } from "../server.mjs";
+import { readFile, readdir } from "node:fs/promises";
+import { createCpdiWebServer, normalizeDaneDepartmentBoundaries, staticFileForRequest } from "../server.mjs";
+
+test("production serves a bundled MapLibre worker as JavaScript", async () => {
+  const assets = await readdir(new URL("../dist/assets/", import.meta.url));
+  const worker = assets.find((file) => /^maplibre-gl-worker-.*\.js$/.test(file));
+  assert.ok(worker, "The worker must be emitted by the production build");
+  const body = await readFile(new URL(`../dist/assets/${worker}`, import.meta.url), "utf8");
+  assert.ok(!body.includes("./maplibre-gl-shared.mjs"), "Worker dependencies must be bundled");
+  const server = createCpdiWebServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/assets/${worker}`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /javascript/);
+    assert.equal(await response.text(), body);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
 
 test("local web server resolves only files below the built distribution", () => {
   assert.match(staticFileForRequest("/") ?? "", /apps\/web\/dist\/index\.html$/);
