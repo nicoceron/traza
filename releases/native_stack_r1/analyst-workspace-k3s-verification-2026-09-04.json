@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-09-04",
+  "scope": "Analyst web rendering repair and initial workspace organization",
+  "web_commit": "6a2c5230b6f9b7c23b56145eaeb226d57eeddcd3",
+  "api_and_data_release": "sha-c5d6828654ef00689049f492758e9b4b19b77c7a",
+  "image": {
+    "tag": "ghcr.io/nicoceron/col-data-engine/web:sha-6a2c5230b6f9b7c23b56145eaeb226d57eeddcd3",
+    "platform": "linux/amd64",
+    "registry_manifest_digest": "sha256:82d2cf97ec86c6ef8a38c33b4e8ce3315d65cc3ebf3adfbc1569912bb95b1115",
+    "running_config_digest": "sha256:d68a6a84414de8d39354c4882ee449ef5895923bb1b6ea953a1f5a5038e41a1d",
+    "transfer_archive_sha256": "b084fb08359c68420578b9f22297ea872921c5abcfdc3e36ba5497d74c96e9bc",
+    "all_oci_blob_hashes_verified": true,
+    "remote_archive_hash_verified": true,
+    "publish_workflow": "https://github.com/nicoceron/col-data-engine/actions/runs/33928169358",
+    "publish_workflow_result": "success"
+  },
+  "automated_validation": {
+    "typescript": "pass",
+    "web_node_tests_passed": 17,
+    "web_vitest_tests_passed": 14,
+    "production_worker_served_as_javascript": true,
+    "actual_bar_geometry_regression": "pass",
+    "kubernetes_manifest_server_dry_run": "pass",
+    "kubernetes_verifier": "CPDI_KUBERNETES_VERIFY_PASS"
+  },
+  "browser_validation": {
+    "live_origin": "http://127.0.0.1:8080",
+    "official_map_polygons_visible": true,
+    "map_click_changes_department": "Antioquia to Cundinamarca",
+    "selector_returns_to_antioquia": true,
+    "antioquia_sector_bars_rendered": 12,
+    "production_build_ipc_division_bars_rendered": 12,
+    "production_build_sections_exercised": [
+      "Resumen",
+      "Economía y sectores",
+      "Población e ingresos",
+      "Precios",
+      "Empleo",
+      "Fuentes y metodología"
+    ],
+    "narrow_layout_observed_css_width": 582,
+    "narrow_layout_document_scroll_width": 582
+  },
+  "runtime": {
+    "ready_pods": 5,
+    "restarts": 0,
+    "web_node": "thinker",
+    "data_node": "pegasus",
+    "new_data_ingestion": false,
+    "new_always_on_services": false,
+    "temporary_import_job_removed": true,
+    "temporary_registry_credentials_removed": true
+  },
+  "remaining_product_work": [
+    "Full shadcn component migration and visual redesign remain a proposal.",
+    "Investigations currently plan and discover sources; complete analytical job execution is not implemented by this frontend change.",
+    "Saved reports, monitoring, and evidence inspector work are detailed in docs/INTELLIGENCE_WORKSPACE_DESIGN.md."
+  ]
+}

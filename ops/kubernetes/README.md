@@ -66,6 +66,13 @@ persisted heartbeat and the pilot verification journey.
 
 ## Bootstrap and verify
 
+The current analyst web image is independently versioned at
+`6a2c5230b6f9b7c23b56145eaeb226d57eeddcd3`. It fixes the bundled MapLibre worker
+and registers the ECharts bar renderer, and organizes the territory workspace.
+The API/data activation remains at `c5d6828654ef00689049f492758e9b4b19b77c7a`.
+The importer verifies the web release separately; a UI-only update does not
+re-ingest data or change the existing activation evidence.
+
 The API, Dagster, and web images were built for `linux/amd64` from release commit
 `392f55fe319d3751643f63fd7aa06dc57e2bcf12`. The deployment uses that immutable
 SHA tag with `imagePullPolicy: Never`. Exact archive, OCI-manifest, and scan

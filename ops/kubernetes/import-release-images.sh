@@ -3,9 +3,10 @@ set -euo pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 release_sha=c5d6828654ef00689049f492758e9b4b19b77c7a
+web_release_sha=6a2c5230b6f9b7c23b56145eaeb226d57eeddcd3
 api_digest=sha256:6876d5ee0c6a37409d756c3d2a485523fb5665a4fdb3df3f2d977b62ed228a8f
 dagster_digest=sha256:0e9b3c282428d8be958ba30481c6ff04af73b99a53d2229b3ab11a5f030bf0c4
-web_digest=sha256:30dcb83c0288cd3a4a3002ba428f7f15ee74be806115e6e99a7a5f5ba84aab02
+web_digest=sha256:82d2cf97ec86c6ef8a38c33b4e8ce3315d65cc3ebf3adfbc1569912bb95b1115
 artifact_root=${1:-}
 
 [[ -n "${artifact_root}" && -d "${artifact_root}" ]] || {
@@ -20,8 +21,17 @@ for command in jq kubectl rsync sha256sum ssh; do
   }
 done
 
+release_for_image() {
+  if [[ "$1" == "web" ]]; then
+    printf '%s' "${web_release_sha}"
+  else
+    printf '%s' "${release_sha}"
+  fi
+}
+
 for image in api dagster web; do
-  artifact_dir="${artifact_root}/release-image-${image}-${release_sha}"
+  image_release_sha=$(release_for_image "${image}")
+  artifact_dir="${artifact_root}/release-image-${image}-${image_release_sha}"
   [[ -d "${artifact_dir}" ]] || {
     echo "KUBERNETES_IMAGE_ARTIFACT_MISSING:${image}" >&2
     exit 1
@@ -30,7 +40,7 @@ for image in api dagster web; do
     cd "${artifact_dir}"
     sha256sum --check "${image}.sha256"
   )
-  expected_tag="ghcr.io/nicoceron/col-data-engine/${image}:sha-${release_sha}"
+  expected_tag="ghcr.io/nicoceron/col-data-engine/${image}:sha-${image_release_sha}"
   expected_digest_variable="${image}_digest"
   expected_digest="${!expected_digest_variable}"
   observed_tag=$(jq -er '.[0].RepoTags | if length == 1 then .[0] else error("tag count") end' \
@@ -53,8 +63,10 @@ thinker_ssh_target=${CPDI_THINKER_SSH_TARGET:-thinker}
 transfer_image() {
   local image=$1
   local ssh_target=$2
-  local remote_dir="/home/ceron/cpdi-image-transfer/${release_sha}"
-  local local_archive="${artifact_root}/release-image-${image}-${release_sha}/${image}.image.tar.gz"
+  local image_release_sha
+  image_release_sha=$(release_for_image "${image}")
+  local remote_dir="/home/ceron/cpdi-image-transfer/${image_release_sha}"
+  local local_archive="${artifact_root}/release-image-${image}-${image_release_sha}/${image}.image.tar.gz"
   local remote_archive="${remote_dir}/${image}.image.tar.gz"
   ssh "${ssh_target}" install -d -m 0700 "${remote_dir}"
   local local_checksum
