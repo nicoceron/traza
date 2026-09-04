@@ -128,8 +128,8 @@ def test_source_partitions_and_descriptors_are_exact() -> None:
     assert set(SOURCE_PARTITIONS.get_partition_keys()) == {
         str(item.source_system_id) for item in ALL_SOURCE_DESCRIPTORS
     }
-    assert len(ALL_SOURCE_DESCRIPTORS) == 19
-    assert len({str(item.source_system_id) for item in ALL_SOURCE_DESCRIPTORS}) == 19
+    assert len(ALL_SOURCE_DESCRIPTORS) == 21
+    assert len({str(item.source_system_id) for item in ALL_SOURCE_DESCRIPTORS}) == 21
     assert {item.package_id for item in SOURCE_DESCRIPTORS} == {"P09", "P10", "P11", "P12"}
     assert validate_descriptors() == SOURCE_DESCRIPTORS
     for item in SOURCE_DESCRIPTORS:

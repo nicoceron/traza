@@ -55,7 +55,7 @@ export function HomeScreen() {
             <div className="workflow-footer">
               <small><span className="status-dot status-ready" /> {workflow.availability}</small>
               {workflow.to === "/screening" ? <Link to="/screening" search={{ q: "DISTRACOM", entity: undefined, tab: "overview" }}>{workflow.action} <ArrowRight size={16} /></Link> : null}
-              {workflow.to === "/markets" ? <Link to="/markets" search={{ department: undefined }}>{workflow.action} <ArrowRight size={16} /></Link> : null}
+              {workflow.to === "/markets" ? <Link to="/markets" search={{ department: undefined, municipality: undefined }}>{workflow.action} <ArrowRight size={16} /></Link> : null}
               {workflow.to === "/investigations" ? <Link to="/investigations" search={{ q: "" }}>{workflow.action} <ArrowRight size={16} /></Link> : null}
             </div>
           </article>

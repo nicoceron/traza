@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MATRIX = ROOT / "tests/e2e/fixtures/priority_data_portfolio.json"
 MATERIALIZED_REGISTRY = ROOT / "releases/native_stack_r1/data/materialized-socrata-registry.json"
 GEIH_FIXTURE = ROOT / "fixtures/sources/nada/geih-2026-study.json"
-LIVE_VERIFICATION = ROOT / "releases/native_stack_r1/source-live-verification-2026-08-27.json"
+LIVE_VERIFICATION = ROOT / "releases/native_stack_r1/source-live-verification-2026-09-04.json"
 
 FORBIDDEN_FIXTURE_MARKERS = (
     "BEGIN PRIVATE KEY",
@@ -242,7 +242,7 @@ def test_geih_is_metadata_aggregate_ready_but_human_captcha_blocks_package_bytes
 
 def test_source_error_ledger_is_complete_bounded_and_redacted() -> None:
     ledger = json.loads(LIVE_VERIFICATION.read_text(encoding="utf-8"))
-    assert len(ledger["results"]) == 19
+    assert len(ledger["results"]) == 21
     assert "no raw rows" in ledger["method"]
     assert "personal data" in ledger["method"]
 
@@ -272,7 +272,7 @@ def test_source_live_ledger_maps_exactly_one_to_one_to_canonical_portfolio() -> 
     results = ledger["results"]
     observed = {str(result["portfolio_id"]): str(result["source_system_id"]) for result in results}
 
-    assert len(expected) == 19
+    assert len(expected) == 21
     assert len(results) == len(observed) == len(expected)
     assert len({result["portfolio_id"] for result in results}) == len(results)
     assert observed == expected

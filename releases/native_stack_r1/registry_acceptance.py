@@ -1823,7 +1823,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--source-root",
         type=Path,
-        default=Path("artifacts/source-portfolio-resolution-20260830"),
+        default=Path("artifacts/source-portfolio-resolution-20260904"),
     )
     parser.add_argument(
         "--portfolio",
@@ -1833,7 +1833,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--prior-receipt",
         type=Path,
-        default=Path("releases/native_stack_r1/source-live-verification-2026-08-27.json"),
+        default=Path("releases/native_stack_r1/source-live-verification-2026-09-04.json"),
     )
     parser.add_argument(
         "--materialized-registry",

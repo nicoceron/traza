@@ -61,13 +61,13 @@ with urllib.request.urlopen(request, timeout=15) as response:
     payload = json.load(response)
 if payload.get("geography", {}).get("code") != "05":
     raise SystemExit("DANE_PROFILE_GEOGRAPHY_INVALID")
-if len(payload.get("metrics", [])) != 5 or len(payload.get("source_revision_ids", [])) != 6:
+if len(payload.get("metrics", [])) != 11 or len(payload.get("source_revision_ids", [])) != 10:
     raise SystemExit("DANE_PROFILE_COVERAGE_INVALID")
 with urllib.request.urlopen("http://127.0.0.1:8000/health/ready", timeout=5) as response:
     health = json.load(response)
 if health.get("release_id") != release_id or "geography_profiles" in health.get("degraded_features", []):
     raise SystemExit("DANE_PROFILE_HEALTH_INVALID")
-print(json.dumps({"status": "verified", "geography_code": "05", "metrics": 5, "source_revisions": 6}, sort_keys=True))
+print(json.dumps({"status": "verified", "geography_code": "05", "metrics": 11, "source_revisions": 10}, sort_keys=True))
 PY
 
 printf '%s\n' "${result}"

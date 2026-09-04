@@ -213,6 +213,56 @@
       "use_cases": ["department_growth", "sector_growth", "municipal_value_added", "investment_location"]
     },
     {
+      "portfolio_id": "dane-departmental-poverty",
+      "source_system_id": "dane-departmental-poverty",
+      "connector_package_id": "P12",
+      "authority": "DANE",
+      "access_mode": "versioned_official_attachments",
+      "discovery_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/pobreza-y-condiciones-de-vida/pobreza-monetaria",
+      "status": "activate",
+      "priority": "P0",
+      "attachments": [
+        "https://www.dane.gov.co/files/operaciones/PM/anex-PMDepartamental-2025.xlsx",
+        "https://www.dane.gov.co/files/operaciones/PM/anex-PMultidimensional-Departamental-2025.xlsx"
+      ],
+      "materialization": "hash_each_release_then_parse_department_year_indicator_rows",
+      "execution_policy": {
+        "strategy": "scheduled_materialization",
+        "freshness_ttl_seconds": 2592000,
+        "stale_if_error_seconds": 31536000,
+        "promotion_review_after_requests": null,
+        "scratch_retention_seconds": 0,
+        "retain_raw_evidence": true
+      },
+      "exposure": "approved_department_poverty_and_inequality_metrics",
+      "use_cases": ["market_affordability", "territorial_risk", "inclusive_growth", "investment_location"]
+    },
+    {
+      "portfolio_id": "dane-ipc",
+      "source_system_id": "dane-ipc",
+      "connector_package_id": "P12",
+      "authority": "DANE",
+      "access_mode": "versioned_official_attachments",
+      "discovery_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/precios-y-costos/indice-de-precios-al-consumidor-ipc/ipc-informacion-tecnica",
+      "status": "activate",
+      "priority": "P0",
+      "attachments": [
+        "https://www.dane.gov.co/files/operaciones/IPC/jul2026/anex-IPC-jul2026.xlsx",
+        "https://www.dane.gov.co/files/operaciones/IPC/jul2026/anex-IPC-CiudadesMensuales-jul2026.xlsx"
+      ],
+      "materialization": "hash_each_monthly_release_then_parse_city_division_and_index_series",
+      "execution_policy": {
+        "strategy": "scheduled_materialization",
+        "freshness_ttl_seconds": 604800,
+        "stale_if_error_seconds": 7776000,
+        "promotion_review_after_requests": null,
+        "scratch_retention_seconds": 0,
+        "retain_raw_evidence": true
+      },
+      "exposure": "approved_national_and_city_price_metrics",
+      "use_cases": ["cost_pressure", "market_affordability", "city_comparison", "sector_demand"]
+    },
+    {
       "portfolio_id": "dane-geography-backbone",
       "source_system_id": "dane-geoportal-arcgis",
       "connector_package_id": "P11",

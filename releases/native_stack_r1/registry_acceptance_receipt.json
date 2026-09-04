@@ -50,7 +50,7 @@
     "socrata_frozen": 8387,
     "socrata_historical": 8394,
     "socrata_withdrawn": 4,
-    "source_families": 19
+    "source_families": 21
   },
   "cross_source_column_dispositions": {
     "insufficient_evidence": 299826,
@@ -68,10 +68,10 @@
   },
   "evidence_hashes": {
     "live_manifest": "bf9b203037f1bc273f93c703b13102ceca2abc14757343c77d0fe4a1eed0eaf5",
-    "portfolio": "c7a90c6889d80fa044e1dc78b0d0bda5eec97ad6756288ba93c726dd5d109c78",
-    "prior_source_receipt": "de71bb20c30362f8bdf4fcee78d76b22a50fc58f5bd758eaea1134527974444a",
+    "portfolio": "3a78f57d8c8c6bc239f6c42d60736fd31803eef0d8e87c78d369c4594f71c74e",
+    "prior_source_receipt": "a5f99af519ebcd4f946131967a0bfca8192debcdcefac028f27cc740585a11fb",
     "registry_manifest": "9a7f1b749e25316e467f68095f365eaa0ab24d85b6383a6f2f0b6bb14982ebb3",
-    "source_manifest": "42721d8fe1ed7133a946fc6179f3aab6bb7d8e70d2d0ffb100bbbdd198ddfba6"
+    "source_manifest": "c47da9c98a72a7d797db1292fbd95953f3e0f028a04e4180211e4314a7dd549e"
   },
   "evidence_recomputation": {
     "at_generation": "performed_against_ignored_local_bundle",
@@ -152,7 +152,7 @@
   "source_family_dispositions": {
     "degraded_explicit": 1,
     "human_interaction_required": 1,
-    "live_reachable": 14,
+    "live_reachable": 16,
     "lookup_only": 3
   },
   "status": "pass"

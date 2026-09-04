@@ -44,7 +44,7 @@ data:
   OBJECT_STORE_LOCAL_ROOT: /srv/cpdi/work/object-store
   CPDI_RELEASE_PORTFOLIO_PATH: /app/releases/native_stack_r1/data/priority-source-portfolio.json
   CPDI_GEOGRAPHY_REFERENCE_PATH: /app/releases/native_stack_r1/data/geography
-  CPDI_DANE_MARKET_PROFILE_PATH: /app/releases/native_stack_r1/data/dane-market-profile-2026-09-02.json
+  CPDI_DANE_MARKET_PROFILE_PATH: /app/releases/native_stack_r1/data/dane-decision-backbone-2026-09-04.json.gz
   CPDI_MATERIALIZED_REGISTRY_PATH: /app/releases/native_stack_r1/data/materialized-socrata-registry.json
   CPDI_SOCRATA_PUBLIC_METADATA_MANIFEST_PATH: /app/releases/native_stack_r1/data/socrata-public-metadata-manifest.json
   CPDI_EXTERNAL_METADATA_MANIFEST_PATH: /app/releases/native_stack_r1/data/external-metadata-manifest.json

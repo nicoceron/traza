@@ -315,7 +315,11 @@ def _dane_market_profile_path() -> Path | None:
     here = Path(__file__).resolve()
     for parent in here.parents:
         candidate = (
-            parent / "releases" / "native_stack_r1" / "data" / "dane-market-profile-2026-09-02.json"
+            parent
+            / "releases"
+            / "native_stack_r1"
+            / "data"
+            / "dane-decision-backbone-2026-09-04.json.gz"
         )
         if candidate.is_file():
             return candidate

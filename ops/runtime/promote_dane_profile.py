@@ -15,7 +15,9 @@ from cpdi_contracts import ContractViolation, canonical_json_dumps
 from cpdi_geography import DaneMarketProfileProvider, DivipolaReferenceLoader
 
 DEFAULT_EVIDENCE = Path("/app/releases/native_stack_r1/data/dane-market-profile-evidence.json")
-DEFAULT_PROFILE = Path("/app/releases/native_stack_r1/data/dane-market-profile-2026-09-02.json")
+DEFAULT_PROFILE = Path(
+    "/app/releases/native_stack_r1/data/dane-decision-backbone-2026-09-04.json.gz"
+)
 DEFAULT_GEOGRAPHY = Path(
     "/app/releases/native_stack_r1/data/geography/divipola-observed-2024-12-30.json"
 )

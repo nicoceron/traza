@@ -1171,9 +1171,9 @@ def _host_policies() -> tuple[HostPolicy, ...]:
     for policy in policies:
         for host in policy.allowed_hosts:
             by_host_policy[host] = policy
-    primary_ids = {policy.host_policy_id for policy in policies}
+    registered_policy_ids = {policy.host_policy_id for policy in policies}
     for source_id, profile_policy_id in sorted(official_ids.items()):
-        if profile_policy_id in primary_ids:
+        if profile_policy_id in registered_policy_ids:
             continue
         requirement = next(
             item for item in _all_host_requirements() if str(item.source_system_id) == source_id
@@ -1188,6 +1188,7 @@ def _host_policies() -> tuple[HostPolicy, ...]:
                 }
             )
         )
+        registered_policy_ids.add(profile_policy_id)
     return tuple(policies)
 
 

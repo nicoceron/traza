@@ -112,6 +112,8 @@ def manifest(profile_id: str, url: str, content_type: str) -> RawArtifactManifes
 def test_profiles_cover_required_official_families_and_all_formats() -> None:
     assert {profile.profile_id for profile in OFFICIAL_ENDPOINT_PROFILES} == {
         "dane-departmental-gdp",
+        "dane-departmental-poverty",
+        "dane-ipc",
         "dane-cenu-public-rest",
         "dane-sipsa-rest",
         "banrep-sdmx",

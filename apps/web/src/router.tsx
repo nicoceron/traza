@@ -21,6 +21,7 @@ const marketsRoute = createRoute({
   path: "/markets",
   validateSearch: (search: Record<string, unknown>) => ({
     department: typeof search.department === "string" ? search.department.slice(0, 300) : undefined,
+    municipality: typeof search.municipality === "string" ? search.municipality.slice(0, 300) : undefined,
   }),
   component: lazyRouteComponent(() => import("./screens/TerritoryScreen"), "TerritoryScreen"),
 });

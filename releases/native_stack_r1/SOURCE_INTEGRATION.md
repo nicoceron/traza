@@ -160,12 +160,12 @@ selected analytical state, and Dagster applies the released execution policy.
 The optional `dlt` adapter remains subordinate to the same raw-first and managed
 HTTP boundary; it is not a parallel route around source controls.
 
-Every one of the 19 priority source families now declares one strategy in
+Every one of the 21 priority source families now declares one strategy in
 `execution_policy`:
 
 | Strategy | Sources | Runtime behavior |
 | --- | ---: | --- |
-| `scheduled_materialization` | 9 | Refresh a valuable shared backbone only after its source-specific TTL. |
+| `scheduled_materialization` | 11 | Refresh a valuable shared backbone only after its source-specific TTL. |
 | `cache_on_demand` | 7 | Keep metadata discoverable; fetch data for preview, analysis or report demand. |
 | `catalog_only` | 3 | Permit metadata refreshes but reject automated data-bearing snapshots. |
 

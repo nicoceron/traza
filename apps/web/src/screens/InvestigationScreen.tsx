@@ -74,7 +74,7 @@ export function InvestigationScreen() {
             <Panel title="Próximos flujos" subtitle="Abre una herramienta de decisión cuando el sujeto o territorio ya esté definido.">
               <div className="workflow-links">
                 {plan.domains.some((domain) => ["company", "procurement", "compliance"].includes(domain)) ? <Link to="/screening" search={{ q: "DISTRACOM", entity: undefined, tab: "overview" }}>Abrir Empresa 360 <ArrowRight size={16} /></Link> : null}
-                {plan.domains.some((domain) => ["territory", "labor", "prices", "trade"].includes(domain)) ? <Link to="/markets" search={{ department: undefined }}>Abrir Territorio y mercado <ArrowRight size={16} /></Link> : null}
+                {plan.domains.some((domain) => ["territory", "labor", "prices", "trade"].includes(domain)) ? <Link to="/markets" search={{ department: undefined, municipality: undefined }}>Abrir Territorio y mercado <ArrowRight size={16} /></Link> : null}
                 <Link to="/sources" search={{ q: plan.sourceQueries[0] ?? "DANE", asset: undefined }}>Explorar catálogo completo <ArrowRight size={16} /></Link>
               </div>
               <div className="limitations"><strong>Límites activos</strong>{plan.limitations.map((item) => <p key={item}>{item}</p>)}</div>

@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "canonical_portfolio_path": "releases/native_stack_r1/data/priority-source-portfolio.json",
   "canonical_policy_registry_path": "releases/native_stack_r1/data/socrata-priority-extraction-policies.json",
-  "expected_entry_count": 19,
+  "expected_entry_count": 21,
   "expected_entries": {
     "datos-gov-co-catalog": {"source_system_id": "socrata-www-datos-gov-co", "status": "active_existing"},
     "secop-core": {"source_system_id": "socrata-www-datos-gov-co", "status": "activate"},
@@ -11,6 +11,8 @@
     "dane-sipsa": {"source_system_id": "dane-sipsa-rest", "status": "activate"},
     "dane-cenu-2024": {"source_system_id": "dane-cenu-public-rest", "status": "activate"},
     "dane-departmental-gdp": {"source_system_id": "dane-departmental-gdp", "status": "activate"},
+    "dane-departmental-poverty": {"source_system_id": "dane-departmental-poverty", "status": "activate"},
+    "dane-ipc": {"source_system_id": "dane-ipc", "status": "activate"},
     "dane-geography-backbone": {"source_system_id": "dane-geoportal-arcgis", "status": "activate"},
     "dane-siep-sdmx": {"source_system_id": "dane-siep-sdmx", "status": "activate"},
     "banrep-macro-sdmx": {"source_system_id": "banrep-sdmx", "status": "activate"},

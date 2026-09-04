@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import re
@@ -20,10 +21,12 @@ from cpdi_contracts import (
     canonical_json_hash,
 )
 
-_MAX_PROFILE_BYTES = 5 * 1024 * 1024
+_MAX_PROFILE_BYTES = 20 * 1024 * 1024
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _DEPARTMENT_CODE = re.compile(r"^[0-9]{2}$")
-_EXPECTED_SOURCES = frozenset(
+_MUNICIPALITY_CODE = re.compile(r"^[0-9]{5}$")
+_SAFE_DATA_KEY = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+_LEGACY_EXPECTED_SOURCES = frozenset(
     {
         "departmental_gdp",
         "population_projections",
@@ -32,6 +35,36 @@ _EXPECTED_SOURCES = frozenset(
         "cenu_business_units",
     }
 )
+
+
+def _dynamic_columns(definition: Mapping[str, Any]) -> tuple[ColumnContract, ...]:
+    return tuple(
+        _column(
+            str(column["name"]),
+            str(column["logical_type"]),
+            str(column["description"]),
+            nullable=bool(column.get("nullable", False)),
+        )
+        for column in definition["columns"]
+    )
+
+
+def _data_at(root: Mapping[str, Any], path: Sequence[str]) -> Any:
+    value: Any = root
+    for part in path:
+        if not isinstance(value, Mapping):
+            return None
+        value = value.get(part)
+    return value
+
+
+def _rows_at(root: Mapping[str, Any], path: Sequence[str]) -> tuple[Mapping[str, Any], ...]:
+    value = _data_at(root, path)
+    if isinstance(value, Mapping):
+        return (value,)
+    if isinstance(value, list) and all(isinstance(row, Mapping) for row in value):
+        return tuple(value)
+    return ()
 
 
 def _column(
@@ -134,8 +167,14 @@ class DaneMarketProfileProvider:
                 code="DANE_PROFILE_ARTIFACT_INVALID",
             )
         try:
-            payload = json.loads(candidate.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError, json.JSONDecodeError) as error:
+            artifact_bytes = candidate.read_bytes()
+            decoded = (
+                gzip.decompress(artifact_bytes) if candidate.suffix == ".gz" else artifact_bytes
+            )
+            if len(decoded) > _MAX_PROFILE_BYTES:
+                raise ValueError("decompressed profile exceeds its byte limit")
+            payload = json.loads(decoded.decode("utf-8"))
+        except (OSError, UnicodeError, ValueError, gzip.BadGzipFile, json.JSONDecodeError) as error:
             raise ContractViolation(
                 "DANE market profile artifact is unreadable.",
                 code="DANE_PROFILE_ARTIFACT_INVALID",
@@ -147,7 +186,7 @@ class DaneMarketProfileProvider:
             )
         self._validate(payload)
         self._payload = payload
-        self.artifact_sha256 = hashlib.sha256(candidate.read_bytes()).hexdigest()
+        self.artifact_sha256 = hashlib.sha256(artifact_bytes).hexdigest()
         self.provider_version = str(payload["provider_version"])
         self.geography_version_id = str(payload["geography_version_id"])
         self.source_revision_ids = tuple(
@@ -156,8 +195,9 @@ class DaneMarketProfileProvider:
 
     @staticmethod
     def _validate(payload: Mapping[str, Any]) -> None:
+        schema_version = payload.get("schema_version")
         if (
-            payload.get("schema_version") != "1.0"
+            schema_version not in {"1.0", "2.0"}
             or payload.get("access_class") != "PUBLIC"
             or payload.get("raw_or_bronze") is not False
             or not isinstance(payload.get("provider_version"), str)
@@ -169,7 +209,11 @@ class DaneMarketProfileProvider:
                 "DANE market profile header is invalid.", code="DANE_PROFILE_ARTIFACT_INVALID"
             )
         sources = payload.get("sources")
-        if not isinstance(sources, dict) or set(sources) != _EXPECTED_SOURCES:
+        if not isinstance(sources, dict) or not sources or len(sources) > 64:
+            raise ContractViolation(
+                "DANE market profile source set is invalid.", code="DANE_PROFILE_SOURCE_SET_INVALID"
+            )
+        if schema_version == "1.0" and set(sources) != _LEGACY_EXPECTED_SOURCES:
             raise ContractViolation(
                 "DANE market profile source set is invalid.", code="DANE_PROFILE_SOURCE_SET_INVALID"
             )
@@ -182,11 +226,19 @@ class DaneMarketProfileProvider:
                 or _SHA256.fullmatch(source["body_sha256"]) is None
                 or not isinstance(source.get("url"), str)
                 or not source["url"].startswith("https://")
+                or not isinstance(source.get("retrieved_on"), str)
             ):
                 raise ContractViolation(
                     "DANE market profile source evidence is invalid.",
                     code="DANE_PROFILE_SOURCE_EVIDENCE_INVALID",
                 )
+            try:
+                date.fromisoformat(source["retrieved_on"])
+            except ValueError as error:
+                raise ContractViolation(
+                    "DANE market profile source evidence is invalid.",
+                    code="DANE_PROFILE_SOURCE_EVIDENCE_INVALID",
+                ) from error
         departments = payload.get("departments")
         if (
             not isinstance(departments, dict)
@@ -197,6 +249,27 @@ class DaneMarketProfileProvider:
                 "DANE market profile department set is invalid.",
                 code="DANE_PROFILE_DEPARTMENT_SET_INVALID",
             )
+        national = payload.get("national")
+        if not isinstance(national, dict):
+            raise ContractViolation(
+                "DANE market profile national comparators are invalid.",
+                code="DANE_PROFILE_NATIONAL_COVERAGE_INVALID",
+            )
+        if schema_version == "1.0":
+            DaneMarketProfileProvider._validate_legacy_coverage(departments, national)
+        else:
+            DaneMarketProfileProvider._validate_metric_definitions(
+                payload.get("metric_definitions"),
+                sources,
+                departments,
+                payload.get("municipalities"),
+                national,
+            )
+
+    @staticmethod
+    def _validate_legacy_coverage(
+        departments: Mapping[str, Any], national: Mapping[str, Any]
+    ) -> None:
         for department in departments.values():
             if (
                 not isinstance(department, dict)
@@ -209,10 +282,8 @@ class DaneMarketProfileProvider:
                     "DANE market profile department coverage is invalid.",
                     code="DANE_PROFILE_DEPARTMENT_COVERAGE_INVALID",
                 )
-        national = payload.get("national")
         if (
-            not isinstance(national, dict)
-            or not isinstance(national.get("labor_geih"), list)
+            not isinstance(national.get("labor_geih"), list)
             or not national["labor_geih"]
             or not isinstance(national.get("sipsa_market_pulse"), dict)
             or not isinstance(national["sipsa_market_pulse"].get("signals"), list)
@@ -221,6 +292,101 @@ class DaneMarketProfileProvider:
                 "DANE market profile national comparators are invalid.",
                 code="DANE_PROFILE_NATIONAL_COVERAGE_INVALID",
             )
+
+    @staticmethod
+    def _validate_metric_definitions(
+        definitions: Any,
+        sources: Mapping[str, Any],
+        departments: Mapping[str, Any],
+        municipalities: Any,
+        national: Mapping[str, Any],
+    ) -> None:
+        if municipalities is not None and (
+            not isinstance(municipalities, dict)
+            or not municipalities
+            or any(_MUNICIPALITY_CODE.fullmatch(str(code)) is None for code in municipalities)
+            or any(
+                not isinstance(value, dict) or not isinstance(value.get("name"), str)
+                for value in municipalities.values()
+            )
+        ):
+            raise ContractViolation(
+                "DANE market profile municipality set is invalid.",
+                code="DANE_PROFILE_MUNICIPALITY_SET_INVALID",
+            )
+        if not isinstance(definitions, list) or not 1 <= len(definitions) <= 64:
+            raise ContractViolation(
+                "DANE profile metric definitions are invalid.",
+                code="DANE_PROFILE_METRIC_DEFINITIONS_INVALID",
+            )
+        metric_ids: set[str] = set()
+        for definition in definitions:
+            if not isinstance(definition, dict):
+                raise ContractViolation(
+                    "DANE profile metric definition is invalid.",
+                    code="DANE_PROFILE_METRIC_DEFINITIONS_INVALID",
+                )
+            metric_id = definition.get("metric_version_id")
+            scope = definition.get("scope")
+            path = definition.get("data_path")
+            columns = definition.get("columns")
+            source_keys = definition.get("source_keys")
+            warnings = definition.get("warnings")
+            required = definition.get("required_coverage", False)
+            if (
+                not isinstance(metric_id, str)
+                or not metric_id.startswith("profile-")
+                or metric_id in metric_ids
+                or scope not in {"department", "municipality", "national"}
+                or not isinstance(path, list)
+                or not 1 <= len(path) <= 4
+                or any(
+                    not isinstance(part, str) or not _SAFE_DATA_KEY.fullmatch(part) for part in path
+                )
+                or not isinstance(columns, list)
+                or not 1 <= len(columns) <= 32
+                or not isinstance(source_keys, list)
+                or not source_keys
+                or any(key not in sources for key in source_keys)
+                or not isinstance(warnings, list)
+                or any(not isinstance(warning, str) or not warning for warning in warnings)
+                or not isinstance(required, bool)
+            ):
+                raise ContractViolation(
+                    "DANE profile metric definition is invalid.",
+                    code="DANE_PROFILE_METRIC_DEFINITIONS_INVALID",
+                )
+            metric_ids.add(metric_id)
+            try:
+                _dynamic_columns(definition)
+            except (KeyError, TypeError, ValueError) as error:
+                raise ContractViolation(
+                    "DANE profile metric columns are invalid.",
+                    code="DANE_PROFILE_METRIC_DEFINITIONS_INVALID",
+                ) from error
+            if scope == "department":
+                roots = departments.values()
+            elif scope == "municipality":
+                if not isinstance(municipalities, Mapping):
+                    raise ContractViolation(
+                        "DANE profile municipality metric has no municipality data.",
+                        code="DANE_PROFILE_MUNICIPALITY_SET_INVALID",
+                    )
+                roots = municipalities.values()
+            else:
+                roots = (national,)
+            observed = [_rows_at(root, path) for root in roots if isinstance(root, Mapping)]
+            if not any(observed) or (required and any(not rows for rows in observed)):
+                raise ContractViolation(
+                    "DANE market profile metric coverage is invalid.",
+                    code=(
+                        "DANE_PROFILE_DEPARTMENT_COVERAGE_INVALID"
+                        if scope == "department"
+                        else "DANE_PROFILE_MUNICIPALITY_COVERAGE_INVALID"
+                        if scope == "municipality"
+                        else "DANE_PROFILE_NATIONAL_COVERAGE_INVALID"
+                    ),
+                )
 
     def _evidence(self, source_name: str) -> EvidenceRef:
         source = self._payload["sources"][source_name]
@@ -274,12 +440,61 @@ class DaneMarketProfileProvider:
             warnings=sorted(set(warnings)),
         )
 
+    def _dynamic_results(
+        self,
+        geography_data: Mapping[str, Any],
+        geography_level: str,
+        geography_code: str,
+        as_of: date | None,
+    ) -> tuple[MetricResult, ...]:
+        results: list[MetricResult] = []
+        for definition in self._payload["metric_definitions"]:
+            if definition["scope"] == "national":
+                root = self._payload["national"]
+            elif definition["scope"] == geography_level:
+                root = geography_data
+            else:
+                continue
+            rows = [
+                row
+                for row in _rows_at(root, definition["data_path"])
+                if self._within_as_of(row, as_of)
+            ]
+            if not rows:
+                continue
+            results.append(
+                self._result(
+                    str(definition["metric_version_id"]),
+                    rows,
+                    _dynamic_columns(definition),
+                    tuple(str(key) for key in definition["source_keys"]),
+                    tuple(str(warning) for warning in definition["warnings"]),
+                    geography_code,
+                )
+            )
+        return tuple(results)
+
     def __call__(self, geography: GeographyUnit, as_of: date | None) -> Sequence[MetricResult]:
         if (
             geography.scheme != "DIVIPOLA"
-            or geography.level != "department"
             or geography.geography_version_id != self.geography_version_id
         ):
+            return ()
+        if self._payload["schema_version"] == "2.0":
+            collection = (
+                self._payload["departments"]
+                if geography.level == "department"
+                else self._payload.get("municipalities", {})
+                if geography.level == "municipality"
+                else {}
+            )
+            geography_data = (
+                collection.get(geography.code) if isinstance(collection, Mapping) else None
+            )
+            if not isinstance(geography_data, Mapping):
+                return ()
+            return self._dynamic_results(geography_data, geography.level, geography.code, as_of)
+        if geography.level != "department":
             return ()
         department = self._payload["departments"].get(geography.code)
         if not isinstance(department, dict):

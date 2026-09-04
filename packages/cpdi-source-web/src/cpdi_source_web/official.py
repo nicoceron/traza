@@ -467,6 +467,38 @@ OFFICIAL_ENDPOINT_PROFILES: tuple[OfficialEndpointProfile, ...] = (
         max_response_bytes=536_870_912,
     ),
     _profile(
+        profile_id="dane-departmental-poverty",
+        source_system_id="dane-departmental-poverty",
+        display_name="DANE departmental poverty attachments",
+        discovery_url=(
+            "https://www.dane.gov.co/index.php/estadisticas-por-tema/"
+            "pobreza-y-condiciones-de-vida/pobreza-monetaria"
+        ),
+        host="www.dane.gov.co",
+        host_policy_id="dane-web-publications-v1",
+        endpoint_kind="attachment",
+        format="xlsx",
+        resource_kind="web_attachment",
+        table_contract_id="cpdi.web.official.dane-departmental-poverty.v1",
+        max_response_bytes=536_870_912,
+    ),
+    _profile(
+        profile_id="dane-ipc",
+        source_system_id="dane-ipc",
+        display_name="DANE consumer price index attachments",
+        discovery_url=(
+            "https://www.dane.gov.co/index.php/estadisticas-por-tema/precios-y-costos/"
+            "indice-de-precios-al-consumidor-ipc/ipc-informacion-tecnica"
+        ),
+        host="www.dane.gov.co",
+        host_policy_id="dane-web-publications-v1",
+        endpoint_kind="attachment",
+        format="xlsx",
+        resource_kind="web_attachment",
+        table_contract_id="cpdi.web.official.dane-ipc.v1",
+        max_response_bytes=536_870_912,
+    ),
+    _profile(
         profile_id="dane-cenu-public-rest",
         source_system_id="dane-cenu-public-rest",
         display_name="DANE CENU public REST/OpenAPI",

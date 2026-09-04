@@ -28,12 +28,12 @@ def _module() -> ModuleType:
 def _paths() -> dict[str, Path]:
     return {
         "registry_root": ROOT / "artifacts" / "registry-resolution-20260830",
-        "source_root": ROOT / "artifacts" / "source-portfolio-resolution-20260830",
+        "source_root": ROOT / "artifacts" / "source-portfolio-resolution-20260904",
         "portfolio_path": (
             ROOT / "releases" / "native_stack_r1" / "data" / "priority-source-portfolio.json"
         ),
         "prior_receipt_path": (
-            ROOT / "releases" / "native_stack_r1" / "source-live-verification-2026-08-27.json"
+            ROOT / "releases" / "native_stack_r1" / "source-live-verification-2026-09-04.json"
         ),
         "materialized_registry_path": (
             ROOT / "releases" / "native_stack_r1" / "data" / "materialized-socrata-registry.json"
@@ -126,7 +126,7 @@ def test_dated_resolution_receipt_recomputes_only_with_ignored_evidence() -> Non
         "socrata_frozen": 8387,
         "socrata_historical": 8394,
         "socrata_withdrawn": 4,
-        "source_families": 19,
+        "source_families": 21,
     }
     assert receipt["review_dispositions"]["joins"]["reviewed_true"] == 0
     assert receipt["review_dispositions"]["joins"]["reviewed_false"] == 9107

@@ -121,7 +121,7 @@ def test_real_divipola_release_binds_geography_and_metric_dependencies(
     assert len(geography.all_units()) == 9316
     dane_profile = module._load_dane_market_profile()
     assert dane_profile is not None
-    assert dane_profile.provider_version == "dane-market-profile-2026-09-02-v1"
+    assert dane_profile.provider_version == "dane-decision-backbone-2026-09-04-v2"
 
     dependencies = module.compose_serving_dependencies(module.settings, module.logger)
     assert dependencies.geography_reference is not None
@@ -130,10 +130,12 @@ def test_real_divipola_release_binds_geography_and_metric_dependencies(
         "geo-divipola-05", None, ReadContext(trace_id="dane-profile-test")
     )
     assert profile.geography.code == "05"
-    assert len(profile.metrics) == 5
-    assert set(profile.source_revision_ids) == set(
+    assert len(profile.metrics) == 11
+    assert len(profile.source_revision_ids) == 10
+    assert set(profile.source_revision_ids) < set(
         dependencies.geography_profiles.source_revision_ids
     )
+    assert not any("municipal-value-added" in item for item in profile.source_revision_ids)
     assert dependencies.metric_registry is not None
     assert dependencies.metric_input_resolver is not None
     assert dependencies.metric_query_executor is not None

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -11,7 +12,7 @@ from cpdi_api import ActivationConfig
 from cpdi_contracts import ContractViolation
 
 ROOT = Path(__file__).resolve().parents[2]
-PROFILE = ROOT / "releases/native_stack_r1/data/dane-market-profile-2026-09-02.json"
+PROFILE = ROOT / "releases/native_stack_r1/data/dane-decision-backbone-2026-09-04.json.gz"
 EVIDENCE = ROOT / "releases/native_stack_r1/data/dane-market-profile-evidence.json"
 GEOGRAPHY = ROOT / "releases/native_stack_r1/data/geography/divipola-observed-2024-12-30.json"
 
@@ -61,7 +62,7 @@ def test_promotion_adds_only_hash_bound_geography_domain(tmp_path: Path) -> None
 def test_promotion_rejects_profile_bytes_that_do_not_match_evidence(tmp_path: Path) -> None:
     source = manifest(tmp_path)
     tampered = tmp_path / "profile.json"
-    payload = json.loads(PROFILE.read_text(encoding="utf-8"))
+    payload = json.loads(gzip.decompress(PROFILE.read_bytes()).decode("utf-8"))
     payload["departments"]["05"]["gdp"][-1]["annual_real_growth_percent"] = 999
     tampered.write_text(json.dumps(payload), encoding="utf-8")
 
