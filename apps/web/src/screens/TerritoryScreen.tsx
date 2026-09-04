@@ -19,6 +19,11 @@ const metricIds = {
   sipsa: "profile-dane-national-sipsa-pulse-v1",
 } as const;
 
+const caveatCopy: Record<string, string> = {
+  BOUNDARY_UNAVAILABLE_TABLE_FALLBACK_REQUIRED:
+    "El perfil tabular se publicó sin geometría embebida; el mapa consulta por separado el límite oficial DANE DIVIPOLA MGN 2025.",
+};
+
 function metric(profile: GeographyProfile, id: string): MetricResult | undefined {
   return profile.metrics.find((item) => item.metric_version_id === id);
 }
@@ -72,7 +77,7 @@ function lineOption(
   };
 }
 
-function TerritoryProfileView({ profile, departments, onSelectCode }: { profile: GeographyProfile; departments: GeographyUnit[]; onSelectCode: (code: string) => void }) {
+function TerritoryProfileView({ profile, onSelectCode }: { profile: GeographyProfile; onSelectCode: (code: string) => void }) {
   const gdp = metric(profile, metricIds.gdp);
   const population = metric(profile, metricIds.population);
   const cenu = metric(profile, metricIds.cenu);
@@ -137,7 +142,7 @@ function TerritoryProfileView({ profile, departments, onSelectCode }: { profile:
         ) : null}
       </Panel>
       <Panel title="Caveats de interpretación" subtitle="Las limitaciones viajan con los datos y no quedan escondidas en una nota metodológica.">
-        <ul className="principle-list">{[...new Set([...profile.caveats, ...profile.metrics.flatMap((item) => item.warnings)])].map((caveat) => <li key={caveat}>{caveat}</li>)}</ul>
+        <ul className="principle-list">{[...new Set([...profile.caveats, ...profile.metrics.flatMap((item) => item.warnings)])].map((caveat) => <li key={caveat}>{caveatCopy[caveat] ?? caveat}</li>)}</ul>
       </Panel>
       <EvidenceList evidence={evidence} title="Evidencia oficial del perfil" limit={30} />
     </div>
@@ -176,7 +181,7 @@ export function TerritoryScreen() {
       {!geographies.isLoading && !geographies.isError && !selected ? <EmptyState title="Sin departamentos promovidos" detail="El perfil territorial no está disponible en este release." /> : null}
       {selected && profile.isLoading ? <LoadingState label={`Construyendo perfil de ${selected.name}…`} /> : null}
       {profile.isError ? <ErrorState error={profile.error} retry={() => void profile.refetch()} /> : null}
-      {profile.data ? <TerritoryProfileView profile={profile.data} departments={departments} onSelectCode={selectCode} /> : null}
+      {profile.data ? <TerritoryProfileView profile={profile.data} onSelectCode={selectCode} /> : null}
     </>
   );
 }

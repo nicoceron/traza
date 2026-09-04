@@ -26,7 +26,6 @@ export function RelationshipGraph({ relationships, subjectEntityId, subjectName 
         elements,
         minZoom: 0.35,
         maxZoom: 2.2,
-        wheelSensitivity: 0.18,
         style: [
           {
             selector: "node",
