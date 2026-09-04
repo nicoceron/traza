@@ -1,0 +1,145 @@
+{
+  "activation": {
+    "company_manifest_sha256": "202ec7bde20647d93bc649ca73fd98383925eb0e06aad53b46a690bbdf84977b",
+    "combined_manifest_path": "/srv/cpdi/work/release-evidence/sha-c5d6828654ef00689049f492758e9b4b19b77c7a/activation-manifest-with-dane.json",
+    "combined_manifest_sha256": "830d7d9443fdb953cde2706a6400ff11cbf665729aeac2b2e118a02aae75cfd7",
+    "status": "pass"
+  },
+  "browser_acceptance": {
+    "anonymous_browser_bearer_required": false,
+    "company_tabs_exercised": [
+      "overview",
+      "financials",
+      "procurement",
+      "relationships",
+      "sources",
+      "dossier"
+    ],
+    "dane_sections_exercised": [
+      "department_selector",
+      "municipality_selector",
+      "department_profile",
+      "municipality_profile",
+      "gdp",
+      "economic_activity",
+      "population",
+      "poverty",
+      "ipc",
+      "labor",
+      "sipsa",
+      "evidence"
+    ],
+    "data_service_unavailable_observed": false,
+    "department_checked": "05",
+    "municipality_checked": "05001",
+    "status": "pass"
+  },
+  "catalog": {
+    "canonical_socrata_active": 8390,
+    "external_active": {
+      "icde_geonetwork": 10003,
+      "icde_geoservices": 3655,
+      "priority_public_source_seeds": 72
+    },
+    "verification_status": "pass"
+  },
+  "checked_at": "2026-09-04T17:19:26Z",
+  "company_360": {
+    "cumulative_live_view": {
+      "financial_years": 4,
+      "procurement_relationships": 478,
+      "public_counterparties": 174
+    },
+    "fresh_bounded_run": {
+      "atomic_gold_commits": 10,
+      "financial_observations": 20,
+      "full_source_coverage_claimed": false,
+      "new_procurement_observations": 0,
+      "source_receipts": 2,
+      "status": "pass",
+      "transient_silver_persisted": false
+    },
+    "reconciled_receipt_sha256": "7b06edd56035257fe74af1766f5dc068cf05e1568806cef871441812b5f01c85"
+  },
+  "dane_backbone": {
+    "antioquia": {
+      "metric_groups": 11,
+      "observations": 874,
+      "source_revisions": 10
+    },
+    "artifact_bytes": 427651,
+    "artifact_decompressed_bytes": 4305403,
+    "artifact_sha256": "0586cd8f183240cd78d83574ce2e80a4ca88fd820cbf1f89310695d8d7faf23e",
+    "department_count": 33,
+    "evidence_sha256": "dbf2df30d0bc91353019e0116cc5e55abeb677899e8c25d41643969013be4744",
+    "geography_version_id": "divipola-observed-2024-12-30",
+    "medellin": {
+      "city_ipc_observations": 115,
+      "municipal_value_added_observations": 14,
+      "profile_metric_groups_including_national_comparators": 7,
+      "source_revisions": 6
+    },
+    "metric_definition_count": 13,
+    "municipality_count": 1122,
+    "provider_version": "dane-decision-backbone-2026-09-04-v2",
+    "source_artifact_count": 10
+  },
+  "deployment": {
+    "github_ci_run": 33896037882,
+    "image_publish_run": 33896160451,
+    "image_publish_status": "images_published_artifact_upload_failed_quota",
+    "images": {
+      "api": {
+        "digest": "sha256:6876d5ee0c6a37409d756c3d2a485523fb5665a4fdb3df3f2d977b62ed228a8f",
+        "node": "pegasus"
+      },
+      "dagster": {
+        "digest": "sha256:0e9b3c282428d8be958ba30481c6ff04af73b99a53d2229b3ab11a5f030bf0c4",
+        "node": "pegasus"
+      },
+      "web": {
+        "digest": "sha256:30dcb83c0288cd3a4a3002ba428f7f15ee74be806115e6e99a7a5f5ba84aab02",
+        "node": "thinker"
+      }
+    },
+    "release_id": "sha-c5d6828654ef00689049f492758e9b4b19b77c7a",
+    "source_commit": "c5d6828654ef00689049f492758e9b4b19b77c7a"
+  },
+  "limitations": {
+    "all_dane_products_normalized": false,
+    "backup_or_off_host_recovery_claimed": false,
+    "boundary_payload_features_verified": 33,
+    "browser_webgl_geometry_capture_asserted": false,
+    "compliance_clearance_supported": false,
+    "geih_department_estimate": false,
+    "public_edge_active": false,
+    "sanctions_or_restrictive_lists_connected": false,
+    "sipsa_department_estimate": false
+  },
+  "privacy": {
+    "browser_credential_exposed": false,
+    "contains_company_identifier": false,
+    "contains_credentials": false,
+    "contains_raw_rows": false,
+    "raw_dane_workbooks_on_persistent_volume": false,
+    "raw_or_bronze_public_api": false
+  },
+  "runtime": {
+    "degraded_features": [
+      "agent",
+      "document_search",
+      "metric_execution",
+      "report_drafts"
+    ],
+    "endpoint": "http://127.0.0.1:8080/",
+    "persistent_state_observed": "409M",
+    "pods_ready": 5,
+    "pods_restarted": 0,
+    "retained_volume_capacity": "300Gi",
+    "retained_volume_node": "pegasus",
+    "retained_volume_reclaim_policy": "Retain",
+    "status": "ready"
+  },
+  "schema_version": "1.0",
+  "status": "pass"
+}

@@ -1,7 +1,7 @@
 # Company 360 on-demand lane
 
 Status: runtime lane deployed on the home K3s pilot at release
-`sha-81d0858a30dae054152e0a3f028b5b42be42a465`. A fresh bounded organization
+`sha-c5d6828654ef00689049f492758e9b4b19b77c7a`. A fresh bounded organization
 run was reconciled and promoted for this exact release, so Company 360
 analytical views and entity reads are active. The checked-in static manifests
 still contain no activation path; a clean bootstrap therefore fails closed and
@@ -159,25 +159,22 @@ There is intentionally no backup claim for this pilot.
 
 ## Current accepted live proof
 
-The 2026-09-02 release-bound run reused the accepted current catalog and issued
-four one-page bounded source requests: one Supersociedades company-profile
-lookup, a SECOP provider-registry lookup plus reverse verification, and one
-SECOP contracts lookup. It observed four company-profile source rows, two
-provider bridge observations, and 478 contract rows. Ten Gold commits published
-175 entity profiles, 20 financial observations, 956 procurement observations,
-478 relationships, 3,773 review-required match candidates, one review signal,
-and 6,057 composite lineage rows.
+The 2026-09-04 release-bound run issued two one-page bounded source requests. It
+observed four Supersociedades company-profile rows and preserved an explicit
+zero-row SECOP provider-registry result without turning absence into a negative
+conclusion. Ten atomic Gold commits published one profile, 20 financial
+observations, six review-required match candidates, two review signals, and 31
+lineage rows; transient Silver was deleted. The cumulative promoted view remains
+merge-safe and exposes the previously accepted 478 SECOP relationships and 174
+public counterparties alongside the four-year financial history.
 
-All five approved views were queried after commit and returned evidence: one
-profile row, 20 financial rows, 956 procurement rows, 478 relationship rows,
-and one review-signal row. None was truncated. Raw evidence was retained and
-transient Silver was deleted. Four optional CIIU values were quarantined rather
-than coerced. The tracked receipt contains no company identifier, name,
-credential, raw row, or raw source value. See
-[`company-counterparty-k3s-verification-2026-09-02-81d0858.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-02-81d0858.json).
+All six browser tabs were exercised after promotion. The reconciled receipt and
+the tracked combined live receipt contain no company identifier, credential,
+raw row, or raw source value. See
+[`connected-products-k3s-verification-2026-09-04-c5d6828.json`](../../releases/native_stack_r1/connected-products-k3s-verification-2026-09-04-c5d6828.json).
 
 The activation manifest is release-bound at
-`/srv/cpdi/work/release-evidence/sha-81d0858a30dae054152e0a3f028b5b42be42a465/activation-manifest-with-dane.json`.
+`/srv/cpdi/work/release-evidence/sha-c5d6828654ef00689049f492758e9b4b19b77c7a/activation-manifest-with-dane.json`.
 Removing the per-run Job, Secret, and ConfigMap after acceptance did not delete
 the retained evidence or cumulative Gold state.
 

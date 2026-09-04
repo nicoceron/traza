@@ -17,7 +17,7 @@ light on Thinker.
 | `pegasus` | Worker with the large local disk | API, Dagster code/web/daemon and the retained 300 GiB PV |
 
 Both nodes are `linux/amd64`. The deployed image release is pinned to
-`81d0858a30dae054152e0a3f028b5b42be42a465`; no mutable image tag or registry
+`c5d6828654ef00689049f492758e9b4b19b77c7a`; no mutable image tag or registry
 credential is required by the cluster.
 
 ## Runtime boundary

@@ -87,9 +87,14 @@ analytically normalized. Other catalogued DANE products remain discoverable and
 are fetched on demand until a repeated use case justifies another promoted read
 model.
 
-## Current candidate proof
+## Current accepted live proof
 
-The candidate provider is `dane-decision-backbone-2026-09-04-v2`, with artifact
-SHA-256 `0586cd8f183240cd78d83574ce2e80a4ca88fd820cbf1f89310695d8d7faf23e`.
-The live release and activation receipt must be recorded after deployment; older
-acceptance receipts remain historical evidence for their corresponding release.
+Release `sha-c5d6828654ef00689049f492758e9b4b19b77c7a` runs provider
+`dane-decision-backbone-2026-09-04-v2`, with artifact SHA-256
+`0586cd8f183240cd78d83574ce2e80a4ca88fd820cbf1f89310695d8d7faf23e`.
+The authenticated promotion check returned 11 Antioquia metric groups backed by
+10 actually used source revisions. Public browser acceptance returned 874
+Antioquia observations, all 125 Antioquia municipalities across two bounded
+pages, and Medellin's municipal value-added and city-IPC profiles. Company 360
+remained active after the independent DANE promotion. The secret-free receipt is
+[`connected-products-k3s-verification-2026-09-04-c5d6828.json`](../../releases/native_stack_r1/connected-products-k3s-verification-2026-09-04-c5d6828.json).
