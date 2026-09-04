@@ -1,5 +1,64 @@
 # CPDI home K3s live deployment receipt
 
+## 2026-09-04 decision-workflow web release
+
+The current analyst web/BFF source is
+`a7d210d9e059152bc6ea02803b7642bc2e778a1f`; deployment configuration commit
+`e81a29a214be70026b264d12272779717dfcdc7f` pins that image on Thinker. The API,
+Dagster, promoted Company 360 evidence and DANE profile remain on the previously
+accepted `sha-81d0858a30dae054152e0a3f028b5b42be42a465` data-plane release on
+Pegasus. No API, Dagster or data pod restarted during this web-only rollout.
+
+The application now opens on decision workflows instead of the data catalog:
+
+- Company 360: masked identity, four-year financial series, 478 promoted SECOP
+  relationships across 174 counterparties, graph, source coverage and a
+  printable/exportable evidence dossier;
+- Territory and market: all 33 departments, official DANE DIVIPOLA MGN 2025
+  geometry, department GDP/population/CENU, national GEIH and SIPSA comparators,
+  explicit geographic scope and source receipts;
+- Investigation: deterministic question classification, reproducible analysis
+  steps and live bounded catalog discovery without fabricating a conclusion;
+- Explore sources: secondary catalog view with search, schema, quality, access,
+  revision and evidence inspection.
+
+Hosted CI run
+[33886671124](https://github.com/nicoceron/col-data-engine/actions/runs/33886671124)
+passed sync, format, lint, package-boundary, registry and all 1,911 offline tests.
+Web image run
+[33886696563](https://github.com/nicoceron/col-data-engine/actions/runs/33886696563)
+published the exact source-SHA image successfully; the registry manifest digest
+is `sha256:9133611584fa238d99fb757435f2ab03bf8896dd59b94cbb8a9bea275b6c5b22`.
+The web-only/no-transfer workflow path was used because the preceding full
+release run reported `Artifact storage quota has been hit` only while uploading
+the one-day transfer archives; every build-and-publish step had already passed.
+
+The live Thinker image was rebuilt from the same pinned Dockerfile, source SHA,
+base-image digest, build argument and OCI labels. Its application bundle names
+and byte sizes matched the hosted build. The transferred 81 MiB archive SHA-256
+was `267e5f1b7a9aa977a034d26839f4fa44fd32337baef3b949bcb1d3b3828b1261`;
+the running container config ID is
+`sha256:2ba656f17aae4adc2424c84c365727746ca35deba2907993446eeef03bd8ada7`.
+It is not claimed to be byte-identical to the registry manifest because the
+quota-blocked registry export was unavailable and local BuildKit metadata is
+not reproducible. The application payload itself was independently matched and
+exercised live.
+
+The browser acceptance covered the home page, all six Company 360 views,
+territory map and charts, SIPSA/GEIH scope labels, investigation discovery, and
+source-contract inspection. The final browser console contained no warnings or
+errors. The same-origin BFF returned one real promoted DISTRACOM result with 38
+facts, all 33 departments, 33 official boundary features and DANE catalog hits.
+`ops/kubernetes/verify.sh` ended with `CPDI_KUBERNETES_VERIFY_PASS`.
+
+At capture, every steady-state pod was Ready with zero restarts. The web pod
+used about 1 mCPU and 17 MiB on Thinker; total node use was about 1,287 MiB on
+Thinker and 1,990 MiB on Pegasus. The retained CPDI volume still occupied 409
+MiB. The data-loading policy remains API-first and selective; this release did
+not ingest the national corpus.
+
+## 2026-09-02 data-plane baseline
+
 Captured: 2026-09-02T19:53:22Z
 
 ## Acceptance result
