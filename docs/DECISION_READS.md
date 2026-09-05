@@ -77,8 +77,9 @@ every added decision endpoint.
 
 All 340 relevant Python tests passed, including API contracts, source adapters,
 application state, new cache/cleanup tests and external metadata validation.
-The frontend passed 18 Node tests, 36 Vitest tests and TypeScript. A further
-allowlist regression was added after that run and must pass the final suite.
+The frontend passed 19 Node tests, 36 Vitest tests and TypeScript. The additional
+22 Kubernetes/image-preflight tests passed: 417 relevant tests in total, not a
+claim that every historical release gate or production scenario was exercised.
 
 The final source projections returned 207 EVA groups (43,292 bytes), 36 RNT
 groups (4,580 bytes), and 37 SECOP II contract-type groups (4,218 bytes) across
@@ -99,3 +100,63 @@ excludes two misleading candidates under priority seed 2 without erasing receipt
 
 Run the source-presence and reconciliation tools with explicit paths to the audit
 workspace. Full machine-readable audit outputs stay ignored under `artifacts/`.
+
+## Live pilot acceptance
+
+API/Dagster release `d94311a28b4b41e02bbce4231f1170c7a2b4360f` runs on Pegasus.
+The independently versioned web/BFF release is
+`3dba204fd10fab6815e5f20ccb4af3489120a6b1`, on Thinker. No new always-on service,
+blanket ingestion, backup system, paid resource or external write endpoint was
+introduced. The public reader still uses the existing server-side bearer and
+permissions; the browser never receives that bearer.
+
+The live run for Antioquia, 2023–2024, verified all three recipes: 280 aggregate
+groups, six source receipts, and exactly three successful cache fills. Repeat
+reads reused the same run IDs and evidence; the entire new decisions directory
+was 194,430 bytes (about 190 KiB), with zero scratch entries. That is the retained
+disk size for these three tests, not a RAM estimate or a universal query cost.
+GDP, population and poverty context matched the exact department and periods.
+The JSON export was downloaded and its actual file contents/hash verified; the
+in-app browser's automation download event timed out despite the successful file.
+
+All three workflows were exercised in the in-app browser, including charts,
+filtering, evidence expansion, DANE context and discarding a temporary view.
+Regular Chrome automation encountered `ERR_BLOCKED_BY_CLIENT` for localhost;
+no browser/network security setting was bypassed. Responsive/mobile acceptance
+and every department/year combination are not claimed.
+
+One fresh bounded Company 360 run was independently reconciled: two source
+receipts and ten atomic Gold commits. Official promotion rebuilt the Company 360
+and DANE activation for the new backend release. Existing company/entity reads,
+paginated relationships and the 11-group Antioquia DANE profile remained usable.
+The completed request Secret/ConfigMap were removed; retained evidence was not.
+The BFF relationship date parameter now matches the API's documented `as_of`;
+the previously unsupported `valid_on` name is rejected, not silently ignored.
+
+The former web runtime's 9 critical/92 high scan findings triggered a replacement
+using the official docker-node multi-stage pattern, pinned Alpine/Node bases and
+signed Alpine security updates. npm/Yarn are absent from the deployed runtime.
+The replacement reports zero high/critical findings. API and Dagster each still
+report one unfixed high `CVE-2026-22020` in libpng, no critical or fixable high
+findings. These are scanner findings, not a claim of absolute security or
+production approval. The first scan timed out downloading its Java database;
+the completed rescans, not that failed attempt, support these counts.
+
+See the secret-free
+[`decision-reads-k3s-verification-2026-09-05.json`](../releases/native_stack_r1/decision-reads-k3s-verification-2026-09-05.json).
+Repeat the live checks with `ops/kubernetes/verify_decision_reads.py`. Raw audit
+inputs, aggregate evidence bodies and image archives remain outside Git.
+
+## Still not delivered
+
+- An unrestricted question-to-query planner or all 108 individual opportunities
+  and 20 composite proposals. The new interface publishes only three reviewed
+  recipes; the broader catalog is not automatically activated.
+- Semantic review of the 6,036 unknown-domain IDs, resolution of the 150 partial
+  and 10 blocked historical profiles, or full-row validation of every dataset.
+- Universal ownership/compliance conclusions, tenant-isolated batch screening,
+  or automatic promotion of inferred identity/relationship matches.
+- Generic agent, document search, metric execution and report-draft services:
+  health continues to list these as degraded, not silently successful.
+- Production security disposition for the remaining libpng finding and the
+  previously deferred user acceptance, governance and recovery gates.

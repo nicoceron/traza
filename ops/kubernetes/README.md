@@ -7,8 +7,9 @@ distributed database.
 The secret-free live acceptance evidence is recorded in
 [`LIVE_RECEIPT.md`](LIVE_RECEIPT.md) and the machine-readable
 [`catalog-reconciliation-k3s-verification-2026-09-01.json`](../../releases/native_stack_r1/catalog-reconciliation-k3s-verification-2026-09-01.json).
-The current release's bounded Company 360 acceptance is recorded separately in
-[`company-counterparty-k3s-verification-2026-09-02-392f55f.json`](../../releases/native_stack_r1/company-counterparty-k3s-verification-2026-09-02-392f55f.json).
+Current bounded decision-read, Company 360 and DANE acceptance is recorded in
+[`decision-reads-k3s-verification-2026-09-05.json`](../../releases/native_stack_r1/decision-reads-k3s-verification-2026-09-05.json).
+Earlier receipts above are historical evidence, not the current release proof.
 The product requirements extracted from
 the local compliance reference are kept separately in
 [`docs/COMPLIANCE_REFERENCE_GAP_MAP.md`](../../docs/COMPLIANCE_REFERENCE_GAP_MAP.md).
@@ -67,15 +68,15 @@ persisted heartbeat and the pilot verification journey.
 ## Bootstrap and verify
 
 The current analyst web image is independently versioned at
-`6a2c5230b6f9b7c23b56145eaeb226d57eeddcd3`. It fixes the bundled MapLibre worker
-and registers the ECharts bar renderer, and organizes the territory workspace.
-The API/data activation remains at `c5d6828654ef00689049f492758e9b4b19b77c7a`.
+`3dba204fd10fab6815e5f20ccb4af3489120a6b1`. It adds bounded decision reads and
+uses a minimal, patched runtime without npm/Yarn.
+The API/data activation is at `d94311a28b4b41e02bbce4231f1170c7a2b4360f`.
 The importer verifies the web release separately; a UI-only update does not
 re-ingest data or change the existing activation evidence.
 
-The API, Dagster, and web images were built for `linux/amd64` from release commit
-`392f55fe319d3751643f63fd7aa06dc57e2bcf12`. The deployment uses that immutable
-SHA tag with `imagePullPolicy: Never`. Exact archive, OCI-manifest, and scan
+The API, Dagster, and web images were built for `linux/amd64` from those exact
+commits. The deployment uses immutable SHA tags with `imagePullPolicy: Never`.
+Exact archive, OCI-manifest, and scan
 hashes are in the machine-readable live receipt. The accepted images were
 transferred over the LAN. API and Dagster were imported into Pegasus containerd;
 web was imported into Thinker containerd. No registry credential is stored in

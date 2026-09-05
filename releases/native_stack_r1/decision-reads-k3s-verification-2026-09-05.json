@@ -1,0 +1,446 @@
+{
+  "activation": {
+    "manifest_path": "/srv/cpdi/work/release-evidence/sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f/activation-manifest-with-dane.json",
+    "manifest_sha256": "0fb44bc1ad08c3722a6c3f3f2e15c2f55638bffbe5a65d06e569416167fa3281"
+  },
+  "api_worker_release": "sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f",
+  "automated_validation": {
+    "affected_python_tests": 340,
+    "kubernetes_image_tests": 22,
+    "node_tests": 19,
+    "package_boundaries": "pass",
+    "scope": "affected suites; not every legacy package or production gate",
+    "total": 417,
+    "typescript": "pass",
+    "vitest_tests": 36
+  },
+  "browser": {
+    "aligned_dane_gdp_expanded": true,
+    "charts_visible": true,
+    "chrome_automation": "ERR_BLOCKED_BY_CLIENT_no_settings_changed",
+    "crop_filter_three_groups": true,
+    "export": {
+      "actual_download_file_verified": true,
+      "aligned_dane_metric_groups": 3,
+      "browser_download_event_observed": false,
+      "bytes": 20536,
+      "run_id": "decision-675e68fc4f4040ad87236baa55de5b15",
+      "sha256": "95aa02c9ad2dfbb984905f7985b3a15315f58bd1b41681cfa4e954ec614236ac",
+      "source_groups": 36,
+      "source_receipts": 2,
+      "status": "pass"
+    },
+    "final_web_release_secop_result_visible": true,
+    "mobile_tested": false,
+    "recipes_exercised": [
+      "crop-supply",
+      "tourism-register",
+      "public-contracts"
+    ],
+    "source_query_and_hash_expanded": true,
+    "surface": "in_app_browser",
+    "temporary_view_discarded": true
+  },
+  "catalog_gap_work": {
+    "cdge_canonical_item_identities": 355,
+    "cdge_occurrences": 397,
+    "current_unknown_semantic_domains": 6036,
+    "excluded_misleading_candidates": 2,
+    "historical_blocked_profiles": 10,
+    "historical_partial_profiles": 150,
+    "new_live_presence_profiles": 7,
+    "new_semantic_approvals": 0,
+    "original_evidence_preserved": true
+  },
+  "checked_at": "2026-09-05T07:10:46.681666+00:00",
+  "company_materialization": {
+    "approved_queries": "pass",
+    "atomic_commits": 10,
+    "base_commit": "d94311a28b4b41e02bbce4231f1170c7a2b4360f",
+    "privacy": {
+      "contains_company_nit": false,
+      "contains_credentials": false,
+      "contains_names": false,
+      "contains_raw_rows": false,
+      "raw_or_bronze_public_api": false
+    },
+    "receipt_sha256": "145e5b3636f57536233a46ff665d929279f6da6c1a5f01cb4895a634642b1b1a",
+    "source_receipts": 2,
+    "transient_silver_persisted": false
+  },
+  "existing_products": {
+    "dane_metric_groups": 11,
+    "dane_source_revisions": 10,
+    "entity_detail_available": true,
+    "entity_search_results": 1,
+    "entity_type": "legal_entity",
+    "no_names_identifiers_or_raw_values_exported": true,
+    "relationship_next_cursor": true,
+    "relationship_page_count": 100
+  },
+  "final_reuse_verification": {
+    "all_catalog_datasets_activated": false,
+    "checked_at": "2026-09-05T07:08:34.562466+00:00",
+    "department": "05",
+    "health": {
+      "degraded_features": [
+        "agent",
+        "document_search",
+        "metric_execution",
+        "report_drafts"
+      ],
+      "ready": true,
+      "release_id": "sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f",
+      "safe_codes": []
+    },
+    "periods": [
+      2023,
+      2024
+    ],
+    "raw_personal_or_company_values_exported": false,
+    "recipes": {
+      "crop-supply": {
+        "aligned_dane_metric_groups": 3,
+        "initial_cache_status": "reused",
+        "repeat_cache_status": "reused",
+        "run_id": "decision-958886ca55374207be5b5f423c602f50",
+        "same_evidence_on_reuse": true,
+        "source_groups": 207,
+        "source_receipts": 2,
+        "status": "pass"
+      },
+      "public-contracts": {
+        "aligned_dane_metric_groups": 3,
+        "initial_cache_status": "reused",
+        "repeat_cache_status": "reused",
+        "run_id": "decision-22167bff0c164f9289bd4c36b0f2d84d",
+        "same_evidence_on_reuse": true,
+        "source_groups": 37,
+        "source_receipts": 2,
+        "status": "pass"
+      },
+      "tourism-register": {
+        "aligned_dane_metric_groups": 3,
+        "initial_cache_status": "reused",
+        "repeat_cache_status": "reused",
+        "run_id": "decision-675e68fc4f4040ad87236baa55de5b15",
+        "same_evidence_on_reuse": true,
+        "source_groups": 36,
+        "source_receipts": 2,
+        "status": "pass"
+      }
+    },
+    "release_id": "sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f",
+    "status": "pass",
+    "storage": {
+      "attempt_statuses": {
+        "succeeded": 3
+      },
+      "cache_keys": 3,
+      "retained_bytes": 194430,
+      "scratch_entries": 0
+    }
+  },
+  "gateway_guards": {
+    "arbitrary_query_parameter_http": 400,
+    "invalid_department_http": 422,
+    "relationship_date": {
+      "as_of": {
+        "error_code": null,
+        "http_status": 200
+      },
+      "as_ofinvalid": {
+        "error_code": "REQUEST_VALIDATION_FAILED",
+        "http_status": 422
+      },
+      "valid_on": {
+        "error_code": "QUERY_PARAMETER_NOT_ALLOWED",
+        "http_status": 400
+      }
+    },
+    "unknown_recipe_http": 404
+  },
+  "images": {
+    "final_web": {
+      "Architecture": "amd64",
+      "Id": "sha256:07520f5ccb61960cddb545e713b85f4c03c1c0ce05b9ce69c726a8a0c365e62d",
+      "Os": "linux",
+      "RepoDigests": [
+        "ghcr.io/nicoceron/col-data-engine/web@sha256:07520f5ccb61960cddb545e713b85f4c03c1c0ce05b9ce69c726a8a0c365e62d"
+      ],
+      "RepoTags": [
+        "ghcr.io/nicoceron/col-data-engine/web:sha-3dba204fd10fab6815e5f20ccb4af3489120a6b1"
+      ],
+      "archive_bytes": 55847524,
+      "archive_sha256": "364c3a524c47e2f30fda62061d173792f2a1c47ac46824108e72b80d01bd4058",
+      "high_critical_findings": 0
+    },
+    "initial": {
+      "api": {
+        "architecture": "amd64",
+        "archive_bytes": 483535505,
+        "archive_sha256": "6de442afb6e3566eb1618da1d9cda4cff48d89050ba095bc34fd67c22aaf5bd6",
+        "image_id": "sha256:0d4f54f0978b175925a29449d7b831c26c94fa668ad8261f4e65545a096975c2",
+        "node": "pegasus",
+        "repo_digests": [
+          "ghcr.io/nicoceron/col-data-engine/api@sha256:0d4f54f0978b175925a29449d7b831c26c94fa668ad8261f4e65545a096975c2"
+        ],
+        "tag": "ghcr.io/nicoceron/col-data-engine/api:sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f"
+      },
+      "dagster": {
+        "architecture": "amd64",
+        "archive_bytes": 516693723,
+        "archive_sha256": "9a531bf3d6736d6e824ce61a07f8aa9adccc8bcf54e2c7cda9cb4877cc679e7b",
+        "image_id": "sha256:9bcb0d2692bebe1597140f17def9482f5c29c2d3fcc51fd003580cf11e07f43d",
+        "node": "pegasus",
+        "repo_digests": [
+          "ghcr.io/nicoceron/col-data-engine/dagster@sha256:9bcb0d2692bebe1597140f17def9482f5c29c2d3fcc51fd003580cf11e07f43d"
+        ],
+        "tag": "ghcr.io/nicoceron/col-data-engine/dagster:sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f"
+      },
+      "web": {
+        "architecture": "amd64",
+        "archive_bytes": 79926333,
+        "archive_sha256": "46e1484c3b832437c5407e7f9a8140a0c8006a37ba981254043eb855678be956",
+        "image_id": "sha256:f065d2a5cc7339bcb51f05f60f67ed30f34f535ea735c88702c039b8ae7fdc94",
+        "node": "thinker",
+        "repo_digests": [
+          "ghcr.io/nicoceron/col-data-engine/web@sha256:f065d2a5cc7339bcb51f05f60f67ed30f34f535ea735c88702c039b8ae7fdc94"
+        ],
+        "tag": "ghcr.io/nicoceron/col-data-engine/web:sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f"
+      }
+    }
+  },
+  "initial_source_execution": {
+    "all_catalog_datasets_activated": false,
+    "checked_at": "2026-09-05T06:51:28.516072+00:00",
+    "department": "05",
+    "health": {
+      "degraded_features": [
+        "agent",
+        "document_search",
+        "metric_execution",
+        "report_drafts"
+      ],
+      "ready": true,
+      "release_id": "sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f",
+      "safe_codes": []
+    },
+    "periods": [
+      2023,
+      2024
+    ],
+    "raw_personal_or_company_values_exported": false,
+    "recipes": {
+      "crop-supply": {
+        "aligned_dane_metric_groups": 3,
+        "initial_cache_status": "fetched",
+        "repeat_cache_status": "reused",
+        "run_id": "decision-958886ca55374207be5b5f423c602f50",
+        "same_evidence_on_reuse": true,
+        "source_groups": 207,
+        "source_receipts": 2,
+        "status": "pass"
+      },
+      "public-contracts": {
+        "aligned_dane_metric_groups": 3,
+        "initial_cache_status": "fetched",
+        "repeat_cache_status": "reused",
+        "run_id": "decision-22167bff0c164f9289bd4c36b0f2d84d",
+        "same_evidence_on_reuse": true,
+        "source_groups": 37,
+        "source_receipts": 2,
+        "status": "pass"
+      },
+      "tourism-register": {
+        "aligned_dane_metric_groups": 3,
+        "initial_cache_status": "fetched",
+        "repeat_cache_status": "reused",
+        "run_id": "decision-675e68fc4f4040ad87236baa55de5b15",
+        "same_evidence_on_reuse": true,
+        "source_groups": 36,
+        "source_receipts": 2,
+        "status": "pass"
+      }
+    },
+    "release_id": "sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f",
+    "status": "pass",
+    "storage": {
+      "attempt_statuses": {
+        "succeeded": 3
+      },
+      "cache_keys": 3,
+      "retained_bytes": 194430,
+      "scratch_entries": 0
+    }
+  },
+  "operational_notes": [
+    "Initial external registry reconciliation required a cold startup transaction; later restarts reused its completed checkpoint.",
+    "Initial vulnerability scan timed out during Java database initialization; completed rescans are authoritative.",
+    "Download-event automation timed out; the actual exported file was independently verified.",
+    "The old shared-image-SHA test was corrected to the existing documented independent web release lane, with backend/config/importer SHA checks retained."
+  ],
+  "pods": [
+    {
+      "container": "api",
+      "image": "ghcr.io/nicoceron/col-data-engine/api:sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f",
+      "image_id": "sha256:7046ccd6cca7f48ece53e2167db0f9149e9eb4ab1af9b138c5a42e24c2c084da",
+      "name": "cpdi-api-5b7776b8f4-btgl5",
+      "node": "pegasus",
+      "ready": true,
+      "resources": {
+        "limits": {
+          "cpu": "750m",
+          "ephemeral-storage": "512Mi",
+          "memory": "1Gi"
+        },
+        "requests": {
+          "cpu": "100m",
+          "ephemeral-storage": "128Mi",
+          "memory": "256Mi"
+        }
+      },
+      "restarts": 0
+    },
+    {
+      "container": "web",
+      "image": "ghcr.io/nicoceron/col-data-engine/web:sha-3dba204fd10fab6815e5f20ccb4af3489120a6b1",
+      "image_id": "sha256:31645b395b4e619201b84dda34d2fc565f04168e74ee5bae6122327fa1f63525",
+      "name": "cpdi-web-64fc486496-n57zb",
+      "node": "thinker",
+      "ready": true,
+      "resources": {
+        "limits": {
+          "cpu": "250m",
+          "ephemeral-storage": "128Mi",
+          "memory": "256Mi"
+        },
+        "requests": {
+          "cpu": "20m",
+          "ephemeral-storage": "32Mi",
+          "memory": "48Mi"
+        }
+      },
+      "restarts": 0
+    },
+    {
+      "container": "dagster-code",
+      "image": "ghcr.io/nicoceron/col-data-engine/dagster:sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f",
+      "image_id": "sha256:4fb0e8d29d6c27d061cac71724c8950f05fb53e6e7581861efe15f9dbf9b4d28",
+      "name": "dagster-code-885bc9bb9-2z527",
+      "node": "pegasus",
+      "ready": true,
+      "resources": {
+        "limits": {
+          "cpu": "2",
+          "ephemeral-storage": "1Gi",
+          "memory": "3Gi"
+        },
+        "requests": {
+          "cpu": "250m",
+          "ephemeral-storage": "256Mi",
+          "memory": "512Mi"
+        }
+      },
+      "restarts": 0
+    },
+    {
+      "container": "dagster-daemon",
+      "image": "ghcr.io/nicoceron/col-data-engine/dagster:sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f",
+      "image_id": "sha256:4fb0e8d29d6c27d061cac71724c8950f05fb53e6e7581861efe15f9dbf9b4d28",
+      "name": "dagster-daemon-67d96546bb-ljzx4",
+      "node": "pegasus",
+      "ready": true,
+      "resources": {
+        "limits": {
+          "cpu": "500m",
+          "ephemeral-storage": "512Mi",
+          "memory": "1Gi"
+        },
+        "requests": {
+          "cpu": "100m",
+          "ephemeral-storage": "128Mi",
+          "memory": "256Mi"
+        }
+      },
+      "restarts": 0
+    },
+    {
+      "container": "dagster-web",
+      "image": "ghcr.io/nicoceron/col-data-engine/dagster:sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f",
+      "image_id": "sha256:4fb0e8d29d6c27d061cac71724c8950f05fb53e6e7581861efe15f9dbf9b4d28",
+      "name": "dagster-web-784867d894-f8tkq",
+      "node": "pegasus",
+      "ready": true,
+      "resources": {
+        "limits": {
+          "cpu": "250m",
+          "ephemeral-storage": "256Mi",
+          "memory": "512Mi"
+        },
+        "requests": {
+          "cpu": "50m",
+          "ephemeral-storage": "64Mi",
+          "memory": "128Mi"
+        }
+      },
+      "restarts": 0
+    }
+  ],
+  "production_approval": false,
+  "remaining_gaps": [
+    "Only three new reviewed aggregate recipes, not all 108 individual and 20 composite proposals.",
+    "Unknown/partial/blocked semantic review and exhaustive source coverage remain unresolved.",
+    "No automatic entity merging, legal clearance, tenant batch screening or causal demand score.",
+    "Agent, document_search, metric_execution and report_drafts remain degraded.",
+    "API and Dagster retain one unfixed libpng HIGH finding each; production approval remains blocked.",
+    "Human UAT, full load testing, governance and recovery remain outside this pilot acceptance."
+  ],
+  "retention": {
+    "image_archives_committed": false,
+    "per_run_request_secret_configmap_removed": true,
+    "raw_bulk_datasets_downloaded": false,
+    "raw_data_pushed": false,
+    "shared_evidence_deleted": false
+  },
+  "scans": {
+    "api": {
+      "critical": 0,
+      "fixable_high_critical": 0,
+      "high": 1,
+      "remaining": [
+        {
+          "fixed_version": null,
+          "id": "CVE-2026-22020",
+          "package": "libpng",
+          "severity": "HIGH"
+        }
+      ],
+      "report_sha256": "b095c832d0593890bf422e2a0714f4cd3989af073b186fe9aedd14f9507e51df"
+    },
+    "dagster": {
+      "critical": 0,
+      "fixable_high_critical": 0,
+      "high": 1,
+      "remaining": [
+        {
+          "fixed_version": null,
+          "id": "CVE-2026-22020",
+          "package": "libpng",
+          "severity": "HIGH"
+        }
+      ],
+      "report_sha256": "f7f4aea24cb9118538328595327c4880ca55e77d2064d385e3d7701805f51ce7"
+    },
+    "web": {
+      "critical": 0,
+      "fixable_high_critical": 0,
+      "high": 0,
+      "remaining": [],
+      "report_sha256": "f061fa77ec9d8352406a46973124f311b480677186ed3c6ff510a9943cfd8869"
+    }
+  },
+  "schema_version": "decision-pilot-acceptance/1",
+  "status": "live_pilot_acceptance_pass",
+  "web_release": "sha-3dba204fd10fab6815e5f20ccb4af3489120a6b1"
+}

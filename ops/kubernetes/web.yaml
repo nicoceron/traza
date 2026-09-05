@@ -34,7 +34,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/nicoceron/col-data-engine/web:sha-0407433489498fe6fecb3228a016c7245541c8a3
+          image: ghcr.io/nicoceron/col-data-engine/web:sha-3dba204fd10fab6815e5f20ccb4af3489120a6b1
           imagePullPolicy: Never
           env:
             - name: CPDI_UPSTREAM_API_BASE_URL
