@@ -1,0 +1,9 @@
+{
+  "version": "decision-reads/2",
+  "compatibility": "Additive extension. Frozen R1 routes remain unchanged.",
+  "routes": [
+    {"id": "decisions.list", "method": "GET", "path": "/v1/decisions", "permission": "geography:read", "public_projection": "closed recipe catalog", "parameters": []},
+    {"id": "decisions.read", "method": "GET", "path": "/v1/decisions/{recipe_id}", "permission": "geography:read", "public_projection": "bounded public aggregates, evidence, aligned DANE context", "parameters": ["department", "year"]}
+  ],
+  "prohibited": ["SQL", "URL", "NIT", "tenant mutations", "arbitrary jobs", "PII", "general query execution"]
+}

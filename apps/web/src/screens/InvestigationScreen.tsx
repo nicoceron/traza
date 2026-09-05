@@ -10,6 +10,7 @@ import type { CatalogResult } from "../models";
 import { buildInvestigationPlan, deduplicateCatalogItems } from "../product-model";
 import { humanizeStatus, shortId } from "../ui-model";
 import { InvestigationWorkbench } from "../components/InvestigationWorkbench";
+import { DecisionWorkbench } from "../components/DecisionWorkbench";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
 
 const route = getRouteApi("/investigations");
@@ -44,8 +45,9 @@ export function InvestigationScreen() {
   return (
     <>
       <PageIntro eyebrow="Espacio de investigación" title="Investigaciones" description="Define una pregunta y encuentra las fuentes que necesitas para responderla." />
-      <Tabs defaultValue={search.q ? "discovery" : "guided"} className="workspace-tabs">
-      <TabsList className="workspace-tablist" aria-label="Modo de investigación"><TabsTrigger value="guided">Consulta guiada</TabsTrigger><TabsTrigger value="discovery">Descubrir fuentes</TabsTrigger></TabsList>
+      <Tabs defaultValue={search.q ? "discovery" : "analysis"} className="workspace-tabs">
+      <TabsList className="workspace-tablist" aria-label="Modo de investigación"><TabsTrigger value="analysis">Analizar datos</TabsTrigger><TabsTrigger value="guided">Consulta de empresa</TabsTrigger><TabsTrigger value="discovery">Descubrir fuentes</TabsTrigger></TabsList>
+      <TabsContent value="analysis"><DecisionWorkbench /></TabsContent>
       <TabsContent value="guided"><InvestigationWorkbench /></TabsContent>
       <TabsContent value="discovery">
       <div className="investigation-capability"><Badge tone="info">Planificación y descubrimiento</Badge><span>La ejecución de investigaciones completas todavía está en desarrollo.</span></div>

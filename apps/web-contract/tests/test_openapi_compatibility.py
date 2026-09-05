@@ -12,6 +12,8 @@ from web_contract import compare_openapi
 ROOT = Path(__file__).resolve().parents[3]
 PINNED_PATH = ROOT / "apps/web-contract/openapi-v1.json"
 PRODUCER_PATH = ROOT / "apps/api/openapi-v1.json"
+CURRENT_PINNED_PATH = ROOT / "apps/web-contract/openapi-current.json"
+CURRENT_PRODUCER_PATH = ROOT / "apps/api/openapi-current.json"
 
 
 def _load(path: Path = PINNED_PATH) -> dict:
@@ -45,6 +47,35 @@ def test_pinned_snapshot_has_exact_27_public_operations() -> None:
 def test_current_snapshot_is_compatible_with_itself() -> None:
     pinned = _load()
     assert compare_openapi(pinned, pinned) == ()
+
+
+def test_current_snapshot_is_exact_producer_output_and_preserves_frozen_r1() -> None:
+    assert CURRENT_PINNED_PATH.read_bytes() == CURRENT_PRODUCER_PATH.read_bytes()
+    pinned = _load()
+    current = _load(CURRENT_PINNED_PATH)
+    assert compare_openapi(pinned, current) == ()
+    # Existing routes and every non-path section are unchanged, not just compatible.
+    assert {path: current["paths"][path] for path in pinned["paths"]} == pinned["paths"]
+    assert {key: value for key, value in current.items() if key != "paths"} == {
+        key: value for key, value in pinned.items() if key != "paths"
+    }
+
+
+def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() -> None:
+    pinned = _load()
+    current = _load(CURRENT_PINNED_PATH)
+    registry = json.loads((ROOT / "apps/api/decision-route-registry.json").read_text())
+    added_paths = current["paths"].keys() - pinned["paths"].keys()
+    assert added_paths == {item["path"] for item in registry["routes"]}
+    actual = {
+        operation["operationId"]: (method.upper(), path)
+        for path in added_paths
+        for method, operation in current["paths"][path].items()
+    }
+    assert actual == {item["id"]: (item["method"], item["path"]) for item in registry["routes"]}
+    for path in added_paths:
+        assert current["paths"][path]["get"]["security"] == [{"BearerAuth": []}]
+        assert "401" in current["paths"][path]["get"]["responses"]
 
 
 def test_removed_route_is_breaking() -> None:

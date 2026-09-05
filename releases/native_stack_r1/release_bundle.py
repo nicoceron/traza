@@ -423,7 +423,7 @@ def build_bundle(
         },
         package_verifications=packages,
         migration_hashes=_migration_hashes(),
-        openapi_hash=HashRef(hex_digest=sha256_file(ROOT / "apps/api/openapi-v1.json")),
+        openapi_hash=HashRef(hex_digest=sha256_file(ROOT / "apps/api/openapi-current.json")),
         dagster_graph_hash=HashRef(
             hex_digest=sha256_file(ROOT / "apps/dagster/dagster-graph-v1.json")
         ),

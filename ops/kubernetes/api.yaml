@@ -44,7 +44,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: ghcr.io/nicoceron/col-data-engine/api:sha-c5d6828654ef00689049f492758e9b4b19b77c7a # gitleaks:allow -- immutable Git SHA tag
+          image: ghcr.io/nicoceron/col-data-engine/api:sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f # gitleaks:allow -- immutable Git SHA tag
           # Images are hash-verified and imported into the local K3s runtime.
           # Never lets a mutable registry tag replace that accepted archive.
           imagePullPolicy: Never

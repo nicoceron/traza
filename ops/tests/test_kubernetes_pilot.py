@@ -415,7 +415,16 @@ def test_manifest_images_are_release_scoped_and_no_secret_value_is_committed() -
         rendered,
     )
     assert {image for image, _sha in release_images} == {"api", "dagster", "web"}
-    assert len({_sha for _image, _sha in release_images}) == 1
+    # The documented UI-only release lane is independent. Backend/worker
+    # activation must still share one exact release, never a mixed Gold reader.
+    backend_shas = {sha for image, sha in release_images if image in {"api", "dagster"}}
+    web_shas = {sha for image, sha in release_images if image == "web"}
+    assert len(backend_shas) == len(web_shas) == 1
+    runtime = next(x for x in _documents("config.yaml") if x["metadata"]["name"] == "cpdi-runtime")
+    assert runtime["data"]["CPDI_RELEASE_ID"] == f"sha-{next(iter(backend_shas))}"
+    importer = (KUBERNETES / "import-release-images.sh").read_text(encoding="utf-8")
+    assert f"\nrelease_sha={next(iter(backend_shas))}\n" in importer
+    assert f"\nweb_release_sha={next(iter(web_shas))}\n" in importer
     assert len(release_images) == 6
     assert "RELEASE_SHA" not in rendered
     assert "imagePullSecrets" not in rendered

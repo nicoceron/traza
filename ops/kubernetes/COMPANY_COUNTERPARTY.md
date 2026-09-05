@@ -1,7 +1,7 @@
 # Company 360 on-demand lane
 
 Status: runtime lane deployed on the home K3s pilot at release
-`sha-c5d6828654ef00689049f492758e9b4b19b77c7a`. A fresh bounded organization
+`sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f`. A fresh bounded organization
 run was reconciled and promoted for this exact release, so Company 360
 analytical views and entity reads are active. The checked-in static manifests
 still contain no activation path; a clean bootstrap therefore fails closed and
@@ -157,7 +157,16 @@ kubectl -n cpdi delete job company-counterparty-run --ignore-not-found
 These commands do not delete `/srv/cpdi`. The PV reclaim policy is `Retain`.
 There is intentionally no backup claim for this pilot.
 
-## Current accepted live proof
+## Current accepted live proof: 2026-09-05
+
+The fresh release-bound run again retained two source receipts, published ten
+atomic Gold commits, removed transient Silver and passed all five scoped
+approved-query reconciliations. Company 360 and DANE were independently promoted
+for `sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f`. Per-run control objects were
+removed after acceptance, without deleting retained evidence. See
+[`decision-reads-k3s-verification-2026-09-05.json`](../../releases/native_stack_r1/decision-reads-k3s-verification-2026-09-05.json).
+
+## Historical accepted proof: 2026-09-04
 
 The 2026-09-04 release-bound run issued two one-page bounded source requests. It
 observed four Supersociedades company-profile rows and preserved an explicit

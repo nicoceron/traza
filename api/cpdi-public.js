@@ -36,6 +36,10 @@ function sendJson(response, status, payload) {
 function routePolicy(rawPath) {
   if (typeof rawPath !== "string" || rawPath.includes("%")) return null;
   const path = rawPath;
+  if (/^\/v1\/decisions(?:\/(?:crop-supply|tourism-register|public-contracts))?$/.test(path)) {
+    return { path, authenticated: true, purposeCode: "public_territory_pilot",
+      query: new Set(path === "/v1/decisions" ? [] : ["department", "year"]) };
+  }
   if (["/health/live", "/health/startup", "/health/ready"].includes(path)) {
     return { path, authenticated: false, purposeCode: "public_health", query: new Set() };
   }
@@ -102,7 +106,7 @@ function routePolicy(rawPath) {
       query: new Set([
         "direction",
         "relationship_types",
-        "valid_on",
+        "as_of",
         "limit",
         "cursor",
       ]),
@@ -170,23 +174,26 @@ function upstreamBase() {
 }
 
 async function fetchUpstream(upstreamUrl, headers) {
+  const decisionRead = new URL(upstreamUrl).pathname.startsWith("/v1/decisions/");
+  const attempts = decisionRead ? 1 : UPSTREAM_ATTEMPTS;
+  const timeoutMs = decisionRead ? 50_000 : UPSTREAM_TIMEOUT_MS;
   let lastError;
-  for (let attempt = 1; attempt <= UPSTREAM_ATTEMPTS; attempt += 1) {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
       const upstream = await fetch(upstreamUrl, {
         method: "GET",
         headers,
         redirect: "error",
         cache: "no-store",
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
-      if (!RETRYABLE_UPSTREAM_STATUSES.has(upstream.status) || attempt === UPSTREAM_ATTEMPTS) {
+      if (!RETRYABLE_UPSTREAM_STATUSES.has(upstream.status) || attempt === attempts) {
         return upstream;
       }
       if (upstream.body) await upstream.body.cancel();
     } catch (error) {
       lastError = error;
-      if (attempt === UPSTREAM_ATTEMPTS) throw error;
+      if (attempt === attempts) throw error;
     }
   }
   throw lastError || new Error("PUBLIC_READ_UPSTREAM_UNAVAILABLE");

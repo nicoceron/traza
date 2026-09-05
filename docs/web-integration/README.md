@@ -1,6 +1,14 @@
 # CPDI web integration
 
-The frontend consumes only `apps/web-contract/openapi-v1.json` and the typed boundary in `apps/web-contract/client`. Browser-visible configuration is limited to `NEXT_PUBLIC_CPDI_API_BASE_URL` and `NEXT_PUBLIC_CPDI_RELEASE_ID`.
+The frozen R1 client contract remains `apps/web-contract/openapi-v1.json` and the typed boundary in `apps/web-contract/client`. The current API contract, including the additive decision-read routes, is `apps/web-contract/openapi-current.json`, byte-identical to `apps/api/openapi-current.json`. Tests require all 27 original operations and their schemas to remain unchanged and permit exactly the two routes in `apps/api/decision-route-registry.json`. Browser-visible configuration is limited to `NEXT_PUBLIC_CPDI_API_BASE_URL` and `NEXT_PUBLIC_CPDI_RELEASE_ID`.
+
+Regenerate the current producer and consumer snapshots with the existing side-effect-free exporter; never overwrite the frozen R1 snapshot:
+
+```sh
+uv run python -c 'from pathlib import Path; from cpdi_api import export_openapi, schema_app; export_openapi(schema_app(), Path("apps/api/openapi-current.json")); export_openapi(schema_app(), Path("apps/web-contract/openapi-current.json"))'
+```
+
+The release-bundle OpenAPI hash identifies the current producer snapshot. Historical release receipts and frozen snapshots are not rewritten. The decision responses currently expose an open object schema; detailed row semantics and bounds are specified by the source recipe contracts, not a generated fully typed response client.
 
 Authentication at the API remains bearer-only. The public pilot uses a narrow BFF for health, redacted catalog GETs, and read-only public-organization search/detail/relationships: it has an exact route/query allowlist and a server-only `viewer` credential, while the browser receives neither that credential nor mutation access. Cases, queries, reports, metrics, reviewer actions and every mutation remain protected. The client accepts an optional analyst token provider and stores no token in `localStorage`, `sessionStorage`, IndexedDB, a URL, or a JavaScript-readable cookie. In production, obtain short-lived per-user access through a server-mediated session/BFF using Secure, HttpOnly, SameSite cookies, then keep the API bearer only in memory. Requests use `credentials: "omit"`; CSRF cookies are not an API credential.
 
