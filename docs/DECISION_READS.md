@@ -4,6 +4,13 @@ Implementation and acceptance, 2026-09-05. This closes the gap between the
 catalog-only discovery UI and bounded source execution. It is not activation of
 all 108 opportunity hypotheses or certification of every historical profile.
 
+The following v2 live acceptance is historical. The next implementation slice,
+`decision-reads/3`, is described in
+[`COVERAGE_GAP_PROGRESS.md`](COVERAGE_GAP_PROGRESS.md): five reviewed recipe
+views across the same three datasets, two-territory comparisons, closed serving
+contracts and explicit context-period coverage. Its source-service checks are
+not a claim that v3 has been deployed to the pilot.
+
 ## Contract
 
 Use the existing P07 managed HTTP and immutable raw-preservation services. The
@@ -146,14 +153,16 @@ the completed rescans, not that failed attempt, support these counts.
 
 See the secret-free
 [`decision-reads-k3s-verification-2026-09-05.json`](../releases/native_stack_r1/decision-reads-k3s-verification-2026-09-05.json).
-Repeat the live checks with `ops/kubernetes/verify_decision_reads.py`. Raw audit
+The current `ops/kubernetes/verify_decision_reads.py` checks the v3 contract;
+use the verifier at this historical release for a v2 replay. Raw audit
 inputs, aggregate evidence bodies and image archives remain outside Git.
 
 ## Still not delivered
 
 - An unrestricted question-to-query planner or all 108 individual opportunities
-  and 20 composite proposals. The new interface publishes only three reviewed
-  recipes; the broader catalog is not automatically activated.
+  and 20 composite proposals. This v2 release published three reviewed recipes;
+  the v3 branch adds two views of the same procurement source. The broader
+  catalog is not automatically activated.
 - Semantic review of the 6,036 unknown-domain IDs, resolution of the 150 partial
   and 10 blocked historical profiles, or full-row validation of every dataset.
 - Universal ownership/compliance conclusions, tenant-isolated batch screening,

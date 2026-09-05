@@ -1,0 +1,27 @@
+{
+  "schema_version": "decision-reads/3",
+  "run_id": "decision-00000000000000000000000000000001",
+  "recipe": {
+    "recipe_id": "crop-supply", "title": "Synthetic contract fixture",
+    "dataset_id": "uejq-wxrr", "source_url": "https://www.datos.gov.co/d/uejq-wxrr",
+    "version": "decision-reads/3", "dimensions": ["crop_code", "crop", "physical_state", "cycle"],
+    "numbers": ["records", "production_tonnes", "harvested_hectares"],
+    "units": {"records": "filas fuente", "production_tonnes": "toneladas", "harvested_hectares": "hectáreas", "yield_t_ha": "toneladas/hectárea"},
+    "limitations": ["Synthetic fixture, not live data or a decision report."],
+    "status": "bounded_live_read", "years": [2022, 2023, 2024, 2025]
+  },
+  "department": {"code": "05", "name": "Antioquia"}, "year": 2024,
+  "rows": [
+    {"kind": "crop-supply", "year": 2023, "crop_code": "1", "crop": "Synthetic crop", "physical_state": "Fresh", "cycle": "Permanent", "records": 2, "production_tonnes": 30.0, "harvested_hectares": 10.0, "production_count": 2, "area_count": 2, "yield_t_ha": 3.0, "warnings": []},
+    {"kind": "crop-supply", "year": 2024, "crop_code": "1", "crop": "Synthetic crop", "physical_state": "Fresh", "cycle": "Permanent", "records": 2, "production_tonnes": 45.0, "harvested_hectares": 10.0, "production_count": 2, "area_count": 2, "yield_t_ha": 4.5, "warnings": []}
+  ],
+  "comparisons": [{"crop_code": "1", "crop": "Synthetic crop", "physical_state": "Fresh", "cycle": "Permanent", "metric": "production_tonnes", "previous_year": 2023, "year": 2024, "previous": 30.0, "current": 45.0, "change_percent": 50.0, "comparison_status": "comparable"}],
+  "evidence": [
+    {"dataset_id": "uejq-wxrr", "source_url": "https://www.datos.gov.co/d/uejq-wxrr", "query": [["$select", "synthetic_contract_fixture"]], "year": 2023, "group_count": 1, "retrieved_at": "2026-09-05T00:00:00+00:00", "body_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size_bytes": 200, "revision_id": "synthetic-2023", "manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+    {"dataset_id": "uejq-wxrr", "source_url": "https://www.datos.gov.co/d/uejq-wxrr", "query": [["$select", "synthetic_contract_fixture"]], "year": 2024, "group_count": 1, "retrieved_at": "2026-09-05T00:00:00+00:00", "body_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "size_bytes": 200, "revision_id": "synthetic-2024", "manifest_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}
+  ],
+  "coverage": "bounded_source_aggregate_not_universal", "empty_periods": [], "scratch_removed": true,
+  "created_at": "2026-09-05T00:00:00+00:00", "served_at": "2026-09-05T00:00:00+00:00",
+  "cache_status": "reused", "upstream_error": null,
+  "territory_context": {"status": "unavailable", "safe_code": "SYNTHETIC_CONTEXT_UNAVAILABLE"}
+}

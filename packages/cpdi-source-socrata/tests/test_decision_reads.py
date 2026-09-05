@@ -93,3 +93,35 @@ def test_query_contains_only_fixed_aggregate_columns_and_bound():
         assert q["$limit"] == "1001"
         assert "count(" in q["$select"]
         assert "nit" not in q["$select"] and "documento" not in q["$select"]
+
+
+@pytest.mark.parametrize(
+    ("recipe_id", "source_field", "dimension"),
+    [
+        ("procurement-methods", "modalidad_de_contratacion", "procurement_method"),
+        ("procurement-sectors", "sector", "buyer_sector"),
+    ],
+)
+def test_procurement_cuts_preserve_grain_completeness_and_privacy(
+    recipe_id, source_field, dimension
+):
+    recipe = RECIPES[recipe_id]
+    query = dict(query_parameters(recipe, "11", 2024))
+    assert query["$group"] == source_field
+    assert "Distrito Capital de Bogotá" in query["$where"]
+    rows = normalize_rows(
+        recipe,
+        [
+            {
+                dimension: "Synthetic",
+                "records": "3",
+                "contracts": "2",
+                "value_cop": "100",
+                "value_count": "3",
+            }
+        ],
+        2024,
+    )
+    assert rows[0]["kind"] == recipe_id
+    assert rows[0]["value_cop"] is None
+    assert rows[0]["warnings"] == ["DUPLICATE_OR_MISSING_CONTRACT_ID_VALUE_WITHHELD"]

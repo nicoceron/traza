@@ -66,6 +66,14 @@ class AgentService(Protocol):
     async def run(self, request: Any, context: Any) -> Any: ...
 
 
+class DecisionReadService(Protocol):
+    """Closed P22 aggregate reader; no arbitrary query or source capability."""
+
+    def catalog(self) -> dict[str, Any]: ...
+
+    async def read(self, recipe_id: str, department: str, year: int) -> dict[str, Any]: ...
+
+
 class ReportEvidenceResolver(Protocol):
     """P18 evidence resolver for report claims."""
 
@@ -130,13 +138,14 @@ class ApiServices:
     agents: Any
     health: Any
     logger: Any
-    decision_reads: Any = None
+    decision_reads: DecisionReadService | None = None
 
 
 __all__ = [
     "AgentService",
     "ApiServices",
     "ArtifactObjectStore",
+    "DecisionReadService",
     "GeographyProfileService",
     "LakeReader",
     "LakeReaderFactory",

@@ -8,7 +8,7 @@ from typing import Any
 
 from cpdi_contracts import ContractViolation
 
-VERSION = "decision-reads/2"
+VERSION = "decision-reads/3"
 MAX_GROUPS = 1_000
 # DANE DIVIPOLA department identity; source labels are explicit, not fuzzy matches.
 DEPARTMENTS = dict(
@@ -78,10 +78,10 @@ class Recipe:
             "dataset_id": self.dataset_id,
             "source_url": self.source_url,
             "version": VERSION,
-            "dimensions": self.dimensions,
-            "numbers": self.numbers,
+            "dimensions": list(self.dimensions),
+            "numbers": list(self.numbers),
             "units": self.units,
-            "limitations": self.limitations,
+            "limitations": list(self.limitations),
             "status": "bounded_live_read",
             "years": [2022, 2023, 2024, 2025],
         }
@@ -140,6 +140,46 @@ RECIPES = {
             "SECOP II no cubre toda la contratación; las revisiones pueden cambiar los valores.",
         ),
     ),
+    "procurement-methods": Recipe(
+        "procurement-methods",
+        "Cómo compra el Estado · SECOP II",
+        "jbjy-vk9h",
+        ("procurement_method",),
+        ("records", "contracts", "value_cop"),
+        {
+            "records": "filas fuente",
+            "contracts": "contratos distintos dentro del grupo",
+            "value_cop": "COP nominales; solo si no hay IDs duplicados",
+        },
+        (
+            "Modalidad de contratos firmados; no licitaciones abiertas ni adjudicación futura.",
+            "Contratación directa no equivale a irregularidad ni a un juicio de cumplimiento.",
+            "Departamento del comprador, no lugar de ejecución; valores nominales, no pagos.",
+        ),
+    ),
+    "procurement-sectors": Recipe(
+        "procurement-sectors",
+        "Sectores compradores · SECOP II",
+        "jbjy-vk9h",
+        ("buyer_sector",),
+        ("records", "contracts", "value_cop"),
+        {
+            "records": "filas fuente",
+            "contracts": "contratos distintos dentro del grupo",
+            "value_cop": "COP nominales; solo si no hay IDs duplicados",
+        },
+        (
+            "Sector del comprador; no CIIU del proveedor ni categoría del producto.",
+            "No unir estos nombres con sectores DANE/CIIU sin correspondencia revisada.",
+            "Departamento del comprador; contratos y valores nominales, no ventas ni pagos.",
+        ),
+    ),
+}
+
+PROCUREMENT_GROUPS = {
+    "public-contracts": ("tipo_de_contrato", "category"),
+    "procurement-methods": ("modalidad_de_contratacion", "procurement_method"),
+    "procurement-sectors": ("sector", "buyer_sector"),
 }
 
 
@@ -176,10 +216,10 @@ def query_parameters(recipe: Recipe, department: str, year: int) -> list[tuple[s
             "count(distinct codigo_rnt) as registrations"
         )
         where = f"cod_dpto={int(department)} AND ano='{year}'"
-    elif recipe.recipe_id == "public-contracts":
-        dims = "tipo_de_contrato"
+    elif recipe.recipe_id in PROCUREMENT_GROUPS:
+        dims, alias = PROCUREMENT_GROUPS[recipe.recipe_id]
         select = (
-            "tipo_de_contrato as category,count(*) as records,"
+            f"{dims} as {alias},count(*) as records,"
             "count(distinct id_contrato) as contracts,sum(valor_del_contrato) as value_cop,"
             "count(valor_del_contrato) as value_count"
         )
@@ -208,14 +248,14 @@ def normalize_rows(recipe: Recipe, payload: object, year: int) -> list[dict[str,
         {"production_count": "production_tonnes", "area_count": "harvested_hectares"}
         if recipe.recipe_id == "crop-supply"
         else {"value_count": "value_cop"}
-        if recipe.recipe_id == "public-contracts"
+        if recipe.recipe_id in PROCUREMENT_GROUPS
         else {}
     )
     allowed = set(recipe.dimensions + recipe.numbers) | completeness.keys()
     for raw in payload:
         if not isinstance(raw, dict) or set(raw) - allowed:
             raise invalid("DECISION_PROJECTION_SCHEMA_CHANGED")
-        row: dict[str, Any] = {"year": year}
+        row: dict[str, Any] = {"kind": recipe.recipe_id, "year": year}
         for name in recipe.dimensions:
             value = raw.get(name)
             if value is not None and (not isinstance(value, str) or len(value) > 300):
@@ -237,7 +277,7 @@ def normalize_rows(recipe: Recipe, payload: object, year: int) -> list[dict[str,
             if isinstance(value, bool) or not math.isfinite(number) or number < 0:
                 raise invalid("DECISION_NUMBER_INVALID")
             if name in {"records", "contracts", "registrations"}:
-                if not number.is_integer() or number > 2**53:
+                if not number.is_integer() or number > 2**53 - 1:
                     raise invalid("DECISION_COUNT_INVALID")
                 row[name] = int(number)
             else:
@@ -257,7 +297,7 @@ def normalize_rows(recipe: Recipe, payload: object, year: int) -> list[dict[str,
             if count != row["records"]:
                 row[value_field] = None
                 row["warnings"].append(f"INCOMPLETE_{value_field.upper()}_WITHHELD")
-        if recipe.recipe_id == "public-contracts" and row["records"] != row["contracts"]:
+        if recipe.recipe_id in PROCUREMENT_GROUPS and row["records"] != row["contracts"]:
             row["value_cop"] = None
             row["warnings"].append("DUPLICATE_OR_MISSING_CONTRACT_ID_VALUE_WITHHELD")
         if recipe.recipe_id == "crop-supply":

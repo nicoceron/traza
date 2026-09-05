@@ -2,12 +2,40 @@ import asyncio
 import hashlib
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from ops.runtime.decision_reads import STALE_LIMIT, TTL, DecisionReads
 
 from cpdi_contracts import ContractViolation, DependencyUnavailable, HashRef, HttpObservation
 from cpdi_ingest import FetchedResponse
+
+
+def test_actual_pinned_context_and_normalized_rows_pass_serving_contract(tmp_path):
+    from releases.native_stack_r1.verify_decision_gap_reads import pinned_dane_profile
+
+    from cpdi_api import DecisionResult
+    from cpdi_metrics import align_decision_context
+
+    root = Path(__file__).resolve().parents[2]
+    backbone = root / "releases/native_stack_r1/data/dane-decision-backbone-2026-09-04.json.gz"
+    profile = pinned_dane_profile("05", backbone)
+    context = align_decision_context(profile.model_dump(mode="json"), "05", 2024)
+    service = DecisionReads(tmp_path, fetcher=Fetcher())
+    result = asyncio.run(service.read("crop-supply", "05", 2024))
+    validated = DecisionResult.model_validate({**result, "territory_context": context})
+    assert validated.territory_context.status == "aligned_context"
+    assert validated.territory_context.missing_periods == {
+        "profile-dane-department-gdp-v2": [],
+        "profile-dane-department-population-v2": [],
+        "profile-dane-department-poverty-v1": [],
+    }
+    assert len(validated.territory_context.metrics) == 3
+    assert all(
+        metric.result_hash != metric.source_result_hash
+        for metric in validated.territory_context.metrics
+    )
+    assert not list(service.scratch.iterdir())
 
 
 class Fetcher:

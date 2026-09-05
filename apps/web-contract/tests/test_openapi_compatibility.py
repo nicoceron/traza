@@ -56,9 +56,12 @@ def test_current_snapshot_is_exact_producer_output_and_preserves_frozen_r1() -> 
     assert compare_openapi(pinned, current) == ()
     # Existing routes and every non-path section are unchanged, not just compatible.
     assert {path: current["paths"][path] for path in pinned["paths"]} == pinned["paths"]
-    assert {key: value for key, value in current.items() if key != "paths"} == {
-        key: value for key, value in pinned.items() if key != "paths"
+    assert {key: current[key] for key in pinned if key not in {"paths", "components"}} == {
+        key: value for key, value in pinned.items() if key not in {"paths", "components"}
     }
+    # New typed extension models may add components; every R1 component stays exact.
+    for section, values in pinned["components"].items():
+        assert {name: current["components"][section][name] for name in values} == values
 
 
 def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() -> None:

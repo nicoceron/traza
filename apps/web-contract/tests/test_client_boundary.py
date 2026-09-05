@@ -140,6 +140,7 @@ def test_contract_fixtures_cover_required_frontend_flows() -> None:
         "agent-stream",
         "cors-matrix",
         "cursor-page",
+        "decision-result-v3",
         "error-envelope",
         "evidence-link",
         "report-download",

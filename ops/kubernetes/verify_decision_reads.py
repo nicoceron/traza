@@ -11,6 +11,9 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
+from cpdi_api import DecisionCatalog, DecisionResult
+from cpdi_source_socrata import DECISION_RECIPES
+
 
 def require(condition: bool, code: str) -> None:
     if not condition:
@@ -27,13 +30,16 @@ def verify(release_id: str) -> dict:
     health = get("/health/ready")
     require(health["release_id"] == release_id, "RELEASE_MISMATCH")
     catalog = get("/v1/decisions")
-    expected = {"crop-supply", "tourism-register", "public-contracts"}
+    DecisionCatalog.model_validate(catalog)
+    expected = set(DECISION_RECIPES)
     require({r["recipe_id"] for r in catalog["recipes"]} == expected, "RECIPES_MISMATCH")
     require(len(catalog["departments"]) == 33, "DEPARTMENTS_MISMATCH")
     recipes = {}
     for recipe_id in sorted(expected):
         first = get(f"/v1/decisions/{recipe_id}", department="05", year="2024")
         second = get(f"/v1/decisions/{recipe_id}", department="05", year="2024")
+        DecisionResult.model_validate(first)
+        DecisionResult.model_validate(second)
         require(second["cache_status"] == "reused", "REUSE_FAILED")
         require(first["run_id"] == second["run_id"], "RUN_MISMATCH")
         require(first["evidence"] == second["evidence"], "EVIDENCE_CHANGED")
@@ -42,10 +48,23 @@ def verify(release_id: str) -> dict:
         require(all(e["group_count"] <= 1000 for e in first["evidence"]), "GROUP_CAP_EXCEEDED")
         require(all(e["dataset_id"] for e in first["evidence"]), "SOURCE_ID_MISSING")
         context = first["territory_context"]
-        require(context["status"] == "aligned_context", "CONTEXT_UNAVAILABLE")
+        require(context["status"] == "aligned_context", "CONTEXT_COVERAGE_MISMATCH")
         require(context["geography"]["code"] == "05", "GEOGRAPHY_MISMATCH")
         require(not context["missing_metrics"], "CONTEXT_METRICS_MISSING")
         require(len(context["metrics"]) == 3, "CONTEXT_METRIC_COUNT_MISMATCH")
+        require(
+            context["missing_periods"]
+            == {
+                "profile-dane-department-gdp-v2": [],
+                "profile-dane-department-population-v2": [],
+                "profile-dane-department-poverty-v1": [],
+            },
+            "CONTEXT_COVERAGE_MISMATCH",
+        )
+        require(
+            all(m["result_hash"] != m["source_result_hash"] for m in context["metrics"]),
+            "CONTEXT_PROJECTION_HASH_MISMATCH",
+        )
         require(
             all(
                 str(row["period"]) in {"2023", "2024"}
@@ -63,6 +82,8 @@ def verify(release_id: str) -> dict:
             "source_receipts": len(first["evidence"]),
             "same_evidence_on_reuse": True,
             "aligned_dane_metric_groups": len(context["metrics"]),
+            "dane_context_status": context["status"],
+            "dane_missing_periods": context["missing_periods"],
         }
     # Inspect only this service's directories and public aggregate attempt ledger.
     program = """
@@ -122,7 +143,11 @@ def main() -> None:
     result = verify(args.release_id)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
-    print(json.dumps({"status": "pass", "output": str(args.output), "recipes": 3}))
+    print(
+        json.dumps(
+            {"status": "pass", "output": str(args.output), "recipes": len(result["recipes"])}
+        )
+    )
 
 
 if __name__ == "__main__":

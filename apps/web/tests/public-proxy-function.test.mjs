@@ -4,9 +4,13 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 
-test("decision proxy permits only the three released aggregate reads", () => {
+test("decision proxy permits only the five released aggregate reads", () => {
   const { routePolicy } = require("../../../api/cpdi-public.js");
   assert.deepEqual([...routePolicy("/v1/decisions/crop-supply").query], ["department", "year"]);
+  for (const recipe of ["procurement-methods", "procurement-sectors"]) {
+    assert.deepEqual([...routePolicy(`/v1/decisions/${recipe}`).query], ["department", "year"]);
+    assert.equal(routePolicy(`/v1/decisions/${recipe}`).authenticated, true);
+  }
   for (const path of ["/v1/decisions/query", "/v1/decisions/crop-supply/run", "/v1/decisions/http://evil.test", "/v1/decisions/crop-supply%2Fsecret"]) {
     assert.equal(routePolicy(path), null);
   }

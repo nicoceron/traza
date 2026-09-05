@@ -12,8 +12,10 @@ from fastapi import Depends, FastAPI, Header, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from cpdi_api.decision_models import DecisionCatalog, DecisionResult
 from cpdi_api.middleware import RequestBoundaryMiddleware
 from cpdi_api.models import ApiServices
 from cpdi_api.security import ApiSecurity, CallbackSigner, require_idempotency
@@ -507,23 +509,33 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             entity_id, query, _page(limit, cursor), security.read_context(request, principal)
         )
 
-    @app.get("/v1/decisions", operation_id="decisions.list")
-    def decisions_catalog(principal: geography_read) -> dict[str, Any]:
+    @app.get("/v1/decisions", operation_id="decisions.list", response_model=DecisionCatalog)
+    def decisions_catalog(principal: geography_read) -> DecisionCatalog:
         del principal
         if services.decision_reads is None:
             raise DependencyUnavailable(
                 "Decision reads are not configured.", code="DECISION_READS_DISABLED"
             )
-        return services.decision_reads.catalog()
+        try:
+            return DecisionCatalog.model_validate(services.decision_reads.catalog())
+        except ValidationError:
+            raise DependencyUnavailable(
+                "Decision catalog failed validation.", code="DECISION_RESPONSE_INVALID"
+            ) from None
 
-    @app.get("/v1/decisions/{recipe_id}", operation_id="decisions.read")
+    @app.get(
+        "/v1/decisions/{recipe_id}",
+        operation_id="decisions.read",
+        response_model=DecisionResult,
+        response_model_exclude_unset=True,
+    )
     async def decision_read(
         recipe_id: str,
         request: Request,
         principal: geography_read,
         department: str = Query(pattern="^[0-9]{2}$"),
         year: int = Query(ge=2022, le=2025),
-    ) -> dict[str, Any]:
+    ) -> DecisionResult:
         if set(request.query_params) - {"department", "year"} or any(
             len(request.query_params.getlist(key)) != 1 for key in request.query_params
         ):
@@ -548,7 +560,19 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
                 "status": "unavailable",
                 "safe_code": error.to_error_detail().code,
             }
-        return result
+        try:
+            validated = DecisionResult.model_validate(result)
+            if (
+                validated.recipe.recipe_id != recipe_id
+                or validated.department.code != department
+                or validated.year != year
+            ):
+                raise ValueError("DECISION_REQUEST_SCOPE_MISMATCH")
+            return validated
+        except (ValidationError, ValueError):
+            raise DependencyUnavailable(
+                "Decision result failed validation.", code="DECISION_RESPONSE_INVALID"
+            ) from None
 
     @app.get(
         "/v1/metrics",

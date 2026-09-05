@@ -10,6 +10,7 @@ from cpdi_api.activation import (
     load_activation_config,
 )
 from cpdi_api.app import create_app, create_internal_callback_app, export_openapi
+from cpdi_api.decision_models import DecisionCatalog, DecisionResult
 from cpdi_api.models import (
     AgentService,
     ApiServices,
@@ -32,6 +33,8 @@ __all__ = [
     "ApiServices",
     "ArtifactObjectStore",
     "CallbackSigner",
+    "DecisionCatalog",
+    "DecisionResult",
     "DomainActivation",
     "EvidenceArtifact",
     "GeographyProfileService",

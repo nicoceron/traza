@@ -1,0 +1,268 @@
+{
+  "checked_at": "2026-09-05T16:36:05.469763+00:00",
+  "departments": [
+    {
+      "department": "05",
+      "year": 2024,
+      "status": "pass",
+      "retained_bytes": 285094,
+      "outcomes": [
+        {
+          "recipe_id": "crop-supply",
+          "status": "pass",
+          "run_id": "decision-967d00c957c34dd989cfbf8c8fa0eaa6",
+          "groups": 207,
+          "source_bytes": 43292,
+          "body_hashes": [
+            "20158e6dfc8ca01edb9cc07b9c0e67d870475320df1d17e9e12446451b2561b2",
+            "f8b199618e3ea97503599e0dd5a00d121836c7638a3f55c0ee1b20a4f55901e9"
+          ],
+          "periods": [
+            2023,
+            2024
+          ],
+          "initial_cache_status": "reused",
+          "repeat_cache_status": "reused",
+          "scratch_entries": 0
+        },
+        {
+          "recipe_id": "procurement-methods",
+          "status": "pass",
+          "run_id": "decision-a9b8628a4ef14409ab1be6ef1d84dcff",
+          "groups": 24,
+          "source_bytes": 3457,
+          "body_hashes": [
+            "84c379efd9661714c23e28484f76f5e7dc8fc88da10dde2df9eead9e60c1941a",
+            "e0e73fe541a25679fdcb1b1d56dc5496a1e998fe0e7346708ac0a421bd0fd9ac"
+          ],
+          "periods": [
+            2023,
+            2024
+          ],
+          "initial_cache_status": "reused",
+          "repeat_cache_status": "reused",
+          "scratch_entries": 0
+        },
+        {
+          "recipe_id": "procurement-sectors",
+          "status": "pass",
+          "run_id": "decision-b8f8a2a731664bc6b5351c276f41455b",
+          "groups": 42,
+          "source_bytes": 5208,
+          "body_hashes": [
+            "8b653828f6af47cc7ac1af11f846ced3846158e5f69548e8f08945ab89e027a3",
+            "461b069fae4d19f6072f60b6e3d70f74e83d73eb3cb9a9a0cf396ef8f83b21cf"
+          ],
+          "periods": [
+            2023,
+            2024
+          ],
+          "initial_cache_status": "reused",
+          "repeat_cache_status": "reused",
+          "scratch_entries": 0
+        },
+        {
+          "recipe_id": "public-contracts",
+          "status": "pass",
+          "run_id": "decision-5a72cea40e2d4c9ba5aa3939c8369437",
+          "groups": 37,
+          "source_bytes": 4218,
+          "body_hashes": [
+            "3eb95888102152864f304651b340cea6e9e2cffcb17aae7b112d6645cf55289f",
+            "f90c0aedeaf217ba99d9d996ace0157003019432900c79303e521c31f357f684"
+          ],
+          "periods": [
+            2023,
+            2024
+          ],
+          "initial_cache_status": "reused",
+          "repeat_cache_status": "reused",
+          "scratch_entries": 0
+        },
+        {
+          "recipe_id": "tourism-register",
+          "status": "pass",
+          "run_id": "decision-ce9ad88eb3bd4849961476b5d4a9c9b5",
+          "groups": 36,
+          "source_bytes": 4580,
+          "body_hashes": [
+            "2dfc795b23d06f6dce7e92b9e20b62cd385440c2f31b83489d8d65f7185b65d8",
+            "ce097a6068a8fa4956f90d25068a977b268513e764ab4ffb60910f7062d74f1f"
+          ],
+          "periods": [
+            2023,
+            2024
+          ],
+          "initial_cache_status": "reused",
+          "repeat_cache_status": "reused",
+          "scratch_entries": 0
+        }
+      ],
+      "dane_context": {
+        "missing_periods": {
+          "profile-dane-department-gdp-v2": [],
+          "profile-dane-department-population-v2": [],
+          "profile-dane-department-poverty-v1": []
+        },
+        "projection_hashes": [
+          {
+            "algorithm": "sha256",
+            "hex_digest": "d16f0dbcc219e651d83ced79b04d654acd29133f7ecda4f97c3b10efaf7c544d"
+          },
+          {
+            "algorithm": "sha256",
+            "hex_digest": "8c4d5faa5e21022473e1d79e5e37eec126dd468366260d0e087214307effd4bd"
+          },
+          {
+            "algorithm": "sha256",
+            "hex_digest": "ca019eab8603389314f12a3d2bee3d250c94d45b60163a2232ec8802e6306169"
+          }
+        ],
+        "source_result_hashes": [
+          {
+            "algorithm": "sha256",
+            "hex_digest": "fa13e029e22c713041602250b84645ef1175db0de9d4526fa5314e1db72fefc6"
+          },
+          {
+            "algorithm": "sha256",
+            "hex_digest": "634cb1625eae9212c0a8b7e0725c6361e2406db776cc9e18b5b3746f52335af4"
+          },
+          {
+            "algorithm": "sha256",
+            "hex_digest": "aa39052f8a79c85cef97c017e4a61331786bd3ca19a246dab30a5477d6067fa6"
+          }
+        ],
+        "status": "aligned_context"
+      }
+    },
+    {
+      "department": "08",
+      "year": 2024,
+      "status": "pass",
+      "retained_bytes": 285094,
+      "outcomes": [
+        {
+          "recipe_id": "procurement-methods",
+          "status": "pass",
+          "run_id": "decision-ed98fcd849bf4875ab3d54d41878a964",
+          "groups": 26,
+          "source_bytes": 3675,
+          "body_hashes": [
+            "d227efc91e02336a570b6d77b081f6fffee95c234192872765b36e35a3ede65b",
+            "c329dca92fb2c708a67644c3bab7388aa69814c1ef708c97939ea71dbb2096a4"
+          ],
+          "periods": [
+            2023,
+            2024
+          ],
+          "initial_cache_status": "reused",
+          "repeat_cache_status": "reused",
+          "scratch_entries": 0
+        },
+        {
+          "recipe_id": "procurement-sectors",
+          "status": "pass",
+          "run_id": "decision-e3da3111d69d4ee8a0b18f0d9fb056ab",
+          "groups": 32,
+          "source_bytes": 3851,
+          "body_hashes": [
+            "e17fd6c40bf592a86c63438f84b3bcfad11985fc8dbabeec6334463c49230be5",
+            "8e895a54e3cd3b8e16ae46c46355a1eb686698046ce04addfe47510dfe205462"
+          ],
+          "periods": [
+            2023,
+            2024
+          ],
+          "initial_cache_status": "reused",
+          "repeat_cache_status": "reused",
+          "scratch_entries": 0
+        }
+      ],
+      "dane_context": {
+        "missing_periods": {
+          "profile-dane-department-gdp-v2": [],
+          "profile-dane-department-population-v2": [],
+          "profile-dane-department-poverty-v1": []
+        },
+        "projection_hashes": [
+          {
+            "algorithm": "sha256",
+            "hex_digest": "9550d001dd01e01208113c015dd5f379de56236c9a991c851cc84e756355b3bc"
+          },
+          {
+            "algorithm": "sha256",
+            "hex_digest": "f3930b26357afb7fa7fd347a3a4e2a48478f7986b7ea988d396d523c22837a49"
+          },
+          {
+            "algorithm": "sha256",
+            "hex_digest": "84288ace7b3f6b989032afb88b30f3ff5b172a9239bb01de8628b0edf90bbf54"
+          }
+        ],
+        "source_result_hashes": [
+          {
+            "algorithm": "sha256",
+            "hex_digest": "cc503dd3fc683beadbd9a80ff2e091b25bb17203ba918de806758d95c36d569d"
+          },
+          {
+            "algorithm": "sha256",
+            "hex_digest": "7f14b4c05e4f2991c5e7f242cb75b8b1d188e858a2215ed60efbe6e88e30b0a8"
+          },
+          {
+            "algorithm": "sha256",
+            "hex_digest": "5acf397a3f788686799b6d67241e8ea829ce85251b966ba20e7bade5b12a8d0d"
+          }
+        ],
+        "status": "aligned_context"
+      }
+    }
+  ],
+  "scope": "source_service_and_wire_validation_not_deployment_acceptance",
+  "recipe_version": "decision-reads/3",
+  "base_main": "fbc4e2bc16350498b292730dafeab259ee3e093c",
+  "branch": "codex/coverage-gap-resolution",
+  "raw_rows_or_evidence_bodies_in_receipt": false,
+  "all_catalog_datasets_activated": false,
+  "total_observed_groups": 404,
+  "source_aggregate_response_bytes": 68281,
+  "retained_shared_state_bytes": 285094,
+  "retained_bytes_note": "One shared seven-key state directory; do not sum per-department retained_bytes. Disk only, not RAM or remote scan cost.",
+  "comparison_validation": {
+    "scope": "P20 serialization to actual Zod parser and comparison functions; cache-only replay, not browser rendering",
+    "wire_results_validated": 7,
+    "reference_year": 2024,
+    "pairs": [
+      {
+        "recipe": "procurement-methods",
+        "groups": 13,
+        "comparable": 11,
+        "unmatched": 2,
+        "dane_values": 4
+      },
+      {
+        "recipe": "procurement-sectors",
+        "groups": 21,
+        "comparable": 16,
+        "unmatched": 5,
+        "dane_values": 4
+      }
+    ]
+  },
+  "unresolved_probe": {
+    "source": "jbjy-vk9h",
+    "department": "05",
+    "year": 2024,
+    "group_by": [
+      "codigo_entidad",
+      "nombre_entidad"
+    ],
+    "status": "not_activated",
+    "error": "curl: (28) Operation timed out after 25002 milliseconds with 0 bytes received",
+    "timeout_seconds": 25,
+    "response_bytes": 0
+  },
+  "limitations": [
+    "Five views across three source datasets, not five newly connected datasets.",
+    "DANE uses the existing pinned backbone; no fresh download of all DANE endpoints.",
+    "These checks do not prove every department/year, browser behavior, or deployed availability."
+  ]
+}

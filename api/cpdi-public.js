@@ -36,7 +36,7 @@ function sendJson(response, status, payload) {
 function routePolicy(rawPath) {
   if (typeof rawPath !== "string" || rawPath.includes("%")) return null;
   const path = rawPath;
-  if (/^\/v1\/decisions(?:\/(?:crop-supply|tourism-register|public-contracts))?$/.test(path)) {
+  if (/^\/v1\/decisions(?:\/(?:crop-supply|tourism-register|public-contracts|procurement-methods|procurement-sectors))?$/.test(path)) {
     return { path, authenticated: true, purposeCode: "public_territory_pilot",
       query: new Set(path === "/v1/decisions" ? [] : ["department", "year"]) };
   }
