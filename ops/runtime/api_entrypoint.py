@@ -645,4 +645,10 @@ services = build_runtime_services(
     logger,
     serving_dependencies=compose_serving_dependencies(settings, logger),
 )
+if os.environ.get("CPDI_DECISION_READS_ENABLED") == "true":
+    from ops.runtime.decision_reads import DecisionReads
+
+    services = replace(
+        services, decision_reads=DecisionReads(settings.common.state_dir / "decisions")
+    )
 app = create_app(settings, services)

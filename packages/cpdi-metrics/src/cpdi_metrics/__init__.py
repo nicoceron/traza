@@ -48,6 +48,7 @@ from cpdi_metrics.contracts import (
     curated_domain_contract,
 )
 from cpdi_metrics.curation import CuratedModel, CuratedModelRegistry
+from cpdi_metrics.decision_context import align_decision_context
 from cpdi_metrics.domains import (
     CURATED_DOMAIN_SPECS,
     CURATED_DOMAIN_TABLE_CONTRACTS,
@@ -216,6 +217,7 @@ __all__ = [
     "SanctionsMatchCandidate",
     "SanctionsMatchCandidateModel",
     "SourceEntityFact",
+    "align_decision_context",
     "build_company_counterparty_graph",
     "build_entity_read_service",
     "build_exact_nit_provider_bridge",

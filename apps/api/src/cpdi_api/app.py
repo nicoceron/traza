@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI, Header, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 
 from cpdi_api.middleware import RequestBoundaryMiddleware
 from cpdi_api.models import ApiServices
@@ -91,6 +92,7 @@ from cpdi_contracts import (
     TraceId,
     Unauthorized,
 )
+from cpdi_metrics import align_decision_context
 
 ERROR_RESPONSES = {
     code: {"model": ErrorEnvelope}
@@ -504,6 +506,49 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         return services.entities.relationships(
             entity_id, query, _page(limit, cursor), security.read_context(request, principal)
         )
+
+    @app.get("/v1/decisions", operation_id="decisions.list")
+    def decisions_catalog(principal: geography_read) -> dict[str, Any]:
+        del principal
+        if services.decision_reads is None:
+            raise DependencyUnavailable(
+                "Decision reads are not configured.", code="DECISION_READS_DISABLED"
+            )
+        return services.decision_reads.catalog()
+
+    @app.get("/v1/decisions/{recipe_id}", operation_id="decisions.read")
+    async def decision_read(
+        recipe_id: str,
+        request: Request,
+        principal: geography_read,
+        department: str = Query(pattern="^[0-9]{2}$"),
+        year: int = Query(ge=2022, le=2025),
+    ) -> dict[str, Any]:
+        if set(request.query_params) - {"department", "year"} or any(
+            len(request.query_params.getlist(key)) != 1 for key in request.query_params
+        ):
+            raise ContractViolation(
+                "Unexpected decision parameters.", code="DECISION_PARAMETERS_INVALID"
+            )
+        if services.decision_reads is None:
+            raise DependencyUnavailable(
+                "Decision reads are not configured.", code="DECISION_READS_DISABLED"
+            )
+        result = await services.decision_reads.read(recipe_id, department, year)
+        context = security.read_context(request, principal)
+        try:
+            profile = await run_in_threadpool(
+                services.geometry.build_profile, f"geo-divipola-{department}", None, context
+            )
+            result["territory_context"] = align_decision_context(
+                profile.model_dump(mode="json"), department, year
+            )
+        except ContractViolation as error:
+            result["territory_context"] = {
+                "status": "unavailable",
+                "safe_code": error.to_error_detail().code,
+            }
+        return result
 
     @app.get(
         "/v1/metrics",

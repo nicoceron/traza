@@ -516,15 +516,19 @@ def extract_external_candidates(
     by_url: dict[str, dict[str, object]] = {}
     for url, text, element in parser.links:
         kind, score, socrata_id = _link_classification(url, text)
-        record = {
-            "canonical_url": url,
-            "element": element,
-            "kind": kind,
-            "link_text_untrusted": text,
-            "score": score,
-            "socrata_dataset_id": socrata_id,
-            "fingerprint_sha256": hashlib.sha256(url.encode("utf-8")).hexdigest(),
-        }
+        from cpdi_source_web.candidate_scope import scoped_candidate
+
+        record = scoped_candidate(
+            {
+                "canonical_url": url,
+                "element": element,
+                "kind": kind,
+                "link_text_untrusted": text,
+                "score": score,
+                "socrata_dataset_id": socrata_id,
+                "fingerprint_sha256": hashlib.sha256(url.encode("utf-8")).hexdigest(),
+            }
+        )
         prior = by_url.get(url)
         if prior is None or int(prior["score"]) < score:
             by_url[url] = record

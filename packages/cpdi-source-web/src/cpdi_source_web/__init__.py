@@ -1,5 +1,6 @@
 """Pure DANE publication and federated-resource connector."""
 
+from cpdi_source_web.candidate_scope import scoped_candidate
 from cpdi_source_web.classification import (
     FederatedResourceClassifier,
     canonicalize_web_url,
@@ -145,5 +146,6 @@ __all__ = [
     "parse_geonetwork_search_page",
     "parse_icde_geoservice_page",
     "parse_web_page",
+    "scoped_candidate",
     "web_external_identity",
 ]

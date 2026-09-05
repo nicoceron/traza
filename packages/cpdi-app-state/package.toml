@@ -4,6 +4,6 @@ depends_on = ["P01", "P02"]
 owner_paths = ["packages/cpdi-app-state/**", "migrations/app/**"]
 public_modules = ["cpdi_app_state"]
 allowed_network = []
-declared_state_writes = ["/srv/cpdi/state/app.sqlite"]
+declared_state_writes = ["/srv/cpdi/state/app.sqlite", "/srv/cpdi/state/decisions/cache.sqlite"]
 verify_command = "uv run python scripts/verify_package.py P05"
 required_reference_ids = ["fastapi.cookie-security", "owasp.csrf", "owasp.password-storage", "owasp.session-management", "pwdlib.argon2", "pytest.tmp-path", "python.getpass", "python.secrets", "sqlite.pragma"]

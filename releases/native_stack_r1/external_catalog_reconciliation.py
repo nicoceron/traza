@@ -53,6 +53,7 @@ from cpdi_source_web import (
     normalized_title_key,
     parse_geonetwork_search_page,
     parse_icde_geoservice_page,
+    scoped_candidate,
 )
 
 CONTRACT_VERSION = "external-catalog-reconciliation/1.0.0"
@@ -615,11 +616,17 @@ def _candidate_public_fields(candidate: Mapping[str, Any]) -> dict[str, object]:
         "http_method",
         "access_requirement",
         "fingerprint_sha256",
+        "original_kind",
+        "eligibility",
+        "eligibility_reason",
+        "review_required",
     )
-    return {
-        **{key: candidate.get(key) for key in keys},
-        "candidate_origin": candidate.get("candidate_origin") or "live_seed_page",
-    }
+    return scoped_candidate(
+        {
+            **{key: candidate.get(key) for key in keys},
+            "candidate_origin": candidate.get("candidate_origin") or "live_seed_page",
+        }
+    )
 
 
 def _reviewed_override_candidates(seed: Mapping[str, Any]) -> list[dict[str, object]]:

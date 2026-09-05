@@ -130,6 +130,7 @@ class ApiServices:
     agents: Any
     health: Any
     logger: Any
+    decision_reads: Any = None
 
 
 __all__ = [

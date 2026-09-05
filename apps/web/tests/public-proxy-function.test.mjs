@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
+
+test("decision proxy permits only the three released aggregate reads", () => {
+  const { routePolicy } = require("../../../api/cpdi-public.js");
+  assert.deepEqual([...routePolicy("/v1/decisions/crop-supply").query], ["department", "year"]);
+  for (const path of ["/v1/decisions/query", "/v1/decisions/crop-supply/run", "/v1/decisions/http://evil.test", "/v1/decisions/crop-supply%2Fsecret"]) {
+    assert.equal(routePolicy(path), null);
+  }
+});
 const handler = require("../../../api/cpdi-public.js");
 
 function responseRecorder() {
