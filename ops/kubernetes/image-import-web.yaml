@@ -67,7 +67,7 @@ spec:
       volumes:
         - name: transfer
           hostPath:
-            path: /home/ceron/cpdi-image-transfer/d4559d5e3c146320c20404374d7eb49a68abf3d1
+            path: /home/ceron/cpdi-image-transfer/d94311a28b4b41e02bbce4231f1170c7a2b4360f
             type: Directory
         - name: host-ctr
           hostPath:

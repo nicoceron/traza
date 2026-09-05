@@ -1,4 +1,4 @@
-FROM docker.io/library/node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94 AS build
+FROM docker.io/library/node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS build
 
 WORKDIR /workspace
 COPY apps/web/package.json apps/web/package-lock.json apps/web/
@@ -10,14 +10,21 @@ ARG CPDI_RELEASE_ID=local-pilot
 ENV NEXT_PUBLIC_CPDI_RELEASE_ID=${CPDI_RELEASE_ID}
 RUN npm --prefix apps/web run build
 
-FROM docker.io/library/node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+FROM docker.io/library/alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
 
 ENV NODE_ENV=production
 ENV PORT=3000
 WORKDIR /app
+# Official docker-node multi-stage pattern: runtime has Node but no npm/Yarn
+# or build dependencies. Both stages use the same Alpine/musl release.
+# https://github.com/nodejs/docker-node/blob/main/docs/BestPractices.md#smaller-images-without-npmyarn
+RUN apk add --no-cache libstdc++ ca-certificates dumb-init \
+    && addgroup -g 1000 node \
+    && adduser -u 1000 -G node -s /bin/sh -D node
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --chown=node:node api/cpdi-public.js api/cpdi-public.js
 COPY --chown=node:node apps/web/server.mjs apps/web/server.mjs
 COPY --from=build --chown=node:node /workspace/apps/web/dist apps/web/dist
 USER node
 EXPOSE 3000
-CMD ["node", "apps/web/server.mjs"]
+CMD ["dumb-init", "node", "apps/web/server.mjs"]
