@@ -5,7 +5,10 @@ integration work, not a legacy parallel package task packet.
 
 Base: main 5f28a58; frozen R1 public routes remain unmodified. The extension is
 explicitly enumerated in `apps/api/decision-route-registry.json`. Consumers must
-not assume that the frozen R1 OpenAPI file documents this extension.
+not assume that the frozen R1 OpenAPI file documents this extension. The current
+producer and consumer `openapi-current.json` snapshots include both extension
+routes. Exact-export and backward-compatibility tests preserve the original
+27-route snapshot unchanged. Release bundles hash the current schema.
 
 Concrete limitation: discovery and prepared profile reads cannot execute the
 load/validate/analyze/reuse/clean workflow. Three fixed aggregate recipes address

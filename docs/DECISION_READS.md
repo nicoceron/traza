@@ -71,7 +71,9 @@ The API extension is separately enumerated in `apps/api/decision-route-registry.
 the frozen R1 registry is preserved. Its request/context contract and package/state
 ownership are documented in `agent_tasks/contract_changes/P20/decision-reads-v2.md`.
 This is deliberately not an assertion that the old frozen R1 OpenAPI describes
-every added decision endpoint.
+every added decision endpoint. The additive routes are included in the separate
+producer/consumer `openapi-current.json` snapshots; exact export, unchanged R1
+operations and extension allowlisting are checked before publication.
 
 ## Verification observed before deployment
 

@@ -104,8 +104,8 @@ def test_openapi_and_dagster_producer_outputs_are_exact(tmp_path: Path) -> None:
     graph = tmp_path / "dagster.json"
     openapi_hash = export_openapi(schema_app(), openapi)
     graph_hash = export_graph_snapshot(graph)
-    assert openapi.read_bytes() == (ROOT / "apps/api/openapi-v1.json").read_bytes()
-    assert openapi.read_bytes() == (ROOT / "apps/web-contract/openapi-v1.json").read_bytes()
+    assert openapi.read_bytes() == (ROOT / "apps/api/openapi-current.json").read_bytes()
+    assert openapi.read_bytes() == (ROOT / "apps/web-contract/openapi-current.json").read_bytes()
     assert graph.read_bytes() == (ROOT / "apps/dagster/dagster-graph-v1.json").read_bytes()
     assert openapi_hash == hashlib.sha256(openapi.read_bytes()).hexdigest()
     assert graph_hash == hashlib.sha256(graph.read_bytes()).hexdigest()
