@@ -106,7 +106,7 @@ function routePolicy(rawPath) {
       query: new Set([
         "direction",
         "relationship_types",
-        "valid_on",
+        "as_of",
         "limit",
         "cursor",
       ]),

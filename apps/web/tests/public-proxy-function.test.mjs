@@ -43,7 +43,7 @@ test("entity route policy is exact and read-only", () => {
   );
   assert.deepEqual(
     [...handler.routePolicy("/v1/entities/entity-001/relationships").query].sort(),
-    ["cursor", "direction", "limit", "relationship_types", "valid_on"],
+    ["as_of", "cursor", "direction", "limit", "relationship_types"],
   );
   assert.equal(handler.routePolicy("/v1/entities/entity-001/relationships/extra"), null);
   assert.equal(handler.routePolicy("/v1/entities/entity-001%2Frelationships"), null);
