@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowUpRight, Database, FileCheck2 } from "lucide-react"
 import { CpdiApiError, CpdiTransportError } from "../../../web-contract/client/index.js";
 import type { EvidenceRef } from "../models";
 import { humanizeStatus, shortId } from "../ui-model";
+import { useEvidenceInspector } from "./EvidenceInspector";
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "success" | "warning" | "danger" | "info" }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
@@ -108,12 +109,13 @@ function safeOfficialUrl(value: string | null | undefined): string | null {
 }
 
 export function EvidenceList({ evidence, title = "Evidencia y procedencia", limit = 30 }: { evidence: EvidenceRef[]; title?: string; limit?: number }) {
+  const inspect = useEvidenceInspector();
   const unique = [...new Map(evidence.map((item) => [item.evidence_id, item])).values()];
   return (
     <Panel
       title={title}
       subtitle="Cada elemento conserva la revisión o el recibo que permite auditarlo."
-      action={<Badge tone="success">{unique.length} recibos</Badge>}
+      action={<button className="button button-secondary" onClick={() => inspect({ title, evidence: unique })}>Inspeccionar {unique.length} {unique.length === 1 ? "recibo" : "recibos"}</button>}
       className="evidence-panel"
     >
       {unique.length ? (
@@ -124,7 +126,7 @@ export function EvidenceList({ evidence, title = "Evidencia y procedencia", limi
               <article className="evidence-row" key={item.evidence_id}>
                 <FileCheck2 size={18} aria-hidden="true" />
                 <div>
-                  <strong>{item.label || shortId(item.evidence_id)}</strong>
+                  <button className="evidence-link" onClick={() => inspect({ title: item.label || "Recibo fuente", evidence: [item] })}>{item.label || shortId(item.evidence_id)}</button>
                   <small>{humanizeStatus(item.evidence_type)} · {humanizeStatus(item.access_class)}</small>
                   <code>{item.source_revision_id ? shortId(item.source_revision_id, 10) : shortId(item.evidence_id, 10)}</code>
                 </div>

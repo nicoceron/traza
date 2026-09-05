@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Relationship } from "../models";
 import { relationshipClusters } from "../product-model";
 
-export function RelationshipGraph({ relationships, subjectEntityId, subjectName }: { relationships: Relationship[]; subjectEntityId: string; subjectName: string }) {
+export function RelationshipGraph({ relationships, subjectEntityId, subjectName, onSelectCounterparty }: { relationships: Relationship[]; subjectEntityId: string; subjectName: string; onSelectCounterparty?: (id: string) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const clusters = useMemo(
     () => relationshipClusters(relationships, subjectEntityId).slice(0, 80),
@@ -47,7 +47,7 @@ export function RelationshipGraph({ relationships, subjectEntityId, subjectName 
             selector: "node[kind = 'subject']",
             style: {
               "background-color": "#35d6c0",
-              color: "#071318",
+              color: "#dce8ff",
               width: 58,
               height: 58,
               "font-size": 12,
@@ -73,13 +73,16 @@ export function RelationshipGraph({ relationships, subjectEntityId, subjectName 
           randomize: true,
         },
       });
-      destroy = () => graph.destroy();
+      graph.on("tap", "node[kind = 'counterparty']", event => onSelectCounterparty?.(event.target.id()));
+      const observer = new ResizeObserver(() => { graph.resize(); graph.fit(undefined, 30); });
+      observer.observe(host.current);
+      destroy = () => { observer.disconnect(); graph.destroy(); };
     });
     return () => {
       disposed = true;
       destroy();
     };
-  }, [clusters, relationships.length, subjectEntityId, subjectName]);
+  }, [clusters, relationships.length, subjectEntityId, subjectName, onSelectCounterparty]);
 
   return (
     <div>

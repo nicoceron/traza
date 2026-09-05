@@ -9,10 +9,13 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, publicReadOptions } from "./api";
 import type { HealthReady } from "./models";
 import { Badge } from "./components/ui";
+import { WorkspaceCommand } from "./components/WorkspaceCommand";
+import { EvidenceInspectorProvider } from "./components/EvidenceInspector";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "./components/ui/sheet";
 
 const navigation = [
   { to: "/", label: "Inicio", icon: Landmark },
@@ -30,10 +33,13 @@ export function AppShell() {
     refetchInterval: 60_000,
     retry: 1,
   });
-  return (
-    <div className="app-shell">
-      <a className="skip-link" href="#main-content">Saltar al contenido</a>
-      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 821px)");
+    const closeOnDesktop = () => { if (media.matches) setMobileOpen(false); };
+    media.addEventListener("change", closeOnDesktop);
+    return () => media.removeEventListener("change", closeOnDesktop);
+  }, []);
+  const sidebarContent = <>
         <div className="brand-block">
           <div className="brand-mark" aria-hidden="true">C</div>
           <div>
@@ -80,11 +86,15 @@ export function AppShell() {
           </div>
           <span>Espacio local · fuentes públicas</span>
         </div>
-      </aside>
-      {mobileOpen ? <button className="sidebar-backdrop" aria-label="Cerrar navegación" onClick={() => setMobileOpen(false)} /> : null}
+</>;
+  return (
+    <EvidenceInspectorProvider><Sheet open={mobileOpen} onOpenChange={setMobileOpen}><div className="app-shell">
+      <a className="skip-link" href="#main-content">Saltar al contenido</a>
+      <aside className="sidebar">{sidebarContent}</aside>
       <div className="app-main">
+        <header className="workspace-header"><span className="workspace-breadcrumb">Inteligencia pública <span>/</span> Espacio de análisis</span><WorkspaceCommand /><Badge tone="info">Acceso público · lectura</Badge></header>
         <header className="mobile-header">
-          <button className="icon-button" onClick={() => setMobileOpen(true)} aria-label="Abrir navegación"><Menu size={20} /></button>
+          <SheetTrigger asChild><button className="icon-button" aria-label="Abrir navegación"><Menu size={20} /></button></SheetTrigger>
           <div className="mobile-brand">CPDI</div>
           <Badge tone={health.data?.ready ? "success" : "warning"}>{health.data?.ready ? "Listo" : "Local"}</Badge>
         </header>
@@ -92,6 +102,6 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-    </div>
+    </div><SheetContent side="left" showCloseButton={false} className="mobile-navigation"><SheetHeader className="sr-only"><SheetTitle>Navegación</SheetTitle><SheetDescription>Espacios de análisis y fuentes públicas.</SheetDescription></SheetHeader>{sidebarContent}</SheetContent></Sheet></EvidenceInspectorProvider>
   );
 }

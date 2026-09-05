@@ -16,7 +16,7 @@ import {
 
 describe("analyst UI model", () => {
   it("formats values without inventing missing values", () => {
-    expect(formatNumber(1234567.89)).toBe("1,234,567.89");
+    expect(formatNumber(1234567.89)).toBe("1.234.567,89");
     expect(formatNumber(null)).toBe("—");
     expect(formatNumber("not-a-number")).toBe("not-a-number");
   });
@@ -43,10 +43,10 @@ describe("analyst UI model", () => {
       [],
     );
     expect(cards.map(({ title, status }) => ({ title, status }))).toEqual([
-      { title: "Supersoc financial profile", status: "not observed" },
-      { title: "SECOP provider identity", status: "identity evidence present" },
-      { title: "SECOP contracts / processes", status: "not observed in bounded period" },
-      { title: "Sanctions / official lists", status: "not connected" },
+      { title: "Finanzas · Supersociedades", status: "Sin observaciones" },
+      { title: "Identidad · SECOP", status: "Identidad observada" },
+      { title: "Contratación · SECOP", status: "Sin observaciones en la ventana" },
+      { title: "Sanciones y listas oficiales", status: "No conectado" },
     ]);
   });
 
@@ -72,5 +72,11 @@ describe("analyst UI model", () => {
     expect(counterpartyName(relationships[1]!, "company")).toBe("Buyer Two");
     expect(relationshipSummary(relationships, "company")).toEqual({ total: 2, uniqueCounterparties: 2, earliestDate: "2023-05-04", latestDate: "2024-12-31" });
     expect(shortId("entity-0123456789abcdef")).toBe("entity-0…89abcdef");
+  });
+
+  it("never treats absent financial values as zero in a change calculation", () => {
+    const rows = [{ year: 2022, facts: {}, values: { operating_revenue: 100 } }, { year: 2023, facts: {}, values: { operating_revenue: null } }];
+    expect(numericChangePercent(rows, "operating_revenue")).toBeNull();
+    expect(numericChangePercent([...rows, { year: 2024, facts: {}, values: { operating_revenue: 150 } }], "operating_revenue")).toBe(50);
   });
 });

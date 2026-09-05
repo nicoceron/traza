@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { createCpdiWebServer, normalizeDaneDepartmentBoundaries, staticFileForRequest } from "../server.mjs";
 
+test("production retains the installed UI components' license notice", async () => {
+  const license = await readFile(new URL("../dist/shadcn-ui-LICENSE.txt", import.meta.url), "utf8");
+  assert.match(license, /Copyright \(c\) 2023 shadcn/);
+  assert.match(license, /MIT License/);
+});
+
 test("production serves a bundled MapLibre worker as JavaScript", async () => {
   const assets = await readdir(new URL("../dist/assets/", import.meta.url));
   const worker = assets.find((file) => /^maplibre-gl-worker-.*\.js$/.test(file));

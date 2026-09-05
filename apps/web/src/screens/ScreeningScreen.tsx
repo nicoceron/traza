@@ -4,12 +4,14 @@ import { getRouteApi } from "@tanstack/react-router";
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
 import type { EChartsOption } from "echarts";
 import { Download, FileText, Network, Printer, Search, ShieldAlert } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { api, publicReadOptions } from "../api";
 import { EChart } from "../components/EChart";
 import { RelationshipGraph } from "../components/RelationshipGraph";
+import { useEvidenceInspector } from "../components/EvidenceInspector";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
 import {
   Badge,
   CoverageNotice,
@@ -70,7 +72,7 @@ function CompanySearch({ entities, pending }: { entities: EntitySummary[]; pendi
   const navigate = route.useNavigate();
   const { register, handleSubmit, formState: { errors } } = useForm<SearchValues>({
     resolver: zodResolver(searchSchema),
-    defaultValues: { q: search.q },
+    values: { q: search.q },
   });
   const submit = ({ q }: SearchValues) => {
     void navigate({ search: { q, entity: undefined, tab: "overview" } });
@@ -165,14 +167,15 @@ function Overview({ detail, relationships }: { detail: EntityDetail; relationshi
 }
 
 function Financials({ detail }: { detail: EntityDetail }) {
+  const inspect = useEvidenceInspector();
   const rows = financialYearRows(detail.facts);
   const option = useMemo<EChartsOption>(() => ({
     backgroundColor: "transparent",
     tooltip: { trigger: "axis", valueFormatter: (value) => formatNumber(value) },
-    legend: { textStyle: { color: "#aebbd0" }, top: 0 },
+    legend: { textStyle: { color: "#536577" }, top: 0 },
     grid: { left: 24, right: 20, top: 48, bottom: 22, containLabel: true },
-    xAxis: { type: "category", data: rows.map((row) => String(row.year)), axisLabel: { color: "#8d9bb2" }, axisLine: { lineStyle: { color: "#2d3c56" } } },
-    yAxis: { type: "value", axisLabel: { color: "#8d9bb2", formatter: (value: number) => new Intl.NumberFormat("es-CO", { notation: "compact" }).format(value) }, splitLine: { lineStyle: { color: "#1c2a40" } } },
+    xAxis: { type: "category", data: rows.map((row) => String(row.year)), axisLabel: { color: "#586979" }, axisLine: { lineStyle: { color: "#d5dde5" } } },
+    yAxis: { type: "value", axisLabel: { color: "#586979", formatter: (value: number) => new Intl.NumberFormat("es-CO", { notation: "compact" }).format(value) }, splitLine: { lineStyle: { color: "#e5ebf0" } } },
     series: FINANCIAL_METRICS.map((metric, index) => ({
       name: metric.label,
       type: "line",
@@ -193,7 +196,7 @@ function Financials({ detail }: { detail: EntityDetail }) {
         <div className="table-scroll">
           <table className="data-table">
             <thead><tr><th>Año</th>{FINANCIAL_METRICS.map((metric) => <th key={metric.key}>{metric.label}</th>)}</tr></thead>
-            <tbody>{rows.map((row) => <tr key={row.year}><td><strong>{row.year}</strong></td>{FINANCIAL_METRICS.map((metric) => <td key={metric.key}>{formatNumber(row.values[metric.key])}</td>)}</tr>)}</tbody>
+            <tbody>{rows.map((row) => <tr key={row.year}><td><strong>{row.year}</strong></td>{FINANCIAL_METRICS.map((metric) => <td key={metric.key}><button className="table-action" onClick={() => { const facts = detail.facts.filter(fact => fact.fact_type === metric.key && fact.valid_from?.startsWith(String(row.year))); inspect({ title: `${metric.label} · ${row.year}`, evidence: facts.flatMap(fact => fact.evidence), details: [["Valor observado", formatNumber(row.values[metric.key])], ["Unidad", "Reportada por la fuente; no inferida"]] }); }}>{formatNumber(row.values[metric.key])}</button></td>)}</tr>)}</tbody>
           </table>
         </div>
       </Panel>
@@ -214,36 +217,49 @@ const procurementColumns = procurementHelper.columns([
 
 function Procurement({ relationships, subjectId }: { relationships: Relationship[]; subjectId: string }) {
   const [filter, setFilter] = useState("");
+  const [page, setPage] = useState(0);
+  const [sort, setSort] = useState("count");
+  const inspect = useEvidenceInspector();
   const clusters = useMemo(() => relationshipClusters(relationships, subjectId), [relationships, subjectId]);
-  const filtered = useMemo(() => clusters.filter((item) => item.counterpartyName.toLocaleLowerCase().includes(filter.toLocaleLowerCase())).slice(0, 150), [clusters, filter]);
+  const matched = useMemo(() => clusters.filter((item) => item.counterpartyName.toLocaleLowerCase().includes(filter.toLocaleLowerCase())).sort((a, b) => sort === "name" ? a.counterpartyName.localeCompare(b.counterpartyName, "es") : sort === "recent" ? (b.latestDate ?? "").localeCompare(a.latestDate ?? "") : b.relationshipCount - a.relationshipCount), [clusters, filter, sort]);
+  const filtered = matched.slice(page * 20, (page + 1) * 20);
   const table = useTable({ features: procurementFeatures, columns: procurementColumns, data: filtered, getRowId: (row) => row.counterpartyId });
   return (
     <div className="stack">
       <Panel title="Actividad de contratación pública" subtitle="Agrupada por contraparte sobre la ventana SECOP promovida; no representa toda la historia contractual.">
         <div className="table-toolbar">
-          <label><Search size={16} /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filtrar contraparte" /></label>
+          <label><Search size={16} /><input aria-label="Filtrar contraparte" value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }} placeholder="Filtrar contraparte" /></label>
+          <select aria-label="Ordenar contrapartes" value={sort} onChange={event => { setSort(event.target.value); setPage(0); }}><option value="count">Más relaciones</option><option value="name">Nombre A–Z</option><option value="recent">Más reciente</option></select>
           <Badge tone="info">{clusters.length} contrapartes · {relationships.length} relaciones</Badge>
         </div>
         {filtered.length ? (
           <div className="table-scroll">
             <table className="data-table">
-              <thead>{table.getHeaderGroups().map((group) => <tr key={group.id}>{group.headers.map((header) => <th key={header.id}>{header.isPlaceholder ? null : <table.FlexRender header={header} />}</th>)}</tr>)}</thead>
-              <tbody>{table.getRowModel().rows.map((row) => <tr key={row.id}>{row.getAllCells().map((cell) => <td key={cell.id}><table.FlexRender cell={cell} /></td>)}</tr>)}</tbody>
+              <thead>{table.getHeaderGroups().map((group) => <tr key={group.id}>{group.headers.map((header) => <th key={header.id}>{header.isPlaceholder ? null : <table.FlexRender header={header} />}</th>)}<th>Evidencia</th></tr>)}</thead>
+              <tbody>{table.getRowModel().rows.map((row) => <tr key={row.id}>{row.getAllCells().map((cell) => <td key={cell.id}><table.FlexRender cell={cell} /></td>)}<td><button className="table-action" onClick={() => inspectCounterparty(row.id, subjectId, relationships, inspect)}>Inspeccionar</button></td></tr>)}</tbody>
             </table>
           </div>
         ) : <EmptyState title="Sin contrapartes coincidentes" detail="Cambia el filtro o revisa la cobertura de la ventana promovida." />}
-        {clusters.length > 150 ? <p className="table-note">La tabla muestra un máximo de 150 contrapartes por vista. El dossier conserva el conteo completo.</p> : null}
+        <div className="pagination-controls"><span>{matched.length} contrapartes · página {page + 1} de {Math.max(1, Math.ceil(matched.length / 20))}</span><div className="action-row"><button className="button button-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</button><button className="button button-secondary" disabled={(page + 1) * 20 >= matched.length} onClick={() => setPage(page + 1)}>Siguiente</button></div></div>
       </Panel>
     </div>
   );
 }
 
+function inspectCounterparty(id: string, subjectId: string, relationships: Relationship[], inspect: ReturnType<typeof useEvidenceInspector>) {
+  const rows = relationships.filter(row => row.source_entity_id === id || row.target_entity_id === id);
+  const cluster = relationshipClusters(rows, subjectId).find(item => item.counterpartyId === id);
+  inspect({ title: cluster?.counterpartyName ?? "Contraparte", evidence: rows.flatMap(row => row.evidence), details: [["Relaciones observadas", String(rows.length)], ["Revisión", cluster?.reviewStatuses.join(", ") ?? "No reportada"], ["Periodo observado", `${cluster?.earliestDate?.slice(0, 10) ?? "—"} → ${cluster?.latestDate?.slice(0, 10) ?? "—"}`], ["Interpretación", "Actividad contractual; no prueba propiedad, control ni una conducta ilícita."]] });
+}
+
 function NetworkView({ detail, relationships }: { detail: EntityDetail; relationships: Relationship[] }) {
+  const inspect = useEvidenceInspector();
+  const select = useCallback((id: string) => inspectCounterparty(id, detail.entity_id, relationships, inspect), [detail.entity_id, relationships, inspect]);
   const clusters = relationshipClusters(relationships, detail.entity_id);
   return (
     <div className="stack">
       <Panel title="Red de relaciones observadas" subtitle="Tamaño de nodo y grosor de arista reflejan frecuencia en la ventana materializada, no control ni propiedad.">
-        {relationships.length ? <RelationshipGraph relationships={relationships} subjectEntityId={detail.entity_id} subjectName={detail.preferred_name} /> : <EmptyState title="Sin relaciones promovidas" detail="No se puede dibujar una red para esta ventana." />}
+        {relationships.length ? <div className="network-workbench"><RelationshipGraph relationships={relationships} subjectEntityId={detail.entity_id} subjectName={detail.preferred_name} onSelectCounterparty={select} /><div className="network-index" aria-label="Contrapartes de la red">{clusters.slice(0, 80).map(item => <button key={item.counterpartyId} onClick={() => select(item.counterpartyId)}><strong>{item.counterpartyName}</strong><span>{item.relationshipCount} relaciones · inspeccionar</span></button>)}</div></div> : <EmptyState title="Sin relaciones promovidas" detail="No se puede dibujar una red para esta ventana." />}
       </Panel>
       <div className="network-summary">
         <Stat label="Nodos de contraparte" value={formatNumber(clusters.length)} note="Identidades públicas separadas" />
@@ -336,7 +352,7 @@ export function ScreeningScreen() {
     queryFn: () => api.entitySearch<Page<EntitySummary>>({ query: search.q, entity_types: ["legal_entity"], limit: 12 }, publicReadOptions("public_company_demo")),
     enabled: search.q.trim().length >= 2,
   });
-  const selected = entities.data?.items.find((item) => item.entity_id === search.entity) ?? entities.data?.items[0];
+  const selected = search.entity ? entities.data?.items.find((item) => item.entity_id === search.entity) : entities.data?.items[0];
   const detail = useQuery({
     queryKey: ["entity", selected?.entity_id],
     queryFn: () => api.entityGet<EntityDetail>(selected!.entity_id, publicReadOptions("public_company_demo")),
@@ -350,7 +366,7 @@ export function ScreeningScreen() {
   const ready = detail.data && relationships.data;
   return (
     <>
-      <PageIntro eyebrow="Producto 01 · Empresa 360" title="Conoce con quién estás haciendo negocios." description="Identidad, trayectoria financiera, contratación pública, relaciones y cobertura de cumplimiento en un dossier trazable." />
+      <PageIntro eyebrow="Debida diligencia · fuentes públicas" title="Empresa 360" description="Revisa identidad, finanzas, contratación y relaciones. Cada observación conduce a su evidencia; los vacíos no se convierten en un visto bueno." />
       <CompanySearch entities={entities.data?.items ?? []} pending={entities.isFetching} />
       {entities.isError ? <ErrorState error={entities.error} retry={() => void entities.refetch()} /> : null}
       {!entities.isLoading && !entities.isError && !selected ? <EmptyState title="Sin organizaciones promovidas" detail="No encontramos una entidad en el índice público acotado. Esto no demuestra que no exista." /> : null}
@@ -361,15 +377,15 @@ export function ScreeningScreen() {
         <div className="company-workspace">
           <CompanyHeader detail={detail.data} relationships={relationships.data.items} />
           {!relationships.data.complete ? <CoverageNotice>La lectura se detuvo en el límite operativo de {relationships.data.pages} páginas. Los conteos de relaciones son mínimos observados.</CoverageNotice> : null}
-          <div className="subnav" role="tablist" aria-label="Secciones de Empresa 360">
-            {tabItems.map((item) => <button key={item.id} role="tab" aria-selected={search.tab === item.id} className={search.tab === item.id ? "subnav-active" : ""} onClick={() => void navigate({ search: { ...search, entity: detail.data.entity_id, tab: item.id } })}>{item.label}</button>)}
-          </div>
-          {search.tab === "overview" ? <Overview detail={detail.data} relationships={relationships.data.items} /> : null}
-          {search.tab === "financials" ? <Financials detail={detail.data} /> : null}
-          {search.tab === "procurement" ? <Procurement relationships={relationships.data.items} subjectId={detail.data.entity_id} /> : null}
-          {search.tab === "network" ? <NetworkView detail={detail.data} relationships={relationships.data.items} /> : null}
-          {search.tab === "evidence" ? <SourceCoverage detail={detail.data} relationships={relationships.data.items} /> : null}
-          {search.tab === "dossier" ? <Dossier detail={detail.data} relationships={relationships.data.items} complete={relationships.data.complete} /> : null}
+          <Tabs className="workspace-tabs" value={search.tab} onValueChange={tab => void navigate({ search: { ...search, entity: detail.data.entity_id, tab: tab as ScreeningTab } })}>
+            <TabsList className="workspace-tablist" aria-label="Secciones de Empresa 360">{tabItems.map(item => <TabsTrigger key={item.id} value={item.id}>{item.label}</TabsTrigger>)}</TabsList>
+            <TabsContent value="overview"><Overview detail={detail.data} relationships={relationships.data.items} /></TabsContent>
+            <TabsContent value="financials"><Financials detail={detail.data} /></TabsContent>
+            <TabsContent value="procurement"><Procurement key={detail.data.entity_id} relationships={relationships.data.items} subjectId={detail.data.entity_id} /></TabsContent>
+            <TabsContent value="network"><NetworkView detail={detail.data} relationships={relationships.data.items} /></TabsContent>
+            <TabsContent value="evidence"><SourceCoverage detail={detail.data} relationships={relationships.data.items} /></TabsContent>
+            <TabsContent value="dossier"><Dossier detail={detail.data} relationships={relationships.data.items} complete={relationships.data.complete} /></TabsContent>
+          </Tabs>
         </div>
       ) : null}
     </>
