@@ -3,6 +3,11 @@
 Decision proposal, 2026-09-04. Rendering corrections and the initial territory
 organization are implemented; the larger component migration below is proposed.
 
+This is the historical design proposal. The active product delivery sequence is
+[`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md). The coverage-gap branch now composes
+reviewed recipes into browser decision briefs; free-form question execution,
+durable collaborative cases and monitoring are still distinct remaining work.
+
 ## Product we are building
 
 Ready-to-use software for Colombian company due diligence, territory and market

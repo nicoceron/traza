@@ -1,0 +1,27 @@
+{
+  "checked_at": "2026-09-05T17:37:29.798Z",
+  "scope": "isolated_browser_replay_not_deployed_acceptance",
+  "status": "pass",
+  "input_sha256": "eb31f0f963761adaa34dbf41836c1ee8d7222bc57aecc808946806bc8ea11827",
+  "report_sha256": "4fbd4cc09af30d3b54d4c552d9e0957d068688add7de6f65b548fb4f9c73511b",
+  "report_outcomes": 4,
+  "report_observations": 20,
+  "scenarios": [
+    "explicit_execution",
+    "four_read_brief",
+    "rendered_comparison_charts",
+    "download_evidence_matches",
+    "mobile_no_overflow",
+    "discard",
+    "agricultural_single_department",
+    "tourism_no_cohort_growth",
+    "one_source_failure",
+    "busy_stops_queue",
+    "cancellation_stops_queue"
+  ],
+  "javascript_errors": 0,
+  "external_requests": 0,
+  "network_sources_replayed": true,
+  "live_api_authentication_tested": false,
+  "deployed": false
+}

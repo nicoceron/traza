@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2, FileSearch, GitBranch, Search, ShieldAlert } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { useState } from "react";
 import { z } from "zod";
 import { api, publicReadOptions } from "../api";
 import { Badge, CoverageNotice, EmptyState, ErrorState, LoadingState, PageIntro, Panel } from "../components/ui";
@@ -11,6 +12,7 @@ import { buildInvestigationPlan, deduplicateCatalogItems } from "../product-mode
 import { humanizeStatus, shortId } from "../ui-model";
 import { InvestigationWorkbench } from "../components/InvestigationWorkbench";
 import { DecisionWorkbench } from "../components/DecisionWorkbench";
+import { DecisionMissionWorkbench } from "../components/DecisionMissionWorkbench";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
 
 const route = getRouteApi("/investigations");
@@ -26,6 +28,7 @@ const examples = [
 export function InvestigationScreen() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
+  const [mode, setMode] = useState("brief");
   const plan = search.q ? buildInvestigationPlan(search.q) : null;
   const discovery = useQuery({
     queryKey: ["investigation-discovery", plan?.sourceQueries],
@@ -35,7 +38,7 @@ export function InvestigationScreen() {
       );
       return deduplicateCatalogItems(results.map((result) => result.items));
     },
-    enabled: Boolean(plan),
+    enabled: Boolean(plan) && mode === "discovery",
   });
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<QuestionValues>({
     resolver: zodResolver(questionSchema),
@@ -44,9 +47,10 @@ export function InvestigationScreen() {
   const submit = ({ q }: QuestionValues) => void navigate({ search: { q } });
   return (
     <>
-      <PageIntro eyebrow="Espacio de investigación" title="Investigaciones" description="Define una pregunta y encuentra las fuentes que necesitas para responderla." />
-      <Tabs defaultValue={search.q ? "discovery" : "analysis"} className="workspace-tabs">
-      <TabsList className="workspace-tablist" aria-label="Modo de investigación"><TabsTrigger value="analysis">Analizar datos</TabsTrigger><TabsTrigger value="guided">Consulta de empresa</TabsTrigger><TabsTrigger value="discovery">Descubrir fuentes</TabsTrigger></TabsList>
+      <PageIntro eyebrow="Espacio de investigación" title="Investigaciones" description="Elige una decisión soportada, ejecuta el alcance y reúne observaciones, comparaciones y evidencia en un informe. Explorar fuentes es opcional." />
+      <Tabs value={mode} onValueChange={setMode} className="workspace-tabs">
+      <TabsList className="workspace-tablist" aria-label="Modo de investigación"><TabsTrigger value="brief">Resolver una decisión</TabsTrigger><TabsTrigger value="guided">Consulta de empresa</TabsTrigger><TabsTrigger value="analysis">Análisis individual</TabsTrigger><TabsTrigger value="discovery">Explorar fuentes</TabsTrigger></TabsList>
+      <TabsContent value="brief"><DecisionMissionWorkbench /></TabsContent>
       <TabsContent value="analysis"><DecisionWorkbench /></TabsContent>
       <TabsContent value="guided"><InvestigationWorkbench /></TabsContent>
       <TabsContent value="discovery">
@@ -75,13 +79,14 @@ export function InvestigationScreen() {
             <div><span className="eyebrow">Pregunta activa</span><h2>{search.q}</h2><div className="tag-row">{plan.domains.map((domain) => <Badge key={domain} tone="info">{humanizeStatus(domain)}</Badge>)}</div></div>
             <div className="investigation-status"><span>01</span><strong>Plan y descubrimiento</strong><small>Sin conclusión todavía</small></div>
           </section>
-          <CoverageNotice>Este resultado contiene un plan y fuentes candidatas. Para consultar datos disponibles, abre Empresa 360 o Territorio y mercado. La ejecución de una investigación completa aún no está disponible.</CoverageNotice>
+          <CoverageNotice>Este resultado contiene un plan y fuentes candidatas, no la respuesta. «Resolver una decisión» ejecuta únicamente preguntas soportadas con alcance explícito; no interpreta esta pregunta libre como SQL, identidad ni filtro de producto.</CoverageNotice>
           <section className="investigation-grid">
             <Panel title="Plan de trabajo" subtitle="Orden sugerido para responder sin saltar de metadatos a conclusiones.">
               <ol className="plan-steps">{plan.steps.map((step, index) => <li key={step}><span>{String(index + 1).padStart(2, "0")}</span><p>{step}</p></li>)}</ol>
             </Panel>
             <Panel title="Próximos flujos" subtitle="Abre una herramienta de decisión cuando el sujeto o territorio ya esté definido.">
               <div className="workflow-links">
+                <button className="button button-secondary" onClick={() => setMode("brief")}>Elegir una pregunta ejecutable <ArrowRight size={16} /></button>
                 {plan.domains.some((domain) => ["company", "procurement", "compliance"].includes(domain)) ? <Link to="/screening" search={{ q: "", entity: undefined, tab: "overview" }}>Elegir empresa para investigar <ArrowRight size={16} /></Link> : null}
                 {plan.domains.some((domain) => ["territory", "labor", "prices", "trade"].includes(domain)) ? <Link to="/markets" search={{ department: undefined, municipality: undefined }}>Abrir Territorio y mercado <ArrowRight size={16} /></Link> : null}
                 <Link to="/sources" search={{ q: plan.sourceQueries[0] ?? "DANE", asset: undefined }}>Explorar catálogo completo <ArrowRight size={16} /></Link>

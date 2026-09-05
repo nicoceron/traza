@@ -2,6 +2,10 @@
 
 ## Product boundary
 
+The product roadmap and release criteria are maintained in
+[`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md). The guided-brief code on the
+coverage-gap branch is not a claim of a new live deployment.
+
 The analyst interface is organized around decisions, not around the internal data
 catalog. It exposes three primary workflows and keeps catalog inspection as a
 secondary evidence tool:
@@ -10,7 +14,7 @@ secondary evidence tool:
 | --- | --- | --- |
 | `/screening` | Company 360 and compliance review | canonical entities, finance observations, procurement relationships, source coverage |
 | `/markets` | Territory and market intelligence | DANE geography profiles, GDP, population, GEIH, SIPSA and official DIVIPOLA geometry |
-| `/investigations` | Question-to-evidence planning | deterministic question classification plus bounded catalog discovery |
+| `/investigations` | Guided decision briefs, company investigations and optional source planning | reviewed aggregate recipes, exact-period DANE context and promoted entities; arbitrary prose remains discovery-only |
 | `/sources` | Source and dataset explorer | catalog search, schemas, quality, counts and provenance |
 
 The interface must never convert missing source coverage into a compliance

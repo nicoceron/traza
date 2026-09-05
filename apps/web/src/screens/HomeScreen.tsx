@@ -24,10 +24,10 @@ const workflows = [
   {
     number: "03",
     icon: SearchCode,
-    title: "Preparar un expediente",
-    text: "Consultar una empresa y su contexto, revisar relaciones acotadas y exportar un expediente con sus recibos.",
+    title: "Resolver una decisión",
+    text: "Ejecutar una pregunta soportada, comparar territorios y exportar observaciones, evidencia y preguntas todavía sin respuesta.",
     to: "/investigations" as const,
-    action: "Iniciar consulta guiada",
+    action: "Preparar informe guiado",
     availability: "Consulta temporal · exportable",
   },
 ];
@@ -38,7 +38,7 @@ export function HomeScreen() {
       <PageIntro
         eyebrow="Centro de decisiones"
         title="Tu espacio de inteligencia"
-        description="Investiga una organización, compara territorios o prepara un expediente. Trabaja con evidencia pública y revisa las limitaciones antes de decidir."
+        description="Investiga una organización, compara territorios o ejecuta una pregunta soportada. Obtén un informe con evidencia y límites claros antes de decidir."
         actions={<Link className="button button-secondary" to="/sources" search={{ q: "DANE", asset: undefined }}><DatabaseZap size={16} /> Explorar fuentes</Link>}
       />
       <section className="workflow-grid" aria-label="Flujos de inteligencia">
