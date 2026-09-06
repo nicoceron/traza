@@ -362,6 +362,10 @@ code { font-family: "SFMono-Regular", Consolas, monospace; }
 .case-search, .case-field { display: grid; gap: 0.65rem; margin-bottom: 1rem; }
 .case-search label, .case-field { font-size: 0.75rem; color: var(--muted); }
 .case-search input, .case-field select { display: block; width: 100%; min-width: 0; margin-top: 0.4rem; padding: 0.7rem; border: 1px solid var(--border); border-radius: 0.4rem; color: var(--text); background: var(--surface); }
+.case-search select, .case-editor input, .case-editor textarea { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin-top: 0.4rem; padding: 0.7rem; border: 1px solid var(--border); border-radius: 0.4rem; color: var(--text); background: var(--surface); }
+.case-editor label { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); }
+.case-editor textarea { min-height: 12rem; resize: vertical; line-height: 1.5; }
+.case-note-receipt { max-height: 28rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; margin-top: 0.75rem; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 0.5rem; font-size: 0.75rem; }
 .case-scope-note { margin: 1rem 0; font-size: 0.75rem; color: var(--muted); }
 .case-stages { display: grid; gap: 1rem; list-style: none; margin: 1.5rem 0; padding: 0; }
 .case-stages li { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.8rem; }

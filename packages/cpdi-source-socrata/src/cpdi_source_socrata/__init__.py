@@ -71,7 +71,16 @@ from cpdi_source_socrata.profiles import (
     normalize_socrata_company_profile,
 )
 
+from .company_lookup import (
+    URL as COMPANY_LOOKUP_URL,
+    VERSION as COMPANY_LOOKUP_VERSION,
+    lookup_query,
+    normalize_lookup,
+)
+
 __all__ = [
+    "COMPANY_LOOKUP_URL",
+    "COMPANY_LOOKUP_VERSION",
     "COMPANY_PROFILE_DATASET_ID",
     "COMPANY_PROFILE_EXTERNAL_ID",
     "COMPANY_PROFILE_TABLE_NAME",
@@ -123,8 +132,10 @@ __all__ = [
     "decision_recipe_request",
     "external_identity",
     "is_socrata_id",
+    "lookup_query",
     "normalize_decision_rows",
     "normalize_domain",
+    "normalize_lookup",
     "normalize_socrata_company_profile",
     "normalize_socrata_silver",
     "policy_from_metadata",

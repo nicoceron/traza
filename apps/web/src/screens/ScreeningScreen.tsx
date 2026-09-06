@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { OrganizationWorkbench } from "../components/OrganizationWorkbench";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
@@ -367,6 +368,7 @@ export function ScreeningScreen() {
   return (
     <>
       <PageIntro eyebrow="Debida diligencia · fuentes públicas" title="Empresa 360" description="Revisa identidad, finanzas, contratación y relaciones. Cada observación conduce a su evidencia; los vacíos no se convierten en un visto bueno." />
+      <details className="panel"><summary>Consultar una organización fuera del índice · OFAC · guardar un caso</summary><OrganizationWorkbench /></details>
       <CompanySearch entities={entities.data?.items ?? []} pending={entities.isFetching} />
       {entities.isError ? <ErrorState error={entities.error} retry={() => void entities.refetch()} /> : null}
       {!entities.isLoading && !entities.isError && !selected ? <EmptyState title="Sin organizaciones promovidas" detail="No encontramos una entidad en el índice público acotado. Esto no demuestra que no exista." /> : null}

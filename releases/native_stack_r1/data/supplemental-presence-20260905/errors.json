@@ -1,0 +1,5 @@
+{
+  "final_failures": [],
+  "intermediate_retry_attempts": null,
+  "limitation": "Older profiler retained final outcomes only; no claim of zero intermediate failures."
+}

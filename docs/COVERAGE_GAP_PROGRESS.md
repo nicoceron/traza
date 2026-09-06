@@ -1,5 +1,10 @@
 # Coverage-gap implementation: first slice
 
+Follow-on company lookup, OFAC, tenant cases and full ontology review queue:
+[measured implementation and remaining work](COMPANY_CASE_ONTOLOGY_SLICE.md).
+The later slice is branch-only; the original results below are not evidence
+that these newer components were deployed.
+
 2026-09-05 · `codex/coverage-gap-resolution`, based on merged main
 `fbc4e2bc16350498b292730dafeab259ee3e093c`.
 

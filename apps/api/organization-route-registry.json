@@ -1,0 +1,13 @@
+{
+  "version":"company-case-ontology/1",
+  "compatibility":"Additive current API extension; no frozen R1 route or schema is changed.",
+  "routes":[
+    {"id":"identity.me","method":"GET","path":"/v1/me","permission":"authenticated principal only; never available through public BFF"},
+    {"id":"organizations.lookup","method":"GET","path":"/v1/organizations/lookup","permission":"entity:read","parameters":["kind","value"]},
+    {"id":"organizations.screening","method":"GET","path":"/v1/organizations/screening","permission":"entity:read","parameters":["name"]},
+    {"id":"ontology.summary","method":"GET","path":"/v1/ontology","permission":"entity:read","parameters":[]},
+    {"id":"ontology.datasets","method":"GET","path":"/v1/ontology/datasets","permission":"entity:read","parameters":["query","status","offset","limit"]}
+  ],
+  "private_cases":"Existing R1 case GET/POST and note POST. Caller-supplied bearer, tenant/RBAC enforcement, idempotency, no public shared write token.",
+  "prohibited":["arbitrary SQL/URL","natural-person screening","automatic identity merge","sanctions clearance","automatic ontology candidate approval","public case reads or writes"]
+}

@@ -1,0 +1,33 @@
+{
+  "kind": "post_run_recovery_checkpoint",
+  "records": {
+    "3mr9-57sy": {
+      "status": "presence_profile_complete",
+      "receipt_sha256": "33c0f4daaa3cf3caa5d6c68c2c6ab57f28de2537d29dede74126579380f7379a"
+    },
+    "5gmy-ge7j": {
+      "status": "presence_profile_complete",
+      "receipt_sha256": "e3b0eb1adb3df0615d67fe9a098d0aaa7be21bc43ae1bd02ec348fcfddab619e"
+    },
+    "64r8-vxxz": {
+      "status": "presence_profile_complete",
+      "receipt_sha256": "48b28399f7802e5f025845135b1eef82768cee65f99fcd6d260fcf16198d6899"
+    },
+    "7ukm-gc2c": {
+      "status": "presence_profile_complete",
+      "receipt_sha256": "1affbfa33594b58ba86ba1fd2c1229cc0535eeec2e84bf5159552120a8cd24dd"
+    },
+    "qyik-pnfk": {
+      "status": "presence_profile_complete",
+      "receipt_sha256": "b41c747a7e364a70bdafb18c93f51c9294f104d31c3a53369e367d34cb45172e"
+    },
+    "r2ve-zvce": {
+      "status": "presence_profile_complete",
+      "receipt_sha256": "a6ef311871133cc459f925074c3c0c4ab5c91763c230dffba34db1c31acc90c5"
+    },
+    "tq63-itzr": {
+      "status": "presence_profile_complete",
+      "receipt_sha256": "171629782f76a91e75e07d0e8e2ae777ec2e7313c3310a1b7e29e2327fc29b14"
+    }
+  }
+}

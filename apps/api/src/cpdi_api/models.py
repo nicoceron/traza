@@ -80,6 +80,18 @@ class ReportEvidenceResolver(Protocol):
     def resolve(self, evidence: Any, context: ReadContext) -> bool: ...
 
 
+class OrganizationReadService(Protocol):
+    async def lookup(self, kind: str, value: str) -> dict[str, Any]: ...
+
+    async def screening(self, name: str) -> dict[str, Any]: ...
+
+
+class OntologyCoverageService(Protocol):
+    def summary(self) -> dict[str, Any]: ...
+
+    def datasets(self, query: str, status: str, offset: int, limit: int) -> dict[str, Any]: ...
+
+
 @dataclass(frozen=True, slots=True)
 class ServingDependencies:
     """Closed P22-to-P20 serving contract.
@@ -139,6 +151,8 @@ class ApiServices:
     health: Any
     logger: Any
     decision_reads: DecisionReadService | None = None
+    organization_reads: OrganizationReadService | None = None
+    ontology_coverage: OntologyCoverageService | None = None
 
 
 __all__ = [

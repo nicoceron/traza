@@ -1,0 +1,25 @@
+{
+  "version": "supplemental-presence-package/1",
+  "dataset_ids": [
+    "3mr9-57sy",
+    "5gmy-ge7j",
+    "64r8-vxxz",
+    "7ukm-gc2c",
+    "qyik-pnfk",
+    "r2ve-zvce",
+    "tq63-itzr"
+  ],
+  "records": 7,
+  "final_failures": 0,
+  "source_receipt_sha256": "1ffcbd255650c75272b9ba5c2ab6aa19960f252fa2f4048bf7adf483fac66dcd",
+  "artifacts": {
+    "presence-receipts.jsonl.gz": "8112586c9a8eeb7d9161612be609fc9ce4d447df0d694f287d93c382274b27c1",
+    "checkpoint.json": "08123e221d449642094070a14230eb5614625df04d6ec7f517246cfdce3bcc63",
+    "errors.json": "4fc5b2c7f76db95093d8d7fea93902f1aa4e5c8845a3dd5e789da708fc093b79",
+    "source-receipt.json": "1ffcbd255650c75272b9ba5c2ab6aa19960f252fa2f4048bf7adf483fac66dcd"
+  },
+  "validation": "PASS",
+  "semantic_review_complete": false,
+  "auto_usable": false,
+  "raw_values_retained": false
+}

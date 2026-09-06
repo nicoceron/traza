@@ -1,0 +1,37 @@
+{
+  "version": "ontology-coverage/1",
+  "records": 22120,
+  "artifact": "ontology-coverage.jsonl.gz",
+  "artifact_sha256": "3183d6dc2a604f9802f9da8b37b408fa2f56ee3dc37ff128b9dd9493b4967a3f",
+  "input_sha256": {
+    "socrata": "72ee42ef73b8085b37382cc19ccb9771d5f33741e47bae6d66273056a5ce60df",
+    "external": "f57c1e3b4141913526e48bafd0e3ded47ddbbe775e2fe1f91af907d4c5324601",
+    "profiles": "2505226b1765f07cafd03603afbd3127571e6f3a3b4da04b62b90bb416aea4c3",
+    "fields": "4fddb3a9c973c9f15c68d3b949f124a8cf18861760f4a58798387c5c7e9e8b56",
+    "candidates": "0735205b675ee4a7eac9d04fc119363367983d5d4ba00a62d2f70551cc4d40b6",
+    "joins": "fff8c7de50dd844cbf3ccd6db57e8509901121e12f9a98795606e26484c2da18",
+    "supplemental_presence": "1ffcbd255650c75272b9ba5c2ab6aa19960f252fa2f4048bf7adf483fac66dcd"
+  },
+  "mapping_sha256": "0364eee8db4f74e49c870e0f87845c98bc94d13d141a82db8a37835642dad9b5",
+  "inspection_statuses": {
+    "not_profiled": 13737,
+    "historical_sample_profile": 8383
+  },
+  "workflow_statuses": {
+    "not_profiled": 13737,
+    "needs_review": 8379,
+    "executable_projection": 4
+  },
+  "source_systems": {
+    "icde-geonetwork": 10003,
+    "icde-geoservices": 3655,
+    "priority-public-source-seeds": 72,
+    "source-socrata-materialized": 8390
+  },
+  "unmatched_mapping_sources": [],
+  "supplemental_presence_records": 7,
+  "raw_rows_retained": false,
+  "fresh_endpoint_audit": false,
+  "historical_candidates_auto_promoted": false,
+  "scope_note": "Not profiled means absent from this historical content-audit corpus, not never examined anywhere. External records include catalog/service resources, not necessarily distinct tabular datasets."
+}

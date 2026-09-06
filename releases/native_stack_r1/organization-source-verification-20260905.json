@@ -1,0 +1,78 @@
+{
+  "version": "organization-source-service-acceptance/1",
+  "scope": "live_public_source_service_not_deployed_customer_acceptance",
+  "company_name_observations": 4,
+  "company_exact_nit_observations": 4,
+  "buk_source_rows": 0,
+  "empty_lookup_is_not_nonexistence": true,
+  "primary_organizations_checked": 9929,
+  "strong_aliases_checked": 11287,
+  "positive_primary_candidate": true,
+  "positive_strong_alias_candidate": true,
+  "scoped_name_result": "no_name_candidate_in_checked_scope",
+  "clearance": false,
+  "identity_confirmed": false,
+  "restart_cache_reuse": true,
+  "scratch_removed": true,
+  "source_evidence": [
+    {
+      "source_url": "https://www.datos.gov.co/resource/6cat-2gcs.json",
+      "query": [
+        [
+          "$select",
+          "nit,raz_n_social,departamento_domicilio,ciudad_domicilio,ciiu,a_o_de_corte"
+        ],
+        [
+          "$where",
+          "upper(raz_n_social) like '%DISTRACOM%'"
+        ],
+        [
+          "$order",
+          "a_o_de_corte DESC,nit,raz_n_social,:id"
+        ],
+        [
+          "$limit",
+          "101"
+        ]
+      ],
+      "retrieved_at": "2026-09-05T23:56:26.400101+00:00",
+      "source_body_sha256": "cf7908657182a95c09f7cdaa4b58e2529734fbbc3854bb2b20dd8a287e44b7a7",
+      "source_bytes": 637,
+      "projection_sha256": "2d80abdd75abc48467583a57bfa3cd3e6de35ca48a8a2c3508317d7ed97fb980",
+      "normalization_version": "supersoc-organization-lookup/1",
+      "retention": "organization_projection_only"
+    },
+    {
+      "source_url": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV",
+      "query": [],
+      "retrieved_at": "2026-09-06T00:05:26.675105+00:00",
+      "source_body_sha256": "0ffb4504696e2f5adecbd23a3f27c27e8264447a8021752f1043c74422650f5f",
+      "source_bytes": 5672451,
+      "projection_sha256": "0c69254fd5e8cbc1abd7a809ebfbda3339bd5560b0cd91a983ce1814ca2dcb0f",
+      "normalization_version": "ofac-organization-names/1",
+      "retention": "organization_projection_only"
+    },
+    {
+      "source_url": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/ALT.CSV",
+      "query": [],
+      "retrieved_at": "2026-09-06T00:05:30.866447+00:00",
+      "source_body_sha256": "e75323a6eec852a0ff304dbd8c852b71cdffdc4cc0ff763004d83c122d10f61f",
+      "source_bytes": 1060883,
+      "projection_sha256": "cd0457b25395776d55d66d8934ff687084ca40fa90d6eb79a34373820a6f0dd2",
+      "normalization_version": "ofac-organization-names/1:0c69254fd5e8cbc1abd7a809ebfbda3339bd5560b0cd91a983ce1814ca2dcb0f",
+      "retention": "organization_projection_only"
+    }
+  ],
+  "not_checked": [
+    "fuzzy_name_variants",
+    "weak_aliases",
+    "identifier_identity_confirmation",
+    "ownership_50_percent_rule",
+    "non_sdn_lists",
+    "UN_EU_UK_lists",
+    "PEP",
+    "judicial",
+    "adverse_media"
+  ],
+  "raw_values_in_receipt": false
+}

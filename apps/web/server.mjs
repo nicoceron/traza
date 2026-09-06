@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
 const proxyHandler = require("../../api/cpdi-public.js");
+const privateProxyHandler = require("../../api/cpdi-private.js");
 const moduleDirectory = dirname(fileURLToPath(import.meta.url));
 const distributionRoot = resolve(moduleDirectory, "dist");
 const DANE_DEPARTMENT_BOUNDARIES_URL = "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_DIVIPOLA_MGN_2025/FeatureServer/319/query?where=1%3D1&outFields=DPTO_CCDGO%2CDPTO_CNMBRE&returnGeometry=true&f=geojson&outSR=4326&geometryPrecision=3&maxAllowableOffset=0.005";
@@ -174,6 +175,10 @@ async function serveDaneBoundaries(request, response) {
 export function createCpdiWebServer() {
   return createServer(async (request, response) => {
     setSecurityHeaders(response);
+    if (request.url?.split("?", 1)[0] === "/api/cpdi-private") {
+      await privateProxyHandler(request, response);
+      return;
+    }
     if (request.url?.startsWith("/api/cpdi-public")) {
       await proxyHandler(request, response);
       return;

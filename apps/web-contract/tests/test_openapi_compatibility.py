@@ -53,21 +53,51 @@ def test_current_snapshot_is_exact_producer_output_and_preserves_frozen_r1() -> 
     assert CURRENT_PINNED_PATH.read_bytes() == CURRENT_PRODUCER_PATH.read_bytes()
     pinned = _load()
     current = _load(CURRENT_PINNED_PATH)
-    assert compare_openapi(pinned, current) == ()
+    # Documented current-contract repair: the old mixed model/scalar declaration
+    # required an unparseable `filters` query value. R1 file itself stays frozen.
+    assert {(issue.code, issue.location) for issue in compare_openapi(pinned, current)} == {
+        ("PARAMETER_REMOVED", "GET /v1/cases parameter query:filters"),
+        ("SCHEMA_REMOVED", "schema CaseFilters"),
+    }
     # Existing routes and every non-path section are unchanged, not just compatible.
-    assert {path: current["paths"][path] for path in pinned["paths"]} == pinned["paths"]
+    for path in pinned["paths"]:
+        for method, operation in pinned["paths"][path].items():
+            if (path, method) == ("/v1/cases", "get"):
+                assert {
+                    k: v for k, v in current["paths"][path][method].items() if k != "parameters"
+                } == {k: v for k, v in operation.items() if k != "parameters"}
+                parameters = current["paths"][path][method]["parameters"]
+                assert {p["name"] for p in parameters if p["in"] == "query"} == {
+                    "statuses",
+                    "subject_type",
+                    "query",
+                    "limit",
+                    "cursor",
+                }
+            else:
+                assert current["paths"][path][method] == operation
     assert {key: current[key] for key in pinned if key not in {"paths", "components"}} == {
         key: value for key, value in pinned.items() if key not in {"paths", "components"}
     }
     # New typed extension models may add components; every R1 component stays exact.
     for section, values in pinned["components"].items():
-        assert {name: current["components"][section][name] for name in values} == values
+        expected = {
+            name: value
+            for name, value in values.items()
+            if not (section == "schemas" and name == "CaseFilters")
+        }
+        assert {name: current["components"][section][name] for name in expected} == expected
 
 
 def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() -> None:
     pinned = _load()
     current = _load(CURRENT_PINNED_PATH)
-    registry = json.loads((ROOT / "apps/api/decision-route-registry.json").read_text())
+    registry = {
+        "routes": [
+            *json.loads((ROOT / "apps/api/decision-route-registry.json").read_text())["routes"],
+            *json.loads((ROOT / "apps/api/organization-route-registry.json").read_text())["routes"],
+        ]
+    }
     added_paths = current["paths"].keys() - pinned["paths"].keys()
     assert added_paths == {item["path"] for item in registry["routes"]}
     actual = {

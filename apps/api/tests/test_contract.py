@@ -19,12 +19,14 @@ def test_public_routes_exactly_match_frozen_registry(api_bundle) -> None:
     }
     extension = json.loads((ROOT / "apps/api/decision-route-registry.json").read_text())
     expected.update({item["id"]: (item["method"], item["path"]) for item in extension["routes"]})
+    organization = json.loads((ROOT / "apps/api/organization-route-registry.json").read_text())
+    expected.update({item["id"]: (item["method"], item["path"]) for item in organization["routes"]})
     actual = {
         route.operation_id: (next(iter(route.methods)), route.path)
         for route in api_bundle.public.routes
     }
     assert actual == expected
-    assert len(actual) == 29
+    assert len(actual) == 34
 
 
 def test_private_routes_exactly_match_non_public_registry(api_bundle) -> None:

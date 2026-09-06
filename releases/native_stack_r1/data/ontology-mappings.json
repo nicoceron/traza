@@ -1,0 +1,106 @@
+{
+  "version": "ontology-mappings/1",
+  "concepts": [
+    {"id":"Organization","meaning":"Source-observed organization; canonical identity requires separate evidence-backed resolution."},
+    {"id":"Identifier","meaning":"Literal plus explicit scheme and normalization, never a name-based identity."},
+    {"id":"SanctionsListing","meaning":"Source list entry; a name candidate is not confirmed subject identity."},
+    {"id":"ProcurementContract","meaning":"Published contract observation, not actual payment or supplier revenue."},
+    {"id":"Geography","meaning":"Versioned code and geographic level, not a guessed label join."},
+    {"id":"IndicatorObservation","meaning":"Value, unit, statistical universe, period, geography and source revision."},
+    {"id":"Evidence","meaning":"Retained source projection, retrieval timestamp, source hash and projection hash."}
+  ],
+  "mappings": [
+    {
+      "mapping_id":"supersoc-organization-lookup/1",
+      "source_identity":"www.datos.gov.co:6cat-2gcs",
+      "state":"executable_projection_not_global_approval",
+      "grain":"source-reported organization and reporting year; differing names remain separate observations",
+      "fields":[
+        {"source":"nit","target":"Identifier.value","type":"string","scheme":"NIT_CO_BASE","rule":"exactly nine digits, no check-digit inference; no canonical merge"},
+        {"source":"raz_n_social","target":"Organization.source_name","type":"string","rule":"literal retained; name search selects candidates only"},
+        {"source":"a_o_de_corte","target":"Organization.observed_year","type":"year","rule":"source reporting year, not incorporation date"},
+        {"source":"ciiu","target":"Organization.ciiu_literal","type":"string","rule":"source literal only; revision and crosswalk review required"},
+        {"source":"departamento_domicilio","target":"Organization.department_label","type":"string","rule":"not promoted to a Geography identifier"}
+      ],
+      "implementation":"packages/cpdi-source-socrata/src/cpdi_source_socrata/company_lookup.py",
+      "tests":"packages/cpdi-source-socrata/tests/test_company_lookup.py",
+      "join_policy":"No automatic cross-source entity merge; existing exact NIT/provider bridge remains separately governed.",
+      "auto_create_canonical_entities":false
+    },
+    {
+      "mapping_id":"eva-crop-supply/1",
+      "source_identity":"www.datos.gov.co:uejq-wxrr",
+      "state":"executable_projection_not_global_approval",
+      "grain":"department and planting year, crop code/name, physical state and cycle; no summation across incompatible states",
+      "fields":[
+        {"source":"c_digo_dane_departamento","target":"Geography.department_code","rule":"exact allowlisted department code, not municipality"},
+        {"source":"a_o","target":"IndicatorObservation.period","rule":"planting year, not sale date"},
+        {"source":"c_digo_del_cultivo,cultivo,estado_f_sico_del_cultivo,ciclo_del_cultivo","target":"IndicatorObservation.dimensions","rule":"preserve every dimension; no guessed product crosswalk"},
+        {"source":"producci_n","target":"IndicatorObservation.production_tonnes","rule":"sum within exact grain only; partial measures rejected"},
+        {"source":"rea_cosechada","target":"IndicatorObservation.harvested_hectares","rule":"sum within grain; yield undefined at zero denominator"}
+      ],
+      "implementation":"packages/cpdi-source-socrata/src/cpdi_source_socrata/decision_reads.py",
+      "tests":"packages/cpdi-source-socrata/tests/test_decision_reads.py",
+      "workflow_ids":["crop-supply"],
+      "auto_create_canonical_entities":false
+    },
+    {
+      "mapping_id":"rnt-registration-cohort/1",
+      "source_identity":"www.datos.gov.co:thwd-ivmp",
+      "state":"executable_projection_not_global_approval",
+      "grain":"department, registration year, category and observed registration status; not historical active stock",
+      "fields":[
+        {"source":"cod_dpto","target":"Geography.department_code","rule":"numeric department code normalized with explicit geographic level"},
+        {"source":"ano","target":"IndicatorObservation.period","rule":"registration cohort, not historical status year"},
+        {"source":"categoria,estado_rnt","target":"IndicatorObservation.dimensions","rule":"literal source groups; no CIIU inference"},
+        {"source":"codigo_rnt","target":"IndicatorObservation.registrations","rule":"distinct RNT within group only; do not sum as global distinct total"}
+      ],
+      "implementation":"packages/cpdi-source-socrata/src/cpdi_source_socrata/decision_reads.py",
+      "tests":"packages/cpdi-source-socrata/tests/test_decision_reads.py",
+      "workflow_ids":["tourism-register"],
+      "auto_create_canonical_entities":false
+    },
+    {
+      "mapping_id":"secop2-buyer-contract-aggregates/1",
+      "source_identity":"www.datos.gov.co:jbjy-vk9h",
+      "state":"executable_projection_not_global_approval",
+      "grain":"buyer department and signature year, grouped separately by contract type, procurement method or buyer sector",
+      "fields":[
+        {"source":"departamento","target":"Geography.buyer_department","rule":"explicit source label mapping; not place of execution"},
+        {"source":"fecha_de_firma","target":"ProcurementContract.signature_period","rule":"half-open calendar year interval; no payment-time inference"},
+        {"source":"id_contrato","target":"IndicatorObservation.contracts","rule":"distinct within group; duplicate identifiers suppress value aggregation"},
+        {"source":"valor_del_contrato","target":"IndicatorObservation.value_cop","rule":"nominal registered COP, not actual payment or supplier revenue"},
+        {"source":"tipo_de_contrato,modalidad_de_contratacion,sector","target":"IndicatorObservation.dimensions","rule":"separate reviewed recipes; buyer sector is not supplier CIIU and method is not misconduct"}
+      ],
+      "implementation":"packages/cpdi-source-socrata/src/cpdi_source_socrata/decision_reads.py",
+      "tests":"packages/cpdi-source-socrata/tests/test_decision_reads.py",
+      "workflow_ids":["public-contracts","procurement-methods","procurement-sectors"],
+      "auto_create_canonical_entities":false
+    }
+  ],
+  "source_extensions":[
+    {
+      "mapping_id":"ofac-organization-names/1",
+      "source_identity":"ofac-sanctions-list-service:SDN.CSV+ALT.CSV",
+      "state":"executable_candidate_projection_not_identity_resolution",
+      "grain":"one listing and its strong aliases, linked by source listing ID",
+      "fields":[
+        {"source":"SDN.CSV.ent_num","target":"SanctionsListing.source_link_id","rule":"OFAC file linking key, not a universal legal entity ID"},
+        {"source":"SDN.CSV.SDN_Name","target":"SanctionsListing.primary_name","rule":"organizations only; individual/vessel/aircraft excluded"},
+        {"source":"ALT.CSV.ent_num","target":"SanctionsListing.source_link_id","rule":"exact file linking key; never name-join aliases to listings"},
+        {"source":"ALT.CSV.alt_name","target":"SanctionsListing.strong_alias","rule":"bounded normalized-name candidates only"}
+      ],
+      "implementation":"packages/cpdi-source-web/src/cpdi_source_web/organization_screening.py",
+      "source_spec":"https://ofac.treasury.gov/system/files/126/dat_spec.txt",
+      "auto_create_canonical_entities":false,
+      "auto_clearance":false
+    }
+  ],
+  "relationships":[
+    {"id":"source_observed_identifier","from":"Organization","to":"Identifier","status":"observation_only"},
+    {"id":"possible_name_candidate","from":"Organization","to":"SanctionsListing","status":"review_required_no_identity_assertion"},
+    {"id":"SOURCE_PROCUREMENT_COUNTERPARTY","from":"Organization","to":"Organization","status":"separate_existing_exact_bridge_contract","contract":"docs/entity-resolution.md","requires":["exact NIT-to-provider-code bridge","source contract row","validity at event date","no conflicting identifier history"]},
+    {"id":"supported_by","from":"source observation","to":"Evidence","status":"retained_projection_receipt"}
+  ],
+  "unresolved":["historical field/semantic/join candidates need review","CIIU/UNSPSC/product crosswalk versions","geographic label disambiguation","natural-person identity and privacy policy","unit/period/source-universe compatibility across additional datasets"]
+}

@@ -10,6 +10,7 @@
 !/api
 /api/*
 !/api/cpdi-public.js
+!/api/cpdi-private.js
 !/ops
 /ops/*
 !/ops/vercel

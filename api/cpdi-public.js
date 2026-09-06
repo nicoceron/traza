@@ -36,6 +36,14 @@ function sendJson(response, status, payload) {
 function routePolicy(rawPath) {
   if (typeof rawPath !== "string" || rawPath.includes("%")) return null;
   const path = rawPath;
+  if (path === "/v1/organizations/lookup" || path === "/v1/organizations/screening") {
+    return { path, authenticated: true, purposeCode: "public_organization_observation",
+      query: new Set(path.endsWith("lookup") ? ["kind", "value"] : ["name"]) };
+  }
+  if (path === "/v1/ontology" || path === "/v1/ontology/datasets") {
+    return { path, authenticated: true, purposeCode: "public_catalog_pilot",
+      query: new Set(path.endsWith("datasets") ? ["query", "status", "offset", "limit"] : []) };
+  }
   if (/^\/v1\/decisions(?:\/(?:crop-supply|tourism-register|public-contracts|procurement-methods|procurement-sectors))?$/.test(path)) {
     return { path, authenticated: true, purposeCode: "public_territory_pilot",
       query: new Set(path === "/v1/decisions" ? [] : ["department", "year"]) };
@@ -174,9 +182,9 @@ function upstreamBase() {
 }
 
 async function fetchUpstream(upstreamUrl, headers) {
-  const decisionRead = new URL(upstreamUrl).pathname.startsWith("/v1/decisions/");
+  const decisionRead = /^\/v1\/(?:decisions|organizations)\//.test(new URL(upstreamUrl).pathname);
   const attempts = decisionRead ? 1 : UPSTREAM_ATTEMPTS;
-  const timeoutMs = decisionRead ? 50_000 : UPSTREAM_TIMEOUT_MS;
+  const timeoutMs = new URL(upstreamUrl).pathname === "/v1/organizations/screening" ? 75_000 : decisionRead ? 50_000 : UPSTREAM_TIMEOUT_MS;
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {

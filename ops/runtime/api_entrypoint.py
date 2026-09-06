@@ -651,4 +651,19 @@ if os.environ.get("CPDI_DECISION_READS_ENABLED") == "true":
     services = replace(
         services, decision_reads=DecisionReads(settings.common.state_dir / "decisions")
     )
+if os.environ.get("CPDI_ORGANIZATION_READS_ENABLED") == "true":
+    from ops.runtime.organization_reads import OrganizationReads
+
+    services = replace(
+        services, organization_reads=OrganizationReads(settings.common.state_dir / "organizations")
+    )
+if os.environ.get("CPDI_ONTOLOGY_COVERAGE_ENABLED") == "true":
+    from ops.runtime.ontology_coverage import OntologyCoverage
+
+    services = replace(
+        services,
+        ontology_coverage=OntologyCoverage(
+            Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
+        ),
+    )
 app = create_app(settings, services)

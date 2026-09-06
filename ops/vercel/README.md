@@ -45,14 +45,23 @@ authorization header, and injects a server-only viewer credential. Configure
 `CPDI_PUBLIC_READ_BEARER` as a Vercel sensitive environment variable. The
 credential must have only the `viewer` role and must never use a `NEXT_PUBLIC_`
 name. Entity mutations do not exist in this proxy; cases, queries, reports,
-quality review, metrics and every mutation continue directly to the API and
-require a real in-memory analyst token.
+quality review and metrics continue directly to the API and require a real
+in-memory analyst token. The company/case slice additionally uses the separate
+`api/cpdi-private.js` same-origin proxy for `/v1/me`, case list/create/get and
+append-only notes. It forwards only the caller's bearer, never the public viewer
+credential or cookies, requires write idempotency keys and does not retry writes.
+This is not a login provider: tenants/analyst credentials must already be issued.
+The source/case/ontology UI requires a coordinated API/web release; see
+[`COMPANY_CASE_ONTOLOGY_SLICE.md`](../../docs/COMPANY_CASE_ONTOLOGY_SLICE.md).
 
 Every allowlisted request is an idempotent GET. The proxy uses at most two
 upstream attempts, each capped at 20 seconds, and retries only a transport error
 or an upstream 502/503/504/530 response. This is a bounded tolerance for the
 temporary home tunnel, not an availability claim or a substitute for the named
-tunnel below.
+tunnel below. Bounded decision and organization reads have one attempt only:
+50 seconds for aggregate/company reads and 75 seconds for the two-file OFAC
+check. Private writes have one upstream attempt capped at 20 seconds; an
+uncertain result must be reconciled with its original idempotency key.
 
 A Quick Tunnel URL is acceptable only for bounded public acceptance and requires
 updating the runtime variable whenever that random URL changes. A stable release

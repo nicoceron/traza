@@ -26,6 +26,8 @@ from cpdi_api.runtime import build_runtime_services
 from cpdi_api.security import CallbackSigner
 from cpdi_api.services import StaticHealthService
 
+from .organization_models import OrganizationLookup, OrganizationScreening
+
 __all__ = [
     "ACTIVATION_FILE_ENV",
     "ActivationConfig",
@@ -40,6 +42,8 @@ __all__ = [
     "GeographyProfileService",
     "LakeReader",
     "LakeReaderFactory",
+    "OrganizationLookup",
+    "OrganizationScreening",
     "ReportEvidenceResolver",
     "ServingDependencies",
     "StaticHealthService",

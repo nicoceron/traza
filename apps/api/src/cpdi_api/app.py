@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from cpdi_api.decision_models import DecisionCatalog, DecisionResult
 from cpdi_api.middleware import RequestBoundaryMiddleware
 from cpdi_api.models import ApiServices
+from cpdi_api.organization_models import CaseListQuery, OrganizationLookup, OrganizationScreening
 from cpdi_api.security import ApiSecurity, CallbackSigner, require_idempotency
 from cpdi_config import ApiSettings
 from cpdi_contracts import (
@@ -104,6 +105,15 @@ ERROR_RESPONSES = {
 
 def _trace_id(request: Request) -> str:
     return getattr(request.state, "trace_id", "trace-unavailable")
+
+
+def _closed_parameters(request: Request, allowed: set[str]) -> None:
+    if set(request.query_params) - allowed or any(
+        len(request.query_params.getlist(key)) != 1 for key in request.query_params
+    ):
+        raise ContractViolation(
+            "Unexpected or repeated query parameters.", code="PARAMETERS_INVALID"
+        )
 
 
 def _error_response(request: Request, status_code: int, detail: ErrorDetail) -> JSONResponse:
@@ -509,6 +519,88 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             entity_id, query, _page(limit, cursor), security.read_context(request, principal)
         )
 
+    @app.get("/v1/me", operation_id="identity.me", response_model=Principal)
+    def identity_me(principal: Annotated[Principal, Depends(security.principal_dependency())]):
+        return principal
+
+    @app.get(
+        "/v1/organizations/lookup",
+        operation_id="organizations.lookup",
+        response_model=OrganizationLookup,
+    )
+    async def organization_lookup(
+        request: Request,
+        principal: entity_read,
+        kind: str = Query(pattern="^(nit|name)$"),
+        value: str = Query(min_length=3, max_length=120),
+    ):
+        del principal
+        _closed_parameters(request, {"kind", "value"})
+        if services.organization_reads is None:
+            raise DependencyUnavailable(
+                "Organization reads are not configured.", code="ORGANIZATION_READS_DISABLED"
+            )
+        try:
+            return OrganizationLookup.model_validate(
+                await services.organization_reads.lookup(kind, value)
+            )
+        except ValidationError:
+            raise DependencyUnavailable(
+                "Organization result failed validation.", code="ORGANIZATION_RESPONSE_INVALID"
+            ) from None
+
+    @app.get(
+        "/v1/organizations/screening",
+        operation_id="organizations.screening",
+        response_model=OrganizationScreening,
+    )
+    async def organization_screening(
+        request: Request, principal: entity_read, name: str = Query(min_length=3, max_length=160)
+    ):
+        del principal
+        _closed_parameters(request, {"name"})
+        if services.organization_reads is None:
+            raise DependencyUnavailable(
+                "Organization reads are not configured.", code="ORGANIZATION_READS_DISABLED"
+            )
+        try:
+            return OrganizationScreening.model_validate(
+                await services.organization_reads.screening(name)
+            )
+        except ValidationError:
+            raise DependencyUnavailable(
+                "Screening result failed validation.", code="ORGANIZATION_RESPONSE_INVALID"
+            ) from None
+
+    @app.get("/v1/ontology", operation_id="ontology.summary")
+    def ontology_summary(request: Request, principal: entity_read):
+        del principal
+        _closed_parameters(request, set())
+        if services.ontology_coverage is None:
+            raise DependencyUnavailable(
+                "Ontology coverage is not configured.", code="ONTOLOGY_COVERAGE_DISABLED"
+            )
+        return services.ontology_coverage.summary()
+
+    @app.get("/v1/ontology/datasets", operation_id="ontology.datasets")
+    def ontology_datasets(
+        request: Request,
+        principal: entity_read,
+        query: str = Query("", max_length=160),
+        status: str = Query(
+            "all", pattern="^(all|not_profiled|needs_review|executable_projection)$"
+        ),
+        offset: int = Query(0, ge=0, le=100_000),
+        limit: int = Query(25, ge=1, le=100),
+    ):
+        del principal
+        _closed_parameters(request, {"query", "status", "offset", "limit"})
+        if services.ontology_coverage is None:
+            raise DependencyUnavailable(
+                "Ontology coverage is not configured.", code="ONTOLOGY_COVERAGE_DISABLED"
+            )
+        return services.ontology_coverage.datasets(query, status, offset, limit)
+
     @app.get("/v1/decisions", operation_id="decisions.list", response_model=DecisionCatalog)
     def decisions_catalog(principal: geography_read) -> DecisionCatalog:
         del principal
@@ -706,13 +798,15 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     def cases_list(
         request: Request,
         principal: case_read,
-        filters: Annotated[CaseFilters, Query()],
-        limit: int = Query(50, ge=1, le=100),
-        cursor: str | None = None,
+        filters: Annotated[CaseListQuery, Query()],
     ) -> CursorPage[CaseSummary]:
         context = security.read_context(request, principal)
         with services.application_state.read(context) as session:
-            return session.cases.list(filters, _page(limit, cursor), context)
+            return session.cases.list(
+                CaseFilters.model_validate(filters.model_dump(exclude={"limit", "cursor"})),
+                _page(filters.limit, filters.cursor),
+                context,
+            )
 
     @app.post(
         "/v1/cases",

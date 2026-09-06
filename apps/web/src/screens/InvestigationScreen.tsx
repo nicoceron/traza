@@ -13,6 +13,8 @@ import { humanizeStatus, shortId } from "../ui-model";
 import { InvestigationWorkbench } from "../components/InvestigationWorkbench";
 import { DecisionWorkbench } from "../components/DecisionWorkbench";
 import { DecisionMissionWorkbench } from "../components/DecisionMissionWorkbench";
+import { OrganizationWorkbench } from "../components/OrganizationWorkbench";
+import { SavedCasesWorkbench } from "../components/SavedCasesWorkbench";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
 
 const route = getRouteApi("/investigations");
@@ -49,7 +51,9 @@ export function InvestigationScreen() {
     <>
       <PageIntro eyebrow="Espacio de investigación" title="Investigaciones" description="Elige una decisión soportada, ejecuta el alcance y reúne observaciones, comparaciones y evidencia en un informe. Explorar fuentes es opcional." />
       <Tabs value={mode} onValueChange={setMode} className="workspace-tabs">
-      <TabsList className="workspace-tablist" aria-label="Modo de investigación"><TabsTrigger value="brief">Resolver una decisión</TabsTrigger><TabsTrigger value="guided">Consulta de empresa</TabsTrigger><TabsTrigger value="analysis">Análisis individual</TabsTrigger><TabsTrigger value="discovery">Explorar fuentes</TabsTrigger></TabsList>
+      <TabsList className="workspace-tablist" aria-label="Modo de investigación"><TabsTrigger value="brief">Resolver una decisión</TabsTrigger><TabsTrigger value="organization">Empresa y screening</TabsTrigger><TabsTrigger value="cases">Mis casos</TabsTrigger><TabsTrigger value="guided">Índice de empresas</TabsTrigger><TabsTrigger value="analysis">Análisis individual</TabsTrigger><TabsTrigger value="discovery">Explorar fuentes</TabsTrigger></TabsList>
+      <TabsContent value="organization"><OrganizationWorkbench /></TabsContent>
+      <TabsContent value="cases"><SavedCasesWorkbench /></TabsContent>
       <TabsContent value="brief"><DecisionMissionWorkbench /></TabsContent>
       <TabsContent value="analysis"><DecisionWorkbench /></TabsContent>
       <TabsContent value="guided"><InvestigationWorkbench /></TabsContent>

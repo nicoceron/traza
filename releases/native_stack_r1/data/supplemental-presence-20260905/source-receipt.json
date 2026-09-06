@@ -1,0 +1,549 @@
+{
+  "schema_version": "value-presence-audit/1",
+  "records": [
+    {
+      "dataset_id": "3mr9-57sy",
+      "status": "presence_profile_complete",
+      "total_rows": 16712,
+      "fields": [
+        {
+          "name": "departamento",
+          "non_null_count": 16712,
+          "null_count": 0
+        },
+        {
+          "name": "municipio",
+          "non_null_count": 16712,
+          "null_count": 0
+        },
+        {
+          "name": "articulo",
+          "non_null_count": 16712,
+          "null_count": 0
+        },
+        {
+          "name": "numeral",
+          "non_null_count": 16712,
+          "null_count": 0
+        },
+        {
+          "name": "literal",
+          "non_null_count": 16712,
+          "null_count": 0
+        },
+        {
+          "name": "cantidad",
+          "non_null_count": 16712,
+          "null_count": 0
+        }
+      ],
+      "body_sha256": "114e5a4445fe31949b87f6eff2d5cad538a28bb40a5edd94a4ac281a644557c0",
+      "observed_at": "2026-09-05T23:51:10.412403+00:00",
+      "request_url": "https://www.datos.gov.co/resource/3mr9-57sy.json",
+      "query": [
+        [
+          "$select",
+          "count(*) as total,count(departamento) as f0,count(municipio) as f1,count(articulo) as f2,count(numeral) as f3,count(literal) as f4,count(cantidad) as f5"
+        ],
+        [
+          "$limit",
+          "1"
+        ]
+      ],
+      "review_required": true,
+      "semantic_status": "unknown_pending_semantic_review",
+      "auto_usable": false
+    },
+    {
+      "dataset_id": "5gmy-ge7j",
+      "status": "presence_profile_complete",
+      "total_rows": 741,
+      "fields": [
+        {
+          "name": "id_sdf",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "fecha_radicacion",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "a_o_radicacion",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "mes_radicacion",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "canal_recepcion",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "tipo_solicitud",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "macro_motivo",
+          "non_null_count": 737,
+          "null_count": 4
+        },
+        {
+          "name": "dependencia_competente",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "fecha_respuesta",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "oportunidad_respuesta",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "tipo_solicitante",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "genero_solicitante",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "rango_edad",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "poblacion_vulnerable",
+          "non_null_count": 741,
+          "null_count": 0
+        },
+        {
+          "name": "sector_tauramena",
+          "non_null_count": 741,
+          "null_count": 0
+        }
+      ],
+      "body_sha256": "d2ea29a1e2200be78a0e58e7b12e1e0e6e87411fb3e978c4fcf64e388a332e0b",
+      "observed_at": "2026-09-05T23:51:11.957859+00:00",
+      "request_url": "https://www.datos.gov.co/resource/5gmy-ge7j.json",
+      "query": [
+        [
+          "$select",
+          "count(*) as total,count(id_sdf) as f0,count(fecha_radicacion) as f1,count(a_o_radicacion) as f2,count(mes_radicacion) as f3,count(canal_recepcion) as f4,count(tipo_solicitud) as f5,count(macro_motivo) as f6,count(dependencia_competente) as f7,count(fecha_respuesta) as f8,count(oportunidad_respuesta) as f9,count(tipo_solicitante) as f10,count(genero_solicitante) as f11,count(rango_edad) as f12,count(poblacion_vulnerable) as f13,count(sector_tauramena) as f14"
+        ],
+        [
+          "$limit",
+          "1"
+        ]
+      ],
+      "review_required": true,
+      "semantic_status": "unknown_pending_semantic_review",
+      "auto_usable": false
+    },
+    {
+      "dataset_id": "64r8-vxxz",
+      "status": "presence_profile_complete",
+      "total_rows": 90,
+      "fields": [
+        {
+          "name": "a_o",
+          "non_null_count": 90,
+          "null_count": 0
+        },
+        {
+          "name": "proyecto",
+          "non_null_count": 90,
+          "null_count": 0
+        },
+        {
+          "name": "meta_de_la_gesti_n",
+          "non_null_count": 89,
+          "null_count": 1
+        },
+        {
+          "name": "bpin",
+          "non_null_count": 90,
+          "null_count": 0
+        },
+        {
+          "name": "tipo_de_banco",
+          "non_null_count": 90,
+          "null_count": 0
+        },
+        {
+          "name": "estado",
+          "non_null_count": 90,
+          "null_count": 0
+        }
+      ],
+      "body_sha256": "b50dd5bea0a8e8707ebc7b51486cc24b47afdf5f783de0ddd1f1e5d659fd363f",
+      "observed_at": "2026-09-05T23:51:14.136658+00:00",
+      "request_url": "https://www.datos.gov.co/resource/64r8-vxxz.json",
+      "query": [
+        [
+          "$select",
+          "count(*) as total,count(a_o) as f0,count(proyecto) as f1,count(meta_de_la_gesti_n) as f2,count(bpin) as f3,count(tipo_de_banco) as f4,count(estado) as f5"
+        ],
+        [
+          "$limit",
+          "1"
+        ]
+      ],
+      "review_required": true,
+      "semantic_status": "unknown_pending_semantic_review",
+      "auto_usable": false
+    },
+    {
+      "dataset_id": "7ukm-gc2c",
+      "status": "presence_profile_complete",
+      "total_rows": 187,
+      "fields": [
+        {
+          "name": "idbarrio",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "pais",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "departamento",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "barrio",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "barriomaps",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "ucg",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "loc",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "area_ha",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "pe",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "personas",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "hombres",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "mujeres",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "hogar",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "viviendas",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "hogar2",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "viviendas3",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "coordenadas_x",
+          "non_null_count": 187,
+          "null_count": 0
+        },
+        {
+          "name": "coordenadas_y",
+          "non_null_count": 187,
+          "null_count": 0
+        }
+      ],
+      "body_sha256": "9e5407d56fd3bdb3198ca23b25770f421677ef90651f7023d4dd709cc9bed61c",
+      "observed_at": "2026-09-05T23:51:16.189287+00:00",
+      "request_url": "https://www.datos.gov.co/resource/7ukm-gc2c.json",
+      "query": [
+        [
+          "$select",
+          "count(*) as total,count(idbarrio) as f0,count(pais) as f1,count(departamento) as f2,count(barrio) as f3,count(barriomaps) as f4,count(ucg) as f5,count(loc) as f6,count(area_ha) as f7,count(pe) as f8,count(personas) as f9,count(hombres) as f10,count(mujeres) as f11,count(hogar) as f12,count(viviendas) as f13,count(hogar2) as f14,count(viviendas3) as f15,count(coordenadas_x) as f16,count(coordenadas_y) as f17"
+        ],
+        [
+          "$limit",
+          "1"
+        ]
+      ],
+      "review_required": true,
+      "semantic_status": "unknown_pending_semantic_review",
+      "auto_usable": false
+    },
+    {
+      "dataset_id": "qyik-pnfk",
+      "status": "presence_profile_complete",
+      "total_rows": 130,
+      "fields": [
+        {
+          "name": "departamento",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "subregion",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "municipio",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "amenaza",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "resultado",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "frecuencia",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "intensidad",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "nivel_de_frecuencia",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "nivel_de_intensidad",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "tiene_rud",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "fecha_evento",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "evento_rud",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "familias_afectadas",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "personas_afectadas",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "viviendas_habitables",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "viviendas_no_habitables",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "viviendas_destruidas",
+          "non_null_count": 130,
+          "null_count": 0
+        },
+        {
+          "name": "viviendas_averiadas",
+          "non_null_count": 130,
+          "null_count": 0
+        }
+      ],
+      "body_sha256": "3598a3a9552b45e4a760e5a88fb1794cdfd1cc5b9467b2f1b9a3daf1d83e4b6d",
+      "observed_at": "2026-09-05T23:51:18.130381+00:00",
+      "request_url": "https://www.datos.gov.co/resource/qyik-pnfk.json",
+      "query": [
+        [
+          "$select",
+          "count(*) as total,count(departamento) as f0,count(subregion) as f1,count(municipio) as f2,count(amenaza) as f3,count(resultado) as f4,count(frecuencia) as f5,count(intensidad) as f6,count(nivel_de_frecuencia) as f7,count(nivel_de_intensidad) as f8,count(tiene_rud) as f9,count(fecha_evento) as f10,count(evento_rud) as f11,count(familias_afectadas) as f12,count(personas_afectadas) as f13,count(viviendas_habitables) as f14,count(viviendas_no_habitables) as f15,count(viviendas_destruidas) as f16,count(viviendas_averiadas) as f17"
+        ],
+        [
+          "$limit",
+          "1"
+        ]
+      ],
+      "review_required": true,
+      "semantic_status": "unknown_pending_semantic_review",
+      "auto_usable": false
+    },
+    {
+      "dataset_id": "r2ve-zvce",
+      "status": "presence_profile_complete",
+      "total_rows": 93,
+      "fields": [
+        {
+          "name": "a_o",
+          "non_null_count": 93,
+          "null_count": 0
+        },
+        {
+          "name": "fecha_de_resoluci_n",
+          "non_null_count": 93,
+          "null_count": 0
+        },
+        {
+          "name": "n_mero_de_resoluci_n",
+          "non_null_count": 93,
+          "null_count": 0
+        },
+        {
+          "name": "propietario",
+          "non_null_count": 93,
+          "null_count": 0
+        },
+        {
+          "name": "tipo_de_licencia",
+          "non_null_count": 93,
+          "null_count": 0
+        }
+      ],
+      "body_sha256": "7114fcf42857d1d7f4daaf8aade7e86bec5d2f5571b20fe0652aa17c5b3fd6f0",
+      "observed_at": "2026-09-05T23:51:19.835234+00:00",
+      "request_url": "https://www.datos.gov.co/resource/r2ve-zvce.json",
+      "query": [
+        [
+          "$select",
+          "count(*) as total,count(a_o) as f0,count(fecha_de_resoluci_n) as f1,count(n_mero_de_resoluci_n) as f2,count(propietario) as f3,count(tipo_de_licencia) as f4"
+        ],
+        [
+          "$limit",
+          "1"
+        ]
+      ],
+      "review_required": true,
+      "semantic_status": "unknown_pending_semantic_review",
+      "auto_usable": false
+    },
+    {
+      "dataset_id": "tq63-itzr",
+      "status": "presence_profile_complete",
+      "total_rows": 2786,
+      "fields": [
+        {
+          "name": "ano",
+          "non_null_count": 2786,
+          "null_count": 0
+        },
+        {
+          "name": "mes",
+          "non_null_count": 2786,
+          "null_count": 0
+        },
+        {
+          "name": "fuente",
+          "non_null_count": 2786,
+          "null_count": 0
+        },
+        {
+          "name": "promedio_mensual_gwh",
+          "non_null_count": 2786,
+          "null_count": 0
+        },
+        {
+          "name": "maximo_gwh",
+          "non_null_count": 2786,
+          "null_count": 0
+        },
+        {
+          "name": "minimo_gwh",
+          "non_null_count": 2786,
+          "null_count": 0
+        },
+        {
+          "name": "generacion_total_gwh",
+          "non_null_count": 2786,
+          "null_count": 0
+        },
+        {
+          "name": "porcentaje_participacion",
+          "non_null_count": 2786,
+          "null_count": 0
+        }
+      ],
+      "body_sha256": "d00f26d0c03414d20b1b73fcbba81e5e73ed6fe4c5d362dfa34849d4b4e5307f",
+      "observed_at": "2026-09-05T23:51:21.904725+00:00",
+      "request_url": "https://www.datos.gov.co/resource/tq63-itzr.json",
+      "query": [
+        [
+          "$select",
+          "count(*) as total,count(ano) as f0,count(mes) as f1,count(fuente) as f2,count(promedio_mensual_gwh) as f3,count(maximo_gwh) as f4,count(minimo_gwh) as f5,count(generacion_total_gwh) as f6,count(porcentaje_participacion) as f7"
+        ],
+        [
+          "$limit",
+          "1"
+        ]
+      ],
+      "review_required": true,
+      "semantic_status": "unknown_pending_semantic_review",
+      "auto_usable": false
+    }
+  ],
+  "raw_values_retained": false,
+  "scratch_removed": true,
+  "alignment_sha256": "4211f7ecab9d896b143f396c0784ef2b8b9c936e20b0be36e36dd911f2957937"
+}

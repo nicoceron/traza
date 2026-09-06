@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { OntologyCoverageWorkbench } from "../components/OntologyCoverageWorkbench";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { ArrowRight, Database, ExternalLink, Search } from "lucide-react";
@@ -75,6 +76,7 @@ export function SourcesScreen() {
   return (
     <>
       <PageIntro eyebrow="Infraestructura de evidencia" title="Explora todas las fuentes reconocidas." description="Catálogo, revisiones, esquema, acceso y advertencias. Esta es la biblioteca del producto, no la experiencia principal." />
+      <OntologyCoverageWorkbench />
       <Panel title="Buscar en el inventario normalizado" subtitle="La búsqueda consulta metadatos y contratos; no descarga indiscriminadamente las filas fuente." className="catalog-search-panel">
         <form className="search-form" onSubmit={handleSubmit(submit)}><label><Search size={18} /><input {...register("q")} placeholder="DANE, SECOP, SIPSA, energía, comercio…" /></label><button className="button button-primary" type="submit">Buscar fuentes</button></form>
         {errors.q ? <p className="form-error">Escribe al menos dos caracteres.</p> : null}

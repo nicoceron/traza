@@ -3,6 +3,29 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { createCpdiWebServer, normalizeDaneDepartmentBoundaries, staticFileForRequest } from "../server.mjs";
 
+test("release packaging retains both proxy handlers and the P22 OFAC adapter", async () => {
+  const dockerWeb = await readFile(new URL("../../../Dockerfile.web", import.meta.url), "utf8");
+  const vercelIgnore = await readFile(new URL("../../../.vercelignore", import.meta.url), "utf8");
+  const dockerApi = await readFile(new URL("../../../Dockerfile.api", import.meta.url), "utf8");
+  for (const name of ["cpdi-public.js", "cpdi-private.js"]) {
+    assert(dockerWeb.includes(`COPY --chown=node:node api/${name} api/${name}`));
+    assert(vercelIgnore.includes(`!/api/${name}`));
+  }
+  assert(dockerApi.includes("uv sync --locked --no-dev --no-editable --inexact --package cpdi-source-web"));
+});
+
+test("private GET and POST reach the authenticated handler, never static fallback", async () => {
+  const server = createCpdiWebServer();
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    for (const method of ["GET", "POST"]) {
+      const response = await fetch(`http://127.0.0.1:${server.address().port}/api/cpdi-private?path=%2Fv1%2Fcases`, { method });
+      assert.equal(response.status, 401);
+      assert.equal((await response.json()).error.code, "PRIVATE_BEARER_REQUIRED");
+    }
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
 test("production retains the installed UI components' license notice", async () => {
   const license = await readFile(new URL("../dist/shadcn-ui-LICENSE.txt", import.meta.url), "utf8");
   assert.match(license, /Copyright \(c\) 2023 shadcn/);
