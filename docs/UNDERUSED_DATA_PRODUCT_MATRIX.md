@@ -7,6 +7,12 @@ brief implementation after checkpoint `8de08c0`. No cluster/source requests,
 ingestion, ontology mutations or serving rollout were performed. Ranking reflects
 implementation readiness and useful questions, not a measured demand score.
 
+The audit scope above describes the matrix's preparation. The subsequent C2
+deployment and real-source acceptance are recorded in
+[current delivery](PRODUCT_DELIVERY_2026_09_09.md); only the explicitly implemented
+digital brief is a newly composed product here. Other proposed panels below
+remain proposals even where their underlying source estimates are readable.
+
 The historical `col-data-engine/outputs/use-case-opportunity-audit-20260905/`
 report contains **108 individual proposals in 27 families plus 20 combined
 products**. Its delivery statuses explicitly say proposed, not certified. This

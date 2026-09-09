@@ -37,3 +37,18 @@ def test_both_final_images_import_optional_read_services_without_dev_dependencie
         if name == "api":
             required |= {"ops.runtime.company_directory", "ops.runtime.survey_reads"}
         assert required <= imports
+
+
+def test_python_build_cache_matches_mount_independent_of_base_home():
+    for name in ("api", "dagster"):
+        content = (ROOT / f"Dockerfile.{name}").read_text()
+        build, runtime = content.split(" AS runtime\n", 1)
+        assert "UV_CACHE_DIR=/root/.cache/uv" in build
+        assert "UV_LINK_MODE=copy" in build
+        assert "UV_HTTP_TIMEOUT=120" in build
+        mounts = re.findall(r"--mount=type=cache,target=([^\s]+)", build)
+        assert mounts and set(mounts) == {"/root/.cache/uv"}
+        # Final runtime starts from an independent base, not the build stage.
+        assert "FROM registry.access.redhat.com/ubi9/ubi-micro@sha256:" in build
+        assert "UV_CACHE_DIR=" not in runtime
+        assert "UV_HTTP_TIMEOUT=" not in runtime

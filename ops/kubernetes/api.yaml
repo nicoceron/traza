@@ -93,11 +93,11 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 256Mi
+              memory: 512Mi
               ephemeral-storage: 128Mi
             limits:
               cpu: 750m
-              memory: 1Gi
+              memory: 2Gi
               ephemeral-storage: 512Mi
           securityContext:
             allowPrivilegeEscalation: false

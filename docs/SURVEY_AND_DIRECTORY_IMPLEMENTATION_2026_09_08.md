@@ -1,6 +1,15 @@
 # Survey intelligence and shared company discovery
 
-## Current live result — September 8 Colombia time
+## Successor delivery
+
+The implementation below was subsequently committed and pushed in `8de08c0`.
+The general ranked search, cited digital-access brief and coordinated live C2
+release are covered in [current delivery](PRODUCT_DELIVERY_2026_09_09.md), including
+the memory-only search correction, real-source acceptance and outstanding gaps.
+The no-push and runtime statements below describe this earlier implementation
+checkpoint, not the current checkout/deployment.
+
+## Historical live result — September 8 Colombia time
 
 RUES is now accepted and searchable on the existing LAN release. Its full
 approved source filter was traversed: 2,037,536 rows across 204 pages, with

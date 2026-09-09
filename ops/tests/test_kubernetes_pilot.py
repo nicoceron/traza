@@ -254,10 +254,10 @@ def test_company_counterparty_job_is_bounded_suspended_and_data_local() -> None:
     assert "company_nit" not in yaml.safe_dump(container["env"])
 
 
-def test_pilot_limits_fit_pegasus_and_keep_all_concurrency_at_one() -> None:
+def test_pilot_limits_are_explicit_and_keep_job_concurrency_at_one() -> None:
     by_name = {item["metadata"]["name"]: item for item in _deployments()}
     expected_memory = {
-        "cpdi-api": "1Gi",
+        "cpdi-api": "2Gi",
         "dagster-code": "3Gi",
         "dagster-web": "512Mi",
         "dagster-daemon": "1Gi",
@@ -268,8 +268,8 @@ def test_pilot_limits_fit_pegasus_and_keep_all_concurrency_at_one() -> None:
 
     job = _documents("company-counterparty-job.yaml")[0]
     job_limits = job["spec"]["template"]["spec"]["containers"][0]["resources"]["limits"]
-    # Steady-state limits plus the one on-demand lane do not exceed the
-    # observed 4 CPU / 7.16 GiB Pegasus envelope.
+    # Limits are ceilings, not reservations. Their aggregate is overcommitted;
+    # this static test does not establish simultaneous peak-load memory safety.
     assert job_limits["cpu"] == "500m"
     assert job_limits["memory"] == "1536Mi"
 
@@ -287,6 +287,8 @@ def test_pilot_limits_fit_pegasus_and_keep_all_concurrency_at_one() -> None:
     )
 
     api = by_name["cpdi-api"]["spec"]["template"]["spec"]["containers"][0]
+    assert api["resources"]["requests"]["memory"] == "512Mi"
+    assert api["resources"]["limits"]["cpu"] == "750m"
     assert api["startupProbe"]["failureThreshold"] == 120
     assert api["startupProbe"]["periodSeconds"] == 5
     assert api["readinessProbe"]["failureThreshold"] == 3

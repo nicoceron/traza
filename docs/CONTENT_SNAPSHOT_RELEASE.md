@@ -1,10 +1,15 @@
 # Coordinated local content-snapshot release
 
-Accepted bounded LAN snapshot verified before the September 9 follow-up:
-`sha-5d6996200e35a63cd44f637d278c944c3f93ef08`.
-Its later RUES directory generation was separately validated and promoted without
-changing that runtime image. See [current delivery](PRODUCT_DELIVERY_2026_09_09.md)
-for the new code/release boundary. The previously listed
+Current accepted bounded LAN snapshot:
+`sha-158052c9596702d3097385a8d8c8ac0146f757b1` (September 9 UTC).
+All five services are on this coordinated snapshot. The memory-only API
+follow-up sets a 512 MiB request / 2 GiB limit without changing its image, CPU
+limit or query deadlines. See [current delivery](PRODUCT_DELIVERY_2026_09_09.md)
+for exact identities, live search/recipe/survey/browser acceptance, build-only
+follow-ups and remaining product gaps. The immediate predecessor
+`sha-5d6996200e35a63cd44f637d278c944c3f93ef08` is retained for rollback.
+Its RUES directory generation was separately validated and promoted without
+changing that earlier runtime image. The previously listed
 `sha-d433f9e4c408e51839a6b0efae4fc91f40ffe410` is historical.
 See [real-source release, live acceptance and remaining gates](LIVE_ONLY_SOURCE_RELEASE_2026_09_08.md).
 The [earlier September 8 release](LAN_RELEASE_2026_09_08.md) is historical.
@@ -12,7 +17,7 @@ The [September 7 release](LAN_RELEASE_2026_09_07.md) remains historical and
 retained as historical evidence. Older readers ignore the new case-quarantine
 ledger: do not roll back to them while claiming synthetic cases stay quarantined.
 Scan and test counts later in this document describe
-their explicitly historical candidates, not the September 8 release.
+their explicitly historical candidates, not the current release.
 The original candidate recorded later in this document is historical: it failed
 startup, was rolled back, and is **not** the current deployment.
 
@@ -55,6 +60,16 @@ mitigation, not a proven diagnosis of the underlying intermittent network issue.
 The lock, TLS and archive verification remain enabled. These build-stage settings
 do not increase API/source request deadlines in the serving image.
 See [uv environment documentation](https://docs.astral.sh/uv/reference/environment/).
+
+The subsequent build-only cache correction explicitly sets
+`UV_CACHE_DIR=/root/.cache/uv` to match those cache mounts. Independent inspection
+of the pinned UBI base found `HOME=/opt/app-root/src`; changing `USER` alone did
+not align uv's default cache with `/root/.cache/uv`. This explains the ineffective
+configured cache mount, not every observed network stall. The C2 runtime images
+were already built successfully before this follow-up; it applies to future
+builds, with no serving code, dependency lock or runtime environment change.
+See [uv cache-directory selection](https://docs.astral.sh/uv/concepts/cache/#cache-directory)
+and [Docker caching](https://docs.astral.sh/uv/guides/integration/docker/#caching).
 
 The data import Job receives only the exact transfer directory, the existing
 containerd client/socket, and this release's exact provenance directory. It
