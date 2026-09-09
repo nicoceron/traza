@@ -1,8 +1,17 @@
 # CPDI: self-service Colombian intelligence
 
-Owner direction reconfirmed 2026-09-05. This is the product roadmap; the dataset
-inventory and implementation/test receipts are inputs, not a measure of product
-completion. Work continues on `codex/coverage-gap-resolution`.
+Current product/design direction: [Colombian intelligence workspace](product/PRODUCT_STRATEGY.md),
+with [competitive research](product/COMPETITIVE_RESEARCH.md),
+[80 requirements](product/REQUIREMENTS.md), [40 target screens](product/SCREENS.md),
+[future-source architecture](product/SOURCE_PLATFORM.md) and
+[delivery gates](product/DELIVERY.md). This September 9 research-led plan
+supersedes conflicting future priorities below, not historical acceptance.
+
+The earlier roadmap below records the September 5 direction and subsequent
+incremental notes. Its milestone boundary column contains historical states;
+use [current delivery](PRODUCT_DELIVERY_2026_09_09.md) for deployed capability.
+Inventory and test counts are not a measure of product completion. Work remains
+on `codex/coverage-gap-resolution`.
 
 ## Outcome
 

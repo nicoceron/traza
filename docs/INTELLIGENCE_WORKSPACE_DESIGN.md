@@ -4,7 +4,9 @@ Decision proposal, 2026-09-04. Rendering corrections and the initial territory
 organization are implemented; the larger component migration below is proposed.
 
 This is the historical design proposal. The active product delivery sequence is
-[`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md). The coverage-gap branch now composes
+the [September 9 product specification](product/PRODUCT_STRATEGY.md), including
+[screen contracts and wireframes](product/SCREENS.md).
+[`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md) links earlier milestones. The coverage-gap branch now composes
 reviewed recipes into browser decision briefs; free-form question execution,
 durable collaborative cases and monitoring are still distinct remaining work.
 
