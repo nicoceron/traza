@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { organizationCaseDraft, lookupSchema, screeningSchema, lookupOrganization } from "../src/organization";
+import { organizationCaseDraft, lookupSchema, screeningSchema, screeningCheckSchema, lookupOrganization } from "../src/organization";
 import { safePrivateOrigin } from "../src/private-cases";
 
 describe("organization and private case boundary", () => {
@@ -18,6 +18,13 @@ describe("organization and private case boundary", () => {
   it("rejects fake source and screening success payloads", () => {
     expect(() => lookupSchema.parse({ observations: [] })).toThrow();
     expect(() => screeningSchema.parse({ status: "cleared", clearance: true })).toThrow();
+  });
+  it("represents independent source failure without implying clearance", () => {
+    const check = { source_id: "UN_SECURITY_COUNCIL", normalization_version: "unsc-organization-names/3:primary-strong/1", status: "unavailable", candidates: [], evidence: [], errors: ["SOURCE_TIMEOUT"], list_version: null, source_updated_at: null, checked_at: "2026-09-07T00:00:00Z", cache_status: "unavailable", aliases_complete: false, primary_organizations_checked: 0, strong_aliases_checked: 0, truncated: false, clearance: false, auto_merge: false, not_checked: ["unavailable_source"] };
+    expect(screeningCheckSchema.parse(check).status).toBe("unavailable");
+    expect(() => screeningCheckSchema.parse({ ...check, clearance: true })).toThrow();
+    expect(() => screeningCheckSchema.parse({ ...check, status: "cleared" })).toThrow();
+    expect(() => screeningCheckSchema.parse({ ...check, list_version: "latest" })).toThrow();
   });
   it("uses the organization endpoint and validates its own contract, not a decision recipe", async () => {
     const original = globalThis.fetch;

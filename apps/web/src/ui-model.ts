@@ -126,9 +126,9 @@ export function companyCoverageCards(
       },
     {
       title: "Sanciones y listas oficiales",
-      status: "No conectado",
+      status: "Consulta independiente",
       tone: "warning",
-      description: "No hay una fuente de sanciones o listas restrictivas activa. Esta vista no puede emitir un resultado de verificación de sanciones.",
+      description: "La pestaña Verificar listas consulta OFAC y ONU con recibos independientes. No se ejecuta automáticamente ni se vincula una coincidencia de nombre a esta entidad. Las demás listas siguen fuera del alcance.",
     },
   ];
 }

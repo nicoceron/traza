@@ -143,6 +143,81 @@ def managed(
     )
 
 
+def test_cancelled_stream_removes_partial_spool_without_retry(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        streamed = asyncio.Event()
+        requests = []
+
+        class SlowBody(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                yield b"private-partial-body"
+                streamed.set()
+                await asyncio.Event().wait()
+
+        def handler(incoming):
+            requests.append(incoming)
+            return httpx.Response(200, stream=SlowBody())
+
+        runtime = managed(tmp_path, handler)
+        task = asyncio.create_task(runtime.fetch(request(), context()))
+        await asyncio.wait_for(streamed.wait(), timeout=5)
+        assert list(tmp_path.rglob("*.part"))
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert not list(tmp_path.rglob("*.part"))
+        assert len(requests) == 1
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    "error_type,category",
+    [
+        (httpx.ConnectTimeout, "connect_timeout"),
+        (httpx.ReadTimeout, "read_timeout"),
+        (httpx.WriteTimeout, "write_timeout"),
+        (httpx.PoolTimeout, "pool_timeout"),
+        (httpx.ConnectError, "connect_error"),
+        (httpx.ReadError, "read_error"),
+        (httpx.RemoteProtocolError, "remote_protocol_error"),
+        (httpx.TransportError, "transport_error"),
+    ],
+)
+def test_exhausted_transport_retries_retain_only_safe_diagnostics(tmp_path, error_type, category):
+    timer = FakeTime()
+    calls = []
+
+    def handler(incoming):
+        calls.append(incoming)
+        timer.value += 1
+        raise error_type(
+            "secret-token and private-response at https://private.invalid/", request=incoming
+        )
+
+    runtime = managed(tmp_path, handler, fake_time=timer, host_policy=policy(attempts=2))
+    with pytest.raises(RetryableOperationFailure) as raised:
+        asyncio.run(runtime.fetch(request(), context()))
+    detail = raised.value.to_error_detail()
+    assert detail.code == "FETCH_RETRIES_EXHAUSTED"
+    assert detail.details == {"transport_category": category, "attempt": 2, "duration_ms": 2500}
+    assert "secret-token" not in detail.model_dump_json()
+    assert "private.invalid" not in detail.model_dump_json()
+    assert len(calls) == 2
+    assert timer.sleeps == [0.5]
+    assert not list(tmp_path.rglob("*.part"))
+
+
+def test_interrupted_body_has_diagnostic_and_no_retained_partial_spool(tmp_path):
+    runtime = managed(
+        tmp_path, lambda _: httpx.Response(200, stream=BrokenBody()), host_policy=policy(attempts=1)
+    )
+    with pytest.raises(RetryableOperationFailure) as raised:
+        asyncio.run(runtime.fetch(request(), context()))
+    assert raised.value.to_error_detail().details["transport_category"] == "read_error"
+    assert not list(tmp_path.rglob("*.part"))
+
+
 def test_success_streams_to_bounded_spool_and_omits_secret_headers(tmp_path: Path) -> None:
     seen_headers: list[httpx.Headers] = []
 
@@ -440,12 +515,50 @@ def test_429_honors_retry_after_and_has_terminal_rate_limit(tmp_path: Path) -> N
         return httpx.Response(429, headers={"Retry-After": "3"}, content=b"wait")
 
     runtime = managed(tmp_path, handler, host_policy=policy(attempts=2), fake_time=timer)
-    with pytest.raises(RateLimited):
+    with pytest.raises(RateLimited) as caught:
         asyncio.run(runtime.fetch(request(), context()))
 
     assert calls == 2
+    assert caught.value.to_error_detail().code == "HTTP_RETRY_DEFERRED"
+    assert caught.value.to_error_detail().details["retry_after_seconds"] == 3.0
     assert timer.sleeps == [3.0]
     assert not list(tmp_path.glob("*.part"))
+
+
+@pytest.mark.parametrize("header", ["120", "Thu, 27 Aug 2026 12:02:00 GMT"])
+def test_long_retry_after_defers_without_retrying_early(tmp_path: Path, header: str) -> None:
+    timer = FakeTime()
+    calls = 0
+
+    def handler(_incoming: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(429, headers={"Retry-After": header})
+
+    runtime = managed(tmp_path, handler, fake_time=timer)
+    with pytest.raises(RateLimited) as caught:
+        asyncio.run(runtime.fetch(request(), context()))
+    detail = caught.value.to_error_detail()
+    assert detail.code == "HTTP_RETRY_DEFERRED"
+    assert detail.details == {"attempt": 1, "status_code": 429, "retry_after_seconds": 120.0}
+    assert calls == 1 and timer.sleeps == []
+    assert not list(tmp_path.glob("*.part"))
+
+
+def test_short_http_date_retry_after_uses_injected_clock(tmp_path: Path) -> None:
+    timer = FakeTime()
+    calls = 0
+
+    def handler(_incoming: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(503, headers={"Retry-After": "Thu, 27 Aug 2026 12:00:04 GMT"})
+        return httpx.Response(200, headers={"Content-Type": "text/csv"}, content=b"x\n1\n")
+
+    runtime = managed(tmp_path, handler, fake_time=timer)
+    asyncio.run(runtime.fetch(request(), context()))
+    assert calls == 2 and timer.sleeps == [4.0]
 
 
 def test_oversize_response_removes_partial_spool(tmp_path: Path) -> None:

@@ -1,0 +1,581 @@
+{
+  "version": "survey-indicators/1",
+  "transport": "P07 ManagedHttpClient",
+  "retrieved_at": "2026-09-08T18:15:02.467918+00:00",
+  "sources": [
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-presentaciones-espectaculos.xls",
+      "sha256": "c5a72a8dd4f20d97404454b2e208f194a4eb01e7c702b2c1ed59325371b295ad",
+      "size_bytes": 228352,
+      "file": "anexos_ecc_5a11_2020-presentaciones-espectaculos.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-presentaciones-espectaculos.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-presentaciones-espectaculos.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:03.567128Z",
+        "duration_ms": 697,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "228352",
+          "last-modified": "Fri, 12 Nov 2021 03:23:53 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-lectura.xls",
+      "sha256": "9ce888bdc0f4fb4e82f8ebb04c9a61d81d4c712bbfbd525489d6bd383e9a161e",
+      "size_bytes": 510464,
+      "file": "anexos_ecc_5a11_2020-lectura.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-lectura.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-lectura.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:04.573415Z",
+        "duration_ms": 1005,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "510464",
+          "last-modified": "Fri, 12 Nov 2021 03:23:52 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-cine.xls",
+      "sha256": "19baff7dac55f0df096030bf30d0d3c6c00c3cf2ee4781ee7d34ba9ba9088c76",
+      "size_bytes": 179200,
+      "file": "anexos_ecc_5a11_2020-cine.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-cine.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-cine.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:05.528605Z",
+        "duration_ms": 955,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "179200",
+          "last-modified": "Fri, 12 Nov 2021 03:23:52 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-tv-radio-musica.xls",
+      "sha256": "dcefaccff72cd3184c5593109cce4d8968951aa9adbb11d094f357dd5fe1743d",
+      "size_bytes": 189952,
+      "file": "anexos_ecc_5a11_2020-tv-radio-musica.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-tv-radio-musica.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-tv-radio-musica.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:06.740257Z",
+        "duration_ms": 1211,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "189952",
+          "last-modified": "Fri, 12 Nov 2021 03:23:52 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-videos-videojuegos.xls",
+      "sha256": "2017060bdfab6d5b03b4900b524f6cc2f0e92dc82cd4442ef7d6aeb2a2205492",
+      "size_bytes": 181248,
+      "file": "anexos_ecc_5a11_2020-videos-videojuegos.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-videos-videojuegos.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-videos-videojuegos.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:07.572168Z",
+        "duration_ms": 832,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "181248",
+          "last-modified": "Fri, 12 Nov 2021 03:23:53 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-espacios-culturales.xls",
+      "sha256": "5fbde5b04f2ac9a711838bedf6fd449e0f7561478ff29e82a1980c8cc258129d",
+      "size_bytes": 177152,
+      "file": "anexos_ecc_5a11_2020-espacios-culturales.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-espacios-culturales.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-espacios-culturales.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:08.574737Z",
+        "duration_ms": 1002,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "177152",
+          "last-modified": "Fri, 12 Nov 2021 03:23:51 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-formacion-practica-cultural.xls",
+      "sha256": "48b5c8d0c201ba597bc8045a0cf36bb7acaab2275ca16ebf91a7891c2ab578f9",
+      "size_bytes": 256512,
+      "file": "anexos_ecc_5a11_2020-formacion-practica-cultural.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-formacion-practica-cultural.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-formacion-practica-cultural.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:09.612443Z",
+        "duration_ms": 1037,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "256512",
+          "last-modified": "Fri, 12 Nov 2021 03:23:53 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-internet.xls",
+      "sha256": "d01842fe0cbc652f2d6390d1a0ffb543ffe22e540e7fffc3faba96398e5b2705",
+      "size_bytes": 159744,
+      "file": "anexos_ecc_5a11_2020-internet.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-internet.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-internet.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:10.601857Z",
+        "duration_ms": 989,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "159744",
+          "last-modified": "Fri, 12 Nov 2021 03:23:53 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-presentaciones-espectaculos.xls",
+      "sha256": "a68a41d05cce74bb812c8ff07a532aa888fb858d856bb886194abaf2d0098b3b",
+      "size_bytes": 645120,
+      "file": "anexos_ecc_12_mas_2020-presentaciones-espectaculos.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-presentaciones-espectaculos.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-presentaciones-espectaculos.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:11.987458Z",
+        "duration_ms": 1385,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "645120",
+          "last-modified": "Fri, 12 Nov 2021 03:23:51 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-lectura.xls",
+      "sha256": "090465da0f43bef445214d9e9b34b98de1ce4f4cd65c9f705d6968103f2eb1e5",
+      "size_bytes": 1049088,
+      "file": "anexos_ecc_12_mas_2020-lectura.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-lectura.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-lectura.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:12.690506Z",
+        "duration_ms": 703,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "1049088",
+          "last-modified": "Fri, 12 Nov 2021 03:23:53 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-cine.xls",
+      "sha256": "7653c73b524ac3527ba0e98fab46810307691abc1cedec421d424dcbe3d13c26",
+      "size_bytes": 261120,
+      "file": "anexos_ecc_12_mas_2020-cine.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-cine.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-cine.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:13.547436Z",
+        "duration_ms": 857,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "261120",
+          "last-modified": "Fri, 12 Nov 2021 03:23:53 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-peliculas-colombianas.xls",
+      "sha256": "7f9f5e014a11a41f738d2194091ec7f56c2df37fc1ccf5055064016ad19e1fed",
+      "size_bytes": 261120,
+      "file": "anexos_ecc_12_mas_2020-peliculas-colombianas.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-peliculas-colombianas.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-peliculas-colombianas.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:14.580450Z",
+        "duration_ms": 1033,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "261120",
+          "last-modified": "Fri, 12 Nov 2021 03:23:52 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-tv-radio-podcast-musica.xls",
+      "sha256": "d690a881eaa0bc9a6f387f1998d7bac71cc7b2decb554058ffcd30472c3cdc77",
+      "size_bytes": 394752,
+      "file": "anexos_ecc_12_mas_2020-tv-radio-podcast-musica.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-tv-radio-podcast-musica.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-tv-radio-podcast-musica.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:15.605789Z",
+        "duration_ms": 1025,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "394752",
+          "last-modified": "Fri, 12 Nov 2021 03:23:51 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-videos-videojuegos.xls",
+      "sha256": "e5d03ecd837f94c585243bce88f2b51696a6df111cf73a8838ab0898499fbc6e",
+      "size_bytes": 297472,
+      "file": "anexos_ecc_12_mas_2020-videos-videojuegos.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-videos-videojuegos.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-videos-videojuegos.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:16.627833Z",
+        "duration_ms": 1021,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "297472",
+          "last-modified": "Fri, 12 Nov 2021 03:23:51 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-espacios-culturales.xls",
+      "sha256": "861e6412481127aa7998fdbfbcfcc627e4d7efde450f32839aeace754e855302",
+      "size_bytes": 396288,
+      "file": "anexos_ecc_12_mas_2020-espacios-culturales.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-espacios-culturales.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-espacios-culturales.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:17.633938Z",
+        "duration_ms": 1006,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "396288",
+          "last-modified": "Fri, 12 Nov 2021 03:23:53 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-formacion-practica-cultural.xls",
+      "sha256": "85ab34f2220d7992233b718c31eb1ae7fae6b65e314fc428eb555113a444f8cd",
+      "size_bytes": 210944,
+      "file": "anexos_ecc_12_mas_2020-formacion-practica-cultural.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-formacion-practica-cultural.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-formacion-practica-cultural.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:18.617250Z",
+        "duration_ms": 983,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "210944",
+          "last-modified": "Fri, 12 Nov 2021 03:23:51 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-internet.xls",
+      "sha256": "77379ae84e2a2e067f304e12569dc6cc868147655842a46cac635244483ca397",
+      "size_bytes": 272896,
+      "file": "anexos_ecc_12_mas_2020-internet.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-internet.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-internet.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:19.827054Z",
+        "duration_ms": 1209,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "272896",
+          "last-modified": "Fri, 12 Nov 2021 03:23:53 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_menores-5_2020-act-con-menores-5-anos.xls",
+      "sha256": "f8e216a269974581f8b23f154f23845abd739df1a73525318c01cdba10933fe0",
+      "size_bytes": 188928,
+      "file": "anexos_ecc_menores-5_2020-act-con-menores-5-anos.xls",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_menores-5_2020-act-con-menores-5-anos.xls",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_menores-5_2020-act-con-menores-5-anos.xls",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:20.585735Z",
+        "duration_ms": 758,
+        "selected_headers": {
+          "content-type": "application/vnd.ms-excel",
+          "content-length": "188928",
+          "last-modified": "Fri, 12 Nov 2021 03:23:51 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "d0cf11e0a1b11ae1000000000000000000000000000000003e000300feff0900"
+      }
+    },
+    {
+      "study": "ENUT",
+      "url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-ENUT-2024-2025-2.xlsx",
+      "sha256": "3e211f46557716534f4318bbbab46e288c954a5ad61652b1b67df9668062690b",
+      "size_bytes": 1422876,
+      "file": "anex-ENUT-2024-2025-2.xlsx",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-ENUT-2024-2025-2.xlsx",
+        "final_url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-ENUT-2024-2025-2.xlsx",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:23.966426Z",
+        "duration_ms": 1302,
+        "selected_headers": {
+          "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "content-length": "1422876",
+          "last-modified": "Tue, 02 Jun 2026 15:08:18 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "504b0304140006000800000021003f9d639bdb02000018230000130008025b43"
+      }
+    },
+    {
+      "study": "ENUT",
+      "url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-OchoRegiones-ENUT-2024-2025-2.xlsx",
+      "sha256": "1e9563e66baf1b57d975e41a40c288f40a444bbd7165bedc5b7c4794dc4a3fc8",
+      "size_bytes": 587831,
+      "file": "anex-OchoRegiones-ENUT-2024-2025-2.xlsx",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-OchoRegiones-ENUT-2024-2025-2.xlsx",
+        "final_url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-OchoRegiones-ENUT-2024-2025-2.xlsx",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:24.682611Z",
+        "duration_ms": 716,
+        "selected_headers": {
+          "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "content-length": "587831",
+          "last-modified": "Tue, 02 Jun 2026 15:08:18 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "504b030414000600080000002100e6d05589870200005b200000130008025b43"
+      }
+    },
+    {
+      "study": "ENLEC",
+      "url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/actividades-menores-5-anos-enlec-2017.xlsx",
+      "sha256": "d855dee8f0a62970935078c38668eb8fe864e7d1dc8f77b2c0fd53d847783df3",
+      "size_bytes": 593219,
+      "file": "actividades-menores-5-anos-enlec-2017.xlsx",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/actividades-menores-5-anos-enlec-2017.xlsx",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/actividades-menores-5-anos-enlec-2017.xlsx",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:26.761127Z",
+        "duration_ms": 1183,
+        "selected_headers": {
+          "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "content-length": "593219",
+          "last-modified": "Fri, 12 Nov 2021 03:31:06 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "504b030414000600080000002100a218be6bde010000ae0d0000130008025b43"
+      }
+    },
+    {
+      "study": "ENLEC",
+      "url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/asistencia-bibliotecas-enlec-2017.xlsx",
+      "sha256": "4621c76624f89def7c456d9c5a52bce3013f6abdcdc04df2dc20c46501cbefb9",
+      "size_bytes": 125350,
+      "file": "asistencia-bibliotecas-enlec-2017.xlsx",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/asistencia-bibliotecas-enlec-2017.xlsx",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/asistencia-bibliotecas-enlec-2017.xlsx",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:27.971577Z",
+        "duration_ms": 1210,
+        "selected_headers": {
+          "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "content-length": "125350",
+          "last-modified": "Fri, 12 Nov 2021 03:31:06 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "504b030414000600080000002100c11c7accbf010000ae0a0000130008025b43"
+      }
+    },
+    {
+      "study": "ENLEC",
+      "url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/escritura-enlec-2017.xlsx",
+      "sha256": "c9be6af89900fdc989ee860aefd162597e5913769974ed4ab8d82abc986b4f97",
+      "size_bytes": 178788,
+      "file": "escritura-enlec-2017.xlsx",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/escritura-enlec-2017.xlsx",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/escritura-enlec-2017.xlsx",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:28.671138Z",
+        "duration_ms": 699,
+        "selected_headers": {
+          "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "content-length": "178788",
+          "last-modified": "Fri, 12 Nov 2021 03:31:06 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "504b0304140006000800000021001035e3d9c0010000ae0a0000130008025b43"
+      }
+    },
+    {
+      "study": "ENLEC",
+      "url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/lectura-enlec-2017.xlsx",
+      "sha256": "65474a4bfe905ed629ba3423b32aa84e60fcb04478f3231d2b777cf8a2430ced",
+      "size_bytes": 583890,
+      "file": "lectura-enlec-2017.xlsx",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/lectura-enlec-2017.xlsx",
+        "final_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/lectura-enlec-2017.xlsx",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:29.611865Z",
+        "duration_ms": 940,
+        "selected_headers": {
+          "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "content-length": "583890",
+          "last-modified": "Fri, 12 Nov 2021 03:31:06 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "504b0304140006000800000021002936a29a1d020000be150000130008025b43"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "study": "ECC",
+      "url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/consumo-cultural",
+      "sha256": "b5fc4e808b69a259b8fce40acb957792c78595d33f38b4be864b366975e7cc15",
+      "size_bytes": 62285,
+      "file": "ECC.html",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/consumo-cultural",
+        "final_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/consumo-cultural",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:02.862560Z",
+        "duration_ms": 394,
+        "selected_headers": {
+          "content-type": "text/html; charset=utf-8",
+          "last-modified": "Tue, 08 Sep 2026 17:49:22 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "3c21444f43545950452068746d6c3e0a3c68746d6c20786d6c6e733d22687474"
+      }
+    },
+    {
+      "study": "ENUT",
+      "url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/pobreza-y-condiciones-de-vida/encuesta-nacional-del-uso-del-tiempo-enut",
+      "sha256": "4a624ec6b6ff7f4612135f58195f35e7b4f1cad4c79f00bfd047b0323523925c",
+      "size_bytes": 57897,
+      "file": "ENUT.html",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/pobreza-y-condiciones-de-vida/encuesta-nacional-del-uso-del-tiempo-enut",
+        "final_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/pobreza-y-condiciones-de-vida/encuesta-nacional-del-uso-del-tiempo-enut",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:21.619560Z",
+        "duration_ms": 1033,
+        "selected_headers": {
+          "content-type": "text/html; charset=utf-8",
+          "last-modified": "Tue, 08 Sep 2026 18:08:39 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "3c21444f43545950452068746d6c3e0a3c68746d6c20786d6c6e733d22687474"
+      }
+    },
+    {
+      "study": "ENLEC",
+      "url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/encuesta-nacional-de-lectura-enlec",
+      "sha256": "276ecb3e14e902f9ef700c59bbc6e8a1bf6046e20c3d2bb05d0cdff9f9d48d18",
+      "size_bytes": 53069,
+      "file": "ENLEC.html",
+      "observation": {
+        "request_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/encuesta-nacional-de-lectura-enlec",
+        "final_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/encuesta-nacional-de-lectura-enlec",
+        "status_code": 200,
+        "retrieved_at": "2026-09-08T18:15:25.570441Z",
+        "duration_ms": 888,
+        "selected_headers": {
+          "content-type": "text/html; charset=utf-8",
+          "last-modified": "Tue, 08 Sep 2026 18:08:39 GMT"
+        },
+        "redirect_chain": [],
+        "content_signature": "3c21444f43545950452068746d6c3e0a3c68746d6c20786d6c6e733d22687474"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "study": "ENUT",
+      "url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-ENUTDepartamental-2025.xlsx",
+      "status_code": 404,
+      "error": "SOURCE_HTTP_ERROR"
+    }
+  ]
+}

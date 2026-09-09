@@ -1,0 +1,25 @@
+"""HTTPX's documented in-process ASGI transport; no framework or live network.
+
+These tests inject already-initialized services and do not test lifespan events.
+https://www.python-httpx.org/advanced/transports/#asgi-transport
+"""
+
+import asyncio
+
+import httpx
+
+
+class ASGIClient:
+    __test__ = False
+
+    def __init__(self, app):
+        self.app = app
+
+    def get(self, path, **kwargs):
+        async def request():
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=self.app), base_url="http://testserver"
+            ) as client:
+                return await client.get(path, **kwargs)
+
+        return asyncio.run(request())

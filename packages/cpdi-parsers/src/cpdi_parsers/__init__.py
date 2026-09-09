@@ -9,6 +9,7 @@ from cpdi_parsers.normalization import (
     normalize_column_names,
 )
 from cpdi_parsers.registry import ParserRegistry
+from cpdi_parsers.sdmx import SdmxStructureLimits, inspect_sdmx_structure
 from cpdi_parsers.service import ParseService
 from cpdi_parsers.spatial import GeoJsonArcGisParser, SpatialFileParser
 from cpdi_parsers.tabular import (
@@ -48,11 +49,13 @@ __all__ = [
     "ParserRegistry",
     "ParserSelection",
     "PdfMetadataParser",
+    "SdmxStructureLimits",
     "SpatialFileParser",
     "SpreadsheetParser",
     "TextDocumentParser",
     "XmlDdiParser",
     "default_parser_registry",
+    "inspect_sdmx_structure",
     "normalize_column_name",
     "normalize_column_names",
 ]

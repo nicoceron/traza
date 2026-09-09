@@ -11,10 +11,7 @@ from cpdi_search.archive import (
     publication_manifest_key,
 )
 from cpdi_search.builder import SearchIndexBuilder
-from cpdi_search.embeddings import (
-    CheckedEmbeddingProvider,
-    DeterministicFakeEmbeddingProvider,
-)
+from cpdi_search.embeddings import CheckedEmbeddingProvider
 from cpdi_search.models import (
     DocumentChunkSource,
     DocumentChunkSourceSnapshot,
@@ -35,7 +32,6 @@ from cpdi_search.source import InMemoryDocumentChunkSource, LakeDocumentChunkSou
 
 __all__ = [
     "CheckedEmbeddingProvider",
-    "DeterministicFakeEmbeddingProvider",
     "DocumentChunkProjector",
     "DocumentChunkSource",
     "DocumentChunkSourceSnapshot",

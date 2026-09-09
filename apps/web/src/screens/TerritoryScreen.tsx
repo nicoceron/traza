@@ -7,6 +7,7 @@ import { api, publicReadOptions } from "../api";
 import { EChart } from "../components/EChart";
 import { TerritoryMap } from "../components/TerritoryMap";
 import { TerritoryComparison } from "../components/TerritoryComparison";
+import { SurveyExplorer } from "../components/SurveyExplorer";
 import { finiteObservation } from "../territory-comparison";
 import { Badge, CoverageNotice, EmptyState, ErrorState, EvidenceList, LoadingState, PageIntro, Panel, Stat } from "../components/ui";
 import type { GeographyProfile, GeographyUnit, MetricResult, Page } from "../models";
@@ -153,14 +154,14 @@ function MunicipalProfile({ profile }: { profile: GeographyProfile }) {
           <p>Valor agregado municipal enlazado por código; IPC local solo cuando DANE publica esa ciudad.</p>
         </div>
         <div className="hero-stat-grid">
-          <Stat label="Valor agregado 2024p" value={latest ? `${formatNumber(latest.current_price_cop_billions)} mil MM COP` : "—"} note="Precios corrientes" />
-          <Stat label="Peso departamental" value={percent(latest?.department_value_added_share_percent)} note="Participación 2024p" />
+          <Stat label={`Valor agregado${latest ? ` · ${String(latest.period)}` : ""}`} value={latest ? `${formatNumber(latest.current_price_cop_billions)} mil MM COP` : "Sin dato"} note="Precios corrientes" />
+          <Stat label="Peso departamental" value={percent(latest?.department_value_added_share_percent)} note={latest ? `Participación · ${String(latest.period)}` : "Sin observación disponible"} />
           <Stat label="IPC ciudad" value={percent(latestIpc?.monthly_variation_percent)} note={latestIpc ? String(latestIpc.period) : "No publicado para esta ciudad"} />
           <Stat label="Revisiones" value={formatNumber(profile.source_revision_ids.length)} note="Evidencia fijada" />
         </div>
       </section>
       {valueAdded?.rows.length ? <Panel title="Economía municipal" subtitle="Valor agregado a precios corrientes, 2011–2024p; no se presenta como PIB departamental."><EChart option={valueOption} label={`Valor agregado municipal de ${profile.geography.name}`} height={330} /></Panel> : null}
-      {latest ? <Panel title="Composición municipal 2024p" subtitle="Grandes actividades económicas publicadas por DANE."><div className="stat-grid national-kpis"><Stat label="Primarias" value={`${formatNumber(latest.primary_activity_cop_billions)} mil MM`} /><Stat label="Secundarias" value={`${formatNumber(latest.secondary_activity_cop_billions)} mil MM`} /><Stat label="Terciarias" value={`${formatNumber(latest.tertiary_activity_cop_billions)} mil MM`} /></div></Panel> : null}
+      {latest ? <Panel title={`Composición municipal · ${String(latest.period)}`} subtitle="Grandes actividades económicas publicadas por DANE."><div className="stat-grid national-kpis"><Stat label="Primarias" value={`${formatNumber(latest.primary_activity_cop_billions)} mil MM`} /><Stat label="Secundarias" value={`${formatNumber(latest.secondary_activity_cop_billions)} mil MM`} /><Stat label="Terciarias" value={`${formatNumber(latest.tertiary_activity_cop_billions)} mil MM`} /></div></Panel> : null}
       {cityIpc?.rows.length ? <Panel title="Presión de precios en la ciudad" subtitle="Variación mensual del IPC; ventana reciente de 48 meses."><EChart option={ipcOption} label={`IPC mensual de ${profile.geography.name}`} height={300} /></Panel> : <CoverageNotice>DANE no publica una serie IPC para este municipio. La plataforma no inventa ni hereda el dato de otra ciudad.</CoverageNotice>}
       <EvidenceList evidence={evidence} title="Evidencia del municipio" limit={12} />
     </section>
@@ -183,7 +184,7 @@ function TerritoryProfileView({ profile, onSelectCode }: { profile: GeographyPro
   const latestGdp = gdp?.rows.at(-1);
   const latestActivityPeriod = String(activity?.rows.at(-1)?.period ?? "");
   const latestActivities = (activity?.rows ?? []).filter((row) => row.period === latestActivityPeriod);
-  const population2026 = population?.rows.find((row) => row.period === "2026") ?? population?.rows.at(-1);
+  const population2026 = population?.rows.find((row) => String(row.period) === "2026");
   const latestCenu = cenu?.rows.at(-1);
   const latestPoverty = poverty?.rows.at(-1);
   const latestLabor = labor?.rows.at(-1);
@@ -237,8 +238,8 @@ function TerritoryProfileView({ profile, onSelectCode }: { profile: GeographyPro
         </Panel>
         <Panel title="Indicadores para decidir" subtitle="Últimas observaciones válidas; cada tarjeta conserva su alcance.">
           <div className="territory-kpis">
-            <article><TrendingUp size={20} /><Stat label="PIB 2025pr" value={latestGdp ? `${formatNumber(latestGdp.current_price_cop_billions)} mil MM COP` : "—"} note={`${percent(latestGdp?.annual_real_growth_percent)} crecimiento real`} /></article>
-            <article><Users size={20} /><Stat label="Población 2026" value={compact(population2026?.total_population)} note="Proyección DANE" /></article>
+            <article><TrendingUp size={20} /><Stat label={`PIB${latestGdp ? ` · ${String(latestGdp.period)}` : ""}`} value={latestGdp ? `${formatNumber(latestGdp.current_price_cop_billions)} mil MM COP` : "Sin dato"} note={`${percent(latestGdp?.annual_real_growth_percent)} crecimiento real`} /></article>
+            <article><Users size={20} /><Stat label="Población 2026" value={compact(population2026?.total_population)} note={population2026 ? "Proyección DANE" : "Sin observación de 2026 disponible"} /></article>
             <article><Building2 size={20} /><Stat label="Unidades económicas" value={compact(latestCenu?.business_unit_count)} note={latestCenu ? `${formatNumber(latestCenu.business_units_per_1000_people)} por 1.000 habitantes` : "CENU 2024"} /></article>
             <article><CircleDollarSign size={20} /><Stat label="Pobreza monetaria" value={percent(latestPoverty?.monetary_poverty_percent)} note={latestPoverty ? `${String(latestPoverty.period)} · Gini ${formatNumber(latestPoverty.gini)}` : "Sin estimación publicada"} /></article>
             <article><Factory size={20} /><Stat label="Sectores medidos" value={formatNumber(latestActivities.length)} note={`CIIU agrupado · ${latestActivityPeriod}`} /></article>
@@ -283,6 +284,7 @@ function TerritoryProfileView({ profile, onSelectCode }: { profile: GeographyPro
 
 export function TerritoryScreen() {
   const [compare, setCompare] = useState(false);
+  const [exploreSurveys, setExploreSurveys] = useState(false);
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const geographies = useQuery({
@@ -315,15 +317,19 @@ export function TerritoryScreen() {
   return (
     <>
       <PageIntro eyebrow="Inteligencia territorial" title="Territorio y mercado" description="Evalúa actividad económica, población y condiciones del mercado con los indicadores oficiales de DANE." actions={<button className="button button-secondary" aria-pressed={compare} onClick={() => setCompare(!compare)}>{compare ? "Cerrar comparación" : "Comparar departamentos"}</button>} />
+      <Panel title="Encuestas, consumo y condiciones de vida" subtitle="Explora estudios y variables; consulta estimaciones solo cuando estén publicadas y verificadas." action={<button type="button" className="button button-secondary" aria-expanded={exploreSurveys} onClick={() => setExploreSurveys(!exploreSurveys)}>{exploreSurveys ? "Cerrar encuestas" : "Explorar encuestas"}</button>}>
+        {exploreSurveys ? <SurveyExplorer /> : <p>Consulta el registro por familia, estudio o variable, con límites de cobertura explícitos.</p>}
+      </Panel>
       <Panel className="territory-filters">
         <div className="territory-selector territory-selector-grid">
           <label><span>Departamento</span><select value={selected?.geography_id ?? ""} disabled={!departments.length} onChange={(event) => void navigate({ search: { department: event.target.value, municipality: undefined } })}>{departments.map((department) => <option key={department.geography_id} value={department.geography_id}>{department.name} · {department.code}</option>)}</select></label>
           <label><span>Municipio opcional</span><select value={selectedMunicipality?.geography_id ?? ""} disabled={!municipalityItems.length} onChange={(event) => void navigate({ search: { department: selected?.geography_id, municipality: event.target.value || undefined } })}><option value="">Todos / solo departamento</option>{municipalityItems.map((municipality) => <option key={municipality.geography_id} value={municipality.geography_id}>{municipality.name} · {municipality.code}</option>)}</select></label>
-          <div><Badge tone="success">33 departamentos</Badge><Badge tone="success">1.122 municipios</Badge><Badge tone="warning">Revisión y alcance visibles</Badge></div>
+          <div><Badge tone={geographies.isError ? "warning" : "info"}>{geographies.isError ? "Referencia departamental no disponible" : !geographies.data ? "Consultando departamentos" : `${departments.length} departamentos recibidos${geographies.data.next_cursor ? " · página parcial" : ""}`}</Badge><Badge tone={municipalities.isError ? "warning" : "info"}>{municipalities.isError ? "Referencia municipal no disponible" : !municipalities.data ? "Sin lectura municipal disponible" : `${municipalityItems.length} municipios recibidos de ${selected?.name ?? "este departamento"}${municipalities.data.next_cursor ? " · lectura parcial" : ""}`}</Badge><Badge tone="warning">Revisión y alcance visibles</Badge></div>
         </div>
       </Panel>
       {geographies.isLoading ? <LoadingState label="Cargando referencia DIVIPOLA…" /> : null}
       {geographies.isError ? <ErrorState error={geographies.error} retry={() => void geographies.refetch()} /> : null}
+      {municipalities.isError ? <ErrorState error={municipalities.error} retry={() => void municipalities.refetch()} /> : null}
       {!geographies.isLoading && !geographies.isError && !selected ? <EmptyState title="Sin departamentos promovidos" detail="El perfil territorial no está disponible en este release." /> : null}
       {selected && profile.isLoading ? <LoadingState label={`Construyendo perfil de ${selected.name}…`} /> : null}
       {profile.isError ? <ErrorState error={profile.error} retry={() => void profile.refetch()} /> : null}

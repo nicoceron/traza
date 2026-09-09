@@ -1,0 +1,452 @@
+{
+  "version": "survey-indicators/1",
+  "controls": [
+    {
+      "indicator_id": "dane-73860e4dafb7e17744b5b597",
+      "label": "Teatro, ópera o danza — Sí",
+      "cohort": {
+        "sex": null,
+        "age": null,
+        "label": "Total"
+      },
+      "page_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/consumo-cultural",
+      "page_sha256": "b5fc4e808b69a259b8fce40acb957792c78595d33f38b4be864b366975e7cc15",
+      "page_excerpt": " o exposiciones artesanales (17,0%), teatro, ópera o danza (11,8%) y exposiciones, ferias o muestras de fotografía, pint",
+      "published_token": "11,8",
+      "annex_value": 11.8,
+      "rounding_decimals": 1,
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-presentaciones-espectaculos.xls",
+      "source_sha256": "a68a41d05cce74bb812c8ff07a532aa888fb858d856bb886194abaf2d0098b3b",
+      "source_locator": {
+        "sheet": "Cuadro_1",
+        "cell": "D16",
+        "supporting_cells": [
+          "A7",
+          "A8",
+          "A9",
+          "A10",
+          "A11",
+          "A11",
+          "C11",
+          "D12",
+          "A16",
+          "B16",
+          "A13",
+          "B13",
+          "C13",
+          "C16",
+          "D17",
+          "A16"
+        ],
+        "notes": [
+          "A42",
+          "A43",
+          "A44",
+          "A45"
+        ]
+      },
+      "status": "matched"
+    },
+    {
+      "indicator_id": "dane-51c9593e93142f106047b074",
+      "label": "Conciertos, recitales, eventos, presentaciones o espectáculos de música en vivo, en espacios abiertos o cerrados — Sí",
+      "cohort": {
+        "sex": null,
+        "age": null,
+        "label": "Total"
+      },
+      "page_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/consumo-cultural",
+      "page_sha256": "b5fc4e808b69a259b8fce40acb957792c78595d33f38b4be864b366975e7cc15",
+      "page_excerpt": "táculos de música en vivo, en espacios abiertos o cerrados (20,6%), seguida por la asistencia a ferias o exposiciones ar",
+      "published_token": "20,6",
+      "annex_value": 20.6,
+      "rounding_decimals": 1,
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-presentaciones-espectaculos.xls",
+      "source_sha256": "a68a41d05cce74bb812c8ff07a532aa888fb858d856bb886194abaf2d0098b3b",
+      "source_locator": {
+        "sheet": "Cuadro_1",
+        "cell": "D22",
+        "supporting_cells": [
+          "A7",
+          "A8",
+          "A9",
+          "A10",
+          "A11",
+          "A11",
+          "C11",
+          "D12",
+          "A22",
+          "B22",
+          "A13",
+          "B13",
+          "C13",
+          "C22",
+          "D23",
+          "A22"
+        ],
+        "notes": [
+          "A42",
+          "A43",
+          "A44",
+          "A45"
+        ]
+      },
+      "status": "matched"
+    },
+    {
+      "indicator_id": "dane-6f793ba303fefedf87a0b606",
+      "label": "Exposiciones, ferias o muestras de fotografía, pintura, grabado, dibujo, escultura o artes gráficas — Sí",
+      "cohort": {
+        "sex": null,
+        "age": null,
+        "label": "Total"
+      },
+      "page_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/consumo-cultural",
+      "page_sha256": "b5fc4e808b69a259b8fce40acb957792c78595d33f38b4be864b366975e7cc15",
+      "page_excerpt": "afía, pintura, grabado, dibujo, escultura o artes gráficas (7,1%). Boletín técnico Comunicado de prensa Presentación Los",
+      "published_token": "7,1",
+      "annex_value": 7.1,
+      "rounding_decimals": 1,
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-presentaciones-espectaculos.xls",
+      "source_sha256": "a68a41d05cce74bb812c8ff07a532aa888fb858d856bb886194abaf2d0098b3b",
+      "source_locator": {
+        "sheet": "Cuadro_1",
+        "cell": "D28",
+        "supporting_cells": [
+          "A7",
+          "A8",
+          "A9",
+          "A10",
+          "A11",
+          "A11",
+          "C11",
+          "D12",
+          "A28",
+          "B28",
+          "A13",
+          "B13",
+          "C13",
+          "C28",
+          "D29",
+          "A28"
+        ],
+        "notes": [
+          "A42",
+          "A43",
+          "A44",
+          "A45"
+        ]
+      },
+      "status": "matched"
+    },
+    {
+      "indicator_id": "dane-9b60a3f1f13b9eb96e82d424",
+      "label": "Ferias o exposiciones artesanales — Sí",
+      "cohort": {
+        "sex": null,
+        "age": null,
+        "label": "Total"
+      },
+      "page_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/consumo-cultural",
+      "page_sha256": "b5fc4e808b69a259b8fce40acb957792c78595d33f38b4be864b366975e7cc15",
+      "page_excerpt": "uida por la asistencia a ferias o exposiciones artesanales (17,0%), teatro, ópera o danza (11,8%) y exposiciones, ferias",
+      "published_token": "17,0",
+      "annex_value": 17.0,
+      "rounding_decimals": 1,
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-presentaciones-espectaculos.xls",
+      "source_sha256": "a68a41d05cce74bb812c8ff07a532aa888fb858d856bb886194abaf2d0098b3b",
+      "source_locator": {
+        "sheet": "Cuadro_1",
+        "cell": "D34",
+        "supporting_cells": [
+          "A7",
+          "A8",
+          "A9",
+          "A10",
+          "A11",
+          "A11",
+          "C11",
+          "D12",
+          "A34",
+          "B34",
+          "A13",
+          "B13",
+          "C13",
+          "C34",
+          "D35",
+          "A34"
+        ],
+        "notes": [
+          "A42",
+          "A43",
+          "A44",
+          "A45"
+        ]
+      },
+      "status": "matched"
+    },
+    {
+      "indicator_id": "dane-eef3ef7f28f12a0c2077e84f",
+      "label": "Participación en actividades de trabajo remunerado y sus actividades conexas",
+      "cohort": {
+        "sex": "Hombre",
+        "age": null,
+        "label": "Hombre"
+      },
+      "page_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/pobreza-y-condiciones-de-vida/encuesta-nacional-del-uso-del-tiempo-enut",
+      "page_sha256": "4a624ec6b6ff7f4612135f58195f35e7b4f1cad4c79f00bfd047b0323523925c",
+      "page_excerpt": "erado y sus actividades conexas en el total nacional fue de 55,9%, mientras que para las mujeres fue de 34,2%. Entre tan",
+      "published_token": "55,9",
+      "annex_value": 55.9,
+      "rounding_decimals": 1,
+      "source_url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-ENUT-2024-2025-2.xlsx",
+      "source_sha256": "3e211f46557716534f4318bbbab46e288c954a5ad61652b1b67df9668062690b",
+      "source_locator": {
+        "sheet": "Cuadro_2",
+        "cell": "I13",
+        "supporting_cells": [
+          "A6",
+          "A7",
+          "B10",
+          "E10",
+          "I11",
+          "I12",
+          "A13",
+          "C13",
+          "L13"
+        ],
+        "notes": [
+          "A90",
+          "A91",
+          "A92",
+          "A93",
+          "A94",
+          "A95",
+          "A97"
+        ]
+      },
+      "status": "matched"
+    },
+    {
+      "indicator_id": "dane-a970ca066f946c8d37135638",
+      "label": "Participación en actividades de trabajo remunerado y sus actividades conexas",
+      "cohort": {
+        "sex": "Mujer",
+        "age": null,
+        "label": "Mujer"
+      },
+      "page_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/pobreza-y-condiciones-de-vida/encuesta-nacional-del-uso-del-tiempo-enut",
+      "page_sha256": "4a624ec6b6ff7f4612135f58195f35e7b4f1cad4c79f00bfd047b0323523925c",
+      "page_excerpt": "nacional fue de 55,9%, mientras que para las mujeres fue de 34,2%. Entre tanto, la participación de los hombres en activ",
+      "published_token": "34,2",
+      "annex_value": 34.2,
+      "rounding_decimals": 1,
+      "source_url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-ENUT-2024-2025-2.xlsx",
+      "source_sha256": "3e211f46557716534f4318bbbab46e288c954a5ad61652b1b67df9668062690b",
+      "source_locator": {
+        "sheet": "Cuadro_2",
+        "cell": "M13",
+        "supporting_cells": [
+          "A6",
+          "A7",
+          "B10",
+          "E10",
+          "M11",
+          "M12",
+          "A13",
+          "D13",
+          "P13"
+        ],
+        "notes": [
+          "A90",
+          "A91",
+          "A92",
+          "A93",
+          "A94",
+          "A95",
+          "A97"
+        ]
+      },
+      "status": "matched"
+    },
+    {
+      "indicator_id": "dane-c8c6ab2200bb7658f4f563b4",
+      "label": "Participación en actividades de trabajo no remunerado y sus actividades conexas",
+      "cohort": {
+        "sex": "Hombre",
+        "age": null,
+        "label": "Hombre"
+      },
+      "page_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/pobreza-y-condiciones-de-vida/encuesta-nacional-del-uso-del-tiempo-enut",
+      "page_sha256": "4a624ec6b6ff7f4612135f58195f35e7b4f1cad4c79f00bfd047b0323523925c",
+      "page_excerpt": " de trabajo no remunerado y sus actividades conexas fue del 65,2% y para las mujeres 89,8%. Boletín departamental 14-ago",
+      "published_token": "65,2",
+      "annex_value": 65.2,
+      "rounding_decimals": 1,
+      "source_url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-ENUT-2024-2025-2.xlsx",
+      "source_sha256": "3e211f46557716534f4318bbbab46e288c954a5ad61652b1b67df9668062690b",
+      "source_locator": {
+        "sheet": "Cuadro_2",
+        "cell": "AG13",
+        "supporting_cells": [
+          "A6",
+          "A7",
+          "B10",
+          "AC10",
+          "AG11",
+          "AG12",
+          "A13",
+          "C13",
+          "AJ13"
+        ],
+        "notes": [
+          "A90",
+          "A91",
+          "A92",
+          "A93",
+          "A94",
+          "A95",
+          "A97"
+        ]
+      },
+      "status": "matched"
+    },
+    {
+      "indicator_id": "dane-3a3bfdf0d99115f7629df28b",
+      "label": "Participación en actividades de trabajo no remunerado y sus actividades conexas",
+      "cohort": {
+        "sex": "Mujer",
+        "age": null,
+        "label": "Mujer"
+      },
+      "page_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/pobreza-y-condiciones-de-vida/encuesta-nacional-del-uso-del-tiempo-enut",
+      "page_sha256": "4a624ec6b6ff7f4612135f58195f35e7b4f1cad4c79f00bfd047b0323523925c",
+      "page_excerpt": " y sus actividades conexas fue del 65,2% y para las mujeres 89,8%. Boletín departamental 14-agosto-2026 Descargar Anexo ",
+      "published_token": "89,8",
+      "annex_value": 89.8,
+      "rounding_decimals": 1,
+      "source_url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-ENUT-2024-2025-2.xlsx",
+      "source_sha256": "3e211f46557716534f4318bbbab46e288c954a5ad61652b1b67df9668062690b",
+      "source_locator": {
+        "sheet": "Cuadro_2",
+        "cell": "AK13",
+        "supporting_cells": [
+          "A6",
+          "A7",
+          "B10",
+          "AC10",
+          "AK11",
+          "AK12",
+          "A13",
+          "D13",
+          "AN13"
+        ],
+        "notes": [
+          "A90",
+          "A91",
+          "A92",
+          "A93",
+          "A94",
+          "A95",
+          "A97"
+        ]
+      },
+      "status": "matched"
+    },
+    {
+      "indicator_id": "dane-8f8e88e7bba7923191af1798",
+      "label": "Promedio de libros leídos — Total de personas de 5 años y más* que leyeron libros",
+      "cohort": {
+        "label": "Total",
+        "sex": null,
+        "age": null
+      },
+      "page_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/encuesta-nacional-de-lectura-enlec",
+      "page_sha256": "276ecb3e14e902f9ef700c59bbc6e8a1bf6046e20c3d2bb05d0cdff9f9d48d18",
+      "page_excerpt": "nal de Lectura -ENLEC- Encuesta nacional de lectura (ENLEC) 5,1 libros es el promedio de libros leídos al año por person",
+      "published_token": "5,1",
+      "annex_value": 5.13699,
+      "rounding_decimals": 1,
+      "source_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/lectura-enlec-2017.xlsx",
+      "source_sha256": "65474a4bfe905ed629ba3423b32aa84e60fcb04478f3231d2b777cf8a2430ced",
+      "source_locator": {
+        "sheet": "Cuadro_7",
+        "cell": "B21",
+        "supporting_cells": [
+          "A7",
+          "A10",
+          "A13",
+          "A15",
+          "B15",
+          "A18",
+          "B18",
+          "B22"
+        ],
+        "notes": [
+          "A25",
+          "A26",
+          "A27",
+          "A44",
+          "A45",
+          "A46",
+          "A62",
+          "A63",
+          "A64"
+        ]
+      },
+      "status": "matched"
+    },
+    {
+      "indicator_id": "dane-2b7614f43b6266ccf9d7ec75",
+      "label": "Libros impresos (total o parcialmente) — Sí",
+      "cohort": {
+        "sex": null,
+        "age": null,
+        "label": "Total"
+      },
+      "page_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/cultura/encuesta-nacional-de-lectura-enlec",
+      "page_sha256": "276ecb3e14e902f9ef700c59bbc6e8a1bf6046e20c3d2bb05d0cdff9f9d48d18",
+      "page_excerpt": " personas de 5 años y más, son libros: en el total nacional 51,7%, en las cabeceras municipales 52,4%, en los centros po",
+      "published_token": "51,7",
+      "annex_value": 51.72478422,
+      "rounding_decimals": 1,
+      "source_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/lectura-enlec-2017.xlsx",
+      "source_sha256": "65474a4bfe905ed629ba3423b32aa84e60fcb04478f3231d2b777cf8a2430ced",
+      "source_locator": {
+        "sheet": "Cuadro_3",
+        "cell": "D37",
+        "supporting_cells": [
+          "A7",
+          "A8",
+          "A9",
+          "A10",
+          "A11",
+          "A14",
+          "C14",
+          "D15",
+          "A37",
+          "B37",
+          "A16",
+          "B16",
+          "C16",
+          "C37",
+          "D38",
+          "A37",
+          "A13"
+        ],
+        "notes": [
+          "A50",
+          "A51",
+          "A52",
+          "A93",
+          "A94",
+          "A95",
+          "A136",
+          "A137",
+          "A138"
+        ]
+      },
+      "status": "matched"
+    }
+  ]
+}

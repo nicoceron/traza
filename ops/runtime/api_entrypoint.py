@@ -652,17 +652,24 @@ if os.environ.get("CPDI_DECISION_READS_ENABLED") == "true":
         services, decision_reads=DecisionReads(settings.common.state_dir / "decisions")
     )
 if os.environ.get("CPDI_ORGANIZATION_READS_ENABLED") == "true":
+    from ops.runtime.company_directory import CompanyDirectory
     from ops.runtime.organization_reads import OrganizationReads
 
     services = replace(
-        services, organization_reads=OrganizationReads(settings.common.state_dir / "organizations")
+        services,
+        organization_reads=OrganizationReads(settings.common.state_dir / "organizations"),
+        company_directory=CompanyDirectory(settings.common.state_dir / "company-directory"),
     )
 if os.environ.get("CPDI_ONTOLOGY_COVERAGE_ENABLED") == "true":
     from ops.runtime.ontology_coverage import OntologyCoverage
+    from ops.runtime.survey_reads import SurveyReads
 
     services = replace(
         services,
         ontology_coverage=OntologyCoverage(
+            Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
+        ),
+        survey_reads=SurveyReads(
             Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
         ),
     )

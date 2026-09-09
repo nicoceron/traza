@@ -1,0 +1,120 @@
+{
+  "version": "siep-statistical-documentation/1",
+  "review_date": "2026-09-08",
+  "raw_pii_retained": false,
+  "raw_observation_values_retained": false,
+  "documents": {
+    "sdmx_message_schema": {
+      "url": "https://xml.sdmx.org/2.1/SDMXMessage.xsd",
+      "body_sha256": "5ea3e2dd60dae9208cedc224bc88cf952e5386c7915553f252ae9386a1eead38",
+      "response_bytes": 76322,
+      "status_code": 200,
+      "observed_date": "2026-09-08",
+      "retrieval": "P07 managed GET, 500000-byte cap, one attempt; temporary body deleted",
+      "finding": "Header Test is an XML boolean indicating whether the message is for testing. Explicit true cannot be replaced by the schema's false default."
+    },
+    "sdmx_common_schema": {
+      "url": "https://xml.sdmx.org/2.1/SDMXCommon.xsd",
+      "body_sha256": "8850d2367909ad0068222825004b8d437c23affc9cb67cb1cb8ee95229305b21",
+      "response_bytes": 98823,
+      "status_code": 200,
+      "observed_date": "2026-09-08",
+      "retrieval": "P07 managed GET, 500000-byte cap, one attempt; temporary body deleted",
+      "finding": "ActionType Information identifies an informational exchange rather than a request to update a system. It is legitimate query-response metadata; no ingestion, append, replacement or deletion is authorized by it."
+    },
+    "dane_demography_2022": {
+      "url": "https://www.dane.gov.co/files/investigaciones/notas-estadisticas/jun_2022_nota_estadistica_demografia_empresarial.pdf",
+      "body_sha256": "552f26756d2a34d79e7e743db4c40879d5ea8795d85ccedf751b45234af4b5ac",
+      "response_bytes": 11825644,
+      "observed_at": "2026-09-08T14:11:12.840572+00:00",
+      "status_code": 200,
+      "title": "Demografía y Dinámica Empresarial, junio 2022",
+      "method": "P07 managed GET; pdftotext extraction; temporary PDF deleted",
+      "scope": "Methodological context for 2018-2020; not proof of unchanged rules for the recovered 2021-2024 observations.",
+      "findings": {
+        "pages_13_19": "The published framework concerns formal enterprises in Colombia, using DEE and RELAB. Activity is sales or employment during the reference period. The implementation uses formal labour relationships and has exclusions, including CIIU sections A, O, T and U and specified nonmarket/independent-contributor units.",
+        "pages_22_23": "Births require event and continuity rules; registration date alone is insufficient. Continuity examines economic activity, business name and municipality. Multi-establishment location changes receive a caveat.",
+        "page_24": "Survival compares surviving members of a birth cohort with all enterprises born in the base year. Continued membership of the statistical framework is required through the elapsed years, without subsequent classification as a new birth. The denominator is the original cohort, not the current stock of active enterprises."
+      }
+    },
+    "geo_flow": {
+      "url": "https://siep.dane.gov.co/nsi-jax-ws/rest/dataflow/DANE/M_DEUE_EA_GEO/1.0",
+      "body_sha256": "4672d9aa3bd78458cdb81a4e264ca65090f060ee896dce9928086cbcd6e2e224",
+      "response_bytes": 2070,
+      "observed_at": "2026-09-08T14:13:04.131255+00:00",
+      "status_code": 200,
+      "flow_id": "DANE:M_DEUE_EA_GEO:1.0",
+      "dsd_ref": "DANE:DSD_SIEP_REF_AREA:1.0",
+      "finding": "The exact flow description declares active enterprises, annual data from 2018, national coverage and departmental DIVIPOLA disaggregation, sourced from DANE business demography using REBE and RELAB.",
+      "limitations": "It does not identify the applicable statistical-methodology revision or DIVIPOLA vintage. Total is interpreted only within this source flow."
+    },
+    "survival_flow": {
+      "url": "https://siep.dane.gov.co/nsi-jax-ws/rest/dataflow/DANE/M_DEUE_EA_TS_CIIU/1.0",
+      "body_sha256": "802b61e8331a94a2bbb13bee7f35fdb6d8139e111d4e5ec8f5225a5ced8f74d9",
+      "response_bytes": 2228,
+      "observed_at": "2026-09-08T14:13:05.034381+00:00",
+      "status_code": 200,
+      "flow_id": "DANE:M_DEUE_EA_TS_CIIU:1.0",
+      "dsd_ref": "DANE:DSD_SIEP_TASASUPERV:1.0",
+      "finding": "The exact flow description declares economically active enterprises, annual data from 2018, national coverage and CIIU section disaggregation, sourced from DANE business demography using REBE and RELAB.",
+      "limitations": "The description does not bind TIME_PERIOD to cohort birth year versus follow-up year, identify the statistical-methodology revision, or state the activity-classification reference year."
+    },
+    "siep_mercantile": {
+      "url": "https://siep.dane.gov.co/componente-mercantil",
+      "retrieval": "Web retrieval on 2026-09-08; no local body hash; supporting context only",
+      "finding": "SIEP's administrative-register source describes active enterprises as units with sales or employment during the reference period."
+    }
+  },
+  "series_inspections": {
+    "DANE:M_DEUE_EA_GEO:1.0": {
+      "url": "https://siep.dane.gov.co/nsi-jax-ws/rest/data/DANE,M_DEUE_EA_GEO,1.0/_T.A.M_DEUE_UE_EA",
+      "query": [["startPeriod", "2020"], ["endPeriod", "2025"], ["lastNObservations", "3"]],
+      "body_sha256": "b9c4cdd3ed4a61c96b911070596ff0a43433d3ba36d41a167d6500123c26b16c",
+      "response_bytes": 3458,
+      "observed_at": "2026-09-08T14:11:13.935556+00:00",
+      "status_code": 200,
+      "series_key": "_T.A.M_DEUE_UE_EA",
+      "unit_codes": ["NUMBER"],
+      "status_codes": ["A"],
+      "source_message_test": true,
+      "dataset_action": "Information",
+      "message_flag_evidence": "test-flag-discovery.json; observed 2026-09-08T14:23:34.819521+00:00",
+      "periods": ["2022", "2023", "2024"],
+      "rows_observed": 3,
+      "observation_values_retained": false,
+      "inspection_scope": "Exact returned flow reference, series dimensions, periods and attribute codes; numerical constraints verified separately by the strict validator."
+    },
+    "DANE:M_DEUE_EA_TS_CIIU:1.0": {
+      "url": "https://siep.dane.gov.co/nsi-jax-ws/rest/data/DANE,M_DEUE_EA_TS_CIIU,1.0/_Z.A._Z._Z.B.M_DEUE_UE_TS_EA._Z.Y1",
+      "query": [["startPeriod", "2020"], ["endPeriod", "2025"], ["lastNObservations", "3"]],
+      "body_sha256": "7dbacdd3efaea76836dae84be1dcf968fce9316b5890f9a101b55b7292d44209",
+      "response_bytes": 3651,
+      "observed_at": "2026-09-08T14:11:14.863448+00:00",
+      "status_code": 200,
+      "series_key": "_Z.A._Z._Z.B.M_DEUE_UE_TS_EA._Z.Y1",
+      "unit_codes": ["PT"],
+      "status_codes": ["A"],
+      "source_message_test": true,
+      "dataset_action": "Information",
+      "message_flag_evidence": "test-flag-discovery.json; observed 2026-09-08T14:23:35.962381+00:00",
+      "periods": ["2021", "2022", "2023"],
+      "rows_observed": 3,
+      "observation_values_retained": false,
+      "inspection_scope": "Exact returned flow reference, series dimensions, periods and attribute codes; numerical constraints verified separately by the strict validator."
+    }
+  },
+  "request_bounds": {
+    "transport": "P07 ManagedHttpClient",
+    "max_concurrency_per_client": 1,
+    "max_attempts_per_request": 1,
+    "requests_per_second": 1,
+    "connect_timeout_seconds": 10,
+    "read_timeout_seconds": 25,
+    "pdf_max_response_bytes": 16000000,
+    "series_and_flow_metadata_max_response_bytes": 100000,
+    "series_limit": 1,
+    "last_n_observations_per_series": 3,
+    "raw_bodies": "Private TemporaryDirectory, removed on success and failure",
+    "initial_inspection_errors": "An initial PDF request and GEO request encountered a local clock-adapter AttributeError after transfer; no receipt claimed. Corrected to the documented now_utc protocol. Two further bounded PDF reads examined pages omitted by initial extraction; all successful PDF body hashes agreed."
+  }
+}

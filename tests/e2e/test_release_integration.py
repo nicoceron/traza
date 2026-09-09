@@ -191,9 +191,22 @@ def test_catalog_and_app_migrations_from_empty_and_previous_state(tmp_path: Path
         migrations_dir=ROOT / "migrations/app",
         production=True,
     )
-    assert [item.migration_id for item in current_app.initialize().applied] == ["p05_0002"]
+    upgraded = current_app.initialize()
+    assert [item.migration_id for item in upgraded.applied] == ["p05_0002", "p05_0003"]
+    assert upgraded.prior_version == "p05_0001"
+    assert upgraded.current_version == "p05_0003"
+    assert upgraded.checksum_verified is True
     assert current_app.initialize().applied == []
     assert current_app.integrity_check().status == "pass"
+    with current_app._database.connection() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM cases_active_quarantine").fetchone()[0] == 0
+        assert (
+            connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'cases_quarantine_event'"
+            ).fetchone()[0]
+            == "cases_quarantine_event"
+        )
 
 
 def test_ducklake_migrations_from_empty_and_previous_state(tmp_path: Path) -> None:

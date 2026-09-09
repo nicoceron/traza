@@ -1,0 +1,92 @@
+{
+  "version": "survey-indicators/1",
+  "registry_sha256": "5d11b23b19da6ca1d49c29bb791ddb7ceea7adf07d99c41eb4742c956040b298",
+  "registry_path": "releases/native_stack_r1/data/survey-discovery/studies.jsonl.gz",
+  "bindings": [
+    {
+      "study_id": "566",
+      "idno": "DANE-DIMPE-ENPH-2016-2017",
+      "title": "Encuesta Nacional de Presupuestos de los Hogares - ENPH- Julio 2016 - Julio 2017",
+      "metadata_url": "https://microdatos.dane.gov.co/index.php/metadata/export/566/json",
+      "registry_record_ordinal": 274,
+      "registry_provenance": {
+        "input": "dane-anda-studies-final.jsonl.gz",
+        "input_role": "historical",
+        "input_sha256": "5721e40add4cd8afdcc0cba502883fd455db066a93194c2d0032102fb6bfaf73",
+        "record_ordinal": 306
+      }
+    },
+    {
+      "study_id": "743",
+      "idno": "DANE-DIMPE-EM-2021",
+      "title": "Encuesta Multipropósito Bogotá - Cundinamarca - EM - 2021",
+      "metadata_url": "https://microdatos.dane.gov.co/index.php/metadata/export/743/json",
+      "registry_record_ordinal": 427,
+      "registry_provenance": {
+        "input": "dane-anda-studies-final.jsonl.gz",
+        "input_role": "historical",
+        "input_sha256": "5721e40add4cd8afdcc0cba502883fd455db066a93194c2d0032102fb6bfaf73",
+        "record_ordinal": 452
+      }
+    },
+    {
+      "study_id": "864",
+      "idno": "DANE-DIMPE-EGIT-2024",
+      "title": "Encuesta de Gasto Interno en Turismo - EGIT - 2024",
+      "metadata_url": "https://microdatos.dane.gov.co/index.php/metadata/export/864/json",
+      "registry_record_ordinal": 525,
+      "registry_provenance": {
+        "input": "dane-anda-studies-final.jsonl.gz",
+        "input_role": "historical",
+        "input_sha256": "5721e40add4cd8afdcc0cba502883fd455db066a93194c2d0032102fb6bfaf73",
+        "record_ordinal": 527
+      }
+    },
+    {
+      "study_id": "905",
+      "idno": "DANE-DIMPE-ECV-2025",
+      "title": "Encuesta Nacional de Calidad de Vida - ECV - 2025",
+      "metadata_url": "https://microdatos.dane.gov.co/index.php/metadata/export/905/json",
+      "registry_record_ordinal": 563,
+      "registry_provenance": {
+        "input": "dane-anda-studies-final.jsonl.gz",
+        "input_role": "historical",
+        "input_sha256": "5721e40add4cd8afdcc0cba502883fd455db066a93194c2d0032102fb6bfaf73",
+        "record_ordinal": 570
+      }
+    },
+    {
+      "study_id": "909",
+      "idno": "DANE-DIMPE-ENTIC-H-2024",
+      "title": "Encuesta de Tecnologías de la Información y las Comunicaciones en Hogares - ENTIC Hogares - 2024",
+      "metadata_url": "https://microdatos.dane.gov.co/index.php/metadata/export/909/json",
+      "registry_record_ordinal": 566,
+      "registry_provenance": {
+        "input": "dane-anda-studies-final.jsonl.gz",
+        "input_role": "historical",
+        "input_sha256": "5721e40add4cd8afdcc0cba502883fd455db066a93194c2d0032102fb6bfaf73",
+        "record_ordinal": 564
+      }
+    },
+    {
+      "study_id": "914",
+      "idno": "DANE-DIMPE-EMICRON-2025",
+      "title": "Encuesta de Micronegocios - EMICRON - 2025",
+      "metadata_url": "https://microdatos.dane.gov.co/index.php/metadata/export/914/json",
+      "registry_record_ordinal": 571,
+      "registry_provenance": {
+        "input": "anda-study-supplements.jsonl.gz",
+        "input_role": "append_only_supplement",
+        "input_sha256": "1887c8d3e5bd43ccfe76963e8f488520b8d1d980ec20f8c603d5bb63bfd62e20",
+        "record_ordinal": 1
+      }
+    }
+  ],
+  "unbound": [
+    {
+      "family": "EGIT",
+      "period": "2026-Q1",
+      "study_id": null
+    }
+  ]
+}

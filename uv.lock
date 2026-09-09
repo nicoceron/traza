@@ -833,6 +833,18 @@ requires-dist = [{ name = "cpdi-contracts", editable = "packages/cpdi-contracts"
 name = "cpdi-source-web"
 version = "0.1.0"
 source = { editable = "packages/cpdi-source-web" }
+dependencies = [
+    { name = "cpdi-contracts" },
+    { name = "defusedxml" },
+    { name = "pyarrow" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cpdi-contracts", editable = "packages/cpdi-contracts" },
+    { name = "defusedxml", specifier = ">=0.7,<1" },
+    { name = "pyarrow", specifier = ">=18,<30" },
+]
 
 [[package]]
 name = "cryptography"

@@ -1,0 +1,56 @@
+{
+  "version": "survey-publications/1",
+  "items": [
+    {
+      "study_id": "publication-98cf2f8ab1e3a58eb34e2aaf",
+      "record_type": "official_publication",
+      "title": "Visitante interno\nVisitantes internos de 10 años y más según sexo (en miles)\nPorcentaje de visitantes internos de 10 años y más",
+      "title_basis": "exact_published_table_header",
+      "family": "EGIT",
+      "study_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/servicios/turismo/encuesta-de-gasto-interno-en-turismo-egit",
+      "publication_url": "https://www.dane.gov.co/files/operaciones/EGIT/anex-EGIT-Itrim2026.xlsx",
+      "period": "2026-Q1",
+      "source_sha256": "5ab212455285eab924c569cdb99b94f76716d590f86449128cf6cad9a7f8ea17",
+      "source_locator": {
+        "worksheet": "1. Visitante interno",
+        "cell": "A5",
+        "context_cells": [
+          "A7",
+          "BW8"
+        ]
+      },
+      "geography": {
+        "level": "survey_domain",
+        "code": null,
+        "label": "Total 24 ciudades y áreas metropolitanas"
+      },
+      "additional_source_headers": [
+        {
+          "title": "Turismo interno\nGasto promedio per cápita día del total de personas que viajaron ($ COP) según rubro de gasto",
+          "source_locator": {
+            "worksheet": "8. Gasto promedio día turismo",
+            "cell": "A5"
+          }
+        }
+      ],
+      "anda_study_id": null,
+      "unbound_anda": true,
+      "semantic_approved": false,
+      "semantic_approval": {
+        "status": "validated_source_scope",
+        "scope": "selected_published_aggregate_cells_only",
+        "indicator_count": 6,
+        "whole_publication_approved": false,
+        "microdata_semantics_approved": false
+      },
+      "status": "verified_published_aggregate_scoped",
+      "limitations": [
+        "Published survey estimates, not census counts or respondent records.",
+        "Aggregate context only: no person, household, company identity or social-profile joins.",
+        "No geographic disaggregation, interpolation, inflation adjustment or cross-wave comparability inferred.",
+        "Geographic codes remain null: annex labels are not independently approved code crosswalks.",
+        "Source explicitly reports statistical operation inactive in 2025. 2024 collection mode/reference period changed. 2026-Q1 covers 24 cities/AM only; exact 2026 ANDA study ID unverified and null, never 864 (2024)."
+      ]
+    }
+  ]
+}

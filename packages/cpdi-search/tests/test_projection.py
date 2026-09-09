@@ -3,11 +3,11 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from cpdi_search_test_helpers import DeterministicFakeEmbeddingProvider
 
 from cpdi_contracts import ContractViolation
 from cpdi_search import (
     CheckedEmbeddingProvider,
-    DeterministicFakeEmbeddingProvider,
     DocumentChunkProjector,
     SourceDocument,
     normalize_text,

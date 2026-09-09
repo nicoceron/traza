@@ -1,0 +1,10 @@
+{
+  "actual_404_join_guard": "PASS",
+  "json_disposition": "PASS",
+  "wheel_contains_exact_module": "PASS",
+  "module_sha256": "4c6c75acd83393dabce916295a70296cd070dd9c4cb12d34077b9bb50b61bb69",
+  "successful_data_normalization": "NOT_TESTABLE_SOURCE_404",
+  "mocks_used": false,
+  "synthetic_fixtures_used": false,
+  "prior_verification_error": "Used e.code; corrected to documented e.to_error_detail().code"
+}

@@ -5,11 +5,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import ipaddress
+import math
 import mimetypes
 import os
 import socket
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from time import monotonic
 from typing import Any, Literal
@@ -47,6 +50,40 @@ _SELECTED_RESPONSE_HEADERS = {
 }
 _JSON_CONTENT_TYPE = "application/json"
 _MAX_JSON_BODY_BYTES = 65_536
+
+# HTTPX's documented exception hierarchy; never persist exception text, which
+# can contain request URLs, credentials, proxy details, or response fragments.
+# https://www.python-httpx.org/exceptions/
+_TRANSPORT_CATEGORIES = (
+    (httpx.ConnectTimeout, "connect_timeout"),
+    (httpx.ReadTimeout, "read_timeout"),
+    (httpx.WriteTimeout, "write_timeout"),
+    (httpx.PoolTimeout, "pool_timeout"),
+    (httpx.TimeoutException, "timeout"),
+    (httpx.ConnectError, "connect_error"),
+    (httpx.ReadError, "read_error"),
+    (httpx.WriteError, "write_error"),
+    (httpx.CloseError, "close_error"),
+    (httpx.LocalProtocolError, "local_protocol_error"),
+    (httpx.RemoteProtocolError, "remote_protocol_error"),
+    (httpx.ProxyError, "proxy_error"),
+    (httpx.UnsupportedProtocol, "unsupported_protocol"),
+    (httpx.TransportError, "transport_error"),
+)
+TRANSPORT_ERROR_CATEGORIES = frozenset(category for _, category in _TRANSPORT_CATEGORIES)
+
+
+def _transport_details(error: httpx.TransportError, attempt: int, elapsed: float) -> dict[str, Any]:
+    duration_ms = max(0, min(round(elapsed * 1000), 2_147_483_647)) if math.isfinite(elapsed) else 0
+    return {
+        "transport_category": next(
+            category
+            for error_type, category in _TRANSPORT_CATEGORIES
+            if isinstance(error, error_type)
+        ),
+        "attempt": attempt,
+        "duration_ms": duration_ms,
+    }
 
 
 @dataclass(frozen=True)
@@ -285,11 +322,22 @@ class ManagedHttpClient:
         return headers
 
     @staticmethod
-    def _backoff(attempt: int, response: httpx.Response | None = None) -> float:
+    def _backoff(
+        attempt: int, response: httpx.Response | None = None, *, now: datetime | None = None
+    ) -> float:
+        # RFC 9110 section 10.2.3 permits delay-seconds or an HTTP-date. Never
+        # shorten a source's requested delay; long waits are deferred by fetch.
         if response is not None:
             retry_after = response.headers.get("retry-after")
-            if retry_after and retry_after.isdigit():
-                return min(float(retry_after), 60.0)
+            if retry_after:
+                if retry_after.isascii() and retry_after.isdigit():
+                    return float(retry_after)
+                try:
+                    retry_at = parsedate_to_datetime(retry_after)
+                    if retry_at.tzinfo is not None:
+                        return max(0.0, (retry_at - (now or datetime.now(UTC))).total_seconds())
+                except (ValueError, TypeError, OverflowError):
+                    pass
         return min(0.5 * (2 ** (attempt - 1)), 30.0)
 
     @staticmethod
@@ -371,6 +419,8 @@ class ManagedHttpClient:
         )
         original_url = str(request.url)
         last_error: Exception | None = None
+        last_error_details: dict[str, Any] = {}
+        fetch_started = self._clock()
         for attempt in range(1, policy.max_attempts + 1):
             spool_name = hashlib.sha256(
                 f"{context.pipeline_run_id}:{request.idempotency_key}:{request_fingerprint}:{attempt}".encode()
@@ -436,6 +486,21 @@ class ManagedHttpClient:
                             active_policy = next_policy
                             continue
                         if response.status_code in active_policy.retryable_status_codes:
+                            delay = self._backoff(attempt, response, now=self._wall_clock.now_utc())
+                            # Do not block a bounded job indefinitely, or retry
+                            # earlier than a long Retry-After permits. Callers
+                            # can checkpoint this safe structured deferral.
+                            retry_details = {
+                                "status_code": response.status_code,
+                                "attempt": attempt,
+                                "retry_after_seconds": delay,
+                            }
+                            if delay > 60:
+                                raise RateLimited(
+                                    "Source requested a retry beyond this bounded attempt window.",
+                                    code="HTTP_RETRY_DEFERRED",
+                                    details=retry_details,
+                                )
                             if (
                                 attempt == policy.max_attempts
                                 or request.method not in policy.retryable_methods
@@ -445,12 +510,18 @@ class ManagedHttpClient:
                                         "Source retry is not enabled for this HTTP method.",
                                         code="HTTP_METHOD_RETRY_NOT_ALLOWED",
                                     )
-                                if response.status_code == 429:
-                                    raise RateLimited("Source rate limit persisted after retries.")
+                                if response.status_code == 429 or response.headers.get(
+                                    "retry-after"
+                                ):
+                                    raise RateLimited(
+                                        "Source rate limit persisted after retries.",
+                                        code="HTTP_RETRY_DEFERRED",
+                                        details=retry_details,
+                                    )
                                 raise RetryableOperationFailure(
-                                    "Source retryable status persisted."
+                                    "Source retryable status persisted.", details=retry_details
                                 )
-                            await self._sleep(self._backoff(attempt, response))
+                            await self._sleep(delay)
                             break
                         digest = hashlib.sha256()
                         size = 0
@@ -505,6 +576,7 @@ class ManagedHttpClient:
                 continue
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_error = exc
+                last_error_details = _transport_details(exc, attempt, self._clock() - fetch_started)
                 path.unlink(missing_ok=True)
                 if attempt < policy.max_attempts and request.method in policy.retryable_methods:
                     await self._sleep(self._backoff(attempt))
@@ -513,13 +585,16 @@ class ManagedHttpClient:
                     raise RetryableOperationFailure(
                         "Source retry is not enabled for this HTTP method.",
                         code="HTTP_METHOD_RETRY_NOT_ALLOWED",
+                        details=last_error_details,
                     ) from None
-            except Exception:
+            except BaseException:
+                # Cancellation/KeyboardInterrupt must not leave a partial raw body.
                 path.unlink(missing_ok=True)
                 raise
         raise RetryableOperationFailure(
             "Source fetch failed after bounded retries.",
             code="FETCH_RETRIES_EXHAUSTED",
+            details=last_error_details,
         ) from last_error
 
     async def close(self) -> None:

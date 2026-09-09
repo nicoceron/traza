@@ -39,6 +39,12 @@ class Fetcher:
         elif "ALT.CSV" in str(request.url):
             csv.writer(stream).writerows([["1", "1", "aka", "Synthetic Alias", "DISCARD_REMARK"]])
             body = stream.getvalue().encode()
+        elif "consolidated.xml" in str(request.url):
+            body = b"""<CONSOLIDATED_LIST dateGenerated="2026-09-07T00:00:00Z">
+              <ENTITIES><ENTITY><DATAID>11</DATAID><VERSIONNUM>1</VERSIONNUM>
+                <REFERENCE_NUMBER>QDe.011</REFERENCE_NUMBER><NAME>Synthetic UN Corp</NAME>
+                <UN_LIST_TYPE>SYNTHETIC</UN_LIST_TYPE><LISTED_ON>2026-01-01</LISTED_ON>
+              </ENTITY></ENTITIES></CONSOLIDATED_LIST>"""
         else:
             body = json.dumps(
                 [{"nit": "900123456", "raz_n_social": "Synthetic Corp", "a_o_de_corte": "2024"}]
@@ -61,6 +67,8 @@ class Fetcher:
             size_bytes=len(body),
             detected_content_type="application/json"
             if str(request.url).endswith("json")
+            else "application/xml"
+            if str(request.url).endswith("xml")
             else "text/csv",
             classification="expected_data",
             warning_codes=[],
@@ -76,11 +84,11 @@ def test_lookup_screening_cache_restart_and_projection_only_retention(tmp_path):
         asyncio.run(service.screening("Synthetic Alias"))
     )
     assert screening.status == "candidates_require_review" and screening.aliases_complete
-    assert len(fetch.calls) == 3
+    assert len(fetch.calls) == 4
     restarted = OrganizationReads(tmp_path, fetcher=fetch)
     assert asyncio.run(restarted.lookup("nit", "900123456"))["cache_status"] == "reused"
     asyncio.run(restarted.screening("Unrelated company"))
-    assert len(fetch.calls) == 3
+    assert len(fetch.calls) == 4
     assert not list(service.scratch.iterdir())
     for path in (tmp_path / "objects").rglob("*"):
         if path.is_file():

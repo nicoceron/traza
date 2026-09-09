@@ -17,6 +17,33 @@ test("decision proxy permits only the five released aggregate reads", () => {
 });
 const handler = require("../../../api/cpdi-public.js");
 
+test("survey and directory proxy permits only bounded read routes", () => {
+  assert.deepEqual([...handler.routePolicy("/v1/organizations/discover").query], ["query", "limit"]);
+  assert.deepEqual([...handler.routePolicy("/v1/surveys").query], ["query", "family", "offset", "limit"]);
+  assert.deepEqual([...handler.routePolicy("/v1/surveys/691").query], ["query", "offset", "limit"]);
+  assert.deepEqual([...handler.routePolicy("/v1/surveys/691/indicators").query], ["query", "offset", "limit"]);
+  for (const path of ["/v1/surveys/sql", "/v1/surveys/691/download", "/v1/surveys/691%2findicators",
+    "/v1/organizations/discover/refresh", "/v1/surveys/691/indicators/extra"]) {
+    assert.equal(handler.routePolicy(path), null);
+  }
+});
+
+test("public response reader bounds streamed bytes and rejects body failures", async () => {
+  assert.equal((await handler.readBoundedBody(new Response('{"ok":true}'))).toString(), '{"ok":true}');
+  let cancelled = false;
+  const body = new ReadableStream({
+    pull(controller) { controller.enqueue(new Uint8Array(1_000_001)); },
+    cancel() { cancelled = true; },
+  });
+  await assert.rejects(handler.readBoundedBody(new Response(body)), /PUBLIC_RESPONSE_BOUND/);
+  assert.equal(cancelled, true);
+  await assert.rejects(handler.readBoundedBody(new Response("{}", {
+    headers: { "Content-Length": "5000001" },
+  })), /PUBLIC_RESPONSE_BOUND/);
+  const broken = new ReadableStream({ start(controller) { controller.error(new Error("test body failure")); } });
+  await assert.rejects(handler.readBoundedBody(new Response(broken)), /test body failure/);
+});
+
 function responseRecorder() {
   return {
     statusCode: 200,

@@ -42,7 +42,7 @@ class DecisionRecipe(ClosedModel):
     title: Label
     dataset_id: Annotated[str, Field(pattern=r"^[a-z0-9]{4}-[a-z0-9]{4}$")]
     source_url: str
-    version: Literal["decision-reads/3"]
+    version: Literal["decision-reads/4"]
     dimensions: list[Label]
     numbers: list[Label]
     units: dict[str, Label]
@@ -100,7 +100,7 @@ class DecisionRetention(ClosedModel):
 
 
 class DecisionCatalog(ClosedModel):
-    version: Literal["decision-reads/3"]
+    version: Literal["decision-reads/4"]
     recipes: list[DecisionRecipe]
     departments: list[DecisionDepartment]
     retention: DecisionRetention
@@ -166,7 +166,7 @@ class DecisionComparison(ClosedModel):
     previous: Amount | None
     current: Amount | None
     change_percent: Annotated[float, Field(allow_inf_nan=False)] | None
-    comparison_status: Literal["comparable", "missing_or_zero_baseline"]
+    comparison_status: Literal["comparable", "missing_or_zero_baseline", "methodology_break"]
     crop_code: Label | None = None
     crop: Label | None = None
     physical_state: Label | None = None
@@ -207,7 +207,7 @@ class DecisionContext(ClosedModel):
 
 
 class DecisionResult(ClosedModel):
-    schema_version: Literal["decision-reads/3"]
+    schema_version: Literal["decision-reads/4"]
     run_id: Annotated[str, Field(pattern=r"^decision-[a-f0-9]{32}$")]
     recipe: DecisionRecipe
     department: DecisionDepartment

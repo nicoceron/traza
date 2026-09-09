@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, Play, Search, X } from "lucide-react";
 import { api, publicReadOptions } from "../api";
 import type { EntityDetail, EntitySummary, GeographyProfile, GeographyUnit, Page, Relationship } from "../models";
-import { financialYearRows, formatNumber, numericChangePercent } from "../ui-model";
+import { financialYearRows, formatNumber } from "../ui-model";
 import { relationshipClusters } from "../product-model";
 import { downloadJson } from "../workspace-export";
 import { Badge, CoverageNotice, EmptyState, ErrorState, EvidenceList, Panel, Stat } from "./ui";
@@ -49,7 +49,6 @@ export function InvestigationWorkbench() {
   };
   const clusters = result ? relationshipClusters(result.relationships, result.company.entity_id) : [];
   const years = result ? financialYearRows(result.company.facts) : [];
-  const revenueChange = numericChangePercent(years, "operating_revenue");
   const evidence = result ? [...result.company.evidence, ...result.company.identifiers.flatMap(item => item.evidence), ...result.company.facts.flatMap(item => item.evidence), ...result.relationships.flatMap(item => item.evidence), ...(result.territory?.metrics.flatMap(item => item.evidence) ?? [])] : [];
   return <div className="stack">
     <CoverageNotice>Consulta guiada de fuentes conectadas. El expediente es temporal en esta pestaña: expórtalo antes de descartarlo. No hay caso compartido, agente autónomo ni monitoreo en segundo plano.</CoverageNotice>
@@ -76,7 +75,7 @@ export function InvestigationWorkbench() {
           <Panel title={result.company.preferred_name} subtitle={`Consulta pública · ${new Date(result.generated_at).toLocaleString("es-CO")}`} action={<Badge tone="warning">Revisión pendiente</Badge>}>
             <div className="network-summary"><Stat label="Historia financiera" value={`${years.length} años`} /><Stat label="Relaciones" value={formatNumber(result.relationships.length)} note={result.complete ? "Ventana promovida recorrida" : "Límite alcanzado; mínimo observado"} /><Stat label="Contrapartes" value={clusters.length} /></div>
             <div className="case-findings">
-              <button onClick={() => inspect({ title: "Evolución de ingresos", evidence: result.company.facts.filter(fact => fact.fact_type === "operating_revenue").flatMap(fact => fact.evidence) })}><strong>{revenueChange === null ? "Cambio de ingresos no calculable" : `${revenueChange.toFixed(1)}% de cambio de ingresos`}</strong><span>Primera vs. última observación financiera · {years[0]?.year ?? "—"}–{years.at(-1)?.year ?? "—"} · inspeccionar hechos</span></button>
+              <button onClick={() => inspect({ title: "Observaciones de ingresos · unidad pendiente", evidence: result.company.facts.filter(fact => fact.fact_type === "operating_revenue").flatMap(fact => fact.evidence) })}><strong>Crecimiento financiero no validado</strong><span>Moneda, escala y comparabilidad pendientes · observaciones {years[0]?.year ?? "—"}–{years.at(-1)?.year ?? "—"} · inspeccionar hechos</span></button>
               <button onClick={() => inspect({ title: "Relaciones contractuales observadas", evidence: result.relationships.flatMap(item => item.evidence) })}><strong>{clusters[0] ? `${clusters[0].relationshipCount} relaciones con la contraparte más frecuente` : "Sin relaciones observadas"}</strong><span>Frecuencia de registros, no monto contratado ni señal de culpabilidad · inspeccionar recibos</span></button>
             </div>
             {result.territory ? <p className="case-scope-note">Contexto seleccionado: {result.territory.geography.name} · {result.territory.metrics.length} grupos de indicadores disponibles. No se atribuyen a la empresa ni se convierten automáticamente en una oportunidad.</p> : null}

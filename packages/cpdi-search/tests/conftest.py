@@ -6,12 +6,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from cpdi_search_test_helpers import DeterministicFakeEmbeddingProvider
 
 from cpdi_catalog_state import SQLiteCatalogState
 from cpdi_contracts import RunContext, SearchBuildRequest
 from cpdi_object_store import LocalFilesystemObjectStore, search_snapshot_prefix
 from cpdi_search import (
-    DeterministicFakeEmbeddingProvider,
     DocumentChunkProjector,
     InMemoryDocumentChunkSource,
     SearchIndexBuilder,

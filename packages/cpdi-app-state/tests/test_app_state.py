@@ -122,13 +122,23 @@ def test_migrations_integrity_and_production_synchronous_full(tmp_path: Path) ->
     state = make_state(tmp_path, production=True)
     first = state.initialize()
     second = state.initialize()
-    assert [item.migration_id for item in first.applied] == ["p05_0001", "p05_0002"]
+    assert [item.migration_id for item in first.applied] == ["p05_0001", "p05_0002", "p05_0003"]
+    assert first.current_version == "p05_0003"
+    assert first.checksum_verified is True
     assert second.applied == []
     assert state.integrity_check().status == "pass"
 
     with state._database.connection() as connection:
         assert connection.execute("PRAGMA synchronous").fetchone()[0] == 2
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'trigger' "
+                "AND tbl_name = 'cases_quarantine_event'"
+            )
+        } == {"cases_quarantine_no_update", "cases_quarantine_no_delete", "cases_quarantine_scope"}
+        assert connection.execute("SELECT COUNT(*) FROM cases_active_quarantine").fetchone()[0] == 0
 
 
 def test_migration_checksum_drift_is_rejected(tmp_path: Path) -> None:

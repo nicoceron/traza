@@ -4,7 +4,11 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "ops" / "kubernetes" / "promote-company-counterparty.sh"
@@ -15,6 +19,14 @@ LIVE_EVIDENCE = (
     / "company-counterparty-k3s-verification-2026-08-31.json"
 )
 RELEASE_ID = "sha-670c2919e754132a99f3cf587d8f880d5b967bb9"
+
+
+@pytest.fixture
+def promotion_tmp_path() -> Iterator[Path]:
+    # Concurrent pytest runs share the configured artifacts/tmp basetemp and
+    # can delete each other's executable mocks. Keep this protocol self-contained.
+    with TemporaryDirectory(prefix="cpdi-promotion-test-") as directory:
+        yield Path(directory)
 
 
 def test_promotion_script_is_shell_valid_and_uses_closed_release_path() -> None:
@@ -73,7 +85,10 @@ def test_promotion_script_is_shell_valid_and_uses_closed_release_path() -> None:
         assert fragment not in source
 
 
-def test_local_candidate_is_rejected_before_any_promotion_mutation(tmp_path: Path) -> None:
+def test_local_candidate_is_rejected_before_any_promotion_mutation(
+    promotion_tmp_path: Path,
+) -> None:
+    tmp_path = promotion_tmp_path
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
     log_path = tmp_path / "kubectl.log"
@@ -81,7 +96,7 @@ def test_local_candidate_is_rejected_before_any_promotion_mutation(tmp_path: Pat
     fake_kubectl.write_text(
         """#!/usr/bin/env bash
 set -euo pipefail
-printf '%s\\n' "$*" >> "${KUBECTL_LOG}"
+printf '%s\\0' "$*" >> "${KUBECTL_LOG}"
 if [[ "$*" == *"CPDI_RELEASE_ID"* ]]; then
   printf '%s' "${CPDI_TEST_RELEASE}"
 elif [[ "$*" == *"CPDI_WORK_DIR"* ]]; then
@@ -147,13 +162,20 @@ fi
         result.stderr.strip()
         == "CPDI_PROMOTION_EVIDENCE_INVALID:EVIDENCE_WORKTREE_NOT_REPRODUCIBLE"
     )
-    kubectl_calls = log_path.read_text(encoding="utf-8").splitlines()
+    kubectl_calls = log_path.read_text(encoding="utf-8").split("\0")[:-1]
     assert not any("patch configmap" in call for call in kubectl_calls)
     assert not any("rollout restart" in call for call in kubectl_calls)
     assert not any("release/evidence" in call for call in kubectl_calls)
 
 
-def test_mocked_success_requires_hash_checks_patch_restart_and_readiness(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "runtime_config_available", [True, False], ids=["success", "config-unavailable"]
+)
+def test_mocked_success_requires_hash_checks_patch_restart_and_readiness(
+    promotion_tmp_path: Path,
+    runtime_config_available: bool,
+) -> None:
+    tmp_path = promotion_tmp_path
     evidence = json.loads(LIVE_EVIDENCE.read_text(encoding="utf-8"))
     evidence_path = tmp_path / "reconciled-receipt.json"
     evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
@@ -170,10 +192,13 @@ def test_mocked_success_requires_hash_checks_patch_restart_and_readiness(tmp_pat
     fake_kubectl.write_text(
         """#!/usr/bin/env bash
 set -euo pipefail
-printf '%s\\n' "$*" >> "${KUBECTL_LOG}"
+printf '%s\\0' "$*" >> "${KUBECTL_LOG}"
 if [[ "$*" == *"patch configmap/cpdi-runtime"* ]]; then
   : > "${KUBECTL_STATE}"
 elif [[ "$*" == *"get configmap/cpdi-runtime"* && "$*" == *"CPDI_RELEASE_ID"* ]]; then
+  if [[ "${CPDI_TEST_CONFIG_AVAILABLE}" != "1" ]]; then
+    exit 98
+  fi
   printf '%s' "${CPDI_TEST_RELEASE}"
 elif [[ "$*" == *"get configmap/cpdi-runtime"* && "$*" == *"CPDI_WORK_DIR"* ]]; then
   printf '%s' '/srv/cpdi/work'
@@ -223,6 +248,7 @@ fi
     environment["PATH"] = f"{fake_bin}:{environment['PATH']}"
     environment["KUBECTL_LOG"] = str(log_path)
     environment["KUBECTL_STATE"] = str(state_path)
+    environment["CPDI_TEST_CONFIG_AVAILABLE"] = "1" if runtime_config_available else "0"
     environment["CPDI_TEST_RELEASE"] = RELEASE_ID
     environment["CPDI_TEST_MANIFEST_PATH"] = manifest_path
     environment["CPDI_TEST_MANIFEST_HASH"] = manifest_hash
@@ -248,10 +274,25 @@ fi
         env=environment,
     )
 
-    assert result.returncode == 0, result.stderr
+    kubectl_log = log_path.read_text(encoding="utf-8") if log_path.exists() else "<no mock calls>"
+    # Each exec includes multiline Python; NUL separates whole command calls.
+    kubectl_calls = kubectl_log.split("\0")[:-1]
+    release_query = "-n cpdi get configmap/cpdi-runtime -o jsonpath={.data.CPDI_RELEASE_ID}"
+    assert kubectl_calls and kubectl_calls[0] == release_query, (result.stderr, kubectl_log)
+    if not runtime_config_available:
+        assert result.returncode != 0
+        assert result.stderr.strip() == "CPDI_PROMOTION_RUNTIME_CONFIG_UNAVAILABLE"
+        assert kubectl_calls == [release_query]
+        assert not state_path.exists()
+        assert "CPDI_COMPANY_COUNTERPARTY_PROMOTION_PASS" not in result.stdout
+        return
+
+    assert result.returncode == 0, (result.stderr, kubectl_log)
     assert "CPDI_COMPANY_COUNTERPARTY_PROMOTION_PASS" in result.stdout
     assert f"manifest_sha256={manifest_hash}" in result.stdout
-    kubectl_calls = log_path.read_text(encoding="utf-8").splitlines()
+    assert kubectl_calls[1] == (
+        "-n cpdi get configmap/cpdi-runtime -o jsonpath={.data.CPDI_WORK_DIR}"
+    )
     stage_index = next(
         index for index, call in enumerate(kubectl_calls) if "release/evidence" in call
     )
@@ -262,5 +303,28 @@ fi
         index for index, call in enumerate(kubectl_calls) if "rollout restart" in call
     )
     assert stage_index < patch_index < restart_index
+    activation_query = (
+        "-n cpdi get configmap/cpdi-runtime -o jsonpath={.data.CPDI_API_ACTIVATION_FILE}"
+    )
+    assert activation_query in kubectl_calls[:stage_index]
+    assert activation_query in kubectl_calls[patch_index + 1 : restart_index]
+    assert release_query in kubectl_calls[patch_index + 1 : restart_index]
+    # Both pods independently validate the staged manifest before config mutation.
+    hash_checks = [
+        index
+        for index, call in enumerate(kubectl_calls)
+        if index > stage_index and "MANIFEST_FILE_INVALID" in call
+    ]
+    assert len(hash_checks) == 2
+    assert all(stage_index < index < patch_index for index in hash_checks)
+    assert kubectl_calls[hash_checks[0]].startswith(
+        "-n cpdi exec deployment/dagster-code -c dagster-code -- python -c "
+    )
+    assert kubectl_calls[hash_checks[1]].startswith(
+        "-n cpdi exec deployment/cpdi-api -c api -- python -c "
+    )
+    assert all(kubectl_calls[index].endswith(manifest_path) for index in hash_checks)
+    assert any("/health/ready" in call for call in kubectl_calls[restart_index + 1 :])
+    assert any("/health/startup" in call for call in kubectl_calls[restart_index + 1 :])
     assert any("rollout status" in call for call in kubectl_calls)
     assert any("/health/ready" in call for call in kubectl_calls)

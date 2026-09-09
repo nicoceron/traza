@@ -1,10 +1,10 @@
 {
-  "schema_version": "decision-reads/3",
+  "schema_version": "decision-reads/4",
   "run_id": "decision-00000000000000000000000000000001",
   "recipe": {
     "recipe_id": "crop-supply", "title": "Synthetic contract fixture",
     "dataset_id": "uejq-wxrr", "source_url": "https://www.datos.gov.co/d/uejq-wxrr",
-    "version": "decision-reads/3", "dimensions": ["crop_code", "crop", "physical_state", "cycle"],
+    "version": "decision-reads/4", "dimensions": ["crop_code", "crop", "physical_state", "cycle"],
     "numbers": ["records", "production_tonnes", "harvested_hectares"],
     "units": {"records": "filas fuente", "production_tonnes": "toneladas", "harvested_hectares": "hectáreas", "yield_t_ha": "toneladas/hectárea"},
     "limitations": ["Synthetic fixture, not live data or a decision report."],

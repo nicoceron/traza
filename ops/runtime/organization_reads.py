@@ -1,7 +1,7 @@
 """P22 bounded source snapshots for public organization evidence.
 
 P07 owns network access, P09/P12 validate projections, P03/P05 own storage.
-Only safe projections survive: mixed OFAC raw files are removed with scratch.
+Only safe projections survive: mixed OFAC/UN raw files are removed with scratch.
 """
 
 from __future__ import annotations
@@ -42,14 +42,24 @@ from cpdi_source_web import (
     OFAC_ALT_URL as ALT_URL,
     OFAC_ORGANIZATION_VERSION as OFAC_VERSION,
     OFAC_SDN_URL as SDN_URL,
+    UN_CONSOLIDATED_URL,
+    UN_EXPECTED_CONTENT_TYPES,
+    UN_ORGANIZATION_VERSION,
+    UN_REDIRECT_HOSTS,
     normalize_aliases,
     normalize_sdn,
+    normalize_un_entities,
     normalized_name,
     screen_name,
+    screen_un_name,
 )
 
 STORAGE_BUDGET = 512 * 1024 * 1024
 MAX_BYTES = 16 * 1024 * 1024
+SCREENING_SOURCE_SECONDS = 30
+SCREENING_BUDGET_SECONDS = 95
+UN_SCREENING_POLICY = "primary-strong/1"
+UN_SCREENING_VERSION = f"{UN_ORGANIZATION_VERSION}:{UN_SCREENING_POLICY}"
 
 
 class Clock:
@@ -67,28 +77,36 @@ class OrganizationReads:
         self.cache = PublicReadCache(self.root / "cache.sqlite")
         self.fetcher, self.now = fetcher, now
 
-    def _cached(self, key, ttl):
+    def _cached(self, key, ttl, url, query, version):
         row = self.cache.lookup(key)
         if row is None or not 0 <= self.now() - row[0] < ttl:
             return None
         with self.store.open_reader(ObjectRef.model_validate_json(row[1])) as reader:
             result = json.load(reader)
         body = canonical_json_dumps(result["projection"]).encode()
-        if hashlib.sha256(body).hexdigest() != result["evidence"]["projection_sha256"]:
+        evidence = result["evidence"]
+        if (
+            hashlib.sha256(body).hexdigest() != evidence["projection_sha256"]
+            or evidence["source_url"] != url
+            or canonical_json_dumps(evidence["query"]) != canonical_json_dumps(query)
+            or evidence["normalization_version"] != version
+        ):
             raise DependencyUnavailable(
                 "Retained projection is invalid.", code="ORGANIZATION_EVIDENCE_INVALID"
             )
         return {**result, "cache_status": "reused"}
 
-    async def _snapshot(self, url, query, parser, *, version, ttl, max_bytes=MAX_BYTES):
-        if url not in {COMPANY_URL, SDN_URL, ALT_URL}:
+    async def _snapshot(
+        self, url, query, parser, *, version, ttl, max_bytes=MAX_BYTES, timeout_seconds=35
+    ):
+        if url not in {COMPANY_URL, SDN_URL, ALT_URL, UN_CONSOLIDATED_URL}:
             raise ContractViolation(
                 "Source is not allowlisted.", code="ORGANIZATION_SOURCE_INVALID"
             )
         key = hashlib.sha256(
             canonical_json_dumps({"url": url, "query": query, "version": version}).encode()
         ).hexdigest()
-        cached = self._cached(key, ttl)
+        cached = self._cached(key, ttl, url, query, version)
         if cached:
             return cached
         with (self.root / "fill.lock").open("a") as lock:
@@ -98,7 +116,7 @@ class OrganizationReads:
                 raise RateLimited(
                     "A source snapshot is loading.", code="ORGANIZATION_FILL_BUSY"
                 ) from None
-            cached = self._cached(key, ttl)
+            cached = self._cached(key, ttl, url, query, version)
             if cached:
                 return cached
             run_id = f"organization-{uuid.uuid4().hex}"
@@ -107,7 +125,7 @@ class OrganizationReads:
             )
             self.cache.reserve(key, run_id, self.now(), 3 * max_bytes, STORAGE_BUDGET)
             try:
-                async with asyncio.timeout(35):
+                async with asyncio.timeout(timeout_seconds):
                     result, reference = await self._fetch(
                         url, query, parser, version, run_id, max_bytes
                     )
@@ -124,7 +142,9 @@ class OrganizationReads:
                     raise
                 raise DependencyUnavailable(
                     "The organization source is unavailable.",
-                    code="ORGANIZATION_SOURCE_UNAVAILABLE",
+                    code="ORGANIZATION_SOURCE_TIMEOUT"
+                    if isinstance(error, TimeoutError)
+                    else "ORGANIZATION_SOURCE_UNAVAILABLE",
                 ) from None
             finally:
                 after = sum(
@@ -141,6 +161,8 @@ class OrganizationReads:
             # Observed official SLS GET redirect, not a wildcard Amazon/S3 grant.
             allowed_redirect_hosts={"wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com"}
             if url in {SDN_URL, ALT_URL}
+            else set(UN_REDIRECT_HOSTS)
+            if url == UN_CONSOLIDATED_URL
             else set(),
             allowed_methods={"GET"},
             max_concurrency=1,
@@ -163,6 +185,8 @@ class OrganizationReads:
         request = FetchRequest(
             source_system_id="socrata-www-datos-gov-co"
             if url == COMPANY_URL
+            else "unsc-consolidated-sanctions"
+            if url == UN_CONSOLIDATED_URL
             else "ofac-sanctions-list-service",
             asset_id="organization-publication",
             url=url,
@@ -171,6 +195,8 @@ class OrganizationReads:
             idempotency_key=run_id,
             expected_content_types=["application/json"]
             if url == COMPANY_URL
+            else list(UN_EXPECTED_CONTENT_TYPES)
+            if url == UN_CONSOLIDATED_URL
             else ["text/csv", "application/octet-stream", "text/plain"],
             max_response_bytes=max_bytes,
         )
@@ -192,9 +218,17 @@ class OrganizationReads:
                         "The source rejected the request.",
                         code=f"HTTP_{fetched.observation.status_code}",
                     )
-                body = fetched.local_spool_path.read_bytes()
+                if fetched.classification != "expected_data":
+                    raise ContractViolation(
+                        "The source returned an unexpected publication type.",
+                        code="ORGANIZATION_CONTENT_INVALID",
+                    )
+                # Retain the P07 byte limit even for injected transports and corrupt spools.
+                with fetched.local_spool_path.open("rb") as reader:
+                    body = reader.read(max_bytes + 1)
                 if (
                     len(body) > max_bytes
+                    or len(body) != fetched.size_bytes
                     or hashlib.sha256(body).hexdigest() != fetched.sha256.hex_digest
                 ):
                     raise ContractViolation(
@@ -270,45 +304,194 @@ class OrganizationReads:
             "scratch_removed": snapshot["scratch_removed"],
         }
 
-    async def screening(self, name: str) -> dict:
-        if not 3 <= len(name.strip()) <= 160 or not any(c.isalpha() for c in normalized_name(name)):
-            raise ContractViolation("Use an organization name.", code="SCREENING_NAME_INVALID")
-        evidence, errors = [], []
+    @staticmethod
+    def _unavailable(version, code):
+        return {
+            "version": version,
+            "status": "unavailable",
+            "candidates": [],
+            "evidence": [],
+            "errors": [code],
+            "clearance": False,
+            "auto_merge": False,
+            "not_checked": ["all_screening_sources"],
+            "aliases_complete": False,
+            "primary_organizations_checked": 0,
+            "strong_aliases_checked": 0,
+            "truncated": False,
+        }
+
+    async def _screening_snapshot(self, url, parser, version, deadline):
+        # The cache key contains only source URL, parser/revision and empty query.
+        # Neither the subject name nor any tenant/request context reaches P05/P07.
         try:
-            main = await self._snapshot(SDN_URL, [], normalize_sdn, version=OFAC_VERSION, ttl=3600)
-            evidence.append(main["evidence"])
+            if asyncio.get_running_loop().time() >= deadline:
+                raise TimeoutError
+            async with asyncio.timeout_at(deadline):
+                return await self._snapshot(
+                    url,
+                    [],
+                    parser,
+                    version=version,
+                    ttl=3600,
+                    timeout_seconds=SCREENING_SOURCE_SECONDS,
+                )
+        except ContractViolation:
+            raise
+        except Exception as error:
+            # Corrupt caches and local IO failures are also isolated by source.
+            # Do not expose exception text that could contain a subject or credential.
+            raise DependencyUnavailable(
+                "The screening source is unavailable.",
+                code="ORGANIZATION_SCREENING_TIMEOUT"
+                if isinstance(error, TimeoutError)
+                else "ORGANIZATION_SOURCE_UNAVAILABLE",
+            ) from None
+
+    async def _screen_ofac(self, name, deadline):
+        snapshots, errors = [], []
+        try:
+            main = await self._screening_snapshot(SDN_URL, normalize_sdn, OFAC_VERSION, deadline)
+            snapshots.append(main)
         except ContractViolation as error:
-            return {
-                "version": OFAC_VERSION,
-                "status": "unavailable",
-                "candidates": [],
-                "evidence": [],
-                "errors": [error.to_error_detail().code],
-                "clearance": False,
-                "auto_merge": False,
-                "not_checked": ["all_screening_sources"],
-                "aliases_complete": False,
-                "primary_organizations_checked": 0,
-                "strong_aliases_checked": 0,
-                "truncated": False,
-            }
+            return self._unavailable(OFAC_VERSION, error.to_error_detail().code), snapshots
         aliases = None
         try:
             identifiers = {row["listing_id"] for row in main["projection"]["entries"]}
-            alternate = await self._snapshot(
+            alternate = await self._screening_snapshot(
                 ALT_URL,
-                [],
                 lambda body: normalize_aliases(body, identifiers),
-                version=f"{OFAC_VERSION}:{main['evidence']['projection_sha256']}",
-                ttl=3600,
+                f"{OFAC_VERSION}:{main['evidence']['projection_sha256']}",
+                deadline,
             )
             aliases = alternate["projection"]
-            evidence.append(alternate["evidence"])
+            snapshots.append(alternate)
         except ContractViolation as error:
             errors.append(error.to_error_detail().code)
         return {
             "version": OFAC_VERSION,
             **screen_name(name, main["projection"], aliases),
-            "evidence": evidence,
+            "evidence": [snapshot["evidence"] for snapshot in snapshots],
             "errors": errors,
+        }, snapshots
+
+    async def _screen_un(self, name, deadline):
+        def normalize_scoped(body):
+            return {**normalize_un_entities(body), "screening_policy": UN_SCREENING_POLICY}
+
+        try:
+            snapshot = await self._screening_snapshot(
+                UN_CONSOLIDATED_URL, normalize_scoped, UN_SCREENING_VERSION, deadline
+            )
+            result = screen_un_name(name, snapshot["projection"], strong_aliases_only=True)
+            return {
+                **result,
+                "version": UN_SCREENING_VERSION,
+                "evidence": [snapshot["evidence"]],
+            }, [snapshot]
+        except ContractViolation as error:
+            return self._unavailable(UN_SCREENING_VERSION, error.to_error_detail().code), []
+
+    def _source_check(self, source_id, result, snapshots):
+        evidence = result["evidence"]
+        unavailable = result["status"] == "unavailable"
+        partial = not result["aliases_complete"] or bool(result["errors"])
+        statuses = {snapshot["cache_status"] for snapshot in snapshots}
+        version_body = canonical_json_dumps(
+            [(row["source_url"], row["source_body_sha256"]) for row in evidence]
+        ).encode()
+        return {
+            "source_id": source_id,
+            "normalization_version": result["version"],
+            "status": "unavailable"
+            if unavailable
+            else "partial"
+            if partial
+            else "matched"
+            if result["candidates"]
+            else "no_name_candidate",
+            "candidates": [
+                {
+                    **{
+                        key: row[key]
+                        for key in ("listing_id", "name", "programs", "matched_name", "method")
+                    },
+                    **{
+                        key: None if key == "listed_on" and row.get(key) == "na" else row.get(key)
+                        for key in (
+                            "source_key",
+                            "listed_on",
+                            "version_num",
+                            "alias_quality",
+                            "alias_type",
+                        )
+                    },
+                }
+                for row in result["candidates"]
+            ],
+            "evidence": evidence,
+            "errors": result["errors"],
+            "list_version": f"sha256:{hashlib.sha256(version_body).hexdigest()}"
+            if evidence
+            else None,
+            "source_updated_at": snapshots[0]["projection"].get("source_updated_at")
+            if snapshots
+            else None,
+            "checked_at": datetime.fromtimestamp(self.now(), UTC).isoformat(),
+            "cache_status": "unavailable"
+            if unavailable
+            else "partial"
+            if partial
+            else "fetched"
+            if "fetched" in statuses
+            else "reused",
+            **{
+                key: result[key]
+                for key in (
+                    "aliases_complete",
+                    "primary_organizations_checked",
+                    "strong_aliases_checked",
+                    "truncated",
+                    "clearance",
+                    "auto_merge",
+                    "not_checked",
+                )
+            },
+        }
+
+    async def _checked_source(self, source_id, version, reader, name, deadline):
+        try:
+            result, snapshots = await reader(name, deadline)
+            return result, self._source_check(source_id, result, snapshots)
+        except Exception as error:
+            # Also isolate interpretation failures after fetching a valid snapshot.
+            # CancelledError intentionally propagates to stop the whole request.
+            code = (
+                error.to_error_detail().code
+                if isinstance(error, ContractViolation)
+                else ("ORGANIZATION_SOURCE_UNAVAILABLE")
+            )
+            result = self._unavailable(version, code)
+            return result, self._source_check(source_id, result, [])
+
+    async def screening(self, name: str) -> dict:
+        needle = normalized_name(name) if isinstance(name, str) else ""
+        if (
+            not isinstance(name, str)
+            or not 3 <= len(name.strip()) <= 160
+            or not 3 <= len(needle) <= 160
+            or not any(c.isalpha() for c in needle)
+        ):
+            raise ContractViolation("Use an organization name.", code="SCREENING_NAME_INVALID")
+        deadline = asyncio.get_running_loop().time() + SCREENING_BUDGET_SECONDS
+        ofac, ofac_check = await self._checked_source(
+            "OFAC_SDN", OFAC_VERSION, self._screen_ofac, name, deadline
+        )
+        _, un_check = await self._checked_source(
+            "UN_SECURITY_COUNCIL", UN_SCREENING_VERSION, self._screen_un, name, deadline
+        )
+        # Existing fields remain strictly OFAC-only, including its not_checked list.
+        return {
+            **ofac,
+            "checks": [ofac_check, un_check],
         }

@@ -26,7 +26,7 @@ from cpdi_api.runtime import build_runtime_services
 from cpdi_api.security import CallbackSigner
 from cpdi_api.services import StaticHealthService
 
-from .organization_models import OrganizationLookup, OrganizationScreening
+from .organization_models import OrganizationLookup, OrganizationScreening, ScreeningSourceCheck
 
 __all__ = [
     "ACTIVATION_FILE_ENV",
@@ -45,6 +45,7 @@ __all__ = [
     "OrganizationLookup",
     "OrganizationScreening",
     "ReportEvidenceResolver",
+    "ScreeningSourceCheck",
     "ServingDependencies",
     "StaticHealthService",
     "activated_domains",

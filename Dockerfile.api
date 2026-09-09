@@ -44,5 +44,8 @@ COPY --chown=10001:10001 releases/native_stack_r1/data /app/releases/native_stac
 ENV PATH=/app/.venv/bin:$PATH HOME=/app LANG=C.UTF-8 LOGNAME=cpdi USER=cpdi \
     CPDI_REPORT_TEMPLATE_DIR=/app/templates/reports PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER 10001:10001
+# Exercise P22's optional adapters using the exact non-development closure.
+# Workspace tests can otherwise hide a missing dependency from another package.
+RUN python -c "import ops.runtime.organization_reads; import ops.runtime.ontology_coverage; import ops.runtime.company_directory; import ops.runtime.survey_reads"
 EXPOSE 8000
 ENTRYPOINT ["python", "/app/ops/runtime/secure_entrypoint.py", "--", "uvicorn", "ops.runtime.api_entrypoint:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1"]

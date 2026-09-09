@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, Query, Request, Response, status
+from fastapi import Depends, FastAPI, Header, Path as ApiPath, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -20,6 +20,7 @@ from cpdi_api.middleware import RequestBoundaryMiddleware
 from cpdi_api.models import ApiServices
 from cpdi_api.organization_models import CaseListQuery, OrganizationLookup, OrganizationScreening
 from cpdi_api.security import ApiSecurity, CallbackSigner, require_idempotency
+from cpdi_api.survey_models import SurveyDetail, SurveyIndicators, SurveyPage
 from cpdi_config import ApiSettings
 from cpdi_contracts import (
     AddCaseNoteRequest,
@@ -572,6 +573,97 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
                 "Screening result failed validation.", code="ORGANIZATION_RESPONSE_INVALID"
             ) from None
 
+    @app.get("/v1/organizations/discover", operation_id="organizations.discover")
+    def organization_discover(
+        request: Request,
+        principal: entity_read,
+        query: str = Query(min_length=3, max_length=120),
+        limit: int = Query(default=20, ge=1, le=20),
+    ):
+        del principal
+        _closed_parameters(request, {"query", "limit"})
+        if services.company_directory is None:
+            raise DependencyUnavailable(
+                "The company directory is not configured.", code="COMPANY_DIRECTORY_DISABLED"
+            )
+        return services.company_directory.discover(query, limit)
+
+    @app.get(
+        "/v1/organizations/candidates/{candidate_id}/lookup",
+        operation_id="organizations.candidate.lookup",
+        response_model=OrganizationLookup,
+    )
+    async def organization_candidate_lookup(
+        request: Request,
+        principal: entity_read,
+        candidate_id: str = ApiPath(pattern=r"^company-candidate-[a-f0-9]{64}$"),
+    ):
+        del principal
+        _closed_parameters(request, set())
+        if services.company_directory is None or services.organization_reads is None:
+            raise DependencyUnavailable(
+                "Organization enrichment is not configured.", code="ORGANIZATION_READS_DISABLED"
+            )
+        candidate = services.company_directory.lookup_candidate(candidate_id)
+        try:
+            return OrganizationLookup.model_validate(
+                await services.organization_reads.lookup("nit", candidate["nit_base"])
+            )
+        except ValidationError:
+            raise DependencyUnavailable(
+                "Organization result failed validation.", code="ORGANIZATION_RESPONSE_INVALID"
+            ) from None
+
+    @app.get("/v1/surveys", operation_id="surveys.search", response_model=SurveyPage)
+    def survey_search(
+        request: Request,
+        principal: entity_read,
+        query: str = Query(default="", max_length=120),
+        family: str = Query(default="", max_length=80),
+        offset: int = Query(default=0, ge=0, le=100000),
+        limit: int = Query(default=20, ge=1, le=100),
+    ):
+        del principal
+        _closed_parameters(request, {"query", "family", "offset", "limit"})
+        if services.survey_reads is None:
+            raise DependencyUnavailable("Survey reads are not configured.", code="SURVEYS_DISABLED")
+        return services.survey_reads.search(query, family, offset, limit)
+
+    @app.get("/v1/surveys/{study_id}", operation_id="surveys.get", response_model=SurveyDetail)
+    def survey_get(
+        request: Request,
+        principal: entity_read,
+        study_id: str = ApiPath(pattern=r"^(?:[0-9]{1,8}|publication-[a-f0-9]{24})$"),
+        query: str = Query(default="", max_length=120),
+        offset: int = Query(default=0, ge=0, le=100000),
+        limit: int = Query(default=100, ge=1, le=100),
+    ):
+        del principal
+        _closed_parameters(request, {"query", "offset", "limit"})
+        if services.survey_reads is None:
+            raise DependencyUnavailable("Survey reads are not configured.", code="SURVEYS_DISABLED")
+        return services.survey_reads.get(study_id, query, offset, limit)
+
+    @app.get(
+        "/v1/surveys/{study_id}/indicators",
+        operation_id="surveys.indicators",
+        response_model=SurveyIndicators,
+        response_model_exclude_unset=True,
+    )
+    def survey_indicators(
+        request: Request,
+        principal: entity_read,
+        study_id: str = ApiPath(pattern=r"^(?:[0-9]{1,8}|publication-[a-f0-9]{24})$"),
+        query: str = Query(default="", max_length=120),
+        offset: int = Query(default=0, ge=0, le=100000),
+        limit: int = Query(default=100, ge=1, le=100),
+    ):
+        del principal
+        _closed_parameters(request, {"query", "offset", "limit"})
+        if services.survey_reads is None:
+            raise DependencyUnavailable("Survey reads are not configured.", code="SURVEYS_DISABLED")
+        return services.survey_reads.indicators(study_id, offset, limit, query)
+
     @app.get("/v1/ontology", operation_id="ontology.summary")
     def ontology_summary(request: Request, principal: entity_read):
         del principal
@@ -600,6 +692,24 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
                 "Ontology coverage is not configured.", code="ONTOLOGY_COVERAGE_DISABLED"
             )
         return services.ontology_coverage.datasets(query, status, offset, limit)
+
+    @app.get("/v1/ontology/resources", operation_id="ontology.resources")
+    def ontology_resources(
+        request: Request,
+        principal: entity_read,
+        query: str = Query("", max_length=160),
+        kind: str = Query("all", min_length=1, max_length=100),
+        access_status: str = Query("all", min_length=1, max_length=100),
+        offset: int = Query(0, ge=0, le=1_000_000),
+        limit: int = Query(25, ge=1, le=100),
+    ):
+        del principal
+        _closed_parameters(request, {"query", "kind", "access_status", "offset", "limit"})
+        if services.ontology_coverage is None:
+            raise DependencyUnavailable(
+                "Ontology coverage is not configured.", code="ONTOLOGY_COVERAGE_DISABLED"
+            )
+        return services.ontology_coverage.resources(query, kind, access_status, offset, limit)
 
     @app.get("/v1/decisions", operation_id="decisions.list", response_model=DecisionCatalog)
     def decisions_catalog(principal: geography_read) -> DecisionCatalog:

@@ -1,0 +1,12 @@
+{
+  "disposition": "assigning_agent_identifier_error_corrected",
+  "incorrect_assignment": "www.datos.gov.co:thwd-gjxu",
+  "correct_source_identity": "www.datos.gov.co:uejq-wxrr",
+  "include_in_resource_inventory": false,
+  "include_in_semantic_coverage": false,
+  "historical_failure_receipt": "identity-verification.json",
+  "historical_blocked_module_verification": "local-verification.json",
+  "historical_report": "artifacts/live-only-20260908/agriculture/REPORT.md",
+  "current_mapping": "mapping-rules.json",
+  "note": "Keep the original failure receipts intact. They are assignment-error evidence, not a nonexistent-resource semantic mapping."
+}

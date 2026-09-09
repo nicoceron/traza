@@ -74,6 +74,22 @@ class DecisionReadService(Protocol):
     async def read(self, recipe_id: str, department: str, year: int) -> dict[str, Any]: ...
 
 
+class CompanyDirectoryService(Protocol):
+    def discover(self, query: str, limit: int) -> dict[str, Any]: ...
+
+    def lookup_candidate(self, candidate_id: str) -> dict[str, Any]: ...
+
+
+class SurveyReadService(Protocol):
+    def search(self, query: str, family: str, offset: int, limit: int) -> dict[str, Any]: ...
+
+    def get(self, study_id: str, query: str, offset: int, limit: int) -> dict[str, Any]: ...
+
+    def indicators(
+        self, study_id: str, offset: int, limit: int, query: str = ""
+    ) -> dict[str, Any]: ...
+
+
 class ReportEvidenceResolver(Protocol):
     """P18 evidence resolver for report claims."""
 
@@ -90,6 +106,10 @@ class OntologyCoverageService(Protocol):
     def summary(self) -> dict[str, Any]: ...
 
     def datasets(self, query: str, status: str, offset: int, limit: int) -> dict[str, Any]: ...
+
+    def resources(
+        self, query: str, kind: str, access_status: str, offset: int, limit: int
+    ) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +173,8 @@ class ApiServices:
     decision_reads: DecisionReadService | None = None
     organization_reads: OrganizationReadService | None = None
     ontology_coverage: OntologyCoverageService | None = None
+    company_directory: CompanyDirectoryService | None = None
+    survey_reads: SurveyReadService | None = None
 
 
 __all__ = [

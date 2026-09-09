@@ -20,7 +20,7 @@ const recipeContracts = {
 export const decisionRecipeSchema = z.strictObject({
   recipe_id: recipeId, title: z.string(), dataset_id: z.string().regex(/^[a-z0-9]{4}-[a-z0-9]{4}$/),
   source_url: z.string().regex(/^https:\/\/www\.datos\.gov\.co\/d\/[a-z0-9]{4}-[a-z0-9]{4}$/),
-  version: z.literal("decision-reads/3"), dimensions: z.array(z.string()), numbers: z.array(z.string()),
+  version: z.literal("decision-reads/4"), dimensions: z.array(z.string()), numbers: z.array(z.string()),
   units: z.record(z.string(), z.string()), limitations: z.array(z.string()),
   years: z.array(year), status: z.literal("bounded_live_read"),
 }).superRefine((recipe, ctx) => {
@@ -29,7 +29,7 @@ export const decisionRecipeSchema = z.strictObject({
   if (recipe.dataset_id !== expected.dataset || recipe.source_url !== `https://www.datos.gov.co/d/${expected.dataset}` || JSON.stringify(recipe.dimensions) !== JSON.stringify(expected.dimensions) || JSON.stringify(recipe.numbers) !== JSON.stringify(expected.numbers) || Object.keys(recipe.units).length !== units.length || units.some(([key, unit]) => recipe.units[key] !== unit) || JSON.stringify(recipe.years) !== "[2022,2023,2024,2025]") ctx.addIssue({ code: "custom", message: "DECISION_RECIPE_SCHEMA_MISMATCH" });
 });
 export const decisionCatalogSchema = z.strictObject({
-  version: z.literal("decision-reads/3"), recipes: z.array(decisionRecipeSchema), departments: z.array(department),
+  version: z.literal("decision-reads/4"), recipes: z.array(decisionRecipeSchema), departments: z.array(department),
   retention: z.strictObject({ cache_seconds: z.literal(21600), scratch_seconds: z.literal(0), evidence: z.literal("immutable_aggregate_responses_and_results") }),
   not_implemented: z.array(z.string()),
 });
@@ -44,7 +44,7 @@ const decisionRowSchema = z.discriminatedUnion("kind", [
 ]);
 const comparison = z.strictObject({
   metric: z.enum(["production_tonnes", "contracts"]), previous_year: year, year, previous: amount, current: amount,
-  change_percent: z.number().nullable(), comparison_status: z.enum(["comparable", "missing_or_zero_baseline"]),
+  change_percent: z.number().nullable(), comparison_status: z.enum(["comparable", "missing_or_zero_baseline", "methodology_break"]),
   crop_code: label.optional(), crop: label.optional(), physical_state: label.optional(), cycle: label.optional(),
   category: label.optional(), procurement_method: label.optional(), buyer_sector: label.optional(),
 });
@@ -57,7 +57,7 @@ const contextSchema = z.strictObject({
   source_revision_ids: z.array(z.string()).optional(), caveats: z.array(z.string()).optional(), safe_code: z.string().nullable().optional(),
 });
 export const decisionResultSchema = z.strictObject({
-  schema_version: z.literal("decision-reads/3"), run_id: z.string().regex(/^decision-[a-f0-9]{32}$/),
+  schema_version: z.literal("decision-reads/4"), run_id: z.string().regex(/^decision-[a-f0-9]{32}$/),
   recipe: decisionRecipeSchema, department, year: year.min(2022), rows: z.array(decisionRowSchema).max(2000),
   comparisons: z.array(comparison).max(1000),
   evidence: z.array(z.strictObject({

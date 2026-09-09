@@ -2,7 +2,7 @@ import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from "
 import { AppShell } from "./AppShell";
 import { HomeScreen } from "./screens/HomeScreen";
 
-const screeningTabs = ["overview", "financials", "procurement", "network", "evidence", "dossier"] as const;
+const screeningTabs = ["overview", "financials", "procurement", "network", "screening", "evidence", "dossier"] as const;
 
 const rootRoute = createRootRoute({ component: AppShell });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeScreen });

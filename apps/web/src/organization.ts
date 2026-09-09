@@ -3,7 +3,7 @@ import { publicJsonRead } from "./public-json";
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 export const projectionEvidence = z.strictObject({
-  source_url: z.string().regex(/^https:\/\/(?:www\.datos\.gov\.co\/resource\/6cat-2gcs\.json|sanctionslistservice\.ofac\.treas\.gov\/api\/PublicationPreview\/exports\/(?:SDN|ALT)\.CSV)$/),
+  source_url: z.string().regex(/^https:\/\/(?:www\.datos\.gov\.co\/resource\/6cat-2gcs\.json|sanctionslistservice\.ofac\.treas\.gov\/api\/PublicationPreview\/exports\/(?:SDN|ALT)\.CSV|scsanctions\.un\.org\/resources\/xml\/en\/consolidated\.xml)$/),
   query: z.array(z.tuple([z.string(), z.string()])), retrieved_at: z.string().datetime({ offset: true }),
   source_body_sha256: digest, source_bytes: z.number().int().nonnegative().max(16 * 1024 * 1024),
   projection_sha256: digest, normalization_version: z.string(), retention: z.literal("organization_projection_only"),
@@ -17,11 +17,24 @@ export const lookupSchema = z.strictObject({
   coverage: z.literal("supersoc_publication_only_not_all_companies"), auto_merge: z.literal(false),
   evidence: projectionEvidence, cache_status: z.enum(["fetched", "reused"]), scratch_removed: z.literal(true),
 });
+const screeningCandidate = z.strictObject({ listing_id: z.string().regex(/^\d+$/), name: z.string(), programs: z.string(), matched_name: z.string(), method: z.enum(["normalized_primary_name", "normalized_strong_alias"]) });
+export const screeningCheckSchema = z.strictObject({
+  source_id: z.enum(["OFAC_SDN", "UN_SECURITY_COUNCIL"]),
+  normalization_version: z.enum(["ofac-organization-names/1", "unsc-organization-names/3:primary-strong/1"]),
+  status: z.enum(["matched", "no_name_candidate", "partial", "unavailable"]),
+  candidates: z.array(screeningCandidate.extend({ source_key: z.string().nullable(), listed_on: z.string().nullable(), version_num: z.string().nullable(), alias_quality: z.string().nullable(), alias_type: z.string().nullable() })).max(50),
+  evidence: z.array(projectionEvidence).max(2), errors: z.array(z.string()),
+  list_version: z.string().regex(/^sha256:[a-f0-9]{64}$/).nullable(), source_updated_at: z.string().nullable(),
+  checked_at: z.string().datetime({ offset: true }), cache_status: z.enum(["fetched", "reused", "partial", "unavailable"]),
+  aliases_complete: z.boolean(), primary_organizations_checked: z.number().int().nonnegative(), strong_aliases_checked: z.number().int().nonnegative(),
+  truncated: z.boolean(), clearance: z.literal(false), auto_merge: z.literal(false), not_checked: z.array(z.string()),
+});
 export const screeningSchema = z.strictObject({
   version: z.literal("ofac-organization-names/1"), status: z.enum(["unavailable", "candidates_require_review", "no_name_candidate_in_checked_scope"]),
-  candidates: z.array(z.strictObject({ listing_id: z.string().regex(/^\d+$/), name: z.string(), programs: z.string(), matched_name: z.string(), method: z.enum(["normalized_primary_name", "normalized_strong_alias"]) })).max(50),
+  candidates: z.array(screeningCandidate).max(50),
   evidence: z.array(projectionEvidence).max(2), errors: z.array(z.string()), clearance: z.literal(false), auto_merge: z.literal(false), not_checked: z.array(z.string()), aliases_complete: z.boolean(),
   primary_organizations_checked: z.number().int().nonnegative(), strong_aliases_checked: z.number().int().nonnegative(), truncated: z.boolean(),
+  checks: z.tuple([screeningCheckSchema, screeningCheckSchema]).refine(checks => checks[0].source_id === "OFAC_SDN" && checks[1].source_id === "UN_SECURITY_COUNCIL", "Independent ordered source checks are required"),
 });
 export type Lookup = z.infer<typeof lookupSchema>;
 export type Screening = z.infer<typeof screeningSchema>;

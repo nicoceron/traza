@@ -31,7 +31,7 @@ function response(recipe = "crop-supply", code = "05") {
 }
 function catalog() {
   return {
-    version: "decision-reads/3", recipes: [...new Set(missionTemplates.flatMap(item => [...item.recipes]))].map(id => response(id).recipe),
+    version: "decision-reads/4", recipes: [...new Set(missionTemplates.flatMap(item => [...item.recipes]))].map(id => response(id).recipe),
     departments: [{ code: "05", name: "Antioquia" }, { code: "08", name: "Atlántico" }],
     retention: { cache_seconds: 21600, scratch_seconds: 0, evidence: "immutable_aggregate_responses_and_results" }, not_implemented: [],
   };

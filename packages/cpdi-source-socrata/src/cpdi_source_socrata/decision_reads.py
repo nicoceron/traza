@@ -8,7 +8,7 @@ from typing import Any
 
 from cpdi_contracts import ContractViolation
 
-VERSION = "decision-reads/3"
+VERSION = "decision-reads/4"
 MAX_GROUPS = 1_000
 # DANE DIVIPOLA department identity; source labels are explicit, not fuzzy matches.
 DEPARTMENTS = dict(
@@ -106,7 +106,13 @@ RECIPES = {
         },
         (
             "Producción reportada, no demanda ni ventas; no equivale a una predicción.",
-            "No sumar estados físicos o ciclos distintos. El periodo corresponde a las siembras.",
+            "No sumar estados físicos o ciclos distintos; se agrupa por año de referencia (a_o).",
+            "Según la nota oficial de uejq-wxrr, para cultivos transitorios el área cosechada, "
+            "la producción y el rendimiento desde 2022 corresponden a cosechas efectivas de cada "
+            "periodo; antes de 2022 corresponden a las siembras del periodo.",
+            "Ruptura metodológica en 2022: se retienen los valores, pero se omite la variación "
+            "2021-2022 para todos los ciclos sin una correspondencia documentada de sus códigos. "
+            "No se infiere una base de siembra o cosecha para los cultivos permanentes.",
             "Rendimiento = producción / área cosechada; denominador cero no es cero rendimiento.",
         ),
     ),
@@ -301,6 +307,8 @@ def normalize_rows(recipe: Recipe, payload: object, year: int) -> list[dict[str,
             row["value_cop"] = None
             row["warnings"].append("DUPLICATE_OR_MISSING_CONTRACT_ID_VALUE_WITHHELD")
         if recipe.recipe_id == "crop-supply":
+            if year in (2021, 2022):
+                row["warnings"].append("EVA_2022_METHODOLOGY_BREAK")
             area, tonnes = row["harvested_hectares"], row["production_tonnes"]
             row["yield_t_ha"] = tonnes / area if area and tonnes is not None else None
         rows.append(row)
@@ -324,6 +332,9 @@ def compare_periods(recipe: Recipe, rows: list[dict[str, Any]], year: int) -> li
         )
         old = before.get(metric) if before else None
         new = row[metric]
+        # The exact source's note changes transient-crop basis in 2022. Cycle
+        # literals have no reviewed codelist: do not guess which ones are exempt.
+        methodology_break = recipe.recipe_id == "crop-supply" and year == 2022
         comparisons.append(
             {
                 **{d: row[d] for d in recipe.dimensions},
@@ -332,8 +343,14 @@ def compare_periods(recipe: Recipe, rows: list[dict[str, Any]], year: int) -> li
                 "year": year,
                 "previous": old,
                 "current": new,
-                "change_percent": ((new - old) / old * 100 if old and new is not None else None),
-                "comparison_status": "comparable"
+                "change_percent": (
+                    (new - old) / old * 100
+                    if old and new is not None and not methodology_break
+                    else None
+                ),
+                "comparison_status": "methodology_break"
+                if methodology_break
+                else "comparable"
                 if old and new is not None
                 else "missing_or_zero_baseline",
             }

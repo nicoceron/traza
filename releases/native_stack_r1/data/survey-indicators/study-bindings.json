@@ -1,0 +1,47 @@
+{
+  "version": "survey-indicators/1",
+  "registry_sha256": "5d11b23b19da6ca1d49c29bb791ddb7ceea7adf07d99c41eb4742c956040b298",
+  "registry_path": "releases/native_stack_r1/data/survey-discovery/studies.jsonl.gz",
+  "bindings": [
+    {
+      "study_id": "550",
+      "idno": "DANE-DIMPE-ENLEC-2017",
+      "title": "Encuesta Nacional de Lectura - ENLEC - 2017",
+      "registry_record_ordinal": 261,
+      "registry_provenance": {
+        "input": "dane-anda-studies-final.jsonl.gz",
+        "input_role": "historical",
+        "input_sha256": "5721e40add4cd8afdcc0cba502883fd455db066a93194c2d0032102fb6bfaf73",
+        "record_ordinal": 288
+      },
+      "metadata_url": "https://microdatos.dane.gov.co/index.php/metadata/export/550/json"
+    },
+    {
+      "study_id": "691",
+      "idno": "DANE-DIMPE-ECC-2020",
+      "title": "Encuesta de Consumo Cultural - ECC - 2020",
+      "registry_record_ordinal": 379,
+      "registry_provenance": {
+        "input": "dane-anda-studies-final.jsonl.gz",
+        "input_role": "historical",
+        "input_sha256": "5721e40add4cd8afdcc0cba502883fd455db066a93194c2d0032102fb6bfaf73",
+        "record_ordinal": 404
+      },
+      "metadata_url": "https://microdatos.dane.gov.co/index.php/metadata/export/691/json"
+    },
+    {
+      "study_id": "910",
+      "idno": "DANE-DIMPE-ENUT-2024-2025",
+      "title": "Encuesta Nacional de Uso del Tiempo - ENUT - 2024-2025",
+      "registry_record_ordinal": 567,
+      "registry_provenance": {
+        "input": "dane-anda-studies-final.jsonl.gz",
+        "input_role": "historical",
+        "input_sha256": "5721e40add4cd8afdcc0cba502883fd455db066a93194c2d0032102fb6bfaf73",
+        "record_ordinal": 567
+      },
+      "metadata_url": "https://microdatos.dane.gov.co/index.php/metadata/export/910/json"
+    }
+  ],
+  "unbound": []
+}

@@ -12,7 +12,7 @@
     "joins": "fff8c7de50dd844cbf3ccd6db57e8509901121e12f9a98795606e26484c2da18",
     "supplemental_presence": "1ffcbd255650c75272b9ba5c2ab6aa19960f252fa2f4048bf7adf483fac66dcd"
   },
-  "mapping_sha256": "0364eee8db4f74e49c870e0f87845c98bc94d13d141a82db8a37835642dad9b5",
+  "mapping_sha256": "12a2e5fffe44564fe3004863c1ee9cdf9d9640117c55c8b5869f1fbe1490bbb3",
   "inspection_statuses": {
     "not_profiled": 13737,
     "historical_sample_profile": 8383

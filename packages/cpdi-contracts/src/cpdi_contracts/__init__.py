@@ -60,7 +60,21 @@ _HELPERS = (
     "canonical_json_hash",
     "fetch_request_fingerprint",
     "utc_now",
+    "logical_type_to_arrow",
 )
+
+
+def logical_type_to_arrow(logical_type: str, *, strict: bool = False):
+    """Lazily map a logical type; strict callers reject unsupported contract types."""
+    from cpdi_contracts.schema_export import (
+        LOGICAL_TYPE_TO_ARROW,
+        logical_type_to_arrow as convert,
+    )
+
+    if strict and logical_type not in LOGICAL_TYPE_TO_ARROW:
+        raise ValueError("UNSUPPORTED_LOGICAL_ARROW_TYPE")
+    return convert(logical_type)
+
 
 __all__ = [*_r1.PUBLIC_SYMBOLS, *_DOMAIN_EXCEPTIONS, *_HELPERS]
 

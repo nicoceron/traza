@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import sqlite3
 import stat
@@ -380,6 +381,17 @@ class ApplicationRepositories:
         self._policy.require(principal, action, resource)
 
     # Cases
+    def _visible_case_row(self, tenant_id: str, case_id: str) -> sqlite3.Row:
+        return require_row(
+            self._db.execute(
+                "SELECT c.* FROM cases_case c WHERE c.tenant_id = ? AND c.case_id = ? "
+                "AND NOT EXISTS (SELECT 1 FROM cases_active_quarantine q "
+                "WHERE q.tenant_id = c.tenant_id AND q.case_id = c.case_id)",
+                (tenant_id, case_id),
+            ).fetchone(),
+            "Case",
+        )
+
     def _case_detail(self, row: sqlite3.Row) -> CaseDetail:
         base = load_model(CaseDetail, row["payload_json"])
         subjects = [
@@ -414,11 +426,12 @@ class ApplicationRepositories:
         idempotency_hash = hash_ref(context.idempotency_key).hex_digest
         request_hash = hash_ref(request).hex_digest
         existing = db.execute(
-            "SELECT request_hash, payload_json FROM cases_case "
+            "SELECT case_id, request_hash, payload_json FROM cases_case "
             "WHERE tenant_id = ? AND idempotency_key_hash = ?",
             (tenant_id, idempotency_hash),
         ).fetchone()
         if existing:
+            self._visible_case_row(tenant_id, existing["case_id"])
             if existing["request_hash"] != request_hash:
                 raise Conflict("Case idempotency key was reused for a different request.")
             return load_model(CaseDetail, existing["payload_json"])
@@ -460,13 +473,7 @@ class ApplicationRepositories:
     def get_case(self, case_id: str, context: ReadContext) -> CaseDetail:
         tenant_id = self._tenant_context(context)
         self._require("case:read", "case", case_id, tenant_id)
-        row = require_row(
-            self._db.execute(
-                "SELECT * FROM cases_case WHERE tenant_id = ? AND case_id = ?",
-                (tenant_id, case_id),
-            ).fetchone(),
-            "Case",
-        )
+        row = self._visible_case_row(tenant_id, case_id)
         return self._case_detail(row)
 
     def list_cases(
@@ -477,7 +484,11 @@ class ApplicationRepositories:
     ) -> CursorPage[CaseSummary]:
         tenant_id = self._tenant_context(context)
         self._require("case:read", "case_collection", tenant_id, tenant_id)
-        clauses = ["c.tenant_id = ?"]
+        clauses = [
+            "c.tenant_id = ?",
+            "NOT EXISTS (SELECT 1 FROM cases_active_quarantine q "
+            "WHERE q.tenant_id = c.tenant_id AND q.case_id = c.case_id)",
+        ]
         parameters: list[Any] = [tenant_id]
         if filters.statuses:
             clauses.append(f"c.status IN ({','.join('?' for _ in filters.statuses)})")
@@ -535,13 +546,7 @@ class ApplicationRepositories:
         db = self._write()
         tenant_id = self._tenant_context(context)
         self._require("case:write", "case", case_id, tenant_id)
-        row = require_row(
-            db.execute(
-                "SELECT * FROM cases_case WHERE tenant_id = ? AND case_id = ?",
-                (tenant_id, case_id),
-            ).fetchone(),
-            "Case",
-        )
+        row = self._visible_case_row(tenant_id, case_id)
         if context.expected_version is not None:
             ensure_version(row["version"], context.expected_version, "Case")
         prior = self._case_detail(row)
@@ -572,6 +577,8 @@ class ApplicationRepositories:
         db = self._write()
         tenant_id = self._tenant_context(context)
         self._require("case:write", "case", case_id, tenant_id)
+        # Check before the idempotency lookup: replay must not reveal an excluded note.
+        row = self._visible_case_row(tenant_id, case_id)
         idempotency_hash = hash_ref(context.idempotency_key).hex_digest
         request_hash = hash_ref(
             {"case_id": case_id, "request": request.model_dump(mode="json")}
@@ -585,13 +592,6 @@ class ApplicationRepositories:
             if existing["request_hash"] != request_hash:
                 raise Conflict("Case-note idempotency key was reused for different content.")
             return load_model(CaseNote, existing["payload_json"])
-        row = require_row(
-            db.execute(
-                "SELECT * FROM cases_case WHERE tenant_id = ? AND case_id = ?",
-                (tenant_id, case_id),
-            ).fetchone(),
-            "Case",
-        )
         note = CaseNote(
             note_id=self._guard.new_id("note"),
             case_id=case_id,
@@ -644,13 +644,7 @@ class ApplicationRepositories:
         db = self._write()
         tenant_id = self._tenant_context(context)
         self._require("case:write", "case", case_id, tenant_id)
-        row = require_row(
-            db.execute(
-                "SELECT * FROM cases_case WHERE tenant_id = ? AND case_id = ?",
-                (tenant_id, case_id),
-            ).fetchone(),
-            "Case",
-        )
+        row = self._visible_case_row(tenant_id, case_id)
         subject = CaseSubject(
             case_subject_id=self._guard.new_id("subject"),
             case_id=case_id,
@@ -690,6 +684,106 @@ class ApplicationRepositories:
             ),
         )
         return subject
+
+    def set_case_quarantine(
+        self,
+        case_id: str,
+        context: MutationContext,
+        *,
+        expected_version: int,
+        reason_code: str,
+        expected_event_id: str | None,
+        restore: bool = False,
+    ) -> dict[str, Any]:
+        """Operator-only append; original case/notes/subjects never change."""
+        db = self._write()
+        tenant_id = self._tenant_context(context)
+        principal = self._context_principal()
+        if "platform_admin" not in principal.roles or principal.tenant_id != tenant_id:
+            raise Forbidden("Case quarantine requires a tenant administrator.")
+        self._require("case:quarantine", "case", case_id, tenant_id)
+        if context != self._guard.context or context.purpose_code != "case_quarantine":
+            raise ContractViolation(
+                "Explicit quarantine context required.", code="CONTEXT_MISMATCH"
+            )
+        if type(expected_version) is not int or expected_version < 0:
+            raise ContractViolation(
+                "Expected case version required.", code="EXPECTED_VERSION_REQUIRED"
+            )
+        if context.expected_version is not None and context.expected_version != expected_version:
+            raise ContractViolation("Conflicting expected versions.", code="CONTEXT_MISMATCH")
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,99}", reason_code):
+            raise ContractViolation(
+                "A safe reason code is required.", code="QUARANTINE_REASON_INVALID"
+            )
+        row = require_row(
+            db.execute(
+                "SELECT version FROM cases_case WHERE tenant_id = ? AND case_id = ?",
+                (tenant_id, case_id),
+            ).fetchone(),
+            "Case",
+        )
+        ensure_version(row["version"], expected_version, "Case")
+        prior = db.execute(
+            "SELECT event_id, action FROM cases_quarantine_event "
+            "WHERE tenant_id = ? AND case_id = ? ORDER BY sequence DESC LIMIT 1",
+            (tenant_id, case_id),
+        ).fetchone()
+        prior_id = prior["event_id"] if prior else None
+        if prior_id != expected_event_id:
+            raise Conflict("Quarantine ledger changed.", code="QUARANTINE_EVENT_CONFLICT")
+        quarantined = prior is not None and prior["action"] == "quarantine"
+        if quarantined != restore:
+            raise Conflict("Quarantine transition is invalid.", code="QUARANTINE_STATE_CONFLICT")
+        action = "restore" if restore else "quarantine"
+        event_id = self._guard.new_id("quarantine")
+        db.execute("SAVEPOINT case_quarantine_command")
+        try:
+            audit = self.append_audit(
+                AuditEventInput(
+                    event_type="case_quarantine",
+                    action=f"case:{action}",
+                    resource=ResourceRef(
+                        resource_type="case", resource_id=case_id, tenant_id=tenant_id
+                    ),
+                    decision="applied",
+                    reason_code=reason_code,
+                    metadata={
+                        "quarantine_event_id": event_id,
+                        "prior_event_id": prior_id,
+                        "case_version": row["version"],
+                        "before_quarantined": quarantined,
+                        "after_quarantined": not restore,
+                    },
+                ),
+                context,
+            )
+            record = {
+                "event_id": event_id,
+                "tenant_id": tenant_id,
+                "case_id": case_id,
+                "action": action,
+                "case_version": row["version"],
+                "reason_code": reason_code,
+                "principal_id": principal.principal_id,
+                "created_at": utc_text(audit.created_at),
+                "prior_event_id": prior_id,
+                "audit_event_id": audit.audit_event_id,
+            }
+            db.execute(
+                "INSERT INTO cases_quarantine_event "
+                "(event_id, tenant_id, case_id, action, case_version, reason_code, principal_id, "
+                "created_at, prior_event_id, audit_event_id) VALUES "
+                "(:event_id, :tenant_id, :case_id, :action, :case_version, :reason_code, "
+                ":principal_id, :created_at, :prior_event_id, :audit_event_id)",
+                record,
+            )
+            db.execute("RELEASE case_quarantine_command")
+        except Exception:
+            db.execute("ROLLBACK TO case_quarantine_command")
+            db.execute("RELEASE case_quarantine_command")
+            raise
+        return record
 
     # Reports
     def create_report(
@@ -1521,6 +1615,32 @@ class _Cases:
         return self._r.add_subject(case_id, request, context)
 
 
+class _CaseQuarantine:
+    """Local operator extension, deliberately outside the HTTP CaseRepository API."""
+
+    def __init__(self, repo: ApplicationRepositories) -> None:
+        self._r = repo
+
+    def set(
+        self,
+        case_id: str,
+        context: MutationContext,
+        *,
+        expected_version: int,
+        reason_code: str,
+        expected_event_id: str | None,
+        restore: bool = False,
+    ) -> dict[str, Any]:
+        return self._r.set_case_quarantine(
+            case_id,
+            context,
+            expected_version=expected_version,
+            reason_code=reason_code,
+            expected_event_id=expected_event_id,
+            restore=restore,
+        )
+
+
 class _Reports:
     def __init__(self, repo: ApplicationRepositories) -> None:
         self._r = repo
@@ -1608,6 +1728,7 @@ class ApplicationSession:
         self.principals = _Principals(repository)
         self.authorization = _Authorization(repository)
         self.cases = _Cases(repository)
+        self.case_quarantine = _CaseQuarantine(repository)
         self.reports = _Reports(repository)
         self.agent_runs = _AgentRuns(repository)
         self.audit = _Audit(repository)

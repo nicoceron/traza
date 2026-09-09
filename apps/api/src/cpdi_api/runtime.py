@@ -7,6 +7,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import math
 import os
 import threading
 import time
@@ -565,22 +566,29 @@ class Company360Contributor:
 
 
 class RefreshingContributor:
-    """Cache expensive health checks and refresh one stale value off-request."""
+    """Refresh expensive checks off-request with a bounded age for cached health."""
 
     def __init__(
         self,
         delegate: Any,
         *,
         refresh_interval_seconds: float = 30.0,
+        max_staleness_seconds: float = 60.0,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
-        if refresh_interval_seconds <= 0:
+        if not math.isfinite(refresh_interval_seconds) or refresh_interval_seconds <= 0:
             raise ValueError("HEALTH_REFRESH_INTERVAL_INVALID")
+        if (
+            not math.isfinite(max_staleness_seconds)
+            or max_staleness_seconds < refresh_interval_seconds
+        ):
+            raise ValueError("HEALTH_MAX_STALENESS_INVALID")
         self.name = delegate.name
         self.critical_for_startup = delegate.critical_for_startup
         self.critical_for_readiness = delegate.critical_for_readiness
         self._delegate = delegate
         self._refresh_interval_seconds = refresh_interval_seconds
+        self._max_staleness_seconds = max_staleness_seconds
         self._monotonic = monotonic
         self._lock = threading.Lock()
         self._cached: DependencyCheck | None = None
@@ -589,7 +597,10 @@ class RefreshingContributor:
 
     def _refresh(self) -> DependencyCheck:
         try:
-            result = self._delegate.check()
+            try:
+                result = self._delegate.check()
+            except Exception:
+                result = self._unavailable("HEALTH_CHECK_FAILED")
             with self._lock:
                 self._cached = result
                 self._checked_at = self._monotonic()
@@ -600,33 +611,48 @@ class RefreshingContributor:
 
     def prime(self) -> RefreshingContributor:
         with self._lock:
+            if self._refreshing:
+                return self
             self._refreshing = True
         self._refresh()
         return self
 
+    def _unavailable(self, code: str, cached: DependencyCheck | None = None) -> DependencyCheck:
+        return DependencyCheck(
+            name=self.name,
+            status="unavailable",
+            safe_code=code,
+            checked_at=cached.checked_at if cached is not None else datetime.now(UTC),
+        )
+
     def check(self) -> DependencyCheck:
         now = self._monotonic()
-        synchronous_fallback = False
         with self._lock:
             cached = self._cached
-            fresh = cached is not None and now - self._checked_at < self._refresh_interval_seconds
-            if fresh:
+            age = now - self._checked_at
+            if cached is not None and 0 <= age < self._refresh_interval_seconds:
                 return cached
-            if self._refreshing:
-                if cached is not None:
-                    return cached
-                synchronous_fallback = True
-            else:
+            start_refresh = not self._refreshing
+            if start_refresh:
                 self._refreshing = True
-        if synchronous_fallback:
-            return self._delegate.check()
+        if start_refresh:
+            try:
+                threading.Thread(
+                    target=self._refresh,
+                    name=f"health-refresh-{self.name}",
+                    daemon=True,
+                ).start()
+            except RuntimeError:
+                result = self._unavailable("HEALTH_CHECK_FAILED")
+                with self._lock:
+                    self._refreshing = False
+                    self._cached = result
+                    self._checked_at = self._monotonic()
+                return result
         if cached is None:
-            return self._refresh()
-        threading.Thread(
-            target=self._refresh,
-            name=f"health-refresh-{self.name}",
-            daemon=True,
-        ).start()
+            return self._unavailable("HEALTH_CHECK_PENDING")
+        if not 0 <= age < self._max_staleness_seconds:
+            return self._unavailable("HEALTH_CHECK_STALE", cached)
         return cached
 
 
@@ -1467,8 +1493,10 @@ def build_runtime_services(
             ).prime()
         )
     contributors = (
-        IntegrityContributor("application_state", application_state, clock),
-        IntegrityContributor("catalog_state", catalog_state, clock),
+        RefreshingContributor(
+            IntegrityContributor("application_state", application_state, clock)
+        ).prime(),
+        RefreshingContributor(IntegrityContributor("catalog_state", catalog_state, clock)).prime(),
         *expensive_contributors,
         *(
             (ActivatedContributor("entities", clock),)

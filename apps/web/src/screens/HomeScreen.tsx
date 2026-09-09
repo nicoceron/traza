@@ -10,7 +10,7 @@ const workflows = [
     text: "Resolver identidad, actividad financiera y contratación pública sin convertir una ausencia de datos en un falso visto bueno.",
     to: "/screening" as const,
     action: "Abrir Empresa 360",
-    availability: "Supersoc + SECOP disponibles",
+    availability: "Consultar cobertura de Supersoc + SECOP",
   },
   {
     number: "02",
@@ -19,7 +19,7 @@ const workflows = [
     text: "Comparar actividad, población, tejido empresarial, mercado laboral y precios con fuentes DANE versionadas.",
     to: "/markets" as const,
     action: "Abrir inteligencia territorial",
-    availability: "33 departamentos disponibles",
+    availability: "Consultar cobertura territorial DANE",
   },
   {
     number: "03",
@@ -53,7 +53,7 @@ export function HomeScreen() {
               <p>{workflow.text}</p>
             </div>
             <div className="workflow-footer">
-              <small><span className="status-dot status-ready" /> {workflow.availability}</small>
+              <small>{workflow.availability}</small>
               {workflow.to === "/screening" ? <Link to="/screening" search={{ q: "DISTRACOM", entity: undefined, tab: "overview" }}>{workflow.action} <ArrowRight size={16} /></Link> : null}
               {workflow.to === "/markets" ? <Link to="/markets" search={{ department: undefined, municipality: undefined }}>{workflow.action} <ArrowRight size={16} /></Link> : null}
               {workflow.to === "/investigations" ? <Link to="/investigations" search={{ q: "" }}>{workflow.action} <ArrowRight size={16} /></Link> : null}

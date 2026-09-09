@@ -4,11 +4,12 @@ import { downloadJson } from "../workspace-export";
 import { Badge, CoverageNotice, Panel } from "./ui";
 import { SavedCasesWorkbench } from "./SavedCasesWorkbench";
 
-const status = { unavailable: "Fuente no disponible", candidates_require_review: "Coincidencia de nombre · revisar identidad", no_name_candidate_in_checked_scope: "Sin candidato de nombre en el alcance consultado" };
-export function OrganizationWorkbench() {
+const status = { unavailable: "Fuente no disponible", matched: "Coincidencia de nombre · revisar identidad", no_name_candidate: "Sin candidato de nombre en el alcance consultado", partial: "Cobertura parcial · no es un visto bueno" };
+const sourceLabels = { OFAC_SDN: "OFAC · SDN", UN_SECURITY_COUNCIL: "Consejo de Seguridad de la ONU" };
+export function OrganizationWorkbench({ initialName = "" }: { initialName?: string }) {
   const [kind, setKind] = useState("name"), [value, setValue] = useState("");
   const [lookup, setLookup] = useState<Lookup | null>(null), [screening, setScreening] = useState<Screening | null>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const abort = useRef<AbortController | null>(null), epoch = useRef(0);
   useEffect(() => () => { epoch.current++; abort.current?.abort(); }, []);
@@ -20,7 +21,7 @@ export function OrganizationWorkbench() {
     if (mode === "lookup") { setLookup(null); setScreening(null); setName(""); }
     else setScreening(null);
     try {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(80_000)]);
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(mode === "screening" ? 110_000 : 80_000)]);
       if (mode === "lookup") {
         const result = await lookupOrganization(kind, value, signal);
         if (generation === epoch.current) setLookup(result);
@@ -48,19 +49,22 @@ export function OrganizationWorkbench() {
         <details><summary>Evidencia de búsqueda · {lookup.cache_status === "reused" ? "reutilizada" : "consultada"}</summary><p>{lookup.evidence.retrieved_at}</p><code>{lookup.evidence.source_body_sha256}</code><p>La exportación conserva la consulta exacta, versión del mapeo y hash de la proyección.</p></details>
       </> : null}
     </Panel>
-    <Panel title="Verificar candidatos en OFAC" subtitle="Comparación de nombres de organizaciones con la publicación SDN y sus alias fuertes.">
+    <Panel title="Verificar organizaciones en listas oficiales" subtitle="OFAC y ONU se consultan y reportan de forma independiente. Se reutiliza cada publicación compartida, no se descarga por cliente.">
       <CoverageNotice>No se confirma identidad ni se emite un visto bueno. Un nombre similar o igual puede pertenecer a otra organización. No incluye PEP, judiciales, medios, otras listas ni reglas de propiedad.</CoverageNotice>
       <form className="case-search" onSubmit={event => { event.preventDefault(); void run("screening"); }}>
         {names.length ? <label>Elegir una observación fuente<select aria-label="Seleccionar nombre publicado" value={names.includes(name) ? name : ""} disabled={busy} onChange={event => { setName(event.target.value); setScreening(null); }}><option value="">Seleccionar un nombre publicado…</option>{names.map(item => <option key={item} value={item}>{item}</option>)}</select></label> : null}
         <label>Nombre de organización para revisar<input aria-label="Nombre de organización para revisar" list="organization-names" required minLength={3} maxLength={160} value={name} disabled={busy} onChange={event => { setName(event.target.value); setScreening(null); }} /></label>
         <datalist id="organization-names">{names.map(item => <option key={item} value={item} />)}</datalist>
-        <button className="button button-secondary" disabled={busy}>Consultar candidatos OFAC</button>
+        <button className="button button-secondary" disabled={busy}>Consultar OFAC y ONU</button>
       </form>
       {screening ? <>
-        <h3>{status[screening.status]}</h3><p>{screening.primary_organizations_checked} nombres principales y {screening.strong_aliases_checked} alias fuertes revisados. {screening.aliases_complete ? "Archivo de alias recibido." : "Alias incompletos o no disponibles."}</p>
-        {screening.candidates.map((item, index) => <p key={index}>{item.name} · {item.programs} · nombre encontrado: {item.matched_name} · clave fuente {item.listing_id}. Requiere confirmar identidad.</p>)}
-        {screening.errors.length ? <p role="alert">Errores de fuente: {screening.errors.join(", ")}</p> : null}
-        <details><summary>Recibos y cobertura no consultada</summary>{screening.evidence.map(item => <p key={item.source_url}><a href={item.source_url} target="_blank" rel="noreferrer">Publicación oficial</a> · {item.retrieved_at}<br /><code>{item.source_body_sha256}</code></p>)}<p>{screening.not_checked.join(" · ")}</p><p>Capturas independientes, no una instantánea atómica. No se buscó por NIT ni por similitud probabilística.</p></details>
+        {screening.checks.map(check => <section key={check.source_id} aria-label={sourceLabels[check.source_id]}>
+          <h3>{sourceLabels[check.source_id]}</h3><Badge tone={check.status === "no_name_candidate" ? "info" : "warning"}>{status[check.status]}</Badge>
+          <p>{check.primary_organizations_checked} nombres principales y {check.strong_aliases_checked} alias fuertes revisados. {check.aliases_complete ? "Alias del alcance recibido." : "Alias incompletos o no disponibles."} {check.cache_status === "reused" ? "Publicación reutilizada." : ""}</p>
+          {check.candidates.map((item, index) => <p key={index}>{item.name} · {item.programs} · nombre encontrado: {item.matched_name} · clave fuente {item.source_key ?? item.listing_id}. Requiere confirmar identidad.</p>)}
+          {check.errors.length ? <p role="alert">Errores de fuente: {check.errors.join(", ")}</p> : null}
+          <details><summary>Recibos y cobertura no consultada · {sourceLabels[check.source_id]}</summary>{check.evidence.map(item => <p key={item.source_url}><a href={item.source_url} target="_blank" rel="noreferrer">Publicación oficial</a> · {item.retrieved_at}<br /><code>{item.source_body_sha256}</code></p>)}<p>{check.not_checked.join(" · ")}</p><p>Revisión: {check.checked_at}. Capturas independientes, no una instantánea atómica. No se buscó por NIT ni por similitud probabilística.</p></details>
+        </section>)}
       </> : null}
     </Panel>
     {error ? <p role="alert">{error}</p> : null}

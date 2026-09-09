@@ -1,0 +1,186 @@
+{
+  "mapping_id": "upra-eva-municipal-crop-observation/1",
+  "source_identity": "www.datos.gov.co:uejq-wxrr",
+  "grain": "One municipal crop source observation retaining all 14 source dimensions; global uniqueness unproven.",
+  "grain_fields": [
+    "c_digo_dane_departamento",
+    "departamento",
+    "c_digo_dane_municipio",
+    "municipio",
+    "grupo_cultivo",
+    "subgrupo",
+    "cultivo",
+    "desagregaci_n_cultivo",
+    "a_o",
+    "periodo",
+    "ciclo_del_cultivo",
+    "estado_f_sico_del_cultivo",
+    "c_digo_del_cultivo",
+    "nombre_cient_fico_del_cultivo"
+  ],
+  "fields": [
+    {
+      "source": "c_digo_dane_departamento",
+      "target": "AgriculturalObservation.department_code",
+      "rule": "DIVIPOLA digit text padded to 2 places; require municipality prefix agreement."
+    },
+    {
+      "source": "departamento",
+      "target": "AgriculturalObservation.department_label",
+      "rule": "Preserve literal source dimension; not a cross-source identifier. Missing stays null."
+    },
+    {
+      "source": "c_digo_dane_municipio",
+      "target": "AgriculturalObservation.municipality_code",
+      "rule": "DIVIPOLA digit text padded to 5 places; membership requires unique versioned reference. Boundary revision unknown."
+    },
+    {
+      "source": "municipio",
+      "target": "AgriculturalObservation.municipality_label",
+      "rule": "Preserve literal source dimension; not a cross-source identifier. Missing stays null."
+    },
+    {
+      "source": "grupo_cultivo",
+      "target": "AgriculturalObservation.crop_group",
+      "rule": "Preserve literal source dimension; not a cross-source identifier. Missing stays null."
+    },
+    {
+      "source": "subgrupo",
+      "target": "AgriculturalObservation.crop_subgroup",
+      "rule": "Preserve literal source dimension; not a cross-source identifier. Missing stays null."
+    },
+    {
+      "source": "cultivo",
+      "target": "AgriculturalObservation.crop_label",
+      "rule": "Preserve literal source dimension; not a cross-source identifier. Missing stays null."
+    },
+    {
+      "source": "desagregaci_n_cultivo",
+      "target": "AgriculturalObservation.crop_disaggregation",
+      "rule": "Preserve municipal crop disaggregation in grain; never collapse varieties."
+    },
+    {
+      "source": "a_o",
+      "target": "AgriculturalObservation.year",
+      "rule": "Reference year 2019-2025 in pinned revision; preserve separately from period."
+    },
+    {
+      "source": "periodo",
+      "target": "AgriculturalObservation.period",
+      "rule": "Preserve period. Transient harvest measures use planting cohorts before 2022 and effective harvest periods from 2022. Permanent observations are annual, without asserting planting-cohort equivalence. Unknown cycles stay unknown."
+    },
+    {
+      "source": "ciclo_del_cultivo",
+      "target": "AgriculturalObservation.cycle",
+      "rule": "Preserve cycle; only transitorio/permanente resolve period basis; never pool cycles."
+    },
+    {
+      "source": "estado_f_sico_del_cultivo",
+      "target": "AgriculturalObservation.physical_state",
+      "rule": "Preserve production physical state; never pool states or infer conversion parameters."
+    },
+    {
+      "source": "c_digo_del_cultivo",
+      "target": "AgriculturalObservation.eva_crop_code",
+      "rule": "Literal digit code in EVA classification; not CIIU, CPC or company activity; crosswalk unknown."
+    },
+    {
+      "source": "nombre_cient_fico_del_cultivo",
+      "target": "AgriculturalObservation.scientific_name",
+      "rule": "Preserve literal source dimension; not a cross-source identifier. Missing stays null."
+    },
+    {
+      "source": "rea_sembrada",
+      "target": "AgriculturalObservation.planted_area_ha",
+      "unit": "hectare",
+      "rule": "Nonnegative exact decimal text, scale 1, null preserved. No aggregation across crop, disaggregation, physical state, cycle, municipality or incompatible period bases."
+    },
+    {
+      "source": "rea_cosechada",
+      "target": "AgriculturalObservation.harvested_area_ha",
+      "unit": "hectare",
+      "rule": "Nonnegative exact decimal text, scale 1, null preserved. No aggregation across crop, disaggregation, physical state, cycle, municipality or incompatible period bases."
+    },
+    {
+      "source": "producci_n",
+      "target": "AgriculturalObservation.production_t",
+      "unit": "tonne",
+      "rule": "Nonnegative exact decimal text, scale 1, null preserved. No aggregation across crop, disaggregation, physical state, cycle, municipality or incompatible period bases."
+    },
+    {
+      "source": "rendimiento",
+      "target": "AgriculturalObservation.reported_yield_t_ha",
+      "unit": "tonne_per_hectare",
+      "rule": "Nonnegative exact decimal text, scale 1, null preserved. Retain reported yield separately from production/harvested area; no clamping, summing or averaging yields. Zero denominator gives null derived yield."
+    }
+  ],
+  "status": "validated_bounded_partition_pending_independent_review",
+  "semantic_metadata_sha256": "b91fa6248a4896fdfc539da5bdac67ef36b757bc3df1ca78f04aae10dbf3ef48",
+  "source_revision": {
+    "rowsUpdatedAt": 1787936043,
+    "viewLastModified": 1787935979
+  },
+  "whole_resource_usable": false,
+  "normalizer_available": true,
+  "join_scope": "unique-reference municipality code membership only",
+  "units_evidence": "Exact columns declare hectares and tonnes; rendimiento explicitly equals production/harvested area, consistent with MADR methodology page 4.",
+  "verification": {
+    "verified_at": "2026-09-08T15:46:24.719513+00:00",
+    "transport": "P07 ManagedHttpClient",
+    "rows": 200,
+    "normalized_rows": 200,
+    "municipality_membership_matches": 200,
+    "metadata_bracket_stable": true,
+    "metadata_body_sha256": "ef7a60e9ca32895f24bded105d49f1f0d8e32f811ecbd6ef5dbd02760f3767d3",
+    "queries": [
+      {
+        "where": "a_o=2021",
+        "order": ":id",
+        "limit": 100,
+        "rows": 100,
+        "bytes": 51961,
+        "body_sha256": "71903047a53f028eded2fda4d3519b2fe2b7a6abd2bb9dcf936f442aa29d1b3e"
+      },
+      {
+        "where": "a_o=2024",
+        "order": ":id",
+        "limit": 100,
+        "rows": 100,
+        "bytes": 51823,
+        "body_sha256": "319aa4a76f2b494436693509badd351bb7c66d0e3bcaecfd60aaf90d7e9151b8"
+      }
+    ],
+    "reported_yield_ratio_differences": 8,
+    "zero_harvested_area_rows": 1,
+    "raw_bodies_removed": true,
+    "independent_review": "pending"
+  },
+  "warnings": [
+    "Bounded partitions do not prove full coverage, global uniqueness or atomic snapshot.",
+    "2022 harvest time-basis change prevents naive pooling of transient series.",
+    "Permanent observations are annual; planting-cohort equivalence is not established.",
+    "Nuevo Belen de Bajira enters EVA in 2024; boundary equivalence is unverified.",
+    "2024/2025 are provisional; some 2021-2023 crop conversion parameters were revised.",
+    "Reported yield discrepancies remain visible; derived decimals use precision 60.",
+    "No crop-to-CIIU, company identity, company production or revenue inference."
+  ],
+  "unknowns": [
+    "effective geography revision",
+    "versioned EVA crop codelist and CIIU crosswalk",
+    "null reasons",
+    "global key uniqueness",
+    "complete crop/municipality universe",
+    "crop conversion coefficients",
+    "source rounding policy"
+  ],
+  "source_terms": {
+    "license_id": "CC_40_BY_SA",
+    "attribution": "UPRA",
+    "privacy": "municipal aggregates; sample is not whole-source privacy clearance"
+  },
+  "documentation": [
+    "https://www.datos.gov.co/api/views/uejq-wxrr",
+    "https://agronet.gov.co/sites/default/files/estadistica/Documents/FichaMetodologica-Reporte%201-105.pdf",
+    "https://conceptos.dane.gov.co/conceptos/conceptos/4034/ficha/"
+  ]
+}

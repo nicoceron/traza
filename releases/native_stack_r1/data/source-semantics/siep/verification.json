@@ -1,0 +1,36 @@
+{
+  "version": "siep-semantic-verification/1",
+  "date": "2026-09-08",
+  "source_module_sha256": "5bfa0e19c81128c5a5adda850ed71106b90f630a362eeb5f8a4ef7d339ef2322",
+  "test_module_sha256": "b6ae5a5ab1f7b71b49cd6ce658df2f05b5c9733a1ebc632f5f79205559c864d8",
+  "new_siep_tests": {"passed": 64, "failed": 0},
+  "final_siep_and_related_run": {
+    "passed": 87,
+    "failed": 0,
+    "duration_seconds": 25.77,
+    "command": "uv run pytest tests/e2e/test_source_semantics_siep.py tests/e2e/test_source_foundation_siep_mapping.py tests/e2e/test_source_foundation_siep_values.py tests/e2e/test_source_foundation_terminal_recovery.py -q -o cache_dir=artifacts/semantic-resolution-20260908/siep/pytest-cache --basetemp=artifacts/semantic-resolution-20260908/siep/pytest-tmp"
+  },
+  "broader_run_with_workspace_boundaries": {
+    "passed": 99,
+    "failed": 2,
+    "duration_seconds": 29.37,
+    "additional_test_file": "tests/foundation/test_boundaries.py",
+    "failures": ["test_imports_check_passes_on_clean_workspace", "test_stub_packages_pass_all_boundary_checks"],
+    "reason": "Concurrent out-of-scope source_semantics_procurement.py imports cpdi_source_socrata.procurement_semantics, not declared in public_modules.",
+    "out_of_scope_file_modified_by_this_task": false
+  },
+  "ruff_check": "passed for source module, test module and optional artifact probe",
+  "ruff_format_check": "passed for all three Python files",
+  "saved_export_matches_export_mappings": true,
+  "exported_mapping_count": 2,
+  "exported_field_count": 19,
+  "production_statistic_eligible_count": 0,
+  "live_count_numeric_rows_passed": 3,
+  "live_survival_rows_above_100_with_unit_PT": 3,
+  "source_message_test_true_on_both_flows": true,
+  "whole_flow_approvals": 0,
+  "raw_pii_retained": false,
+  "raw_observation_values_retained": false,
+  "central_registration_performed": false,
+  "independent_main_review": "pending"
+}

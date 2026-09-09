@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from conftest import FixedClock, build_environment, fixture_chunks, run_context
+from cpdi_search_test_helpers import DeterministicFakeEmbeddingProvider
 
 from cpdi_contracts import (
     Conflict,
@@ -15,7 +16,6 @@ from cpdi_contracts import (
 )
 from cpdi_object_store import LocalFilesystemObjectStore, search_snapshot_prefix
 from cpdi_search import (
-    DeterministicFakeEmbeddingProvider,
     InMemoryDocumentChunkSource,
     SearchIndexBuilder,
     SearchSnapshotCache,

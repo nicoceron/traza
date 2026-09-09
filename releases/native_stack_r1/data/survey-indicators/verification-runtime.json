@@ -1,0 +1,17 @@
+{
+  "manifest_sha256": "e16ea4f76867fff90063dfde597538953ff8a4e5b15dbd3d71edf20a8f7c9443",
+  "registry_records": 5330,
+  "cultural_runtime": {
+    "status": "PASS",
+    "studies": {
+      "691": 1274,
+      "910": 3678,
+      "550": 378
+    }
+  },
+  "full_runtime": {
+    "status": "BLOCKED_PARALLEL_INTEGRATION",
+    "error_type": "ContractViolation",
+    "error_code": "SURVEY_PUBLICATION_IDENTITY_INVALID"
+  }
+}

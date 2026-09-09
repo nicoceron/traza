@@ -17,6 +17,7 @@ from cpdi_source_arcgis.discovery import (
     normalize_arcgis_seed,
 )
 from cpdi_source_arcgis.interpretation import ArcGisInterpreter, build_interpreter
+from cpdi_source_arcgis.metadata import layer_profile
 from cpdi_source_arcgis.models import (
     ArcGisAdaptiveDecision,
     ArcGisField,
@@ -60,5 +61,6 @@ __all__ = [
     "build_discoverer",
     "build_interpreter",
     "build_snapshot_planner",
+    "layer_profile",
     "normalize_arcgis_seed",
 ]

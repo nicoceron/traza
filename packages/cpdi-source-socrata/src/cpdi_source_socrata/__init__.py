@@ -28,6 +28,13 @@ from cpdi_source_socrata.discovery import (
     normalize_domain,
     split_external_identity,
 )
+from cpdi_source_socrata.exchange_rates import (
+    TRM_SOURCE_IDENTITY,
+    TRM_VERSION,
+    normalize_trm_rates,
+    trm_for_date,
+    trm_mapping_contract,
+)
 from cpdi_source_socrata.interpretation import SocrataInterpreter, build_interpreter
 from cpdi_source_socrata.models import (
     SocrataExtractionPolicy,
@@ -54,6 +61,21 @@ from cpdi_source_socrata.planning import (
     SocrataPaginationStrategy,
     SocrataSnapshotPlanner,
     build_snapshot_planner,
+)
+from cpdi_source_socrata.procurement_semantics import (
+    CONTRACT_DOCUMENT as PROCUREMENT_CONTRACT_DOCUMENT,
+    CONTRACTS_SOURCE as PROCUREMENT_CONTRACTS_SOURCE,
+    MAX_KEY_GROUPS as PROCUREMENT_MAX_KEY_GROUPS,
+    PROCESS_DOCUMENT as PROCUREMENT_PROCESS_DOCUMENT,
+    PROCESSES_SOURCE as PROCUREMENT_PROCESSES_SOURCE,
+    SCHEMA_PINS as PROCUREMENT_SCHEMA_PINS,
+    VERSION as PROCUREMENT_VERSION,
+    canonical_json_bytes as procurement_canonical_json_bytes,
+    export_procurement_contracts,
+    export_procurement_mappings,
+    schema_fingerprint as procurement_schema_fingerprint,
+    validate_contract_count,
+    validate_procurement_join,
 )
 from cpdi_source_socrata.profiles import (
     COMPANY_PROFILE_DATASET_ID,
@@ -88,6 +110,13 @@ __all__ = [
     "DECISION_RECIPES",
     "DECISION_RECIPE_VERSION",
     "HOST_POLICY_REQUIREMENTS",
+    "PROCUREMENT_CONTRACTS_SOURCE",
+    "PROCUREMENT_CONTRACT_DOCUMENT",
+    "PROCUREMENT_MAX_KEY_GROUPS",
+    "PROCUREMENT_PROCESSES_SOURCE",
+    "PROCUREMENT_PROCESS_DOCUMENT",
+    "PROCUREMENT_SCHEMA_PINS",
+    "PROCUREMENT_VERSION",
     "SOCRATA_COMPANY_PROFILE_NORMALIZER",
     "SOCRATA_COMPANY_PROFILE_POLICIES",
     "SOCRATA_COMPANY_PROFILE_TABLE_CONTRACT",
@@ -103,6 +132,8 @@ __all__ = [
     "SOCRATA_TABLE_CONTRACTS",
     "SOURCE_DESCRIPTOR",
     "TABLE_CONTRACTS",
+    "TRM_SOURCE_IDENTITY",
+    "TRM_VERSION",
     "NormalizedCompanyProfileBatch",
     "NormalizedSilverBatch",
     "SocrataCompanyProfileNormalizer",
@@ -130,6 +161,8 @@ __all__ = [
     "contract_for_company_profile_input",
     "decision_query_parameters",
     "decision_recipe_request",
+    "export_procurement_contracts",
+    "export_procurement_mappings",
     "external_identity",
     "is_socrata_id",
     "lookup_query",
@@ -138,6 +171,13 @@ __all__ = [
     "normalize_lookup",
     "normalize_socrata_company_profile",
     "normalize_socrata_silver",
+    "normalize_trm_rates",
     "policy_from_metadata",
+    "procurement_canonical_json_bytes",
+    "procurement_schema_fingerprint",
     "split_external_identity",
+    "trm_for_date",
+    "trm_mapping_contract",
+    "validate_contract_count",
+    "validate_procurement_join",
 ]

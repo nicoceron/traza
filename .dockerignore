@@ -8,6 +8,8 @@ output
 tmp
 **/*.parquet
 **/*.xlsx
+**/*.xls
+**/.scratch
 **/*.zip
 **/__pycache__
 **/*.py[cod]

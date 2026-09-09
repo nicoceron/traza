@@ -46,7 +46,7 @@ describe("analyst UI model", () => {
       { title: "Finanzas · Supersociedades", status: "Sin observaciones" },
       { title: "Identidad · SECOP", status: "Identidad observada" },
       { title: "Contratación · SECOP", status: "Sin observaciones en la ventana" },
-      { title: "Sanciones y listas oficiales", status: "No conectado" },
+      { title: "Sanciones y listas oficiales", status: "Consulta independiente" },
     ]);
   });
 

@@ -1,0 +1,94 @@
+{
+  "version": "siep-live-semantic-validation/1",
+  "results": [
+    {
+      "flow_id": "DANE:M_DEUE_EA_GEO:1.0",
+      "series_key": "_T.A.M_DEUE_UE_EA",
+      "request_url": "https://siep.dane.gov.co/nsi-jax-ws/rest/data/DANE,M_DEUE_EA_GEO,1.0/_T.A.M_DEUE_UE_EA",
+      "query": [
+        [
+          "startPeriod",
+          "2020"
+        ],
+        [
+          "endPeriod",
+          "2025"
+        ],
+        [
+          "lastNObservations",
+          "3"
+        ]
+      ],
+      "body_sha256": "dd1beed69d4a9227636fe1a96900a56a53ddc18c49d9bfe85856bbb9db59805b",
+      "response_bytes": 3458,
+      "observed_at": "2026-09-08T14:29:43.506446+00:00",
+      "status_code": 200,
+      "host_policy_id": "siep-semantics-validation-v1",
+      "raw_values_retained": false,
+      "raw_pii_retained": false,
+      "production_statistic_eligible": false,
+      "version": "source-semantics-siep/1",
+      "dsd_ref": "DANE:DSD_SIEP_REF_AREA:1.0",
+      "rows_validated": 3,
+      "periods": [
+        "2022",
+        "2023",
+        "2024"
+      ],
+      "unit_codes": [
+        "NUMBER"
+      ],
+      "status_codes": [
+        "A"
+      ],
+      "numeric_constraints_passed": true,
+      "source_observation_projection_valid": true,
+      "source_message_test": true,
+      "dataset_action": "Information",
+      "production_blockers": [
+        "source_message_marked_test",
+        "universe_revision_bridge"
+      ],
+      "statistical_projection_approved": false,
+      "whole_resource_approved": false
+    },
+    {
+      "flow_id": "DANE:M_DEUE_EA_TS_CIIU:1.0",
+      "series_key": "_Z.A._Z._Z.B.M_DEUE_UE_TS_EA._Z.Y1",
+      "request_url": "https://siep.dane.gov.co/nsi-jax-ws/rest/data/DANE,M_DEUE_EA_TS_CIIU,1.0/_Z.A._Z._Z.B.M_DEUE_UE_TS_EA._Z.Y1",
+      "query": [
+        [
+          "startPeriod",
+          "2020"
+        ],
+        [
+          "endPeriod",
+          "2025"
+        ],
+        [
+          "lastNObservations",
+          "3"
+        ]
+      ],
+      "body_sha256": "77045011f93a6f42035782da1c62539fd75eb97514a3e320fb0b7b80375d0995",
+      "response_bytes": 3651,
+      "observed_at": "2026-09-08T14:29:44.370744+00:00",
+      "status_code": 200,
+      "host_policy_id": "siep-semantics-validation-v1",
+      "raw_values_retained": false,
+      "raw_pii_retained": false,
+      "production_statistic_eligible": false,
+      "strict_validation_error": "SIEP_SEMANTICS:PERCENT_OUT_OF_RANGE",
+      "source_observation_projection_valid": false,
+      "rows_inspected": 3,
+      "above_100_count": 3,
+      "unit_codes": [
+        "PT"
+      ]
+    }
+  ],
+  "request_count": 2,
+  "max_response_bytes_per_request": 100000,
+  "attempts_per_request": 1,
+  "source_values_retained": false
+}

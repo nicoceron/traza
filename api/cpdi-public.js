@@ -33,16 +33,64 @@ function sendJson(response, status, payload) {
   response.end(body);
 }
 
+async function readBoundedBody(upstream) {
+  const declared = Number(upstream.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
+    await upstream.body?.cancel();
+    throw new Error("PUBLIC_RESPONSE_BOUND");
+  }
+  if (!upstream.body) return Buffer.alloc(0);
+  const reader = upstream.body.getReader();
+  const chunks = [];
+  let total = 0;
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      void reader.cancel().catch(() => {});
+      reject(new Error("PUBLIC_BODY_TIMEOUT"));
+    }, UPSTREAM_TIMEOUT_MS);
+  });
+  try {
+    while (true) {
+      const { value, done } = await Promise.race([reader.read(), deadline]);
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error("PUBLIC_RESPONSE_BOUND");
+      }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks, total);
+  } finally {
+    clearTimeout(timer);
+    reader.releaseLock();
+  }
+}
+
 function routePolicy(rawPath) {
   if (typeof rawPath !== "string" || rawPath.includes("%")) return null;
   const path = rawPath;
+  if (/^\/v1\/organizations\/candidates\/company-candidate-[a-f0-9]{64}\/lookup$/.test(path)) {
+    return { path, authenticated: true, purposeCode: "public_organization_observation",
+      query: new Set() };
+  }
+  if (path === "/v1/organizations/discover") {
+    return { path, authenticated: true, purposeCode: "public_organization_observation",
+      query: new Set(["query", "limit"]) };
+  }
+  if (/^\/v1\/surveys(?:\/(?:[0-9]{1,8}|publication-[a-f0-9]{24})(?:\/indicators)?)?$/.test(path)) {
+    return { path, authenticated: true, purposeCode: "public_territory_pilot",
+      query: new Set(path === "/v1/surveys" ? ["query", "family", "offset", "limit"] :
+        ["query", "offset", "limit"]) };
+  }
   if (path === "/v1/organizations/lookup" || path === "/v1/organizations/screening") {
     return { path, authenticated: true, purposeCode: "public_organization_observation",
       query: new Set(path.endsWith("lookup") ? ["kind", "value"] : ["name"]) };
   }
-  if (path === "/v1/ontology" || path === "/v1/ontology/datasets") {
+  if (["/v1/ontology", "/v1/ontology/datasets", "/v1/ontology/resources"].includes(path)) {
     return { path, authenticated: true, purposeCode: "public_catalog_pilot",
-      query: new Set(path.endsWith("datasets") ? ["query", "status", "offset", "limit"] : []) };
+      query: new Set(path.endsWith("datasets") ? ["query", "status", "offset", "limit"] : path.endsWith("resources") ? ["query", "kind", "access_status", "offset", "limit"] : []) };
   }
   if (/^\/v1\/decisions(?:\/(?:crop-supply|tourism-register|public-contracts|procurement-methods|procurement-sectors))?$/.test(path)) {
     return { path, authenticated: true, purposeCode: "public_territory_pilot",
@@ -184,7 +232,7 @@ function upstreamBase() {
 async function fetchUpstream(upstreamUrl, headers) {
   const decisionRead = /^\/v1\/(?:decisions|organizations)\//.test(new URL(upstreamUrl).pathname);
   const attempts = decisionRead ? 1 : UPSTREAM_ATTEMPTS;
-  const timeoutMs = new URL(upstreamUrl).pathname === "/v1/organizations/screening" ? 75_000 : decisionRead ? 50_000 : UPSTREAM_TIMEOUT_MS;
+  const timeoutMs = new URL(upstreamUrl).pathname === "/v1/organizations/screening" ? 105_000 : decisionRead ? 50_000 : UPSTREAM_TIMEOUT_MS;
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
@@ -255,8 +303,15 @@ async function handler(request, response) {
     return;
   }
   const contentType = upstream.headers.get("content-type") || "";
-  const body = Buffer.from(await upstream.arrayBuffer());
-  if (!contentType.toLowerCase().includes("application/json") || body.byteLength > MAX_RESPONSE_BYTES) {
+  if (!contentType.toLowerCase().includes("application/json")) {
+    await upstream.body?.cancel().catch(() => {});
+    sendJson(response, 502, safeEnvelope("PUBLIC_READ_RESPONSE_INVALID", "The public data service returned an invalid response.", true));
+    return;
+  }
+  let body;
+  try {
+    body = await readBoundedBody(upstream);
+  } catch {
     sendJson(response, 502, safeEnvelope("PUBLIC_READ_RESPONSE_INVALID", "The public data service returned an invalid response.", true));
     return;
   }
@@ -276,3 +331,4 @@ module.exports = handler;
 module.exports.fetchUpstream = fetchUpstream;
 module.exports.routePolicy = routePolicy;
 module.exports.upstreamBase = upstreamBase;
+module.exports.readBoundedBody = readBoundedBody;

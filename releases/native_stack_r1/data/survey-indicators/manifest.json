@@ -1,0 +1,1537 @@
+{
+  "version": "survey-indicators/1",
+  "status": "partial_verified_published_aggregates",
+  "complete": false,
+  "files": {
+    "indicators.jsonl.gz": {
+      "sha256": "e296cbfbe3f4c06468986719f8cd5103b80c954c44bec60fd4be30c39218e819",
+      "records": 5330
+    },
+    "evidence.json.gz": {
+      "sha256": "6395000eda6075bef84d5c878ad2594da8ee6b31503ec38e8af52310aa500c36",
+      "records": 111
+    },
+    "acquisition.json": {
+      "sha256": "f4f870382f23dfd4522b5065180de83b02141d83cdbe007ded1d4e8472ea6090",
+      "records": 24
+    },
+    "headline-controls.json": {
+      "sha256": "9d3d3baf5824bcd6f9bbf1ee701f695569f769b400673b213153880a651a85c7",
+      "records": 10
+    },
+    "study-bindings.json": {
+      "sha256": "ce6608be822f53227a21570857db407b54103737e34673f2622044c4da1b3b4c",
+      "records": 3
+    }
+  },
+  "studies": [
+    {
+      "study_id": "691",
+      "family": "ECC",
+      "records": 1274
+    },
+    {
+      "study_id": "910",
+      "family": "ENUT",
+      "records": 3678
+    },
+    {
+      "study_id": "550",
+      "family": "ENLEC",
+      "records": 378
+    }
+  ],
+  "limitations": [
+    "Published aggregate estimates only; no respondent data or estimated survey weights.",
+    "Coverage is selected verified annex tables, not all survey variables or all DANE families.",
+    "Survey estimation domains must not be distributed to municipalities or joined to individuals.",
+    "Different populations, reference windows and geographic scopes are not interchangeable."
+  ],
+  "coverage": [
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-presentaciones-espectaculos.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 24
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 15
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 6
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-lectura.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7",
+        "Cuadro_8",
+        "Cuadro_9",
+        "Cuadro_10",
+        "Cuadro_11",
+        "Cuadro_12",
+        "Cuadro_13",
+        "Cuadro_14",
+        "Cuadro_15",
+        "Cuadro_16",
+        "Cuadro_17"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 12
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 28
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 6
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_7",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_8",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_9",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_10",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_11",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_12",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_13",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_14",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_15",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_16",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_17",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-cine.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 14
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 5
+        }
+      ],
+      "unmaterialized_tables": []
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-tv-radio-musica.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 18
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 42
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 18
+        }
+      ],
+      "unmaterialized_tables": []
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-videos-videojuegos.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 12
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 28
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 12
+        }
+      ],
+      "unmaterialized_tables": []
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-espacios-culturales.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 36
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 25
+        }
+      ],
+      "unmaterialized_tables": []
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-formacion-practica-cultural.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 12
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 28
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 16
+        },
+        {
+          "sheet": "Cuadro_4",
+          "records": 16
+        }
+      ],
+      "unmaterialized_tables": []
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_5a11_2020-internet.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 14
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 72
+        }
+      ],
+      "unmaterialized_tables": []
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-presentaciones-espectaculos.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7",
+        "Cuadro_8",
+        "Cuadro_9",
+        "Cuadro_10",
+        "Cuadro_11",
+        "Cuadro_12",
+        "Cuadro_13",
+        "Cuadro_14",
+        "Cuadro_15",
+        "Cuadro_16",
+        "Cuadro_17",
+        "Cuadro_18",
+        "Cuadro_19",
+        "Cuadro_20"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 24
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 40
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 56
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_7",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_8",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_9",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_10",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_11",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_12",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_13",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_14",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_15",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_16",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_17",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_18",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_19",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_20",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-lectura.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7",
+        "Cuadro_8",
+        "Cuadro_9",
+        "Cuadro_10",
+        "Cuadro_11",
+        "Cuadro_12",
+        "Cuadro_13",
+        "Cuadro_14",
+        "Cuadro_15",
+        "Cuadro_16",
+        "Cuadro_17",
+        "Cuadro_18",
+        "Cuadro_19",
+        "Cuadro_20",
+        "Cuadro_21",
+        "Cuadro_22",
+        "Cuadro_23",
+        "Cuadro_24",
+        "Cuadro_25",
+        "Cuadro_26",
+        "Cuadro_27",
+        "Cuadro_28",
+        "Cuadro_29",
+        "Cuadro_30",
+        "Cuadro_31",
+        "Cuadro_32",
+        "Cuadro_33",
+        "Cuadro_34",
+        "Cuadro_35",
+        "Cuadro_36",
+        "Cuadro_37",
+        "Cuadro_38",
+        "Cuadro_39",
+        "Cuadro_40",
+        "Cuadro_41",
+        "Cuadro_42",
+        "Cuadro_43",
+        "Cuadro_44",
+        "Cuadro_45",
+        "Cuadro_46"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 10
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 14
+        },
+        {
+          "sheet": "Cuadro_4",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_5",
+          "records": 10
+        },
+        {
+          "sheet": "Cuadro_6",
+          "records": 14
+        },
+        {
+          "sheet": "Cuadro_7",
+          "records": 12
+        },
+        {
+          "sheet": "Cuadro_8",
+          "records": 20
+        },
+        {
+          "sheet": "Cuadro_9",
+          "records": 28
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_10",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_11",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_12",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_13",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_14",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_15",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_16",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_17",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_18",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_19",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_20",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_21",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_22",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_23",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_24",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_25",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_26",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_27",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_28",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_29",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_30",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_31",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_32",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_33",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_34",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_35",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_36",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_37",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_38",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_39",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_40",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_41",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_42",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_43",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_44",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_45",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_46",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-cine.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 10
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 14
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_7",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-peliculas-colombianas.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 10
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 14
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-tv-radio-podcast-musica.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7",
+        "Cuadro_8",
+        "Cuadro_9",
+        "Cuadro_10",
+        "Cuadro_11",
+        "Cuadro_12",
+        "Cuadro_13"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 18
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 30
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 42
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_7",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_8",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_9",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_10",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_11",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_12",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_13",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-videos-videojuegos.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7",
+        "Cuadro_8"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 12
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 20
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 28
+        },
+        {
+          "sheet": "Cuadro_4",
+          "records": 4
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_7",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_8",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-espacios-culturales.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7",
+        "Cuadro_8",
+        "Cuadro_9",
+        "Cuadro_10",
+        "Cuadro_11",
+        "Cuadro_12"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 60
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 84
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 25
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_7",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_8",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_9",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_10",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_11",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_12",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-formacion-practica-cultural.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 20
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 28
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 16
+        },
+        {
+          "sheet": "Cuadro_4",
+          "records": 16
+        }
+      ],
+      "unmaterialized_tables": []
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_12_mas_2020-internet.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_2",
+          "records": 10
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 14
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/eccultulral/anexos_ecc_menores-5_2020-act-con-menores-5-anos.xls",
+      "study_id": "691",
+      "family": "ECC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 70
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_2",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-ENUT-2024-2025-2.xlsx",
+      "study_id": "910",
+      "family": "ENUT",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7",
+        "Cuadro_8",
+        "Cuadro_9",
+        "Cuadro_10",
+        "Cuadro_11",
+        "Cuadro_12",
+        "Cuadro_13",
+        "Cuadro_14",
+        "Cuadro_15",
+        "Cuadro_16",
+        "Cuadro_17",
+        "Cuadro_18",
+        "Cuadro_19",
+        "Cuadro_20",
+        "Cuadro_21",
+        "Cuadro_22",
+        "Cuadro_23",
+        "Cuadro_24"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_2",
+          "records": 102
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 96
+        },
+        {
+          "sheet": "Cuadro_4",
+          "records": 96
+        },
+        {
+          "sheet": "Cuadro_5",
+          "records": 96
+        },
+        {
+          "sheet": "Cuadro_7",
+          "records": 114
+        },
+        {
+          "sheet": "Cuadro_8",
+          "records": 114
+        },
+        {
+          "sheet": "Cuadro_9",
+          "records": 138
+        },
+        {
+          "sheet": "Cuadro_10",
+          "records": 138
+        },
+        {
+          "sheet": "Cuadro_11",
+          "records": 114
+        },
+        {
+          "sheet": "Cuadro_12",
+          "records": 114
+        },
+        {
+          "sheet": "Cuadro_13",
+          "records": 126
+        },
+        {
+          "sheet": "Cuadro_14",
+          "records": 96
+        },
+        {
+          "sheet": "Cuadro_15",
+          "records": 108
+        },
+        {
+          "sheet": "Cuadro_16",
+          "records": 108
+        },
+        {
+          "sheet": "Cuadro_17",
+          "records": 48
+        },
+        {
+          "sheet": "Cuadro_18",
+          "records": 138
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_19",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_20",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_21",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_22",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_23",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_24",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-OchoRegiones-ENUT-2024-2025-2.xlsx",
+      "study_id": "910",
+      "family": "ENUT",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7",
+        "Cuadro_8",
+        "Cuadro_9",
+        "Cuadro_10",
+        "Cuadro_11",
+        "Cuadro_12",
+        "Cuadro_13",
+        "Cuadro_14",
+        "Cuadro_15",
+        "Cuadro_16",
+        "Cuadro_17",
+        "Cuadro_18",
+        "Cuadro_19",
+        "Cuadro_20",
+        "Cuadro_21",
+        "Cuadro_22",
+        "Cuadro_23"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_2",
+          "records": 114
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 108
+        },
+        {
+          "sheet": "Cuadro_4",
+          "records": 108
+        },
+        {
+          "sheet": "Cuadro_5",
+          "records": 108
+        },
+        {
+          "sheet": "Cuadro_7",
+          "records": 126
+        },
+        {
+          "sheet": "Cuadro_8",
+          "records": 126
+        },
+        {
+          "sheet": "Cuadro_9",
+          "records": 150
+        },
+        {
+          "sheet": "Cuadro_10",
+          "records": 150
+        },
+        {
+          "sheet": "Cuadro_11",
+          "records": 126
+        },
+        {
+          "sheet": "Cuadro_12",
+          "records": 126
+        },
+        {
+          "sheet": "Cuadro_13",
+          "records": 138
+        },
+        {
+          "sheet": "Cuadro_14",
+          "records": 108
+        },
+        {
+          "sheet": "Cuadro_15",
+          "records": 120
+        },
+        {
+          "sheet": "Cuadro_16",
+          "records": 120
+        },
+        {
+          "sheet": "Cuadro_17",
+          "records": 54
+        },
+        {
+          "sheet": "Cuadro_18",
+          "records": 150
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_19",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_20",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_21",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_22",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_23",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/actividades-menores-5-anos-enlec-2017.xlsx",
+      "study_id": "550",
+      "family": "ENLEC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7",
+        "Cuadro_8"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_5",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_7",
+          "records": 6
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_2",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_8",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/asistencia-bibliotecas-enlec-2017.xlsx",
+      "study_id": "550",
+      "family": "ENLEC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 24
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_2",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/escritura-enlec-2017.xlsx",
+      "study_id": "550",
+      "family": "ENLEC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 54
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 24
+        },
+        {
+          "sheet": "Cuadro_4",
+          "records": 12
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_2",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_5",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.dane.gov.co/files/investigaciones/boletines/enlec/lectura-enlec-2017.xlsx",
+      "study_id": "550",
+      "family": "ENLEC",
+      "available_tables": [
+        "Cuadro_1",
+        "Cuadro_2",
+        "Cuadro_3",
+        "Cuadro_4",
+        "Cuadro_5",
+        "Cuadro_6",
+        "Cuadro_7",
+        "Cuadro_8",
+        "Cuadro_9",
+        "Cuadro_10",
+        "Cuadro_11",
+        "Cuadro_12",
+        "Cuadro_13",
+        "Cuadro_14",
+        "Cuadro_15",
+        "Cuadro_16"
+      ],
+      "materialized_tables": [
+        {
+          "sheet": "Cuadro_1",
+          "records": 48
+        },
+        {
+          "sheet": "Cuadro_3",
+          "records": 30
+        },
+        {
+          "sheet": "Cuadro_5",
+          "records": 12
+        },
+        {
+          "sheet": "Cuadro_7",
+          "records": 3
+        },
+        {
+          "sheet": "Cuadro_9",
+          "records": 3
+        },
+        {
+          "sheet": "Cuadro_11",
+          "records": 48
+        },
+        {
+          "sheet": "Cuadro_12",
+          "records": 12
+        },
+        {
+          "sheet": "Cuadro_14",
+          "records": 6
+        },
+        {
+          "sheet": "Cuadro_15",
+          "records": 24
+        },
+        {
+          "sheet": "Cuadro_16",
+          "records": 48
+        }
+      ],
+      "unmaterialized_tables": [
+        {
+          "sheet": "Cuadro_2",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_4",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_6",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_8",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_10",
+          "reason": "outside_reviewed_layout_scope"
+        },
+        {
+          "sheet": "Cuadro_13",
+          "reason": "outside_reviewed_layout_scope"
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "study": "ENUT",
+      "url": "https://www.dane.gov.co/files/operaciones/ENUT/anex-ENUTDepartamental-2025.xlsx",
+      "status_code": 404,
+      "error": "SOURCE_HTTP_ERROR"
+    }
+  ]
+}

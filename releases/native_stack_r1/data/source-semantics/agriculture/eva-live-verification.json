@@ -1,0 +1,233 @@
+{
+  "transport": "P07 ManagedHttpClient",
+  "source_identity": "www.datos.gov.co:uejq-wxrr",
+  "observed_at": "2026-09-08T15:46:21.100958+00:00",
+  "requests": [
+    {
+      "stage": "2021",
+      "url": "https://www.datos.gov.co/resource/uejq-wxrr.json",
+      "query": [
+        [
+          "$where",
+          "a_o=2021"
+        ],
+        [
+          "$order",
+          ":id"
+        ],
+        [
+          "$limit",
+          "100"
+        ]
+      ],
+      "started_at": "2026-09-08T15:46:21.133313+00:00",
+      "byte_limit": 1963213,
+      "status_code": 200,
+      "size_bytes": 51961,
+      "body_sha256": "71903047a53f028eded2fda4d3519b2fe2b7a6abd2bb9dcf936f442aa29d1b3e",
+      "classification": "expected_data",
+      "finished_at": "2026-09-08T15:46:22.316642+00:00"
+    },
+    {
+      "stage": "2024",
+      "url": "https://www.datos.gov.co/resource/uejq-wxrr.json",
+      "query": [
+        [
+          "$where",
+          "a_o=2024"
+        ],
+        [
+          "$order",
+          ":id"
+        ],
+        [
+          "$limit",
+          "100"
+        ]
+      ],
+      "started_at": "2026-09-08T15:46:23.333097+00:00",
+      "byte_limit": 1911252,
+      "status_code": 200,
+      "size_bytes": 51823,
+      "body_sha256": "319aa4a76f2b494436693509badd351bb7c66d0e3bcaecfd60aaf90d7e9151b8",
+      "classification": "expected_data",
+      "finished_at": "2026-09-08T15:46:23.559416+00:00"
+    },
+    {
+      "stage": "metadata-after",
+      "url": "https://www.datos.gov.co/api/views/uejq-wxrr",
+      "query": [],
+      "started_at": "2026-09-08T15:46:24.574522+00:00",
+      "byte_limit": 1859429,
+      "status_code": 200,
+      "size_bytes": 36787,
+      "body_sha256": "ef7a60e9ca32895f24bded105d49f1f0d8e32f811ecbd6ef5dbd02760f3767d3",
+      "classification": "expected_data",
+      "finished_at": "2026-09-08T15:46:24.719513+00:00"
+    }
+  ],
+  "raw_rows_retained": false,
+  "max_rows_total": 200,
+  "max_response_bytes": 2000000,
+  "requests_per_second": 1,
+  "max_attempts": 1,
+  "partitions": [
+    {
+      "year": 2021,
+      "rows": 100,
+      "normalized_rows": 100,
+      "observed_fields": [
+        "a_o",
+        "c_digo_dane_departamento",
+        "c_digo_dane_municipio",
+        "c_digo_del_cultivo",
+        "ciclo_del_cultivo",
+        "cultivo",
+        "departamento",
+        "desagregaci_n_cultivo",
+        "estado_f_sico_del_cultivo",
+        "grupo_cultivo",
+        "municipio",
+        "nombre_cient_fico_del_cultivo",
+        "periodo",
+        "producci_n",
+        "rea_cosechada",
+        "rea_sembrada",
+        "rendimiento",
+        "subgrupo"
+      ],
+      "missing_or_null_by_field": {
+        "rea_sembrada": 0,
+        "departamento": 0,
+        "rendimiento": 0,
+        "nombre_cient_fico_del_cultivo": 0,
+        "ciclo_del_cultivo": 0,
+        "subgrupo": 0,
+        "c_digo_del_cultivo": 0,
+        "rea_cosechada": 0,
+        "periodo": 0,
+        "c_digo_dane_departamento": 0,
+        "grupo_cultivo": 0,
+        "producci_n": 0,
+        "estado_f_sico_del_cultivo": 0,
+        "c_digo_dane_municipio": 0,
+        "cultivo": 0,
+        "municipio": 0,
+        "a_o": 0,
+        "desagregaci_n_cultivo": 0
+      },
+      "warnings": {
+        "GEOGRAPHY_EFFECTIVE_REVISION_UNKNOWN": 100,
+        "REPORTED_YIELD_DIFFERS_FROM_DERIVED_RATIO": 6
+      },
+      "period_bases": {
+        "planting_cohort_period": 67,
+        "annual_reference_period": 33
+      },
+      "cycle_counts": {
+        "Transitorio": 67,
+        "Permanente": 33
+      },
+      "geography_membership": {
+        "input_rows": 100,
+        "matched_rows": 100,
+        "unmatched_rows": 0,
+        "output_rows": 100,
+        "reference_revision": "divipola-observed-2024-12-30",
+        "right_key_unique": true,
+        "join_kind": "many_to_one_code_membership",
+        "boundary_equivalence": false,
+        "company_identity": false,
+        "ciiu_bridge": false,
+        "status": "partition_membership_only"
+      },
+      "join_rejections": {
+        "ciiu": "AGRICULTURE_JOIN_NOT_ESTABLISHED",
+        "company_identity": "AGRICULTURE_JOIN_NOT_ESTABLISHED",
+        "boundary_equivalence": "AGRICULTURE_JOIN_NOT_ESTABLISHED"
+      }
+    },
+    {
+      "year": 2024,
+      "rows": 100,
+      "normalized_rows": 100,
+      "observed_fields": [
+        "a_o",
+        "c_digo_dane_departamento",
+        "c_digo_dane_municipio",
+        "c_digo_del_cultivo",
+        "ciclo_del_cultivo",
+        "cultivo",
+        "departamento",
+        "desagregaci_n_cultivo",
+        "estado_f_sico_del_cultivo",
+        "grupo_cultivo",
+        "municipio",
+        "nombre_cient_fico_del_cultivo",
+        "periodo",
+        "producci_n",
+        "rea_cosechada",
+        "rea_sembrada",
+        "rendimiento",
+        "subgrupo"
+      ],
+      "missing_or_null_by_field": {
+        "rea_sembrada": 0,
+        "departamento": 0,
+        "rendimiento": 0,
+        "nombre_cient_fico_del_cultivo": 0,
+        "ciclo_del_cultivo": 0,
+        "subgrupo": 0,
+        "c_digo_del_cultivo": 0,
+        "rea_cosechada": 0,
+        "periodo": 0,
+        "c_digo_dane_departamento": 0,
+        "grupo_cultivo": 0,
+        "producci_n": 0,
+        "estado_f_sico_del_cultivo": 0,
+        "c_digo_dane_municipio": 0,
+        "cultivo": 0,
+        "municipio": 0,
+        "a_o": 0,
+        "desagregaci_n_cultivo": 0
+      },
+      "warnings": {
+        "LATEST_TWO_SOURCE_YEARS_PROVISIONAL": 100,
+        "GEOGRAPHY_EFFECTIVE_REVISION_UNKNOWN": 100,
+        "REPORTED_YIELD_DIFFERS_FROM_DERIVED_RATIO": 2,
+        "ZERO_HARVESTED_AREA_YIELD_UNDEFINED": 1
+      },
+      "period_bases": {
+        "effective_harvest_period": 70,
+        "annual_reference_period": 30
+      },
+      "cycle_counts": {
+        "Transitorio": 70,
+        "Permanente": 30
+      },
+      "geography_membership": {
+        "input_rows": 100,
+        "matched_rows": 100,
+        "unmatched_rows": 0,
+        "output_rows": 100,
+        "reference_revision": "divipola-observed-2024-12-30",
+        "right_key_unique": true,
+        "join_kind": "many_to_one_code_membership",
+        "boundary_equivalence": false,
+        "company_identity": false,
+        "ciiu_bridge": false,
+        "status": "partition_membership_only"
+      },
+      "join_rejections": {
+        "ciiu": "AGRICULTURE_JOIN_NOT_ESTABLISHED",
+        "company_identity": "AGRICULTURE_JOIN_NOT_ESTABLISHED",
+        "boundary_equivalence": "AGRICULTURE_JOIN_NOT_ESTABLISHED"
+      }
+    }
+  ],
+  "metadata_bracket_stable": true,
+  "module_sha256": "59c31c64a95ab0eb1c12d0c6374c4dba516860b0e4d74d50a4ec90d193943609",
+  "status": "PASS",
+  "temporary_body_files_remaining": 0,
+  "scratch_removed": true
+}

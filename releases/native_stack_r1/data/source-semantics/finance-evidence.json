@@ -1,0 +1,1099 @@
+{
+  "schema_version": "finance-evidence/1",
+  "decision": {
+    "schema_version": "finance-semantic-resolution/1",
+    "evidence_date": "2026-09-08",
+    "status": "partial_semantic_resolution_numeric_facts_blocked",
+    "financial_values_safe_to_show": false,
+    "financial_values_safe_to_compare": false,
+    "whole_resource_approval": false,
+    "central_registry_mutated": false,
+    "raw_pii_retained": false,
+    "contracts": [
+      {
+        "contract_id": "finance-semantics/6cat-2gcs/20260908-v1",
+        "source_identity": "www.datos.gov.co:6cat-2gcs",
+        "revision": {
+          "metadata_body_sha256": "f311fc8dfdbcd61d6e094fd38851750285fc3c64d2a598a4ffed24d1e2f9f38c",
+          "rows_updated_at": 1764351144,
+          "view_last_modified": 1779124609
+        },
+        "revision_scope": "Observed metadata/content version markers only; no atomic or immutable row snapshot attested.",
+        "source_fields": [
+          "a_o_de_corte",
+          "ciiu",
+          "ciudad_domicilio",
+          "departamento_domicilio",
+          "ganancia_p_rdida",
+          "ingresos_operacionales",
+          "macrosector",
+          "nit",
+          "raz_n_social",
+          "regi_n",
+          "supervisor",
+          "total_activos",
+          "total_pasivos",
+          "total_patrimonio"
+        ],
+        "metadata_evidence": "https://www.datos.gov.co/api/views/6cat-2gcs.json",
+        "financial_fields": [
+          "ingresos_operacionales",
+          "ganancia_p_rdida",
+          "total_activos",
+          "total_pasivos",
+          "total_patrimonio"
+        ],
+        "unit_rule": {
+          "currency": "COP",
+          "unit": "peso",
+          "scale": 1000000000000,
+          "status": "source_declared_report_unit_not_export_conversion",
+          "evidence": "source_metadata[6cat-2gcs].metadata.description"
+        },
+        "period_rule": "reporting_cutoff_year_only",
+        "universe": "selected_ten_thousand_reporting_cohort",
+        "grain": "published_company_ranking_row_at_reported_cutoff_year; uniqueness_unproven",
+        "financial_display_allowed": false,
+        "comparison_allowed": false,
+        "join_allowed": false,
+        "whole_resource_approval": false,
+        "field_dispositions": {
+          "nit": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded from this finance projection: source identifier only; no canonical identity or cross-source join approval."
+          },
+          "raz_n_social": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded: company name does not establish identity or a financial measurement."
+          },
+          "supervisor": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded from numeric facts: source supervisor label; no completeness or universe inference."
+          },
+          "regi_n": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded: unversioned source geography label."
+          },
+          "departamento_domicilio": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded: unversioned domicile label; no geographic join."
+          },
+          "ciudad_domicilio": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded: unversioned domicile label; no geographic join."
+          },
+          "ciiu": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded: classification revision and numeric/text representations not resolved here."
+          },
+          "macrosector": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded: no reviewed versioned category crosswalk."
+          },
+          "ingresos_operacionales": {
+            "status": "excluded_unresolved_financial_fact",
+            "reason": "Numeric use excluded: see this source's explicit blockers."
+          },
+          "ganancia_p_rdida": {
+            "status": "excluded_unresolved_financial_fact",
+            "reason": "Numeric use excluded: see this source's explicit blockers."
+          },
+          "total_activos": {
+            "status": "excluded_unresolved_financial_fact",
+            "reason": "Numeric use excluded: see this source's explicit blockers."
+          },
+          "total_pasivos": {
+            "status": "excluded_unresolved_financial_fact",
+            "reason": "Numeric use excluded: see this source's explicit blockers."
+          },
+          "total_patrimonio": {
+            "status": "excluded_unresolved_financial_fact",
+            "reason": "Numeric use excluded: see this source's explicit blockers."
+          },
+          "a_o_de_corte": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Use only as reporting cutoff year, never incorporation date or an inferred twelve-month flow interval."
+          }
+        },
+        "blockers": [
+          "6CAT_UNIT_EXPORT_BINDING: catalog declares billones; no reviewed source-specific export dictionary or reconciliation proves the five formatted text fields use that scale for each year.",
+          "6CAT_PERIOD_INTERVAL: cutoff year is defined, but exact flow start/end and stock observation dates are not bound for each field/year.",
+          "6CAT_CONSOLIDATION: no row statement-type/filing/taxonomy discriminator; the 2022 following-9000 report cannot approve every 10000-cohort row or other years.",
+          "6CAT_UNIVERSE: selected ranking cohort from multiple supervisors; no completeness, stable membership or all-company coverage proof."
+        ],
+        "primary_document_binding": {
+          "source_identity": "www.datos.gov.co:6cat-2gcs",
+          "url": "https://www.datos.gov.co/api/views/6cat-2gcs.json",
+          "body_sha256": "f311fc8dfdbcd61d6e094fd38851750285fc3c64d2a598a4ffed24d1e2f9f38c",
+          "locator": "description and exact columns[].fieldName/description",
+          "unit_claim_locator": "description",
+          "scope": "exact_source_metadata_claim_only",
+          "financial_display_authority": false
+        }
+      },
+      {
+        "contract_id": "finance-semantics/pfdp-zks5/20260908-v1",
+        "source_identity": "www.datos.gov.co:pfdp-zks5",
+        "revision": {
+          "metadata_body_sha256": "113cf22af717cc453f4e58fba8bcbfad8c76d4ddc93115883a9fb1a28026bc81",
+          "rows_updated_at": 1783371747,
+          "view_last_modified": 1779125481
+        },
+        "revision_scope": "Observed metadata/content version markers only; no atomic or immutable row snapshot attested.",
+        "source_fields": [
+          "codigo_instancia",
+          "concepto",
+          "fecha_corte",
+          "id_punto_entrada",
+          "id_taxonomia",
+          "nit",
+          "numero_radicado",
+          "periodo",
+          "punto_entrada",
+          "taxonomia",
+          "valor"
+        ],
+        "metadata_evidence": "https://www.datos.gov.co/api/views/pfdp-zks5.json",
+        "financial_fields": [
+          "valor"
+        ],
+        "unit_rule": {
+          "currency": null,
+          "unit": null,
+          "scale": null,
+          "status": "unresolved_exact_source_unit",
+          "evidence": "source_metadata[pfdp-zks5].metadata.description"
+        },
+        "period_rule": "observed_explicit_date_periods_are_instants; relative_periods_unresolved",
+        "universe": "published_sirfin_report_submissions",
+        "grain": "report_instance_x_taxonomy_x_entry_point_x_concept_x_period; uniqueness_unproven",
+        "financial_display_allowed": false,
+        "comparison_allowed": false,
+        "join_allowed": false,
+        "whole_resource_approval": false,
+        "field_dispositions": {
+          "codigo_instancia": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Documented report-instance identifier, not a company-year key; excluded from automatic joins pending uniqueness and filing-version proof."
+          },
+          "nit": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded from this finance projection: source identifier only; no canonical identity or cross-source join approval."
+          },
+          "numero_radicado": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Documented Postal filing reference; never reinterpret as a date despite historical profiler label. Excluded from joins."
+          },
+          "id_punto_entrada": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Context-only database identifier, bound together with taxonomy and literal entry label; not the manual statement code."
+          },
+          "punto_entrada": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Context-only exact observed literal mapped through the official entry-point manual; no entity-control inference."
+          },
+          "id_taxonomia": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Context-only report taxonomy identifier; no inferred version from a truncated label."
+          },
+          "taxonomia": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Context-only exact source label; truncated labels cannot establish a taxonomy version."
+          },
+          "fecha_corte": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Use only as report accounting cutoff; it need not be the observation date of a comparative cell."
+          },
+          "concepto": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded from normalized measures: dictionary says rubro but no taxonomy-version-specific concept/unit/signed-value mapping is bound."
+          },
+          "periodo": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Use only with exact observed context. Explicit pfdp date literals resolve to instants; relative labels and prwj year/semester tokens stay unresolved."
+          },
+          "valor": {
+            "status": "excluded_unresolved_financial_fact",
+            "reason": "Numeric use excluded: see this source's explicit blockers."
+          }
+        },
+        "blockers": [
+          "PFDP_UNIT_BINDING: exact source metadata does not state a unit; generic SIRFIN thousands rule is not a field/concept-level export binding.",
+          "NIIF_CONCEPT_UNIT: no versioned concept dictionary proves every valor cell is a monetary total rather than per-share or another primitive; no concept meaning inferred from names.",
+          "NIIF_PERIOD_INTERVAL: relative labels, explicit years and semester tokens cannot all be converted to cutoff year; only observed explicit pfdp date tokens are resolved.",
+          "NIIF_TAXONOMY_VERSION: sample contains truncated taxonomy labels; database IDs lack a reviewed year/version crosswalk.",
+          "NIIF_FILINGS: latest/replaced/restated filing selection and full context uniqueness are unproven.",
+          "NIIF_UNIVERSE: source report submissions are not a complete or stable universe of Colombian companies."
+        ],
+        "primary_document_binding": {
+          "source_identity": "www.datos.gov.co:pfdp-zks5",
+          "url": "https://www.datos.gov.co/api/views/pfdp-zks5.json",
+          "body_sha256": "113cf22af717cc453f4e58fba8bcbfad8c76d4ddc93115883a9fb1a28026bc81",
+          "locator": "description and exact columns[].fieldName/description",
+          "unit_claim_locator": null,
+          "scope": "exact_source_metadata_claim_only",
+          "financial_display_authority": false
+        }
+      },
+      {
+        "contract_id": "finance-semantics/prwj-nzxa/20260908-v1",
+        "source_identity": "www.datos.gov.co:prwj-nzxa",
+        "revision": {
+          "metadata_body_sha256": "38b7b8d42d5d9541b060fc4de1a224f27184ee4ac48203241f92ba5e761e09b2",
+          "rows_updated_at": 1783444705,
+          "view_last_modified": 1779123420
+        },
+        "revision_scope": "Observed metadata/content version markers only; no atomic or immutable row snapshot attested.",
+        "source_fields": [
+          "codigo_instancia",
+          "concepto",
+          "fecha_corte",
+          "id_punto_entrada",
+          "id_taxonomia",
+          "nit",
+          "numero_radicado",
+          "periodo",
+          "punto_entrada",
+          "taxonomia",
+          "valor"
+        ],
+        "metadata_evidence": "https://www.datos.gov.co/api/views/prwj-nzxa.json",
+        "financial_fields": [
+          "valor"
+        ],
+        "unit_rule": {
+          "currency": "COP",
+          "unit": "peso",
+          "scale": 1000,
+          "status": "source_documented_form_default_not_all_concept_units",
+          "evidence": "source_metadata[prwj-nzxa].metadata.description"
+        },
+        "period_rule": "flow_period_requires_start_and_end; year_and_semester_tokens_unresolved",
+        "universe": "published_sirfin_report_submissions",
+        "grain": "report_instance_x_taxonomy_x_entry_point_x_concept_x_period; uniqueness_unproven",
+        "financial_display_allowed": false,
+        "comparison_allowed": false,
+        "join_allowed": false,
+        "whole_resource_approval": false,
+        "field_dispositions": {
+          "codigo_instancia": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Documented report-instance identifier, not a company-year key; excluded from automatic joins pending uniqueness and filing-version proof."
+          },
+          "nit": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded from this finance projection: source identifier only; no canonical identity or cross-source join approval."
+          },
+          "numero_radicado": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Documented Postal filing reference; never reinterpret as a date despite historical profiler label. Excluded from joins."
+          },
+          "id_punto_entrada": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Context-only database identifier, bound together with taxonomy and literal entry label; not the manual statement code."
+          },
+          "punto_entrada": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Context-only exact observed literal mapped through the official entry-point manual; no entity-control inference."
+          },
+          "id_taxonomia": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Context-only report taxonomy identifier; no inferred version from a truncated label."
+          },
+          "taxonomia": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Context-only exact source label; truncated labels cannot establish a taxonomy version."
+          },
+          "fecha_corte": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Use only as report accounting cutoff; it need not be the observation date of a comparative cell."
+          },
+          "concepto": {
+            "status": "excluded_from_finance_projection",
+            "reason": "Excluded from normalized measures: dictionary says rubro but no taxonomy-version-specific concept/unit/signed-value mapping is bound."
+          },
+          "periodo": {
+            "status": "bounded_reporting_context_only",
+            "reason": "Use only with exact observed context. Explicit pfdp date literals resolve to instants; relative labels and prwj year/semester tokens stay unresolved."
+          },
+          "valor": {
+            "status": "excluded_unresolved_financial_fact",
+            "reason": "Numeric use excluded: see this source's explicit blockers."
+          }
+        },
+        "blockers": [
+          "NIIF_CONCEPT_UNIT: no versioned concept dictionary proves every valor cell is a monetary total rather than per-share or another primitive; no concept meaning inferred from names.",
+          "NIIF_PERIOD_INTERVAL: relative labels, explicit years and semester tokens cannot all be converted to cutoff year; only observed explicit pfdp date tokens are resolved.",
+          "NIIF_TAXONOMY_VERSION: sample contains truncated taxonomy labels; database IDs lack a reviewed year/version crosswalk.",
+          "NIIF_FILINGS: latest/replaced/restated filing selection and full context uniqueness are unproven.",
+          "NIIF_UNIVERSE: source report submissions are not a complete or stable universe of Colombian companies."
+        ],
+        "primary_document_binding": {
+          "source_identity": "www.datos.gov.co:prwj-nzxa",
+          "url": "https://www.datos.gov.co/api/views/prwj-nzxa.json",
+          "body_sha256": "38b7b8d42d5d9541b060fc4de1a224f27184ee4ac48203241f92ba5e761e09b2",
+          "locator": "description and exact columns[].fieldName/description",
+          "unit_claim_locator": "description",
+          "scope": "exact_source_metadata_claim_only",
+          "financial_display_authority": false
+        }
+      }
+    ],
+    "resolved_rules": {
+      "entry_point_literals": {
+        "10 NIIF Plenas - Individuales": {
+          "statement_code": "10",
+          "consolidation": "individual",
+          "accounting_framework": "NIIF_full_group_1"
+        },
+        "20 NIIF Plenas - Separados": {
+          "statement_code": "20",
+          "consolidation": "separate",
+          "accounting_framework": "NIIF_full_group_1"
+        },
+        "40 NIIF Pymes - Individuales": {
+          "statement_code": "40",
+          "consolidation": "individual",
+          "accounting_framework": "NIIF_SME_group_2"
+        },
+        "50 NIIF Pymes - Separados": {
+          "statement_code": "50",
+          "consolidation": "separate",
+          "accounting_framework": "NIIF_SME_group_2"
+        },
+        "60 NIIF Pymes - Consolidados": {
+          "statement_code": "60",
+          "consolidation": "consolidated",
+          "accounting_framework": "NIIF_SME_group_2"
+        }
+      },
+      "entry_point_scope": "Only exact observed taxonomy/entry/period/cutoff tuples in observed_contexts; sample membership is not a global key proof.",
+      "explicit_balance_period_dates": {
+        "2015-ene-01": "2015-01-01",
+        "2015-dic-31": "2015-12-31",
+        "2016-dic-31": "2016-12-31",
+        "2017-dic-31": "2017-12-31"
+      },
+      "source_cutoff_rule": "Accounting report cutoff, distinct from the comparative observation period.",
+      "null_rule": "Missing financial cell is not zero; unavailable or unknown period/unit never defaults to an approved value.",
+      "safe_join_rule": "No financial join approved. NIT, cutoff, or instance alone do not identify one financial fact across statements/revisions."
+    },
+    "integration": "Offline, self-contained release evidence. Review individual rules; no runtime numeric financial projection is authorized."
+  },
+  "source_metadata": [
+    {
+      "url": "https://www.datos.gov.co/api/views/6cat-2gcs.json",
+      "http_status": 200,
+      "retrieved_at": "2026-09-08T14:10:24.678423+00:00",
+      "body_sha256": "f311fc8dfdbcd61d6e094fd38851750285fc3c64d2a598a4ffed24d1e2f9f38c",
+      "size_bytes": 25621,
+      "retained_form": "allowlisted_metadata_excerpt_not_original_response",
+      "metadata": {
+        "id": "6cat-2gcs",
+        "description": "Reporte de las diez mil empresas más grandes del país, todas las cifras en este reporte se muestran en Billones de Pesos.",
+        "rowsUpdatedAt": 1764351144,
+        "viewLastModified": 1779124609,
+        "licenseId": "CC_40_BY_SA",
+        "columns": [
+          {
+            "fieldName": "nit",
+            "dataTypeName": "number",
+            "description": "Número de Identificación Tributaria (NIT) de la Sociedad."
+          },
+          {
+            "fieldName": "raz_n_social",
+            "dataTypeName": "text",
+            "description": "Nombre de la sociedad"
+          },
+          {
+            "fieldName": "supervisor",
+            "dataTypeName": "text",
+            "description": "Empresa que ejerce supervisión"
+          },
+          {
+            "fieldName": "regi_n",
+            "dataTypeName": "text",
+            "description": "Región Geográfica en que se ubica la sociedad"
+          },
+          {
+            "fieldName": "departamento_domicilio",
+            "dataTypeName": "text",
+            "description": "Departamento de domicilio de la sociedad"
+          },
+          {
+            "fieldName": "ciudad_domicilio",
+            "dataTypeName": "text",
+            "description": "Ciudad de domicilio de la sociedad"
+          },
+          {
+            "fieldName": "ciiu",
+            "dataTypeName": "number",
+            "description": "Clasificación Industrial Internacional Uniforme"
+          },
+          {
+            "fieldName": "macrosector",
+            "dataTypeName": "text",
+            "description": "Sector al que pertenece la sociedad"
+          },
+          {
+            "fieldName": "ingresos_operacionales",
+            "dataTypeName": "text",
+            "description": "Ingresos operacionales registrados por la sociedad"
+          },
+          {
+            "fieldName": "ganancia_p_rdida",
+            "dataTypeName": "text",
+            "description": "Ganancias registradas por la sociedad"
+          },
+          {
+            "fieldName": "total_activos",
+            "dataTypeName": "text",
+            "description": "Total activos registrados por la sociedad"
+          },
+          {
+            "fieldName": "total_pasivos",
+            "dataTypeName": "text",
+            "description": "Total Pasivos registrados por la sociedad"
+          },
+          {
+            "fieldName": "total_patrimonio",
+            "dataTypeName": "text",
+            "description": "Total Patrimonio registrado por la sociedad"
+          },
+          {
+            "fieldName": "a_o_de_corte",
+            "dataTypeName": "number",
+            "description": "Fecha en que finaliza el periodo contable a reportar en SIRFIN "
+          }
+        ]
+      }
+    },
+    {
+      "url": "https://www.datos.gov.co/api/views/pfdp-zks5.json",
+      "http_status": 200,
+      "retrieved_at": "2026-09-08T14:10:26.271703+00:00",
+      "body_sha256": "113cf22af717cc453f4e58fba8bcbfad8c76d4ddc93115883a9fb1a28026bc81",
+      "size_bytes": 23930,
+      "retained_form": "allowlisted_metadata_excerpt_not_original_response",
+      "metadata": {
+        "id": "pfdp-zks5",
+        "description": "\"Estado de situación financiera, que presenta en forma clasificada, resumida y consistente, la situación financiera de la entidad a una fecha determinada y revela la totalidad de sus bienes, derechos y obligaciones, y la situación del patrimonio\".",
+        "rowsUpdatedAt": 1783371747,
+        "viewLastModified": 1779125481,
+        "licenseId": "CC_40_BY_SA",
+        "columns": [
+          {
+            "fieldName": "codigo_instancia",
+            "dataTypeName": "number",
+            "description": "Identificador único de la informe financiero presentado por la sociedad."
+          },
+          {
+            "fieldName": "nit",
+            "dataTypeName": "number",
+            "description": "Número de Identificación Tributaria (NIT) de la Sociedad."
+          },
+          {
+            "fieldName": "numero_radicado",
+            "dataTypeName": "text",
+            "description": "Numero de radicado en Postal"
+          },
+          {
+            "fieldName": "id_punto_entrada",
+            "dataTypeName": "number",
+            "description": "Identificador del punto de entrada al que pertenece la sociedad"
+          },
+          {
+            "fieldName": "punto_entrada",
+            "dataTypeName": "text",
+            "description": "Descripción del tipo de entrada al que pertenece la sociedad"
+          },
+          {
+            "fieldName": "id_taxonomia",
+            "dataTypeName": "number",
+            "description": "Id de la taxonomía correspondiente al año del informe financiero diligenciado"
+          },
+          {
+            "fieldName": "taxonomia",
+            "dataTypeName": "text",
+            "description": "Descripción de la taxonomía del informe financiero diligenciado"
+          },
+          {
+            "fieldName": "fecha_corte",
+            "dataTypeName": "calendar_date",
+            "description": "Fecha en que finaliza el periodo contable a reportar en SIRFIN "
+          },
+          {
+            "fieldName": "concepto",
+            "dataTypeName": "text",
+            "description": "Rubro"
+          },
+          {
+            "fieldName": "periodo",
+            "dataTypeName": "text",
+            "description": "Periodo a diligenciar"
+          },
+          {
+            "fieldName": "valor",
+            "dataTypeName": "text",
+            "description": "Valor diligenciado para el CAMPO y COLUMNA definido (Rubro y Periodo)"
+          }
+        ]
+      }
+    },
+    {
+      "url": "https://www.datos.gov.co/api/views/prwj-nzxa.json",
+      "http_status": 200,
+      "retrieved_at": "2026-09-08T14:10:28.344976+00:00",
+      "body_sha256": "38b7b8d42d5d9541b060fc4de1a224f27184ee4ac48203241f92ba5e761e09b2",
+      "size_bytes": 23541,
+      "retained_form": "allowlisted_metadata_excerpt_not_original_response",
+      "metadata": {
+        "id": "prwj-nzxa",
+        "description": "\"Estado financiero básico, que muestra el resumen de las operaciones del negocio, enfrenta los ingresos contra los costos y gastos para determinar el resultado del periodo. Formularios diligenciados en miles de pesos\".",
+        "rowsUpdatedAt": 1783444705,
+        "viewLastModified": 1779123420,
+        "licenseId": "CC_40_BY_SA",
+        "columns": [
+          {
+            "fieldName": "codigo_instancia",
+            "dataTypeName": "number",
+            "description": "Identificador único de la informe financiero presentado por la sociedad."
+          },
+          {
+            "fieldName": "nit",
+            "dataTypeName": "number",
+            "description": "Número de Identificación Tributaria (NIT) de la Sociedad."
+          },
+          {
+            "fieldName": "numero_radicado",
+            "dataTypeName": "text",
+            "description": "Numero de radicado en Postal"
+          },
+          {
+            "fieldName": "id_punto_entrada",
+            "dataTypeName": "number",
+            "description": "Identificador del punto de entrada al que pertenece la sociedad"
+          },
+          {
+            "fieldName": "punto_entrada",
+            "dataTypeName": "text",
+            "description": "Descripción del tipo de entrada al que pertenece la sociedad"
+          },
+          {
+            "fieldName": "id_taxonomia",
+            "dataTypeName": "number",
+            "description": "Id de la taxonomía correspondiente al año del informe financiero diligenciado"
+          },
+          {
+            "fieldName": "taxonomia",
+            "dataTypeName": "text",
+            "description": "Descripción de la taxonomía del informe financiero diligenciado"
+          },
+          {
+            "fieldName": "fecha_corte",
+            "dataTypeName": "calendar_date",
+            "description": "Fecha en que finaliza el periodo contable a reportar en SIRFIN "
+          },
+          {
+            "fieldName": "concepto",
+            "dataTypeName": "text",
+            "description": "Rubro"
+          },
+          {
+            "fieldName": "periodo",
+            "dataTypeName": "text",
+            "description": "Periodo a diligenciar"
+          },
+          {
+            "fieldName": "valor",
+            "dataTypeName": "text",
+            "description": "Valor diligenciado para el CAMPO y COLUMNA definido (Rubro y Periodo)"
+          }
+        ]
+      }
+    }
+  ],
+  "documentation": [
+    {
+      "url": "https://www.supersociedades.gov.co/10.000-empresas-mas-grandes",
+      "max_response_bytes": 2000000,
+      "max_attempts": 1,
+      "http_status": 200,
+      "retrieved_at": "2026-09-08T14:10:50.360428+00:00",
+      "body_sha256": "3eebc5bd97dadbc180512d1d3a27f7f70ac9e59ac90ad37836f5567ee9f53fe3",
+      "size_bytes": 201106,
+      "evidence_id": "ten_thousand_publication",
+      "summary": "Publisher describes a selected reporting cohort drawn from several supervisors; this is not the population of all Colombian companies.",
+      "locator": "Report description",
+      "binding_scope": "context_only_not_exact_dataset_unit_or_revision",
+      "financial_display_authority": false
+    },
+    {
+      "url": "https://www.supersociedades.gov.co/web/asuntos-economicos-societarios/anexo-tecnico-capitulo-i",
+      "max_response_bytes": 2000000,
+      "max_attempts": 1,
+      "http_status": 200,
+      "retrieved_at": "2026-09-08T14:10:54.417399+00:00",
+      "body_sha256": "ac88387e1477637e8a41298e2ec393e2c304320ef76caffaf374581bae2aa390",
+      "size_bytes": 226291,
+      "evidence_id": "annual_annex",
+      "summary": "Informe 01 is updated for each cutoff year. Multiple accounting closes in one year are filed independently; an annual-looking cutoff cannot establish a twelve-month value interval.",
+      "locator": "Sections on annual Informe 01 updates and multiple closes",
+      "binding_scope": "context_only_not_exact_dataset_unit_or_revision",
+      "financial_display_authority": false
+    },
+    {
+      "url": "https://www.supersociedades.gov.co/noticias-supersociedades/-/asset_publisher/atwl/content/supersociedades-presenta-el-informe-de-las-9.000-empresas-siguientes-mas-grandes-del-pais",
+      "max_response_bytes": 2000000,
+      "max_attempts": 1,
+      "http_status": 200,
+      "retrieved_at": "2026-09-08T14:10:56.278078+00:00",
+      "body_sha256": "20893e92a0aaceece3c047e82cabcf4d110b482227e7c8f14ea5c1c9abc1a7ec",
+      "size_bytes": 212805,
+      "evidence_id": "nine_thousand_2022",
+      "summary": "The 2022 report covers individual statements at December 31, ranked by operating revenue under NIIF, combining submissions to multiple supervisors. Its scope is the following 9,000 companies, not every 6cat row/year.",
+      "locator": "Sobre el Informe de 9.000 Empresas",
+      "binding_scope": "context_only_not_exact_dataset_unit_or_revision",
+      "financial_display_authority": false
+    },
+    {
+      "url": "https://www.supersociedades.gov.co/documents/80312/332506/ClasificacionPuntoDeEntrada.pdf/47e19b7b-35b2-f627-c5c1-f8bc6056bafd?t=1646793008178",
+      "max_response_bytes": 2000000,
+      "max_attempts": 1,
+      "http_status": 200,
+      "retrieved_at": "2026-09-08T14:12:11.712506+00:00",
+      "body_sha256": "2ee12e2983fb66e3ca62d864d24ced543aba4a7cff7ccd7b3516ecf2480fd81b",
+      "size_bytes": 297588,
+      "pdf_page_count": 2,
+      "evidence_id": "entry_point_manual",
+      "locator": "PDF pages 1-2; classification table page 2",
+      "summary": "Statement code 10/40: individual, 20/50: separate, 30/60: consolidated, 35/65: combined; first/second codes refer to NIIF full/SME respectively. Numeric database id_punto_entrada is not this code.",
+      "binding_scope": "context_only_not_exact_dataset_unit_or_revision",
+      "financial_display_authority": false
+    }
+  ],
+  "observed_contexts": [
+    {
+      "url": "https://www.datos.gov.co/resource/pfdp-zks5.json?%24select=id_punto_entrada%2Cpunto_entrada%2Cid_taxonomia%2Ctaxonomia%2Cperiodo%2Cfecha_corte&%24limit=64",
+      "max_response_bytes": 2000000,
+      "max_attempts": 1,
+      "http_status": 200,
+      "retrieved_at": "2026-09-08T14:15:02.070030+00:00",
+      "body_sha256": "26e98f7f0920831b692c30caa8386bb55c7890075b2d228ac5825acaef90f956",
+      "size_bytes": 14848,
+      "sample_row_count": 64,
+      "observed_contexts": [
+        {
+          "id_punto_entrada": "227",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "223",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2016",
+          "periodo": "2015-dic-31",
+          "fecha_corte": "2016-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "227",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "223",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2016",
+          "periodo": "2015-ene-01",
+          "fecha_corte": "2016-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "227",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "223",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2016",
+          "periodo": "2016-dic-31",
+          "fecha_corte": "2016-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "306",
+          "punto_entrada": "60 NIIF Pymes - Consolidados",
+          "id_taxonomia": "300",
+          "taxonomia": "01 - Estados Financieros de Fin de Ejercicio - Corte 202",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2020-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "304",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "300",
+          "taxonomia": "01 - Estados Financieros de Fin de Ejercicio - Corte 202",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2020-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "277",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "273",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2019",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2019-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "244",
+          "punto_entrada": "50 NIIF Pymes - Separados",
+          "id_taxonomia": "238",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2017",
+          "periodo": "2016-dic-31",
+          "fecha_corte": "2017-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "241",
+          "punto_entrada": "20 NIIF Plenas - Separados",
+          "id_taxonomia": "238",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2017",
+          "periodo": "2016-dic-31",
+          "fecha_corte": "2017-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "304",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "300",
+          "taxonomia": "01 - Estados Financieros de Fin de Ejercicio - Corte 202",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2020-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "304",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "300",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2020",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2020-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "243",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "238",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2017",
+          "periodo": "2017-dic-31",
+          "fecha_corte": "2017-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "224",
+          "punto_entrada": "10 NIIF Plenas - Individuales",
+          "id_taxonomia": "223",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2016",
+          "periodo": "2015-dic-31",
+          "fecha_corte": "2016-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "305",
+          "punto_entrada": "50 NIIF Pymes - Separados",
+          "id_taxonomia": "300",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2020",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2020-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "277",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "273",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2019",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2019-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "264",
+          "punto_entrada": "50 NIIF Pymes - Separados",
+          "id_taxonomia": "259",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2018",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2018-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "265",
+          "punto_entrada": "60 NIIF Pymes - Consolidados",
+          "id_taxonomia": "259",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2018",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2018-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "228",
+          "punto_entrada": "50 NIIF Pymes - Separados",
+          "id_taxonomia": "223",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2016",
+          "periodo": "2016-dic-31",
+          "fecha_corte": "2016-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "263",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "259",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2018",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2018-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "304",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "300",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2020",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2020-12-31T00:00:00.000"
+        }
+      ]
+    },
+    {
+      "url": "https://www.datos.gov.co/resource/prwj-nzxa.json?%24select=id_punto_entrada%2Cpunto_entrada%2Cid_taxonomia%2Ctaxonomia%2Cperiodo%2Cfecha_corte&%24limit=64",
+      "max_response_bytes": 2000000,
+      "max_attempts": 1,
+      "http_status": 200,
+      "retrieved_at": "2026-09-08T14:15:02.382170+00:00",
+      "body_sha256": "489504ee8de4c420783476101c26efc6f8cc2f8aa1e44e5ad72324d4b04db6e2",
+      "size_bytes": 14595,
+      "sample_row_count": 64,
+      "observed_contexts": [
+        {
+          "id_punto_entrada": "147",
+          "punto_entrada": "10 NIIF Plenas - Individuales",
+          "id_taxonomia": "146",
+          "taxonomia": "01 - Estados Financieros de Fin de Ejercicio - Corte 201",
+          "periodo": "2015",
+          "fecha_corte": "2015-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "241",
+          "punto_entrada": "20 NIIF Plenas - Separados",
+          "id_taxonomia": "238",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2017",
+          "periodo": "2017",
+          "fecha_corte": "2017-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "147",
+          "punto_entrada": "10 NIIF Plenas - Individuales",
+          "id_taxonomia": "146",
+          "taxonomia": "01 - Estados Financieros de Fin de Ejercicio - Corte 201",
+          "periodo": "2014",
+          "fecha_corte": "2015-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "148",
+          "punto_entrada": "20 NIIF Plenas - Separados",
+          "id_taxonomia": "146",
+          "taxonomia": "01 - Estados Financieros de Fin de Ejercicio - Corte 201",
+          "periodo": "2014",
+          "fecha_corte": "2015-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "265",
+          "punto_entrada": "60 NIIF Pymes - Consolidados",
+          "id_taxonomia": "259",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2018",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2018-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "274",
+          "punto_entrada": "10 NIIF Plenas - Individuales",
+          "id_taxonomia": "273",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2019",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2019-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "243",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "238",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2017",
+          "periodo": "2016",
+          "fecha_corte": "2017-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "277",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "273",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2019",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2019-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "148",
+          "punto_entrada": "20 NIIF Plenas - Separados",
+          "id_taxonomia": "146",
+          "taxonomia": "01 - Estados Financieros de Fin de Ejercicio - Corte 201",
+          "periodo": "2015",
+          "fecha_corte": "2015-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "227",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "223",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2016",
+          "periodo": "2016",
+          "fecha_corte": "2016-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "260",
+          "punto_entrada": "10 NIIF Plenas - Individuales",
+          "id_taxonomia": "259",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2018",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2018-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "304",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "300",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2020",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2020-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "243",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "238",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2017",
+          "periodo": "2017",
+          "fecha_corte": "2017-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "301",
+          "punto_entrada": "10 NIIF Plenas - Individuales",
+          "id_taxonomia": "300",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2020",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2020-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "277",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "273",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2019",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2019-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "147",
+          "punto_entrada": "10 NIIF Plenas - Individuales",
+          "id_taxonomia": "146",
+          "taxonomia": "01 - Estados Financieros de Fin de Ejercicio - Corte 201",
+          "periodo": "2015-S1",
+          "fecha_corte": "2015-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "263",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "259",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2018",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2018-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "261",
+          "punto_entrada": "20 NIIF Plenas - Separados",
+          "id_taxonomia": "259",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2018",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2018-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "227",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "223",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2016",
+          "periodo": "2015",
+          "fecha_corte": "2016-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "304",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "300",
+          "taxonomia": "01 - Estados Financieros de Fin de Ejercicio - Corte 202",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2020-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "278",
+          "punto_entrada": "50 NIIF Pymes - Separados",
+          "id_taxonomia": "273",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2019",
+          "periodo": "Periodo Anterior",
+          "fecha_corte": "2019-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "244",
+          "punto_entrada": "50 NIIF Pymes - Separados",
+          "id_taxonomia": "238",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2017",
+          "periodo": "2017",
+          "fecha_corte": "2017-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "304",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "300",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2020",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2020-12-31T00:00:00.000"
+        },
+        {
+          "id_punto_entrada": "263",
+          "punto_entrada": "40 NIIF Pymes - Individuales",
+          "id_taxonomia": "259",
+          "taxonomia": "01- Estados Financieros de Fin de Ejercicio - Corte 2018",
+          "periodo": "Periodo Actual",
+          "fecha_corte": "2018-12-31T00:00:00.000"
+        }
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "url": "https://www.datos.gov.co/resource/6cat-2gcs.json?%24select=a_o_de_corte%2Cingresos_operacionales%2Cganancia_p_rdida%2Ctotal_activos%2Ctotal_pasivos%2Ctotal_patrimonio&%24limit=64",
+      "max_response_bytes": 2000000,
+      "max_attempts": 1,
+      "http_status": 200,
+      "retrieved_at": "2026-09-08T14:13:05.093679+00:00",
+      "body_sha256": "6be16132365257acbf6c1c5242013e38b79ea7761b3b02a01f2c043bc5bb86fe",
+      "size_bytes": 10310,
+      "sample_row_count": 64,
+      "profile": {
+        "a_o_de_corte": {
+          "observed_nonpersonal_literals": [
+            "2022"
+          ]
+        },
+        "ganancia_p_rdida": {
+          "non_null_count": 64,
+          "plain_decimal_count": 0,
+          "currency_symbol_count": 64,
+          "comma_count": 0,
+          "multiple_dots_count": 0
+        },
+        "ingresos_operacionales": {
+          "non_null_count": 64,
+          "plain_decimal_count": 0,
+          "currency_symbol_count": 64,
+          "comma_count": 0,
+          "multiple_dots_count": 0
+        },
+        "total_activos": {
+          "non_null_count": 64,
+          "plain_decimal_count": 0,
+          "currency_symbol_count": 64,
+          "comma_count": 0,
+          "multiple_dots_count": 0
+        },
+        "total_pasivos": {
+          "non_null_count": 64,
+          "plain_decimal_count": 0,
+          "currency_symbol_count": 64,
+          "comma_count": 0,
+          "multiple_dots_count": 0
+        },
+        "total_patrimonio": {
+          "non_null_count": 64,
+          "plain_decimal_count": 0,
+          "currency_symbol_count": 64,
+          "comma_count": 0,
+          "multiple_dots_count": 0
+        }
+      }
+    }
+  ]
+}

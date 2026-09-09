@@ -1,0 +1,30 @@
+{
+  "version": "survey-indicators/1",
+  "status": "verified_published_aggregates_partial_coverage",
+  "files": {
+    "cell-evidence.json": {
+      "sha256": "3669aaf2ca4633968bab4888c068660672c96ed30097e63d64069860d81745bd",
+      "records": 6
+    },
+    "acquisition.json": {
+      "sha256": "6879a961a60d1d68267b2f1b0d99645b7efe2392e08a52e7d37c5461c6860365",
+      "records": 6
+    },
+    "verification.json": {
+      "sha256": "9f9695fc39dd7cb1287f28c79b681b2a1a1bd2b1398f6241b058cbc846e1313f",
+      "records": 1
+    },
+    "study-bindings.json": {
+      "sha256": "661caf179dd69bfc75fba9e6f2478e820881b1734b415cc4f2c99a41a36c0cec",
+      "records": 6
+    },
+    "publications.json": {
+      "sha256": "f299e690359c3e27d50dc290e12ffb55c503883fb24d61dbb1384f91d994da57",
+      "records": 1
+    },
+    "indicators.jsonl.gz": {
+      "sha256": "7d686b9744e9d5e71f833a51af8812e412d173d68c7d35a88c7b8d046c4a9e33",
+      "records": 56
+    }
+  }
+}

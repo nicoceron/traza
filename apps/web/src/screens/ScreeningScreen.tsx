@@ -1,15 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { OrganizationWorkbench } from "../components/OrganizationWorkbench";
+import { promotedCompanySearchParameters } from "../components/CompanyDiscoverySearch";
+import { discoverCompanies, type CompanyCandidate } from "../components/CompanyDiscovery";
+import { CompanyDiscoveryProfile } from "../components/CompanyDiscoveryProfile";
+import { CompanyDiscoveryCoverage } from "../components/CompanyDiscoveryCoverage";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
-import type { EChartsOption } from "echarts";
 import { Download, FileText, Network, Printer, Search, ShieldAlert } from "lucide-react";
-import { useMemo, useState, useCallback } from "react";
+import { useMemo, useState, useCallback, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { api, publicReadOptions } from "../api";
-import { EChart } from "../components/EChart";
 import { RelationshipGraph } from "../components/RelationshipGraph";
 import { useEvidenceInspector } from "../components/EvidenceInspector";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
@@ -33,20 +35,20 @@ import {
   formatNumber,
   humanizeStatus,
   latestFactValue,
-  numericChangePercent,
   relationshipSummary,
 } from "../ui-model";
 
 const route = getRouteApi("/screening");
-const searchSchema = z.object({ q: z.string().trim().min(2, "Escribe al menos dos caracteres.").max(160) });
+const searchSchema = z.object({ q: z.string().trim().min(3, "Escribe al menos tres caracteres.").max(120, "Usa como máximo 120 caracteres.") });
 type SearchValues = z.infer<typeof searchSchema>;
-type ScreeningTab = "overview" | "financials" | "procurement" | "network" | "evidence" | "dossier";
+type ScreeningTab = "overview" | "financials" | "procurement" | "network" | "screening" | "evidence" | "dossier";
 
 const tabItems: Array<{ id: ScreeningTab; label: string }> = [
   { id: "overview", label: "Resumen" },
   { id: "financials", label: "Finanzas" },
   { id: "procurement", label: "Contratación" },
   { id: "network", label: "Relaciones" },
+  { id: "screening", label: "Verificar listas" },
   { id: "evidence", label: "Fuentes" },
   { id: "dossier", label: "Dossier" },
 ];
@@ -68,7 +70,7 @@ async function loadRelationships(entityId: string): Promise<{ items: Relationshi
   return { items, complete: cursor === null, pages };
 }
 
-function CompanySearch({ entities, pending }: { entities: EntitySummary[]; pending: boolean }) {
+function CompanySearch({ entities, pending, onSelectPromoted, children }: { entities: EntitySummary[]; pending: boolean; onSelectPromoted: () => void; children: ReactNode }) {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const { register, handleSubmit, formState: { errors } } = useForm<SearchValues>({
@@ -76,10 +78,11 @@ function CompanySearch({ entities, pending }: { entities: EntitySummary[]; pendi
     values: { q: search.q },
   });
   const submit = ({ q }: SearchValues) => {
+    onSelectPromoted();
     void navigate({ search: { q, entity: undefined, tab: "overview" } });
   };
   return (
-    <Panel title="Buscar organización" subtitle="Usa una razón social o un identificador público. Los identificadores devueltos permanecen enmascarados." className="search-panel">
+    <Panel title="Buscar organización" subtitle="Una búsqueda por razón social o NIT consulta entidades promovidas y el directorio fuente. Las dos clases de resultado conservan su identidad y cobertura por separado." className="search-panel">
       <form className="search-form" onSubmit={handleSubmit(submit)}>
         <label>
           <span className="sr-only">Empresa o NIT</span>
@@ -91,12 +94,13 @@ function CompanySearch({ entities, pending }: { entities: EntitySummary[]; pendi
       {errors.q ? <p className="form-error">{errors.q.message}</p> : null}
       {pending ? <div className="inline-loading">Buscando entidades promovidas…</div> : null}
       {entities.length ? (
-        <div className="entity-results" aria-label="Resultados de empresa">
-          {entities.slice(0, 8).map((entity) => (
+        <div className="entity-results" aria-label="Entidades promovidas">
+          <h3>Entidades promovidas</h3>
+          {entities.map((entity) => (
             <button
               key={entity.entity_id}
               className={`entity-result ${search.entity === entity.entity_id ? "entity-result-active" : ""}`}
-              onClick={() => void navigate({ search: { ...search, entity: entity.entity_id, tab: "overview" } })}
+              onClick={() => { onSelectPromoted(); void navigate({ search: { ...search, entity: entity.entity_id, tab: "overview" } }); }}
             >
               <span><strong>{entity.preferred_name}</strong><small>{entity.identifiers.map((item) => `${item.scheme} ${item.value_masked}`).join(" · ") || "Sin identificador visible"}</small></span>
               <Badge tone={entity.status === "active" ? "success" : "neutral"}>{humanizeStatus(entity.status)}</Badge>
@@ -104,6 +108,7 @@ function CompanySearch({ entities, pending }: { entities: EntitySummary[]; pendi
           ))}
         </div>
       ) : null}
+      {children}
     </Panel>
   );
 }
@@ -116,7 +121,7 @@ function CompanyHeader({ detail, relationships }: { detail: EntityDetail; relati
       <div>
         <span className="eyebrow">Organización pública promovida</span>
         <h2>{detail.preferred_name}</h2>
-        <p>{detail.identifiers.map((item) => `${item.scheme} ${item.value_masked}${item.verified ? " · puente verificado" : ""}`).join(" · ") || "Sin identificador público visible"}</p>
+        <p>{detail.identifiers.map((item) => `${item.scheme} ${item.value_masked}${item.verified ? " · identificador verificado en el índice" : ""}`).join(" · ") || "Sin identificador público visible"}</p>
         <div className="tag-row"><Badge tone="success">{humanizeStatus(detail.status)}</Badge><Badge>{humanizeStatus(detail.entity_type)}</Badge><Badge tone="warning">Revisión requerida</Badge></div>
       </div>
       <div className="hero-stat-grid">
@@ -130,17 +135,15 @@ function CompanyHeader({ detail, relationships }: { detail: EntityDetail; relati
 
 function Overview({ detail, relationships }: { detail: EntityDetail; relationships: Relationship[] }) {
   const coverage = companyCoverageCards(detail.source_asset_ids, detail.facts, relationships);
-  const financials = financialYearRows(detail.facts);
   const summary = relationshipSummary(relationships, detail.entity_id);
-  const revenueChange = numericChangePercent(financials, "operating_revenue");
   return (
     <div className="stack">
       <CoverageNotice>Este espacio no es un certificado de cumplimiento, una declaración de culpabilidad ni una recomendación crediticia. Las fuentes no conectadas permanecen explícitas.</CoverageNotice>
       <section className="summary-grid">
         <Panel title="Lectura rápida" subtitle="Señales descriptivas calculadas únicamente sobre observaciones promovidas.">
           <div className="stat-grid">
-            <Stat label="Ingresos más recientes" value={formatNumber(latestFactValue(detail.facts, "operating_revenue"))} note="Unidad reportada por la fuente" />
-            <Stat label="Cambio del periodo" value={revenueChange === null ? "—" : `${revenueChange >= 0 ? "+" : ""}${revenueChange.toFixed(1)}%`} note="Primera vs. última observación" />
+            <Stat label="Ingresos · observación numérica" value={String(latestFactValue(detail.facts, "operating_revenue") ?? "—")} note="Moneda y escala sin validar para esta publicación; no es un monto COP." />
+            <Stat label="Cambio financiero comparable" value="Pendiente" note="Requiere moneda, escala y continuidad comparables entre periodos." />
             <Stat label="Contrapartes públicas" value={formatNumber(summary.uniqueCounterparties)} note={`${formatNumber(summary.total)} relaciones`} />
             <Stat label="Macrosector" value={String(latestFactValue(detail.facts, "macrosector") ?? "—")} note="Clasificación fuente" />
           </div>
@@ -158,9 +161,9 @@ function Overview({ detail, relationships }: { detail: EntityDetail; relationshi
       </section>
       <Panel title="Hallazgos para revisión" subtitle="La plataforma distingue observación, señal e inferencia.">
         <div className="finding-grid">
-          <article><span className="finding-index">01</span><div><strong>Identidad promovida</strong><p>{detail.identifiers.some((item) => item.verified) ? "Existe al menos un puente de identificador marcado como verificado por la capa de identidad." : "No se recibió un identificador verificado; no se debe unir por nombre automáticamente."}</p></div></article>
+          <article><span className="finding-index">01</span><div><strong>Identidad promovida</strong><p>{detail.identifiers.some((item) => item.verified) ? "Existe al menos un identificador verificado en el índice; esto no valida automáticamente un enlace entre fuentes." : "No se recibió un identificador verificado; no se debe unir por nombre automáticamente."}</p></div></article>
           <article><span className="finding-index">02</span><div><strong>Actividad contractual observada</strong><p>{relationships.length ? `La ventana promovida contiene ${formatNumber(relationships.length)} relaciones con ${formatNumber(summary.uniqueCounterparties)} contrapartes.` : "No se observaron relaciones en la ventana materializada. Esto no prueba ausencia de contratación."}</p></div></article>
-          <article><span className="finding-index">03</span><div><strong>Cobertura restrictiva pendiente</strong><p>Listas restrictivas, PEP, procesos judiciales, disciplinarios y fiscales todavía no están conectados en este release.</p></div></article>
+          <article><span className="finding-index">03</span><div><strong>Verificación independiente</strong><p>«Verificar listas» consulta nombres de organizaciones en OFAC y ONU. Este resumen no contiene ese resultado. PEP, procesos judiciales, disciplinarios y fiscales siguen fuera del alcance.</p></div></article>
         </div>
       </Panel>
     </div>
@@ -170,34 +173,15 @@ function Overview({ detail, relationships }: { detail: EntityDetail; relationshi
 function Financials({ detail }: { detail: EntityDetail }) {
   const inspect = useEvidenceInspector();
   const rows = financialYearRows(detail.facts);
-  const option = useMemo<EChartsOption>(() => ({
-    backgroundColor: "transparent",
-    tooltip: { trigger: "axis", valueFormatter: (value) => formatNumber(value) },
-    legend: { textStyle: { color: "#536577" }, top: 0 },
-    grid: { left: 24, right: 20, top: 48, bottom: 22, containLabel: true },
-    xAxis: { type: "category", data: rows.map((row) => String(row.year)), axisLabel: { color: "#586979" }, axisLine: { lineStyle: { color: "#d5dde5" } } },
-    yAxis: { type: "value", axisLabel: { color: "#586979", formatter: (value: number) => new Intl.NumberFormat("es-CO", { notation: "compact" }).format(value) }, splitLine: { lineStyle: { color: "#e5ebf0" } } },
-    series: FINANCIAL_METRICS.map((metric, index) => ({
-      name: metric.label,
-      type: "line",
-      smooth: false,
-      showSymbol: true,
-      symbolSize: 7,
-      data: rows.map((row) => row.values[metric.key] ?? null),
-      lineStyle: { width: index === 0 ? 3 : 2 },
-    })),
-  }), [rows]);
   if (!rows.length) return <EmptyState title="Sin historia financiera promovida" detail="No se recibió una revisión financiera respaldada para esta entidad." />;
   return (
     <div className="stack">
-      <Panel title="Evolución financiera" subtitle="Valores reportados por la fuente; CPDI no infiere moneda o escala cuando el contrato no la declara.">
-        <EChart option={option} label={`Serie financiera de ${detail.preferred_name}`} height={390} />
-      </Panel>
+      <CoverageNotice>Se conservan las observaciones numéricas y sus recibos. La publicación 6cat-2gcs aún no tiene una moneda y escala verificadas por campo y revisión: no se presentan como pesos, no se agregan y no se calcula crecimiento financiero comparable.</CoverageNotice>
       <Panel title="Observaciones por periodo" subtitle="Cada celda conserva su hecho fuente y puede auditarse en la sección Fuentes.">
         <div className="table-scroll">
           <table className="data-table">
             <thead><tr><th>Año</th>{FINANCIAL_METRICS.map((metric) => <th key={metric.key}>{metric.label}</th>)}</tr></thead>
-            <tbody>{rows.map((row) => <tr key={row.year}><td><strong>{row.year}</strong></td>{FINANCIAL_METRICS.map((metric) => <td key={metric.key}><button className="table-action" onClick={() => { const facts = detail.facts.filter(fact => fact.fact_type === metric.key && fact.valid_from?.startsWith(String(row.year))); inspect({ title: `${metric.label} · ${row.year}`, evidence: facts.flatMap(fact => fact.evidence), details: [["Valor observado", formatNumber(row.values[metric.key])], ["Unidad", "Reportada por la fuente; no inferida"]] }); }}>{formatNumber(row.values[metric.key])}</button></td>)}</tr>)}</tbody>
+            <tbody>{rows.map((row) => <tr key={row.year}><td><strong>{row.year}</strong></td>{FINANCIAL_METRICS.map((metric) => <td key={metric.key}><button className="table-action" onClick={() => { const facts = detail.facts.filter(fact => fact.fact_type === metric.key && fact.valid_from?.startsWith(String(row.year))); inspect({ title: `${metric.label} · ${row.year}`, evidence: facts.flatMap(fact => fact.evidence), details: [["Valor numérico retenido", row.values[metric.key] == null ? "Sin observación" : String(row.values[metric.key])], ["Unidad y escala", "No verificadas para esta publicación"]] }); }}>{row.values[metric.key] == null ? "—" : String(row.values[metric.key])}</button></td>)}</tr>)}</tbody>
           </table>
         </div>
       </Panel>
@@ -348,12 +332,24 @@ function Dossier({ detail, relationships, complete }: { detail: EntityDetail; re
 export function ScreeningScreen() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
+  const [candidateSelection, setCandidateSelection] = useState<{ query: string; candidate: CompanyCandidate } | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
+  const candidate = candidateSelection?.query === search.q && !search.entity ? candidateSelection.candidate : null;
   const entities = useQuery({
     queryKey: ["entities", search.q],
-    queryFn: () => api.entitySearch<Page<EntitySummary>>({ query: search.q, entity_types: ["legal_entity"], limit: 12 }, publicReadOptions("public_company_demo")),
+    queryFn: () => api.entitySearch<Page<EntitySummary>>(promotedCompanySearchParameters(search.q), publicReadOptions("public_company_demo")),
     enabled: search.q.trim().length >= 2,
   });
-  const selected = search.entity ? entities.data?.items.find((item) => item.entity_id === search.entity) : entities.data?.items[0];
+  const directoryQueryValid = search.q.trim().length >= 3 && search.q.trim().length <= 120;
+  const directory = useQuery({
+    queryKey: ["company-directory", search.q],
+    queryFn: ({ signal }) => discoverCompanies(search.q.trim(), AbortSignal.any([signal, AbortSignal.timeout(30_000)])),
+    enabled: directoryQueryValid,
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 60_000,
+  });
+  const selected = candidate ? undefined : search.entity ? entities.data?.items.find((item) => item.entity_id === search.entity) : entities.data?.items[0];
   const detail = useQuery({
     queryKey: ["entity", selected?.entity_id],
     queryFn: () => api.entityGet<EntityDetail>(selected!.entity_id, publicReadOptions("public_company_demo")),
@@ -364,14 +360,26 @@ export function ScreeningScreen() {
     queryFn: () => loadRelationships(selected!.entity_id),
     enabled: Boolean(selected),
   });
-  const ready = detail.data && relationships.data;
+  const ready = selected && detail.data && relationships.data;
   return (
     <>
       <PageIntro eyebrow="Debida diligencia · fuentes públicas" title="Empresa 360" description="Revisa identidad, finanzas, contratación y relaciones. Cada observación conduce a su evidencia; los vacíos no se convierten en un visto bueno." />
-      <details className="panel"><summary>Consultar una organización fuera del índice · OFAC · guardar un caso</summary><OrganizationWorkbench /></details>
-      <CompanySearch entities={entities.data?.items ?? []} pending={entities.isFetching} />
+      <CompanySearch entities={entities.isError ? [] : entities.data?.items ?? []} pending={entities.isFetching} onSelectPromoted={() => setCandidateSelection(null)}>
+        <h3>Candidatos del directorio fuente</h3>
+        {!directoryQueryValid ? <p>El directorio admite entre 3 y 120 caracteres. Ajusta la búsqueda para consultar esta fuente.</p> : null}
+        {directory.isFetching ? <LoadingState label="Consultando directorio compartido…" /> : null}
+        {directory.isError ? <ErrorState error={new Error("El directorio no devolvió una lectura validada. Las entidades promovidas se consultan por separado.")} retry={() => void directory.refetch()} /> : null}
+        {directory.data && !directory.isFetching && !directory.isError ? <>
+          <CompanyDiscoveryCoverage result={directory.data} />
+          {directory.data.ambiguous ? <CoverageNotice>Hay varias posibilidades o nombres fuente en conflicto. Selecciona y revisa una observación; no se fusionan por nombre ni identificador.</CoverageNotice> : null}
+          {directory.data.candidates.length ? <div className="entity-results" aria-label="Candidatos no canónicos">{directory.data.candidates.map(item => <button type="button" key={item.candidate_id} className={`entity-result ${candidate?.candidate_id === item.candidate_id ? "entity-result-active" : ""}`} aria-pressed={candidate?.candidate_id === item.candidate_id} onClick={() => { setCandidateSelection({ query: search.q, candidate: item }); void navigate({ search: { ...search, entity: undefined, tab: "overview" } }); }}><span><strong>{item.name}</strong><small>{item.identifier_scheme} {item.identifier_masked} · {item.source_years.join(", ") || "Año no declarado"}</small></span><Badge tone="warning">Observación · no promovida</Badge></button>)}</div> : <EmptyState title="Sin candidatos en este directorio" detail="No demuestra inexistencia de la empresa. No incluye todas las sociedades ni alias comerciales inferidos." />}
+        </> : null}
+      </CompanySearch>
+      {!candidate && search.tab !== "screening" ? <details className="panel" onToggle={event => setManualOpen(event.currentTarget.open)}><summary>Consulta manual independiente · OFAC y ONU · guardar un caso</summary>{manualOpen ? <OrganizationWorkbench /> : null}</details> : null}
       {entities.isError ? <ErrorState error={entities.error} retry={() => void entities.refetch()} /> : null}
-      {!entities.isLoading && !entities.isError && !selected ? <EmptyState title="Sin organizaciones promovidas" detail="No encontramos una entidad en el índice público acotado. Esto no demuestra que no exista." /> : null}
+      {!entities.isLoading && !entities.isError && !entities.data?.items.length ? <EmptyState title="Sin organizaciones promovidas" detail="No encontramos una entidad en el índice público acotado. Revisa también los candidatos del directorio; no necesitan una identidad promovida." /> : null}
+      {entities.data?.next_cursor ? <CoverageNotice>La búsqueda promovida muestra una página acotada. Precisa el nombre o NIT para localizar otros resultados.</CoverageNotice> : null}
+      {candidate ? <CompanyDiscoveryProfile key={candidate.candidate_id} candidate={candidate} /> : null}
       {selected && (detail.isLoading || relationships.isLoading) ? <LoadingState label="Armando identidad, finanzas, contratación y evidencia…" /> : null}
       {detail.isError ? <ErrorState error={detail.error} retry={() => void detail.refetch()} /> : null}
       {relationships.isError ? <ErrorState error={relationships.error} retry={() => void relationships.refetch()} /> : null}
@@ -385,6 +393,7 @@ export function ScreeningScreen() {
             <TabsContent value="financials"><Financials detail={detail.data} /></TabsContent>
             <TabsContent value="procurement"><Procurement key={detail.data.entity_id} relationships={relationships.data.items} subjectId={detail.data.entity_id} /></TabsContent>
             <TabsContent value="network"><NetworkView detail={detail.data} relationships={relationships.data.items} /></TabsContent>
+            <TabsContent value="screening"><OrganizationWorkbench key={detail.data.entity_id} initialName={detail.data.preferred_name} /></TabsContent>
             <TabsContent value="evidence"><SourceCoverage detail={detail.data} relationships={relationships.data.items} /></TabsContent>
             <TabsContent value="dossier"><Dossier detail={detail.data} relationships={relationships.data.items} complete={relationships.data.complete} /></TabsContent>
           </Tabs>

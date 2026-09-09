@@ -1,0 +1,126 @@
+{
+  "transport": "P07 ManagedHttpClient",
+  "source_identity": "www.datos.gov.co:uejq-wxrr",
+  "observed_at": "2026-09-08T15:41:15.159242+00:00",
+  "requests": [
+    {
+      "stage": "metadata",
+      "url": "https://www.datos.gov.co/api/views/uejq-wxrr",
+      "query": [],
+      "started_at": "2026-09-08T15:41:15.190159+00:00",
+      "byte_limit": 2000000,
+      "status_code": 200,
+      "size_bytes": 36787,
+      "body_sha256": "ef7a60e9ca32895f24bded105d49f1f0d8e32f811ecbd6ef5dbd02760f3767d3",
+      "classification": "expected_data",
+      "finished_at": "2026-09-08T15:41:15.934933+00:00"
+    }
+  ],
+  "raw_rows_retained": false,
+  "max_rows_total": 200,
+  "max_response_bytes": 2000000,
+  "requests_per_second": 1,
+  "max_attempts": 1,
+  "metadata": {
+    "id": "uejq-wxrr",
+    "rowsUpdatedAt": 1787936043,
+    "viewLastModified": 1787935979,
+    "description": "La EVA es una investigación que se realiza mediante un mecanismo subjetivo de recolección de información respecto al área, la producción y el rendimiento de la actividad agropecuaria municipal. El método de cálculo se fundamenta principalmente en la confrontación y conciliación de la información que proveen los registros administrativos que manejan entidades y gremios del sector (área registrada, área bajo asistencia técnica, sacrificio de ganado, registros de parafiscales etc.), con el conocimiento de los funcionarios y los profesionales del sector, respecto al desarrollo y comportamiento de la producción. Su cobertura es de 1.103 municipios y de cerca de 200 productos de la canasta agropecuaria. El Gobierno Nacional, mediante Resolución 299 de 2019 del Ministerio de Agricultura y Desarrollo Rural (MADR), delegó en la Unidad de Planificación Rural Agropecuaria (UPRA) coordinar las actuaciones de las autoridades administrativas sectoriales con miras a implementar el Sistema Nacional Unificado de Información Rural y Agropecuaria (SNUIRA), el Sistema de Información para la Gestión de Riesgos Agropecuarios (SIGRA), consolidar Agronet y gestionar la información del sector agropecuario generada por las diferentes entidades adscritas y vinculadas, así como la realización de las Evaluaciones Agropecuarias Municipales (EVA) en coordinación con las entidades competentes. En la operación de la EVA por la UPRA, se cuenta con información municipal y semestral para los años 2019 al 2025, referente al área sembrada, el área cosechada, la producción y el rendimiento de la actividad agrícola, el\ninventario y el sacrificio de las principales especies pecuarios. Esta información se cuenta dispuesta en la página de la EVA-UPRA, en el SIGRA, en AGRONET.\nLa información recolectada a través de este proyecto es de gran importancia en la toma de decisiones a todo nivel y se convierte en la base para la formulación de planes, proyectos y políticas agropecuarias para el desarrollo económico de los municipios, las regiones y del país.\nNota: Los datos de área cosechada, producción y rendimiento de cultivos transitorios a partir del año 2022, corresponden a las cosechas efectivas de cada periodo; para los años anteriores estas variables corresponden a las siembras realizadas en el periodo respectivo. Las cifras de los dos últimos años son susceptibles de modificación por posibles ajustes de las fuentes. El municipio Nuevo Belén de Bajirá, código 27493, se incorporó a las EVA en el 2024, dado que a partir del decreto 0284 del 26 de diciembre de 2023 y de la Ordenanza No. 180 del 27 de junio de 2023, se crea el municipio, segregado del municipio de Riosucio. Se ajustaron las cifras de producción y rendimiento de algodón, ajonjolí y guandul, para los años  2021, 2022 y 2023 por actualización de los parámetros de conversión.",
+    "licenseId": "CC_40_BY_SA",
+    "columns": [
+      {
+        "fieldName": "c_digo_dane_departamento",
+        "dataTypeName": "text",
+        "description": "Código del departamento - DIVIPOLA"
+      },
+      {
+        "fieldName": "departamento",
+        "dataTypeName": "text",
+        "description": "Nombre del departamento"
+      },
+      {
+        "fieldName": "c_digo_dane_municipio",
+        "dataTypeName": "text",
+        "description": "Código del municipio - DIVIPOLA"
+      },
+      {
+        "fieldName": "municipio",
+        "dataTypeName": "text",
+        "description": "Nombre del municipio"
+      },
+      {
+        "fieldName": "grupo_cultivo",
+        "dataTypeName": "text",
+        "description": "Clasificación de la especie cultivada"
+      },
+      {
+        "fieldName": "subgrupo",
+        "dataTypeName": "text",
+        "description": "Subgrupo de la clasificación de especie cultivada"
+      },
+      {
+        "fieldName": "cultivo",
+        "dataTypeName": "text",
+        "description": "Nombre de la especie cultivada"
+      },
+      {
+        "fieldName": "desagregaci_n_cultivo",
+        "dataTypeName": "text",
+        "description": "Desagregación de la especie, reportada por los municipios"
+      },
+      {
+        "fieldName": "a_o",
+        "dataTypeName": "number",
+        "description": "Año de referencia "
+      },
+      {
+        "fieldName": "periodo",
+        "dataTypeName": "text",
+        "description": "Periodo de siembra (Año y semestre para transitorios) y solo año para los cultivos permanentes"
+      },
+      {
+        "fieldName": "rea_sembrada",
+        "dataTypeName": "number",
+        "description": "Área Sembrada en hectáreas"
+      },
+      {
+        "fieldName": "rea_cosechada",
+        "dataTypeName": "number",
+        "description": "Área cosechada en hectáreas de las siembras realizadas en el periodo de referencia"
+      },
+      {
+        "fieldName": "producci_n",
+        "dataTypeName": "number",
+        "description": "Producción en toneladas de las siembras realizadas en el periodo de referencia"
+      },
+      {
+        "fieldName": "rendimiento",
+        "dataTypeName": "number",
+        "description": "Rendimiento (producción / área cosechada)"
+      },
+      {
+        "fieldName": "ciclo_del_cultivo",
+        "dataTypeName": "text",
+        "description": "Ciclo del cultivo (transitorio o permanente)"
+      },
+      {
+        "fieldName": "estado_f_sico_del_cultivo",
+        "dataTypeName": "text",
+        "description": "Estado físico como se expresa la producción"
+      },
+      {
+        "fieldName": "c_digo_del_cultivo",
+        "dataTypeName": "number",
+        "description": "Código cultivo - Clasificación EVA"
+      },
+      {
+        "fieldName": "nombre_cient_fico_del_cultivo",
+        "dataTypeName": "text",
+        "description": "Nombre científico de la especie cultivada"
+      }
+    ]
+  },
+  "status": "PASS",
+  "temporary_body_files_remaining": 0,
+  "scratch_removed": true
+}

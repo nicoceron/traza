@@ -19,7 +19,7 @@ class Reads:
     def catalog(self):
         result = self.result()
         return {
-            "version": "decision-reads/3",
+            "version": "decision-reads/4",
             "recipes": [result["recipe"]],
             "departments": [result["department"]],
             "retention": {

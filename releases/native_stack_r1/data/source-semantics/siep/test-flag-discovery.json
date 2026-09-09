@@ -1,0 +1,80 @@
+{
+  "version": "siep-live-semantic-validation/1",
+  "results": [
+    {
+      "flow_id": "DANE:M_DEUE_EA_GEO:1.0",
+      "body_sha256": "fdf145403a0744be015ece61ec663ba6789110bc6b024fc19768412d7b53996a",
+      "response_bytes": 3458,
+      "test_flags": [
+        [
+          "{http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message}Test",
+          "true"
+        ]
+      ],
+      "dataset_attributes": [
+        {
+          "structureRef": "DANE_M_DEUE_EA_GEO_1_0",
+          "action": "Information"
+        }
+      ],
+      "strict_validation_error": "SIEP_SEMANTICS:NONTEST_DATA_REQUIRED",
+      "source_observation_projection_valid": false,
+      "observed_at": "2026-09-08T14:23:34.819521+00:00",
+      "request_url": "https://siep.dane.gov.co/nsi-jax-ws/rest/data/DANE,M_DEUE_EA_GEO,1.0/_T.A.M_DEUE_UE_EA",
+      "query": [
+        [
+          "startPeriod",
+          "2020"
+        ],
+        [
+          "endPeriod",
+          "2025"
+        ],
+        [
+          "lastNObservations",
+          "3"
+        ]
+      ],
+      "status_code": 200,
+      "host_policy_id": "siep-semantics-validation-v1"
+    },
+    {
+      "flow_id": "DANE:M_DEUE_EA_TS_CIIU:1.0",
+      "body_sha256": "6c114f9cb9a69df1286cf6cae88c9af27b3b289defaf45e7f55acffb362b781c",
+      "response_bytes": 3651,
+      "test_flags": [
+        [
+          "{http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message}Test",
+          "true"
+        ]
+      ],
+      "dataset_attributes": [
+        {
+          "structureRef": "DANE_M_DEUE_EA_TS_CIIU_1_0",
+          "action": "Information"
+        }
+      ],
+      "strict_validation_error": "SIEP_SEMANTICS:NONTEST_DATA_REQUIRED",
+      "source_observation_projection_valid": false,
+      "observed_at": "2026-09-08T14:23:35.962381+00:00",
+      "request_url": "https://siep.dane.gov.co/nsi-jax-ws/rest/data/DANE,M_DEUE_EA_TS_CIIU,1.0/_Z.A._Z._Z.B.M_DEUE_UE_TS_EA._Z.Y1",
+      "query": [
+        [
+          "startPeriod",
+          "2020"
+        ],
+        [
+          "endPeriod",
+          "2025"
+        ],
+        [
+          "lastNObservations",
+          "3"
+        ]
+      ],
+      "status_code": 200,
+      "host_policy_id": "siep-semantics-validation-v1"
+    }
+  ],
+  "source_values_retained": false
+}

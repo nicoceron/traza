@@ -47,8 +47,9 @@ try {
   await page.getByRole("button", { name: "Consultar Supersociedades", exact: true }).click();
   await page.getByText("4 observaciones fuente", { exact: true }).waitFor();
   await page.getByLabel("Seleccionar nombre publicado", { exact: true }).selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Consultar candidatos OFAC", exact: true }).click();
-  await page.getByRole("heading", { name: "Sin candidato de nombre en el alcance consultado", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Consultar OFAC y ONU", exact: true }).click();
+  await page.getByRole("region", { name: "OFAC · SDN", exact: true }).getByText("Sin candidato de nombre en el alcance consultado", { exact: true }).waitFor();
+  await page.getByRole("region", { name: "Consejo de Seguridad de la ONU", exact: true }).waitFor();
   await page.getByLabel("Credencial de analista", { exact: true }).fill(credential);
   await page.getByRole("button", { name: "Abrir mi espacio privado", exact: true }).click();
   await page.getByRole("button", { name: "Usar consulta como borrador", exact: true }).click();

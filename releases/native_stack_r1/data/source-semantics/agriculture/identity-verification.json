@@ -1,0 +1,112 @@
+{
+  "source_identity": "www.datos.gov.co:thwd-gjxu",
+  "observed_at": "2026-09-08T15:36:56.108363+00:00",
+  "transport": "P07 ManagedHttpClient",
+  "requests_per_second": 1,
+  "max_attempts_per_request": 1,
+  "max_requests": 2,
+  "response_byte_ceiling_each": 1000000,
+  "response_byte_ceiling_total": 2000000,
+  "row_ceiling_total": 200,
+  "requests": [
+    {
+      "stage": "metadata",
+      "url": "https://www.datos.gov.co/api/views/thwd-gjxu",
+      "query": [],
+      "started_at": "2026-09-08T15:36:56.144209+00:00",
+      "request_sha256": "92f6687a1f359d6294dc23ea81e0f2887405047ee552025ac8405353b06fa51d",
+      "status_code": 404,
+      "size_bytes": 113,
+      "body_sha256": "0bcb960d2fc789b62ed4f13ee123bc6b8dd536dd500f1a1330fb73ff39c32237",
+      "classification": "error_body",
+      "rows_returned": 0,
+      "source_not_found": true,
+      "finished_at": "2026-09-08T15:36:56.781481+00:00"
+    },
+    {
+      "stage": "data",
+      "url": "https://www.datos.gov.co/resource/thwd-gjxu.json",
+      "query": [
+        [
+          "$limit",
+          "200"
+        ],
+        [
+          "$order",
+          ":id"
+        ]
+      ],
+      "started_at": "2026-09-08T15:36:57.782678+00:00",
+      "request_sha256": "c908ab817b0d1491f4d5deb71264044b46be8d883fcd9c4858899d7a7f63db1e",
+      "status_code": 404,
+      "size_bytes": 119,
+      "body_sha256": "1e5615007254196b487eb548bcf071d3b7f91e93c1c53544c6de82e21319a328",
+      "classification": "error_body",
+      "rows_returned": 0,
+      "source_not_found": false,
+      "finished_at": "2026-09-08T15:36:58.057391+00:00"
+    }
+  ],
+  "raw_rows_retained": false,
+  "raw_bodies_retained": false,
+  "prior_attempts": [
+    {
+      "kind": "local_configuration_validation_failure",
+      "network_executed": false,
+      "reason": "HostPolicy required timeout and retryable-status fields omitted; corrected"
+    },
+    {
+      "url": "https://www.datos.gov.co/api/views/thwd-gjxu",
+      "status_code": 404,
+      "size_bytes": 113,
+      "body_sha256": "0bcb960d2fc789b62ed4f13ee123bc6b8dd536dd500f1a1330fb73ff39c32237",
+      "max_attempts": 1,
+      "scratch_removed": true
+    }
+  ],
+  "scratch_removed": true,
+  "total_response_bytes": 232,
+  "total_source_rows": 0,
+  "status": "blocked_exact_source_identity_unresolved",
+  "prior_receipt_export_failure": {
+    "reason": "AnyHttpUrl was not converted to str before JSON serialization",
+    "requests_attempted": 2,
+    "responses_not_recoverable": true,
+    "scratch_removed": true,
+    "raw_rows_retained": false
+  },
+  "historical_checks": [
+    {
+      "path": "/Users/ceron/Developer/Projects/col-data-engine-native-stack/releases/native_stack_r1/data/socrata-public-metadata-registry.jsonl.gz",
+      "sha256": "72ee42ef73b8085b37382cc19ccb9771d5f33741e47bae6d66273056a5ce60df",
+      "matching_records": {
+        "thwd-gjxu": 0,
+        "uejq-wxrr": 1
+      }
+    },
+    {
+      "path": "/Users/ceron/Developer/Projects/col-data-engine-native-stack/releases/native_stack_r1/data/source-foundation/source-schemas.jsonl.gz",
+      "sha256": "f12d35c6d3c3a4240e490c748e379a7fb43225bcfb7806fa33309ae4c95b1f6a",
+      "matching_records": {
+        "thwd-gjxu": 0,
+        "uejq-wxrr": 0
+      }
+    },
+    {
+      "path": "/Users/ceron/Developer/Projects/col-data-engine/outputs/pilot-socrata-audit-20260826/socrata-value-audit.jsonl.gz",
+      "sha256": "60c4a4927c3b33dfa53bfb0b08ca4b6f3d20561e2c87f0c4ae5a778a80c438fc",
+      "matching_records": {
+        "thwd-gjxu": 0,
+        "uejq-wxrr": 1
+      }
+    },
+    {
+      "path": "/Users/ceron/Developer/Projects/col-data-engine/outputs/normalized-intelligence-20260826/normalized-datasets.jsonl.gz",
+      "sha256": "2505226b1765f07cafd03603afbd3127571e6f3a3b4da04b62b90bb416aea4c3",
+      "matching_records": {
+        "thwd-gjxu": 0,
+        "uejq-wxrr": 1
+      }
+    }
+  ]
+}

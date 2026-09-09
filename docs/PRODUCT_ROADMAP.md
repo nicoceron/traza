@@ -40,8 +40,16 @@ persons and customer-supplied KYC documents.
 
 ## Delivery order and definition of done
 
+Owner priority changed on 2026-09-05: **finish the source foundation first**.
+Pause new customer-feature work until the known inventory is reconciled,
+content/field evidence is bound to exact resources, and semantic/access gaps
+are explicitly dispositioned. Catalog completeness is not semantic readiness.
+The acceptance contract and batch evidence are in
+[SOURCE_FOUNDATION_CONTRACT.md](SOURCE_FOUNDATION_CONTRACT.md).
+
 | Milestone | Work | Acceptance | Current boundary |
 | --- | --- | --- | --- |
+| 0. Complete source foundation | Reconcile every known inventory, recover actual distributions/layers, bind observed fields to exact source keys, review meanings/units/grain and test retrieval/join contracts | Exact resource accounting, pinned evidence and field coverage; explicit unresolved/access-blocked resources; no whole-layer completion while any eligible dataset remains unmapped | In progress. Separate DANE inventories and ICDE distributions must be reconciled, not treated as already covered by Socrata. Four executable projections are not whole-dataset semantic approval |
 | 1. Decision-to-result workflows | Join the existing company, territory and bounded analysis tools into guided briefs; expose supported and unanswered parts | User chooses scope, runs real sources, inspects a claim and evidence, exports, cancels and handles a source failure without false success | Working components exist; new aggregate/comparison code is branch-only. Browser brief composition is not a durable server case |
 | 2. Counterparty coverage | Organization-only on-demand discovery/refresh, source-by-source screening integrations, ambiguity review and freshness | Exact identifier bridge; positive/negative/ambiguous/unavailable scenarios; results cite checked list/version/date and retained evidence | Branch adds bounded Supersociedades name/NIT discovery and OFAC organization primary/strong-alias candidates. Neither is universal company lookup or complete screening; PEP/judicial/media/ownership remain missing |
 | 3. Market breadth | Executable sector/product definitions and reviewed CIIU/UNSPSC/product crosswalks; geographic/year comparators; selected trade/labor/price sources | Same unit, statistical universe, reference period and geography; no silent proxy substitution; replay against pinned revisions | More source profiles exist than executable recipes. Five recipe views use three datasets, not the whole inventory |
@@ -88,7 +96,7 @@ Prioritize review by the product question it unlocks while retaining coverage of
 the complete inventory. The 108 individual/20 combined proposals are hypotheses,
 not shipped functionality.
 
-## Current slice: a bounded decision brief
+## Previous slice: a bounded decision brief (superseded priority)
 
 Compose reviewed procurement-market, agricultural-supply and tourism-registration
 questions into sequential, allowlisted reads and one export. At most two

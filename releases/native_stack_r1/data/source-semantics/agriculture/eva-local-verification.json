@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "live_rows": 200,
+  "live_total_bytes": 177358,
+  "exact_18_field_export": true,
+  "qualified_targets": true,
+  "metadata_and_probe_pins_reconciled": true,
+  "wheel_built_and_imported": true,
+  "raw_rows_retained": false,
+  "mocks": false,
+  "synthetic_fixtures": false,
+  "module_sha256": "b308619f2159a435ed554764d38ea976683c6fbfb18e304d26abb92a2e9c4d55",
+  "whole_resource_usable": false,
+  "source_files": {
+    "eva-metadata.json": "633ee9019ec88de34c83bbe3298dbec44abe5dde7d644e35b9b7649b0db67fdf",
+    "eva-live-verification.json": "5751f399fd10f6233aedec2f70034b67bf284f97376aeb9ce66ea97838de5dbd",
+    "mapping-rules.json": "a29e00f4275dfd795f9e304b3f9d85f8583ea0ef37abc2097ff017ec3b3c0b79"
+  },
+  "geography_reference_sha256": "2b7df26986a02db4c7cb598820bb77ce3d0de77203474a333bf22ceabfd06858",
+  "post_live_changes": "UI contract namespace/status/evidence and formatting only; normalization and join algorithms unchanged"
+}

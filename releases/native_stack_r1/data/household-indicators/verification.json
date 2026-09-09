@@ -1,0 +1,47 @@
+{
+  "version": "survey-indicators/1",
+  "status": "passed",
+  "verified_at": "2026-09-08T18:23:04.234989+00:00",
+  "actual_workbook_value_cells_reopened_and_checked": 56,
+  "network_requests": 6,
+  "live_ui_rows": 56,
+  "unbound_egit_2026_rows_excluded_from_ui": 0,
+  "download_bytes": 10916520,
+  "source_errors": [],
+  "families": {
+    "ENPH": 13,
+    "ENTIC Hogares": 9,
+    "ECV": 6,
+    "EGIT": 12,
+    "EMICRON": 7,
+    "Multipurpose": 9
+  },
+  "no_microdata_or_synthetic_rows": true,
+  "raw_workbooks_removed": true,
+  "offline_real_receipt_tests": {
+    "command": "uv run pytest tests/e2e/test_household_indicators.py -q",
+    "passed": 27,
+    "failed": 0
+  },
+  "cleanup": {
+    "authorization": "MAIN explicitly authorized after independent workbook spot-check",
+    "hash_validated_inputs_removed": 6,
+    "bytes_removed": 10916520,
+    "scratch_directory_removed": true,
+    "recovery": "Original official public URLs and SHA-256 pins in acquisition.json; future revisions may differ",
+    "meaning_rules_changed": false
+  },
+  "unbound_anda_publication_rows": 6,
+  "publication_identity_extension": {
+    "network_requests": 0,
+    "source": "existing_hash_pinned_cell_receipts",
+    "prior_runtime_rows_preserved": 50,
+    "anda_bindings_sha256_unchanged": "661caf179dd69bfc75fba9e6f2478e820881b1734b415cc4f2c99a41a36c0cec",
+    "runtime_publication_integration": "pending_main_verification",
+    "publication_id": "publication-98cf2f8ab1e3a58eb34e2aaf",
+    "installed_public_loader_rows": 56,
+    "installed_public_loader_publications": 1,
+    "workbook_or_p25_runtime_imports": false,
+    "original_cell_receipt_sha256": "3669aaf2ca4633968bab4888c068660672c96ed30097e63d64069860d81745bd"
+  }
+}
