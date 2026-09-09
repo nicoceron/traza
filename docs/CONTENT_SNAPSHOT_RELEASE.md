@@ -44,6 +44,18 @@ promotion/rollout; rendering a plan does not reserve the cluster against other
 operators. Verify the external metadata closure using
 [the reviewed contract](CODE_AND_RETAINED_DATA.md) before packaging the image.
 
+The Python build stages use the documented uv settings `UV_HTTP_TIMEOUT=120`
+and `UV_CONCURRENT_DOWNLOADS=8`. Two bounded builds at the original defaults
+failed on different locked wheels (`httptools`, then `pytz`) with network read
+timeouts; their logs remain under `artifacts/releases/product-search-brief-20260909/`.
+An independent Docker-network download validated the exact locked httptools
+wheel hash, so no global networking change or cache deletion was justified.
+Lower build-download concurrency and a longer read timeout are a bounded
+mitigation, not a proven diagnosis of the underlying intermittent network issue.
+The lock, TLS and archive verification remain enabled. These build-stage settings
+do not increase API/source request deadlines in the serving image.
+See [uv environment documentation](https://docs.astral.sh/uv/reference/environment/).
+
 The data import Job receives only the exact transfer directory, the existing
 containerd client/socket, and this release's exact provenance directory. It
 imports API/Dagster on Pegasus and installs read-only, non-secret provenance
