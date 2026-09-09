@@ -83,6 +83,7 @@ from cpdi_source_socrata.company_directory import (
     VERSION,
     count_rows,
     metadata_revision,
+    normalized_name,
     page_query,
     parse_query,
     project_page,
@@ -297,6 +298,11 @@ def _private_json(path: Path, value: dict) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def _candidate_order(candidate: dict) -> tuple:
+    """Comparable lexical features, not corpus-dependent BM25 or source preference."""
+    return candidate["match_rank"], normalized_name(candidate["name"]), candidate["candidate_id"]
+
+
 class CompanyDirectory:
     def __init__(self, root: Path):
         self.root = Path(root).absolute()
@@ -306,38 +312,74 @@ class CompanyDirectory:
 
     def discover(self, query: str, limit: int = 20) -> dict:
         parsed = parse_query(query)
-        if not self.rues_store.path.exists():
-            result = self.store.discover(parsed, limit)
-            result["coverage"]["per_source"] = [
-                {"source_id": SOURCE_ID, "status": "loaded", **result["coverage"]},
-                {
-                    "source_id": RUES_SOURCE_ID,
-                    "status": "not_loaded",
-                    "scope": self.rues_store.scope,
-                    "reasons": ["no_accepted_generation"],
-                },
-            ]
-            return result
         require(type(limit) is int and 1 <= limit <= 20, "DIRECTORY_LIMIT_INVALID")
         results, states = [], []
+        deadline = time.monotonic() + 10
         for store in (self.store, self.rues_store):
-            if not store.path.exists():
+            try:
+                if not store.path.exists():
+                    states.append(
+                        {
+                            "source_id": store.source_id,
+                            "status": "not_loaded",
+                            "scope": store.scope,
+                            "reasons": ["no_accepted_generation"],
+                        }
+                    )
+                    continue
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise DependencyUnavailable(
+                        "Directory request deadline.", code="DIRECTORY_READ_DEADLINE"
+                    )
+                bounded = type(store)(
+                    store.path, read_timeout_seconds=min(store.read_timeout_seconds, remaining)
+                )
+                result = bounded.discover(parsed, limit)
+            except (
+                DependencyUnavailable,
+                ContractViolation,
+                json.JSONDecodeError,
+                KeyError,
+                ValueError,
+                TypeError,
+                OSError,
+            ) as error:
+                code = (
+                    error.to_error_detail().code
+                    if isinstance(error, (DependencyUnavailable, ContractViolation))
+                    else "DIRECTORY_SOURCE_IO_UNAVAILABLE"
+                    if isinstance(error, OSError)
+                    else "DIRECTORY_CONTENT_INVALID"
+                )
                 states.append(
                     {
                         "source_id": store.source_id,
-                        "status": "not_loaded",
+                        "status": "unavailable",
                         "scope": store.scope,
-                        "reasons": ["no_accepted_generation"],
+                        "reasons": [code],
                     }
                 )
                 continue
-            result = store.discover(parsed, limit)
             results.append(result)
             states.append({"source_id": store.source_id, "status": "loaded", **result["coverage"]})
-        rank = {"exact_nit": 0, "exact_name": 1, "token_prefix": 2}
+        if not results:
+            raise DependencyUnavailable(
+                "No directory source completed a validated read.",
+                code="DIRECTORY_ALL_SOURCES_UNAVAILABLE",
+            )
+        partial = any(s["status"] == "unavailable" for s in states)
         candidates = sorted(
             (c for r in results for c in r["candidates"]),
-            key=lambda c: (rank[c["match_method"]], c["name"], c["candidate_id"]),
+            key=_candidate_order,
+        )
+        suggestions = (
+            sorted(
+                (c for r in results for c in r["suggestions"]),
+                key=_candidate_order,
+            )[:5]
+            if not candidates
+            else []
         )
         freshness = [
             {"source_id": r["coverage"]["source_ids"][0], **r["freshness"]} for r in results
@@ -346,11 +388,26 @@ class CompanyDirectory:
         return {
             **results[0],
             "candidates": candidates[:limit],
+            "suggestions": suggestions,
+            "partial": partial,
+            "search": {
+                **results[0]["search"],
+                "total_candidates_scanned": sum(
+                    r["search"]["total_candidates_scanned"] for r in results
+                ),
+                "pool_truncated": any(r["search"]["pool_truncated"] for r in results),
+                "request_budget_seconds": 10,
+                "per_source": [
+                    {"source_id": r["coverage"]["source_ids"][0], **r["search"]} for r in results
+                ],
+            },
             "ambiguous": len(candidates) > 1 or any(r["ambiguous"] for r in results),
             "truncated": len(candidates) > limit or any(r["truncated"] for r in results),
             "coverage": {
                 "source_ids": [s["source_id"] for s in states if s["status"] == "loaded"],
-                "scope": "retained_corporate_source_observations",
+                "scope": results[0]["coverage"]["scope"]
+                if len(results) == 1 and results[0]["coverage"]["source_ids"] == [SOURCE_ID]
+                else "retained_corporate_source_observations",
                 "all_companies": False,
                 **{
                     k: sum(r["coverage"][k] for r in results)
@@ -379,18 +436,50 @@ class CompanyDirectory:
             "warnings": sorted(
                 {w for r in results for w in r["warnings"]}
                 | {"Source registrations remain distinct; no cross-source NIT merge."}
+                | (
+                    {
+                        "Partial search: unavailable sources are not empty; "
+                        "counts cover successful sources only."
+                    }
+                    if partial
+                    else set()
+                )
             ),
         }
 
     def lookup_candidate(self, candidate_id: str) -> dict:
+        require(
+            isinstance(candidate_id, str)
+            and re.fullmatch(r"company-candidate-[a-f0-9]{64}", candidate_id) is not None,
+            "DIRECTORY_CANDIDATE_INVALID",
+        )
+        failed, present = False, False
         for store in (self.store, self.rues_store):
-            if store.path.exists():
-                try:
+            try:
+                if store.path.exists():
+                    present = True
                     return store.lookup_candidate(candidate_id)
-                except NotFound:
-                    pass
-        if not self.store.path.exists() and not self.rues_store.path.exists():
-            return self.store.lookup_candidate(candidate_id)
+            except NotFound:
+                pass
+            except (
+                DependencyUnavailable,
+                ContractViolation,
+                json.JSONDecodeError,
+                KeyError,
+                ValueError,
+                TypeError,
+                OSError,
+            ):
+                failed = True
+        if failed:
+            raise DependencyUnavailable(
+                "Candidate could not be checked in every source.",
+                code="DIRECTORY_CANDIDATE_SOURCE_UNAVAILABLE",
+            )
+        if not present:
+            raise DependencyUnavailable(
+                "Company directory is not loaded.", code="DIRECTORY_NOT_LOADED"
+            )
         raise NotFound("Directory candidate was not found.")
 
     async def refresh_rues(

@@ -15,6 +15,7 @@ from cpdi_api import create_app
         "/v1/surveys",
         "/v1/surveys/691",
         "/v1/surveys/691/indicators",
+        "/v1/survey-briefs",
     ],
 )
 def test_reads_require_auth_and_explicit_service(api_bundle, path):

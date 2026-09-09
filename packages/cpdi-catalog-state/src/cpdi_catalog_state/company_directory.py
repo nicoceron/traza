@@ -19,6 +19,7 @@ import shutil
 import sqlite3
 import tempfile
 import time
+from collections import Counter
 from collections.abc import Sequence
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
@@ -31,6 +32,9 @@ MAX_ROWS = 250_000
 MAX_BYTES = 100_000_000
 SCHEMA_VERSION = 1
 RUES_PAGE_SIZE = 10_000
+SEARCH_POOL = 200
+SUGGESTION_LIMIT = 5
+SEARCH_POLICY = "bounded-company-name/1"
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS directory_snapshot "
     "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), manifest TEXT NOT NULL)",
@@ -51,6 +55,100 @@ SCHEMA = (
 def require(ok: bool, code: str = "DIRECTORY_SNAPSHOT_INVALID") -> None:
     if not ok:
         raise ContractViolation("Company directory validation failed.", code=code)
+
+
+def _one_edit(left: str, right: str) -> bool:
+    """One insertion/deletion/substitution or adjacent transposition; not identity."""
+    if left == right or abs(len(left) - len(right)) > 1:
+        return False
+    if len(left) == len(right):
+        different = [i for i, (a, b) in enumerate(zip(left, right, strict=True)) if a != b]
+        return len(different) == 1 or (
+            len(different) == 2
+            and different[1] == different[0] + 1
+            and left[different[0]] == right[different[1]]
+            and left[different[1]] == right[different[0]]
+        )
+    shorter, longer = sorted((left, right), key=len)
+    first = next((i for i, c in enumerate(shorter) if c != longer[i]), len(shorter))
+    return shorter[first:] == longer[first + 1 :]
+
+
+def name_match(query: str, name: str, *, suggestion: bool = False) -> tuple | None:
+    """Rank already-normalized names; never normalize stored source identities anew.
+
+    Match query tokens injectively: repeated tokens cannot reuse one source token.
+    Exact tokens are consumed first, then longer prefixes before shorter prefixes.
+    """
+    wanted, available = Counter(query.split()), Counter(name.split())
+    extra = max(0, sum(available.values()) - sum(wanted.values()))
+    if query == name:
+        return None if suggestion else ((1, 0, extra, 0), "exact_name")
+    remaining = wanted - available
+    unused = available - wanted
+    missing = list(remaining.elements())
+    if not missing:
+        return None if suggestion else ((2, 0, extra, abs(len(name) - len(query))), "exact_tokens")
+    if suggestion:
+        if len(missing) != 1 or len(missing[0]) < 4:
+            return None
+        if any(len(t) >= 4 and _one_edit(missing[0], t) for t in unused):
+            return (4, 1, extra, abs(len(name) - len(query))), "one_edit_suggestion"
+        return None
+    for token in sorted(missing, key=lambda t: (-len(t), t)):
+        choices = sorted(t for t in unused if unused[t] and len(token) >= 3 and t.startswith(token))
+        if not choices:
+            return None
+        unused[choices[0]] -= 1
+    return (3, len(missing), extra, abs(len(name) - len(query))), "token_prefix"
+
+
+def _name_pool(db: sqlite3.Connection, value: str, *, suggestions: bool = False) -> tuple:
+    """Existing FTS index only; bounded rank retrieval, no LIKE/full-name-table scan.
+
+    FTS rank+LIMIT avoids the former expression-sort of every broad prefix hit:
+    https://www.sqlite.org/fts5.html#sorting_by_auxiliary_function_results
+    LIMIT bounds allocation, not SQLite work; the read progress deadline remains.
+    """
+    tokens = value.split()
+    if suggestions:
+        anchors = sorted({t for t in tokens if len(t) >= 3})
+        # Bounded recall: surviving whole tokens or unchanged first three letters.
+        expressions = [(" OR ".join(f'"{t}" OR "{t[:3]}"*' for t in anchors), False)]
+    else:
+        exact = " AND ".join(f'"{t}"' for t in sorted(set(tokens)))
+        prefix = " AND ".join(f'"{t}"' + ("*" if len(t) >= 3 else "") for t in sorted(set(tokens)))
+        expressions = [(f'"{value}"', True), (exact, False), (prefix, False)]
+    pool, capped, scanned = {}, False, 0
+    for expression, exact_name in expressions:
+        if not expression or len(pool) >= SEARCH_POOL:
+            break
+        statement = (
+            "SELECT candidate_id,name FROM directory_fts WHERE directory_fts MATCH ? "
+            "AND name=? ORDER BY rank LIMIT ?"
+            if exact_name
+            else "SELECT candidate_id,name FROM directory_fts WHERE directory_fts MATCH ? "
+            "ORDER BY rank LIMIT ?"
+        )
+        rows = db.execute(
+            statement,
+            (expression, value, SEARCH_POOL + 1) if exact_name else (expression, SEARCH_POOL + 1),
+        ).fetchall()
+        capped |= len(rows) > SEARCH_POOL
+        for row in rows[:SEARCH_POOL]:
+            scanned += 1
+            match = name_match(value, row["name"], suggestion=suggestions)
+            if match is None:
+                continue
+            if row["candidate_id"] not in pool and len(pool) == SEARCH_POOL:
+                capped = True
+                break
+            pool[row["candidate_id"]] = (match, row["name"])
+        if exact_name and pool:
+            # An exact legal name must not be crowded out or delayed by prefixes.
+            break
+    ordered = sorted(pool, key=lambda cid: (pool[cid][0][0], pool[cid][1], cid))
+    return [(cid, *pool[cid][0]) for cid in ordered], capped, scanned
 
 
 def json_text(value: object) -> str:
@@ -352,6 +450,7 @@ class CompanyDirectoryStore:
         require(kind in {"nit", "name"}, "DIRECTORY_QUERY_INVALID")
         with self._read() as db:
             manifest = self._manifest(db)
+            suggestions, pool_capped, scanned = [], False, 0
             if kind == "nit":
                 require(re.fullmatch(r"[89][0-9]{8}", value) is not None, "DIRECTORY_NIT_INVALID")
                 rows = db.execute(
@@ -359,35 +458,33 @@ class CompanyDirectoryStore:
                     "ORDER BY name,candidate_id LIMIT ?",
                     (value, limit + 1),
                 ).fetchall()
+                candidates = [
+                    self._candidate(db, row, "exact_nit")
+                    | {
+                        "match_rank": [0, 0, 0, 0],
+                        "match_details": {"kind": "exact_nit", "token_edits": 0, "extra_tokens": 0},
+                    }
+                    for row in rows[:limit]
+                ]
+                matched_count, scanned = len(rows), len(rows)
             else:
                 tokens = value.split()
                 require(
                     1 <= len(tokens) <= 12 and all(t.isalnum() for t in tokens),
                     "DIRECTORY_QUERY_INVALID",
                 )
-                expression = " AND ".join(
-                    '"' + t + '"' + ("*" if i == len(tokens) - 1 else "")
-                    for i, t in enumerate(tokens)
-                )
-                rows = db.execute(
-                    "SELECT c.* FROM directory_fts f JOIN directory_candidate c "
-                    "ON c.candidate_id=f.candidate_id WHERE directory_fts MATCH ? "
-                    "ORDER BY (c.normalized_name=?) DESC, bm25(directory_fts),"
-                    "c.normalized_name,c.candidate_id LIMIT ?",
-                    (expression, value, limit + 1),
-                ).fetchall()
-            candidates = [
-                self._candidate(
-                    db,
-                    row,
-                    "exact_nit"
-                    if kind == "nit"
-                    else "exact_name"
-                    if row["normalized_name"] == value
-                    else "token_prefix",
-                )
-                for row in rows[:limit]
-            ]
+                ranked, pool_capped, scanned = _name_pool(db, value)
+                matched_count = len(ranked)
+                candidates = self._ranked_candidates(db, value, ranked[:limit])
+                if not ranked:
+                    proposed, suggestion_capped, suggestion_scanned = _name_pool(
+                        db, value, suggestions=True
+                    )
+                    scanned += suggestion_scanned
+                    pool_capped |= suggestion_capped
+                    suggestions = self._ranked_candidates(
+                        db, value, proposed[:SUGGESTION_LIMIT], suggestion=True
+                    )
             observed = datetime.fromisoformat(manifest["observed_at"])
             current = now or datetime.now(UTC)
             require(current.tzinfo is not None and max_age_seconds > 0, "DIRECTORY_TIME_INVALID")
@@ -397,8 +494,20 @@ class CompanyDirectoryStore:
                 "query": parsed_query["public_query"],
                 "kind": kind,
                 "candidates": candidates,
-                "truncated": len(rows) > limit,
-                "ambiguous": len(rows) > 1 or any(c["literal_name_conflict"] for c in candidates),
+                "suggestions": suggestions,
+                "partial": False,
+                "search": {
+                    "policy": SEARCH_POLICY,
+                    "candidate_pool_per_source": SEARCH_POOL,
+                    "total_candidates_scanned": scanned,
+                    "scanned_count_scope": "candidate_records_including_repeats_not_sqlite_work",
+                    "pool_truncated": pool_capped,
+                    "suggestions_complete": False,
+                    "suggestions_not_proof": True,
+                },
+                "truncated": matched_count > limit or pool_capped,
+                "ambiguous": matched_count > 1
+                or any(c["literal_name_conflict"] for c in candidates),
                 "coverage": {
                     "source_ids": [self.source_id],
                     "scope": self.scope,
@@ -425,10 +534,44 @@ class CompanyDirectoryStore:
                     "No canonical merge or RUT verification.",
                     "No result does not establish company nonexistence.",
                     "Brand aliases are not inferred.",
+                    "Typo suggestions are bounded lexical hints, "
+                    "not identity evidence or exhaustive results.",
                     "Before/after revision checks are not a server-side snapshot guarantee.",
                 ],
                 "auto_merge": False,
             }
+
+    def _ranked_candidates(self, db, value, ranked, *, suggestion=False):
+        candidates = []
+        for candidate_id, rank, detail in ranked:
+            row = db.execute(
+                "SELECT * FROM directory_candidate WHERE candidate_id=?", (candidate_id,)
+            ).fetchone()
+            require(
+                row is not None
+                and name_match(value, row["normalized_name"], suggestion=suggestion)
+                == (rank, detail),
+                "DIRECTORY_SEARCH_INDEX_INCONSISTENT",
+            )
+            method = (
+                "typo_suggestion"
+                if suggestion
+                else "exact_name"
+                if detail == "exact_name"
+                else "token_prefix"
+            )
+            candidates.append(
+                self._candidate(db, row, method)
+                | {
+                    "match_rank": list(rank),
+                    "match_details": {
+                        "kind": detail,
+                        "token_edits": int(suggestion),
+                        "extra_tokens": rank[2],
+                    },
+                }
+            )
+        return candidates
 
     def lookup_candidate(self, candidate_id: str) -> dict:
         """INTERNAL ONLY: one selected candidate's base NIT for bounded enrichment.

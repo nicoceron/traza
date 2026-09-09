@@ -40,10 +40,18 @@ persons and customer-supplied KYC documents.
 
 ## Delivery order and definition of done
 
-Owner priority changed on 2026-09-05: **finish the source foundation first**.
-Pause new customer-feature work until the known inventory is reconciled,
-content/field evidence is bound to exact resources, and semantic/access gaps
-are explicitly dispositioned. Catalog completeness is not semantic readiness.
+Current delivery update: [search, market briefs and retained-data provisioning](PRODUCT_DELIVERY_2026_09_09.md).
+The owner now requests functional product delivery alongside source completion.
+Reviewed projections may ship while unresolved resources stay explicitly blocked;
+there is no requirement to falsely approve every source before serving a useful
+question. [Underused data priorities](UNDERUSED_DATA_PRODUCT_MATRIX.md) bind the
+next additions to actual fields, units, populations and evidence.
+
+Historical priority on 2026-09-05 was **finish the source foundation first**.
+That priority paused new customer-feature work pending inventory reconciliation,
+exact resource/field bindings and explicit semantic/access dispositions.
+The evidence requirements remain; the blanket feature pause is superseded.
+Catalog completeness is not semantic readiness.
 The acceptance contract and batch evidence are in
 [SOURCE_FOUNDATION_CONTRACT.md](SOURCE_FOUNDATION_CONTRACT.md).
 

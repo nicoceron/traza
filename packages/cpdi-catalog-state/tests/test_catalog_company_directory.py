@@ -1,4 +1,7 @@
-"""Catalog directory tests using only actual refreshed records for positive checks."""
+"""Actual refreshed records for product checks; labelled token-only unit indexes below.
+
+Unit FTS documents have no corporate identifiers, provenance or completion claim.
+"""
 
 import copy
 import json
@@ -11,14 +14,113 @@ from pathlib import Path
 import pytest
 
 from cpdi_catalog_state.company_directory import (
+    SEARCH_POOL,
     CompanyDirectoryStore,
     RuesDirectoryStore,
     RuesStaging,
+    _name_pool,
+    _one_edit,
     json_text,
+    name_match,
     rues_keyset_query,
     validate_manifest,
 )
 from cpdi_contracts import ContractViolation, DependencyUnavailable
+
+
+@pytest.mark.parametrize(
+    "left,right",
+    [
+        ("alpha", "alpah"),
+        ("alpha", "alphi"),
+        ("alpha", "alph"),
+        ("alpha", "alphaa"),
+    ],
+)
+def test_unit_single_edit_includes_transposition(left, right):
+    assert _one_edit(left, right) and _one_edit(right, left)
+
+
+@pytest.mark.parametrize(
+    "query,name",
+    [
+        ("alpha", "alpha"),
+        ("alpha", "omega"),
+        ("nequi", "conequipos"),
+        ("alpha", "alphabeta"),
+    ],
+)
+def test_unit_non_edits_are_not_suggestions(query, name):
+    assert not _one_edit(query, name)
+    assert name_match(query, name, suggestion=True) is None
+
+
+def test_unit_token_order_multiplicity_and_prefix_boundaries():
+    assert name_match("beta alpha", "alpha beta")[1] == "exact_tokens"
+    assert name_match("beta alp", "alpha beta")[1] == "token_prefix"
+    assert name_match("alp beta", "alpha beta")[1] == "token_prefix"
+    assert name_match("alpha alpha", "alpha beta") is None
+    assert name_match("alpha alp", "alpha") is None
+    assert name_match("pha", "alpha") is None
+    assert name_match("alpha bet", "alpha beta")[0] > name_match("alpha beta", "alpha beta")[0]
+    assert name_match("alpha", "alpha beta")[0] < name_match("alpha", "alphabet")[0]
+
+
+def _unit_token_index(names):
+    # SQLite FTS protocol only, never a source dataset or completed generation.
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.execute("CREATE VIRTUAL TABLE directory_fts USING fts5(candidate_id UNINDEXED,name)")
+    db.executemany(
+        "INSERT INTO directory_fts VALUES (?,?)", [(f"unit-{i}", n) for i, n in enumerate(names)]
+    )
+    return db
+
+
+def test_unit_exact_name_is_retrieved_before_large_prefix_pool():
+    with _unit_token_index([f"alpha word{i}" for i in range(SEARCH_POOL + 10)] + ["alpha"]) as db:
+        ranked, capped, scanned = _name_pool(db, "alpha")
+        assert len(ranked) == 1 and ranked[0][2] == "exact_name"
+        assert not capped and scanned == 1
+
+
+def test_unit_equal_rank_source_top_k_uses_normalized_name():
+    with _unit_token_index(["alpha ba", "alpha aa"]) as db:
+        ranked, _, _ = _name_pool(db, "alpha")
+        assert ranked[0][1] == ranked[1][1]
+        assert ranked[:1][0][0] == "unit-1"
+
+
+def test_unit_pool_is_bounded_and_query_order_does_not_change_membership():
+    with _unit_token_index([f"alpha beta word{i}" for i in range(SEARCH_POOL + 10)]) as db:
+        first, capped, scanned = _name_pool(db, "alp beta")
+        second, _, _ = _name_pool(db, "beta alp")
+        assert first == second and len(first) == SEARCH_POOL and capped
+        assert scanned <= SEARCH_POOL * 3
+
+
+def test_unit_suggestions_are_anchored_single_edits_not_arbitrary_substrings():
+    with _unit_token_index(["alpha beta", "alphabeta", "omega beta", "conequipos"]) as db:
+        ranked, _, scanned = _name_pool(db, "alpah beta", suggestions=True)
+        assert len(ranked) == 1 and ranked[0][2] == "one_edit_suggestion"
+        assert scanned <= SEARCH_POOL
+        assert not _name_pool(db, "nequi", suggestions=True)[0]
+
+
+def test_actual_suggestion_keeps_source_evidence_separate(retained_directory):
+    result = retained_directory.discover(
+        {"kind": "name", "value": "distracon", "public_query": "DISTRACON"}
+    )
+    assert not result["candidates"]
+    assert result["suggestions"]
+    assert all(
+        c["match_method"] == "typo_suggestion"
+        and c["evidence_page_sha256"]
+        and c["match_details"]["token_edits"] == 1
+        for c in result["suggestions"]
+    )
+    assert result["search"]["suggestions_not_proof"] and not result["auto_merge"]
+    assert all("nit_base" not in c for c in result["suggestions"])
 
 
 @pytest.fixture

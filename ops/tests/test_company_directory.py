@@ -13,6 +13,7 @@ from ops.runtime.company_directory import (
     RUES_REVIEWED_REVISION_ID,
     CompanyDirectory,
     RuesHttpBudget,
+    _candidate_order,
     _private_json,
     rues_bind_metadata,
     rues_failure_record,
@@ -21,6 +22,7 @@ from ops.runtime.company_directory import (
     rues_worker_identity,
 )
 
+from cpdi_catalog_state.company_directory import CompanyDirectoryStore, RuesDirectoryStore
 from cpdi_contracts import ContractViolation, DependencyUnavailable
 
 
@@ -31,6 +33,112 @@ def test_constructor_and_unloaded_discovery_never_fetch_or_write(tmp_path):
     with pytest.raises(DependencyUnavailable):
         service.discover("DISTRACOM")
     assert not root.exists()
+
+
+@pytest.mark.parametrize("healthy_first", [True, False])
+def test_actual_source_identity_failure_is_visible_without_losing_healthy_source(healthy_first):
+    root = os.environ.get("CPDI_COMPANY_DIRECTORY_TEST_ROOT")
+    if not root:
+        pytest.skip("Requires real retained 6cat; no fabricated source generation")
+    service = CompanyDirectory(Path(root))
+    path = service.store.path
+    # Real read through the wrong source-scoped reader must fail validation.
+    # No SQLite copy, mutation, network mock or fake RUES generation.
+    healthy, wrong_source = CompanyDirectoryStore(path), RuesDirectoryStore(path)
+    service.store, service.rues_store = (
+        (healthy, wrong_source) if healthy_first else (wrong_source, healthy)
+    )
+    before = healthy.snapshot()
+    result = service.discover("DISTRACOM")
+    assert result["partial"] and result["candidates"]
+    states = {s["source_id"]: s for s in result["coverage"]["per_source"]}
+    assert states[healthy.source_id]["status"] == "loaded"
+    assert states[wrong_source.source_id]["status"] == "unavailable"
+    assert states[wrong_source.source_id]["reasons"] == ["DIRECTORY_SOURCE_IDENTITY"]
+    assert result["coverage"]["candidate_count"] == before["candidate_count"]
+    selected = service.lookup_candidate(result["candidates"][0]["candidate_id"])
+    assert selected["candidate_id"] == result["candidates"][0]["candidate_id"]
+    with pytest.raises(DependencyUnavailable) as error:
+        service.lookup_candidate("company-candidate-" + "0" * 64)
+    assert error.value.to_error_detail().code == "DIRECTORY_CANDIDATE_SOURCE_UNAVAILABLE"
+    assert healthy.snapshot() == before
+
+
+def test_all_sources_failed_is_not_a_successful_empty_result():
+    root = os.environ.get("CPDI_COMPANY_DIRECTORY_TEST_ROOT")
+    if not root:
+        pytest.skip("Requires real retained source")
+    service = CompanyDirectory(Path(root))
+    service.store = RuesDirectoryStore(service.store.path)
+    service.rues_store = RuesDirectoryStore(service.store.path)
+    with pytest.raises(DependencyUnavailable) as error:
+        service.discover("DISTRACOM")
+    assert error.value.to_error_detail().code == "DIRECTORY_ALL_SOURCES_UNAVAILABLE"
+
+
+def test_invalid_candidate_stays_input_error_before_source_failures(tmp_path):
+    with pytest.raises(ContractViolation):
+        CompanyDirectory(tmp_path).lookup_candidate("invalid")
+
+
+def test_unit_federation_keeps_match_quality_before_alphabetical_order():
+    # Rank DTOs only, not company rows or a fabricated complete directory.
+    prefix = {"match_rank": [3, 1, 0, 0], "name": "aaa-unit", "candidate_id": "unit-a"}
+    exact_tokens = {"match_rank": [2, 0, 0, 0], "name": "zzz-unit", "candidate_id": "unit-z"}
+    exact_name = {"match_rank": [1, 0, 0, 0], "name": "zzz-unit", "candidate_id": "unit-y"}
+    first = sorted([prefix, exact_tokens, exact_name], key=_candidate_order)
+    assert first == [exact_name, exact_tokens, prefix]
+    assert sorted(reversed(first), key=_candidate_order) == first
+
+
+def test_unit_accented_tie_matches_normalized_source_top_k():
+    # Same token-only example as P04, with source display accents preserved.
+    ba = {"match_rank": [2, 0, 1, 3], "name": "alpha ba", "candidate_id": "unit-0"}
+    aa = {"match_rank": [2, 0, 1, 3], "name": "alpha áa", "candidate_id": "unit-1"}
+    assert sorted([ba, aa], key=_candidate_order)[:1] == [aa]
+    assert aa["name"] == "alpha áa"
+
+
+@pytest.mark.parametrize("healthy_first", [True, False])
+def test_actual_permission_failure_keeps_healthy_source_visible(tmp_path, healthy_first):
+    root = os.environ.get("CPDI_COMPANY_DIRECTORY_TEST_ROOT")
+    if not root or os.geteuid() == 0:
+        pytest.skip("Requires actual retained source and non-root POSIX permission enforcement")
+    service = CompanyDirectory(Path(root))
+    selected = service.store.discover(
+        {"kind": "name", "value": "distracom", "public_query": "DISTRACOM"}
+    )["candidates"][0]["candidate_id"]
+    blocked = tmp_path / "permission-denied-unit"
+    blocked.mkdir()
+    service.rues_store.path = blocked / "rues.sqlite"
+    if not healthy_first:
+        service.store, service.rues_store = service.rues_store, service.store
+    blocked.chmod(0)
+    try:
+        with pytest.raises(PermissionError):
+            (blocked / "rues.sqlite").exists()
+        result = service.discover("DISTRACOM")
+        assert result["partial"] and result["candidates"]
+        failed = [s for s in result["coverage"]["per_source"] if s["status"] == "unavailable"]
+        assert len(failed) == 1 and failed[0]["reasons"] == ["DIRECTORY_SOURCE_IO_UNAVAILABLE"]
+        assert service.lookup_candidate(selected)["candidate_id"] == selected
+        with pytest.raises(DependencyUnavailable):
+            service.lookup_candidate("company-candidate-" + "0" * 64)
+    finally:
+        blocked.chmod(0o700)
+
+
+def test_actual_deadline_failure_does_not_become_an_empty_success():
+    root = os.environ.get("CPDI_COMPANY_DIRECTORY_TEST_ROOT")
+    if not root:
+        pytest.skip("Requires actual retained directory")
+    service = CompanyDirectory(Path(root))
+    service.store = CompanyDirectoryStore(service.store.path, read_timeout_seconds=0.000001)
+    with pytest.raises(DependencyUnavailable) as error:
+        # A broad real prefix executes enough VM work to exercise the documented
+        # 1000-instruction progress callback; a tiny exact hit may finish sooner.
+        service.discover("CON")
+    assert error.value.to_error_detail().code == "DIRECTORY_ALL_SOURCES_UNAVAILABLE"
 
 
 def test_invalid_request_does_not_create_a_directory(tmp_path):

@@ -349,7 +349,7 @@ export function ScreeningScreen() {
     refetchOnWindowFocus: false,
     staleTime: 60_000,
   });
-  const selected = candidate ? undefined : search.entity ? entities.data?.items.find((item) => item.entity_id === search.entity) : entities.data?.items[0];
+  const selected = candidate || !search.entity ? undefined : entities.data?.items.find((item) => item.entity_id === search.entity);
   const detail = useQuery({
     queryKey: ["entity", selected?.entity_id],
     queryFn: () => api.entityGet<EntityDetail>(selected!.entity_id, publicReadOptions("public_company_demo")),
@@ -371,6 +371,7 @@ export function ScreeningScreen() {
         {directory.isError ? <ErrorState error={new Error("El directorio no devolvió una lectura validada. Las entidades promovidas se consultan por separado.")} retry={() => void directory.refetch()} /> : null}
         {directory.data && !directory.isFetching && !directory.isError ? <>
           <CompanyDiscoveryCoverage result={directory.data} />
+          {directory.data.suggestions?.length ? <section aria-label="Sugerencias de escritura"><h4>¿Otra escritura del nombre?</h4><p>Coincidencias aproximadas para revisar, no una identidad confirmada. Seleccionar una sugerencia busca de nuevo su nombre publicado.</p><div className="action-row">{directory.data.suggestions.map(item => <button type="button" className="button button-secondary" key={item.candidate_id} onClick={() => { setCandidateSelection(null); void navigate({ search: { q: item.name, entity: undefined, tab: "overview" } }); }}>{item.name}</button>)}</div></section> : null}
           {directory.data.ambiguous ? <CoverageNotice>Hay varias posibilidades o nombres fuente en conflicto. Selecciona y revisa una observación; no se fusionan por nombre ni identificador.</CoverageNotice> : null}
           {directory.data.candidates.length ? <div className="entity-results" aria-label="Candidatos no canónicos">{directory.data.candidates.map(item => <button type="button" key={item.candidate_id} className={`entity-result ${candidate?.candidate_id === item.candidate_id ? "entity-result-active" : ""}`} aria-pressed={candidate?.candidate_id === item.candidate_id} onClick={() => { setCandidateSelection({ query: search.q, candidate: item }); void navigate({ search: { ...search, entity: undefined, tab: "overview" } }); }}><span><strong>{item.name}</strong><small>{item.identifier_scheme} {item.identifier_masked} · {item.source_years.join(", ") || "Año no declarado"}</small></span><Badge tone="warning">Observación · no promovida</Badge></button>)}</div> : <EmptyState title="Sin candidatos en este directorio" detail="No demuestra inexistencia de la empresa. No incluye todas las sociedades ni alias comerciales inferidos." />}
         </> : null}

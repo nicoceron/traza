@@ -662,15 +662,18 @@ if os.environ.get("CPDI_ORGANIZATION_READS_ENABLED") == "true":
     )
 if os.environ.get("CPDI_ONTOLOGY_COVERAGE_ENABLED") == "true":
     from ops.runtime.ontology_coverage import OntologyCoverage
+    from ops.runtime.survey_briefs import SurveyBriefReads
     from ops.runtime.survey_reads import SurveyReads
 
+    survey_reads = SurveyReads(
+        Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
+    )
     services = replace(
         services,
         ontology_coverage=OntologyCoverage(
             Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
         ),
-        survey_reads=SurveyReads(
-            Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
-        ),
+        survey_reads=survey_reads,
+        survey_briefs=SurveyBriefReads(survey_reads),
     )
 app = create_app(settings, services)

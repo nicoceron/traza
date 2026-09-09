@@ -18,6 +18,9 @@ test("decision proxy permits only the five released aggregate reads", () => {
 const handler = require("../../../api/cpdi-public.js");
 
 test("survey and directory proxy permits only bounded read routes", () => {
+  assert.deepEqual([...handler.routePolicy("/v1/survey-briefs").query], ["query", "family", "limit"]);
+  assert.equal(handler.routePolicy("/v1/survey-briefs").authenticated, true);
+  assert.equal(handler.routePolicy("/v1/survey-briefs/execute"), null);
   assert.deepEqual([...handler.routePolicy("/v1/organizations/discover").query], ["query", "limit"]);
   assert.deepEqual([...handler.routePolicy("/v1/surveys").query], ["query", "family", "offset", "limit"]);
   assert.deepEqual([...handler.routePolicy("/v1/surveys/691").query], ["query", "offset", "limit"]);

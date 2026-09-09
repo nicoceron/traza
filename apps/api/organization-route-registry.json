@@ -2,6 +2,7 @@
   "version":"company-case-ontology/1",
   "compatibility":"Additive current API extension; no frozen R1 route or schema is changed.",
   "routes":[
+    {"id":"surveys.brief","method":"GET","path":"/v1/survey-briefs","permission":"entity:read","parameters":["query","family","limit"]},
     {"id":"organizations.candidate.lookup","method":"GET","path":"/v1/organizations/candidates/{candidate_id}/lookup","permission":"entity:read","parameters":[]},
     {"id":"organizations.discover","method":"GET","path":"/v1/organizations/discover","permission":"entity:read","parameters":["query","limit"]},
     {"id":"surveys.search","method":"GET","path":"/v1/surveys","permission":"entity:read","parameters":["query","family","offset","limit"]},

@@ -90,6 +90,10 @@ class SurveyReadService(Protocol):
     ) -> dict[str, Any]: ...
 
 
+class SurveyBriefService(Protocol):
+    def build(self, query: str, family: str, limit: int) -> dict[str, Any]: ...
+
+
 class ReportEvidenceResolver(Protocol):
     """P18 evidence resolver for report claims."""
 
@@ -175,6 +179,7 @@ class ApiServices:
     ontology_coverage: OntologyCoverageService | None = None
     company_directory: CompanyDirectoryService | None = None
     survey_reads: SurveyReadService | None = None
+    survey_briefs: SurveyBriefService | None = None
 
 
 __all__ = [

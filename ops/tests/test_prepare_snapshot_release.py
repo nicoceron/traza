@@ -5,6 +5,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -43,7 +45,14 @@ def test_promotion_has_immutable_application_import_root(tmp_path):
                 ]
             )
         )
-    module.prepare(ROOT, tmp_path)
+    old_release = "sha-" + "b" * 40
+    old_manifest = (
+        f"/srv/cpdi/work/release-evidence/{old_release}/activation-manifest-with-dane.json"
+    )
+    with pytest.raises(ValueError, match="EXPLICIT_PRIOR_RELEASE_BINDING_REQUIRED"):
+        module.prepare(ROOT, tmp_path, old_release=old_release, old_manifest="/unrelated.json")
+    assert not (tmp_path / "release-identity.json").exists()
+    module.prepare(ROOT, tmp_path, old_release=old_release, old_manifest=old_manifest)
     job = json.loads((tmp_path / "promote.json").read_text())
     container = job["spec"]["template"]["spec"]["containers"][0]
     env = {entry["name"]: entry["value"] for entry in container["env"]}
@@ -52,3 +61,5 @@ def test_promotion_has_immutable_application_import_root(tmp_path):
     assert container["image"] == module.PREFIX + "dagster:" + release
     assert container["securityContext"]["readOnlyRootFilesystem"] is True
     assert job["spec"]["backoffLimit"] == 0
+    assert container["args"][container["args"].index("--old-release") + 1] == old_release
+    assert container["args"][container["args"].index("--old-manifest") + 1] == old_manifest

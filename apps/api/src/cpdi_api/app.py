@@ -20,6 +20,7 @@ from cpdi_api.middleware import RequestBoundaryMiddleware
 from cpdi_api.models import ApiServices
 from cpdi_api.organization_models import CaseListQuery, OrganizationLookup, OrganizationScreening
 from cpdi_api.security import ApiSecurity, CallbackSigner, require_idempotency
+from cpdi_api.survey_brief_models import SurveyBrief
 from cpdi_api.survey_models import SurveyDetail, SurveyIndicators, SurveyPage
 from cpdi_config import ApiSettings
 from cpdi_contracts import (
@@ -612,6 +613,32 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         except ValidationError:
             raise DependencyUnavailable(
                 "Organization result failed validation.", code="ORGANIZATION_RESPONSE_INVALID"
+            ) from None
+
+    @app.get(
+        "/v1/survey-briefs",
+        operation_id="surveys.brief",
+        response_model=SurveyBrief,
+        response_model_exclude_unset=True,
+    )
+    def survey_brief(
+        request: Request,
+        principal: entity_read,
+        query: str = Query(default="", max_length=120),
+        family: str = Query(default="", max_length=80),
+        limit: int = Query(default=20, ge=1, le=20),
+    ):
+        del principal
+        _closed_parameters(request, {"query", "family", "limit"})
+        if services.survey_briefs is None:
+            raise DependencyUnavailable(
+                "Survey briefs are not configured.", code="SURVEY_BRIEFS_DISABLED"
+            )
+        try:
+            return SurveyBrief.model_validate(services.survey_briefs.build(query, family, limit))
+        except ValidationError:
+            raise DependencyUnavailable(
+                "Survey brief failed validation.", code="SURVEY_BRIEF_RESPONSE_INVALID"
             ) from None
 
     @app.get("/v1/surveys", operation_id="surveys.search", response_model=SurveyPage)

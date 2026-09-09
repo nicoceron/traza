@@ -7,12 +7,12 @@ import argparse
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import yaml
 
 PREFIX = "ghcr.io/nicoceron/col-data-engine/"
-OLD_RELEASE = "sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f"
 
 
 def digest(path: Path) -> str:
@@ -25,7 +25,11 @@ def write_json(path: Path, value: object) -> None:
         stream.write(json.dumps(value, indent=2) + "\n")
 
 
-def prepare(root: Path, output: Path) -> dict:
+def prepare(root: Path, output: Path, *, old_release: str, old_manifest: str) -> dict:
+    if not re.fullmatch(r"sha-[a-f0-9]{40}", old_release) or old_manifest != (
+        f"/srv/cpdi/work/release-evidence/{old_release}/activation-manifest-with-dane.json"
+    ):
+        raise ValueError("EXPLICIT_PRIOR_RELEASE_BINDING_REQUIRED")
     source = json.loads((output / "source-snapshot.json").read_text())
     context_hash = digest(output / "context.tar.gz")
     release = "sha-" + context_hash[:40]
@@ -125,9 +129,9 @@ def prepare(root: Path, output: Path) -> dict:
         "python",
         provenance + "/promote-existing-evidence.py",
         "--old-manifest",
-        f"/srv/cpdi/work/release-evidence/{OLD_RELEASE}/activation-manifest-with-dane.json",
+        old_manifest,
         "--old-release",
-        OLD_RELEASE,
+        old_release,
         "--new-release",
         release,
         "--release-identity",
@@ -153,6 +157,8 @@ def prepare(root: Path, output: Path) -> dict:
     }
     write_json(output / "promote.json", job)
     receipt = {
+        "prior_release_id": old_release,
+        "prior_activation_manifest": old_manifest,
         "release_id": release,
         "context_sha256": context_hash,
         "images": images,
@@ -173,5 +179,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--old-release", required=True)
+    parser.add_argument("--old-manifest", required=True)
     args = parser.parse_args()
-    print(json.dumps(prepare(args.root.resolve(), args.output.resolve())))
+    print(
+        json.dumps(
+            prepare(
+                args.root.resolve(),
+                args.output.resolve(),
+                old_release=args.old_release,
+                old_manifest=args.old_manifest,
+            )
+        )
+    )

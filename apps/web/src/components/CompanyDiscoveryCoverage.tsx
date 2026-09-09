@@ -16,14 +16,19 @@ export function companyCoverageScopeLabel(scope: string): string {
   return labels[scope] ?? scope;
 }
 
+export function companySourceStatusLabel(status: "loaded" | "not_loaded" | "unavailable"): string {
+  return status === "loaded" ? "Cargada" : status === "unavailable" ? "No disponible en esta consulta · no equivale a cero resultados" : "No cargada · no participa en resultados";
+}
+
 export function CompanyDiscoveryCoverage({ result }: { result: CompanyDiscovery }) {
   return <>
+    {result.partial ? <p role="status">Búsqueda parcial: una fuente no pudo responder. Se conservan los resultados de las fuentes disponibles; un error no significa que la empresa no exista.</p> : null}
     <p>{companyCoverageScopeLabel(result.coverage.scope)}. No es un registro completo de todas las empresas. {result.candidates.length} candidatos recibidos{result.truncated ? " · acota la búsqueda para ver los restantes" : ""}.</p>
     {result.coverage.per_source?.length ? <div className="table-scroll"><table className="data-table">
       <thead><tr><th>Fuente y alcance</th><th>Estado en el directorio</th><th>Candidatos retenidos</th><th>Fecha y vigencia</th></tr></thead>
       <tbody>{result.coverage.per_source.map(source => {
         const freshness = result.freshness.per_source?.find(item => item.source_id === source.source_id);
-        return <tr key={source.source_id}><td><strong>{source.source_id}</strong><p>{companyCoverageScopeLabel(source.scope)}</p>{source.reasons?.length ? <ul>{source.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul> : null}</td><td><Badge tone={source.status === "loaded" ? "info" : "warning"}>{source.status === "loaded" ? "Cargada" : "No cargada · no participa en resultados"}</Badge>{source.status === "loaded" ? <p>{source.publication_scan_complete === true ? "Lectura de la publicación completa en su alcance declarado" : source.filtered_scan_complete === true ? "Filtro aprobado leído completo; no toda la publicación" : "No se recibió confirmación de lectura completa"}</p> : null}</td><td>{source.status === "loaded" ? source.candidate_count ?? "Conteo no recibido" : "No aplica"}</td><td>{source.status === "not_loaded" ? "Sin captura cargada" : freshness ? <><p>{freshness.observed_at}</p><Badge tone={freshness.status === "stale" ? "warning" : "info"}>{freshness.status === "stale" ? "Captura desactualizada" : "Dentro de su vigencia"}</Badge></> : "Vigencia por fuente no recibida"}</td></tr>;
+        return <tr key={source.source_id}><td><strong>{source.source_id}</strong><p>{companyCoverageScopeLabel(source.scope)}</p>{source.reasons?.length ? <ul>{source.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul> : null}</td><td><Badge tone={source.status === "loaded" ? "info" : "warning"}>{companySourceStatusLabel(source.status)}</Badge>{source.status === "loaded" ? <p>{source.publication_scan_complete === true ? "Lectura de la publicación completa en su alcance declarado" : source.filtered_scan_complete === true ? "Filtro aprobado leído completo; no toda la publicación" : "No se recibió confirmación de lectura completa"}</p> : null}</td><td>{source.status === "loaded" ? source.candidate_count ?? "Conteo no recibido" : "No aplica"}</td><td>{source.status === "not_loaded" ? "Sin captura cargada" : freshness ? <><p>{freshness.observed_at}</p><Badge tone={freshness.status === "stale" ? "warning" : "info"}>{freshness.status === "stale" ? "Captura desactualizada" : "Dentro de su vigencia"}</Badge></> : "Vigencia por fuente no recibida"}</td></tr>;
       })}</tbody>
     </table></div> : null}
     <p>Captura de referencia del directorio: {result.freshness.observed_at} · <Badge tone={result.freshness.status === "stale" ? "warning" : "info"}>{result.freshness.status === "stale" ? "Desactualizada" : "Dentro de su vigencia"}</Badge></p>

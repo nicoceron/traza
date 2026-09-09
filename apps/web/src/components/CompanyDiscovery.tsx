@@ -18,7 +18,12 @@ export const companyCandidateSchema = z.object({
   evidence_truncated: z.boolean().optional(),
   observation_count: count,
   literal_name_conflict: z.boolean(),
-  match_method: z.enum(["exact_nit", "exact_name", "token_prefix"]),
+  match_method: z.enum(["exact_nit", "exact_name", "token_prefix", "typo_suggestion"]),
+  match_details: z.object({
+    kind: z.enum(["exact_nit", "exact_name", "exact_tokens", "token_prefix", "one_edit_suggestion"]),
+    token_edits: count.max(1), extra_tokens: count,
+  }).optional(),
+  match_rank: z.array(count).max(8).optional(),
   identity_status: z.literal("source_observation_not_canonical"),
 }).refine(candidate => candidate.check_digit_status === "not_declared_by_source" ? candidate.check_digit === null : candidate.check_digit !== null, "Check digit declaration mismatch");
 const sourceFreshnessSchema = z.object({
@@ -29,7 +34,7 @@ const sourceFreshnessSchema = z.object({
 });
 const sourceCoverageSchema = z.object({
   source_id: z.string().min(1),
-  status: z.enum(["loaded", "not_loaded"]),
+  status: z.enum(["loaded", "not_loaded", "unavailable"]),
   scope: z.string().min(1),
   source_rows: count.optional(),
   retained_observations: count.optional(),
@@ -44,6 +49,13 @@ export const companyDiscoverySchema = z.object({
   query: z.string(),
   kind: z.enum(["nit", "name"]),
   candidates: z.array(companyCandidateSchema).max(100),
+  suggestions: z.array(companyCandidateSchema).max(5).optional(),
+  partial: z.boolean().optional(),
+  search: z.object({
+    policy: z.literal("bounded-company-name/1"),
+    candidate_pool_per_source: count,
+    suggestions_complete: z.literal(false),
+  }).optional(),
   truncated: z.boolean(),
   ambiguous: z.boolean(),
   coverage: z.object({
@@ -71,7 +83,10 @@ export const companyDiscoverySchema = z.object({
   if (sources && new Set(sources.map(source => source.source_id)).size !== sources.length) {
     context.addIssue({ code: "custom", message: "Duplicate source coverage", path: ["coverage", "per_source"] });
   }
-  for (const candidate of result.candidates) {
+  if (result.candidates.some(candidate => candidate.match_method === "typo_suggestion") || result.suggestions?.some(candidate => candidate.match_method !== "typo_suggestion")) {
+    context.addIssue({ code: "custom", message: "Suggestions must remain separate from search matches" });
+  }
+  for (const candidate of [...result.candidates, ...(result.suggestions ?? [])]) {
     if (candidate.source_ids.some(id => !result.coverage.source_ids.includes(id) || (sources && !sources.some(source => source.source_id === id && source.status === "loaded")))) {
       context.addIssue({ code: "custom", message: "Candidate source is not loaded", path: ["candidates"] });
     }

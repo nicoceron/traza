@@ -1,7 +1,11 @@
 # Coordinated local content-snapshot release
 
-Current accepted bounded LAN snapshot (2026-09-08):
-`sha-d433f9e4c408e51839a6b0efae4fc91f40ffe410`.
+Accepted bounded LAN snapshot verified before the September 9 follow-up:
+`sha-5d6996200e35a63cd44f637d278c944c3f93ef08`.
+Its later RUES directory generation was separately validated and promoted without
+changing that runtime image. See [current delivery](PRODUCT_DELIVERY_2026_09_09.md)
+for the new code/release boundary. The previously listed
+`sha-d433f9e4c408e51839a6b0efae4fc91f40ffe410` is historical.
 See [real-source release, live acceptance and remaining gates](LIVE_ONLY_SOURCE_RELEASE_2026_09_08.md).
 The [earlier September 8 release](LAN_RELEASE_2026_09_08.md) is historical.
 The [September 7 release](LAN_RELEASE_2026_09_07.md) remains historical and
@@ -31,6 +35,14 @@ image archives for each service; do not push these artifacts or raw data to Git.
 platform and context labels, then renders unique Jobs from the existing reviewed
 pilot templates. It does not execute Kubernetes mutations. Transfer and compare
 full SHA-256 hashes before applying either import Job.
+
+The preparer requires `--old-release` and `--old-manifest`, obtained from the
+live `cpdi-runtime` ConfigMap and checked against live health before use.
+The manifest must be the exact retained release-evidence path for that release.
+There is no hardcoded old-release fallback. Recheck that baseline before the
+promotion/rollout; rendering a plan does not reserve the cluster against other
+operators. Verify the external metadata closure using
+[the reviewed contract](CODE_AND_RETAINED_DATA.md) before packaging the image.
 
 The data import Job receives only the exact transfer directory, the existing
 containerd client/socket, and this release's exact provenance directory. It

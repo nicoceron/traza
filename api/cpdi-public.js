@@ -71,6 +71,10 @@ async function readBoundedBody(upstream) {
 function routePolicy(rawPath) {
   if (typeof rawPath !== "string" || rawPath.includes("%")) return null;
   const path = rawPath;
+  if (path === "/v1/survey-briefs") {
+    return { path, authenticated: true, purposeCode: "public_territory_pilot",
+      query: new Set(["query", "family", "limit"]) };
+  }
   if (/^\/v1\/organizations\/candidates\/company-candidate-[a-f0-9]{64}\/lookup$/.test(path)) {
     return { path, authenticated: true, purposeCode: "public_organization_observation",
       query: new Set() };
