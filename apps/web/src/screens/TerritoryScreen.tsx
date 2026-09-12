@@ -293,7 +293,7 @@ export function TerritoryScreen() {
     queryFn: () => api.geographyList<Page<GeographyUnit>>({ schemes: ["DIVIPOLA"], levels: ["department"], limit: 100 }, publicReadOptions("public_territory_pilot")),
   });
   const departments = useMemo(() => [...(geographies.data?.items ?? [])].sort((left, right) => left.name.localeCompare(right.name, "es")), [geographies.data]);
-  const selected = departments.find((item) => item.geography_id === search.department) ?? departments[0];
+  const selected = departments.find((item) => item.geography_id === search.department);
   const municipalities = useQuery({
     queryKey: ["geographies", "municipalities", selected?.geography_id],
     queryFn: () => loadMunicipalities(selected!.geography_id),
@@ -324,7 +324,7 @@ export function TerritoryScreen() {
       </Panel>
       <Panel className="territory-filters">
         <div className="territory-selector territory-selector-grid">
-          <label><span>Departamento</span><select value={selected?.geography_id ?? ""} disabled={!departments.length} onChange={(event) => void navigate({ search: { department: event.target.value, municipality: undefined } })}>{departments.map((department) => <option key={department.geography_id} value={department.geography_id}>{department.name} · {department.code}</option>)}</select></label>
+          <label><span>Departamento</span><select value={selected?.geography_id ?? ""} disabled={!departments.length} onChange={(event) => void navigate({ search: { department: event.target.value, municipality: undefined } })}><option value="">Selecciona un departamento</option>{departments.map((department) => <option key={department.geography_id} value={department.geography_id}>{department.name} · {department.code}</option>)}</select></label>
           <label><span>Municipio opcional</span><select value={selectedMunicipality?.geography_id ?? ""} disabled={!municipalityItems.length} onChange={(event) => void navigate({ search: { department: selected?.geography_id, municipality: event.target.value || undefined } })}><option value="">Todos / solo departamento</option>{municipalityItems.map((municipality) => <option key={municipality.geography_id} value={municipality.geography_id}>{municipality.name} · {municipality.code}</option>)}</select></label>
           <div><Badge tone={geographies.isError ? "warning" : "info"}>{geographies.isError ? "Referencia departamental no disponible" : !geographies.data ? "Consultando departamentos" : `${departments.length} departamentos recibidos${geographies.data.next_cursor ? " · página parcial" : ""}`}</Badge><Badge tone={municipalities.isError ? "warning" : "info"}>{municipalities.isError ? "Referencia municipal no disponible" : !municipalities.data ? "Sin lectura municipal disponible" : `${municipalityItems.length} municipios recibidos de ${selected?.name ?? "este departamento"}${municipalities.data.next_cursor ? " · lectura parcial" : ""}`}</Badge><Badge tone="warning">Revisión y alcance visibles</Badge></div>
         </div>
@@ -332,7 +332,7 @@ export function TerritoryScreen() {
       {geographies.isLoading ? <LoadingState label="Cargando referencia DIVIPOLA…" /> : null}
       {geographies.isError ? <ErrorState error={geographies.error} retry={() => void geographies.refetch()} /> : null}
       {municipalities.isError ? <ErrorState error={municipalities.error} retry={() => void municipalities.refetch()} /> : null}
-      {!geographies.isLoading && !geographies.isError && !selected ? <EmptyState title="Sin departamentos promovidos" detail="El perfil territorial no está disponible en este release." /> : null}
+      {!geographies.isLoading && !geographies.isError && !selected ? <EmptyState title={departments.length ? "Selecciona el territorio de tu análisis" : "Sin departamentos promovidos"} detail="No se elige automáticamente un departamento. El perfil se consulta solo después de tu selección." /> : null}
       {selected && profile.isLoading ? <LoadingState label={`Construyendo perfil de ${selected.name}…`} /> : null}
       {profile.isError ? <ErrorState error={profile.error} retry={() => void profile.refetch()} /> : null}
       {profile.data && compare ? <div className="territory-filters"><TerritoryComparison key={profile.data.geography.geography_id} profile={profile.data} departments={departments} /></div> : null}

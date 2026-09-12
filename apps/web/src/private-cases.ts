@@ -14,7 +14,16 @@ export function safePrivateOrigin(url: string) {
 }
 export async function privateCaseRequest(token: string, path: string, body?: unknown, idempotency?: string): Promise<unknown> {
   if (!safePrivateOrigin(window.location.origin)) throw new Error("PRIVATE_TRANSPORT_REQUIRES_HTTPS_OR_LOOPBACK");
-  const response = await fetch(`/api/cpdi-private?${new URLSearchParams({ path })}`, {
+  const target = new URL(path, window.location.origin);
+  if (!path.startsWith("/v1/") || target.origin !== window.location.origin || target.hash || !/^\/v1\/(?:me|cases(?:\/[^/?]+(?:\/(?:notes|opportunity))?)?|case-operations\/[a-f0-9-]{36})$/.test(target.pathname)) throw new Error("PRIVATE_PATH_INVALID");
+  const parameters = new URLSearchParams({ path: target.pathname });
+  for (const [key, value] of target.searchParams) {
+    if (key !== "request_sha256" || !/^\/v1\/case-operations\//.test(target.pathname) || !/^[a-f0-9]{64}$/.test(value) || parameters.has(key)) throw new Error("PRIVATE_QUERY_INVALID");
+    parameters.set(key, value);
+  }
+  if (!token.trim() || /[\r\n]/.test(token)) throw new Error("PRIVATE_CREDENTIAL_REQUIRED");
+  if (body !== undefined && !idempotency) throw new Error("PRIVATE_IDEMPOTENCY_REQUIRED");
+  const response = await fetch(`/api/cpdi-private?${parameters}`, {
     method: body === undefined ? "GET" : "POST", credentials: "omit", cache: "no-store", redirect: "error",
     headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json", "Idempotency-Key": idempotency! }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(25_000),

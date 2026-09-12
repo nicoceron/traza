@@ -1,5 +1,10 @@
 # Screens and interaction specification
 
+September 11: the [final product plan](FINAL_PRODUCT_PLAN.md) refines navigation
+and adds S41–S46 for commercial discovery, scope, record inspection, opportunity
+cases and supplier shortlists. These are additive specifications, not assertions
+that all 46 screens are currently implemented or deployed.
+
 ## Information architecture
 
 These are target screens, not claims that routes are implemented. Preserve old

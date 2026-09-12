@@ -651,6 +651,16 @@ if os.environ.get("CPDI_DECISION_READS_ENABLED") == "true":
     services = replace(
         services, decision_reads=DecisionReads(settings.common.state_dir / "decisions")
     )
+if os.environ.get("CPDI_BUYER_DISCOVERY_ENABLED") == "true":
+    from ops.runtime.opportunity_reads import OpportunityReads
+
+    services = replace(
+        services,
+        opportunity_reads=OpportunityReads(
+            settings.common.state_dir / "buyer-discovery",
+            scratch_root=settings.common.state_dir / "buyer-discovery-scratch",
+        ),
+    )
 if os.environ.get("CPDI_ORGANIZATION_READS_ENABLED") == "true":
     from ops.runtime.company_directory import CompanyDirectory
     from ops.runtime.organization_reads import OrganizationReads

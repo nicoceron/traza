@@ -74,6 +74,14 @@ class DecisionReadService(Protocol):
     async def read(self, recipe_id: str, department: str, year: int) -> dict[str, Any]: ...
 
 
+class OpportunityReadService(Protocol):
+    """Bounded public-buyer reads and immutable retained snapshot resolution."""
+
+    async def read(self, scope: Any) -> dict[str, Any]: ...
+
+    def resolve(self, snapshot_id: str) -> dict[str, Any]: ...
+
+
 class CompanyDirectoryService(Protocol):
     def discover(self, query: str, limit: int) -> dict[str, Any]: ...
 
@@ -180,6 +188,7 @@ class ApiServices:
     company_directory: CompanyDirectoryService | None = None
     survey_reads: SurveyReadService | None = None
     survey_briefs: SurveyBriefService | None = None
+    opportunity_reads: OpportunityReadService | None = None
 
 
 __all__ = [
@@ -190,6 +199,7 @@ __all__ = [
     "GeographyProfileService",
     "LakeReader",
     "LakeReaderFactory",
+    "OpportunityReadService",
     "ReportEvidenceResolver",
     "ServingDependencies",
 ]

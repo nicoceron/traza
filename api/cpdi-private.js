@@ -8,6 +8,9 @@ function policy(path, method) {
   if (path === "/v1/me" && method === "GET") return [];
   if (path === "/v1/cases" && method === "GET") return ["query", "limit", "cursor", "statuses"];
   if (path === "/v1/cases" && method === "POST") return [];
+  if (path === "/v1/cases/from-opportunity") return method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/case-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (new RegExp(`^/v1/cases/${ID}/opportunity$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/cases/${ID}$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/cases/${ID}/notes$`).test(path) && method === "POST") return [];
   return null;
@@ -34,7 +37,12 @@ async function handler(request, response) {
   const path = url.searchParams.get("path"), method = request.method;
   const allowed = policy(path, method);
   if (allowed === null || url.searchParams.getAll("path").length !== 1) return error(response, 403, "PRIVATE_ROUTE_DENIED");
-  for (const key of url.searchParams.keys()) if (key !== "path" && !allowed.includes(key)) return error(response, 400, "PRIVATE_QUERY_DENIED");
+  for (const key of url.searchParams.keys()) {
+    if (key !== "path" && !allowed.includes(key)) return error(response, 400, "PRIVATE_QUERY_DENIED");
+    // Case status is an existing repeated-list parameter. New operation/snapshot
+    // reads accept exactly one value and never choose between ambiguous digests.
+    if (!(path === "/v1/cases" && key === "statuses") && url.searchParams.getAll(key).length !== 1) return error(response, 400, "PRIVATE_QUERY_DENIED");
+  }
   // No ambient cookies, no server bootstrap token and no cross-origin browser use.
   const origin = request.headers.origin;
   if (origin) {
@@ -45,6 +53,7 @@ async function handler(request, response) {
   const authorization = request.headers.authorization;
   if (typeof authorization !== "string" || !/^Bearer [A-Za-z0-9._~-]{16,4096}$/.test(authorization)) return error(response, 401, "PRIVATE_BEARER_REQUIRED");
   const headers = { Accept: "application/json", Authorization: authorization, "X-Purpose-Code": "organization_due_diligence" };
+  if (path === "/v1/cases/from-opportunity" || path.startsWith("/v1/case-operations/") || path.endsWith("/opportunity")) headers["X-Purpose-Code"] = "public_procurement_research";
   let body;
   if (method === "POST") {
     const idempotency = request.headers["idempotency-key"];

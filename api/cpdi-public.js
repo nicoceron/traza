@@ -83,6 +83,10 @@ function routePolicy(rawPath) {
     return { path, authenticated: true, purposeCode: "public_organization_observation",
       query: new Set(["query", "limit"]) };
   }
+  if (path === "/v1/buyer-discovery") {
+    return { path, authenticated: true, purposeCode: "public_procurement_research",
+      query: new Set(["stage", "term", "year", "department", "limit"]) };
+  }
   if (/^\/v1\/surveys(?:\/(?:[0-9]{1,8}|publication-[a-f0-9]{24})(?:\/indicators)?)?$/.test(path)) {
     return { path, authenticated: true, purposeCode: "public_territory_pilot",
       query: new Set(path === "/v1/surveys" ? ["query", "family", "offset", "limit"] :
@@ -234,7 +238,7 @@ function upstreamBase() {
 }
 
 async function fetchUpstream(upstreamUrl, headers) {
-  const decisionRead = /^\/v1\/(?:decisions|organizations)\//.test(new URL(upstreamUrl).pathname);
+  const decisionRead = /^\/v1\/(?:decisions|organizations)\//.test(new URL(upstreamUrl).pathname) || new URL(upstreamUrl).pathname === "/v1/buyer-discovery";
   const attempts = decisionRead ? 1 : UPSTREAM_ATTEMPTS;
   const timeoutMs = new URL(upstreamUrl).pathname === "/v1/organizations/screening" ? 105_000 : decisionRead ? 50_000 : UPSTREAM_TIMEOUT_MS;
   let lastError;
@@ -271,6 +275,10 @@ async function handler(request, response) {
     return;
   }
   const rawPath = incoming.searchParams.get("path") || "";
+  if (incoming.searchParams.getAll("path").length > 1) {
+    sendJson(response, 400, safeEnvelope("QUERY_PARAMETER_NOT_ALLOWED", "Repeated route parameters are not allowed.", false));
+    return;
+  }
   incoming.searchParams.delete("path");
   const policy = routePolicy(rawPath);
   if (!policy) {
@@ -278,7 +286,7 @@ async function handler(request, response) {
     return;
   }
   for (const key of incoming.searchParams.keys()) {
-    if (!policy.query.has(key)) {
+    if (!policy.query.has(key) || (policy.path === "/v1/buyer-discovery" && incoming.searchParams.getAll(key).length !== 1)) {
       sendJson(response, 400, safeEnvelope("QUERY_PARAMETER_NOT_ALLOWED", "A query parameter is not allowed.", false));
       return;
     }

@@ -19,6 +19,7 @@ from typing import Any
 from pwdlib import PasswordHash
 from pydantic import SecretStr
 
+from cpdi_app_state.opportunities import OpportunityCases
 from cpdi_app_state.policy import ROLE_PERMISSIONS, R1AuthorizationService, permissions_for_roles
 from cpdi_app_state.sqlite import (
     ApplicationDatabase,
@@ -73,6 +74,11 @@ from cpdi_contracts import (
     Unauthorized,
     UpdateCaseRequest,
     canonical_json_dumps,
+)
+from cpdi_contracts.opportunities import (
+    BuyerSnapshot,
+    OpportunityCaseEvidence,
+    SaveOpportunityRequest,
 )
 
 type ApplicationContext = ReadContext | MutationContext
@@ -419,11 +425,17 @@ class ApplicationRepositories:
         self,
         request: CreateCaseRequest,
         context: MutationContext,
+        *,
+        _idempotency_namespace: str | None = None,
     ) -> CaseDetail:
         db = self._write()
         tenant_id = self._tenant_context(context)
         self._require("case:create", "case_collection", tenant_id, tenant_id)
-        idempotency_hash = hash_ref(context.idempotency_key).hex_digest
+        idempotency_hash = hash_ref(
+            context.idempotency_key
+            if _idempotency_namespace is None
+            else {"namespace": _idempotency_namespace, "key": context.idempotency_key}
+        ).hex_digest
         request_hash = hash_ref(request).hex_digest
         existing = db.execute(
             "SELECT case_id, request_hash, payload_json FROM cases_case "
@@ -573,13 +585,19 @@ class ApplicationRepositories:
         case_id: str,
         request: AddCaseNoteRequest,
         context: MutationContext,
+        *,
+        _idempotency_namespace: str | None = None,
     ) -> CaseNote:
         db = self._write()
         tenant_id = self._tenant_context(context)
         self._require("case:write", "case", case_id, tenant_id)
         # Check before the idempotency lookup: replay must not reveal an excluded note.
         row = self._visible_case_row(tenant_id, case_id)
-        idempotency_hash = hash_ref(context.idempotency_key).hex_digest
+        idempotency_hash = hash_ref(
+            context.idempotency_key
+            if _idempotency_namespace is None
+            else {"namespace": _idempotency_namespace, "key": context.idempotency_key}
+        ).hex_digest
         request_hash = hash_ref(
             {"case_id": case_id, "request": request.model_dump(mode="json")}
         ).hex_digest
@@ -1587,6 +1605,25 @@ class _Authorization:
 class _Cases:
     def __init__(self, repo: ApplicationRepositories) -> None:
         self._r = repo
+        self._opportunities = OpportunityCases(repo)
+
+    def save_opportunity(
+        self, body: SaveOpportunityRequest, snapshot: BuyerSnapshot, context: MutationContext
+    ) -> OpportunityCaseEvidence:
+        return self._opportunities.save_opportunity(body, snapshot, context)
+
+    def find_opportunity_replay(
+        self, request: SaveOpportunityRequest, context: MutationContext
+    ) -> OpportunityCaseEvidence | None:
+        return self._opportunities.find_opportunity_replay(request, context)
+
+    def get_opportunity(self, case_id: str, context: ReadContext) -> OpportunityCaseEvidence:
+        return self._opportunities.get_opportunity(case_id, context)
+
+    def get_opportunity_operation(
+        self, operation_key: str, request_sha256: str, context: ReadContext
+    ) -> OpportunityCaseEvidence:
+        return self._opportunities.get_opportunity_operation(operation_key, request_sha256, context)
 
     def create(self, request: CreateCaseRequest, context: MutationContext) -> CaseDetail:
         return self._r.create_case(request, context)

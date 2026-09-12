@@ -57,6 +57,15 @@ from cpdi_source_socrata.normalization import (
     SocrataSilverPolicy,
     normalize_socrata_silver,
 )
+from cpdi_source_socrata.opportunity_discovery import (
+    HOST as BUYER_DISCOVERY_HOST,
+    VERSION as BUYER_DISCOVERY_VERSION,
+    normalize_snapshot as normalize_buyer_snapshot,
+    query_parameters as buyer_query_parameters,
+    used_schema as buyer_used_schema,
+    validate_metadata as validate_buyer_metadata,
+    validate_scope as validate_buyer_scope,
+)
 from cpdi_source_socrata.planning import (
     SocrataPaginationStrategy,
     SocrataSnapshotPlanner,
@@ -101,6 +110,8 @@ from .company_lookup import (
 )
 
 __all__ = [
+    "BUYER_DISCOVERY_HOST",
+    "BUYER_DISCOVERY_VERSION",
     "COMPANY_LOOKUP_URL",
     "COMPANY_LOOKUP_VERSION",
     "COMPANY_PROFILE_DATASET_ID",
@@ -156,6 +167,8 @@ __all__ = [
     "build_discoverer",
     "build_interpreter",
     "build_snapshot_planner",
+    "buyer_query_parameters",
+    "buyer_used_schema",
     "classify_catalog_record",
     "compare_decision_periods",
     "contract_for_company_profile_input",
@@ -166,6 +179,7 @@ __all__ = [
     "external_identity",
     "is_socrata_id",
     "lookup_query",
+    "normalize_buyer_snapshot",
     "normalize_decision_rows",
     "normalize_domain",
     "normalize_lookup",
@@ -178,6 +192,8 @@ __all__ = [
     "split_external_identity",
     "trm_for_date",
     "trm_mapping_contract",
+    "validate_buyer_metadata",
+    "validate_buyer_scope",
     "validate_contract_count",
     "validate_procurement_join",
 ]

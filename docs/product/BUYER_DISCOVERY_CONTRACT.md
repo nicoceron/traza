@@ -1,0 +1,83 @@
+# Executable public-buyer slice: buyer-discovery/1
+
+This contract implements part of [the final product plan](FINAL_PRODUCT_PLAN.md),
+not the whole roadmap. DTOs: `cpdi_contracts.opportunities`. R1 remains frozen.
+
+## HTTP and permissions
+
+| Route | Input | Output / permissions |
+| --- | --- | --- |
+| GET /v1/buyer-discovery | stage, literal term (3–80), year 2022–2026, optional reviewed department, limit 1–50 | BuyerResult; entity:read; allowlisted public BFF |
+| POST /v1/cases/from-opportunity | Server snapshot ID, 1–10 observation IDs, title, offering kind, private specification/note; Idempotency-Key | OpportunityCaseEvidence; tenant case:create, case:read and case:write; caller credential only |
+| GET /v1/cases/{case_id}/opportunity | Case ID | Original immutable source snapshot and intent; case:read; respects quarantine |
+| GET /v1/case-operations/{operation_key}?request_sha256=… | Original key and canonical request hash | Private reconciliation after uncertain write; matching tenant/request, no fresh source request |
+
+All query lists are closed and reject duplicates. No arbitrary SQL, URLs,
+financial aggregation, or caller-supplied evidence body is accepted. A public
+search phrase is disclosed as going to the source; private customer requirements
+are separate fields and never enter the shared cache/query. Private credentials
+are memory-only and refused on non-loopback cleartext HTTP.
+
+## Independent source contracts
+
+| Stage | Source | Grain/date/filter | Geography |
+| --- | --- | --- | --- |
+| plans | SECOP PAA acquisitions `9sue-ezhx` | Socrata :id row; literal identificador_unico; annio | National only: no department column in this projection |
+| processes | SECOP II processes `p6dx-8zbt` | Socrata :id row; id_del_proceso; first-publication year | Buyer registration department; not execution location |
+| contracts | SECOP II electronic contracts `jbjy-vk9h` | Socrata :id row; id_contrato; signature year | Buyer registration department; not delivery location |
+
+The source metadata and exact field types were inspected on 2026-09-11. Runtime
+must independently bracket each bounded query with metadata reads and fail on
+used-schema or revision change. This reduces inconsistent-read risk; it is not a
+claim of database-level snapshot isolation from Socrata. :id is distinct from a
+business record ID, and duplicate business IDs do not establish duplicate rows.
+Portfolio/process bridges remain review-only or rejected as previously declared.
+
+Projection selects buyer name/identifier, description, classification, original
+status/date, source record locator and approved HTTPS source link. It excludes
+supplier identifiers/names, contact fields and money. Public description text is
+source-authored and may itself mention people; it is not warranted PII-free or
+independently verified. It is displayed as a source observation, escaped, with
+purpose/rights controls still applicable. It never becomes a personal dossier.
+
+Use one chosen stage and explicit submit, at most 50 results plus one overflow
+sentinel, 2 MiB per response, bounded retries/deadline and one shared fill lock.
+Returned count is not a population count. A literal hit is not product equivalence,
+a plan is not a purchase, and a process/contract is not necessarily actionable.
+Unknowns stay unknown; no amount or open-tender metric is derived by this slice.
+
+## Retention and reproducibility
+
+P07 owns HTTP policy, P03 owns public evidence objects, P05 owns disposable cache
+accounting and private case state. Public lookup has six-hour reuse, no stale
+fallback, 100 fills/day and a 512 MiB retained acquisition budget. Temporary
+working directories are deleted; admitted immutable public snapshots remain
+resolvable independently of cache TTL. Reaching a budget defers acquisition,
+not evidence verification. Shared state runs on Pegasus when deployed.
+
+The snapshot hashes normalized projected rows, scope, source revision, used
+schema, query and observation time. Hashes detect alteration; they do not certify
+the publisher's assertions. Saving resolves the snapshot server-side and copies
+the bounded immutable snapshot with private intent into P05, at most 1 MiB per
+case evidence object. This small copy makes private case reopening independent
+of public cache retention, recent-note pagination and future upstream changes.
+It is not a general permission to store bulk source rows in application SQLite.
+
+Save, source subjects, immutable note/evidence binding, and audit event commit
+together. Same key/content replays without a new source request or duplicate
+case; changed content conflicts. Stored evidence includes the original case
+version. A source observation is not promoted to canonical company identity.
+
+Across reload, only operation ID, request digest and known case ID may be kept in
+session storage. No credential, private text or original request is persisted
+there. The authorized operation reader can reconcile a successful write. A 404
+does not prove a delayed POST cannot still finish; it must not trigger a new key.
+
+## Acceptance required
+
+Real-source fetch/reuse/resolve for all three stages; schema/revision drift,
+truncation, malformed/unsafe source data and concurrent-fill tests; private
+atomic persistence, retry/conflict, tenant denial, quarantine, hash tamper,
+operation reconciliation and process restart tests; browser empty/error/result
+states; immutable R1 contract compatibility. A source JSON receipt is not a
+completed reviewed PDF report, supplier qualification or production approval.

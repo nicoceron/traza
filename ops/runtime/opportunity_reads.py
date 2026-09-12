@@ -1,0 +1,633 @@
+"""P22 bounded buyer discovery and immutable, network-free snapshot resolution.
+
+Public interface: await read(BuyerScope) -> BuyerResult JSON;
+resolve(snapshot_id) -> BuyerSnapshot JSON (synchronous, no network).
+P09 owns query/schema/normalization, P07 transport, P03 immutable objects and P05
+the disposable shared index and persisted fill budget. No tenant inputs belong here.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import fcntl
+import hashlib
+import json
+import re
+import shutil
+import tempfile
+import time
+import uuid
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from cpdi_app_state import PublicReadCache
+from cpdi_contracts import (
+    ContractViolation,
+    DependencyUnavailable,
+    FetchRequest,
+    HostPolicy,
+    IntegrityFailure,
+    NotFound,
+    ObjectKey,
+    ObjectMetadata,
+    ObjectRef,
+    RateLimited,
+    ResourceLimitExceeded,
+    RunContext,
+    canonical_json_dumps,
+    canonical_json_hash,
+)
+from cpdi_contracts.opportunities import SOURCES, BuyerResult, BuyerScope, BuyerSnapshot
+from cpdi_ingest import HostPolicyRegistry, ManagedHttpClient
+from cpdi_object_store import LocalFilesystemObjectStore
+from cpdi_source_socrata import (
+    BUYER_DISCOVERY_HOST as HOST,
+    BUYER_DISCOVERY_VERSION as VERSION,
+    buyer_query_parameters as query_parameters,
+    buyer_used_schema as used_schema,
+    normalize_buyer_snapshot as normalize_snapshot,
+    validate_buyer_metadata as validate_metadata,
+    validate_buyer_scope as validate_scope,
+)
+
+TTL = 6 * 3600
+MAX_BYTES = 2 * 1024 * 1024
+STORAGE_BUDGET = 512 * 1024 * 1024
+# Three requests, <=2 P07 attempts each, plus normalized output and P03 staging.
+# Failed/cancelled fills keep this conservative acquisition charge. Successful
+# fills account actual acquired + retained bytes; retained evidence is never evicted.
+FILL_RESERVATION = 8 * MAX_BYTES
+FILL_SECONDS = 45
+LOCK_WAIT_SECONDS = 5
+BUCKET = "buyer-discovery"
+
+
+def _json(data: bytes) -> Any:
+    def pairs(values: list[tuple[str, Any]]) -> dict[str, Any]:
+        result = {}
+        for key, value in values:
+            if key in result:
+                raise ValueError("duplicate JSON key")
+            result[key] = value
+        return result
+
+    def constant(_value: str) -> None:
+        raise ValueError("non-finite JSON")
+
+    return json.loads(data, object_pairs_hook=pairs, parse_constant=constant)
+
+
+def safe_cause(error: BaseException, stage: str) -> dict[str, Any]:
+    """Preserve actionable codes/status without exception text, URLs or raw rows."""
+    source = error.to_error_detail() if isinstance(error, ContractViolation) else None
+    code = (
+        source.code
+        if source is not None
+        else {
+            ValueError: "BUYER_LOCAL_VALUE_ERROR",
+            TypeError: "BUYER_LOCAL_TYPE_ERROR",
+            KeyError: "BUYER_LOCAL_KEY_ERROR",
+            TimeoutError: "BUYER_TIMEOUT",
+            asyncio.CancelledError: "BUYER_CANCELLED",
+        }.get(type(error), "BUYER_LOCAL_FAILURE")
+    )
+    result: dict[str, Any] = {
+        "stage": stage,
+        "cause_code": code if re.fullmatch(r"[A-Z0-9_]{1,100}", code) else "BUYER_LOCAL_FAILURE",
+    }
+    if source is not None:
+        status = source.details.get("status_code")
+        if type(status) is int and 100 <= status <= 599:
+            result["status_code"] = status
+        category = source.details.get("transport_category")
+        if isinstance(category, str) and category in {
+            "connect_timeout",
+            "read_timeout",
+            "write_timeout",
+            "pool_timeout",
+            "timeout",
+            "connect_error",
+            "read_error",
+            "write_error",
+            "close_error",
+            "local_protocol_error",
+            "remote_protocol_error",
+            "proxy_error",
+            "unsupported_protocol",
+            "transport_error",
+        }:
+            result["transport_category"] = category
+    return result
+
+
+def host_policy() -> HostPolicy:
+    return HostPolicy(
+        host_policy_id="buyer-discovery-socrata",
+        allowed_schemes={"https"},
+        allowed_hosts={"www.datos.gov.co"},
+        allowed_redirect_hosts=set(),
+        allowed_methods={"GET"},
+        max_concurrency=1,
+        requests_per_second=1,
+        burst=1,
+        connect_timeout_seconds=5,
+        read_timeout_seconds=12,
+        max_response_bytes=MAX_BYTES,
+        retryable_status_codes={429, 500, 502, 503, 504},
+        max_attempts=2,
+        user_agent="CPDI-bounded-buyer-discovery/1",
+    )
+
+
+class Clock:
+    def now_utc(self) -> datetime:
+        return datetime.now(UTC)
+
+
+class OpportunityReads:
+    def __init__(
+        self, root: Path, *, scratch_root: Path, now: Callable[[], float] = time.time
+    ) -> None:
+        if not isinstance(root, Path) or not isinstance(scratch_root, Path):
+            raise TypeError("Buyer reader root and scratch_root must be Path values.")
+        self.root = root.resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+        namespace = hashlib.sha256(str(self.root).encode()).hexdigest()[:20]
+        self.scratch = scratch_root.resolve() / f"buyer-{namespace}"
+        self.scratch.mkdir(parents=True, exist_ok=True)
+        self.store = LocalFilesystemObjectStore(self.root / "objects", bucket=BUCKET)
+        self.cache = PublicReadCache(self.root / "cache.sqlite")
+        self.now = now
+
+    @staticmethod
+    def cache_key(scope: BuyerScope) -> str:
+        scope = validate_scope(scope)
+        return canonical_json_hash(
+            {
+                "version": VERSION,
+                "scope": scope.model_dump(mode="json"),
+                "query": query_parameters(scope),
+                "schema": used_schema(scope),
+            }
+        )
+
+    def _load(self, ref: ObjectRef, expected_id: str) -> dict[str, Any]:
+        try:
+            if (
+                ref.bucket != BUCKET
+                or ref.key.root != f"snapshots/{expected_id}.json"
+                or ref.size_bytes > MAX_BYTES
+            ):
+                raise ValueError("identity")
+            with self.store.open_reader(ref) as reader:
+                body = reader.read(MAX_BYTES + 1)
+            if len(body) > MAX_BYTES:
+                raise ValueError("size")
+            snapshot = BuyerSnapshot.model_validate_json(body)
+            if (
+                snapshot.snapshot_id != expected_id
+                or snapshot.query_sha256 != canonical_json_hash(query_parameters(snapshot.scope))
+                or snapshot.schema_sha256 != canonical_json_hash(used_schema(snapshot.scope))
+            ):
+                raise ValueError("binding")
+            self._verify_bundle(snapshot, ref)
+            return snapshot.model_dump(mode="json")
+        except (ContractViolation, ValidationError, ValueError, TypeError, KeyError, OSError):
+            raise IntegrityFailure(
+                "La evidencia guardada no supera la verificación de integridad.",
+                code="BUYER_SNAPSHOT_INTEGRITY",
+            ) from None
+
+    def _object_bytes(self, ref: ObjectRef) -> bytes:
+        if ref.bucket != BUCKET or ref.size_bytes > MAX_BYTES:
+            raise ValueError("bounded object identity")
+        with self.store.open_reader(ref) as reader:
+            data = reader.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            raise ValueError("bounded object size")
+        return data
+
+    def _verify_bundle(self, snapshot: BuyerSnapshot, snapshot_ref: ObjectRef) -> None:
+        prefix = f"provenance/{snapshot.snapshot_id}/"
+        objects = list(self.store.list_prefix(prefix, limit=2))
+        if len(objects) != 1:
+            raise ValueError("missing or ambiguous provenance binding")
+        stat = objects[0]
+        if stat.key.root != f"{prefix}{stat.sha256.hex_digest}.json":
+            raise ValueError("provenance filename hash")
+        ref = ObjectRef(
+            bucket=BUCKET,
+            key=stat.key,
+            sha256=stat.sha256,
+            size_bytes=stat.size_bytes,
+            content_type="application/json",
+        )
+        bundle = _json(self._object_bytes(ref))
+        if (
+            bundle["version"] != "buyer-provenance/1"
+            or bundle["snapshot_ref"] != snapshot_ref.model_dump(mode="json")
+            or bundle["snapshot_id"] != snapshot.snapshot_id
+            or bundle["query"] != [list(pair) for pair in query_parameters(snapshot.scope)]
+            or bundle["metadata_bodies_retained"] is not False
+        ):
+            raise ValueError("provenance binding")
+        projection_ref = ObjectRef.model_validate(bundle["projection_ref"])
+        if projection_ref.key.root != f"projections/{projection_ref.sha256.hex_digest}.json":
+            raise ValueError("projection identity")
+        rows = _json(self._object_bytes(projection_ref))
+        if canonical_json_hash(rows) != bundle["original_projection_sha256"]:
+            raise ValueError("original projection hash")
+        receipts = bundle["responses"]
+        if not isinstance(receipts, list) or len(receipts) != 3:
+            raise ValueError("response receipts")
+        for index, receipt in enumerate(receipts):
+            endpoint = "resource" if index == 1 else "api/views"
+            expected_url = f"{HOST}/{endpoint}/{snapshot.dataset_id}.json"
+            stamp = datetime.fromisoformat(receipt["retrieved_at"])
+            if (
+                set(receipt) != {"url", "status", "retrieved_at", "body_sha256", "size_bytes"}
+                or receipt["url"] != expected_url
+                or receipt["status"] != 200
+                or stamp.tzinfo is None
+                or type(receipt["size_bytes"]) is not int
+                or not 0 < receipt["size_bytes"] <= MAX_BYTES
+                or not re.fullmatch(r"[a-f0-9]{64}", receipt["body_sha256"])
+            ):
+                raise ValueError("response receipt identity")
+        if (
+            receipts[1]["body_sha256"] != projection_ref.sha256.hex_digest
+            or receipts[1]["size_bytes"] != projection_ref.size_bytes
+        ):
+            raise ValueError("original response binding")
+        replay = normalize_snapshot(
+            snapshot.scope,
+            rows,
+            bundle["metadata_before"],
+            bundle["metadata_after"],
+            observed_at=snapshot.observed_at,
+        )
+        # Source-bound fields must replay exactly. Historical presentation wording
+        # remains pinned by the DTO's own snapshot hash, not replaced by new copy.
+        historical = snapshot.model_dump(mode="json")
+        replayed = replay.model_dump(mode="json")
+        for field in ("snapshot_id", "limitations"):
+            historical.pop(field)
+            replayed.pop(field)
+        if replayed != historical:
+            raise ValueError("original projection replay")
+
+    def resolve(self, snapshot_id: str) -> dict[str, Any]:
+        """Resolve by content-bound ID, not TTL/cache; never instantiate a client."""
+        if not isinstance(snapshot_id, str) or not re.fullmatch(r"bd-[a-f0-9]{64}", snapshot_id):
+            raise ContractViolation("Identificador inválido.", code="BUYER_SNAPSHOT_ID_INVALID")
+        key = ObjectKey(f"snapshots/{snapshot_id}.json")
+        try:
+            stat = self.store.stat(key)
+        except NotFound:
+            raise NotFound(
+                "No se encontró la evidencia solicitada.", code="BUYER_SNAPSHOT_NOT_FOUND"
+            ) from None
+        ref = ObjectRef(
+            bucket=BUCKET,
+            key=key,
+            sha256=stat.sha256,
+            size_bytes=stat.size_bytes,
+            content_type="application/json",
+        )
+        # The ID binds the entire normalized document independently of stat/ref.
+        return self._load(ref, snapshot_id)
+
+    def _cached(self, scope: BuyerScope) -> dict[str, Any] | None:
+        entry = self.cache.lookup(self.cache_key(scope))
+        if entry is None:
+            return None
+        try:
+            ref = ObjectRef.model_validate_json(entry[1])
+            match = re.fullmatch(r"snapshots/(bd-[a-f0-9]{64})\.json", ref.key.root)
+            if match is None:
+                raise ValueError("identity")
+            snapshot = self._load(ref, match[1])
+            if snapshot["scope"] != scope.model_dump(mode="json"):
+                raise ValueError("scope")
+            observed = datetime.fromisoformat(snapshot["observed_at"]).timestamp()
+            ages = (self.now() - entry[0], self.now() - observed)
+        except (ValidationError, ValueError, TypeError):
+            raise IntegrityFailure(
+                "El índice de consultas no supera la verificación.",
+                code="BUYER_CACHE_INTEGRITY",
+            ) from None
+        # No stale-success fallback, even for a rate limit or transport failure.
+        return snapshot if all(0 <= age < TTL for age in ages) else None
+
+    @asynccontextmanager
+    async def _fill_lock(self) -> AsyncIterator[None]:
+        # Nonblocking flock + async waits coalesce misses across workers without
+        # blocking the event loop or trusting a process-local lock dictionary.
+        with (self.root / "fill.lock").open("a") as lock:
+            deadline = time.monotonic() + LOCK_WAIT_SECONDS
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise RateLimited(
+                            "Otra consulta está cargando evidencia. Reintenta más tarde.",
+                            code="BUYER_FILL_BUSY",
+                        ) from None
+                    await asyncio.sleep(0.05)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+
+    def _cleanup(self) -> None:
+        # Only this root's private temporary namespace, under its fill lock.
+        for orphan in self.scratch.glob("run-*"):
+            if orphan.is_dir() and not orphan.is_symlink():
+                shutil.rmtree(orphan)
+
+    def _disk_bytes(self) -> int:
+        paths = [self.root]
+        if not self.scratch.is_relative_to(self.root):
+            paths.append(self.scratch)
+        total = 0
+        for directory in paths:
+            for item in directory.rglob("*"):
+                if item.is_symlink():
+                    raise IntegrityFailure("Ruta insegura.", code="BUYER_STORAGE_UNSAFE")
+                if item.is_file():
+                    total += item.stat().st_size
+        return total
+
+    def _reserve(self, key: str, run_id: str) -> None:
+        if self._disk_bytes() + FILL_RESERVATION > STORAGE_BUDGET:
+            raise DependencyUnavailable(
+                "Presupuesto de evidencia alcanzado.", code="BUYER_EVIDENCE_BUDGET"
+            )
+        try:
+            self.cache.reserve(key, run_id, self.now(), FILL_RESERVATION, STORAGE_BUDGET)
+        except RateLimited:
+            raise RateLimited(
+                "Presupuesto temporal de consultas alcanzado.", code="BUYER_QUERY_BUDGET"
+            ) from None
+        except DependencyUnavailable:
+            raise DependencyUnavailable(
+                "Presupuesto de evidencia alcanzado.", code="BUYER_EVIDENCE_BUDGET"
+            ) from None
+
+    async def read(self, scope: BuyerScope) -> dict[str, Any]:
+        scope = validate_scope(scope)
+        # One deadline includes lock contention, cache checks and the source fill.
+        # It stays below the BFF's 50-second timeout; no timeout restarts the query.
+        try:
+            async with asyncio.timeout(FILL_SECONDS):
+                return await self._read(scope)
+        except TimeoutError:
+            raise DependencyUnavailable(
+                "La consulta excedió el tiempo permitido.",
+                code="BUYER_SOURCE_TIMEOUT",
+                details={"stage": scope.stage},
+            ) from None
+
+    async def _read(self, scope: BuyerScope) -> dict[str, Any]:
+        cached = self._cached(scope)
+        if cached is not None:
+            return BuyerResult(snapshot=cached, cache_state="reused").model_dump(mode="json")
+        async with self._fill_lock():
+            self._cleanup()
+            cached = self._cached(scope)
+            if cached is not None:
+                return BuyerResult(snapshot=cached, cache_state="reused").model_dump(mode="json")
+            key, run_id = self.cache_key(scope), f"buyer-{uuid.uuid4().hex}"
+            self._reserve(key, run_id)
+            try:
+                snapshot, reference, acquired = await self._fill(scope, run_id)
+                self.cache.commit(key, run_id, self.now(), reference)
+                self.cache.account(run_id, acquired)
+                # Reopen and verify the actual retained bytes before success.
+                verified = self._load(reference, snapshot["snapshot_id"])
+                return BuyerResult(snapshot=verified, cache_state="fetched").model_dump(mode="json")
+            except BaseException as error:
+                details = safe_cause(error, scope.stage)
+                code = details["cause_code"]
+                self.cache.fail(run_id, code)
+                if isinstance(error, (asyncio.CancelledError, KeyboardInterrupt, SystemExit)):
+                    raise
+                if isinstance(error, ContractViolation) and code.startswith("BUYER_"):
+                    raise
+                if isinstance(error, RateLimited):
+                    raise RateLimited(
+                        "La fuente limita temporalmente esta consulta.",
+                        code="BUYER_SOURCE_RATE_LIMITED",
+                        details=details,
+                    ) from None
+                if isinstance(error, ResourceLimitExceeded):
+                    raise ResourceLimitExceeded(
+                        "La respuesta excede el límite permitido.",
+                        code="BUYER_SOURCE_TOO_LARGE",
+                        details=details,
+                    ) from None
+                raise DependencyUnavailable(
+                    "No se pudo completar la consulta acotada de esta etapa.",
+                    code="BUYER_SOURCE_UNAVAILABLE",
+                    details=details,
+                ) from None
+
+    def _retain(
+        self,
+        snapshot: BuyerSnapshot,
+        work: Path,
+        *,
+        projection_path: Path,
+        metadata_before: dict,
+        metadata_after: dict,
+        responses: list[dict],
+    ) -> tuple[ObjectRef, int]:
+        original = projection_path.read_bytes()
+        if len(original) > MAX_BYTES:
+            raise ResourceLimitExceeded("Proyección excesiva.", code="BUYER_SOURCE_TOO_LARGE")
+        rows = _json(original)
+        # Revalidate BEFORE retaining raw bytes, including the sentinel and all
+        # selected keys. Metadata owner/contact bodies never enter the store.
+        replay = normalize_snapshot(
+            snapshot.scope,
+            rows,
+            metadata_before,
+            metadata_after,
+            observed_at=snapshot.observed_at,
+        )
+        if replay != snapshot:
+            raise IntegrityFailure("Proyección distinta.", code="BUYER_FETCH_INTEGRITY")
+        projection_ref = self.store.put_file(
+            projection_path,
+            ObjectKey(f"projections/{hashlib.sha256(original).hexdigest()}.json"),
+            ObjectMetadata(content_type="application/json"),
+        )
+        data = canonical_json_dumps(snapshot).encode()
+        if len(data) > MAX_BYTES:
+            raise ResourceLimitExceeded(
+                "La proyección excede el límite permitido.", code="BUYER_SNAPSHOT_TOO_LARGE"
+            )
+        path = work / "snapshot.json"
+        path.write_bytes(data)
+        snapshot_ref = self.store.put_file(
+            path,
+            ObjectKey(f"snapshots/{snapshot.snapshot_id}.json"),
+            ObjectMetadata(content_type="application/json"),
+        )
+
+        def selected_metadata(payload: dict) -> dict:
+            validated = validate_metadata(snapshot.scope, payload)
+            return {
+                "id": snapshot.dataset_id,
+                "rowsUpdatedAt": validated.revision,
+                "columns": [
+                    {"fieldName": name, "dataTypeName": kind}
+                    for name, kind in used_schema(snapshot.scope).items()
+                ],
+            }
+
+        bundle = {
+            "version": "buyer-provenance/1",
+            "snapshot_id": snapshot.snapshot_id,
+            "snapshot_ref": snapshot_ref.model_dump(mode="json"),
+            "query": query_parameters(snapshot.scope),
+            "projection_ref": projection_ref.model_dump(mode="json"),
+            "original_projection_sha256": canonical_json_hash(rows),
+            "metadata_before": selected_metadata(metadata_before),
+            "metadata_after": selected_metadata(metadata_after),
+            "metadata_bodies_retained": False,
+            "responses": responses,
+        }
+        body = canonical_json_dumps(bundle).encode()
+        if len(body) > MAX_BYTES:
+            raise ResourceLimitExceeded("Recibo excesivo.", code="BUYER_SNAPSHOT_TOO_LARGE")
+        bundle_path = work / "provenance.json"
+        bundle_path.write_bytes(body)
+        bundle_ref = self.store.put_file(
+            bundle_path,
+            ObjectKey(f"provenance/{snapshot.snapshot_id}/{hashlib.sha256(body).hexdigest()}.json"),
+            ObjectMetadata(content_type="application/json"),
+        )
+        try:
+            self._verify_bundle(snapshot, snapshot_ref)
+        except (ContractViolation, ValueError, TypeError, KeyError, OSError):
+            raise IntegrityFailure(
+                "El recibo de adquisición no supera la verificación.",
+                code="BUYER_PROVENANCE_INTEGRITY",
+                details={"stage": snapshot.scope.stage, "cause_code": "BUNDLE_VALIDATION_FAILED"},
+            ) from None
+        return snapshot_ref, sum(r.size_bytes for r in (snapshot_ref, projection_ref, bundle_ref))
+
+    async def _fill(self, scope: BuyerScope, run_id: str) -> tuple[dict, ObjectRef, int]:
+        dataset = SOURCES[scope.stage]
+        metadata_url = f"{HOST}/api/views/{dataset}.json"
+        rows_url = f"{HOST}/resource/{dataset}.json"
+        context = RunContext(
+            trace_id=run_id,
+            pipeline_run_id=run_id,
+            package_id="P22",
+            idempotency_key=run_id,
+            requested_by="public-buyer-discovery",
+        )
+        policy = host_policy()
+        with tempfile.TemporaryDirectory(prefix="run-", dir=self.scratch) as temporary:
+            work = Path(temporary)
+            http = ManagedHttpClient(
+                HostPolicyRegistry([policy]),
+                work,
+                clock=Clock(),
+                max_redirects=0,
+            )
+            payloads, responses, acquired = [], [], 0
+            projection_path = None
+            try:
+                for index, url in enumerate((metadata_url, rows_url, metadata_url)):
+                    request = FetchRequest(
+                        source_system_id="socrata-www-datos-gov-co",
+                        asset_id=f"buyer-{dataset}",
+                        url=url,
+                        query=query_parameters(scope) if index == 1 else [],
+                        host_policy_id=policy.host_policy_id,
+                        expected_content_types=["application/json"],
+                        max_response_bytes=MAX_BYTES,
+                        idempotency_key=f"{run_id}:{index}",
+                    )
+                    fetched = await http.fetch(request, context)
+                    if fetched.observation.status_code != 200:
+                        raise DependencyUnavailable(
+                            "La fuente rechazó la consulta de esta etapa.",
+                            code="BUYER_SOURCE_ACCESS_UNAVAILABLE"
+                            if fetched.observation.status_code in {401, 403}
+                            else "BUYER_SOURCE_UNAVAILABLE",
+                            details={
+                                "stage": scope.stage,
+                                "status_code": fetched.observation.status_code,
+                                "phase": ("metadata_before", "projection", "metadata_after")[index],
+                            },
+                        )
+                    if fetched.classification != "expected_data" or fetched.warning_codes:
+                        raise ContractViolation(
+                            "La fuente no devolvió el formato aprobado.",
+                            code="BUYER_SOURCE_FORMAT_INVALID",
+                            details={"stage": scope.stage},
+                        )
+                    data = fetched.local_spool_path.read_bytes()
+                    if (
+                        len(data) > MAX_BYTES
+                        or len(data) != fetched.size_bytes
+                        or hashlib.sha256(data).hexdigest() != fetched.sha256.hex_digest
+                    ):
+                        raise IntegrityFailure(
+                            "La respuesta no supera la verificación.", code="BUYER_FETCH_INTEGRITY"
+                        )
+                    try:
+                        payload = _json(data)
+                    except (ValueError, UnicodeError):
+                        raise ContractViolation(
+                            "La fuente no devolvió JSON válido.",
+                            code="BUYER_SOURCE_FORMAT_INVALID",
+                            details={"stage": scope.stage},
+                        ) from None
+                    acquired += len(data)
+                    responses.append(
+                        {
+                            "url": str(fetched.observation.final_url),
+                            "status": fetched.observation.status_code,
+                            "retrieved_at": fetched.observation.retrieved_at.isoformat(),
+                            "body_sha256": fetched.sha256.hex_digest,
+                            "size_bytes": fetched.size_bytes,
+                        }
+                    )
+                    if index != 1:
+                        validate_metadata(scope, payload)
+                    else:
+                        projection_path = fetched.local_spool_path
+                    payloads.append(payload)
+                snapshot = normalize_snapshot(
+                    scope,
+                    payloads[1],
+                    payloads[0],
+                    payloads[2],
+                    observed_at=datetime.fromtimestamp(self.now(), UTC).isoformat(),
+                )
+                if projection_path is None:
+                    raise IntegrityFailure("Proyección ausente.", code="BUYER_FETCH_INTEGRITY")
+                reference, retained_bytes = self._retain(
+                    snapshot,
+                    work,
+                    projection_path=projection_path,
+                    metadata_before=payloads[0],
+                    metadata_after=payloads[2],
+                    responses=responses,
+                )
+            finally:
+                await http.close()
+        # TemporaryDirectory has removed all source bodies, including failures.
+        return snapshot.model_dump(mode="json"), reference, acquired + retained_bytes

@@ -19,7 +19,10 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTr
 
 const navigation = [
   { to: "/", label: "Inicio", icon: Landmark },
-  { to: "/screening", label: "Empresa 360", icon: ShieldCheck },
+  { to: "/customers", label: "Encontrar clientes", icon: SearchCode },
+  { to: "/suppliers", label: "Buscar proveedores", icon: Building2 },
+  { to: "/screening", label: "Revisar relación", icon: ShieldCheck },
+  { to: "/cases", label: "Casos", icon: Database },
   { to: "/markets", label: "Territorio y mercado", icon: Building2 },
   { to: "/investigations", label: "Investigar", icon: SearchCode },
   { to: "/sources", label: "Explorar fuentes", icon: Database },
@@ -52,7 +55,7 @@ export function AppShell() {
         </div>
         <nav className="primary-nav" aria-label="Navegación principal">
           <span className="nav-section-label">Decisiones</span>
-          {navigation.slice(0, 4).map((item) => (
+          {navigation.slice(0, 5).map((item) => (
             <Link
               key={item.to}
               to={item.to}
@@ -65,8 +68,8 @@ export function AppShell() {
               <span>{item.label}</span>
             </Link>
           ))}
-          <span className="nav-section-label nav-section-secondary">Fuentes de información</span>
-          {navigation.slice(4).map((item) => (
+          <span className="nav-section-label nav-section-secondary">Contexto y evidencia</span>
+          {navigation.slice(5).map((item) => (
             <Link
               key={item.to}
               to={item.to}
@@ -92,7 +95,7 @@ export function AppShell() {
       <a className="skip-link" href="#main-content">Saltar al contenido</a>
       <aside className="sidebar">{sidebarContent}</aside>
       <div className="app-main">
-        <header className="workspace-header"><span className="workspace-breadcrumb">Inteligencia pública <span>/</span> Espacio de análisis</span><WorkspaceCommand /><Badge tone="info">Acceso público · lectura</Badge></header>
+        <header className="workspace-header"><span className="workspace-breadcrumb">CPDI <span>/</span> Decisiones con evidencia</span><WorkspaceCommand /><Badge tone="info">Consultas públicas · casos con credencial</Badge></header>
         <header className="mobile-header">
           <SheetTrigger asChild><button className="icon-button" aria-label="Abrir navegación"><Menu size={20} /></button></SheetTrigger>
           <div className="mobile-brand">CPDI</div>

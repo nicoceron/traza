@@ -10,7 +10,8 @@ const screeningRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/screening",
   validateSearch: (search: Record<string, unknown>) => ({
-    q: typeof search.q === "string" ? search.q.slice(0, 160) : "DISTRACOM",
+    q: typeof search.q === "string" ? search.q.slice(0, 160) : "",
+    ...(typeof search.candidate === "string" && /^company-candidate-[a-f0-9]{64}$/.test(search.candidate) ? { candidate: search.candidate } : {}),
     entity: typeof search.entity === "string" ? search.entity.slice(0, 300) : undefined,
     tab: screeningTabs.includes(search.tab as typeof screeningTabs[number]) ? search.tab as typeof screeningTabs[number] : "overview",
   }),
@@ -43,7 +44,10 @@ const sourcesRoute = createRoute({
   component: lazyRouteComponent(() => import("./screens/SourcesScreen"), "SourcesScreen"),
 });
 
-const routeTree = rootRoute.addChildren([homeRoute, screeningRoute, marketsRoute, investigationsRoute, sourcesRoute]);
+const customersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/customers", component: lazyRouteComponent(() => import("./screens/CustomersScreen"), "CustomersScreen") });
+const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/suppliers", component: lazyRouteComponent(() => import("./screens/SuppliersScreen"), "SuppliersScreen") });
+const casesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases", validateSearch: (search: Record<string, unknown>) => ({ ...(typeof search.case === "string" ? { case: search.case.slice(0, 300) } : {}) }), component: lazyRouteComponent(() => import("./screens/CasesScreen"), "CasesScreen") });
+const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, investigationsRoute, sourcesRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 

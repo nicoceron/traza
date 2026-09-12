@@ -55,7 +55,7 @@ export function InvestigationWorkbench() {
     <div className="case-workbench">
       <Panel title="Alcance de la investigación" subtitle="Elige explícitamente la organización; no se resuelve identidad por similitud de nombre.">
         <form className="case-search" onSubmit={event => { event.preventDefault(); clear(); setEntityId(""); setTerm(input.trim()); }}>
-          <label>Empresa o NIT<input minLength={2} maxLength={160} required value={input} disabled={running} onChange={event => setInput(event.target.value)} placeholder="Ej. DISTRACOM" /></label>
+          <label>Empresa o NIT<input minLength={2} maxLength={160} required value={input} disabled={running} onChange={event => setInput(event.target.value)} placeholder="Razón social o NIT" /></label>
           <button className="button button-secondary" disabled={running || input.trim().length < 2}><Search size={15} />Buscar organización</button>
         </form>
         {entities.isFetching ? <p className="muted" role="status">Buscando organizaciones…</p> : null}

@@ -26,7 +26,10 @@ export function WorkspaceCommand() {
           <CommandItem value={`fuente ${query}`} onSelect={() => { setOpen(false); void navigate({ to: "/sources", search: { q: query.slice(0, 160), asset: undefined } }); }}><Database />Buscar fuente: {query}</CommandItem>
         </CommandGroup> : null}
         <CommandGroup heading="Espacios de análisis">
-          <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/screening", search: { q: "", entity: undefined, tab: "overview" } }); }}><Building2 />Empresa 360</CommandItem>
+          <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/customers" }); }}><SearchCode />Encontrar clientes</CommandItem>
+          <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/suppliers" }); }}><Building2 />Buscar proveedores</CommandItem>
+          <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/screening", search: { q: "", entity: undefined, tab: "overview" } }); }}><Building2 />Revisar relación · Empresa 360</CommandItem>
+          <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/cases" }); }}><Database />Casos</CommandItem>
           <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/markets", search: { department: undefined, municipality: undefined } }); }}><MapPinned />Territorio y mercado</CommandItem>
           <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/investigations", search: { q: "" } }); }}><SearchCode />Investigaciones</CommandItem>
         </CommandGroup>

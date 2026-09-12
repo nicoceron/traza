@@ -96,6 +96,7 @@ def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() ->
         "routes": [
             *json.loads((ROOT / "apps/api/decision-route-registry.json").read_text())["routes"],
             *json.loads((ROOT / "apps/api/organization-route-registry.json").read_text())["routes"],
+            *json.loads((ROOT / "apps/api/opportunity-route-registry.json").read_text())["routes"],
         ]
     }
     added_paths = current["paths"].keys() - pinned["paths"].keys()
@@ -107,8 +108,9 @@ def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() ->
     }
     assert actual == {item["id"]: (item["method"], item["path"]) for item in registry["routes"]}
     for path in added_paths:
-        assert current["paths"][path]["get"]["security"] == [{"BearerAuth": []}]
-        assert "401" in current["paths"][path]["get"]["responses"]
+        for operation in current["paths"][path].values():
+            assert operation["security"] == [{"BearerAuth": []}]
+            assert "401" in operation["responses"]
 
 
 def test_removed_route_is_breaking() -> None:

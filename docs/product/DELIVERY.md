@@ -1,5 +1,12 @@
 # Delivery direction and validation plan
 
+September 11: [FINAL_PRODUCT_PLAN.md](FINAL_PRODUCT_PLAN.md) refines the sequence
+below after the global benchmark. The immediate executable addition is governed
+by [BUYER_DISCOVERY_CONTRACT.md](BUYER_DISCOVERY_CONTRACT.md): source-local
+purchasing discovery, inspection and atomic private case evidence. Report,
+monitoring and production gates remain distinct; no queued work or source
+inventory count substitutes for their acceptance.
+
 ## Delivery rule
 
 Ship complete **scoped** workflows. The destination is the full product described

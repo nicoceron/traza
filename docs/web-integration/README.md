@@ -1,6 +1,6 @@
 # CPDI web integration
 
-The frozen R1 client contract remains `apps/web-contract/openapi-v1.json` and the typed boundary in `apps/web-contract/client`. The current API contract, including the additive decision-read routes, is `apps/web-contract/openapi-current.json`, byte-identical to `apps/api/openapi-current.json`. Tests require all 27 original operations and their schemas to remain unchanged and permit exactly the two routes in `apps/api/decision-route-registry.json`. Browser-visible configuration is limited to `NEXT_PUBLIC_CPDI_API_BASE_URL` and `NEXT_PUBLIC_CPDI_RELEASE_ID`.
+The frozen R1 client contract remains `apps/web-contract/openapi-v1.json` and the typed boundary in `apps/web-contract/client`. The current API contract is `apps/web-contract/openapi-current.json`, byte-identical to `apps/api/openapi-current.json`. Tests preserve the frozen operations and schemas and allow only the additive decision, organization and opportunity route registries under `apps/api`. The opportunity extension includes authenticated private case writes and operation reconciliation; those routes are never public BFF capabilities. Browser-visible configuration is limited to `NEXT_PUBLIC_CPDI_API_BASE_URL` and `NEXT_PUBLIC_CPDI_RELEASE_ID`.
 
 Regenerate the current producer and consumer snapshots with the existing side-effect-free exporter; never overwrite the frozen R1 snapshot:
 

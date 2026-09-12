@@ -6,29 +6,29 @@ const workflows = [
   {
     number: "01",
     icon: ShieldCheck,
-    title: "Investigar una empresa",
-    text: "Resolver identidad, actividad financiera y contratación pública sin convertir una ausencia de datos en un falso visto bueno.",
-    to: "/screening" as const,
-    action: "Abrir Empresa 360",
-    availability: "Consultar cobertura de Supersoc + SECOP",
+    title: "Encontrar clientes",
+    text: "Busca compradores públicos en planes, procesos o contratos. Inspecciona observaciones y guarda una selección con tu contexto privado.",
+    to: "/customers" as const,
+    action: "Definir oferta y alcance",
+    availability: "Observaciones publicadas · sin totales de demanda",
   },
   {
     number: "02",
     icon: BarChart3,
-    title: "Evaluar un territorio",
-    text: "Comparar actividad, población, tejido empresarial, mercado laboral y precios con fuentes DANE versionadas.",
-    to: "/markets" as const,
-    action: "Abrir inteligencia territorial",
-    availability: "Consultar cobertura territorial DANE",
+    title: "Buscar proveedores",
+    text: "Consulta empresas por razón social o NIT y elige una identidad para revisar. El directorio no acredita capacidad ni cotizaciones.",
+    to: "/suppliers" as const,
+    action: "Buscar una empresa",
+    availability: "Identidad fuente · capacidad sin verificar",
   },
   {
     number: "03",
     icon: SearchCode,
-    title: "Resolver una decisión",
-    text: "Ejecutar una pregunta soportada, comparar territorios y exportar observaciones, evidencia y preguntas todavía sin respuesta.",
-    to: "/investigations" as const,
-    action: "Preparar informe guiado",
-    availability: "Consulta temporal · exportable",
+    title: "Revisar relación",
+    text: "Elige una organización e inspecciona la evidencia disponible. Los datos faltantes nunca se convierten en aprobación.",
+    to: "/screening" as const,
+    action: "Elegir organización",
+    availability: "Revisión con evidencia y límites",
   },
 ];
 
@@ -37,9 +37,9 @@ export function HomeScreen() {
     <>
       <PageIntro
         eyebrow="Centro de decisiones"
-        title="Tu espacio de inteligencia"
-        description="Investiga una organización, compara territorios o ejecuta una pregunta soportada. Obtén un informe con evidencia y límites claros antes de decidir."
-        actions={<Link className="button button-secondary" to="/sources" search={{ q: "DANE", asset: undefined }}><DatabaseZap size={16} /> Explorar fuentes</Link>}
+        title="¿Qué necesitas resolver?"
+        description="Encuentra clientes, busca proveedores o revisa una relación. Cada resultado conserva fuente y alcance; los casos privados requieren tu credencial."
+        actions={<Link className="button button-secondary" to="/cases"><DatabaseZap size={16} /> Abrir casos existentes</Link>}
       />
       <section className="workflow-grid" aria-label="Flujos de inteligencia">
         {workflows.map((workflow) => (
@@ -54,15 +54,15 @@ export function HomeScreen() {
             </div>
             <div className="workflow-footer">
               <small>{workflow.availability}</small>
-              {workflow.to === "/screening" ? <Link to="/screening" search={{ q: "DISTRACOM", entity: undefined, tab: "overview" }}>{workflow.action} <ArrowRight size={16} /></Link> : null}
-              {workflow.to === "/markets" ? <Link to="/markets" search={{ department: undefined, municipality: undefined }}>{workflow.action} <ArrowRight size={16} /></Link> : null}
-              {workflow.to === "/investigations" ? <Link to="/investigations" search={{ q: "" }}>{workflow.action} <ArrowRight size={16} /></Link> : null}
+              {workflow.to === "/screening" ? <Link to="/screening" search={{ q: "", entity: undefined, tab: "overview" }}>{workflow.action} <ArrowRight size={16} /></Link> : null}
+              {workflow.to === "/customers" ? <Link to="/customers">{workflow.action} <ArrowRight size={16} /></Link> : null}
+              {workflow.to === "/suppliers" ? <Link to="/suppliers">{workflow.action} <ArrowRight size={16} /></Link> : null}
             </div>
           </article>
         ))}
       </section>
       <section className="home-lower-grid">
-        <Panel title="Una capa de evidencia, tres productos" subtitle="La misma columna vertebral evita descargar y recalcular lo común para cada cliente.">
+        <Panel title="De la observación a la revisión" subtitle="Sin actividad simulada, empresas predeterminadas ni contadores de demostración.">
           <div className="architecture-flow">
             <div><DatabaseZap size={20} /><strong>Fuentes públicas</strong><span>DANE · SECOP · Supersoc · catálogo nacional</span></div>
             <ArrowRight size={18} aria-hidden="true" />
@@ -71,13 +71,14 @@ export function HomeScreen() {
             <div><ShieldCheck size={20} /><strong>Decisión auditable</strong><span>Hallazgos · evidencia · límites · dossier</span></div>
           </div>
         </Panel>
-        <Panel title="Regla operacional" subtitle="Barato en la infraestructura; estricto con las conclusiones.">
+        <Panel title="Contexto y trabajo guardado" subtitle="Abre solo el alcance que necesitas.">
           <ul className="principle-list">
-            <li>Reutilizar indicadores nacionales y territoriales promovidos.</li>
-            <li>Recuperar por demanda la empresa, periodo o producto relevante.</li>
-            <li>Eliminar cálculo temporal; conservar evidencia y resultados revisados.</li>
-            <li>Mostrar explícitamente cualquier familia de fuentes no conectada.</li>
+            <li><Link to="/cases">Casos privados y reconciliación de guardados.</Link></li>
+            <li><Link to="/markets" search={{ department: undefined, municipality: undefined }}>Mercados y territorios: contexto, no demanda de productos.</Link></li>
+            <li><Link to="/investigations" search={{ q: "" }}>Investigaciones y preguntas soportadas.</Link></li>
+            <li><Link to="/sources" search={{ q: "", asset: undefined }}>Fuentes, cobertura y límites.</Link></li>
           </ul>
+          <p>Shortlists persistentes, cotizaciones y estados comerciales avanzados no están disponibles en esta entrega.</p>
         </Panel>
       </section>
     </>

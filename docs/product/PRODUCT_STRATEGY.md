@@ -1,5 +1,14 @@
 # Colombian intelligence workspace
 
+## September 11 refinement
+
+Start with the [final commercial and counterparty plan](FINAL_PRODUCT_PLAN.md)
+and [19-product global benchmark](GLOBAL_BENCHMARK.md). They refine the initial
+buyer priority, navigation and delivery sequence below into three connected
+workflows: find customers, source suppliers, review a relationship. Existing
+R001–R080 and S01–S40 remain; C101–C136 and S41–S46 are additive. Historical
+deployment receipts are not superseded by a product plan or local implementation.
+
 ## Product decision
 
 Build a self-service decision workspace for Colombian companies: **understand a

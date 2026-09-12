@@ -4,6 +4,7 @@ import { promotedCompanySearchParameters } from "../components/CompanyDiscoveryS
 import { discoverCompanies, type CompanyCandidate } from "../components/CompanyDiscovery";
 import { CompanyDiscoveryProfile } from "../components/CompanyDiscoveryProfile";
 import { CompanyDiscoveryCoverage } from "../components/CompanyDiscoveryCoverage";
+import { supplierForReview } from "../supplier-handoff";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
@@ -87,7 +88,7 @@ function CompanySearch({ entities, pending, onSelectPromoted, children }: { enti
         <label>
           <span className="sr-only">Empresa o NIT</span>
           <Search size={18} aria-hidden="true" />
-          <input {...register("q")} placeholder="Ej. DISTRACOM o NIT" autoComplete="off" />
+          <input {...register("q")} placeholder="Razón social o NIT" autoComplete="off" />
         </label>
         <button className="button button-primary" type="submit">Buscar empresa</button>
       </form>
@@ -334,7 +335,7 @@ export function ScreeningScreen() {
   const navigate = route.useNavigate();
   const [candidateSelection, setCandidateSelection] = useState<{ query: string; candidate: CompanyCandidate } | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
-  const candidate = candidateSelection?.query === search.q && !search.entity ? candidateSelection.candidate : null;
+  const candidate = !search.entity ? (candidateSelection?.query === search.q ? candidateSelection.candidate : supplierForReview(search.candidate, search.q)) : null;
   const entities = useQuery({
     queryKey: ["entities", search.q],
     queryFn: () => api.entitySearch<Page<EntitySummary>>(promotedCompanySearchParameters(search.q), publicReadOptions("public_company_demo")),
@@ -363,7 +364,8 @@ export function ScreeningScreen() {
   const ready = selected && detail.data && relationships.data;
   return (
     <>
-      <PageIntro eyebrow="Debida diligencia · fuentes públicas" title="Empresa 360" description="Revisa identidad, finanzas, contratación y relaciones. Cada observación conduce a su evidencia; los vacíos no se convierten en un visto bueno." />
+      <PageIntro eyebrow="Debida diligencia · fuentes públicas" title="Revisar relación · Empresa 360" description="Elige explícitamente una identidad y revisa sus observaciones. Los vacíos no se convierten en un visto bueno; no se presupone capacidad de suministro." />
+      {search.candidate && !candidate ? <CoverageNotice>La selección temporal del proveedor ya no está disponible. Elige de nuevo la observación exacta; no se seleccionará un resultado por nombre automáticamente.</CoverageNotice> : null}
       <CompanySearch entities={entities.isError ? [] : entities.data?.items ?? []} pending={entities.isFetching} onSelectPromoted={() => setCandidateSelection(null)}>
         <h3>Candidatos del directorio fuente</h3>
         {!directoryQueryValid ? <p>El directorio admite entre 3 y 120 caracteres. Ajusta la búsqueda para consultar esta fuente.</p> : null}

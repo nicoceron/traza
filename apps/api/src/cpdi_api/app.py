@@ -97,6 +97,13 @@ from cpdi_contracts import (
     TraceId,
     Unauthorized,
 )
+from cpdi_contracts.opportunities import (
+    BuyerResult,
+    BuyerScope,
+    BuyerSnapshot,
+    OpportunityCaseEvidence,
+    SaveOpportunityRequest,
+)
 from cpdi_metrics import align_decision_context
 
 ERROR_RESPONSES = {
@@ -738,6 +745,41 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             )
         return services.ontology_coverage.resources(query, kind, access_status, offset, limit)
 
+    @app.get("/v1/buyer-discovery", operation_id="buyers.discover", response_model=BuyerResult)
+    async def buyers_discover(
+        request: Request,
+        principal: entity_read,
+        stage: str = Query(pattern="^(plans|processes|contracts)$"),
+        term: str = Query(min_length=3, max_length=80),
+        year: int = Query(ge=2022, le=2026),
+        department: str | None = Query(None, pattern="^[0-9]{2}$"),
+        limit: int = Query(20, ge=1, le=50),
+    ) -> BuyerResult:
+        del principal
+        _closed_parameters(request, {"stage", "term", "year", "department", "limit"})
+        try:
+            scope = BuyerScope(
+                stage=stage, term=term, year=year, department=department, limit=limit
+            )
+        except ValidationError:
+            raise ContractViolation(
+                "The public search scope is unsupported.", code="BUYER_SCOPE_INVALID"
+            ) from None
+        if services.opportunity_reads is None:
+            raise DependencyUnavailable(
+                "Buyer discovery is not configured.", code="BUYER_DISCOVERY_DISABLED"
+            )
+        raw = await services.opportunity_reads.read(scope)
+        try:
+            result = BuyerResult.model_validate(raw)
+            if result.snapshot.scope != scope:
+                raise ValueError("BUYER_REQUEST_SCOPE_MISMATCH")
+            return result
+        except (ValidationError, ValueError):
+            raise DependencyUnavailable(
+                "Buyer source evidence failed validation.", code="BUYER_RESPONSE_INVALID"
+            ) from None
+
     @app.get("/v1/decisions", operation_id="decisions.list", response_model=DecisionCatalog)
     def decisions_catalog(principal: geography_read) -> DecisionCatalog:
         del principal
@@ -962,6 +1004,79 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         )
         with services.application_state.write(context) as session:
             return session.cases.create(body, context)
+
+    @app.post(
+        "/v1/cases/from-opportunity",
+        response_model=OpportunityCaseEvidence,
+        status_code=status.HTTP_201_CREATED,
+        operation_id="cases.opportunity.create",
+    )
+    async def cases_from_opportunity(
+        body: SaveOpportunityRequest,
+        request: Request,
+        principal: case_create,
+        idempotency_key: Annotated[str, Depends(require_idempotency)],
+    ) -> OpportunityCaseEvidence:
+        _closed_parameters(request, set())
+        context = security.mutation_context(
+            request, principal, idempotency_key, purpose_code="public_procurement_research"
+        )
+
+        def replay() -> OpportunityCaseEvidence | None:
+            with services.application_state.read(context) as session:
+                return session.cases.find_opportunity_replay(body, context)
+
+        prior = await run_in_threadpool(replay)
+        if prior is not None:
+            return prior
+        if services.opportunity_reads is None:
+            raise DependencyUnavailable(
+                "Retained public evidence is unavailable.", code="BUYER_DISCOVERY_DISABLED"
+            )
+        raw = await run_in_threadpool(services.opportunity_reads.resolve, body.snapshot_id)
+        try:
+            snapshot = BuyerSnapshot.model_validate(raw)
+            if snapshot.snapshot_id != body.snapshot_id:
+                raise ValueError("BUYER_SNAPSHOT_MISMATCH")
+        except (ValidationError, ValueError):
+            raise DependencyUnavailable(
+                "Retained source evidence failed validation.", code="BUYER_RESPONSE_INVALID"
+            ) from None
+
+        def save() -> OpportunityCaseEvidence:
+            with services.application_state.write(context) as session:
+                return session.cases.save_opportunity(body, snapshot, context)
+
+        return await run_in_threadpool(save)
+
+    @app.get(
+        "/v1/case-operations/{operation_key}",
+        response_model=OpportunityCaseEvidence,
+        operation_id="cases.opportunity.operation",
+    )
+    def case_opportunity_operation(
+        request: Request,
+        principal: case_read,
+        operation_key: str = ApiPath(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"),
+        request_sha256: str = Query(pattern=r"^[a-f0-9]{64}$"),
+    ) -> OpportunityCaseEvidence:
+        _closed_parameters(request, {"request_sha256"})
+        context = security.read_context(request, principal)
+        with services.application_state.read(context) as session:
+            return session.cases.get_opportunity_operation(operation_key, request_sha256, context)
+
+    @app.get(
+        "/v1/cases/{case_id}/opportunity",
+        response_model=OpportunityCaseEvidence,
+        operation_id="cases.opportunity.get",
+    )
+    def case_opportunity(
+        case_id: str, request: Request, principal: case_read
+    ) -> OpportunityCaseEvidence:
+        _closed_parameters(request, set())
+        context = security.read_context(request, principal)
+        with services.application_state.read(context) as session:
+            return session.cases.get_opportunity(case_id, context)
 
     @app.get("/v1/cases/{case_id}", response_model=CaseDetail, operation_id="cases.get")
     def cases_get(case_id: str, request: Request, principal: case_read) -> CaseDetail:
