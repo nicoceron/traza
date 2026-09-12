@@ -37,6 +37,7 @@ from cpdi_reports.service import (
     ReportReadService,
 )
 from cpdi_reports.templates import ReportTemplateRegistry
+from cpdi_reports.workflows import CaseReportExecution, CaseReportService, WorkflowReportRouter
 
 __all__ = [
     "APPROVED_QUERY_VIEWS",
@@ -45,6 +46,8 @@ __all__ = [
     "MARKET_MONITORING_V1",
     "REPORT_JOURNEYS",
     "TERRITORIAL_INVESTMENT_BRIEF_V1",
+    "CaseReportExecution",
+    "CaseReportService",
     "ClaimVerifier",
     "DurableQueryAuditSink",
     "DurableQueryEvidenceResolver",
@@ -66,6 +69,7 @@ __all__ = [
     "ReportReadService",
     "ReportTemplateDefinition",
     "ReportTemplateRegistry",
+    "WorkflowReportRouter",
     "build_production_report_runtime",
     "default_report_registry",
     "report_journey_registry",

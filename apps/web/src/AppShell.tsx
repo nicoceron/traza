@@ -14,6 +14,7 @@ import { api, publicReadOptions } from "./api";
 import type { HealthReady } from "./models";
 import { Badge } from "./components/ui";
 import { WorkspaceCommand } from "./components/WorkspaceCommand";
+import { PrivateWorkspaceProvider } from "./components/PrivateWorkspace";
 import { EvidenceInspectorProvider } from "./components/EvidenceInspector";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "./components/ui/sheet";
 
@@ -91,7 +92,7 @@ export function AppShell() {
         </div>
 </>;
   return (
-    <EvidenceInspectorProvider><Sheet open={mobileOpen} onOpenChange={setMobileOpen}><div className="app-shell">
+    <PrivateWorkspaceProvider><EvidenceInspectorProvider><Sheet open={mobileOpen} onOpenChange={setMobileOpen}><div className="app-shell">
       <a className="skip-link" href="#main-content">Saltar al contenido</a>
       <aside className="sidebar">{sidebarContent}</aside>
       <div className="app-main">
@@ -105,6 +106,6 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-    </div><SheetContent side="left" showCloseButton={false} className="mobile-navigation"><SheetHeader className="sr-only"><SheetTitle>Navegación</SheetTitle><SheetDescription>Espacios de análisis y fuentes públicas.</SheetDescription></SheetHeader>{sidebarContent}</SheetContent></Sheet></EvidenceInspectorProvider>
+    </div><SheetContent side="left" showCloseButton={false} className="mobile-navigation"><SheetHeader className="sr-only"><SheetTitle>Navegación</SheetTitle><SheetDescription>Espacios de análisis y fuentes públicas.</SheetDescription></SheetHeader>{sidebarContent}</SheetContent></Sheet></EvidenceInspectorProvider></PrivateWorkspaceProvider>
   );
 }

@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>{{ report.generated_for.title }}</title>
+<style>/*__CPDI_PINNED_STYLESHEET__*/</style></head><body>
+<header><p class="eyebrow">CPDI · Registro de decisión y evidencia</p><h1>{{ report.generated_for.title }}</h1>
+<p>{{ report.generated_for.outcome }}</p><p>Caso {{ report.generated_for.case_id }} · Revisión {{ report.generated_for.revision }}</p>
+<p>Corte del registro: {{ report.generated_at }} · Responsable: {{ report.author }}</p></header>
+<aside>{% for caveat in report.caveats %}<p>{{ caveat }}</p>{% endfor %}</aside>
+{% for section in report.sections %}<section><h2>{{ section.title }}</h2>
+{% for entry in section.entries %}<h3>{{ entry.label }}</h3><pre>{{ entry.text }}</pre>{% endfor %}
+</section>{% endfor %}
+<footer><p>Integridad del registro: {{ report.generated_for.sha256 }}</p><p>El archivo descargado contiene información privada del espacio de trabajo. Una revocación posterior no puede retirar copias descargadas.</p></footer>
+</body></html>

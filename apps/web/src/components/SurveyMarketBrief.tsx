@@ -1,3 +1,4 @@
+import { WorkflowWorkspace } from "./WorkflowWorkspace";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState } from "react";
@@ -40,6 +41,6 @@ export function SurveyMarketBrief() {
     {!open ? <p>Consulta acceso a internet de los hogares y actividades entre usuarios de IA. Incluye diferencias de universo, alcance territorial y un informe descargable con las fuentes oficiales.</p> : null}
     {result.isFetching ? <LoadingState label="Preparando informe desde anexos verificados…" /> : null}
     {open && result.isError ? <ErrorState error={new Error("No fue posible validar el informe. No se sustituyeron sus estimaciones.")} retry={() => void result.refetch()} /> : null}
-    {open && result.data && !result.isFetching && !result.isError ? <SurveyBriefContent brief={result.data} /> : null}
+    {open && result.data && !result.isFetching && !result.isError ? <><SurveyBriefContent brief={result.data} /><details className="panel"><summary>Guardar alcance, análisis e informe privado</summary><WorkflowWorkspace draft={{ kind: "market", title: "Contexto digital e IA", marketQuery: "", marketFamily: "" }} /></details></> : null}
   </Panel>;
 }

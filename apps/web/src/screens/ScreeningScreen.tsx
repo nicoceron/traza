@@ -1,3 +1,4 @@
+import { WorkflowWorkspace } from "../components/WorkflowWorkspace";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { OrganizationWorkbench } from "../components/OrganizationWorkbench";
 import { promotedCompanySearchParameters } from "../components/CompanyDiscoverySearch";
@@ -382,7 +383,7 @@ export function ScreeningScreen() {
       {entities.isError ? <ErrorState error={entities.error} retry={() => void entities.refetch()} /> : null}
       {!entities.isLoading && !entities.isError && !entities.data?.items.length ? <EmptyState title="Sin organizaciones promovidas" detail="No encontramos una entidad en el índice público acotado. Revisa también los candidatos del directorio; no necesitan una identidad promovida." /> : null}
       {entities.data?.next_cursor ? <CoverageNotice>La búsqueda promovida muestra una página acotada. Precisa el nombre o NIT para localizar otros resultados.</CoverageNotice> : null}
-      {candidate ? <CompanyDiscoveryProfile key={candidate.candidate_id} candidate={candidate} /> : null}
+      {candidate ? <><CompanyDiscoveryProfile key={candidate.candidate_id} candidate={candidate} /><details className="panel"><summary>Guardar revisión y decisión de esta identidad</summary><WorkflowWorkspace draft={{ kind: "relationship", candidateIds: [candidate.candidate_id], title: `Revisión de ${candidate.name}` }} /></details></> : null}
       {selected && (detail.isLoading || relationships.isLoading) ? <LoadingState label="Armando identidad, finanzas, contratación y evidencia…" /> : null}
       {detail.isError ? <ErrorState error={detail.error} retry={() => void detail.refetch()} /> : null}
       {relationships.isError ? <ErrorState error={relationships.error} retry={() => void relationships.refetch()} /> : null}

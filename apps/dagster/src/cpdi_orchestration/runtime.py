@@ -5627,6 +5627,14 @@ def _configured_resources(
             id_factory=ids,
         )
     reports = overrides.reports or getattr(report_runtime, "artifacts", None)
+    from cpdi_reports import CaseReportExecution, WorkflowReportRouter
+
+    workflow_report_execution = WorkflowReportRouter(
+        getattr(report_runtime, "execution", report_runtime),
+        CaseReportExecution(
+            app_state, object_store, dagster_settings.common.work_dir / "reports", clock
+        ),
+    )
     if reports is None:
         raise RuntimeConfigurationError(
             "The report runtime did not provide an artifact service.",
@@ -5662,7 +5670,7 @@ def _configured_resources(
         portfolio=portfolio,
         clock=clock,
         normalizer_registry=normalizer_registry,
-        report_execution=getattr(report_runtime, "execution", report_runtime),
+        report_execution=workflow_report_execution,
         report_request_reader=pending,
         report_callbacks=callbacks,
     )

@@ -1,0 +1,78 @@
+{
+  "version": "private-workflow/1",
+  "compatibility": "Additive versioned private case operations; frozen R1 preserved.",
+  "routes": [
+    {
+      "id": "workflows.list",
+      "method": "GET",
+      "path": "/v1/workflows",
+      "private": true
+    },
+    {
+      "id": "workflows.members",
+      "method": "GET",
+      "path": "/v1/workspace/members",
+      "private": true
+    },
+    {
+      "id": "workflows.operation",
+      "method": "GET",
+      "path": "/v1/workflow-operations/{operation_key}",
+      "private": true
+    },
+    {
+      "id": "workflows.create",
+      "method": "POST",
+      "path": "/v1/workflows",
+      "private": true
+    },
+    {
+      "id": "workflows.get",
+      "method": "GET",
+      "path": "/v1/workflows/{case_id}",
+      "private": true
+    },
+    {
+      "id": "workflows.history",
+      "method": "GET",
+      "path": "/v1/workflows/{case_id}/history",
+      "private": true
+    },
+    {
+      "id": "workflows.update",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}",
+      "private": true
+    },
+    {
+      "id": "workflows.readiness",
+      "method": "GET",
+      "path": "/v1/workflows/{case_id}/readiness",
+      "private": true
+    },
+    {
+      "id": "workflows.screening",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/screening",
+      "private": true
+    },
+    {
+      "id": "workflows.reports.create",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/reports",
+      "private": true
+    },
+    {
+      "id": "workflows.reports.list",
+      "method": "GET",
+      "path": "/v1/workflows/{case_id}/reports",
+      "private": true
+    },
+    {
+      "id": "workflows.reports.execute",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/reports/{report_id}/execute",
+      "private": true
+    }
+  ]
+}

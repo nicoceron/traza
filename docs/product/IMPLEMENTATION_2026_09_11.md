@@ -1,5 +1,8 @@
 # Product-plan implementation and acceptance
 
+Continuation: [September 12 durable workflows and acceptance](IMPLEMENTATION_2026_09_12.md).
+This document retains the evidence and limits of the September 11 checkpoint.
+
 Work started September 11, 2026 (Bogotá); final verification crosses September 12 UTC.
 Direction: [final product plan](FINAL_PRODUCT_PLAN.md). Research: [19-product
 benchmark](GLOBAL_BENCHMARK.md), [company/screening](COMPANY_SCREENING_RESEARCH.md)

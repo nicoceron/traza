@@ -1,0 +1,758 @@
+"""Private, append-only workflow revisions inside the existing P05 transaction."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from functools import wraps
+from typing import TYPE_CHECKING
+
+from pydantic import ValidationError
+
+from cpdi_app_state.sqlite import cursor_decode, cursor_encode, ensure_version, utc_text
+from cpdi_contracts import (
+    AddCaseSubjectRequest,
+    AuditEventInput,
+    Conflict,
+    ContractViolation,
+    CreateCaseRequest,
+    Forbidden,
+    IntegrityFailure,
+    MutationContext,
+    NotFound,
+    ReadContext,
+    ReportRequest,
+    ResourceRef,
+    UpdateCaseRequest,
+    canonical_json_dumps,
+    canonical_json_hash,
+)
+from cpdi_contracts.workflows import (
+    CreateWorkRequest,
+    IssueWorkReport,
+    Qualification,
+    RefreshWorkRequest,
+    ReviewCheck,
+    Shortlist,
+    SupplierAssessment,
+    UpdateWorkRequest,
+    WorkContent,
+    WorkDecision,
+    WorkEvidence,
+    WorkPage,
+    WorkRevision,
+    WorkSummary,
+    WorkTask,
+    approval_gaps,
+    quote_comparison,
+)
+
+if TYPE_CHECKING:
+    from cpdi_app_state.state import ApplicationRepositories
+
+
+def _digest(action: str, body: object) -> str:
+    if hasattr(body, "model_dump"):
+        body = body.model_dump(mode="json")
+    return canonical_json_hash({"action": action, "body": body})
+
+
+def _atomic(command):
+    @wraps(command)
+    def invoke(self, *args, **kwargs):
+        db = self._r._write()
+        db.execute("SAVEPOINT workflow_command")
+        try:
+            result = command(self, *args, **kwargs)
+            db.execute("RELEASE workflow_command")
+            return result
+        except BaseException:
+            db.execute("ROLLBACK TO workflow_command")
+            db.execute("RELEASE workflow_command")
+            raise
+
+    return invoke
+
+
+class WorkflowRepository:
+    def __init__(self, repository: ApplicationRepositories) -> None:
+        self._r = repository
+
+    def _scope(self, context: ReadContext | MutationContext, action: str = "case:read") -> str:
+        tenant = self._r._tenant_context(context)
+        self._r._require(action, "case_collection", tenant, tenant)
+        if isinstance(context, MutationContext):
+            if context != self._r._guard.context:
+                raise Forbidden("Mutation context changed.", code="CONTEXT_MISMATCH")
+        return tenant
+
+    def _audit(
+        self, case_id: str, event: str, metadata: dict, context: ReadContext | MutationContext
+    ) -> None:
+        self._r.append_audit(
+            AuditEventInput(
+                event_type=event,
+                action="case:read" if event.endswith("report_accessed") else "case:write",
+                resource=ResourceRef(
+                    resource_type="case", resource_id=case_id, tenant_id=context.tenant_id
+                ),
+                decision="allowed",
+                reason_code="private_workflow",
+                metadata=metadata,
+            ),
+            context,
+        )
+
+    def get(self, case_id: str, context: ReadContext, revision: int | None = None) -> WorkRevision:
+        tenant = self._scope(context)
+        self._r._visible_case_row(tenant, case_id)
+        if revision is None:
+            row = self._r._db.execute(
+                "SELECT * FROM work_revision WHERE tenant_id = ? AND case_id = ? "
+                "ORDER BY revision DESC LIMIT 1",
+                (tenant, case_id),
+            ).fetchone()
+        else:
+            row = self._r._db.execute(
+                "SELECT * FROM work_revision WHERE tenant_id = ? AND case_id = ? AND revision = ?",
+                (tenant, case_id, revision),
+            ).fetchone()
+        if row is None:
+            raise NotFound("Workflow revision was not found.", code="WORK_NOT_FOUND")
+        try:
+            work = WorkRevision.model_validate_json(row["payload_json"])
+            if (
+                work.tenant_id,
+                work.case_id,
+                work.revision,
+                work.sha256,
+                work.kind,
+                work.content.owner,
+            ) != (
+                row["tenant_id"],
+                row["case_id"],
+                row["revision"],
+                row["sha256"],
+                row["kind"],
+                row["owner_id"],
+            ):
+                raise ValueError("WORK_BINDING_INVALID")
+            if work.revision > 1:
+                previous = self._r._db.execute(
+                    "SELECT sha256 FROM work_revision "
+                    "WHERE tenant_id = ? AND case_id = ? AND revision = ?",
+                    (tenant, case_id, work.revision - 1),
+                ).fetchone()
+                if previous is None or previous["sha256"] != work.previous_sha256:
+                    raise ValueError("WORK_CHAIN_INVALID")
+            return work
+        except (ValidationError, ValueError, TypeError):
+            raise IntegrityFailure(
+                "Stored workflow failed verification.", code="WORK_INTEGRITY_INVALID"
+            ) from None
+
+    def operation(self, key: str, request_hash: str, context: ReadContext) -> WorkRevision | None:
+        tenant = self._scope(context)
+        row = self._r._db.execute(
+            "SELECT * FROM work_operation WHERE tenant_id = ? AND key_hash = ?",
+            (tenant, canonical_json_hash(key)),
+        ).fetchone()
+        if row is None:
+            return None
+        work = self.get(row["case_id"], context, row["revision"])
+        if row["principal_id"] != context.principal_id or row["request_hash"] != request_hash:
+            raise Conflict(
+                "Operation key has a different request or actor.", code="WORK_OPERATION_CONFLICT"
+            )
+        return work
+
+    def _owners(self, content: WorkContent, tenant: str) -> None:
+        for owner in {content.owner, *(task.owner for task in content.tasks)}:
+            row = self._r._db.execute(
+                "SELECT active FROM identity_principal WHERE principal_id = ? AND tenant_id = ?",
+                (owner, tenant),
+            ).fetchone()
+            if row is None or not row["active"]:
+                raise ContractViolation(
+                    "Owner must be an active workspace member.", code="WORK_OWNER_INVALID"
+                )
+
+    def _validate(
+        self,
+        kind: str,
+        content: WorkContent,
+        evidence: list[WorkEvidence],
+        context: MutationContext,
+        prior: WorkRevision | None,
+    ) -> WorkContent:
+        content = WorkContent.model_validate_json(content.model_dump_json())
+        self._owners(content, context.tenant_id)
+        if (kind == "opportunity") != (content.qualification is not None):
+            raise ContractViolation(
+                "Qualification belongs to opportunity work.", code="WORK_KIND_MISMATCH"
+            )
+        if (kind == "shortlist") != (content.shortlist is not None):
+            raise ContractViolation(
+                "Shortlist content does not match work kind.", code="WORK_KIND_MISMATCH"
+            )
+        identities = {e.evidence_id: e for e in evidence}
+        for task in content.tasks:
+            if not set(task.evidence_ids).issubset(identities):
+                raise ContractViolation(
+                    "Task references foreign evidence.", code="WORK_EVIDENCE_SCOPE_INVALID"
+                )
+        for check in content.checks:
+            if not set(check.evidence_ids).issubset(identities):
+                raise ContractViolation(
+                    "Check references foreign evidence.", code="WORK_EVIDENCE_SCOPE_INVALID"
+                )
+            if check.outcome == "no_match_within_scope" and any(
+                identities[i].kind != "screening" for i in check.evidence_ids
+            ):
+                raise ContractViolation(
+                    "No-match requires source screening evidence.", code="CHECK_SOURCE_KIND_INVALID"
+                )
+            if check.outcome == "no_match_within_scope" and any(
+                identities[i].payload.get("check", {}).get("status") != "no_name_candidate"
+                or not identities[i].complete
+                for i in check.evidence_ids
+            ):
+                raise ContractViolation(
+                    "Source outcome does not establish no-match.",
+                    code="CHECK_SOURCE_OUTCOME_INVALID",
+                )
+        if content.shortlist:
+            if any(
+                c.evidence_id not in identities or identities[c.evidence_id].kind != "directory"
+                for c in content.shortlist.candidates
+            ):
+                raise ContractViolation(
+                    "Supplier must be explicitly source selected.",
+                    code="SHORTLIST_EVIDENCE_INVALID",
+                )
+            if (
+                content.shortlist.status == "comparable"
+                and not quote_comparison(content.shortlist, content.scope.as_of)["comparable"]
+            ):
+                raise ContractViolation(
+                    "Quotation bases are not comparable.", code="QUOTES_NOT_COMPARABLE"
+                )
+        if prior and content.qualification:
+            allowed = {
+                "discovered": {"triage", "needs_information", "not_relevant", "closed"},
+                "triage": {"qualified", "needs_information", "not_relevant", "closed"},
+                "qualified": {"pursuing", "needs_information", "not_relevant", "closed"},
+                "pursuing": {"won", "lost", "closed", "needs_information"},
+                "needs_information": {"triage", "qualified", "pursuing", "not_relevant", "closed"},
+                "won": {"triage"},
+                "lost": {"triage"},
+                "closed": {"triage"},
+                "not_relevant": {"triage"},
+            }
+            old, new = prior.content.qualification.status, content.qualification.status
+            if new != old and new not in allowed[old]:
+                raise Conflict(
+                    "Commercial transition requires the preceding stage.",
+                    code="QUALIFICATION_TRANSITION_INVALID",
+                )
+        changed_decision = prior is None or content.decision != prior.content.decision
+        if changed_decision and content.decision.disposition not in {
+            "pending",
+            "needs_information",
+        }:
+            self._r._require(
+                "case:review", "case", prior.case_id if prior else "new", context.tenant_id
+            )
+            if content.decision.disposition in {"approved", "conditionally_approved"}:
+                if approval_gaps(content, max(content.scope.as_of, self._r._guard.now().date())):
+                    raise ContractViolation(
+                        "Required evidence is missing or outdated.", code="APPROVAL_REQUIRED_GAPS"
+                    )
+                if content.owner == context.principal_id or (
+                    prior and prior.updated_by == context.principal_id
+                ):
+                    raise Forbidden(
+                        "A separate reviewer must approve the prepared case.",
+                        code="INDEPENDENT_REVIEW_REQUIRED",
+                    )
+                if (
+                    content.decision.expires_on
+                    and content.decision.expires_on <= self._r._guard.now().date()
+                ):
+                    raise ContractViolation(
+                        "Decision expiry must be in the future.", code="DECISION_EXPIRY_INVALID"
+                    )
+        return content
+
+    def _append(
+        self,
+        case_id: str,
+        kind: str,
+        title: str,
+        content: WorkContent,
+        evidence: list[WorkEvidence],
+        request_hash: str,
+        context: MutationContext,
+        prior: WorkRevision | None = None,
+        reopened: str | None = None,
+    ) -> WorkRevision:
+        self._r._write()
+        tenant = self._scope(context, "case:write")
+        self._r._visible_case_row(tenant, case_id)
+        content = self._validate(kind, content, evidence, context, prior)
+        raw = dict(
+            case_id=case_id,
+            tenant_id=tenant,
+            kind=kind,
+            revision=1 if prior is None else prior.revision + 1,
+            title=title,
+            content=content.model_dump(mode="json"),
+            evidence=[e.model_dump(mode="json") for e in evidence],
+            updated_by=context.principal_id,
+            updated_at=utc_text(self._r._guard.now()),
+            decision_by=(
+                None
+                if content.decision.disposition == "pending"
+                else prior.decision_by
+                if prior and content.decision == prior.content.decision
+                else context.principal_id
+            ),
+            decision_at=(
+                None
+                if content.decision.disposition == "pending"
+                else utc_text(prior.decision_at)
+                if prior and content.decision == prior.content.decision and prior.decision_at
+                else utc_text(self._r._guard.now())
+            ),
+            previous_sha256=None if prior is None else prior.sha256,
+            reopened_reason=reopened,
+        )
+        work = WorkRevision.model_validate({**raw, "sha256": canonical_json_hash(raw)})
+        payload = canonical_json_dumps(work)
+        if len(payload.encode()) > 1_048_576:
+            raise ContractViolation("Workflow exceeds the 1 MiB bound.", code="WORK_TOO_LARGE")
+        self._r._db.execute(
+            "INSERT INTO work_revision VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                tenant,
+                case_id,
+                work.revision,
+                kind,
+                content.owner,
+                utc_text(work.updated_at),
+                context.principal_id,
+                work.sha256,
+                payload,
+            ),
+        )
+        self._r._db.execute(
+            "INSERT INTO work_operation VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                tenant,
+                canonical_json_hash(context.idempotency_key),
+                context.principal_id,
+                request_hash,
+                case_id,
+                work.revision,
+            ),
+        )
+        self._r.update_case(case_id, UpdateCaseRequest(title=title), context)
+        self._audit(
+            case_id,
+            "case.workflow.revised",
+            {
+                "revision": work.revision,
+                "sha256": work.sha256,
+                "previous_sha256": work.previous_sha256,
+                "reopened": reopened,
+            },
+            context,
+        )
+        return work
+
+    @_atomic
+    def create(
+        self, body: CreateWorkRequest, evidence: list[WorkEvidence], context: MutationContext
+    ) -> WorkRevision:
+        self._scope(context, "case:create")
+        self._scope(context, "case:write")
+        request_hash = _digest("create", body)
+        replay = self.operation(context.idempotency_key, request_hash, context)
+        if replay is not None:
+            return replay
+        content = body.content.model_copy(deep=True)
+        if content.decision.disposition != "pending" or any(
+            c.review != "unreviewed" for c in content.checks
+        ):
+            raise ContractViolation(
+                "New work starts with pending review.", code="WORK_INITIAL_REVIEW_INVALID"
+            )
+        if body.kind == "opportunity":
+            case = self._r.get_case(body.opportunity_case_id, context)
+            try:
+                self.get(case.case_id, context)
+            except NotFound:
+                pass
+            else:
+                raise Conflict("This case already has a workflow.", code="WORK_ALREADY_EXISTS")
+            content.qualification = Qualification()
+        else:
+            case = self._r.create_case(
+                CreateCaseRequest(
+                    title=body.title,
+                    description=body.content.scope.question,
+                    purpose_code="private_workflow",
+                    classification="sensitive",
+                ),
+                context,
+                _idempotency_namespace="workflow/1",
+            )
+        if body.kind == "shortlist":
+            content.shortlist = Shortlist(
+                candidates=[
+                    SupplierAssessment(evidence_id=e.evidence_id)
+                    for e in evidence
+                    if e.kind == "directory"
+                ]
+            )
+        if body.kind != "opportunity":
+            for observation in evidence:
+                self._r.add_subject(
+                    case.case_id,
+                    AddCaseSubjectRequest(
+                        subject_type="free_text",
+                        subject_id=observation.evidence_id,
+                        label=str(observation.payload.get("name") or observation.source_identity)[
+                            :500
+                        ],
+                        reason="Explicit source observation; not a canonical legal-entity merge.",
+                    ),
+                    context,
+                )
+        return self._append(
+            case.case_id, body.kind, body.title, content, evidence, request_hash, context
+        )
+
+    @_atomic
+    def update(
+        self, case_id: str, body: UpdateWorkRequest, context: MutationContext
+    ) -> WorkRevision:
+        self._scope(context, "case:write")
+        request_hash = _digest(f"update:{case_id}", body)
+        replay = self.operation(context.idempotency_key, request_hash, context)
+        if replay is not None:
+            return replay
+        prior = self.get(case_id, context)
+        ensure_version(prior.revision, body.expected_revision, "Workflow")
+        content = body.content.model_copy(deep=True)
+        reopened = None
+        review_changed = (
+            content.scope != prior.content.scope or content.checks != prior.content.checks
+        )
+        if review_changed and prior.content.decision.disposition != "pending":
+            content.decision = WorkDecision()
+            reopened = "REVIEW_SCOPE_OR_CHECKS_CHANGED"
+        # A check review is version-scoped; a changed scope invalidates prior dispositions.
+        if content.scope != prior.content.scope:
+            content.checks = [c.model_copy(update={"review": "unreviewed"}) for c in content.checks]
+        return self._append(
+            case_id,
+            prior.kind,
+            prior.title,
+            content,
+            prior.evidence,
+            request_hash,
+            context,
+            prior,
+            reopened,
+        )
+
+    @_atomic
+    def capture_screening(
+        self,
+        case_id: str,
+        body: RefreshWorkRequest,
+        evidence: list[WorkEvidence],
+        context: MutationContext,
+    ) -> WorkRevision:
+        self._scope(context, "case:write")
+        request_hash = _digest(f"screening:{case_id}", body)
+        replay = self.operation(context.idempotency_key, request_hash, context)
+        if replay is not None:
+            return replay
+        prior = self.get(case_id, context)
+        ensure_version(prior.revision, body.expected_revision, "Workflow")
+        if (
+            prior.kind != "relationship"
+            or not evidence
+            or any(e.kind != "screening" for e in evidence)
+        ):
+            raise ContractViolation(
+                "Screening needs a selected relationship subject.",
+                code="WORK_SCREENING_SCOPE_INVALID",
+            )
+        content = prior.content.model_copy(deep=True)
+        previous = {e.evidence_id: e for e in prior.evidence}
+        changed = False
+        for observed in evidence:
+            check = observed.payload["check"]
+            check_id = "source-" + check["source_id"]
+            old = previous.get(observed.evidence_id)
+            old_check = next((c for c in content.checks if c.check_id == check_id), None)
+            meaningful = old is None or [
+                old.source_revision,
+                old.payload["check"]["status"],
+                old.payload["check"]["candidates"],
+            ] != [observed.source_revision, check["status"], check["candidates"]]
+            changed |= meaningful
+            status = check["status"]
+            review = ReviewCheck(
+                check_id=check_id,
+                label=check["source_id"],
+                required=old_check.required if old_check else False,
+                execution="succeeded"
+                if status in {"matched", "no_name_candidate"}
+                else "partial"
+                if status == "partial"
+                else "failed",
+                outcome="no_match_within_scope"
+                if status == "no_name_candidate"
+                else "candidate_finding"
+                if status in {"matched", "partial"}
+                else "unavailable",
+                provenance="official_publication" if check["evidence"] else "customer_record",
+                processing="deterministic_calculation",
+                evidence_ids=[observed.evidence_id],
+            )
+            if old_check and not meaningful:
+                review = old_check
+            content.checks = [c for c in content.checks if c.check_id != check_id] + [review]
+            if meaningful and old is not None:
+                task_id = (
+                    "change-"
+                    + canonical_json_hash(
+                        [
+                            observed.evidence_id,
+                            old.source_revision,
+                            observed.source_revision,
+                            status,
+                        ]
+                    )[:32]
+                )
+                if not any(t.task_id == task_id for t in content.tasks):
+                    content.tasks.append(
+                        WorkTask(
+                            task_id=task_id,
+                            title=f"Revisar cambio en {check['source_id']}",
+                            owner=content.owner,
+                            evidence_ids=[observed.evidence_id],
+                        )
+                    )
+        if changed:
+            content.decision = WorkDecision()
+        incoming = {e.evidence_id for e in evidence}
+        current_evidence = [e for e in prior.evidence if e.evidence_id not in incoming] + evidence
+        return self._append(
+            case_id,
+            prior.kind,
+            prior.title,
+            content,
+            current_evidence,
+            request_hash,
+            context,
+            prior,
+            "SOURCE_EVIDENCE_CHANGED" if changed else None,
+        )
+
+    def list(
+        self,
+        context: ReadContext,
+        *,
+        limit: int = 20,
+        cursor: str | None = None,
+        query: str = "",
+        kind: str = "",
+        case_id: str | None = None,
+    ) -> WorkPage:
+        tenant = self._scope(context)
+        if (
+            not 1 <= limit <= 50
+            or len(query) > 120
+            or kind not in {"", "opportunity", "shortlist", "relationship", "market"}
+        ):
+            raise ContractViolation("Invalid workflow query.", code="WORK_QUERY_INVALID")
+        scope = f"work:{tenant}:{canonical_json_hash([query, kind, case_id])}"
+        anchor = cursor_decode(cursor, scope)
+        clauses = [
+            "w.tenant_id = ?",
+            "NOT EXISTS (SELECT 1 FROM cases_active_quarantine q "
+            "WHERE q.tenant_id = w.tenant_id AND q.case_id = w.case_id)",
+        ]
+        args: list = [tenant]
+        if case_id:
+            self._r._visible_case_row(tenant, case_id)
+            clauses.append("w.case_id = ?")
+            args.append(case_id)
+        else:
+            clauses.append(
+                "w.revision = (SELECT MAX(v.revision) FROM work_revision v "
+                "WHERE v.tenant_id = w.tenant_id AND v.case_id = w.case_id)"
+            )
+        if query:
+            clauses.append("instr(lower(c.title), lower(?)) > 0")
+            args.append(query)
+        if kind:
+            clauses.append("w.kind = ?")
+            args.append(kind)
+        if anchor:
+            if len(anchor) != 3:
+                raise ContractViolation("Invalid workflow cursor.", code="CURSOR_INVALID")
+            clauses.append("(w.updated_at, w.case_id, w.revision) < (?, ?, ?)")
+            args.extend([anchor[0], anchor[1], int(anchor[2])])
+        rows = self._r._db.execute(
+            "SELECT w.case_id, w.revision, w.updated_at FROM work_revision w "  # noqa: S608
+            "JOIN cases_case c ON c.case_id = w.case_id "
+            f"WHERE {' AND '.join(clauses)} "
+            "ORDER BY w.updated_at DESC, w.case_id DESC, w.revision DESC LIMIT ?",
+            (*args, limit + 1),
+        ).fetchall()
+        next_cursor = None
+        if len(rows) > limit:
+            row = rows[limit - 1]
+            next_cursor = cursor_encode(
+                scope, [row["updated_at"], row["case_id"], str(row["revision"])]
+            )
+        items = []
+        for row in rows[:limit]:
+            work = self.get(row["case_id"], context, row["revision"])
+            content = work.content
+            status = (
+                content.qualification.status
+                if content.qualification
+                else content.shortlist.status
+                if content.shortlist
+                else content.decision.disposition
+            )
+            items.append(
+                WorkSummary(
+                    case_id=work.case_id,
+                    kind=work.kind,
+                    title=work.title,
+                    revision=work.revision,
+                    owner=content.owner,
+                    status=status,
+                    updated_at=work.updated_at,
+                    updated_by=work.updated_by,
+                )
+            )
+        return WorkPage(items=items, next_cursor=next_cursor)
+
+    def members(self, context: ReadContext) -> list[dict]:
+        tenant = self._scope(context)
+        return [
+            dict(row)
+            for row in self._r._db.execute(
+                "SELECT principal_id, principal_type FROM identity_principal "
+                "WHERE tenant_id = ? AND active = 1 ORDER BY principal_id LIMIT 100",
+                (tenant,),
+            )
+        ]
+
+    @_atomic
+    def request_report(self, case_id: str, body: IssueWorkReport, context: MutationContext):
+        tenant = self._scope(context)
+        self._r._require("report:create", "case", case_id, tenant)
+        work = self.get(case_id, context, body.expected_revision)
+        if work.content.decision.disposition == "pending":
+            raise ContractViolation(
+                "Record a scoped outcome before issuing a report.", code="REPORT_DECISION_REQUIRED"
+            )
+        report_id = (
+            "report_"
+            + canonical_json_hash([tenant, context.principal_id, context.idempotency_key])[:32]
+        )
+        request = ReportRequest(
+            report_id=report_id,
+            template_code="case_workflow_v1",
+            template_version=1,
+            tenant_id=tenant,
+            requested_by=context.principal_id,
+            locale="es-CO",
+            parameters={"case_id": case_id, "revision": work.revision, "sha256": work.sha256},
+            idempotency_key=context.idempotency_key,
+        )
+        state = self._r.create_report(request, context)
+        exists = self._r._db.execute(
+            "SELECT 1 FROM work_report WHERE report_id = ?", (report_id,)
+        ).fetchone()
+        if exists is None:
+            self._r._db.execute(
+                "INSERT INTO work_report VALUES (?, ?, ?, ?, ?)",
+                (tenant, case_id, work.revision, report_id, utc_text(self._r._guard.now())),
+            )
+            self._audit(
+                case_id,
+                "case.workflow.report_requested",
+                {"report_id": report_id, "revision": work.revision, "sha256": work.sha256},
+                context,
+            )
+        return state
+
+    def reports(self, case_id: str, context: ReadContext) -> list:
+        tenant = self._scope(context)
+        self.get(case_id, context)
+        rows = self._r._db.execute(
+            "SELECT report_id, revision FROM work_report WHERE tenant_id = ? AND case_id = ? "
+            "ORDER BY requested_at DESC LIMIT 50",
+            (tenant, case_id),
+        )
+        return [
+            {"revision": r["revision"], "state": self._r.get_report(r["report_id"], context)}
+            for r in rows
+        ]
+
+    def report_access(
+        self, report_id: str, context: ReadContext, *, audit_access: bool = False
+    ) -> None:
+        tenant = self._r._tenant_context(context)
+        row = self._r._db.execute(
+            "SELECT case_id, revision FROM work_report WHERE tenant_id = ? AND report_id = ?",
+            (tenant, report_id),
+        ).fetchone()
+        if row is not None:
+            self.get(row["case_id"], context, row["revision"])
+            if audit_access:
+                self._audit(
+                    row["case_id"],
+                    "case.workflow.report_accessed",
+                    {"report_id": report_id, "revision": row["revision"]},
+                    context,
+                )
+
+    def claim_report(self, report_id: str, execution_token: str, context: MutationContext) -> bool:
+        db = self._r._write()
+        tenant = self._scope(context)
+        self._r._require("report:create", "report", report_id, tenant)
+        self.report_access(report_id, context)
+        now = self._r._guard.now()
+        row = db.execute(
+            "SELECT expires_at FROM work_report_lease WHERE report_id = ?", (report_id,)
+        ).fetchone()
+        if row is not None and row["expires_at"] > utc_text(now):
+            return False
+        db.execute(
+            "INSERT INTO work_report_lease VALUES (?, ?, ?, ?) ON CONFLICT(report_id) "
+            "DO UPDATE SET execution_token = excluded.execution_token, "
+            "expires_at = excluded.expires_at",
+            (report_id, tenant, execution_token, utc_text(now + timedelta(minutes=2))),
+        )
+        return True
+
+    def release_report(
+        self, report_id: str, execution_token: str, context: MutationContext
+    ) -> None:
+        tenant = self._scope(context)
+        self._r._write().execute(
+            "DELETE FROM work_report_lease "
+            "WHERE report_id = ? AND tenant_id = ? AND execution_token = ?",
+            (report_id, tenant, execution_token),
+        )

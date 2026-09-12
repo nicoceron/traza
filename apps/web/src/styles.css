@@ -476,3 +476,26 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .buyer-literal { white-space: pre-wrap; overflow-wrap: anywhere; }
 .buyer-receipt dd, .buyer-digest { overflow-wrap: anywhere; margin-inline-start: 0; }
 .buyer-receipt dt { font-weight: 600; margin-top: .75rem; }
+/* Private workflow forms use the shared task surfaces and remain readable at 320px. */
+.work-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.work-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 20px 0; }
+.work-form-grid label, .work-field { display: flex; flex-direction: column; gap: 7px; font-weight: 600; min-width: 0; }
+.work-form-grid input, .work-form-grid select, .work-form-grid textarea, .work-field input, .work-field textarea { width: 100%; box-sizing: border-box; border: 1px solid #cad4d9; border-radius: 7px; padding: 11px 12px; color: #213541; background: #fff; font: inherit; font-weight: 400; }
+.work-form-grid input:focus-visible, .work-form-grid select:focus-visible, .work-form-grid textarea:focus-visible { outline: 3px solid #6da295; outline-offset: 2px; }
+.work-wide { grid-column: 1 / -1; }
+.work-tabs { display: flex; flex-wrap: wrap; height: auto; justify-content: flex-start; gap: 4px; }
+.work-list { display: grid; gap: 8px; padding: 14px 0; }
+.work-list-item { display: flex; width: 100%; text-align: left; align-items: center; justify-content: space-between; gap: 16px; padding: 15px; border: 1px solid #dde4e6; border-radius: 9px; background: #fff; cursor: pointer; font: inherit; color: inherit; }
+.work-list-item:hover { border-color: #578374; background: #f5f9f7; }
+.work-list-item span { min-width: 0; overflow-wrap: anywhere; }
+.work-list-item small { display: block; color: #62727c; margin-top: 5px; }
+.work-supplier { border: 1px solid #dce4e5; padding: 16px; border-radius: 9px; margin: 12px 0; overflow-wrap: anywhere; }
+.work-supplier summary { font-weight: 650; cursor: pointer; padding: 4px 0; }
+.work-json { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 550px; overflow: auto; font-size: 12px; }
+.work-save { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; border-top: 1px solid #dce4e5; padding: 18px 0 4px; }
+.work-readiness { border-top: 1px solid #dce4e5; padding-top: 18px; margin-top: 18px; }
+.work-message { padding: 14px 18px; border-left: 3px solid #467c68; background: #edf6f0; border-radius: 5px; }
+.work-error { border-color: #a34331; background: #fff0ea; }
+.work-form-grid .work-check { flex-direction: row; align-items: center; font-weight: 400; }
+.work-check input { width: auto; flex-shrink: 0; }
+@media (max-width: 640px) { .work-form-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; } .work-list-item { align-items: flex-start; flex-direction: column; } .work-tabs button { white-space: normal; } }

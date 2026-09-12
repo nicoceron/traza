@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { discoverCompanies, type CompanyCandidate, type CompanyDiscovery } from "../components/CompanyDiscovery";
 import { CompanyDiscoveryCoverage } from "../components/CompanyDiscoveryCoverage";
+import { WorkflowWorkspace } from "../components/WorkflowWorkspace";
 import { selectSupplierForReview } from "../supplier-handoff";
 import { ScopeEpoch } from "../opportunities";
 import { Badge, EmptyState, LoadingState, PageIntro, Panel } from "../components/ui";
 
 export function SuppliersScreen() {
+  const [shortlist, setShortlist] = useState<CompanyCandidate[]>([]);
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<CompanyDiscovery | null>(null);
   const [selected, setSelected] = useState<CompanyCandidate | null>(null);
@@ -37,10 +39,12 @@ export function SuppliersScreen() {
       {result.suggestions?.length ? <section><h3>Sugerencias de escritura, no identidades resueltas</h3>{result.suggestions.map(candidate => <button className="button button-secondary" key={candidate.candidate_id} onClick={() => edit(candidate.name)}>{candidate.name} · preparar nueva búsqueda</button>)}</section> : null}
     </Panel> : null}
     {selected ? <Panel title="Identidad seleccionada para revisión" subtitle={`${selected.name} · ${selected.identifier_masked}`}>
-      <p>Selección temporal, no una shortlist guardada. No se fusionan nombres ni se elige automáticamente el primer resultado.</p>
+      <p>Agrega identidades explícitas a una lista privada para revisar su capacidad y comparar cotizaciones.</p>
+      <button className="button button-secondary" disabled={shortlist.length >= 10 || shortlist.some(c => c.candidate_id === selected.candidate_id)} onClick={() => setShortlist(items => [...items, selected])}>Añadir a la lista de proveedores</button>
       <ul><li>Capacidad de suministro: sin evidencia aportada.</li><li>Certificado y alcance: sin evidencia aportada.</li><li>Cotización, unidades y entrega: no disponibles.</li></ul>
       <Link className="button button-primary" to="/screening" search={{ q: selected.name, entity: undefined, candidate: selected.candidate_id, tab: "overview" }} onClick={() => selectSupplierForReview(selected)}>Revisar esta identidad seleccionada</Link>
       <details><summary>Identidad de la observación y revisiones</summary><p><code>{selected.candidate_id}</code></p>{selected.source_revision_ids.map(id => <p key={id}><code>{id}</code></p>)}</details>
     </Panel> : null}
+    {shortlist.length ? <Panel title={`Lista seleccionada · ${shortlist.length}/10`}><div className="action-row">{shortlist.map(item => <button className="button button-secondary" key={item.candidate_id} onClick={() => setShortlist(items => items.filter(c => c.candidate_id !== item.candidate_id))}>{item.name} · quitar</button>)}</div><WorkflowWorkspace draft={{ kind: "shortlist", candidateIds: shortlist.map(c => c.candidate_id) }} /></Panel> : null}
   </>;
 }

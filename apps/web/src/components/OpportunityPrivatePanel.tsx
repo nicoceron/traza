@@ -1,3 +1,5 @@
+import { usePrivateWorkspace } from "./PrivateWorkspace";
+import { WorkflowWorkspace } from "./WorkflowWorkspace";
 import { useEffect, useRef, useState } from "react";
 import { principalSchema, privateCaseRequest, safePrivateOrigin } from "../private-cases";
 import { pendingOpportunity, type OperationMarker } from "../opportunity-operation";
@@ -13,6 +15,7 @@ export function privateOperationError(error: unknown): string {
 }
 
 export function OpportunityPrivatePanel({ draft, initialCaseId = "" }: { draft?: SaveOpportunity | undefined; initialCaseId?: string }) {
+  const workspace = usePrivateWorkspace();
   const [credential, setCredential] = useState("");
   const token = useRef("");
   const [tenant, setTenant] = useState("");
@@ -44,6 +47,7 @@ export function OpportunityPrivatePanel({ draft, initialCaseId = "" }: { draft?:
     const identity = principalSchema.parse(await privateCaseRequest(candidate, "/v1/me"));
     if (!identity.active || !identity.tenant_id) throw new Error("TENANT_REQUIRED");
     if (session !== epoch.current) return;
+    await workspace.connect(candidate);
     token.current = candidate; setCredential(""); setTenant(identity.tenant_id);
     setCanWrite(identity.permissions.includes("*") || ["case:create", "case:write"].every(permission => identity.permissions.includes(permission)));
   });
@@ -73,7 +77,7 @@ export function OpportunityPrivatePanel({ draft, initialCaseId = "" }: { draft?:
         <p>Solo memoria; nunca URL, cookies ni almacenamiento del navegador. Especificación y nota tampoco se guardan en sessionStorage.</p>
       </form> : <>
         <p>Cliente: {tenant} · {canWrite ? "Permiso de creación y escritura" : "Acceso sin permiso de creación"}.</p>
-        <button type="button" className="button button-secondary" disabled={busy} onClick={() => { epoch.current++; token.current = ""; pendingOpportunity().forgetPrivateText(); setTenant(""); setCanWrite(false); setEvidence(null); setError(""); }}>Cerrar acceso privado</button>
+        <button type="button" className="button button-secondary" disabled={busy} onClick={() => { epoch.current++; token.current = ""; workspace.disconnect(); pendingOpportunity().forgetPrivateText(); setTenant(""); setCanWrite(false); setEvidence(null); setError(""); }}>Cerrar acceso privado</button>
         <div className="action-row">
           {marker ? <button className="button button-secondary" disabled={busy || Boolean(storageError)} onClick={() => void reconcile()}>Reconciliar operación guardada</button> : null}
           {canWrite && (draft || marker) ? <button className="button button-primary" disabled={busy || alreadySaved || Boolean(storageError) || (!draft && !pendingOpportunity().hasRequest(tenant))} onClick={() => void save()}>{alreadySaved ? "Selección guardada y verificada" : marker ? "Reintentar exactamente con la misma clave" : "Guardar selección y verificar persistencia"}</button> : null}
@@ -84,6 +88,6 @@ export function OpportunityPrivatePanel({ draft, initialCaseId = "" }: { draft?:
       {busy ? <p role="status">Verificando operación privada… No inicies otro guardado.</p> : null}
       {error ? <p role="alert">{error}</p> : null}
     </Panel>
-    {evidence && tenant ? <OpportunityEvidenceView evidence={evidence} /> : null}
+    {evidence && tenant ? <><OpportunityEvidenceView evidence={evidence} /><details className="panel"><summary>Iniciar calificación comercial y tareas</summary><WorkflowWorkspace showAccess={false} draft={{ kind: "opportunity", opportunityCaseId: evidence.case_id, title: evidence.intent.title }} /></details></> : null}
   </section>;
 }

@@ -348,6 +348,23 @@ def _compose_serving_dependencies(
                 code="REPORT_OBJECT_STORE_UNAVAILABLE",
             )
             candidate = replace(candidate, reports=ReportReadService(report_state, report_store))
+            if dependencies.report_workspace is not None and callable(
+                getattr(report_store, "put_file", None)
+            ):
+                from cpdi_reports import CaseReportExecution, CaseReportService
+
+                candidate = replace(
+                    candidate,
+                    case_reports=CaseReportService(
+                        candidate.application_state,
+                        CaseReportExecution(
+                            candidate.application_state,
+                            report_store,
+                            dependencies.report_workspace,
+                            clock,
+                        ),
+                    ),
+                )
             if (
                 query_service is not None
                 and dependencies.approved_query_registry is not None

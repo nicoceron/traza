@@ -16,10 +16,16 @@ class ASGIClient:
         self.app = app
 
     def get(self, path, **kwargs):
+        return self.request("GET", path, **kwargs)
+
+    def post(self, path, **kwargs):
+        return self.request("POST", path, **kwargs)
+
+    def request(self, method, path, **kwargs):
         async def request():
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=self.app), base_url="http://testserver"
             ) as client:
-                return await client.get(path, **kwargs)
+                return await client.request(method, path, **kwargs)
 
         return asyncio.run(request())

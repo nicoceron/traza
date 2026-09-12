@@ -41,6 +41,8 @@ _ROLE_PERMISSIONS = {
     "reviewer": {
         "audit:read",
         "case:read",
+        "case:write",
+        "case:review",
         "catalog:read",
         "entity:read",
         "geography:read",

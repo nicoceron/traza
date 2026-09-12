@@ -45,3 +45,34 @@ test("private proxy rejects cross-origin and missing idempotency before any upst
     assert.equal(response.statusCode, status);
   }
 });
+
+test("workflow commands and reports remain private with exact method and query policies", () => {
+  for (const path of ["/v1/workflows", "/v1/workspace/members", "/v1/workflows/test-case/history", "/v1/reports/test-report/artifacts/pdf"]) {
+    assert.equal(publicHandler.routePolicy(path), null);
+    assert.notEqual(handler.policy(path, "GET"), null);
+    assert.equal(handler.policy(path, "DELETE"), null);
+  }
+  assert.deepEqual(handler.policy("/v1/workflows/test-case/screening", "POST"), []);
+  assert.equal(handler.policy("/v1/workflows/test-case/screening", "GET"), null);
+  assert.equal(handler.policy("/v1/reports/test-report/artifacts/javascript", "GET"), null);
+  assert.deepEqual(handler.policy("/v1/workflows/test-case", "GET"), ["revision"]);
+});
+
+test("private report download preserves bytes and forces sandboxed attachment", async () => {
+  const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
+  const pdf = Buffer.from("%PDF-1.7\nIsolated unit bytes");
+  globalThis.fetch = async () => new Response(pdf, { headers: { "Content-Type": "application/pdf", ETag: '"test-hash"' } });
+  try {
+    const response = { ...res(), end(bytes) { this.body = bytes; } };
+    await handler(req("/v1/reports/test-report/artifacts/pdf"), response);
+    assert.equal(response.statusCode, 200); assert.deepEqual(response.body, pdf);
+    assert.match(response.headers["Cache-Control"], /no-store/);
+    assert.match(response.headers["Content-Disposition"], /^attachment/);
+    assert.match(response.headers["Content-Security-Policy"], /^sandbox/);
+    assert.equal(response.headers.ETag, '"test-hash"');
+    globalThis.fetch = async () => new Response("not a PDF", { headers: { "Content-Type": "application/pdf" } });
+    const invalid = res(); await handler(req("/v1/reports/test-report/artifacts/pdf"), invalid);
+    assert.equal(invalid.statusCode, 502); assert.equal(invalid.body.error.code, "PRIVATE_ARTIFACT_INVALID");
+  } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
+});

@@ -97,6 +97,7 @@ def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() ->
             *json.loads((ROOT / "apps/api/decision-route-registry.json").read_text())["routes"],
             *json.loads((ROOT / "apps/api/organization-route-registry.json").read_text())["routes"],
             *json.loads((ROOT / "apps/api/opportunity-route-registry.json").read_text())["routes"],
+            *json.loads((ROOT / "apps/api/workflow-route-registry.json").read_text())["routes"],
         ]
     }
     added_paths = current["paths"].keys() - pinned["paths"].keys()

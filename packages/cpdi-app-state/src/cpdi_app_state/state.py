@@ -876,6 +876,13 @@ class ApplicationRepositories:
             ).fetchone(),
             "Report request",
         )
+        binding = self._db.execute(
+            "SELECT case_id FROM work_report WHERE tenant_id = ? AND report_id = ?",
+            (tenant_id, str(report_id)),
+        ).fetchone()
+        if binding is not None:
+            self._require("case:read", "case", binding["case_id"], tenant_id)
+            self._visible_case_row(tenant_id, binding["case_id"])
         return _load_report_state(row["payload_json"])
 
     def get_report_state(self, report_id: ReportId, context: ReadContext) -> ReportRequestState:
@@ -1761,7 +1768,10 @@ class _Audit:
 
 class ApplicationSession:
     def __init__(self, guard: _SessionGuard) -> None:
+        from cpdi_app_state.workflows import WorkflowRepository
+
         repository = ApplicationRepositories(guard)
+        self.workflows = WorkflowRepository(repository)
         self.principals = _Principals(repository)
         self.authorization = _Authorization(repository)
         self.cases = _Cases(repository)

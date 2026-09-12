@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, Path as ApiPath, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -285,6 +286,10 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     )
     _configure_common(app, settings, services)
     security = ApiSecurity(services.application_state)
+
+    from cpdi_api.workflow_routes import register_workflow_routes
+
+    register_workflow_routes(app, services, security)
 
     catalog_read = _principal_dependency(security, "catalog:read", "catalog")
     search_read = _principal_dependency(security, "search:read", "document")
@@ -954,6 +959,15 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     ) -> Response:
         context = security.read_context(request, principal)
         artifact = services.reports.get_artifact(report_id, artifact_kind, context)
+        access = MutationContext(
+            trace_id=context.trace_id,
+            principal_id=context.principal_id,
+            tenant_id=context.tenant_id,
+            purpose_code=context.purpose_code,
+            idempotency_key=str(uuid4()),
+        )
+        with services.application_state.write(access) as session:
+            session.workflows.report_access(report_id, access, audit_access=True)
         etag = f'"{artifact.artifact_hash.hex_digest}"'
         if if_none_match == etag:
             return Response(status_code=304, headers={"ETag": etag})

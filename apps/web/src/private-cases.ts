@@ -15,10 +15,13 @@ export function safePrivateOrigin(url: string) {
 export async function privateCaseRequest(token: string, path: string, body?: unknown, idempotency?: string): Promise<unknown> {
   if (!safePrivateOrigin(window.location.origin)) throw new Error("PRIVATE_TRANSPORT_REQUIRES_HTTPS_OR_LOOPBACK");
   const target = new URL(path, window.location.origin);
-  if (!path.startsWith("/v1/") || target.origin !== window.location.origin || target.hash || !/^\/v1\/(?:me|cases(?:\/[^/?]+(?:\/(?:notes|opportunity))?)?|case-operations\/[a-f0-9-]{36})$/.test(target.pathname)) throw new Error("PRIVATE_PATH_INVALID");
+  if (!path.startsWith("/v1/") || target.origin !== window.location.origin || target.hash || !/^\/v1\/(?:me|cases(?:\/[\w.:-]+(?:\/(?:notes|opportunity))?)?|(?:case|workflow)-operations\/[a-f0-9-]{36}|workspace\/members|workflows(?:\/[\w.:-]+(?:\/(?:history|readiness|screening|reports)(?:\/[\w.:-]+\/execute)?)?)?|reports\/[\w.:-]+)$/.test(target.pathname)) throw new Error("PRIVATE_PATH_INVALID");
   const parameters = new URLSearchParams({ path: target.pathname });
   for (const [key, value] of target.searchParams) {
-    if (key !== "request_sha256" || !/^\/v1\/case-operations\//.test(target.pathname) || !/^[a-f0-9]{64}$/.test(value) || parameters.has(key)) throw new Error("PRIVATE_QUERY_INVALID");
+    const operation = /^\/v1\/(?:case|workflow)-operations\//.test(target.pathname);
+    const collection = ["/v1/workflows", "/v1/cases"].includes(target.pathname);
+    const allowed = operation ? key === "request_sha256" && /^[a-f0-9]{64}$/.test(value) : collection ? ["query", "kind", "limit", "cursor", "statuses"].includes(key) : target.pathname.endsWith("/history") ? ["limit", "cursor"].includes(key) : /^\/v1\/workflows\/[\w.:-]+$/.test(target.pathname) && key === "revision";
+    if (!allowed || parameters.has(key)) throw new Error("PRIVATE_QUERY_INVALID");
     parameters.set(key, value);
   }
   if (!token.trim() || /[\r\n]/.test(token)) throw new Error("PRIVATE_CREDENTIAL_REQUIRED");

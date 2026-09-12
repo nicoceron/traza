@@ -1,3 +1,4 @@
+import { PrivateWorkspaceProvider } from "../src/components/PrivateWorkspace";
 // Labelled unit fixtures: never source acceptance, never written into a product DB.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
@@ -187,7 +188,7 @@ describe("commercial display boundaries (SSR unit fixtures, not browser acceptan
   });
   it("initial customer screen contains no query/selection/default year and sends no request", () => {
     const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
-    const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(CustomersScreen)));
+    const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(PrivateWorkspaceProvider, { children: createElement(CustomersScreen) })));
     expect(fetcher).not.toHaveBeenCalled(); expect(html).toContain("Define tu primera búsqueda"); expect(html).not.toContain("DISTRACOM"); expect(html).not.toContain('value="2026" selected'); expect(html).toContain("Especificación PRIVADA"); expect(html).toContain("Frase pública");
   });
   it("zero results are truthful, source literals escaped, no money or open-deadline inference", () => {
@@ -201,7 +202,7 @@ describe("commercial display boundaries (SSR unit fixtures, not browser acceptan
     expect(dateLabels.plan_year).toBe("Año del plan");
   });
   it("requires private auth and never renders success from pending/404 state", () => {
-    const html = renderToStaticMarkup(createElement(OpportunityPrivatePanel));
+    const html = renderToStaticMarkup(createElement(PrivateWorkspaceProvider, { children: createElement(OpportunityPrivatePanel) }));
     expect(html).toContain('type="password"'); expect(html).not.toContain("Lectura posterior verificada");
     expect(privateOperationError(new Error("NOT_FOUND"))).toContain("POST demorado"); expect(privateOperationError(new Error("FORBIDDEN"))).toContain("no autorizada");
     const saved = renderToStaticMarkup(createElement(OpportunityEvidenceView, { evidence: evidence() })); expect(saved).toContain("no decisión de cumplimiento"); expect(saved).toContain("no están habilitados");

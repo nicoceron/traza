@@ -1,0 +1,9 @@
+@page { size: A4; margin: 19mm 17mm; @bottom-right { content: counter(page); font-size: 9pt; color: #667085; } }
+body { font-family: sans-serif; color: #172b35; font-size: 10pt; line-height: 1.4; }
+header { border-bottom: 2pt solid #286458; padding-bottom: 12pt; }
+h1 { font-size: 25pt; line-height: 1.12; } h2 { font-size: 16pt; margin-top: 16pt; color: #286458; }
+h3 { font-size: 10pt; margin-bottom: 4pt; break-after: avoid; }
+.eyebrow { font-size: 9pt; text-transform: uppercase; letter-spacing: 1pt; }
+aside { background: #f4f2e8; padding: 10pt; margin-top: 15pt; }
+pre { font-family: sans-serif; font-size: 9pt; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 10pt; }
+footer { break-inside: avoid; margin-top: 12pt; border-top: 1pt solid #d7dfde; font-size: 8pt; overflow-wrap: anywhere; }

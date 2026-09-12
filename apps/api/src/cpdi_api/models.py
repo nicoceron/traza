@@ -189,6 +189,7 @@ class ApiServices:
     survey_reads: SurveyReadService | None = None
     survey_briefs: SurveyBriefService | None = None
     opportunity_reads: OpportunityReadService | None = None
+    case_reports: Any = None
 
 
 __all__ = [
