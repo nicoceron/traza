@@ -34,7 +34,7 @@ class WorkScope(WorkModel):
     offering_kind: Literal["goods", "service", "mixed"] = "goods"
     specification: Note = ""
     policy_name: Annotated[str, Field(max_length=200)] = ""
-    policy_version: Annotated[str, Field(max_length=80)] = ""
+    policy_version: Annotated[str, Field(max_length=256)] = ""
 
 
 class WorkTask(WorkModel):
@@ -245,7 +245,7 @@ class WorkContent(WorkModel):
 
 class WorkEvidence(WorkModel):
     evidence_id: Identifier
-    kind: Literal["procurement", "directory", "screening", "market", "survey", "scenario"]
+    kind: Literal["procurement", "directory", "screening", "market", "survey", "scenario", "policy"]
     source_identity: Text
     source_revision: Text
     observed_at: datetime
@@ -392,7 +392,9 @@ def quote_comparison(shortlist: Shortlist, as_of: date) -> dict:
     }
 
 
-def approval_gaps(content: WorkContent, as_of: date) -> list[str]:
+def approval_gaps(
+    content: WorkContent, as_of: date, *, has_published_policy: bool = False
+) -> list[str]:
     gaps = []
     if not all(
         (
@@ -403,7 +405,9 @@ def approval_gaps(content: WorkContent, as_of: date) -> list[str]:
         )
     ):
         gaps.append("REVIEW_CONTEXT_INCOMPLETE")
-    if not content.checks or not any(c.required for c in content.checks):
+    if not content.checks or (
+        not has_published_policy and not any(c.required for c in content.checks)
+    ):
         gaps.append("REQUIRED_CHECK_POLICY_MISSING")
     for check in content.checks:
         if check.required and (

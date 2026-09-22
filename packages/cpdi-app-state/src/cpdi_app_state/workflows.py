@@ -26,6 +26,8 @@ from cpdi_contracts import (
     canonical_json_dumps,
     canonical_json_hash,
 )
+from cpdi_contracts.policy import ApplyPolicyRequest
+from cpdi_contracts.workflow_policy import pinned_policy, policy_binding, policy_gaps
 from cpdi_contracts.workflows import (
     CreateWorkRequest,
     IssueWorkReport,
@@ -195,6 +197,76 @@ class WorkflowRepository:
                 "Shortlist content does not match work kind.", code="WORK_KIND_MISMATCH"
             )
         identities = {e.evidence_id: e for e in evidence}
+        policy = pinned_policy(evidence)
+        if policy is not None:
+            from cpdi_app_state.policies import PolicyRepository
+
+            PolicyRepository(self._r).published(
+                policy.policy_id, policy.revision, context, policy.sha256
+            )
+            if (
+                kind != "relationship"
+                or content.scope.policy_name != policy.content.name
+                or content.scope.policy_version != policy_binding(policy)
+                or content.scope.jurisdiction != policy.content.jurisdiction
+            ):
+                raise ContractViolation(
+                    "Use the published-policy command to change the case policy.",
+                    code="WORK_POLICY_BINDING_INVALID",
+                )
+            checks = {check.check_id: check for check in content.checks}
+            for rule in policy.content.checks:
+                check = checks.get(rule.check_id)
+                if (
+                    check is None
+                    or check.required != (rule.requirement == "required")
+                    or check.label != rule.label
+                    or (rule.requirement == "required" and check.outcome == "not_applicable")
+                    or (
+                        rule.requirement == "not_applicable"
+                        and (
+                            check.outcome != "not_applicable" or check.execution != "not_requested"
+                        )
+                    )
+                ):
+                    raise ContractViolation(
+                        "Published policy checks cannot be removed or weakened.",
+                        code="WORK_POLICY_CHECK_INVALID",
+                    )
+                if rule.collection == "existing_reader" and check.evidence_ids:
+                    linked = [identities.get(key) for key in check.evidence_ids]
+                    if (
+                        len(linked) != 1
+                        or linked[0] is None
+                        or (
+                            linked[0].kind != "screening"
+                            or linked[0].payload.get("check", {}).get("source_id") != rule.source_id
+                        )
+                    ):
+                        raise ContractViolation(
+                            "Policy check requires its own retained source observation.",
+                            code="WORK_POLICY_CHECK_INVALID",
+                        )
+                    status = linked[0].payload["check"]["status"]
+                    execution = (
+                        "succeeded"
+                        if status in {"matched", "no_name_candidate"}
+                        else "partial"
+                        if status == "partial"
+                        else "failed"
+                    )
+                    outcome = (
+                        "no_match_within_scope"
+                        if status == "no_name_candidate"
+                        else "candidate_finding"
+                        if status in {"matched", "partial"}
+                        else "unavailable"
+                    )
+                    if (check.execution, check.outcome) != (execution, outcome):
+                        raise ContractViolation(
+                            "Human review cannot rewrite the retained source outcome.",
+                            code="WORK_POLICY_CHECK_INVALID",
+                        )
         for task in content.tasks:
             if not set(task.evidence_ids).issubset(identities):
                 raise ContractViolation(
@@ -263,12 +335,27 @@ class WorkflowRepository:
                 "case:review", "case", prior.case_id if prior else "new", context.tenant_id
             )
             if content.decision.disposition in {"approved", "conditionally_approved"}:
-                if approval_gaps(content, max(content.scope.as_of, self._r._guard.now().date())):
+                if (
+                    (kind == "relationship" and policy is None)
+                    or approval_gaps(
+                        content,
+                        max(content.scope.as_of, self._r._guard.now().date()),
+                        has_published_policy=policy is not None,
+                    )
+                    or policy_gaps(content, evidence, self._r._guard.now())
+                ):
                     raise ContractViolation(
                         "Required evidence is missing or outdated.", code="APPROVAL_REQUIRED_GAPS"
                     )
+                from cpdi_app_state.workflow_review import material_preparers, review_material
+
                 if content.owner == context.principal_id or (
-                    prior and prior.updated_by == context.principal_id
+                    prior
+                    and (
+                        context.principal_id in material_preparers(self._r, prior)
+                        or review_material(content, evidence)
+                        != review_material(prior.content, prior.evidence)
+                    )
                 ):
                     raise Forbidden(
                         "A separate reviewer must approve the prepared case.",
@@ -467,6 +554,74 @@ class WorkflowRepository:
         )
 
     @_atomic
+    def apply_policy(
+        self, case_id: str, body: ApplyPolicyRequest, context: MutationContext
+    ) -> WorkRevision:
+        from cpdi_app_state.policies import PolicyRepository
+
+        self._scope(context, "case:write")
+        request_hash = _digest(f"policy:{case_id}", body)
+        replay = self.operation(context.idempotency_key, request_hash, context)
+        if replay is not None:
+            return replay
+        prior = self.get(case_id, context)
+        ensure_version(prior.revision, body.expected_revision, "Workflow")
+        policy = PolicyRepository(self._r).published(
+            body.policy_id, body.policy_revision, context, body.policy_sha256
+        )
+        if prior.kind != "relationship" or policy.content.subject_type != "legal_entity":
+            raise ContractViolation(
+                "This workflow supports review of the selected legal-entity observation.",
+                code="WORK_POLICY_SUBJECT_UNSUPPORTED",
+            )
+        if prior.content.scope.jurisdiction != policy.content.jurisdiction:
+            raise ContractViolation(
+                "Policy jurisdiction must match the case scope.",
+                code="WORK_POLICY_JURISDICTION_MISMATCH",
+            )
+        content = prior.content.model_copy(deep=True)
+        content.scope.policy_name = policy.content.name
+        content.scope.policy_version = policy_binding(policy)
+        content.scope.jurisdiction = policy.content.jurisdiction
+        content.decision = WorkDecision()
+        # Applying a policy reopens review. It never carries a prior approval or
+        # invents a completed check, even if an older policy used the same ID.
+        content.checks = [
+            ReviewCheck(
+                check_id=rule.check_id,
+                label=rule.label,
+                required=rule.requirement == "required",
+                outcome="not_applicable" if rule.requirement == "not_applicable" else "not_checked",
+                rationale=rule.rationale,
+            )
+            for rule in policy.content.checks
+        ]
+        payload = policy.model_dump(mode="json")
+        evidence = [item for item in prior.evidence if item.kind != "policy"] + [
+            WorkEvidence(
+                evidence_id="policy-" + policy.sha256,
+                kind="policy",
+                source_identity=policy.policy_id,
+                source_revision=str(policy.revision),
+                observed_at=policy.updated_at,
+                complete=True,
+                payload=payload,
+                sha256=canonical_json_hash(payload),
+            )
+        ]
+        return self._append(
+            case_id,
+            prior.kind,
+            prior.title,
+            content,
+            evidence,
+            request_hash,
+            context,
+            prior,
+            "PUBLISHED_POLICY_APPLIED",
+        )
+
+    @_atomic
     def capture_screening(
         self,
         case_id: str,
@@ -492,10 +647,15 @@ class WorkflowRepository:
             )
         content = prior.content.model_copy(deep=True)
         previous = {e.evidence_id: e for e in prior.evidence}
+        policy = pinned_policy(prior.evidence)
+        rules = {rule.check_id: rule for rule in policy.content.checks} if policy else {}
         changed = False
         for observed in evidence:
             check = observed.payload["check"]
             check_id = "source-" + check["source_id"]
+            rule = rules.get(check_id)
+            if policy and (rule is None or rule.requirement == "not_applicable"):
+                continue
             old = previous.get(observed.evidence_id)
             old_check = next((c for c in content.checks if c.check_id == check_id), None)
             meaningful = old is None or [
@@ -507,7 +667,7 @@ class WorkflowRepository:
             status = check["status"]
             review = ReviewCheck(
                 check_id=check_id,
-                label=check["source_id"],
+                label=rule.label if rule else check["source_id"],
                 required=old_check.required if old_check else False,
                 execution="succeeded"
                 if status in {"matched", "no_name_candidate"}
@@ -523,7 +683,7 @@ class WorkflowRepository:
                 processing="deterministic_calculation",
                 evidence_ids=[observed.evidence_id],
             )
-            if old_check and not meaningful:
+            if old_check and not meaningful and old_check.evidence_ids == [observed.evidence_id]:
                 review = old_check
             content.checks = [c for c in content.checks if c.check_id != check_id] + [review]
             if meaningful and old is not None:
@@ -586,8 +746,12 @@ class WorkflowRepository:
             "w.tenant_id = ?",
             "NOT EXISTS (SELECT 1 FROM cases_active_quarantine q "
             "WHERE q.tenant_id = w.tenant_id AND q.case_id = w.case_id)",
+            "EXISTS (SELECT 1 FROM identity_tenant t WHERE t.tenant_id=w.tenant_id "
+            "AND t.status='active')",
+            "NOT EXISTS (SELECT 1 FROM lifecycle_case l WHERE l.tenant_id=w.tenant_id "
+            "AND l.case_id=w.case_id AND (l.access='restricted' OR l.retain_until<=?))",
         ]
-        args: list = [tenant]
+        args: list = [tenant, utc_text(self._r._guard.now())]
         if case_id:
             self._r._visible_case_row(tenant, case_id)
             clauses.append("w.case_id = ?")

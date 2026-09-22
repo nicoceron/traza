@@ -53,7 +53,7 @@ class BatchRow(RepeatModel):
 
 class BatchInput(RepeatModel):
     title: str = Field(min_length=1, max_length=160)
-    policy_version: str = Field(min_length=1, max_length=120)
+    policy_version: str = Field(min_length=1, max_length=256)
     rows: list[BatchRow] = Field(min_length=1, max_length=100)
 
     @model_validator(mode="after")
@@ -145,7 +145,7 @@ class RefreshResult(RepeatModel):
     case_id: str
     case_revision: int = Field(ge=1)
     observed_at: AwareDatetime
-    policy_version: str = Field(min_length=1, max_length=120)
+    policy_version: str = Field(min_length=1, max_length=256)
     collections: list[SnapshotCollection] = Field(min_length=1, max_length=20)
     shared_reuse: bool = False
     source_calls: int = Field(ge=0, le=2)
@@ -167,7 +167,7 @@ class WatchContent(RepeatModel):
     title: str = Field(min_length=1, max_length=160)
     case_id: str = Field(min_length=1, max_length=160)
     owner: str = Field(min_length=1, max_length=160)
-    policy_version: str = Field(min_length=1, max_length=120)
+    policy_version: str = Field(min_length=1, max_length=256)
     interval_hours: int = Field(ge=1, le=8760)
     freshness_hours: int = Field(ge=1, le=8760)
     enabled: bool = True
@@ -290,3 +290,29 @@ def compare_observations(before: RefreshResult, after: RefreshResult) -> dict:
         "removed": removed,
         "unknown": unknown,
     }
+
+
+class ScheduledPollRequest(RepeatModel):
+    cursor: str | None = Field(default=None, max_length=2048)
+    limit: int = Field(default=10, ge=1, le=10)
+
+
+class ScheduledDispatch(RepeatModel):
+    dispatch_id: str = Field(pattern=r"^dispatch_[A-Za-z0-9-]{8,64}$")
+    attempt: int = Field(ge=0, le=3)
+
+
+class ScheduledDispatchPage(RepeatModel):
+    items: list[ScheduledDispatch] = Field(max_length=10)
+    next_cursor: str | None = None
+
+
+class ScheduledExecuteRequest(RepeatModel):
+    dispatch_id: str = Field(pattern=r"^dispatch_[A-Za-z0-9-]{8,64}$")
+    attempt: int = Field(ge=1, le=3)
+
+
+class ScheduledDispatchResult(RepeatModel):
+    dispatch_id: str
+    state: Literal["pending", "running", "completed", "cancelled", "failed"]
+    error_code: str | None = None

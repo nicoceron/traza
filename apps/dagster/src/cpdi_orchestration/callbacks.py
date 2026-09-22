@@ -20,6 +20,12 @@ from cpdi_contracts import (
     ReportRunningCallback,
     canonical_json_dumps,
 )
+from cpdi_contracts.repeated_work import (
+    ScheduledDispatchPage,
+    ScheduledDispatchResult,
+    ScheduledExecuteRequest,
+    ScheduledPollRequest,
+)
 
 
 class SignedReportStateCallbackClient:
@@ -53,6 +59,17 @@ class SignedReportStateCallbackClient:
         self._sleeper = sleeper
 
     async def _send(self, path: str, payload: BaseModel, run_id: str) -> None:
+        await self._request(path, payload, run_id)
+
+    async def _request(
+        self,
+        path: str,
+        payload: BaseModel,
+        run_id: str,
+        *,
+        read_json: bool = False,
+        timeout_seconds: float | None = None,
+    ):
         body = (canonical_json_dumps(payload) + "\n").encode()
         signature = self._signer.sign(run_id, "POST", path, body)
         headers = {
@@ -66,10 +83,19 @@ class SignedReportStateCallbackClient:
             for attempt in range(1, self._attempts + 1):
                 try:
                     response = await client.post(
-                        f"{self._base_url}{path}", content=body, headers=headers
+                        f"{self._base_url}{path}",
+                        content=body,
+                        headers=headers,
+                        timeout=timeout_seconds or self._timeout,
                     )
                     if 200 <= response.status_code < 300:
-                        return
+                        if read_json:
+                            if len(response.content) > 65536:
+                                raise DependencyUnavailable(
+                                    "Callback result exceeds limit.", code="CALLBACK_RESULT_INVALID"
+                                )
+                            return response.json()
+                        return None
                     if response.status_code < 500 and response.status_code != 429:
                         raise DependencyUnavailable(
                             "Internal callback was rejected.", code="CALLBACK_REJECTED"
@@ -84,6 +110,31 @@ class SignedReportStateCallbackClient:
         raise DependencyUnavailable(
             "Internal callback could not be delivered.", code="CALLBACK_DELIVERY_FAILED"
         )
+
+    async def repeated_due(
+        self, payload: ScheduledPollRequest, run_id: str
+    ) -> ScheduledDispatchPage:
+        result = await self._request(
+            "/internal/v1/repeated-work:due", payload, run_id, read_json=True
+        )
+        return ScheduledDispatchPage.model_validate(result)
+
+    async def repeated_execute(
+        self, payload: ScheduledExecuteRequest, run_id: str
+    ) -> ScheduledDispatchResult:
+        result = await self._request(
+            "/internal/v1/repeated-work:execute",
+            payload,
+            run_id,
+            read_json=True,
+            timeout_seconds=180.0,
+        )
+        result = ScheduledDispatchResult.model_validate(result)
+        if result.dispatch_id != payload.dispatch_id:
+            raise DependencyUnavailable(
+                "Scheduled callback scope mismatch.", code="CALLBACK_RESULT_INVALID"
+            )
+        return result
 
     async def mark_running(self, payload: ReportRunningCallback, context: Any) -> None:
         del context

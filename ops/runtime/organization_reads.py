@@ -474,7 +474,19 @@ class OrganizationReads:
             result = self._unavailable(version, code)
             return result, self._source_check(source_id, result, [])
 
-    async def screening(self, name: str) -> dict:
+    async def _selected_screening(self, name: str, source_ids: list[str]) -> list[tuple]:
+        readers = {
+            "OFAC_SDN": (OFAC_VERSION, self._screen_ofac),
+            "UN_SECURITY_COUNCIL": (UN_SCREENING_VERSION, self._screen_un),
+        }
+        if (
+            not source_ids
+            or len(source_ids) != len(set(source_ids))
+            or any(source_id not in readers for source_id in source_ids)
+        ):
+            raise ContractViolation(
+                "Select distinct supported screening sources.", code="SCREENING_SOURCES_INVALID"
+            )
         needle = normalized_name(name) if isinstance(name, str) else ""
         if (
             not isinstance(name, str)
@@ -484,11 +496,18 @@ class OrganizationReads:
         ):
             raise ContractViolation("Use an organization name.", code="SCREENING_NAME_INVALID")
         deadline = asyncio.get_running_loop().time() + SCREENING_BUDGET_SECONDS
-        ofac, ofac_check = await self._checked_source(
-            "OFAC_SDN", OFAC_VERSION, self._screen_ofac, name, deadline
-        )
-        _, un_check = await self._checked_source(
-            "UN_SECURITY_COUNCIL", UN_SCREENING_VERSION, self._screen_un, name, deadline
+        return [
+            await self._checked_source(source_id, *readers[source_id], name, deadline)
+            for source_id in source_ids
+        ]
+
+    async def screening_sources(self, name: str, source_ids: list[str]) -> list[dict]:
+        """Private policy selection; excluded sources are never fetched or retained."""
+        return [check for _, check in await self._selected_screening(name, source_ids)]
+
+    async def screening(self, name: str) -> dict:
+        (ofac, ofac_check), (_, un_check) = await self._selected_screening(
+            name, ["OFAC_SDN", "UN_SECURITY_COUNCIL"]
         )
         # Existing fields remain strictly OFAC-only, including its not_checked list.
         return {

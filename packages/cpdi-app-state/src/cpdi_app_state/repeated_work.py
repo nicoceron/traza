@@ -6,7 +6,7 @@ from datetime import timedelta
 from functools import wraps
 from typing import TYPE_CHECKING
 
-from cpdi_app_state.sqlite import utc_text
+from cpdi_app_state.sqlite import cursor_decode, cursor_encode, utc_text
 from cpdi_contracts import (
     AuditEventInput,
     Conflict,
@@ -15,6 +15,7 @@ from cpdi_contracts import (
     MutationContext,
     NotFound,
     ResourceRef,
+    Unauthorized,
     canonical_json_dumps,
     canonical_json_hash,
 )
@@ -32,6 +33,9 @@ from cpdi_contracts.repeated_work import (
     PortfolioContent,
     PreviewRow,
     RefreshResult,
+    ScheduledDispatch,
+    ScheduledDispatchPage,
+    ScheduledDispatchResult,
     UpdatePortfolio,
     UpdateWatch,
     UsageEntry,
@@ -205,6 +209,7 @@ class RepeatedWorkRepository:
                 ): (
                     "UPDATE repeat_watch SET "
                     "version=?,payload_json=?,enabled=?,lease_token=NULL,"
+                    "schedule_generation=schedule_generation+1,"
                     "lease_until=NULL,operation_key=NULL,claim_revision=NULL WHERE tenant_id=? AND "
                     "watch_id=?"
                 ),
@@ -706,6 +711,10 @@ class RepeatedWorkRepository:
                 canonical_json_dumps(value),
             ),
         )
+        self._r._write().execute(
+            "UPDATE repeat_watch SET created_by=? WHERE tenant_id=? AND watch_id=?",
+            (context.principal_id, context.tenant_id, value.watch_id),
+        )
         self._audit(value.watch_id, "watch_created", context)
         return self._remember("watch.create", payload, value, context)
 
@@ -988,3 +997,247 @@ class RepeatedWorkRepository:
                 "sources are disabled."
             ),
         }
+
+    def _scheduler_scope(self, context):
+        self._r._context_matches(context)
+        principal = self._r._context_principal()
+        if context.tenant_id is not None or principal.principal_type != "internal_service":
+            raise Forbidden(
+                "Only the internal scheduler can dispatch watches.", code="SCHEDULER_REQUIRED"
+            )
+        self._r._require("internal:repeat_scheduler", "repeat_scheduler", "due", None)
+
+    def _scheduled_authorizers(self, row):
+        tenant = row["tenant_id"]
+        active = self._r._db.execute(
+            "SELECT status FROM identity_tenant WHERE tenant_id=?", (tenant,)
+        ).fetchone()
+        if active is None or active["status"] != "active" or not row["created_by"]:
+            raise Forbidden("Watch authorizers are unavailable.", code="WATCH_AUTHORIZER_REVOKED")
+        watch = Watch.model_validate_json(row["payload_json"])
+        resource = ResourceRef(resource_type="case", resource_id=watch.case_id, tenant_id=tenant)
+        self._r._visible_case_row(tenant, watch.case_id)
+        for principal_id in {row["created_by"], watch.owner}:
+            principal = self._r.get_principal(principal_id)
+            if principal.tenant_id != tenant or principal.principal_type == "internal_service":
+                raise Forbidden(
+                    "Watch authorizer is outside its tenant.", code="WATCH_AUTHORIZER_REVOKED"
+                )
+            for permission in ("case:read", "case:write", "entity:read"):
+                self._r._policy.require(principal, permission, resource)
+            client = self._r._db.execute(
+                "SELECT active,expires_at,revoked_at FROM identity_api_client "
+                "WHERE api_client_id=? AND tenant_id=?",
+                (principal_id, tenant),
+            ).fetchone()
+            if client and (
+                not client["active"]
+                or client["revoked_at"]
+                or (client["expires_at"] and client["expires_at"] <= utc_text(self._r._guard.now()))
+            ):
+                raise Forbidden("Watch authorizer expired.", code="WATCH_AUTHORIZER_REVOKED")
+        return watch
+
+    def _dispatch_audit(self, row, event, context, metadata=None):
+        self._r.append_audit(
+            AuditEventInput(
+                event_type=event,
+                action="internal:repeat_scheduler",
+                resource=ResourceRef(
+                    resource_type="watch", resource_id=row["watch_id"], tenant_id=row["tenant_id"]
+                ),
+                decision="allowed",
+                reason_code="scheduled_watch_dispatch",
+                metadata=metadata or {},
+            ),
+            context,
+        )
+
+    @atomic
+    def discover_scheduled(self, context, *, limit=10, cursor=None):
+        self._scheduler_scope(context)
+        if not 1 <= limit <= 10:
+            raise ContractViolation("Scheduler discovery limit must be between one and ten.")
+        position = cursor_decode(cursor, "scheduled-watches:v1") or ["", ""]
+        if len(position) != 2:
+            raise ContractViolation("Invalid scheduler cursor.", code="CURSOR_INVALID")
+        now = utc_text(self._r._guard.now())
+        rows = self._r._db.execute(
+            "SELECT * FROM repeat_watch WHERE enabled=1 AND next_due<=? "
+            "AND (tenant_id>? OR (tenant_id=? AND watch_id>?)) "
+            "ORDER BY tenant_id,watch_id LIMIT ?",
+            (now, position[0], position[0], position[1], limit),
+        ).fetchall()
+        items = []
+        for row in rows:
+            try:
+                watch = self._scheduled_authorizers(row)
+            except (Forbidden, Unauthorized, NotFound):
+                # A schedule remains visibly stale; source calls never run as an admin fallback.
+                continue
+            dispatch = self._r._db.execute(
+                "SELECT * FROM repeat_scheduled_dispatch WHERE tenant_id=? AND watch_id=? "
+                "AND due_at=? AND schedule_generation=?",
+                (row["tenant_id"], row["watch_id"], row["next_due"], row["schedule_generation"]),
+            ).fetchone()
+            if dispatch is None:
+                dispatch_id = self._r._guard.new_id("dispatch")
+                self._r._write().execute(
+                    "INSERT INTO repeat_scheduled_dispatch(dispatch_id,tenant_id,watch_id,due_at,"
+                    "schedule_generation,created_by,owner_id,state,created_at) "
+                    "VALUES(?,?,?,?,?,?,?,'pending',?)",
+                    (
+                        dispatch_id,
+                        row["tenant_id"],
+                        row["watch_id"],
+                        row["next_due"],
+                        row["schedule_generation"],
+                        row["created_by"],
+                        watch.owner,
+                        now,
+                    ),
+                )
+                self._dispatch_audit(
+                    row, "scheduled_watch_dispatched", context, {"dispatch_id": dispatch_id}
+                )
+                items.append(ScheduledDispatch(dispatch_id=dispatch_id, attempt=0))
+            elif dispatch["state"] in {"pending", "failed", "running"} and dispatch["attempt"] < 3:
+                if not dispatch["lease_until"] or dispatch["lease_until"] <= now:
+                    items.append(
+                        ScheduledDispatch(
+                            dispatch_id=dispatch["dispatch_id"], attempt=dispatch["attempt"]
+                        )
+                    )
+        return ScheduledDispatchPage(
+            items=items,
+            next_cursor=(
+                cursor_encode("scheduled-watches:v1", [rows[-1]["tenant_id"], rows[-1]["watch_id"]])
+                if len(rows) == limit
+                else None
+            ),
+        )
+
+    def _dispatch(self, dispatch_id):
+        row = self._r._db.execute(
+            "SELECT * FROM repeat_scheduled_dispatch WHERE dispatch_id=?", (dispatch_id,)
+        ).fetchone()
+        if row is None:
+            raise NotFound("Scheduled dispatch was not found.", code="SCHEDULED_DISPATCH_NOT_FOUND")
+        return row
+
+    def _dispatch_result(self, row):
+        return ScheduledDispatchResult(
+            dispatch_id=row["dispatch_id"], state=row["state"], error_code=row["error_code"]
+        )
+
+    def _dispatch_cancel(self, row, context, reason):
+        self._r._write().execute(
+            "UPDATE repeat_scheduled_dispatch SET state='cancelled',error_code=?,lease_until=NULL,"
+            "completed_at=? WHERE dispatch_id=?",
+            (reason, utc_text(self._r._guard.now()), row["dispatch_id"]),
+        )
+        self._dispatch_audit(
+            row,
+            "scheduled_watch_cancelled",
+            context,
+            {"dispatch_id": row["dispatch_id"], "reason": reason},
+        )
+        return self._dispatch_result(self._dispatch(row["dispatch_id"]))
+
+    def _dispatch_watch(self, row):
+        watch_row = self._r._db.execute(
+            "SELECT * FROM repeat_watch WHERE tenant_id=? AND watch_id=?",
+            (row["tenant_id"], row["watch_id"]),
+        ).fetchone()
+        if watch_row is None:
+            raise NotFound("Scheduled watch was not found.")
+        return watch_row, self._scheduled_authorizers(watch_row)
+
+    @atomic
+    def begin_scheduled(self, dispatch_id, attempt, run_id, context):
+        self._scheduler_scope(context)
+        if not 1 <= attempt <= 3 or not run_id or len(run_id) > 128:
+            raise ContractViolation("Invalid bounded dispatch attempt.")
+        row = self._dispatch(dispatch_id)
+        if row["state"] in {"completed", "cancelled"}:
+            return self._dispatch_result(row)
+        try:
+            watch_row, watch = self._dispatch_watch(row)
+        except (Forbidden, Unauthorized, NotFound):
+            return self._dispatch_cancel(row, context, "WATCH_AUTHORIZER_REVOKED")
+        if (
+            not watch.enabled
+            or watch_row["schedule_generation"] != row["schedule_generation"]
+            or watch.owner != row["owner_id"]
+            or watch_row["created_by"] != row["created_by"]
+        ):
+            return self._dispatch_cancel(row, context, "WATCH_CONFIGURATION_CHANGED")
+        if watch_row["next_due"] != row["due_at"]:
+            # Another authorized run already completed this exact scheduled occurrence.
+            return self.finish_scheduled(
+                dispatch_id, row["attempt"] or attempt, row["dagster_run_id"] or run_id, context
+            )
+        now = self._r._guard.now()
+        if row["lease_until"] and row["lease_until"] > utc_text(now):
+            return self._dispatch_result(row)
+        if attempt < row["attempt"]:
+            raise Conflict("Stale scheduled attempt.", code="SCHEDULED_ATTEMPT_CONFLICT")
+        self._r._write().execute(
+            "UPDATE repeat_scheduled_dispatch SET state='running',attempt=?,dagster_run_id=?,"
+            "lease_until=?,error_code=NULL WHERE dispatch_id=?",
+            (attempt, run_id, utc_text(now + timedelta(minutes=5)), dispatch_id),
+        )
+        self._dispatch_audit(
+            row,
+            "scheduled_watch_started",
+            context,
+            {"dispatch_id": dispatch_id, "attempt": attempt, "dagster_run_id": run_id},
+        )
+        return MutationContext(
+            trace_id=context.trace_id,
+            principal_id=watch.owner,
+            tenant_id=row["tenant_id"],
+            purpose_code="scheduled_watch",
+            idempotency_key=f"scheduled:{dispatch_id}:{attempt}",
+        ), watch.watch_id
+
+    @atomic
+    def finish_scheduled(self, dispatch_id, attempt, run_id, context, error_code=None):
+        self._scheduler_scope(context)
+        row = self._dispatch(dispatch_id)
+        if row["state"] in {"completed", "cancelled"}:
+            return self._dispatch_result(row)
+        if row["dagster_run_id"] is not None and (
+            row["dagster_run_id"] != run_id or row["attempt"] != attempt
+        ):
+            raise Conflict("Stale scheduled completion.", code="SCHEDULED_ATTEMPT_CONFLICT")
+        try:
+            watch_row, watch = self._dispatch_watch(row)
+        except (Forbidden, Unauthorized, NotFound):
+            return self._dispatch_cancel(row, context, "WATCH_AUTHORIZER_REVOKED")
+        if not watch.enabled or watch_row["schedule_generation"] != row["schedule_generation"]:
+            return self._dispatch_cancel(row, context, "WATCH_CONFIGURATION_CHANGED")
+        completed = watch_row["next_due"] != row["due_at"]
+        state = "completed" if completed else "failed" if error_code else "running"
+        safe_error = (
+            watch.last_error if completed else "SCHEDULED_EXECUTION_FAILED" if error_code else None
+        )
+        self._r._write().execute(
+            "UPDATE repeat_scheduled_dispatch SET state=?,error_code=?,"
+            "lease_until=CASE WHEN ?='running' THEN lease_until ELSE NULL END,completed_at=? "
+            "WHERE dispatch_id=?",
+            (
+                state,
+                safe_error,
+                state,
+                utc_text(self._r._guard.now()) if state != "running" else None,
+                dispatch_id,
+            ),
+        )
+        self._dispatch_audit(
+            row,
+            "scheduled_watch_finished",
+            context,
+            {"dispatch_id": dispatch_id, "state": state, "error_code": safe_error},
+        )
+        return self._dispatch_result(self._dispatch(dispatch_id))

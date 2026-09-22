@@ -50,7 +50,10 @@ const casesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases"
 const scenariosRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scenarios", component: lazyRouteComponent(() => import("./screens/ScenariosScreen"), "ScenariosScreen") });
 const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/team", component: lazyRouteComponent(() => import("./screens/TeamScreen"), "TeamScreen") });
 const repeatedRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work", component: lazyRouteComponent(() => import("./screens/RepeatedWorkScreen"), "RepeatedWorkScreen") });
-const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute]);
+const policyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/policies", component: lazyRouteComponent(() => import("./screens/PolicyScreen"), "PolicyScreen") });
+const lifecycleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lifecycle", component: lazyRouteComponent(() => import("./screens/LifecycleScreen"), "LifecycleScreen") });
+const sharedReportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/shared", component: lazyRouteComponent(() => import("./screens/SharedReportScreen"), "SharedReportScreen") });
+const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 

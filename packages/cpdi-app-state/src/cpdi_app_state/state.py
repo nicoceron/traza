@@ -388,6 +388,9 @@ class ApplicationRepositories:
 
     # Cases
     def _visible_case_row(self, tenant_id: str, case_id: str) -> sqlite3.Row:
+        from cpdi_app_state.lifecycle import LifecycleRepository
+
+        LifecycleRepository(self).assert_case_access(tenant_id, case_id)
         return require_row(
             self._db.execute(
                 "SELECT c.* FROM cases_case c WHERE c.tenant_id = ? AND c.case_id = ? "
@@ -500,8 +503,12 @@ class ApplicationRepositories:
             "c.tenant_id = ?",
             "NOT EXISTS (SELECT 1 FROM cases_active_quarantine q "
             "WHERE q.tenant_id = c.tenant_id AND q.case_id = c.case_id)",
+            "EXISTS (SELECT 1 FROM identity_tenant t WHERE t.tenant_id=c.tenant_id "
+            "AND t.status='active')",
+            "NOT EXISTS (SELECT 1 FROM lifecycle_case l WHERE l.tenant_id=c.tenant_id "
+            "AND l.case_id=c.case_id AND (l.access='restricted' OR l.retain_until<=?))",
         ]
-        parameters: list[Any] = [tenant_id]
+        parameters: list[Any] = [tenant_id, utc_text(self._guard.now())]
         if filters.statuses:
             clauses.append(f"c.status IN ({','.join('?' for _ in filters.statuses)})")
             parameters.extend(filters.statuses)
@@ -534,7 +541,11 @@ class ApplicationRepositories:
             rows = rows[: page.limit]
         items = []
         for row in rows:
-            detail = self._case_detail(row)
+            detail = load_model(CaseDetail, row["payload_json"])
+            subject_count = self._db.execute(
+                "SELECT count(*) FROM cases_case_subject WHERE tenant_id=? AND case_id=?",
+                (tenant_id, row["case_id"]),
+            ).fetchone()[0]
             items.append(
                 CaseSummary(
                     case_id=detail.case_id,
@@ -542,7 +553,7 @@ class ApplicationRepositories:
                     title=detail.title,
                     status=detail.status,
                     classification=detail.classification,
-                    subject_count=detail.subject_count,
+                    subject_count=subject_count,
                     updated_at=detail.updated_at,
                     version=detail.version,
                 )
@@ -1769,12 +1780,16 @@ class _Audit:
 class ApplicationSession:
     def __init__(self, guard: _SessionGuard) -> None:
         from cpdi_app_state.identity import IdentityRepository
+        from cpdi_app_state.lifecycle import LifecycleRepository
+        from cpdi_app_state.policies import PolicyRepository
         from cpdi_app_state.repeated_work import RepeatedWorkRepository
         from cpdi_app_state.workflows import WorkflowRepository
 
         repository = ApplicationRepositories(guard)
         self.workflows = WorkflowRepository(repository)
         self.identity = IdentityRepository(repository)
+        self.lifecycle = LifecycleRepository(repository)
+        self.policies = PolicyRepository(repository)
         self.repeated_work = RepeatedWorkRepository(repository)
         self.principals = _Principals(repository)
         self.authorization = _Authorization(repository)
@@ -1890,6 +1905,14 @@ class SQLiteApplicationState:
                         canonical_json_dumps(permissions),
                         utc_text(now),
                     ),
+                )
+                # Trusted startup upgrades the code-owned service role, while
+                # preserving explicit revocation and never converting a user.
+                connection.execute(
+                    "UPDATE identity_principal SET permissions_json=? "
+                    "WHERE principal_id=? AND principal_type='internal_service' "
+                    "AND tenant_id IS NULL AND active=1 AND roles_json=?",
+                    (canonical_json_dumps(permissions), principal_id, canonical_json_dumps(roles)),
                 )
                 connection.execute("COMMIT")
             except Exception:

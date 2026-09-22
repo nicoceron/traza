@@ -4,7 +4,7 @@ name: cpdi
 # production overlay: pilot state is disposable and off-host replication is a
 # deferred gate documented in docs/PILOT_OPERATING_PROFILE.md.
 services:
-  api:
+  api: &pilot-api
     environment:
       CPDI_RUN_PRODUCTION_PREFLIGHT: "false"
       CPDI_LITESTREAM_REQUIRED: "false"
@@ -22,6 +22,9 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  api-internal:
+    <<: *pilot-api
 
   dagster-code:
     environment: &pilot-worker-environment

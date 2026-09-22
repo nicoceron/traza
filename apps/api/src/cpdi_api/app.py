@@ -302,6 +302,12 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.repeated_work_routes import register_repeated_work_routes
 
     register_repeated_work_routes(app, services, security)
+    from cpdi_api.policy_routes import register_policy_routes
+
+    register_policy_routes(app, services, security)
+    from cpdi_api.lifecycle_routes import register_lifecycle_routes
+
+    register_lifecycle_routes(app, services, security)
 
     catalog_read = _principal_dependency(security, "catalog:read", "catalog")
     search_read = _principal_dependency(security, "search:read", "document")
@@ -1247,6 +1253,10 @@ def create_internal_callback_app(settings: ApiSettings, services: ApiServices) -
         body = await request.body()
         signer.verify(signature, run_id, request.method, request.url.path, body)
         return run_id
+
+    from cpdi_api.internal_repeated_work_routes import register_internal_repeated_work_routes
+
+    register_internal_repeated_work_routes(app, services, verify_callback)
 
     @app.get(
         "/internal/health/details",

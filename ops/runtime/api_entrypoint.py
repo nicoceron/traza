@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
 import threading
 from collections.abc import Mapping
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from cpdi_api import RepeatedWorkService, ServingDependencies, build_runtime_services, create_app
+from cpdi_api import (
+    RepeatedWorkService,
+    ServingDependencies,
+    build_runtime_services,
+    create_app,
+    create_internal_callback_app,
+)
 from cpdi_catalog_state import SQLiteCatalogState
 from cpdi_config import load_api_settings, load_query_settings, load_storage_settings
 from cpdi_contracts import (
@@ -638,54 +646,80 @@ def compose_serving_dependencies(settings: Any, logger: JsonLogger) -> ServingDe
     )
 
 
+@contextmanager
+def runtime_startup_lock(state_dir: Path):
+    """Serialize trusted composition across the public/private API processes.
+
+    SQLite serializes ordinary writes. This lock additionally protects startup
+    sequences spanning migrations, catalog seeds and initial token publication.
+    """
+    state_dir.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(state_dir / ".api-runtime.lock", os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(descriptor, fcntl.LOCK_UN)
+        os.close(descriptor)
+
+
+def compose_runtime_services(settings, logger):
+    services = build_runtime_services(
+        settings,
+        logger,
+        serving_dependencies=compose_serving_dependencies(settings, logger),
+    )
+    if os.environ.get("CPDI_DECISION_READS_ENABLED") == "true":
+        from ops.runtime.decision_reads import DecisionReads
+
+        services = replace(
+            services, decision_reads=DecisionReads(settings.common.state_dir / "decisions")
+        )
+    if os.environ.get("CPDI_BUYER_DISCOVERY_ENABLED") == "true":
+        from ops.runtime.opportunity_reads import OpportunityReads
+
+        services = replace(
+            services,
+            opportunity_reads=OpportunityReads(
+                settings.common.state_dir / "buyer-discovery",
+                scratch_root=settings.common.state_dir / "buyer-discovery-scratch",
+            ),
+        )
+    if os.environ.get("CPDI_ORGANIZATION_READS_ENABLED") == "true":
+        from ops.runtime.company_directory import CompanyDirectory
+        from ops.runtime.organization_reads import OrganizationReads
+
+        organization_reads = OrganizationReads(settings.common.state_dir / "organizations")
+        services = replace(
+            services,
+            organization_reads=organization_reads,
+            company_directory=CompanyDirectory(settings.common.state_dir / "company-directory"),
+            repeated_work=RepeatedWorkService(services.application_state, organization_reads),
+        )
+    if os.environ.get("CPDI_ONTOLOGY_COVERAGE_ENABLED") == "true":
+        from ops.runtime.ontology_coverage import OntologyCoverage
+        from ops.runtime.survey_briefs import SurveyBriefReads
+        from ops.runtime.survey_reads import SurveyReads
+
+        survey_reads = SurveyReads(
+            Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
+        )
+        services = replace(
+            services,
+            ontology_coverage=OntologyCoverage(
+                Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
+            ),
+            survey_reads=survey_reads,
+            survey_briefs=SurveyBriefReads(survey_reads),
+        )
+    return services
+
+
 settings = load_api_settings()
 logger = JsonLogger()
-services = build_runtime_services(
-    settings,
-    logger,
-    serving_dependencies=compose_serving_dependencies(settings, logger),
-)
-if os.environ.get("CPDI_DECISION_READS_ENABLED") == "true":
-    from ops.runtime.decision_reads import DecisionReads
-
-    services = replace(
-        services, decision_reads=DecisionReads(settings.common.state_dir / "decisions")
-    )
-if os.environ.get("CPDI_BUYER_DISCOVERY_ENABLED") == "true":
-    from ops.runtime.opportunity_reads import OpportunityReads
-
-    services = replace(
-        services,
-        opportunity_reads=OpportunityReads(
-            settings.common.state_dir / "buyer-discovery",
-            scratch_root=settings.common.state_dir / "buyer-discovery-scratch",
-        ),
-    )
-if os.environ.get("CPDI_ORGANIZATION_READS_ENABLED") == "true":
-    from ops.runtime.company_directory import CompanyDirectory
-    from ops.runtime.organization_reads import OrganizationReads
-
-    organization_reads = OrganizationReads(settings.common.state_dir / "organizations")
-    services = replace(
-        services,
-        organization_reads=organization_reads,
-        company_directory=CompanyDirectory(settings.common.state_dir / "company-directory"),
-        repeated_work=RepeatedWorkService(services.application_state, organization_reads),
-    )
-if os.environ.get("CPDI_ONTOLOGY_COVERAGE_ENABLED") == "true":
-    from ops.runtime.ontology_coverage import OntologyCoverage
-    from ops.runtime.survey_briefs import SurveyBriefReads
-    from ops.runtime.survey_reads import SurveyReads
-
-    survey_reads = SurveyReads(
-        Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
-    )
-    services = replace(
-        services,
-        ontology_coverage=OntologyCoverage(
-            Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
-        ),
-        survey_reads=survey_reads,
-        survey_briefs=SurveyBriefReads(survey_reads),
-    )
+with runtime_startup_lock(settings.common.state_dir):
+    services = compose_runtime_services(settings, logger)
+# Distinct ASGI applications. Each uvicorn process binds exactly one object;
+# creating both objects does not expose either one's routes on the other port.
 app = create_app(settings, services)
+internal_app = create_internal_callback_app(settings, services)

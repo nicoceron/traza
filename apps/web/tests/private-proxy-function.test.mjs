@@ -6,6 +6,34 @@ const require = createRequire(import.meta.url);
 const handler = require("../../../api/cpdi-private.js");
 const publicHandler = require("../../../api/cpdi-public.js");
 
+test("shared report capability never inherits a customer session or bearer", async () => {
+  const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
+  let calls = 0;
+  globalThis.fetch = async (_url, options) => {
+    calls++;
+    assert.equal(options.headers.Authorization, undefined);
+    assert.equal(options.headers.Cookie, "__Host-cpdi-share=isolated_share_cookie");
+    return Response.json({ title: "Isolated selected report" });
+  };
+  try {
+    const headers = { cookie: "__Host-cpdi-session=customer_session; __Host-cpdi-share=isolated_share_cookie; arbitrary=ignored" };
+    const response = res(); await handler(req("/v1/shared/session", { headers }), response);
+    assert.equal(response.statusCode, 200); assert.equal(calls, 1);
+    const denied = res(); await handler(req("/v1/shared/artifacts/input_json", { headers }), denied);
+    assert.equal(denied.statusCode, 403); assert.equal(calls, 1);
+    const noOrigin = res(); await handler(req("/v1/shared/exchange", { method: "POST", body: { token: "isolated" }, headers }), noOrigin);
+    assert.equal(noOrigin.statusCode, 403); assert.equal(calls, 1);
+    assert.equal(publicHandler.routePolicy("/v1/shared/session"), null);
+  } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
+});
+
+test("a share cookie alone cannot authenticate an ordinary private workflow", async () => {
+  const response = res();
+  await handler(req("/v1/workflows", { token: "", headers: { cookie: "__Host-cpdi-share=isolated_share_cookie" } }), response);
+  assert.equal(response.statusCode, 401);
+});
+
 function req(path, { method = "GET", token = "client.synthetic_bearer_1234567890", body, headers = {} } = {}) {
   return Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), { url: `/api/cpdi-private?path=${encodeURIComponent(path)}`, method, headers: { host: "localhost:1234", ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { "content-type": "application/json", "idempotency-key": "synthetic-key" } : {}), ...headers } });
 }

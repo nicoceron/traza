@@ -2,7 +2,7 @@
 
 from starlette.concurrency import run_in_threadpool
 
-from cpdi_api.organization_models import OrganizationScreening
+from cpdi_api.organization_models import OrganizationScreening, ScreeningSourceCheck
 from cpdi_contracts import (
     Conflict,
     ContractViolation,
@@ -76,9 +76,35 @@ class ScreeningRefreshService:
                 "Selected subject or screening unavailable.", code="ORGANIZATION_READS_DISABLED"
             )
         selected = candidates[0]
-        result = OrganizationScreening.model_validate(
-            await self.organization_reads.screening(selected.payload["name"])
-        )
+        from cpdi_contracts.workflow_policy import pinned_policy
+
+        policy = pinned_policy(work.evidence)
+        if policy is not None:
+            source_ids = [
+                check.source_id
+                for check in policy.content.checks
+                if check.collection == "existing_reader" and check.requirement != "not_applicable"
+            ]
+            if not source_ids:
+                raise ContractViolation(
+                    "This policy has no automatic check selected.",
+                    code="WORK_POLICY_NO_AUTOMATIC_CHECKS",
+                )
+            checks = [
+                ScreeningSourceCheck.model_validate(check)
+                for check in await self.organization_reads.screening_sources(
+                    selected.payload["name"], source_ids
+                )
+            ]
+            if [check.source_id for check in checks] != source_ids:
+                raise ContractViolation(
+                    "Screening sources differ from the selected policy.",
+                    code="WORK_POLICY_SOURCE_SCOPE_INVALID",
+                )
+        else:
+            checks = OrganizationScreening.model_validate(
+                await self.organization_reads.screening(selected.payload["name"])
+            ).checks
         evidence = [
             _evidence(
                 "screening",
@@ -92,7 +118,7 @@ class ScreeningRefreshService:
                 complete=check.status in {"matched", "no_name_candidate"} and not check.truncated,
                 observed_at=check.checked_at,
             )
-            for check in result.checks
+            for check in checks
         ]
 
         def persist():

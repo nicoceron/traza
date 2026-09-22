@@ -1,0 +1,18 @@
+{
+  "version": "internal-product/1",
+  "compatibility": "Additive signed internal callbacks; frozen R1 preserved.",
+  "routes": [
+    {
+      "id": "callbacks.repeated_work.due",
+      "method": "POST",
+      "path": "/internal/v1/repeated-work:due",
+      "openapi": false
+    },
+    {
+      "id": "callbacks.repeated_work.execute",
+      "method": "POST",
+      "path": "/internal/v1/repeated-work:execute",
+      "openapi": false
+    }
+  ]
+}

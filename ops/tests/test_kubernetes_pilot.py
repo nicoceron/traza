@@ -427,7 +427,7 @@ def test_manifest_images_are_release_scoped_and_no_secret_value_is_committed() -
     importer = (KUBERNETES / "import-release-images.sh").read_text(encoding="utf-8")
     assert f"\nrelease_sha={next(iter(backend_shas))}\n" in importer
     assert f"\nweb_release_sha={next(iter(web_shas))}\n" in importer
-    assert len(release_images) == 6
+    assert len(release_images) == 7
     assert "RELEASE_SHA" not in rendered
     assert "imagePullSecrets" not in rendered
     assert "kind: Secret" not in rendered

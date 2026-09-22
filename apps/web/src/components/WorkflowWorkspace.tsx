@@ -10,6 +10,7 @@ import { WorkflowEditor } from "./WorkflowEditor";
 import { ScenarioResultView } from "./ScenarioWorkspace";
 import { scenarioResultSchema } from "../scenarios";
 
+import { ApplyPolicyPanel } from "./ApplyPolicyPanel";
 import { WorkField } from "./WorkFields";
 const reportStateSchema = z.object({ report_id: z.string(), status: z.string(), safe_error_code: z.string().nullable().optional(), result: z.object({ artifacts: z.array(z.object({ kind: z.string(), artifact_hash: z.object({ hex_digest: z.string() }) })) }).nullable().optional() });
 type Report = { revision: number; state: z.infer<typeof reportStateSchema> };
@@ -89,6 +90,7 @@ function ConnectedWork({ draft, initialCaseId, token, tenant, principal, permiss
       {work?.reopened_reason ? <p className="work-message">La revisión fue reabierta por cambios de alcance o evidencia. La decisión anterior permanece en el historial.</p> : null}
       {historical ? <p className="work-message">Revisión histórica. <button type="button" onClick={() => void operate(() => open(work!.case_id))}>Abrir revisión actual</button></p> : null}
       {work?.kind === "relationship" && canWrite ? <button className="button button-secondary" disabled={busy || Boolean(dirty) || historical} onClick={() => void operate(async () => { const next = await mutateWork(token, tenant, `screening:${work.case_id}`, `/v1/workflows/${work.case_id}/screening`, { expected_revision: work.revision }); accept(next); setTab("review"); setMessage("Verificaciones OFAC y ONU guardadas por fuente. Revisa identidad y alcance antes de decidir."); })}>Consultar OFAC y ONU para esta identidad</button> : null}
+      {work?.kind === "relationship" && canWrite ? <ApplyPolicyPanel key={work.case_id} work={work} token={token} tenant={tenant} disabled={busy || Boolean(dirty) || historical} onApplied={accept} /> : null}
       <Tabs value={tab} onValueChange={setTab}><TabsList className="work-tabs" aria-label="Secciones del caso"><TabsTrigger value="scope">Alcance</TabsTrigger>{content.qualification ? <TabsTrigger value="qualification">Calificación</TabsTrigger> : null}{content.shortlist ? <TabsTrigger value="suppliers">Proveedores</TabsTrigger> : null}<TabsTrigger value="review">Revisión y decisión</TabsTrigger><TabsTrigger value="tasks">Tareas</TabsTrigger>{work ? <><TabsTrigger value="evidence">Evidencia</TabsTrigger><TabsTrigger value="reports">Informes e historial</TabsTrigger></> : null}</TabsList>
       <form onSubmit={e => { e.preventDefault(); void operate(save); }}><fieldset className="work-fieldset" disabled={busy || historical || !canWrite}>
         <WorkflowEditor work={work} content={content} edit={edit} title={title} setTitle={setTitle} members={members} canReview={canReview} />

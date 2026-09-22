@@ -43,6 +43,7 @@ _ROLE_PERMISSIONS = {
         "case:read",
         "case:write",
         "case:review",
+        "case:lifecycle",
         "catalog:read",
         "entity:read",
         "geography:read",
@@ -51,6 +52,7 @@ _ROLE_PERMISSIONS = {
         "quality:review",
         "report:read",
         "report:review",
+        "report:share",
         "search:read",
     },
     "viewer": {
@@ -82,12 +84,18 @@ _ROLE_PERMISSIONS = {
         "internal:agent_callback",
         "internal:report_callback",
         "internal:report_sensor",
+        "internal:repeat_scheduler",
         "query:run",
         "query:execute",
     },
 }
 
-_ROLE_PERMISSIONS["workspace_admin"] = _ROLE_PERMISSIONS["analyst"] | {"membership:manage"}
+_ROLE_PERMISSIONS["workspace_admin"] = _ROLE_PERMISSIONS["analyst"] | {
+    "membership:manage",
+    "policy:manage",
+    "case:lifecycle",
+    "report:share",
+}
 
 ROLE_PERMISSIONS = MappingProxyType(
     {role: frozenset(permissions) for role, permissions in _ROLE_PERMISSIONS.items()}

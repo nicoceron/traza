@@ -7,7 +7,7 @@ name: cpdi
 # explicit reset build entries prevent systemd's compose up path from building
 # mutable working-tree images.
 services:
-  api:
+  api: &production-api
     image: ${CPDI_API_IMAGE:?CPDI_API_IMAGE is required}
     build: !reset null
     environment:
@@ -56,6 +56,9 @@ services:
       - ./ops/litestream/litestream.yml:/etc/cpdi/litestream/litestream.yml:ro
       - ./releases/native_stack_r1/data/geography:/app/releases/native_stack_r1/data/geography:ro
       - ./templates/reports:/app/templates/reports:ro
+
+  api-internal:
+    <<: *production-api
 
   dagster-code:
     image: ${CPDI_DAGSTER_IMAGE:?CPDI_DAGSTER_IMAGE is required}

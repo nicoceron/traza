@@ -19,6 +19,7 @@ from cpdi_orchestration.models import REQUIRED_RUN_TAGS
 
 _OPTIONAL_RUN_TAGS = frozenset(
     {
+        "cpdi/repeat_attempt",
         "cpdi/table_contract_id",
         "cpdi/silver_table_contract_id",
         "cpdi/geography_value",
@@ -263,3 +264,75 @@ __all__ = [
     "build_report_sensor",
     "safe_run_tags",
 ]
+
+
+def build_repeated_work_sensor(job):
+    """P05 issues bounded opaque tickets; Dagster owns delivery and retry runs."""
+    import asyncio
+    from uuid import uuid4
+
+    from cpdi_contracts.repeated_work import ScheduledPollRequest
+
+    @dg.sensor(
+        name="scheduled_watch_sensor",
+        job=job,
+        minimum_interval_seconds=60,
+        default_status=dg.DefaultSensorStatus.STOPPED,
+        required_resource_keys={"cpdi"},
+    )
+    def scheduled_watch_sensor(context: dg.SensorEvaluationContext):
+        page = asyncio.run(
+            context.resources.cpdi.report_callbacks.repeated_due(
+                ScheduledPollRequest(cursor=context.cursor, limit=10), f"watch-sensor-{uuid4()}"
+            )
+        )
+        requests = []
+        for ticket in page.items:
+            prior = context.instance.get_runs(
+                filters=dg.RunsFilter(
+                    job_name="scheduled_watch_job", tags={"cpdi/request_id": ticket.dispatch_id}
+                ),
+                limit=3,
+            )
+            if any(not run.is_finished for run in prior):
+                continue
+            if any(run.status is dg.DagsterRunStatus.SUCCESS for run in prior):
+                continue
+            attempt = (
+                max(
+                    [
+                        ticket.attempt,
+                        *(int(run.tags.get("cpdi/repeat_attempt", "1")) for run in prior),
+                    ]
+                )
+                + 1
+            )
+            if attempt > 3:
+                continue
+            run_key = canonical_json_hash([ticket.dispatch_id, attempt])
+            requests.append(
+                dg.RunRequest(
+                    run_key=run_key,
+                    run_config={
+                        "ops": {
+                            "execute_scheduled_watch": {
+                                "config": {"dispatch_id": ticket.dispatch_id, "attempt": attempt}
+                            }
+                        }
+                    },
+                    tags=safe_run_tags(
+                        release_id="runtime",
+                        package_id="P21",
+                        trace_id=f"watch-{run_key[:24]}",
+                        request_id=ticket.dispatch_id,
+                        idempotency_key_hash=run_key,
+                        repeat_attempt=str(attempt),
+                    ),
+                )
+            )
+        context.update_cursor(page.next_cursor)
+        if requests:
+            return requests
+        return dg.SkipReason("NO_EXECUTABLE_SCHEDULED_WATCHES")
+
+    return scheduled_watch_sensor

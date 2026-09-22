@@ -71,7 +71,11 @@ def test_asset_dependencies_and_metadata_match_records() -> None:
 def test_jobs_match_registry_and_only_add_implicit_asset_job() -> None:
     expected = {item["name"]: tuple(item["assets"]) for item in REGISTRY["jobs"]}
     assert JOB_SELECTIONS == expected
-    assert set(defs.get_repository_def().job_names) == {"__ASSET_JOB", *expected}
+    assert set(defs.get_repository_def().job_names) == {
+        "__ASSET_JOB",
+        "scheduled_watch_job",
+        *expected,
+    }
     for name, expected_keys in expected.items():
         job = defs.resolve_job_def(name)
         assert {key.to_user_string() for key in job.asset_layer.executable_asset_keys} == set(
@@ -89,7 +93,9 @@ def test_schedules_are_exact_and_stopped() -> None:
 
 def test_sensors_are_exact_and_stopped() -> None:
     sensors = {item.name: item for item in defs.get_repository_def().sensor_defs}
-    assert set(sensors) == {item["name"] for item in REGISTRY["sensors"]}
+    assert set(sensors) == {item["name"] for item in REGISTRY["sensors"]} | {
+        "scheduled_watch_sensor"
+    }
     assert all(item.default_status is dg.DefaultSensorStatus.STOPPED for item in sensors.values())
 
 

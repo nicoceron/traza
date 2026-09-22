@@ -121,8 +121,45 @@ def test_runtime_topology_matches_frozen_registry() -> None:
         (ROOT / "compose.production.yaml").read_text(encoding="utf-8"),
         Loader=_ComposeLoader,  # noqa: S506 - SafeLoader subclass only adds Compose !reset
     )
-    expected = [item["name"] for item in runtime["compose_services"]]
-    assert set(compose["services"]) | set(production["services"]) == set(expected)
+    extension = json.loads(
+        (ROOT / "ops/runtime-product-extension.json").read_text(encoding="utf-8")
+    )
+    assert extension["extends"] == "spec/native-stack-r1/RUNTIME_REGISTRY.json"
+    assert extension["state_ownership_change"] is extension["scheduler_change"] is False
+    frozen_names = {item["name"] for item in runtime["compose_services"]}
+    additive_names = {item["name"] for item in extension["compose_services"]}
+    assert frozen_names.isdisjoint(additive_names)
+    assert set(compose["services"]) | set(production["services"]) == frozen_names | additive_names
+    for service in extension["compose_services"]:
+        actual = compose["services"][service["name"]]
+        reference = compose["services"][service["same_configuration_as"]]
+        assert service["public"] is False
+        assert service["container_port"] == 8001
+        assert set(service["configuration"]) == {
+            "ports",
+            "networks",
+            "network_mode",
+            "depends_on",
+            "entrypoint",
+        }
+        assert {key: actual.get(key) for key in service["configuration"]} == service[
+            "configuration"
+        ]
+        assert actual["ports"] == actual["networks"] == []
+        assert actual["network_mode"] == "service:api" and reference["networks"] == ["backend"]
+        for field in ("image", "build", "environment", "secrets", "volumes", "tmpfs"):
+            assert actual[field] == reference[field]
+        assert (
+            production["services"][service["name"]]
+            == production["services"][service["same_configuration_as"]]
+        )
+    for name, updates in extension["compose_service_updates"].items():
+        assert name in frozen_names
+        assert {key: compose["services"][name].get(key) for key in updates} == updates
+    assert extension["internal_callback_url"] == "http://api:8001"
+    assert f"INTERNAL_CALLBACK_URL={extension['internal_callback_url']}" in (
+        ROOT / "ops/env/production.env"
+    ).read_text(encoding="utf-8")
     assert "nginx.service" in runtime["native_host_services"]
     assert "nginx" not in compose["services"]
     assert compose["services"]["api"]["ports"] == [
@@ -200,9 +237,15 @@ def test_catalog_and_app_migrations_from_empty_and_previous_state(tmp_path: Path
         "p05_0006",
         "p05_0007",
         "p05_0008",
+        "p05_0009",
+        "p05_0010",
+        "p05_0011",
+        "p05_0012",
+        "p05_0013",
+        "p05_0014",
     ]
     assert upgraded.prior_version == "p05_0001"
-    assert upgraded.current_version == "p05_0008"
+    assert upgraded.current_version == "p05_0014"
     assert upgraded.checksum_verified is True
     assert current_app.initialize().applied == []
     assert current_app.integrity_check().status == "pass"

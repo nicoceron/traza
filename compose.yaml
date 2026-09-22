@@ -49,7 +49,7 @@ x-dagster-common: &dagster-common
       tag: "cpdi/{{.Name}}"
 
 services:
-  api:
+  api: &api-service
     image: cpdi-api:${CPDI_RELEASE_ID:?CPDI_RELEASE_ID is required}
     build:
       context: .
@@ -115,6 +115,38 @@ services:
       driver: journald
       options:
         tag: "cpdi/{{.Name}}"
+
+  api-internal:
+    <<: *api-service
+    # No host publication. Reuse api's network namespace for api:8001.
+    ports: []
+    networks: []
+    network_mode: service:api
+    depends_on:
+      api:
+        condition: service_healthy
+    entrypoint:
+      - python
+      - /app/ops/runtime/secure_entrypoint.py
+      - --
+      - uvicorn
+      - ops.runtime.api_entrypoint:internal_app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8001"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8001/internal/health/details', timeout=3).read()
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
 
   dagster-code:
     <<: *dagster-common
@@ -183,7 +215,7 @@ services:
       - --workspace
       - /etc/cpdi/dagster/workspace.yaml
     depends_on:
-      api:
+      api-internal:
         condition: service_healthy
       dagster-code:
         condition: service_healthy

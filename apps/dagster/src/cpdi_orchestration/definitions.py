@@ -6,9 +6,11 @@ import dagster as dg
 from cpdi_orchestration.assets import ASSET_RECORDS, build_assets
 from cpdi_orchestration.descriptors import validate_descriptors
 from cpdi_orchestration.models import OrchestrationResources
+from cpdi_orchestration.repeated_work import build_repeated_work_job
 from cpdi_orchestration.runtime import lazy_resources
 from cpdi_orchestration.sensors import (
     build_projection_sensor,
+    build_repeated_work_sensor,
     build_report_sensor,
     safe_run_tags,
 )
@@ -94,7 +96,9 @@ def build_definitions(resources: OrchestrationResources) -> dg.Definitions:
         raise ValueError("ASSET_FACTORY_ORDER_DRIFT")
     jobs = _build_jobs()
     schedules = _build_schedules(jobs)
+    repeated_work_job = build_repeated_work_job(resources)
     sensors = (
+        build_repeated_work_sensor(repeated_work_job),
         build_report_sensor(jobs["render_report_job"]),
         build_projection_sensor("stale_asset_sensor", "catalog_state", jobs["refresh_asset_job"]),
         build_projection_sensor(
@@ -103,7 +107,7 @@ def build_definitions(resources: OrchestrationResources) -> dg.Definitions:
     )
     definitions = dg.Definitions(
         assets=assets,
-        jobs=list(jobs.values()),
+        jobs=[*jobs.values(), repeated_work_job],
         schedules=schedules,
         sensors=sensors,
         resources={"cpdi": resources},

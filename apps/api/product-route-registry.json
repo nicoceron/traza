@@ -1,7 +1,13 @@
 {
   "version": "customer-work/1",
-  "compatibility": "Additive customer identity, scenarios and repeated work; frozen R1 preserved.",
+  "compatibility": "Additive customer identity, scenarios, repeated work, policy and lifecycle; frozen R1 preserved.",
   "routes": [
+    {
+      "id": "workflows.apply_policy",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/policy",
+      "private": true
+    },
     {
       "id": "scenarios.evaluate",
       "method": "POST",
@@ -205,6 +211,144 @@
       "method": "GET",
       "path": "/v1/usage",
       "private": true
+    },
+    {
+      "id": "policies.list",
+      "method": "GET",
+      "path": "/v1/policies",
+      "private": true
+    },
+    {
+      "id": "policies.test",
+      "method": "POST",
+      "path": "/v1/policies/test",
+      "private": true
+    },
+    {
+      "id": "policies.create",
+      "method": "POST",
+      "path": "/v1/policies",
+      "private": true
+    },
+    {
+      "id": "policies.operation",
+      "method": "GET",
+      "path": "/v1/policy-operations/{operation_key}",
+      "private": true
+    },
+    {
+      "id": "policies.get",
+      "method": "GET",
+      "path": "/v1/policies/{policy_id}",
+      "private": true
+    },
+    {
+      "id": "policies.history",
+      "method": "GET",
+      "path": "/v1/policies/{policy_id}/history",
+      "private": true
+    },
+    {
+      "id": "policies.draft",
+      "method": "POST",
+      "path": "/v1/policies/{policy_id}/draft",
+      "private": true
+    },
+    {
+      "id": "policies.publish",
+      "method": "POST",
+      "path": "/v1/policies/{policy_id}/publish",
+      "private": true
+    },
+    {
+      "id": "lifecycle.get",
+      "method": "GET",
+      "path": "/v1/lifecycle/cases/{case_id}",
+      "private": true
+    },
+    {
+      "id": "lifecycle.update",
+      "method": "POST",
+      "path": "/v1/lifecycle/cases/{case_id}",
+      "private": true
+    },
+    {
+      "id": "lifecycle.hold",
+      "method": "POST",
+      "path": "/v1/lifecycle/cases/{case_id}/holds",
+      "private": true
+    },
+    {
+      "id": "lifecycle.hold_release",
+      "method": "POST",
+      "path": "/v1/lifecycle/cases/{case_id}/holds/{hold_id}/release",
+      "private": true
+    },
+    {
+      "id": "lifecycle.retention_plan",
+      "method": "GET",
+      "path": "/v1/lifecycle/cases/{case_id}/retention-plan",
+      "private": true
+    },
+    {
+      "id": "lifecycle.offboard",
+      "method": "POST",
+      "path": "/v1/lifecycle/workspace/offboard",
+      "private": true
+    },
+    {
+      "id": "lifecycle.shares",
+      "method": "GET",
+      "path": "/v1/lifecycle/cases/{case_id}/shares",
+      "private": true
+    },
+    {
+      "id": "lifecycle.share_get",
+      "method": "GET",
+      "path": "/v1/lifecycle/shares/{share_id}",
+      "private": true
+    },
+    {
+      "id": "lifecycle.operation",
+      "method": "GET",
+      "path": "/v1/lifecycle/operations/{key}",
+      "private": true
+    },
+    {
+      "id": "lifecycle.share_create",
+      "method": "POST",
+      "path": "/v1/lifecycle/cases/{case_id}/shares",
+      "private": true
+    },
+    {
+      "id": "lifecycle.share_revoke",
+      "method": "POST",
+      "path": "/v1/lifecycle/shares/{share_id}/revoke",
+      "private": true
+    },
+    {
+      "id": "shared.exchange",
+      "method": "POST",
+      "path": "/v1/shared/exchange",
+      "private": false
+    },
+    {
+      "id": "shared.session",
+      "method": "GET",
+      "path": "/v1/shared/session",
+      "private": false
+    },
+    {
+      "id": "shared.close",
+      "method": "POST",
+      "path": "/v1/shared/close",
+      "private": false
+    },
+    {
+      "id": "shared.artifact",
+      "method": "GET",
+      "path": "/v1/shared/artifacts/{kind}",
+      "private": false
     }
   ]
 }

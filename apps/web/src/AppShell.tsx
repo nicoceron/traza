@@ -30,6 +30,8 @@ const navigation = [
   { to: "/sources", label: "Explorar fuentes", icon: Database },
   { to: "/team", label: "Equipo y acceso", icon: ShieldCheck },
   { to: "/work", label: "Trabajo recurrente", icon: Database },
+  { to: "/policies", label: "Políticas de revisión", icon: ShieldCheck },
+  { to: "/lifecycle", label: "Retención e informes", icon: ShieldCheck },
 ] as const;
 
 export function AppShell() {

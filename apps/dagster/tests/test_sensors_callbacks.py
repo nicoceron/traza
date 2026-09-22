@@ -241,3 +241,49 @@ def test_callback_does_not_retry_permanent_rejection(callback_secret: Any) -> No
 def test_callback_rejects_non_private_or_ambiguous_url(url: str, callback_secret: Any) -> None:
     with pytest.raises(ValueError, match="CALLBACK_BASE_URL_NOT_PRIVATE"):
         SignedReportStateCallbackClient(url, callback_secret)
+
+
+def test_scheduled_callbacks_bind_opaque_ticket_and_result(callback_secret):
+    from cpdi_contracts.repeated_work import ScheduledExecuteRequest, ScheduledPollRequest
+
+    observed = []
+
+    def handler(request):
+        run_id = request.headers["X-CPDI-Run-Id"]
+        CallbackSigner.from_file(callback_secret).verify(
+            request.headers["X-CPDI-Internal-Signature"],
+            run_id,
+            request.method,
+            request.url.path,
+            request.content,
+        )
+        body = json.loads(request.content)
+        observed.append((request.url.path, body, run_id))
+        if request.url.path.endswith(":due"):
+            return httpx.Response(
+                200,
+                json={
+                    "items": [{"dispatch_id": "dispatch_12345678", "attempt": 0}],
+                    "next_cursor": None,
+                },
+            )
+        return httpx.Response(200, json={"dispatch_id": body["dispatch_id"], "state": "completed"})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            client = SignedReportStateCallbackClient(
+                "http://api:8001", callback_secret, client=http
+            )
+            page = await client.repeated_due(ScheduledPollRequest(), "poll-run")
+            return await client.repeated_execute(
+                ScheduledExecuteRequest(dispatch_id=page.items[0].dispatch_id, attempt=1),
+                "actual-dagster-run",
+            )
+
+    result = asyncio.run(run())
+    assert result.state == "completed"
+    assert observed[1] == (
+        "/internal/v1/repeated-work:execute",
+        {"dispatch_id": "dispatch_12345678", "attempt": 1},
+        "actual-dagster-run",
+    )

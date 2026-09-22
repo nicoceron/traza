@@ -16,12 +16,12 @@ export function safePrivateOrigin(url: string) {
 export async function privateCaseRequest(token: string, path: string, body?: unknown, idempotency?: string): Promise<unknown> {
   if (!safePrivateOrigin(window.location.origin)) throw new Error("PRIVATE_TRANSPORT_REQUIRES_HTTPS_OR_LOOPBACK");
   const target = new URL(path, window.location.origin);
-  if (!path.startsWith("/v1/") || target.origin !== window.location.origin || target.hash || !/^\/v1\/(?:me|(?:portfolios|watches|changes)(?:\/[\w.:-]+(?:\/execute)?)?|batches(?:\/[\w.:-]+(?:\/(?:cancel|resume|execute))?)?|usage|scenarios(?:\/evaluate)?|cases(?:\/[\w.:-]+(?:\/(?:notes|opportunity))?)?|(?:case|workflow|repeat)-operations\/[a-f0-9-]{36}|workspace\/members|workflows(?:\/[\w.:-]+(?:\/(?:history|readiness|screening|reports)(?:\/[\w.:-]+\/execute)?)?)?|reports\/[\w.:-]+)$/.test(target.pathname)) throw new Error("PRIVATE_PATH_INVALID");
+  if (!path.startsWith("/v1/") || target.origin !== window.location.origin || target.hash || !/^\/v1\/(?:me|policies(?:\/[\w.:-]+(?:\/(?:draft|publish|history))?)?|lifecycle\/(?:cases\/[\w.:-]+(?:\/(?:retention-plan|shares|holds(?:\/[\w.:-]+\/release)?))?|(?:shares|operations)\/[\w.:-]+(?:\/revoke)?|workspace\/offboard)|(?:portfolios|watches|changes)(?:\/[\w.:-]+(?:\/execute)?)?|batches(?:\/[\w.:-]+(?:\/(?:cancel|resume|execute))?)?|usage|scenarios(?:\/evaluate)?|cases(?:\/[\w.:-]+(?:\/(?:notes|opportunity))?)?|(?:case|workflow|repeat|policy)-operations\/[a-f0-9-]{36}|workspace\/members|workflows(?:\/[\w.:-]+(?:\/(?:history|readiness|screening|policy|reports)(?:\/[\w.:-]+\/execute)?)?)?|reports\/[\w.:-]+)$/.test(target.pathname)) throw new Error("PRIVATE_PATH_INVALID");
   const parameters = new URLSearchParams({ path: target.pathname });
   for (const [key, value] of target.searchParams) {
-    const operation = /^\/v1\/(?:case|workflow|repeat)-operations\//.test(target.pathname);
+    const operation = /^\/v1\/(?:case|workflow|repeat|policy)-operations\//.test(target.pathname);
     const collection = ["/v1/workflows", "/v1/cases", "/v1/portfolios", "/v1/batches", "/v1/watches", "/v1/changes", "/v1/usage"].includes(target.pathname);
-    const allowed = operation ? key === "request_sha256" && /^[a-f0-9]{64}$/.test(value) : collection ? ["query", "kind", "limit", "cursor", "statuses", "due_only"].includes(key) : target.pathname.endsWith("/history") ? ["limit", "cursor"].includes(key) : /^\/v1\/workflows\/[\w.:-]+$/.test(target.pathname) && key === "revision";
+    const allowed = target.pathname.startsWith("/v1/policies") ? ["published_only", "revision", "before", "cursor", "limit"].includes(key) : target.pathname.startsWith("/v1/lifecycle/") ? ["limit", "offset"].includes(key) : operation ? key === "request_sha256" && /^[a-f0-9]{64}$/.test(value) : collection ? ["query", "kind", "limit", "cursor", "statuses", "due_only"].includes(key) : target.pathname.endsWith("/history") ? ["limit", "cursor"].includes(key) : /^\/v1\/workflows\/[\w.:-]+$/.test(target.pathname) && key === "revision";
     if (!allowed || parameters.has(key)) throw new Error("PRIVATE_QUERY_INVALID");
     parameters.set(key, value);
   }

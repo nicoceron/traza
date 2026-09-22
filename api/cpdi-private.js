@@ -5,6 +5,19 @@ const { upstreamBase } = require("./cpdi-public.js");
 const MAX_BODY = 60_000, MAX_RESPONSE = 2_000_000;
 const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,127}";
 function policy(path, method) {
+  if (path === "/v1/policies" && method === "GET") return ["published_only", "cursor", "limit"];
+  if (["/v1/policies", "/v1/policies/test"].includes(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/policies/${ID}$`).test(path) && method === "GET") return ["revision", "published_only"];
+  if (new RegExp(`^/v1/policies/${ID}/history$`).test(path) && method === "GET") return ["before", "limit", "published_only"];
+  if (new RegExp(`^/v1/policies/${ID}/(?:draft|publish)$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/policy-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (new RegExp(`^/v1/lifecycle/cases/${ID}$`).test(path) && ["GET", "POST"].includes(method)) return [];
+  if (new RegExp(`^/v1/lifecycle/(?:shares|operations)/${ID}$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/lifecycle/cases/${ID}/retention-plan$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/lifecycle/cases/${ID}/shares$`).test(path)) return method === "GET" ? ["limit", "offset"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/lifecycle/(?:cases/${ID}/holds(?:/${ID}/release)?|shares/${ID}/revoke|workspace/offboard)$`).test(path) && method === "POST") return [];
+  if (["/v1/shared/exchange", "/v1/shared/close"].includes(path) && method === "POST") return [];
+  if (["/v1/shared/session", "/v1/shared/artifacts/pdf", "/v1/shared/artifacts/html"].includes(path) && method === "GET") return [];
   if (new RegExp(`^/v1/repeat-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (["/v1/portfolios", "/v1/batches", "/v1/watches", "/v1/changes", "/v1/usage"].includes(path) && method === "GET") return path === "/v1/watches" ? ["cursor", "limit", "due_only"] : ["cursor", "limit"];
   if (["/v1/portfolios", "/v1/batches", "/v1/batches/preview", "/v1/watches"].includes(path) && method === "POST") return [];
@@ -23,7 +36,7 @@ function policy(path, method) {
   if (new RegExp(`^/v1/workflow-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/workflows/${ID}$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;
   if (new RegExp(`^/v1/workflows/${ID}/history$`).test(path) && method === "GET") return ["limit", "cursor"];
-  if (new RegExp(`^/v1/workflows/${ID}/screening$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/(?:screening|policy)$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/readiness$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/workflows/${ID}/reports$`).test(path) && ["GET", "POST"].includes(method)) return [];
   if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}/execute$`).test(path) && method === "POST") return [];
@@ -68,6 +81,7 @@ async function handler(request, response) {
     if (!(path === "/v1/cases" && key === "statuses") && url.searchParams.getAll(key).length !== 1) return error(response, 400, "PRIVATE_QUERY_DENIED");
   }
   const authRoute = path.startsWith("/v1/auth/");
+  const sharedRoute = path.startsWith("/v1/shared/");
   const callback = path === "/v1/auth/callback";
   const origin = request.headers.origin;
   if (origin) {
@@ -77,23 +91,23 @@ async function handler(request, response) {
   if (!callback && request.headers["sec-fetch-site"] === "cross-site") return error(response, 403, "PRIVATE_ORIGIN_DENIED");
   const authorization = request.headers.authorization;
   if (authorization !== undefined && (typeof authorization !== "string" || !/^Bearer [A-Za-z0-9._~-]{16,4096}$/.test(authorization))) return error(response, 401, "PRIVATE_BEARER_REQUIRED");
-  const cookies = String(request.headers.cookie || "").split(";").map(value => value.trim()).filter(value => /^__Host-cpdi-session=[A-Za-z0-9_-]{1,128}$/.test(value) || /^__Host-cpdi-oauth=[A-Za-z0-9+/=._~-]{1,4096}$/.test(value)).join("; ");
-  if (!authorization && !cookies && !authRoute) return error(response, 401, "PRIVATE_BEARER_REQUIRED");
+  const cookies = String(request.headers.cookie || "").split(";").map(value => value.trim()).filter(value => sharedRoute ? /^__Host-cpdi-share=[A-Za-z0-9_-]{1,128}$/.test(value) : /^__Host-cpdi-session=[A-Za-z0-9_-]{1,128}$/.test(value) || /^__Host-cpdi-oauth=[A-Za-z0-9+/=._~-]{1,4096}$/.test(value)).join("; ");
+  if (!authorization && !cookies && !authRoute && !sharedRoute) return error(response, 401, "PRIVATE_BEARER_REQUIRED");
   const headers = { Accept: "application/json", "X-Purpose-Code": "organization_due_diligence" };
-  if (authorization && !authRoute) headers.Authorization = authorization;
+  if (authorization && !authRoute && !sharedRoute) headers.Authorization = authorization;
   else {
     if (cookies) headers.Cookie = cookies;
     if (origin) headers.Origin = origin;
     const csrf = request.headers["x-csrf-token"];
     if (typeof csrf === "string" && /^[A-Za-z0-9_-]{16,256}$/.test(csrf)) headers["X-CSRF-Token"] = csrf;
-    if (method === "POST" && (!origin || (!["/v1/auth/login", "/v1/auth/logout"].includes(path) && !headers["X-CSRF-Token"]))) return error(response, 403, "PRIVATE_CSRF_REQUIRED");
+    if (method === "POST" && (!origin || (!sharedRoute && !["/v1/auth/login", "/v1/auth/logout"].includes(path) && !headers["X-CSRF-Token"]))) return error(response, 403, "PRIVATE_CSRF_REQUIRED");
   }
   if (path.startsWith("/v1/workflows") || path.startsWith("/v1/workflow-operations")) headers["X-Purpose-Code"] = "private_workflow";
   if (path === "/v1/cases/from-opportunity" || path.startsWith("/v1/case-operations/") || path.endsWith("/opportunity")) headers["X-Purpose-Code"] = "public_procurement_research";
   let body;
   if (method === "POST") {
     const idempotency = request.headers["idempotency-key"];
-    if (!authRoute && (typeof idempotency !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(idempotency))) return error(response, 400, "IDEMPOTENCY_KEY_REQUIRED");
+    if (!authRoute && !sharedRoute && (typeof idempotency !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(idempotency))) return error(response, 400, "IDEMPOTENCY_KEY_REQUIRED");
     if (!(request.headers["content-type"] || "").toLowerCase().startsWith("application/json")) return error(response, 415, "PRIVATE_JSON_REQUIRED");
     headers["Content-Type"] = "application/json";
     if (idempotency) headers["Idempotency-Key"] = idempotency;
@@ -110,8 +124,8 @@ async function handler(request, response) {
   try {
     // Exactly one attempt. An uncertain write must be reconciled with its same key.
     const result = await fetch(upstream, { method, headers, body, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(20_000) });
-    if (authRoute) {
-      const setCookies = result.headers.getSetCookie().filter(value => /^__Host-cpdi-(?:session|oauth)=/.test(value));
+    if (authRoute || sharedRoute) {
+      const setCookies = result.headers.getSetCookie().filter(value => sharedRoute ? /^__Host-cpdi-share=/.test(value) : /^__Host-cpdi-(?:session|oauth)=/.test(value));
       if (setCookies.length) response.setHeader("Set-Cookie", setCookies);
     }
     if (callback && result.status === 303) {
@@ -123,7 +137,7 @@ async function handler(request, response) {
       response.setHeader("Location", location.slice(publicOrigin.length));
       response.end(); return;
     }
-    if (result.ok && /^\/v1\/reports\/[^/]+\/artifacts\//.test(path)) {
+    if (result.ok && (/^\/v1\/reports\/[^/]+\/artifacts\//.test(path) || /^\/v1\/shared\/artifacts\//.test(path))) {
       const kind = path.split("/").at(-1);
       const types = { pdf: "application/pdf", html: "text/html", input_json: "application/json", evidence_json: "application/json" };
       if (!result.headers.get("content-type")?.startsWith(types[kind])) return error(response, 502, "PRIVATE_ARTIFACT_INVALID");

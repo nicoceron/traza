@@ -15,6 +15,8 @@ from cpdi_contracts import (
     ReportRequestState,
     canonical_json_hash,
 )
+from cpdi_contracts.policy import ApplyPolicyRequest
+from cpdi_contracts.workflow_policy import pinned_policy, policy_gaps
 from cpdi_contracts.workflows import (
     CreateWorkRequest,
     IssueWorkReport,
@@ -212,6 +214,24 @@ def register_workflow_routes(app, services, security):
         with services.application_state.write(context) as session:
             return session.workflows.update(case_id, body, context)
 
+    @app.post(
+        "/v1/workflows/{case_id}/policy",
+        response_model=WorkRevision,
+        operation_id="workflows.apply_policy",
+    )
+    def apply_policy(
+        case_id: str,
+        body: ApplyPolicyRequest,
+        request: Request,
+        principal: Principal = Depends(writer),
+        key: str = Depends(require_idempotency),
+    ):
+        context = security.mutation_context(
+            request, principal, key, purpose_code="private_workflow"
+        )
+        with services.application_state.write(context) as session:
+            return session.workflows.apply_policy(case_id, body, context)
+
     @app.get("/v1/workflows/{case_id}/readiness", operation_id="workflows.readiness")
     def readiness(case_id: str, request: Request, principal: Principal = Depends(reader)):
         context = security.read_context(request, principal)
@@ -220,7 +240,15 @@ def register_workflow_routes(app, services, security):
         return {
             "revision": work.revision,
             "approval_gaps": approval_gaps(
-                work.content, max(work.content.scope.as_of, datetime.now(UTC).date())
+                work.content,
+                max(work.content.scope.as_of, datetime.now(UTC).date()),
+                has_published_policy=pinned_policy(work.evidence) is not None,
+            )
+            + policy_gaps(work.content, work.evidence, datetime.now(UTC))
+            + (
+                ["PUBLISHED_POLICY_REQUIRED"]
+                if work.kind == "relationship" and pinned_policy(work.evidence) is None
+                else []
             ),
             "quotes": quote_comparison(work.content.shortlist, work.content.scope.as_of)
             if work.content.shortlist

@@ -122,6 +122,95 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+        - name: api-internal
+          image: ghcr.io/nicoceron/col-data-engine/api:sha-d94311a28b4b41e02bbce4231f1170c7a2b4360f # gitleaks:allow -- immutable Git SHA tag
+          # Images are hash-verified and imported into the local K3s runtime.
+          # Never lets a mutable registry tag replace that accepted archive.
+          imagePullPolicy: Never
+          command:
+            - python
+            - /app/ops/runtime/secure_entrypoint.py
+            - --
+            - uvicorn
+            - ops.runtime.api_entrypoint:internal_app
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8001"
+          envFrom:
+            - configMapRef:
+                name: cpdi-runtime
+          env:
+            - name: INTERNAL_CALLBACK_SECRET_FILE
+              value: /tmp/cpdi-secrets/internal_callback_secret
+            - name: APP_TOKEN_PEPPER_FILE
+              value: /tmp/cpdi-secrets/app_token_pepper
+            - name: CPDI_INTERNAL_CALLBACK_SECRET_INPUT_FILE
+              value: /run/secrets/internal_callback_secret
+            - name: CPDI_APP_TOKEN_PEPPER_INPUT_FILE
+              value: /run/secrets/app_token_pepper
+            - name: CPDI_ENTITY_IDENTIFIER_KEY_INPUT_FILE
+              value: /run/secrets/entity_identifier_key
+          ports:
+            - name: internal
+              containerPort: 8001
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /internal/health/details
+              port: internal
+            # First boot streams and validates the metadata-only national
+            # catalog on Pegasus. Give the bounded transaction ten minutes;
+            # steady-state readiness and liveness remain strict below.
+            failureThreshold: 120
+            periodSeconds: 5
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /internal/health/details
+              port: internal
+            failureThreshold: 3
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /internal/health/details
+              port: internal
+            failureThreshold: 3
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+              ephemeral-storage: 128Mi
+            limits:
+              cpu: 750m
+              memory: 2Gi
+              ephemeral-storage: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: data
+              mountPath: /srv/cpdi
+            - name: runtime-secrets
+              mountPath: /run/secrets/internal_callback_secret
+              subPath: internal_callback_secret
+              readOnly: true
+            - name: runtime-secrets
+              mountPath: /run/secrets/app_token_pepper
+              subPath: app_token_pepper
+              readOnly: true
+            - name: entity-secrets
+              mountPath: /run/secrets/entity_identifier_key
+              subPath: entity_identifier_key
+              readOnly: true
+            - name: internal-tmp
+              mountPath: /tmp
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -135,6 +224,10 @@ spec:
             secretName: cpdi-entity-secrets
             defaultMode: 0440
         - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+        - name: internal-tmp
           emptyDir:
             medium: Memory
             sizeLimit: 256Mi
@@ -155,4 +248,8 @@ spec:
     - name: http
       port: 8000
       targetPort: http
+      protocol: TCP
+    - name: internal
+      port: 8001
+      targetPort: internal
       protocol: TCP

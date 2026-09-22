@@ -1,5 +1,10 @@
 # Customer access, repeated work and scenario implementation — September 22
 
+This historical checkpoint was committed as `9f3799c`. Subsequent policy,
+scheduled-execution and lifecycle implementation is recorded in
+[the next checkpoint](IMPLEMENTATION_2026_09_22_POLICY_LIFECYCLE.md), which
+supersedes the corresponding remaining-work statements below.
+
 This extends the September 12 implementation. **The complete product plan is
 still unfinished.** [The full acceptance matrix](ACCEPTANCE_MATRIX_2026_09_22.md)
 tracks all 116 requirements and 46 screens, including missing engineering and

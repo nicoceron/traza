@@ -42,6 +42,8 @@ def test_private_routes_exactly_match_non_public_registry(api_bundle) -> None:
         for item in registry["routes"]
         if not item["openapi"]
     }
+    product = json.loads((ROOT / "apps/api/internal-product-route-registry.json").read_text())
+    expected.update({item["id"]: (item["method"], item["path"]) for item in product["routes"]})
     actual = {
         route.operation_id: (next(iter(route.methods)), route.path)
         for route in api_bundle.internal.routes

@@ -222,7 +222,27 @@ class ApplicationDatabase:
                     if connection.execute("PRAGMA synchronous").fetchone()[0] == expected_sync
                     else "fail"
                 )
-                self.initialize(now)
+                # Health inspection never applies DDL. Migrations belong to
+                # trusted startup, before the new application serves requests.
+                connection.execute("PRAGMA query_only = ON")
+                expected = {
+                    path.name.split("__", 1)[0]: hashlib.sha256(path.read_bytes()).hexdigest()
+                    for path in sorted(self.migrations_dir.glob("p05_*.sql"))
+                }
+                if not expected:
+                    raise IntegrityFailure("Migrations unavailable.", code="MIGRATIONS_UNAVAILABLE")
+                actual = dict(
+                    connection.execute("SELECT migration_id,sha256 FROM schema_migration")
+                )
+                if expected.keys() != actual.keys():
+                    raise IntegrityFailure(
+                        "Application migrations require trusted startup.", code="MIGRATION_PENDING"
+                    )
+                if expected != actual:
+                    raise IntegrityFailure(
+                        "An applied application migration checksum changed.",
+                        code="MIGRATION_CHECKSUM_DRIFT",
+                    )
                 checks["migration_checksums"] = "pass"
         except IntegrityFailure as exc:
             checks.setdefault("migration_checksums", "fail")

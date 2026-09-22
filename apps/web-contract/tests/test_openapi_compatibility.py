@@ -115,8 +115,10 @@ def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() ->
     assert actual == {item["id"]: (item["method"], item["path"]) for item in registry["routes"]}
     for path in added_paths:
         for operation in current["paths"][path].values():
-            if path.startswith("/v1/auth/"):
+            if path.startswith("/v1/auth/") or path == "/v1/shared/exchange":
                 assert "security" not in operation
+            elif path.startswith("/v1/shared/"):
+                assert operation["security"] == [{"ReportShareSession": []}]
             else:
                 assert operation["security"] == [{"BearerAuth": []}, {"CustomerSession": []}]
             assert "401" in operation["responses"]

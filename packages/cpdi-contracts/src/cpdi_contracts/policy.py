@@ -1,0 +1,143 @@
+"""Tenant review policies: customer rules, not legal or provider-access approval."""
+
+from typing import Annotated, Literal, Self
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+from cpdi_contracts import canonical_json_hash
+
+Identifier = Annotated[
+    str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
+]
+Text = Annotated[str, Field(min_length=1, max_length=1000)]
+Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+
+
+class PolicyModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class PolicyCheck(PolicyModel):
+    check_id: Identifier
+    source_id: Identifier
+    label: Annotated[str, Field(min_length=1, max_length=200)]
+    requirement: Literal["required", "optional", "not_applicable"]
+    collection: Literal["existing_reader", "manual_evidence"]
+    freshness_hours: Annotated[int, Field(ge=1, le=8760)]
+    rationale: Text
+
+    @model_validator(mode="after")
+    def reader(self) -> Self:
+        if self.collection == "existing_reader":
+            if self.source_id not in {"OFAC_SDN", "UN_SECURITY_COUNCIL"}:
+                raise ValueError("POLICY_SOURCE_READER_UNSUPPORTED")
+            if self.check_id != "source-" + self.source_id:
+                raise ValueError("POLICY_SOURCE_CHECK_ID_MISMATCH")
+        elif self.check_id.startswith("source-"):
+            raise ValueError("POLICY_MANUAL_CHECK_ID_RESERVED")
+        return self
+
+
+class PolicyContent(PolicyModel):
+    name: Annotated[str, Field(min_length=3, max_length=200)]
+    purpose: Text
+    subject_type: Literal["legal_entity", "establishment", "project"]
+    jurisdiction: Annotated[str, Field(min_length=2, max_length=100)]
+    checks: Annotated[list[PolicyCheck], Field(min_length=1, max_length=20)]
+    independent_reviewer: Literal[True] = True
+    review_role: Literal["reviewer"] = "reviewer"
+    priority_rule: Literal["mandatory_gaps_then_candidate_findings_then_routine/1"] = (
+        "mandatory_gaps_then_candidate_findings_then_routine/1"
+    )
+    change_reason: Text
+
+    @model_validator(mode="after")
+    def unique_checks(self) -> Self:
+        if len({c.check_id for c in self.checks}) != len(self.checks):
+            raise ValueError("POLICY_DUPLICATE_CHECK")
+        readers = [c.source_id for c in self.checks if c.collection == "existing_reader"]
+        if len(set(readers)) != len(readers):
+            raise ValueError("POLICY_DUPLICATE_SOURCE")
+        return self
+
+
+class UpdatePolicyDraft(PolicyModel):
+    expected_revision: Annotated[int, Field(ge=1)]
+    content: PolicyContent
+
+
+class PublishPolicy(PolicyModel):
+    expected_revision: Annotated[int, Field(ge=1)]
+    content_sha256: Digest
+
+
+class ApplyPolicyRequest(PolicyModel):
+    expected_revision: Annotated[int, Field(ge=1)]
+    policy_id: Identifier
+    policy_revision: Annotated[int, Field(ge=1)]
+    policy_sha256: Digest
+
+
+class PolicyRevision(PolicyModel):
+    schema_version: Literal["review-policy/1"] = "review-policy/1"
+    policy_id: Identifier
+    tenant_id: Identifier
+    revision: Annotated[int, Field(ge=1)]
+    status: Literal["draft", "published"]
+    content: PolicyContent
+    updated_by: Identifier
+    updated_at: AwareDatetime
+    previous_sha256: Digest | None
+    sha256: Digest
+
+    @model_validator(mode="after")
+    def integrity(self) -> Self:
+        if canonical_json_hash(self.model_dump(mode="json", exclude={"sha256"})) != self.sha256:
+            raise ValueError("POLICY_HASH_MISMATCH")
+        return self
+
+
+class PolicyPage(PolicyModel):
+    items: list[PolicyRevision]
+    next_cursor: str | None
+
+
+class PolicyPreview(PolicyModel):
+    content: PolicyContent
+    content_sha256: Digest
+    required_checks: list[str]
+    manual_requirements: list[str]
+    readers: list[str]
+    not_applicable: list[str]
+    priority_explanation: str
+    limitations: list[str]
+
+
+def preview_policy(content: PolicyContent) -> PolicyPreview:
+    return PolicyPreview(
+        content=content,
+        content_sha256=canonical_json_hash(content),
+        required_checks=[c.check_id for c in content.checks if c.requirement == "required"],
+        manual_requirements=[
+            c.check_id
+            for c in content.checks
+            if c.collection == "manual_evidence" and c.requirement == "required"
+        ],
+        readers=[
+            c.source_id
+            for c in content.checks
+            if c.collection == "existing_reader" and c.requirement != "not_applicable"
+        ],
+        not_applicable=[c.check_id for c in content.checks if c.requirement == "not_applicable"],
+        priority_explanation=(
+            "Primero, información obligatoria faltante o vencida; después, hallazgos candidatos "
+            "pendientes de revisión; en otro caso, revisión ordinaria. "
+            "Es orden de trabajo, no probabilidad de riesgo ni decisión empresarial."
+        ),
+        limitations=[
+            "La prueba verifica la configuración; no ejecuta fuentes ni aprueba sujetos.",
+            "Publicar no acredita vigencia legal, licencia ni disponibilidad de un proveedor.",
+            "Una fuente no disponible sigue pendiente; no se sustituye por ausencia de hallazgos.",
+            "Toda aprobación requiere un revisor independiente con permiso vigente.",
+        ],
+    )
