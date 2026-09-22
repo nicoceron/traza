@@ -1,6 +1,6 @@
 import { checkSchema, labels, qualificationSchema, type Work, type WorkContent } from "../workflows";
 import { TabsContent } from "./ui/tabs";
-import { WorkField as Field, WorkSelect as Select } from "./WorkflowWorkspace";
+import { WorkField as Field, WorkSelect as Select } from "./WorkFields";
 
 type Props = { work: Work | null; content: WorkContent; edit: (change: (next: WorkContent) => void) => void; title: string; setTitle: (value: string) => void; members: string[]; canReview: boolean };
 export function WorkflowEditor({ work, content, edit, title, setTitle, members, canReview }: Props) {

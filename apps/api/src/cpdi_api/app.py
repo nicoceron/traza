@@ -265,6 +265,11 @@ def _configure_common(app: FastAPI, settings: ApiSettings, services: ApiServices
 def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     """Create the public R1 API; no engine or store is opened in this module."""
 
+    if services.customer_identity is not None and services.customer_identity.public_origin not in {
+        str(origin).rstrip("/") for origin in settings.cors_allowed_origins
+    }:
+        raise ValueError("OIDC_PUBLIC_ORIGIN_NOT_ALLOWED")
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.started = True
@@ -287,9 +292,16 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     _configure_common(app, settings, services)
     security = ApiSecurity(services.application_state)
 
+    from cpdi_api.identity_routes import register_identity_routes
+    from cpdi_api.scenario_routes import register_scenario_routes
     from cpdi_api.workflow_routes import register_workflow_routes
 
     register_workflow_routes(app, services, security)
+    register_scenario_routes(app, services, security)
+    register_identity_routes(app, services, security, services.customer_identity)
+    from cpdi_api.repeated_work_routes import register_repeated_work_routes
+
+    register_repeated_work_routes(app, services, security)
 
     catalog_read = _principal_dependency(security, "catalog:read", "catalog")
     search_read = _principal_dependency(security, "search:read", "document")

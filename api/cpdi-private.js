@@ -1,10 +1,23 @@
 "use strict";
 
-// Existing bearer/RBAC API, not a shared-token login or a new identity system.
+// Closed same-origin gateway for customer sessions and operator bearer access.
 const { upstreamBase } = require("./cpdi-public.js");
 const MAX_BODY = 60_000, MAX_RESPONSE = 2_000_000;
 const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,127}";
 function policy(path, method) {
+  if (new RegExp(`^/v1/repeat-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (["/v1/portfolios", "/v1/batches", "/v1/watches", "/v1/changes", "/v1/usage"].includes(path) && method === "GET") return path === "/v1/watches" ? ["cursor", "limit", "due_only"] : ["cursor", "limit"];
+  if (["/v1/portfolios", "/v1/batches", "/v1/batches/preview", "/v1/watches"].includes(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/(?:portfolios|watches|changes)/${ID}$`).test(path) && ["GET", "POST"].includes(method)) return [];
+  if (new RegExp(`^/v1/batches/${ID}$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/(?:batches/${ID}/(?:cancel|resume|execute)|watches/${ID}/execute)$`).test(path) && method === "POST") return [];
+  if (["/v1/auth/config", "/v1/auth/session"].includes(path) && method === "GET") return [];
+  if (path === "/v1/auth/callback" && method === "GET") return ["code", "state", "error", "error_description", "iss"];
+  if (["/v1/auth/login", "/v1/auth/logout"].includes(path) && method === "POST") return [];
+  if (["/v1/identity/invites", "/v1/identity/members"].includes(path) && method === "GET") return ["limit", "offset"];
+  if (["/v1/identity/invites", "/v1/identity/organizations"].includes(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/identity/(?:invites/${ID}/revoke|members/${ID})$`).test(path) && method === "POST") return [];
+  if (["/v1/scenarios", "/v1/scenarios/evaluate"].includes(path) && method === "POST") return [];
   if (path === "/v1/workflows") return method === "GET" ? ["query", "kind", "limit", "cursor"] : method === "POST" ? [] : null;
   if (path === "/v1/workspace/members" && method === "GET") return [];
   if (new RegExp(`^/v1/workflow-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
@@ -43,6 +56,7 @@ async function boundedBody(stream, limit) {
   return Buffer.concat(chunks);
 }
 async function handler(request, response) {
+  response.setHeader("Referrer-Policy", "no-referrer");
   const url = new URL(request.url, "http://private-proxy.invalid");
   const path = url.searchParams.get("path"), method = request.method;
   const allowed = policy(path, method);
@@ -53,24 +67,36 @@ async function handler(request, response) {
     // reads accept exactly one value and never choose between ambiguous digests.
     if (!(path === "/v1/cases" && key === "statuses") && url.searchParams.getAll(key).length !== 1) return error(response, 400, "PRIVATE_QUERY_DENIED");
   }
-  // No ambient cookies, no server bootstrap token and no cross-origin browser use.
+  const authRoute = path.startsWith("/v1/auth/");
+  const callback = path === "/v1/auth/callback";
   const origin = request.headers.origin;
   if (origin) {
     try { if (new URL(origin).host !== request.headers.host) return error(response, 403, "PRIVATE_ORIGIN_DENIED"); }
     catch { return error(response, 403, "PRIVATE_ORIGIN_DENIED"); }
   }
-  if (request.headers["sec-fetch-site"] === "cross-site") return error(response, 403, "PRIVATE_ORIGIN_DENIED");
+  if (!callback && request.headers["sec-fetch-site"] === "cross-site") return error(response, 403, "PRIVATE_ORIGIN_DENIED");
   const authorization = request.headers.authorization;
-  if (typeof authorization !== "string" || !/^Bearer [A-Za-z0-9._~-]{16,4096}$/.test(authorization)) return error(response, 401, "PRIVATE_BEARER_REQUIRED");
-  const headers = { Accept: "application/json", Authorization: authorization, "X-Purpose-Code": "organization_due_diligence" };
+  if (authorization !== undefined && (typeof authorization !== "string" || !/^Bearer [A-Za-z0-9._~-]{16,4096}$/.test(authorization))) return error(response, 401, "PRIVATE_BEARER_REQUIRED");
+  const cookies = String(request.headers.cookie || "").split(";").map(value => value.trim()).filter(value => /^__Host-cpdi-session=[A-Za-z0-9_-]{1,128}$/.test(value) || /^__Host-cpdi-oauth=[A-Za-z0-9+/=._~-]{1,4096}$/.test(value)).join("; ");
+  if (!authorization && !cookies && !authRoute) return error(response, 401, "PRIVATE_BEARER_REQUIRED");
+  const headers = { Accept: "application/json", "X-Purpose-Code": "organization_due_diligence" };
+  if (authorization && !authRoute) headers.Authorization = authorization;
+  else {
+    if (cookies) headers.Cookie = cookies;
+    if (origin) headers.Origin = origin;
+    const csrf = request.headers["x-csrf-token"];
+    if (typeof csrf === "string" && /^[A-Za-z0-9_-]{16,256}$/.test(csrf)) headers["X-CSRF-Token"] = csrf;
+    if (method === "POST" && (!origin || (!["/v1/auth/login", "/v1/auth/logout"].includes(path) && !headers["X-CSRF-Token"]))) return error(response, 403, "PRIVATE_CSRF_REQUIRED");
+  }
   if (path.startsWith("/v1/workflows") || path.startsWith("/v1/workflow-operations")) headers["X-Purpose-Code"] = "private_workflow";
   if (path === "/v1/cases/from-opportunity" || path.startsWith("/v1/case-operations/") || path.endsWith("/opportunity")) headers["X-Purpose-Code"] = "public_procurement_research";
   let body;
   if (method === "POST") {
     const idempotency = request.headers["idempotency-key"];
-    if (typeof idempotency !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(idempotency)) return error(response, 400, "IDEMPOTENCY_KEY_REQUIRED");
+    if (!authRoute && (typeof idempotency !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(idempotency))) return error(response, 400, "IDEMPOTENCY_KEY_REQUIRED");
     if (!(request.headers["content-type"] || "").toLowerCase().startsWith("application/json")) return error(response, 415, "PRIVATE_JSON_REQUIRED");
-    headers["Content-Type"] = "application/json"; headers["Idempotency-Key"] = idempotency;
+    headers["Content-Type"] = "application/json";
+    if (idempotency) headers["Idempotency-Key"] = idempotency;
     try {
       body = request.body === undefined ? await boundedBody(request, MAX_BODY) : Buffer.from(typeof request.body === "string" ? request.body : JSON.stringify(request.body));
       if (body.length > MAX_BODY) return error(response, 413, "PRIVATE_BODY_BOUND");
@@ -83,7 +109,20 @@ async function handler(request, response) {
   for (const [key, value] of url.searchParams) if (key !== "path") upstream.searchParams.append(key, value);
   try {
     // Exactly one attempt. An uncertain write must be reconciled with its same key.
-    const result = await fetch(upstream, { method, headers, body, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    const result = await fetch(upstream, { method, headers, body, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    if (authRoute) {
+      const setCookies = result.headers.getSetCookie().filter(value => /^__Host-cpdi-(?:session|oauth)=/.test(value));
+      if (setCookies.length) response.setHeader("Set-Cookie", setCookies);
+    }
+    if (callback && result.status === 303) {
+      const publicOrigin = process.env.CPDI_CUSTOMER_PUBLIC_ORIGIN;
+      const location = result.headers.get("location");
+      if (!publicOrigin || ![`${publicOrigin}/cases`, `${publicOrigin}/cases?login=failed`].includes(location)) return error(response, 502, "PRIVATE_AUTH_REDIRECT_INVALID");
+      response.statusCode = 303;
+      response.setHeader("Cache-Control", "no-store, private");
+      response.setHeader("Location", location.slice(publicOrigin.length));
+      response.end(); return;
+    }
     if (result.ok && /^\/v1\/reports\/[^/]+\/artifacts\//.test(path)) {
       const kind = path.split("/").at(-1);
       const types = { pdf: "application/pdf", html: "text/html", input_json: "application/json", evidence_json: "application/json" };

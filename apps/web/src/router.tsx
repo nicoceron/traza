@@ -47,7 +47,10 @@ const sourcesRoute = createRoute({
 const customersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/customers", component: lazyRouteComponent(() => import("./screens/CustomersScreen"), "CustomersScreen") });
 const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/suppliers", component: lazyRouteComponent(() => import("./screens/SuppliersScreen"), "SuppliersScreen") });
 const casesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases", validateSearch: (search: Record<string, unknown>) => ({ ...(typeof search.case === "string" ? { case: search.case.slice(0, 300) } : {}) }), component: lazyRouteComponent(() => import("./screens/CasesScreen"), "CasesScreen") });
-const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, investigationsRoute, sourcesRoute]);
+const scenariosRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scenarios", component: lazyRouteComponent(() => import("./screens/ScenariosScreen"), "ScenariosScreen") });
+const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/team", component: lazyRouteComponent(() => import("./screens/TeamScreen"), "TeamScreen") });
+const repeatedRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work", component: lazyRouteComponent(() => import("./screens/RepeatedWorkScreen"), "RepeatedWorkScreen") });
+const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 

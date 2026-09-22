@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import MISSING
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -52,7 +53,11 @@ def schema_app():
         }
     )
     unavailable = SimpleNamespace()
-    fields = {name: unavailable for name in ApiServices.__dataclass_fields__}
+    fields = {
+        name: unavailable
+        for name, field in ApiServices.__dataclass_fields__.items()
+        if field.default is MISSING
+    }
     fields["health"] = StaticHealthService(settings.common.release_id, _Clock())
     fields["logger"] = _Logger()
     return create_app(settings, ApiServices(**fields))

@@ -1768,10 +1768,14 @@ class _Audit:
 
 class ApplicationSession:
     def __init__(self, guard: _SessionGuard) -> None:
+        from cpdi_app_state.identity import IdentityRepository
+        from cpdi_app_state.repeated_work import RepeatedWorkRepository
         from cpdi_app_state.workflows import WorkflowRepository
 
         repository = ApplicationRepositories(guard)
         self.workflows = WorkflowRepository(repository)
+        self.identity = IdentityRepository(repository)
+        self.repeated_work = RepeatedWorkRepository(repository)
         self.principals = _Principals(repository)
         self.authorization = _Authorization(repository)
         self.cases = _Cases(repository)

@@ -76,3 +76,45 @@ test("private report download preserves bytes and forces sandboxed attachment", 
     assert.equal(invalid.statusCode, 502); assert.equal(invalid.body.error.code, "PRIVATE_ARTIFACT_INVALID");
   } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
 });
+
+test("customer mutations forward only scoped cookies and require an origin and csrf token", async () => {
+  const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
+  let calls = 0;
+  globalThis.fetch = async (_url, options) => {
+    calls++;
+    assert.equal(options.headers.Cookie, "__Host-cpdi-session=session_token_1234567890");
+    assert.equal(options.headers.Authorization, undefined);
+    assert.equal(options.headers.Origin, "https://localhost:1234");
+    assert.equal(options.headers["X-CSRF-Token"], "csrf_token_1234567890");
+    return Response.json({ saved: true });
+  };
+  try {
+    const headers = { cookie: "other=secret; __Host-cpdi-session=session_token_1234567890", origin: "https://localhost:1234", "x-csrf-token": "csrf_token_1234567890" };
+    const response = res();
+    await handler(req("/v1/portfolios", { token: "", method: "POST", body: {}, headers }), response);
+    assert.equal(response.statusCode, 200); assert.equal(calls, 1);
+    delete headers["x-csrf-token"];
+    const rejected = res();
+    await handler(req("/v1/portfolios", { token: "", method: "POST", body: {}, headers }), rejected);
+    assert.equal(rejected.statusCode, 403); assert.equal(calls, 1);
+  } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
+});
+
+test("OIDC callback preserves separate cookies and permits only fixed customer redirects", async () => {
+  const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL, priorOrigin = process.env.CPDI_CUSTOMER_PUBLIC_ORIGIN;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
+  process.env.CPDI_CUSTOMER_PUBLIC_ORIGIN = "https://localhost:1234";
+  const cookies = ["__Host-cpdi-session=new-session; Secure; HttpOnly; Path=/", "__Host-cpdi-oauth=; Max-Age=0; Secure; HttpOnly; Path=/"];
+  const oauthCookie = "__Host-cpdi-oauth=" + Buffer.from("{}").toString("base64") + ".signature";
+  let location = "https://localhost:1234/cases";
+  globalThis.fetch = async (_url, options) => { assert.equal(options.headers.Cookie, oauthCookie); const headers = new Headers({ location }); cookies.forEach(cookie => headers.append("set-cookie", cookie)); return new Response(null, { status: 303, headers }); };
+  try {
+    const response = { ...res(), end(body) { this.body = body; } };
+    await handler(req("/v1/auth/callback", { token: "", headers: { "sec-fetch-site": "cross-site", cookie: oauthCookie } }), response);
+    assert.equal(response.statusCode, 303); assert.equal(response.headers.Location, "/cases"); assert.deepEqual(response.headers["Set-Cookie"], cookies);
+    location = "https://attacker.test/cases";
+    const rejected = res(); await handler(req("/v1/auth/callback", { token: "", headers: { cookie: oauthCookie } }), rejected);
+    assert.equal(rejected.statusCode, 502);
+  } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; if (priorOrigin === undefined) delete process.env.CPDI_CUSTOMER_PUBLIC_ORIGIN; else process.env.CPDI_CUSTOMER_PUBLIC_ORIGIN = priorOrigin; }
+});

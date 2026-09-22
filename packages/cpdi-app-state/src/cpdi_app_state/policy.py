@@ -87,6 +87,8 @@ _ROLE_PERMISSIONS = {
     },
 }
 
+_ROLE_PERMISSIONS["workspace_admin"] = _ROLE_PERMISSIONS["analyst"] | {"membership:manage"}
+
 ROLE_PERMISSIONS = MappingProxyType(
     {role: frozenset(permissions) for role, permissions in _ROLE_PERMISSIONS.items()}
 )

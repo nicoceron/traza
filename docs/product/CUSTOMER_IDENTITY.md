@@ -1,0 +1,94 @@
+# Customer identity and workspace membership
+
+This implements the account and membership boundary in R001, R002, R008 and
+R076. The customer authenticates with an explicitly configured OpenID Connect
+provider. Existing API credentials remain an operator/service-account interface;
+they are not required from a customer.
+
+## Protocol and deployment
+
+The integration uses [Authlib's Starlette OIDC client](https://docs.authlib.org/en/stable/oauth2/client/web/starlette.html)
+and its authorization-code exchange, JWK signature verification, issuer/audience
+and time validation. Login requires S256 PKCE and a verified nonce. Membership
+acceptance also requires the ID token's `email_verified` claim to be the boolean
+`true` and its email to match the invitation. No application endpoint accepts
+an unverified ID token, customer-supplied identity claim, role claim or tenant
+claim as authority.
+
+Configure these deployment inputs together:
+
+- `CPDI_OIDC_ISSUER`: exact HTTPS issuer from the provider.
+- `CPDI_OIDC_CLIENT_ID`: registered confidential client.
+- `CPDI_OIDC_CLIENT_SECRET_FILE`: private absolute path to its secret.
+- `CPDI_OIDC_COOKIE_SECRET_FILE`: private absolute path to a random signing
+  secret of at least 32 characters; persistent across replicas/restarts.
+- `CPDI_CUSTOMER_PUBLIC_ORIGIN`: exact HTTPS web origin without a trailing slash.
+
+Register `${CPDI_CUSTOMER_PUBLIC_ORIGIN}/v1/auth/callback` at the provider.
+The public origin must also be in the API's configured origin allowlist. The
+same-origin web proxy forwards the callback without exposing upstream addresses.
+Do not disable TLS verification or use an HTTP production callback. With no
+configuration, `/v1/auth/config` returns `enabled: false`, and login is explicitly
+unavailable. Partial configuration fails startup. This does not silently fall
+back to an administrator account or a simulated provider.
+
+## Membership lifecycle
+
+A platform operator with `organization:create` creates a workspace and its
+first `workspace_admin` invitation through `POST /v1/identity/organizations`.
+The invitation administrator then signs in with their own provider account.
+Workspace administrators manage invitations and memberships in the customer UI.
+The four customer roles are workspace administrator, analyst, reviewer and
+viewer. Workspace administrators have ordinary analyst capabilities plus
+`membership:manage`; they do not receive `*`, source-steward permissions or
+permission to create other organizations.
+
+Invitations expire after at most seven days (the UI issues 72-hour invitations).
+The token is returned once, kept only as a hash in P05, and carried in the
+invitation link fragment. The UI removes that fragment on opening and transmits
+the token only in the same-origin login POST. No email is sent by this adapter.
+An administrator shares the generated link using their authorized channel.
+Pending invitations can be revoked. Duplicate pending invitations for the same
+workspace/email are rejected; if the one-time response is lost, revoke that
+invitation and issue another. Accepted invitations cannot be reused.
+
+Membership binds `(tenant, issuer, subject)`. Email alone never links a new
+provider subject to an existing membership. An account with several memberships
+must explicitly select an existing workspace; the provider cannot assign one.
+Role changes use optimistic versions and revoke all the member's sessions.
+Revocation deactivates the principal, and the last active workspace administrator
+cannot be removed or demoted until another exists. Access changes append
+attributable events to the existing immutable tenant audit chain.
+
+## Browser and session boundary
+
+Only the temporary OAuth state uses Starlette's signed cookie, with a ten-minute
+expiry. The customer session is a fresh random opaque token in
+`__Host-cpdi-session`: Secure, HttpOnly, SameSite=Lax, Path=/, no Domain attribute.
+Only its hash is retained in P05. Sessions expire after at most eight hours and
+the newest five sessions remain active. Every request resolves the current
+principal and active tenant from P05. Provider access/refresh/ID tokens are not
+persisted in application state or sent to the client.
+
+All cookie-authenticated mutations require the exact configured Origin and a
+session-bound `X-CSRF-Token`. The token comes from a no-store session read and is
+held only in application memory. Login POST also requires the configured Origin;
+the callback uses Authlib state and nonce validation. Logout revokes the server
+session before clearing its cookie; a transport failure is not reported as a
+successful logout. Private reads, report downloads and writes use the same
+server-side tenant authorization as operator API access.
+
+## Verification boundary
+
+`packages/cpdi-app-state/tests/test_identity.py` proves isolated invite expiry,
+revocation, replay protection, session restart/expiry, issuer/subject isolation,
+tenant isolation, role restrictions, last-administrator protection, hashed-secret
+storage and audit-chain integrity.
+
+`apps/api/tests/test_identity_routes.py` runs actual Authlib authorization and
+token verification with an isolated RSA-signing provider transport. It checks
+S256 challenge/verifier binding, signature/claim processing, wrong nonce,
+audience, issuer, expiry, verified email and invitation email, middleware cookie
+handling, same-origin CSRF protection and revocation. These tests are protocol
+integration evidence; they are not a claim that a production identity provider
+has been configured or that real customer onboarding has been accepted.

@@ -1,14 +1,16 @@
+import { PrivateWorkspaceAccess, usePrivateWorkspace } from "./PrivateWorkspace";
 import { useEffect, useRef, useState } from "react";
-import { casePageSchema, caseSchema, principalSchema, privateCaseRequest, safePrivateOrigin, type CaseSummary, type SavedCase } from "../private-cases";
+import { casePageSchema, caseSchema, privateCaseRequest, safePrivateOrigin, type CaseSummary, type SavedCase } from "../private-cases";
 import type { CaseDraft } from "../organization";
 import { CoverageNotice, Panel } from "./ui";
 
 type PendingSave = { key: string; title: string; body: string; caseId?: string };
 export function SavedCasesWorkbench({ draft }: { draft?: CaseDraft | undefined }) {
-  const [credential, setCredential] = useState("");
-  const token = useRef("");
-  const [tenant, setTenant] = useState("");
-  const [canWrite, setCanWrite] = useState(false);
+  const workspace = usePrivateWorkspace();
+  const token = useRef(workspace.session?.token ?? "");
+  const tenant = workspace.session?.principal.tenant_id ?? "";
+  const permissions = workspace.session?.principal.permissions ?? [];
+  const canWrite = permissions.includes("*") || ["case:create", "case:write"].every(permission => permissions.includes(permission));
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [current, setCurrent] = useState<SavedCase | null>(null);
   const [title, setTitle] = useState("");
@@ -26,17 +28,20 @@ export function SavedCasesWorkbench({ draft }: { draft?: CaseDraft | undefined }
     busyRef.current = true;
     const session = epoch.current; setBusy(true); setError(""); setMessage("");
     try { await work(session); } catch (failure) { if (session === epoch.current) setError(failure instanceof Error ? failure.message : "PRIVATE_OPERATION_FAILED"); }
-    finally { busyRef.current = false; if (session === epoch.current) setBusy(false); }
+    finally { if (session === epoch.current) { busyRef.current = false; setBusy(false); } }
   };
-  const connect = () => operate(async session => {
-    const candidate = credential.trim();
-    const identity = principalSchema.parse(await privateCaseRequest(candidate, "/v1/me"));
-    if (!identity.tenant_id || !identity.active) throw new Error("TENANT_REQUIRED");
-    const page = casePageSchema.parse(await privateCaseRequest(candidate, "/v1/cases"));
-    if (session !== epoch.current) return;
-    token.current = candidate; setCredential(""); setTenant(identity.tenant_id); setCases(page.items);
-    setCanWrite(identity.permissions.includes("*") || ["case:create", "case:write"].every(permission => identity.permissions.includes(permission)));
-  });
+  useEffect(() => {
+    const generation = ++epoch.current;
+    token.current = workspace.session?.token ?? "";
+    busyRef.current = false; setBusy(false); setCases([]); setCurrent(null);
+    setTitle(""); setBody(""); setPending(null); setMessage(""); setError("");
+    if (workspace.session) void privateCaseRequest(token.current, "/v1/cases").then(value => {
+      if (generation !== epoch.current) return;
+      const page = casePageSchema.parse(value);
+      if (page.items.some(item => item.tenant_id !== tenant)) throw new Error("TENANT_SCOPE_MISMATCH");
+      setCases(page.items);
+    }).catch(() => { if (generation === epoch.current) setError("No se pudieron cargar los casos de este espacio."); });
+  }, [workspace.session, tenant]);
   const open = (id: string) => operate(async session => {
     const result = caseSchema.parse(await privateCaseRequest(token.current, `/v1/cases/${id}`));
     if (session === epoch.current) { if (result.tenant_id !== tenant) throw new Error("TENANT_SCOPE_MISMATCH"); setCurrent(result); }
@@ -62,13 +67,9 @@ export function SavedCasesWorkbench({ draft }: { draft?: CaseDraft | undefined }
   });
   return <Panel title="Casos guardados" subtitle="Espacio privado del cliente. La consulta pública no obtiene permisos de escritura.">
     {!safe ? <CoverageNotice>Abre esta pantalla por HTTPS o por el túnel local 127.0.0.1 antes de usar credenciales. No se enviarán por HTTP a una IP de la LAN.</CoverageNotice> : null}
-    {!tenant ? <form className="case-search" onSubmit={event => { event.preventDefault(); void connect(); }}>
-      <label>Credencial de analista<input aria-label="Credencial de analista" type="password" autoComplete="off" value={credential} onChange={event => setCredential(event.target.value)} disabled={!safe || busy} required /></label>
-      <button className="button button-secondary" disabled={!safe || busy}>Abrir mi espacio privado</button>
-      <p>Usa una credencial de cliente emitida por CPDI. Permanece solo en memoria hasta salir; no se guarda en localStorage. SSO e invitaciones siguen pendientes.</p>
-    </form> : <>
+    <PrivateWorkspaceAccess />
+    {tenant ? <>
       <p>Cliente: {tenant}. {canWrite ? "Analista con permiso de guardar." : "Acceso de lectura."}</p>
-      <button className="button button-secondary" disabled={busy} onClick={() => { epoch.current++; token.current = ""; setTenant(""); setCases([]); setCurrent(null); setTitle(""); setBody(""); setPending(null); setMessage(""); setError(""); }}>Cerrar espacio privado</button>
       {cases.length ? <ul>{cases.map(item => <li key={item.case_id}><button className="button button-secondary" disabled={busy} onClick={() => void open(item.case_id)}>{item.title} · {item.status}</button></li>)}</ul> : <p>No hay casos en esta página del cliente.</p>}
       <p>Se muestran hasta 50 casos recientes; no es un contador global.</p>
       {canWrite ? <form className="stack case-editor" onSubmit={event => { event.preventDefault(); void save(); }}>
@@ -80,7 +81,7 @@ export function SavedCasesWorkbench({ draft }: { draft?: CaseDraft | undefined }
         {pending ? <p role="status">Operación pendiente {pending.caseId ? `en ${pending.caseId}` : "de confirmar"}. No cambies el contenido ni recargues: el reintento conserva la clave original. Si cierras esta pantalla, revisa los casos guardados antes de crear otro.</p> : null}
       </form> : null}
       {current ? <section><h3>{current.title}</h3><p>{current.case_id} · versión {current.version}</p>{current.recent_notes.map(note => <details key={note.note_id}><summary>Nota · {note.created_at}</summary><pre className="case-note-receipt">{note.body}</pre></details>)}</section> : null}
-    </>}
+    </> : null}
     {error ? <p role="alert">{error}</p> : null}{message ? <p role="status">{message}</p> : null}
   </Panel>;
 }

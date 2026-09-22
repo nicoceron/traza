@@ -22,6 +22,7 @@ from cpdi_api.models import (
     ServingDependencies,
 )
 from cpdi_api.openapi import schema_app
+from cpdi_api.repeated_work_execution import RepeatedWorkService
 from cpdi_api.runtime import build_runtime_services
 from cpdi_api.security import CallbackSigner
 from cpdi_api.services import StaticHealthService
@@ -44,6 +45,7 @@ __all__ = [
     "LakeReaderFactory",
     "OrganizationLookup",
     "OrganizationScreening",
+    "RepeatedWorkService",
     "ReportEvidenceResolver",
     "ScreeningSourceCheck",
     "ServingDependencies",

@@ -10,6 +10,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from pydantic import SecretStr
+
 from cpdi_config.models import (
     AgentSettings,
     ApiSettings,
@@ -83,12 +85,12 @@ def _production(environment: Mapping[str, str]) -> bool:
     return _required(environment, "CPDI_ENVIRONMENT") == "production"
 
 
-def _read_external_file(
+def _validated_external_file(
     raw_path: str,
     *,
     production: bool,
     secret: bool,
-) -> Path:
+) -> tuple[Path, str]:
     path = Path(raw_path)
     if not path.is_absolute():
         raise ValueError(
@@ -96,6 +98,8 @@ def _read_external_file(
         )
     try:
         file_stat = path.stat()
+        if secret and file_stat.st_size > 16_384:
+            raise ValueError("SECRET_FILE_TOO_LARGE")
         content = path.read_text(encoding="utf-8").strip()
     except (OSError, UnicodeError) as exc:
         raise ValueError("SECRET_FILE_UNREADABLE" if secret else "FILE_UNREADABLE") from exc
@@ -110,7 +114,22 @@ def _read_external_file(
         ):
             raise ValueError("PRODUCTION_SECRET_VALUE_INVALID")
         register_secret(content)
-    return path.resolve(strict=True)
+    return path.resolve(strict=True), content
+
+
+def _read_external_file(raw_path: str, *, production: bool, secret: bool) -> Path:
+    return _validated_external_file(raw_path, production=production, secret=secret)[0]
+
+
+def read_secret_file(raw_path: str | Path, *, production: bool) -> SecretStr:
+    """Read a bounded external secret once, applying the common production policy.
+
+    Requires an absolute regular UTF-8 file. Production files must deny group/other
+    access and contain a non-placeholder value of at least 16 characters. The value
+    is registered with structured-log redaction and never returned as a plain str.
+    """
+    _, content = _validated_external_file(str(raw_path), production=production, secret=True)
+    return SecretStr(content)
 
 
 def _common(environment: Mapping[str, str], service_name: str) -> CommonSettings:

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, Header, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import SecretStr
 
 from cpdi_contracts import (
@@ -24,6 +24,9 @@ from cpdi_contracts import (
 
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _bearer = HTTPBearer(auto_error=False, scheme_name="BearerAuth")
+_customer_cookie = APIKeyCookie(
+    name="__Host-cpdi-session", auto_error=False, scheme_name="CustomerSession"
+)
 
 
 def safe_identifier(value: str | None, fallback: str) -> str:
@@ -53,8 +56,13 @@ class ApiSecurity:
         def resolve(
             request: Request,
             credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+            customer_cookie: Annotated[str | None, Depends(_customer_cookie)],
         ) -> Principal:
             if credentials is None or credentials.scheme.casefold() != "bearer":
+                if customer_cookie:
+                    from cpdi_api.identity_routes import resolve_customer_session
+
+                    return resolve_customer_session(request, self._state)
                 raise Unauthorized("A bearer token is required.", code="BEARER_REQUIRED")
             with self._state.read(_anonymous_context(request)) as session:
                 return session.principals.resolve_bearer(SecretStr(credentials.credentials))

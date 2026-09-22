@@ -297,7 +297,11 @@ def workflow_report_input(request, work, template) -> ReportInput:
             }
         )
     for observed in work.evidence:
-        if observed.kind == "survey":
+        if observed.kind == "scenario":
+            from cpdi_reports.scenarios import scenario_report_section
+
+            sections.append(scenario_report_section(observed.payload))
+        elif observed.kind == "survey":
             brief = observed.payload
             sections.append(
                 {

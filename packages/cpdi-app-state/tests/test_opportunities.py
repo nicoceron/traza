@@ -786,7 +786,13 @@ def test_additive_migration_preserves_previous_schema_digests_and_cases(tmp_path
         ]
     upgraded = make_state(tmp_path)
     summary = upgraded.initialize()
-    assert [item.migration_id for item in summary.applied] == ["p05_0004", "p05_0005", "p05_0006"]
+    assert [item.migration_id for item in summary.applied] == [
+        "p05_0004",
+        "p05_0005",
+        "p05_0006",
+        "p05_0007",
+        "p05_0008",
+    ]
     with upgraded._database.connection() as db:
         assert [
             tuple(row)

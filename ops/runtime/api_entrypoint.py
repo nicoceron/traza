@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from cpdi_api import ServingDependencies, build_runtime_services, create_app
+from cpdi_api import RepeatedWorkService, ServingDependencies, build_runtime_services, create_app
 from cpdi_catalog_state import SQLiteCatalogState
 from cpdi_config import load_api_settings, load_query_settings, load_storage_settings
 from cpdi_contracts import (
@@ -665,10 +665,12 @@ if os.environ.get("CPDI_ORGANIZATION_READS_ENABLED") == "true":
     from ops.runtime.company_directory import CompanyDirectory
     from ops.runtime.organization_reads import OrganizationReads
 
+    organization_reads = OrganizationReads(settings.common.state_dir / "organizations")
     services = replace(
         services,
-        organization_reads=OrganizationReads(settings.common.state_dir / "organizations"),
+        organization_reads=organization_reads,
         company_directory=CompanyDirectory(settings.common.state_dir / "company-directory"),
+        repeated_work=RepeatedWorkService(services.application_state, organization_reads),
     )
 if os.environ.get("CPDI_ONTOLOGY_COVERAGE_ENABLED") == "true":
     from ops.runtime.ontology_coverage import OntologyCoverage

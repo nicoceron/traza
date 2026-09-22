@@ -6,6 +6,7 @@ from cpdi_config.loaders import (
     load_dagster_settings,
     load_query_settings,
     load_storage_settings,
+    read_secret_file,
 )
 from cpdi_config.models import (
     AbsolutePath,
@@ -17,7 +18,7 @@ from cpdi_config.models import (
     QuerySettings,
     StorageSettings,
 )
-from cpdi_config.redaction import REDACTED, redact
+from cpdi_config.redaction import REDACTED, redact, register_secret
 
 __all__ = [
     "REDACTED",
@@ -34,5 +35,7 @@ __all__ = [
     "load_dagster_settings",
     "load_query_settings",
     "load_storage_settings",
+    "read_secret_file",
     "redact",
+    "register_secret",
 ]

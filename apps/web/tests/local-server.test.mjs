@@ -26,6 +26,19 @@ test("private GET and POST reach the authenticated handler, never static fallbac
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
 
+test("OIDC callback reaches auth gateway even without an HTML Accept header", async () => {
+  const prior = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  delete process.env.CPDI_UPSTREAM_API_BASE_URL;
+  const server = createCpdiWebServer();
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/v1/auth/callback?code=isolated-code&state=isolated-state`, { headers: { accept: "application/json" }, redirect: "manual" });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, "PRIVATE_UPSTREAM_UNCONFIGURED");
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); if (prior !== undefined) process.env.CPDI_UPSTREAM_API_BASE_URL = prior; }
+});
+
 test("production retains the installed UI components' license notice", async () => {
   const license = await readFile(new URL("../dist/shadcn-ui-LICENSE.txt", import.meta.url), "utf8");
   assert.match(license, /Copyright \(c\) 2023 shadcn/);

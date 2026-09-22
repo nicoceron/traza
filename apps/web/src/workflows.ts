@@ -12,7 +12,7 @@ export const checkSchema = z.strictObject({ check_id: text, label: text, require
 export const decisionSchema = z.strictObject({ disposition: z.enum(["pending", "needs_information", "conditionally_approved", "approved", "declined", "expired"]), rationale: text, alternatives: text, conditions: text, expires_on: nullableDate });
 export const taskSchema = z.strictObject({ task_id: text, title: text, owner: text, due_date: nullableDate, status: z.enum(["open", "done", "cancelled"]), receipt: text, evidence_ids: z.array(text) });
 export const contentSchema = z.strictObject({ owner: text, scope: scopeSchema, qualification: qualificationSchema.nullable(), shortlist: z.strictObject({ status: z.enum(["draft", "evidence_requested", "comparable", "selected", "closed"]), candidates: z.array(supplierSchema).max(10), selected_id: text.nullable(), rationale: text }).nullable(), checks: z.array(checkSchema), decision: decisionSchema, tasks: z.array(taskSchema), tags: z.array(text), note: text });
-const evidenceSchema = z.strictObject({ evidence_id: text, kind: z.enum(["procurement", "directory", "screening", "market", "survey"]), source_identity: text, source_revision: text, observed_at: text, complete: z.boolean(), payload: z.record(z.string(), z.unknown()), sha256: text });
+const evidenceSchema = z.strictObject({ evidence_id: text, kind: z.enum(["procurement", "directory", "screening", "market", "survey", "scenario"]), source_identity: text, source_revision: text, observed_at: text, complete: z.boolean(), payload: z.record(z.string(), z.unknown()), sha256: text });
 export const workSchema = z.strictObject({ case_id: text, tenant_id: text, kind: z.enum(["opportunity", "shortlist", "relationship", "market"]), revision: z.number().int().positive(), title: text, content: contentSchema, evidence: z.array(evidenceSchema), updated_by: text, updated_at: text, decision_by: text.nullable(), decision_at: text.nullable(), previous_sha256: text.nullable(), sha256: text, reopened_reason: text.nullable() });
 export const summarySchema = z.strictObject({ case_id: text, kind: workSchema.shape.kind, title: text, revision: z.number(), owner: text, status: text, updated_at: text, updated_by: text });
 export const pageSchema = z.strictObject({ items: z.array(summarySchema), next_cursor: text.nullable() });
@@ -77,7 +77,7 @@ export async function reconcileWork(token: string, tenant: string) {
 export async function downloadWorkReport(token: string, id: string, kind: "html" | "pdf" | "input_json" | "evidence_json", expectedHash: string) {
   if (!safePrivateOrigin(window.location.origin) || !/^[\w.:-]+$/.test(id)) throw new Error("PRIVATE_DOWNLOAD_INVALID");
   const query = new URLSearchParams({ path: `/v1/reports/${id}/artifacts/${kind}` });
-  const response = await fetch(`/api/cpdi-private?${query}`, { headers: { Authorization: `Bearer ${token}` }, credentials: "omit", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000) });
+  const response = await fetch(`/api/cpdi-private?${query}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: token ? "omit" : "same-origin", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000) });
   if (!response.ok) throw new Error(`PRIVATE_HTTP_${response.status}`);
   const bytes = await response.arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");

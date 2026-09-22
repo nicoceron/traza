@@ -1,0 +1,399 @@
+"""Private queue restart, cancellation, source completeness and exact usage tests."""
+
+from datetime import timedelta
+
+import pytest
+from test_app_state import initialized_state, make_state, mutation, read
+from test_workflows import body, evidence
+
+from cpdi_contracts import Conflict, ContractViolation, NotFound, canonical_json_hash
+from cpdi_contracts.repeated_work import (
+    BatchInput,
+    BatchRow,
+    ChangeCommand,
+    ConfirmBatch,
+    PortfolioContent,
+    PortfolioMember,
+    RefreshResult,
+    SnapshotCollection,
+    UpdatePortfolio,
+    WatchContent,
+    compare_observations,
+)
+
+
+@pytest.fixture
+def state(tmp_path):
+    return initialized_state(tmp_path)
+
+
+def work(state, key="repeat-case-0001"):
+    request = body()
+    request.content.scope.policy_name = "Test policy"
+    request.content.scope.policy_version = "test-v1"
+    ctx = mutation(key=key)
+    with state.write(ctx) as session:
+        return session.workflows.create(request, [evidence()], ctx)
+
+
+def preview(state, cases):
+    request = BatchInput(
+        title="Explicit authorized cases",
+        policy_version="test-v1",
+        rows=[BatchRow(row_id=str(i + 1), case_id=case.case_id) for i, case in enumerate(cases)],
+    )
+    with state.read(read()) as session:
+        return session.repeated_work.preview_batch(request, read())
+
+
+def batch(state, cases):
+    planned = preview(state, cases)
+    request = ConfirmBatch(input=planned.input, preview_sha256=planned.preview_sha256)
+    ctx = mutation(key="create-batch-0001")
+    with state.write(ctx) as session:
+        return session.repeated_work.create_batch(request, ctx)
+
+
+def claim(state, value):
+    ctx = mutation(key="claim-batch-0001")
+    with state.write(ctx) as session:
+        return session.repeated_work.claim_item(value.batch_id, ctx)
+
+
+def result(state, case, *, records=None, complete=True, accepted=True, shared_reuse=False):
+    return RefreshResult(
+        case_id=case.case_id,
+        case_revision=case.revision,
+        observed_at=state._clock.now_utc(),
+        policy_version="test-v1",
+        collections=[
+            SnapshotCollection(
+                source_identity="test-source",
+                comparison_key="test-source:subject-one:v1",
+                revision="test-r1",
+                accepted=accepted,
+                complete=complete,
+                records=records if records is not None else {"native-a": canonical_json_hash("a")},
+            )
+        ],
+        shared_reuse=shared_reuse,
+        source_calls=0 if shared_reuse else 1,
+    )
+
+
+def finish(state, lease, value):
+    ctx = mutation(key="complete-batch-0001")
+    with state.write(ctx) as session:
+        return session.repeated_work.complete_item(lease, value, None, ctx)
+
+
+def test_private_portfolio_owner_atomicity_and_restart(state, tmp_path):
+    case = work(state)
+    body = PortfolioContent(
+        title="Private supplier portfolio",
+        owner="admin-a",
+        members=[
+            PortfolioMember(
+                case_id=case.case_id,
+                owner="admin-a",
+                relationship="Supplier",
+                tags=["Needs evidence"],
+            )
+        ],
+    )
+    ctx = mutation(key="create-portfolio-0001")
+    with state.write(ctx) as session:
+        value = session.repeated_work.create_portfolio(body, ctx)
+    with state.write(ctx) as session:
+        assert session.repeated_work.create_portfolio(body, ctx) == value
+    reopened = make_state(tmp_path)
+    reopened.initialize()
+    with reopened.read(read()) as session:
+        assert session.repeated_work.portfolio(value.portfolio_id, read()) == value
+    other = read("tenant-b", "admin-b")
+    with state.read(other) as session:
+        with pytest.raises(NotFound):
+            session.repeated_work.portfolio(value.portfolio_id, other)
+    body.members[0].owner = "admin-b"
+    bad = mutation(key="bad-portfolio-0001")
+    with state.write(bad) as session:
+        with pytest.raises(ContractViolation):
+            session.repeated_work.update_portfolio(
+                value.portfolio_id, UpdatePortfolio(expected_version=1, content=body), bad
+            )
+    with state.read(read()) as session:
+        assert session.repeated_work.portfolio(value.portfolio_id, read()).version == 1
+
+
+def test_preview_rows_dedupe_only_same_case_and_reject_stale_preview(state):
+    one, two = work(state), work(state, "repeat-case-0002")
+    planned = preview(state, [one, one, two])
+    assert planned.rows[1].duplicate_of == "1"
+    assert planned.rows[2].duplicate_of is None  # Same source identity, distinct review case.
+    assert planned.executable_items == 2
+    ctx = mutation(key="stale-preview-0001")
+    with state.write(ctx) as session:
+        with pytest.raises(Conflict, match="Preview"):
+            session.repeated_work.create_batch(
+                ConfirmBatch(input=planned.input, preview_sha256="0" * 64), ctx
+            )
+    missing = BatchInput(
+        title="Invalid",
+        policy_version="test-v1",
+        rows=[BatchRow(row_id="original-row-42", case_id="absent")],
+    )
+    with state.read(read()) as session:
+        invalid = session.repeated_work.preview_batch(missing, read())
+    assert invalid.rows[0].error == "CASE_UNAVAILABLE"
+    assert invalid.rows[0].row_id == "original-row-42"
+
+
+def test_restart_completed_item_and_shared_reuse_exact_usage(state, tmp_path):
+    one, two = work(state), work(state, "repeat-case-0002")
+    value = batch(state, [one, one, two])
+    first = claim(state, value)
+    finished = finish(state, first, result(state, one))
+    assert finished.items[1].result_revision == one.revision
+    assert finished.items[1].state == "duplicate"
+    reopened = make_state(tmp_path)
+    reopened.initialize()
+    next_claim = claim(reopened, value)
+    assert next_claim.row_id == "3"
+    completed = finish(reopened, next_claim, result(reopened, two, shared_reuse=True))
+    assert completed.state == "completed"
+    assert claim(reopened, completed) is None
+    with reopened.read(read()) as session:
+        entries = session.repeated_work.usage(read())["items"]
+        assert len(entries) == 2 and sum(e.units for e in entries) == 1
+    with pytest.raises(Conflict):
+        finish(reopened, next_claim, result(reopened, two))
+
+
+def test_cancel_invalidates_inflight_lease_resume_keeps_completed(state):
+    one, two = work(state), work(state, "repeat-case-0002")
+    value = batch(state, [one, two])
+    value = finish(state, claim(state, value), result(state, one))
+    second = claim(state, value)
+    ctx = mutation(key="cancel-batch-0001")
+    with state.write(ctx) as session:
+        current = session.repeated_work.batch(value.batch_id, ctx)
+        cancelled = session.repeated_work.command_batch(
+            value.batch_id, "cancel", current.version, ctx
+        )
+    with pytest.raises(Conflict):
+        finish(state, second, result(state, two))
+    assert cancelled.items[0].state == "succeeded"
+    assert cancelled.items[1].state == "cancelled"
+    ctx = mutation(key="resume-batch-0001")
+    with state.write(ctx) as session:
+        resumed = session.repeated_work.command_batch(
+            value.batch_id, "resume", cancelled.version, ctx
+        )
+    assert claim(state, resumed).row_id == "2"
+
+
+def test_expired_claim_reuses_logical_operation_and_rejects_stale_completion(state):
+    case = work(state)
+    value = batch(state, [case])
+    first = claim(state, value)
+    state._clock.value += timedelta(minutes=6)
+    second = claim(state, value)
+    assert first.operation_key == second.operation_key
+    assert first.lease_token != second.lease_token
+    with pytest.raises(Conflict):
+        finish(state, first, result(state, case))
+    assert finish(state, second, result(state, case)).state == "completed"
+
+
+def test_comparison_never_removes_from_partial_failed_or_changed_scope(state):
+    case = work(state)
+    before = result(state, case)
+    after = result(state, case, records={}, complete=False)
+    assert compare_observations(before, after)["removed"] == []
+    assert compare_observations(before, after)["unknown"] == ["test-source:native-a"]
+    after.collections[0].complete = True
+    after.collections[0].accepted = False
+    assert compare_observations(before, after)["removed"] == []
+    after.collections[0].accepted = True
+    assert compare_observations(before, after)["removed"] == ["test-source:native-a"]
+    after.collections[0].comparison_key = "different query"
+    comparison = compare_observations(before, after)
+    assert comparison["removed"] == [] and comparison["kind"] == "source_scope"
+
+
+def create_watch(state, case):
+    ctx = mutation(key="create-watch-0001")
+    with state.write(ctx) as session:
+        return session.repeated_work.create_watch(
+            WatchContent(
+                title="Scoped review watch",
+                case_id=case.case_id,
+                owner="admin-a",
+                policy_version="test-v1",
+                interval_hours=1,
+                freshness_hours=2,
+            ),
+            ctx,
+        )
+
+
+def watch_run(state, watch, observation):
+    ctx = mutation(key="run-watch-0001")
+    with state.write(ctx) as session:
+        lease = session.repeated_work.claim_watch(watch.watch_id, ctx)
+    assert lease is not None
+    with state.write(ctx) as session:
+        return session.repeated_work.complete_watch(lease, observation, None, ctx)
+
+
+def test_watch_truthful_activity_changes_dedup_ack_and_source_outage(state):
+    case = work(state)
+    watch = create_watch(state, case)
+    assert watch.activity == "never_succeeded"
+    watch = watch_run(state, watch, result(state, case))
+    assert watch.activity == "current"
+    ctx = mutation(key="too-soon-0001")
+    with state.write(ctx) as session:
+        assert session.repeated_work.claim_watch(watch.watch_id, ctx) is None
+    state._clock.value += timedelta(hours=1, seconds=1)
+    watch = watch_run(state, watch, result(state, case, records={}, complete=False))
+    assert watch.last_error == "SOURCE_INCOMPLETE"
+    with state.read(read()) as session:
+        assert session.repeated_work.changes(read())["items"] == []
+    state._clock.value += timedelta(hours=1, seconds=1)
+    watch = watch_run(
+        state, watch, result(state, case, records={"native-a": canonical_json_hash("changed")})
+    )
+    with state.read(read()) as session:
+        changes = session.repeated_work.changes(read())["items"]
+    assert len(changes) == 1 and changes[0].changed == ["test-source:native-a"]
+    ctx = mutation(key="ack-change-0001")
+    with state.write(ctx) as session:
+        acknowledged = session.repeated_work.command_change(
+            changes[0].change_id,
+            ChangeCommand(
+                expected_version=1,
+                state="acknowledged",
+                owner="admin-a",
+                receipt="Reviewed the source change",
+            ),
+            ctx,
+        )
+    assert acknowledged.acknowledged_by == "admin-a"
+    state._clock.value += timedelta(hours=1, seconds=1)
+    watch_run(
+        state, watch, result(state, case, records={"native-a": canonical_json_hash("changed")})
+    )
+    with state.read(read()) as session:
+        assert len(session.repeated_work.changes(read())["items"]) == 1
+
+
+def test_watch_crash_reclaim_pins_revision_before_source_commit(state):
+    from test_workflows import save
+
+    case = work(state)
+    watch = create_watch(state, case)
+    ctx = mutation(key="watch-crash-0001")
+    with state.write(ctx) as session:
+        first = session.repeated_work.claim_watch(watch.watch_id, ctx)
+    content = case.content.model_copy(deep=True)
+    content.note = "Persisted source refresh before callback interruption"
+    save(state, case, content, "source-commit-0001")
+    state._clock.value += timedelta(minutes=6)
+    with state.write(ctx) as session:
+        second = session.repeated_work.claim_watch(watch.watch_id, ctx)
+    assert second.case_revision == first.case_revision == 1
+    assert second.operation_key == first.operation_key
+    assert second.lease_token != first.lease_token
+
+
+def test_cancel_after_source_commit_replays_original_input_on_resume(state):
+    from test_workflows import save
+
+    case = work(state)
+    value = batch(state, [case])
+    first = claim(state, value)
+    content = case.content.model_copy(deep=True)
+    content.note = "Source refresh committed; completion not received"
+    save(state, case, content, "source-commit-0001")
+    ctx = mutation(key="cancel-committed-0001")
+    with state.write(ctx) as session:
+        current = session.repeated_work.batch(value.batch_id, ctx)
+        cancelled = session.repeated_work.command_batch(
+            value.batch_id, "cancel", current.version, ctx
+        )
+    ctx = mutation(key="resume-committed-0001")
+    with state.write(ctx) as session:
+        session.repeated_work.command_batch(value.batch_id, "resume", cancelled.version, ctx)
+    second = claim(state, value)
+    assert second is not None
+    assert second.case_revision == first.case_revision == 1
+    assert second.operation_key == first.operation_key
+
+
+def test_partial_retry_new_refresh_key_but_one_completed_unit(state):
+    case = work(state)
+    value = batch(state, [case])
+    first = claim(state, value)
+    partial = finish(state, first, result(state, case, complete=False))
+    assert partial.state == "partial"
+    ctx = mutation(key="retry-partial-0001")
+    with state.write(ctx) as session:
+        session.repeated_work.command_batch(value.batch_id, "resume", partial.version, ctx)
+    second = claim(state, value)
+    assert second.operation_key != first.operation_key
+    finish(state, second, result(state, case))
+    with state.read(read()) as session:
+        entries = session.repeated_work.usage(read())["items"]
+    assert len(entries) == 1 and entries[0].units == 1 and entries[0].source_calls == 2
+
+
+def test_acknowledged_transition_reopens_when_evidence_really_recurs(state):
+    case = work(state)
+    watch = create_watch(state, case)
+    watch = watch_run(state, watch, result(state, case))
+    state._clock.value += timedelta(hours=1, seconds=1)
+    watch = watch_run(
+        state, watch, result(state, case, records={"native-a": canonical_json_hash("b")})
+    )
+    with state.read(read()) as session:
+        change = session.repeated_work.changes(read())["items"][0]
+    ctx = mutation(key="ack-recurring-0001")
+    with state.write(ctx) as session:
+        session.repeated_work.command_change(
+            change.change_id,
+            ChangeCommand(
+                expected_version=1,
+                state="acknowledged",
+                owner="admin-a",
+                receipt="First occurrence reviewed",
+            ),
+            ctx,
+        )
+    state._clock.value += timedelta(hours=1, seconds=1)
+    watch = watch_run(state, watch, result(state, case))
+    state._clock.value += timedelta(hours=1, seconds=1)
+    watch_run(state, watch, result(state, case, records={"native-a": canonical_json_hash("b")}))
+    with state.read(read()) as session:
+        recurring = session.repeated_work.change(change.change_id, read())
+        changes = session.repeated_work.changes(read())["items"]
+    assert recurring.version == 3 and recurring.state == "open"
+    assert recurring.acknowledged_by is None and len(changes) == 2
+
+
+def test_pause_command_and_replay_return_paused_activity(state):
+    from cpdi_contracts.repeated_work import UpdateWatch
+
+    case = work(state)
+    watch = watch_run(state, create_watch(state, case), result(state, case))
+    content = WatchContent.model_validate(
+        {key: getattr(watch, key) for key in WatchContent.model_fields}
+    )
+    content.enabled = False
+    request = UpdateWatch(expected_version=watch.version, content=content)
+    ctx = mutation(key="pause-watch-0001")
+    with state.write(ctx) as session:
+        paused = session.repeated_work.update_watch(watch.watch_id, request, ctx)
+    assert paused.enabled is False and paused.activity == "paused"
+    with state.write(ctx) as session:
+        assert session.repeated_work.update_watch(watch.watch_id, request, ctx).activity == "paused"

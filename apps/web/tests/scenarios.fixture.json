@@ -1,0 +1,349 @@
+{
+  "paint": {
+    "schema_version": "scenario-result/1",
+    "evidence_class": "scenario",
+    "formula_version": "paint/1",
+    "formula": "area * surface_ratio * coats / coverage * (1 + waste)",
+    "request": {
+      "schema_version": "scenario-input/1",
+      "title": "Isolated scenario",
+      "scope": {
+        "question": "Test question",
+        "geography": "Test scope",
+        "universe": "Test universe",
+        "period_start": "2026-01-01",
+        "period_end": "2026-01-31",
+        "as_of": "2026-01-15"
+      },
+      "inputs": {
+        "area": {
+          "value": "100",
+          "unit": "m2",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "surface_ratio": {
+          "value": "2",
+          "unit": "surface_ratio",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "coats": {
+          "value": "2",
+          "unit": "coats",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "coverage": {
+          "value": "10",
+          "unit": "m2_per_litre",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "waste": {
+          "value": "0.1",
+          "unit": "fraction",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        }
+      },
+      "sensitivity": [
+        {
+          "input_key": "coverage",
+          "low": "5",
+          "high": "20"
+        }
+      ],
+      "template": "paint",
+      "area_basis": "measured_existing_surface",
+      "area_eligibility": "Test measured area only, excluding unrelated permit totals"
+    },
+    "result": "44",
+    "unit": "litres",
+    "currency": null,
+    "precision": "28 significant decimal digits; ROUND_HALF_EVEN",
+    "sensitivity": [
+      {
+        "input_key": "coverage",
+        "low_input": "5",
+        "high_input": "20",
+        "low_result": "88",
+        "high_result": "22",
+        "interpretation": "one_input_at_a_time_not_confidence_interval"
+      }
+    ],
+    "limitations": [
+      "Resultado condicionado a los datos y supuestos declarados; no es demanda observada ni pronóstico validado.",
+      "Las referencias de origen suministradas no acreditan por sí solas autenticidad ni validación de la fuente.",
+      "La sensibilidad cambia una entrada a la vez; no es un intervalo de confianza ni una probabilidad.",
+      "No se convierten monedas, unidades, universos ni periodos de manera implícita."
+    ],
+    "input_sha256": "2cc523dc9c5fbb0e2164f571525cc0a715297eebfb093b0980418e02bf57a245",
+    "sha256": "2532b641dd8a68cfaa3a3e47895ce0f12fe9d218f56fb2e02b8136cce11f9d8d"
+  },
+  "laundry": {
+    "schema_version": "scenario-result/1",
+    "evidence_class": "scenario",
+    "formula_version": "laundry/1",
+    "formula": "rooms * operating_days * occupancy * load",
+    "request": {
+      "schema_version": "scenario-input/1",
+      "title": "Isolated scenario",
+      "scope": {
+        "question": "Test question",
+        "geography": "Test scope",
+        "universe": "Test universe",
+        "period_start": "2026-01-01",
+        "period_end": "2026-01-31",
+        "as_of": "2026-01-15"
+      },
+      "inputs": {
+        "rooms": {
+          "value": "10",
+          "unit": "rooms",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "operating_days": {
+          "value": "30",
+          "unit": "days",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "occupancy": {
+          "value": "0.5",
+          "unit": "fraction",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "load": {
+          "value": "3",
+          "unit": "kg_per_occupied_room_night",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        }
+      },
+      "sensitivity": [],
+      "template": "laundry"
+    },
+    "result": "450",
+    "unit": "kg",
+    "currency": null,
+    "precision": "28 significant decimal digits; ROUND_HALF_EVEN",
+    "sensitivity": [],
+    "limitations": [
+      "Resultado condicionado a los datos y supuestos declarados; no es demanda observada ni pronóstico validado.",
+      "Las referencias de origen suministradas no acreditan por sí solas autenticidad ni validación de la fuente.",
+      "La sensibilidad cambia una entrada a la vez; no es un intervalo de confianza ni una probabilidad.",
+      "No se convierten monedas, unidades, universos ni periodos de manera implícita."
+    ],
+    "input_sha256": "30c1711c7a71045509fada8df4627d398aa5968fcc32ccf6789437973b96385d",
+    "sha256": "6994cd97bc3e5a0ea0df9ff9814dc76ef23b607e29550b7f6c8fdbb61a8b79ff"
+  },
+  "delivered": {
+    "schema_version": "scenario-result/1",
+    "evidence_class": "scenario",
+    "formula_version": "delivered_cost/1",
+    "formula": "sum(eligible_total_cost_components) / units",
+    "request": {
+      "schema_version": "scenario-input/1",
+      "title": "Isolated scenario",
+      "scope": {
+        "question": "Test question",
+        "geography": "Test scope",
+        "universe": "Test universe",
+        "period_start": "2026-01-01",
+        "period_end": "2026-01-31",
+        "as_of": "2026-01-15"
+      },
+      "inputs": {
+        "units": {
+          "value": "10",
+          "unit": "delivered_units",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        }
+      },
+      "sensitivity": [],
+      "template": "delivered_cost",
+      "currency": "COP",
+      "delivered_unit": "kg",
+      "delivery_basis": "Test delivery scope",
+      "costs": [
+        {
+          "cost_id": "product",
+          "kind": "product",
+          "amount": {
+            "value": "100",
+            "unit": "money",
+            "origin": "assumption",
+            "explanation": "Isolated test input",
+            "locator": "Isolated test assumption record",
+            "source_id": null,
+            "source_revision": null,
+            "valid_from": "2026-01-01",
+            "valid_until": "2026-12-31",
+            "geography": "Test scope",
+            "universe": "Test universe"
+          },
+          "currency": "COP",
+          "delivery_basis": "Test delivery scope",
+          "tax_basis": "excluded",
+          "tax_code": null,
+          "applies_to": []
+        },
+        {
+          "cost_id": "freight",
+          "kind": "freight",
+          "amount": {
+            "value": "20",
+            "unit": "money",
+            "origin": "assumption",
+            "explanation": "Isolated test input",
+            "locator": "Isolated test assumption record",
+            "source_id": null,
+            "source_revision": null,
+            "valid_from": "2026-01-01",
+            "valid_until": "2026-12-31",
+            "geography": "Test scope",
+            "universe": "Test universe"
+          },
+          "currency": "COP",
+          "delivery_basis": "Test delivery scope",
+          "tax_basis": "not_applicable",
+          "tax_code": null,
+          "applies_to": []
+        },
+        {
+          "cost_id": "handling",
+          "kind": "handling",
+          "amount": {
+            "value": "5",
+            "unit": "money",
+            "origin": "assumption",
+            "explanation": "Isolated test input",
+            "locator": "Isolated test assumption record",
+            "source_id": null,
+            "source_revision": null,
+            "valid_from": "2026-01-01",
+            "valid_until": "2026-12-31",
+            "geography": "Test scope",
+            "universe": "Test universe"
+          },
+          "currency": "COP",
+          "delivery_basis": "Test delivery scope",
+          "tax_basis": "not_applicable",
+          "tax_code": null,
+          "applies_to": []
+        },
+        {
+          "cost_id": "vat",
+          "kind": "tax",
+          "amount": {
+            "value": "19",
+            "unit": "money",
+            "origin": "assumption",
+            "explanation": "Isolated test input",
+            "locator": "Isolated test assumption record",
+            "source_id": null,
+            "source_revision": null,
+            "valid_from": "2026-01-01",
+            "valid_until": "2026-12-31",
+            "geography": "Test scope",
+            "universe": "Test universe"
+          },
+          "currency": "COP",
+          "delivery_basis": "Test delivery scope",
+          "tax_basis": "not_applicable",
+          "tax_code": "vat",
+          "applies_to": [
+            "product"
+          ]
+        }
+      ]
+    },
+    "result": "14.4",
+    "unit": "COP/kg",
+    "currency": "COP",
+    "precision": "28 significant decimal digits; ROUND_HALF_EVEN",
+    "sensitivity": [],
+    "limitations": [
+      "Resultado condicionado a los datos y supuestos declarados; no es demanda observada ni pronóstico validado.",
+      "Las referencias de origen suministradas no acreditan por sí solas autenticidad ni validación de la fuente.",
+      "La sensibilidad cambia una entrada a la vez; no es un intervalo de confianza ni una probabilidad.",
+      "No se convierten monedas, unidades, universos ni periodos de manera implícita."
+    ],
+    "input_sha256": "a52c2fe96d8d8e9db99917fc6129d9c3e44acff5583a24c16b1d5ef73d4c8f0d",
+    "sha256": "e089b1a91102c7215b6bdece3859ddf290b62f82c0f199c3aadaa9a37ae685a5"
+  }
+}

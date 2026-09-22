@@ -9,6 +9,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import canonical_json_hash
+from cpdi_contracts.scenarios import ScenarioRequest
 
 Identifier = Annotated[
     str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
@@ -244,7 +245,7 @@ class WorkContent(WorkModel):
 
 class WorkEvidence(WorkModel):
     evidence_id: Identifier
-    kind: Literal["procurement", "directory", "screening", "market", "survey"]
+    kind: Literal["procurement", "directory", "screening", "market", "survey", "scenario"]
     source_identity: Text
     source_revision: Text
     observed_at: datetime
@@ -306,6 +307,27 @@ class CreateWorkRequest(WorkModel):
             raise ValueError("SINGLE_RELATIONSHIP_SUBJECT_REQUIRED")
         if self.kind not in {"shortlist", "relationship"} and self.candidate_ids:
             raise ValueError("CANDIDATES_NOT_APPLICABLE")
+        return self
+
+
+class CreateScenarioWorkRequest(CreateWorkRequest):
+    """A scenario save binds the complete input into the operation digest."""
+
+    kind: Literal["market"] = "market"
+    scenario: ScenarioRequest
+
+    @model_validator(mode="after")
+    def scenario_scope(self) -> Self:
+        scope = self.scenario.scope
+        if (
+            self.title != self.scenario.title
+            or self.content.scope.question != scope.question
+            or self.content.scope.geography != scope.geography
+            or self.content.scope.as_of != scope.as_of
+            or self.market_query
+            or self.market_family
+        ):
+            raise ValueError("SCENARIO_WORK_SCOPE_MISMATCH")
         return self
 
 

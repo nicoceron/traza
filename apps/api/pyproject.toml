@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "FastAPI application"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "authlib>=1.7,<2",
     "cpdi-agent",
     "cpdi-app-state",
     "cpdi-catalog-state",
@@ -18,6 +19,7 @@ dependencies = [
     "cpdi-search",
     "cpdi-source-socrata",
     "fastapi>=0.115,<1",
+    "itsdangerous>=2.2,<3",
     "polars[rtcompat]>=1,<2",
     "pydantic>=2,<3",
     "uvicorn[standard]>=0.30,<1",

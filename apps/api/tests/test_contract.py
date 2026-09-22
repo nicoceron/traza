@@ -25,12 +25,14 @@ def test_public_routes_exactly_match_frozen_registry(api_bundle) -> None:
     expected.update({item["id"]: (item["method"], item["path"]) for item in opportunity["routes"]})
     workflow = json.loads((ROOT / "apps/api/workflow-route-registry.json").read_text())
     expected.update({item["id"]: (item["method"], item["path"]) for item in workflow["routes"]})
+    product = json.loads((ROOT / "apps/api/product-route-registry.json").read_text())
+    expected.update({item["id"]: (item["method"], item["path"]) for item in product["routes"]})
     actual = {
         route.operation_id: (next(iter(route.methods)), route.path)
         for route in api_bundle.public.routes
     }
     assert actual == expected
-    assert len(actual) == 45 + len(workflow["routes"])
+    assert len(actual) == 45 + len(workflow["routes"]) + len(product["routes"])
 
 
 def test_private_routes_exactly_match_non_public_registry(api_bundle) -> None:
@@ -64,7 +66,7 @@ def test_deterministic_openapi_export(api_bundle, tmp_path: Path) -> None:
 def test_openapi_has_typed_errors_and_bearer_security(api_bundle) -> None:
     schema = api_bundle.public.openapi()
     operation = schema["paths"]["/v1/catalog/assets"]["get"]
-    assert operation["security"] == [{"BearerAuth": []}]
+    assert operation["security"] == [{"BearerAuth": []}, {"CustomerSession": []}]
     assert operation["responses"]["401"]["content"]["application/json"]["schema"]
     assert "ErrorEnvelope" in schema["components"]["schemas"]
 

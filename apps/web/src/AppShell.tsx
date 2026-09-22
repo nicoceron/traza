@@ -25,8 +25,11 @@ const navigation = [
   { to: "/screening", label: "Revisar relación", icon: ShieldCheck },
   { to: "/cases", label: "Casos", icon: Database },
   { to: "/markets", label: "Territorio y mercado", icon: Building2 },
+  { to: "/scenarios", label: "Escenarios", icon: Building2 },
   { to: "/investigations", label: "Investigar", icon: SearchCode },
   { to: "/sources", label: "Explorar fuentes", icon: Database },
+  { to: "/team", label: "Equipo y acceso", icon: ShieldCheck },
+  { to: "/work", label: "Trabajo recurrente", icon: Database },
 ] as const;
 
 export function AppShell() {

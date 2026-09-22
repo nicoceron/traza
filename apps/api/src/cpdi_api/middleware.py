@@ -125,6 +125,13 @@ class RequestBoundaryMiddleware:
                 )
                 return
             cookie = (headers.get("cookie") or "").casefold()
+            if getattr(scope.get("app").state, "oidc_configuration", None) is not None:
+                cookie = ";".join(
+                    part
+                    for part in cookie.split(";")
+                    if part.strip().partition("=")[0]
+                    not in {"__host-cpdi-session", "__host-cpdi-oauth"}
+                )
             if any(name in cookie for name in ("authorization=", "access_token=", "session=")):
                 await _respond(
                     send,

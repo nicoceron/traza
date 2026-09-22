@@ -62,9 +62,13 @@ def test_current_snapshot_is_exact_producer_output_and_preserves_frozen_r1() -> 
     # Existing routes and every non-path section are unchanged, not just compatible.
     for path in pinned["paths"]:
         for method, operation in pinned["paths"][path].items():
+            actual = copy.deepcopy(current["paths"][path][method])
+            if "security" in operation:
+                assert actual["security"] == [{"BearerAuth": []}, {"CustomerSession": []}]
+                actual["security"] = operation["security"]
             if (path, method) == ("/v1/cases", "get"):
                 assert {
-                    k: v for k, v in current["paths"][path][method].items() if k != "parameters"
+                    k: v for k, v in actual.items() if k != "parameters"
                 } == {k: v for k, v in operation.items() if k != "parameters"}
                 parameters = current["paths"][path][method]["parameters"]
                 assert {p["name"] for p in parameters if p["in"] == "query"} == {
@@ -75,7 +79,7 @@ def test_current_snapshot_is_exact_producer_output_and_preserves_frozen_r1() -> 
                     "cursor",
                 }
             else:
-                assert current["paths"][path][method] == operation
+                assert actual == operation
     assert {key: current[key] for key in pinned if key not in {"paths", "components"}} == {
         key: value for key, value in pinned.items() if key not in {"paths", "components"}
     }
@@ -98,6 +102,7 @@ def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() ->
             *json.loads((ROOT / "apps/api/organization-route-registry.json").read_text())["routes"],
             *json.loads((ROOT / "apps/api/opportunity-route-registry.json").read_text())["routes"],
             *json.loads((ROOT / "apps/api/workflow-route-registry.json").read_text())["routes"],
+            *json.loads((ROOT / "apps/api/product-route-registry.json").read_text())["routes"],
         ]
     }
     added_paths = current["paths"].keys() - pinned["paths"].keys()
@@ -110,7 +115,10 @@ def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() ->
     assert actual == {item["id"]: (item["method"], item["path"]) for item in registry["routes"]}
     for path in added_paths:
         for operation in current["paths"][path].values():
-            assert operation["security"] == [{"BearerAuth": []}]
+            if path.startswith("/v1/auth/"):
+                assert "security" not in operation
+            else:
+                assert operation["security"] == [{"BearerAuth": []}, {"CustomerSession": []}]
             assert "401" in operation["responses"]
 
 

@@ -175,6 +175,13 @@ async function serveDaneBoundaries(request, response) {
 export function createCpdiWebServer() {
   return createServer(async (request, response) => {
     setSecurityHeaders(response);
+    if (request.url?.split("?", 1)[0] === "/v1/auth/callback") {
+      const callback = new URL(request.url, "http://cpdi.local");
+      callback.searchParams.set("path", "/v1/auth/callback");
+      request.url = `/api/cpdi-private?${callback.searchParams}`;
+      await privateProxyHandler(request, response);
+      return;
+    }
     if (request.url?.split("?", 1)[0] === "/api/cpdi-private") {
       await privateProxyHandler(request, response);
       return;

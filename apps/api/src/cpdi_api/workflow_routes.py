@@ -239,71 +239,14 @@ def register_workflow_routes(app, services, security):
         principal: Principal = Depends(writer),
         key: str = Depends(require_idempotency),
     ):
-        from starlette.concurrency import run_in_threadpool
-
-        from cpdi_api.organization_models import OrganizationScreening
-        from cpdi_contracts import ContractViolation, ResourceRef
+        from cpdi_api.workflow_screening import ScreeningRefreshService
 
         context = security.mutation_context(
             request, principal, key, purpose_code="organization_due_diligence"
         )
-
-        def resolve():
-            with services.application_state.read(context) as session:
-                session.authorization.require(
-                    principal,
-                    "entity:read",
-                    ResourceRef(
-                        resource_type="case", resource_id=case_id, tenant_id=principal.tenant_id
-                    ),
-                )
-                replay = session.workflows.operation(
-                    key,
-                    canonical_json_hash(
-                        {"action": f"screening:{case_id}", "body": body.model_dump(mode="json")}
-                    ),
-                    context,
-                )
-                return replay, session.workflows.get(case_id, context)
-
-        replay, work = await run_in_threadpool(resolve)
-        if replay is not None:
-            return replay
-        if work.kind != "relationship":
-            raise ContractViolation(
-                "Screening needs an explicit relationship subject.",
-                code="WORK_SCREENING_SCOPE_INVALID",
-            )
-        candidates = [e for e in work.evidence if e.kind == "directory"]
-        if len(candidates) != 1 or services.organization_reads is None:
-            raise DependencyUnavailable(
-                "Selected subject or screening unavailable.", code="ORGANIZATION_READS_DISABLED"
-            )
-        selected = candidates[0]
-        result = OrganizationScreening.model_validate(
-            await services.organization_reads.screening(selected.payload["name"])
-        )
-        evidence = [
-            _evidence(
-                "screening",
-                f"{selected.source_identity}:{check.source_id}",
-                check.list_version or "unavailable",
-                {
-                    "subject_id": selected.source_identity,
-                    "subject_name": selected.payload["name"],
-                    "check": check.model_dump(mode="json"),
-                },
-                complete=check.status in {"matched", "no_name_candidate"} and not check.truncated,
-                observed_at=check.checked_at,
-            )
-            for check in result.checks
-        ]
-
-        def persist():
-            with services.application_state.write(context) as session:
-                return session.workflows.capture_screening(case_id, body, evidence, context)
-
-        return await run_in_threadpool(persist)
+        return await ScreeningRefreshService(
+            services.application_state, services.organization_reads
+        ).refresh(case_id, body, context)
 
     @app.post(
         "/v1/workflows/{case_id}/reports",

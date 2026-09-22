@@ -192,9 +192,17 @@ def test_catalog_and_app_migrations_from_empty_and_previous_state(tmp_path: Path
         production=True,
     )
     upgraded = current_app.initialize()
-    assert [item.migration_id for item in upgraded.applied] == ["p05_0002", "p05_0003"]
+    assert [item.migration_id for item in upgraded.applied] == [
+        "p05_0002",
+        "p05_0003",
+        "p05_0004",
+        "p05_0005",
+        "p05_0006",
+        "p05_0007",
+        "p05_0008",
+    ]
     assert upgraded.prior_version == "p05_0001"
-    assert upgraded.current_version == "p05_0003"
+    assert upgraded.current_version == "p05_0008"
     assert upgraded.checksum_verified is True
     assert current_app.initialize().applied == []
     assert current_app.integrity_check().status == "pass"

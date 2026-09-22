@@ -129,8 +129,10 @@ def test_migrations_integrity_and_production_synchronous_full(tmp_path: Path) ->
         "p05_0004",
         "p05_0005",
         "p05_0006",
+        "p05_0007",
+        "p05_0008",
     ]
-    assert first.current_version == "p05_0006"
+    assert first.current_version == "p05_0008"
     assert first.checksum_verified is True
     assert second.applied == []
     assert state.integrity_check().status == "pass"
@@ -207,6 +209,7 @@ def test_role_matrix_and_tenant_decision_are_framework_independent() -> None:
     resource = ResourceRef(resource_type="case", resource_id="case-1", tenant_id="tenant-a")
     expected = {
         "platform_admin": ("case:write", True),
+        "workspace_admin": ("membership:manage", True),
         "data_steward": ("case:write", False),
         "analyst": ("case:write", True),
         "reviewer": ("report:review", True),

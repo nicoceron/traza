@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, BarChart3, DatabaseZap, Network, SearchCode, ShieldCheck } from "lucide-react";
 import { PageIntro, Panel } from "../components/ui";
+import { RecentWork } from "../components/RecentWork";
 
 const workflows = [
   {
@@ -38,7 +39,7 @@ export function HomeScreen() {
       <PageIntro
         eyebrow="Centro de decisiones"
         title="¿Qué necesitas resolver?"
-        description="Encuentra clientes, busca proveedores o revisa una relación. Cada resultado conserva fuente y alcance; los casos privados requieren tu credencial."
+        description="Encuentra clientes, busca proveedores o revisa una relación. Cada resultado conserva fuente y alcance; inicia sesión para continuar tu trabajo privado."
         actions={<Link className="button button-secondary" to="/cases"><DatabaseZap size={16} /> Abrir casos existentes</Link>}
       />
       <section className="workflow-grid" aria-label="Flujos de inteligencia">
@@ -61,6 +62,7 @@ export function HomeScreen() {
           </article>
         ))}
       </section>
+      <RecentWork />
       <section className="home-lower-grid">
         <Panel title="De la observación a la revisión" subtitle="Sin actividad simulada, empresas predeterminadas ni contadores de demostración.">
           <div className="architecture-flow">
@@ -78,7 +80,7 @@ export function HomeScreen() {
             <li><Link to="/investigations" search={{ q: "" }}>Investigaciones y preguntas soportadas.</Link></li>
             <li><Link to="/sources" search={{ q: "", asset: undefined }}>Fuentes, cobertura y límites.</Link></li>
           </ul>
-          <p>Shortlists persistentes, cotizaciones y estados comerciales avanzados no están disponibles en esta entrega.</p>
+          <p>Guarda listas de proveedores, compara cotizaciones compatibles y registra el avance comercial con responsables y evidencia.</p>
         </Panel>
       </section>
     </>

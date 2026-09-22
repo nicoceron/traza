@@ -1,0 +1,210 @@
+{
+  "version": "customer-work/1",
+  "compatibility": "Additive customer identity, scenarios and repeated work; frozen R1 preserved.",
+  "routes": [
+    {
+      "id": "scenarios.evaluate",
+      "method": "POST",
+      "path": "/v1/scenarios/evaluate",
+      "private": true
+    },
+    {
+      "id": "scenarios.save",
+      "method": "POST",
+      "path": "/v1/scenarios",
+      "private": true
+    },
+    {
+      "id": "identity.configuration",
+      "method": "GET",
+      "path": "/v1/auth/config",
+      "private": false
+    },
+    {
+      "id": "identity.login",
+      "method": "POST",
+      "path": "/v1/auth/login",
+      "private": false
+    },
+    {
+      "id": "identity.callback",
+      "method": "GET",
+      "path": "/v1/auth/callback",
+      "private": false
+    },
+    {
+      "id": "identity.session",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "private": false
+    },
+    {
+      "id": "identity.logout",
+      "method": "POST",
+      "path": "/v1/auth/logout",
+      "private": false
+    },
+    {
+      "id": "identity.invites",
+      "method": "GET",
+      "path": "/v1/identity/invites",
+      "private": true
+    },
+    {
+      "id": "identity.invite",
+      "method": "POST",
+      "path": "/v1/identity/invites",
+      "private": true
+    },
+    {
+      "id": "identity.invite_revoke",
+      "method": "POST",
+      "path": "/v1/identity/invites/{invite_id}/revoke",
+      "private": true
+    },
+    {
+      "id": "identity.members",
+      "method": "GET",
+      "path": "/v1/identity/members",
+      "private": true
+    },
+    {
+      "id": "identity.member_update",
+      "method": "POST",
+      "path": "/v1/identity/members/{principal_id}",
+      "private": true
+    },
+    {
+      "id": "identity.organization",
+      "method": "POST",
+      "path": "/v1/identity/organizations",
+      "private": true
+    },
+    {
+      "id": "repeated_work.operation",
+      "method": "GET",
+      "path": "/v1/repeat-operations/{operation_key}",
+      "private": true
+    },
+    {
+      "id": "portfolios.list",
+      "method": "GET",
+      "path": "/v1/portfolios",
+      "private": true
+    },
+    {
+      "id": "portfolios.create",
+      "method": "POST",
+      "path": "/v1/portfolios",
+      "private": true
+    },
+    {
+      "id": "portfolios.get",
+      "method": "GET",
+      "path": "/v1/portfolios/{portfolio_id}",
+      "private": true
+    },
+    {
+      "id": "portfolios.update",
+      "method": "POST",
+      "path": "/v1/portfolios/{portfolio_id}",
+      "private": true
+    },
+    {
+      "id": "batches.preview",
+      "method": "POST",
+      "path": "/v1/batches/preview",
+      "private": true
+    },
+    {
+      "id": "batches.create",
+      "method": "POST",
+      "path": "/v1/batches",
+      "private": true
+    },
+    {
+      "id": "batches.list",
+      "method": "GET",
+      "path": "/v1/batches",
+      "private": true
+    },
+    {
+      "id": "batches.get",
+      "method": "GET",
+      "path": "/v1/batches/{batch_id}",
+      "private": true
+    },
+    {
+      "id": "batches.cancel",
+      "method": "POST",
+      "path": "/v1/batches/{batch_id}/cancel",
+      "private": true
+    },
+    {
+      "id": "batches.resume",
+      "method": "POST",
+      "path": "/v1/batches/{batch_id}/resume",
+      "private": true
+    },
+    {
+      "id": "batches.execute",
+      "method": "POST",
+      "path": "/v1/batches/{batch_id}/execute",
+      "private": true
+    },
+    {
+      "id": "watches.list",
+      "method": "GET",
+      "path": "/v1/watches",
+      "private": true
+    },
+    {
+      "id": "watches.create",
+      "method": "POST",
+      "path": "/v1/watches",
+      "private": true
+    },
+    {
+      "id": "watches.get",
+      "method": "GET",
+      "path": "/v1/watches/{watch_id}",
+      "private": true
+    },
+    {
+      "id": "watches.update",
+      "method": "POST",
+      "path": "/v1/watches/{watch_id}",
+      "private": true
+    },
+    {
+      "id": "watches.execute",
+      "method": "POST",
+      "path": "/v1/watches/{watch_id}/execute",
+      "private": true
+    },
+    {
+      "id": "changes.list",
+      "method": "GET",
+      "path": "/v1/changes",
+      "private": true
+    },
+    {
+      "id": "changes.get",
+      "method": "GET",
+      "path": "/v1/changes/{change_id}",
+      "private": true
+    },
+    {
+      "id": "changes.update",
+      "method": "POST",
+      "path": "/v1/changes/{change_id}",
+      "private": true
+    },
+    {
+      "id": "usage.list",
+      "method": "GET",
+      "path": "/v1/usage",
+      "private": true
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { customerHeaders } from "./customer-auth";
 
-export const principalSchema = z.object({ principal_id: z.string(), tenant_id: z.string().nullable(), roles: z.array(z.string()), permissions: z.array(z.string()), active: z.boolean() });
+export { principalSchema } from "./principal-contract";
 const noteSchema = z.object({ note_id: z.string(), body: z.string(), author_id: z.string(), created_at: z.string() });
 export const caseSummarySchema = z.object({ case_id: z.string(), tenant_id: z.string(), title: z.string(), status: z.string(), version: z.number() });
 export const caseSchema = caseSummarySchema.extend({ recent_notes: z.array(noteSchema), description: z.string().nullable() });
@@ -15,20 +16,20 @@ export function safePrivateOrigin(url: string) {
 export async function privateCaseRequest(token: string, path: string, body?: unknown, idempotency?: string): Promise<unknown> {
   if (!safePrivateOrigin(window.location.origin)) throw new Error("PRIVATE_TRANSPORT_REQUIRES_HTTPS_OR_LOOPBACK");
   const target = new URL(path, window.location.origin);
-  if (!path.startsWith("/v1/") || target.origin !== window.location.origin || target.hash || !/^\/v1\/(?:me|cases(?:\/[\w.:-]+(?:\/(?:notes|opportunity))?)?|(?:case|workflow)-operations\/[a-f0-9-]{36}|workspace\/members|workflows(?:\/[\w.:-]+(?:\/(?:history|readiness|screening|reports)(?:\/[\w.:-]+\/execute)?)?)?|reports\/[\w.:-]+)$/.test(target.pathname)) throw new Error("PRIVATE_PATH_INVALID");
+  if (!path.startsWith("/v1/") || target.origin !== window.location.origin || target.hash || !/^\/v1\/(?:me|(?:portfolios|watches|changes)(?:\/[\w.:-]+(?:\/execute)?)?|batches(?:\/[\w.:-]+(?:\/(?:cancel|resume|execute))?)?|usage|scenarios(?:\/evaluate)?|cases(?:\/[\w.:-]+(?:\/(?:notes|opportunity))?)?|(?:case|workflow|repeat)-operations\/[a-f0-9-]{36}|workspace\/members|workflows(?:\/[\w.:-]+(?:\/(?:history|readiness|screening|reports)(?:\/[\w.:-]+\/execute)?)?)?|reports\/[\w.:-]+)$/.test(target.pathname)) throw new Error("PRIVATE_PATH_INVALID");
   const parameters = new URLSearchParams({ path: target.pathname });
   for (const [key, value] of target.searchParams) {
-    const operation = /^\/v1\/(?:case|workflow)-operations\//.test(target.pathname);
-    const collection = ["/v1/workflows", "/v1/cases"].includes(target.pathname);
-    const allowed = operation ? key === "request_sha256" && /^[a-f0-9]{64}$/.test(value) : collection ? ["query", "kind", "limit", "cursor", "statuses"].includes(key) : target.pathname.endsWith("/history") ? ["limit", "cursor"].includes(key) : /^\/v1\/workflows\/[\w.:-]+$/.test(target.pathname) && key === "revision";
+    const operation = /^\/v1\/(?:case|workflow|repeat)-operations\//.test(target.pathname);
+    const collection = ["/v1/workflows", "/v1/cases", "/v1/portfolios", "/v1/batches", "/v1/watches", "/v1/changes", "/v1/usage"].includes(target.pathname);
+    const allowed = operation ? key === "request_sha256" && /^[a-f0-9]{64}$/.test(value) : collection ? ["query", "kind", "limit", "cursor", "statuses", "due_only"].includes(key) : target.pathname.endsWith("/history") ? ["limit", "cursor"].includes(key) : /^\/v1\/workflows\/[\w.:-]+$/.test(target.pathname) && key === "revision";
     if (!allowed || parameters.has(key)) throw new Error("PRIVATE_QUERY_INVALID");
     parameters.set(key, value);
   }
-  if (!token.trim() || /[\r\n]/.test(token)) throw new Error("PRIVATE_CREDENTIAL_REQUIRED");
+  if (/[\r\n]/.test(token)) throw new Error("PRIVATE_CREDENTIAL_REQUIRED");
   if (body !== undefined && !idempotency) throw new Error("PRIVATE_IDEMPOTENCY_REQUIRED");
   const response = await fetch(`/api/cpdi-private?${parameters}`, {
-    method: body === undefined ? "GET" : "POST", credentials: "omit", cache: "no-store", redirect: "error",
-    headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json", "Idempotency-Key": idempotency! }) },
+    method: body === undefined ? "GET" : "POST", credentials: token ? "omit" : "same-origin", cache: "no-store", redirect: "error",
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : customerHeaders()), ...(body === undefined ? {} : { "Content-Type": "application/json", "Idempotency-Key": idempotency! }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(25_000),
   });
   const payload = await response.json();

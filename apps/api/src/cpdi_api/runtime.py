@@ -28,6 +28,7 @@ from cpdi_api.activation import (
     apply_domain_activation,
     load_activation_config,
 )
+from cpdi_api.identity_configuration import load_customer_identity
 from cpdi_api.models import ApiServices, ServingDependencies
 from cpdi_api.services import StaticHealthService
 from cpdi_app_state import SQLiteApplicationState
@@ -1459,6 +1460,7 @@ def build_runtime_services(
         agents=disabled["agent"],
         health=StaticHealthService(settings.common.release_id, clock),
         logger=logger,
+        customer_identity=load_customer_identity(),
     )
     # Construct the producer-owned P15 registry from its public factory.  The
     # source loader is deliberately unbound here: P21 supplies pinned source
@@ -1527,9 +1529,13 @@ def build_runtime_services(
             for name, code in disabled_codes.items()
         ),
     )
+    from cpdi_api.repeated_work_execution import RepeatedWorkService
+
     return replace(
         candidate,
         health=StaticHealthService(settings.common.release_id, clock, contributors),
+        repeated_work=RepeatedWorkService(application_state, candidate.organization_reads)
+        if candidate.organization_reads is not None else None,
     )
 
 
