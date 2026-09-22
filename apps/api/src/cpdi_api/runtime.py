@@ -31,6 +31,7 @@ from cpdi_api.activation import (
 from cpdi_api.identity_configuration import load_customer_identity
 from cpdi_api.models import ApiServices, ServingDependencies
 from cpdi_api.services import StaticHealthService
+from cpdi_api.webhook_delivery import load_webhook_service
 from cpdi_app_state import SQLiteApplicationState
 from cpdi_catalog_state import SQLiteCatalogQueryService, SQLiteCatalogState
 from cpdi_contracts import (
@@ -720,6 +721,22 @@ def _bootstrap_application_state(
         _write_secret_once(token_path, issued.bearer_token.get_secret_value())
 
 
+def _backfill_review_queue(application_state: SQLiteApplicationState, logger: Any) -> None:
+    """Trusted bounded projection upgrade, never invoked from request-time health."""
+    for batch in range(10):
+        context = MutationContext(
+            trace_id="runtime-review-queue",
+            principal_id="dagster-callback",
+            purpose_code="review_queue_backfill",
+            idempotency_key=f"runtime-review-queue-{batch}",
+        )
+        with application_state.write(context) as session:
+            projection = session.review_queue.backfill(context, limit=100)
+        if not projection.remaining:
+            break
+    logger.info("review_queue_projection_backfill", remaining=projection.remaining)
+
+
 def _seed_materialized_registry(
     state: SQLiteCatalogState,
     registry_path: Path,
@@ -1358,6 +1375,7 @@ def build_runtime_services(
         )
     ).resolve(strict=False)
     _bootstrap_application_state(application_state, clock=clock, token_path=token_path)
+    _backfill_review_queue(application_state, logger)
 
     catalog_state = SQLiteCatalogState(
         settings.catalog_db_path,
@@ -1461,6 +1479,7 @@ def build_runtime_services(
         health=StaticHealthService(settings.common.release_id, clock),
         logger=logger,
         customer_identity=load_customer_identity(),
+        webhooks=load_webhook_service(application_state),
     )
     # Construct the producer-owned P15 registry from its public factory.  The
     # source loader is deliberately unbound here: P21 supplies pinned source
@@ -1535,7 +1554,8 @@ def build_runtime_services(
         candidate,
         health=StaticHealthService(settings.common.release_id, clock, contributors),
         repeated_work=RepeatedWorkService(application_state, candidate.organization_reads)
-        if candidate.organization_reads is not None else None,
+        if candidate.organization_reads is not None
+        else None,
     )
 
 

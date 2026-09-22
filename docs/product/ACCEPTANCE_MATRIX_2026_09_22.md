@@ -5,17 +5,14 @@ This is an implementation audit of **all 116 requirements and all 46 screens** i
 [FINAL_PRODUCT_PLAN.md](FINAL_PRODUCT_PLAN.md). The objective remains the entire
 plan. Phase labels and a useful subset do not waive unfinished requirements.
 
-The inspected committed baseline is now `9f3799c`; the
-[September 22 implementation record](IMPLEMENTATION_2026_09_22.md) documents
-the added identity, repeated-work and scenario verification. Policies,
-scheduled execution and lifecycle work are being implemented on top of it.
-Their presence in the working tree is **not acceptance**. This matrix is a checkpoint, not a
-production release certificate. Refresh its rows against the final integrated
-commit and actual service receipts before a completion claim.
-
-Integrated checkpoint verification and exact remaining limits are recorded in
-[September 22 implementation](IMPLEMENTATION_2026_09_22.md). The source audit below
-remains conservative: passing a bounded scenario does not satisfy an entire row.
+The preceding committed baseline is `a6b4bfb`, documented in the
+[policy, scheduling and lifecycle record](IMPLEMENTATION_2026_09_22_POLICY_LIFECYCLE.md).
+The next integrated checkpoint adds identity adjudication, service accounts,
+webhooks, evidence-bound feedback and the assigned review queue; its exact tests,
+local receipts and remaining limits are recorded in
+[review and integration implementation](IMPLEMENTATION_2026_09_22_REVIEW_INTEGRATIONS.md).
+This matrix is a checkpoint, not a production release certificate. Passing an
+isolated scenario does not establish customer acceptance of an entire row.
 
 Status meanings:
 
@@ -66,6 +63,8 @@ and must not be promoted into customer production records or committed datasets.
 | U | [Policy contract](REVIEW_POLICY_CONTRACT.md), [policy repository tests](../../packages/cpdi-app-state/tests/test_policies.py), [policy integration regressions](../../packages/cpdi-app-state/tests/test_policy_review_regressions.py), [source-selection tests](../../tests/e2e/test_policy_source_selection.py), [policy client tests](../../apps/web/tests/policies.test.ts): immutable draft/publish/history, tenant/role/idempotency denial, exact case binding, required/source/freshness enforcement, bounded four-eyes review and selected-reader execution tested in isolation. Browser/customer policy acceptance remains outstanding. |
 | V | [Lifecycle contract](LIFECYCLE_AND_REPORT_SHARING.md), [state tests](../../packages/cpdi-app-state/tests/test_lifecycle.py), [independent share security tests](../../apps/api/tests/test_lifecycle_security_review.py): holds, restriction, expiry, offboarding, scoped report capability and post-read revocation. Retained physical deletion is explicitly disabled. |
 | W | [Scheduling contract](SCHEDULED_WORK.md), [second checkpoint](IMPLEMENTATION_2026_09_22_POLICY_LIFECYCLE.md), ignored actual local sensor/job receipt `artifacts/workflow-live/policy-scheduled-20260922.json`: bounded signed execution with real adapters, retained policy/source versions and completed replay. Continuous daemon/cluster activation remains unaccepted. |
+| X | [Identity adjudication contract](IDENTITY_ADJUDICATION_CONTRACT.md), [state and refresh regressions](../../packages/cpdi-app-state/tests/test_identity_mappings.py), [API journeys](../../apps/api/tests/test_identity_mapping_routes.py), [client tests](../../apps/web/tests/identity-mappings.test.ts): exact retained observations, tenant/role/lifecycle denial, immutable accept/reject/dispute history, conflicts, source refresh/re-review and old-screening invalidation tested in isolation. Actual customer identity decisions and browser acceptance remain outstanding. |
+| Y | [Review and integration checkpoint](IMPLEMENTATION_2026_09_22_REVIEW_INTEGRATIONS.md), [service accounts](SERVICE_ACCOUNTS.md), [customer webhooks](CUSTOMER_WEBHOOKS.md), [feedback](PRODUCT_FEEDBACK.md), [review queue](REVIEW_QUEUE.md): bounded implementation and isolated checks, with exact local receipts and external limitations in the checkpoint record. |
 
 ## Requirements R001–R080
 
@@ -80,7 +79,7 @@ and must not be promoted into customer production records or committed datasets.
 | R007 | Verified | B/C prove owned scope/status, atomic save, restart/readback and immutable historical versions for existing work kinds. | Re-run migration/restart on final K/L/M integration; this receipt does not validate new kinds automatically. |
 | R008 | Partial | C/O audit workflow decisions, revisions and report-access attempts. | Complete immutable event coverage for identity resolutions, policy publication, invitation/role/export/share/document lifecycle and actor attribution. |
 | R009 | Partial | E has general ranked name/NIT lookup and tested normalization/ambiguity; A/B genuine directory selections. | Representative labeled relevance/ambiguity benchmark, genuine failure and spelling journeys, current selected directory releases. |
-| R010 | Partial | E/C require explicit candidates; no first-result canonical merge. | Versioned accept/reject/dispute identity mapping workflow retaining conflicts and audit; selecting an observation is not identity resolution. |
+| R010 | Partial | X implements versioned tenant-private accept/reject/dispute mappings, retained conflicts, explicit source refresh/re-review, role/lifecycle enforcement and immutable source bindings. No canonical merge or official verification is inferred. | Actual browser adjudication and source-change journeys; authorized customer evidence/decision acceptance. |
 | R011 | Verified | A/B/E retain source candidate identity/revision and NIT/DV disposition; no RUT verification assertion. | Current integrated selected-ID handoff/reload checks; source-specific namespaces for each additional pack. |
 | R012 | Partial | L portfolio ownership/membership code is in progress; C shortlists are narrower. | Persist add/remove/tag/assign, tenant isolation and actual portfolio UI/restart acceptance. |
 | R013 | Partial | E/F company/profile views show source coverage and gaps; A directory-only acceptance. | Actual financially covered and ambiguous profiles, supported next actions, persistent review reopen across each variant. |
@@ -124,7 +123,7 @@ and must not be promoted into customer production records or committed datasets.
 | R051 | Verified | B/J retained HTML/PDF/input/reference files, authenticated download and restart evidence; queued is distinct from ready. | Re-run final release producer/worker path and each new report section; not a general release approval. |
 | R052 | Partial | C/J bind immutable case/report versions and retain old conclusions. | Explicit affected/superseded report flags and browser comparison after source correction, including lawful unavailable/redacted history. |
 | R053 | Partial | V pins managed PDF/HTML shares to exact report/case revisions and hashes; expiry, revocation, grantor changes and cross-tenant/capability isolation pass automated tests. | Field-level redacted exports and actual configured HTTPS receiver/browser journey; offline copies cannot be recalled. |
-| R054 | Partial | C/D owners and optimistic revisions prevent overwrite. | Assigned review queue, version-bound notification/acknowledgement and concurrent actual reviewer workflow. |
+| R054 | Partial | C/D and Y provide owners, task assignments, optimistic revisions, a fully ranked tenant queue, snapshot pagination and actor/revision/attention-bound acknowledgements. | Actual concurrent reviewer/browser acceptance and delivered version-bound notifications. |
 | R055 | Partial | C/D cursor-backed searchable kind-filtered library replaces a fixed first page. | All required subject/owner/review/freshness filters, stable full-library pagination acceptance and case deep-link behavior. |
 | R056 | Partial | A/B/D prove work idempotency/reconciliation; J has report request binding. | Apply and test uncertain outcomes consistently for K/L/M, deliveries, charges and new uploads; proven denial versus unknown commit remain distinct. |
 | R057 | Partial | L preview retains row IDs, duplicate/error scope and bounded policy intent; unaccepted. | Safe file/column mapping and private exact preview UI, formula injection/unsafe file checks, genuine input confirmation. |
@@ -132,8 +131,8 @@ and must not be promoted into customer production records or committed datasets.
 | R059 | Partial | W adds actual Dagster sensor/job, signed private listener and creator/owner revalidation. One real local sensor evaluation/job persisted source revisions and was paused afterward. | Deploy and activate continuous daemon scheduling, then live lease/crash recovery and freshness acceptance in the target environment. |
 | R060 | Partial | C explicit source refresh reopens cases; L before/after comparisons in progress. | Live meaningful source-change receipt, comparable complete-revision removal guards and separate policy/source outage handling. |
 | R061 | Partial | C deduplicates change tasks; L adds change commands/history. | Complete change inbox assign/acknowledge/reopen journey and unchanged-data suppression after actual scheduled runs. |
-| R062 | Missing | Internal worker HMAC callbacks exist; no customer webhook subscription/delivery service found. | Scoped subscriptions, signed timestamp/event replay protection, endpoint allowlist/SSRF, attempt log, bounded retry/dead letter and revocation; actual authorized receiver receipt. |
-| R063 | Partial | T/O versioned policy-protected API and API-client role exist. | Customer service-account issuance/revocation UI, least-privilege scopes and same API/UI pagination/error/evidence contract acceptance. |
+| R062 | Partial | Y implements scoped allowlisted subscriptions, signed thin events, atomic outbox, DNS/TLS constraints, bounded P21 delivery/retries/dead letters, revocation and attempt history. | Authorized customer endpoint configuration and actual receiver receipt; no external delivery was performed. |
+| R063 | Partial | Y provides scoped expiring service accounts through the same API, one-time secret issuance, immediate revocation and permission-drift/issuer checks. | Actual customer-system and authenticated browser acceptance; per-credential quotas remain unfinished. |
 | R064 | External gate | No complete CRM/ERP/document connector authorization/mapping/resync workflow found. | Implement reviewed connector contracts/private storage, mapping preview and revoke/resync; actual authorized provider and permitted customer records required. |
 | R065 | Partial | N distinguishes source/resource/distribution/revision/capability; historical coverage receipt explicitly incomplete. | Full current registry identity/accounting check and UI lineage through field-level detail; no count-based universal readiness claim. |
 | R066 | Partial | N has source lifecycle/review/promotion primitives and scoped gates. | Actual operator onboarding UI/run evidence and one complete new-source promotion/withdrawal with access, semantics and live product acceptance. |
@@ -148,7 +147,7 @@ and must not be promoted into customer production records or committed datasets.
 | R075 | Partial | L introduces completed/reused/failed work receipts and usage policy, unaccepted. | Persist consumption exactly once, retry/cancel/partial accounting, source/model costs and customer usage/budget UI with measured runs. |
 | R076 | Partial | O existing secret/transport guards; K removes customer bearer-paste dependency in new code. | Actual provider session/CSRF/revocation/log checks, dependency/image disposition and final least-privilege deployment; operator-token history is not customer login acceptance. |
 | R077 | External gate | Q and dated records explicitly separate production release from local implementation. | Source commercial rights/privacy disposition, rights-request workflow, incident/support owner and actual off-host restore acceptance before customer-production claims. |
-| R078 | Missing | Review notes exist but no dedicated evidence/version-bound product feedback/relevance workflow found. | Persist wrong-subject/meaning/missing-source feedback, triage without auto-approval, and representative relevance evaluation. |
+| R078 | Partial | Y persists exact case/evidence/version-bound feedback and reasoned triage, with tenant/role/lifecycle guards and interrupted-save recovery. | Genuine customer feedback and representative relevance evaluation; feedback never auto-corrects or approves evidence. |
 | R079 | Partial | A/B preserved frozen R1 and migration history; T integration actively changing. | Final additive OpenAPI parity, backward readers/bookmarks/reports, migration and rollback with retained-state restore, no raw data in Git. |
 | R080 | Partial | A/B contain genuine scoped local journeys; X/W/new F journeys remain unfinished. | Complete each planned customer journey and exception set; human usability/coverage/cost/load gates and deployed evidence cannot be replaced with test counts. |
 
@@ -204,10 +203,10 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 | --- | --- | --- | --- |
 | S01 | Partial | `/`, R home contains three supported entrances and corrected capability/session copy. | Final real entry-to-task and current-session browser acceptance across roles. |
 | S02 | Partial | K CustomerAccess and membership foundations in progress; no accepted onboarding journey. | Role/purpose/organization creation, invite expiry/denial and first-task guidance with actual OIDC. |
-| S03 | Partial | `/` gives actions and ten actual authorized recent cases with owner/reviewer labels. | Assigned review/task/run/change queues and role-specific returning/empty-state task acceptance. |
+| S03 | Partial | `/` shows actual recent work; `/review-queue` lists authorized owned/assigned work with evidence gaps, overdue tasks, immutable scope and acknowledgement. | Role-specific returning/empty-state browser acceptance and unified run/change queues. |
 | S04 | Partial | R command dialog is navigation/search handoff. | Typed authorized results across all specified kinds and private deep-link/selection recovery. |
 | S05 | Partial | `/screening` and `/suppliers`, E ranked source discovery. | Full representative current name/NIT/ambiguity/spelling/failure set and browser acceptance under new auth. |
-| S06 | Missing | Explicit source selection exists; no complete reviewed identity mapping screen. | Accept/reject/dispute mappings, conflict display, versions and evidence. |
+| S06 | Partial | X adds /identity with selected-case handoff, source comparison, explicit proposal/review, conflicts, history and operation recovery. | Actual browser role/tenant denial, competing mappings, stale source/re-review and recovery acceptance with retained receipts. |
 | S07 | Partial | `/screening` profile tabs and relationship handoff, E/F. | Complete directory-only/covered/ambiguous overview and review reopen with permitted next action. |
 | S08 | Partial | U exposes published policy selection with retained source/freshness/reviewer rules and exact source-subset execution. | Actual authenticated policy/check journey, failure-only retry and per-source live exceptional states. |
 | S09 | Partial | C/D case check review fields. | Dedicated finding context, identifier/evidence comparison, escalated queue and independent reviewer actual tasks. |

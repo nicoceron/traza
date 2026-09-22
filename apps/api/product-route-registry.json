@@ -349,6 +349,198 @@
       "method": "GET",
       "path": "/v1/shared/artifacts/{kind}",
       "private": false
+    },
+    {
+      "id": "feedback.list",
+      "method": "GET",
+      "path": "/v1/feedback",
+      "private": true
+    },
+    {
+      "id": "feedback.submit",
+      "method": "POST",
+      "path": "/v1/feedback",
+      "private": true
+    },
+    {
+      "id": "feedback.operation",
+      "method": "GET",
+      "path": "/v1/feedback-operations/{key}",
+      "private": true
+    },
+    {
+      "id": "feedback.get",
+      "method": "GET",
+      "path": "/v1/feedback/{feedback_id}",
+      "private": true
+    },
+    {
+      "id": "feedback.history",
+      "method": "GET",
+      "path": "/v1/feedback/{feedback_id}/history",
+      "private": true
+    },
+    {
+      "id": "feedback.triage",
+      "method": "POST",
+      "path": "/v1/feedback/{feedback_id}/triage",
+      "private": true
+    },
+    {
+      "id": "service_accounts.list",
+      "method": "GET",
+      "path": "/v1/service-accounts",
+      "private": true
+    },
+    {
+      "id": "service_accounts.get",
+      "method": "GET",
+      "path": "/v1/service-accounts/{client_id}",
+      "private": true
+    },
+    {
+      "id": "service_accounts.operation",
+      "method": "GET",
+      "path": "/v1/service-account-operations/{key}",
+      "private": true
+    },
+    {
+      "id": "service_accounts.create",
+      "method": "POST",
+      "path": "/v1/service-accounts",
+      "private": true
+    },
+    {
+      "id": "service_accounts.revoke",
+      "method": "POST",
+      "path": "/v1/service-accounts/{client_id}/revoke",
+      "private": true
+    },
+    {
+      "id": "identity_mappings.list",
+      "method": "GET",
+      "path": "/v1/identity-mappings",
+      "private": true
+    },
+    {
+      "id": "identity_mappings.create",
+      "method": "POST",
+      "path": "/v1/identity-mappings",
+      "private": true
+    },
+    {
+      "id": "identity_mappings.operation",
+      "method": "GET",
+      "path": "/v1/identity-mapping-operations/{operation_key}",
+      "private": true
+    },
+    {
+      "id": "identity_mappings.get",
+      "method": "GET",
+      "path": "/v1/identity-mappings/{mapping_id}",
+      "private": true
+    },
+    {
+      "id": "identity_mappings.history",
+      "method": "GET",
+      "path": "/v1/identity-mappings/{mapping_id}/history",
+      "private": true
+    },
+    {
+      "id": "identity_mappings.conflicts",
+      "method": "GET",
+      "path": "/v1/identity-mappings/{mapping_id}/conflicts",
+      "private": true
+    },
+    {
+      "id": "identity_mappings.replace",
+      "method": "POST",
+      "path": "/v1/identity-mappings/{mapping_id}/observations",
+      "private": true
+    },
+    {
+      "id": "identity_mappings.review",
+      "method": "POST",
+      "path": "/v1/identity-mappings/{mapping_id}/review",
+      "private": true
+    },
+    {
+      "id": "workflows.directory",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/directory",
+      "private": true
+    },
+    {
+      "id": "webhooks.configuration",
+      "method": "GET",
+      "path": "/v1/webhooks/config",
+      "private": true
+    },
+    {
+      "id": "webhooks.list",
+      "method": "GET",
+      "path": "/v1/webhooks",
+      "private": true
+    },
+    {
+      "id": "webhooks.create",
+      "method": "POST",
+      "path": "/v1/webhooks",
+      "private": true
+    },
+    {
+      "id": "webhooks.operation",
+      "method": "GET",
+      "path": "/v1/webhooks/operations/{key}",
+      "private": true
+    },
+    {
+      "id": "webhooks.get",
+      "method": "GET",
+      "path": "/v1/webhooks/subscriptions/{identity}",
+      "private": true
+    },
+    {
+      "id": "webhooks.revoke",
+      "method": "POST",
+      "path": "/v1/webhooks/subscriptions/{identity}/revoke",
+      "private": true
+    },
+    {
+      "id": "webhooks.deliveries",
+      "method": "GET",
+      "path": "/v1/webhooks/deliveries",
+      "private": true
+    },
+    {
+      "id": "webhooks.delivery",
+      "method": "GET",
+      "path": "/v1/webhooks/deliveries/{identity}",
+      "private": true
+    },
+    {
+      "id": "webhooks.attempts",
+      "method": "GET",
+      "path": "/v1/webhooks/deliveries/{identity}/attempts",
+      "private": true
+    },
+    {
+      "id": "webhooks.redrive",
+      "method": "POST",
+      "path": "/v1/webhooks/deliveries/{identity}/redrive",
+      "private": true
+    },
+    {
+      "id": "review_queue.list",
+      "method": "GET",
+      "path": "/v1/review-queue",
+      "private": true
+    },
+    {
+      "id": "review_queue.acknowledge",
+      "method": "POST",
+      "path": "/v1/review-queue/{case_id}/acknowledge",
+      "private": true
     }
   ]
 }

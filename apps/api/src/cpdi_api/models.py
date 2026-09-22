@@ -194,6 +194,7 @@ class ApiServices:
     case_reports: Any = None
     customer_identity: Any = None
     repeated_work: Any = None
+    webhooks: Any = None
 
 
 __all__ = [

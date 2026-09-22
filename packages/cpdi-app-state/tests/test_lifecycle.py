@@ -270,6 +270,7 @@ def test_additive_permission_upgrade_preserves_disabled_and_unrelated_roles(tmp_
             "custom:read",
             "report:share",
             "case:lifecycle",
+            "identity:review",
         }
         assert rows["admin-a"]["active"] == 0
         assert set(json.loads(rows["admin-b"]["permissions_json"])) == {
@@ -277,4 +278,9 @@ def test_additive_permission_upgrade_preserves_disabled_and_unrelated_roles(tmp_
             "report:share",
             "case:lifecycle",
             "policy:manage",
+            "identity:review",
+            "service_account:manage",
+            "api_client:create",
+            "api_client:revoke",
+            "webhook:manage",
         }

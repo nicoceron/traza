@@ -42,6 +42,7 @@ def test_compose_has_exact_services_and_one_private_network() -> None:
     compose = _compose()
     assert set(compose["services"]) == {
         "api",
+        "api-internal",
         "dagster-web",
         "dagster-daemon",
         "dagster-code",
@@ -56,6 +57,7 @@ def test_only_edge_api_and_dagster_loopback_ports_are_published() -> None:
     }
     assert published == {
         "api": ["${CPDI_API_BIND_IP:-127.0.0.1}:${CPDI_API_HOST_PORT:-8000}:8000"],
+        "api-internal": [],
         "dagster-code": [],
         "dagster-web": ["127.0.0.1:3000:3000"],
         "dagster-daemon": [],
@@ -66,7 +68,7 @@ def test_only_edge_api_and_dagster_loopback_ports_are_published() -> None:
 def test_compose_uses_readiness_dependencies_not_sleeps() -> None:
     compose = _compose()
     daemon = compose["services"]["dagster-daemon"]
-    assert daemon["depends_on"]["api"]["condition"] == "service_healthy"
+    assert daemon["depends_on"]["api-internal"]["condition"] == "service_healthy"
     assert daemon["depends_on"]["dagster-code"]["condition"] == "service_healthy"
     for service in compose["services"].values():
         assert "sleep" not in str(service.get("command", "")).casefold()
@@ -98,7 +100,7 @@ def test_compose_uses_external_files_for_secrets() -> None:
         "gid": "10001",
         "mode": 0o400,
     }
-    for service_name in ("api", "dagster-code", "dagster-web", "dagster-daemon"):
+    for service_name in ("api", "api-internal", "dagster-code", "dagster-web", "dagster-daemon"):
         for mounted in compose["services"][service_name]["secrets"]:
             assert {key: mounted[key] for key in expected} == expected
 

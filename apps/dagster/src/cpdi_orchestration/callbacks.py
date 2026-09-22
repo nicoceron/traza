@@ -26,6 +26,7 @@ from cpdi_contracts.repeated_work import (
     ScheduledExecuteRequest,
     ScheduledPollRequest,
 )
+from cpdi_contracts.webhooks import HookPoll, HookReceipt, HookTicket, HookTicketPage
 
 
 class SignedReportStateCallbackClient:
@@ -133,6 +134,23 @@ class SignedReportStateCallbackClient:
         if result.dispatch_id != payload.dispatch_id:
             raise DependencyUnavailable(
                 "Scheduled callback scope mismatch.", code="CALLBACK_RESULT_INVALID"
+            )
+        return result
+
+    async def webhook_due(self, payload: HookPoll, run_id: str) -> HookTicketPage:
+        return HookTicketPage.model_validate(
+            await self._request("/internal/v1/webhooks:due", payload, run_id, read_json=True)
+        )
+
+    async def webhook_execute(self, payload: HookTicket, run_id: str) -> HookReceipt:
+        result = HookReceipt.model_validate(
+            await self._request(
+                "/internal/v1/webhooks:execute", payload, run_id, read_json=True, timeout_seconds=30
+            )
+        )
+        if result.delivery_id != payload.delivery_id:
+            raise DependencyUnavailable(
+                "Webhook callback scope mismatch.", code="CALLBACK_RESULT_INVALID"
             )
         return result
 

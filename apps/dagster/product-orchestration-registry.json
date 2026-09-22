@@ -1,0 +1,9 @@
+{
+  "version": "product-orchestration/1",
+  "compatibility": "Additive jobs and sensors; the frozen R1 graph remains readable.",
+  "jobs": ["scheduled_watch_job", "webhook_delivery_job"],
+  "sensors": [
+    {"name": "scheduled_watch_sensor", "job": "scheduled_watch_job", "minimum_interval_seconds": 60, "default_enabled": false},
+    {"name": "webhook_delivery_sensor", "job": "webhook_delivery_job", "minimum_interval_seconds": 60, "default_enabled": false}
+  ]
+}

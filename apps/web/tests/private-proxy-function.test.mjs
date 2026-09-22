@@ -146,3 +146,27 @@ test("OIDC callback preserves separate cookies and permits only fixed customer r
     assert.equal(rejected.statusCode, 502);
   } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; if (priorOrigin === undefined) delete process.env.CPDI_CUSTOMER_PUBLIC_ORIGIN; else process.env.CPDI_CUSTOMER_PUBLIC_ORIGIN = priorOrigin; }
 });
+
+test("review integrations stay private and reject unrecognized commands before forwarding", async () => {
+  const paths = ["/v1/review-queue", "/v1/feedback", "/v1/identity-mappings", "/v1/service-accounts", "/v1/webhooks"];
+  for (const path of paths) {
+    assert.equal(publicHandler.routePolicy(path), null);
+    assert.notEqual(handler.policy(path, "GET"), null);
+    assert.equal(handler.policy(path, "DELETE"), null);
+  }
+  assert.deepEqual(handler.policy("/v1/review-queue/test-case/acknowledge", "POST"), []);
+  assert.equal(handler.policy("/v1/review-queue/test-case/approve", "POST"), null);
+  assert.equal(handler.policy("/v1/review-queue/test-case/acknowledge", "GET"), null);
+  const priorFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("Must reject before network"); };
+  try {
+    for (const path of ["/v1/review-queue?tenant_id=another-tenant", "/v1/review-queue?owner=a&owner=b", "/v1/service-accounts?scope=*"]) {
+      const [pathname, query] = path.split("?");
+      const request = req(pathname); request.url += `&${query}`;
+      const response = res(); await handler(request, response);
+      assert.equal(response.statusCode, 400);
+    }
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = priorFetch; }
+});

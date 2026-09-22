@@ -5,6 +5,7 @@ description = "FastAPI application"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "authlib>=1.7,<2",
+    "cryptography>=50,<51",
     "cpdi-agent",
     "cpdi-app-state",
     "cpdi-catalog-state",

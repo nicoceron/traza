@@ -43,6 +43,7 @@ _ROLE_PERMISSIONS = {
         "case:read",
         "case:write",
         "case:review",
+        "identity:review",
         "case:lifecycle",
         "catalog:read",
         "entity:read",
@@ -85,6 +86,8 @@ _ROLE_PERMISSIONS = {
         "internal:report_callback",
         "internal:report_sensor",
         "internal:repeat_scheduler",
+        "internal:webhook_dispatch",
+        "internal:review_queue_backfill",
         "query:run",
         "query:execute",
     },
@@ -93,6 +96,11 @@ _ROLE_PERMISSIONS = {
 _ROLE_PERMISSIONS["workspace_admin"] = _ROLE_PERMISSIONS["analyst"] | {
     "membership:manage",
     "policy:manage",
+    "service_account:manage",
+    "api_client:create",
+    "api_client:revoke",
+    "identity:review",
+    "webhook:manage",
     "case:lifecycle",
     "report:share",
 }

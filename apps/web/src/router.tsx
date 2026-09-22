@@ -53,7 +53,10 @@ const repeatedRoute = createRoute({ getParentRoute: () => rootRoute, path: "/wor
 const policyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/policies", component: lazyRouteComponent(() => import("./screens/PolicyScreen"), "PolicyScreen") });
 const lifecycleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lifecycle", component: lazyRouteComponent(() => import("./screens/LifecycleScreen"), "LifecycleScreen") });
 const sharedReportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/shared", component: lazyRouteComponent(() => import("./screens/SharedReportScreen"), "SharedReportScreen") });
-const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute]);
+const identityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/identity", validateSearch: (search: Record<string, unknown>) => ({ ...(typeof search.case_id === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(search.case_id) ? { case_id: search.case_id } : {}) }), component: lazyRouteComponent(() => import("./screens/IdentityScreen"), "IdentityScreen") });
+const integrationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/integrations", component: lazyRouteComponent(() => import("./screens/IntegrationsScreen"), "IntegrationsScreen") });
+const reviewQueueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/review-queue", component: lazyRouteComponent(() => import("./screens/ReviewQueueScreen"), "ReviewQueueScreen") });
+const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 

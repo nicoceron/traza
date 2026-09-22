@@ -6,7 +6,7 @@ from datetime import timedelta
 from functools import wraps
 from typing import TYPE_CHECKING
 
-from cpdi_app_state.sqlite import cursor_decode, cursor_encode, utc_text
+from cpdi_app_state.sqlite import cursor_decode, cursor_encode, utc_deadline_key, utc_text
 from cpdi_contracts import (
     AuditEventInput,
     Conflict,
@@ -1033,7 +1033,11 @@ class RepeatedWorkRepository:
             if client and (
                 not client["active"]
                 or client["revoked_at"]
-                or (client["expires_at"] and client["expires_at"] <= utc_text(self._r._guard.now()))
+                or (
+                    client["expires_at"]
+                    and utc_deadline_key(client["expires_at"])
+                    <= utc_deadline_key(self._r._guard.now())
+                )
             ):
                 raise Forbidden("Watch authorizer expired.", code="WATCH_AUTHORIZER_REVOKED")
         return watch

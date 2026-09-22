@@ -31,6 +31,7 @@ from cpdi_app_state.sqlite import (
     load_model,
     parse_json,
     require_row,
+    utc_deadline_key,
     utc_text,
 )
 from cpdi_contracts import (
@@ -257,7 +258,8 @@ class ApplicationRepositories:
         if not separator or not client_id:
             raise Unauthorized("The bearer token is invalid.")
         row = self._db.execute(
-            "SELECT c.*, p.permissions_json FROM identity_api_client c "
+            "SELECT c.*, p.permissions_json, p.active AS principal_active "
+            "FROM identity_api_client c "
             "JOIN identity_principal p ON p.principal_id = c.api_client_id "
             "WHERE c.api_client_id = ?",
             (client_id,),
@@ -271,10 +273,17 @@ class ApplicationRepositories:
         if (
             not valid
             or not row["active"]
+            or not row["principal_active"]
             or row["revoked_at"] is not None
-            or (row["expires_at"] is not None and row["expires_at"] <= utc_text(now))
+            or (
+                row["expires_at"] is not None
+                and utc_deadline_key(row["expires_at"]) <= utc_deadline_key(now)
+            )
         ):
             raise Unauthorized("The bearer token is invalid or inactive.")
+        from cpdi_app_state.service_accounts import ServiceAccountRepository
+
+        ServiceAccountRepository(self).assert_credential_active(client_id)
         return Principal(
             principal_id=row["api_client_id"],
             principal_type="api_client",
@@ -506,7 +515,8 @@ class ApplicationRepositories:
             "EXISTS (SELECT 1 FROM identity_tenant t WHERE t.tenant_id=c.tenant_id "
             "AND t.status='active')",
             "NOT EXISTS (SELECT 1 FROM lifecycle_case l WHERE l.tenant_id=c.tenant_id "
-            "AND l.case_id=c.case_id AND (l.access='restricted' OR l.retain_until<=?))",
+            "AND l.case_id=c.case_id AND (l.access='restricted' OR "
+            "cpdi_utc_deadline(l.retain_until)<=cpdi_utc_deadline(?)))",
         ]
         parameters: list[Any] = [tenant_id, utc_text(self._guard.now())]
         if filters.statuses:
@@ -1779,10 +1789,16 @@ class _Audit:
 
 class ApplicationSession:
     def __init__(self, guard: _SessionGuard) -> None:
+        from cpdi_app_state.feedback import FeedbackRepository
         from cpdi_app_state.identity import IdentityRepository
+        from cpdi_app_state.identity_mappings import IdentityMappingRepository
         from cpdi_app_state.lifecycle import LifecycleRepository
         from cpdi_app_state.policies import PolicyRepository
         from cpdi_app_state.repeated_work import RepeatedWorkRepository
+        from cpdi_app_state.review_queue import ReviewQueueRepository
+        from cpdi_app_state.service_accounts import ServiceAccountRepository
+        from cpdi_app_state.webhooks import WebhookRepository
+        from cpdi_app_state.workflow_identity import WorkflowDirectoryRepository
         from cpdi_app_state.workflows import WorkflowRepository
 
         repository = ApplicationRepositories(guard)
@@ -1790,6 +1806,12 @@ class ApplicationSession:
         self.identity = IdentityRepository(repository)
         self.lifecycle = LifecycleRepository(repository)
         self.policies = PolicyRepository(repository)
+        self.feedback = FeedbackRepository(repository)
+        self.review_queue = ReviewQueueRepository(repository)
+        self.service_accounts = ServiceAccountRepository(repository)
+        self.workflow_directory = WorkflowDirectoryRepository(repository)
+        self.identity_mappings = IdentityMappingRepository(repository)
+        self.webhooks = WebhookRepository(repository)
         self.repeated_work = RepeatedWorkRepository(repository)
         self.principals = _Principals(repository)
         self.authorization = _Authorization(repository)

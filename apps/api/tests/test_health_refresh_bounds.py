@@ -327,6 +327,7 @@ def test_actual_runtime_primes_both_integrity_wrappers_and_reuses_cached_checks(
     )
     monkeypatch.setattr(api_runtime, "RuntimeClock", lambda: clock)
     monkeypatch.setattr(api_runtime, "_bootstrap_application_state", Mock())
+    monkeypatch.setattr(api_runtime, "_backfill_review_queue", Mock())
     monkeypatch.setattr(api_runtime, "_seed_materialized_registry", Mock(return_value=0))
     monkeypatch.setattr(api_runtime, "_seed_socrata_public_metadata_registry", Mock(return_value=0))
     monkeypatch.setattr(

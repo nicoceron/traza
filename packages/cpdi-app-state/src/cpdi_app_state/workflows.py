@@ -431,6 +431,9 @@ class WorkflowRepository:
                 payload,
             ),
         )
+        from cpdi_app_state.review_queue import ReviewQueueRepository
+
+        ReviewQueueRepository(self._r).project(work)
         self._r._db.execute(
             "INSERT INTO work_operation VALUES (?, ?, ?, ?, ?, ?)",
             (
@@ -454,6 +457,9 @@ class WorkflowRepository:
             },
             context,
         )
+        from cpdi_app_state.webhooks import WebhookRepository
+
+        WebhookRepository(self._r).enqueue_revision(work, context)
         return work
 
     @_atomic
@@ -749,7 +755,8 @@ class WorkflowRepository:
             "EXISTS (SELECT 1 FROM identity_tenant t WHERE t.tenant_id=w.tenant_id "
             "AND t.status='active')",
             "NOT EXISTS (SELECT 1 FROM lifecycle_case l WHERE l.tenant_id=w.tenant_id "
-            "AND l.case_id=w.case_id AND (l.access='restricted' OR l.retain_until<=?))",
+            "AND l.case_id=w.case_id AND (l.access='restricted' OR "
+            "cpdi_utc_deadline(l.retain_until)<=cpdi_utc_deadline(?)))",
         ]
         args: list = [tenant, utc_text(self._r._guard.now())]
         if case_id:

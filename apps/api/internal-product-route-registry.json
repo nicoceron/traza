@@ -13,6 +13,18 @@
       "method": "POST",
       "path": "/internal/v1/repeated-work:execute",
       "openapi": false
+    },
+    {
+      "id": "callbacks.webhooks.due",
+      "method": "POST",
+      "path": "/internal/v1/webhooks:due",
+      "openapi": false
+    },
+    {
+      "id": "callbacks.webhooks.execute",
+      "method": "POST",
+      "path": "/internal/v1/webhooks:execute",
+      "openapi": false
     }
   ]
 }

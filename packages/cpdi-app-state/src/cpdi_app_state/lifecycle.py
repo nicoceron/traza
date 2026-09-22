@@ -10,7 +10,7 @@ from functools import wraps
 
 from pydantic import SecretStr
 
-from cpdi_app_state.sqlite import utc_text
+from cpdi_app_state.sqlite import utc_deadline_key, utc_text
 from cpdi_contracts import (
     AuditEventInput,
     Conflict,
@@ -91,7 +91,7 @@ class LifecycleRepository:
         ).fetchone()
         blocked = self._r._db.execute(
             "SELECT 1 FROM lifecycle_case WHERE tenant_id=? AND case_id=? "
-            "AND (access='restricted' OR retain_until<=?)",
+            "AND (access='restricted' OR cpdi_utc_deadline(retain_until)<=cpdi_utc_deadline(?))",
             (tenant, case_id, utc_text(self._r._guard.now())),
         ).fetchone()
         if active is None or blocked:
@@ -556,7 +556,11 @@ class LifecycleRepository:
         return self._remember("share.revoke", payload, value, context)
 
     def _valid_share(self, row):
-        if row is None or row["revoked_at"] or row["expires_at"] <= utc_text(self._r._guard.now()):
+        if (
+            row is None
+            or row["revoked_at"]
+            or utc_deadline_key(row["expires_at"]) <= utc_deadline_key(self._r._guard.now())
+        ):
             raise Unauthorized("Share is invalid or unavailable.", code="SHARE_UNAVAILABLE")
         share = self._share_record(row)
         try:
@@ -571,7 +575,11 @@ class LifecycleRepository:
             if client and (
                 not client["active"]
                 or client["revoked_at"]
-                or (client["expires_at"] and client["expires_at"] <= utc_text(self._r._guard.now()))
+                or (
+                    client["expires_at"]
+                    and utc_deadline_key(client["expires_at"])
+                    <= utc_deadline_key(self._r._guard.now())
+                )
             ):
                 raise ValueError("SHARE_GRANTOR_REVOKED")
             binding = self._r._db.execute(
@@ -637,12 +645,13 @@ class LifecycleRepository:
         self._r._write().execute(
             "DELETE FROM lifecycle_share_session WHERE token_hash IN ("
             "SELECT token_hash FROM lifecycle_share_session WHERE share_id=? "
-            "AND (expires_at<=? OR revoked_at IS NOT NULL) LIMIT 100)",
+            "AND (cpdi_utc_deadline(expires_at)<=cpdi_utc_deadline(?) OR "
+            "revoked_at IS NOT NULL) LIMIT 100)",
             (share.share_id, utc_text(now)),
         )
         count = self._r._db.execute(
             "SELECT count(*) FROM lifecycle_share_session WHERE share_id=? AND "
-            "expires_at>? AND revoked_at IS NULL",
+            "cpdi_utc_deadline(expires_at)>cpdi_utc_deadline(?) AND revoked_at IS NULL",
             (share.share_id, utc_text(now)),
         ).fetchone()[0]
         if count >= 50:
@@ -666,7 +675,8 @@ class LifecycleRepository:
     def resolve_shared_session(self, token):
         row = self._r._db.execute(
             "SELECT s.* FROM lifecycle_report_share s JOIN lifecycle_share_session c "
-            "ON c.share_id=s.share_id WHERE c.token_hash=? AND c.expires_at>? AND "
+            "ON c.share_id=s.share_id WHERE c.token_hash=? AND "
+            "cpdi_utc_deadline(c.expires_at)>cpdi_utc_deadline(?) AND "
             "c.revoked_at IS NULL",
             (_hash(token), utc_text(self._r._guard.now())),
         ).fetchone()

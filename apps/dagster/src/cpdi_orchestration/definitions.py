@@ -14,6 +14,7 @@ from cpdi_orchestration.sensors import (
     build_report_sensor,
     safe_run_tags,
 )
+from cpdi_orchestration.webhooks import build_webhook_definitions
 
 JOB_SELECTIONS = {
     "scan_source_job": ("catalog/source_scan", "catalog/source_assets"),
@@ -97,8 +98,10 @@ def build_definitions(resources: OrchestrationResources) -> dg.Definitions:
     jobs = _build_jobs()
     schedules = _build_schedules(jobs)
     repeated_work_job = build_repeated_work_job(resources)
+    webhook_job, webhook_sensor = build_webhook_definitions(resources)
     sensors = (
         build_repeated_work_sensor(repeated_work_job),
+        webhook_sensor,
         build_report_sensor(jobs["render_report_job"]),
         build_projection_sensor("stale_asset_sensor", "catalog_state", jobs["refresh_asset_job"]),
         build_projection_sensor(
@@ -107,7 +110,7 @@ def build_definitions(resources: OrchestrationResources) -> dg.Definitions:
     )
     definitions = dg.Definitions(
         assets=assets,
-        jobs=[*jobs.values(), repeated_work_job],
+        jobs=[*jobs.values(), repeated_work_job, webhook_job],
         schedules=schedules,
         sensors=sensors,
         resources={"cpdi": resources},

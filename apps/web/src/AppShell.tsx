@@ -28,11 +28,16 @@ const navigation = [
   { to: "/scenarios", label: "Escenarios", icon: Building2 },
   { to: "/investigations", label: "Investigar", icon: SearchCode },
   { to: "/sources", label: "Explorar fuentes", icon: Database },
-  { to: "/team", label: "Equipo y acceso", icon: ShieldCheck },
+  { to: "/review-queue", label: "Cola de revisión", icon: ShieldCheck },
   { to: "/work", label: "Trabajo recurrente", icon: Database },
+  { to: "/identity", label: "Resolver identidad", icon: ShieldCheck },
+  { to: "/integrations", label: "Integraciones y API", icon: Database },
+  { to: "/team", label: "Equipo y acceso", icon: ShieldCheck },
   { to: "/policies", label: "Políticas de revisión", icon: ShieldCheck },
   { to: "/lifecycle", label: "Retención e informes", icon: ShieldCheck },
 ] as const;
+
+const administrationPaths = new Set<string>(["/integrations", "/team", "/policies", "/lifecycle"]);
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -75,7 +80,7 @@ export function AppShell() {
             </Link>
           ))}
           <span className="nav-section-label nav-section-secondary">Contexto y evidencia</span>
-          {navigation.slice(5).map((item) => (
+          {navigation.slice(5).filter(item => !administrationPaths.has(item.to)).map((item) => (
             <Link
               key={item.to}
               to={item.to}
@@ -87,6 +92,8 @@ export function AppShell() {
               <span>{item.label}</span>
             </Link>
           ))}
+          <span className="nav-section-label nav-section-secondary">Administración</span>
+          {navigation.filter(item => administrationPaths.has(item.to)).map(item => <Link key={item.to} to={item.to} activeProps={{ className: "nav-link nav-link-active" }} inactiveProps={{ className: "nav-link" }} onClick={() => setMobileOpen(false)}><item.icon size={18} aria-hidden="true" /><span>{item.label}</span></Link>)}
         </nav>
         <div className="sidebar-status">
           <div className="status-line">

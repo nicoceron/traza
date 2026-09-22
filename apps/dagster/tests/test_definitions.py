@@ -71,9 +71,10 @@ def test_asset_dependencies_and_metadata_match_records() -> None:
 def test_jobs_match_registry_and_only_add_implicit_asset_job() -> None:
     expected = {item["name"]: tuple(item["assets"]) for item in REGISTRY["jobs"]}
     assert JOB_SELECTIONS == expected
+    extension = json.loads((ROOT / "apps/dagster/product-orchestration-registry.json").read_text())
     assert set(defs.get_repository_def().job_names) == {
         "__ASSET_JOB",
-        "scheduled_watch_job",
+        *extension["jobs"],
         *expected,
     }
     for name, expected_keys in expected.items():
@@ -93,9 +94,14 @@ def test_schedules_are_exact_and_stopped() -> None:
 
 def test_sensors_are_exact_and_stopped() -> None:
     sensors = {item.name: item for item in defs.get_repository_def().sensor_defs}
+    extension = json.loads((ROOT / "apps/dagster/product-orchestration-registry.json").read_text())
     assert set(sensors) == {item["name"] for item in REGISTRY["sensors"]} | {
-        "scheduled_watch_sensor"
+        item["name"] for item in extension["sensors"]
     }
+    for item in extension["sensors"]:
+        assert sensors[item["name"]].minimum_interval_seconds == item["minimum_interval_seconds"]
+        assert sensors[item["name"]].job_name == item["job"]
+        assert not item["default_enabled"]
     assert all(item.default_status is dg.DefaultSensorStatus.STOPPED for item in sensors.values())
 
 

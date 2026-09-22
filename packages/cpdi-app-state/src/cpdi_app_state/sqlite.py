@@ -33,6 +33,35 @@ def utc_text(value: datetime) -> str:
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
+def utc_deadline_key(value: datetime | str | None) -> str | None:
+    """Compare retained deadlines exactly without changing historical serialization.
+
+    SQLite's built-in date functions round fractional seconds, so register this
+    deterministic scalar on P05 connections. Invalid retained deadlines expire
+    closed; NULL retains its meaning of no configured deadline.
+    """
+    if value is None:
+        return None
+    retained_text = isinstance(value, str)
+    if retained_text:
+        try:
+            if len(value) > 64:
+                return ""
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return ""
+        if value.tzinfo is None:
+            return ""
+    if value.tzinfo is None:
+        raise ValueError("DATETIME_MUST_BE_TIMEZONE_AWARE")
+    try:
+        return value.astimezone(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
+    except (OverflowError, ValueError):
+        if retained_text:
+            return ""
+        raise
+
+
 def hash_ref(value: Any) -> HashRef:
     digest = hashlib.sha256(canonical_json_dumps(value).encode("utf-8")).hexdigest()
     return HashRef(hex_digest=digest)
@@ -104,6 +133,7 @@ class ApplicationDatabase:
             isolation_level=None,
         )
         connection.row_factory = sqlite3.Row
+        connection.create_function("cpdi_utc_deadline", 1, utc_deadline_key, deterministic=True)
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute(f"PRAGMA busy_timeout = {self.busy_timeout_ms}")
         connection.execute("PRAGMA journal_mode = WAL")
