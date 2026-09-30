@@ -516,6 +516,25 @@
       ]
     },
     {
+      "id": "h3.api",
+      "title": "H3 Python API reference (v4)",
+      "url": "https://uber.github.io/h3-py/api_quick.html",
+      "official_domain": "uber.github.io",
+      "packages": [
+        "P14"
+      ],
+      "relevant_sections": [
+        "latlng_to_cell",
+        "cell resolutions"
+      ],
+      "required_patterns": [
+        "string cell identifiers at explicit resolutions"
+      ],
+      "forbidden_patterns": [
+        "implicit resolution selection"
+      ]
+    },
+    {
       "id": "hetzner.object-credentials",
       "title": "Hetzner Object Storage credentials",
       "url": "https://docs.hetzner.com/storage/object-storage/faq/s3-credentials/",

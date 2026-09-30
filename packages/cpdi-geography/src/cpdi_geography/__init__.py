@@ -7,6 +7,18 @@ from cpdi_geography.backbone import (
     GeographyReconciliationIssue,
     PopulationObservation,
 )
+from cpdi_geography.city_build import CityLayerStore, FeatureStager, MBTilesWriter, build_revision
+from cpdi_geography.city_layers import (
+    CITIES,
+    H3_RESOLUTIONS,
+    PROFILES,
+    ArcGisSource,
+    CityField,
+    CityLayerSpec,
+    layer_spec,
+    layer_specs,
+)
+from cpdi_geography.city_service import CityGeoService
 from cpdi_geography.contracts import GEOGRAPHY_APPROVED_VIEWS, GEOGRAPHY_TABLE_CONTRACTS
 from cpdi_geography.crosswalk import GeographyCrosswalkService
 from cpdi_geography.dane_profile import DaneMarketProfileProvider
@@ -24,16 +36,25 @@ from cpdi_geography.repository import GeographyReferenceService, normalize_geogr
 from cpdi_geography.resolver import GeographyResolver
 
 __all__ = [
+    "CITIES",
     "GEOGRAPHY_APPROVED_VIEWS",
     "GEOGRAPHY_TABLE_CONTRACTS",
+    "H3_RESOLUTIONS",
+    "PROFILES",
+    "ArcGisSource",
     "ArtifactPublisher",
     "BoundaryChange",
     "BoundarySource",
     "CanonicalGeographyBackbone",
     "CanonicalGeographyBackboneBuilder",
+    "CityField",
+    "CityGeoService",
+    "CityLayerSpec",
+    "CityLayerStore",
     "CrosswalkEdge",
     "DaneMarketProfileProvider",
     "DivipolaReferenceLoader",
+    "FeatureStager",
     "GeographyCrosswalkService",
     "GeographyIdentifier",
     "GeographyReconciliationIssue",
@@ -42,7 +63,11 @@ __all__ = [
     "GeographyResolver",
     "GeometryRevisionRecord",
     "GeometryService",
+    "MBTilesWriter",
     "MetricProfileProvider",
     "PopulationObservation",
+    "build_revision",
+    "layer_spec",
+    "layer_specs",
     "normalize_geography_text",
 ]

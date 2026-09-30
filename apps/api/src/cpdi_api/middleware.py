@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections import defaultdict, deque
 from collections.abc import Callable
@@ -49,6 +50,11 @@ async def _respond(send: Send, status: int, body: bytes, trace_id: str) -> None:
     await send({"type": "http.response.body", "body": body})
 
 
+_VECTOR_TILE_PATH = re.compile(
+    r"^/v1/geo/layers/[a-z][a-z0-9-]{2,63}/tiles/[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}/[0-9]{1,2}/[0-9]{1,7}/[0-9]{1,7}$"
+)
+
+
 class SlidingWindowLimiter:
     """Process-local admission limiter; Nginx supplies the outer distributed boundary."""
 
@@ -83,6 +89,7 @@ class RequestBoundaryMiddleware:
         max_concurrent_requests: int,
         allowed_origins: frozenset[str],
         rate_limiter: SlidingWindowLimiter | None = None,
+        tile_rate_limiter: SlidingWindowLimiter | None = None,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self.app = app
@@ -90,6 +97,9 @@ class RequestBoundaryMiddleware:
         self._semaphore = asyncio.Semaphore(max_concurrent_requests)
         self.allowed_origins = allowed_origins
         self.rate_limiter = rate_limiter or SlidingWindowLimiter()
+        # A map view legitimately requests dozens of immutable vector tiles at once;
+        # they get their own explicit bucket instead of exhausting API admission.
+        self.tile_rate_limiter = tile_rate_limiter or SlidingWindowLimiter(limit=2_400)
         self.monotonic = monotonic
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -160,7 +170,12 @@ class RequestBoundaryMiddleware:
 
         client = scope.get("client")
         client_key = "unknown" if client is None else str(client[0])
-        if not await self.rate_limiter.allow(client_key, self.monotonic()):
+        limiter = (
+            self.tile_rate_limiter
+            if method == "GET" and _VECTOR_TILE_PATH.fullmatch(scope.get("path", ""))
+            else self.rate_limiter
+        )
+        if not await limiter.allow(client_key, self.monotonic()):
             await _respond(
                 send,
                 429,

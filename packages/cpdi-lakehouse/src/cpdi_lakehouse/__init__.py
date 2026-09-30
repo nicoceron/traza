@@ -1,5 +1,19 @@
 """DuckDB and DuckLake runtime."""
 
+from cpdi_lakehouse.geo_layers import (
+    GeoAggregateRequest,
+    GeoAggregateResult,
+    GeoCategory,
+    GeoFilter,
+    GeoHexbinRequest,
+    GeoHexbinResult,
+    GeoHistogram,
+    GeoLayerBuildPlan,
+    GeoLayerBuildResult,
+    GeoLayerColumn,
+    GeoLayerRuntime,
+    tile_range,
+)
 from cpdi_lakehouse.runtime import (
     ApprovedViewRegistry,
     ArrowRegistration,
@@ -29,6 +43,17 @@ __all__ = [
     "ExternalParquetCatalogReceipt",
     "ExternalParquetDataset",
     "ExternalParquetInspection",
+    "GeoAggregateRequest",
+    "GeoAggregateResult",
+    "GeoCategory",
+    "GeoFilter",
+    "GeoHexbinRequest",
+    "GeoHexbinResult",
+    "GeoHistogram",
+    "GeoLayerBuildPlan",
+    "GeoLayerBuildResult",
+    "GeoLayerColumn",
+    "GeoLayerRuntime",
     "GeoParquetArtifact",
     "LakeCommitService",
     "LakeMigrationRunner",
@@ -42,4 +67,5 @@ __all__ = [
     "inspect_external_parquet_dataset",
     "install_external_parquet_views",
     "schema_hash",
+    "tile_range",
 ]

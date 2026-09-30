@@ -712,6 +712,16 @@ def compose_runtime_services(settings, logger):
             survey_reads=survey_reads,
             survey_briefs=SurveyBriefReads(survey_reads),
         )
+    if geo_root := os.environ.get("CPDI_CITY_GEO_ROOT"):
+        from cpdi_geography import CityGeoService
+
+        # Read-only: the API never refreshes layers; the operator job publishes them.
+        services = replace(
+            services,
+            city_geo=CityGeoService(
+                Path(geo_root), scratch=settings.common.cache_dir / "geo-duckdb"
+            ),
+        )
     return services
 
 

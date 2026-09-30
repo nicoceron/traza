@@ -90,6 +90,16 @@ optional_group = "ingest-dlt"
 install_policy = "Locked in uv.lock but excluded from the default development, CI, API, and Dagster runtime sync/image; enabled only by an approved source-specific profile."
 
 [[dependency]]
+id = "h3"
+distribution = "h3"
+import_name = "h3"
+constraint = ">=4.2,<5"
+packages = ["P14"]
+reference_ids = ["h3.api"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
 id = "polars"
 distribution = "polars"
 import_name = "polars"

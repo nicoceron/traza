@@ -1,0 +1,231 @@
+"""City geo layers over synthetic test-only features; no source data is invented."""
+
+from __future__ import annotations
+
+import dataclasses
+import gzip
+import os
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from cpdi_contracts import ContractViolation, IntegrityFailure, NotFound
+from cpdi_contracts.geo_city import GeoAcquisition, GeoCircle, GeoLayerManifest
+from cpdi_geography import (
+    CityGeoService,
+    CityLayerStore,
+    FeatureStager,
+    build_revision,
+    layer_spec,
+    layer_specs,
+)
+
+NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
+
+
+def block(fid: int, lon: float, lat: float, persons: int, **overrides) -> dict:
+    spec = layer_spec("bogota-census-2018")
+    properties = {item.source: 0 for item in spec.fields}
+    properties["COD_DANE_A"] = f"11001{fid:017d}"
+    properties.update(
+        TP27_PERSO=persons, TP32_1_SEX=persons // 2, TP32_2_SEX=persons - persons // 2
+    )
+    properties.update(overrides)
+    size = 0.0008
+    ring = [[lon, lat], [lon + size, lat], [lon + size, lat + size], [lon, lat + size], [lon, lat]]
+    return {
+        "id": fid,
+        "properties": properties,
+        "geometry": {"type": "Polygon", "coordinates": [ring]},
+    }
+
+
+def acquisition(rows: int) -> GeoAcquisition:
+    return GeoAcquisition(
+        source_metadata_sha256="a" * 64,
+        count_before=rows,
+        count_after=rows,
+        pages=1,
+        page_receipts_sha256="b" * 64,
+        retrieved_from=NOW - timedelta(minutes=5),
+        retrieved_to=NOW,
+    )
+
+
+def publish(root: Path, features: list[dict], spec=None, now: datetime = NOW) -> GeoLayerManifest:
+    spec = spec or layer_spec("bogota-census-2018")
+    work = root / ".work" / now.strftime("%H%M%S%f")
+    staging = work / "staging.parquet"
+    with FeatureStager(spec, staging) as stager:
+        stager.add(features)
+    manifest, built = build_revision(
+        spec,
+        staging=staging,
+        stager=stager,
+        acquisition=acquisition(len(features)),
+        work=work / "revision",
+        scratch=work / "duck",
+        memory_limit_mb=256,
+        now=now,
+    )
+    CityLayerStore(root).publish(manifest, built)
+    return manifest
+
+
+@pytest.fixture
+def published(tmp_path: Path) -> tuple[Path, GeoLayerManifest]:
+    features = [
+        block(1, -74.0800, 4.6100, 120, TP19_EE_E3=30, TP19_EE_E4=10),
+        block(2, -74.0790, 4.6110, 80, TP27_PERSO=-1),
+        block(3, -74.0500, 4.6500, 300),
+        block(4, -74.0801, 4.6101, 40, TP34_1_EDA=None),
+    ]
+    return tmp_path, publish(tmp_path, features)
+
+
+def test_every_reviewed_spec_is_unique_and_hashable() -> None:
+    ids = [spec.layer_id for spec in layer_specs()]
+    assert len(ids) == len(set(ids)) and "bogota-buildings" in ids
+    assert all(len(spec.spec_sha256) == 64 for spec in layer_specs())
+
+
+def test_stager_accounts_for_missing_and_out_of_range_values(tmp_path: Path) -> None:
+    spec = layer_spec("bogota-buildings")
+    features = [
+        {
+            "id": 1,
+            "properties": {
+                "CONCODIGO": "A",
+                "LOTECODIGO": "L",
+                "CONNPISOS": 3,
+                "CONNSOTANO": 0,
+                "CONTSEMIS": 0,
+                "CONMEJORA": 1,
+                "CONALTURA": 0,
+            },
+            "geometry": None,
+        },
+        {
+            "id": 2,
+            "properties": {
+                "CONCODIGO": "B",
+                "LOTECODIGO": "L",
+                "CONNPISOS": 2.5,
+                "CONNSOTANO": 99,
+                "CONTSEMIS": 7,
+                "CONMEJORA": 0,
+                "CONALTURA": 12.5,
+            },
+            "geometry": None,
+        },
+    ]
+    with FeatureStager(spec, tmp_path / "s.parquet") as stager:
+        stager.add(features)
+    # A published zero height is "not published"; fractional floors are invalid, not rounded.
+    assert stager.missing["height_m"] == 1
+    assert stager.out_of_range == {
+        **{name: 0 for name in stager.out_of_range},
+        "floors": 1,
+        "basements": 1,
+        "semi_basement": 1,
+    }
+    with (
+        pytest.raises(IntegrityFailure, match="repeated"),
+        FeatureStager(spec, tmp_path / "d.parquet") as again,
+    ):
+        again.add([features[0], features[0]])
+    assert not (tmp_path / "d.parquet").exists()
+
+
+def test_stager_rejects_source_schema_drift(tmp_path: Path) -> None:
+    spec = layer_spec("bogota-buildings")
+    with (
+        pytest.raises(IntegrityFailure, match="schema"),
+        FeatureStager(spec, tmp_path / "s.parquet") as stager,
+    ):
+        stager.add([{"id": 1, "properties": {"CONCODIGO": "A"}, "geometry": None}])
+
+
+def test_published_manifest_accounts_rows_and_binds_files(published) -> None:
+    root, manifest = published
+    assert manifest.quality.source_rows == 4 == manifest.quality.retained
+    assert manifest.quality.values_out_of_range == {"persons": 1}
+    assert manifest.quality.values_missing == {"age_1": 1}
+    assert manifest.tiles.tile_count > 0 and manifest.tiles.properties == ["persons"]
+    store = CityLayerStore(root)
+    assert store.current("bogota-census-2018") == manifest
+
+
+def test_selection_uses_complete_layer_and_reports_method(published) -> None:
+    root, manifest = published
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    near = service.selection(
+        "bogota-census-2018", GeoCircle(lon=-74.0797, lat=4.6104, radius_m=300), {}
+    )
+    assert near.revision_id == manifest.revision_id and near.count == 3
+    assert near.feature_ids == [1, 2, 4]
+    totals = {value.name: value.value for value in near.totals}
+    # The out-of-range block counts as a block but contributes no persons.
+    assert totals["blocks"] == 3 and totals["persons"] == 160
+    strata = next(item for item in near.distributions if item.name == "stratum")
+    assert {item.key: item.value for item in strata.items}["stratum_3"] == 30
+    city = service.selection("bogota-census-2018", None, {})
+    assert city.count == 4 and city.feature_ids is None
+    with pytest.raises(ContractViolation, match="radius"):
+        service.selection("bogota-census-2018", GeoCircle(lon=-74.08, lat=4.61, radius_m=9000), {})
+    with pytest.raises(ContractViolation):
+        service.selection("bogota-census-2018", None, {"floors": ["1", "2"]})
+
+
+def test_catalog_tiles_and_unpublished_layers(published) -> None:
+    root, manifest = published
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    catalog = service.catalog()
+    assert [layer.layer_id for layer in catalog.layers] == ["bogota-census-2018"]
+    assert catalog.cities[0].divipola == "11001"
+    with pytest.raises(NotFound):
+        service.selection("bogota-buildings", None, {})
+    x, y = 4820, 7981
+    tile = service.tile("bogota-census-2018", manifest.revision_id, 14, x, y)
+    assert tile is not None and gzip.decompress(tile)
+    assert service.tile("bogota-census-2018", manifest.revision_id, 14, 0, 0) is None
+    assert service.tile("bogota-census-2018", manifest.revision_id, 9, x >> 5, y >> 5) is None
+    with pytest.raises(ContractViolation, match="Unknown"):
+        service.selection("atlantis-census", None, {})
+
+
+def test_tampered_files_fail_closed(published) -> None:
+    root, manifest = published
+    tiles = (
+        CityLayerStore(root).revision_dir(manifest.layer_id, manifest.revision_id) / "tiles.mbtiles"
+    )
+    with tiles.open("r+b") as handle:
+        handle.seek(200)
+        handle.write(b"\x00\x01")
+    os.utime(tiles, ns=(1, 1))
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    with pytest.raises(IntegrityFailure):
+        service.catalog()
+
+
+def test_changed_specification_retires_old_revision(tmp_path: Path) -> None:
+    spec = dataclasses.replace(layer_spec("bogota-census-2018"), title="Especificación anterior")
+    publish(tmp_path, [block(1, -74.08, 4.61, 10)], spec=spec)
+    service = CityGeoService(tmp_path, scratch=tmp_path / "serve", memory_limit_mb=256)
+    assert service.catalog().layers == []
+
+
+def test_publication_retains_previous_revision_and_prunes_older(tmp_path: Path) -> None:
+    features = [block(1, -74.08, 4.61, 10)]
+    first = publish(tmp_path, features, now=NOW)
+    second = publish(tmp_path, features, now=NOW + timedelta(seconds=1))
+    third = publish(tmp_path, features, now=NOW + timedelta(seconds=2))
+    store = CityLayerStore(tmp_path)
+    kept = sorted(
+        path.name for path in (store.layer_dir("bogota-census-2018") / "revisions").iterdir()
+    )
+    assert kept == [second.revision_id, third.revision_id]
+    assert store.current("bogota-census-2018") == third and first.revision_id not in kept
+    with pytest.raises(ContractViolation, match="already"):
+        store.publish(third, tmp_path / "missing")

@@ -1,0 +1,368 @@
+"""Operator acquisition of complete city geo layers into retained revisions.
+
+    python -m ops.runtime.geo_city layers
+    python -m ops.runtime.geo_city refresh --root ABSOLUTE_PATH --layer LAYER_ID
+    python -m ops.runtime.geo_city status --root ABSOLUTE_PATH
+
+A refresh pages the reviewed ArcGIS layer by ascending object ID (keyset paging:
+no deep offsets, no URL-length limits), stages every row through the reviewed
+specification, reconciles the staged rows against the source count taken
+before and after paging, then builds GeoParquet + vector tiles and publishes
+the revision atomically. Any schema change, count drift, repeated/unordered
+identifier or deadline failure aborts without touching the published revision.
+Never run inside a request or at API startup; a nonblocking lock prevents
+overlapping refreshes of the same root.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import fcntl
+import hashlib
+import json
+import shutil
+import sys
+import tempfile
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from cpdi_contracts import (
+    ContractViolation,
+    DependencyUnavailable,
+    FetchRequest,
+    HostPolicy,
+    IntegrityFailure,
+    RunContext,
+    canonical_json_hash,
+)
+from cpdi_contracts.geo_city import GeoAcquisition
+from cpdi_geography import (
+    CityLayerSpec,
+    CityLayerStore,
+    FeatureStager,
+    build_revision,
+    layer_spec,
+    layer_specs,
+)
+from cpdi_ingest import HostPolicyRegistry, ManagedHttpClient
+
+USER_AGENT = "CPDI-GeoAnalytics/2 (+https://github.com/nicoceron/col-data-engine)"
+PAGE_BYTES = 64 * 1024 * 1024
+HOSTS = {
+    "geo_dane_geoportal": "geoportal.dane.gov.co",
+    "geo_catastro_bogota": "serviciosgis.catastrobogota.gov.co",
+    "geo_arcgis_online": "services2.arcgis.com",
+}
+
+
+class Clock:
+    def now_utc(self) -> datetime:
+        return datetime.now(UTC)
+
+
+def host_policy(policy_id: str) -> HostPolicy:
+    return HostPolicy(
+        host_policy_id=policy_id,
+        allowed_schemes={"https"},
+        allowed_hosts={HOSTS[policy_id]},
+        allowed_redirect_hosts=set(),
+        allowed_methods={"GET"},
+        max_concurrency=1,
+        requests_per_second=2,
+        burst=2,
+        connect_timeout_seconds=10,
+        read_timeout_seconds=120,
+        max_response_bytes=PAGE_BYTES,
+        max_attempts=4,
+        retryable_status_codes={429, 500, 502, 503, 504},
+        user_agent=USER_AGENT,
+    )
+
+
+def require(condition: bool, code: str) -> None:
+    if not condition:
+        raise IntegrityFailure("Geo layer acquisition failed a reconciliation check.", code=code)
+
+
+def schema_fingerprint(metadata: dict[str, Any]) -> str:
+    return canonical_json_hash(
+        {
+            "geometry_type": metadata.get("geometryType"),
+            "object_id_field": metadata.get("objectIdField"),
+            "fields": sorted((item.get("name"), item.get("type")) for item in metadata["fields"]),
+        }
+    )
+
+
+def object_id_field(metadata: dict[str, Any]) -> str:
+    declared = metadata.get("objectIdField")
+    if declared:
+        return str(declared)
+    oid = [item["name"] for item in metadata["fields"] if item.get("type") == "esriFieldTypeOID"]
+    require(len(oid) == 1, "GEO_SOURCE_OBJECT_ID_UNKNOWN")
+    return oid[0]
+
+
+class ArcGisAcquirer:
+    def __init__(self, spec: CityLayerSpec, http: ManagedHttpClient, run_id: str, deadline: float):
+        self.spec = spec
+        self.http = http
+        self.deadline = deadline
+        self.context = RunContext(
+            trace_id=run_id,
+            pipeline_run_id=run_id,
+            package_id="P22",
+            idempotency_key=run_id,
+            requested_by="geo-city-refresh",
+        )
+        self.receipts = hashlib.sha256()
+        self.pages = 0
+
+    async def _json(self, path: str, query: list[tuple[str, str]]) -> tuple[Any, str]:
+        require(time.monotonic() < self.deadline, "GEO_DEADLINE")
+        fetched = await self.http.fetch(
+            FetchRequest(
+                source_system_id="arcgis-city-geo",
+                asset_id=self.spec.layer_id,
+                url=f"{self.spec.source.service_url}{path}",
+                query=query,
+                host_policy_id=self.spec.source.host_policy_id,
+                idempotency_key=self.context.idempotency_key,
+                expected_content_types=["application/json"],
+            ),
+            self.context,
+        )
+        try:
+            require(
+                fetched.observation.status_code == 200
+                and fetched.classification == "expected_data",
+                "GEO_SOURCE_HTTP_INVALID",
+            )
+            with fetched.local_spool_path.open("rb") as stream:
+                body = stream.read()
+            require(
+                len(body) == fetched.size_bytes
+                and hashlib.sha256(body).hexdigest() == fetched.sha256.hex_digest,
+                "GEO_SOURCE_BODY_INVALID",
+            )
+        finally:
+            fetched.local_spool_path.unlink(missing_ok=True)
+        try:
+            payload = json.loads(body)
+        except ValueError:
+            raise IntegrityFailure(
+                "Source returned invalid JSON.", code="GEO_SOURCE_JSON"
+            ) from None
+        # ArcGIS reports many failures as HTTP 200 with an error envelope.
+        require(not (isinstance(payload, dict) and "error" in payload), "GEO_SOURCE_ERROR")
+        return payload, fetched.sha256.hex_digest
+
+    async def metadata(self) -> tuple[str, str]:
+        payload, _ = await self._json("", [("f", "json")])
+        require(
+            isinstance(payload, dict) and isinstance(payload.get("fields"), list),
+            "GEO_SOURCE_METADATA",
+        )
+        names = {item.get("name") for item in payload["fields"]}
+        missing = [item.source for item in self.spec.fields if item.source not in names]
+        if missing:
+            raise IntegrityFailure(
+                "Source schema lacks reviewed fields.", code="GEO_SOURCE_SCHEMA_CHANGED"
+            )
+        require(
+            int(payload.get("maxRecordCount") or 0) >= self.spec.source.page_size, "GEO_PAGE_SIZE"
+        )
+        require(
+            bool((payload.get("advancedQueryCapabilities") or {}).get("supportsOrderBy")),
+            "GEO_SOURCE_ORDER_UNSUPPORTED",
+        )
+        expected = (
+            "esriGeometryPolygon" if self.spec.geometry_kind == "polygon" else "esriGeometryPoint"
+        )
+        require(payload.get("geometryType") == expected, "GEO_SOURCE_GEOMETRY_CHANGED")
+        return schema_fingerprint(payload), object_id_field(payload)
+
+    async def count(self) -> int:
+        payload, _ = await self._json(
+            "/query",
+            [("where", self.spec.source.scope_filter), ("returnCountOnly", "true"), ("f", "json")],
+        )
+        value = payload.get("count") if isinstance(payload, dict) else None
+        require(isinstance(value, int) and value >= 0, "GEO_SOURCE_COUNT")
+        return value
+
+    async def acquire(self, stager: FeatureStager) -> GeoAcquisition:
+        started = datetime.now(UTC)
+        fingerprint, oid = await self.metadata()
+        before = await self.count()
+        fields = ",".join([oid, *(item.source for item in self.spec.fields)])
+        last = -1
+        while True:
+            payload, digest = await self._json(
+                "/query",
+                [
+                    ("where", f"({self.spec.source.scope_filter}) AND {oid} > {last}"),
+                    ("orderByFields", f"{oid} ASC"),
+                    ("outFields", fields),
+                    ("outSR", "4326"),
+                    ("geometryPrecision", "7"),
+                    ("returnGeometry", "true"),
+                    ("resultRecordCount", str(self.spec.source.page_size)),
+                    ("f", "geojson"),
+                ],
+            )
+            features = payload.get("features") if isinstance(payload, dict) else None
+            require(isinstance(features, list), "GEO_SOURCE_PAGE_INVALID")
+            if not features:
+                break
+            require(len(features) <= self.spec.source.page_size, "GEO_SOURCE_PAGE_OVERSIZED")
+            for feature in features:
+                properties = feature.get("properties") or {}
+                identifier = properties.get(oid, feature.get("id"))
+                require(
+                    isinstance(identifier, int)
+                    and not isinstance(identifier, bool)
+                    and identifier > last,
+                    "GEO_SOURCE_ORDER_VIOLATED",
+                )
+                feature["id"] = last = identifier
+            stager.add(features)
+            self.receipts.update(digest.encode())
+            self.pages += 1
+        after = await self.count()
+        require(fingerprint == (await self.metadata())[0], "GEO_SOURCE_SCHEMA_CHANGED")
+        require(before == after == stager.rows, "GEO_SOURCE_CHANGED")
+        return GeoAcquisition(
+            source_metadata_sha256=fingerprint,
+            count_before=before,
+            count_after=after,
+            pages=self.pages,
+            page_receipts_sha256=self.receipts.hexdigest(),
+            retrieved_from=started,
+            retrieved_to=datetime.now(UTC),
+        )
+
+
+async def refresh(root: Path, layer_id: str, deadline_seconds: int, memory_mb: int) -> dict:
+    spec = layer_spec(layer_id)
+    store = CityLayerStore(root)
+    run_id = f"geo-{spec.layer_id}-{uuid4().hex[:12]}"
+    deadline = time.monotonic() + deadline_seconds
+    staging_root = root / ".staging"
+    # The caller holds the refresh lock, so anything left here belongs to an
+    # earlier refresh that was killed before its own cleanup ran.
+    if staging_root.is_dir():
+        for abandoned in staging_root.iterdir():
+            if abandoned.is_dir():
+                shutil.rmtree(abandoned)
+            else:
+                abandoned.unlink()
+    staging_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=f"{spec.layer_id}-", dir=staging_root) as scratch:
+        scratch_path = Path(scratch)
+        staging = scratch_path / "staging.parquet"
+        http = ManagedHttpClient(
+            HostPolicyRegistry([host_policy(spec.source.host_policy_id)]),
+            scratch_path / "spool",
+            clock=Clock(),
+            max_redirects=0,
+        )
+        try:
+            with FeatureStager(spec, staging) as stager:
+                acquisition = await ArcGisAcquirer(spec, http, run_id, deadline).acquire(stager)
+        finally:
+            await http.close()
+        require(time.monotonic() < deadline, "GEO_DEADLINE")
+        manifest, built = build_revision(
+            spec,
+            staging=staging,
+            stager=stager,
+            acquisition=acquisition,
+            work=scratch_path / "revision",
+            scratch=scratch_path / "duckdb",
+            memory_limit_mb=memory_mb,
+            now=datetime.now(UTC),
+        )
+        staging.unlink()
+        shutil.rmtree(scratch_path / "duckdb", ignore_errors=True)
+        store.publish(manifest, built)
+    return {
+        "status": "published",
+        "run_id": run_id,
+        "layer_id": manifest.layer_id,
+        "revision_id": manifest.revision_id,
+        "manifest_sha256": manifest.sha256,
+        "source_rows": manifest.quality.source_rows,
+        "retained": manifest.quality.retained,
+        "pages": manifest.acquisition.pages,
+        "tiles": manifest.tiles.tile_count,
+        "max_tile_bytes": manifest.tiles.max_tile_bytes,
+        "features_bytes": manifest.features.bytes,
+    }
+
+
+def status(root: Path) -> dict:
+    store = CityLayerStore(root)
+    layers = {}
+    for spec in layer_specs():
+        manifest = store.current(spec.layer_id)
+        layers[spec.layer_id] = (
+            None
+            if manifest is None
+            else {
+                "revision_id": manifest.revision_id,
+                "current_spec": manifest.spec_sha256 == spec.spec_sha256,
+                "rows": manifest.features.row_count,
+                "retrieved_to": manifest.acquisition.retrieved_to.isoformat(),
+            }
+        )
+    return {"root": str(root), "layers": layers}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="ops.runtime.geo_city")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("layers")
+    run = commands.add_parser("refresh")
+    run.add_argument("--root", type=Path, required=True)
+    run.add_argument("--layer", required=True)
+    run.add_argument("--deadline-seconds", type=int, default=3 * 3600)
+    run.add_argument("--memory-mb", type=int, default=1536)
+    show = commands.add_parser("status")
+    show.add_argument("--root", type=Path, required=True)
+    arguments = parser.parse_args(argv)
+    if arguments.command == "layers":
+        print(json.dumps([spec.layer_id for spec in layer_specs()]))
+        return 0
+    root = arguments.root
+    if not root.is_absolute():
+        parser.error("--root must be absolute")
+    if arguments.command == "status":
+        print(json.dumps(status(root), sort_keys=True))
+        return 0
+    if not 60 <= arguments.deadline_seconds <= 6 * 3600 or not 256 <= arguments.memory_mb <= 4096:
+        parser.error("deadline or memory outside the reviewed bounds")
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / ".refresh.lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(json.dumps({"status": "rejected", "code": "GEO_REFRESH_RUNNING"}))
+            return 2
+        try:
+            receipt = asyncio.run(
+                refresh(root, arguments.layer, arguments.deadline_seconds, arguments.memory_mb)
+            )
+        except (ContractViolation, IntegrityFailure, DependencyUnavailable) as error:
+            print(json.dumps({"status": "failed", "code": error.to_error_detail().code}))
+            return 1
+    print(json.dumps(receipt, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

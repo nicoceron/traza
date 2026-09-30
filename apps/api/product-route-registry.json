@@ -541,6 +541,30 @@
       "method": "POST",
       "path": "/v1/review-queue/{case_id}/acknowledge",
       "private": true
+    },
+    {
+      "id": "geo.catalog",
+      "method": "GET",
+      "path": "/v1/geo/catalog",
+      "private": false
+    },
+    {
+      "id": "geo.tile",
+      "method": "GET",
+      "path": "/v1/geo/layers/{layer_id}/tiles/{revision_id}/{z}/{x}/{y}",
+      "private": false
+    },
+    {
+      "id": "geo.selection",
+      "method": "GET",
+      "path": "/v1/geo/layers/{layer_id}/selection",
+      "private": false
+    },
+    {
+      "id": "geo.hexbins",
+      "method": "GET",
+      "path": "/v1/geo/layers/{layer_id}/hexbins",
+      "private": false
     }
   ]
 }

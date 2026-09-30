@@ -1,0 +1,202 @@
+"""Read-only serving of published city geo layer revisions.
+
+Every read is bound to one published, integrity-verified revision. Selections
+are computed over the complete retained layer, so a result never depends on
+which tiles a browser happened to load.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import threading
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+from cpdi_contracts import ContractViolation, NotFound
+from cpdi_contracts.geo_city import (
+    GeoCatalog,
+    GeoCircle,
+    GeoHexbins,
+    GeoLayerManifest,
+    GeoLayerSummary,
+    GeoSelection,
+)
+from cpdi_geography.city_build import CityLayerStore
+from cpdi_geography.city_layers import (
+    H3_RESOLUTIONS,
+    PROFILES,
+    CityLayerSpec,
+    layer_spec,
+    layer_specs,
+)
+from cpdi_lakehouse import GeoHexbinRequest, GeoLayerRuntime
+
+_MAX_HEXBIN_SPAN_DEGREES = 1.5
+
+
+class CityGeoService:
+    def __init__(self, root: Path, *, scratch: Path, memory_limit_mb: int = 384) -> None:
+        self._store = CityLayerStore(root)
+        self._runtime = GeoLayerRuntime(scratch, memory_limit_mb=memory_limit_mb)
+        self._verified: dict[tuple[str, str], tuple[int, int]] = {}
+        self._lock = threading.Lock()
+
+    def _published(self, spec: CityLayerSpec) -> GeoLayerManifest | None:
+        manifest = self._store.current(spec.layer_id)
+        if manifest is None:
+            return None
+        if manifest.spec_sha256 != spec.spec_sha256:
+            # A reviewed specification changed; the old revision no longer
+            # describes what this code would build and must be rebuilt.
+            return None
+        self._verify(manifest)
+        return manifest
+
+    def _verify(self, manifest: GeoLayerManifest) -> None:
+        directory = self._store.revision_dir(manifest.layer_id, manifest.revision_id)
+        stamp = tuple(
+            (directory / name).stat().st_mtime_ns for name in ("features.parquet", "tiles.mbtiles")
+        )
+        key = (manifest.layer_id, manifest.revision_id)
+        with self._lock:
+            if self._verified.get(key) == stamp:
+                return
+        self._store.verify(manifest, directory)
+        with self._lock:
+            self._verified[key] = stamp
+
+    def _require(self, layer_id: str) -> tuple[CityLayerSpec, GeoLayerManifest]:
+        spec = layer_spec(layer_id)
+        manifest = self._published(spec)
+        if manifest is None:
+            raise NotFound("City layer is not published.", code="GEO_LAYER_UNPUBLISHED")
+        return spec, manifest
+
+    def catalog(self) -> GeoCatalog:
+        layers, cities = [], {}
+        for spec in layer_specs():
+            manifest = self._published(spec)
+            if manifest is None:
+                continue
+            cities[spec.city.city_id] = spec.city
+            layers.append(
+                GeoLayerSummary(
+                    layer_id=manifest.layer_id,
+                    revision_id=manifest.revision_id,
+                    city_id=spec.city.city_id,
+                    theme=manifest.theme,
+                    analytics=manifest.analytics,
+                    title=manifest.title,
+                    description=manifest.description,
+                    geometry_kind=manifest.geometry_kind,
+                    source=manifest.source,
+                    retrieved_to=manifest.acquisition.retrieved_to,
+                    row_count=manifest.features.row_count,
+                    bounds=manifest.features.bounds,
+                    tiles=manifest.tiles,
+                    fields=manifest.fields,
+                    quality=manifest.quality,
+                    method_notes=manifest.method_notes,
+                    filters=list(spec.filters()),
+                )
+            )
+        return GeoCatalog(cities=list(cities.values()), layers=layers)
+
+    def tile(self, layer_id: str, revision_id: str, z: int, x: int, y: int) -> bytes | None:
+        """Gzip-compressed MVT bytes, or ``None`` for an empty tile of a real revision."""
+
+        spec = layer_spec(layer_id)
+        manifest = self._store.manifest(layer_id, revision_id)
+        if manifest.spec_sha256 != spec.spec_sha256:
+            raise NotFound("City layer revision is retired.", code="GEO_REVISION_RETIRED")
+        self._verify(manifest)
+        if not (manifest.tiles.min_zoom <= z <= manifest.tiles.max_zoom) or not (
+            0 <= x < (1 << z) and 0 <= y < (1 << z)
+        ):
+            return None
+        path = self._store.revision_dir(layer_id, revision_id) / "tiles.mbtiles"
+        connection = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
+        try:
+            row = connection.execute(
+                "SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",
+                (z, x, (1 << z) - 1 - y),
+            ).fetchone()
+        finally:
+            connection.close()
+        return None if row is None else bytes(row[0])
+
+    def selection(
+        self,
+        layer_id: str,
+        circle: GeoCircle | None,
+        filters: Mapping[str, Sequence[str | float]],
+    ) -> GeoSelection:
+        spec, manifest = self._require(layer_id)
+        if circle is not None and circle.radius_m > spec.max_radius_m:
+            raise ContractViolation("Selection radius too large.", code="GEO_RADIUS_TOO_LARGE")
+        profile = PROFILES[spec.analytics]
+        request = profile.request(spec, circle, filters)
+        result = self._runtime.aggregate(self._features(manifest), request)
+        totals, distributions, statistics = profile.shape(spec, result)
+        return GeoSelection(
+            layer_id=layer_id,
+            revision_id=manifest.revision_id,
+            circle=circle,
+            filters={key: list(values) for key, values in filters.items()},
+            count=result.count,
+            totals=totals,
+            distributions=distributions,
+            statistics=statistics,
+            feature_ids=None if result.ids is None else list(result.ids),
+            feature_ids_truncated=result.ids_truncated,
+            method=spec.method_notes[0] if circle else "Totales de la capa completa publicada.",
+        )
+
+    def hexbins(
+        self,
+        layer_id: str,
+        *,
+        resolution: int,
+        bbox: tuple[float, float, float, float],
+        circle: GeoCircle | None,
+        filters: Mapping[str, Sequence[str | float]],
+    ) -> GeoHexbins:
+        spec, manifest = self._require(layer_id)
+        if spec.geometry_kind != "point":
+            raise ContractViolation("Layer has no event cells.", code="GEO_HEXBIN_UNSUPPORTED")
+        if resolution not in H3_RESOLUTIONS:
+            raise ContractViolation("H3 resolution unsupported.", code="GEO_RESOLUTION_INVALID")
+        if (
+            bbox[2] - bbox[0] > _MAX_HEXBIN_SPAN_DEGREES
+            or bbox[3] - bbox[1] > _MAX_HEXBIN_SPAN_DEGREES
+        ):
+            raise ContractViolation("Hexbin area too large.", code="GEO_BBOX_TOO_LARGE")
+        if circle is not None and circle.radius_m > spec.max_radius_m:
+            raise ContractViolation("Selection radius too large.", code="GEO_RADIUS_TOO_LARGE")
+        aggregate = PROFILES[spec.analytics].request(spec, circle, filters)
+        result = self._runtime.hexbins(
+            self._features(manifest),
+            GeoHexbinRequest(
+                cell_column=f"h3_r{resolution}",
+                bbox=bbox,
+                filters=aggregate.filters,
+                circle=aggregate.circle,
+            ),
+        )
+        return GeoHexbins(
+            layer_id=layer_id,
+            revision_id=manifest.revision_id,
+            resolution=resolution,
+            bbox=bbox,
+            circle=circle,
+            filters={key: list(values) for key, values in filters.items()},
+            cells=list(result.cells),
+            total=result.total,
+            maximum=max((count for _, count in result.cells), default=0),
+            truncated=result.truncated,
+        )
+
+    def _features(self, manifest: GeoLayerManifest) -> Path:
+        return (
+            self._store.revision_dir(manifest.layer_id, manifest.revision_id) / "features.parquet"
+        )

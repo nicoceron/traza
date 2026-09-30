@@ -195,6 +195,7 @@ class ApiServices:
     customer_identity: Any = None
     repeated_work: Any = None
     webhooks: Any = None
+    city_geo: Any = None
 
 
 __all__ = [
