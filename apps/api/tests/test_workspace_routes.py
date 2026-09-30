@@ -283,3 +283,58 @@ def test_signed_expiry_callback_deletes_only_expired_private_text(api_bundle):
     with sqlite3.connect(api_bundle.settings.app_db_path) as db:
         assert db.execute("SELECT count(*) FROM workspace_draft").fetchone()[0] == 0
         assert db.execute("SELECT count(*) FROM workspace_draft_operation").fetchone()[0] == 1
+
+
+class Recipes:
+    """The exact reviewed-recipe contract shape, one isolated entry; nothing is executed."""
+
+    def __init__(self):
+        self.reads = 0
+
+    def catalog(self):
+        return {
+            "version": "decision-reads/4",
+            "recipes": [
+                {
+                    "recipe_id": "tourism-register",
+                    "title": "Registros turísticos · RNT",
+                    "dataset_id": "thwd-ivmp",
+                    "source_url": "https://www.datos.gov.co/d/thwd-ivmp",
+                    "version": "decision-reads/4",
+                    "dimensions": ["category", "registration_status"],
+                    "numbers": ["records", "registrations"],
+                    "units": {
+                        "records": "filas fuente",
+                        "registrations": "RNT distintos dentro del grupo",
+                    },
+                    "limitations": ["Un registro no es un establecimiento activo."],
+                    "status": "bounded_live_read",
+                    "years": [2022, 2023, 2024, 2025],
+                }
+            ],
+            "departments": [],
+            "retention": {
+                "cache_seconds": 21600,
+                "scratch_seconds": 0,
+                "evidence": "immutable_aggregate_responses_and_results",
+            },
+            "not_implemented": ["arbitrary_question_execution"],
+        }
+
+    async def read(self, *args):
+        self.reads += 1
+        raise AssertionError("search must not execute a recipe")
+
+
+def test_reviewed_recipes_are_capabilities_not_answers(api_bundle):
+    recipes = Recipes()
+    with TestClient(app(api_bundle, decision_reads=recipes)) as client:
+        found = groups(client.get("/v1/search?query=turisticos", headers=api_bundle.auth))
+        items = found["questions"]["items"]
+        assert [item["capability_id"] for item in items] == ["decision.tourism-register"]
+        assert items[0]["kind"] == "reviewed_recipe" and items[0]["route"] == "/investigations"
+        assert items[0]["limitation"] == "Un registro no es un establecimiento activo."
+        assert recipes.reads == 0
+        outside = issue(api_bundle, "tenant-a", "admin-a", ["api_client"])
+        denied = groups(client.get("/v1/search?query=turisticos", headers=outside))
+        assert denied["questions"]["status"] == "ok"
