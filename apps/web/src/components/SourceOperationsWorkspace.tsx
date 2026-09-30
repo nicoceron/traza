@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { actionLabels, capabilityDetail, capabilityPage, decideCapability, gateLabels, gateStateLabels, pendingSourceOperation, reconcileSourceOperation, servingLabels, unitLabels, type CapabilityCommand, type CapabilityDetail, type CapabilityOperations } from "../source-operations";
+import { Badge, CoverageNotice, EmptyState, LoadingState, Panel } from "./ui";
+import { OperationsAccess, OperationsError, formatDate, formatInteger } from "./OperationsCommon";
+
+const gateTone = { passed: "success", attention: "warning", failed: "danger", not_evaluated: "neutral" } as const;
+const servingTone = { active: "success", quarantined: "warning", withdrawn: "danger", blocked_by_meaning_review: "danger" } as const;
+const allowed: Record<string, CapabilityCommand["action"][]> = { active: ["quarantine", "withdraw"], quarantined: ["withdraw", "restore"], withdrawn: ["restore"], blocked_by_meaning_review: ["quarantine", "withdraw"] };
+const labelsById = (items: CapabilityOperations[]) => Object.fromEntries(items.map(item => [item.binding.capability_id, item.binding.label]));
+
+export function Gates({ item }: { item: Pick<CapabilityOperations, "runtime" | "semantic_gate"> }) {
+  const gates = [...(item.runtime?.gates ?? []), item.semantic_gate];
+  return <ul className="tag-row ops-gates" aria-label="Controles">{gates.map(gate => <li key={gate.gate}><Badge tone={gateTone[gate.state]}>{gateLabels[gate.gate]}: {gateStateLabels[gate.state]}</Badge></li>)}</ul>;
+}
+
+export function SourceOperationsWorkspace() {
+  return <OperationsAccess permission="source:operate" title="Operación de fuentes" denial="Esta vista es exclusiva de custodios de fuentes de la plataforma. Un administrador de la organización no opera fuentes compartidas.">{session => <OperationsContent key={session.actor} token={session.token} actor={session.actor} />}</OperationsAccess>;
+}
+
+function OperationsContent({ token, actor }: { token: string; actor: string }) {
+  const [items, setItems] = useState<CapabilityOperations[]>([]), [indexAvailable, setIndexAvailable] = useState(true), [selected, setSelected] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null), [loading, setLoading] = useState(true);
+  const load = useCallback(async () => { setLoading(true); setError(null); try { const page = await capabilityPage(token); setItems(page.items); setIndexAvailable(page.index_available); } catch (failure) { setError(failure); } finally { setLoading(false); } }, [token]);
+  useEffect(() => { void load(); }, [load]);
+  return <div className="stack">
+    <Panel title="Capacidades en servicio" subtitle="Cada capacidad agrupa fuentes, límites y contratos derivados del código productor. Una fuente accesible o un control aprobado no promueve nada automáticamente." action={<button className="button button-secondary" disabled={loading} onClick={() => void load()}>Actualizar</button>}>
+      {!indexAvailable ? <CoverageNotice>El índice operativo no está configurado en este despliegue: se muestran las decisiones y el estado de servicio, pero no las ejecuciones ni los controles.</CoverageNotice> : null}
+      {error ? <OperationsError error={error} /> : null}
+      {loading && !items.length ? <LoadingState label="Leyendo capacidades y decisiones…" /> : null}
+      {items.length ? <div className="table-scroll"><table className="decision-table"><thead><tr><th scope="col">Capacidad</th><th scope="col">Servicio</th><th scope="col">Controles</th><th scope="col">Última ejecución</th><th scope="col"><span className="sr-only">Detalle</span></th></tr></thead><tbody>{items.map(item => <tr key={item.binding.capability_id}><th scope="row">{item.binding.label}<br /><small>{item.binding.description}</small></th><td><Badge tone={servingTone[item.serving.state]}>{servingLabels[item.serving.state]}</Badge>{item.runtime && !item.runtime.configured ? <><br /><small>No configurada en este despliegue</small></> : null}</td><td><Gates item={item} /></td><td>{item.runtime?.runs[0] ? `${formatDate(item.runtime.runs[0].started_at)} · ${item.runtime.runs[0].status === "succeeded" ? "aceptada" : item.runtime.runs[0].status === "running" ? "en curso" : `fallida (${item.runtime.runs[0].code})`}` : item.runtime_error ? "Índice no disponible" : "Sin ejecuciones retenidas"}</td><td><button className="button button-secondary" aria-pressed={selected === item.binding.capability_id} onClick={() => setSelected(item.binding.capability_id)}>Revisar</button></td></tr>)}</tbody></table></div> : loading || error ? null : <EmptyState title="Sin capacidades" detail="No se recibió el registro de capacidades." />}
+    </Panel>
+    {selected ? <CapabilityPanel key={selected} token={token} actor={actor} capabilityId={selected} labels={labelsById(items)} onChanged={() => void load()} /> : null}
+  </div>;
+}
+
+function CapabilityPanel({ token, actor, capabilityId, labels, onChanged }: { token: string; actor: string; capabilityId: string; labels: Record<string, string>; onChanged: () => void }) {
+  const [detail, setDetail] = useState<CapabilityDetail | null>(null), [error, setError] = useState<unknown>(null), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
+  const [action, setAction] = useState<CapabilityCommand["action"] | "">(""), [reason, setReason] = useState(""), [customer, setCustomer] = useState("");
+  const [pending, setPending] = useState(() => pendingSourceOperation(actor));
+  const locked = useRef(false), heading = useRef<HTMLHeadingElement>(null);
+  const load = useCallback(async () => { setDetail(await capabilityDetail(token, capabilityId)); }, [token, capabilityId]);
+  useEffect(() => { void load().then(() => heading.current?.focus()).catch(setError); }, [load]);
+  async function run(task: () => Promise<void>) { if (locked.current) return; locked.current = true; setBusy(true); setError(null); setMessage(""); try { await task(); } catch (failure) { setError(failure); } finally { locked.current = false; setBusy(false); setPending(pendingSourceOperation(actor)); } }
+  if (!detail) return error ? <OperationsError error={error} /> : <LoadingState label="Leyendo la capacidad…" />;
+  const runtime = detail.runtime, impact = detail.impact, options = allowed[detail.serving.state] ?? [];
+  return <Panel title={detail.binding.label} subtitle={`${detail.binding.description} Estado: ${servingLabels[detail.serving.state]}.`}>
+    <h3 ref={heading} tabIndex={-1} className="sr-only">Detalle de {detail.binding.label}</h3>
+    {detail.serving.state !== "active" ? <CoverageNotice>{detail.serving.customer_message} Desde {formatDate(detail.serving.since)}.{detail.serving.blocking_contracts.length ? ` Contratos rechazados: ${detail.serving.blocking_contracts.join(", ")}.` : ""}</CoverageNotice> : null}
+    <Gates item={detail} />
+    <ul>{[...(runtime?.gates ?? []), detail.semantic_gate].map(gate => <li key={gate.gate}><strong>{gateLabels[gate.gate]}</strong>: {gate.detail} <code>{gate.code}</code></li>)}</ul>
+    {runtime ? <>
+      <h3>Fuentes</h3>
+      <div className="table-scroll"><table className="decision-table"><thead><tr><th scope="col">Fuente</th><th scope="col">Uso</th><th scope="col">Versión del productor</th></tr></thead><tbody>{runtime.sources.map(source => <tr key={source.source_identity}><td><code>{source.source_identity}</code></td><td>{source.role}</td><td><code>{source.version ?? "Sin versión"}</code></td></tr>)}</tbody></table></div>
+      <h3>Límites de ejecución</h3>
+      <ul>{runtime.budgets.map(item => <li key={item.name}>{item.name.replaceAll("_", " ")}: {formatInteger(item.value)} {unitLabels[item.unit]}</li>)}</ul>
+      <h3>Ejecuciones retenidas</h3>
+      {runtime.run_store_shared_with.length ? <p className="muted">Historial compartido con {runtime.run_store_shared_with.map(item => labels[item] ?? item).join(", ")}: el registro de la fuente no distingue la capacidad que originó cada lectura.</p> : null}
+      {runtime.runs.length ? <div className="table-scroll"><table className="decision-table"><thead><tr><th scope="col">Inicio</th><th scope="col">Resultado</th><th scope="col">Bytes retenidos</th><th scope="col">Ejecución</th></tr></thead><tbody>{runtime.runs.map(run => <tr key={run.run_id}><td>{formatDate(run.started_at)}</td><td>{run.status === "succeeded" ? "Aceptada" : run.status === "running" ? "En curso" : <>Fallida · <code>{run.code}</code></>}</td><td>{formatInteger(run.retained_bytes)}</td><td><code>{run.run_id}</code></td></tr>)}</tbody></table></div> : <p>Sin ejecuciones retenidas.</p>}
+      <h3>Contratos de significado</h3>
+      {runtime.contracts.length ? <ul>{runtime.contracts.map(contract => <li key={contract.mapping_id}><code>{contract.mapping_id}</code> · {contract.used ? "usado por esta capacidad" : "relacionado por la misma fuente, no usado"} · estado de origen {contract.status} · <Link to="/meaning-review" search={{ mapping: contract.mapping_id }}>Revisar significado</Link></li>)}</ul> : <p>Sin contratos del registro de ontología para estas fuentes.</p>}
+      <details><summary>Huella del índice</summary><code>{runtime.index_sha256}</code><p>Observado {formatDate(runtime.observed_at)}. La decisión conserva esta huella y los controles vigentes al decidir.</p></details>
+    </> : <OperationsError error={new Error(detail.runtime_error ?? "SOURCE_INDEX_UNAVAILABLE")} />}
+    <h3>Impacto en el producto</h3>
+    <p>Superficies: {impact.surfaces.join(", ")}. Evidencia producida: {impact.evidence_kinds.length ? impact.evidence_kinds.join(", ") : "no se guarda como evidencia de caso"}.{impact.watches_depend ? " Los monitoreos activos dependen de esta capacidad." : ""}</p>
+    <p>Siguen disponibles: {impact.unaffected_capabilities.map(item => labels[item] ?? item).join(", ")}. Los casos e informes existentes conservan su evidencia original.</p>
+    {impact.tenant_work === "visible" ? <p>En tu organización dependen {formatInteger(impact.tenant_cases)} caso(s), {formatInteger(impact.tenant_reports)} informe(s) y {formatInteger(impact.tenant_watches)} monitoreo(s){impact.tenant_counts_capped ? " (conteo parcial: se alcanzó el límite de revisión)" : ""}. Cada organización ve su propio trabajo afectado en Soporte y estado; esta vista no revela trabajo privado de otras organizaciones.</p> : <p className="muted">Tu rol no permite leer casos; el trabajo privado afectado no se muestra aquí. Cada organización lo ve en Soporte y estado.</p>}
+    <h3>Decisiones registradas</h3>
+    {detail.decisions.length ? <ol>{detail.decisions.map(item => <li key={item.revision}>Revisión {item.revision}: {actionLabels[item.action]} · {item.decided_by} ({item.decided_by_tenant}) · {formatDate(item.decided_at)}<p>{item.reason}</p><p className="muted">Mensaje al cliente: {item.customer_message}</p></li>)}</ol> : <p>Sin decisiones: la capacidad sirve con su configuración de código.</p>}
+    {error ? <OperationsError error={error} /> : null}
+    {pending ? <div role="status" className="work-message"><p>Hay una decisión de operación sin confirmar. Recupera su recibo antes de decidir otra vez.</p><button className="button button-secondary" disabled={busy} onClick={() => void run(async () => { await reconcileSourceOperation(token, actor); await load(); onChanged(); setMessage("Recibo recuperado."); })}>Recuperar recibo</button></div> : null}
+    <form onSubmit={event => { event.preventDefault(); if (!action) return; void run(async () => { const saved = await decideCapability(token, actor, capabilityId, { expected_revision: detail.decisions[0]?.revision ?? null, action, reason, customer_message: customer }); setReason(""); setCustomer(""); setAction(""); await load(); onChanged(); setMessage(`Decisión registrada: revisión ${saved.revision} · ${actionLabels[saved.action]}.`); }); }}><fieldset className="work-fieldset work-form-grid" disabled={busy || Boolean(pending)}>
+      <legend>Registrar una decisión de operación</legend>
+      <label>Acción<select required value={action} onChange={event => setAction(event.target.value as CapabilityCommand["action"])}><option value="">Selecciona una acción</option>{options.map(item => <option key={item} value={item}>{actionLabels[item]}</option>)}</select></label>
+      <label className="work-wide">Razón interna (obligatoria)<textarea required minLength={10} maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} /></label>
+      <label className="work-wide">Mensaje para clientes, sin detalles internos<textarea required minLength={10} maxLength={300} value={customer} onChange={event => setCustomer(event.target.value)} /></label>
+      <p className="work-wide muted">La cuarentena y el retiro detienen de inmediato nuevas consultas, lotes y monitoreos de esta capacidad en todas las organizaciones. Restablecer exige evidencia actual sin fallas de esquema ni de significado.</p>
+      <button className="button button-primary" type="submit" disabled={!action}>Registrar decisión</button>
+    </fieldset></form>
+    {message ? <p role="status">{message}</p> : null}
+  </Panel>;
+}

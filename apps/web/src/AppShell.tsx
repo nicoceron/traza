@@ -3,7 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
   Database,
+  Gauge,
   Landmark,
+  LifeBuoy,
   Menu,
   MapPinned,
   SearchCode,
@@ -37,9 +39,13 @@ const navigation = [
   { to: "/team", label: "Equipo y acceso", icon: ShieldCheck },
   { to: "/policies", label: "Políticas de revisión", icon: ShieldCheck },
   { to: "/lifecycle", label: "Retención e informes", icon: ShieldCheck },
+  { to: "/support", label: "Soporte y estado", icon: LifeBuoy },
+  { to: "/usage", label: "Uso y presupuesto", icon: Gauge },
+  { to: "/source-operations", label: "Operación de fuentes", icon: Database },
+  { to: "/meaning-review", label: "Revisión de significado", icon: ShieldCheck },
 ] as const;
 
-const administrationPaths = new Set<string>(["/integrations", "/team", "/policies", "/lifecycle"]);
+const administrationPaths = new Set<string>(["/integrations", "/team", "/policies", "/lifecycle", "/usage", "/source-operations", "/meaning-review"]);
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
