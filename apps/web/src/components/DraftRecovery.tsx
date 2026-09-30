@@ -88,7 +88,10 @@ export function useServerDraft({ token, scope: rawScope, target, payload, dirty,
   }, [status, flush]);
   const adopt = () => {
     const record = existing; if (!record) return null;
-    version.current = record.version; saved.current = canonicalJson(record.payload); setExisting(null); setSavedAt(record.updated_at); setStatus("saved");
+    // Adopting a draft from an older revision is an explicit rebase: the next autosave
+    // stores it against the current revision instead of reopening the same conflict.
+    const rebased = record.base_revision !== null && record.base_revision !== current.current.baseRevision;
+    version.current = record.version; saved.current = rebased ? null : canonicalJson(record.payload); setExisting(null); setSavedAt(record.updated_at); setStatus(rebased ? "idle" : "saved");
     return record;
   };
   const discard = async () => {
