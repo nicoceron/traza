@@ -9,7 +9,8 @@ const geoRoute = createRoute({
   getParentRoute: () => rootRoute, path: "/geo",
   validateSearch: (search: Record<string, unknown>) => ({
     tab: search.tab === "review" ? "review" as const : "map" as const,
-    layer: search.layer === "buildings" ? "buildings" as const : search.layer === "crashes" ? "crashes" as const : "census" as const,
+    ...(typeof search.city === "string" && /^[a-z][a-z0-9-]{1,31}$/.test(search.city) ? { city: search.city } : {}),
+    ...(typeof search.layer === "string" && /^[a-z][a-z0-9-]{2,63}$/.test(search.layer) ? { layer: search.layer } : {}),
   }),
   component: lazyRouteComponent(() => import("./screens/GeoScreen"), "GeoScreen"),
 });

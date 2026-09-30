@@ -1,115 +1,115 @@
 import { z } from "zod";
-import { centroid } from "@turf/centroid";
 import { distance } from "@turf/distance";
 import { destination } from "@turf/destination";
-import { cellToBoundary, latLngToCell } from "h3-js";
-import type { Feature, FeatureCollection, Geometry, Polygon } from "geojson";
+import { cellToBoundary } from "h3-js";
+import type { FeatureCollection, Polygon } from "geojson";
 
-export type GeoLayer = "census" | "buildings" | "crashes";
 export type Center = [number, number];
-export const selectionRadiusMax = (layer: GeoLayer) => layer === "buildings" ? .65 : 1.2;
-export function selectionRadius(layer: GeoLayer, center: Center, edge: Center): number {
-  const km = distance(center, edge, { units: "kilometers" });
-  return Math.round(Math.max(.2, Math.min(selectionRadiusMax(layer), km)) * 20) / 20;
-}
-export function selectionEdge(center: Center, radius: number): Center {
-  return destination(center, radius, 90, { units: "kilometers" }).geometry.coordinates as Center;
-}
-export type GeoProperties = Record<string, string | number | null>;
-export type GeoFeature = Feature<Geometry, GeoProperties>;
-export const geoLayers = {
-  census: { label: "Censo histórico", detail: "Colombia · observación 2018", center: [-74.063, 4.653] as Center },
-  buildings: { label: "Construcciones 3D", detail: "Bogotá · Catastro", center: [-74.055, 4.675] as Center },
-  crashes: { label: "Siniestros · H3", detail: "Palmira · registros de 2024", center: [-76.302, 3.532] as Center },
-};
-const finite = z.number().finite();
-const position = z.array(finite).min(2).max(3);
-const polygon = z.array(z.array(position).min(4)).min(1);
-const geometry = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("Point"), coordinates: position }),
-  z.object({ type: z.literal("Polygon"), coordinates: polygon }),
-  z.object({ type: z.literal("MultiPolygon"), coordinates: z.array(polygon).min(1) }),
-]);
-export const geoResponseSchema = z.object({
-  type: z.literal("FeatureCollection"),
-  features: z.array(z.object({ type: z.literal("Feature"), id: z.string(), geometry, properties: z.record(z.string(), z.union([finite, z.string(), z.null()])) })).max(10000),
-  source: z.object({ key: z.enum(["census", "buildings", "crashes"]), title: z.string(), publisher: z.string(), url: z.url(), period: z.string(), retrieved_at: z.string(), received: z.number().int().nonnegative(), excluded_geometry: z.number().int().nonnegative(), bbox: z.tuple([finite, finite, finite, finite]).nullable(), complete_retrieval: z.literal(true), review: z.literal("exploratory"), receipt: z.string().regex(/^[a-f0-9]{64}$/) }),
-});
-export type GeoResponse = z.infer<typeof geoResponseSchema>;
+export type Bounds = [number, number, number, number];
+
+const finite = z.number();
 const count = z.number().int().nonnegative();
+const bounds = z.tuple([finite, finite, finite, finite]);
+const layerId = z.string().regex(/^[a-z][a-z0-9-]{2,63}$/);
+const revisionId = z.string().regex(/^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}$/);
+const identifier = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
+const label = z.string().min(1).max(200);
+const httpsUrl = z.string().regex(/^https:\/\/\S+$/).max(400);
+const analytics = z.enum(["census_blocks", "buildings", "events", "zones", "sites"]);
+const theme = z.enum(["population", "buildings", "road_safety", "hazard", "facilities", "land"]);
+
+const city = z.strictObject({ city_id: z.string().regex(/^[a-z][a-z0-9-]{1,31}$/), name: label, divipola: z.string().regex(/^[0-9]{5}$/), bounds, center: z.tuple([finite, finite]) });
+const field = z.strictObject({ name: identifier, source_field: z.string().min(1).max(80), label, kind: z.enum(["count", "measure", "category", "date", "hour", "code", "flag"]), unit: z.string().max(40).nullable(), categories: z.record(z.string(), label).nullable() });
+const source = z.strictObject({ title: label, publisher: label, service_url: httpsUrl, landing_page: httpsUrl, terms_url: httpsUrl.nullable(), scope_filter: z.string().max(300), content_period: label, content_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() });
+const tiles = z.strictObject({ layer_name: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/), min_zoom: z.number().int().min(0).max(20), max_zoom: z.number().int().min(0).max(20), properties: z.array(identifier), tile_count: count, feature_instances: count, max_tile_bytes: count, bytes: count, sha256: z.string().regex(/^[a-f0-9]{64}$/) });
+const quality = z.strictObject({ source_rows: count, retained: count, unparseable_geometry: count, wrong_geometry_type: count, collapsed_geometry: count, outside_city_bounds: count, repaired_geometry: count, values_out_of_range: z.record(z.string(), count), values_missing: z.record(z.string(), count) });
+const filterDescriptor = z.strictObject({ name: identifier, label, kind: z.enum(["range", "set"]), minimum: finite.nullable(), maximum: finite.nullable(), options: z.record(z.string(), label).nullable(), default: z.string().max(400).nullable() });
+export const geoLayerSchema = z.strictObject({
+  layer_id: layerId, revision_id: revisionId, city_id: city.shape.city_id, theme, analytics, title: label, description: z.string(),
+  geometry_kind: z.enum(["polygon", "point"]), source, retrieved_to: z.iso.datetime({ offset: true }), row_count: count, bounds: bounds.nullable(),
+  tiles, fields: z.array(field), quality, method_notes: z.array(z.string()), filters: z.array(filterDescriptor),
+  map_field: identifier, map_breaks: z.array(finite),
+});
+export const geoCatalogSchema = z.strictObject({ cities: z.array(city), layers: z.array(geoLayerSchema), unavailable: z.array(z.strictObject({ layer_id: layerId, code: z.string().regex(/^[A-Z][A-Z0-9_]{2,80}$/) })) });
+export type GeoLayer = z.infer<typeof geoLayerSchema>;
+export type GeoCatalog = z.infer<typeof geoCatalogSchema>;
+export type GeoCity = z.infer<typeof city>;
+
+const circle = z.strictObject({ lon: finite, lat: finite, radius_m: finite });
+const value = z.strictObject({ name: z.string(), label, value: finite.nullable(), unit: z.string().nullable() });
+const distribution = z.strictObject({ name: z.string(), label, kind: z.enum(["parts", "histogram", "category"]), unit: z.string().nullable(), items: z.array(z.strictObject({ key: z.string(), label, value: finite })), missing: finite.nullable(), note: z.string().max(400).nullable() });
+const statistic = z.strictObject({ name: z.string(), label, unit: z.string().nullable(), count, missing: count, minimum: finite.nullable(), maximum: finite.nullable(), mean: finite.nullable(), median: finite.nullable() });
+const filters = z.record(z.string(), z.array(z.union([z.string(), finite])));
+export const geoSelectionSchema = z.strictObject({
+  layer_id: layerId, revision_id: revisionId, circle: circle.nullable(), filters, count, totals: z.array(value), distributions: z.array(distribution),
+  statistics: z.array(statistic), feature_ids: z.array(z.number().int().nonnegative()).max(50_000).nullable(), feature_ids_truncated: z.boolean(), method: z.string().min(1).max(600),
+  related_revisions: z.record(layerId, revisionId),
+});
+export type GeoSelection = z.infer<typeof geoSelectionSchema>;
+export type GeoDistribution = z.infer<typeof distribution>;
+export const geoHexbinsSchema = z.strictObject({
+  layer_id: layerId, revision_id: revisionId, resolution: z.number().int().min(5).max(10), bbox: bounds, circle: circle.nullable(), filters,
+  cells: z.array(z.tuple([z.string().regex(/^[0-9a-f]{15}$/), count])).max(50_000), total: count, maximum: count, truncated: z.boolean(),
+});
+export type GeoHexbins = z.infer<typeof geoHexbinsSchema>;
+
 export const geoManifestSchema = z.object({ total: count, pending_review: count, counts: z.object({ geo_candidates: count, downloaded: count, not_downloaded: count, unconfirmed: count }), catalog_sha256: z.string() });
-export const geoCatalogSchema = z.object({
+export const geoReviewPageSchema = z.object({
   manifest: geoManifestSchema, total: count, offset: count, next_offset: count.nullable(),
   items: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string(), publisher: z.string(), url: z.string().nullable(), current: z.boolean(), geo_candidate: z.boolean(), signals: z.array(z.string()), topics: z.array(z.string()), download: z.enum(["downloaded", "not_downloaded", "unconfirmed"]), review: z.literal("pending_review"), access: z.string(), fields: z.array(z.string()), field_count: count, gaps: z.array(z.string()), revision: z.string().nullable() })).max(40),
 });
+
 const messages: Record<string, string> = {
-  GEO_AREA_TOO_LARGE: "Esta zona supera el límite de lectura. Selecciona un área menos densa para continuar; no se muestran resultados parciales.",
-  GEO_OUTSIDE_COVERAGE: "La ubicación está fuera de la cobertura de esta capa: Colombia para el censo y Bogotá para construcciones.",
-  GEO_INCOMPLETE_RESULT: "La fuente devolvió una lectura incompleta. Reintenta para obtener un conjunto consistente.",
-  GEO_SOURCE_CHANGED: "La fuente cambió durante la lectura. Vuelve a cargar el área.",
-  GEO_BUSY: "Hay consultas en curso. Reintenta en unos segundos.",
+  GEO_LAYERS_UNAVAILABLE: "El servicio de capas geográficas no está disponible en este momento. Puedes reintentar o revisar las fuentes pendientes.",
+  GEO_LAYERS_DISABLED: "Las capas geográficas aún no están configuradas en este entorno.",
+  GEO_LAYER_UNPUBLISHED: "Esta capa todavía no tiene una revisión completa publicada.",
+  GEO_RADIUS_TOO_LARGE: "El radio supera el máximo de esta capa. Reduce el área seleccionada.",
+  GEO_BBOX_TOO_LARGE: "La vista es demasiado amplia para calcular hexágonos. Acerca el mapa.",
+  GEO_FILTER_INVALID: "Revisa los filtros: hay un valor fuera del rango permitido.",
+  GEO_LAYER_INTEGRITY: "La revisión publicada no superó la verificación de integridad y no se muestra.",
 };
 export async function geoRead<T>(params: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/cpdi-geo?${new URLSearchParams(params)}`, { ...(signal ? { signal } : {}), credentials: "omit", redirect: "error", headers: { Accept: "application/json" } });
-  const data = await response.json();
-  if (!response.ok) throw new Error(messages[data?.error?.code] || "No fue posible consultar esta fuente. Puedes reintentar o explorar los recursos pendientes.");
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(messages[data?.error?.code] || "No fue posible completar la consulta geográfica. Puedes reintentar.");
   return schema.parse(data);
 }
 
-export interface LocatedFeature { feature: GeoFeature; center: Center }
-export function locateFeatures(features: GeoFeature[]): LocatedFeature[] {
-  return features.map(feature => ({ feature, center: (feature.geometry.type === "Point" ? feature.geometry.coordinates : centroid(feature).geometry.coordinates).slice(0, 2) as Center }));
+export function tileTemplate(layer: GeoLayer): string {
+  return `/api/cpdi-geo?${new URLSearchParams({ view: "tile", layer: layer.layer_id, revision: layer.revision_id })}&z={z}&x={x}&y={y}`;
 }
-export interface GeoFilters { center: Center; radius: number; selection: boolean; minFloor: number; hourStart: number; hourEnd: number; dateStart: string; dateEnd: string; category: string }
-export function selectedFeatures(features: LocatedFeature[], layer: GeoLayer, filters: GeoFilters): GeoFeature[] {
-  return features.filter(({ feature, center }) => {
-    if (filters.selection && distance(center, filters.center, { units: "kilometers" }) > filters.radius) return false;
-    const p = feature.properties;
-    if (layer === "buildings" && filters.minFloor > 0 && (typeof p.CONNPISOS !== "number" || p.CONNPISOS < filters.minFloor)) return false;
-    if (layer === "crashes") {
-      if (filters.category && p.category !== filters.category) return false;
-      if ((filters.hourStart > 0 || filters.hourEnd < 23) && (typeof p.hour !== "number" || p.hour < filters.hourStart || p.hour > filters.hourEnd)) return false;
-      if (filters.dateStart && (typeof p.date !== "string" || p.date < filters.dateStart)) return false;
-      if (filters.dateEnd && (typeof p.date !== "string" || p.date > filters.dateEnd)) return false;
-    }
-    return true;
-  }).map(row => row.feature);
+
+export type FilterValues = Record<string, string>;
+export function selectionParams(layer: GeoLayer, center: Center | null, radiusKm: number, filterValues: FilterValues): Record<string, string> {
+  const params: Record<string, string> = { view: "selection", layer: layer.layer_id };
+  if (center) Object.assign(params, { lon: center[0].toFixed(6), lat: center[1].toFixed(6), radius_m: String(Math.round(radiusKm * 1000)) });
+  for (const descriptor of layer.filters) if (filterValues[descriptor.name]) params[descriptor.name] = filterValues[descriptor.name]!;
+  return params;
 }
-export function sumField(features: GeoFeature[], key: string) {
-  const known = features.flatMap(feature => typeof feature.properties[key] === "number" ? [feature.properties[key] as number] : []);
-  return { value: known.length ? known.reduce((a, b) => a + b, 0) : null, missing: features.length - known.length };
+
+/** Selection radius limits in km, matching each analytics profile's server bound. */
+export const radiusRange = (layer: GeoLayer): [number, number] => layer.analytics === "buildings" ? [.1, 1.5] : layer.analytics === "events" ? [.2, 3] : [.2, 5];
+export const initialFilters = (layer: GeoLayer): FilterValues => Object.fromEntries(layer.filters.flatMap(filter => filter.default ? [[filter.name, filter.default]] : []));
+export function selectionRadius(layer: GeoLayer, center: Center, edge: Center): number {
+  const [low, high] = radiusRange(layer);
+  const km = distance(center, edge, { units: "kilometers" });
+  return Math.round(Math.max(low, Math.min(high, km)) * 20) / 20;
 }
-export function hexagons(features: GeoFeature[], resolution: number): FeatureCollection<Polygon, GeoProperties> {
-  const cells = new Map<string, number>();
-  for (const feature of features) {
-    if (feature.geometry.type !== "Point") continue;
-    const [lon, lat] = feature.geometry.coordinates;
-    if (lon === undefined || lat === undefined) continue;
-    const cell = latLngToCell(lat, lon, resolution);
-    cells.set(cell, (cells.get(cell) || 0) + 1);
-  }
-  const max = Math.max(1, ...cells.values());
-  return { type: "FeatureCollection", features: [...cells].map(([id, count]) => ({ type: "Feature", id, geometry: { type: "Polygon", coordinates: [cellToBoundary(id, true)] }, properties: { id, count, value: count, height: 20 + 380 * count / max, label: `${count} registros · H3 ${resolution}` } })) };
+export function selectionEdge(center: Center, radiusKm: number): Center {
+  return destination(center, radiusKm, 90, { units: "kilometers" }).geometry.coordinates as Center;
 }
-export function mapFeatures(features: GeoFeature[], layer: GeoLayer, resolution: number): FeatureCollection<Geometry, GeoProperties> {
-  if (layer === "crashes") return hexagons(features, resolution);
-  return { type: "FeatureCollection", features: features.map(feature => {
-    const p = feature.properties;
-    const value = layer === "buildings" ? p.CONNPISOS : p.TP27_PERSO;
-    // Floors × 3 m is a schematic extrusion, never presented as measured height.
-    const height = layer === "buildings" ? (typeof p.CONALTURA === "number" && p.CONALTURA > 0 ? p.CONALTURA : typeof p.CONNPISOS === "number" ? p.CONNPISOS * 3 : 0) : typeof value === "number" ? value * 0.4 : 0;
-    return { ...feature, properties: { ...p, value: typeof value === "number" ? value : -1, height, label: layer === "buildings" ? `${p.CONNPISOS ?? "Sin dato"} pisos · ${typeof p.CONALTURA === "number" && p.CONALTURA > 0 ? `${p.CONALTURA} m publicados` : "altura esquemática"}` : `${p.TP27_PERSO ?? "Sin dato"} personas · ${p.TP16_HOG ?? "Sin dato"} hogares` } };
-  }) };
+
+/** H3 resolution per zoom, so cells stay legible as the user zooms (reference behaviour). */
+export const resolutionForZoom = (zoom: number) => zoom < 11 ? 7 : zoom < 12.5 ? 8 : zoom < 14 ? 9 : 10;
+
+export function hexbinFeatures(result: GeoHexbins): FeatureCollection<Polygon, { cell: string; count: number; share: number }> {
+  const maximum = Math.max(1, result.maximum);
+  return { type: "FeatureCollection", features: result.cells.map(([cell, total]) => ({ type: "Feature", id: cell, geometry: { type: "Polygon", coordinates: [cellToBoundary(cell, true)] }, properties: { cell, count: total, share: total / maximum } })) };
 }
-export function selectionCovered(center: Center, radius: number, bbox: [number, number, number, number] | null): boolean {
-  if (!bbox) return true;
-  const latitudeDelta = radius / 110.574, longitudeDelta = radius / (111.32 * Math.cos(center[1] * Math.PI / 180));
-  return center[0] - longitudeDelta >= bbox[0] && center[0] + longitudeDelta <= bbox[2] && center[1] - latitudeDelta >= bbox[1] && center[1] + latitudeDelta <= bbox[3];
+
+export function totalsOf(selection: GeoSelection | undefined): Record<string, number | null> {
+  return Object.fromEntries((selection?.totals ?? []).map(item => [item.name, item.value]));
 }
-export function queryBounds(layer: GeoLayer, center: Center): [number, number, number, number] | null {
-  if (layer === "crashes") return null;
-  const span = layer === "buildings" ? .007 : .014;
-  return [center[0] - span, center[1] - span, center[0] + span, center[1] + span];
-}
+
 export const topicLabels: Record<string, string> = { all: "Todos los temas", urban: "Ciudad y población", mobility: "Movilidad", environment: "Ambiente y clima", hazards: "Amenazas y riesgo", land: "Suelo y producción", access: "Equipamientos" };
 export const downloadLabels = { downloaded: "Descarga registrada", not_downloaded: "Sin descarga completa", unconfirmed: "Descarga por confirmar" };

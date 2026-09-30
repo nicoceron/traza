@@ -310,3 +310,28 @@ def test_small_integer_properties_are_valid_mvt_values(polygons: Path, runtime) 
         runtime.tiles(polygons, zoom=14, layer_name="blocks", properties=("floors", "use"))
     )
     assert tiles and sum(count for *_, count in tiles) >= 4
+
+
+def test_polygons_that_collapse_during_repair_are_counted_not_dropped(
+    tmp_path: Path, runtime
+) -> None:
+    spike = {
+        "type": "Polygon",
+        "coordinates": [[[-74.1, 4.6], [-74.09, 4.6], [-74.1, 4.6], [-74.1, 4.6]]],
+    }
+    staging = stage(
+        tmp_path / "c.parquet",
+        [{"fid": 1, "geometry": spike}, {"fid": 2, "geometry": square(-74.1, 4.6)}],
+        {},
+    )
+    result = runtime.build(
+        GeoLayerBuildPlan(staging, tmp_path / "out.parquet", "polygon", BOUNDS, ())
+    )
+    accounted = (
+        result.row_count
+        + result.unparseable_geometry
+        + result.wrong_geometry_type
+        + result.collapsed_geometry
+        + result.outside_bounds
+    )
+    assert accounted == result.staged_count == 2 and result.row_count == 1

@@ -1,70 +1,82 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { hexagons, locateFeatures, mapFeatures, selectedFeatures, selectionCovered, selectionRadius, selectionEdge, queryBounds, sumField, type GeoFeature, type GeoFilters } from "../src/geo-analytics";
+import { geoCatalogSchema, geoHexbinsSchema, geoSelectionSchema, hexbinFeatures, radiusRange, resolutionForZoom, selectionEdge, selectionParams, selectionRadius, tileTemplate, totalsOf, type GeoLayer } from "../src/geo-analytics";
 
-const point = (lon: number, properties: GeoFeature["properties"] = {}): GeoFeature => ({ type: "Feature", geometry: { type: "Point", coordinates: [lon, 3.532] }, properties });
-const filters: GeoFilters = { center: [-76.302, 3.532], radius: .5, selection: false, minFloor: 0, hourStart: 0, hourEnd: 23, dateStart: "", dateEnd: "", category: "" };
+// Real P14 service output over a synthetic, test-only revision (no invented source data in product paths).
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const produced = JSON.parse(execFileSync(`${root}/.venv/bin/python`, ["-c", `
+import json, tempfile
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from cpdi_contracts.geo_city import GeoAcquisition, GeoCircle
+from cpdi_geography import CityGeoService, CityLayerStore, FeatureStager, build_revision, layer_spec
+root = Path(tempfile.mkdtemp())
+spec = layer_spec("bogota-census-2018")
+features = []
+for fid, (lon, lat, persons) in enumerate([(-74.08, 4.61, 120), (-74.079, 4.611, 80)], start=1):
+    p = {f.source: 0 for f in spec.fields}; p.update(COD_DANE_A=f"b{fid}", TP27_PERSO=persons, TP34_3_EDA=persons)
+    ring = [[lon, lat], [lon + 8e-4, lat], [lon + 8e-4, lat + 8e-4], [lon, lat + 8e-4], [lon, lat]]
+    features.append({"id": fid, "properties": p, "geometry": {"type": "Polygon", "coordinates": [ring]}})
+now = datetime(2026, 9, 30, 12, tzinfo=UTC)
+with FeatureStager(spec, root / "s.parquet") as stager:
+    stager.add(features)
+manifest, built = build_revision(spec, staging=root / "s.parquet", stager=stager, acquisition=GeoAcquisition(source_metadata_sha256="a"*64, count_before=2, count_after=2, pages=1, page_receipts_sha256="b"*64, retrieved_from=now - timedelta(minutes=1), retrieved_to=now), work=root / "rev", scratch=root / "duck", now=now, memory_limit_mb=256)
+CityLayerStore(root / "geo").publish(manifest, built)
+service = CityGeoService(root / "geo", scratch=root / "serve", memory_limit_mb=256)
+selection = service.selection("bogota-census-2018", GeoCircle(lon=-74.0795, lat=4.6105, radius_m=300), {})
+print(json.dumps({"catalog": service.catalog().model_dump(mode="json"), "selection": selection.model_dump(mode="json")}))
+`], { encoding: "utf8" }));
 
-describe("linked spatial analysis", () => {
-  it("keeps map resizing in the slider range and preserves geodesic distance after moving", () => {
+describe("geo client contract", () => {
+  it("parses the exact catalog and selection produced by the retained-layer service", () => {
+    const catalog = geoCatalogSchema.parse(produced.catalog);
+    const layer = catalog.layers[0]!;
+    expect(layer.layer_id).toBe("bogota-census-2018");
+    expect(layer.tiles.properties).toEqual(["persons"]);
+    const selection = geoSelectionSchema.parse(produced.selection);
+    expect(selection.feature_ids).toEqual([1, 2]);
+    expect(totalsOf(selection).persons).toBe(200);
+    const age = selection.distributions.find(item => item.name === "age")!;
+    expect(age.items.find(item => item.key === "age_3")!.value).toBe(200);
+    expect(tileTemplate(layer)).toBe(`/api/cpdi-geo?view=tile&layer=bogota-census-2018&revision=${layer.revision_id}&z={z}&x={x}&y={y}`);
+  });
+
+  it("rejects responses that drift from the contract instead of rendering them", () => {
+    expect(() => geoSelectionSchema.parse({ ...produced.selection, extra: 1 })).toThrow();
+    expect(() => geoCatalogSchema.parse({ ...produced.catalog, layers: [{ ...produced.catalog.layers[0], revision_id: "latest" }] })).toThrow();
+  });
+});
+
+describe("selection geometry and requests", () => {
+  const layer = geoCatalogSchema.parse(produced.catalog).layers[0]!;
+  const buildings = { ...layer, analytics: "buildings", filters: [{ name: "floors", label: "Pisos", kind: "range", minimum: 1, maximum: 150, options: null }] } as GeoLayer;
+
+  it("keeps handle-driven radii inside each layer's server bound", () => {
+    expect(radiusRange(layer)).toEqual([.2, 5]);
+    expect(radiusRange(buildings)).toEqual([.1, 1.5]);
     for (const center of [[-74.055, 4.675], [-75.575, 6.244]] as [number, number][]) {
-      expect(selectionRadius("census", center, selectionEdge(center, .5))).toBe(.5);
-      expect(selectionRadius("census", center, selectionEdge(center, .724))).toBe(.7);
-      expect(selectionRadius("census", center, selectionEdge(center, 5))).toBe(1.2);
-      expect(selectionRadius("buildings", center, selectionEdge(center, 5))).toBe(.65);
-      expect(selectionRadius("buildings", center, center)).toBe(.2);
+      expect(selectionRadius(layer, center, selectionEdge(center, .5))).toBe(.5);
+      expect(selectionRadius(layer, center, selectionEdge(center, 9))).toBe(5);
+      expect(selectionRadius(buildings, center, selectionEdge(center, 9))).toBe(1.5);
+      expect(selectionRadius(buildings, center, center)).toBe(.1);
     }
   });
-  it("preserves every selected record across H3 resolutions and closes GeoJSON rings", () => {
-    const rows = [point(-76.302), point(-76.302), point(-76.301), point(-76.29)];
-    for (const resolution of [8, 9, 10]) {
-      const cells = hexagons(rows, resolution).features;
-      expect(cells.reduce((n, f) => n + Number(f.properties.count), 0)).toBe(4);
-      for (const cell of cells) {
-        const ring = cell.geometry.coordinates[0]!;
-        expect(ring[0]).toEqual(ring.at(-1));
-        expect(ring[0]![0]).toBeLessThan(-76);
-        expect(ring[0]![1]).toBeGreaterThan(3);
-      }
+
+  it("sends only declared filters and omits the circle for whole-city totals", () => {
+    expect(selectionParams(buildings, [-74.0501234, 4.6751234], .4, { floors: "3,10", injected: "1" })).toEqual({ view: "selection", layer: "bogota-census-2018", lon: "-74.050123", lat: "4.675123", radius_m: "400", floors: "3,10" });
+    expect(selectionParams(buildings, null, .4, {})).toEqual({ view: "selection", layer: "bogota-census-2018" });
+  });
+
+  it("changes H3 resolution with zoom and closes every hexagon ring", () => {
+    expect([10, 11.9, 13, 15].map(resolutionForZoom)).toEqual([7, 8, 9, 10]);
+    const cells = geoHexbinsSchema.parse({ layer_id: "bogota-crashes", revision_id: "20260930T120000Z-0123456789ab", resolution: 9, bbox: [-74.2, 4.5, -74, 4.7], circle: null, filters: {}, cells: [["89668a2a47bffff", 4], ["89668a2a43bffff", 1]], total: 5, maximum: 4, truncated: false });
+    const features = hexbinFeatures(cells).features;
+    expect(features.map(f => f.properties.share)).toEqual([1, .25]);
+    for (const feature of features) {
+      const ring = feature.geometry.coordinates[0]!;
+      expect(ring[0]).toEqual(ring.at(-1));
+      expect(ring[0]![0]).toBeLessThan(-74);
     }
-  });
-  it("composes spatial, date, hour and category filters without treating unknown hours as midnight", () => {
-    const rows = locateFeatures([
-      point(-76.302, { date: "2024-02-01", hour: 8, category: "CHOQUE" }),
-      point(-76.302, { date: "2024-02-01", hour: null, category: "CHOQUE" }),
-      point(-76.302, { date: "2024-01-01", hour: 8, category: "CHOQUE" }),
-      point(-76.3, { date: "2024-02-01", hour: 8, category: "CAIDA" }),
-      point(-76.28, { date: "2024-02-01", hour: 8, category: "CHOQUE" }),
-    ]);
-    expect(selectedFeatures(rows, "crashes", filters)).toHaveLength(5);
-    expect(selectedFeatures(rows, "crashes", { ...filters, selection: true, dateStart: "2024-02-01", dateEnd: "2024-02-01", hourStart: 8, hourEnd: 8, category: "CHOQUE" })).toHaveLength(1);
-  });
-  it("keeps missing census values distinct from observed zero", () => {
-    expect(sumField([point(-76.3, { people: null })], "people")).toEqual({ value: null, missing: 1 });
-    expect(sumField([point(-76.3, { people: 0 }), point(-76.3, { people: null })], "people")).toEqual({ value: 0, missing: 1 });
-    expect(sumField([], "people").value).toBeNull();
-  });
-  it("blocks totals for circles extending beyond the loaded envelope", () => {
-    expect(selectionCovered([-74.055, 4.675], .5, [-74.062, 4.668, -74.048, 4.682])).toBe(true);
-    expect(selectionCovered([-74.049, 4.675], .5, [-74.062, 4.668, -74.048, 4.682])).toBe(false);
-  });
-  it("a recentered query covers a selection that left the previous area", () => {
-    const next: [number, number] = [-74.044, 4.675];
-    expect(selectionCovered(next, .5, queryBounds("buildings", [-74.055, 4.675]))).toBe(false);
-    expect(selectionCovered(next, .5, queryBounds("buildings", next))).toBe(true);
-    expect(selectionCovered([-75.575, 6.244], 1.2, queryBounds("census", [-75.575, 6.244]))).toBe(true);
-    expect(queryBounds("crashes", next)).toBeNull();
-  });
-  it("uses whole polygon centers for selection, with no invented population allocation", () => {
-    const polygon: GeoFeature = { type: "Feature", geometry: { type: "Polygon", coordinates: [[[-76.304, 3.53], [-76.3, 3.53], [-76.3, 3.534], [-76.304, 3.534], [-76.304, 3.53]]] }, properties: { TP27_PERSO: 50 } };
-    const selected = selectedFeatures(locateFeatures([polygon]), "census", { ...filters, selection: true, radius: .1 });
-    expect(sumField(selected, "TP27_PERSO").value).toBe(50);
-  });
-  it("labels schematic building heights and filters missing floor counts", () => {
-    const rows = [point(-74.055, { CONNPISOS: 4, CONALTURA: null }), point(-74.055, { CONNPISOS: 4, CONALTURA: 15 }), point(-74.055, { CONNPISOS: null, CONALTURA: null })];
-    const drawn = mapFeatures(rows, "buildings", 9).features;
-    expect(drawn[0]!.properties.height).toBe(12);
-    expect(drawn[0]!.properties.label).toContain("esquemática");
-    expect(drawn[1]!.properties.height).toBe(15);
-    expect(selectedFeatures(locateFeatures(rows), "buildings", { ...filters, minFloor: 1 })).toHaveLength(2);
   });
 });

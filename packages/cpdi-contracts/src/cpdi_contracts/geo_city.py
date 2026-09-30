@@ -88,6 +88,7 @@ class GeoLayerQuality(GeoModel):
     retained: Annotated[int, Field(ge=0)]
     unparseable_geometry: Annotated[int, Field(ge=0)]
     wrong_geometry_type: Annotated[int, Field(ge=0)]
+    collapsed_geometry: Annotated[int, Field(ge=0)]
     outside_city_bounds: Annotated[int, Field(ge=0)]
     repaired_geometry: Annotated[int, Field(ge=0)]
     values_out_of_range: dict[str, Annotated[int, Field(ge=0)]]
@@ -95,7 +96,12 @@ class GeoLayerQuality(GeoModel):
 
     @model_validator(mode="after")
     def accounted(self) -> Self:
-        excluded = self.unparseable_geometry + self.wrong_geometry_type + self.outside_city_bounds
+        excluded = (
+            self.unparseable_geometry
+            + self.wrong_geometry_type
+            + self.collapsed_geometry
+            + self.outside_city_bounds
+        )
         if self.retained + excluded != self.source_rows:
             raise ValueError("GEO_QUALITY_UNACCOUNTED_ROWS")
         return self
@@ -192,9 +198,17 @@ class GeoFilterDescriptor(GeoModel):
     default: Annotated[str, Field(max_length=400)] | None = None
 
 
+class GeoUnavailableLayer(GeoModel):
+    """A reviewed layer whose published revision failed verification; others stay served."""
+
+    layer_id: LayerId
+    code: Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{2,80}$")]
+
+
 class GeoCatalog(GeoModel):
     cities: list[GeoCity]
     layers: list[GeoLayerSummary]
+    unavailable: list[GeoUnavailableLayer]
 
 
 class GeoCircle(GeoModel):

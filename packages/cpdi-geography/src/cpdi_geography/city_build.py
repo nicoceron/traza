@@ -328,6 +328,7 @@ def build_revision(
         retained=built.row_count,
         unparseable_geometry=built.unparseable_geometry,
         wrong_geometry_type=built.wrong_geometry_type,
+        collapsed_geometry=built.collapsed_geometry,
         outside_city_bounds=built.outside_bounds,
         repaired_geometry=built.repaired_geometry,
         values_out_of_range={k: v for k, v in stager.out_of_range.items() if v},

@@ -1,16 +1,3 @@
-import type { GeoLayer } from "../geo-analytics";
-
-const sourceDates = {
-  census: { title: "Censo observado en 2018 · histórico", note: "Los habitantes, hogares y viviendas de estas manzanas corresponden a 2018. La fecha de consulta no actualiza la población. Hay proyecciones más recientes para municipios y otras áreas; requieren un análisis separado.", url: "https://geoportal.dane.gov.co/geovisores/sociedad/cnpv-2018/", link: "Fuente del censo" },
-  buildings: { title: "Construcciones · contenido fechado 30 nov 2025", note: "IDECA reporta esa fecha para el contenido y enlaza el servicio catastral utilizado aquí. La fecha del portal y la fecha de consulta son diferentes de la vigencia del dato.", url: "https://www.ideca.gov.co/recursos/mapas/construccion", link: "Fecha publicada por IDECA" },
-  crashes: { title: "Palmira · registros de 2024", note: "Este mapa conserva el periodo de la fuente conectada. Consulta también las publicaciones viales de Bogotá de 2025 y 2026 en Pendientes de revisión, con acceso al anuario, su Excel y la infografía semestral.", url: "https://www.datos.gov.co/d/sjpx-eqfp", link: "Fuente de los registros" },
-} as const;
-
-export function GeoSourceFreshness({ layer, onReview }: { layer: GeoLayer; onReview: () => void }) {
-  const source = sourceDates[layer];
-  return <aside className="geo-freshness" aria-label="Vigencia de los datos"><div><strong>{source.title}</strong><p>{source.note}</p></div><div className="geo-freshness-actions"><a href={source.url} target="_blank" rel="noreferrer">{source.link}</a><button onClick={onReview}>{layer === "crashes" ? "Ver publicaciones viales 2025–2026" : "Ver fuentes más recientes"}</button></div></aside>;
-}
-
 const roadPublications = [
   {
     title: "Anuario de Siniestralidad Vial de Bogotá 2025",
@@ -38,7 +25,7 @@ const roadPublications = [
 export function GeoRoadPublications() {
   return <section className="geo-newer-sources geo-road-publications" aria-labelledby="geo-road-publications-title">
     <h2 id="geo-road-publications-title">Publicaciones viales de Bogotá · 2025–2026</h2>
-    <p>Observatorio de Movilidad de Bogotá · Secretaría Distrital de Movilidad. Publicaciones disponibles para consulta; su incorporación al mapa está pendiente de revisión. El mapa conectado sigue mostrando Palmira 2024.</p>
+    <p>Observatorio de Movilidad de Bogotá · Secretaría Distrital de Movilidad. Publicaciones con indicadores agregados. El mapa ya usa los siniestros georreferenciados de SIMUR, actualizados a diario; estas publicaciones sirven para contrastar cifras oficiales.</p>
     <div>{roadPublications.map(publication => <article key={publication.title}>
       <span>Pendiente de revisión geográfica</span>
       <h3>{publication.title}</h3>
@@ -52,11 +39,14 @@ export function GeoRoadPublications() {
 }
 
 const newerSources = [
-  { title: "Población municipal · proyecciones 2026", period: "Edición DANE · 8 ago 2025", detail: "Series 2018–2042 por municipio, área, sexo y edad. Incluyen 2026; son estimaciones basadas en el CNPV 2018, no nuevos conteos por manzana.", url: "https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion" },
-  { title: "Población de Bogotá · localidades y UPZ", period: "Catálogo SDP · 14 may 2025", detail: "Tablas oficiales de proyecciones territoriales. Pendiente verificar el periodo de cada archivo y la correspondencia con sus polígonos antes de sumarlas en un mapa.", url: "https://datosabiertos.bogota.gov.co/dataset/proyecciones-y-retroproyecciones-de-poblacion-2005-2035" },
-  { title: "Marco Geoestadístico Nacional 2025", period: "Cartografía DANE · 2025", detail: "Manzanas y divisiones geográficas más recientes. La capa de manzanas contiene geometría y códigos, no población actualizada.", url: "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/MapServer/215" },
+  { title: "Población por localidad, UPZ y UPL · proyecciones 2005–2035", period: "SDP · publicado 14 may 2025 · incluye 2026", detail: "La cifra oficial más reciente para Bogotá por territorio. Pendiente: leer los archivos ODS y unirlos a los 20 polígonos de localidad, 112 de UPZ y 33 de UPL de Catastro.", url: "https://datosabiertos.bogota.gov.co/dataset/proyecciones-y-retroproyecciones-de-poblacion-2005-2035" },
+  { title: "Proyecciones municipales DANE 2018–2042", period: "Edición DANE · 8 ago 2025", detail: "Población 2026 por municipio, área, sexo y edad. Son estimaciones basadas en el CNPV 2018, no nuevos conteos por manzana.", url: "https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion" },
+  { title: "Marco Geoestadístico Nacional 2025 · manzanas", period: "DANE · edición 2025 · 44.374 manzanas en Bogotá", detail: "Geometría y códigos más recientes, sin población. Pendiente: verificar la correspondencia completa con los códigos de 2018.", url: "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/MapServer/215" },
+  { title: "Siniestros viales de Medellín", period: "Alcaldía de Medellín · 2019–2025 · 235.820 registros", detail: "Puntos con fecha y gravedad. Pendiente: confirmar condiciones de uso (el servicio no declara licencia) y revisar el significado de cada campo.", url: "https://www.medellin.gov.co/servidormapas/rest/services/transporte/VM_Accidentes/MapServer/0" },
+  { title: "Estaciones de TransMilenio y paraderos SITP", period: "TRANSMILENIO · editado 29 sep 2026 · 152 estaciones, 7.358 paraderos", detail: "Útiles para análisis de acceso. Pendiente: confirmar licencia; el servicio no la declara.", url: "https://gis.transmilenio.gov.co/arcgis/rest/services/Troncal/consulta_estaciones_troncales/FeatureServer/0" },
+  { title: "Cambio del área construida por manzana 2017–2026", period: "Catastro Bogotá · 10 periodos anuales", detail: "Permite comparar la transformación urbana año a año. Pendiente: definir la comparación por periodo y su presentación.", url: "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/variacionareaconstruida/MapServer/1" },
 ];
 
 export function GeoNewerSources() {
-  return <section className="geo-newer-sources" aria-label="Fuentes más recientes por incorporar"><h2>Fuentes más recientes por incorporar</h2><p>Referencias verificadas el 23 sep 2026. Pendientes de integración y revisión del contenido; no se suman al conteo del inventario original.</p><div>{newerSources.map(source => <article key={source.url}><span>Pendiente de revisión</span><h3>{source.title}</h3><strong>{source.period}</strong><p>{source.detail}</p><a href={source.url} target="_blank" rel="noreferrer">Consultar publicación oficial ↗</a></article>)}</div></section>;
+  return <section className="geo-newer-sources" aria-label="Fuentes más recientes por incorporar"><h2>Fuentes más recientes por incorporar</h2><p>Referencias verificadas el 30 sep 2026. Pendientes de integración y revisión; no se suman al conteo del inventario original.</p><div>{newerSources.map(source => <article key={source.url}><span>Pendiente de revisión</span><h3>{source.title}</h3><strong>{source.period}</strong><p>{source.detail}</p><a href={source.url} target="_blank" rel="noreferrer">Consultar publicación oficial ↗</a></article>)}</div></section>;
 }

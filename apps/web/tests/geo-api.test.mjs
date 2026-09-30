@@ -1,84 +1,104 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { gunzipSync } from "node:zlib";
 const handler = createRequire(import.meta.url)("../../../api/cpdi-geo.js");
-const { validateParameters, featuresFor, normalizeCrash, normalizePolygon, numberOrNull, catalogPage } = handler._test;
+const { validateParameters, catalogPage, upstreamPath, tileCache } = handler._test;
 const params = text => new URLSearchParams(text);
-const reply = data => new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } });
-const polygon = id => ({ type: "Feature", properties: { OBJECTID: id, CONNPISOS: 3, CONALTURA: null }, geometry: { type: "Polygon", coordinates: [[[-74.055, 4.675], [-74.054, 4.675], [-74.054, 4.676], [-74.055, 4.675]]] } });
+const REVISION = "20260930T190113Z-9f3eb0734252";
 
-test("geo API rejects arbitrary sources, query injection, oversized requests and invalid layers", () => {
-  for (const query of ["url=https://example.com", "view=features&layer=__proto__", "view=features&layer=buildings&lon=-75&lat=4.6", "view=manifest&view=catalog", "limit=41", "offset=-1", "$where=1=1", "q=" + "x".repeat(161)]) assert.throws(() => validateParameters(params(query)), /GEO_/);
-  assert.equal(validateParameters(params("view=features&layer=census&lon=-74.063&lat=4.653")), "features");
-  assert.equal(validateParameters(params("view=features&layer=census&lon=-75.575&lat=6.244")), "features");
-  assert.throws(() => validateParameters(params("view=features&layer=census&lon=0&lat=0")), /GEO_OUTSIDE_COVERAGE/);
-});
-test("geo endpoint is read only", async () => {
+function capture() {
   const headers = {};
-  const res = { setHeader: (key, value) => { headers[key] = value; }, end() {} };
-  await handler({ method: "POST", url: "/api/cpdi-geo" }, res);
-  assert.equal(res.statusCode, 405);
-  assert.equal(headers.Allow, "GET, HEAD");
+  let body;
+  const response = { setHeader: (key, value) => { headers[key.toLowerCase()] = value; }, end(value) { body = value; } };
+  return { response, headers, get body() { return body; } };
+}
+function withUpstream(env, action) {
+  const saved = { base: process.env.CPDI_UPSTREAM_API_BASE_URL, token: process.env.CPDI_PUBLIC_READ_BEARER };
+  process.env.CPDI_UPSTREAM_API_BASE_URL = env.base ?? "https://api.cpdi.test/";
+  process.env.CPDI_PUBLIC_READ_BEARER = env.token ?? "public-read-token";
+  return action().finally(() => {
+    for (const [key, name] of [["base", "CPDI_UPSTREAM_API_BASE_URL"], ["token", "CPDI_PUBLIC_READ_BEARER"]]) {
+      if (saved[key] === undefined) delete process.env[name]; else process.env[name] = saved[key];
+    }
+  });
+}
+
+test("geo gateway rejects unknown views, repeated or injected parameters and malformed identities", () => {
+  for (const query of [
+    "view=features&layer=census", "url=https://example.com", "view=manifest&view=catalog", "limit=41", "offset=-1",
+    "view=tile&layer=bogota-census-2018&revision=latest&z=14&x=1&y=1", "view=tile&layer=../x&revision=" + REVISION + "&z=1&x=1&y=1",
+    "view=tile&layer=bogota-census-2018&revision=" + REVISION + "&z=21&x=1&y=1", "view=selection&layer=bogota-census-2018&lon=-74%20OR%201",
+    "view=selection&layer=bogota-buildings&floors;drop=1", "view=hexbins&layer=bogota-crashes&resolution=9&path=/v1/private",
+    "view=layers&extra=1", "q=" + "x".repeat(161),
+  ]) assert.throws(() => validateParameters(params(query)), /GEO_INVALID_QUERY/, query);
+  assert.equal(validateParameters(params("view=selection&layer=bogota-buildings&lon=-74.063&lat=4.653&radius_m=500&floors=3,10")), "selection");
+  assert.equal(validateParameters(params(`view=tile&layer=bogota-census-2018&revision=${REVISION}&z=14&x=4820&y=7981`)), "tile");
 });
-test("geometry paging reconciles the exact requested identities", async () => {
+
+test("upstream paths are composed only from validated parts", () => {
+  assert.equal(upstreamPath("layers", params("view=layers")), "/v1/geo/catalog");
+  assert.equal(upstreamPath("tile", params(`view=tile&layer=bogota-census-2018&revision=${REVISION}&z=14&x=4820&y=7981`)), `/v1/geo/layers/bogota-census-2018/tiles/${REVISION}/14/4820/7981`);
+  assert.equal(upstreamPath("selection", params("view=selection&layer=bogota-buildings&lon=-74.06&lat=4.65&radius_m=500")), "/v1/geo/layers/bogota-buildings/selection?lon=-74.06&lat=4.65&radius_m=500");
+});
+
+test("geo gateway is read only", async () => {
+  const out = capture();
+  await handler({ method: "POST", url: "/api/cpdi-geo" }, out.response);
+  assert.equal(out.response.statusCode, 405);
+  assert.equal(out.headers.allow, "GET, HEAD");
+});
+
+test("tiles are always delivered as gzip even when fetch already decoded the upstream body", async () => {
+  tileCache.clear();
+  const raw = Buffer.from("raw-mvt-bytes");
+  const fetcher = async () => new Response(raw, { status: 200, headers: { "Content-Type": "application/vnd.mapbox-vector-tile", "Content-Encoding": "gzip" } });
+  const out = capture();
+  await withUpstream({}, () => handler({ method: "GET", url: `/api/cpdi-geo?view=tile&layer=bogota-census-2018&revision=${REVISION}&z=13&x=1&y=1` }, out.response, fetcher));
+  assert.equal(out.headers["content-encoding"], "gzip");
+  assert.deepEqual(gunzipSync(out.body), raw);
+});
+
+test("tiles pass through gzip bytes with immutable caching and are served from the bounded cache", async () => {
+  tileCache.clear();
   const calls = [];
-  const result = await featuresFor(params("layer=buildings&lon=-74.055&lat=4.675"), async (url, options) => {
-    const u = new URL(url); calls.push(u);
-    assert.equal(u.hostname, "serviciosgis.catastrobogota.gov.co");
-    assert.equal(options.redirect, "error");
-    if (u.searchParams.has("returnIdsOnly")) return reply({ objectIds: Array.from({ length: 251 }, (_, i) => i + 1) });
-    return reply({ type: "FeatureCollection", features: u.searchParams.get("objectIds").split(",").map(Number).map(polygon) });
-  });
-  assert.equal(calls.length, 3);
-  assert.equal(result.features.length, 251);
-  assert.equal(result.source.complete_retrieval, true);
-  assert.match(result.source.receipt, /^[a-f0-9]{64}$/);
-});
-test("missing, duplicated and transfer-limited geometry cannot produce successful totals", async () => {
-  for (const response of [ { type: "FeatureCollection", features: [polygon(1)] }, { type: "FeatureCollection", features: [polygon(1), polygon(1)] }, { type: "FeatureCollection", features: [polygon(1), polygon(2)], exceededTransferLimit: true } ]) {
-    await assert.rejects(featuresFor(params("layer=buildings&lon=-74.055&lat=4.675"), async url => reply(new URL(url).searchParams.has("returnIdsOnly") ? { objectIds: [1, 2] } : response)), /GEO_INCOMPLETE_RESULT/);
-  }
-});
-test("geometry paging bounds concurrency and preserves all identities across page groups", async () => {
-  let active = 0, peak = 0;
-  const result = await featuresFor(params("layer=buildings&lon=-74.055&lat=4.675"), async url => {
-    const q = new URL(url).searchParams;
-    if (q.has("returnIdsOnly")) return reply({ objectIds: Array.from({ length: 751 }, (_, i) => i + 1) });
-    active++; peak = Math.max(peak, active);
-    await new Promise(resolve => setImmediate(resolve));
-    active--;
-    return reply({ type: "FeatureCollection", features: q.get("objectIds").split(",").map(Number).map(polygon) });
-  });
-  assert.equal(peak, 2);
-  assert.equal(result.features.length, 751);
-  assert.deepEqual(result.features.map(f => Number(f.id)), Array.from({ length: 751 }, (_, i) => i + 1));
-});
-test("Socrata reads every page and detects changing source counts", async () => {
-  let counts = 0; const offsets = [];
-  const source = async url => {
-    const q = new URL(url).searchParams;
-    if (q.get("$select") === "count(*)") { counts++; return reply([{ count: "1001" }]); }
-    offsets.push(q.get("$offset"));
-    assert.equal(q.get("$select"), "fecha,hora,clase_siniestro,lat,long");
-    return reply(Array.from({ length: q.get("$offset") === "0" ? 1000 : 1 }, () => ({ lat: "3.532", long: "-76.302", fecha: "2024-01-01", hora: "08:00" })));
+  const fetcher = async (url, options) => {
+    calls.push({ url: String(url), options });
+    return new Response(new Uint8Array([31, 139, 8, 0]), { status: 200, headers: { "Content-Type": "application/vnd.mapbox-vector-tile", "Content-Encoding": "gzip" } });
   };
-  const result = await featuresFor(params("layer=crashes"), source);
-  assert.equal(result.features.length, 1001); assert.equal(counts, 2); assert.deepEqual(offsets, ["0", "1000"]);
-  counts = 0;
-  await assert.rejects(featuresFor(params("layer=crashes"), async url => {
-    if (new URL(url).searchParams.get("$select") === "count(*)") return reply([{ count: String(++counts) }]);
-    return reply([{ lat: "3.532", long: "-76.302" }]);
-  }), /GEO_SOURCE_CHANGED/);
+  const url = `/api/cpdi-geo?view=tile&layer=bogota-census-2018&revision=${REVISION}&z=14&x=4820&y=7981`;
+  await withUpstream({}, async () => {
+    for (let i = 0; i < 2; i++) {
+      const out = capture();
+      await handler({ method: "GET", url }, out.response, fetcher);
+      assert.equal(out.response.statusCode, 200);
+      assert.equal(out.headers["content-encoding"], "gzip");
+      assert.equal(out.headers["cache-control"], "public, max-age=31536000, immutable");
+      assert.equal(out.body.byteLength, 4);
+    }
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `https://api.cpdi.test/v1/geo/layers/bogota-census-2018/tiles/${REVISION}/14/4820/7981`);
+  assert.equal(calls[0].options.redirect, "error");
+  assert.equal(calls[0].options.headers.Authorization, "Bearer public-read-token");
 });
-test("normalization drops invalid locations and does not propagate raw person or address attributes", () => {
-  assert.equal(normalizeCrash({ lat: "0", long: "0" }, 0), null);
-  const f = normalizeCrash({ lat: "3,532", long: "-76,302", fecha: "2/3/2024", hora: "25:00", nombre: "private", direccion: "private" }, 0);
-  assert.equal(f.properties.date, "2024-03-02"); assert.equal(f.properties.hour, null);
-  assert.equal(JSON.stringify(f).includes("private"), false);
-  for (const value of [null, "", -1, "unknown", Infinity]) assert.equal(numberOrNull(value), null);
-  assert.equal(numberOrNull("0"), 0);
-  assert.throws(() => normalizePolygon({ ...polygon(1), properties: { OBJECTID: 1 } }, "buildings"), /SCHEMA_CHANGED/);
+
+test("analytics forward only the upstream error code and never unconfigured success", async () => {
+  const failing = async () => new Response(JSON.stringify({ contract_version: "1.0", trace_id: "t", error: { code: "GEO_RADIUS_TOO_LARGE", safe_message: "x", details: { secret: "no" } } }), { status: 422, headers: { "Content-Type": "application/json" } });
+  await withUpstream({}, async () => {
+    const out = capture();
+    await handler({ method: "GET", url: "/api/cpdi-geo?view=selection&layer=bogota-census-2018&lon=-74.08&lat=4.61&radius_m=9000" }, out.response, failing);
+    assert.equal(out.response.statusCode, 422);
+    assert.deepEqual(JSON.parse(out.body), { error: { code: "GEO_RADIUS_TOO_LARGE" } });
+  });
+  await withUpstream({ token: "" }, async () => {
+    const out = capture();
+    await handler({ method: "GET", url: "/api/cpdi-geo?view=layers" }, out.response, async () => assert.fail("no upstream without a session"));
+    assert.equal(out.response.statusCode, 503);
+    assert.deepEqual(JSON.parse(out.body), { error: { code: "GEO_LAYERS_UNAVAILABLE" } });
+  });
 });
+
 test("review catalog includes non-downloaded records and full inventory, independently of geo candidacy", async () => {
   const all = await catalogPage(params("scope=all&download=not_downloaded&limit=2"));
   assert.equal(all.manifest.total, 121714);

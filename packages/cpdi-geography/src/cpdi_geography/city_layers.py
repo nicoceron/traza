@@ -770,7 +770,8 @@ def hazard_spec(key: str, title: str, service: str) -> CityLayerSpec:
             "Es zonificación de amenaza normativa, no un pronóstico ni un evento ocurrido.",
         ),
         precedence=("3", "2", "1", "13"),
-        page_size=1_000,
+        # SIRE answers 1,000-row pages of these detailed polygons with a gateway error.
+        page_size=200,
     )
 
 

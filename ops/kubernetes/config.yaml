@@ -12,6 +12,8 @@ data:
   CPDI_BUYER_DISCOVERY_ENABLED: "true"
   CPDI_ORGANIZATION_READS_ENABLED: "true"
   CPDI_ONTOLOGY_COVERAGE_ENABLED: "true"
+  # Published city geo layer revisions (written only by run-geo-refresh.sh Jobs).
+  CPDI_CITY_GEO_ROOT: /srv/cpdi/work/geo
   CPDI_STATE_DIR: /srv/cpdi/state
   CPDI_WORK_DIR: /srv/cpdi/work
   CPDI_CACHE_DIR: /srv/cpdi/cache

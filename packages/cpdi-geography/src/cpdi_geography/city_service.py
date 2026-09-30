@@ -12,7 +12,7 @@ import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from cpdi_contracts import ContractViolation, NotFound
+from cpdi_contracts import ContractViolation, IntegrityFailure, NotFound
 from cpdi_contracts.geo_city import (
     GeoCatalog,
     GeoCircle,
@@ -22,6 +22,7 @@ from cpdi_contracts.geo_city import (
     GeoLayerManifest,
     GeoLayerSummary,
     GeoSelection,
+    GeoUnavailableLayer,
 )
 from cpdi_geography.city_build import CityLayerStore
 from cpdi_geography.city_layers import (
@@ -75,9 +76,16 @@ class CityGeoService:
         return spec, manifest
 
     def catalog(self) -> GeoCatalog:
-        layers, cities = [], {}
+        layers, cities, unavailable = [], {}, []
         for spec in layer_specs():
-            manifest = self._published(spec)
+            try:
+                manifest = self._published(spec)
+            except IntegrityFailure as error:
+                # One damaged revision must not take the other layers down with it.
+                unavailable.append(
+                    GeoUnavailableLayer(layer_id=spec.layer_id, code=error.to_error_detail().code)
+                )
+                continue
             if manifest is None:
                 continue
             cities[spec.city.city_id] = spec.city
@@ -104,7 +112,7 @@ class CityGeoService:
                     map_breaks=list(spec.map_breaks),
                 )
             )
-        return GeoCatalog(cities=list(cities.values()), layers=layers)
+        return GeoCatalog(cities=list(cities.values()), layers=layers, unavailable=unavailable)
 
     def tile(self, layer_id: str, revision_id: str, z: int, x: int, y: int) -> bytes | None:
         """Gzip-compressed MVT bytes, or ``None`` for an empty tile of a real revision."""

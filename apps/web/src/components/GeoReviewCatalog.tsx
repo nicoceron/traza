@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Search } from "lucide-react";
-import { geoCatalogSchema, geoRead, topicLabels, downloadLabels } from "../geo-analytics";
+import { geoReviewPageSchema, geoRead, topicLabels, downloadLabels } from "../geo-analytics";
 import { Badge } from "./ui";
 import { formatNumber } from "../ui-model";
 
 export function GeoReviewCatalog() {
   const [q, setQ] = useState(""), [input, setInput] = useState(""), [scope, setScope] = useState("geo"), [topic, setTopic] = useState("all"), [download, setDownload] = useState("all"), [offset, setOffset] = useState(0);
-  const result = useQuery({ queryKey: ["geo-catalog", q, scope, topic, download, offset], queryFn: ({ signal }) => geoRead({ view: "catalog", q, scope, topic, download, offset: String(offset), limit: "25" }, geoCatalogSchema, signal), retry: false });
+  const result = useQuery({ queryKey: ["geo-catalog", q, scope, topic, download, offset], queryFn: ({ signal }) => geoRead({ view: "catalog", q, scope, topic, download, offset: String(offset), limit: "25" }, geoReviewPageSchema, signal), retry: false });
   const reset = (action: () => void) => { action(); setOffset(0); };
   return <section className="geo-review" aria-label="Fuentes pendientes de revisión">
     <div className="geo-review-intro"><div><span className="eyebrow">Biblioteca por explorar</span><h2>Pendientes de revisión</h2><p>Incluye fuentes sin descargar, servicios, capas y referencias históricas. Cada recurso conserva su identidad; una descarga no equivale a una revisión.</p></div><Badge tone="warning">Sin aprobación automática</Badge></div>

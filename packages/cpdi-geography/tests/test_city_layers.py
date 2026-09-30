@@ -243,8 +243,14 @@ def test_tampered_files_fail_closed(published) -> None:
         handle.write(b"\x00\x01")
     os.utime(tiles, ns=(1, 1))
     service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    catalog = service.catalog()
+    # The damaged layer is reported, not served, and does not hide healthy layers.
+    assert catalog.layers == [] and [item.layer_id for item in catalog.unavailable] == [
+        "bogota-census-2018"
+    ]
+    assert catalog.unavailable[0].code == "GEO_LAYER_INTEGRITY"
     with pytest.raises(IntegrityFailure):
-        service.catalog()
+        service.selection("bogota-census-2018", None, {})
 
 
 def test_changed_specification_retires_old_revision(tmp_path: Path) -> None:

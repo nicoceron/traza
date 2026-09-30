@@ -1,0 +1,96 @@
+# Operator-only template; deliberately absent from kustomization.yaml.
+# Rendered by ops/kubernetes/run-geo-refresh.sh with an exact accepted API tag and
+# one reviewed layer id. The refresh pages the public source, reconciles counts and
+# schema, builds GeoParquet + vector tiles and publishes the revision atomically
+# under /srv/cpdi/work/geo. A failure never touches the published revision; the
+# CLI's flock rejects a concurrent refresh of the same root.
+# Docs: https://kubernetes.io/docs/concepts/workloads/controllers/job/
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: geo-city-refresh-LAYER_ID
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: geo-city-refresh
+    app.kubernetes.io/component: bounded-source-refresh
+    app.kubernetes.io/part-of: cpdi
+    cpdi.platform/geo-layer: LAYER_ID
+spec:
+  parallelism: 1
+  completions: 1
+  backoffLimit: 0
+  activeDeadlineSeconds: 10800
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: geo-city-refresh
+        app.kubernetes.io/component: bounded-source-refresh
+        app.kubernetes.io/part-of: cpdi
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Never
+      terminationGracePeriodSeconds: 30
+      nodeSelector:
+        kubernetes.io/hostname: pegasus
+        kubernetes.io/arch: amd64
+        cpdi.platform/storage: large
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: refresh
+          image: ghcr.io/nicoceron/col-data-engine/api:ACCEPTED_API_TAG
+          imagePullPolicy: Never
+          workingDir: /app
+          # Explicit command bypasses the image's secret-copy/server entrypoint.
+          command: ["python", "-m", "ops.runtime.geo_city"]
+          args:
+            - refresh
+            - --root
+            - /srv/cpdi/work/geo
+            - --layer
+            - LAYER_ID
+            - --deadline-seconds
+            - "10500"
+            - --memory-mb
+            - "2048"
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          resources:
+            # The Catastro build peaks near 2.5 GiB RSS with DuckDB bounded at 2 GiB
+            # and spilling to the retained volume, measured on the full 2.42 M rows.
+            requests:
+              cpu: 250m
+              memory: 1Gi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+              ephemeral-storage: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: geo
+              mountPath: /srv/cpdi/work/geo
+              subPath: work/geo
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: geo
+          persistentVolumeClaim:
+            claimName: cpdi-data
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 32Mi

@@ -117,6 +117,7 @@ class GeoLayerBuildResult:
     staged_count: int
     unparseable_geometry: int
     wrong_geometry_type: int
+    collapsed_geometry: int
     repaired_geometry: int
     outside_bounds: int
     bounds: tuple[float, float, float, float] | None
@@ -412,6 +413,9 @@ class GeoLayerRuntime:
                 f"ST_X({anchor}) AS cx, ST_Y({anchor}) AS cy FROM shaped "
                 "WHERE geom IS NOT NULL AND NOT ST_IsEmpty(geom)"
             )
+            (collapsed,) = connection.execute(
+                "SELECT count(*) FROM shaped WHERE geom IS NULL OR ST_IsEmpty(geom)"
+            ).fetchone()
             repaired, outside = connection.execute(
                 "SELECT count(*) FILTER (WHERE repaired), "
                 "count(*) FILTER (WHERE NOT (cx BETWEEN ? AND ? AND cy BETWEEN ? AND ?)) "
@@ -440,6 +444,7 @@ class GeoLayerRuntime:
             staged_count=int(staged_count),
             unparseable_geometry=int(unparseable),
             wrong_geometry_type=int(wrong_type),
+            collapsed_geometry=int(collapsed),
             repaired_geometry=int(repaired),
             outside_bounds=int(outside),
             bounds=None if row_count == 0 else (xmin, ymin, xmax, ymax),
