@@ -1,0 +1,561 @@
+"""Derive operator evidence for serving capabilities from the composed producers.
+
+Sources, bounds and meaning contracts come from the producers' own constants and
+the hash-verified ontology registry; runs come from their retained receipts. The
+index reports observations only: it approves nothing and never unblocks serving.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from cpdi_app_state import PublicReadCache
+from cpdi_contracts import ContractViolation, canonical_json_hash
+from cpdi_contracts.opportunities import SOURCES as BUYER_SOURCES
+from cpdi_contracts.source_operations import CAPABILITY_BINDINGS
+from cpdi_source_socrata import (
+    BUYER_DISCOVERY_VERSION,
+    COMPANY_LOOKUP_URL,
+    COMPANY_LOOKUP_VERSION,
+    DECISION_RECIPE_VERSION,
+    DECISION_RECIPES,
+    company_directory as directory,
+)
+from cpdi_source_web import (
+    OFAC_ALT_URL,
+    OFAC_ORGANIZATION_VERSION,
+    OFAC_SDN_URL,
+    UN_CONSOLIDATED_URL,
+)
+from ops.runtime import (
+    company_directory as directory_runtime,
+    decision_reads as decision_runtime,
+    opportunity_reads as buyer_runtime,
+    organization_reads as organization_runtime,
+    survey_reads as survey_runtime,
+)
+
+_SAFE_CODE = re.compile(r"^[A-Z][A-Z0-9_]{1,119}$")
+_STATUS_BYTES = 64 * 1024
+_ONTOLOGY_KINDS = (
+    ("mappings", "projection_mapping"),
+    ("source_extensions", "source_extension"),
+    ("source_semantic_contracts", "source_semantic_contract"),
+)
+
+
+def _url_identity(url: str) -> str:
+    parts = urlsplit(url)
+    return parts.netloc + parts.path
+
+
+def _socrata_identity(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.netloc}:{Path(parts.path).stem}"
+
+
+def _code(value) -> str:
+    return value if isinstance(value, str) and _SAFE_CODE.fullmatch(value) else "RUN_FAILED"
+
+
+def _gate(gate, state, code, detail):
+    return {"gate": gate, "state": state, "code": code, "detail": detail}
+
+
+def _duration(seconds: float) -> str:
+    hours = int(seconds // 3600)
+    return f"{hours} h" if hours else f"{max(1, int(seconds // 60))} min"
+
+
+def _bounds(*items):
+    return [{"name": name, "value": int(value), "unit": unit} for name, value, unit in items]
+
+
+_ORGANIZATION_BOUNDS = (
+    ("storage_budget", organization_runtime.STORAGE_BUDGET, "bytes"),
+    ("daily_attempt_ceiling", PublicReadCache.DAILY_ATTEMPT_CEILING, "attempts_per_day"),
+)
+_PRODUCERS = {
+    "organization_lookup": {
+        "used": (COMPANY_LOOKUP_VERSION,),
+        "sources": (
+            (
+                _socrata_identity(COMPANY_LOOKUP_URL),
+                "Sociedades reportadas a Supersociedades",
+                COMPANY_LOOKUP_VERSION,
+            ),
+        ),
+        "bounds": (
+            ("max_response_bytes", organization_runtime.LOOKUP_MAX_BYTES, "bytes"),
+            ("retention_seconds", organization_runtime.LOOKUP_TTL_SECONDS, "seconds"),
+            *_ORGANIZATION_BOUNDS,
+        ),
+        "store": "organizations",
+        "ttl": organization_runtime.LOOKUP_TTL_SECONDS,
+    },
+    "organization_screening": {
+        "used": (OFAC_ORGANIZATION_VERSION, organization_runtime.UN_SCREENING_VERSION),
+        "sources": (
+            (_url_identity(OFAC_SDN_URL), "Lista SDN de OFAC", OFAC_ORGANIZATION_VERSION),
+            (
+                _url_identity(OFAC_ALT_URL),
+                "Alias de la lista SDN de OFAC",
+                OFAC_ORGANIZATION_VERSION,
+            ),
+            (
+                _url_identity(UN_CONSOLIDATED_URL),
+                "Lista consolidada del Consejo de Seguridad de la ONU",
+                organization_runtime.UN_SCREENING_VERSION,
+            ),
+        ),
+        "bounds": (
+            ("max_source_bytes", organization_runtime.MAX_BYTES, "bytes"),
+            ("source_timeout", organization_runtime.SCREENING_SOURCE_SECONDS, "seconds"),
+            ("check_timeout", organization_runtime.SCREENING_BUDGET_SECONDS, "seconds"),
+            ("retention_seconds", organization_runtime.SCREENING_TTL_SECONDS, "seconds"),
+            *_ORGANIZATION_BOUNDS,
+        ),
+        "store": "organizations",
+        "ttl": organization_runtime.SCREENING_TTL_SECONDS,
+    },
+    "company_directory": {
+        "used": (directory.VERSION, directory.RUES_VERSION),
+        "sources": (
+            (directory.SOURCE_ID, "Directorio de sociedades de Supersociedades", directory.VERSION),
+            (directory.RUES_SOURCE_ID, "Registro Único Empresarial (RUES)", directory.RUES_VERSION),
+        ),
+        "bounds": (
+            ("max_rows", directory.MAX_ROWS, "rows"),
+            ("max_bytes", directory.MAX_BYTES, "bytes"),
+            ("refresh_timeout", directory_runtime.REFRESH_SECONDS, "seconds"),
+            ("rues_max_rows", directory.RUES_MAX_ROWS, "rows"),
+            ("rues_max_bytes", directory.RUES_MAX_BYTES, "bytes"),
+            ("rues_refresh_timeout", directory.RUES_SECONDS, "seconds"),
+        ),
+        "store": "company-directory",
+        "ttl": 604_800,
+    },
+    "buyer_discovery": {
+        "used": (BUYER_DISCOVERY_VERSION,),
+        "sources": tuple(
+            (
+                f"www.datos.gov.co:{dataset}",
+                {
+                    "plans": "Planes anuales de adquisiciones (SECOP II)",
+                    "processes": "Procesos de contratación (SECOP II)",
+                    "contracts": "Contratos registrados (SECOP II)",
+                }[stage],
+                BUYER_DISCOVERY_VERSION,
+            )
+            for stage, dataset in BUYER_SOURCES.items()
+        ),
+        "bounds": (
+            ("max_response_bytes", buyer_runtime.MAX_BYTES, "bytes"),
+            ("fill_timeout", buyer_runtime.FILL_SECONDS, "seconds"),
+            ("retention_seconds", buyer_runtime.TTL, "seconds"),
+            ("storage_budget", buyer_runtime.STORAGE_BUDGET, "bytes"),
+            ("daily_attempt_ceiling", PublicReadCache.DAILY_ATTEMPT_CEILING, "attempts_per_day"),
+        ),
+        "store": "buyer-discovery",
+        "ttl": buyer_runtime.TTL,
+    },
+    "decision_reads": {
+        "used": (),
+        "sources": tuple(
+            (
+                f"www.datos.gov.co:{dataset}",
+                " · ".join(r.title for r in DECISION_RECIPES.values() if r.dataset_id == dataset),
+                DECISION_RECIPE_VERSION,
+            )
+            for dataset in sorted({r.dataset_id for r in DECISION_RECIPES.values()})
+        ),
+        "bounds": (
+            ("max_response_bytes", decision_runtime.MAX_BYTES, "bytes"),
+            ("retention_seconds", decision_runtime.TTL, "seconds"),
+            ("stale_transport_fallback", decision_runtime.STALE_LIMIT, "seconds"),
+            ("storage_budget", decision_runtime.STORAGE_BUDGET, "bytes"),
+            ("daily_attempt_ceiling", PublicReadCache.DAILY_ATTEMPT_CEILING, "attempts_per_day"),
+        ),
+        "store": "decisions",
+        "ttl": decision_runtime.TTL,
+    },
+    "survey_reads": {
+        "used": (),
+        "sources": (),
+        "bounds": (
+            ("max_artifact_bytes", survey_runtime.MAX_ARTIFACT_BYTES, "bytes"),
+            ("max_release_bytes", survey_runtime.MAX_RELEASE_BYTES, "bytes"),
+            ("max_rows", survey_runtime.MAX_ROWS, "rows"),
+        ),
+        "store": None,
+        "ttl": None,
+    },
+}
+
+
+class SourceOperationsIndex:
+    """Read-only operator view over producers composed in this API process."""
+
+    def __init__(
+        self,
+        *,
+        organization_reads=None,
+        company_directory=None,
+        opportunity_reads=None,
+        decision_reads=None,
+        survey_reads=None,
+        ontology_coverage=None,
+        now=time.time,
+    ):
+        self._services = {
+            "organization_lookup": organization_reads,
+            "organization_screening": organization_reads,
+            "company_directory": company_directory,
+            "buyer_discovery": opportunity_reads,
+            "decision_reads": decision_reads,
+            "survey_reads": survey_reads,
+        }
+        self._ontology = ontology_coverage
+        self._now = now
+
+    # Meaning contracts
+    def _entries(self):
+        if self._ontology is None:
+            raise ContractViolation(
+                "The ontology registry is not configured.", code="SOURCE_INDEX_UNAVAILABLE"
+            )
+        mappings = self._ontology.mappings
+        for key, kind in _ONTOLOGY_KINDS:
+            for entry in mappings.get(key, []):
+                yield kind, entry
+
+    def _used(self, capability_id):
+        used = set(_PRODUCERS[capability_id]["used"])
+        if capability_id == "decision_reads":
+            # Recipe projections are the reviewed mappings over the recipe datasets.
+            datasets = {source for source, _role, _version in self._sources(capability_id)}
+            used |= {
+                entry["mapping_id"]
+                for kind, entry in self._entries()
+                if kind == "projection_mapping" and entry.get("source_identity") in datasets
+            }
+        return used
+
+    def _sources(self, capability_id):
+        if capability_id != "survey_reads":
+            return _PRODUCERS[capability_id]["sources"]
+        reads = self._services["survey_reads"]
+        if reads is None:
+            return ()
+        return (
+            ("dane:survey-discovery", "Catálogo retenido de encuestas del DANE", reads.revision),
+            *(
+                (f"dane:{name}", "Estimaciones publicadas retenidas del DANE", revision)
+                for name, revision in sorted(reads.indicator_revisions.items())
+            ),
+        )
+
+    def meaning_contracts(self):
+        users = {capability_id: self._used(capability_id) for capability_id in CAPABILITY_BINDINGS}
+        contracts = []
+        for kind, entry in self._entries():
+            mapping_id = entry["mapping_id"]
+            contracts.append(
+                {
+                    "mapping_id": mapping_id,
+                    "kind": kind,
+                    "source_identity": entry["source_identity"],
+                    "status": str(entry.get("status") or entry.get("state") or "unstated")[:120],
+                    "contract_sha256": canonical_json_hash(entry),
+                    "facets": _facets(entry),
+                    "used_by": sorted(
+                        capability for capability, used in users.items() if mapping_id in used
+                    ),
+                }
+            )
+        return contracts
+
+    def raw_contract(self, mapping_id):
+        for _kind, entry in self._entries():
+            if entry["mapping_id"] == mapping_id:
+                return entry
+        raise ContractViolation("Meaning contract not found.", code="MEANING_CONTRACT_NOT_FOUND")
+
+    def ontology_version(self):
+        return canonical_json_hash(self._ontology.mappings) if self._ontology else "0" * 64
+
+    # Capabilities
+    def _runs(self, capability_id):
+        producer = _PRODUCERS[capability_id]
+        service = self._services[capability_id]
+        if service is None or producer["store"] is None:
+            return [], None
+        if producer["store"] == "company-directory":
+            return self._directory_runs(service), None
+        snapshot = service.cache.operations_snapshot(self._now())
+        runs = [
+            {
+                "run_id": item["run_id"][:200],
+                "store": producer["store"],
+                "started_at": datetime.fromtimestamp(item["started"], UTC).isoformat(),
+                "status": "running"
+                if item["status"] == "running"
+                else "succeeded"
+                if item["status"] == "succeeded"
+                else "failed",
+                "code": None
+                if item["status"] in {"running", "succeeded"}
+                else _code(item["status"]),
+                "retained_bytes": item["bytes"] if item["status"] == "succeeded" else None,
+            }
+            for item in snapshot["recent"]
+        ]
+        return runs, snapshot
+
+    @staticmethod
+    def _status_file(path: Path):
+        try:
+            if path.is_symlink() or path.stat().st_size > _STATUS_BYTES:
+                return None
+            value = json.loads(path.read_text())
+        except (OSError, ValueError):
+            return None
+        return value if isinstance(value, dict) else None
+
+    def _directory_runs(self, service):
+        runs = []
+        for name, source in (
+            ("refresh-status.json", directory.SOURCE_ID),
+            ("rues-refresh-status.json", directory.RUES_SOURCE_ID),
+        ):
+            status = self._status_file(Path(service.root) / name)
+            moment = status and (status.get("observed_at") or status.get("checked_at"))
+            if not status or not isinstance(moment, str):
+                continue
+            try:
+                started = datetime.fromisoformat(moment)
+            except ValueError:
+                continue
+            passed = status.get("status") == "pass"
+            runs.append(
+                {
+                    "run_id": str(
+                        status.get("run_id") or f"{source}:{status.get('revision_id', 'latest')}"
+                    )[:200],
+                    "store": "company-directory",
+                    "started_at": started.isoformat(),
+                    "status": "succeeded" if passed else "failed",
+                    "code": None if passed else _code(status.get("safe_code")),
+                    "retained_bytes": status.get("source_bytes") if passed else None,
+                }
+            )
+        return sorted(runs, key=lambda item: item["started_at"], reverse=True)
+
+    def _gates(self, capability_id, runs, snapshot):
+        producer = _PRODUCERS[capability_id]
+        if self._services[capability_id] is None:
+            return [
+                _gate(name, "not_evaluated", "NOT_CONFIGURED", "No configurado en este despliegue.")
+                for name in ("schema", "freshness", "budget")
+            ]
+        if capability_id == "survey_reads":
+            return [
+                _gate(
+                    "schema",
+                    "passed",
+                    "RELEASE_MANIFEST_VERIFIED",
+                    "Manifiestos y hashes de la publicación verificados al iniciar.",
+                ),
+                _gate(
+                    "freshness",
+                    "not_evaluated",
+                    "STATIC_RELEASE",
+                    "Publicación retenida; su vigencia se declara por versión.",
+                ),
+                _gate(
+                    "budget",
+                    "not_evaluated",
+                    "STATIC_RELEASE",
+                    "Lectura local acotada; sin consultas a la fuente.",
+                ),
+            ]
+        finished = [run for run in runs if run["status"] != "running"]
+        if not finished:
+            schema = _gate("schema", "not_evaluated", "NO_RUNS_RECORDED", "Sin ejecuciones.")
+        elif finished[0]["code"] and re.search(r"SCHEMA|DRIFT", finished[0]["code"]):
+            schema = _gate(
+                "schema", "failed", finished[0]["code"], "La última lectura detectó un cambio."
+            )
+        elif finished[0]["status"] == "succeeded":
+            schema = _gate(
+                "schema", "passed", "LAST_RUN_ACCEPTED", "La última lectura cumplió el contrato."
+            )
+        else:
+            schema = _gate(
+                "schema", "attention", "LAST_RUN_FAILED", "La última lectura no se completó."
+            )
+        succeeded = [run for run in finished if run["status"] == "succeeded"]
+        if not succeeded:
+            freshness = _gate(
+                "freshness", "not_evaluated", "NO_ACCEPTED_RUN", "Sin lectura aceptada retenida."
+            )
+        else:
+            age = self._now() - datetime.fromisoformat(succeeded[0]["started_at"]).timestamp()
+            freshness = (
+                _gate(
+                    "freshness",
+                    "passed",
+                    "WITHIN_RETENTION",
+                    f"Última lectura aceptada hace {_duration(age)}.",
+                )
+                if age <= producer["ttl"]
+                else _gate(
+                    "freshness",
+                    "attention",
+                    "OLDER_THAN_RETENTION",
+                    f"Última lectura aceptada hace {_duration(age)}; se consultará de nuevo.",
+                )
+            )
+        if snapshot is None:
+            budget = _gate(
+                "budget",
+                "not_evaluated",
+                "PER_RUN_BOUNDS_ONLY",
+                "Límites fijos por ejecución; sin contador diario.",
+            )
+        else:
+            storage = dict((name, value) for name, value, _unit in producer["bounds"])[
+                "storage_budget"
+            ]
+            used, ceiling = snapshot["attempts_last_day"], snapshot["daily_attempt_ceiling"]
+            if used >= ceiling or snapshot["reserved_bytes"] >= storage:
+                budget = _gate(
+                    "budget", "failed", "SOURCE_BUDGET_REACHED", "Nuevas lecturas rechazadas."
+                )
+            elif used >= 0.8 * ceiling or snapshot["reserved_bytes"] >= 0.9 * storage:
+                budget = _gate(
+                    "budget", "attention", "SOURCE_BUDGET_NEAR", f"{used} de {ceiling} lecturas."
+                )
+            else:
+                budget = _gate(
+                    "budget", "passed", "WITHIN_BUDGET", f"{used} de {ceiling} lecturas en 24 h."
+                )
+        return [schema, freshness, budget]
+
+    def capability(self, capability_id):
+        if capability_id not in CAPABILITY_BINDINGS:
+            raise ContractViolation("Capability not found.", code="CAPABILITY_NOT_FOUND")
+        producer = _PRODUCERS[capability_id]
+        runs, snapshot = self._runs(capability_id)
+        sources = self._sources(capability_id)
+        used = self._used(capability_id)
+        identities = {source for source, _role, _version in sources}
+        contracts = [
+            {
+                "mapping_id": entry["mapping_id"],
+                "contract_sha256": canonical_json_hash(entry),
+                "kind": kind,
+                "status": str(entry.get("status") or entry.get("state") or "unstated")[:120],
+                "used": entry["mapping_id"] in used,
+            }
+            for kind, entry in (self._entries() if self._ontology is not None else ())
+            if entry["mapping_id"] in used or entry.get("source_identity") in identities
+        ]
+        value = {
+            "capability_id": capability_id,
+            "configured": self._services[capability_id] is not None,
+            "sources": [
+                {"source_identity": source, "role": role, "version": version}
+                for source, role, version in sources
+            ],
+            "budgets": _bounds(*producer["bounds"]),
+            "runs": runs[:20],
+            "run_store_shared_with": sorted(
+                other
+                for other, item in _PRODUCERS.items()
+                if other != capability_id
+                and producer["store"] is not None
+                and item["store"] == producer["store"]
+            ),
+            "contracts": contracts[:40],
+            "gates": self._gates(capability_id, runs, snapshot),
+        }
+        return {
+            **value,
+            "observed_at": datetime.now(UTC).isoformat(),
+            "index_sha256": canonical_json_hash(value),
+        }
+
+
+def _texts(values, limit=20):
+    return [str(item)[:300] for item in values if item is not None and str(item).strip()][:limit]
+
+
+def _facets(entry):
+    """Normalize a registry entry into reviewable facets without inventing meaning."""
+
+    warnings = [str(item)[:2000] for item in entry.get("warnings", []) if str(item).strip()][:40]
+    fields = [item for item in entry.get("fields", []) if isinstance(item, dict)]
+
+    def mentioning(*words):
+        pattern = re.compile(r"\b(?:" + "|".join(words) + ")", re.IGNORECASE)
+        return _texts(warning for warning in warnings if pattern.search(warning))
+
+    evidence = []
+    for item in entry.get("evidence_receipts", []) or []:
+        if isinstance(item, dict):
+            evidence.append(
+                {
+                    "label": str(item.get("id") or item.get("url") or "recibo")[:300],
+                    "url": item["url"][:1000]
+                    if isinstance(item.get("url"), str) and item["url"].startswith("https://")
+                    else None,
+                    "sha256": item["sha256"]
+                    if isinstance(item.get("sha256"), str)
+                    and re.fullmatch(r"[a-f0-9]{64}", item["sha256"])
+                    else None,
+                }
+            )
+    for url in entry.get("documentation", []) or []:
+        if isinstance(url, str) and url.startswith("https://"):
+            evidence.append({"label": "Documentación", "url": url[:1000], "sha256": None})
+    join = entry.get("join") if isinstance(entry.get("join"), dict) else {}
+    return {
+        "grain": str(entry["grain"])[:2000] if entry.get("grain") else None,
+        "units": [
+            {
+                "field": str(item.get("source", ""))[:300] or "campo",
+                "target": str(item.get("target", ""))[:300],
+                "unit": str(item["unit"])[:300] if item.get("unit") else None,
+            }
+            for item in fields
+        ][:60],
+        "universe": _texts([entry.get("statistical_scope"), entry.get("serving_scope")])
+        or mentioning("UNIVERSE", "UNIVERSO", "COVERAGE"),
+        "crosswalk": _texts(
+            [
+                entry.get("cardinality"),
+                entry.get("join_scope"),
+                entry.get("join_policy") if isinstance(entry.get("join_policy"), str) else None,
+                *(f"{key}: {value}" for key, value in join.items()),
+            ]
+        )
+        or mentioning("JOIN", "CROSSWALK", "CRUCE"),
+        "partition": _texts([entry.get("scope"), entry.get("global_key_uniqueness")])
+        or mentioning("PARTITION", "PARTICI"),
+        "time_basis": _texts(
+            [
+                f"{item.get('source')}: {item.get('rule')}"
+                for item in fields
+                if re.search(r"period|year|a_o|date|fecha|time", str(item.get("source", "")), re.I)
+            ]
+        )
+        or mentioning("PERIOD", "DATE", "YEAR", "FECHA", "AÑO"),
+        "evidence": evidence[:20],
+        "warnings": warnings,
+    }

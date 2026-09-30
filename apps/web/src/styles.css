@@ -594,3 +594,12 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 @media (max-width: 640px) { .comparison-list dl > div { grid-template-columns: 1fr; gap: 0.2rem; } .comparison-table tbody th[scope="row"], .comparison-table .comparison-corner { min-width: 7.5rem; max-width: 8.5rem; } .comparison-table thead th { min-width: 11rem; } .command-hint { display: none; } .summary-list { grid-template-columns: 1fr; } }
 .button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-dark); color: var(--text); }
 .home-work + .workflow-grid { margin-top: 0.5rem; }
+/* Usage, support and source operations */
+/* Long identifiers wrap in text; tables keep column widths and scroll horizontally. */
+.ops-panel, .ops-trace { overflow-wrap: break-word; }
+.ops-gates { list-style: none; padding: 0; margin: 0.25rem 0; }
+.ops-panel .work-readiness h4 { margin: 0.75rem 0 0.25rem; }
+/* The longer administration menu must stay reachable on short viewports. */
+.sidebar, .mobile-navigation { overflow-y: auto; overscroll-behavior: contain; }
+/* Visually hidden table headings stay clipped by their scroll container at 375 px. */
+.ops-panel .table-scroll { position: relative; }

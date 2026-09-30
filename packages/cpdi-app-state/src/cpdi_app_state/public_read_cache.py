@@ -12,8 +12,14 @@ from pathlib import Path
 
 from cpdi_contracts import ContractViolation, DependencyUnavailable, ObjectRef, RateLimited
 
+# Shared per-file admission bounds for public source fills.
+KEY_COOLDOWN_SECONDS = 60
+DAILY_ATTEMPT_CEILING = 100
+
 
 class PublicReadCache:
+    DAILY_ATTEMPT_CEILING = DAILY_ATTEMPT_CEILING
+
     def __init__(self, path: Path) -> None:
         self.path = path
         with closing(sqlite3.connect(path)) as db, db:
@@ -46,7 +52,9 @@ class PublicReadCache:
                 "SELECT count(*) FROM attempts WHERE started>?", (now - 86400,)
             ).fetchone()[0]
             reserved = db.execute("SELECT coalesce(sum(reserved),0) FROM attempts").fetchone()[0]
-            if (recent is not None and now - recent < 60) or today >= 100:
+            if (
+                recent is not None and now - recent < KEY_COOLDOWN_SECONDS
+            ) or today >= DAILY_ATTEMPT_CEILING:
                 raise RateLimited(
                     "Presupuesto temporal de consultas alcanzado.", code="DECISION_QUERY_BUDGET"
                 )
@@ -74,3 +82,25 @@ class PublicReadCache:
     def account(self, run_id: str, actual_bytes: int) -> None:
         with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
             db.execute("UPDATE attempts SET reserved=? WHERE id=?", (actual_bytes, run_id))
+
+    def operations_snapshot(self, now: float, limit: int = 20) -> dict:
+        """Recent fills for operators, read-only; hashed request keys are never returned."""
+        with closing(sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, timeout=2)) as db:
+            recent = db.execute(
+                "SELECT id, started, status, reserved FROM attempts "
+                "ORDER BY started DESC, id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            day = db.execute(
+                "SELECT count(*) FROM attempts WHERE started>?", (now - 86400,)
+            ).fetchone()[0]
+            reserved = db.execute("SELECT coalesce(sum(reserved),0) FROM attempts").fetchone()[0]
+        return {
+            "recent": [
+                {"run_id": row[0], "started": row[1], "status": row[2], "bytes": row[3]}
+                for row in recent
+            ],
+            "attempts_last_day": day,
+            "daily_attempt_ceiling": DAILY_ATTEMPT_CEILING,
+            "reserved_bytes": reserved,
+        }

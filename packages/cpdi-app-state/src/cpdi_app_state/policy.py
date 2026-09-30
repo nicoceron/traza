@@ -20,6 +20,9 @@ _ROLE_PERMISSIONS = {
         "query:run",
         "query:execute",
         "search:read",
+        "source:operate",
+        "semantics:review",
+        "support:write",
     },
     "analyst": {
         "agent:read",
@@ -40,6 +43,8 @@ _ROLE_PERMISSIONS = {
         "report:create",
         "report:read",
         "search:read",
+        "support:write",
+        "usage:read",
     },
     "reviewer": {
         "audit:read",
@@ -61,6 +66,8 @@ _ROLE_PERMISSIONS = {
         "report:review",
         "report:share",
         "search:read",
+        "support:write",
+        "usage:read",
     },
     "viewer": {
         "agent:read",
@@ -73,6 +80,7 @@ _ROLE_PERMISSIONS = {
         "metric:execute",
         "report:read",
         "search:read",
+        "support:write",
     },
     "api_client": {
         "agent:read",
@@ -114,6 +122,7 @@ _ROLE_PERMISSIONS["workspace_admin"] = _ROLE_PERMISSIONS["analyst"] | {
     "report:share",
     "private_list:manage",
     "private_list:read",
+    "usage:manage",
 }
 
 ROLE_PERMISSIONS = MappingProxyType(

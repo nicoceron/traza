@@ -4,15 +4,30 @@ from starlette.concurrency import run_in_threadpool
 
 from cpdi_api.organization_models import ScreeningSourceCheck
 from cpdi_api.workflow_screening import ScreeningRefreshService
-from cpdi_contracts import ContractViolation, canonical_json_hash
+from cpdi_contracts import ContractViolation, PolicyRejected, canonical_json_hash
 from cpdi_contracts.repeated_work import RefreshResult, SnapshotCollection
+from cpdi_contracts.usage import UsageRefusal
 from cpdi_contracts.workflows import RefreshWorkRequest
 
 
+def _failure_code(error):
+    # A capability stopped by an operator keeps its explicit reason in the receipt.
+    if isinstance(error, ContractViolation):
+        code = error.to_error_detail().code
+        if code.startswith("CAPABILITY_"):
+            return code
+    return "SOURCE_REFRESH_FAILED"
+
+
 class RepeatedWorkService:
-    def __init__(self, application_state, organization_reads):
+    def __init__(self, application_state, organization_reads, gate=None):
         self.state = application_state
         self.screening = ScreeningRefreshService(application_state, organization_reads)
+        self.gate = gate
+
+    def gated(self, organization_reads, gate):
+        """The same service reading through the serving capability gate."""
+        return RepeatedWorkService(self.state, organization_reads, gate)
 
     async def refresh(self, claim, context):
         context = context.model_copy(update={"idempotency_key": claim.operation_key})
@@ -77,26 +92,44 @@ class RepeatedWorkService:
     async def _run(self, identity, context, *, watch):
         claim_method = "claim_watch" if watch else "claim_item"
         complete_method = "complete_watch" if watch else "complete_item"
+        if self.gate is not None:
+            # A stopped capability refuses before any unit is admitted or claimed.
+            await self.gate.require_async("organization_screening")
+        refusal, completed = None, 0
         for _ in range(1 if watch else 10):
             claim = await run_in_threadpool(self._transaction, context, claim_method, identity)
             if claim is None:
                 break
+            if isinstance(claim, UsageRefusal):
+                refusal = claim
+                break
             try:
                 result = await self.refresh(claim, context)
-            except Exception:
+            except Exception as error:
                 await run_in_threadpool(
                     self._transaction,
                     context,
                     complete_method,
                     claim,
                     None,
-                    "SOURCE_REFRESH_FAILED",
+                    _failure_code(error),
                 )
             else:
                 await run_in_threadpool(
                     self._transaction, context, complete_method, claim, result, None
                 )
-        return await run_in_threadpool(self._read, context, "watch" if watch else "batch", identity)
+            completed += 1
+        value = await run_in_threadpool(
+            self._read, context, "watch" if watch else "batch", identity
+        )
+        if refusal is not None:
+            # The refusal receipt is committed; remaining items stay pending, unexpanded.
+            raise PolicyRejected(
+                "The usage budget does not admit another run.",
+                code=refusal.code,
+                details={**refusal.model_dump(mode="json"), "attempts_in_this_run": completed},
+            )
+        return value
 
     async def execute_batch(self, batch_id, context):
         return await self._run(batch_id, context, watch=False)

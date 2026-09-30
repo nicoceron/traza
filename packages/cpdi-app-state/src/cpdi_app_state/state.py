@@ -1797,6 +1797,11 @@ class ApplicationSession:
         from cpdi_app_state.repeated_work import RepeatedWorkRepository
         from cpdi_app_state.review_queue import ReviewQueueRepository
         from cpdi_app_state.service_accounts import ServiceAccountRepository
+
+        # Usage metering, support and platform source operations (p05_0026-0027).
+        from cpdi_app_state.source_operations import SourceOperationRepository
+        from cpdi_app_state.support import SupportRepository
+        from cpdi_app_state.usage import UsageRepository
         from cpdi_app_state.webhooks import WebhookRepository
         from cpdi_app_state.workflow_identity import WorkflowDirectoryRepository
         from cpdi_app_state.workflows import WorkflowRepository
@@ -1828,6 +1833,9 @@ class ApplicationSession:
 
         self.drafts = DraftRepository(repository)
         self.case_library = CaseLibraryRepository(repository)
+        self.usage = UsageRepository(repository)
+        self.support = SupportRepository(repository)
+        self.source_operations = SourceOperationRepository(repository)
         self.principals = _Principals(repository)
         self.authorization = _Authorization(repository)
         self.cases = _Cases(repository)

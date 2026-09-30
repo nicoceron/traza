@@ -77,7 +77,12 @@ const caseRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$
 const caseOpportunityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$caseId/opportunity", component: lazyRouteComponent(() => import("./screens/OpportunityScreen"), "OpportunityScreen") });
 const caseShortlistRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$caseId/shortlist", component: lazyRouteComponent(() => import("./screens/ShortlistScreen"), "ShortlistScreen") });
 const draftRoute = createRoute({ getParentRoute: () => rootRoute, path: "/drafts/$draftId", component: lazyRouteComponent(() => import("./screens/DraftScreen"), "DraftScreen") });
-const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, privateListsRoute, caseRoute, caseOpportunityRoute, caseShortlistRoute, draftRoute]);
+// Usage, support, source operations and meaning review (p05_0026-0027).
+const usageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/usage", component: lazyRouteComponent(() => import("./screens/UsageScreen"), "UsageScreen") });
+const supportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/support", component: lazyRouteComponent(() => import("./screens/SupportScreen"), "SupportScreen") });
+const sourceOperationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/source-operations", component: lazyRouteComponent(() => import("./screens/SourceOperationsScreen"), "SourceOperationsScreen") });
+const meaningReviewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/meaning-review", validateSearch: (search: Record<string, unknown>) => ({ ...(typeof search.mapping === "string" && /^[\x21-\x7e]{1,300}$/.test(search.mapping) ? { mapping: search.mapping } : {}) }), component: lazyRouteComponent(() => import("./screens/MeaningReviewScreen"), "MeaningReviewScreen") });
+const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, privateListsRoute, caseRoute, caseOpportunityRoute, caseShortlistRoute, draftRoute, usageRoute, supportRoute, sourceOperationsRoute, meaningReviewRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 

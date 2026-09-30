@@ -196,6 +196,9 @@ class ApiServices:
     repeated_work: Any = None
     webhooks: Any = None
     city_geo: Any = None
+    # Source operations: runtime evidence index and the serving capability gate.
+    source_operations: Any = None
+    capability_gate: Any = None
 
 
 __all__ = [

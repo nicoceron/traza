@@ -58,6 +58,9 @@ STORAGE_BUDGET = 512 * 1024 * 1024
 MAX_BYTES = 16 * 1024 * 1024
 SCREENING_SOURCE_SECONDS = 30
 SCREENING_BUDGET_SECONDS = 95
+LOOKUP_TTL_SECONDS = 6 * 3600
+LOOKUP_MAX_BYTES = 512_000
+SCREENING_TTL_SECONDS = 3600
 UN_SCREENING_POLICY = "primary-strong/1"
 UN_SCREENING_VERSION = f"{UN_ORGANIZATION_VERSION}:{UN_SCREENING_POLICY}"
 
@@ -287,8 +290,8 @@ class OrganizationReads:
             query,
             normalize_scoped,
             version=COMPANY_VERSION,
-            ttl=6 * 3600,
-            max_bytes=512_000,
+            ttl=LOOKUP_TTL_SECONDS,
+            max_bytes=LOOKUP_MAX_BYTES,
         )
         result = snapshot["projection"]
         # Verify the exact requested identifier independently of remote filtering.
@@ -333,7 +336,7 @@ class OrganizationReads:
                     [],
                     parser,
                     version=version,
-                    ttl=3600,
+                    ttl=SCREENING_TTL_SECONDS,
                     timeout_seconds=SCREENING_SOURCE_SECONDS,
                 )
         except ContractViolation:

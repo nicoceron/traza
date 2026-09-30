@@ -62,10 +62,17 @@ class ApiSecurity:
                 if customer_cookie:
                     from cpdi_api.identity_routes import resolve_customer_session
 
-                    return resolve_customer_session(request, self._state)
-                raise Unauthorized("A bearer token is required.", code="BEARER_REQUIRED")
-            with self._state.read(_anonymous_context(request)) as session:
-                return session.principals.resolve_bearer(SecretStr(credentials.credentials))
+                    principal = resolve_customer_session(request, self._state)
+                else:
+                    raise Unauthorized("A bearer token is required.", code="BEARER_REQUIRED")
+            else:
+                with self._state.read(_anonymous_context(request)) as session:
+                    principal = session.principals.resolve_bearer(
+                        SecretStr(credentials.credentials)
+                    )
+            # Kept on the request only to attribute bounded support failure receipts.
+            request.state.cpdi_principal = principal
+            return principal
 
         return resolve
 

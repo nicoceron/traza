@@ -722,7 +722,20 @@ def compose_runtime_services(settings, logger):
                 Path(geo_root), scratch=settings.common.cache_dir / "geo-duckdb"
             ),
         )
-    return services
+    from ops.runtime.source_operations import SourceOperationsIndex
+
+    # Operator evidence is derived from exactly the producers composed above.
+    return replace(
+        services,
+        source_operations=SourceOperationsIndex(
+            organization_reads=services.organization_reads,
+            company_directory=services.company_directory,
+            opportunity_reads=services.opportunity_reads,
+            decision_reads=services.decision_reads,
+            survey_reads=services.survey_reads,
+            ontology_coverage=services.ontology_coverage,
+        ),
+    )
 
 
 settings = load_api_settings()

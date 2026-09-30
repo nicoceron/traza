@@ -1,0 +1,135 @@
+import { z } from "zod";
+import { canonicalHash } from "./opportunities";
+import { operationsRequest } from "./operations-client";
+
+const id = z.string().min(1).max(160).regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
+const hash = z.string().regex(/^[a-f0-9]{64}$/);
+const code = z.string().regex(/^[A-Z][A-Z0-9_]{1,119}$/);
+const datetime = z.string().datetime({ offset: true });
+const mappingId = z.string().min(1).max(300).regex(/^[\x21-\x7e]+$/);
+export const capabilityIds = ["organization_lookup", "organization_screening", "company_directory", "buyer_discovery", "decision_reads", "survey_reads"] as const;
+const capability = z.enum(capabilityIds);
+const serving = z.enum(["active", "quarantined", "withdrawn", "blocked_by_meaning_review"]);
+const facet = z.enum(["unit", "grain", "universe", "crosswalk", "partition", "time_basis"]);
+const gateSchema = z.strictObject({ gate: z.enum(["schema", "semantic", "freshness", "budget"]), state: z.enum(["passed", "attention", "failed", "not_evaluated"]), code, detail: z.string().min(1).max(300) });
+const bindingSchema = z.strictObject({ capability_id: capability, label: z.string(), description: z.string(), operations: z.array(z.string().max(80)).max(12), evidence_kinds: z.array(z.enum(["procurement", "directory", "screening", "survey"])).max(4), surfaces: z.array(z.string()).max(8), watches_depend: z.boolean() });
+const servingSchema = z.strictObject({ capability_id: capability, state: serving, since: datetime.nullable(), customer_message: z.string().nullable(), decision_revision: z.number().int().positive().nullable(), blocking_contracts: z.array(mappingId).max(40) });
+const runtimeSchema = z.strictObject({ capability_id: capability, configured: z.boolean(), sources: z.array(z.strictObject({ source_identity: z.string().min(1).max(500), role: z.string(), version: z.string().max(300).nullable() })).max(20), budgets: z.array(z.strictObject({ name: z.string(), value: z.number().int().nonnegative(), unit: z.enum(["bytes", "rows", "seconds", "attempts_per_day", "items"]) })).max(20), runs: z.array(z.strictObject({ run_id: z.string().min(1).max(200), store: z.string(), started_at: datetime, status: z.enum(["running", "succeeded", "failed"]), code: code.nullable(), retained_bytes: z.number().int().nonnegative().nullable() })).max(20), run_store_shared_with: z.array(capability).max(6), contracts: z.array(z.strictObject({ mapping_id: mappingId, contract_sha256: hash, kind: z.enum(["projection_mapping", "source_extension", "source_semantic_contract"]), status: z.string(), used: z.boolean() })).max(40), gates: z.array(gateSchema).max(4), observed_at: datetime, index_sha256: hash });
+export const decisionSchema = z.strictObject({ schema_version: z.literal("capability-decision/1"), capability_id: capability, revision: z.number().int().positive(), action: z.enum(["quarantine", "withdraw", "restore"]), state: z.enum(["active", "quarantined", "withdrawn"]), reason: z.string().min(10).max(2000), customer_message: z.string().min(10).max(300), gate_snapshot: z.array(gateSchema).max(4), index_sha256: hash.nullable(), decided_by: id, decided_by_tenant: id, decided_at: datetime, previous_sha256: hash.nullable(), sha256: hash });
+const operationsSchema = z.strictObject({ binding: bindingSchema, serving: servingSchema, runtime: runtimeSchema.nullable(), runtime_error: code.nullable(), semantic_gate: gateSchema });
+const pageSchema = z.strictObject({ items: z.array(operationsSchema).max(20), index_available: z.boolean(), generated_at: datetime });
+const affectedSchema = z.strictObject({ kind: z.enum(["case", "report", "watch"]), item_id: id, case_id: id, case_revision: z.number().int().positive().nullable(), capability_id: capability, serving_state: serving, report_status: z.string().max(40).nullable(), since: datetime.nullable() });
+const detailSchema = operationsSchema.extend({ decisions: z.array(decisionSchema).max(10), impact: z.strictObject({ capability_id: capability, surfaces: z.array(z.string()).max(8), evidence_kinds: z.array(z.string()).max(4), watches_depend: z.boolean(), unaffected_capabilities: z.array(capability).max(6), tenant_work: z.enum(["visible", "requires_case_read"]), tenant_cases: z.number().int().nonnegative().nullable(), tenant_reports: z.number().int().nonnegative().nullable(), tenant_watches: z.number().int().nonnegative().nullable(), tenant_counts_capped: z.boolean(), tenant_sample: z.array(affectedSchema).max(20) }) });
+const facetsSchema = z.strictObject({ grain: z.string().max(2000).nullable(), units: z.array(z.strictObject({ field: z.string(), target: z.string(), unit: z.string().nullable() })).max(60), universe: z.array(z.string()).max(20), crosswalk: z.array(z.string()).max(20), partition: z.array(z.string()).max(20), time_basis: z.array(z.string()).max(20), evidence: z.array(z.strictObject({ label: z.string(), url: z.string().nullable(), sha256: hash.nullable() })).max(20), warnings: z.array(z.string()).max(40) });
+const contractSchema = z.strictObject({ mapping_id: mappingId, kind: z.enum(["projection_mapping", "source_extension", "source_semantic_contract"]), source_identity: z.string().min(1).max(500), status: z.string(), contract_sha256: hash, facets: facetsSchema, used_by: z.array(capability).max(6) });
+export const meaningDecisionSchema = z.strictObject({ schema_version: z.literal("meaning-decision/1"), mapping_id: mappingId, revision: z.number().int().positive(), decision: z.enum(["approve", "reject"]), contract_sha256: hash, rationale: z.string().min(10).max(2000), evidence_checked: z.array(facet).min(1).max(6), affected_capabilities: z.array(capability).max(6), scope_statement: z.string(), decided_by: id, decided_by_tenant: id, decided_at: datetime, previous_sha256: hash.nullable(), sha256: hash });
+const reviewSchema = z.strictObject({ contract: contractSchema, decision: meaningDecisionSchema.nullable(), decision_state: z.enum(["undecided", "approved", "rejected", "stale"]) });
+const reviewPageSchema = z.strictObject({ items: z.array(reviewSchema).max(250), ontology_version: hash, generated_at: z.string() });
+const meaningDetailSchema = reviewSchema.extend({ raw_contract: z.record(z.string(), z.unknown()), history: z.array(meaningDecisionSchema).max(20), impact: z.strictObject({ mapping_id: mappingId, used_by: z.array(capability).max(6), reject_blocks: z.array(capability).max(6), serving: z.array(servingSchema).max(6), tenant_work: z.enum(["visible", "requires_case_read"]), tenant_cases: z.number().int().nonnegative().nullable(), tenant_reports: z.number().int().nonnegative().nullable(), tenant_watches: z.number().int().nonnegative().nullable(), tenant_counts_capped: z.boolean() }) });
+export type CapabilityOperations = z.infer<typeof operationsSchema>;
+export type CapabilityDetail = z.infer<typeof detailSchema>;
+export type CapabilityDecision = z.infer<typeof decisionSchema>;
+export type MeaningReview = z.infer<typeof reviewSchema>;
+export type MeaningDetail = z.infer<typeof meaningDetailSchema>;
+export type MeaningDecision = z.infer<typeof meaningDecisionSchema>;
+export type Facet = z.infer<typeof facet>;
+export type CapabilityCommand = { expected_revision: number | null; action: "quarantine" | "withdraw" | "restore"; reason: string; customer_message: string };
+export type MeaningCommand = { mapping_id: string; contract_sha256: string; expected_revision: number | null; decision: "approve" | "reject"; rationale: string; evidence_checked: Facet[] };
+
+export const servingLabels = { active: "Habilitada", quarantined: "En cuarentena", withdrawn: "Retirada", blocked_by_meaning_review: "Bloqueada por revisión de significado" } as const;
+export const gateLabels = { schema: "Esquema", semantic: "Significado", freshness: "Frescura", budget: "Presupuesto de fuente" } as const;
+export const gateStateLabels = { passed: "Cumple", attention: "Requiere atención", failed: "Falla", not_evaluated: "Sin evaluar" } as const;
+export const actionLabels = { quarantine: "Poner en cuarentena", withdraw: "Retirar", restore: "Restablecer" } as const;
+export const facetLabels: Record<Facet, string> = { unit: "Unidades", grain: "Granularidad", universe: "Universo", crosswalk: "Correspondencias y cruces", partition: "Partición", time_basis: "Base temporal" };
+export const decisionStateLabels = { undecided: "Sin decisión de un custodio", approved: "Aprobado para este contenido", rejected: "Rechazado", stale: "El contenido cambió desde la decisión" } as const;
+export const unitLabels = { bytes: "bytes", rows: "filas", seconds: "segundos", attempts_per_day: "lecturas por día", items: "grupos" } as const;
+export const budgetLabels: Record<string, string> = { max_response_bytes: "Tamaño máximo por respuesta", max_source_bytes: "Tamaño máximo por fuente", max_bytes: "Tamaño máximo de la publicación", max_rows: "Filas máximas", max_groups: "Grupos máximos por resultado", retention_seconds: "Vigencia de una lectura retenida", storage_budget: "Almacenamiento de evidencia", daily_attempt_ceiling: "Lecturas nuevas por día", source_timeout: "Tiempo máximo por fuente", check_timeout: "Tiempo máximo de la verificación", fill_timeout: "Tiempo máximo de una lectura", refresh_timeout: "Tiempo máximo de actualización", rues_max_rows: "Filas máximas de RUES", rues_max_bytes: "Tamaño máximo de RUES", rues_refresh_timeout: "Tiempo máximo de actualización de RUES", stale_transport_fallback: "Uso de la última lectura si falla el transporte", max_artifact_bytes: "Tamaño máximo por archivo", max_release_bytes: "Tamaño máximo de la publicación" };
+/** Registry status in business words; the literal status stays visible as a secondary code. */
+export function originStatusLabel(status: string) {
+  if (status === "validated_source_scope") return "Reglas validadas en un alcance";
+  if (status === "blocked") return "Uso bloqueado en origen";
+  if (status === "review_only") return "Pendiente de revisión";
+  if (status === "rejected") return "Rechazado en origen";
+  if (status.startsWith("executable")) return "Proyección ejecutable acotada, sin aprobación global";
+  if (status.startsWith("scoped_source_observation")) return "Observación acotada; revisión principal pendiente";
+  return "Estado declarado en el registro";
+}
+export const evidenceLabels: Record<string, string> = { screening: "verificaciones en listas", directory: "observaciones de directorio", procurement: "registros de compra pública", survey: "estimaciones publicadas" };
+export function formatBound(value: number, unit: keyof typeof unitLabels) {
+  if (unit === "seconds" && value >= 3600 && value % 3600 === 0) return `${new Intl.NumberFormat("es-CO").format(value / 3600)} h`;
+  if (unit === "bytes" && value >= 1024 * 1024) return `${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 }).format(value / (1024 * 1024))} MiB`;
+  return `${new Intl.NumberFormat("es-CO").format(value)} ${unitLabels[unit]}`;
+}
+
+async function verified<T extends { sha256: string }>(value: T, message: string) {
+  const { sha256, ...payload } = value;
+  if (await canonicalHash(payload) !== sha256) throw new Error(message);
+  return value;
+}
+export const verifyDecision = (raw: unknown) => verified(decisionSchema.parse(raw), "CAPABILITY_DECISION_INTEGRITY_INVALID");
+export const verifyMeaningDecision = (raw: unknown) => verified(meaningDecisionSchema.parse(raw), "MEANING_DECISION_INTEGRITY_INVALID");
+
+export async function capabilityPage(token: string) {
+  const page = pageSchema.parse(await operationsRequest(token, "/v1/source-operations/capabilities"));
+  if (page.items.map(item => item.binding.capability_id).join() !== capabilityIds.join()) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  return page;
+}
+export async function capabilityDetail(token: string, capabilityId: string) {
+  const value = detailSchema.parse(await operationsRequest(token, `/v1/source-operations/capabilities/${capability.parse(capabilityId)}`));
+  await Promise.all(value.decisions.map(verifyDecision));
+  if (value.binding.capability_id !== capabilityId || value.decisions.some(item => item.capability_id !== capabilityId)) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  return value;
+}
+export async function meaningPage(token: string) {
+  const page = reviewPageSchema.parse(await operationsRequest(token, "/v1/source-operations/meaning"));
+  await Promise.all(page.items.flatMap(item => item.decision ? [verifyMeaningDecision(item.decision)] : []));
+  return page;
+}
+export async function meaningDetail(token: string, mapping: string) {
+  const value = meaningDetailSchema.parse(await operationsRequest(token, `/v1/source-operations/meaning/contract?${new URLSearchParams({ mapping_id: mappingId.parse(mapping) })}`));
+  if (value.contract.mapping_id !== mapping || await canonicalHash(value.raw_contract) !== value.contract.contract_sha256) throw new Error("MEANING_CONTRACT_INTEGRITY_INVALID");
+  await Promise.all(value.history.map(verifyMeaningDecision));
+  return value;
+}
+
+const storageKey = (actor: string) => `cpdi-source-operation:${actor}`;
+const markerSchema = z.strictObject({ key: z.string().uuid(), digest: hash, subject: z.string().min(1).max(300), action: z.enum(["capability", "meaning"]) });
+export function pendingSourceOperation(actor: string) { const raw = sessionStorage.getItem(storageKey(actor)); return raw ? markerSchema.parse(JSON.parse(raw)) : null; }
+async function submit<T>(token: string, actor: string, marker: z.infer<typeof markerSchema>, path: string, body: unknown, verify: (raw: unknown) => Promise<T>) {
+  const pending = pendingSourceOperation(actor);
+  if (pending && (pending.digest !== marker.digest || pending.subject !== marker.subject)) throw new Error("SOURCE_OPERATION_RECONCILE_REQUIRED");
+  const current = pending ?? marker;
+  sessionStorage.setItem(storageKey(actor), JSON.stringify(current));
+  try { return await verify(await operationsRequest(token, path, body, current.key)); }
+  catch (error) {
+    if (error instanceof Error && /^(?:CAPABILITY_(?:VERSION_CONFLICT|TRANSITION_INVALID|MEANING_REJECTED|GATE_FAILED|RESTORE_EVIDENCE_REQUIRED)|MEANING_(?:CONTRACT_CHANGED|VERSION_CONFLICT|DECISION_UNCHANGED|CONTRACT_NOT_FOUND)|REQUEST_VALIDATION_FAILED|PERMISSION_DENIED)$/.test(error.message)) sessionStorage.removeItem(storageKey(actor));
+    throw error;
+  }
+}
+/** The server re-derives the gate evidence; the client never supplies it. */
+export async function decideCapability(token: string, actor: string, capabilityId: string, input: CapabilityCommand) {
+  const body = { ...input, reason: input.reason.trim(), customer_message: input.customer_message.trim() };
+  const subject = capability.parse(capabilityId), digest = await canonicalHash({ action: "capability", subject, body });
+  const saved = await submit(token, actor, { key: crypto.randomUUID(), digest, subject, action: "capability" }, `/v1/source-operations/capabilities/${subject}/decisions`, body, verifyDecision);
+  if (saved.capability_id !== subject || saved.decided_by !== actor || saved.action !== body.action || saved.revision !== (body.expected_revision ?? 0) + 1) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  const reopened = (await capabilityDetail(token, subject)).decisions.find(item => item.revision === saved.revision);
+  if (reopened?.sha256 !== saved.sha256) throw new Error("SOURCE_OPERATIONS_READBACK_MISMATCH");
+  sessionStorage.removeItem(storageKey(actor)); return saved;
+}
+export async function decideMeaning(token: string, actor: string, input: MeaningCommand) {
+  const body = { ...input, rationale: input.rationale.trim(), evidence_checked: [...new Set(input.evidence_checked)].sort() };
+  const digest = await canonicalHash({ action: "meaning", body });
+  const saved = await submit(token, actor, { key: crypto.randomUUID(), digest, subject: mappingId.parse(body.mapping_id), action: "meaning" }, "/v1/source-operations/meaning/decisions", body, verifyMeaningDecision);
+  if (saved.mapping_id !== body.mapping_id || saved.decided_by !== actor || saved.decision !== body.decision || saved.contract_sha256 !== body.contract_sha256) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  const reopened = (await meaningDetail(token, body.mapping_id)).history.find(item => item.revision === saved.revision);
+  if (reopened?.sha256 !== saved.sha256) throw new Error("SOURCE_OPERATIONS_READBACK_MISMATCH");
+  sessionStorage.removeItem(storageKey(actor)); return saved;
+}
+export async function reconcileSourceOperation(token: string, actor: string) {
+  const pending = pendingSourceOperation(actor); if (!pending) throw new Error("SOURCE_OPERATION_PENDING_REQUIRED");
+  const raw = await operationsRequest(token, `/v1/source-operation-receipts/${pending.key}?request_sha256=${pending.digest}`);
+  const saved = pending.action === "capability" ? await verifyDecision(raw) : await verifyMeaningDecision(raw);
+  const subject = "capability_id" in saved ? saved.capability_id : saved.mapping_id;
+  if (subject !== pending.subject || saved.decided_by !== actor) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  sessionStorage.removeItem(storageKey(actor)); return saved;
+}

@@ -267,6 +267,7 @@ def test_additive_permission_upgrade_preserves_disabled_and_unrelated_roles(tmp_
         assert json.loads(rows["admin-c"]["permissions_json"]) == [
             "custom:read",
             "investigation:read",
+            "support:write",
         ]
         assert set(json.loads(rows["admin-a"]["permissions_json"])) == {
             "case:review",
@@ -277,6 +278,8 @@ def test_additive_permission_upgrade_preserves_disabled_and_unrelated_roles(tmp_
             "private_list:read",
             "private_list:screen",
             "investigation:read",
+            "support:write",
+            "usage:read",
         }
         assert rows["admin-a"]["active"] == 0
         assert set(json.loads(rows["admin-b"]["permissions_json"])) == {
@@ -294,4 +297,7 @@ def test_additive_permission_upgrade_preserves_disabled_and_unrelated_roles(tmp_
             "private_list:screen",
             "investigation:read",
             "investigation:run",
+            "support:write",
+            "usage:read",
+            "usage:manage",
         }

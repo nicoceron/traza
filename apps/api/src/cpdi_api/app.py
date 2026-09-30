@@ -289,6 +289,10 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         lifespan=lifespan,
         responses=ERROR_RESPONSES,
     )
+    from cpdi_api.capability_gate import apply_capability_gates
+
+    # Operator capability decisions are enforced before any route can serve data.
+    services = apply_capability_gates(services)
     _configure_common(app, settings, services)
     security = ApiSecurity(services.application_state)
 
@@ -337,6 +341,13 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.workspace_routes import register_workspace_routes
 
     register_workspace_routes(app, services, security)
+    from cpdi_api.source_operation_routes import register_source_operation_routes
+    from cpdi_api.support_routes import register_support_routes
+    from cpdi_api.usage_routes import register_usage_routes
+
+    register_usage_routes(app, services, security)
+    register_support_routes(app, services, security)
+    register_source_operation_routes(app, services, security)
 
     catalog_read = _principal_dependency(security, "catalog:read", "catalog")
     search_read = _principal_dependency(security, "search:read", "document")
@@ -1271,6 +1282,10 @@ def create_internal_callback_app(settings: ApiSettings, services: ApiServices) -
         openapi_url=None,
         responses=ERROR_RESPONSES,
     )
+    from cpdi_api.capability_gate import apply_capability_gates
+
+    # Scheduled refreshes honour the same operator capability decisions.
+    services = apply_capability_gates(services)
     _configure_common(app, settings, services)
     signer = CallbackSigner.from_file(settings.internal_callback_secret_file)
 

@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+const require = createRequire(import.meta.url);
+const handler = require("../../../api/cpdi-private.js");
+const publicHandler = require("../../../api/cpdi-public.js");
+
+test("usage, support and source operations are private, closed and query-bounded", () => {
+  assert.deepEqual(handler.policy("/v1/usage/summary", "GET"), ["period"]);
+  assert.deepEqual(handler.policy("/v1/usage/budgets", "POST"), []);
+  assert.equal(handler.policy("/v1/usage/budgets", "DELETE"), null);
+  assert.deepEqual(handler.policy("/v1/usage/budgets/budget:workspace:workspace:billable_units/history", "GET"), ["before", "limit"]);
+  assert.deepEqual(handler.policy("/v1/support/status", "GET"), []);
+  assert.equal(handler.policy("/v1/support/status", "POST"), null);
+  assert.deepEqual(handler.policy("/v1/support/requests/support_1/respond", "POST"), []);
+  assert.equal(handler.policy("/v1/support/requests/support_1/respond", "GET"), null);
+  assert.deepEqual(handler.policy("/v1/source-operations/capabilities/organization_screening/decisions", "POST"), []);
+  assert.equal(handler.policy("/v1/source-operations/capabilities/../decisions", "POST"), null);
+  assert.deepEqual(handler.policy("/v1/source-operations/meaning/contract", "GET"), ["mapping_id"]);
+  assert.equal(handler.policy("/internal/health/details", "GET"), null);
+  for (const path of ["/v1/usage/summary", "/v1/support/status", "/v1/source-operations/capabilities"]) assert.equal(publicHandler.routePolicy(path), null);
+});
