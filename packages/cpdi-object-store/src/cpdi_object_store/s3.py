@@ -34,6 +34,7 @@ from cpdi_object_store.common import (
     fsync_directory,
     hash_file,
     iter_chunks,
+    require_purgeable,
     validate_prefix,
 )
 
@@ -47,10 +48,12 @@ class PyArrowS3ObjectStore:
         *,
         production: bool = True,
         staging_prefixes: tuple[str, ...] = ("staging/",),
+        purgeable_prefixes: tuple[str, ...] = (),
         clock: Callable[[], datetime] | None = None,
         filesystem: pafs.S3FileSystem | None = None,
     ) -> None:
         self._settings = settings
+        self._purgeable_prefixes = tuple(validate_prefix(item) for item in purgeable_prefixes)
         self._production = production
         self._staging_prefixes = tuple(validate_prefix(item) for item in staging_prefixes)
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -329,6 +332,29 @@ class PyArrowS3ObjectStore:
                 code="OBJECT_STORE_STAGING_DELETE_FAILED",
             ) from None
         return len(stats)
+
+    def delete_object(self, ref: ObjectRef) -> bool:
+        """Delete exactly the referenced bytes under a declared purge prefix."""
+        require_purgeable(ref.key, self._purgeable_prefixes)
+        if ref.bucket != self._settings.bucket:
+            raise IntegrityFailure(
+                "object bucket does not match store", code="OBJECT_IDENTITY_MISMATCH"
+            )
+        with self._write_lock:
+            if self._info(ref.key).type != pafs.FileType.File:
+                return False
+            digest, size = self._remote_hash(ref.key)
+            if digest != ref.sha256 or size != ref.size_bytes:
+                raise IntegrityFailure(
+                    "purge target contains different bytes", code="OBJECT_INTEGRITY_FAILURE"
+                )
+            try:
+                self._filesystem().delete_file(self._path(ref.key))
+            except Exception:
+                raise DependencyUnavailable(
+                    "object purge failed", code="OBJECT_STORE_PURGE_FAILED"
+                ) from None
+            return True
 
     def check(self) -> DependencyCheck:
         started = time.monotonic()

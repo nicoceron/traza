@@ -24,6 +24,7 @@ from cpdi_object_store.common import (
     fsync_directory,
     hash_file,
     iter_chunks,
+    require_purgeable,
     safe_local_path,
     validate_prefix,
 )
@@ -39,9 +40,11 @@ class LocalFilesystemObjectStore:
         bucket: str = "local",
         production: bool = False,
         staging_prefixes: tuple[str, ...] = ("staging/",),
+        purgeable_prefixes: tuple[str, ...] = (),
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._root = Path(root).resolve(strict=False)
+        self._purgeable_prefixes = tuple(validate_prefix(item) for item in purgeable_prefixes)
         self._bucket = bucket
         self._production = production
         self._staging_prefixes = tuple(validate_prefix(item) for item in staging_prefixes)
@@ -240,6 +243,31 @@ class LocalFilesystemObjectStore:
             base.rmdir()
         fsync_directory(base.parent)
         return deleted
+
+    def delete_object(self, ref: ObjectRef) -> bool:
+        """Delete exactly the referenced bytes under a declared purge prefix.
+
+        Returns False when the object is already absent. Different bytes at the key
+        are an integrity failure and are never deleted.
+        """
+        require_purgeable(ref.key, self._purgeable_prefixes)
+        if ref.bucket != self._bucket:
+            raise IntegrityFailure(
+                "object bucket does not match store", code="OBJECT_IDENTITY_MISMATCH"
+            )
+        target = self._path(ref.key)
+        if target.is_symlink():
+            raise IntegrityFailure("purge target is not a regular object", code="PURGE_UNSAFE")
+        if not target.exists():
+            return False
+        digest, size = hash_file(target)
+        if digest != ref.sha256 or size != ref.size_bytes:
+            raise IntegrityFailure(
+                "purge target contains different bytes", code="OBJECT_INTEGRITY_FAILURE"
+            )
+        target.unlink()
+        fsync_directory(target.parent)
+        return True
 
     def check(self) -> DependencyCheck:
         started = time.monotonic()

@@ -30,6 +30,7 @@ _ROLE_PERMISSIONS = {
         "catalog:read",
         "entity:read",
         "geography:read",
+        "kyb:request",
         "metric:run",
         "metric:execute",
         "query:run",
@@ -48,6 +49,7 @@ _ROLE_PERMISSIONS = {
         "catalog:read",
         "entity:read",
         "geography:read",
+        "kyb:request",
         "metric:run",
         "metric:execute",
         "quality:review",
@@ -88,6 +90,7 @@ _ROLE_PERMISSIONS = {
         "internal:repeat_scheduler",
         "internal:webhook_dispatch",
         "internal:review_queue_backfill",
+        "internal:document_processing",
         "query:run",
         "query:execute",
     },
@@ -103,6 +106,7 @@ _ROLE_PERMISSIONS["workspace_admin"] = _ROLE_PERMISSIONS["analyst"] | {
     "webhook:manage",
     "case:lifecycle",
     "report:share",
+    "kyb:template",
 }
 
 ROLE_PERMISSIONS = MappingProxyType(

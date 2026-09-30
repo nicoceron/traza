@@ -1575,6 +1575,79 @@
       "forbidden_patterns": [
         "default URL fetcher for untrusted content"
       ]
+    },
+    {
+      "id": "clamav.clamd",
+      "title": "ClamAV clamd daemon and INSTREAM scanning",
+      "url": "https://docs.clamav.net/manual/Usage/Scanning.html",
+      "official_domain": "docs.clamav.net",
+      "packages": [
+        "P20",
+        "P22"
+      ],
+      "relevant_sections": [
+        "clamd",
+        "INSTREAM",
+        "StreamMaxLength",
+        "clamdscan"
+      ],
+      "required_patterns": [
+        "length-prefixed INSTREAM chunks terminated by a zero-length chunk",
+        "bounded connect and read timeouts",
+        "an unavailable scanner leaves content quarantined"
+      ],
+      "forbidden_patterns": [
+        "treating a scanner error or timeout as clean",
+        "passing uploaded file paths to a shared daemon"
+      ]
+    },
+    {
+      "id": "owasp.file-upload",
+      "title": "OWASP File Upload Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "official_domain": "cheatsheetseries.owasp.org",
+      "packages": [
+        "P20",
+        "P24"
+      ],
+      "relevant_sections": [
+        "File Type Validation",
+        "Content-Type Validation",
+        "File Signature Validation",
+        "File Storage Location",
+        "File Size Limitations"
+      ],
+      "required_patterns": [
+        "allowlisted extensions and signatures",
+        "server-generated storage names",
+        "size limits",
+        "storage outside the web root"
+      ],
+      "forbidden_patterns": [
+        "trusting the client Content-Type header",
+        "serving uploaded files inline from a public path"
+      ]
+    },
+    {
+      "id": "pypdf.security",
+      "title": "pypdf security considerations",
+      "url": "https://pypdf.readthedocs.io/en/stable/user/security.html",
+      "official_domain": "pypdf.readthedocs.io",
+      "packages": [
+        "P20"
+      ],
+      "relevant_sections": [
+        "Security",
+        "Extract Text",
+        "Encryption"
+      ],
+      "required_patterns": [
+        "process untrusted PDFs with resource limits",
+        "treat extracted text as untrusted data"
+      ],
+      "forbidden_patterns": [
+        "unbounded parsing of untrusted PDFs inside the request process"
+      ]
     }
   ]
 }

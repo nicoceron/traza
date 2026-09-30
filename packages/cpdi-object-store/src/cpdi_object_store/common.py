@@ -58,3 +58,12 @@ def fsync_directory(directory: Path) -> None:
         os.fsync(descriptor)
     finally:
         os.close(descriptor)
+
+
+def require_purgeable(key: ObjectKey, prefixes: tuple[str, ...]) -> None:
+    """Only explicitly configured purge prefixes may lose final immutable objects."""
+    text = key.root
+    if not prefixes or not any(text.startswith(prefix) for prefix in prefixes):
+        raise ValueError("OBJECT_PURGE_FORBIDDEN")
+    if ".." in text.split("/") or text.endswith("/"):
+        raise ValueError("OBJECT_PURGE_FORBIDDEN")

@@ -180,6 +180,16 @@ exact_version = "FROM_UV_LOCK"
 required = true
 
 [[dependency]]
+id = "pypdf"
+distribution = "pypdf"
+import_name = "pypdf"
+constraint = ">=6,<7"
+packages = ["P20"]
+reference_ids = ["pypdf.security"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
 id = "pwdlib"
 distribution = "pwdlib[argon2]"
 import_name = "pwdlib"
