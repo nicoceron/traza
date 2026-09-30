@@ -18,6 +18,8 @@ DAILY_ATTEMPT_CEILING = 100
 
 
 class PublicReadCache:
+    DAILY_ATTEMPT_CEILING = DAILY_ATTEMPT_CEILING
+
     def __init__(self, path: Path) -> None:
         self.path = path
         with closing(sqlite3.connect(path)) as db, db:

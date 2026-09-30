@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from cpdi_app_state.public_read_cache import DAILY_ATTEMPT_CEILING
+from cpdi_app_state import PublicReadCache
 from cpdi_contracts import ContractViolation, canonical_json_hash
 from cpdi_contracts.opportunities import SOURCES as BUYER_SOURCES
 from cpdi_contracts.source_operations import CAPABILITY_BINDINGS
@@ -26,8 +26,6 @@ from cpdi_source_socrata import (
     DECISION_RECIPES,
     company_directory as directory,
 )
-from cpdi_source_socrata.company_lookup import ROW_LIMIT as LOOKUP_ROW_LIMIT
-from cpdi_source_socrata.decision_reads import MAX_GROUPS as DECISION_MAX_GROUPS
 from cpdi_source_web import (
     OFAC_ALT_URL,
     OFAC_ORGANIZATION_VERSION,
@@ -80,7 +78,7 @@ def _bounds(*items):
 
 _ORGANIZATION_BOUNDS = (
     ("storage_budget", organization_runtime.STORAGE_BUDGET, "bytes"),
-    ("daily_attempt_ceiling", DAILY_ATTEMPT_CEILING, "attempts_per_day"),
+    ("daily_attempt_ceiling", PublicReadCache.DAILY_ATTEMPT_CEILING, "attempts_per_day"),
 )
 _PRODUCERS = {
     "organization_lookup": {
@@ -94,7 +92,6 @@ _PRODUCERS = {
         ),
         "bounds": (
             ("max_response_bytes", organization_runtime.LOOKUP_MAX_BYTES, "bytes"),
-            ("max_rows", LOOKUP_ROW_LIMIT, "rows"),
             ("retention_seconds", organization_runtime.LOOKUP_TTL_SECONDS, "seconds"),
             *_ORGANIZATION_BOUNDS,
         ),
@@ -162,7 +159,7 @@ _PRODUCERS = {
             ("fill_timeout", buyer_runtime.FILL_SECONDS, "seconds"),
             ("retention_seconds", buyer_runtime.TTL, "seconds"),
             ("storage_budget", buyer_runtime.STORAGE_BUDGET, "bytes"),
-            ("daily_attempt_ceiling", DAILY_ATTEMPT_CEILING, "attempts_per_day"),
+            ("daily_attempt_ceiling", PublicReadCache.DAILY_ATTEMPT_CEILING, "attempts_per_day"),
         ),
         "store": "buyer-discovery",
         "ttl": buyer_runtime.TTL,
@@ -179,11 +176,10 @@ _PRODUCERS = {
         ),
         "bounds": (
             ("max_response_bytes", decision_runtime.MAX_BYTES, "bytes"),
-            ("max_groups", DECISION_MAX_GROUPS, "items"),
             ("retention_seconds", decision_runtime.TTL, "seconds"),
             ("stale_transport_fallback", decision_runtime.STALE_LIMIT, "seconds"),
             ("storage_budget", decision_runtime.STORAGE_BUDGET, "bytes"),
-            ("daily_attempt_ceiling", DAILY_ATTEMPT_CEILING, "attempts_per_day"),
+            ("daily_attempt_ceiling", PublicReadCache.DAILY_ATTEMPT_CEILING, "attempts_per_day"),
         ),
         "store": "decisions",
         "ttl": decision_runtime.TTL,
