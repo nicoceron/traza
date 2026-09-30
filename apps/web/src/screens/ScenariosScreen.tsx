@@ -26,7 +26,7 @@ export function ScenariosScreen() {
         });
         setSavedCase(work.case_id);
       }} />
-      {savedCase ? <p role="status">Escenario guardado y lectura posterior verificada. <Link to="/cases" search={{ case: savedCase }}>Abrir caso y generar informe</Link></p> : null}
+      {savedCase ? <p role="status">Escenario guardado y lectura posterior verificada. <Link to="/cases/$caseId" params={{ caseId: savedCase }}>Abrir caso y generar informe</Link></p> : null}
       {error ? <p role="alert">{error}</p> : null}
     </> : null}
   </>;

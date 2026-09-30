@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import { validCaseId } from "../case-links";
@@ -83,7 +83,7 @@ function ColumnHeading({ column }: { column: ComparisonColumn }) {
 /** Wide layout: sticky row headers and deliberate horizontal scrolling on narrow screens. */
 function ComparisonTable({ columns, rows }: { columns: ComparisonColumn[]; rows: ComparisonRow[] }) {
   return <div className="table-scroll comparison-scroll" role="region" aria-label="Comparación lado a lado; desplázate horizontalmente para ver todos los candidatos" tabIndex={0}>
-    <table className="data-table comparison-table">
+    <table className="data-table comparison-table" style={{ "--columns": columns.length } as CSSProperties}>
       <caption className="sr-only">Comparación de {columns.length} candidatos seleccionados por criterio</caption>
       <thead><tr><th scope="col" className="comparison-corner">Criterio</th>{columns.map(column => <th scope="col" key={column.evidenceId}><ColumnHeading column={column} /></th>)}</tr></thead>
       <tbody>{rows.map(row => <tr key={row.key}><th scope="row">{row.label}</th>{row.cells.map((cell, index) => <td key={columns[index]!.evidenceId}><Value cell={cell} /></td>)}</tr>)}</tbody>

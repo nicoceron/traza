@@ -6,9 +6,11 @@ import { publicJsonRead } from "./public-json";
 const code = z.string().regex(/^[A-Z][A-Z0-9_]{1,80}$/);
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/);
 const status = z.enum(["ok", "unavailable", "not_authorized", "not_configured", "query_too_short"]);
-const group = <K extends string, T extends z.ZodType>(kind: K, item: T, extra: z.ZodRawShape = {}) => z.strictObject({ kind: z.literal(kind), status, limit: z.number().int().min(1).max(5), truncated: z.boolean(), safe_code: code.nullable(), items: z.array(item).max(5), ...extra }).superRefine((value, context) => {
+const groupShape = <K extends string, T extends z.ZodType>(kind: K, item: T) => ({ kind: z.literal(kind), status, limit: z.number().int().min(1).max(5), truncated: z.boolean(), safe_code: code.nullable(), items: z.array(item).max(5) });
+function honest(value: { status: string; limit: number; truncated: boolean; safe_code: string | null; items: unknown[] }, context: z.RefinementCtx) {
+  // An unavailable group never carries hidden items or pretends to be an empty match.
   if (value.items.length > value.limit || (value.status === "ok") === (value.safe_code !== null) || (value.status !== "ok" && (value.items.length || value.truncated))) context.addIssue({ code: "custom", message: "SEARCH_GROUP_STATE_INVALID" });
-});
+}
 export const companyHitSchema = z.strictObject({ candidate_id: z.string().regex(/^company-candidate-[a-f0-9]{64}$/), name: z.string().min(1).max(500), identifier_masked: z.string().regex(/^\*{6}\d{3}$/), source_ids: z.array(z.string().min(1)).min(1).max(10), match_method: z.enum(["exact_nit", "exact_name", "token_prefix", "typo_suggestion"]), identity_status: z.literal("source_observation_not_canonical") });
 export const territoryHitSchema = z.strictObject({ geography_id: z.string().min(1).max(256), scheme: z.literal("DIVIPOLA"), level: z.enum(["department", "municipality"]), code: z.string().regex(/^\d{2}(?:\d{3})?$/), name: z.string().min(1).max(300), parent_geography_id: z.string().max(256).nullable(), geography_version_id: z.string().min(1) });
 export const questionRoutes = ["/customers", "/suppliers", "/screening", "/markets", "/scenarios", "/investigations"] as const;
@@ -17,11 +19,11 @@ const caseKind = z.enum(["opportunity", "shortlist", "relationship", "market", "
 export const caseHitSchema = z.strictObject({ case_id: id, title: z.string().min(1).max(300), kind: caseKind, status: z.string().max(80), revision: z.number().int().positive().nullable(), owner: id.nullable(), updated_at: z.string().datetime({ offset: true }) });
 export const sourceHitSchema = z.strictObject({ asset_id: z.string().min(1).max(256), title: z.string().min(1).max(500), resource_kind: z.string().max(120), source_system_id: z.string().max(160), publisher_name: z.string().max(500).nullable(), status: z.string().max(80), access_class: z.string().max(80) });
 const groups = {
-  companies: group("companies", companyHitSchema, { partial: z.boolean() }),
-  territories: group("territories", territoryHitSchema),
-  questions: group("questions", questionHitSchema),
-  cases: group("cases", caseHitSchema),
-  sources: group("sources", sourceHitSchema),
+  companies: z.strictObject({ ...groupShape("companies", companyHitSchema), partial: z.boolean() }).superRefine(honest),
+  territories: z.strictObject(groupShape("territories", territoryHitSchema)).superRefine(honest),
+  questions: z.strictObject(groupShape("questions", questionHitSchema)).superRefine(honest),
+  cases: z.strictObject(groupShape("cases", caseHitSchema)).superRefine(honest),
+  sources: z.strictObject(groupShape("sources", sourceHitSchema)).superRefine(honest),
 };
 export const workspaceSearchSchema = z.strictObject({ schema_version: z.literal("workspace-search/1"), query: z.string().min(2).max(120), scope: z.enum(["public", "private"]), groups: z.array(z.discriminatedUnion("kind", [groups.companies, groups.territories, groups.questions, groups.cases, groups.sources])), deadline_ms: z.number().int().positive() });
 export type WorkspaceSearch = z.infer<typeof workspaceSearchSchema>;
