@@ -35,6 +35,7 @@ _ROLE_PERMISSIONS = {
         "geography:read",
         "investigation:read",
         "investigation:run",
+        "kyb:request",
         "metric:run",
         "metric:execute",
         "private_list:screen",
@@ -57,6 +58,7 @@ _ROLE_PERMISSIONS = {
         "entity:read",
         "geography:read",
         "investigation:read",
+        "kyb:request",
         "metric:run",
         "metric:execute",
         "private_list:read",
@@ -105,6 +107,7 @@ _ROLE_PERMISSIONS = {
         "internal:review_queue_backfill",
         "internal:investigation_executor",
         "internal:draft_purge",
+        "internal:document_processing",
         "query:run",
         "query:execute",
     },
@@ -123,6 +126,7 @@ _ROLE_PERMISSIONS["workspace_admin"] = _ROLE_PERMISSIONS["analyst"] | {
     "private_list:manage",
     "private_list:read",
     "usage:manage",
+    "kyb:template",
 }
 
 ROLE_PERMISSIONS = MappingProxyType(

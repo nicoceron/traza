@@ -295,6 +295,13 @@ class WorkflowRepository:
                             "Human review cannot rewrite the retained source outcome.",
                             code="WORK_POLICY_CHECK_INVALID",
                         )
+        if prior is not None:
+            from cpdi_app_state.kyb import KybRepository
+
+            # Document-request tasks close only with a counterparty submission receipt.
+            KybRepository(self._r).assert_task_transitions(
+                context.tenant_id, prior.case_id, prior.content, content
+            )
         for task in content.tasks:
             if not set(task.evidence_ids).issubset(identities):
                 raise ContractViolation(

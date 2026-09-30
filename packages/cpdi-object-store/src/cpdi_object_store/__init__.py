@@ -1,6 +1,8 @@
 """Immutable object storage for local tests and private Hetzner S3."""
 
+from cpdi_object_store.documents import TenantDocumentStore
 from cpdi_object_store.keys import (
+    TENANT_DOCUMENT_PREFIX,
     geoparquet_key,
     lake_data_prefix,
     raw_body_key,
@@ -10,15 +12,18 @@ from cpdi_object_store.keys import (
     scan_manifest_key,
     search_snapshot_prefix,
     source_manifest_key,
+    tenant_document_key,
 )
 from cpdi_object_store.local import LocalFilesystemObjectStore
 from cpdi_object_store.protocol import ObjectStore
 from cpdi_object_store.s3 import PyArrowS3ObjectStore
 
 __all__ = [
+    "TENANT_DOCUMENT_PREFIX",
     "LocalFilesystemObjectStore",
     "ObjectStore",
     "PyArrowS3ObjectStore",
+    "TenantDocumentStore",
     "geoparquet_key",
     "lake_data_prefix",
     "raw_body_key",
@@ -28,4 +33,5 @@ __all__ = [
     "scan_manifest_key",
     "search_snapshot_prefix",
     "source_manifest_key",
+    "tenant_document_key",
 ]

@@ -43,6 +43,18 @@
       "method": "POST",
       "path": "/internal/v1/drafts:purge",
       "openapi": false
+    },
+    {
+      "id": "callbacks.documents.due",
+      "method": "POST",
+      "path": "/internal/v1/documents:due",
+      "openapi": false
+    },
+    {
+      "id": "callbacks.documents.execute",
+      "method": "POST",
+      "path": "/internal/v1/documents:execute",
+      "openapi": false
     }
   ]
 }

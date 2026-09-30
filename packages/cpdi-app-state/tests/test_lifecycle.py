@@ -280,6 +280,7 @@ def test_additive_permission_upgrade_preserves_disabled_and_unrelated_roles(tmp_
             "investigation:read",
             "support:write",
             "usage:read",
+            "kyb:request",
         }
         assert rows["admin-a"]["active"] == 0
         assert set(json.loads(rows["admin-b"]["permissions_json"])) == {
@@ -300,4 +301,6 @@ def test_additive_permission_upgrade_preserves_disabled_and_unrelated_roles(tmp_
             "support:write",
             "usage:read",
             "usage:manage",
+            "kyb:request",
+            "kyb:template",
         }

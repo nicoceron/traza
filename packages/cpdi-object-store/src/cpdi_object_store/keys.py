@@ -9,6 +9,7 @@ from cpdi_contracts import HashRef, ObjectKey
 
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+TENANT_DOCUMENT_PREFIX = "tenant-documents/"
 
 
 def _component(value: object) -> str:
@@ -78,6 +79,14 @@ def report_artifact_key(
 ) -> ObjectKey:
     return ObjectKey(
         f"reports/{_component(report_id)}/{_component(artifact_kind)}/{_digest(sha256)}"
+    )
+
+
+def tenant_document_key(tenant_id: object, document_id: object, sha256: HashRef | str) -> ObjectKey:
+    """Tenant-scoped quarantined customer document; never served from a public path."""
+    return ObjectKey(
+        f"{TENANT_DOCUMENT_PREFIX}{_component(tenant_id)}/{_component(document_id)}/"
+        f"{_digest(sha256)}.bin"
     )
 
 

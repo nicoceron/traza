@@ -3,6 +3,9 @@
 // Closed same-origin gateway for customer sessions and operator bearer access.
 const { upstreamBase } = require("./cpdi-public.js");
 const MAX_BODY = 60_000, MAX_RESPONSE = 2_000_000;
+// Document uploads stream a bounded multipart body to the single declared upload route.
+const MAX_UPLOAD = 10 * 1024 * 1024 + 64 * 1024, UPLOAD_PATH = "/v1/documents";
+const MULTIPART = /^multipart\/form-data; ?boundary=([0-9A-Za-z'()+_,.\/:=?-]{1,70})$/;
 const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,127}";
 // Tenant-private lists: search/CSV/entry text only in bounded JSON bodies, never in URLs.
 const LIST = "plist_[A-Za-z0-9._:-]{1,120}";
@@ -79,6 +82,32 @@ function policy(path, method) {
   if (new RegExp(`^/v1/workflows/${ID}/reports$`).test(path) && ["GET", "POST"].includes(method)) return [];
   if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}/execute$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/reports/${ID}(?:/artifacts/(?:pdf|html|input_json|evidence_json))?$`).test(path) && method === "GET") return [];
+  // Customer documents, extraction review, declared ownership and KYB requests.
+  if (path === "/v1/documents/config" && method === "GET") return [];
+  if (path === "/v1/documents") return method === "GET" ? ["case_id", "cursor", "limit"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/documents/${ID}$`).test(path) && method === "GET") return ["revision"];
+  if (new RegExp(`^/v1/documents/${ID}/history$`).test(path) && method === "GET") return ["before", "limit"];
+  if (new RegExp(`^/v1/documents/${ID}/pages/[1-9][0-9]{0,2}$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/documents/${ID}/content$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/documents/${ID}/(?:rescan|delete)$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/document-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (path === "/v1/extractions") return method === "GET" ? ["case_id", "document_id", "cursor", "limit"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/extractions/${ID}$`).test(path) && method === "GET") return ["revision"];
+  if (new RegExp(`^/v1/extractions/${ID}/review$`).test(path) && method === "POST") return [];
+  if (path === "/v1/ownership") return method === "GET" ? ["case_id", "cursor", "limit"] : method === "POST" ? [] : null;
+  if (path === "/v1/ownership/validate" && method === "POST") return [];
+  if (new RegExp(`^/v1/ownership/${ID}$`).test(path) && method === "GET") return ["revision"];
+  if (new RegExp(`^/v1/ownership/${ID}/history$`).test(path) && method === "GET") return ["before", "limit"];
+  if (new RegExp(`^/v1/ownership/${ID}/(?:revise|review)$`).test(path) && method === "POST") return [];
+  if (path === "/v1/kyb/templates") return method === "GET" ? ["published_only", "cursor", "limit"] : method === "POST" ? [] : null;
+  if (path === "/v1/kyb/templates/preview" && method === "POST") return [];
+  if (new RegExp(`^/v1/kyb/templates/${ID}$`).test(path) && method === "GET") return ["revision", "published_only"];
+  if (new RegExp(`^/v1/kyb/templates/${ID}/history$`).test(path) && method === "GET") return ["before", "limit"];
+  if (new RegExp(`^/v1/kyb/templates/${ID}/(?:draft|publish)$`).test(path) && method === "POST") return [];
+  if (path === "/v1/kyb/requests") return method === "GET" ? ["case_id", "cursor", "limit"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/kyb/requests/${ID}$`).test(path) && method === "GET") return ["revision"];
+  if (new RegExp(`^/v1/kyb/requests/${ID}/submission$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/kyb/requests/${ID}/revoke$`).test(path) && method === "POST") return [];
   if (path === "/v1/me" && method === "GET") return [];
   if (path === "/v1/cases" && method === "GET") return ["query", "limit", "cursor", "statuses"];
   if (path === "/v1/cases" && method === "POST") return [];
@@ -182,7 +211,17 @@ async function handler(request, response) {
   if (path === "/v1/cases/from-opportunity" || path.startsWith("/v1/case-operations/") || path.endsWith("/opportunity")) headers["X-Purpose-Code"] = "public_procurement_research";
   if (/^\/v1\/investigation(?:s|-runs|-operations|-capabilities)(?:\/|$)/.test(path)) headers["X-Purpose-Code"] = "private_investigation";
   let body;
-  if (method === "POST") {
+  const upload = method === "POST" && path === UPLOAD_PATH && MULTIPART.test(request.headers["content-type"] || "");
+  if (upload) {
+    const idempotency = request.headers["idempotency-key"];
+    if (typeof idempotency !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(idempotency)) return error(response, 400, "IDEMPOTENCY_KEY_REQUIRED");
+    headers["Content-Type"] = request.headers["content-type"];
+    headers["Idempotency-Key"] = idempotency;
+    try {
+      body = request.body === undefined ? await boundedBody(request, MAX_UPLOAD) : Buffer.from(request.body);
+      if (body.length > MAX_UPLOAD) return error(response, 413, "PRIVATE_BODY_BOUND");
+    } catch (failure) { return error(response, failure.message === "BODY_BOUND" ? 413 : 400, failure.message === "BODY_BOUND" ? "PRIVATE_BODY_BOUND" : "PRIVATE_BODY_INVALID"); }
+  } else if (method === "POST") {
     const idempotency = request.headers["idempotency-key"];
     if (!authRoute && !sharedRoute && (typeof idempotency !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(idempotency))) return error(response, 400, "IDEMPOTENCY_KEY_REQUIRED");
     if (!(request.headers["content-type"] || "").toLowerCase().startsWith("application/json")) return error(response, 415, "PRIVATE_JSON_REQUIRED");
@@ -226,6 +265,22 @@ async function handler(request, response) {
       response.setHeader("X-Content-Type-Options", "nosniff");
       response.setHeader("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'");
       response.setHeader("Content-Disposition", `attachment; filename="${path.split("/")[3]}-${kind}.${kind.endsWith("json") ? "json" : kind}"`);
+      if (result.headers.get("etag")) response.setHeader("ETag", result.headers.get("etag"));
+      response.end(bytes); return;
+    }
+    if (result.ok && /^\/v1\/documents\/[^/]+\/content$/.test(path)) {
+      // Only scanner-clean bytes reach here; the type is re-proven before download.
+      const magic = { "application/pdf": Buffer.from("%PDF-"), "image/png": Buffer.from([0x89, 0x50, 0x4e, 0x47]), "image/jpeg": Buffer.from([0xff, 0xd8, 0xff]) };
+      const type = (result.headers.get("content-type") || "").split(";", 1)[0];
+      if (!magic[type]) return error(response, 502, "PRIVATE_DOCUMENT_INVALID");
+      const bytes = await boundedBody(result.body, MAX_UPLOAD);
+      if (!bytes.subarray(0, magic[type].length).equals(magic[type])) return error(response, 502, "PRIVATE_DOCUMENT_INVALID");
+      response.statusCode = 200;
+      response.setHeader("Cache-Control", "no-store, private");
+      response.setHeader("Content-Type", type);
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      response.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
+      response.setHeader("Content-Disposition", `attachment; filename="documento-${path.split("/")[3]}.${{ "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg" }[type]}"`);
       if (result.headers.get("etag")) response.setHeader("ETag", result.headers.get("etag"));
       response.end(bytes); return;
     }

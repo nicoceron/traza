@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import pyarrow.fs as pafs
@@ -162,3 +163,70 @@ def test_s3_initialization_error_never_exposes_credentials(
     assert access_value not in str(captured.value)
     assert secret_value not in str(captured.value)
     assert captured.value.__cause__ is None
+
+
+def test_document_purge_requires_declared_prefix_and_exact_bytes(tmp_path: Path) -> None:
+    from cpdi_contracts import HashRef, ObjectRef
+    from cpdi_object_store import TenantDocumentStore, tenant_document_key
+
+    source = _write(tmp_path / "upload.pdf", b"%PDF-1.7 isolated test bytes")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    locked = LocalFilesystemObjectStore(tmp_path / "locked", bucket="test")
+    key = tenant_document_key("tenant-a", "document_1", digest)
+    ref = locked.put_file(source, key, ObjectMetadata(content_type="application/pdf"))
+    with pytest.raises(ValueError, match="OBJECT_PURGE_FORBIDDEN"):
+        locked.delete_object(ref)
+    purgeable = LocalFilesystemObjectStore(
+        tmp_path / "objects", bucket="test", purgeable_prefixes=("tenant-documents/",)
+    )
+    documents = TenantDocumentStore(purgeable, bucket="test")
+    stored = documents.reference("tenant-a", "document_1", digest, source.stat().st_size)
+    assert stored.key == key.root
+    assert documents.put(source, stored, "application/pdf") == stored
+    with documents.open(stored) as reader:
+        assert reader.read() == source.read_bytes()
+    raw = ObjectRef(
+        bucket="test", key=ObjectKey("raw/other"), sha256=HashRef(hex_digest=digest), size_bytes=1
+    )
+    with pytest.raises(ValueError, match="OBJECT_PURGE_FORBIDDEN"):
+        purgeable.delete_object(raw)
+    different = stored.model_copy(update={"sha256": "1" * 64})
+    with pytest.raises(IntegrityFailure):
+        documents.purge(different)
+    assert purgeable.exists(key)
+    assert documents.purge(stored) is True
+    assert not purgeable.exists(key)
+    assert documents.purge(stored) is False
+    with pytest.raises(IntegrityFailure):
+        documents.open(stored.model_copy(update={"bucket": "other"}))
+
+
+def test_s3_document_purge_verifies_hash(tmp_path: Path) -> None:
+    from cpdi_object_store import TenantDocumentStore
+
+    bucket_root = tmp_path / "arrow"
+    (bucket_root / "test").mkdir(parents=True)
+    filesystem = pafs.SubTreeFileSystem(str(bucket_root), pafs.LocalFileSystem())
+    settings = StorageSettings(
+        endpoint="https://objects.example.test",
+        region="test-1",
+        bucket="test",
+        access_key_id_file=_write(tmp_path / "access", b"access"),
+        secret_access_key_file=_write(tmp_path / "secret", b"secret"),
+        local_spool_dir=tmp_path / "spool",
+    )
+    store = PyArrowS3ObjectStore(
+        settings,
+        production=False,
+        filesystem=filesystem,
+        purgeable_prefixes=("tenant-documents/",),
+    )
+    source = _write(tmp_path / "upload.png", b"\x89PNG\r\n\x1a\nisolated")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    documents = TenantDocumentStore(store, bucket="test")
+    stored = documents.reference("tenant-a", "document_2", digest, source.stat().st_size)
+    documents.put(source, stored, "image/png")
+    with pytest.raises(IntegrityFailure):
+        documents.purge(stored.model_copy(update={"size_bytes": 3}))
+    assert documents.purge(stored) is True
+    assert documents.purge(stored) is False

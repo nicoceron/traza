@@ -48,7 +48,12 @@ from cpdi_metrics import (
     build_entity_read_service,
     production_metric_catalog,
 )
-from cpdi_object_store import PyArrowS3ObjectStore
+from cpdi_object_store import (
+    TENANT_DOCUMENT_PREFIX,
+    LocalFilesystemObjectStore,
+    PyArrowS3ObjectStore,
+    TenantDocumentStore,
+)
 from cpdi_query import (
     LakeQueryExecutor,
     production_approved_query_registry,
@@ -598,6 +603,8 @@ def compose_serving_dependencies(settings: Any, logger: JsonLogger) -> ServingDe
             safe_code="OBJECT_STORE_NOT_CONFIGURED",
         )
 
+    document_store = compose_document_store(settings, logger)
+
     # P15's lake service is exposed only after runtime evidence proves that the
     # current gold snapshots, source lineage, and identifier key are usable.
     # The old CPDI_ENTITY_GOLD_READY flag is intentionally not a readiness
@@ -643,7 +650,38 @@ def compose_serving_dependencies(settings: Any, logger: JsonLogger) -> ServingDe
         ),
         report_templates=default_report_registry() if object_store is not None else None,
         report_workspace=settings.common.work_dir / "reports",
+        document_object_store=document_store,
     )
+
+
+def compose_document_store(settings: Any, logger: JsonLogger) -> TenantDocumentStore | None:
+    """Tenant documents use a separate store instance allowed to purge only their prefix.
+
+    Private object storage is required in production. Outside production an operator
+    may point CPDI_DOCUMENT_STORE_LOCAL_ROOT at an owner-only local directory for
+    development and acceptance; it is never used when production is configured.
+    """
+    production = settings.common.environment == "production"
+    local_root = os.environ.get("CPDI_DOCUMENT_STORE_LOCAL_ROOT", "").strip()
+    if local_root and not production:
+        root = Path(local_root).resolve(strict=False)
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        store = LocalFilesystemObjectStore(
+            root, bucket="local-documents", purgeable_prefixes=(TENANT_DOCUMENT_PREFIX,)
+        )
+        logger.warning("api_document_store_local", safe_code="DOCUMENT_STORE_LOCAL_NON_PRODUCTION")
+        return TenantDocumentStore(store, bucket="local-documents")
+    try:
+        storage = load_storage_settings()
+        store = PyArrowS3ObjectStore(
+            storage, production=production, purgeable_prefixes=(TENANT_DOCUMENT_PREFIX,)
+        )
+        return TenantDocumentStore(store, bucket=storage.bucket)
+    except (OSError, ValueError):
+        logger.warning(
+            "api_document_store_not_composed", safe_code="DOCUMENT_STORAGE_NOT_CONFIGURED"
+        )
+        return None
 
 
 @contextmanager

@@ -253,11 +253,16 @@ def _configure_common(app: FastAPI, settings: ApiSettings, services: ApiServices
         expose_headers=["ETag", "X-Request-ID", "X-Trace-ID"],
         max_age=600,
     )
+    from cpdi_api.document_intake import MAX_MULTIPART_BYTES
+    from cpdi_api.document_routes import UPLOAD_PATHS
+
     app.add_middleware(
         RequestBoundaryMiddleware,
         max_request_bytes=settings.max_request_bytes,
         max_concurrent_requests=settings.max_concurrent_requests,
         allowed_origins=frozenset(str(item).rstrip("/") for item in settings.cors_allowed_origins),
+        multipart_paths=UPLOAD_PATHS,
+        max_multipart_bytes=MAX_MULTIPART_BYTES,
     )
     _install_error_handlers(app, services.logger)
 
@@ -269,6 +274,11 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         str(origin).rstrip("/") for origin in settings.cors_allowed_origins
     }:
         raise ValueError("OIDC_PUBLIC_ORIGIN_NOT_ALLOWED")
+    portal = getattr(services.tenant_documents, "portal", None)
+    if portal is not None and portal.public_origin not in {
+        str(origin).rstrip("/") for origin in settings.cors_allowed_origins
+    }:
+        raise ValueError("COUNTERPARTY_PORTAL_ORIGIN_NOT_ALLOWED")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -348,6 +358,13 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     register_usage_routes(app, services, security)
     register_support_routes(app, services, security)
     register_source_operation_routes(app, services, security)
+    # Customer documents, KYB requests, counterparty portal and declared ownership.
+    from cpdi_api.document_routes import register_document_routes
+    from cpdi_api.kyb_routes import register_counterparty_routes, register_kyb_routes
+
+    register_document_routes(app, services, security)
+    register_kyb_routes(app, services, security)
+    register_counterparty_routes(app, services)
 
     catalog_read = _principal_dependency(security, "catalog:read", "catalog")
     search_read = _principal_dependency(security, "search:read", "document")
@@ -1310,6 +1327,9 @@ def create_internal_callback_app(settings: ApiSettings, services: ApiServices) -
     from cpdi_api.workspace_routes import register_internal_workspace_routes
 
     register_internal_workspace_routes(app, services, verify_callback)
+    from cpdi_api.document_routes import register_internal_document_routes
+
+    register_internal_document_routes(app, services, verify_callback)
 
     @app.get(
         "/internal/health/details",

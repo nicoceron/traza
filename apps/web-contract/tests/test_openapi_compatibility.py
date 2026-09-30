@@ -115,10 +115,16 @@ def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() ->
     assert actual == {item["id"]: (item["method"], item["path"]) for item in registry["routes"]}
     for path in added_paths:
         for operation in current["paths"][path].values():
-            if path.startswith("/v1/auth/") or path == "/v1/shared/exchange":
+            if path.startswith("/v1/auth/") or path in {
+                "/v1/shared/exchange",
+                "/v1/submissions/exchange",
+            }:
                 assert "security" not in operation
             elif path.startswith("/v1/shared/"):
                 assert operation["security"] == [{"ReportShareSession": []}]
+            elif path.startswith("/v1/submissions/"):
+                # A counterparty capability session never grants workspace access.
+                assert operation["security"] == [{"CounterpartySubmission": []}]
             else:
                 assert operation["security"] == [{"BearerAuth": []}, {"CustomerSession": []}]
             assert "401" in operation["responses"]

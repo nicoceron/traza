@@ -155,6 +155,8 @@ class ServingDependencies:
     report_templates: ReportTemplateRegistry | None = None
     report_workspace: Path | None = None
     agent: AgentService | None = None
+    # P03 TenantDocumentStore composed by P22 with the tenant-document purge prefix.
+    document_object_store: Any = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.approved_views, tuple):
@@ -199,6 +201,7 @@ class ApiServices:
     # Source operations: runtime evidence index and the serving capability gate.
     source_operations: Any = None
     capability_gate: Any = None
+    tenant_documents: Any = None
 
 
 __all__ = [

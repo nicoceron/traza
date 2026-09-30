@@ -91,9 +91,14 @@ class RequestBoundaryMiddleware:
         rate_limiter: SlidingWindowLimiter | None = None,
         tile_rate_limiter: SlidingWindowLimiter | None = None,
         monotonic: Callable[[], float] = time.monotonic,
+        multipart_paths: frozenset[str] = frozenset(),
+        max_multipart_bytes: int = 0,
     ) -> None:
         self.app = app
         self.max_request_bytes = max_request_bytes
+        # Exact upload routes stream their own bounded body into scratch storage.
+        self.multipart_paths = multipart_paths
+        self.max_multipart_bytes = max_multipart_bytes
         self._semaphore = asyncio.Semaphore(max_concurrent_requests)
         self.allowed_origins = allowed_origins
         self.rate_limiter = rate_limiter or SlidingWindowLimiter()
@@ -113,9 +118,15 @@ class RequestBoundaryMiddleware:
         scope["state"]["request_id"] = request_id
         method = scope.get("method", "GET").upper()
         unsafe = method in {"POST", "PUT", "PATCH", "DELETE"}
+        content_type = (headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+        streamed = (
+            method == "POST"
+            and scope.get("path") in self.multipart_paths
+            and content_type == "multipart/form-data"
+        )
+        limit = self.max_multipart_bytes if streamed else self.max_request_bytes
         if unsafe:
-            content_type = (headers.get("content-type") or "").split(";", 1)[0].strip().lower()
-            if content_type != "application/json":
+            if content_type != "application/json" and not streamed:
                 await _respond(
                     send,
                     415,
@@ -157,7 +168,7 @@ class RequestBoundaryMiddleware:
         content_length = headers.get("content-length")
         if content_length:
             try:
-                if int(content_length) > self.max_request_bytes:
+                if int(content_length) > limit:
                     raise ValueError
             except ValueError:
                 await _respond(
@@ -195,7 +206,7 @@ class RequestBoundaryMiddleware:
             return
 
         buffered: list[Message] = []
-        if unsafe:
+        if unsafe and not streamed:
             consumed = 0
             while True:
                 message = await receive()

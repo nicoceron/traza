@@ -12,6 +12,7 @@
 !/api/cpdi-public.js
 !/api/cpdi-private.js
 !/api/cpdi-geo.js
+!/api/cpdi-counterparty.js
 !/releases
 /releases/*
 !/releases/native_stack_r1

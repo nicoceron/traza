@@ -20,6 +20,12 @@ from cpdi_contracts import (
     ReportRunningCallback,
     canonical_json_dumps,
 )
+from cpdi_contracts.documents import (
+    DocumentWorkPoll,
+    DocumentWorkReceipt,
+    DocumentWorkTicket,
+    DocumentWorkTicketPage,
+)
 from cpdi_contracts.investigations import (
     InvestigationPoll,
     InvestigationTicket,
@@ -191,6 +197,29 @@ class SignedReportStateCallbackClient:
         return DraftPurgeResult.model_validate(
             await self._request("/internal/v1/drafts:purge", payload, run_id, read_json=True)
         )
+
+    async def document_due(self, payload: DocumentWorkPoll, run_id: str) -> DocumentWorkTicketPage:
+        return DocumentWorkTicketPage.model_validate(
+            await self._request("/internal/v1/documents:due", payload, run_id, read_json=True)
+        )
+
+    async def document_execute(
+        self, payload: DocumentWorkTicket, run_id: str
+    ) -> DocumentWorkReceipt:
+        result = DocumentWorkReceipt.model_validate(
+            await self._request(
+                "/internal/v1/documents:execute",
+                payload,
+                run_id,
+                read_json=True,
+                timeout_seconds=180,
+            )
+        )
+        if (result.subject_id, result.step) != (payload.subject_id, payload.step):
+            raise DependencyUnavailable(
+                "Document callback scope mismatch.", code="CALLBACK_RESULT_INVALID"
+            )
+        return result
 
     async def mark_running(self, payload: ReportRunningCallback, context: Any) -> None:
         del context

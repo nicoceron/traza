@@ -1789,10 +1789,13 @@ class _Audit:
 
 class ApplicationSession:
     def __init__(self, guard: _SessionGuard) -> None:
+        from cpdi_app_state.documents import DocumentRepository
         from cpdi_app_state.feedback import FeedbackRepository
         from cpdi_app_state.identity import IdentityRepository
         from cpdi_app_state.identity_mappings import IdentityMappingRepository
+        from cpdi_app_state.kyb import KybRepository
         from cpdi_app_state.lifecycle import LifecycleRepository
+        from cpdi_app_state.ownership import OwnershipRepository
         from cpdi_app_state.policies import PolicyRepository
         from cpdi_app_state.repeated_work import RepeatedWorkRepository
         from cpdi_app_state.review_queue import ReviewQueueRepository
@@ -1836,6 +1839,10 @@ class ApplicationSession:
         self.usage = UsageRepository(repository)
         self.support = SupportRepository(repository)
         self.source_operations = SourceOperationRepository(repository)
+        # Customer documents, KYB requests and declared ownership (P05 0020-0022).
+        self.documents = DocumentRepository(repository)
+        self.kyb = KybRepository(repository)
+        self.ownership = OwnershipRepository(repository)
         self.principals = _Principals(repository)
         self.authorization = _Authorization(repository)
         self.cases = _Cases(repository)

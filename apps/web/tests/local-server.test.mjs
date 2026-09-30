@@ -3,11 +3,15 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { createCpdiWebServer, normalizeDaneDepartmentBoundaries, staticFileForRequest } from "../server.mjs";
 
-test("release packaging retains both proxy handlers and the P22 OFAC adapter", async () => {
+test("release packaging retains every gateway the server loads and the P22 OFAC adapter", async () => {
   const dockerWeb = await readFile(new URL("../../../Dockerfile.web", import.meta.url), "utf8");
   const vercelIgnore = await readFile(new URL("../../../.vercelignore", import.meta.url), "utf8");
   const dockerApi = await readFile(new URL("../../../Dockerfile.api", import.meta.url), "utf8");
-  for (const name of ["cpdi-public.js", "cpdi-private.js"]) {
+  const server = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
+  // Derived from the server itself: a gateway added there but not packaged fails startup.
+  const gateways = [...server.matchAll(/require\("\.\.\/\.\.\/api\/([a-z-]+\.js)"\)/g)].map(match => match[1]);
+  assert.deepEqual(gateways.slice().sort(), ["cpdi-counterparty.js", "cpdi-geo.js", "cpdi-private.js", "cpdi-public.js"]);
+  for (const name of gateways) {
     assert(dockerWeb.includes(`COPY --chown=node:node api/${name} api/${name}`));
     assert(vercelIgnore.includes(`!/api/${name}`));
   }
