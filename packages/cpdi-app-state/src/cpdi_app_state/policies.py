@@ -172,6 +172,9 @@ class PolicyRepository:
 
     def _append(self, content, status, digest, context, prior=None):
         tenant = self._scope(context, manage=True)
+        from cpdi_app_state.private_lists import PrivateListRepository
+
+        PrivateListRepository(self._r).assert_policy_lists(tenant, content)
         raw = dict(
             schema_version="review-policy/1",
             tenant_id=tenant,

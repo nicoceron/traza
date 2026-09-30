@@ -21,6 +21,21 @@ def pinned_policy(evidence) -> PolicyRevision | None:
     return policy
 
 
+def rule_observation(rule, item) -> bool:
+    """Only the rule's own producer observation can satisfy a connected policy check."""
+    if rule.collection == "existing_reader":
+        return (
+            item.kind == "screening"
+            and item.payload.get("check", {}).get("source_id") == rule.source_id
+        )
+    if rule.collection == "private_list":
+        return (
+            item.kind == "private_list"
+            and item.payload.get("list", {}).get("list_id") == rule.source_id
+        )
+    return False
+
+
 def policy_gaps(content, evidence, now: datetime) -> list[str]:
     """Freshness uses producer observation times, never editable review dates."""
     policy = pinned_policy(evidence)
@@ -40,15 +55,7 @@ def policy_gaps(content, evidence, now: datetime) -> list[str]:
         )
         # A receipt string alone is not source evidence. Manual collection remains
         # outstanding until an independently retained observation is supplied.
-        matching = [
-            item
-            for item in observed
-            if (
-                rule.collection == "existing_reader"
-                and item.kind == "screening"
-                and item.payload.get("check", {}).get("source_id") == rule.source_id
-            )
-        ]
+        matching = [item for item in observed if rule_observation(rule, item)]
         if not matching or any(
             not item.complete
             or item.observed_at > now
