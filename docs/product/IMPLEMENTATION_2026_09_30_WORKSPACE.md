@@ -50,7 +50,8 @@ states the evidence for the rows in scope.
   session or another device, an existing draft blocks editing until the actor
   restores or discards it. A draft prepared on an older case revision is shown
   as a conflict with the differing sections and is only copied into the editor
-  by an explicit action; it is never merged. A TanStack Router blocker (the same
+  by an explicit action, which rebases the draft on the current revision at the
+  next autosave; it is never merged. A TanStack Router blocker (the same
   mechanism as the feedback dialog) asks before leaving unsaved edits, and the
   unload warning fires only when the latest edits are not yet in a server
   draft. The analyst case-note form uses the same mechanism. `/drafts/$draftId`
@@ -100,7 +101,7 @@ states the evidence for the rows in scope.
 | --- | --- | --- | --- |
 | R003 | Partial | `apps/web/src/components/HomeWork.tsx`, `screens/HomeScreen.tsx`; local run with a real retained Supersoc directory case showed attention/recent sections at 375 px. | Authenticated customer (OIDC) returning-user and first-run browser acceptance; runs are not yet a unified queue (no durable investigation runs exist). Changes list reads the first 50 changes by identifier and sorts them, disclosed in the UI. |
 | R004 | Partial | `apps/api/src/cpdi_api/workspace_search.py`, `workspace_routes.py`; `apps/api/tests/test_workspace_routes.py::test_typed_groups_are_bounded_permissioned_and_honest_about_failure`, `::test_reviewed_recipes_are_capabilities_not_answers`; `apps/web/tests/workspace-search.test.ts`, `workspace-proxy.test.mjs`; local run against the real DIVIPOLA reference and retained directory. | Source group verified only with isolated catalog readers and the honest unavailable state (no promoted catalog locally); customer-session browser acceptance. |
-| R005 | Partial | `migrations/app/p05_0025__workspace_drafts.sql`, `packages/cpdi-app-state/src/cpdi_app_state/workspace.py`; `packages/cpdi-app-state/tests/test_workspace.py` (versions, replay, restart, discard, hash-only receipts, actor/tenant/lifecycle scope, expiry, purge, limits); API draft tests; `apps/web/tests/drafts.test.ts`; Dagster `test_draft_expiry_orchestration.py`; local browser run: autosave, leave dialog, refresh + re-login restore prompt, newer-revision conflict, explicit discard, no private text in browser storage. | Real customer session-expiry/renewal and network-reconnect browser acceptance; selected-subject preservation outside case editors (e.g. discovery screens) remains page state. |
+| R005 | Partial | `migrations/app/p05_0025__workspace_drafts.sql`, `packages/cpdi-app-state/src/cpdi_app_state/workspace.py`; `packages/cpdi-app-state/tests/test_workspace.py` (versions, replay, restart, discard, hash-only receipts, actor/tenant/lifecycle scope, expiry, purge, limits); API draft tests; `apps/web/tests/drafts.test.ts`, `draft-navigation.test.ts` (leave-guard wiring); Dagster `test_draft_expiry_orchestration.py`; local browser run: autosave, leave dialog, refresh + re-login restore prompt, newer-revision conflict, explicit discard, no private text in browser storage. | Real customer session-expiry/renewal and network-reconnect browser acceptance; selected-subject preservation outside case editors (e.g. discovery screens) remains page state. |
 | R055 | Partial | `CaseLibraryRepository`, `GET /v1/case-library`; `test_library_filters_complete_set_and_subject_text`, `test_library_paging_is_snapshot_stable_and_scope_bound`, `test_library_reports_incomplete_index_instead_of_partial_results`; `apps/web/tests/case-links.test.ts` (legacy redirect in a real in-memory router). | Plain cases (no workflow) changed during paging leave the snapshot; bulk assignment from the library is not implemented (assignment stays in the case editor). Large-library performance not measured. |
 | S03 | Partial | As R003. | Same as R003. |
 | S04 | Partial | As R004; palette `apps/web/src/components/WorkspaceCommand.tsx` verified with keyboard navigation at 1440 px and 375 px. | A dedicated `/search` page is not added; the palette is the only surface. |
@@ -131,8 +132,31 @@ database, the committed DIVIPOLA reference, a copy of the retained Supersoc
 directory snapshot and deliberately disabled catalog/decision readers; the
 case, selection and handoff it created were labelled as local test work and
 the scratch state was deleted afterwards. No customer quotations, companies,
-alerts or activity were invented. Commands and counts are in the final
-branch report.
+alerts or activity were invented.
+
+- `uv run pytest packages/cpdi-contracts packages/cpdi-app-state apps/api tests/e2e -q`:
+  2,013 passed, 5 skipped, 3 failed. The three failures are
+  `tests/e2e/test_source_foundation_semantic_contracts.py` tests that fail
+  identically on `4381308` in this worktree because the retained
+  `source-foundation` data is a symlink outside the worktree (`relative_to`).
+- `uv run pytest apps/dagster -q`: 119 passed.
+- Focused: `packages/cpdi-app-state/tests/test_workspace.py` (7),
+  `apps/api/tests/test_workspace_routes.py` (7 including parametrized startup
+  bounds), `apps/dagster/tests/test_draft_expiry_orchestration.py` (3).
+- `npm run typecheck`; `npm test`: 50 Node gateway/server tests and 229 Vitest
+  tests passed (1 skipped), including `drafts`, `draft-navigation`,
+  `workspace-search`, `case-links`, `shortlist-comparison` and
+  `workspace-proxy`.
+- Ruff format/lint, package boundaries and `git diff --check` passed; both
+  current OpenAPI snapshots were regenerated byte-identically.
+- `apps/web-contract/tests/test_openapi_compatibility.py` needed a pure
+  formatter change to satisfy the `ruff format --check` gate (pre-existing
+  drift at `4381308`).
+- Local browser run (1440 px and 375 px): public and private palette groups
+  with keyboard selection and deep links, legacy bookmark redirect, library,
+  autosave, leave dialog, refresh + re-login restore, newer-revision conflict,
+  explicit discard, S46 sticky comparison without page overflow, relationship
+  handoff and returning-user home.
 
 ## Remaining limits
 
