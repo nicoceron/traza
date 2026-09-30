@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const require = createRequire(import.meta.url);
 const proxyHandler = require("../../api/cpdi-public.js");
 const privateProxyHandler = require("../../api/cpdi-private.js");
+const counterpartyHandler = require("../../api/cpdi-counterparty.js");
 const geoHandler = require("../../api/cpdi-geo.js");
 const moduleDirectory = dirname(fileURLToPath(import.meta.url));
 const distributionRoot = resolve(moduleDirectory, "dist");
@@ -189,6 +190,10 @@ export function createCpdiWebServer() {
     }
     if (request.url?.split("?", 1)[0] === "/api/cpdi-private") {
       await privateProxyHandler(request, response);
+      return;
+    }
+    if (request.url?.split("?", 1)[0] === "/api/cpdi-counterparty") {
+      await counterpartyHandler(request, response);
       return;
     }
     if (request.url?.startsWith("/api/cpdi-public")) {

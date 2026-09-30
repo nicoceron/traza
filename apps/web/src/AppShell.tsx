@@ -1,4 +1,4 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
@@ -37,11 +37,23 @@ const navigation = [
   { to: "/team", label: "Equipo y acceso", icon: ShieldCheck },
   { to: "/policies", label: "Políticas de revisión", icon: ShieldCheck },
   { to: "/lifecycle", label: "Retención e informes", icon: ShieldCheck },
+  { to: "/kyb-templates", label: "Plantillas KYB", icon: ShieldCheck },
 ] as const;
 
-const administrationPaths = new Set<string>(["/integrations", "/team", "/policies", "/lifecycle"]);
+const administrationPaths = new Set<string>(["/integrations", "/team", "/policies", "/lifecycle", "/kyb-templates"]);
 
 export function AppShell() {
+  // The external counterparty portal renders without workspace navigation, health
+  // probes or private-session providers: a capability holder sees only its request.
+  const external = useRouterState({ select: state => state.location.pathname === "/submit" });
+  return external ? <ExternalShell /> : <WorkspaceShell />;
+}
+
+function ExternalShell() {
+  return <div className="external-shell"><header className="external-header"><div className="brand-mark" aria-hidden="true">C</div><strong>CPDI · Solicitud privada</strong></header><main id="main-content" className="page" tabIndex={-1}><Outlet /></main></div>;
+}
+
+function WorkspaceShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const health = useQuery({
     queryKey: ["health", "ready"],

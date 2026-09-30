@@ -499,3 +499,22 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .work-form-grid .work-check { flex-direction: row; align-items: center; font-weight: 400; }
 .work-check input { width: auto; flex-shrink: 0; }
 @media (max-width: 640px) { .work-form-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; } .work-list-item { align-items: flex-start; flex-direction: column; } .work-tabs button { white-space: normal; } }
+/* Documents, KYB requests, declared ownership and the external counterparty portal. */
+.document-page-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; margin: 0; padding: 14px; border: 1px solid #dce4e5; border-radius: 7px; background: #f7f9f9; font-size: 13px; line-height: 1.5; }
+.document-page-text:focus-visible { outline: 3px solid #6da295; outline-offset: 2px; }
+.document-quote { overflow-wrap: anywhere; background: #f2f6f4; }
+.document-dimensions { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 10px 0; }
+.document-dimensions div { border: 1px solid #dce4e5; border-radius: 7px; padding: 8px 10px; min-width: 0; }
+.document-dimensions dt { font-size: 0.75rem; color: #62727c; }
+.document-dimensions dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.document-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.document-table caption { text-align: left; font-weight: 650; padding: 6px 0; }
+.document-table th, .document-table td { border-bottom: 1px solid #e2e8ea; padding: 7px 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.ownership-row { border: 1px solid #e2e8ea; border-radius: 8px; padding: 12px; }
+.work-list-item[aria-pressed="true"] { border-color: #467c68; background: #eef6f2; }
+.external-shell { min-height: 100vh; background: var(--surface-2); }
+.external-header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #dce4e5; background: #fff; }
+.portal { max-width: 920px; margin: 0 auto; }
+.portal-notice { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 12px; border-left: 3px solid #467c68; background: #f4f8f6; border-radius: 4px; }
+@media (max-width: 640px) { .document-dimensions { grid-template-columns: minmax(0, 1fr); } .external-header { padding: 12px 16px; } .ownership-row { padding: 10px; } }
