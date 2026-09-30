@@ -541,6 +541,96 @@
       "method": "POST",
       "path": "/v1/review-queue/{case_id}/acknowledge",
       "private": true
+    },
+    {
+      "id": "private_lists.list",
+      "method": "GET",
+      "path": "/v1/private-lists",
+      "private": true
+    },
+    {
+      "id": "private_lists.create",
+      "method": "POST",
+      "path": "/v1/private-lists",
+      "private": true
+    },
+    {
+      "id": "private_lists.operation",
+      "method": "GET",
+      "path": "/v1/private-list-operations/{key}",
+      "private": true
+    },
+    {
+      "id": "private_lists.get",
+      "method": "GET",
+      "path": "/v1/private-lists/{list_id}",
+      "private": true
+    },
+    {
+      "id": "private_lists.change",
+      "method": "POST",
+      "path": "/v1/private-lists/{list_id}",
+      "private": true
+    },
+    {
+      "id": "private_lists.history",
+      "method": "GET",
+      "path": "/v1/private-lists/{list_id}/history",
+      "private": true
+    },
+    {
+      "id": "private_lists.versions",
+      "method": "GET",
+      "path": "/v1/private-lists/{list_id}/versions",
+      "private": true
+    },
+    {
+      "id": "private_lists.entries.search",
+      "method": "POST",
+      "path": "/v1/private-lists/{list_id}/entries/search",
+      "private": true
+    },
+    {
+      "id": "private_lists.entries.history",
+      "method": "GET",
+      "path": "/v1/private-lists/{list_id}/entries/{entry_id}/history",
+      "private": true
+    },
+    {
+      "id": "private_lists.entries.edit",
+      "method": "POST",
+      "path": "/v1/private-lists/{list_id}/entries",
+      "private": true
+    },
+    {
+      "id": "private_lists.imports.preview",
+      "method": "POST",
+      "path": "/v1/private-lists/{list_id}/imports/preview",
+      "private": true
+    },
+    {
+      "id": "private_lists.imports.commit",
+      "method": "POST",
+      "path": "/v1/private-lists/{list_id}/imports",
+      "private": true
+    },
+    {
+      "id": "private_lists.export",
+      "method": "POST",
+      "path": "/v1/private-lists/{list_id}/exports",
+      "private": true
+    },
+    {
+      "id": "private_lists.affected_cases",
+      "method": "GET",
+      "path": "/v1/private-lists/{list_id}/affected-cases",
+      "private": true
+    },
+    {
+      "id": "workflows.private_lists",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/private-lists",
+      "private": true
     }
   ]
 }

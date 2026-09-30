@@ -22,6 +22,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StringConstraints,
     ValidationError,
     model_validator,
 )
@@ -408,7 +409,11 @@ class EntryHistory(ListModel):
 
 class ImportOptions(ListModel):
     expected_version: Annotated[int, Field(ge=0)]
-    csv_text: Annotated[str, Field(min_length=1, max_length=MAX_IMPORT_BYTES)]
+    # The exact file text: never whitespace-stripped, so its hash is the file's hash.
+    csv_text: Annotated[
+        str,
+        StringConstraints(strip_whitespace=False, min_length=1, max_length=MAX_IMPORT_BYTES),
+    ]
     delimiter: Literal[",", ";", "\t"] = ","
     has_header: bool = True
     mapping: (
@@ -479,6 +484,12 @@ class ImportPreview(ListModel):
     resulting_active_entries: Annotated[int, Field(ge=0)]
     blockers: list[str]
     preview_sha256: Digest
+
+
+class ExportRequest(ListModel):
+    """An export is an audited action on one exact version (the current one by default)."""
+
+    version: Annotated[int, Field(ge=1)] | None = None
 
 
 class ExportFile(ListModel):

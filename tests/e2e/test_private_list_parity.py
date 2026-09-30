@@ -4,7 +4,7 @@ import random
 
 from cpdi_contracts.private_lists import nit_check_digit, normalized_name
 from cpdi_source_socrata.company_directory import check_digit as directory_check_digit
-from cpdi_source_web.organization_screening import normalized_name as screening_name
+from cpdi_source_web import normalized_name as screening_name
 
 
 def test_check_digit_matches_directory_for_the_corporate_scope():

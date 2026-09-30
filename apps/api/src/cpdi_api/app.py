@@ -325,6 +325,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.review_queue_routes import register_review_queue_routes
 
     register_review_queue_routes(app, services, security)
+    from cpdi_api.private_list_routes import register_private_list_routes
+
+    register_private_list_routes(app, services, security)
 
     catalog_read = _principal_dependency(security, "catalog:read", "catalog")
     search_read = _principal_dependency(security, "search:read", "document")

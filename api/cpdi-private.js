@@ -4,7 +4,23 @@
 const { upstreamBase } = require("./cpdi-public.js");
 const MAX_BODY = 60_000, MAX_RESPONSE = 2_000_000;
 const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,127}";
+// Tenant-private lists: search/CSV/entry text only in bounded JSON bodies, never in URLs.
+const LIST = "plist_[A-Za-z0-9._:-]{1,120}";
+const LIST_IMPORT_BODY = 1_200_000;
+function bodyLimit(path) { return new RegExp(`^/v1/private-lists/${LIST}/imports(?:/preview)?$`).test(path) ? LIST_IMPORT_BODY : MAX_BODY; }
+function privateListPolicy(path, method) {
+  if (path === "/v1/private-lists") return method === "GET" ? ["cursor", "limit"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/private-list-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (new RegExp(`^/v1/private-lists/${LIST}$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/private-lists/${LIST}/(?:history|versions)$`).test(path) && method === "GET") return ["before", "limit"];
+  if (new RegExp(`^/v1/private-lists/${LIST}/affected-cases$`).test(path) && method === "GET") return ["cursor", "limit"];
+  if (new RegExp(`^/v1/private-lists/${LIST}/entries/${ID}/history$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/private-lists/${LIST}/(?:entries|entries/search|imports|imports/preview|exports)$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/private-lists$`).test(path) && method === "POST") return [];
+  return null;
+}
 function policy(path, method) {
+  if (typeof path === "string" && (path.startsWith("/v1/private-list") || /^\/v1\/workflows\/[^/]+\/private-lists$/.test(path))) return privateListPolicy(path, method);
   if (path === "/v1/review-queue" && method === "GET") return ["query", "kind", "assignment", "owner", "review_state", "overdue", "freshness", "acknowledged", "limit", "cursor"];
   if (new RegExp(`^/v1/review-queue/${ID}/acknowledge$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/directory$`).test(path) && method === "POST") return [];
@@ -134,8 +150,8 @@ async function handler(request, response) {
     headers["Content-Type"] = "application/json";
     if (idempotency) headers["Idempotency-Key"] = idempotency;
     try {
-      body = request.body === undefined ? await boundedBody(request, MAX_BODY) : Buffer.from(typeof request.body === "string" ? request.body : JSON.stringify(request.body));
-      if (body.length > MAX_BODY) return error(response, 413, "PRIVATE_BODY_BOUND");
+      body = request.body === undefined ? await boundedBody(request, bodyLimit(path)) : Buffer.from(typeof request.body === "string" ? request.body : JSON.stringify(request.body));
+      if (body.length > bodyLimit(path)) return error(response, 413, "PRIVATE_BODY_BOUND");
       JSON.parse(body.toString("utf8"));
     } catch (failure) { return error(response, failure.message === "BODY_BOUND" ? 413 : 400, failure.message === "BODY_BOUND" ? "PRIVATE_BODY_BOUND" : "PRIVATE_BODY_INVALID"); }
   }
