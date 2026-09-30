@@ -174,11 +174,23 @@ def test_heavy_pages_are_retried_with_smaller_pages_for_the_same_window(tmp_path
 def test_page_reduction_stops_at_the_floor(tmp_path: Path) -> None:
     spec = dataclasses.replace(SPEC, source=dataclasses.replace(SPEC.source, page_size=100))
     acquirer = ArcGisAcquirer(
-        spec, FakeArcGis(tmp_path, [1, 2], max_rows=10), "geo-test-run-0003", time.monotonic() + 60
+        spec, FakeArcGis(tmp_path, [1, 2], max_rows=3), "geo-test-run-0003", time.monotonic() + 60
     )
     with (
         pytest.raises(RetryableOperationFailure),
         FeatureStager(spec, tmp_path / "s.parquet") as stager,
     ):
         asyncio.run(acquirer.acquire(stager))
-    assert acquirer.page_size == 25
+    assert acquirer.page_size == 5
+
+
+def test_hazard_layers_request_the_reviewed_server_side_generalization(tmp_path: Path) -> None:
+    hazard = layer_spec("bogota-hazard-landslide")
+    acquirer = ArcGisAcquirer(
+        hazard, FakeArcGis(tmp_path, []), "geo-test-run-0004", time.monotonic() + 60
+    )
+    assert acquirer._generalization() == [("maxAllowableOffset", "0.000002246")]
+    assert (
+        ArcGisAcquirer(SPEC, FakeArcGis(tmp_path, []), "geo-test-run-0005", 0)._generalization()
+        == []
+    )

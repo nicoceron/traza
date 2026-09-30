@@ -68,15 +68,17 @@ class Clock:
 # Hosts whose gateway times out on heavy pages: fail fast and let the acquirer
 # reduce the page size instead of waiting through long transport retries.
 FAST_FAIL_HOSTS = frozenset({"geo_sire_idiger"})
-MIN_PAGE_SIZE = 25
+MIN_PAGE_SIZE = 5
 _PAGE_SIZE_FAILURES = frozenset(
     {
         "GEO_SOURCE_HTTP_INVALID",
         "GEO_SOURCE_ERROR",
         "GEO_SOURCE_JSON",
         "RETRYABLE_OPERATION_FAILURE",
+        "FETCH_RETRIES_EXHAUSTED",
     }
 )
+METRES_PER_DEGREE = 111_320
 
 
 def host_policy(policy_id: str) -> HostPolicy:
@@ -179,6 +181,14 @@ class ArcGisAcquirer:
         require(not (isinstance(payload, dict) and "error" in payload), "GEO_SOURCE_ERROR")
         return payload, fetched.sha256.hex_digest
 
+    def _generalization(self) -> list[tuple[str, str]]:
+        """Reviewed server-side generalization, in degrees because outSR is 4326."""
+
+        offset = self.spec.source.max_allowable_offset_m
+        if offset is None:
+            return []
+        return [("maxAllowableOffset", f"{offset / METRES_PER_DEGREE:.9f}")]
+
     async def metadata(self) -> tuple[str, str]:
         payload, _ = await self._json("", [("f", "json")])
         require(
@@ -231,6 +241,7 @@ class ArcGisAcquirer:
                         ("geometryPrecision", "7"),
                         ("returnGeometry", "true"),
                         ("resultRecordCount", str(self.page_size)),
+                        *self._generalization(),
                         ("f", "geojson"),
                     ],
                 )

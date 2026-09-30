@@ -366,3 +366,32 @@ def test_event_selection_filters_and_hexbins(tmp_path: Path) -> None:
         service.hexbins(
             "bogota-crashes", resolution=9, bbox=(-76, 3, -72, 6), circle=None, filters={}
         )
+
+
+def test_exposure_failure_on_one_hazard_layer_does_not_fail_the_census_read(published) -> None:
+    from cpdi_contracts import ResourceLimitExceeded
+
+    root, _ = published
+    publish(
+        root,
+        [
+            {
+                "id": 1,
+                "properties": {"categorizacion_amenaza": 3, "clase_suelo": "Urbano"},
+                "geometry": square(-74.0802, 4.6098, 0.0015),
+            }
+        ],
+        spec=layer_spec("bogota-hazard-flood"),
+        now=NOW + timedelta(seconds=5),
+    )
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+
+    def exhausted(*args, **kwargs):
+        raise ResourceLimitExceeded("budget", code="GEO_QUERY_RESOURCE_LIMIT")
+
+    service._runtime.overlay = exhausted
+    result = service.selection(
+        "bogota-census-2018", GeoCircle(lon=-74.0797, lat=4.6104, radius_m=300), {}
+    )
+    exposure = next(d for d in result.distributions if d.name == "exposure_bogota-hazard-flood")
+    assert result.count == 3 and exposure.items == [] and "No disponible" in exposure.note

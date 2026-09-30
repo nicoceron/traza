@@ -85,6 +85,8 @@ class ArcGisSource:
     content_date: date | None
     host_policy_id: str
     page_size: int = 2_000
+    # Server-side generalization tolerance for very dense source geometry.
+    max_allowable_offset_m: float | None = None
 
     def descriptor(self) -> GeoSourceDescriptor:
         return GeoSourceDescriptor(
@@ -547,6 +549,7 @@ def _zone_spec(
     notes: tuple[str, ...] = (),
     precedence: tuple[str, ...] = (),
     page_size: int = 2_000,
+    max_allowable_offset_m: float | None = None,
 ) -> CityLayerSpec:
     return CityLayerSpec(
         layer_id=layer_id,
@@ -567,6 +570,7 @@ def _zone_spec(
             content_date=content_date,
             host_policy_id=host,
             page_size=page_size,
+            max_allowable_offset_m=max_allowable_offset_m,
         ),
         fields=fields,
         tile_layer_name="zones",
@@ -768,8 +772,11 @@ def hazard_spec(key: str, title: str, service: str) -> CityLayerSpec:
             "Las geometrías se leen del visor normativo del IDIGER (SIRE); la misma capa se "
             "publica con licencia CC BY 4.0 en el portal de datos abiertos de Bogotá.",
             "Es zonificación de amenaza normativa, no un pronóstico ni un evento ocurrido.",
+            "El servidor generaliza los bordes con una tolerancia de 0,25 m: la fuente publica "
+            "vértices a escala de centímetros que no cambian áreas ni asignaciones a esa escala.",
         ),
         precedence=("3", "2", "1", "13"),
+        max_allowable_offset_m=0.25,
         # SIRE answers 1,000-row pages of these detailed polygons with a gateway error.
         page_size=200,
     )

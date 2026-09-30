@@ -23,7 +23,12 @@ from typing import Any, Literal
 import duckdb
 import pyarrow.parquet as pq
 
-from cpdi_contracts import ContractViolation, DependencyUnavailable, IntegrityFailure
+from cpdi_contracts import (
+    ContractViolation,
+    DependencyUnavailable,
+    IntegrityFailure,
+    ResourceLimitExceeded,
+)
 
 _IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 _LAYER_NAME = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
@@ -339,6 +344,11 @@ class GeoLayerRuntime:
                         code="SPATIAL_EXTENSION_UNAVAILABLE",
                     ) from None
             yield connection
+        except duckdb.OutOfMemoryException:
+            # Exhausting the bounded budget is a typed limit, never an unhandled 500.
+            raise ResourceLimitExceeded(
+                "The geo query exceeded its memory budget.", code="GEO_QUERY_RESOURCE_LIMIT"
+            ) from None
         finally:
             connection.close()
 
@@ -752,6 +762,14 @@ class GeoLayerRuntime:
         ):
             raise ContractViolation("Overlay column missing.", code="GEO_MEASURE_MISSING")
         where = self._where(anchor_schema, (), request.circle)
+        zone_filter, zone_parameters = "TRUE", []
+        if request.circle is not None:
+            lon, lat, radius = request.circle
+            dlat = math.degrees(radius / _EARTH_RADIUS_M)
+            dlon = dlat / max(math.cos(math.radians(lat)), 1e-6)
+            # Only zones whose envelope meets the circle are read (row groups prune).
+            zone_filter = "xmax >= ? AND xmin <= ? AND ymax >= ? AND ymin <= ?"
+            zone_parameters = [lon - dlon, lon + dlon, lat - dlat, lat + dlat]
         category = _identifier(request.category)
         rank = " ".join(f"WHEN ? THEN {index}" for index, _ in enumerate(request.precedence))
         sums = "".join(f", sum(p.{_identifier(name)})" for name in request.sums)
@@ -760,13 +778,20 @@ class GeoLayerRuntime:
             rows = connection.execute(
                 f"WITH p AS (SELECT fid, cx, cy{measures} FROM read_parquet(?) "  # noqa: S608
                 f"WHERE {where.sql()}), z AS (SELECT CASE CAST({category} AS VARCHAR) {rank} "
-                "ELSE NULL END AS r, xmin, ymin, xmax, ymax, geometry FROM read_parquet(?)), "
+                "ELSE NULL END AS r, xmin, ymin, xmax, ymax, geometry FROM read_parquet(?) "
+                f"WHERE {zone_filter}), "
                 "hit AS (SELECT p.fid, min(z.r) AS r FROM p JOIN z ON p.cx BETWEEN z.xmin AND "
                 "z.xmax AND p.cy BETWEEN z.ymin AND z.ymax AND z.r IS NOT NULL AND "
                 "ST_Contains(z.geometry, ST_Point(p.cx, p.cy)) GROUP BY p.fid) "
                 f"SELECT hit.r, count(*){sums} FROM p LEFT JOIN hit USING (fid) "
                 "GROUP BY hit.r ORDER BY hit.r NULLS LAST",
-                [str(anchors), *where.parameters, *request.precedence, str(zones)],
+                [
+                    str(anchors),
+                    *where.parameters,
+                    *request.precedence,
+                    str(zones),
+                    *zone_parameters,
+                ],
             ).fetchall()
         return GeoOverlayResult(
             rows=tuple(

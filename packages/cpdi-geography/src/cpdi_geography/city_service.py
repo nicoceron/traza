@@ -12,7 +12,7 @@ import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from cpdi_contracts import ContractViolation, IntegrityFailure, NotFound
+from cpdi_contracts import ContractViolation, IntegrityFailure, NotFound, ResourceLimitExceeded
 from cpdi_contracts.geo_city import (
     GeoCatalog,
     GeoCircle,
@@ -178,16 +178,37 @@ class CityGeoService:
             hazard = self._published(hazard_spec)
             if hazard is None:
                 continue
-            result = self._runtime.overlay(
-                self._features(manifest),
-                self._features(hazard),
-                GeoOverlayRequest(
-                    category=hazard_spec.zone_category,
-                    precedence=hazard_spec.hazard_precedence,
-                    sums=("persons",),
-                    circle=None if circle is None else (circle.lon, circle.lat, circle.radius_m),
-                ),
-            )
+            label = f"Personas (2018) por {hazard_spec.title.split(' · ')[0].lower()}"
+            try:
+                result = self._runtime.overlay(
+                    self._features(manifest),
+                    self._features(hazard),
+                    GeoOverlayRequest(
+                        category=hazard_spec.zone_category,
+                        precedence=hazard_spec.hazard_precedence,
+                        sums=("persons",),
+                        circle=None
+                        if circle is None
+                        else (circle.lon, circle.lat, circle.radius_m),
+                    ),
+                )
+            except ResourceLimitExceeded:
+                # One hazard layer exceeding its budget must not fail the census read.
+                yield (
+                    GeoDistribution(
+                        name=f"exposure_{hazard_spec.layer_id}",
+                        label=label,
+                        kind="category",
+                        unit="personas",
+                        items=[],
+                        note=(
+                            "No disponible: el cálculo superó el límite de recursos. "
+                            "Reduce el radio o reintenta."
+                        ),
+                    ),
+                    hazard,
+                )
+                continue
             labels = hazard_spec.field(hazard_spec.zone_category).categories or {}
             items = [
                 GeoDistributionItem(
@@ -200,7 +221,7 @@ class CityGeoService:
             yield (
                 GeoDistribution(
                     name=f"exposure_{hazard_spec.layer_id}",
-                    label=f"Personas (2018) por {hazard_spec.title.split(' · ')[0].lower()}",
+                    label=label,
                     kind="category",
                     unit="personas",
                     items=items,
