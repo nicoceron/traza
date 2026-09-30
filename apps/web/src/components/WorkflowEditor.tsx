@@ -1,9 +1,11 @@
 import { checkSchema, labels, qualificationSchema, type Work, type WorkContent } from "../workflows";
 import { TabsContent } from "./ui/tabs";
 import { WorkField as Field, WorkSelect as Select } from "./WorkFields";
+import { PrivateListEvidence, privateListSummary } from "./PrivateListCheck";
+import type { ListUse } from "../private-lists";
 
-type Props = { work: Work | null; content: WorkContent; edit: (change: (next: WorkContent) => void) => void; title: string; setTitle: (value: string) => void; members: string[]; canReview: boolean };
-export function WorkflowEditor({ work, content, edit, title, setTitle, members, canReview }: Props) {
+type Props = { work: Work | null; content: WorkContent; edit: (change: (next: WorkContent) => void) => void; title: string; setTitle: (value: string) => void; members: string[]; canReview: boolean; listUses?: ListUse[] | null };
+export function WorkflowEditor({ work, content, edit, title, setTitle, members, canReview, listUses = null }: Props) {
   const policyPinned = work?.evidence.some(item => item.kind === "policy");
   return <>
     <TabsContent value="scope"><div className="work-form-grid">
@@ -32,7 +34,8 @@ export function WorkflowEditor({ work, content, edit, title, setTitle, members, 
       {([ ["jurisdiction", "Jurisdicción"], ["relationship", "Relación propuesta"], ["activity", "Actividad"], ["policy_name", "Política seleccionada por el cliente"], ["policy_version", "Versión de política"] ] as const).filter(([key]) => !policyPinned || !["policy_name", "policy_version", "jurisdiction"].includes(key)).map(([key, label]) => <Field key={key} label={label} value={content.scope[key]} onChange={v => edit(c => { c.scope[key] = v; })} />)}
       {policyPinned ? <p className="work-wide">Política fijada: {content.scope.policy_name} · {content.scope.policy_version}. Cambia la política aplicando otra versión publicada.</p> : null}
       <p className="work-wide">Define las verificaciones de tu política. La falta de evidencia obligatoria impide aprobar. Una inferencia del analista conserva su origen.</p>
-      {content.checks.map((check, index) => <details key={check.check_id} className="work-supplier work-wide"><summary>{check.label} · {labels[check.outcome]} · {labels[check.review]}</summary><div className="work-form-grid">
+      {work ? <PrivateListEvidence work={work} uses={listUses} /> : null}
+      {content.checks.map((check, index) => <details key={check.check_id} className="work-supplier work-wide"><summary>{check.label} · {privateListSummary(work, check) ?? labels[check.outcome]} · {labels[check.review]}</summary><div className="work-form-grid">
         <fieldset disabled={policyPinned}><Field label="Verificación" value={check.label} onChange={v => edit(c => { c.checks[index]!.label = v; })} required /><label className="work-check"><input type="checkbox" checked={check.required} onChange={e => edit(c => { c.checks[index]!.required = e.target.checked; })} />Obligatoria según la política</label></fieldset>
         {(["execution", "identity", "outcome", "provenance", "processing", "review"] as const).map(key => <Select key={key} label={{ execution: "Ejecución", identity: "Identidad", outcome: "Resultado fuente", provenance: "Origen", processing: "Procesamiento", review: "Revisión" }[key]} value={check[key]} options={checkSchema.shape[key].options} onChange={v => edit(c => { (c.checks[index] as Record<string, unknown>)[key] = v; })} />)}
         <Field label="Recibo de verificación" value={check.receipt} onChange={v => edit(c => { c.checks[index]!.receipt = v; })} multiline /><Field label="Razón de revisión" value={check.rationale} onChange={v => edit(c => { c.checks[index]!.rationale = v; })} multiline /><Field label="Evidencia válida hasta" type="date" value={check.valid_until} onChange={v => edit(c => { c.checks[index]!.valid_until = v || null; })} />

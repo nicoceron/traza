@@ -37,9 +37,10 @@ const navigation = [
   { to: "/team", label: "Equipo y acceso", icon: ShieldCheck },
   { to: "/policies", label: "Políticas de revisión", icon: ShieldCheck },
   { to: "/lifecycle", label: "Retención e informes", icon: ShieldCheck },
+  { to: "/lists", label: "Listas privadas", icon: ShieldCheck },
 ] as const;
 
-const administrationPaths = new Set<string>(["/integrations", "/team", "/policies", "/lifecycle"]);
+const administrationPaths = new Set<string>(["/integrations", "/team", "/policies", "/lifecycle", "/lists"]);
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);

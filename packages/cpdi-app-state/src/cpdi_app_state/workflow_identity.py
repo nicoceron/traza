@@ -62,7 +62,11 @@ class WorkflowDirectoryRepository(WorkflowRepository):
         content = prior.content.model_copy(deep=True)
         removed = set()
         if changed:
-            removed = {item.evidence_id for item in prior.evidence if item.kind == "screening"}
+            removed = {
+                item.evidence_id
+                for item in prior.evidence
+                if item.kind in {"screening", "private_list"}
+            }
             content.decision = WorkDecision()
             policy = pinned_policy(prior.evidence)
             not_applicable = (

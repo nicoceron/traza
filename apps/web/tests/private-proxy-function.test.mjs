@@ -170,3 +170,29 @@ test("review integrations stay private and reject unrecognized commands before f
     assert.equal(calls, 0);
   } finally { globalThis.fetch = priorFetch; }
 });
+
+test("private lists stay private, keep content out of URLs and bound only import bodies", async () => {
+  for (const path of ["/v1/private-lists", "/v1/private-lists/plist_test", "/v1/private-lists/plist_test/entries/search"]) assert.equal(publicHandler.routePolicy(path), null);
+  assert.deepEqual(handler.policy("/v1/private-lists", "GET"), ["cursor", "limit"]);
+  assert.deepEqual(handler.policy("/v1/private-lists/plist_test/entries/search", "POST"), []);
+  assert.equal(handler.policy("/v1/private-lists/plist_test/entries/search", "GET"), null);
+  assert.equal(handler.policy("/v1/private-lists/plist_test/entries", "GET"), null);
+  assert.equal(handler.policy("/v1/private-lists/another-id", "GET"), null);
+  assert.equal(handler.policy("/v1/private-lists/plist_test/exports", "GET"), null);
+  assert.deepEqual(handler.policy("/v1/workflows/test-case/private-lists", "POST"), []);
+  const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
+  const seen = [];
+  globalThis.fetch = async (url, options) => { seen.push([String(url), options.body?.length ?? 0]); return Response.json({ ok: true }); };
+  try {
+    const search = req("/v1/private-lists/plist_test"); search.url += "&query=Empresa";
+    const denied = res(); await handler(search, denied);
+    assert.equal(denied.statusCode, 400);
+    const csv = "nombre\n" + "Empresa aislada\n".repeat(20_000);
+    const accepted = res(); await handler(req("/v1/private-lists/plist_test/imports/preview", { method: "POST", body: { expected_version: 0, csv_text: csv } }), accepted);
+    assert.equal(accepted.statusCode, 200);
+    const bounded = res(); await handler(req("/v1/private-lists/plist_test/entries", { method: "POST", body: { reason: csv } }), bounded);
+    assert.equal(bounded.statusCode, 413);
+    assert.deepEqual(seen.map(([url]) => url), ["https://api.example.test/v1/private-lists/plist_test/imports/preview"]);
+  } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
+});

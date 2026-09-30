@@ -216,7 +216,17 @@ class ReviewQueueRepository:
             (SELECT count(*) FROM review_queue_evidence e WHERE e.sequence=p.sequence AND
               (e.missing=1 OR e.observed_from>:asof)) AS missing_required,
             (SELECT count(*) FROM review_queue_evidence e WHERE e.sequence=p.sequence AND
-              e.missing=0 AND e.observed_from<=:asof AND e.valid_until<=:asof) AS stale_required,
+              e.missing=0 AND e.observed_from<=:asof AND e.valid_until<=:asof)
+            + (SELECT count(*) FROM review_queue_evidence e WHERE e.sequence=p.sequence AND
+              e.missing=0 AND e.observed_from<=:asof AND e.valid_until>:asof AND EXISTS(
+                SELECT 1 FROM private_list_case_use u WHERE u.tenant_id=p.tenant_id AND
+                u.case_id=p.case_id AND u.case_revision=p.revision AND u.check_id=e.check_id
+                AND u.required=1 AND NOT EXISTS(
+                  SELECT 1 FROM private_list_revision h WHERE h.tenant_id=u.tenant_id AND
+                  h.list_id=u.list_id AND h.revision=(SELECT MAX(r.revision) FROM
+                  private_list_revision r WHERE r.tenant_id=u.tenant_id AND r.list_id=u.list_id)
+                  AND h.status='active' AND h.content_version=u.list_version AND
+                  h.retain_until>=:day AND h.review_due_on>=:day))) AS stale_required,
             (SELECT count(*) FROM review_queue_task t WHERE t.sequence=p.sequence AND
             t.due_date<:day) AS overdue_tasks,
             EXISTS(SELECT 1 FROM review_queue_task t WHERE t.sequence=p.sequence AND

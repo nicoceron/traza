@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import canonical_json_hash
-from cpdi_contracts.workflow_policy import pinned_policy
+from cpdi_contracts.workflow_policy import pinned_policy, rule_observation
 from cpdi_contracts.workflows import WorkRevision
 
 PRIORITY_RULE = "mandatory_gaps_then_candidate_findings_then_routine/1"
@@ -88,13 +88,7 @@ def project_review(work: WorkRevision) -> QueueProjection:
             else []
         )
         if rule:
-            values = [
-                value
-                for value in values
-                if rule.collection == "existing_reader"
-                and value.kind == "screening"
-                and value.payload.get("check", {}).get("source_id") == rule.source_id
-            ]
+            values = [value for value in values if rule_observation(rule, value)]
         missing = (
             not check
             or check.execution != "succeeded"
@@ -116,6 +110,12 @@ def project_review(work: WorkRevision) -> QueueProjection:
             )
         if check and check.outcome == "stale" and starts:
             ends.append(max(starts))
+        # A matched private-list entry or the list's retention bounds its own evidence.
+        ends.extend(
+            datetime.fromisoformat(value.payload["valid_until"])
+            for value in values
+            if value.kind == "private_list" and value.payload.get("valid_until")
+        )
         if not ends:
             missing = True
         windows.append(

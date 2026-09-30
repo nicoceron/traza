@@ -245,7 +245,16 @@ class WorkContent(WorkModel):
 
 class WorkEvidence(WorkModel):
     evidence_id: Identifier
-    kind: Literal["procurement", "directory", "screening", "market", "survey", "scenario", "policy"]
+    kind: Literal[
+        "procurement",
+        "directory",
+        "screening",
+        "market",
+        "survey",
+        "scenario",
+        "policy",
+        "private_list",
+    ]
     source_identity: Text
     source_revision: Text
     observed_at: datetime

@@ -22,7 +22,7 @@ class PolicyCheck(PolicyModel):
     source_id: Identifier
     label: Annotated[str, Field(min_length=1, max_length=200)]
     requirement: Literal["required", "optional", "not_applicable"]
-    collection: Literal["existing_reader", "manual_evidence"]
+    collection: Literal["existing_reader", "manual_evidence", "private_list"]
     freshness_hours: Annotated[int, Field(ge=1, le=8760)]
     rationale: Text
 
@@ -35,6 +35,13 @@ class PolicyCheck(PolicyModel):
                 raise ValueError("POLICY_SOURCE_CHECK_ID_MISMATCH")
         elif self.check_id.startswith("source-"):
             raise ValueError("POLICY_MANUAL_CHECK_ID_RESERVED")
+        # A tenant list is selected by its exact ID; P05 verifies tenant ownership,
+        # active status and retention whenever the policy is saved or published.
+        if self.collection == "private_list" and (
+            not self.source_id.startswith("plist_")
+            or self.check_id != "private-list-" + self.source_id
+        ):
+            raise ValueError("POLICY_PRIVATE_LIST_CHECK_ID_MISMATCH")
         return self
 
 
@@ -55,9 +62,10 @@ class PolicyContent(PolicyModel):
     def unique_checks(self) -> Self:
         if len({c.check_id for c in self.checks}) != len(self.checks):
             raise ValueError("POLICY_DUPLICATE_CHECK")
-        readers = [c.source_id for c in self.checks if c.collection == "existing_reader"]
-        if len(set(readers)) != len(readers):
-            raise ValueError("POLICY_DUPLICATE_SOURCE")
+        for collection in ("existing_reader", "private_list"):
+            readers = [c.source_id for c in self.checks if c.collection == collection]
+            if len(set(readers)) != len(readers):
+                raise ValueError("POLICY_DUPLICATE_SOURCE")
         return self
 
 
@@ -108,6 +116,7 @@ class PolicyPreview(PolicyModel):
     required_checks: list[str]
     manual_requirements: list[str]
     readers: list[str]
+    private_lists: list[str] = []
     not_applicable: list[str]
     priority_explanation: str
     limitations: list[str]
@@ -128,6 +137,11 @@ def preview_policy(content: PolicyContent) -> PolicyPreview:
             for c in content.checks
             if c.collection == "existing_reader" and c.requirement != "not_applicable"
         ],
+        private_lists=[
+            c.source_id
+            for c in content.checks
+            if c.collection == "private_list" and c.requirement != "not_applicable"
+        ],
         not_applicable=[c.check_id for c in content.checks if c.requirement == "not_applicable"],
         priority_explanation=(
             "Primero, información obligatoria faltante o vencida; después, hallazgos candidatos "
@@ -139,5 +153,13 @@ def preview_policy(content: PolicyContent) -> PolicyPreview:
             "Publicar no acredita vigencia legal, licencia ni disponibilidad de un proveedor.",
             "Una fuente no disponible sigue pendiente; no se sustituye por ausencia de hallazgos.",
             "Toda aprobación requiere un revisor independiente con permiso vigente.",
-        ],
+        ]
+        + (
+            [
+                "Una lista privada es un registro del cliente: sin coincidencia en una versión "
+                "no equivale a aprobación, y una versión nueva exige volver a verificar."
+            ]
+            if any(c.collection == "private_list" for c in content.checks)
+            else []
+        ),
     )

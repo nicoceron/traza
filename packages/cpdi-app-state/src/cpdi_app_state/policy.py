@@ -32,6 +32,7 @@ _ROLE_PERMISSIONS = {
         "geography:read",
         "metric:run",
         "metric:execute",
+        "private_list:screen",
         "query:run",
         "query:execute",
         "report:create",
@@ -50,6 +51,8 @@ _ROLE_PERMISSIONS = {
         "geography:read",
         "metric:run",
         "metric:execute",
+        "private_list:read",
+        "private_list:screen",
         "quality:review",
         "report:read",
         "report:review",
@@ -103,6 +106,8 @@ _ROLE_PERMISSIONS["workspace_admin"] = _ROLE_PERMISSIONS["analyst"] | {
     "webhook:manage",
     "case:lifecycle",
     "report:share",
+    "private_list:manage",
+    "private_list:read",
 }
 
 ROLE_PERMISSIONS = MappingProxyType(

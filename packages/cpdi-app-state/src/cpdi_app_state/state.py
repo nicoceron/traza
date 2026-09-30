@@ -1813,6 +1813,13 @@ class ApplicationSession:
         self.identity_mappings = IdentityMappingRepository(repository)
         self.webhooks = WebhookRepository(repository)
         self.repeated_work = RepeatedWorkRepository(repository)
+        from cpdi_app_state.private_lists import (
+            PrivateListRepository,
+            WorkflowPrivateListRepository,
+        )
+
+        self.private_lists = PrivateListRepository(repository)
+        self.workflow_private_lists = WorkflowPrivateListRepository(repository)
         self.principals = _Principals(repository)
         self.authorization = _Authorization(repository)
         self.cases = _Cases(repository)

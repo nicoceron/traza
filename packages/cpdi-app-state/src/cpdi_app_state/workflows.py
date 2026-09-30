@@ -27,7 +27,12 @@ from cpdi_contracts import (
     canonical_json_hash,
 )
 from cpdi_contracts.policy import ApplyPolicyRequest
-from cpdi_contracts.workflow_policy import pinned_policy, policy_binding, policy_gaps
+from cpdi_contracts.workflow_policy import (
+    pinned_policy,
+    policy_binding,
+    policy_gaps,
+    rule_observation,
+)
 from cpdi_contracts.workflows import (
     CreateWorkRequest,
     IssueWorkReport,
@@ -233,6 +238,29 @@ class WorkflowRepository:
                         "Published policy checks cannot be removed or weakened.",
                         code="WORK_POLICY_CHECK_INVALID",
                     )
+                if rule.collection == "private_list" and check.evidence_ids:
+                    from cpdi_contracts.private_lists import PrivateListMatch, match_check_state
+
+                    linked = [identities.get(key) for key in check.evidence_ids]
+                    try:
+                        if len(linked) != 1 or linked[0] is None:
+                            raise ValueError("PRIVATE_LIST_EVIDENCE_REQUIRED")
+                        derived = match_check_state(
+                            PrivateListMatch.model_validate(linked[0].payload)
+                        )
+                    except ValueError:
+                        derived = None
+                    # Only the producer's own list observation; review cannot rewrite it.
+                    if (
+                        derived is None
+                        or not rule_observation(rule, linked[0])
+                        or (check.execution, check.outcome, linked[0].complete) != derived
+                        or check.provenance != "customer_record"
+                    ):
+                        raise ContractViolation(
+                            "Policy check requires its own retained list observation.",
+                            code="WORK_POLICY_CHECK_INVALID",
+                        )
                 if rule.collection == "existing_reader" and check.evidence_ids:
                     linked = [identities.get(key) for key in check.evidence_ids]
                     if (
@@ -278,13 +306,18 @@ class WorkflowRepository:
                     "Check references foreign evidence.", code="WORK_EVIDENCE_SCOPE_INVALID"
                 )
             if check.outcome == "no_match_within_scope" and any(
-                identities[i].kind != "screening" for i in check.evidence_ids
+                identities[i].kind not in {"screening", "private_list"} for i in check.evidence_ids
             ):
                 raise ContractViolation(
                     "No-match requires source screening evidence.", code="CHECK_SOURCE_KIND_INVALID"
                 )
+            # A list result without candidates is scoped to its exact version.
             if check.outcome == "no_match_within_scope" and any(
-                identities[i].payload.get("check", {}).get("status") != "no_name_candidate"
+                (
+                    identities[i].payload.get("status") != "no_match_in_version"
+                    if identities[i].kind == "private_list"
+                    else identities[i].payload.get("check", {}).get("status") != "no_name_candidate"
+                )
                 or not identities[i].complete
                 for i in check.evidence_ids
             ):
@@ -343,6 +376,7 @@ class WorkflowRepository:
                         has_published_policy=policy is not None,
                     )
                     or policy_gaps(content, evidence, self._r._guard.now())
+                    or self._private_list_gaps(content, evidence, context)
                 ):
                     raise ContractViolation(
                         "Required evidence is missing or outdated.", code="APPROVAL_REQUIRED_GAPS"
@@ -369,6 +403,12 @@ class WorkflowRepository:
                         "Decision expiry must be in the future.", code="DECISION_EXPIRY_INVALID"
                     )
         return content
+
+    def _private_list_gaps(self, content, evidence, context) -> list[str]:
+        """A retained list match no longer describes a newer or retired list."""
+        from cpdi_app_state.private_lists import PrivateListRepository
+
+        return PrivateListRepository(self._r).approval_gaps(context.tenant_id, content, evidence)
 
     def _append(
         self,
@@ -434,6 +474,9 @@ class WorkflowRepository:
         from cpdi_app_state.review_queue import ReviewQueueRepository
 
         ReviewQueueRepository(self._r).project(work)
+        from cpdi_app_state.private_lists import PrivateListRepository
+
+        PrivateListRepository(self._r).project_case_uses(work)
         self._r._db.execute(
             "INSERT INTO work_operation VALUES (?, ?, ?, ?, ?, ?)",
             (
