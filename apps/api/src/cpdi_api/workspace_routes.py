@@ -7,13 +7,16 @@ from datetime import date
 from fastapi import Depends, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from cpdi_api.security import require_idempotency
 from cpdi_api.workspace_search import WorkspaceSearchService
-from cpdi_contracts import ContractViolation, Principal
+from cpdi_contracts import ContractViolation, MutationContext, Principal, canonical_json_hash
 from cpdi_contracts.workspace import (
     DiscardDraft,
     DraftPage,
+    DraftPurgeRequest,
+    DraftPurgeResult,
     DraftReceipt,
     DraftRecord,
     LibraryFilters,
@@ -202,3 +205,31 @@ def register_workspace_routes(app, services, security):
 def _draft_id(value: str) -> None:
     if re.fullmatch(_DRAFT_ID, value) is None:
         raise ContractViolation("Invalid draft identity.", code="DRAFT_ID_INVALID")
+
+
+def register_internal_workspace_routes(app, services, verify_callback):
+    """Signed P21 callback: bounded physical deletion of expired private draft text."""
+
+    def purge(body, run_id, trace_id):
+        context = MutationContext(
+            trace_id=trace_id,
+            principal_id="dagster-callback",
+            tenant_id=None,
+            purpose_code="draft_expiry",
+            idempotency_key="drafts:" + canonical_json_hash([run_id, body.model_dump(mode="json")]),
+        )
+        with services.application_state.write(context) as session:
+            return session.drafts.purge_expired(context, limit=body.limit)
+
+    @app.post(
+        "/internal/v1/drafts:purge",
+        response_model=DraftPurgeResult,
+        operation_id="callbacks.drafts.purge",
+        include_in_schema=False,
+    )
+    async def purge_expired(
+        body: DraftPurgeRequest, request: Request, run_id: str = Depends(verify_callback)
+    ):
+        if request.query_params:
+            raise ContractViolation("Draft callback query is not supported.")
+        return await run_in_threadpool(purge, body, run_id, request.state.trace_id)

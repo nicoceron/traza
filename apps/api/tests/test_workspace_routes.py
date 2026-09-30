@@ -1,12 +1,15 @@
 """Workspace search, library and drafts through real middleware with isolated readers."""
 
+import json
+import sqlite3
 import time
 from dataclasses import replace
+from datetime import timedelta
 
 from fastapi.testclient import TestClient
 from test_review_queue_routes import issue, retained_work
 
-from cpdi_api import create_app, workspace_search
+from cpdi_api import CallbackSigner, create_app, workspace_search
 from cpdi_contracts import (
     CatalogSearchItem,
     CatalogSearchResult,
@@ -242,3 +245,41 @@ def test_draft_save_readback_replay_discard_and_actor_isolation(api_bundle):
             f"/v1/drafts/{draft_id}/discard", json={"expected_version": 1}, headers=api_bundle.auth
         )
         assert missing_key.status_code == 400
+
+
+def test_signed_expiry_callback_deletes_only_expired_private_text(api_bundle):
+    work = retained_work(api_bundle)
+    target = DraftTarget(kind="case_revision", form="workflow", case_id=work.case_id)
+    draft_id = draft_id_for(target)
+    body = {
+        "target": target.model_dump(mode="json"),
+        "expected_version": 0,
+        "base_revision": 1,
+        "payload": {"title": "Draft", "content": {"note": "Expiring private edit"}},
+    }
+    headers = {**api_bundle.auth, "Idempotency-Key": "draft-expiry-route-1"}
+    with TestClient(api_bundle.public) as client:
+        assert client.post(f"/v1/drafts/{draft_id}", json=body, headers=headers).status_code == 200
+    raw = json.dumps({"limit": 100}, separators=(",", ":"), sort_keys=True).encode() + b"\n"
+    path = "/internal/v1/drafts:purge"
+
+    def purge(client, signature=None):
+        return client.post(
+            path,
+            content=raw,
+            headers={
+                "Content-Type": "application/json",
+                "X-CPDI-Run-Id": "isolated-draft-expiry",
+                "X-CPDI-Internal-Signature": signature
+                or CallbackSigner(b"c" * 32).sign("isolated-draft-expiry", "POST", path, raw),
+            },
+        )
+
+    with TestClient(api_bundle.internal) as client:
+        assert purge(client, "v1=" + "0" * 64).status_code in {401, 403}
+        assert purge(client).json() == {"purged": 0, "remaining": False}
+        api_bundle.state._clock.value += timedelta(days=8)
+        assert purge(client).json() == {"purged": 1, "remaining": False}
+    with sqlite3.connect(api_bundle.settings.app_db_path) as db:
+        assert db.execute("SELECT count(*) FROM workspace_draft").fetchone()[0] == 0
+        assert db.execute("SELECT count(*) FROM workspace_draft_operation").fetchone()[0] == 1

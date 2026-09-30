@@ -389,6 +389,10 @@ class DraftReceipt(WorkspaceModel):
     expires_at: AwareDatetime | None
 
 
+class DraftPurgeRequest(WorkspaceModel):
+    limit: Annotated[int, Field(ge=1, le=100)] = 100
+
+
 class DraftPurgeResult(WorkspaceModel):
     purged: Annotated[int, Field(ge=0, le=100)]
     remaining: bool

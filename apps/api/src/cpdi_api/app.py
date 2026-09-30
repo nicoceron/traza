@@ -1280,6 +1280,9 @@ def create_internal_callback_app(settings: ApiSettings, services: ApiServices) -
     from cpdi_api.webhook_routes import register_internal_webhook_routes
 
     register_internal_webhook_routes(app, services, verify_callback)
+    from cpdi_api.workspace_routes import register_internal_workspace_routes
+
+    register_internal_workspace_routes(app, services, verify_callback)
 
     @app.get(
         "/internal/health/details",
