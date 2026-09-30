@@ -24,6 +24,7 @@ function Workspace({ token, tenant, actor, permissions, initialQuestion, investi
   const [error, setError] = useState<unknown>(null);
   const [pending, setPending] = useState(() => pendingInvestigation(tenant, actor));
   const [creating, setCreating] = useState(!investigationId);
+  const [revising, setRevising] = useState(false);
   const retry = useRef<InvestigationCommand | null>(null);
   const locked = useRef(false);
   const catalog = useQuery({ queryKey: ["investigation-capabilities", tenant], queryFn: () => readCapabilities(token), enabled: canRead });
@@ -35,7 +36,7 @@ function Workspace({ token, tenant, actor, permissions, initialQuestion, investi
     try {
       const result = await mutateInvestigation(token, tenant, actor, value);
       retry.current = null;
-      if (result.investigation) { await list.refetch(); onNavigate({ investigation: result.investigation.investigation_id }); setCreating(false); await detail.refetch(); }
+      if (result.investigation) { await list.refetch(); onNavigate({ investigation: result.investigation.investigation_id }); setCreating(false); setRevising(false); await detail.refetch(); }
       if (result.run && value.action.startsWith("start:")) { await detail.refetch(); onNavigate({ investigation: result.run.investigation_id, run: result.run.run_id }); }
       return result;
     } catch (failure) { setError(failure); return undefined; }
@@ -64,6 +65,7 @@ function Workspace({ token, tenant, actor, permissions, initialQuestion, investi
         {creating || !investigationId ? (catalog.data ? <InvestigationPlanner token={token} catalog={catalog.data} initialQuestion={initialQuestion} canRun={canRun} busy={busy} onApprove={approve} /> : catalog.isLoading ? <LoadingState label="Cargando capacidades aprobadas…" /> : null) : null}
         {!creating && investigationId ? (detail.isLoading ? <LoadingState label="Verificando el plan aprobado…" /> : detail.isError ? <ErrorState error={detail.error} retry={() => void detail.refetch()} /> : current ? <>
           <PlanReview preview={current.plan.plan} canRun={canRun} busy={busy} approvedLabel={`Aprobado v${current.plan.version}`} approvedBy={`${current.plan.approved_by} · ${new Date(current.plan.approved_at).toLocaleString("es-CO")}`} />
+          {canRun && catalog.data && (!latestRun || !["queued", "running"].includes(latestRun.state)) ? (revising ? <InvestigationPlanner key={`revise-${current.plan.sha256}`} token={token} catalog={catalog.data} initialQuestion={current.plan.plan.input.question} initialInput={current.plan.plan.input} approveLabel={`Aprobar como versión v${current.plan.version + 1}`} canRun={canRun} busy={busy} onApprove={preview => void command({ action: `revise:${current.investigation_id}`, body: { input: preview.input, preview_sha256: preview.preview_sha256, expected_version: current.plan.version } })} /> : <div className="action-row"><button className="button button-secondary" disabled={busy} onClick={() => setRevising(true)}>Preparar una nueva versión del plan</button><span className="muted">La versión aprobada actual se conserva sin cambios.</span></div>) : null}
           <Panel title="Ejecuciones de este plan" subtitle="Cada ejecución conserva sus propias observaciones; una nueva ejecución vuelve a consultar las fuentes dentro del mismo presupuesto.">
             {current.runs.length ? <div className="work-list">{current.runs.map(item => <button key={item.run_id} className="work-list-item" aria-current={item.run_id === runId || undefined} onClick={() => onNavigate({ investigation: current.investigation_id, run: item.run_id })}><span><strong>Plan v{item.plan_version} · {new Date(item.created_at).toLocaleString("es-CO")}</strong><small>{item.run_id}</small></span><Badge tone="info">{runStateLabels[item.state]}</Badge></button>)}</div> : <EmptyState title="El plan aún no se ha ejecutado" detail="Iniciar la ejecución crea una cola durable de pasos; el progreso proviene de recibos persistidos." />}
             {canRun && (!latestRun || !["queued", "running"].includes(latestRun.state)) ? <div className="action-row"><button className="button button-primary" disabled={busy} onClick={() => void command({ action: `start:${current.investigation_id}`, body: { plan_version: current.plan.version, plan_sha256: current.plan.sha256 } })}><Play size={15} />{latestRun ? "Iniciar una nueva ejecución" : "Iniciar la ejecución aprobada"}</button></div> : null}

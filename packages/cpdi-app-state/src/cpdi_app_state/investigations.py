@@ -1247,11 +1247,15 @@ class InvestigationRepository:
         ).attachment
 
     # Internal scheduler ----------------------------------------------------------
+    @atomic
     def due(self, context, *, limit=10, cursor="") -> InvestigationTicketPage:
-        """Opaque tickets for the next step of each active run, including expired leases."""
+        """Opaque tickets for the next step of each active run.
+
+        Expired leases are recovered first: a step with attempts left is re-queued,
+        an exhausted one fails visibly, so no background run can stall silently.
+        """
         self._internal(context)
         limit = min(10, max(1, limit))
-        now = utc_text(self._r._guard.now())
         rows = self._r._db.execute(
             "SELECT r.tenant_id,r.run_id FROM investigation_run r JOIN identity_tenant t "
             "ON t.tenant_id=r.tenant_id WHERE r.state IN ('queued','running') "
@@ -1261,29 +1265,22 @@ class InvestigationRepository:
         ).fetchall()
         items = []
         for row in rows:
-            steps = self._steps(row["tenant_id"], row["run_id"])
-            live = [
-                step
-                for step in steps
-                if step["state"] == "running" and not self._expired(step["lease_until"], now)
-            ]
-            if live:
+            tenant, run_id = row["tenant_id"], row["run_id"]
+            steps = self._steps(tenant, run_id)
+            if self._expire(tenant, run_id, steps, False, context.principal_id):
+                self._touch(tenant, run_id)
+                steps = self._steps(tenant, run_id)
+            if any(step["state"] == "running" for step in steps):
                 continue
-            nxt = next(
-                (
-                    step
-                    for step in steps
-                    if step["state"] == "queued"
-                    or (step["state"] == "running" and step["attempts"] < MAX_ATTEMPTS)
-                ),
-                None,
-            )
-            if nxt is not None and nxt["attempts"] < MAX_ATTEMPTS:
-                items.append(
-                    InvestigationTicket(
-                        run_id=row["run_id"], step_id=nxt["step_id"], attempt=nxt["attempts"] + 1
-                    )
+            queued = next((step for step in steps if step["state"] == "queued"), None)
+            if queued is None:
+                self._touch(tenant, run_id)
+                continue
+            items.append(
+                InvestigationTicket(
+                    run_id=run_id, step_id=queued["step_id"], attempt=queued["attempts"] + 1
                 )
+            )
         return InvestigationTicketPage(
             items=items, next_cursor=rows[-1]["run_id"] if len(rows) == limit else ""
         )

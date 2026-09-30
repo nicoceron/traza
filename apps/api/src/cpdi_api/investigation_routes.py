@@ -336,7 +336,8 @@ def register_internal_investigation_routes(app, services, verify_callback):
         ctx = context(request, run_id, body)
 
         def poll():
-            with services.application_state.read(ctx) as session:
+            # Polling recovers expired leases, so it runs in a P05 write transaction.
+            with services.application_state.write(ctx) as session:
                 return session.investigations.due(ctx, limit=body.limit, cursor=body.cursor)
 
         return await run_in_threadpool(poll)

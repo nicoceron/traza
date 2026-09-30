@@ -16,8 +16,8 @@ const empty = (question: string): PlanInput => ({ question, subject_name: null, 
 const megabytes = (bytes: number) => `${(bytes / 1_048_576).toLocaleString("es-CO", { maximumFractionDigits: 1 })} MiB`;
 
 /** S25: explicit scope → server-compiled bounded plan → explicit approval. Nothing runs on typing. */
-export function InvestigationPlanner({ token, catalog, initialQuestion, canRun, busy, onApprove }: { token: string; catalog: CapabilityCatalog; initialQuestion: string; canRun: boolean; busy: boolean; onApprove: (preview: PlanPreview) => void }) {
-  const [draft, setDraft] = useState<PlanInput>(() => empty(initialQuestion));
+export function InvestigationPlanner({ token, catalog, initialQuestion, initialInput, approveLabel, canRun, busy, onApprove }: { token: string; catalog: CapabilityCatalog; initialQuestion: string; initialInput?: PlanInput; approveLabel?: string; canRun: boolean; busy: boolean; onApprove: (preview: PlanPreview) => void }) {
+  const [draft, setDraft] = useState<PlanInput>(() => initialInput ?? empty(initialQuestion));
   const [preview, setPreview] = useState<PlanPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -52,11 +52,11 @@ export function InvestigationPlanner({ token, catalog, initialQuestion, canRun, 
       </form>
       {error ? <ErrorState error={error} /> : null}
     </Panel>
-    {!preview ? <EmptyState title={loading ? "Compilando el plan con las reglas revisadas" : "Todavía no hay un plan revisado"} detail="Verás los pasos aprobados, sus fuentes, límites y unidades de costo, y las preguntas que quedan sin capacidad aprobada." /> : <PlanReview preview={preview} canRun={canRun} busy={busy || loading} onExclude={(stepId, excluded) => void review({ ...preview.input, excluded_steps: toggle(preview.input.excluded_steps, stepId, excluded) })} onApprove={() => onApprove(preview)} />}
+    {!preview ? <EmptyState title={loading ? "Compilando el plan con las reglas revisadas" : "Todavía no hay un plan revisado"} detail="Verás los pasos aprobados, sus fuentes, límites y unidades de costo, y las preguntas que quedan sin capacidad aprobada." /> : <PlanReview preview={preview} canRun={canRun} busy={busy || loading} {...(approveLabel ? { approveLabel } : {})} onExclude={(stepId, excluded) => void review({ ...preview.input, excluded_steps: toggle(preview.input.excluded_steps, stepId, excluded) })} onApprove={() => onApprove(preview)} />}
   </div>;
 }
 
-export function PlanReview({ preview, canRun, busy, onExclude, onApprove, approvedLabel, approvedBy }: { preview: PlanPreview; canRun: boolean; busy: boolean; onExclude?: (stepId: string, excluded: boolean) => void; onApprove?: () => void; approvedLabel?: string; approvedBy?: string }) {
+export function PlanReview({ preview, canRun, busy, onExclude, onApprove, approvedLabel, approvedBy, approveLabel = "Aprobar esta versión del plan" }: { preview: PlanPreview; canRun: boolean; busy: boolean; onExclude?: (stepId: string, excluded: boolean) => void; onApprove?: () => void; approvedLabel?: string; approvedBy?: string; approveLabel?: string }) {
   const { budget } = preview;
   const excluded = preview.unsupported.filter(item => item.disposition === "excluded_by_user");
   return <Panel title={approvedLabel ? "Plan aprobado" : "2. Plan acotado para aprobar"} subtitle={`${budget.steps} pasos secuenciales · reglas ${preview.planner_version} · huella ${preview.preview_sha256.slice(0, 12)}${approvedBy ? ` · aprobado por ${approvedBy}` : ""}`} action={<Badge tone={preview.executable ? "info" : "warning"}>{approvedLabel ?? (preview.executable ? "Revisión pendiente" : "Sin pasos ejecutables")}</Badge>}>
@@ -68,6 +68,6 @@ export function PlanReview({ preview, canRun, busy, onExclude, onApprove, approv
     <dl className="detail-grid investigation-budget"><div><dt>Presupuesto total</dt><dd>≤ {budget.max_rows} observaciones · ≤ {megabytes(budget.max_bytes)} leídos</dd></div><div><dt>Duración máxima</dt><dd>≤ {budget.max_duration_seconds} s en total; hasta {budget.max_attempts_per_step} intentos por paso</dd></div><div><dt>Llamadas a fuentes</dt><dd>≤ {budget.max_source_calls} (la reutilización de evidencia cuenta cero)</dd></div><div><dt>Unidades internas de costo</dt><dd>{budget.cost_units} u. · sin proveedor de pago autorizado; no es un precio</dd></div></dl>
     {preview.unsupported.length ? <section aria-label="Preguntas sin respuesta en este plan"><h3><ShieldAlert size={16} /> Partes que no se responderán</h3><ul className="investigation-unsupported">{preview.unsupported.map(item => <li key={item.item_id}><Badge tone={item.disposition === "no_approved_capability" ? "warning" : "neutral"}>{dispositionLabels[item.disposition]}</Badge> <strong>{item.label}</strong>{item.matched_text ? <> («{item.matched_text}»)</> : null}: {item.reason}{onExclude && item.disposition === "excluded_by_user" && excluded.includes(item) && item.item_id.startsWith("excluded-") ? <> <button type="button" className="table-action" disabled={busy} onClick={() => onExclude(item.item_id.slice("excluded-".length), false)}>Volver a incluir</button></> : null}</li>)}</ul></section> : null}
     <CoverageNotice>Aprobar crea una versión inmutable del plan con esta huella. La ejecución es un paso separado; el resultado nunca es una aprobación de cumplimiento ni una recomendación.</CoverageNotice>
-    {onApprove ? <div className="action-row"><button className="button button-primary" disabled={!preview.executable || !canRun || busy} onClick={onApprove}><CheckCircle2 size={16} />Aprobar esta versión del plan</button>{!canRun ? <span className="muted">Tu rol puede revisar planes, pero no aprobarlos ni ejecutarlos.</span> : null}</div> : null}
+    {onApprove ? <div className="action-row"><button className="button button-primary" disabled={!preview.executable || !canRun || busy} onClick={onApprove}><CheckCircle2 size={16} />{approveLabel}</button>{!canRun ? <span className="muted">Tu rol puede revisar planes, pero no aprobarlos ni ejecutarlos.</span> : null}</div> : null}
   </Panel>;
 }

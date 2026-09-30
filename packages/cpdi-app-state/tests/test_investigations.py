@@ -310,7 +310,7 @@ def test_dependency_failure_skips_derived_step_and_summary_says_unanswered(tmp_p
     assert statuses["step-comparison-crop-supply"] == "sin_respuesta"
 
 
-def test_attach_is_tenant_scoped_immutable_and_reopens_nothing_silently(tmp_path):
+def test_attach_is_tenant_scoped_immutable_and_replayable(tmp_path):
     state = initialized_state(tmp_path)
     case = create_case(state)
     run = start(state, approve(state))
@@ -413,3 +413,32 @@ def test_roles_internal_tickets_and_revoked_creator(tmp_path):
         stopped = session.investigations.run(run.run_id, read())
     assert stopped.state == "cancelled"
     assert {step.error_code for step in stopped.steps} == {"RUN_AUTHORIZER_REVOKED"}
+
+
+def test_scheduler_recovers_expired_leases_and_fails_exhausted_steps_visibly(tmp_path):
+    state = initialized_state(tmp_path)
+    run = start(state, approve(state))
+    internal = MutationContext(
+        trace_id="trace-test",
+        principal_id="report-callback",
+        tenant_id=None,
+        purpose_code="investigation_execution",
+        idempotency_key="internal-due-recovery",
+    )
+    for attempt in (1, 2, 3):
+        with state.write(internal) as session:
+            ticket = session.investigations.due(internal).items[0]
+        assert (ticket.step_id, ticket.attempt) == ("decision-crop-supply-05", attempt)
+        assert (
+            claim(state, run.run_id, f"scheduler-claim-{attempt}", "p21_dagster", ticket).attempt
+            == attempt
+        )
+        state._clock.value += timedelta(seconds=301)  # the worker dies holding the lease
+    with state.write(internal) as session:
+        page = session.investigations.due(internal)
+    assert [(item.step_id, item.attempt) for item in page.items] == [("decision-crop-supply-08", 1)]
+    with state.read(read()) as session:
+        value = session.investigations.run(run.run_id, read())
+    assert value.steps[0].state == "failed" and value.steps[0].error_code == "ATTEMPT_LIMIT"
+    assert value.state == "running"
+    assert [event.event_type for event in value.events].count("step_lease_expired") == 3
