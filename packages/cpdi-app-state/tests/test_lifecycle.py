@@ -264,13 +264,16 @@ def test_additive_permission_upgrade_preserves_disabled_and_unrelated_roles(tmp_
     upgraded.initialize()
     with upgraded._database.connection() as db:
         rows = {row["principal_id"]: row for row in db.execute("SELECT * FROM identity_principal")}
-        assert json.loads(rows["admin-c"]["permissions_json"]) == ["custom:read"]
+        # p05_0026 grants support requests to every member role, including viewers.
+        assert json.loads(rows["admin-c"]["permissions_json"]) == ["custom:read", "support:write"]
         assert set(json.loads(rows["admin-a"]["permissions_json"])) == {
             "case:review",
             "custom:read",
             "report:share",
             "case:lifecycle",
             "identity:review",
+            "support:write",
+            "usage:read",
         }
         assert rows["admin-a"]["active"] == 0
         assert set(json.loads(rows["admin-b"]["permissions_json"])) == {
@@ -283,4 +286,7 @@ def test_additive_permission_upgrade_preserves_disabled_and_unrelated_roles(tmp_
             "api_client:create",
             "api_client:revoke",
             "webhook:manage",
+            "support:write",
+            "usage:read",
+            "usage:manage",
         }

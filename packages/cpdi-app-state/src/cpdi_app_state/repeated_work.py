@@ -7,6 +7,7 @@ from functools import wraps
 from typing import TYPE_CHECKING
 
 from cpdi_app_state.sqlite import cursor_decode, cursor_encode, utc_deadline_key, utc_text
+from cpdi_app_state.usage import UsageRepository, refresh_outcome
 from cpdi_contracts import (
     AuditEventInput,
     Conflict,
@@ -450,6 +451,9 @@ class RepeatedWorkRepository:
             return replay
         self._version(value.version, expected_version)
         for item in value.items:
+            if action == "cancel" and item.state == "running":
+                # Calls already made by an admitted attempt remain unknown, not zero.
+                UsageRepository(self._r).release(context, f"repeat:{batch_id}:{item.row_id}")
             if action == "cancel" and item.state in {"pending", "running"}:
                 item.state, item.lease_until = "cancelled", None
             elif action == "resume" and item.state in {"failed", "cancelled"}:
@@ -496,6 +500,19 @@ class RepeatedWorkRepository:
                     continue
                 token = self._r._guard.new_id("lease")
                 until = now + timedelta(minutes=5)
+                refusal = UsageRepository(self._r).admit(
+                    context,
+                    workflow="batch_refresh",
+                    logical_key=f"repeat:{batch_id}:{item.row_id}",
+                    resource_id=batch_id,
+                    case_id=item.case_id,
+                    case_revision=item.case_revision,
+                    until=until,
+                )
+                if refusal is not None:
+                    # Budget exhaustion pauses the batch before any source call.
+                    self._save_batch(value)
+                    return refusal
                 item.state, item.lease_until = "running", until
                 item.attempts += 1
                 item.ever_started = True
@@ -592,9 +609,23 @@ class RepeatedWorkRepository:
             raise Conflict("Item lease is no longer current.", code="REPEAT_LEASE_CONFLICT")
         if lease["lease_until"] <= utc_text(self._r._guard.now()):
             raise Conflict("Item lease expired.", code="REPEAT_LEASE_EXPIRED")
+        usage = dict(
+            workflow="batch_refresh",
+            resource_id=claim.batch_id,
+            case_id=item.case_id,
+            case_revision=result.case_revision if result else item.case_revision,
+        )
         if result:
             self._result(result, item.case_id, value.policy_version, context)
             self._usage(f"repeat:{claim.batch_id}:{item.row_id}", result, context)
+            UsageRepository(self._r).record(
+                context,
+                f"repeat:{claim.batch_id}:{item.row_id}",
+                outcome=refresh_outcome(result),
+                source_calls=result.source_calls,
+                sources=[collection.source_identity for collection in result.collections],
+                **usage,
+            )
             item.result_revision = result.case_revision
             item.state = (
                 "succeeded"
@@ -605,6 +636,15 @@ class RepeatedWorkRepository:
         else:
             if not error_code or len(error_code) > 120:
                 raise ContractViolation("A bounded failure code is required.")
+            UsageRepository(self._r).record(
+                context,
+                f"repeat:{claim.batch_id}:{item.row_id}",
+                outcome="failed",
+                source_calls=None,
+                sources=[],
+                error_code=error_code,
+                **usage,
+            )
             item.state, item.error_code = "failed", error_code
         item.lease_until = None
         self._r._write().execute(
@@ -733,6 +773,10 @@ class RepeatedWorkRepository:
                 "A watch cannot be moved to another case; create a new watch.",
                 code="WATCH_SUBJECT_IMMUTABLE",
             )
+        running = self._row("repeat_watch", "watch_id", watch_id, context)["operation_key"]
+        if running:
+            # The update clears the lease, so its in-flight attempt can never report.
+            UsageRepository(self._r).release(context, running)
         value = Watch.model_validate(
             {**value.model_dump(), **body.content.model_dump(), "version": value.version + 1}
         )
@@ -765,6 +809,17 @@ class RepeatedWorkRepository:
         operation = row["operation_key"] or (
             f"watch:{watch_id}:{canonical_json_hash([utc_text(value.next_due), value.version])}"
         )
+        refusal = UsageRepository(self._r).admit(
+            context,
+            workflow="watch_refresh",
+            logical_key=operation,
+            resource_id=watch_id,
+            case_id=value.case_id,
+            case_revision=revision,
+            until=until,
+        )
+        if refusal is not None:
+            return refusal
         value.last_attempt = now
         value.version += 1
         self._store(
@@ -797,9 +852,23 @@ class RepeatedWorkRepository:
         if row["lease_until"] <= utc_text(now):
             raise Conflict("Watch lease expired.", code="REPEAT_LEASE_EXPIRED")
         observation = row["observation_json"]
+        usage = dict(
+            workflow="watch_refresh",
+            resource_id=claim.watch_id,
+            case_id=value.case_id,
+            case_revision=result.case_revision if result else claim.case_revision,
+        )
         if result:
             self._result(result, value.case_id, value.policy_version, context)
             self._usage(claim.operation_key, result, context)
+            UsageRepository(self._r).record(
+                context,
+                claim.operation_key,
+                outcome=refresh_outcome(result),
+                source_calls=result.source_calls,
+                sources=[collection.source_identity for collection in result.collections],
+                **usage,
+            )
             complete = all(c.accepted and c.complete for c in result.collections)
             if observation:
                 before = RefreshResult.model_validate_json(observation)
@@ -909,6 +978,15 @@ class RepeatedWorkRepository:
         else:
             if not error_code or len(error_code) > 120:
                 raise ContractViolation("A bounded failure code is required.")
+            UsageRepository(self._r).record(
+                context,
+                claim.operation_key,
+                outcome="failed",
+                source_calls=None,
+                sources=[],
+                error_code=error_code,
+                **usage,
+            )
             value.last_error = error_code
         value.next_due = now + timedelta(hours=value.interval_hours)
         value.version += 1
