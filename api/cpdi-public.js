@@ -208,6 +208,10 @@ function routePolicy(rawPath) {
       query: new Set(["as_of"]),
     };
   }
+  // Public workspace search groups only; the private case group is never proxied here.
+  if (path === "/v1/search/public") {
+    return { path, authenticated: true, purposeCode: "public_workspace_search", query: new Set(["query"]) };
+  }
   return null;
 }
 

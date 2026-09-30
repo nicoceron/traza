@@ -88,6 +88,7 @@ _ROLE_PERMISSIONS = {
         "internal:repeat_scheduler",
         "internal:webhook_dispatch",
         "internal:review_queue_backfill",
+        "internal:draft_purge",
         "query:run",
         "query:execute",
     },

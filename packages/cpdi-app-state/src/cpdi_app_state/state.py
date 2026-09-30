@@ -1813,6 +1813,11 @@ class ApplicationSession:
         self.identity_mappings = IdentityMappingRepository(repository)
         self.webhooks = WebhookRepository(repository)
         self.repeated_work = RepeatedWorkRepository(repository)
+        # Workspace productivity: private drafts and the complete case library.
+        from cpdi_app_state.workspace import CaseLibraryRepository, DraftRepository
+
+        self.drafts = DraftRepository(repository)
+        self.case_library = CaseLibraryRepository(repository)
         self.principals = _Principals(repository)
         self.authorization = _Authorization(repository)
         self.cases = _Cases(repository)

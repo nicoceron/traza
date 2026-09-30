@@ -67,9 +67,9 @@ def test_current_snapshot_is_exact_producer_output_and_preserves_frozen_r1() -> 
                 assert actual["security"] == [{"BearerAuth": []}, {"CustomerSession": []}]
                 actual["security"] = operation["security"]
             if (path, method) == ("/v1/cases", "get"):
-                assert {
-                    k: v for k, v in actual.items() if k != "parameters"
-                } == {k: v for k, v in operation.items() if k != "parameters"}
+                assert {k: v for k, v in actual.items() if k != "parameters"} == {
+                    k: v for k, v in operation.items() if k != "parameters"
+                }
                 parameters = current["paths"][path][method]["parameters"]
                 assert {p["name"] for p in parameters if p["in"] == "query"} == {
                     "statuses",
