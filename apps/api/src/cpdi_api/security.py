@@ -152,7 +152,9 @@ def require_idempotency(
 ) -> str:
     if (
         value is None
-        or not (1 <= len(value.strip()) <= 128)
+        # MutationContext requires at least eight characters; reject shorter keys
+        # here as a client error instead of failing later with a server error.
+        or not (8 <= len(value.strip()) <= 128)
         or not _SAFE_ID.fullmatch(value.strip())
     ):
         raise ContractViolation(

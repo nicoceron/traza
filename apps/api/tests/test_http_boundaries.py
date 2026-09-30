@@ -144,6 +144,17 @@ def test_missing_idempotency_is_400(api_bundle) -> None:
     assert response.json()["error"]["code"] == "IDEMPOTENCY_KEY_REQUIRED"
 
 
+def test_short_idempotency_key_is_a_client_error(api_bundle) -> None:
+    with TestClient(api_bundle.public) as client:
+        response = client.post(
+            "/v1/cases",
+            json={"title": "Case", "purpose_code": "compliance"},
+            headers={**api_bundle.auth, "Idempotency-Key": "short1"},
+        )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "IDEMPOTENCY_KEY_REQUIRED"
+
+
 def test_request_validation_uses_typed_envelope(api_bundle) -> None:
     with TestClient(api_bundle.public) as client:
         response = client.get(
