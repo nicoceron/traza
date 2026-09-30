@@ -26,6 +26,7 @@ COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --chown=node:node api/cpdi-public.js api/cpdi-public.js
 COPY --chown=node:node api/cpdi-private.js api/cpdi-private.js
 COPY --chown=node:node api/cpdi-geo.js api/cpdi-geo.js
+COPY --chown=node:node api/cpdi-counterparty.js api/cpdi-counterparty.js
 COPY --chown=node:node releases/native_stack_r1/data/geo-analytics releases/native_stack_r1/data/geo-analytics
 COPY --chown=node:node apps/web/server.mjs apps/web/server.mjs
 COPY --from=build --chown=node:node /workspace/apps/web/dist apps/web/dist
