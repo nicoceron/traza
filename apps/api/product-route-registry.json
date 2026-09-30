@@ -541,6 +541,156 @@
       "method": "POST",
       "path": "/v1/review-queue/{case_id}/acknowledge",
       "private": true
+    },
+    {
+      "id": "usage.summary",
+      "method": "GET",
+      "path": "/v1/usage/summary",
+      "private": true
+    },
+    {
+      "id": "usage.attempts",
+      "method": "GET",
+      "path": "/v1/usage/attempts",
+      "private": true
+    },
+    {
+      "id": "usage.admission",
+      "method": "GET",
+      "path": "/v1/usage/admission",
+      "private": true
+    },
+    {
+      "id": "usage.budgets",
+      "method": "GET",
+      "path": "/v1/usage/budgets",
+      "private": true
+    },
+    {
+      "id": "usage.budgets.set",
+      "method": "POST",
+      "path": "/v1/usage/budgets",
+      "private": true
+    },
+    {
+      "id": "usage.budgets.history",
+      "method": "GET",
+      "path": "/v1/usage/budgets/{budget_id}/history",
+      "private": true
+    },
+    {
+      "id": "usage.operation",
+      "method": "GET",
+      "path": "/v1/usage-operations/{key}",
+      "private": true
+    },
+    {
+      "id": "support.status",
+      "method": "GET",
+      "path": "/v1/support/status",
+      "private": true
+    },
+    {
+      "id": "support.failures",
+      "method": "GET",
+      "path": "/v1/support/failures",
+      "private": true
+    },
+    {
+      "id": "support.affected_work",
+      "method": "GET",
+      "path": "/v1/support/affected-work",
+      "private": true
+    },
+    {
+      "id": "support.requests.list",
+      "method": "GET",
+      "path": "/v1/support/requests",
+      "private": true
+    },
+    {
+      "id": "support.requests.submit",
+      "method": "POST",
+      "path": "/v1/support/requests",
+      "private": true
+    },
+    {
+      "id": "support.requests.get",
+      "method": "GET",
+      "path": "/v1/support/requests/{request_id}",
+      "private": true
+    },
+    {
+      "id": "support.requests.history",
+      "method": "GET",
+      "path": "/v1/support/requests/{request_id}/history",
+      "private": true
+    },
+    {
+      "id": "support.requests.respond",
+      "method": "POST",
+      "path": "/v1/support/requests/{request_id}/respond",
+      "private": true
+    },
+    {
+      "id": "support.requests.inform",
+      "method": "POST",
+      "path": "/v1/support/requests/{request_id}/inform",
+      "private": true
+    },
+    {
+      "id": "support.operation",
+      "method": "GET",
+      "path": "/v1/support-operations/{key}",
+      "private": true
+    },
+    {
+      "id": "source_operations.capabilities",
+      "method": "GET",
+      "path": "/v1/source-operations/capabilities",
+      "private": true
+    },
+    {
+      "id": "source_operations.capability",
+      "method": "GET",
+      "path": "/v1/source-operations/capabilities/{capability_id}",
+      "private": true
+    },
+    {
+      "id": "source_operations.decisions",
+      "method": "GET",
+      "path": "/v1/source-operations/capabilities/{capability_id}/decisions",
+      "private": true
+    },
+    {
+      "id": "source_operations.decide",
+      "method": "POST",
+      "path": "/v1/source-operations/capabilities/{capability_id}/decisions",
+      "private": true
+    },
+    {
+      "id": "source_operations.meaning",
+      "method": "GET",
+      "path": "/v1/source-operations/meaning",
+      "private": true
+    },
+    {
+      "id": "source_operations.meaning_contract",
+      "method": "GET",
+      "path": "/v1/source-operations/meaning/contract",
+      "private": true
+    },
+    {
+      "id": "source_operations.meaning_decide",
+      "method": "POST",
+      "path": "/v1/source-operations/meaning/decisions",
+      "private": true
+    },
+    {
+      "id": "source_operations.operation",
+      "method": "GET",
+      "path": "/v1/source-operation-receipts/{key}",
+      "private": true
     }
   ]
 }

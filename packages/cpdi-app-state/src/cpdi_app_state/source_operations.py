@@ -377,8 +377,11 @@ class SourceOperationRepository:
             key=lambda item: item.mapping_id,
         )
 
-    def meaning_decisions(self, context) -> dict[str, MeaningDecision]:
-        self._scope(context, "semantics:review")
+    def meaning_decisions(self, context, action="semantics:review") -> dict[str, MeaningDecision]:
+        """Current decision per contract; operators read them to evaluate gates."""
+        if action not in {"semantics:review", "source:operate"}:
+            raise Forbidden("Meaning decisions are steward-only.", code="PERMISSION_DENIED")
+        self._scope(context, action)
         return self._current_meaning()
 
     def meaning_decision(self, mapping_id, context, revision=None) -> MeaningDecision | None:

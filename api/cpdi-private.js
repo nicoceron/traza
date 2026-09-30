@@ -71,6 +71,27 @@ function policy(path, method) {
   if (new RegExp(`^/v1/cases/${ID}/opportunity$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/cases/${ID}$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/cases/${ID}/notes$`).test(path) && method === "POST") return [];
+  // Usage and budgets, support and service status, source operations (p05_0026-0027).
+  if (path === "/v1/usage/summary" && method === "GET") return ["period"];
+  if (path === "/v1/usage/attempts" && method === "GET") return ["period", "outcome", "cursor", "limit"];
+  if (path === "/v1/usage/admission" && method === "GET") return ["units"];
+  if (path === "/v1/usage/budgets") return method === "GET" ? ["cursor", "limit"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/usage/budgets/${ID}/history$`).test(path) && method === "GET") return ["before", "limit"];
+  if (new RegExp(`^/v1/(?:usage|support)-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (path === "/v1/support/status" && method === "GET") return [];
+  if (path === "/v1/support/failures" && method === "GET") return ["cursor", "limit"];
+  if (path === "/v1/support/affected-work" && method === "GET") return ["capability_id", "kind", "cursor", "limit"];
+  if (path === "/v1/support/requests") return method === "GET" ? ["cursor", "limit"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/support/requests/${ID}$`).test(path) && method === "GET") return ["revision"];
+  if (new RegExp(`^/v1/support/requests/${ID}/history$`).test(path) && method === "GET") return ["before", "limit"];
+  if (new RegExp(`^/v1/support/requests/${ID}/(?:respond|inform)$`).test(path) && method === "POST") return [];
+  if (path === "/v1/source-operations/capabilities" && method === "GET") return [];
+  if (/^\/v1\/source-operations\/capabilities\/[a-z_]{3,40}$/.test(path) && method === "GET") return [];
+  if (/^\/v1\/source-operations\/capabilities\/[a-z_]{3,40}\/decisions$/.test(path)) return method === "GET" ? ["before", "limit"] : method === "POST" ? [] : null;
+  if (path === "/v1/source-operations/meaning" && method === "GET") return [];
+  if (path === "/v1/source-operations/meaning/contract" && method === "GET") return ["mapping_id"];
+  if (path === "/v1/source-operations/meaning/decisions" && method === "POST") return [];
+  if (new RegExp(`^/v1/source-operation-receipts/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   return null;
 }
 function send(response, status, data) {
