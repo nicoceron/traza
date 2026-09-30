@@ -368,7 +368,13 @@ def workflow_report_input(request, work, template) -> ReportInput:
             "classification": "private_case_record",
             "entries": [
                 {
-                    "label": str(e.payload.get("name") or e.kind),
+                    "label": (
+                        # A customer's own list is labelled as such, never as a public source.
+                        f"Lista privada del cliente · {e.payload['list']['name']} · "
+                        f"versión {e.payload['list']['version']}"
+                        if e.kind == "private_list"
+                        else str(e.payload.get("name") or e.kind)
+                    ),
                     "text": (
                         f"Fuente: {e.source_identity}\nRevisión fuente: {e.source_revision}\n"
                         f"Capturada: {e.observed_at.isoformat()}\n"
