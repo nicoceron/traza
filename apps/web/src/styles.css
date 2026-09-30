@@ -539,3 +539,58 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .investigation-evidence .table-action[aria-pressed="true"] { font-weight: 700; text-decoration: underline; }
 @media (max-width: 1120px) { .investigation-layout, .investigation-evidence { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 540px) { .investigation-steps li { grid-template-columns: 1.6rem minmax(0, 1fr); } .investigation-steps li > .badge { grid-column: 2; } .investigation-map, .investigation-graph { min-height: 260px; } }
+/* Workspace productivity: search, case library, drafts, S45 and S46. */
+.workspace-search span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-command { max-width: min(720px, calc(100% - 1rem)); }
+.workspace-command [cmdk-input] { font-size: 0.9rem; }
+.workspace-command-list { max-height: min(70vh, 560px); padding-bottom: 0.5rem; }
+.command-scope { margin: 0; padding: 0.6rem 0.9rem; color: var(--muted); font-size: 0.75rem; }
+.command-group-note { margin: 0.1rem 0.5rem 0.35rem; color: var(--muted); font-size: 0.72rem; }
+.command-group-warning { color: var(--gold); }
+.command-title { min-width: 0; overflow-wrap: anywhere; }
+.command-hint { margin-left: auto; padding-left: 0.75rem; color: var(--muted); font-size: 0.7rem; text-align: right; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.case-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 0.9rem; font-size: 0.8rem; font-weight: 700; }
+.case-links a { color: var(--teal); }
+.draft-recovery { display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 0.9rem 1rem; border: 1px solid #d9c38f; border-left: 3px solid var(--gold); border-radius: 0.5rem; background: #fbf7ec; font-size: 0.82rem; }
+.draft-status { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.75rem; }
+.draft-status-warning { color: var(--gold); font-weight: 700; }
+.draft-list, .home-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.65rem; }
+.draft-list li, .home-list li { display: grid; gap: 0.2rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--border-soft); font-size: 0.82rem; overflow-wrap: anywhere; }
+.draft-list li:last-child, .home-list li:last-child { border-bottom: 0; }
+.draft-list small, .home-list small { color: var(--muted); font-size: 0.72rem; }
+.draft-list button { justify-self: start; }
+.home-work { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1rem; margin: 1rem 0; }
+.library-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0.75rem; margin: 1rem 0 0.5rem; }
+.library-filters label { display: grid; gap: 0.35rem; color: var(--muted); font-size: 0.72rem; }
+.library-filters input, .library-filters select { min-width: 0; padding: 0.6rem; border: 1px solid var(--border); border-radius: 0.4rem; background: var(--surface); color: var(--text); font: inherit; font-size: 0.8rem; }
+.library-filter-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; }
+.library-table th[scope="row"] a { color: var(--text); font-weight: 750; text-transform: none; letter-spacing: 0; white-space: normal; }
+.library-table small, .comparison-table small, .comparison-list small { display: block; margin-top: 0.25rem; color: var(--muted); font-size: 0.7rem; text-transform: none; letter-spacing: 0; white-space: normal; }
+.library-table .badge { margin-left: 0.35rem; }
+.comparison-scroll { max-height: 75vh; }
+.comparison-table { min-width: max(100%, calc(12rem + var(--columns, 3) * 13rem)); }
+.comparison-table thead th { z-index: 2; min-width: 13rem; white-space: normal; text-transform: none; letter-spacing: 0; color: var(--text); font-size: 0.78rem; }
+.comparison-table tbody th[scope="row"], .comparison-table .comparison-corner { position: sticky; left: 0; z-index: 3; min-width: 10rem; max-width: 12rem; background: var(--surface-2); color: var(--muted-strong); white-space: normal; text-transform: none; letter-spacing: 0; font-size: 0.74rem; box-shadow: 1px 0 var(--border-soft); }
+.comparison-table .comparison-corner { z-index: 4; }
+.comparison-value { display: block; overflow-wrap: anywhere; }
+.comparison-missing { color: var(--muted); font-style: italic; }
+.comparison-warning { color: var(--gold); font-weight: 700; }
+.comparison-known { color: var(--text); font-weight: 700; }
+.comparison-list { display: grid; gap: 1rem; }
+.comparison-list section { padding: 0.9rem; border: 1px solid var(--border-soft); border-radius: 0.5rem; }
+.comparison-list h3 { display: grid; gap: 0.2rem; margin: 0 0 0.6rem; font-size: 0.9rem; }
+.comparison-list dl { display: grid; gap: 0.5rem; margin: 0; }
+.comparison-list dl > div { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr; gap: 0.75rem; }
+.comparison-list dt { color: var(--muted-strong); font-size: 0.74rem; }
+.comparison-list dd { margin: 0; font-size: 0.8rem; }
+.stage-track { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; padding: 0; list-style: none; counter-reset: stage; }
+.stage-track li { counter-increment: stage; padding: 0.35rem 0.7rem; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: 0.75rem; }
+.stage-track li::before { content: counter(stage) ". "; }
+.stage-track .stage-done { border-color: #9cc9bd; color: var(--muted-strong); }
+.stage-track .stage-current { border-color: var(--teal); background: var(--teal-dark); color: var(--text); font-weight: 800; }
+.summary-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1rem; margin: 0; font-size: 0.82rem; }
+.summary-list dt { color: var(--muted); }
+.summary-list dd { margin: 0; }
+@media (max-width: 640px) { .comparison-list dl > div { grid-template-columns: 1fr; gap: 0.2rem; } .comparison-table tbody th[scope="row"], .comparison-table .comparison-corner { min-width: 7.5rem; max-width: 8.5rem; } .comparison-table thead th { min-width: 11rem; } .command-hint { display: none; } .summary-list { grid-template-columns: 1fr; } }
+.button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-dark); color: var(--text); }
+.home-work + .workflow-grid { margin-top: 0.5rem; }

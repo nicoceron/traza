@@ -97,6 +97,13 @@ function policy(path, method) {
   if (new RegExp(`^/v1/investigation-runs/${ID}/observations$`).test(path) && method === "GET") return ["step_id", "cursor", "limit"];
   if (new RegExp(`^/v1/investigation-runs/${ID}/(?:cancel|resume|execute|attachments)$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/investigation-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  // Workspace productivity: typed search, the case library and actor-private drafts.
+  if (path === "/v1/search" && method === "GET") return ["query"];
+  if (path === "/v1/case-library" && method === "GET") return ["query", "kind", "owner", "assignee", "reviewer", "review", "disposition", "freshness", "updated_from", "updated_to", "limit", "cursor"];
+  if (path === "/v1/drafts" && method === "GET") return ["limit", "cursor"];
+  if (/^\/v1\/drafts\/draft-[a-f0-9]{40}$/.test(path) && ["GET", "POST"].includes(method)) return [];
+  if (/^\/v1\/drafts\/draft-[a-f0-9]{40}\/discard$/.test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/draft-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   return null;
 }
 function send(response, status, data) {

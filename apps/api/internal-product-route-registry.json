@@ -37,6 +37,12 @@
       "method": "POST",
       "path": "/internal/v1/investigations:execute",
       "openapi": false
+    },
+    {
+      "id": "callbacks.drafts.purge",
+      "method": "POST",
+      "path": "/internal/v1/drafts:purge",
+      "openapi": false
     }
   ]
 }

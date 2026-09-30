@@ -737,6 +737,24 @@ def _backfill_review_queue(application_state: SQLiteApplicationState, logger: An
     logger.info("review_queue_projection_backfill", remaining=projection.remaining)
 
 
+def _purge_expired_drafts(application_state: SQLiteApplicationState, logger: Any) -> None:
+    """Trusted bounded deletion of expired private draft text at startup."""
+    purged = 0
+    for batch in range(10):
+        context = MutationContext(
+            trace_id="runtime-draft-purge",
+            principal_id="dagster-callback",
+            purpose_code="draft_expiry",
+            idempotency_key=f"runtime-draft-purge-{batch}",
+        )
+        with application_state.write(context) as session:
+            result = session.drafts.purge_expired(context, limit=100)
+        purged += result.purged
+        if not result.remaining:
+            break
+    logger.info("workspace_draft_expiry_purge", purged=purged, remaining=result.remaining)
+
+
 def _seed_materialized_registry(
     state: SQLiteCatalogState,
     registry_path: Path,
@@ -1376,6 +1394,7 @@ def build_runtime_services(
     ).resolve(strict=False)
     _bootstrap_application_state(application_state, clock=clock, token_path=token_path)
     _backfill_review_queue(application_state, logger)
+    _purge_expired_drafts(application_state, logger)
 
     catalog_state = SQLiteCatalogState(
         settings.catalog_db_path,

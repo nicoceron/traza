@@ -334,6 +334,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.investigation_routes import register_investigation_routes
 
     register_investigation_routes(app, services, security)
+    from cpdi_api.workspace_routes import register_workspace_routes
+
+    register_workspace_routes(app, services, security)
 
     catalog_read = _principal_dependency(security, "catalog:read", "catalog")
     search_read = _principal_dependency(security, "search:read", "document")
@@ -1289,6 +1292,9 @@ def create_internal_callback_app(settings: ApiSettings, services: ApiServices) -
     from cpdi_api.investigation_routes import register_internal_investigation_routes
 
     register_internal_investigation_routes(app, services, verify_callback)
+    from cpdi_api.workspace_routes import register_internal_workspace_routes
+
+    register_internal_workspace_routes(app, services, verify_callback)
 
     @app.get(
         "/internal/health/details",

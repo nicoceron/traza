@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
+import { casesSearch, legacyCaseRedirect } from "./case-links";
 import { AppShell } from "./AppShell";
 import { HomeScreen } from "./screens/HomeScreen";
 
@@ -60,7 +61,7 @@ const sourcesRoute = createRoute({
 
 const customersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/customers", component: lazyRouteComponent(() => import("./screens/CustomersScreen"), "CustomersScreen") });
 const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/suppliers", component: lazyRouteComponent(() => import("./screens/SuppliersScreen"), "SuppliersScreen") });
-const casesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases", validateSearch: (search: Record<string, unknown>) => ({ ...(typeof search.case === "string" ? { case: search.case.slice(0, 300) } : {}) }), component: lazyRouteComponent(() => import("./screens/CasesScreen"), "CasesScreen") });
+const casesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases", validateSearch: casesSearch, beforeLoad: legacyCaseRedirect, component: lazyRouteComponent(() => import("./screens/CasesScreen"), "CasesScreen") });
 const scenariosRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scenarios", component: lazyRouteComponent(() => import("./screens/ScenariosScreen"), "ScenariosScreen") });
 const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/team", component: lazyRouteComponent(() => import("./screens/TeamScreen"), "TeamScreen") });
 const repeatedRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work", component: lazyRouteComponent(() => import("./screens/RepeatedWorkScreen"), "RepeatedWorkScreen") });
@@ -71,7 +72,12 @@ const identityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ide
 const integrationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/integrations", component: lazyRouteComponent(() => import("./screens/IntegrationsScreen"), "IntegrationsScreen") });
 const reviewQueueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/review-queue", component: lazyRouteComponent(() => import("./screens/ReviewQueueScreen"), "ReviewQueueScreen") });
 const privateListsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists", component: lazyRouteComponent(() => import("./screens/PrivateListsScreen"), "PrivateListsScreen") });
-const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, privateListsRoute]);
+// Workspace productivity: stable case, opportunity, shortlist and draft deep links.
+const caseRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$caseId", component: lazyRouteComponent(() => import("./screens/CaseDetailScreen"), "CaseDetailScreen") });
+const caseOpportunityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$caseId/opportunity", component: lazyRouteComponent(() => import("./screens/OpportunityScreen"), "OpportunityScreen") });
+const caseShortlistRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$caseId/shortlist", component: lazyRouteComponent(() => import("./screens/ShortlistScreen"), "ShortlistScreen") });
+const draftRoute = createRoute({ getParentRoute: () => rootRoute, path: "/drafts/$draftId", component: lazyRouteComponent(() => import("./screens/DraftScreen"), "DraftScreen") });
+const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, privateListsRoute, caseRoute, caseOpportunityRoute, caseShortlistRoute, draftRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 

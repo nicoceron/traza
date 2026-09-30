@@ -5,6 +5,7 @@ from __future__ import annotations
 import dagster as dg
 from cpdi_orchestration.assets import ASSET_RECORDS, build_assets
 from cpdi_orchestration.descriptors import validate_descriptors
+from cpdi_orchestration.drafts import build_draft_expiry_definitions
 from cpdi_orchestration.models import OrchestrationResources
 from cpdi_orchestration.repeated_work import build_repeated_work_job
 from cpdi_orchestration.runtime import lazy_resources
@@ -102,9 +103,11 @@ def build_definitions(resources: OrchestrationResources) -> dg.Definitions:
     from cpdi_orchestration.investigations import build_investigation_definitions
 
     investigation_job, investigation_sensor = build_investigation_definitions(resources)
+    draft_job, draft_sensor = build_draft_expiry_definitions(resources)
     sensors = (
         build_repeated_work_sensor(repeated_work_job),
         webhook_sensor,
+        draft_sensor,
         build_report_sensor(jobs["render_report_job"]),
         build_projection_sensor("stale_asset_sensor", "catalog_state", jobs["refresh_asset_job"]),
         build_projection_sensor(
@@ -114,7 +117,7 @@ def build_definitions(resources: OrchestrationResources) -> dg.Definitions:
     )
     definitions = dg.Definitions(
         assets=assets,
-        jobs=[*jobs.values(), repeated_work_job, webhook_job, investigation_job],
+        jobs=[*jobs.values(), repeated_work_job, webhook_job, investigation_job, draft_job],
         schedules=schedules,
         sensors=sensors,
         resources={"cpdi": resources},

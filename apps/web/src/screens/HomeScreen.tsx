@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BarChart3, DatabaseZap, Network, SearchCode, ShieldCheck } from "lucide-react";
+import { ArrowRight, BarChart3, DatabaseZap, SearchCode, ShieldCheck } from "lucide-react";
 import { PageIntro, Panel } from "../components/ui";
-import { RecentWork } from "../components/RecentWork";
+import { HomeWork } from "../components/HomeWork";
+import { usePrivateWorkspace } from "../components/PrivateWorkspace";
 
 const workflows = [
   {
@@ -17,7 +18,7 @@ const workflows = [
     number: "02",
     icon: BarChart3,
     title: "Buscar proveedores",
-    text: "Consulta empresas por razón social o NIT y elige una identidad para revisar. El directorio no acredita capacidad ni cotizaciones.",
+    text: "Consulta empresas por razón social o NIT, elige identidades y compáralas lado a lado. El directorio no acredita capacidad ni cotizaciones.",
     to: "/suppliers" as const,
     action: "Buscar una empresa",
     availability: "Identidad fuente · capacidad sin verificar",
@@ -34,15 +35,18 @@ const workflows = [
 ];
 
 export function HomeScreen() {
+  const { session } = usePrivateWorkspace();
   return (
     <>
       <PageIntro
         eyebrow="Centro de decisiones"
         title="¿Qué necesitas resolver?"
-        description="Encuentra clientes, busca proveedores o revisa una relación. Cada resultado conserva fuente y alcance; inicia sesión para continuar tu trabajo privado."
-        actions={<Link className="button button-secondary" to="/cases"><DatabaseZap size={16} /> Abrir casos existentes</Link>}
+        description={session ? "Tu trabajo asignado, lo que requiere atención y los casos recientes de tu organización. Solo se muestra trabajo guardado real." : "Encuentra clientes, busca proveedores o revisa una relación. Cada resultado conserva fuente y alcance; inicia sesión para continuar tu trabajo privado."}
+        actions={<Link className="button button-secondary" to="/cases"><DatabaseZap size={16} /> Biblioteca de casos</Link>}
       />
-      <section className="workflow-grid" aria-label="Flujos de inteligencia">
+      {/* Returning users see actual work first; decision templates follow. */}
+      {session?.principal.tenant_id ? <HomeWork key={`${session.principal.tenant_id}:${session.principal.principal_id}`} /> : null}
+      <section className="workflow-grid" aria-label="Flujos de decisión soportados">
         {workflows.map((workflow) => (
           <article className="workflow-card" key={workflow.number}>
             <div className="workflow-topline">
@@ -62,28 +66,15 @@ export function HomeScreen() {
           </article>
         ))}
       </section>
-      <RecentWork />
-      <section className="home-lower-grid">
-        <Panel title="De la observación a la revisión" subtitle="Sin actividad simulada, empresas predeterminadas ni contadores de demostración.">
-          <div className="architecture-flow">
-            <div><DatabaseZap size={20} /><strong>Fuentes públicas</strong><span>DANE · SECOP · Supersoc · catálogo nacional</span></div>
-            <ArrowRight size={18} aria-hidden="true" />
-            <div><Network size={20} /><strong>Identidad y contexto</strong><span>DIVIPOLA · CIIU · entidades · revisiones</span></div>
-            <ArrowRight size={18} aria-hidden="true" />
-            <div><ShieldCheck size={20} /><strong>Decisión auditable</strong><span>Hallazgos · evidencia · límites · dossier</span></div>
-          </div>
-        </Panel>
-        <Panel title="Contexto y trabajo guardado" subtitle="Abre solo el alcance que necesitas.">
-          <ul className="principle-list">
-            <li><Link to="/geo" search={{ tab: "map", layer: "census" }}>Geo Analytics: análisis espacial, mapas 3D y fuentes pendientes.</Link></li>
-            <li><Link to="/cases">Casos privados y reconciliación de guardados.</Link></li>
-            <li><Link to="/markets" search={{ department: undefined, municipality: undefined }}>Mercados y territorios: contexto, no demanda de productos.</Link></li>
-            <li><Link to="/investigations" search={{ q: "" }}>Investigaciones y preguntas soportadas.</Link></li>
-            <li><Link to="/sources" search={{ q: "", asset: undefined }}>Fuentes, cobertura y límites.</Link></li>
-          </ul>
-          <p>Guarda listas de proveedores, compara cotizaciones compatibles y registra el avance comercial con responsables y evidencia.</p>
-        </Panel>
-      </section>
+      {session?.principal.tenant_id ? null : <Panel title="Tu trabajo privado" subtitle="Casos, tareas, revisiones y borradores aparecen aquí después de iniciar sesión."><p><Link to="/cases">Inicia sesión para continuar casos guardados.</Link></p></Panel>}
+      <Panel title="Contexto y evidencia" subtitle="Abre solo el alcance que necesitas.">
+        <ul className="principle-list">
+          <li><Link to="/markets" search={{ department: undefined, municipality: undefined }}>Mercados y territorios: contexto, no demanda de productos.</Link></li>
+          <li><Link to="/geo" search={{ tab: "map", layer: "census" }}>Geo Analytics: análisis espacial y fuentes pendientes.</Link></li>
+          <li><Link to="/investigations" search={{ q: "" }}>Investigaciones y preguntas soportadas.</Link></li>
+          <li><Link to="/sources" search={{ q: "", asset: undefined }}>Fuentes, cobertura y límites.</Link></li>
+        </ul>
+      </Panel>
     </>
   );
 }

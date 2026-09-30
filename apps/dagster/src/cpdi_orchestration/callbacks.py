@@ -33,6 +33,7 @@ from cpdi_contracts.repeated_work import (
     ScheduledPollRequest,
 )
 from cpdi_contracts.webhooks import HookPoll, HookReceipt, HookTicket, HookTicketPage
+from cpdi_contracts.workspace import DraftPurgeRequest, DraftPurgeResult
 
 
 class SignedReportStateCallbackClient:
@@ -185,6 +186,11 @@ class SignedReportStateCallbackClient:
                 "Investigation callback scope mismatch.", code="CALLBACK_RESULT_INVALID"
             )
         return result
+
+    async def draft_purge(self, payload: DraftPurgeRequest, run_id: str) -> DraftPurgeResult:
+        return DraftPurgeResult.model_validate(
+            await self._request("/internal/v1/drafts:purge", payload, run_id, read_json=True)
+        )
 
     async def mark_running(self, payload: ReportRunningCallback, context: Any) -> None:
         del context

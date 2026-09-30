@@ -96,6 +96,7 @@ _ROLE_PERMISSIONS = {
         "internal:webhook_dispatch",
         "internal:review_queue_backfill",
         "internal:investigation_executor",
+        "internal:draft_purge",
         "query:run",
         "query:execute",
     },

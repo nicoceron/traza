@@ -751,6 +751,54 @@
       "method": "GET",
       "path": "/v1/investigation-operations/{key}",
       "private": true
+    },
+    {
+      "id": "workspace.search",
+      "method": "GET",
+      "path": "/v1/search",
+      "private": true
+    },
+    {
+      "id": "workspace.search_public",
+      "method": "GET",
+      "path": "/v1/search/public",
+      "private": false
+    },
+    {
+      "id": "workspace.case_library",
+      "method": "GET",
+      "path": "/v1/case-library",
+      "private": true
+    },
+    {
+      "id": "drafts.list",
+      "method": "GET",
+      "path": "/v1/drafts",
+      "private": true
+    },
+    {
+      "id": "drafts.operation",
+      "method": "GET",
+      "path": "/v1/draft-operations/{key}",
+      "private": true
+    },
+    {
+      "id": "drafts.get",
+      "method": "GET",
+      "path": "/v1/drafts/{draft_id}",
+      "private": true
+    },
+    {
+      "id": "drafts.save",
+      "method": "POST",
+      "path": "/v1/drafts/{draft_id}",
+      "private": true
+    },
+    {
+      "id": "drafts.discard",
+      "method": "POST",
+      "path": "/v1/drafts/{draft_id}/discard",
+      "private": true
     }
   ]
 }
