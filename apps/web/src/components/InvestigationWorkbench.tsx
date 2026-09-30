@@ -51,7 +51,7 @@ export function InvestigationWorkbench() {
   const years = result ? financialYearRows(result.company.facts) : [];
   const evidence = result ? [...result.company.evidence, ...result.company.identifiers.flatMap(item => item.evidence), ...result.company.facts.flatMap(item => item.evidence), ...result.relationships.flatMap(item => item.evidence), ...(result.territory?.metrics.flatMap(item => item.evidence) ?? [])] : [];
   return <div className="stack">
-    <CoverageNotice>Consulta guiada de fuentes conectadas. El expediente es temporal en esta pestaña: expórtalo antes de descartarlo. No hay caso compartido, agente autónomo ni monitoreo en segundo plano.</CoverageNotice>
+    <CoverageNotice>Consulta guiada y temporal de fuentes conectadas: el expediente vive solo en esta pestaña; expórtalo antes de descartarlo. Para un plan aprobado, una ejecución durable, evidencia retenida y adjunta a un caso, usa «Investigación durable».</CoverageNotice>
     <div className="case-workbench">
       <Panel title="Alcance de la investigación" subtitle="Elige explícitamente la organización; no se resuelve identidad por similitud de nombre.">
         <form className="case-search" onSubmit={event => { event.preventDefault(); clear(); setEntityId(""); setTerm(input.trim()); }}>

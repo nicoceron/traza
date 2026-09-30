@@ -170,3 +170,22 @@ test("review integrations stay private and reject unrecognized commands before f
     assert.equal(calls, 0);
   } finally { globalThis.fetch = priorFetch; }
 });
+
+test("durable investigation routes stay private with exact methods, queries and purpose", async () => {
+  for (const [path, method, query] of [["/v1/investigations", "GET", ["cursor", "limit"]], ["/v1/investigations/investigation_1", "GET", ["version"]], ["/v1/investigation-runs/run_1/observations", "GET", ["step_id", "cursor", "limit"]], ["/v1/investigation-operations/key-1", "GET", ["request_sha256"]], ["/v1/investigation-runs/run_1/execute", "POST", []], ["/v1/investigation-runs/run_1/attachments", "POST", []]]) {
+    assert.equal(publicHandler.routePolicy(path), null);
+    assert.deepEqual(handler.policy(path, method), query);
+  }
+  for (const [path, method] of [["/v1/investigation-runs/run_1/execute", "GET"], ["/v1/investigation-runs/run_1/observations", "POST"], ["/v1/investigations/a/b", "GET"], ["/internal/v1/investigations:due", "POST"]]) assert.equal(handler.policy(path, method), null);
+  const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
+  let seen;
+  globalThis.fetch = async (url, options) => { seen = { url: String(url), purpose: options.headers["X-Purpose-Code"] }; return Response.json({ items: [], next_cursor: null }); };
+  try {
+    const denied = res(); await handler(req("/v1/investigations?unbounded=1"), denied);
+    assert.equal(denied.statusCode, 403);
+    const response = res(); await handler({ ...req("/v1/investigations"), url: `/api/cpdi-private?path=${encodeURIComponent("/v1/investigations")}&limit=20` }, response);
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(seen, { url: "https://api.example.test/v1/investigations?limit=20", purpose: "private_investigation" });
+  } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
+});
