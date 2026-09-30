@@ -65,7 +65,22 @@ class Clock:
         return datetime.now(UTC)
 
 
+# Hosts whose gateway times out on heavy pages: fail fast and let the acquirer
+# reduce the page size instead of waiting through long transport retries.
+FAST_FAIL_HOSTS = frozenset({"geo_sire_idiger"})
+MIN_PAGE_SIZE = 25
+_PAGE_SIZE_FAILURES = frozenset(
+    {
+        "GEO_SOURCE_HTTP_INVALID",
+        "GEO_SOURCE_ERROR",
+        "GEO_SOURCE_JSON",
+        "RETRYABLE_OPERATION_FAILURE",
+    }
+)
+
+
 def host_policy(policy_id: str) -> HostPolicy:
+    fast = policy_id in FAST_FAIL_HOSTS
     return HostPolicy(
         host_policy_id=policy_id,
         allowed_schemes={"https"},
@@ -76,9 +91,9 @@ def host_policy(policy_id: str) -> HostPolicy:
         requests_per_second=2,
         burst=2,
         connect_timeout_seconds=10,
-        read_timeout_seconds=120,
+        read_timeout_seconds=60 if fast else 120,
         max_response_bytes=PAGE_BYTES,
-        max_attempts=4,
+        max_attempts=2 if fast else 4,
         retryable_status_codes={429, 500, 502, 503, 504},
         user_agent=USER_AGENT,
     )
@@ -122,6 +137,8 @@ class ArcGisAcquirer:
         )
         self.receipts = hashlib.sha256()
         self.pages = 0
+        self.page_size = spec.source.page_size
+        self.page_reductions = 0
 
     async def _json(self, path: str, query: list[tuple[str, str]]) -> tuple[Any, str]:
         require(time.monotonic() < self.deadline, "GEO_DEADLINE")
@@ -203,24 +220,37 @@ class ArcGisAcquirer:
         fields = ",".join([oid, *(item.source for item in self.spec.fields)])
         last = -1
         while True:
-            payload, digest = await self._json(
-                "/query",
-                [
-                    ("where", f"({self.spec.source.scope_filter}) AND {oid} > {last}"),
-                    ("orderByFields", f"{oid} ASC"),
-                    ("outFields", fields),
-                    ("outSR", "4326"),
-                    ("geometryPrecision", "7"),
-                    ("returnGeometry", "true"),
-                    ("resultRecordCount", str(self.spec.source.page_size)),
-                    ("f", "geojson"),
-                ],
-            )
+            try:
+                payload, digest = await self._json(
+                    "/query",
+                    [
+                        ("where", f"({self.spec.source.scope_filter}) AND {oid} > {last}"),
+                        ("orderByFields", f"{oid} ASC"),
+                        ("outFields", fields),
+                        ("outSR", "4326"),
+                        ("geometryPrecision", "7"),
+                        ("returnGeometry", "true"),
+                        ("resultRecordCount", str(self.page_size)),
+                        ("f", "geojson"),
+                    ],
+                )
+            except ContractViolation as error:
+                # Heavy geometry pages can time out or hit a gateway error; retry the
+                # same keyset window with half the rows. Schema, order and count
+                # failures are never retried this way.
+                if (
+                    error.to_error_detail().code not in _PAGE_SIZE_FAILURES
+                    or self.page_size <= MIN_PAGE_SIZE
+                ):
+                    raise
+                self.page_size = max(MIN_PAGE_SIZE, self.page_size // 2)
+                self.page_reductions += 1
+                continue
             features = payload.get("features") if isinstance(payload, dict) else None
             require(isinstance(features, list), "GEO_SOURCE_PAGE_INVALID")
             if not features:
                 break
-            require(len(features) <= self.spec.source.page_size, "GEO_SOURCE_PAGE_OVERSIZED")
+            require(len(features) <= self.page_size, "GEO_SOURCE_PAGE_OVERSIZED")
             for feature in features:
                 properties = feature.get("properties") or {}
                 identifier = properties.get(oid, feature.get("id"))
@@ -274,7 +304,8 @@ async def refresh(root: Path, layer_id: str, deadline_seconds: int, memory_mb: i
         )
         try:
             with FeatureStager(spec, staging) as stager:
-                acquisition = await ArcGisAcquirer(spec, http, run_id, deadline).acquire(stager)
+                acquirer = ArcGisAcquirer(spec, http, run_id, deadline)
+                acquisition = await acquirer.acquire(stager)
         finally:
             await http.close()
         require(time.monotonic() < deadline, "GEO_DEADLINE")
@@ -300,6 +331,8 @@ async def refresh(root: Path, layer_id: str, deadline_seconds: int, memory_mb: i
         "source_rows": manifest.quality.source_rows,
         "retained": manifest.quality.retained,
         "pages": manifest.acquisition.pages,
+        "page_size_final": acquirer.page_size,
+        "page_size_reductions": acquirer.page_reductions,
         "tiles": manifest.tiles.tile_count,
         "max_tile_bytes": manifest.tiles.max_tile_bytes,
         "features_bytes": manifest.features.bytes,
