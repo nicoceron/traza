@@ -544,10 +544,23 @@ class RunPrivateLists(ListModel):
 
 
 class MatchSubject(ListModel):
+    """The selected directory observation; exact NIT matching uses its 9-digit base.
+
+    Some directory sources do not declare a verification digit; that source
+    disposition is kept instead of presenting a calculated digit as declared.
+    """
+
     subject_id: Annotated[str, Field(pattern=r"^company-candidate-[a-f0-9]{64}$")]
     name: Annotated[str, Field(min_length=1, max_length=500)]
     identifier_masked: Annotated[str, Field(pattern=r"^\*{6}[0-9]{3}$")]
-    check_digit: Annotated[str, Field(pattern=r"^[0-9]$")]
+    check_digit: Annotated[str, Field(pattern=r"^[0-9]$")] | None
+    check_digit_status: Literal["source_declared_checksum_valid", "not_declared_by_source"]
+
+    @model_validator(mode="after")
+    def disposition(self) -> Self:
+        if (self.check_digit is None) != (self.check_digit_status == "not_declared_by_source"):
+            raise ValueError("PRIVATE_LIST_SUBJECT_DIGIT_INVALID")
+        return self
 
 
 class MatchListRef(ListModel):

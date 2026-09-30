@@ -99,6 +99,7 @@ def _match(status, candidates=(), overdue=False, reason=None, version=1):
             name="Empresa",
             identifier_masked="******456",
             check_digit="8",
+            check_digit_status="source_declared_checksum_valid",
         ),
         list=MatchListRef(
             list_id="plist_1",

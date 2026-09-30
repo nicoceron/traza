@@ -139,13 +139,16 @@ def api_client(state, role, key):
         ).client.api_client_id
 
 
-def directory():
+def directory(declared=True):
     payload = {
         "candidate_id": SUBJECT,
         "name": NAME,
         "identifier_masked": "******" + NIT[-3:],
         "identifier_scheme": "NIT_CO_BASE",
-        "check_digit": nit_check_digit(NIT),
+        "check_digit": nit_check_digit(NIT) if declared else None,
+        "check_digit_status": "source_declared_checksum_valid"
+        if declared
+        else "not_declared_by_source",
         "identity_status": "source_observation_not_canonical",
     }
     return WorkEvidence(
@@ -160,7 +163,7 @@ def directory():
     )
 
 
-def case_with_list_policy(state, head, requirement="required"):
+def case_with_list_policy(state, head, requirement="required", declared=True):
     check = {
         "check_id": "private-list-" + head.list_id,
         "source_id": head.list_id,
@@ -188,7 +191,7 @@ def case_with_list_policy(state, head, requirement="required"):
                     ),
                 ),
             ),
-            [directory()],
+            [directory(declared)],
             context,
         )
     context = mutation(key="apply-list-policy")
@@ -703,3 +706,15 @@ def test_policy_requires_active_retained_list(tmp_path):
         )
     with pytest.raises(ContractViolation):
         case_with_list_policy(state, head)
+
+
+def test_directory_source_without_declared_digit_keeps_that_disposition(tmp_path):
+    state = initialized_state(tmp_path)
+    head = edit(state, create_list(state), "exact", primary_name="Otro Nombre", identifier=NIT).list
+    work = run_lists(state, case_with_list_policy(state, head, declared=False), "run-undeclared")
+    payload = next(e for e in work.evidence if e.kind == "private_list").payload
+    assert payload["subject"]["check_digit"] is None
+    assert payload["subject"]["check_digit_status"] == "not_declared_by_source"
+    assert payload["status"] == "exact_identifier_match"
+    with pytest.raises(ContractViolation, match="Refresh the selected directory"):
+        run_lists(state, work, "run-other-base", nit_base="800197268")

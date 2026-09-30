@@ -24,7 +24,7 @@ function MatchCard({ evidence, use }: { evidence: Evidence; use: ListUse | undef
     <div className="action-row"><Badge tone="info">Registro del cliente</Badge><Badge tone={tone}>{match.status === "no_match_in_version" ? `Sin coincidencia en la versión ${match.list.version}` : matchLabels[match.status]}</Badge>{use ? <Badge tone={use.state === "current" ? "success" : "danger"}>{stateLabels[use.state]}{use.state === "superseded" ? ` (vigente: versión ${use.current_version})` : ""}</Badge> : null}</div>
     <h4>{match.list.name}</h4>
     <p>{purposes[match.list.purpose_code]} · versión {match.list.version} · {match.list.active_entries} entradas activas · consultada {new Date(match.checked_at).toLocaleString("es-CO")}</p>
-    <p>Sujeto: {match.subject.name} · NIT {match.subject.identifier_masked}-{match.subject.check_digit}</p>
+    <p>Sujeto: {match.subject.name} · NIT {match.subject.identifier_masked}{match.subject.check_digit ? `-${match.subject.check_digit}` : " (la fuente no declara dígito de verificación)"}</p>
     {match.status === "unavailable" ? <p>No se consultó: {reasons[match.reason ?? ""] ?? "sin versión utilizable"}. Sigue pendiente; no equivale a ausencia de coincidencias.</p> : null}
     {match.list.review_overdue ? <p role="status">El responsable no confirmó la revisión de la lista antes del {match.list.review_due_on}; este resultado queda incompleto.</p> : null}
     {match.list.expired_entries_excluded ? <p>{match.list.expired_entries_excluded} entrada(s) coincidente(s) vencida(s) no se consideraron.</p> : null}

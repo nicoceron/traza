@@ -1371,13 +1371,19 @@ class WorkflowPrivateListRepository(WorkflowRepository):
         except ValueError:
             digit = None
         # The producer's transient identifier must be the retained selected observation.
+        # A source that declares no digit keeps that disposition; a declared one must agree.
+        declared = directory[0].payload.get("check_digit") if len(directory) == 1 else None
         if (
             len(directory) != 1
             or digit is None
             or subject.get("candidate_id") != directory[0].source_identity
             or subject.get("name") != directory[0].payload.get("name")
             or directory[0].payload.get("identifier_masked") != "******" + nit[-3:]
-            or directory[0].payload.get("check_digit") != digit
+            or (
+                declared != digit
+                if declared is not None
+                else directory[0].payload.get("check_digit_status") != "not_declared_by_source"
+            )
         ):
             raise ContractViolation(
                 "Refresh the selected directory observation before checking lists.",
@@ -1387,7 +1393,10 @@ class WorkflowPrivateListRepository(WorkflowRepository):
             subject_id=directory[0].source_identity,
             name=directory[0].payload["name"],
             identifier_masked="******" + nit[-3:],
-            check_digit=digit,
+            check_digit=declared,
+            check_digit_status="source_declared_checksum_valid"
+            if declared
+            else "not_declared_by_source",
         )
         now = self._r._guard.now()
         previous = {item.evidence_id: item for item in prior.evidence}
