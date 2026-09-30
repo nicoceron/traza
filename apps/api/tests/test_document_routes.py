@@ -357,8 +357,12 @@ def test_scan_extract_review_download_and_injection_stays_inert(documents_bundle
                 client, env.auth, work.case_id, pdf_bytes(["x"]) + EICAR, key="eicar-upload"
             )
             assert clean.json()["document"]["quarantine"] == "received"
+            broken = upload(
+                client, env.auth, work.case_id, b"%PDF-1.4 not a document", key="broken-upload"
+            )
             document_id = clean.json()["document"]["document_id"]
             infected_id = infected.json()["document"]["document_id"]
+            broken_id = broken.json()["document"]["document_id"]
             blocked = client.get(f"/v1/documents/{document_id}/content", headers=env.auth)
             assert blocked.status_code == 409
             receipts = drain(env, internal)
@@ -366,6 +370,16 @@ def test_scan_extract_review_download_and_injection_stays_inert(documents_bundle
                 (document_id, "clean"),
                 (infected_id, "infected"),
                 (document_id, "completed"),
+            }
+            # Extraction scratch is removed after success and after a parser failure alike.
+            assert list(env.processing_dir.iterdir()) == []
+            failed = client.get(f"/v1/documents/{broken_id}", headers=env.auth).json()
+            assert failed["document"]["quarantine"] == "clean"
+            assert failed["document"]["extraction"]["status"] == "failed"
+            assert failed["document"]["extraction"]["reason_code"] in {
+                "PDF_UNREADABLE",
+                "PDF_WITHOUT_PAGES",
+                "EXTRACTION_PROCESS_FAILED",
             }
             infected_view = client.get(f"/v1/documents/{infected_id}", headers=env.auth).json()
             assert infected_view["document"]["scan"]["signature"] == "Eicar-Test-Signature"
@@ -445,7 +459,7 @@ def test_scan_extract_review_download_and_injection_stays_inert(documents_bundle
                 "/v1/extractions", params={"document_id": document_id}, headers=env.auth
             ).json()
             assert [item["extraction"]["revision"] for item in listed["items"]] == [2]
-        assert len(clamd.streams) == 2
+        assert len(clamd.streams) == 3
 
 
 def test_deletion_refuses_hold_then_purges_object_and_text(documents_bundle):

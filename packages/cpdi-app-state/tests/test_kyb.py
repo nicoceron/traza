@@ -438,3 +438,68 @@ def test_ownership_declaration_review_keeps_provenance(tmp_path):
     with state.read(read()) as session:
         history = session.ownership.history(created.declaration_id, read()).items
     assert [item.revision for item in history] == [3, 2, 1]
+
+
+def test_restriction_and_offboarding_close_documents_and_capabilities(tmp_path):
+    from cpdi_contracts import NotFound
+    from cpdi_contracts.lifecycle import LifecycleCommand, OffboardWorkspace
+
+    state = initialized_state(tmp_path)
+    template = published(state)
+    work = create(state)
+    issued = issue(state, work, template)
+    token = issued.link.get_secret_value().split("#request=")[1]
+    request_id, _, session_token = exchange(state, issued.link.get_secret_value())
+    uploaded = portal_upload(state, request_id, session_token)
+    ctx = mutation(key="restrict-case")
+    with state.write(ctx) as session:
+        plan = session.lifecycle.retention_plan(work.case_id, ctx)
+        session.lifecycle.update(
+            work.case_id,
+            LifecycleCommand(
+                expected_version=0,
+                access="restricted",
+                retain_until=None,
+                reason="Acceso restringido por revisión de retención aislada.",
+            ),
+            ctx,
+        )
+    # Retention accounting now includes the document, request and submission stores.
+    assert plan.retained_record_counts["document_state"] == 1
+    assert plan.retained_record_counts["kyb_request_state"] == 1
+    with state.read(read()) as session:
+        with pytest.raises(NotFound):
+            session.documents.get(uploaded.document.document_id, read())
+        with pytest.raises(NotFound):
+            session.kyb.list_requests(work.case_id, read())
+        with pytest.raises(Unauthorized):
+            session.kyb.resolve_link(token)
+        with pytest.raises(Unauthorized):
+            session.kyb.portal_view(session_token)
+    ctx = mutation(key="reopen-case")
+    with state.write(ctx) as session:
+        session.lifecycle.update(
+            work.case_id,
+            LifecycleCommand(
+                expected_version=1,
+                access="active",
+                retain_until=None,
+                reason="Acceso restablecido tras la revisión aislada.",
+            ),
+            ctx,
+        )
+    with state.read(read()) as session:
+        assert session.kyb.portal_view(session_token).request_id == request_id
+    ctx = mutation(key="offboard-tenant")
+    with state.write(ctx) as session:
+        session.lifecycle.offboard(
+            OffboardWorkspace(
+                confirm_tenant_id="tenant-a", reason="Cierre aislado del espacio de trabajo."
+            ),
+            ctx,
+        )
+    with sqlite3.connect(tmp_path / "app.sqlite") as db:
+        assert db.execute("SELECT count(*) FROM kyb_portal_session").fetchone()[0] == 0
+    with state.read(read()) as session:
+        with pytest.raises(Unauthorized):
+            session.kyb.resolve_link(token)
