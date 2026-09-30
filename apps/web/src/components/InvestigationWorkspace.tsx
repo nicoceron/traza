@@ -41,6 +41,7 @@ function Workspace({ token, tenant, actor, permissions, initialQuestion, investi
     } catch (failure) { setError(failure); return undefined; }
     finally { locked.current = false; setBusy(false); setPending(pendingInvestigation(tenant, actor)); }
   }, [token, tenant, actor, list, detail, onNavigate]);
+  const refreshRuns = useCallback(() => { void detail.refetch(); void list.refetch(); }, [detail, list]);
   const reconcile = async () => {
     setBusy(true); setError(null);
     try { const result = await reconcileInvestigation(token, tenant, actor); retry.current = null; await list.refetch(); if (result.investigation) onNavigate({ investigation: result.investigation.investigation_id }); if (result.run) onNavigate({ investigation: result.run.investigation_id, run: result.run.run_id }); }
@@ -62,12 +63,12 @@ function Workspace({ token, tenant, actor, permissions, initialQuestion, investi
         {catalog.isError ? <ErrorState error={catalog.error} retry={() => void catalog.refetch()} /> : null}
         {creating || !investigationId ? (catalog.data ? <InvestigationPlanner token={token} catalog={catalog.data} initialQuestion={initialQuestion} canRun={canRun} busy={busy} onApprove={approve} /> : catalog.isLoading ? <LoadingState label="Cargando capacidades aprobadas…" /> : null) : null}
         {!creating && investigationId ? (detail.isLoading ? <LoadingState label="Verificando el plan aprobado…" /> : detail.isError ? <ErrorState error={detail.error} retry={() => void detail.refetch()} /> : current ? <>
-          <PlanReview preview={current.plan.plan} canRun={canRun} busy={busy} approvedLabel={`Aprobado v${current.plan.version} · ${current.plan.approved_by}`} />
+          <PlanReview preview={current.plan.plan} canRun={canRun} busy={busy} approvedLabel={`Aprobado v${current.plan.version}`} approvedBy={`${current.plan.approved_by} · ${new Date(current.plan.approved_at).toLocaleString("es-CO")}`} />
           <Panel title="Ejecuciones de este plan" subtitle="Cada ejecución conserva sus propias observaciones; una nueva ejecución vuelve a consultar las fuentes dentro del mismo presupuesto.">
             {current.runs.length ? <div className="work-list">{current.runs.map(item => <button key={item.run_id} className="work-list-item" aria-current={item.run_id === runId || undefined} onClick={() => onNavigate({ investigation: current.investigation_id, run: item.run_id })}><span><strong>Plan v{item.plan_version} · {new Date(item.created_at).toLocaleString("es-CO")}</strong><small>{item.run_id}</small></span><Badge tone="info">{runStateLabels[item.state]}</Badge></button>)}</div> : <EmptyState title="El plan aún no se ha ejecutado" detail="Iniciar la ejecución crea una cola durable de pasos; el progreso proviene de recibos persistidos." />}
             {canRun && (!latestRun || !["queued", "running"].includes(latestRun.state)) ? <div className="action-row"><button className="button button-primary" disabled={busy} onClick={() => void command({ action: `start:${current.investigation_id}`, body: { plan_version: current.plan.version, plan_sha256: current.plan.sha256 } })}><Play size={15} />{latestRun ? "Iniciar una nueva ejecución" : "Iniciar la ejecución aprobada"}</button></div> : null}
           </Panel>
-          {runId && catalog.data ? <InvestigationRunView key={runId} token={token} tenant={tenant} canRun={canRun} investigation={current} runId={runId} catalog={catalog.data} busy={busy} command={command} /> : null}
+          {runId && catalog.data ? <InvestigationRunView key={runId} token={token} tenant={tenant} canRun={canRun} investigation={current} runId={runId} catalog={catalog.data} busy={busy} command={command} onStateChange={refreshRuns} /> : null}
         </> : null) : null}
       </div>
     </div>

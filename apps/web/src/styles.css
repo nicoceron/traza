@@ -503,6 +503,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .investigation-layout { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .investigation-index .work-list-item[aria-current] { border-color: #578374; background: #f5f9f7; }
 .investigation-main { min-width: 0; }
+.investigation-main .panel-heading p, .investigation-index .work-list-item strong { overflow-wrap: anywhere; }
 .investigation-capabilities { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .4rem 1rem; }
 .investigation-capabilities small { color: var(--muted-strong); font-weight: 400; }
 .investigation-plan-table { min-width: 760px; }

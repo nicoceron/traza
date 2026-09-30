@@ -657,7 +657,8 @@ class InvestigationExecutor:
                 {
                     "kind": "survey_indicator",
                     "processing": "original_observation",
-                    "label": item.label[:500],
+                    # The same published label recurs per domain; the domain keeps it distinct.
+                    "label": f"{item.label} · {item.geography.label}"[:500],
                     "facts": [
                         _fact("value", "Estimación publicada", item.value, "number", "%"),
                         _fact("population", "Población / denominador", item.population),

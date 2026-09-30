@@ -34,7 +34,7 @@ export function InvestigationEvidence({ observations, steps, reviewedRelations, 
         <label>Buscar en la evidencia<input value={filter.query} maxLength={120} onChange={event => setFilter({ ...filter, query: event.target.value })} placeholder="Nombre, grupo, territorio…" /></label>
         <label>Paso<select value={filter.stepId} onChange={event => setFilter({ ...filter, stepId: event.target.value })}><option value="">Todos los pasos</option>{steps.map(step => <option key={step.step_id} value={step.step_id}>{step.title}</option>)}</select></label>
         <label>Tipo<select value={filter.kind} onChange={event => setFilter({ ...filter, kind: event.target.value })}><option value="">Todos los tipos</option>{kinds.map(kind => <option key={kind} value={kind}>{kindLabels[kind]}</option>)}</select></label>
-        {filter !== emptyFilter ? <button type="button" className="button button-secondary" onClick={() => setFilter(emptyFilter)}>Quitar filtros</button> : null}
+        {filter.query || filter.stepId || filter.kind ? <button type="button" className="button button-secondary" onClick={() => setFilter(emptyFilter)}>Quitar filtros</button> : null}
       </form>
       <p role="status" className="muted">{selected ? `Seleccionada: ${selected.label} (${kindLabels[selected.kind]}).` : "Sin observación seleccionada."}</p>
       <Tabs value={view} onValueChange={setView} className="workspace-tabs">

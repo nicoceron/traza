@@ -9,9 +9,9 @@ import { Badge, CoverageNotice, EmptyState, ErrorState, LoadingState, Panel } fr
 const tone = (state: string) => state === "succeeded" ? "success" : state === "failed" ? "danger" : state === "partial" || state === "cancelled" || state === "skipped" ? "warning" : "info";
 
 /** S26: persisted stage receipts, live polling with reconnect, verified claims and attachment. */
-export function InvestigationRunView({ token, tenant, canRun, investigation, runId, catalog, busy, command }: {
+export function InvestigationRunView({ token, tenant, canRun, investigation, runId, catalog, busy, command, onStateChange }: {
   token: string; tenant: string; canRun: boolean; investigation: Investigation; runId: string; catalog: CapabilityCatalog; busy: boolean;
-  command: (value: InvestigationCommand) => Promise<{ run?: InvestigationRun } | undefined>;
+  command: (value: InvestigationCommand) => Promise<{ run?: InvestigationRun } | undefined>; onStateChange: () => void;
 }) {
   const [drive, setDrive] = useState(false);
   const [driveError, setDriveError] = useState<unknown>(null);
@@ -39,6 +39,9 @@ export function InvestigationRunView({ token, tenant, canRun, investigation, run
     void executeNextStep(token, tenant, runId).then(() => run.refetch()).catch(failure => { setDriveError(failure); setDrive(false); }).finally(() => { driving.current = false; });
   }, [drive, value, token, tenant, runId, run]);
   useEffect(() => { if (value && !activeRun(value)) setDrive(false); }, [value]);
+  // Keep run lists and plan summaries consistent with the persisted run state.
+  const lastState = useRef<string | null>(null);
+  useEffect(() => { if (value && lastState.current !== null && lastState.current !== value.state) onStateChange(); lastState.current = value?.state ?? null; }, [value, onStateChange]);
   const attachedMap = useMemo(() => new Map((attachments.data ?? []).map(item => [item.observation_id, `${item.case_id} rev. ${item.case_revision}`])), [attachments.data]);
   const onCheck = useCallback((id: string, on: boolean) => setChecked(current => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; }), []);
   if (run.isLoading) return <LoadingState label="Leyendo el estado persistido de la ejecución…" />;
@@ -76,7 +79,7 @@ export function InvestigationRunView({ token, tenant, canRun, investigation, run
     <Panel title="Respuesta verificada" subtitle="Solo afirmaciones con soporte exacto en observaciones retenidas. Lo demás aparece como sin respuesta.">
       {summary.isError ? <ErrorState error={summary.error} retry={() => void summary.refetch()} /> : null}
       {summary.data ? <>
-        {summary.data.claims.length ? <ul className="investigation-claims">{summary.data.claims.map(claim => <li key={claim.claim_id}><p>{claim.text}</p><div className="tag-row">{claim.observation_ids.map(id => <button key={id} type="button" className="table-action" aria-pressed={selectedId === id} onClick={() => setSelectedId(id)}>Ver evidencia: {byId.get(id)?.locator.record ?? id}</button>)}</div></li>)}</ul> : <EmptyState title="Sin afirmaciones verificables todavía" detail={activeRun(value) ? "Las afirmaciones aparecen a medida que cada paso retiene observaciones." : "Ningún paso produjo observaciones que respalden una afirmación."} />}
+        {summary.data.claims.length ? <ul className="investigation-claims">{summary.data.claims.map(claim => <li key={claim.claim_id}><p>{claim.text}</p><div className="tag-row">{claim.observation_ids.map(id => <button key={id} type="button" className="table-action" aria-pressed={selectedId === id} onClick={() => setSelectedId(id)}>Ver evidencia: {byId.get(id)?.label ?? id}</button>)}</div></li>)}</ul> : <EmptyState title="Sin afirmaciones verificables todavía" detail={activeRun(value) ? "Las afirmaciones aparecen a medida que cada paso retiene observaciones." : "Ningún paso produjo observaciones que respalden una afirmación."} />}
         {summary.data.removed_claims || summary.data.locallyRemoved.length ? <p role="status" className="work-message work-error">Se retiraron {summary.data.removed_claims + summary.data.locallyRemoved.length} afirmaciones sin soporte exacto; sus preguntas se muestran sin respuesta.</p> : null}
         <h3>Sin respuesta o sin capacidad aprobada</h3>
         <ul className="investigation-unsupported">{[...summary.data.unanswered, ...summary.data.locallyRemoved.map(claim => ({ item_id: `local-${claim.claim_id}`, subquestion: claim.text, status: "sin_respuesta" as const, reason: "El navegador no pudo verificar esta afirmación contra su evidencia." }))].map(item => <li key={item.item_id}><Badge tone={item.status === "pendiente" ? "info" : "warning"}>{item.status === "sin_capacidad_aprobada" ? "Sin capacidad aprobada" : item.status === "pendiente" ? "Pendiente" : "Sin respuesta"}</Badge> <strong>{item.subquestion}</strong>: {item.reason}</li>)}</ul>

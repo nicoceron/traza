@@ -310,8 +310,8 @@ TOPICS = (
     Topic(
         topic_id="public_procurement",
         label="Compras públicas registradas",
-        pattern=r"\b(compra publica|compras publicas|contrata|licitac|secop|plan anual|"
-        r"paa\b|entidad publica|entidades publicas|entidades estatales|comprador)",
+        pattern=r"\b(compras? publicas?|contrat|licitac|secop|plan anual|paa\b|"
+        r"entidad(es)? (publica|estatal)|comprador|compras? (del|el) estado|estado compra)",
         capabilities=[
             "procurement_stage_lookup",
             "decision:procurement-methods",
@@ -1451,7 +1451,11 @@ def build_summary(
         Unanswered(
             item_id=item.item_id,
             subquestion=item.label,
-            status="sin_capacidad_aprobada",
+            # Only a missing or unconfigured capability is "sin capacidad aprobada";
+            # missing scope, exclusions and budget limits are unanswered by choice.
+            status="sin_capacidad_aprobada"
+            if item.disposition in {"no_approved_capability", "capability_not_configured"}
+            else "sin_respuesta",
             reason=item.reason,
         )
         for item in plan.plan.unsupported
@@ -1517,8 +1521,8 @@ def _step_claims(step: PlanStep, items: Sequence[Observation]) -> list[Claim]:
             _claim(
                 step,
                 1,
-                f"El directorio retenido devolvió {format_number(_fact(head, 'candidate_count'))} "
-                f"candidatos para «{_fact(head, 'query')}»; ninguno se fusiona ni se elige "
+                f"Candidatos del directorio retenido para «{_fact(head, 'query')}»: "
+                f"{format_number(_fact(head, 'candidate_count'))}; ninguno se fusiona ni se elige "
                 "automáticamente.",
                 [head],
             )
@@ -1540,8 +1544,8 @@ def _step_claims(step: PlanStep, items: Sequence[Observation]) -> list[Claim]:
             status = _fact(item, "status")
             if status in {"matched", "partial"} and _fact(item, "candidate_count") is not None:
                 text = (
-                    f"«{item.label}»: {format_number(_fact(item, 'candidate_count'))} candidatos "
-                    "por coincidencia de nombre requieren revisión humana."
+                    f"«{item.label}»: candidatos por coincidencia de nombre que requieren "
+                    f"revisión humana: {format_number(_fact(item, 'candidate_count'))}."
                 )
             elif status == "no_name_candidate":
                 text = (
@@ -1557,8 +1561,8 @@ def _step_claims(step: PlanStep, items: Sequence[Observation]) -> list[Claim]:
             _claim(
                 step,
                 1,
-                f"«{head.label}» devolvió {format_number(_fact(head, 'returned_count'))} registros "
-                f"para «{_fact(head, 'query')}»"
+                f"Registros de «{head.label}» para «{_fact(head, 'query')}»: "
+                f"{format_number(_fact(head, 'returned_count'))}"
                 + ("; el resultado llegó al límite y está truncado." if truncated else "."),
                 [head],
             )
