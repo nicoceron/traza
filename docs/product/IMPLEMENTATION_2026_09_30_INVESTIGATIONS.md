@@ -132,14 +132,21 @@ below remain open.
 Tests below are isolated fixtures; no fixture enters product persistence.
 
 - P01: `packages/cpdi-contracts/tests/test_investigation_contract.py` (7 tests).
-- P05: `packages/cpdi-app-state/tests/test_investigations.py` (6 tests), plus
-  migration-list extensions in `test_app_state.py`, `test_opportunities.py`,
-  `tests/e2e/test_release_integration.py`.
+- P05: `packages/cpdi-app-state/tests/test_investigations.py` (7 tests, including
+  `test_scheduler_recovers_expired_leases_and_fails_exhausted_steps_visibly`),
+  plus extensions of the migration lists in `test_app_state.py`,
+  `test_opportunities.py`, `tests/e2e/test_release_integration.py` and of the
+  exact permission-upgrade expectations in `test_lifecycle.py`.
 - P20: `apps/api/tests/test_investigation_routes.py` (4 journeys through the real
   routes, BFF-equivalent auth, signed internal listener).
 - P21: `apps/dagster/tests/test_investigation_orchestration.py` (3 tests).
 - Web: `apps/web/tests/investigations.test.ts` (5, including a fixture sealed by
   the Python contracts) and a BFF policy test in `private-proxy-function.test.mjs`.
+- Gates on the final commit: `ruff check`, boundaries and `git diff --check`
+  pass; the full P01/P05/API/e2e run passed 2,017 tests with 5 skipped and the 3
+  pre-existing failures listed below; `apps/dagster` 119 passed; web typecheck,
+  49 Node tests and 216 Vitest tests passed (1 skipped); the regenerated current
+  OpenAPI snapshot is byte-identical in producer and consumer.
 
 Local acceptance used a throwaway P05 database, a copy of the retained company
 directory generation (6cat, 2026-09-08) and the **real** bounded readers against
@@ -163,7 +170,8 @@ OFAC SDN/ALT, UN consolidated list, retained DANE annex cells):
 - Browser (built web app + BFF against the local TLS API): plan preview,
   approval, run start, foreground execution with live progress, verified answer,
   map/table selection sync and clearing by filter, reviewed-edge graph, and
-  attachment of two observations to a case with readback (case revision 2). At
+  attachment of two observations to a case with readback (case revision 2),
+  approval of a revised plan as version 2 without altering version 1. At
   375 px the page had no horizontal overflow after moving the approver out of a
   badge. A real RNT read returned no 2024 groups for Antioquia/Atlántico; it is
   shown as `NO_GROUPS_IN_PERIOD` (partial), and the comparison as
