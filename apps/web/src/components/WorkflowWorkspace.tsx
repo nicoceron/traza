@@ -1,24 +1,25 @@
 import { Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { privateCaseRequest } from "../private-cases";
 import { canonicalJson } from "../opportunities";
 import { contentSchema, downloadWorkReport, initialContent, kindLabels, labels, mutateWork, pageSchema, readWork, reconcileWork, workPending, type CreateDraft, type Work, type WorkContent, type WorkSummary } from "../workflows";
+import { caseTarget, newWorkTarget, type DraftRecord, type DraftTarget, type WorkSelection } from "../drafts";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "./PrivateWorkspace";
-import { Badge, EmptyState, Panel } from "./ui";
+import { Panel } from "./ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { WorkflowEditor } from "./WorkflowEditor";
 import { ScenarioResultView } from "./ScenarioWorkspace";
 import { scenarioResultSchema } from "../scenarios";
-
 import { ApplyPolicyPanel } from "./ApplyPolicyPanel";
-import { WorkField } from "./WorkFields";
+import { DraftRecoveryPanel, UnsavedChangesGuard, useServerDraft } from "./DraftRecovery";
+
 const reportStateSchema = z.object({ report_id: z.string(), status: z.string(), safe_error_code: z.string().nullable().optional(), result: z.object({ artifacts: z.array(z.object({ kind: z.string(), artifact_hash: z.object({ hex_digest: z.string() }) })) }).nullable().optional() });
 type Report = { revision: number; state: z.infer<typeof reportStateSchema> };
 const errorText: Record<string, string> = {
   FEEDBACK_DRAFT_PENDING: "Envía o descarta la retroalimentación pendiente antes de cambiar de caso, revisión o sección. Después vuelve a abrir la revisión actual.",
-  VERSION_CONFLICT: "Otra edición cambió este caso. Tu borrador sigue visible; reabre la revisión actual antes de volver a editar.",
+  VERSION_CONFLICT: "Otra edición cambió este caso. Tus cambios siguen en pantalla y en el borrador privado; reabre la revisión actual para compararlos antes de volver a guardar.",
   WORK_RECONCILE_PENDING_OPERATION: "Hay un guardado pendiente. Reconcílialo antes de guardar cambios distintos.",
   WORK_OPERATION_NOT_FOUND: "La operación aún no aparece. Se conserva la clave porque el guardado podría seguir en curso.",
   APPROVAL_REQUIRED_GAPS: "Falta contexto, una revisión obligatoria o evidencia vigente. Registra Requiere información y una tarea.",
@@ -27,53 +28,86 @@ const errorText: Record<string, string> = {
   QUOTES_NOT_COMPARABLE: "Las cotizaciones tienen bases diferentes, faltan valores o están fuera de vigencia.",
   CASE_REPORT_EXECUTOR_DISABLED: "El ejecutor de informes no está disponible en este entorno; la solicitud permanece guardada.",
   WORK_NOT_FOUND: "Este caso todavía no tiene un flujo de trabajo. Abre su evidencia de oportunidad para iniciarlo.",
+  DRAFT_PENDING_DECISION: "Restaura o descarta el borrador recuperable antes de editar o guardar.",
 };
-export function WorkflowWorkspace({ draft, initialCaseId = "", showAccess = true }: { draft?: CreateDraft | undefined; initialCaseId?: string; showAccess?: boolean }) {
-  const { session } = usePrivateWorkspace();
-  return <section className="stack">{showAccess ? <PrivateWorkspaceAccess /> : null}{session ? <ConnectedWork key={`${session.principal.principal_id}:${draft?.opportunityCaseId ?? draft?.candidateIds?.join() ?? "library"}`} draft={draft} initialCaseId={initialCaseId} token={session.token} tenant={session.principal.tenant_id!} principal={session.principal.principal_id} permissions={session.principal.permissions} /> : null}</section>;
+export const sectionLabels: Record<string, string> = { owner: "responsable", scope: "alcance", qualification: "calificación", shortlist: "proveedores", checks: "verificaciones", decision: "decisión", tasks: "tareas", tags: "etiquetas", note: "notas", title: "título" };
+export function changedSections(left: Record<string, unknown>, right: Record<string, unknown>) {
+  return [...new Set([...Object.keys(left), ...Object.keys(right)])].filter(key => canonicalJson(left[key] ?? null) !== canonicalJson(right[key] ?? null)).map(key => sectionLabels[key] ?? key);
 }
-function ConnectedWork({ draft, initialCaseId, token, tenant, principal, permissions }: { draft?: CreateDraft | undefined; initialCaseId: string; token: string; tenant: string; principal: string; permissions: string[] }) {
+const workDraftSchema = z.strictObject({ title: z.string().max(300), content: contentSchema, selection: z.unknown().optional() });
+
+export function WorkflowWorkspace({ draft, caseId = "", showAccess = true, initialTab = "scope", onSaved }: { draft?: CreateDraft | undefined; caseId?: string; showAccess?: boolean; initialTab?: string; onSaved?: (work: Work) => void }) {
+  const { session } = usePrivateWorkspace();
+  return <section className="stack">{showAccess ? <PrivateWorkspaceAccess /> : null}{session ? <ConnectedWork key={`${session.principal.principal_id}:${caseId}:${draft?.opportunityCaseId ?? draft?.candidateIds?.join() ?? draft?.kind ?? "case"}`} draft={draft} caseId={caseId} initialTab={initialTab} onSaved={onSaved} token={session.token} tenant={session.principal.tenant_id!} principal={session.principal.principal_id} permissions={session.principal.permissions} /> : null}</section>;
+}
+function selectionFor(draft: CreateDraft): WorkSelection {
+  return { kind: draft.kind, candidate_ids: draft.candidateIds ?? [], opportunity_case_id: draft.opportunityCaseId ?? null, market_query: draft.marketQuery ?? "", market_family: draft.marketFamily ?? "" };
+}
+function ConnectedWork({ draft, caseId, initialTab, onSaved, token, tenant, principal, permissions }: { draft?: CreateDraft | undefined; caseId: string; initialTab: string; onSaved?: ((work: Work) => void) | undefined; token: string; tenant: string; principal: string; permissions: string[] }) {
+  const seed = useMemo(() => ({ title: draft?.title ?? "", content: structuredClone(draft?.content ?? initialContent(principal)) }), [draft, principal]);
   const [work, setWork] = useState<Work | null>(null);
-  const [content, setContent] = useState<WorkContent>(() => initialContent(principal));
-  const [title, setTitle] = useState(draft?.title ?? ""); const [tab, setTab] = useState("scope");
-  const [items, setItems] = useState<WorkSummary[]>([]); const [cursor, setCursor] = useState<string | null>(null);
-  const [query, setQuery] = useState(""); const [kind, setKind] = useState(""); const [caseId, setCaseId] = useState(initialCaseId);
+  const [content, setContent] = useState<WorkContent>(() => structuredClone(seed.content));
+  const [title, setTitle] = useState(seed.title); const [tab, setTab] = useState(initialTab);
   const [history, setHistory] = useState<WorkSummary[]>([]); const [reports, setReports] = useState<Report[]>([]);
   const [members, setMembers] = useState<string[]>([principal]);
   const [busy, setBusy] = useState(false); const locked = useRef(false); const epoch = useRef(0);
   const [message, setMessage] = useState(""); const [error, setError] = useState(""); const [pending, setPending] = useState(false);
   const [readiness, setReadiness] = useState<{ approval_gaps: string[]; quotes: { comparable: boolean; reasons: string[]; ranking: { evidence_id: string; total: string; unit_price: string }[] } | null } | null>(null);
   const [historical, setHistorical] = useState(false);
+  const [loaded, setLoaded] = useState(!caseId);
   const [feedbackDirty, setFeedbackDirty] = useState(false);
+  const [target, setTarget] = useState<DraftTarget | null>(null);
   const feedbackGuard = useRef(false);
   const onFeedbackDirty = useCallback((value: boolean) => { feedbackGuard.current = value; setFeedbackDirty(value); }, []);
   const canWrite = permissions.includes("*") || permissions.includes("case:write");
   const canReview = permissions.includes("*") || permissions.includes("case:review");
   const canReport = permissions.includes("*") || permissions.includes("report:create");
-  const dirty = work && canonicalJson(work.content) !== canonicalJson(content);
+  // A new case is dirty once it differs from its seed; saved work compares with its revision.
+  const dirty = work ? canonicalJson(work.content) !== canonicalJson(content) : Boolean(draft) && canonicalJson({ title, content }) !== canonicalJson(seed);
+  const selectionKey = draft ? canonicalJson(selectionFor(draft)) : "";
+  const workCase = work?.case_id ?? "";
+  useEffect(() => {
+    let active = true;
+    if (workCase && !historical) setTarget(caseTarget(workCase));
+    else if (!workCase && selectionKey) void newWorkTarget(JSON.parse(selectionKey) as WorkSelection).then(value => { if (active) setTarget(value); });
+    else setTarget(null);
+    return () => { active = false; };
+  }, [workCase, historical, selectionKey]);
+  const payload = useMemo<Record<string, unknown>>(() => work ? { title: work.title, content } : { title, content, selection: draft ? selectionFor(draft) : null }, [work, content, title, draft]);
+  const sync = useServerDraft({ token, scope: { tenant, actor: principal }, target, payload, dirty, baseRevision: work?.revision ?? null, enabled: canWrite && !historical && Boolean(target) });
+  const blocked = Boolean(sync.existing);
   const operate = async (action: () => Promise<void>) => {
     if (locked.current) return; locked.current = true; setBusy(true); setError(""); setMessage(""); const generation = epoch.current;
     try { await action(); } catch (failure) { if (generation === epoch.current) { const code = failure instanceof Error ? failure.message : "PRIVATE_OPERATION_FAILED"; setError(errorText[code] ?? (/^[A-Z_0-9]+$/.test(code) ? code : "Revisa los campos y vuelve a intentar con el mismo contenido.")); } }
     finally { locked.current = false; if (generation === epoch.current) { setBusy(false); try { setPending(Boolean(workPending())); } catch { setError("No se puede verificar la operación pendiente en este navegador."); } } }
   };
-  const accept = (next: Work) => { if (feedbackGuard.current) throw new Error("FEEDBACK_DRAFT_PENDING"); setWork(next); setContent(structuredClone(next.content)); setTitle(next.title); setCaseId(next.case_id); setHistory([]); setReports([]); setReadiness(null); setHistorical(false); };
-  const list = async (nextCursor?: string) => {
-    const params = new URLSearchParams({ limit: "20", query, kind, ...(nextCursor ? { cursor: nextCursor } : {}) });
-    const page = pageSchema.parse(await privateCaseRequest(token, `/v1/workflows?${params}`));
-    setItems(prior => nextCursor ? [...prior, ...page.items] : page.items); setCursor(page.next_cursor);
-  };
+  const accept = (next: Work) => { if (feedbackGuard.current) throw new Error("FEEDBACK_DRAFT_PENDING"); setWork(next); setContent(structuredClone(next.content)); setTitle(next.title); setHistory([]); setReports([]); setReadiness(null); setHistorical(false); };
   const open = async (id: string, revision?: number) => { if (feedbackGuard.current) throw new Error("FEEDBACK_DRAFT_PENDING"); const next = await readWork(token, tenant, id, revision); accept(next); setHistorical(Boolean(revision)); };
   useEffect(() => {
-    void operate(async () => { const result = z.object({ items: z.array(z.object({ principal_id: z.string() })) }).parse(await privateCaseRequest(token, "/v1/workspace/members")); setMembers(result.items.map(m => m.principal_id)); await list(); if (initialCaseId) await open(initialCaseId); });
+    void operate(async () => {
+      try { const result = z.object({ items: z.array(z.object({ principal_id: z.string() })) }).parse(await privateCaseRequest(token, "/v1/workspace/members")); setMembers(result.items.map(m => m.principal_id)); if (caseId) await open(caseId); }
+      finally { setLoaded(true); }
+    });
     return () => { epoch.current++; };
-  }, []);
+  }, []); // Mount-only: the parent keys this component by actor and case.
   const edit = (change: (next: WorkContent) => void) => setContent(prior => { const next = structuredClone(prior); change(next); return next; });
+  const restore = (record: DraftRecord) => {
+    const parsed = workDraftSchema.safeParse(record.payload);
+    if (!parsed.success) { setError("El borrador no coincide con el formulario actual. Descártalo para continuar."); return; }
+    setContent(structuredClone(parsed.data.content)); if (!work) setTitle(parsed.data.title);
+    setMessage("Borrador restaurado en el editor. Revisa los campos antes de guardar una nueva revisión.");
+  };
   const save = async () => {
     if (feedbackGuard.current) throw new Error("FEEDBACK_DRAFT_PENDING");
+    if (blocked) throw new Error("DRAFT_PENDING_DECISION");
     const parsed = contentSchema.parse(content);
     const next = work ? await mutateWork(token, tenant, `update:${work.case_id}`, `/v1/workflows/${work.case_id}`, { expected_revision: work.revision, content: parsed }) : await mutateWork(token, tenant, "create", "/v1/workflows", { kind: draft!.kind, title, content: parsed, opportunity_case_id: draft?.opportunityCaseId ?? null, candidate_ids: draft?.candidateIds ?? [], market_query: draft?.marketQuery ?? "", market_family: draft?.marketFamily ?? "" });
-    accept(next); setMessage(`Revisión ${next.revision} guardada y verificada.`); await list();
+    // The saved revision now holds these edits; the private scratch copy is explicitly discarded.
+    const cleared = await sync.discard();
+    accept(next); setMessage(`Revisión ${next.revision} guardada y verificada.${cleared ? "" : " El borrador anterior no se pudo descartar; puedes descartarlo al volver a abrir el caso."}`);
+    onSaved?.(next);
   };
+  const discardEdits = async () => { if (await sync.discard()) { setContent(structuredClone(work ? work.content : seed.content)); if (!work) setTitle(seed.title); setError(""); setMessage("Edición y borrador descartados."); } };
   const loadReports = async () => { if (work) setReports(z.object({ items: z.array(z.object({ revision: z.number(), state: reportStateSchema })) }).parse(await privateCaseRequest(token, `/v1/workflows/${work.case_id}/reports`)).items); };
   const issue = async (newAttempt = false) => {
     if (!work) return;
@@ -84,33 +118,33 @@ function ConnectedWork({ draft, initialCaseId, token, tenant, principal, permiss
     if (state.status === "pending") await privateCaseRequest(token, `/v1/workflows/${work.case_id}/reports/${state.report_id}/execute`, {}, key);
     await loadReports();
   };
+  const locking = busy || feedbackDirty || Boolean(dirty) || blocked;
+  const differences = sync.existing ? changedSections(workDraftSchema.safeParse(sync.existing.payload).success ? (sync.existing.payload.content as Record<string, unknown>) : {}, content) : undefined;
   return <>
-    {pending ? <Panel title="Guardado pendiente"><p>La operación conserva su clave. Reconciliar recupera el resultado sin crear otro caso.</p><button className="button button-secondary" disabled={busy || feedbackDirty} onClick={() => void operate(async () => { accept(await reconcileWork(token, tenant)); await list(); })}>Reconciliar guardado</button></Panel> : null}
-    {!draft ? <Panel title="Trabajo guardado" subtitle="Búsqueda y páginas del espacio privado">
-      <form className="case-search" onSubmit={e => { e.preventDefault(); void operate(() => list()); }}><WorkField label="Buscar por título" value={query} onChange={setQuery} /><label>Tipo<select value={kind} onChange={e => setKind(e.target.value)}><option value="">Todos</option>{Object.entries(kindLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><button className="button button-secondary" disabled={busy}>Buscar casos</button></form>
-      {items.length ? <div className="work-list">{items.map(item => <button className="work-list-item" disabled={busy || feedbackDirty || Boolean(dirty)} key={item.case_id} onClick={() => void operate(() => open(item.case_id))}><span><strong>{item.title}</strong><small>{kindLabels[item.kind]} · {item.owner} · revisión {item.revision}</small></span><Badge tone="info">{labels[item.status] ?? item.status}</Badge></button>)}</div> : <EmptyState title="Sin trabajo guardado en este alcance" detail="Crea un caso desde clientes, proveedores, revisión o mercado." />}
-      {cursor ? <button className="button button-secondary" disabled={busy} onClick={() => void operate(() => list(cursor))}>Cargar siguientes casos</button> : null}
-      <form className="case-search" onSubmit={e => { e.preventDefault(); void operate(() => open(caseId)); }}><WorkField label="Abrir caso por ID" value={caseId} onChange={setCaseId} required /><button className="button button-secondary" disabled={busy || feedbackDirty || Boolean(dirty)}>Abrir</button></form>
-    </Panel> : null}
+    <UnsavedChangesGuard dirty={Boolean(dirty)} sync={sync} busy={busy} />
+    {pending ? <Panel title="Guardado pendiente"><p>La operación conserva su clave. Reconciliar recupera el resultado sin crear otro caso.</p><button className="button button-secondary" disabled={busy || feedbackDirty} onClick={() => void operate(async () => { const next = await reconcileWork(token, tenant); accept(next); onSaved?.(next); })}>Reconciliar guardado</button></Panel> : null}
     {error ? <p className="work-message work-error" role="alert">{error}</p> : null}{message ? <p className="work-message" role="status">{message}</p> : null}{busy ? <p role="status">Verificando y guardando el trabajo…</p> : null}
+    {caseId && loaded && !work && !busy && !error ? <p role="status">No se pudo abrir este caso con tu sesión actual.</p> : null}
     {work || draft ? <Panel title={work ? work.title : `Guardar ${kindLabels[draft!.kind].toLowerCase()}`} subtitle={work ? `Revisión ${work.revision} · ${work.updated_by} · ${new Date(work.updated_at).toLocaleString("es-CO")}` : "Define el alcance privado y conserva las observaciones seleccionadas."}>
-      {work?.kind === "relationship" ? <Link className="button button-secondary" to="/identity" search={{ case_id: work.case_id }} aria-disabled={busy || feedbackDirty || Boolean(dirty)} onClick={event => { if (busy || feedbackGuard.current || dirty) event.preventDefault(); }}>Resolver identidad con observaciones conservadas</Link> : null}
+      {work ? <nav className="case-links" aria-label="Vistas del caso"><Link to="/cases/$caseId" params={{ caseId: work.case_id }}>Página del caso</Link>{work.kind === "opportunity" ? <Link to="/cases/$caseId/opportunity" params={{ caseId: work.case_id }}>Oportunidad y calificación</Link> : null}{work.kind === "shortlist" ? <Link to="/cases/$caseId/shortlist" params={{ caseId: work.case_id }}>Comparar proveedores</Link> : null}</nav> : null}
+      <DraftRecoveryPanel sync={sync} currentRevision={work?.revision ?? null} differences={differences} onRestore={restore} disabled={busy} />
+      {work?.kind === "relationship" ? <Link className="button button-secondary" to="/identity" search={{ case_id: work.case_id }} aria-disabled={locking} onClick={event => { if (busy || feedbackGuard.current || dirty || blocked) event.preventDefault(); }}>Resolver identidad con observaciones conservadas</Link> : null}
       {work?.reopened_reason ? <p className="work-message">La revisión fue reabierta por cambios de alcance o evidencia. La decisión anterior permanece en el historial.</p> : null}
       {historical ? <p className="work-message">Revisión histórica. <button type="button" disabled={busy || feedbackDirty} onClick={() => void operate(() => open(work!.case_id))}>Abrir revisión actual</button></p> : null}
-      {work?.kind === "relationship" && canWrite ? <button className="button button-secondary" disabled={busy || feedbackDirty || Boolean(dirty) || historical} onClick={() => void operate(async () => { const next = await mutateWork(token, tenant, `screening:${work.case_id}`, `/v1/workflows/${work.case_id}/screening`, { expected_revision: work.revision }); accept(next); setTab("review"); setMessage("Verificaciones OFAC y ONU guardadas por fuente. Revisa identidad y alcance antes de decidir."); })}>Consultar OFAC y ONU para esta identidad</button> : null}
-      {work && ["relationship", "shortlist"].includes(work.kind) && canWrite ? <button className="button button-secondary" disabled={busy || feedbackDirty || Boolean(dirty) || historical} onClick={() => void operate(async () => { const next = await mutateWork(token, tenant, `directory:${work.case_id}`, `/v1/workflows/${work.case_id}/directory`, { expected_revision: work.revision }); accept(next); setMessage("Observaciones seleccionadas verificadas y guardadas. Un cambio reabre la revisión; las identidades no se sustituyen automáticamente."); })}>Actualizar observaciones seleccionadas del directorio</button> : null}
-      {work?.kind === "relationship" && canWrite ? <ApplyPolicyPanel key={work.case_id} work={work} token={token} tenant={tenant} disabled={busy || feedbackDirty || Boolean(dirty) || historical} onApplied={accept} /> : null}
+      {work?.kind === "relationship" && canWrite ? <button className="button button-secondary" disabled={locking || historical} onClick={() => void operate(async () => { const next = await mutateWork(token, tenant, `screening:${work.case_id}`, `/v1/workflows/${work.case_id}/screening`, { expected_revision: work.revision }); accept(next); setTab("review"); setMessage("Verificaciones OFAC y ONU guardadas por fuente. Revisa identidad y alcance antes de decidir."); })}>Consultar OFAC y ONU para esta identidad</button> : null}
+      {work && ["relationship", "shortlist"].includes(work.kind) && canWrite ? <button className="button button-secondary" disabled={locking || historical} onClick={() => void operate(async () => { const next = await mutateWork(token, tenant, `directory:${work.case_id}`, `/v1/workflows/${work.case_id}/directory`, { expected_revision: work.revision }); accept(next); setMessage("Observaciones seleccionadas verificadas y guardadas. Un cambio reabre la revisión; las identidades no se sustituyen automáticamente."); })}>Actualizar observaciones seleccionadas del directorio</button> : null}
+      {work?.kind === "relationship" && canWrite ? <ApplyPolicyPanel key={work.case_id} work={work} token={token} tenant={tenant} disabled={locking || historical} onApplied={accept} /> : null}
       <Tabs value={tab} onValueChange={next => { if (feedbackGuard.current) { setError(errorText.FEEDBACK_DRAFT_PENDING!); return; } setTab(next); }}><TabsList className="work-tabs" aria-label="Secciones del caso"><TabsTrigger value="scope">Alcance</TabsTrigger>{content.qualification ? <TabsTrigger value="qualification">Calificación</TabsTrigger> : null}{content.shortlist ? <TabsTrigger value="suppliers">Proveedores</TabsTrigger> : null}<TabsTrigger value="review">Revisión y decisión</TabsTrigger><TabsTrigger value="tasks">Tareas</TabsTrigger>{work ? <><TabsTrigger value="evidence">Evidencia</TabsTrigger><TabsTrigger value="reports">Informes e historial</TabsTrigger></> : null}</TabsList>
-      <form onSubmit={e => { e.preventDefault(); void operate(save); }}><fieldset className="work-fieldset" disabled={busy || feedbackDirty || historical || !canWrite}>
+      <form onSubmit={e => { e.preventDefault(); void operate(save); }}><fieldset className="work-fieldset" disabled={busy || feedbackDirty || historical || !canWrite || blocked}>
         <WorkflowEditor work={work} content={content} edit={edit} title={title} setTitle={setTitle} members={members} canReview={canReview} />
-      </fieldset>{tab !== "evidence" && tab !== "reports" && canWrite && !historical ? <div className="work-save"><button className="button button-primary" disabled={busy || feedbackDirty || (!dirty && Boolean(work))} type="submit">{work ? "Guardar nueva revisión" : "Crear caso y verificar"}</button>{dirty ? <><span>Hay cambios sin guardar.</span><button type="button" className="button button-secondary" onClick={() => { setContent(structuredClone(work!.content)); setError(""); }}>Descartar edición</button></> : null}</div> : null}</form>
+      </fieldset>{tab !== "evidence" && tab !== "reports" && canWrite && !historical ? <div className="work-save"><button className="button button-primary" disabled={busy || feedbackDirty || blocked || (!dirty && Boolean(work))} type="submit">{work ? "Guardar nueva revisión" : "Crear caso y verificar"}</button>{dirty ? <><span>Hay cambios sin guardar en el caso.</span><button type="button" className="button button-secondary" disabled={busy || sync.busy} onClick={() => void discardEdits()}>Descartar edición</button></> : null}</div> : null}</form>
       <TabsContent value="evidence">{work?.evidence.map(e => <details className="work-supplier" key={e.evidence_id}><summary>{e.kind} · {e.source_identity}</summary><p>Revisión fuente {e.source_revision} · {e.observed_at} · {e.complete ? "Captura completa en su alcance" : "Captura acotada; ausencia no prueba eliminación"}</p><p>SHA-256: <code>{e.sha256}</code></p>{e.kind === "scenario" ? <ScenarioResultView result={scenarioResultSchema.parse(e.payload)} /> : <pre className="work-json">{JSON.stringify(e.payload, null, 2)}</pre>}</details>)}{work ? <FeedbackPanel key={`${work.case_id}:${work.revision}:${principal}`} work={work} token={token} tenant={tenant} actor={principal} permissions={permissions} disabled={busy} onDirtyChange={onFeedbackDirty} /> : null}</TabsContent>
       <TabsContent value="reports"><div className="stack"><p>El informe fija una revisión y su fecha de corte. La solicitud en cola y el archivo verificado son estados distintos.</p>
-        <div className="action-row"><button className="button button-secondary" type="button" disabled={busy} onClick={() => void operate(loadReports)}>Consultar informes</button>{canReport ? <button type="button" className="button button-primary" disabled={busy || feedbackDirty || Boolean(dirty) || content.decision.disposition === "pending"} onClick={() => void operate(() => issue())}>Generar informe de esta revisión</button> : null}<button type="button" className="button button-secondary" disabled={busy} onClick={() => void operate(async () => { const page = pageSchema.parse(await privateCaseRequest(token, `/v1/workflows/${work!.case_id}/history`)); setHistory(page.items); })}>Ver historial</button></div>
-        {reports.map(report => <div className="work-supplier" key={report.state.report_id}><p><strong>Revisión {report.revision}</strong> · {report.state.status === "ready_for_review" || report.state.status === "released" ? "Archivos verificados y disponibles" : labels[report.state.status] ?? report.state.status}</p>{report.state.safe_error_code ? <p role="alert">{report.state.safe_error_code}</p> : null}<div className="action-row">{["pending", "running"].includes(report.state.status) && canReport ? <button type="button" className="button button-secondary" disabled={busy} onClick={() => void operate(async () => { await privateCaseRequest(token, `/v1/workflows/${work!.case_id}/reports/${report.state.report_id}/execute`, {}, crypto.randomUUID()); await loadReports(); })}>Ejecutar o recuperar generación</button> : null}{report.state.status === "failed" && canReport && report.revision === work?.revision ? <button type="button" className="button button-secondary" disabled={busy || feedbackDirty || Boolean(dirty)} onClick={() => void operate(() => issue(true))}>Solicitar nuevo intento</button> : null}{report.state.result?.artifacts.filter(a => ["html", "pdf", "input_json", "evidence_json"].includes(a.kind)).map(artifact => <button type="button" key={artifact.kind} className="button button-secondary" disabled={busy} onClick={() => void operate(() => downloadWorkReport(token, report.state.report_id, artifact.kind as "html" | "pdf" | "input_json" | "evidence_json", artifact.artifact_hash.hex_digest))}>Descargar {{ html: "HTML", pdf: "PDF", input_json: "JSON completo", evidence_json: "referencias JSON" }[artifact.kind] ?? artifact.kind}</button>)}</div></div>)}
-        {history.map(item => <button key={item.revision} disabled={busy || feedbackDirty || Boolean(dirty)} type="button" className="work-list-item" onClick={() => void operate(() => open(item.case_id, item.revision))}>Revisión {item.revision} · {labels[item.status] ?? item.status} · {item.updated_by} · {new Date(item.updated_at).toLocaleString("es-CO")}</button>)}
+        <div className="action-row"><button className="button button-secondary" type="button" disabled={busy} onClick={() => void operate(loadReports)}>Consultar informes</button>{canReport ? <button type="button" className="button button-primary" disabled={locking || content.decision.disposition === "pending"} onClick={() => void operate(() => issue())}>Generar informe de esta revisión</button> : null}<button type="button" className="button button-secondary" disabled={busy} onClick={() => void operate(async () => { const page = pageSchema.parse(await privateCaseRequest(token, `/v1/workflows/${work!.case_id}/history`)); setHistory(page.items); })}>Ver historial</button></div>
+        {reports.map(report => <div className="work-supplier" key={report.state.report_id}><p><strong>Revisión {report.revision}</strong> · {report.state.status === "ready_for_review" || report.state.status === "released" ? "Archivos verificados y disponibles" : labels[report.state.status] ?? report.state.status}</p>{report.state.safe_error_code ? <p role="alert">{report.state.safe_error_code}</p> : null}<div className="action-row">{["pending", "running"].includes(report.state.status) && canReport ? <button type="button" className="button button-secondary" disabled={busy} onClick={() => void operate(async () => { await privateCaseRequest(token, `/v1/workflows/${work!.case_id}/reports/${report.state.report_id}/execute`, {}, crypto.randomUUID()); await loadReports(); })}>Ejecutar o recuperar generación</button> : null}{report.state.status === "failed" && canReport && report.revision === work?.revision ? <button type="button" className="button button-secondary" disabled={locking} onClick={() => void operate(() => issue(true))}>Solicitar nuevo intento</button> : null}{report.state.result?.artifacts.filter(a => ["html", "pdf", "input_json", "evidence_json"].includes(a.kind)).map(artifact => <button type="button" key={artifact.kind} className="button button-secondary" disabled={busy} onClick={() => void operate(() => downloadWorkReport(token, report.state.report_id, artifact.kind as "html" | "pdf" | "input_json" | "evidence_json", artifact.artifact_hash.hex_digest))}>Descargar {{ html: "HTML", pdf: "PDF", input_json: "JSON completo", evidence_json: "referencias JSON" }[artifact.kind] ?? artifact.kind}</button>)}</div></div>)}
+        {history.map(item => <button key={item.revision} disabled={locking} type="button" className="work-list-item" onClick={() => void operate(() => open(item.case_id, item.revision))}>Revisión {item.revision} · {labels[item.status] ?? item.status} · {item.updated_by} · {new Date(item.updated_at).toLocaleString("es-CO")}</button>)}
       </div></TabsContent></Tabs>
-      {work ? <div className="work-readiness"><button type="button" className="button button-secondary" disabled={busy || feedbackDirty || Boolean(dirty)} onClick={() => void operate(async () => { const result = z.object({ approval_gaps: z.array(z.string()), quotes: z.object({ comparable: z.boolean(), reasons: z.array(z.string()), ranking: z.array(z.object({ evidence_id: z.string(), total: z.string(), unit_price: z.string() })) }).nullable() }).parse(await privateCaseRequest(token, `/v1/workflows/${work.case_id}/readiness`)); setReadiness(result); })}>Revisar pendientes y comparabilidad</button>{readiness ? <><p>{readiness.approval_gaps.length ? `Pendientes para aprobar: ${readiness.approval_gaps.join(", ")}` : "Sin pendientes en las verificaciones registradas; requiere decisión del revisor."}</p>{readiness.quotes ? <p>{readiness.quotes.comparable ? `Cotizaciones comparables: ${readiness.quotes.ranking.map(row => `${String(work.evidence.find(e => e.evidence_id === row.evidence_id)?.payload.name ?? row.evidence_id)}: ${row.total} (por unidad: ${row.unit_price})`).join(" · ")}` : `Cotizaciones separadas: ${readiness.quotes.reasons.join(", ")}`}</p> : null}</> : null}</div> : null}
+      {work ? <div className="work-readiness"><button type="button" className="button button-secondary" disabled={locking} onClick={() => void operate(async () => { const result = z.object({ approval_gaps: z.array(z.string()), quotes: z.object({ comparable: z.boolean(), reasons: z.array(z.string()), ranking: z.array(z.object({ evidence_id: z.string(), total: z.string(), unit_price: z.string() })) }).nullable() }).parse(await privateCaseRequest(token, `/v1/workflows/${work.case_id}/readiness`)); setReadiness(result); })}>Revisar pendientes y comparabilidad</button>{readiness ? <><p>{readiness.approval_gaps.length ? `Pendientes para aprobar: ${readiness.approval_gaps.join(", ")}` : "Sin pendientes en las verificaciones registradas; requiere decisión del revisor."}</p>{readiness.quotes ? <p>{readiness.quotes.comparable ? `Cotizaciones comparables: ${readiness.quotes.ranking.map(row => `${String(work.evidence.find(e => e.evidence_id === row.evidence_id)?.payload.name ?? row.evidence_id)}: ${row.total} (por unidad: ${row.unit_price})`).join(" · ")}` : `Cotizaciones separadas: ${readiness.quotes.reasons.join(", ")}`}</p> : null}</> : null}</div> : null}
     </Panel> : null}
   </>;
 }

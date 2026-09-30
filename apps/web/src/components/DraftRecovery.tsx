@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useBlocker } from "@tanstack/react-router";
 import { canonicalJson } from "../opportunities";
 import { draftIdFor, prepareDraftCommand, readDraft, reconcileDraftCommand, sendDraftCommand, type DraftMarker, type DraftRecord, type DraftScope, type DraftTarget } from "../drafts";
 import { CoverageNotice } from "./ui";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "./ui/dialog";
 
 export type DraftStatus = "disabled" | "checking" | "idle" | "found" | "saving" | "saved" | "uncertain" | "session" | "too_large" | "limit" | "conflict" | "failed";
 export type ServerDraft = {
@@ -121,7 +123,7 @@ const statusText: Partial<Record<DraftStatus, string>> = {
 const when = (value: string | null) => value ? new Date(value).toLocaleString("es-CO") : "";
 
 /** Recovery choices; a draft from another base revision is shown, never merged. */
-export function DraftRecoveryPanel({ sync, currentRevision, differences, onRestore, disabled = false, children }: { sync: ServerDraft; currentRevision: number | null; differences?: string[]; onRestore: (record: DraftRecord) => void; disabled?: boolean; children?: ReactNode }) {
+export function DraftRecoveryPanel({ sync, currentRevision, differences, onRestore, disabled = false, children }: { sync: ServerDraft; currentRevision: number | null; differences?: string[] | undefined; onRestore: (record: DraftRecord) => void; disabled?: boolean; children?: ReactNode }) {
   const [message, setMessage] = useState("");
   const record = sync.existing;
   const status = statusText[sync.status];
@@ -143,4 +145,26 @@ export function DraftRecoveryPanel({ sync, currentRevision, differences, onResto
     {message ? <p role="status">{message}</p> : null}
     {sync.status === "failed" && !record ? <CoverageNotice>Los borradores del servidor no están disponibles ahora. Guarda el caso para conservar los cambios.</CoverageNotice> : null}
   </>;
+}
+
+/**
+ * Leave guard for unsaved case edits (TanStack Router blocker). In-app navigation asks;
+ * reload/close warns only while the latest edits are not yet in a server draft.
+ */
+export function UnsavedChangesGuard({ dirty, sync, busy = false, subject = "el caso" }: { dirty: boolean; sync: ServerDraft; busy?: boolean; subject?: string }) {
+  const state = useRef({ dirty, synced: sync.synced }); state.current = { dirty, synced: sync.synced };
+  const shouldBlock = useCallback(() => state.current.dirty, []);
+  const shouldWarnUnload = useCallback(() => state.current.dirty && !state.current.synced, []);
+  const leave = useBlocker({ shouldBlockFn: shouldBlock, enableBeforeUnload: shouldWarnUnload, withResolver: true });
+  return <Dialog open={leave.status === "blocked"} onOpenChange={isOpen => { if (!isOpen && leave.status === "blocked") leave.reset(); }}>
+    <DialogContent showCloseButton={false}>
+      <DialogTitle>Hay cambios sin guardar en {subject}</DialogTitle>
+      <DialogDescription>{sync.synced ? "Se conserva un borrador privado en el servidor. Al volver podrás restaurarlo o descartarlo; nada cambia hasta que guardes." : "Los últimos cambios todavía no están en un borrador del servidor. Si sales ahora se perderán."}</DialogDescription>
+      <DialogFooter>
+        <button type="button" className="button button-secondary" autoFocus onClick={() => { if (leave.status === "blocked") leave.reset(); }}>Permanecer</button>
+        <button type="button" className="button button-secondary" disabled={sync.busy} onClick={() => { if (leave.status !== "blocked") return; void sync.discard().then(done => { if (done && leave.status === "blocked") leave.proceed(); }); }}>Descartar borrador y salir</button>
+        <button type="button" className="button button-primary" disabled={busy} onClick={() => { if (leave.status === "blocked") leave.proceed(); }}>{sync.synced ? "Salir y conservar el borrador" : "Salir sin guardar"}</button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }
