@@ -541,6 +541,246 @@
       "method": "POST",
       "path": "/v1/review-queue/{case_id}/acknowledge",
       "private": true
+    },
+    {
+      "id": "documents.config",
+      "method": "GET",
+      "path": "/v1/documents/config",
+      "private": true
+    },
+    {
+      "id": "documents.list",
+      "method": "GET",
+      "path": "/v1/documents",
+      "private": true
+    },
+    {
+      "id": "documents.upload",
+      "method": "POST",
+      "path": "/v1/documents",
+      "private": true
+    },
+    {
+      "id": "documents.operation",
+      "method": "GET",
+      "path": "/v1/document-operations/{key}",
+      "private": true
+    },
+    {
+      "id": "documents.get",
+      "method": "GET",
+      "path": "/v1/documents/{document_id}",
+      "private": true
+    },
+    {
+      "id": "documents.history",
+      "method": "GET",
+      "path": "/v1/documents/{document_id}/history",
+      "private": true
+    },
+    {
+      "id": "documents.page",
+      "method": "GET",
+      "path": "/v1/documents/{document_id}/pages/{page_number}",
+      "private": true
+    },
+    {
+      "id": "documents.content",
+      "method": "GET",
+      "path": "/v1/documents/{document_id}/content",
+      "private": true
+    },
+    {
+      "id": "documents.rescan",
+      "method": "POST",
+      "path": "/v1/documents/{document_id}/rescan",
+      "private": true
+    },
+    {
+      "id": "documents.delete",
+      "method": "POST",
+      "path": "/v1/documents/{document_id}/delete",
+      "private": true
+    },
+    {
+      "id": "extractions.list",
+      "method": "GET",
+      "path": "/v1/extractions",
+      "private": true
+    },
+    {
+      "id": "extractions.record",
+      "method": "POST",
+      "path": "/v1/extractions",
+      "private": true
+    },
+    {
+      "id": "extractions.get",
+      "method": "GET",
+      "path": "/v1/extractions/{extraction_id}",
+      "private": true
+    },
+    {
+      "id": "extractions.review",
+      "method": "POST",
+      "path": "/v1/extractions/{extraction_id}/review",
+      "private": true
+    },
+    {
+      "id": "ownership.list",
+      "method": "GET",
+      "path": "/v1/ownership",
+      "private": true
+    },
+    {
+      "id": "ownership.create",
+      "method": "POST",
+      "path": "/v1/ownership",
+      "private": true
+    },
+    {
+      "id": "ownership.validate",
+      "method": "POST",
+      "path": "/v1/ownership/validate",
+      "private": true
+    },
+    {
+      "id": "ownership.get",
+      "method": "GET",
+      "path": "/v1/ownership/{declaration_id}",
+      "private": true
+    },
+    {
+      "id": "ownership.history",
+      "method": "GET",
+      "path": "/v1/ownership/{declaration_id}/history",
+      "private": true
+    },
+    {
+      "id": "ownership.revise",
+      "method": "POST",
+      "path": "/v1/ownership/{declaration_id}/revise",
+      "private": true
+    },
+    {
+      "id": "ownership.review",
+      "method": "POST",
+      "path": "/v1/ownership/{declaration_id}/review",
+      "private": true
+    },
+    {
+      "id": "kyb.templates",
+      "method": "GET",
+      "path": "/v1/kyb/templates",
+      "private": true
+    },
+    {
+      "id": "kyb.template_create",
+      "method": "POST",
+      "path": "/v1/kyb/templates",
+      "private": true
+    },
+    {
+      "id": "kyb.template_preview",
+      "method": "POST",
+      "path": "/v1/kyb/templates/preview",
+      "private": true
+    },
+    {
+      "id": "kyb.template",
+      "method": "GET",
+      "path": "/v1/kyb/templates/{template_id}",
+      "private": true
+    },
+    {
+      "id": "kyb.template_history",
+      "method": "GET",
+      "path": "/v1/kyb/templates/{template_id}/history",
+      "private": true
+    },
+    {
+      "id": "kyb.template_draft",
+      "method": "POST",
+      "path": "/v1/kyb/templates/{template_id}/draft",
+      "private": true
+    },
+    {
+      "id": "kyb.template_publish",
+      "method": "POST",
+      "path": "/v1/kyb/templates/{template_id}/publish",
+      "private": true
+    },
+    {
+      "id": "kyb.requests",
+      "method": "GET",
+      "path": "/v1/kyb/requests",
+      "private": true
+    },
+    {
+      "id": "kyb.request_create",
+      "method": "POST",
+      "path": "/v1/kyb/requests",
+      "private": true
+    },
+    {
+      "id": "kyb.request",
+      "method": "GET",
+      "path": "/v1/kyb/requests/{request_id}",
+      "private": true
+    },
+    {
+      "id": "kyb.submission",
+      "method": "GET",
+      "path": "/v1/kyb/requests/{request_id}/submission",
+      "private": true
+    },
+    {
+      "id": "kyb.request_revoke",
+      "method": "POST",
+      "path": "/v1/kyb/requests/{request_id}/revoke",
+      "private": true
+    },
+    {
+      "id": "portal.exchange",
+      "method": "POST",
+      "path": "/v1/submissions/exchange",
+      "private": false
+    },
+    {
+      "id": "portal.current",
+      "method": "GET",
+      "path": "/v1/submissions/current",
+      "private": false
+    },
+    {
+      "id": "portal.draft",
+      "method": "POST",
+      "path": "/v1/submissions/current/draft",
+      "private": false
+    },
+    {
+      "id": "portal.upload",
+      "method": "POST",
+      "path": "/v1/submissions/current/documents",
+      "private": false
+    },
+    {
+      "id": "portal.remove_document",
+      "method": "POST",
+      "path": "/v1/submissions/current/documents/{document_id}/remove",
+      "private": false
+    },
+    {
+      "id": "portal.submit",
+      "method": "POST",
+      "path": "/v1/submissions/current/submit",
+      "private": false
+    },
+    {
+      "id": "portal.close",
+      "method": "POST",
+      "path": "/v1/submissions/current/close",
+      "private": false
     }
   ]
 }

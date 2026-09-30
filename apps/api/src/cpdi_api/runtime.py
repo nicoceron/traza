@@ -1548,11 +1548,17 @@ def build_runtime_services(
             for name, code in disabled_codes.items()
         ),
     )
+    from cpdi_api.document_processing import build_tenant_documents
     from cpdi_api.repeated_work_execution import RepeatedWorkService
 
     return replace(
         candidate,
         health=StaticHealthService(settings.common.release_id, clock, contributors),
+        tenant_documents=build_tenant_documents(
+            application_state,
+            serving_dependencies.document_object_store if serving_dependencies else None,
+            settings.common.work_dir,
+        ),
         repeated_work=RepeatedWorkService(application_state, candidate.organization_reads)
         if candidate.organization_reads is not None
         else None,

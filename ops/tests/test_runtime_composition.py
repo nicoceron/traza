@@ -273,3 +273,23 @@ def test_report_evidence_resolves_only_succeeded_tenant_scoped_query_receipt(
         evidence,
         ReadContext(trace_id="report", tenant_id="tenant-b", purpose_code="report"),
     )
+
+
+def test_document_store_never_uses_local_storage_in_production(tmp_path: Path, monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    module = _entrypoint(tmp_path, monkeypatch)
+    local = tmp_path / "local-documents"
+    monkeypatch.setenv("CPDI_DOCUMENT_STORE_LOCAL_ROOT", str(local))
+    # Production ignores the development store and, without S3 settings, stays disabled.
+    assert module.compose_document_store(module.settings, module.logger) is None
+    assert not local.exists()
+    development = SimpleNamespace(common=SimpleNamespace(environment="development"))
+    store = module.compose_document_store(development, module.logger)
+    assert store is not None and local.is_dir()
+    reference = store.reference("tenant-a", "document_1", "a" * 64, 1)
+    assert reference.key.startswith("tenant-documents/tenant-a/document_1/")
+    assert (
+        module.compose_serving_dependencies(module.settings, module.logger).document_object_store
+        is None
+    )

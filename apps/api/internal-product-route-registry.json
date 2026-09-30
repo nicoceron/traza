@@ -25,6 +25,18 @@
       "method": "POST",
       "path": "/internal/v1/webhooks:execute",
       "openapi": false
+    },
+    {
+      "id": "callbacks.documents.due",
+      "method": "POST",
+      "path": "/internal/v1/documents:due",
+      "openapi": false
+    },
+    {
+      "id": "callbacks.documents.execute",
+      "method": "POST",
+      "path": "/internal/v1/documents:execute",
+      "openapi": false
     }
   ]
 }

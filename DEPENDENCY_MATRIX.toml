@@ -190,6 +190,16 @@ exact_version = "FROM_UV_LOCK"
 required = true
 
 [[dependency]]
+id = "python-multipart"
+distribution = "python-multipart"
+import_name = "python_multipart"
+constraint = ">=0.0.20,<0.1"
+packages = ["P20"]
+reference_ids = ["owasp.file-upload"]
+exact_version = "FROM_UV_LOCK"
+required = true
+
+[[dependency]]
 id = "pwdlib"
 distribution = "pwdlib[argon2]"
 import_name = "pwdlib"

@@ -356,7 +356,12 @@ def test_actual_runtime_primes_both_integrity_wrappers_and_reuses_cached_checks(
         app_db_path=tmp_path / "unused-app.sqlite",
         catalog_db_path=tmp_path / "unused-catalog.sqlite",
         app_token_pepper_file=tmp_path / "unused-pepper",
-        common=SimpleNamespace(environment="test", state_dir=tmp_path, release_id="health-test"),
+        common=SimpleNamespace(
+            environment="test",
+            state_dir=tmp_path,
+            work_dir=tmp_path / "work",
+            release_id="health-test",
+        ),
         agent_enabled=False,
     )
     services = build_runtime_services(settings, Mock())

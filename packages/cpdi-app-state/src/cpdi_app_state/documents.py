@@ -483,7 +483,7 @@ class DocumentRepository:
             raise Forbidden("Upload reservation scope differs.", code="UPLOAD_SCOPE")
         found = self._receipts.find(tenant, context.idempotency_key, actor, digest)
         if found is not None:
-            self._r._db.execute("DELETE FROM document_upload WHERE upload_id=?", (upload_id,))
+            # Keep the reservation: the caller purges this extra object, then discards it.
             return self.view(tenant, self.revision(tenant, found.resource_id, found.revision)), True
         self._r._visible_case_row(tenant, binding["case_id"])
         work = self._r._db.execute(
@@ -613,6 +613,24 @@ class DocumentRepository:
             {"document_id": document_id, "revision": value.revision},
         )
         return self.view(tenant, value)
+
+    @atomic
+    def record_access(self, document_id, context) -> DocumentRevision:
+        """Audit an authorized view of scanner-clean bytes; nothing else changes."""
+        tenant, value = self._visible(context, document_id)
+        if not value.releasable:
+            raise Conflict(
+                "Only a scanner-clean document can be opened.", code="DOCUMENT_NOT_RELEASED"
+            )
+        self._audit(
+            tenant,
+            value.case_id,
+            "document.content_accessed",
+            context,
+            {"document_id": document_id, "object_sha256": value.object.sha256},
+            action="case:read",
+        )
+        return value
 
     # Deletion -----------------------------------------------------------------
     def _active_hold(self, tenant, case_id) -> bool:
@@ -1089,10 +1107,20 @@ class DocumentRepository:
         )
         return DocumentWorkReceipt(subject_id=document_id, step="extract", state=summary.status)
 
+    def _purge_scope(self, document_id, context) -> str:
+        """Tenant deleters, or the counterparty capability that withdrew its own upload."""
+        self._r._context_matches(context)
+        if (context.principal_id or "").startswith("kyb-request:"):
+            value = self.revision(context.tenant_id, document_id)
+            if context.principal_id != "kyb-request:" + (value.request_id or ""):
+                raise Forbidden("Purge scope differs.", code="DOCUMENT_SCOPE")
+            return context.tenant_id
+        return self._scope(context, "case:lifecycle")
+
     @atomic
     def claim_purge(self, document_id, context):
-        """Authorized user deletion completes the purge inline when storage responds."""
-        tenant = self._scope(context, "case:lifecycle")
+        """Authorized deletion completes the purge inline when storage responds."""
+        tenant = self._purge_scope(document_id, context)
         row = self._r._db.execute(
             "SELECT * FROM document_state WHERE tenant_id=? AND document_id=?",
             (tenant, document_id),
@@ -1107,7 +1135,7 @@ class DocumentRepository:
 
     @atomic
     def complete_purge(self, claim: DocumentClaim, outcome: PurgeOutcome, context):
-        tenant = self._scope(context, "case:lifecycle")
+        tenant = self._purge_scope(claim.subject_id, context)
         if claim.tenant_id != tenant or claim.step != "purge":
             raise Forbidden("Purge scope differs.", code="DOCUMENT_SCOPE")
         return self._complete(claim, outcome, context)

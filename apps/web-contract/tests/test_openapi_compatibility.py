@@ -67,9 +67,9 @@ def test_current_snapshot_is_exact_producer_output_and_preserves_frozen_r1() -> 
                 assert actual["security"] == [{"BearerAuth": []}, {"CustomerSession": []}]
                 actual["security"] = operation["security"]
             if (path, method) == ("/v1/cases", "get"):
-                assert {
-                    k: v for k, v in actual.items() if k != "parameters"
-                } == {k: v for k, v in operation.items() if k != "parameters"}
+                assert {k: v for k, v in actual.items() if k != "parameters"} == {
+                    k: v for k, v in operation.items() if k != "parameters"
+                }
                 parameters = current["paths"][path][method]["parameters"]
                 assert {p["name"] for p in parameters if p["in"] == "query"} == {
                     "statuses",
@@ -115,10 +115,16 @@ def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() ->
     assert actual == {item["id"]: (item["method"], item["path"]) for item in registry["routes"]}
     for path in added_paths:
         for operation in current["paths"][path].values():
-            if path.startswith("/v1/auth/") or path == "/v1/shared/exchange":
+            if path.startswith("/v1/auth/") or path in {
+                "/v1/shared/exchange",
+                "/v1/submissions/exchange",
+            }:
                 assert "security" not in operation
             elif path.startswith("/v1/shared/"):
                 assert operation["security"] == [{"ReportShareSession": []}]
+            elif path.startswith("/v1/submissions/"):
+                # A counterparty capability session never grants workspace access.
+                assert operation["security"] == [{"CounterpartySubmission": []}]
             else:
                 assert operation["security"] == [{"BearerAuth": []}, {"CustomerSession": []}]
             assert "401" in operation["responses"]

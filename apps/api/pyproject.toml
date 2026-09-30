@@ -24,6 +24,7 @@ dependencies = [
     "polars[rtcompat]>=1,<2",
     "pydantic>=2,<3",
     "pypdf>=6,<7",
+    "python-multipart>=0.0.20,<0.1",
     "uvicorn[standard]>=0.30,<1",
 ]
 
