@@ -300,6 +300,10 @@ class LifecycleRepository:
             "work_revision",
             "work_report",
             "cases_opportunity_evidence",
+            "document_state",
+            "kyb_request_state",
+            "kyb_submission",
+            "ownership_declaration_revision",
         ):
             # Table identifiers are fixed by this producer, never a request field.
             counts[table] = self._r._db.execute(
@@ -316,7 +320,8 @@ class LifecycleRepository:
             managed_objects=objects,
             retained_record_counts=counts,
             required_follow_up=[
-                "P03 retained-object purge capability and deletion receipts",
+                "Tenant documents use their own hold-aware deletion workflow; other P03 "
+                "retained objects still need a purge capability and deletion receipts",
                 "P05 approved purge of immutable private evidence with minimal audit preservation",
                 "Verify derived indexes, caches, backups and restore manifests",
                 "Downloaded or externally copied artifacts cannot be recalled",
@@ -363,6 +368,9 @@ class LifecycleRepository:
             "revoked_at IS NULL",
             (now, tenant),
         )
+        # Counterparty portal sessions are disposable; request links already fail closed
+        # because capability checks require an active workspace.
+        self._r._write().execute("DELETE FROM kyb_portal_session WHERE tenant_id=?", (tenant,))
         self._audit(
             tenant,
             "workspace_offboarded",

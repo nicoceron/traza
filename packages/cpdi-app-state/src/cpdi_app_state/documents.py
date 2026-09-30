@@ -423,6 +423,7 @@ class DocumentRepository:
     def reserve(self, binding: dict, sha256: str, size: int, media_type: str, locate, context):
         """Record the object key before P20 stores bytes, so restarts can reconcile it."""
         tenant = binding["tenant_id"]
+        self._bound(binding, context)
         self._r._visible_case_row(tenant, binding["case_id"])
         count = self._r._db.execute(
             "SELECT count(*) FROM document_state WHERE tenant_id=? AND case_id=?",
@@ -476,6 +477,7 @@ class DocumentRepository:
         committed first; the caller must purge this reservation's extra object.
         """
         tenant, actor = binding["tenant_id"], binding["actor"]
+        self._bound(binding, context)
         row = self._reservation(upload_id)
         if row["tenant_id"] != tenant:
             raise Forbidden("Upload reservation scope differs.", code="UPLOAD_SCOPE")
@@ -560,6 +562,11 @@ class DocumentRepository:
             },
         )
         return self.view(tenant, value), False
+
+    def _bound(self, binding, context) -> None:
+        self._r._context_matches(context)
+        if (binding["tenant_id"], binding["actor"]) != (context.tenant_id, context.principal_id):
+            raise Forbidden("Upload authority differs from the session.", code="UPLOAD_SCOPE")
 
     def tenant_binding(self, case_id, provenance, context) -> dict:
         tenant = self._scope(context, "case:write")
