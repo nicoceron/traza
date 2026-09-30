@@ -822,7 +822,16 @@ def neutralize_cell(value: str) -> tuple[str, bool]:
     return value, False
 
 
-EXPORT_HEADERS = ["nit", "nombre", "alias", "categoria", "nota", "referencia", "vigente_hasta"]
+EXPORT_HEADERS = [
+    "nit",
+    "dv_calculado",
+    "nombre",
+    "alias",
+    "categoria",
+    "nota",
+    "referencia",
+    "vigente_hasta",
+]
 
 
 def export_csv(entries: list[PrivateListEntry]) -> tuple[str, int]:
@@ -837,8 +846,14 @@ def export_csv(entries: list[PrivateListEntry]) -> tuple[str, int]:
             raise ValueError("PRIVATE_LIST_EXPORT_TOMBSTONE")
         identifier = content.identifier
         row = []
+        # The NIT keeps its declared form so a re-import is an exact no-op; the
+        # calculated digit is informative and maps to "ignore" when re-imported.
+        declared = identifier and identifier.check_digit_status == "declared_valid"
         for value in (
-            f"{identifier.value}-{identifier.check_digit}" if identifier else "",
+            (f"{identifier.value}-{identifier.check_digit}" if declared else identifier.value)
+            if identifier
+            else "",
+            identifier.check_digit if identifier else "",
             content.primary_name,
             " | ".join(content.aliases),
             content.category,
