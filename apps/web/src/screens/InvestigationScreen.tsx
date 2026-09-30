@@ -16,8 +16,11 @@ import { DecisionMissionWorkbench } from "../components/DecisionMissionWorkbench
 import { OrganizationWorkbench } from "../components/OrganizationWorkbench";
 import { SavedCasesWorkbench } from "../components/SavedCasesWorkbench";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
+import { InvestigationWorkspace } from "../components/InvestigationWorkspace";
 
 const route = getRouteApi("/investigations");
+const tabs = ["investigation", "brief", "organization", "cases", "guided", "analysis", "discovery"] as const;
+const isTab = (value: string): value is typeof tabs[number] => (tabs as readonly string[]).includes(value);
 const questionSchema = z.object({ q: z.string().trim().min(8, "Describe la decisión con un poco más de detalle.").max(500) });
 type QuestionValues = z.infer<typeof questionSchema>;
 
@@ -30,7 +33,7 @@ const examples = [
 export function InvestigationScreen() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
-  const [mode, setMode] = useState("brief");
+  const [mode, setMode] = useState<string>(search.tab ?? "investigation");
   const plan = search.q ? buildInvestigationPlan(search.q) : null;
   const discovery = useQuery({
     queryKey: ["investigation-discovery", plan?.sourceQueries],
@@ -46,12 +49,15 @@ export function InvestigationScreen() {
     resolver: zodResolver(questionSchema),
     values: { q: search.q },
   });
-  const submit = ({ q }: QuestionValues) => void navigate({ search: { q } });
+  const submit = ({ q }: QuestionValues) => void navigate({ search: { q, tab: "discovery" } });
+  // Durable deep links: only opaque investigation/run identifiers enter the URL.
+  const openInvestigation = (next: { investigation?: string; run?: string }) => void navigate({ search: previous => ({ q: previous.q, ...next }) });
   return (
     <>
-      <PageIntro eyebrow="Espacio de investigación" title="Investigaciones" description="Elige una decisión soportada, ejecuta el alcance y reúne observaciones, comparaciones y evidencia en un informe. Explorar fuentes es opcional." />
-      <Tabs value={mode} onValueChange={setMode} className="workspace-tabs">
-      <TabsList className="workspace-tablist" aria-label="Modo de investigación"><TabsTrigger value="brief">Resolver una decisión</TabsTrigger><TabsTrigger value="organization">Empresa y screening</TabsTrigger><TabsTrigger value="cases">Mis casos</TabsTrigger><TabsTrigger value="guided">Índice de empresas</TabsTrigger><TabsTrigger value="analysis">Análisis individual</TabsTrigger><TabsTrigger value="discovery">Explorar fuentes</TabsTrigger></TabsList>
+      <PageIntro eyebrow="Espacio de investigación" title="Investigaciones" description="Formula una pregunta con alcance explícito, aprueba un plan acotado de capacidades revisadas, ejecútalo de forma durable y adjunta la evidencia retenida a un caso." />
+      <Tabs value={mode} onValueChange={value => { setMode(value); if (isTab(value)) void navigate({ search: previous => ({ ...previous, tab: value }) }); }} className="workspace-tabs">
+      <TabsList className="workspace-tablist" aria-label="Modo de investigación"><TabsTrigger value="investigation">Investigación durable</TabsTrigger><TabsTrigger value="brief">Informe rápido temporal</TabsTrigger><TabsTrigger value="organization">Empresa y screening</TabsTrigger><TabsTrigger value="cases">Mis casos</TabsTrigger><TabsTrigger value="guided">Consulta temporal de empresa</TabsTrigger><TabsTrigger value="analysis">Análisis individual</TabsTrigger><TabsTrigger value="discovery">Explorar fuentes</TabsTrigger></TabsList>
+      <TabsContent value="investigation"><InvestigationWorkspace initialQuestion={search.q} investigationId={search.investigation} runId={search.run} onNavigate={openInvestigation} /></TabsContent>
       <TabsContent value="organization"><OrganizationWorkbench /></TabsContent>
       <TabsContent value="cases"><SavedCasesWorkbench /></TabsContent>
       <TabsContent value="brief"><DecisionMissionWorkbench /></TabsContent>
@@ -68,7 +74,7 @@ export function InvestigationScreen() {
           {errors.q ? <p className="form-error">{errors.q.message}</p> : null}
           <div className="investigation-submit"><span>Obtendrás un plan y fuentes candidatas.</span><button className="button button-primary" type="submit"><Search size={17} /> Buscar fuentes y preparar plan</button></div>
         </form>
-        <div className="example-questions">{examples.map((example) => <button key={example} onClick={() => { setValue("q", example); void navigate({ search: { q: example } }); }}>{example}</button>)}</div>
+        <div className="example-questions">{examples.map((example) => <button key={example} onClick={() => { setValue("q", example); void navigate({ search: { q: example, tab: "discovery" } }); }}>{example}</button>)}</div>
       </Panel>
       {!plan ? (
         <section className="investigation-empty-grid">
@@ -83,14 +89,14 @@ export function InvestigationScreen() {
             <div><span className="eyebrow">Pregunta activa</span><h2>{search.q}</h2><div className="tag-row">{plan.domains.map((domain) => <Badge key={domain} tone="info">{humanizeStatus(domain)}</Badge>)}</div></div>
             <div className="investigation-status"><span>01</span><strong>Plan y descubrimiento</strong><small>Sin conclusión todavía</small></div>
           </section>
-          <CoverageNotice>Este resultado contiene un plan y fuentes candidatas, no la respuesta. «Resolver una decisión» ejecuta únicamente preguntas soportadas con alcance explícito; no interpreta esta pregunta libre como SQL, identidad ni filtro de producto.</CoverageNotice>
+          <CoverageNotice>Este resultado contiene un plan y fuentes candidatas, no la respuesta. «Investigación durable» ejecuta únicamente capacidades aprobadas con alcance explícito; no interpreta esta pregunta libre como SQL, identidad ni filtro de producto.</CoverageNotice>
           <section className="investigation-grid">
             <Panel title="Plan de trabajo" subtitle="Orden sugerido para responder sin saltar de metadatos a conclusiones.">
               <ol className="plan-steps">{plan.steps.map((step, index) => <li key={step}><span>{String(index + 1).padStart(2, "0")}</span><p>{step}</p></li>)}</ol>
             </Panel>
             <Panel title="Próximos flujos" subtitle="Abre una herramienta de decisión cuando el sujeto o territorio ya esté definido.">
               <div className="workflow-links">
-                <button className="button button-secondary" onClick={() => setMode("brief")}>Elegir una pregunta ejecutable <ArrowRight size={16} /></button>
+                <button className="button button-secondary" onClick={() => setMode("investigation")}>Preparar una investigación durable <ArrowRight size={16} /></button>
                 {plan.domains.some((domain) => ["company", "procurement", "compliance"].includes(domain)) ? <Link to="/screening" search={{ q: "", entity: undefined, tab: "overview" }}>Elegir empresa para investigar <ArrowRight size={16} /></Link> : null}
                 {plan.domains.some((domain) => ["territory", "labor", "prices", "trade"].includes(domain)) ? <Link to="/markets" search={{ department: undefined, municipality: undefined }}>Abrir Territorio y mercado <ArrowRight size={16} /></Link> : null}
                 <Link to="/sources" search={{ q: plan.sourceQueries[0] ?? "DANE", asset: undefined }}>Explorar catálogo completo <ArrowRight size={16} /></Link>

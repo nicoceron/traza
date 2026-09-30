@@ -1820,6 +1820,9 @@ class ApplicationSession:
 
         self.private_lists = PrivateListRepository(repository)
         self.workflow_private_lists = WorkflowPrivateListRepository(repository)
+        from cpdi_app_state.investigations import InvestigationRepository
+
+        self.investigations = InvestigationRepository(repository)
         self.principals = _Principals(repository)
         self.authorization = _Authorization(repository)
         self.cases = _Cases(repository)

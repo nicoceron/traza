@@ -99,6 +99,9 @@ def build_definitions(resources: OrchestrationResources) -> dg.Definitions:
     schedules = _build_schedules(jobs)
     repeated_work_job = build_repeated_work_job(resources)
     webhook_job, webhook_sensor = build_webhook_definitions(resources)
+    from cpdi_orchestration.investigations import build_investigation_definitions
+
+    investigation_job, investigation_sensor = build_investigation_definitions(resources)
     sensors = (
         build_repeated_work_sensor(repeated_work_job),
         webhook_sensor,
@@ -107,10 +110,11 @@ def build_definitions(resources: OrchestrationResources) -> dg.Definitions:
         build_projection_sensor(
             "reconciliation_sensor", "ingestion.reconciler", jobs["refresh_asset_job"]
         ),
+        investigation_sensor,
     )
     definitions = dg.Definitions(
         assets=assets,
-        jobs=[*jobs.values(), repeated_work_job, webhook_job],
+        jobs=[*jobs.values(), repeated_work_job, webhook_job, investigation_job],
         schedules=schedules,
         sensors=sensors,
         resources={"cpdi": resources},

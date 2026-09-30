@@ -20,6 +20,12 @@ from cpdi_contracts import (
     ReportRunningCallback,
     canonical_json_dumps,
 )
+from cpdi_contracts.investigations import (
+    InvestigationPoll,
+    InvestigationTicket,
+    InvestigationTicketPage,
+    InvestigationTicketReceipt,
+)
 from cpdi_contracts.repeated_work import (
     ScheduledDispatchPage,
     ScheduledDispatchResult,
@@ -151,6 +157,32 @@ class SignedReportStateCallbackClient:
         if result.delivery_id != payload.delivery_id:
             raise DependencyUnavailable(
                 "Webhook callback scope mismatch.", code="CALLBACK_RESULT_INVALID"
+            )
+        return result
+
+    async def investigation_due(
+        self, payload: InvestigationPoll, run_id: str
+    ) -> InvestigationTicketPage:
+        return InvestigationTicketPage.model_validate(
+            await self._request("/internal/v1/investigations:due", payload, run_id, read_json=True)
+        )
+
+    async def investigation_execute(
+        self, payload: InvestigationTicket, run_id: str
+    ) -> InvestigationTicketReceipt:
+        # The longest approved step is bounded well below this transport deadline.
+        result = InvestigationTicketReceipt.model_validate(
+            await self._request(
+                "/internal/v1/investigations:execute",
+                payload,
+                run_id,
+                read_json=True,
+                timeout_seconds=180.0,
+            )
+        )
+        if (result.run_id, result.step_id) != (payload.run_id, payload.step_id):
+            raise DependencyUnavailable(
+                "Investigation callback scope mismatch.", code="CALLBACK_RESULT_INVALID"
             )
         return result
 

@@ -254,6 +254,7 @@ class WorkEvidence(WorkModel):
         "scenario",
         "policy",
         "private_list",
+        "investigation",
     ]
     source_identity: Text
     source_revision: Text

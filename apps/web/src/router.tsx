@@ -3,6 +3,7 @@ import { AppShell } from "./AppShell";
 import { HomeScreen } from "./screens/HomeScreen";
 
 const screeningTabs = ["overview", "financials", "procurement", "network", "screening", "evidence", "dossier"] as const;
+const investigationTabs = ["investigation", "brief", "organization", "cases", "guided", "analysis", "discovery"] as const;
 
 const rootRoute = createRootRoute({ component: AppShell });
 const geoRoute = createRoute({
@@ -40,6 +41,10 @@ const investigationsRoute = createRoute({
   path: "/investigations",
   validateSearch: (search: Record<string, unknown>) => ({
     q: typeof search.q === "string" ? search.q.slice(0, 500) : "",
+    // Durable investigation deep links carry only opaque private identifiers, never scope text.
+    ...(typeof search.investigation === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(search.investigation) ? { investigation: search.investigation } : {}),
+    ...(typeof search.run === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(search.run) ? { run: search.run } : {}),
+    ...(typeof search.tab === "string" && investigationTabs.includes(search.tab as typeof investigationTabs[number]) ? { tab: search.tab as typeof investigationTabs[number] } : {}),
   }),
   component: lazyRouteComponent(() => import("./screens/InvestigationScreen"), "InvestigationScreen"),
 });
