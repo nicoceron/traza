@@ -64,7 +64,8 @@ const sharedReportRoute = createRoute({ getParentRoute: () => rootRoute, path: "
 const identityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/identity", validateSearch: (search: Record<string, unknown>) => ({ ...(typeof search.case_id === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(search.case_id) ? { case_id: search.case_id } : {}) }), component: lazyRouteComponent(() => import("./screens/IdentityScreen"), "IdentityScreen") });
 const integrationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/integrations", component: lazyRouteComponent(() => import("./screens/IntegrationsScreen"), "IntegrationsScreen") });
 const reviewQueueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/review-queue", component: lazyRouteComponent(() => import("./screens/ReviewQueueScreen"), "ReviewQueueScreen") });
-const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute]);
+const privateListsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists", component: lazyRouteComponent(() => import("./screens/PrivateListsScreen"), "PrivateListsScreen") });
+const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, privateListsRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 

@@ -265,3 +265,41 @@ def test_private_list_routes_are_closed_and_bounded(api_bundle):
         assert response.json()["error"]["code"] == "PRIVATE_LIST_VERSION_CONFLICT"
         assert client.post(base + "/entries", headers=admin, json=stale).status_code == 400
         assert client.get(base + "/affected-cases", headers=api_bundle.auth).status_code == 403
+
+
+def test_browser_reconciliation_digests_match_the_contract():
+    """Pinned in apps/web/tests/private-lists.test.ts; both sides must change together."""
+    from cpdi_contracts.private_lists import CreatePrivateList, EditEntry
+
+    edit = {
+        "expected_version": 1,
+        "action": "upsert",
+        "entry_id": None,
+        "entry": {
+            "identifier": " 900.123.456 ",
+            "primary_name": "  Cafe\N{COMBINING ACUTE ACCENT}  Ábaco ",
+            "aliases": [" A1 "],
+            "category": "Fraude",
+            "private_note": "",
+            "source_reference": "",
+            "valid_until": "",
+        },
+        "reason": "  línea uno  \r\n  línea dos ",
+    }
+    body = EditEntry.model_validate(edit).model_dump(mode="json")
+    assert canonical_json_hash({"action": "edit:plist_00000001", "body": body}) == (
+        "74a135507e17b45f99367edfc4ce924109e9b99e06c976830a68a23ce25ad892"
+    )
+    create = {
+        "metadata": {
+            **LIST["metadata"],
+            "name": "  Lista   de  prueba ",
+            "owner_id": "admin-a",
+            "legal_basis": " Base legal\r\n  de prueba aislada ",
+        },
+        "reason": " Motivo ",
+    }
+    body = CreatePrivateList.model_validate(create).model_dump(mode="json")
+    assert canonical_json_hash({"action": "create", "body": body}) == (
+        "99179f833dc22e0bbe386db40da60345efe5407c564cc46235e521363e082ffd"
+    )
