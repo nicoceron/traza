@@ -71,6 +71,16 @@ function policy(path, method) {
   if (new RegExp(`^/v1/cases/${ID}/opportunity$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/cases/${ID}$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/cases/${ID}/notes$`).test(path) && method === "POST") return [];
+  // Durable investigations: exact routes, methods and closed query parameters.
+  if (path === "/v1/investigation-capabilities" && method === "GET") return [];
+  if (path === "/v1/investigations/preview" && method === "POST") return [];
+  if (path === "/v1/investigations") return method === "GET" ? ["cursor", "limit"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/investigations/${ID}$`).test(path) && method === "GET") return ["version"];
+  if (new RegExp(`^/v1/investigations/${ID}/(?:plans|runs)$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/investigation-runs/${ID}(?:/(?:summary|attachments))?$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/investigation-runs/${ID}/observations$`).test(path) && method === "GET") return ["step_id", "cursor", "limit"];
+  if (new RegExp(`^/v1/investigation-runs/${ID}/(?:cancel|resume|execute|attachments)$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/investigation-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   return null;
 }
 function send(response, status, data) {
@@ -126,6 +136,7 @@ async function handler(request, response) {
   }
   if (path.startsWith("/v1/workflows") || path.startsWith("/v1/workflow-operations")) headers["X-Purpose-Code"] = "private_workflow";
   if (path === "/v1/cases/from-opportunity" || path.startsWith("/v1/case-operations/") || path.endsWith("/opportunity")) headers["X-Purpose-Code"] = "public_procurement_research";
+  if (/^\/v1\/investigation(?:s|-runs|-operations|-capabilities)(?:\/|$)/.test(path)) headers["X-Purpose-Code"] = "private_investigation";
   let body;
   if (method === "POST") {
     const idempotency = request.headers["idempotency-key"];

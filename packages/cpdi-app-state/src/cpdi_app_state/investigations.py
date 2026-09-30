@@ -48,6 +48,7 @@ from cpdi_contracts.investigations import (
     InvestigationRun,
     InvestigationTicket,
     InvestigationTicketPage,
+    InvestigationTicketReceipt,
     Observation,
     ObservationPage,
     PlanContext,
@@ -1285,6 +1286,25 @@ class InvestigationRepository:
                 )
         return InvestigationTicketPage(
             items=items, next_cursor=rows[-1]["run_id"] if len(rows) == limit else ""
+        )
+
+    def ticket_receipt(self, ticket: InvestigationTicket, context) -> InvestigationTicketReceipt:
+        """Opaque scheduler receipt: states only, never tenant content."""
+        self._internal(context)
+        row = self._r._db.execute(
+            "SELECT tenant_id,state FROM investigation_run WHERE run_id=?", (ticket.run_id,)
+        ).fetchone()
+        step = self._r._db.execute(
+            "SELECT state,attempts FROM investigation_step WHERE run_id=? AND step_id=?",
+            (ticket.run_id, ticket.step_id),
+        ).fetchone()
+        if row is None or step is None:
+            raise NotFound("Run not found.", code="INVESTIGATION_RUN_NOT_FOUND")
+        return InvestigationTicketReceipt(
+            run_id=ticket.run_id,
+            step_id=ticket.step_id,
+            state=step["state"] if step["attempts"] >= ticket.attempt else "not_claimed",
+            run_state=row["state"],
         )
 
     @atomic

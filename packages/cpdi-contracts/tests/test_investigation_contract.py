@@ -76,6 +76,7 @@ def test_supported_and_unsupported_subquestions_are_retained_with_reasons():
         "term": "software",
         "year": 2024,
         "department": "05",
+        "department_name": "Antioquia",
         "limit": 50,
     }
     # Deterministic and hash-bound: the same scope and availability reproduce the plan.

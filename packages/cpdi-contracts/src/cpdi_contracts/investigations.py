@@ -705,6 +705,9 @@ def plan_investigation(raw_input: PlanInput | Mapping, raw_context: PlanContext 
                             "year": data.year,
                             # The PAA projection has no department column; it stays national.
                             "department": None if stage == "plans" else data.department,
+                            "department_name": None
+                            if stage == "plans" or not data.department
+                            else context.departments[data.department],
                             "limit": 50,
                         },
                         topics,
@@ -845,6 +848,37 @@ def plan_investigation(raw_input: PlanInput | Mapping, raw_context: PlanContext 
         "executable": bool(kept),
     }
     return PlanPreview.model_validate({**raw, "preview_sha256": canonical_json_hash(raw)})
+
+
+class RelationType(InvestigationModel):
+    relation_type: Literal["procurement_buyer_of_record"]
+    label: ShortText
+    review: Literal["reviewed_source_field_binding"]
+    contract: ShortText
+    meaning: Label
+
+
+class CapabilityCatalog(InvestigationModel):
+    """What this server can plan; shown before any question is approved."""
+
+    planner_version: Literal["investigation-planner/1"] = PLANNER_VERSION
+    capabilities: list[Capability]
+    context: PlanContext
+    topics: list[Topic]
+    relation_types: list[RelationType]
+    max_steps: Literal[8] = MAX_STEPS
+    max_observations: Literal[400] = MAX_RUN_OBSERVATIONS
+
+
+def capability_catalog(context: PlanContext) -> CapabilityCatalog:
+    return CapabilityCatalog(
+        capabilities=list(CAPABILITIES.values()),
+        context=context,
+        topics=list(TOPICS),
+        relation_types=[
+            RelationType(relation_type=key, **value) for key, value in RELATION_TYPES.items()
+        ],
+    )
 
 
 class ApproveInvestigation(InvestigationModel):

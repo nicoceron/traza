@@ -541,6 +541,102 @@
       "method": "POST",
       "path": "/v1/review-queue/{case_id}/acknowledge",
       "private": true
+    },
+    {
+      "id": "investigations.capabilities",
+      "method": "GET",
+      "path": "/v1/investigation-capabilities",
+      "private": true
+    },
+    {
+      "id": "investigations.preview",
+      "method": "POST",
+      "path": "/v1/investigations/preview",
+      "private": true
+    },
+    {
+      "id": "investigations.create",
+      "method": "POST",
+      "path": "/v1/investigations",
+      "private": true
+    },
+    {
+      "id": "investigations.list",
+      "method": "GET",
+      "path": "/v1/investigations",
+      "private": true
+    },
+    {
+      "id": "investigations.get",
+      "method": "GET",
+      "path": "/v1/investigations/{investigation_id}",
+      "private": true
+    },
+    {
+      "id": "investigations.revise",
+      "method": "POST",
+      "path": "/v1/investigations/{investigation_id}/plans",
+      "private": true
+    },
+    {
+      "id": "investigations.start",
+      "method": "POST",
+      "path": "/v1/investigations/{investigation_id}/runs",
+      "private": true
+    },
+    {
+      "id": "investigations.run",
+      "method": "GET",
+      "path": "/v1/investigation-runs/{run_id}",
+      "private": true
+    },
+    {
+      "id": "investigations.observations",
+      "method": "GET",
+      "path": "/v1/investigation-runs/{run_id}/observations",
+      "private": true
+    },
+    {
+      "id": "investigations.summary",
+      "method": "GET",
+      "path": "/v1/investigation-runs/{run_id}/summary",
+      "private": true
+    },
+    {
+      "id": "investigations.attachments",
+      "method": "GET",
+      "path": "/v1/investigation-runs/{run_id}/attachments",
+      "private": true
+    },
+    {
+      "id": "investigations.cancel",
+      "method": "POST",
+      "path": "/v1/investigation-runs/{run_id}/cancel",
+      "private": true
+    },
+    {
+      "id": "investigations.resume",
+      "method": "POST",
+      "path": "/v1/investigation-runs/{run_id}/resume",
+      "private": true
+    },
+    {
+      "id": "investigations.execute",
+      "method": "POST",
+      "path": "/v1/investigation-runs/{run_id}/execute",
+      "private": true
+    },
+    {
+      "id": "investigations.attach",
+      "method": "POST",
+      "path": "/v1/investigation-runs/{run_id}/attachments",
+      "private": true
+    },
+    {
+      "id": "investigations.operation",
+      "method": "GET",
+      "path": "/v1/investigation-operations/{key}",
+      "private": true
     }
   ]
 }
