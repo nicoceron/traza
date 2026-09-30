@@ -257,7 +257,22 @@ def test_changed_specification_retires_old_revision(tmp_path: Path) -> None:
     spec = dataclasses.replace(layer_spec("bogota-census-2018"), title="Especificación anterior")
     publish(tmp_path, [block(1, -74.08, 4.61, 10)], spec=spec)
     service = CityGeoService(tmp_path, scratch=tmp_path / "serve", memory_limit_mb=256)
-    assert service.catalog().layers == []
+    catalog = service.catalog()
+    # Not served, but listed with the reviewed title so the gap is visible until rebuilt.
+    assert catalog.layers == []
+    assert [
+        (item.layer_id, item.city_id, item.title, item.code) for item in catalog.unavailable
+    ] == [
+        (
+            "bogota-census-2018",
+            "bogota",
+            layer_spec("bogota-census-2018").title,
+            "GEO_REVISION_RETIRED",
+        )
+    ]
+    assert [city.city_id for city in catalog.cities] == ["bogota"]
+    with pytest.raises(NotFound):
+        service.selection("bogota-census-2018", None, {})
 
 
 def test_publication_retains_previous_revision_and_prunes_older(tmp_path: Path) -> None:

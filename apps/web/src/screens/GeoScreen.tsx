@@ -10,7 +10,7 @@ import { EChart } from "../components/EChart";
 import { GeoReviewCatalog } from "../components/GeoReviewCatalog";
 import { GeoNewerSources, GeoRoadPublications } from "../components/GeoSourceFreshness";
 import type { MapTheme, MapView } from "../components/GeoAnalysisMap";
-import { geoCatalogSchema, geoHexbinsSchema, geoManifestSchema, geoRead, geoSelectionSchema, hexbinFeatures, initialFilters, radiusRange, resolutionForZoom, selectionParams, type Center, type FilterValues, type GeoDistribution, type GeoLayer, type GeoSelection } from "../geo-analytics";
+import { geoCatalogSchema, geoHexbinsSchema, geoManifestSchema, geoRead, geoSelectionSchema, hexbinFeatures, initialFilters, radiusRange, resolutionForZoom, selectionParams, unavailableReason, type Center, type FilterValues, type GeoDistribution, type GeoLayer, type GeoSelection, type GeoUnavailableLayer } from "../geo-analytics";
 import { formatNumber } from "../ui-model";
 import "../geo.css";
 
@@ -182,6 +182,10 @@ function Freshness({ layer, onReview }: { layer: GeoLayer; onReview: () => void 
   return <aside className="geo-freshness" aria-label="Vigencia de los datos"><div><strong>{layer.source.content_period}{layer.source.content_date ? ` · ${date(layer.source.content_date)}` : ""}{historical ? " · histórico" : ""}</strong><p>{layer.description} Consultado de la fuente el {date(layer.retrieved_to)}; la fecha de consulta no cambia la fecha del dato.</p></div><div className="geo-freshness-actions"><a href={layer.source.landing_page} target="_blank" rel="noreferrer">Fuente oficial</a><button onClick={onReview}>Ver fuentes por incorporar</button></div></aside>;
 }
 
+function Unavailable({ items }: { items: GeoUnavailableLayer[] }) {
+  return <aside className="geo-unavailable" aria-label="Capas no disponibles"><strong>No disponibles en este momento</strong><ul>{items.map(item => <li key={item.layer_id}><span>{item.title}</span> — {unavailableReason(item.code)} <code>{item.code}</code></li>)}</ul></aside>;
+}
+
 export function GeoScreen() {
   const search = route.useSearch(), navigate = route.useNavigate();
   const manifest = useQuery({ queryKey: ["geo-manifest"], queryFn: ({ signal }) => geoRead({ view: "manifest" }, geoManifestSchema, signal), staleTime: 600000, retry: false });
@@ -190,6 +194,7 @@ export function GeoScreen() {
   const city = cities.find(item => item.city_id === search.city) ?? cities.find(item => item.city_id === "bogota") ?? cities[0];
   const layers = (catalog.data?.layers ?? []).filter(item => item.city_id === city?.city_id);
   const layer = layers.find(item => item.layer_id === search.layer) ?? layers[0];
+  const missing = (catalog.data?.unavailable ?? []).filter(item => item.city_id === city?.city_id);
   const groups = Object.entries(themeNames).map(([key, name]) => [name, layers.filter(item => item.theme === key)] as const).filter(([, items]) => items.length);
   const review = () => void navigate({ search: { ...search, tab: "review" } });
   return <div className="geo-screen">
@@ -198,12 +203,15 @@ export function GeoScreen() {
     {search.tab === "map" ? <Tabs.Content value="map">
       {catalog.isPending ? <p className="geo-notice" role="status">Consultando las capas publicadas…</p>
         : catalog.isError ? <div className="geo-notice" role="alert"><p>{catalog.error.message}</p><button className="button button-secondary" onClick={() => void catalog.refetch()}>Reintentar</button></div>
-        : !city || !layer ? <div className="geo-notice" role="status"><p>Aún no hay capas completas publicadas en este entorno. Las fuentes identificadas siguen disponibles en «Pendientes de revisión».</p><button className="button button-secondary" onClick={review}>Ver fuentes</button></div>
+        : !city ? <div className="geo-notice" role="status"><p>Aún no hay capas completas publicadas en este entorno. Las fuentes identificadas siguen disponibles en «Pendientes de revisión».</p><button className="button button-secondary" onClick={review}>Ver fuentes</button></div>
         : <>
           <div className="geo-city-bar">{cities.length > 1 ? <label>Ciudad<select value={city.city_id} onChange={event => void navigate({ search: { tab: search.tab, city: event.target.value } })}>{cities.map(item => <option key={item.city_id} value={item.city_id}>{item.name}</option>)}</select></label> : <strong>{city.name}</strong>}<span>{layers.length} capas completas</span></div>
-          <nav className="geo-layer-groups" aria-label="Capas publicadas">{groups.map(([name, items]) => <div key={name} className="geo-layer-group"><span className="geo-layer-group-name">{name}</span><div className="geo-layer-picker">{items.map(item => { const Icon = icons[item.theme]; return <button key={item.layer_id} aria-pressed={item.layer_id === layer.layer_id} onClick={() => void navigate({ search: { ...search, city: city.city_id, layer: item.layer_id } })}><Icon size={19} /><span><strong>{item.title}</strong><small>{formatNumber(item.row_count)} registros · {item.source.content_period}</small></span></button>; })}</div></div>)}</nav>
-          <Freshness layer={layer} onReview={review} />
-          <GeoWorkspace key={layer.revision_id} layer={layer} city={{ center: city.center, name: city.name }} />
+          {layer ? <nav className="geo-layer-groups" aria-label="Capas publicadas">{groups.map(([name, items]) => <div key={name} className="geo-layer-group"><span className="geo-layer-group-name">{name}</span><div className="geo-layer-picker">{items.map(item => { const Icon = icons[item.theme]; return <button key={item.layer_id} aria-pressed={item.layer_id === layer.layer_id} onClick={() => void navigate({ search: { ...search, city: city.city_id, layer: item.layer_id } })}><Icon size={19} /><span><strong>{item.title}</strong><small>{formatNumber(item.row_count)} registros · {item.source.content_period}</small></span></button>; })}</div></div>)}</nav> : null}
+          {missing.length ? <Unavailable items={missing} /> : null}
+          {layer ? <>
+            <Freshness layer={layer} onReview={review} />
+            <GeoWorkspace key={layer.revision_id} layer={layer} city={{ center: city.center, name: city.name }} />
+          </> : <div className="geo-notice" role="status"><p>{city.name} no tiene capas servibles en este momento.</p></div>}
         </>}
     </Tabs.Content> : <Tabs.Content value="review">{manifest.data ? <div className="geo-inventory-summary"><div><strong>{formatNumber(manifest.data.total)}</strong><span>Recursos en el inventario completo</span></div><div><strong>{formatNumber(manifest.data.counts.geo_candidates)}</strong><span>Candidatos geográficos por revisar</span></div><div><strong>{formatNumber(manifest.data.counts.not_downloaded)}</strong><span>Sin descarga completa registrada</span></div><div><strong>{formatNumber(manifest.data.counts.unconfirmed)}</strong><span>Descarga aún por confirmar</span></div></div> : null}<GeoRoadPublications /><GeoNewerSources /><GeoReviewCatalog /></Tabs.Content>}
     </Tabs.Root>

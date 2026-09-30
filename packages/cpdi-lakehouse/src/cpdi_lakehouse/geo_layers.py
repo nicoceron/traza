@@ -418,6 +418,9 @@ class GeoLayerRuntime:
                 f"count(*) FILTER (WHERE raw_geom IS NOT NULL AND NOT ST_IsEmpty(raw_geom) "
                 f"AND NOT ({wanted})) FROM parsed"
             ).fetchone()
+            # Each stage holds a full copy of the city's geometry; release the previous
+            # one as soon as it is accounted so large polygon layers stay within budget.
+            connection.execute("DROP TABLE parsed")
             connection.execute(
                 "CREATE TEMP TABLE anchored AS SELECT *, "  # noqa: S608
                 f"ST_X({anchor}) AS cx, ST_Y({anchor}) AS cy FROM shaped "
@@ -426,6 +429,7 @@ class GeoLayerRuntime:
             (collapsed,) = connection.execute(
                 "SELECT count(*) FROM shaped WHERE geom IS NULL OR ST_IsEmpty(geom)"
             ).fetchone()
+            connection.execute("DROP TABLE shaped")
             repaired, outside = connection.execute(
                 "SELECT count(*) FILTER (WHERE repaired), "
                 "count(*) FILTER (WHERE NOT (cx BETWEEN ? AND ? AND cy BETWEEN ? AND ?)) "

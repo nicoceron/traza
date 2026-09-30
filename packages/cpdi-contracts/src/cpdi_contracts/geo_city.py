@@ -199,9 +199,15 @@ class GeoFilterDescriptor(GeoModel):
 
 
 class GeoUnavailableLayer(GeoModel):
-    """A reviewed layer whose published revision failed verification; others stay served."""
+    """A reviewed layer with a published revision that cannot be served; others stay served.
+
+    ``GEO_REVISION_RETIRED``: built from a specification that has since changed and
+    awaits a rebuild. Any other code: the published revision failed verification.
+    """
 
     layer_id: LayerId
+    city_id: CityId
+    title: Label
     code: Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{2,80}$")]
 
 

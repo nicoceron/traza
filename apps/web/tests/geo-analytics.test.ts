@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { geoCatalogSchema, geoHexbinsSchema, geoSelectionSchema, hexbinFeatures, radiusRange, resolutionForZoom, selectionEdge, selectionParams, selectionRadius, tileTemplate, totalsOf, type GeoLayer } from "../src/geo-analytics";
+import { geoCatalogSchema, geoHexbinsSchema, geoSelectionSchema, hexbinFeatures, radiusRange, resolutionForZoom, selectionEdge, selectionParams, selectionRadius, tileTemplate, totalsOf, unavailableReason, type GeoLayer } from "../src/geo-analytics";
 
 // Real P14 service output over a synthetic, test-only revision (no invented source data in product paths).
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const produced = JSON.parse(execFileSync(`${root}/.venv/bin/python`, ["-c", `
-import json, tempfile
+import dataclasses, json, tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from cpdi_contracts.geo_city import GeoAcquisition, GeoCircle
@@ -22,6 +22,12 @@ now = datetime(2026, 9, 30, 12, tzinfo=UTC)
 with FeatureStager(spec, root / "s.parquet") as stager:
     stager.add(features)
 manifest, built = build_revision(spec, staging=root / "s.parquet", stager=stager, acquisition=GeoAcquisition(source_metadata_sha256="a"*64, count_before=2, count_after=2, pages=1, page_receipts_sha256="b"*64, retrieved_from=now - timedelta(minutes=1), retrieved_to=now), work=root / "rev", scratch=root / "duck", now=now, memory_limit_mb=256)
+CityLayerStore(root / "geo").publish(manifest, built)
+# A Medellín revision built from a since-changed specification: listed, never served.
+retired = dataclasses.replace(layer_spec("medellin-census-2018"), title="Especificación anterior")
+with FeatureStager(retired, root / "m.parquet") as old:
+    old.add([dict(features[0], geometry={"type": "Polygon", "coordinates": [[[-75.57, 6.25], [-75.569, 6.25], [-75.569, 6.251], [-75.57, 6.25]]]})])
+manifest, built = build_revision(retired, staging=root / "m.parquet", stager=old, acquisition=GeoAcquisition(source_metadata_sha256="a"*64, count_before=1, count_after=1, pages=1, page_receipts_sha256="b"*64, retrieved_from=now - timedelta(minutes=1), retrieved_to=now), work=root / "old", scratch=root / "duck", now=now, memory_limit_mb=256)
 CityLayerStore(root / "geo").publish(manifest, built)
 service = CityGeoService(root / "geo", scratch=root / "serve", memory_limit_mb=256)
 selection = service.selection("bogota-census-2018", GeoCircle(lon=-74.0795, lat=4.6105, radius_m=300), {})
@@ -40,6 +46,15 @@ describe("geo client contract", () => {
     const age = selection.distributions.find(item => item.name === "age")!;
     expect(age.items.find(item => item.key === "age_3")!.value).toBe(200);
     expect(tileTemplate(layer)).toBe(`/api/cpdi-geo?view=tile&layer=bogota-census-2018&revision=${layer.revision_id}&z={z}&x={x}&y={y}`);
+  });
+
+  it("lists a retired revision with its reviewed title instead of dropping it", () => {
+    const catalog = geoCatalogSchema.parse(produced.catalog);
+    expect(catalog.layers.map(item => item.layer_id)).toEqual(["bogota-census-2018"]);
+    expect(catalog.unavailable).toEqual([{ layer_id: "medellin-census-2018", city_id: "medellin", title: "Población y vivienda por manzana · CNPV 2018", code: "GEO_REVISION_RETIRED" }]);
+    expect(catalog.cities.map(item => item.city_id).sort()).toEqual(["bogota", "medellin"]);
+    expect(unavailableReason("GEO_REVISION_RETIRED")).toMatch(/reconstruye/);
+    expect(unavailableReason("GEO_SOMETHING_NEW")).toMatch(/no se puede servir/);
   });
 
   it("rejects responses that drift from the contract instead of rendering them", () => {
