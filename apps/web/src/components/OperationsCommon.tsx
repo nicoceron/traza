@@ -16,8 +16,7 @@ export function OperationsAccess({ permission, title, denial, children }: { perm
   const { session } = usePrivateWorkspace();
   if (!session) return <PrivateWorkspaceAccess />;
   const principal = session.principal;
-  if (!permitted(principal.permissions, permission)) return <Panel title={title}><p>{denial}</p></Panel>;
-  return <>{children({ token: session.token, tenant: principal.tenant_id ?? "", actor: principal.principal_id, permissions: principal.permissions })}</>;
+  return <div className="stack"><PrivateWorkspaceAccess />{permitted(principal.permissions, permission) ? children({ token: session.token, tenant: principal.tenant_id ?? "", actor: principal.principal_id, permissions: principal.permissions }) : <Panel title={title}><p>{denial}</p></Panel>}</div>;
 }
 
 export function formatDate(value: string | null | undefined) { return value ? new Date(value).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" }) : "Sin fecha"; }

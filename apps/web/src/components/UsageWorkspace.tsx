@@ -43,7 +43,7 @@ function UsageContent({ token, tenant, actor, permissions }: { token: string; te
   useEffect(() => { if (permitted(permissions, "service_account:manage")) void serviceAccounts(token, tenant).then(setAccounts).catch(() => setAccounts([])); }, [token, tenant, permissions]);
   const periods = Array.from({ length: 12 }, (_, index) => shiftPeriod(currentPeriod(), -index));
   return <div className="stack">
-    <Panel title="Periodo" subtitle="Meses calendario en hora de Bogotá. Cambiar el periodo invalida la vista anterior hasta que llegue la nueva lectura.">
+    <Panel className="ops-panel" title="Periodo" subtitle="Meses calendario en hora de Bogotá. Cambiar el periodo invalida la vista anterior hasta que llegue la nueva lectura.">
       <form className="work-form-grid" onSubmit={event => event.preventDefault()}>
         <label>Mes consultado<select value={period} onChange={event => { setSummary(null); setPeriod(event.target.value); }}>{periods.map(item => <option key={item} value={item}>{periodLabel(item)}</option>)}</select></label>
         <div className="action-row"><button type="button" className="button button-secondary" disabled={loading} onClick={() => void load(period, filter)}>Actualizar medición</button></div>
@@ -51,7 +51,7 @@ function UsageContent({ token, tenant, actor, permissions }: { token: string; te
     </Panel>
     {error ? <OperationsError error={error} /> : null}
     {loading && !summary ? <LoadingState label="Leyendo el registro de uso…" /> : null}
-    {summary ? <Panel title={`Consumo medido · ${periodLabel(summary.period)}`} subtitle={summary.policy}>
+    {summary ? <Panel className="ops-panel" title={`Consumo medido · ${periodLabel(summary.period)}`} subtitle={summary.policy}>
       <div className="stat-grid">
         <Stat label="Unidades completadas" value={formatInteger(summary.totals.units)} note="Cada unidad lógica se cuenta una sola vez." />
         <Stat label="Intentos iniciados" value={formatInteger(summary.totals.attempts - summary.totals.refused)} note={`${summary.totals.retries} reintento(s) de unidades ya intentadas`} />
@@ -68,7 +68,7 @@ function UsageContent({ token, tenant, actor, permissions }: { token: string; te
     </Panel> : null}
     {summary ? <Budgets summary={summary} token={token} tenant={tenant} actor={actor} manager={manager} accounts={accounts} onSaved={() => void load(period, filter)} /> : null}
     {runner ? <Admission token={token} /> : null}
-    <Panel title="Registro de intentos" subtitle="Recibos inmutables. La traza permite localizar cada intento en una solicitud de soporte.">
+    <Panel className="ops-panel" title="Registro de intentos" subtitle="Recibos inmutables. La traza permite localizar cada intento en una solicitud de soporte.">
       <form className="work-form-grid" onSubmit={event => event.preventDefault()}><label>Resultado<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">Todos</option><option value="unsuccessful">No exitosos</option>{Object.entries(outcomeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label></form>
       {attempts.length ? <div className="table-scroll"><table className="decision-table"><thead><tr><th scope="col">Fecha</th><th scope="col">Flujo</th><th scope="col">Resultado</th><th scope="col">Unidades</th><th scope="col">Llamadas</th><th scope="col">Iniciado por</th><th scope="col">Código y traza</th></tr></thead><tbody>{attempts.map(item => <tr key={item.attempt_id}><td>{formatDate(item.occurred_at)}</td><td>{workflowLabels[item.workflow]}<br /><small>Intento {item.attempt_number} · caso {item.case_id}</small></td><td>{outcomeLabels[item.outcome]}{item.already_billed ? <><br /><small>Unidad ya contabilizada antes</small></> : null}{item.refusal ? <><br /><small>{metricLabels[item.refusal.metric]}: {item.refusal.consumed} usadas + {item.refusal.reserved} en curso de {item.refusal.limit}</small></> : null}</td><td>{item.units}</td><td>{item.source_calls ?? "Sin conteo"}</td><td>{initiatorLabel(`${item.initiator}:${item.credential_id ?? item.principal_id}`, accounts)}</td><td className="ops-trace">{item.error_code ? <code>{item.error_code}</code> : "—"}<br /><code>{item.trace_id}</code></td></tr>)}</tbody></table></div> : loading ? null : <EmptyState title="Sin intentos con este filtro" detail="Cambia el resultado o el periodo para revisar otros recibos." />}
       {cursor ? <button className="button button-secondary" disabled={loading} onClick={() => void usageAttempts(token, tenant, period, filter, cursor).then(page => { setAttempts(prior => [...prior, ...page.items]); setCursor(page.next_cursor); }).catch(setError)}>Más intentos</button> : null}
@@ -85,7 +85,7 @@ function Budgets({ summary, token, tenant, actor, manager, accounts, onSaved }: 
   const target = budgetIdentifier({ scope, metric, credential_id: scope === "service_account" ? credential || null : null });
   const current = summary.budgets.find(item => item.budget.budget_id === target)?.budget ?? null;
   async function run(action: () => Promise<void>) { if (locked.current) return; locked.current = true; setBusy(true); setError(null); setMessage(""); try { await action(); } catch (failure) { setError(failure); } finally { locked.current = false; setBusy(false); setPending(pendingBudget(tenant, actor)); } }
-  return <Panel title="Presupuestos y cuotas" subtitle="Se aplican antes de iniciar cada ejecución. Una ejecución rechazada deja el trabajo pendiente y un recibo con la razón.">
+  return <Panel className="ops-panel" title="Presupuestos y cuotas" subtitle="Se aplican antes de iniciar cada ejecución. Una ejecución rechazada deja el trabajo pendiente y un recibo con la razón.">
     {summary.budgets.length ? <div className="table-scroll"><table className="decision-table"><thead><tr><th scope="col">Alcance</th><th scope="col">Medida</th><th scope="col">Límite mensual</th><th scope="col">Usado</th><th scope="col">En curso</th><th scope="col">Disponible</th><th scope="col">Estado</th></tr></thead><tbody>{summary.budgets.map(item => <tr key={item.budget.budget_id}><th scope="row">{item.budget.scope === "workspace" ? "Toda la organización" : `Cuenta de servicio ${accounts.find(account => account.api_client_id === item.budget.credential_id)?.display_name ?? item.budget.credential_id}`}</th><td>{metricLabels[item.budget.metric]}</td><td>{item.budget.limit === null ? "Sin límite" : formatInteger(item.budget.limit)}</td><td>{formatInteger(item.consumed)}</td><td>{formatInteger(item.reserved)}</td><td>{item.remaining === null ? "Sin límite" : formatInteger(item.remaining)}</td><td><Badge tone={stateTone[item.state]}>{stateLabels[item.state]}</Badge><br /><button className="button button-secondary" disabled={busy} onClick={() => void run(async () => setHistory((await budgetHistory(token, tenant, item.budget.budget_id)).items))}>Ver historial</button></td></tr>)}</tbody></table></div> : <EmptyState title="Sin presupuestos configurados" detail="Sin un límite explícito no se rechaza ninguna ejecución por consumo. Las fuentes mantienen sus propios límites de lectura." />}
     {history.length ? <section aria-label="Historial del presupuesto"><h3>Historial</h3><ol>{history.map(item => <li key={item.revision}>Revisión {item.revision} · {item.limit === null ? "sin límite" : `límite ${item.limit}`} · {item.reason} · {item.updated_by} · {formatDate(item.updated_at)}</li>)}</ol></section> : null}
     {error ? <OperationsError error={error} /> : null}
@@ -107,7 +107,7 @@ function Budgets({ summary, token, tenant, actor, manager, accounts, onSaved }: 
 
 function Admission({ token }: { token: string }) {
   const [units, setUnits] = useState(1), [result, setResult] = useState<Awaited<ReturnType<typeof usageAdmission>> | null>(null), [error, setError] = useState<unknown>(null), [busy, setBusy] = useState(false);
-  return <Panel title="Antes de ejecutar" subtitle="Vista previa para tu propia credencial. La ejecución vuelve a comprobar el presupuesto de forma atómica al iniciar.">
+  return <Panel className="ops-panel" title="Antes de ejecutar" subtitle="Vista previa para tu propia credencial. La ejecución vuelve a comprobar el presupuesto de forma atómica al iniciar.">
     <form className="work-form-grid" onSubmit={event => { event.preventDefault(); setBusy(true); setError(null); void usageAdmission(token, units).then(setResult).catch(failure => { setResult(null); setError(failure); }).finally(() => setBusy(false)); }}>
       <label>Unidades que planeas ejecutar<input type="number" min={1} max={100} value={units} onChange={event => { setResult(null); setUnits(Math.min(100, Math.max(1, Math.trunc(Number(event.target.value))))); }} /></label>
       <div className="action-row"><button className="button button-secondary" disabled={busy}>Comprobar disponibilidad</button></div>

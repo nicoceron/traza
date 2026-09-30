@@ -36,13 +36,30 @@ export type Facet = z.infer<typeof facet>;
 export type CapabilityCommand = { expected_revision: number | null; action: "quarantine" | "withdraw" | "restore"; reason: string; customer_message: string };
 export type MeaningCommand = { mapping_id: string; contract_sha256: string; expected_revision: number | null; decision: "approve" | "reject"; rationale: string; evidence_checked: Facet[] };
 
-export const servingLabels = { active: "En servicio", quarantined: "En cuarentena", withdrawn: "Retirada", blocked_by_meaning_review: "Bloqueada por revisión de significado" } as const;
+export const servingLabels = { active: "Habilitada", quarantined: "En cuarentena", withdrawn: "Retirada", blocked_by_meaning_review: "Bloqueada por revisión de significado" } as const;
 export const gateLabels = { schema: "Esquema", semantic: "Significado", freshness: "Frescura", budget: "Presupuesto de fuente" } as const;
 export const gateStateLabels = { passed: "Cumple", attention: "Requiere atención", failed: "Falla", not_evaluated: "Sin evaluar" } as const;
 export const actionLabels = { quarantine: "Poner en cuarentena", withdraw: "Retirar", restore: "Restablecer" } as const;
 export const facetLabels: Record<Facet, string> = { unit: "Unidades", grain: "Granularidad", universe: "Universo", crosswalk: "Correspondencias y cruces", partition: "Partición", time_basis: "Base temporal" };
 export const decisionStateLabels = { undecided: "Sin decisión de un custodio", approved: "Aprobado para este contenido", rejected: "Rechazado", stale: "El contenido cambió desde la decisión" } as const;
 export const unitLabels = { bytes: "bytes", rows: "filas", seconds: "segundos", attempts_per_day: "lecturas por día", items: "grupos" } as const;
+export const budgetLabels: Record<string, string> = { max_response_bytes: "Tamaño máximo por respuesta", max_source_bytes: "Tamaño máximo por fuente", max_bytes: "Tamaño máximo de la publicación", max_rows: "Filas máximas", max_groups: "Grupos máximos por resultado", retention_seconds: "Vigencia de una lectura retenida", storage_budget: "Almacenamiento de evidencia", daily_attempt_ceiling: "Lecturas nuevas por día", source_timeout: "Tiempo máximo por fuente", check_timeout: "Tiempo máximo de la verificación", fill_timeout: "Tiempo máximo de una lectura", refresh_timeout: "Tiempo máximo de actualización", rues_max_rows: "Filas máximas de RUES", rues_max_bytes: "Tamaño máximo de RUES", rues_refresh_timeout: "Tiempo máximo de actualización de RUES", stale_transport_fallback: "Uso de la última lectura si falla el transporte", max_artifact_bytes: "Tamaño máximo por archivo", max_release_bytes: "Tamaño máximo de la publicación" };
+/** Registry status in business words; the literal status stays visible as a secondary code. */
+export function originStatusLabel(status: string) {
+  if (status === "validated_source_scope") return "Reglas validadas en un alcance";
+  if (status === "blocked") return "Uso bloqueado en origen";
+  if (status === "review_only") return "Pendiente de revisión";
+  if (status === "rejected") return "Rechazado en origen";
+  if (status.startsWith("executable")) return "Proyección ejecutable acotada, sin aprobación global";
+  if (status.startsWith("scoped_source_observation")) return "Observación acotada; revisión principal pendiente";
+  return "Estado declarado en el registro";
+}
+export const evidenceLabels: Record<string, string> = { screening: "verificaciones en listas", directory: "observaciones de directorio", procurement: "registros de compra pública", survey: "estimaciones publicadas" };
+export function formatBound(value: number, unit: keyof typeof unitLabels) {
+  if (unit === "seconds" && value >= 3600 && value % 3600 === 0) return `${new Intl.NumberFormat("es-CO").format(value / 3600)} h`;
+  if (unit === "bytes" && value >= 1024 * 1024) return `${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 }).format(value / (1024 * 1024))} MiB`;
+  return `${new Intl.NumberFormat("es-CO").format(value)} ${unitLabels[unit]}`;
+}
 
 async function verified<T extends { sha256: string }>(value: T, message: string) {
   const { sha256, ...payload } = value;

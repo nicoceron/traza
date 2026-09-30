@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { decideMeaning, decisionStateLabels, facetLabels, meaningDetail, meaningPage, pendingSourceOperation, reconcileSourceOperation, servingLabels, type Facet, type MeaningDetail, type MeaningReview } from "../source-operations";
+import { decideMeaning, decisionStateLabels, originStatusLabel, facetLabels, meaningDetail, meaningPage, pendingSourceOperation, reconcileSourceOperation, servingLabels, type Facet, type MeaningDetail, type MeaningReview } from "../source-operations";
 import { Badge, CoverageNotice, EmptyState, LoadingState, Panel } from "./ui";
 import { OperationsAccess, OperationsError, formatDate, formatInteger } from "./OperationsCommon";
 
@@ -21,7 +21,7 @@ function MeaningContent({ token, actor, initial }: { token: string; actor: strin
   useEffect(() => { void load(); }, [load]);
   const visible = useMemo(() => items.filter(item => (state === "all" || item.decision_state === state) && (used === "all" || (used === "used") === item.contract.used_by.length > 0) && `${item.contract.mapping_id} ${item.contract.source_identity}`.toLowerCase().includes(query.trim().toLowerCase())), [items, state, used, query]);
   return <div className="stack">
-    <Panel title="Contratos de significado" subtitle="Unidad, granularidad, universo, correspondencias, partición y base temporal de cada contrato del registro verificado. Una muestra nunca aprueba una fuente completa.">
+    <Panel className="ops-panel" title="Contratos de significado" subtitle="Unidad, granularidad, universo, correspondencias, partición y base temporal de cada contrato del registro verificado. Una muestra nunca aprueba una fuente completa.">
       <form className="work-form-grid" onSubmit={event => event.preventDefault()}>
         <label>Buscar contrato o fuente<input value={query} maxLength={160} onChange={event => setQuery(event.target.value)} /></label>
         <label>Decisión<select value={state} onChange={event => setState(event.target.value)}><option value="all">Todas</option>{Object.entries(decisionStateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
@@ -30,7 +30,7 @@ function MeaningContent({ token, actor, initial }: { token: string; actor: strin
       {error ? <OperationsError error={error} /> : null}
       {loading && !items.length ? <LoadingState label="Leyendo el registro de significado…" /> : null}
       {items.length ? <><p>{visible.length} de {items.length} contratos · registro <code>{version.slice(0, 12)}</code></p>
-        <div className="table-scroll"><table className="decision-table"><thead><tr><th scope="col">Contrato</th><th scope="col">Tipo y estado de origen</th><th scope="col">Usado por</th><th scope="col">Decisión</th><th scope="col"><span className="sr-only">Revisar</span></th></tr></thead><tbody>{visible.map(item => <tr key={item.contract.mapping_id}><th scope="row"><code>{item.contract.mapping_id}</code><br /><small>{item.contract.source_identity}</small></th><td>{kindLabels[item.contract.kind]}<br /><small>{item.contract.status}</small></td><td>{item.contract.used_by.map(id => capabilityLabels[id] ?? id).join(", ") || "Ninguna"}</td><td><Badge tone={stateTone[item.decision_state]}>{decisionStateLabels[item.decision_state]}</Badge></td><td><button className="button button-secondary" aria-pressed={selected === item.contract.mapping_id} onClick={() => setSelected(item.contract.mapping_id)}>Revisar</button></td></tr>)}</tbody></table></div></> : loading || error ? null : <EmptyState title="Sin contratos" detail="El registro de ontología no contiene contratos." />}
+        <div className="table-scroll"><table className="decision-table"><thead><tr><th scope="col">Contrato</th><th scope="col">Tipo y estado de origen</th><th scope="col">Usado por</th><th scope="col">Decisión</th><th scope="col"><span className="sr-only">Revisar</span></th></tr></thead><tbody>{visible.map(item => <tr key={item.contract.mapping_id}><th scope="row"><code>{item.contract.mapping_id}</code><br /><small>{item.contract.source_identity}</small></th><td>{kindLabels[item.contract.kind]}<br /><small>{originStatusLabel(item.contract.status)} · <code>{item.contract.status}</code></small></td><td>{item.contract.used_by.map(id => capabilityLabels[id] ?? id).join(", ") || "Ninguna"}</td><td><Badge tone={stateTone[item.decision_state]}>{decisionStateLabels[item.decision_state]}</Badge></td><td><button className="button button-secondary" aria-pressed={selected === item.contract.mapping_id} onClick={() => setSelected(item.contract.mapping_id)}>Revisar</button></td></tr>)}</tbody></table></div></> : loading || error ? null : <EmptyState title="Sin contratos" detail="El registro de ontología no contiene contratos." />}
     </Panel>
     {selected ? <ContractPanel key={selected} token={token} actor={actor} mapping={selected} onDecided={() => void load()} /> : null}
   </div>;
@@ -50,7 +50,7 @@ function ContractPanel({ token, actor, mapping, onDecided }: { token: string; ac
   async function run(task: () => Promise<void>) { if (locked.current) return; locked.current = true; setBusy(true); setError(null); setMessage(""); try { await task(); } catch (failure) { setError(failure); } finally { locked.current = false; setBusy(false); setPending(pendingSourceOperation(actor)); } }
   if (!detail) return error ? <OperationsError error={error} /> : <LoadingState label="Leyendo el contrato…" />;
   const { contract, impact } = detail, view = contract.facets;
-  return <Panel title={contract.mapping_id} subtitle={`${kindLabels[contract.kind]} · ${contract.source_identity} · ${decisionStateLabels[detail.decision_state]}`}>
+  return <Panel className="ops-panel" title={contract.mapping_id} subtitle={`${kindLabels[contract.kind]} · ${originStatusLabel(contract.status)} · ${contract.source_identity} · ${decisionStateLabels[detail.decision_state]}`}>
     <h3 ref={heading} tabIndex={-1} className="sr-only">Revisión de {contract.mapping_id}</h3>
     {detail.decision_state === "stale" ? <CoverageNotice>El contenido cambió desde la última decisión. {detail.decision?.decision === "reject" ? "El rechazo sigue bloqueando las capacidades que lo usan hasta aprobar el contenido actual." : "Revisa de nuevo el contenido actual."}</CoverageNotice> : null}
     <h4>Granularidad</h4><p>{view.grain ?? "No declarada; no se infiere."}</p>
