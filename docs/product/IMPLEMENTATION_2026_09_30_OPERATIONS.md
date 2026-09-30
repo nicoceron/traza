@@ -284,6 +284,22 @@ Both files are additive. They do not depend on the concurrently allocated
 The Python and web test counts are from the final integrated run on this
 branch.
 
+- **Gate totals.**
+  - `pytest packages/cpdi-contracts packages/cpdi-app-state apps/api tests/e2e`:
+    2,021 passed, 5 skipped, 3 failed. The 3 failures are in
+    `tests/e2e/test_source_foundation_semantic_contracts.py`. They fail
+    identically on `4381308`, because a relative-path check rejects the
+    symlinked retained data.
+  - `ops/tests`: 358 passed, 9 skipped, 1 failed
+    (`test_oracle_pilot_stays_within_memory_budget_and_single_run_concurrency`),
+    which also fails identically on `4381308`.
+  - Web: typecheck passed; 49 Node tests and 222 Vitest tests passed (1
+    skipped).
+  - Ruff check, package boundaries and `git diff --check` pass.
+  - `ruff format --check` reports only
+    `apps/web-contract/tests/test_openapi_compatibility.py`, which is
+    unchanged from `4381308`.
+
 - **P05 state** (`packages/cpdi-app-state/tests/`):
   - `test_usage.py` has 10 tests: exactly-once billing, retries, cancel,
     interrupted, budgets, quotas, commands, tamper and migration grants.
