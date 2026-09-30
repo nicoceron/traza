@@ -6,6 +6,7 @@ import time
 from dataclasses import replace
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from test_review_queue_routes import issue, retained_work
 
@@ -338,3 +339,23 @@ def test_reviewed_recipes_are_capabilities_not_answers(api_bundle):
         outside = issue(api_bundle, "tenant-a", "admin-a", ["api_client"])
         denied = groups(client.get("/v1/search?query=turisticos", headers=outside))
         assert denied["questions"]["status"] == "ok"
+
+
+@pytest.mark.parametrize("remaining, expected_batches", [(False, 1), (True, 10)])
+def test_startup_draft_purge_has_a_hard_work_bound(remaining, expected_batches):
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from cpdi_api.runtime import _purge_expired_drafts
+
+    state, logger = MagicMock(), MagicMock()
+    drafts = state.write.return_value.__enter__.return_value.drafts
+    drafts.purge_expired.return_value = SimpleNamespace(purged=100, remaining=remaining)
+    _purge_expired_drafts(state, logger)
+    assert state.write.call_count == drafts.purge_expired.call_count == expected_batches
+    for call in drafts.purge_expired.call_args_list:
+        assert call.args[0].principal_id == "dagster-callback" and call.args[0].tenant_id is None
+        assert call.kwargs == {"limit": 100}
+    logger.info.assert_called_once_with(
+        "workspace_draft_expiry_purge", purged=100 * expected_batches, remaining=remaining
+    )
