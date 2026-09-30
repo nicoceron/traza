@@ -58,11 +58,19 @@ class PortalConfiguration:
     """Public HTTPS origin that serves ``/submit``; capability cookies bind to it."""
 
     public_origin: str
+    production: bool = True
 
     def __post_init__(self) -> None:
         parts = urlsplit(self.public_origin)
+        # Plain HTTP is accepted only for a loopback development origin, matching the
+        # browser's secure-context rule for localhost; production always needs HTTPS.
+        loopback = (
+            not self.production
+            and parts.scheme == "http"
+            and parts.hostname in {"localhost", "127.0.0.1"}
+        )
         if (
-            parts.scheme != "https"
+            (parts.scheme != "https" and not loopback)
             or not parts.hostname
             or parts.username
             or parts.password
@@ -76,7 +84,8 @@ class PortalConfiguration:
 def load_counterparty_portal(environment=None) -> PortalConfiguration | None:
     env = os.environ if environment is None else environment
     origin = env.get("CPDI_COUNTERPARTY_PORTAL_ORIGIN", "").strip()
-    return PortalConfiguration(origin) if origin else None
+    production = env.get("CPDI_ENVIRONMENT", "production") == "production"
+    return PortalConfiguration(origin, production=production) if origin else None
 
 
 def _sweep(directory: Path, prefix: str, stale_seconds: int, now: float) -> int:

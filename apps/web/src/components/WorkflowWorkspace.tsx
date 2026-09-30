@@ -28,6 +28,8 @@ const errorText: Record<string, string> = {
   QUOTES_NOT_COMPARABLE: "Las cotizaciones tienen bases diferentes, faltan valores o están fuera de vigencia.",
   CASE_REPORT_EXECUTOR_DISABLED: "El ejecutor de informes no está disponible en este entorno; la solicitud permanece guardada.",
   WORK_NOT_FOUND: "Este caso todavía no tiene un flujo de trabajo. Abre su evidencia de oportunidad para iniciarlo.",
+  KYB_TASK_SUBMISSION_RECEIPT_REQUIRED: "Esta tarea está vinculada a una solicitud documental: complétala solo cuando exista el envío y cita su número de recibo en el campo de recibo.",
+  KYB_TASK_REQUEST_OPEN: "Esta tarea está vinculada a una solicitud abierta. Revoca la solicitud antes de cancelar o quitar la tarea.",
 };
 export function WorkflowWorkspace({ draft, initialCaseId = "", showAccess = true }: { draft?: CreateDraft | undefined; initialCaseId?: string; showAccess?: boolean }) {
   const { session } = usePrivateWorkspace();

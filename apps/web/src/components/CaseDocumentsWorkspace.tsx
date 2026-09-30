@@ -45,7 +45,10 @@ function useOperation() {
   return { busy, error, notice, setNotice, run };
 }
 function Status({ error, notice, busy }: { error: string; notice: string; busy: boolean }) {
-  return <>{error ? <p className="work-message work-error" role="alert">{error}</p> : null}{notice ? <p className="work-message" role="status">{notice}</p> : null}{busy ? <p role="status">Procesando y verificando…</p> : null}</>;
+  // Move keyboard and screen-reader focus to a new failure, even when it appears above the form.
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (error) alert.current?.focus(); }, [error]);
+  return <>{error ? <p className="work-message work-error" role="alert" tabIndex={-1} ref={alert}>{error}</p> : null}{notice ? <p className="work-message" role="status">{notice}</p> : null}{busy ? <p role="status">Procesando y verificando…</p> : null}</>;
 }
 function Pending({ tenant, principal, token, busy, run, onDone }: { tenant: string; principal: string; token: string; busy: boolean; run: (work: () => Promise<void>) => Promise<void>; onDone: () => Promise<void> }) {
   const [, refresh] = useState(0);
@@ -112,18 +115,18 @@ export function DocumentsTab({ work, token, tenant, principal, permissions, disa
         <div className="work-wide action-row"><button className="button button-primary" disabled={disabled || busy || !file}>Cargar a cuarentena</button></div>
       </form>
     </Panel> : null}
-    <Panel title="Documentos del caso" subtitle={loaded ? `${documents.length} documento(s)` : "Cargando…"}>
+    <Panel title="Documentos del caso" subtitle={loaded ? `${documents.length} documento(s)` : "Cargando…"} action={<button type="button" className="button button-secondary" disabled={busy} onClick={() => void run(async () => { await load(); setText(null); setNotice("Estados de cuarentena y extracción actualizados."); })}>Actualizar estados</button>}>
       {loaded && !documents.length ? <EmptyState title="Sin documentos" detail="Carga un archivo o emite una solicitud a la contraparte desde Solicitudes." /> : null}
       <div className="work-list">{documents.map(item => <button type="button" className="work-list-item" key={item.document.document_id} aria-pressed={item.document.document_id === selected} disabled={busy} onClick={() => void run(async () => { setSelected(item.document.document_id); setText(null); setPage(1); })}>
         <span><strong>{item.display_name ?? "Contenido eliminado"}</strong><small>{provenanceLabels[item.document.provenance]} · {item.document.origin === "counterparty_submission" ? "vía solicitud" : "carga del cliente"} · {size(item.document.object.size_bytes)} · {when(item.document.uploaded_at)}</small><small>{extractionLabels[item.document.extraction.status]}</small></span>
         <Badge tone={tone(item.document.quarantine)}>{quarantineLabels[item.document.quarantine]}</Badge>
       </button>)}</div>
     </Panel>
-    {doc && current ? <Panel title={current.display_name ?? "Contenido eliminado"} subtitle={`Revisión ${doc.revision} · ${provenanceLabels[doc.provenance]}${doc.request_id ? ` · solicitud ${doc.request_id}` : ""}`}>
+    {doc && current ? <Panel title={current.display_name ?? "Contenido eliminado"} subtitle={`Revisión ${doc.revision} · ${provenanceLabels[doc.provenance]}${doc.request_id ? ` · solicitud ${doc.request_id}` : ""}`}><div className="stack">
       <p><Badge tone={tone(doc.quarantine)}>{quarantineLabels[doc.quarantine]}</Badge> {doc.scan?.engine ? `Motor: ${doc.scan.engine}. ` : ""}{doc.scan?.signature ? `Firma detectada: ${doc.scan.signature}. ` : ""}{doc.scan?.reason_code ? reasonLabels[doc.scan.reason_code] ?? doc.scan.reason_code : ""}</p>
       <p>{extractionLabels[doc.extraction.status]}{doc.extraction.reason_code ? ` · ${reasonLabels[doc.extraction.reason_code] ?? doc.extraction.reason_code}` : ""}{doc.extraction.page_count ? ` · ${doc.extraction.page_count} página(s), ${doc.extraction.pages_with_text} con texto` : ""}</p>
       {doc.deletion ? <p className="work-message">Contenido eliminado{doc.deletion.object_deleted ? "" : " (borrado del archivo en curso)"}. Recibo: huella {doc.deletion.object_sha256.slice(0, 16)}…, solicitado por {doc.deletion.requested_by} el {when(doc.deletion.requested_at)}. Motivo: {doc.deletion.reason}. Se retiraron {doc.deletion.content_rows_removed} textos privados.</p> : null}
-      <details><summary>Integridad</summary><p>SHA-256 del archivo: <code>{doc.object.sha256}</code></p><p>Revisión: <code>{doc.sha256}</code></p></details>
+      <details><summary>Integridad</summary><p>SHA-256 del archivo: <code className="hash-text">{doc.object.sha256}</code></p><p>Revisión: <code className="hash-text">{doc.sha256}</code></p></details>
       <div className="action-row">
         {doc.quarantine === "clean" ? <button type="button" className="button button-secondary" disabled={busy} onClick={() => void run(() => downloadDocument(token, doc))}>Descargar archivo verificado</button> : null}
         {doc.quarantine === "scan_unavailable" && canWrite && config?.scanner_configured ? <button type="button" className="button button-secondary" disabled={busy || disabled} onClick={() => void run(async () => { replace(await mutateDocument(token, tenant, principal, { action: `document.rescan:${doc.document_id}`, body: { expected_revision: doc.revision } }, raw => validateDocument(raw, tenant)) as DocumentView); setNotice("Análisis antivirus solicitado de nuevo."); })}>Solicitar nuevo análisis</button> : null}
@@ -132,10 +135,10 @@ export function DocumentsTab({ work, token, tenant, principal, permissions, disa
         <div className="action-row"><button type="button" className="button button-secondary" disabled={busy || page <= 1} onClick={() => void run(() => openPage(page - 1))}>Página anterior</button><button type="button" className="button button-secondary" disabled={busy} onClick={() => void run(() => openPage(page))}>Mostrar página {page}</button><button type="button" className="button button-secondary" disabled={busy || page >= pages} onClick={() => void run(() => openPage(page + 1))}>Página siguiente</button></div>
         {text ? <PageTextView text={text} /> : null}
       </section> : null}
-      {doc.quarantine === "clean" && canWrite ? <RecordValue key={doc.sha256} doc={current} text={text} request={request} disabled={disabled || busy} onSave={body => run(async () => { const saved = await mutateDocument(token, tenant, principal, { action: "extraction.record", body }, raw => validateExtraction(raw, tenant)) as ExtractionView; setExtractions(prior => [...prior, saved]); setNotice("Valor registrado con su ubicación exacta; queda sin revisar."); })} /> : null}
+      {doc.quarantine === "clean" && canWrite ? <RecordValue key={`${doc.sha256}:${text?.page_number ?? 0}`} doc={current} text={text} request={request} disabled={disabled || busy} onSave={body => run(async () => { const saved = await mutateDocument(token, tenant, principal, { action: "extraction.record", body }, raw => validateExtraction(raw, tenant)) as ExtractionView; setExtractions(prior => [...prior, saved]); setNotice("Valor registrado con su ubicación exacta; queda sin revisar."); })} /> : null}
       <Extractions items={extractions.filter(x => x.extraction.document_id === doc.document_id)} canReview={canReview && doc.quarantine === "clean"} busy={busy} options={item => evidenceLinks(work, documents, extractions, requests, item)} onReview={(item, value) => run(async () => { const saved = await mutateDocument(token, tenant, principal, { action: `extraction.review:${item.extraction.extraction_id}`, body: { expected_revision: item.extraction.revision, ...value } }, raw => validateExtraction(raw, tenant)) as ExtractionView; setExtractions(prior => prior.map(x => x.extraction.extraction_id === saved.extraction.extraction_id ? saved : x)); setNotice("Revisión registrada; el origen declarado no cambia."); })} />
       {canDelete && !doc.deletion ? <DeleteDocument documentId={doc.document_id} busy={busy || disabled} onDelete={reason => run(async () => { replace(await mutateDocument(token, tenant, principal, { action: `document.delete:${doc.document_id}`, body: { expected_revision: doc.revision, reason, confirm_document_id: doc.document_id } }, raw => validateDocument(raw, tenant)) as DocumentView); setText(null); await load(); setNotice("Contenido eliminado. Se conserva el recibo con huella, actor, motivo y fecha."); })} /> : null}
-    </Panel> : null}
+    </div></Panel> : null}
   </div>;
 }
 
@@ -282,6 +285,7 @@ export function OwnershipTab({ work, token, tenant, principal, permissions, disa
     </Panel> : null}
   </div>;
 }
+const sourceLabels = { submission: "Envío de la contraparte", document: "Documento del caso", case_evidence: "Evidencia del caso", citation_only: "Cita" } as const;
 const basis = (directness: string, measure: string) => `${directness === "direct" ? "Directa" : "Indirecta"} · ${measure === "economic" ? "económica" : "voto"}`;
 function SummaryView({ summary, table }: { summary: OwnershipSummary; table: OwnershipTable }) {
   const name = (party: string | null) => party === null ? "Sujeto declarado" : table.parties.find(p => p.party_id === party)?.name ?? party;
@@ -295,7 +299,7 @@ function OwnershipCard({ item, busy, canWrite, canReview, options, onEdit, onRev
   const name = (party: string | null) => party === null ? item.content.subject_name : table.parties.find(p => p.party_id === party)?.name ?? party;
   return <div className="work-supplier">
     <p><strong>{item.content.subject_name}</strong> · corte {item.content.as_of} · revisión {item.revision}</p>
-    <dl className="document-dimensions"><div><dt>Origen</dt><dd>{provenanceLabels[item.content.provenance]}</dd></div><div><dt>Fuente</dt><dd>{item.content.source.kind === "citation_only" ? `Cita: ${item.content.source.citation}` : `${item.content.source.kind} ${item.content.source.reference_id}`}</dd></div><div><dt>Revisión</dt><dd>{reviewLabels[item.review]}</dd></div><div><dt>Corroboración</dt><dd>{corroborationLabels[item.corroboration]}</dd></div></dl>
+    <dl className="document-dimensions"><div><dt>Origen</dt><dd>{provenanceLabels[item.content.provenance]}</dd></div><div><dt>Fuente</dt><dd>{item.content.source.kind === "citation_only" ? `Cita: ${item.content.source.citation}` : `${sourceLabels[item.content.source.kind]} ${item.content.source.reference_id}`}{item.content.source.kind !== "citation_only" && item.content.source.citation ? ` · ${item.content.source.citation}` : ""}</dd></div><div><dt>Revisión</dt><dd>{reviewLabels[item.review]}</dd></div><div><dt>Corroboración</dt><dd>{corroborationLabels[item.corroboration]}</dd></div></dl>
     <div className="table-scroll"><table className="document-table"><caption>Participaciones declaradas (cadena)</caption><thead><tr><th scope="col">Titular</th><th scope="col">Tipo e identificador</th><th scope="col">Participa en</th><th scope="col">Base</th><th scope="col">%</th></tr></thead><tbody>{table.holdings.map((h, index) => { const party = table.parties.find(p => p.party_id === h.holder); return <tr key={index}><td>{party?.name ?? h.holder}</td><td>{party?.kind === "entity" ? "Entidad" : "Persona natural"}{party?.identifier_scheme ? ` · ${party.identifier_scheme.toUpperCase()} ${party.identifier_value}` : ""}{party?.kind === "entity" && party.chain_complete === false ? " · cadena incompleta" : ""}</td><td>{name(h.target)}</td><td>{basis(h.directness, h.measure)}</td><td>{h.percentage}</td></tr>; })}</tbody></table></div>
     <SummaryView summary={item.summary} table={table} />
     {item.rationale ? <p>Razonamiento de revisión: {item.rationale} · {item.updated_by}</p> : null}

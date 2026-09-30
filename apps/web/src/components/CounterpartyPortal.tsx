@@ -14,7 +14,8 @@ export function CounterpartyPortal() {
   const [error, setError] = useState(""); const [problems, setProblems] = useState<string[]>([]); const [notice, setNotice] = useState("");
   const [signer, setSigner] = useState({ signer_name: "", signer_role: "" }); const [attested, setAttested] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null); const [dirty, setDirty] = useState(false);
-  const started = useRef(false); const alive = useRef(true);
+  const started = useRef(false); const alive = useRef(true); const alertRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (error) alertRef.current?.focus(); }, [error]);
   const accepted = (next: PortalView) => { setView(next); setDraft(structuredClone(next.draft)); setDirty(false); setReceipt(next.receipt); setState("ready"); };
   useEffect(() => {
     alive.current = true;
@@ -46,13 +47,13 @@ export function CounterpartyPortal() {
     <Panel title={view.template_name} subtitle={`Para ${view.recipient_name} · ${view.recipient_organization} · vence ${when(view.expires_at)}`}>
       <h3>Propósito</h3><p>{view.purpose}</p><p className="portal-notice">{view.purpose_notice}</p>
       <h3>Conservación y uso</h3><p className="portal-notice">{view.retention_notice}</p>
-      <p>Tu sesión de trabajo termina a las {new Date(view.session_expires_at).toLocaleTimeString("es-CO")}. Guarda el borrador con frecuencia; puedes volver a abrir el enlace mientras esté vigente.</p>
+      <p>Tu sesión de trabajo termina a las {new Date(view.session_expires_at).toLocaleTimeString("es-CO")}; guarda el borrador con frecuencia. Puedes volver a abrir el enlace mientras esté vigente.</p>
     </Panel>
-    {error ? <p className="work-message work-error" role="alert">{error}</p> : null}
+    {error ? <p className="work-message work-error" role="alert" tabIndex={-1} ref={alertRef}>{error}</p> : null}
     {problems.length ? <ul className="work-message work-error" aria-label="Datos faltantes">{problems.map(item => <li key={item}>{item}</li>)}</ul> : null}
     {notice ? <p className="work-message" role="status">{notice}</p> : null}
     {busy ? <p role="status">Guardando…</p> : null}
-    {receipt ? <Panel title="Recibo de envío"><p>Enviado el {when(receipt.submitted_at)} por {receipt.signer_name} ({receipt.signer_role}).</p><p>Número de recibo: <strong>{receipt.receipt_id}</strong></p><p>Huella del envío: <code>{receipt.sha256}</code></p><p>Documentos incluidos: {receipt.documents.length}. Guarda este número como constancia. La organización que te envió la solicitud revisará la información; lo enviado es tu declaración.</p><button type="button" className="button button-secondary" onClick={() => void run(async () => { await closePortal(); setNotice("Sesión cerrada."); setState("unavailable"); setError("Cerraste la sesión. El recibo quedó registrado."); })}>Cerrar sesión</button></Panel> : null}
+    {receipt ? <Panel title="Recibo de envío"><p>Enviado el {when(receipt.submitted_at)} por {receipt.signer_name} ({receipt.signer_role}).</p><p>Número de recibo: <strong>{receipt.receipt_id}</strong></p><p>Huella del envío: <code className="hash-text">{receipt.sha256}</code></p><p>Documentos incluidos: {receipt.documents.length}. Guarda este número como constancia. La organización que te envió la solicitud revisará la información; lo enviado es tu declaración.</p><button type="button" className="button button-secondary" onClick={() => void run(async () => { await closePortal(); setNotice("Sesión cerrada."); setState("unavailable"); setError("Cerraste la sesión. El recibo quedó registrado."); })}>Cerrar sesión</button></Panel> : null}
     {!submitted ? <>
       {view.requirements.fields.length ? <Panel title="Información solicitada"><form className="work-form-grid" onSubmit={e => { e.preventDefault(); void run(async () => { accepted(await saveDraft(view, draft)); setNotice("Borrador guardado."); }); }}>
         {view.requirements.fields.map(field => { const value = draft.values[field.field_id] ?? ""; const change = (next: string) => { setDraft({ ...draft, values: { ...draft.values, [field.field_id]: next } }); setDirty(true); }; const label = `${field.label}${field.required ? " (obligatorio)" : " (opcional)"}`;

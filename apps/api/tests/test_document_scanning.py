@@ -142,3 +142,23 @@ def test_uploaded_content_never_reaches_agent_tools():
                 ), path
             if isinstance(node, ast.Attribute):
                 assert node.attr not in forbidden_attributes, (path, node.attr)
+
+
+def test_portal_origin_requires_https_except_loopback_development():
+    from cpdi_api.document_processing import load_counterparty_portal
+
+    assert load_counterparty_portal({}) is None
+    assert load_counterparty_portal(
+        {"CPDI_COUNTERPARTY_PORTAL_ORIGIN": "https://portal.example.test"}
+    ).public_origin == ("https://portal.example.test")
+    for origin in ("http://portal.example.test", "https://portal.example.test/submit", "ftp://x"):
+        with pytest.raises(ValueError, match="PORTAL_ORIGIN_INVALID"):
+            load_counterparty_portal(
+                {"CPDI_COUNTERPARTY_PORTAL_ORIGIN": origin, "CPDI_ENVIRONMENT": "development"}
+            )
+    with pytest.raises(ValueError, match="PORTAL_ORIGIN_INVALID"):
+        load_counterparty_portal({"CPDI_COUNTERPARTY_PORTAL_ORIGIN": "http://localhost:3000"})
+    local = load_counterparty_portal(
+        {"CPDI_COUNTERPARTY_PORTAL_ORIGIN": "http://localhost:3000", "CPDI_ENVIRONMENT": "test"}
+    )
+    assert local.public_origin == "http://localhost:3000"
