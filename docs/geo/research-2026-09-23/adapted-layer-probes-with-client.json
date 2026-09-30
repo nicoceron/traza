@@ -1,0 +1,74 @@
+[
+  {
+    "label": "economic_geography_values",
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE/FeatureServer/5/query?where=COD_DPTO+%3D+%2711%27&outFields=COD_DPTO%2CCOD_MPIO&returnGeometry=false&resultRecordCount=3&f=json",
+    "sha256": "7a39ee3e95160f29293b1bb797dde98eb4a3fad5be8bdb62be745082eeca2944",
+    "checked_at": "2026-09-23T18:21:22.561088+00:00",
+    "bytes": 537,
+    "error": null,
+    "code_values": [
+      {
+        "COD_DPTO": "11",
+        "COD_MPIO": "11001"
+      },
+      {
+        "COD_DPTO": "11",
+        "COD_MPIO": "11001"
+      },
+      {
+        "COD_DPTO": "11",
+        "COD_MPIO": "11001"
+      }
+    ]
+  },
+  {
+    "label": "economic_bogota_count",
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE/FeatureServer/5/query?where=COD_DPTO+%3D+%2711%27+AND+COD_MPIO+%3D+%2711001%27&returnCountOnly=true&f=json",
+    "sha256": "9b7350873cf36e35ab258cc81a4eaa59385b54ab0573c8f5904edd908ad036e5",
+    "checked_at": "2026-09-23T18:21:23.140269+00:00",
+    "bytes": 15,
+    "error": null,
+    "count": 43408
+  },
+  {
+    "label": "economic_bogota_sample",
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE/FeatureServer/5/query?where=COD_DPTO+%3D+%2711%27+AND+COD_MPIO+%3D+%2711001%27&outFields=OBJECTID%2CCOD_DANE%2CPANADERIA_PASTELERIA_CAFETERIA_O_CIGARRERIAS%2CRESTAURANTE_CON_SERVICIO_A_LA_MESA_O_DOMICILIO&returnGeometry=true&outSR=4326&resultRecordCount=3&f=json",
+    "sha256": "43124d9d65b061412041d4e993f4e4303e00a03091b3c7dae9ea74880e0f754f",
+    "checked_at": "2026-09-23T18:21:24.340761+00:00",
+    "bytes": 1432,
+    "error": null,
+    "feature_count": 3,
+    "geometry_count": 3,
+    "spatial_reference": {
+      "wkid": 4326,
+      "latestWkid": 4326
+    },
+    "nonnull_counts": {
+      "PANADERIA_PASTELERIA_CAFETERIA_O_CIGARRERIAS": 3,
+      "RESTAURANTE_CON_SERVICIO_A_LA_MESA_O_DOMICILIO": 3
+    }
+  },
+  {
+    "label": "blocks_2025_ids",
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/FeatureServer/215/query?where=MPIO_CDPMP+%3D+%2711001%27&returnIdsOnly=true&f=json",
+    "sha256": "3775c43b6d1134016bfa4ec4d835f91b868b52d8027604f7703e4279ef35e535",
+    "checked_at": "2026-09-23T18:21:25.533472+00:00",
+    "bytes": 310729,
+    "error": null,
+    "object_id_count": 44374
+  },
+  {
+    "label": "blocks_2025_bounded_objects",
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/FeatureServer/215/query?objectIds=1082782%2C1082783%2C1082784&outFields=OBJECTID%2CMPIO_CDPMP&returnGeometry=true&outSR=4326&f=json",
+    "sha256": "d7a6b050eb85f1ff8870b7eb9879cb12b101d403d42e47390ff845fbaed952dc",
+    "checked_at": "2026-09-23T18:21:25.728103+00:00",
+    "bytes": 9519,
+    "error": null,
+    "feature_count": 3,
+    "geometry_count": 3,
+    "spatial_reference": {
+      "wkid": 4326,
+      "latestWkid": 4326
+    }
+  }
+]

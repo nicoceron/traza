@@ -1,0 +1,29 @@
+{
+  "version": "geo-review/1",
+  "scope": "all_source_foundation_identities",
+  "total": 121714,
+  "pending_review": 121714,
+  "counts": {
+    "unconfirmed": 113324,
+    "geo_candidates": 40042,
+    "current": 22120,
+    "not_downloaded": 8177,
+    "downloaded": 213
+  },
+  "topics": {
+    "urban": 1216,
+    "environment": 207,
+    "land": 2469,
+    "mobility": 130,
+    "access": 300,
+    "hazards": 136
+  },
+  "generated_from": {
+    "source-foundation/resources.jsonl.gz": "5daea43ac86c1a2ebfdb2b0bc8dd53387f06a7ca4432eed2db669fe3ea2c16e2",
+    "source-foundation/supplemental/resource-ledger.jsonl.gz": "ea4225707a9bc5b8b5194c9ea16aafce178dabdeaefc357e07505c3439968125",
+    "source-foundation/geospatial/resource-ledger.jsonl.gz": "d4b7d538f1d464c910023c0eb8be48f0dfedf0b7420c45035be3232822e4e464",
+    "socrata-public-metadata-registry.jsonl.gz": "72ee42ef73b8085b37382cc19ccb9771d5f33741e47bae6d66273056a5ce60df"
+  },
+  "catalog_sha256": "d856722acf051f9c0423a43836e45966c0f78dea7701057c2cd5a1d4090f9bd4",
+  "automatic_approval": false
+}

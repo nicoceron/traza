@@ -261,3 +261,72 @@ def test_expired_accounts_are_unusable_and_release_capacity_at_first_microsecond
             == "expired"
         )
     assert issue(state, key="capacity-after-expiry").receipt.account.usable
+
+
+def test_whole_second_issuer_expiry_revokes_dependent_credential(tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    from cpdi_contracts import CreateApiClientRequest
+
+    state = initialized_state(tmp_path)
+    expires = datetime(2026, 8, 28, tzinfo=UTC)
+    ctx = mutation(key="issue-expiring-manager")
+    with state.write(ctx) as session:
+        manager = session.principals.create_api_client(
+            CreateApiClientRequest(
+                tenant_id="tenant-a",
+                display_name="Expiring manager",
+                roles=["workspace_admin"],
+                expires_at=expires,
+            ),
+            ctx,
+        )
+    ctx = mutation(principal=manager.client.api_client_id, key="managed-before-expiry")
+    with state.write(ctx) as session:
+        created = session.service_accounts.create(request(), ctx)
+    state._clock.value = expires + timedelta(microseconds=1)
+    with state.read(read()) as session:
+        account = session.service_accounts.get(created.receipt.account.api_client_id, read())
+        assert not account.usable and account.blocked_reason == "issuer_authority"
+        with pytest.raises(Unauthorized):
+            session.principals.resolve_bearer(created.bearer_token)
+    with state.write(
+        mutation(principal=manager.client.api_client_id, key="expired-manager-create")
+    ) as session:
+        with pytest.raises(Forbidden):
+            session.service_accounts.create(
+                request(),
+                mutation(principal=manager.client.api_client_id, key="expired-manager-create"),
+            )
+
+
+def test_whole_second_managed_expiry_releases_capacity_without_rewriting_dates(tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    from cpdi_contracts import ContractViolation
+
+    state = initialized_state(tmp_path)
+    created = [issue(state, key=f"capacity-{index}") for index in range(50)]
+    with pytest.raises(ContractViolation, match="Revoke unused"):
+        issue(state, key="capacity-over-limit")
+    expires = datetime(2026, 8, 28, tzinfo=UTC)
+    expired_id = created[0].receipt.account.api_client_id
+    with state._database.connection() as db:
+        db.execute(
+            "UPDATE identity_api_client SET expires_at=? WHERE api_client_id=?",
+            ("2026-08-28T00:00:00Z", expired_id),
+        )
+    state._clock.value = expires + timedelta(microseconds=1)
+    with state.read(read()) as session:
+        record = session.service_accounts.get(expired_id, read())
+        assert not record.usable and record.blocked_reason == "expired"
+        with pytest.raises(Unauthorized):
+            session.principals.resolve_bearer(created[0].bearer_token)
+    assert issue(state, key="capacity-after-expiry").receipt.account.usable
+    with state._database.connection() as db:
+        assert (
+            db.execute(
+                "SELECT expires_at FROM identity_api_client WHERE api_client_id=?", (expired_id,)
+            ).fetchone()[0]
+            == "2026-08-28T00:00:00Z"
+        )

@@ -1,0 +1,12 @@
+[
+  {
+    "label": "economic_geography_values",
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE/FeatureServer/5/query?where=COD_DPTO+%3D+%2711%27&outFields=COD_DPTO%2CCOD_MPIO&returnGeometry=false&resultRecordCount=3&f=json",
+    "error": "HTTP Error 403: Forbidden Bots"
+  },
+  {
+    "label": "blocks_2025_ids",
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/FeatureServer/215/query?where=MPIO_CDPMP+%3D+%2711001%27&returnIdsOnly=true&f=json",
+    "error": "HTTP Error 403: Forbidden Bots"
+  }
+]

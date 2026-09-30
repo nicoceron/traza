@@ -1,4 +1,4 @@
-import { BarChart, LineChart } from "echarts/charts";
+import { BarChart, LineChart, PieChart } from "echarts/charts";
 import {
   DataZoomComponent,
   GridComponent,
@@ -11,6 +11,7 @@ import { SVGRenderer } from "echarts/renderers";
 use([
   BarChart,
   LineChart,
+  PieChart,
   DataZoomComponent,
   GridComponent,
   LegendComponent,

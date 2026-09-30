@@ -75,6 +75,7 @@ export function HomeScreen() {
         </Panel>
         <Panel title="Contexto y trabajo guardado" subtitle="Abre solo el alcance que necesitas.">
           <ul className="principle-list">
+            <li><Link to="/geo" search={{ tab: "map", layer: "census" }}>Geo Analytics: análisis espacial, mapas 3D y fuentes pendientes.</Link></li>
             <li><Link to="/cases">Casos privados y reconciliación de guardados.</Link></li>
             <li><Link to="/markets" search={{ department: undefined, municipality: undefined }}>Mercados y territorios: contexto, no demanda de productos.</Link></li>
             <li><Link to="/investigations" search={{ q: "" }}>Investigaciones y preguntas soportadas.</Link></li>

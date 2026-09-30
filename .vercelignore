@@ -11,6 +11,14 @@
 /api/*
 !/api/cpdi-public.js
 !/api/cpdi-private.js
+!/api/cpdi-geo.js
+!/releases
+/releases/*
+!/releases/native_stack_r1
+/releases/native_stack_r1/*
+!/releases/native_stack_r1/data
+/releases/native_stack_r1/data/*
+!/releases/native_stack_r1/data/geo-analytics
 !/ops
 /ops/*
 !/ops/vercel

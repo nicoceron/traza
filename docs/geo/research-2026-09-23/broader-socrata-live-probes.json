@@ -1,0 +1,611 @@
+[
+  {
+    "id": "68kh-mum7",
+    "checked_at": "2026-09-23T18:37:01.134477+00:00",
+    "metadata": {
+      "url": "https://www.datos.gov.co/api/views/68kh-mum7.json",
+      "status": 200,
+      "bytes": 19438,
+      "sha256": "55ca9c3b4172631a399e0be486a639851f9718a12d42b4f643d0fef7b7583c3a",
+      "title": "Profundidad de Inundación Período de Retorno 100 Años 79 Centros Poblados Escala 1:2000",
+      "description": "Mapa de profundidades de lámina de agua donde se indica el rango de profundidad de la inundación para un período de retorno (TR) de 100 años en 79 centros poblados, a escala 1:2000.\nLa frecuencia de actualización se realizará de manera eventual.\n\nLos datos disponibles a través de este medio pueden ser libremente consumidos bajo las siguientes cláusulas: 1. Los datos a visualizar o descargar a continuación no han sido validados por el IDEAM. 2. Los datos aquí dispuestos son datos crudos instantáneos provenientes de los sensores de las estaciones automáticas de la red propia y/o producto de convenios interadministrativos con terceras entidades. 3. Los datos son puestos a disposición de la ciudadanía como mecanismo de transparencia y para proveer una herramienta de apoyo a la gestión del riesgo territorial y como datos abiertos en cumplimiento de la Ley 1712 de 2014. 4. Es posible que los datos aquí dispuestos tengan cierto retraso en el tiempo debido a las frecuencias de envío de datos de los sensores y los medios de transmisión utilizados. 5. Los datos presenten errores y/o inconsistencias estando incluso por fuera de los límites considerados normales, producto de fallas en los sensores de origen. 6. El posterior uso e interpretación que se le dé para cualquier finalidad queda bajo la exclusiva responsabilidad del portador de los datos. 7. Cualquier destino que se le dé a los datos exime al IDEAM de realizarles cualquier tipo de justificación o iniciarles proceso alguno de validación posterior, cuya fuente primaria deben ser los canales oficialmente dispuestos por la Entidad para el suministro de información oficial y validada. 8. Por las razones expuestas anteriormente los datos dispuestos no podrán ser utilizados como evidencia jurídica ante entes de control acerca de la ocurrencia o no de fenómenos hidroclimatológicos o de soporte a cualquier tipo de situación o evento ocurrido como consecuencia de estos.",
+      "license_id": "CC_40_BY_SA",
+      "rows_updated_at": 1753891184,
+      "fields": [
+        {
+          "name": "the_geom",
+          "label": "the_geom",
+          "type": "multipolygon"
+        },
+        {
+          "name": "profundida",
+          "label": "PROFUNDIDA",
+          "type": "text"
+        },
+        {
+          "name": "cenpob",
+          "label": "CENPOB",
+          "type": "text"
+        },
+        {
+          "name": "municipio",
+          "label": "MUNICIPIO",
+          "type": "text"
+        },
+        {
+          "name": "departamen",
+          "label": "DEPARTAMEN",
+          "type": "text"
+        },
+        {
+          "name": "area_tot",
+          "label": "AREA_TOT",
+          "type": "number"
+        },
+        {
+          "name": "ano",
+          "label": "ANO",
+          "type": "number"
+        },
+        {
+          "name": "shape_length",
+          "label": "SHAPE_LENGTH",
+          "type": "number"
+        },
+        {
+          "name": "ruleid",
+          "label": "RULEID",
+          "type": "number"
+        },
+        {
+          "name": "shape_area",
+          "label": "SHAPE_AREA",
+          "type": "number"
+        }
+      ]
+    },
+    "sample": {
+      "url": "https://www.datos.gov.co/resource/68kh-mum7.json?%24limit=3&%24order=%3Aid&%24select=the_geom%2Cprofundida",
+      "status": 200,
+      "bytes": 1050685,
+      "sha256": "fa80302e1f1a7ac105890ad0618bd6df31fa6888875e23da2201ac6d8ac8fae5",
+      "rows": 3,
+      "nonnull_fields": {
+        "the_geom": 3,
+        "profundida": 3
+      },
+      "geometry_types": [
+        "MultiPolygon"
+      ]
+    }
+  },
+  {
+    "id": "jdjx-qer4",
+    "checked_at": "2026-09-23T18:37:01.134814+00:00",
+    "metadata": {
+      "url": "https://www.datos.gov.co/api/views/jdjx-qer4.json",
+      "status": 200,
+      "bytes": 17858,
+      "sha256": "1a3619607162d0d63e84464a3070638d5b8c1c68095b59b47f4f80d71b7c68f0",
+      "title": "Zonificación de aptitud para el cultivo comercial de cacao (Theobroma cacao L.) en Colombia.",
+      "description": "El mapa de zonificación de aptitud para el cultivo comercial de cacao (Theobroma cacao L.) en Colombia, a escala 1:100.000, es el producto resultante de la aplicación de la metodología de zonificación de aptitud para cultivos comerciales, descrita en el documento: \"Zonificación de aptitud para el cultivo comercial de cacao en Colombia, a escala 1:100.000\".\n\nCategorías:\nAptitud Alta: Zonas con las mejores condiciones desde el punto de vista físico, socioecosistémico y socioeconómico.\nAptitud Media: Zonas con limitaciones moderadas de tipo físico, socioecosistémico y/o socioeconómico.\nAptitud Baja: Zonas con fuertes limitaciones de tipo físico, socioecosistémico y/o socioeconómico, las cuales podrían adecuarse con grandes inversiones y/o el desarrollo de nuevas tecnologías.\nNo Apta: Zonas con restricciones físicas y socioecosistémicas que imposibilitan el desarrollo de la actividad.\nExclusión legal: Zonas en las cuales, por mandato legal, no se permite el desarrollo de la producción de cacao (Theobroma cacao L.), con fines comerciales.",
+      "license_id": "CC_40_BY_SA",
+      "rows_updated_at": 1599762692,
+      "fields": [
+        {
+          "name": "the_geom",
+          "label": "The_geom",
+          "type": "multipolygon"
+        },
+        {
+          "name": "municipio",
+          "label": "Municipio",
+          "type": "text"
+        },
+        {
+          "name": "departamen",
+          "label": "Departamento",
+          "type": "text"
+        },
+        {
+          "name": "cod_depart",
+          "label": "Código Departamento",
+          "type": "text"
+        },
+        {
+          "name": "cod_dane_m",
+          "label": "Código Dane Municipio",
+          "type": "text"
+        },
+        {
+          "name": "gridcode",
+          "label": "Gridcode",
+          "type": "number"
+        },
+        {
+          "name": "aptitud",
+          "label": "Aptitud",
+          "type": "text"
+        },
+        {
+          "name": "area_ha",
+          "label": "Área (ha)",
+          "type": "number"
+        },
+        {
+          "name": "consecutiv",
+          "label": "Consecutivo",
+          "type": "number"
+        }
+      ]
+    },
+    "sample": {
+      "url": "https://www.datos.gov.co/resource/jdjx-qer4.json?%24limit=3&%24order=%3Aid&%24select=the_geom%2Captitud%2Carea_ha",
+      "status": 200,
+      "bytes": 148863,
+      "sha256": "ee3a943d090c7af26b18f88e46b11e279c92bbff7471a16b545a6dbbf00487a9",
+      "rows": 3,
+      "nonnull_fields": {
+        "the_geom": 3,
+        "aptitud": 3,
+        "area_ha": 3
+      },
+      "geometry_types": [
+        "MultiPolygon"
+      ]
+    }
+  },
+  {
+    "id": "2jrp-f4m5",
+    "checked_at": "2026-09-23T18:37:01.134894+00:00",
+    "metadata": {
+      "url": "https://www.datos.gov.co/api/views/2jrp-f4m5.json",
+      "status": 200,
+      "bytes": 35563,
+      "sha256": "75fd1c16930391c6091afdd6f8c2a347489565752697cf4a53fe6efa5ce11bcb",
+      "title": "Estaciones Hidrometeorológicas CAM",
+      "description": "Datos hidrometeorológicos registrados por estaciones automáticas pertenecientes a la red de monitoreo de la Corporación Autónoma Regional del Alto Magdalena (CAM). La información corresponde a registros obtenidos en intervalos periódicos, según la frecuencia de transmisión de cada estación, de variables como precipitación, temperatura, humedad relativa, nivel del agua, radiación solar, viento y otras variables ambientales disponibles.\n\nLos datos se publican como información abierta para consulta ciudadana y transparencia institucional. Estos registros cuentan con un control de calidad básico; sin embargo, se recomienda a los usuarios aplicar criterios adicionales de verificación para usos sensibles o técnicos especializados. El uso, análisis e interpretación de la información son responsabilidad del usuario.",
+      "license_id": "CC_40_BY",
+      "rows_updated_at": 1778876089,
+      "fields": [
+        {
+          "name": "fecha_hora",
+          "label": "fecha_hora",
+          "type": "calendar_date"
+        },
+        {
+          "name": "estacion",
+          "label": "estacion",
+          "type": "text"
+        },
+        {
+          "name": "codigo_estacion",
+          "label": "codigo_estacion",
+          "type": "number"
+        },
+        {
+          "name": "latitud",
+          "label": "latitud",
+          "type": "text"
+        },
+        {
+          "name": "longitud",
+          "label": "longitud",
+          "type": "text"
+        },
+        {
+          "name": "altitud",
+          "label": "altitud",
+          "type": "number"
+        },
+        {
+          "name": "departamento",
+          "label": "departamento",
+          "type": "text"
+        },
+        {
+          "name": "municipio",
+          "label": "municipio",
+          "type": "text"
+        },
+        {
+          "name": "zona_hidrografica",
+          "label": "zona_hidrografica",
+          "type": "text"
+        },
+        {
+          "name": "precipitacion_mm",
+          "label": "precipitacion_(mm)",
+          "type": "text"
+        },
+        {
+          "name": "nivel_agua_m",
+          "label": "nivel_agua_(m)",
+          "type": "text"
+        },
+        {
+          "name": "temperatura_c",
+          "label": "temperatura_(°C)",
+          "type": "text"
+        },
+        {
+          "name": "humedad_relativa_",
+          "label": "humedad_relativa_(%)",
+          "type": "text"
+        },
+        {
+          "name": "radiacion_solar_w_m2",
+          "label": "radiacion_solar_(W/m2)",
+          "type": "text"
+        },
+        {
+          "name": "direccion_viento_",
+          "label": "direccion_viento_(°)",
+          "type": "text"
+        },
+        {
+          "name": "velocidad_viento_m_s",
+          "label": "velocidad_viento_(m/s)",
+          "type": "text"
+        },
+        {
+          "name": "presion_barometrica_hpa",
+          "label": "presion_barometrica_(hPa)",
+          "type": "text"
+        },
+        {
+          "name": "velocidad_superficial_agua",
+          "label": "velocidad_superficial_agua_(m/s)",
+          "type": "text"
+        }
+      ]
+    },
+    "sample": {
+      "url": "https://www.datos.gov.co/resource/2jrp-f4m5.json?%24limit=3&%24order=%3Aid&%24select=fecha_hora%2Clatitud%2Clongitud",
+      "status": 200,
+      "bytes": 285,
+      "sha256": "61ef125a58da3f6d4ea15594d72c66f0419f817b00aa78affd0092e8781d3d4f",
+      "rows": 3,
+      "nonnull_fields": {
+        "fecha_hora": 3,
+        "latitud": 3,
+        "longitud": 3
+      },
+      "geometry_types": []
+    }
+  },
+  {
+    "id": "s54a-sgyg",
+    "checked_at": "2026-09-23T18:37:02.842456+00:00",
+    "metadata": {
+      "url": "https://www.datos.gov.co/api/views/s54a-sgyg.json",
+      "status": 200,
+      "bytes": 25921,
+      "sha256": "1012a69650619b281fb796c045825fbac31e9b9ce414240bdb00d3b5d89c6b22",
+      "title": "Precipitación",
+      "description": "Contiene datos sobre la cantidad de lluvia registrada cada 10 minutos en diferentes estaciones meteorológicas ubicadas sobre el territorio colombiano. Los cuales han sido verificados mediante un control de calidad básico, de acuerdo con las recomendaciones de la Organización Meteorológica Mundial (OMM). \nPor lo anterior, se han corregido o eliminado valores que no han cumplido con estos controles y podrían requerir validaciones adicionales según el uso específico. \nEste conjunto de datos puede ser útil para analizar el comportamiento de la precipitación, determinar fenómenos extremos, realizar estudios climáticos e hidrológicos o apoyar sistemas de alerta temprana. \nSe recomienda a los usuarios aplicar criterios adicionales de verificación para usos sensibles o técnicos especializados.\nLos datos disponibles a través de este medio pueden ser libremente consumidos bajo los siguientes clausulas: 1. Los datos a visualizar o descargar a continuación no han sido validados por el IDEAM. 2. Los datos aquí dispuestos son datos crudos instantáneos provenientes de los sensores de las estaciones automáticas de la red propia y/o producto de convenios interadministrativos con terceras entidades. 3. Los datos son puestos a disposición de la ciudadanía como mecanismo de transparencia y para proveer una herramienta de apoyo a la gestión del riesgo territorial y como datos abiertos en cumplimiento de la Ley 1712 de 2014. 4. Es posible que los datos aquí dispuestos tengan cierto retraso en el tiempo debido a las frecuencias de envío de datos de los sensores y los medios de transmisión utilizados. 5. Los datos presenten errores y/o inconsistencias estando incluso por fuera de los límites considerados normales, producto de fallas en los sensores de origen. 6. El posterior uso e interpretación que se le dé para cualquier finalidad queda bajo la exclusiva responsabilidad del portador de los datos. 7. Cualquier destino que se le dé a los datos exime al IDEAM de realizarles cualquier tipo de justificación o iniciarles proceso alguno de validación posterior, cuya fuente primaria deben ser los canales oficialmente dispuestos por la Entidad para el suministro de información oficial y validada. 8. Por las razones expuestas anteriormente los datos dispuestos no podrán ser utilizados como evidencia jurídica ante entes de control acerca de la ocurrencia o no de fenómenos hidro climatológicos o de soporte a cualquier tipo de situación o evento ocurrido como consecuencia de estos.",
+      "license_id": "CC_40_BY_SA",
+      "rows_updated_at": 1790144298,
+      "fields": [
+        {
+          "name": "codigoestacion",
+          "label": "CodigoEstacion",
+          "type": "text"
+        },
+        {
+          "name": "codigosensor",
+          "label": "CodigoSensor",
+          "type": "text"
+        },
+        {
+          "name": "fechaobservacion",
+          "label": "FechaObservacion",
+          "type": "calendar_date"
+        },
+        {
+          "name": "valorobservado",
+          "label": "ValorObservado",
+          "type": "number"
+        },
+        {
+          "name": "nombreestacion",
+          "label": "NombreEstacion",
+          "type": "text"
+        },
+        {
+          "name": "departamento",
+          "label": "Departamento",
+          "type": "text"
+        },
+        {
+          "name": "municipio",
+          "label": "Municipio",
+          "type": "text"
+        },
+        {
+          "name": "zonahidrografica",
+          "label": "ZonaHidrografica",
+          "type": "text"
+        },
+        {
+          "name": "latitud",
+          "label": "Latitud",
+          "type": "number"
+        },
+        {
+          "name": "longitud",
+          "label": "Longitud",
+          "type": "number"
+        },
+        {
+          "name": "descripcionsensor",
+          "label": "DescripcionSensor",
+          "type": "text"
+        },
+        {
+          "name": "unidadmedida",
+          "label": "UnidadMedida",
+          "type": "text"
+        }
+      ]
+    },
+    "sample": {
+      "url": "https://www.datos.gov.co/resource/s54a-sgyg.json?%24limit=3&%24order=%3Aid&%24select=fechaobservacion%2Clatitud%2Clongitud",
+      "status": 200,
+      "bytes": 284,
+      "sha256": "d49bca4e74672c4a543a0142443045872e89c8f50e8b717c3b1c47cc9a74cdaa",
+      "rows": 3,
+      "nonnull_fields": {
+        "fechaobservacion": 3,
+        "latitud": 3,
+        "longitud": 3
+      },
+      "geometry_types": []
+    }
+  },
+  {
+    "id": "sjpx-eqfp",
+    "checked_at": "2026-09-23T18:37:03.035518+00:00",
+    "metadata": {
+      "url": "https://www.datos.gov.co/api/views/sjpx-eqfp.json",
+      "status": 200,
+      "bytes": 29696,
+      "sha256": "4295e898e78a361bd8f15b0f79cb6d7f16c6f7aefa6148b823d4bcb58a2db012",
+      "title": "Siniestros Viales Palmira",
+      "description": "Siniestros viales en el municipio de Palmira con vigencia 2024",
+      "license_id": "CC_40_BY_SA",
+      "rows_updated_at": 1760711370,
+      "fields": [
+        {
+          "name": "a_o",
+          "label": "AÑO",
+          "type": "number"
+        },
+        {
+          "name": "ipat",
+          "label": "IPAT",
+          "type": "text"
+        },
+        {
+          "name": "clase_siniestro",
+          "label": "CLASE SINIESTRO",
+          "type": "text"
+        },
+        {
+          "name": "fecha",
+          "label": "FECHA",
+          "type": "text"
+        },
+        {
+          "name": "hora",
+          "label": "HORA",
+          "type": "text"
+        },
+        {
+          "name": "jornada",
+          "label": "JORNADA",
+          "type": "text"
+        },
+        {
+          "name": "dia_semana",
+          "label": "DIA_SEMANA",
+          "type": "text"
+        },
+        {
+          "name": "barrios_corregimiento_via",
+          "label": "BARRIOS-CORREGIMIENTO- VIA",
+          "type": "text"
+        },
+        {
+          "name": "direccion",
+          "label": "DIRECCION",
+          "type": "text"
+        },
+        {
+          "name": "zona",
+          "label": "ZONA",
+          "type": "text"
+        },
+        {
+          "name": "autoridad",
+          "label": "AUTORIDAD",
+          "type": "text"
+        },
+        {
+          "name": "lat",
+          "label": "LAT",
+          "type": "text"
+        },
+        {
+          "name": "long",
+          "label": "LONG",
+          "type": "text"
+        },
+        {
+          "name": "hipotesis",
+          "label": "HIPOTESIS",
+          "type": "text"
+        },
+        {
+          "name": "codigo",
+          "label": "CODIGO",
+          "type": "number"
+        },
+        {
+          "name": "condicion_de_la_victima",
+          "label": "CONDICION DE LA VICTIMA",
+          "type": "text"
+        },
+        {
+          "name": "edad",
+          "label": "EDAD",
+          "type": "text"
+        },
+        {
+          "name": "genero",
+          "label": "GENERO",
+          "type": "text"
+        },
+        {
+          "name": "lesionados_y_muertos",
+          "label": "LESIONADOS Y MUERTOS",
+          "type": "text"
+        }
+      ]
+    },
+    "sample": {
+      "url": "https://www.datos.gov.co/resource/sjpx-eqfp.json?%24limit=3&%24order=%3Aid&%24select=clase_siniestro%2Cfecha%2Chora%2Clat%2Clong",
+      "status": 200,
+      "bytes": 302,
+      "sha256": "4ce50c276054d0606da9bd16c5c25ca34b22bddc4a033f401605e5b4c50bea0d",
+      "rows": 3,
+      "nonnull_fields": {
+        "clase_siniestro": 3,
+        "fecha": 3,
+        "hora": 3,
+        "lat": 3,
+        "long": 3
+      },
+      "geometry_types": []
+    }
+  },
+  {
+    "id": "ie7y-asdn",
+    "checked_at": "2026-09-23T18:37:03.317883+00:00",
+    "metadata": {
+      "url": "https://www.datos.gov.co/api/views/ie7y-asdn.json",
+      "status": 200,
+      "bytes": 31627,
+      "sha256": "57ae8224637f8592a3c9ec62471a83abb0c2aad8f9c33d2d2ed7cced4ed3ff3c",
+      "title": "Red Vial",
+      "description": "La Red Vial Nacional de Carreteras esta conformada por las troncales, transversales y accesos a capitales de Departamento que cumplen la función básica de integración de las principales zonas de producción y consumo del país y de éste con los demás países.",
+      "license_id": "CC_40_BY_SA",
+      "rows_updated_at": 1789830493,
+      "fields": [
+        {
+          "name": "administrador",
+          "label": "Administrador",
+          "type": "number"
+        },
+        {
+          "name": "calzada",
+          "label": "Calzada",
+          "type": "number"
+        },
+        {
+          "name": "categoria",
+          "label": "Categoria",
+          "type": "number"
+        },
+        {
+          "name": "codigo_tramo",
+          "label": "Código Tramo",
+          "type": "text"
+        },
+        {
+          "name": "distancia_final",
+          "label": "Distancia Final",
+          "type": "number"
+        },
+        {
+          "name": "distancia_inicial",
+          "label": "Distancia Inicial",
+          "type": "number"
+        },
+        {
+          "name": "fuente",
+          "label": "Fuente",
+          "type": "text"
+        },
+        {
+          "name": "grupo_administrador_vial",
+          "label": "Grupo Administrador Vial",
+          "type": "number"
+        },
+        {
+          "name": "nombre_ruta",
+          "label": "Nombre Ruta",
+          "type": "text"
+        },
+        {
+          "name": "nombre_tramo",
+          "label": "Nombre Tramo",
+          "type": "text"
+        },
+        {
+          "name": "poste_de_referencia_final",
+          "label": "Poste de Referencia Final",
+          "type": "number"
+        },
+        {
+          "name": "poste_de_referencia_inicial",
+          "label": "Poste de Referencia Inicial",
+          "type": "number"
+        },
+        {
+          "name": "ruta",
+          "label": "Ruta",
+          "type": "text"
+        },
+        {
+          "name": "sector",
+          "label": "Sector",
+          "type": "text"
+        },
+        {
+          "name": "shape__length",
+          "label": "Shape__Length",
+          "type": "number"
+        },
+        {
+          "name": "superficie",
+          "label": "Superficie",
+          "type": "number"
+        },
+        {
+          "name": "territorial",
+          "label": "Territorial",
+          "type": "number"
+        },
+        {
+          "name": "multiline",
+          "label": "multiline",
+          "type": "multiline"
+        }
+      ]
+    },
+    "sample": {
+      "url": "https://www.datos.gov.co/resource/ie7y-asdn.json?%24limit=3&%24order=%3Aid&%24select=multiline",
+      "status": 200,
+      "bytes": 1670554,
+      "sha256": "ffb35a93d92b4eb9ffbc4bcf7a07e43de4967b3e7b0e665110367c90a7b737ca",
+      "rows": 3,
+      "nonnull_fields": {
+        "multiline": 3
+      },
+      "geometry_types": [
+        "MultiLineString"
+      ]
+    }
+  }
+]

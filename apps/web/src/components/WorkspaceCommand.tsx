@@ -26,6 +26,7 @@ export function WorkspaceCommand() {
           <CommandItem value={`fuente ${query}`} onSelect={() => { setOpen(false); void navigate({ to: "/sources", search: { q: query.slice(0, 160), asset: undefined } }); }}><Database />Buscar fuente: {query}</CommandItem>
         </CommandGroup> : null}
         <CommandGroup heading="Espacios de análisis">
+          <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/geo", search: { tab: "map", layer: "census" } }); }}><MapPinned />Geo Analytics · mapas y fuentes pendientes</CommandItem>
           <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/customers" }); }}><SearchCode />Encontrar clientes</CommandItem>
           <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/suppliers" }); }}><Building2 />Buscar proveedores</CommandItem>
           <CommandItem onSelect={() => { setOpen(false); void navigate({ to: "/screening", search: { q: "", entity: undefined, tab: "overview" } }); }}><Building2 />Revisar relación · Empresa 360</CommandItem>

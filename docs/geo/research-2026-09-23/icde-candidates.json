@@ -1,0 +1,662 @@
+[
+  {
+    "title_untrusted": "BIODIVERSIDAD : Areas Reserva Forestal Ley 2 de 1959",
+    "canonical_url": "https://www.geo.cvc.gov.co/arcgis/rest/services/BIODIVERSIDAD/Areas_Reserva_Forestal_Ley_2_de_1959/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "BIODIVERSIDAD : Areas Reserva Forestal Ley 2 de 1959",
+    "canonical_url": "https://www.geo.cvc.gov.co/arcgis/rest/services/BIODIVERSIDAD/Areas_Reserva_Forestal_Ley_2_de_1959/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "BIODIVERSIDAD : Reserva de la Biosfera",
+    "canonical_url": "https://www.geo.cvc.gov.co/arcgis/rest/services/BIODIVERSIDAD/Reserva_de_la_Biosfera/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "BIODIVERSIDAD : Reserva de la Biosfera",
+    "canonical_url": "https://www.geo.cvc.gov.co/arcgis/rest/services/BIODIVERSIDAD/Reserva_de_la_Biosfera/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "ambiente : areasafectadasinundacionnina",
+    "canonical_url": "https://mapas.igac.gov.co/server/rest/services/ambiente/areasafectadasinundacionnina/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "ambiente : areasafectadasinundacionnina",
+    "canonical_url": "https://mapas.igac.gov.co/server/rest/services/ambiente/areasafectadasinundacionnina/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "ambiente : reservasforestalesley2da",
+    "canonical_url": "https://mapas.igac.gov.co/server/rest/services/ambiente/reservasforestalesley2da/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "ambiente : reservasnaturalesdelasociedadcivil2016",
+    "canonical_url": "https://mapas.igac.gov.co/server/rest/services/ambiente/reservasnaturalesdelasociedadcivil2016/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "ambiente : reservasnaturalesdelasociedadcivil2016",
+    "canonical_url": "https://mapas.igac.gov.co/server/rest/services/ambiente/reservasnaturalesdelasociedadcivil2016/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "atlas : estrategiascomplementariasreservaforestal",
+    "canonical_url": "https://mapas.igac.gov.co/server/rest/services/atlas/estrategiascomplementariasreservaforestal/MapServer/WMTServer",
+    "resource_kind": "geoservice_wmts",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : alturamedia",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/alturamedia/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : alturamedia",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/alturamedia/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : areaconstruidacomercialmz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/areaconstruidacomercialmz/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : areaconstruidacomercialmz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/areaconstruidacomercialmz/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : areaconstruidaresidencialmz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/areaconstruidaresidencialmz/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : areaconstruidaresidencialmz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/areaconstruidaresidencialmz/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : avaluoscatastrales",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/avaluoscatastrales/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : avaluoscatastrales",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/avaluoscatastrales/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : avaluoscomerciales",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/avaluoscomerciales/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : avaluoscomerciales",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/avaluoscomerciales/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : cantidadprediosmz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/cantidadprediosmz/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : cantidadprediosmz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/cantidadprediosmz/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : censo2020a",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/censo2020a/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : censo2020",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/censo2020/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : construccion",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/construccion/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : construccion",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/construccion/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : densidadcomecio2012",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/densidadcomecio2012/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : densidadcomercio2020",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/densidadcomercio2020/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : destinolt",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/destinolt/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : destinolt",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/destinolt/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : destinomz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/destinomz/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : destinomz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/destinomz/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : dinamicacomercial",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/dinamicacomercial/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : dinamicacomercial",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/dinamicacomercial/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : dinamicaresidencial",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/dinamicaresidencial/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : dinamicaresidencial",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/dinamicaresidencial/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : lote",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/lote/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : lote",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/lote/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : manzana",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/manzana/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : manzana",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/manzana/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : medianaavaluocatastral",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/medianaavaluocatastral/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : medianaavaluocatastral",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/medianaavaluocatastral/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : placadomiciliaria",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/placadomiciliaria/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : placadomiciliaria",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/placadomiciliaria/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : predioplusvalia",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/predioplusvalia/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : predioplusvalia",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/predioplusvalia/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : sectorcatastral",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/sectorcatastral/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : sectorcatastral",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/sectorcatastral/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : usopredominante",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/usopredominante/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : usopredominante",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/usopredominante/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : valorintegral",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/valorintegral/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : valorreferencia",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/valorreferencia/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : variacionareaconstruida",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/variacionareaconstruida/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : variacionareaconstruida",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/variacionareaconstruida/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : bienestarestudiantil",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/bienestarestudiantil/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : bienestarestudiantil",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/bienestarestudiantil/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : colegiosnuevos",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/colegiosnuevos/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : colegiosnuevos",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/colegiosnuevos/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : densidadmatriculas",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/densidadmatriculas/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : formaciondocentes",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/formaciondocentes/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : formaciondocentes",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/formaciondocentes/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : inclusioneducativa",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/inclusioneducativa/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : infraestructuraeducativa",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/infraestructuraeducativa/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : infraestructuraeducativa",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/infraestructuraeducativa/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : inversion",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/inversion/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : inversion",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/inversion/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : investigacioneducativa",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/investigacioneducativa/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : investigacioneducativa",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/investigacioneducativa/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : matricula",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/matricula/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : matricula",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/matricula/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : resultadossaber11",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/resultadossaber11/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : resultadossaber11",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/resultadossaber11/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : sistemaalertas",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/sistemaalertas/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : sistemaalertas",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/sistemaalertas/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : tasasescolares",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/tasasescolares/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : tasasescolares",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/tasasescolares/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : usorecursosnaturales",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/usorecursosnaturales/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : usorecursosnaturales",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/usorecursosnaturales/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "ordenamientoterritorial : reservavial",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/ordenamientoterritorial/reservavial/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "ordenamientoterritorial : reservavial",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/ordenamientoterritorial/reservavial/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "social : educacionsuperiorvictimas",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/social/educacionsuperiorvictimas/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "social : educacionsuperiorvictimas",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/social/educacionsuperiorvictimas/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Amenaza Sismica Nacional",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Amenaza_Sismica_Nacional/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Amenaza Sismica Nacional",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Amenaza_Sismica_Nacional/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Mapa Amenaza Sismica Nacional PGA225",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Mapa_Amenaza_Sismica_Nacional_PGA225/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Mapa Amenaza Sismica Nacional PGA225",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Mapa_Amenaza_Sismica_Nacional_PGA225/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Mapa Amenaza Sismica Nacional PGA2475",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Mapa_Amenaza_Sismica_Nacional_PGA2475/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Mapa Amenaza Sismica Nacional PGA2475",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Mapa_Amenaza_Sismica_Nacional_PGA2475/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Mapa Amenaza Sismica Nacional PGA475",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Mapa_Amenaza_Sismica_Nacional_PGA475/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Mapa Amenaza Sismica Nacional PGA475",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Mapa_Amenaza_Sismica_Nacional_PGA475/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Mapa Amenaza Sismica Nacional PGA75",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Mapa_Amenaza_Sismica_Nacional_PGA75/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Mapa Amenaza Sismica Nacional PGA75",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Mapa_Amenaza_Sismica_Nacional_PGA75/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Mapa Amenaza Sismica Nacional PGA975",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Mapa_Amenaza_Sismica_Nacional_PGA975/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Sismica : Mapa Amenaza Sismica Nacional PGA975",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Sismica/Mapa_Amenaza_Sismica_Nacional_PGA975/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Amenaza Volcanica : Amenaza Volcanica",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Amenaza_Volcanica/Amenaza_Volcanica/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Mapa Nacional Amenaza Mov Masa 100K : Mapa Nacional Amenaza Movimientos Masa 100K",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Mapa_Nacional_Amenaza_Mov_Masa_100K/Mapa_Nacional_Amenaza_Movimientos_Masa_100K/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "SIMMA : ZonificacionAmenazaCache",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/SIMMA/ZonificacionAmenazaCache/MapServer/WMTServer",
+    "resource_kind": "geoservice_wmts",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Zonas amenaza Sismica NR10 : Municipios Amenaza NR10",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Zonas_amenaza_Sismica_NR10/Municipios_Amenaza_NR10/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Zonas amenaza Sismica NR10 : Zonas Amenaza NSR 10",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Zonas_amenaza_Sismica_NR10/Zonas_Amenaza_NSR_10/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "Zonificacion Amenazas Mov Masa : Zonificacion Amenaza por Movimientos Masa Cardique",
+    "canonical_url": "http://srvags.sgc.gov.co/arcgis/rest/services/Zonificacion_Amenazas_Mov_Masa/Zonificacion_Amenaza_por_Movimientos_Masa_Cardique/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "CDKN test : 1 TM EcosistemasSuce inundacion",
+    "canonical_url": "https://gis.invemar.org.co/arcgis/rest/services/CDKN_test/1_TM_EcosistemasSuce_inundacion/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "CDKN test : 1 TM PoblacionSuce Inundacion",
+    "canonical_url": "https://gis.invemar.org.co/arcgis/rest/services/CDKN_test/1_TM_PoblacionSuce_Inundacion/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : medavalcatphmz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/medavalcatphmz/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : medavalcatphmz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/medavalcatphmz/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : densidadpredialmz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/densidadpredialmz/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "catastro : densidadpredialmz",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/densidadpredialmz/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : vacunacion",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/vacunacion/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : vacunacion",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/vacunacion/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : censosectorprivado",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/censosectorprivado/MapServer/WFSServer",
+    "resource_kind": "geoservice_wfs",
+    "source_system_id": "icde-geoservices"
+  },
+  {
+    "title_untrusted": "educacion : censosectorprivado",
+    "canonical_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/educacion/censosectorprivado/MapServer/WMSServer",
+    "resource_kind": "geoservice_wms",
+    "source_system_id": "icde-geoservices"
+  }
+]

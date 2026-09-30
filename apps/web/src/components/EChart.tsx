@@ -1,8 +1,11 @@
 import { useEffect, useRef } from "react";
-import type { EChartsOption } from "echarts";
+import type { ECharts, EChartsOption } from "echarts";
 
 export function EChart({ option, label, height = 320 }: { option: EChartsOption; label: string; height?: number }) {
   const host = useRef<HTMLDivElement>(null);
+  const instance = useRef<ECharts | null>(null);
+  const latestOption = useRef(option);
+  latestOption.current = option;
 
   useEffect(() => {
     let disposed = false;
@@ -20,18 +23,24 @@ export function EChart({ option, label, height = 320 }: { option: EChartsOption;
           extraCssText: "box-shadow: 0 4px 16px rgba(0,0,0,.25); border-radius: 6px;",
         },
       }, { renderer: "svg" });
-      chart.setOption(option, { notMerge: true });
+      instance.current = chart;
+      chart.setOption(latestOption.current, { notMerge: true });
       const observer = new ResizeObserver(() => chart.resize());
       observer.observe(host.current);
       cleanup = () => {
         observer.disconnect();
         chart.dispose();
+        instance.current = null;
       };
     });
     return () => {
       disposed = true;
       cleanup();
     };
+  }, []);
+
+  useEffect(() => {
+    instance.current?.setOption(option, { notMerge: true });
   }, [option]);
 
   return <div className="chart" ref={host} style={{ height }} role="img" aria-label={label} />;

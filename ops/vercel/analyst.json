@@ -4,6 +4,12 @@
   "outputDirectory": "apps/web/dist",
   "framework": null,
   "cleanUrls": true,
+  "functions": {
+    "api/cpdi-geo.js": {
+      "includeFiles": "releases/native_stack_r1/data/geo-analytics/{catalog.jsonl.gz,manifest.json}",
+      "maxDuration": 60
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

@@ -1,0 +1,4402 @@
+[
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Afectaciones/Serv_Informaci%C3%B3nDANE_GEIH/MapServer",
+    "family": "Afectaciones",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:07.034568Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Afectaciones/Serv_PuntosInformaci%C3%B3nExterna/MapServer",
+    "family": "Afectaciones",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:07.035009Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE_Agrupados/FeatureServer",
+    "family": "CONTEO_UNIDADES_ECONOMICAS",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:07.036396Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE_Agrupados/MapServer",
+    "family": "CONTEO_UNIDADES_ECONOMICAS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:07.036603Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Comuna_Localidad/Serv_Comuna_Localidad_2018/FeatureServer",
+    "family": "Comuna_Localidad",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:07.036751Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Afectaciones/Serv_PuntosGeorreferenciados/MapServer",
+    "family": "Afectaciones",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:07.034899Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_DIVIPOLA_MGN_2025/MapServer",
+    "family": "Divipola",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:07.037510Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_DIVIPOLA_MGN_2025/FeatureServer",
+    "family": "Divipola",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:07.037366Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_ConteoUE/MapServer",
+    "family": "CONTEO_UNIDADES_ECONOMICAS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:07.035406Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_ConteoUE_Agrupado/MapServer",
+    "family": "CONTEO_UNIDADES_ECONOMICAS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:07.035749Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_DIVIPOLA_MGN_2024/FeatureServer",
+    "family": "Divipola",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:07.037089Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Comuna_Localidad/Serv_Comuna_Localidad_2018/MapServer",
+    "family": "Comuna_Localidad",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:07.036918Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE/MapServer",
+    "family": "CONTEO_UNIDADES_ECONOMICAS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:07.036251Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Equipamientos/Serv_Equipamientos_2024/FeatureServer",
+    "family": "Equipamientos",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:08.200723Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Equipamientos/Serv_Equipamientos_2024/MapServer",
+    "family": "Equipamientos",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:08.552854Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/ACVR/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:09.127588Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Equipamientos/Serv_Equipamientos_MGN_2025/FeatureServer",
+    "family": "Equipamientos",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:08.941484Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_DIVIPOLA_MGN_2024/MapServer",
+    "family": "Divipola",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:07.037235Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Agua_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:09.127899Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE/FeatureServer",
+    "family": "CONTEO_UNIDADES_ECONOMICAS",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:07.035940Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/DEGURBA_1_VT/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:10.041780Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/DEGURBA_2_VT/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:10.046995Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/DEGURBA_1/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:10.017078Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Centroid_2018_Urbano/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:09.532280Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Equipamientos/Serv_Equipamientos_MGN_2025/MapServer",
+    "family": "Equipamientos",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:08.944970Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/DEGURBA_1/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:09.989573Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Grilla_DANE/Serv_Grilla_DANE/FeatureServer",
+    "family": "Grilla_DANE",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:09.026469Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Centroid_Mz_HS/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:09.658121Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Degurba_LaGuajira/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:10.088272Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Afectaciones/Serv_AfectacionesUNGRD/MapServer",
+    "family": "Afectaciones",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:07.034182Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Grilla_DANE/Serv_Grilla_DANE/MapServer",
+    "family": "Grilla_DANE",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:09.112319Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Isoseismal_1/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:10.738712Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/CLASE/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:09.322111Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Degurba_Nive1y2_Explode_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:10.279736Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Departamento_Municipio_dg/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:10.280082Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/HotSpot_Terremotos/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:10.355333Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_DeptosMpiosANM_2018/MapServer",
+    "family": "Divipola",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:07.037624Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/MapaAnalisisEspacialCDGE/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:11.099244Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/MGN_MPIO_POLITICO/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:11.036043Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/ODS_1_1_2_C_DPTO_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:11.810219Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Nivel6_conDegurba/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:11.585926Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_ConteoUE_Agrupado/FeatureServer",
+    "family": "CONTEO_UNIDADES_ECONOMICAS",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:07.035505Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/ODS_1_2_1_P_DPTO_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:12.087052Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/MGN_MPIO/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:10.884485Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_PuntosCentrosPoblados2013I/MapServer",
+    "family": "Divipola",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:08.188257Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Point_Data/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:12.800120Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/ODS_1_3_2_C_DPTO_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:12.737373Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/ODS_1_3_1_C_DPTO_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:12.726118Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/MGN_DPTO_POLITICO/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:10.777542Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/PruebaWFS/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:12.975360Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Terremotos_USGS/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:13.915726Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/InventarioGestores/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:10.388596Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/ODS_1_1_2_C_MPIO_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:11.864899Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Serv_Equipamientos_2024/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:13.540881Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/TestAnalitica_VT/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:14.576818Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/VT_TP27_PERSO/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:14.706145Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Serv_ZonaUrbana_MGN_2025/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:13.866485Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/VT_CTNENCUE/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:14.611372Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/VT_TP16_HOG/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:14.698020Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/VT_TP32_2_SEX/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:14.879172Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/VT_TP32_1_SEX/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:14.823511Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/VT_TP9_2_USO/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:14.954681Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/GestoresCatastrales/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:10.319372Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/ODS_1_2_1_P_MPIO_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:12.657632Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/VT_TP9_1_USO/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:14.881622Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Serv_Mpio_MGN_2025/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:13.829500Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/PreMarcoUrb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:12.837213Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/VT_TP9_3_USO/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:14.963930Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/testSTDS_borrar/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:15.404412Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/VT_TVIVIENDA/VectorTileServer",
+    "family": "Hosted",
+    "type": "VectorTileServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:16:15.058438Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/service_4cb67f1b16ef46058654da9f0d074aad_form/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:15.307887Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/service_4cb67f1b16ef46058654da9f0d074aad/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:15.296188Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/service_d52959bc56a4475b9d815985d6baea9d/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:15.311616Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/ODS_1_1_1_G_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:11.700851Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Serv_Dpto_MGN_2025/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:13.438865Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/shapes_icbf/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:15.388274Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Vias_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:15.103866Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/PruebaWFS/MapServer",
+    "family": "Hosted",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:13.302365Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/Serv_Equipamientos_2024/MapServer",
+    "family": "Hosted",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:16:13.809607Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/PreMarco_Wayuu_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:12.892701Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COMERCIO_EXTERIOR/Cache_DeptosCEXExportTradicionalesYNoTradicionalesSegunDpto_2010/MapServer",
+    "family": "INDICADORES_COMERCIO_EXTERIOR",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:17.114169Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COMERCIO_EXTERIOR/Cache_DeptosCEXExportacionesSegunDptoOrigenYPaisDestino_2009/MapServer",
+    "family": "INDICADORES_COMERCIO_EXTERIOR",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:18.065529Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COMERCIO_EXTERIOR/Cache_DeptosCEXBalanzaComercialSegunDpto_2010/MapServer",
+    "family": "INDICADORES_COMERCIO_EXTERIOR",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:17.071243Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COMERCIO_EXTERIOR/Cache_ID_DeptosCEXImporTotalesSegunDptoDestinoyPaisOrigen_2010/MapServer",
+    "family": "INDICADORES_COMERCIO_EXTERIOR",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:19.453285Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COMERCIO_EXTERIOR/Cache_DeptosCEXExportacionesTotalesSegunAduana_2010/MapServer",
+    "family": "INDICADORES_COMERCIO_EXTERIOR",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:16:18.542456Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COMERCIO_EXTERIOR/Serv_ID_DeptosCEXExporNoTradicionalesPorDptoOrigenYProducto_2010/MapServer",
+    "family": "INDICADORES_COMERCIO_EXTERIOR",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:19.633068Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COMERCIO_EXTERIOR/Cache_DeptosCEXImporCIIUSegunDptoDestino_2010/MapServer",
+    "family": "INDICADORES_COMERCIO_EXTERIOR",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:16:18.929601Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/ods_1131_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:15.232981Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CALIDAD_VIDA/Serv_Deptos_ECV_FuenteAprovisionamientoDeAgua_2019/MapServer",
+    "family": "INDICADORES_CALIDAD_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:16.014281Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CALIDAD_VIDA/Serv_Deptos_ECV_HogTenenciaVivienda_2019/MapServer",
+    "family": "INDICADORES_CALIDAD_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:16.043069Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CALIDAD_VIDA/Serv_Deptos_ECV_ConformHogPorJefeHogarSinConyuge_2019/MapServer",
+    "family": "INDICADORES_CALIDAD_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:15.639920Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CALIDAD_VIDA/Serv_Deptos_ECV_ConformHogPorJefeHogar_2019/MapServer",
+    "family": "INDICADORES_CALIDAD_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:15.991109Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_CV_DeptosIPM_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:20.383693Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CALIDAD_VIDA/Cache_ECVRegion_TipoServicioSanitarioTotalHog_2013/MapServer",
+    "family": "INDICADORES_CALIDAD_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:16:15.565456Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CALIDAD_VIDA/Serv_Deptos_ECV_HogTipoServcioSanitario_2019/MapServer",
+    "family": "INDICADORES_CALIDAD_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:16.592592Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosPorcVivConNi%C3%B1osEdadEscolarNoAsistenEscuela_1993/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:28.395419Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosPorcVivConNi%C3%B1osEdadEscolarNoAsistenEscuela_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:28.395517Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CALIDAD_VIDA/Cache_ECVRegion_TipoServicioSanitarioEnResto_2013/MapServer",
+    "family": "INDICADORES_CALIDAD_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:16:15.432663Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_DeptosCVCoeficienteGini_2002_2012/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 8,
+    "retrieved_at": "2026-08-24T23:16:21.086923Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_DeptosCVIncidenciaDePobreza_2002_2012/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 8,
+    "retrieved_at": "2026-08-24T23:16:21.766118Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_DeptosCVLineaDePobreza_2002_2012/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 8,
+    "retrieved_at": "2026-08-24T23:16:22.047689Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosNBIResto_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:25.878780Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_DeptosIPM_Rural_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:22.286784Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_DeptosCVIncidenciaDePobrezaExtrema_2002_2012/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 8,
+    "retrieved_at": "2026-08-24T23:16:21.751266Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosNBITotal_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:26.292596Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosIPM_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:16:23.405391Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosIPM_ZRural_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:16:24.752087Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosPorcVivAltaDpendenciaEconomica_1993/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:26.808492Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosPorcVivAltaDpendenciaEconomica_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:28.059884Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosPorcVivHacinamientoCritico_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:28.950070Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosPorcVivHacinamientoCritico_1993/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:28.395549Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosPorcVivServiciosInadecuados_1993/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:30.723055Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosPorcVivInadecuadas_1993/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:29.276171Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_EntidadesTerritorialesyAM_SE/MapServer",
+    "family": "Divipola",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 20,
+    "retrieved_at": "2026-08-24T23:16:07.891183Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosPorcVivInadecuadas_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:29.481410Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosPorcVivServiciosInadecuados_2005/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:30.755172Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_MpiosNBITotal_1993/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:26.010764Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_CoeficienteGini_2012_2020/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:32.355362Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_Pobreza_2012_2020/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:34.809806Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_IncPobreza_MultidimensionalSegunSexo_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:32.982685Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_PersonasPobrezaExtrema_2012_2020/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:33.834726Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_BrechaPobreza_2012_2020/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:32.147615Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_BrechaPobrezaExtrema_2012_2020/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:31.003340Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_IndPobreza_PropPrivaciones_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:16:33.642819Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_PobrezaExtrema_2012_2020/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:34.523640Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_LineaPobrezaExtrema_2012_2020/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:33.701012Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_PersonasPobreza_2012_2020/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:34.380874Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Hosted/MGN_INTEGRADO_CNPV2018_gdb/FeatureServer",
+    "family": "Hosted",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 19,
+    "retrieved_at": "2026-08-24T23:16:10.802491Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_SeveridadPobrezaExtrema_2012_2020/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:35.198558Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompAcueducto_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:37.140672Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Deptos_SeveridadPobreza_2012_2020/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:35.979078Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompCocina_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:38.698039Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DH_DeficitHabitacional_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:36.548117Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompAlcantarillado_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:38.572222Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Cache_RegionIPM_2010_2011/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 8,
+    "retrieved_at": "2026-08-24T23:16:30.838402Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompMaterialPisos_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:41.089602Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompParedesExteriores_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:41.135096Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompEnergia_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:39.662378Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompRecBasura_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:41.530536Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DCV_ComponenteTipoDeVivienda_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:36.019947Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompHacinMitigable_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:40.004385Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompHacinNoMitigable_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:40.777658Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompCohabitacion_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:39.348547Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_CompTipoVivienda_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:42.167570Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_DeficitHabitacional_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:44.346499Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_DeficitVivCualitativo_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:45.902909Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_ComponenteDependenciaEconomica_EnCpobladoRuralDisp_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:46.548451Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_DeficitHab_DeficitVivCuantitativo_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:45.935904Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_ComponenteHacinamiento_EnCpobladoRuralDisp_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:47.774716Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_ComponenteDependenciaEconomica_Total_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:46.849808Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_ComponenteVivienda_EnCpobladoRuralDisp_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:50.050275Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_IndPobrezaMultidimensional_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:46.052061Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_ComponenteServicios_EnCpobladoRuralDisp_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:49.359532Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_ComponenteHacinamiento_Total_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:48.005722Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_ComponenteInasistenciaEscolar_Total_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:49.110379Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_DeptoFIVViviendasNuevasFinanciadasVISyNoVISSegunDpto_2010/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:53.768537Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_ComponenteInasistenciaEscolar_EnCpobladoRuralDisp_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:48.995886Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_ComponenteServicios_Total_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:49.725877Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_DeptoFIVViviendasUsadasFinanciadasVISyNoVISSegunDpto_2010/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:55.217778Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_MpioCEUnidadesParaViviendaCulmiIniciParalizsVIS_2010/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:55.813170Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_DeptoFIVViviendasNuevasUsadasFinanciadasSegunDpto_2010/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:54.265498Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_MpioCEUnidadesParaViviCulmiIniciParalizNoVIS_2010/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:55.346247Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_PropPersonasEnMiseria_Total_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:52.800039Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_MpioCEUnidadesParaViviendaCulminadasPorEstrato_2010/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:56.281214Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_MpioLICAreaTotalAprobadaConstruccion_2010/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:56.527935Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_PropPersonasEnNBI_Total_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:53.315871Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_V_CT_CEAreaTotalCulminadaSegunAU_AM_PorDestinos2013_II/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:57.076628Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_ComponenteVivienda_Total_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:52.071072Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_PropPersonasEnNBI_EnCpobladoRuralDisp_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:53.019156Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_COND_DE_VIDA/Serv_Mpios_NBI_PropPersonasEnMiseria_EnCpobladoRuralDisp_2018/MapServer",
+    "family": "INDICADORES_COND_DE_VIDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:52.694174Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_MpioLICAreaTotalAprobadaConstruccionVivienda_2010/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:56.284515Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CTAAMBIENTAL/Cache_V_CT_DeptosGastoEnProtecAmbDeEntiNoAmbGovNoSINA_2012/MapServer",
+    "family": "INDICADORES_CTAAMBIENTAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:16:57.790190Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CUENTAS_NACIONALES/Cache_DeptoCDVAActEconServSocComPersonSegDpto_2010/MapServer",
+    "family": "INDICADORES_CUENTAS_NACIONALES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:59.992622Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_V_CT_CEAreaNuevaXsisConstrucAU_AM_2013_II/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:56.855727Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CTAAMBIENTAL/Cache_V_CT_CARsGastoEnProtecAmbiDeEntiAmbGovSINA_2012/MapServer",
+    "family": "INDICADORES_CTAAMBIENTAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:16:57.174192Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CTERRITORIO/Cache_MpiosCTPorcResguardosIndigenas/MapServer",
+    "family": "INDICADORES_CTERRITORIO",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:16:59.362919Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CUENTAS_NACIONALES/Cache_DeptoCD_VA_AEComerSegDpto_2010/MapServer",
+    "family": "INDICADORES_CUENTAS_NACIONALES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:17:04.094947Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CONSTRUCCION/Cache_MpioLICUnidadesAprobadasConstruccionVivivendaVISyNoVIS_2010/MapServer",
+    "family": "INDICADORES_CONSTRUCCION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:56.733422Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CUENTAS_NACIONALES/Cache_DeptoCDValorAgregadoAE_AgriculturaSegunDpto_2010/MapServer",
+    "family": "INDICADORES_CUENTAS_NACIONALES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:17:02.242784Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CUENTAS_NACIONALES/Cache_DeptoCDVA_AE_FinInmoServEmprSegDpto_2010/MapServer",
+    "family": "INDICADORES_CUENTAS_NACIONALES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:17:00.436047Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CUENTAS_NACIONALES/Cache_DeptoCDValorAgrePorGranRamasAESegunDpto_2010/MapServer",
+    "family": "INDICADORES_CUENTAS_NACIONALES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:17:01.264930Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CTERRITORIO/Cache_MpiosCTFechaCreacion_2012/MapServer",
+    "family": "INDICADORES_CTERRITORIO",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:58.835985Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CUENTAS_NACIONALES/Cache_DeptoCDValorAgregadoAEMineriaSegunDpto_2010/MapServer",
+    "family": "INDICADORES_CUENTAS_NACIONALES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:17:02.115429Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CUENTAS_NACIONALES/Cache_DeptoCD_VA_AE_Construccion_SegunDpto_2010/MapServer",
+    "family": "INDICADORES_CUENTAS_NACIONALES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:17:04.168857Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CTERRITORIO/Cache_MpiosCTSuperficie_2012/MapServer",
+    "family": "INDICADORES_CTERRITORIO",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:59.447939Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CUENTAS_NACIONALES/Cache_DeptoCD_VA_AE_ElecGasAguaDespSegDpto/MapServer",
+    "family": "INDICADORES_CUENTAS_NACIONALES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:17:06.134373Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CTERRITORIO/Cache_MpiosCTDeptosAM_DivisionPolitica_2012/MapServer",
+    "family": "INDICADORES_CTERRITORIO",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:16:58.574932Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Cache_MpiosEDTasaAlfabetismoPoblacionMayorIgual15a%C3%B1os_2005/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:19.009180Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CTERRITORIO/Cache_MpiosCTPorcTerritoriosAfrocolombianos/MapServer",
+    "family": "INDICADORES_CTERRITORIO",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:16:59.375187Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CTERRITORIO/Cache_MpiosCoberturaCensal_2005/MapServer",
+    "family": "INDICADORES_CTERRITORIO",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:16:59.822475Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DD_MIGRACION/Cache_MpiosTNMRazonesFamiliares_2005/MapServer",
+    "family": "INDICADORES_DD_MIGRACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:15.932430Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DD_MIGRACION/Cache_DeptosHogPersVivExtPorPaisDest_2005/MapServer",
+    "family": "INDICADORES_DD_MIGRACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:17:10.505363Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CUENTAS_NACIONALES/Cache_DeptoCD_VA_AE_TransComSegunDpto_2010/MapServer",
+    "family": "INDICADORES_CUENTAS_NACIONALES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:17:10.017577Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Cache_MpiosEDTasaAnalfabetismoPoblMayor15a%C3%B1osResto_2005/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:24.049435Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DD_MIGRACION/Cache_DeptosPoblLugardeNacim_2005/MapServer",
+    "family": "INDICADORES_DD_MIGRACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:17:11.372603Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DD_MIGRACION/Cache_MpiosPartHogExpMigratInternal_2005/MapServer",
+    "family": "INDICADORES_DD_MIGRACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:11.509048Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DD_MIGRACION/Cache_MpiosPoblLugardeResidOtroPais5anos_2005/MapServer",
+    "family": "INDICADORES_DD_MIGRACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:12.378294Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Cache_MpiosEDTasaAnalfabetismoPoblMayor15anosResto_2005/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:23.771807Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Cache_MpiosEDTasaAnalfabetismoPoblMayor15anosResto_1993/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:22.566416Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DD_MIGRACION/Cache_MpiosTNMAmenazaVida_2005/MapServer",
+    "family": "INDICADORES_DD_MIGRACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:13.969090Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_CTERRITORIO/Cache_MpiosCTJerarquiaUrbanaColombia_2005/MapServer",
+    "family": "INDICADORES_CTERRITORIO",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 22,
+    "retrieved_at": "2026-08-24T23:16:59.156920Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Cache_MpiosEDTasaAlfabetismoPoblacionMayorIgual15anos_1993/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:17.761337Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DD_MIGRACION/Cache_MpiosTNMNecesEducacion_2005/MapServer",
+    "family": "INDICADORES_DD_MIGRACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:15.803958Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Cache_MpiosEDTasaAlfabetismoPoblacionMayorIgual15anos_2005/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:18.828908Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DD_MIGRACION/Cache_MpiosTNMDifConseguirTrabajo_2005/MapServer",
+    "family": "INDICADORES_DD_MIGRACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:14.733716Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Serv_Mpios_Cabecera_NivEducaDoctorado_2018/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:27.811740Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Cache_MpiosEDIndiceDeParidadDeGenero_2005/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:17.441981Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Cache_MpiosEDTasaAnalfabetismoPoblEntre15y24anosResto_1993/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:19.113626Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Cache_MpiosEDTasaAnalfabetismoEntre15y24anosResto_2005/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:19.009294Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Serv_CapasIntegradasSedesEducativas_SISE/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:17:24.049499Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Cache_MpiosEDTasaAnalfabetismoPoblEntre15y24anosResto_2005/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:20.866065Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHGEnVivendaEnArriendoCabecera_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:17:33.444423Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Serv_Mpios_Cabecera_NivEducaEspecializada_2018/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:27.912234Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Serv_Mpios_Cabecera_NivEducaMaestria_2018/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:28.124607Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Serv_Mpios_Cabecera_NivEducaTecnologo_2018/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:32.082801Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHGEnViviendaPropiaCabecera_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:17:34.421678Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Serv_Mpios_Cabecera_NivEducaSecundaria_2018/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:31.860361Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Serv_Mpios_Cabecera_NivEducaNormal_2018/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:29.502557Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Serv_Mpios_Cabecera_NivEducaTecnica_2018/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:31.962155Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHogaresDeficitViviendaCuantitativoTotal_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:49.654420Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Serv_Mpios_Cabecera_NivEducaPrim_2018/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:30.029444Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHGPorcHogaresVivenArriendoResto_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:17:34.631189Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHGPorcHogaresVivenViviendaPropiaResto_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:34.818861Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHogaresDeficitViviendaCualitativoCabecera_1993/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:17:35.278226Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHogaresDeficitViviendaCualitativoTotal_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:44.573343Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_EDUCACION/Serv_Mpios_Cabecera_NivEducaUniversitaria_2018/MapServer",
+    "family": "INDICADORES_DE_EDUCACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:32.655253Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHogaresDeficitViviendaCualitativoTotal_1993/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:43.452618Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHogaresDeficitViviendaCualitativoCabecera_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:17:42.368916Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHogaresDeficitViviendaCualitativoResto_1993/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:42.632574Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHogaresDeficitViviendaCuantitativoResto_1993/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:46.609404Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHogaresDeficitViviendaCualitativoResto_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:42.651713Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Serv_V_HG_MpiosHGEnViviendaPropiaCabecera_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:17:56.120299Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHogaresDeficitViviendaCuantitativoTotal_1993/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:48.788179Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosHogaresDeficitViviendaCuantitativoResto_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:47.610473Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDistribPoblacionResto_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:05.355053Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDensidadDePoblacionResto_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:17:58.736679Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosPromPersonasxHogarCabecera_1993/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:17:51.722291Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDensidadDePoblacionResto_1993/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:17:58.424913Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDPConcentracionPoblacionCabecera_2013/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:17:57.483576Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosCTPoblacCapitalDepto_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:17:57.010364Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDistribPoblacionCabecera_1993/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:02.207198Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDensidadDePoblacionTotal_1993/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:17:58.767892Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDensidadDePoblacionTotal_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:00.690425Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDistribPoblacionTotal_1993/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:06.661801Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosIndRelaciónNiñosMujer_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": false,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:18:19.555638Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosIndRelaci%C3%B3nNi%C3%B1osMujer_2005_Crplt/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:19.555758Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDistribPoblacionCabecera_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:02.752255Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosEPRelacionDeDependenciaDemografica_2013_crplt/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:15.422270Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDistribPoblacionResto_1993/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:05.213993Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Serv_V_HG_MpiosHGPromPersonasxHogarCabecera_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:17:56.586943Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDensidadPoblaCabecera_1993/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 12,
+    "retrieved_at": "2026-08-24T23:18:01.893434Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDensidadPoblaCabecera_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 13,
+    "retrieved_at": "2026-08-24T23:18:01.942302Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosDistribPoblacionTotal_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:11.395322Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_HOGARES/Cache_MpiosPromPersonasxHogarEnResto_2005/MapServer",
+    "family": "INDICADORES_DE_HOGARES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:17:55.095102Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosEPIndiceEnvejecimiento_2013_crplt/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:12.540117Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosEPRazonNinosMujer_2013_Crplt/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:14.629210Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosIndMasculinidad_2005_Crplt/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:18.315776Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosPoblacionRom_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:22.828517Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Deptos_DistribucionPoblacionTotalCen_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:18:25.656577Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosIndEnvejecimiento_2005_Crplt/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:17.633664Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosEPIndiceMasculinidad_2013_Crplt/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:14.467361Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosIndEnvejecimiento_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 13,
+    "retrieved_at": "2026-08-24T23:18:15.893925Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosProyeccion2010/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:18:25.513366Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndDependDemografica60ymas_RuralDisper_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:30.232702Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosPoblacionAfrocolombiana_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:19.745936Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_DistribucionPoblacion_RuralDisper_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:29.674657Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosPoblacCabeceraMayor15000Hab_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:19.555814Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosPorcPobl15_59anos_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:23.059813Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndDependDemografica65ymas_Total_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:31.868693Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosPoblacionAutorecPertenGrupoEtnico_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:22.282890Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosIndMasculinidad_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 12,
+    "retrieved_at": "2026-08-24T23:18:18.167700Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_DistribucionPoblacionTotalCen_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:26.536530Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_DistribucionPoblacion_Cabecera_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:27.762790Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndJuventud_CabMpal_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:38.118088Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_DistribucionViviendas_Cabecera_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:29.971823Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndJuventud_RuralDisper_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:39.048054Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndPersonasxHogar_Total_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:20:21.774563Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosPorcPobl60oMasAnos_2005/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:25.008244Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DINAM_DEMOGRAFIA/Cache_DeptosDDTasaBrutaNatalidad_1990_2005/MapServer",
+    "family": "INDICADORES_DINAM_DEMOGRAFIA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:21:38.323210Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndHogarxVivienda_Total_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:37.857032Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndMasculinidad_CabeceraMpal_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:40.311559Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DINAM_DEMOGRAFIA/Cache_DeptosDDEstadoCivilMujeres_2005/MapServer",
+    "family": "INDICADORES_DINAM_DEMOGRAFIA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:20:26.157025Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DINAM_DEMOGRAFIA/Cache_MpiosDDMujeresEnEdadFertil_15_49anos_2005/MapServer",
+    "family": "INDICADORES_DINAM_DEMOGRAFIA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:22:05.602154Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DINAM_DEMOGRAFIA/Cache_MpiosTMI2005A/MapServer",
+    "family": "INDICADORES_DINAM_DEMOGRAFIA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:22:10.558148Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EDUFORMAL/Cache_DeptosDistribMatricJovenAdultoxZona_2012/MapServer",
+    "family": "INDICADORES_EDUFORMAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:22:22.132699Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Cache_MpiosPoblacionIndigena_2005A/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:18:22.283043Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_DistribucionHogares_Cabecera_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:26.173944Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndDependDemografica65ymas_RuralDisper_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:30.746510Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndEnvejecim60ymas_Total_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:34.532139Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndHogarxVivienda_RuralDisper_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:36.551994Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndJuventud_Total_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:39.549683Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndMasculinidad_Total_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:47.543177Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndMasculinidad_RuralDisper_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:46.380464Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DINAM_DEMOGRAFIA/Cache_DptosTMI2005/MapServer",
+    "family": "INDICADORES_DINAM_DEMOGRAFIA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:21:53.037462Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EDUFORMAL/Serv_V_DeptosDistribMatricSecundMediaxZona_2012/MapServer",
+    "family": "INDICADORES_EDUFORMAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:23:22.926150Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DeptosEVDefMaternasxGrupoEdadMadre_2009/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:23:32.779443Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DeptosNacimientosxPesoAlNacer_2009/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:23:34.996048Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DeptosEVDefFetalPorTiempoGestacion_2012/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:23:30.563158Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptoEVDefuncionFetalPorGrupoEdadMadre_2011/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:23:41.045161Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DeptoEV_ParticipacionNacimientosMadresAdolecentes_2009/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:23:30.261653Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndEnvejecim65ymas_RuralDisper_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:34.847661Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndEnvejecim65ymas_Total_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:35.371162Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EDUFORMAL/Cache_DeptosDistribMatricPrimariaxZona_2012/MapServer",
+    "family": "INDICADORES_EDUFORMAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:23:15.836962Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndPersonasxHogar_RuralDisper_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:20:08.902526Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptosEV_NacimientosPorGrupoEdadMadre_2009/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:24:50.470344Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DINAM_DEMOGRAFIA/Cache_DeptosDDTasaGeneralDeFecundidad_1990_2005/MapServer",
+    "family": "INDICADORES_DINAM_DEMOGRAFIA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:21:43.268721Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DE_POBLACION/Serv_Mpios_IndEnvejecim60ymas_RuralDisper_2018/MapServer",
+    "family": "INDICADORES_DE_POBLACION",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:18:34.404607Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EDUFORMAL/Cache_DeptosDistribMatricPrimariaxSector_2012/MapServer",
+    "family": "INDICADORES_EDUFORMAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:23:08.927127Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EDUFORMAL/Cache_DeptosDistribMatricPreescolarxZona_2012/MapServer",
+    "family": "INDICADORES_EDUFORMAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 8,
+    "retrieved_at": "2026-08-24T23:23:07.880320Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptoEVDefuncionFetalPorPesoNacer_2011/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:23:42.199051Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EDUFORMAL/Cache_DeptosDistribMatricPreescolarxSector_2012/MapServer",
+    "family": "INDICADORES_EDUFORMAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:22:33.634077Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptoEVDefNoFetalPorSitioDeOcurr_2009/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:23:38.419972Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptoEVDefuncionFetalPorTiempoGestacion_2011/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:23:43.881001Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Cluster_Etnicos_Integrado/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:29:46.952988Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Mpios_PoblacionAfrocolombiana_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:29:52.897628Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Deptos_GrpEtnico_Ano_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:29:52.651974Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Mpios_PoblacionIndigena_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:30:25.067084Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptosNDNacimientosPorGrupoEdadMadre_2009/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:26:15.685217Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_Dptos_EV_NacimientosPorGrupoEdadMadre_2009/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:26:19.902335Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EDUFORMAL/Cache_DeptosDistribMatricSecundMediaxSector_2012/MapServer",
+    "family": "INDICADORES_EDUFORMAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:23:17.685026Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptosEV_NacimienRegimenSeguSocialDptoResidMadre_2009/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:24:50.347116Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptosEV__DeptoNacimientosPesoNacerMadre2009/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:24:58.810645Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_DifActivDiarias_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:32:30.899104Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptosEVNacimientosPorPesoNacerCM_2012/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:23:45.082609Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_DINAM_DEMOGRAFIA/Cache_DeptosDDTasaGlobalDeFecundidad_1990_2005/MapServer",
+    "family": "INDICADORES_DINAM_DEMOGRAFIA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:21:50.951324Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptosEV_NacimientosPorNivelEducaMadre_2009/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:24:58.328174Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptosNacimientosPorGrupoEdadMadre_2012/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:26:19.798342Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptosEVNacimientosPorPesoNacerCP_2012/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:24:48.282352Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_DifO%C3%ADr_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:34:01.407683Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_DptosEVNacimientosPorPesoNacerRD_2012/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:24:49.176969Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EST_VIT/Cache_MpioNacimientosPorTiempoGestacionSegunMpioRes_2012/MapServer",
+    "family": "INDICADORES_EST_VIT",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:28:18.795988Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_DifInteractuar_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:33:40.562438Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_EDUFORMAL/Cache_DeptosRelAlumnoDocente_Total_2012/MapServer",
+    "family": "INDICADORES_EDUFORMAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 8,
+    "retrieved_at": "2026-08-24T23:23:18.432616Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Mpios_PoblacionAutorecPertenGrupoEtnico_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:30:08.748999Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Mpios_PoblacionPalenquero_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:30:40.110753Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_DifVer_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:34:01.407820Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Mpios_PoblacionRrom_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:31:00.059815Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_Alfabetismo15yMas_2018f/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:31:10.655890Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_AsisEscolar_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:32:30.074563Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_DifFuncionaHumSexo_H2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:32:40.157778Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_DifFuncionaHumSexo_M2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:32:47.027963Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_DifFuncionaHum_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:32:57.963134Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Cache_ResgProyeccionPoblacion_2014/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:28:47.141793Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_DifHablar_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:33:35.208092Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_Difagarrar_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:34:01.515211Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_DifMoverse_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:34:01.038975Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_Difcogni_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:34:27.826046Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_Difcomer_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:35:26.953347Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_Habla_lengua_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:36:36.991551Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_NivelEducaMedia_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:37:49.583955Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblacionIndigenaProyec_2020/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:47:02.443014Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_NivelEducaNinguno_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:38:22.587804Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblacionNegraEnResguardo_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:47:23.477112Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblacionPalenqueroEnResguardo_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:47:36.563204Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_NivelEducaPosgrado_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:38:50.260601Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblacionGitanoEnResguardo_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:44:41.685946Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblacionRaizalEnResguardo_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:47:57.724861Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblacionTotal_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:48:03.576764Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblIndigena_15a64_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:42:10.393559Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblacionRaizal_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:48:02.753908Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_ServicioAcueducto_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:48:18.748113Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_ServicioAlcantarillado_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:48:23.239910Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_Servicio_Basura_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:48:27.073892Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_NivelEducaPreescolar_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:39:40.912789Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_INDICES/Cache_CiudIndiceValoracionPredialIVP_2003_2013/MapServer",
+    "family": "INDICADORES_INDICES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:48:46.372791Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_INDICES/Cache_CiudVariacIndiceValoracionPredialIVP_2003_2013/MapServer",
+    "family": "INDICADORES_INDICES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:48:48.345818Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_INDICES/Cache_CiudVariacionIVP_2003_2013/MapServer",
+    "family": "INDICADORES_INDICES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:48:54.153797Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_INDICES/Cache_CiudadesIPC_VariacionIPC_2012_2013/MapServer",
+    "family": "INDICADORES_INDICES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:49:04.204297Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_INDICES/Cache_CiudadIPCVariacionAcumDic_2012_2013/MapServer",
+    "family": "INDICADORES_INDICES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 8,
+    "retrieved_at": "2026-08-24T23:49:02.976195Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_INDICES/Cache_MpioIPCVariacionIPC2000_2010/MapServer",
+    "family": "INDICADORES_INDICES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:49:06.864686Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_INDICES/Cache_MpioIPCVariacionIPCVivienda2000_2010/MapServer",
+    "family": "INDICADORES_INDICES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:49:08.156999Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_INDUSTRIA/Cache_DeptosINDPersonalOcupadoIndustriaAgrupacionSegunDpto_2010/MapServer",
+    "family": "INDICADORES_INDUSTRIA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:49:18.676744Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_INDUSTRIA/Cache_DeptosINDEstableIndustriaAgrupacionSegunDpto_2010/MapServer",
+    "family": "INDICADORES_INDUSTRIA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:49:11.585279Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_INDUSTRIA/Cache_DeptosINDProduccionBrutaIndustrialAgrupacionSegunDpto_2010/MapServer",
+    "family": "INDICADORES_INDUSTRIA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:49:20.454332Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblTotal_65ymas_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:43:16.501526Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_NivelEducaSuperior_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:41:54.189519Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_NivelEducaPrimaria_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:40:24.869339Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_MERCADO_LABORAL/Cache_DeptosML_PorcPET_2001_2013/MapServer",
+    "family": "INDICADORES_MERCADO_LABORAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:49:27.799650Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_MERCADO_LABORAL/Cache_DeptosML_TSubempleo_2001_2013/MapServer",
+    "family": "INDICADORES_MERCADO_LABORAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:49:29.872207Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_MERCADO_LABORAL/Cache_DeptosML_TOcupacion_2001_2013/MapServer",
+    "family": "INDICADORES_MERCADO_LABORAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:49:28.474398Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_MICROEST/Cache_MpioMEProducVentasIngresEnMicroEstableci_2010/MapServer",
+    "family": "INDICADORES_MICROEST",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:49:35.821018Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_MICROEST/Cache_MpioMEMicroEstPersonalOcupadoSegunGeneroYsector_2010/MapServer",
+    "family": "INDICADORES_MICROEST",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:49:35.565064Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_MICROEST/Cache_MpioMETotalMicroEstPorSectorSegun24Ciudades_2010/MapServer",
+    "family": "INDICADORES_MICROEST",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:49:39.176481Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_MICROEST/Cache_MpioMETotalMicroestablecimientosPorSectorSegun24Ciudades_2010/MapServer",
+    "family": "INDICADORES_MICROEST",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:49:42.967888Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_TRAB_INFANTIL/Cache_CiudadWIAdolescPosOcupac_2005_2007/MapServer",
+    "family": "INDICADORES_TRAB_INFANTIL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:49:50.216394Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_SIPSA/Cache_SIPSATAbastBogotaxMpio_2013/MapServer",
+    "family": "INDICADORES_SIPSA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:49:44.932895Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_TRAB_INFANTIL/Cache_CiudWITasaAdolescTrabOficioHogarMay15h_2005_2007/MapServer",
+    "family": "INDICADORES_TRAB_INFANTIL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:49:47.010653Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_TRAB_INFANTIL/Cache_CiudadWIAdolescxSexoSectProd_2007/MapServer",
+    "family": "INDICADORES_TRAB_INFANTIL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:49:50.249803Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_TRANSPORTE/Cache_CiuPromMensualVehSITMSegunCiudYNivelServicio_2012/MapServer",
+    "family": "INDICADORES_TRANSPORTE",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:50:03.880881Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_TRANSPORTE/Cache_CiuPromMensualPasajTranspSITMSegunCiudYNivelServicio_2012/MapServer",
+    "family": "INDICADORES_TRANSPORTE",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:49:59.699185Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_TRANSPORTE/Cache_CiudTPPromMensualVehiculosSegunCiudadesYNivelServicio_2010/MapServer",
+    "family": "INDICADORES_TRANSPORTE",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:50:14.502854Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_TRANSPORTE/Cache_CiuPromMensualVehTranspTradSegunCiudadesYNivelServicio_2012/MapServer",
+    "family": "INDICADORES_TRANSPORTE",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:50:07.551667Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_TRANSPORTE/Cache_CiudTPTotalPasajerosTranspSegunCiudadesYNiveldeServicio_2010/MapServer",
+    "family": "INDICADORES_TRANSPORTE",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:50:15.029083Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_DeptosTipoViviendaCabecera_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:50:17.356833Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_DeptosTipoViviendaResto_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:50:21.977044Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblacionIndigenaEnResguardo_CNPV_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:45:50.627446Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosPorcVivDisponenConexionAcueductoResto_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:50:30.560223Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosPorcVivDisponenAlcantarilladoResto_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:50:25.393159Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosPorcVivDisponenConexionServicioEnergiaElectricaResto_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:50:35.855664Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_NivelEducaSecundaria_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:41:44.567078Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosPorcVivMatParedesLadrilloBloquePiedraResto_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:50:44.390352Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblacionPalenquero_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:47:45.487456Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosPorcVivMatPisoBaldosaCementoResto_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:50:50.183409Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosPorcVivMatPisoTierraResto_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:50:56.970610Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosVVDensidadViviendasCabecera_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:50:57.700075Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Depto_CoberturaAcueducto_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:51:17.223415Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosVVServTelefoniaFijaCabecera_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:51:09.122402Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Depto_CoberturaAlcantarillado_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:51:20.688800Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Depto_CoberturaEnergia_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:51:32.592107Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Depto_CoberturaGas_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 4,
+    "retrieved_at": "2026-08-24T23:51:34.207430Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblIndigena_0a14_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:42:02.548500Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Depto_CoberturaInternet_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:51:35.517725Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Deptos_MaterialParedes_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:51:38.902682Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblIndigena_65ymas_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:42:39.798000Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Deptos_MaterialPisos_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:51:39.462250Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosCabecera_MaterialParedes_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:51:49.754904Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblTotal_0a14_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:42:47.690182Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosCabecera_MaterialPisos_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:51:50.451099Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosCabecera_TipoVivienda_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:51:53.420935Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Deptos_TipoVivienda_Ano_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:51:45.883389Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosRuralDisperso_CoberturaInternet_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:52:06.153932Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosRuralDisperso_CoberturaAcueducto_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:51:58.213899Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosRuralDisperso_CoberturaEnergia_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:52:01.330269Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosRuralDisperso_CoberturaGas_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:52:03.067307Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblTotal_15a64_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:43:14.257017Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosRuralDisperso_MaterialParedes_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:52:10.753882Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosRuralDisperso_MaterialPisos_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:52:18.146836Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_Cabecera_CoberturaAlcantarillado_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:52:21.189576Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_Cabecera_CoberturaAcueducto_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:52:21.089450Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_Cabecera_CoberturaGas_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:52:33.507800Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_CoberturaAcueducto_Ano_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:52:42.584946Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_CoberturaEnergia_Ano_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:52:53.694688Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_CoberturaAlcantarillado_Ano_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:52:46.474409Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_Cabecera_CoberturaInternet_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:52:38.649303Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_CoberturaGas_Ano_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:52:56.217416Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_ServicioEnergia_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:48:25.854308Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_MaterialParedes_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:52:58.923816Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_MaterialPisos_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:52:59.133752Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_CoberturaInternet_Ano_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:52:58.514362Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_Servicio_Gas_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:48:37.091832Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_TipoVivienda_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:53:09.140856Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1993/Serv_CapasMGN_1993/MapServer",
+    "family": "MGN1993",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:12.332020Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1993/Serv_CapasMGN_1993/FeatureServer",
+    "family": "MGN1993",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:11.236262Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1994/Serv_Capas_MGN_1994/FeatureServer",
+    "family": "MGN1994",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:14.368840Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1994/Serv_Capas_MGN_1994/MapServer",
+    "family": "MGN1994",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:18.245038Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MARCO_INTEGRADO/Serv_DatosCNPV2018_Integrados_MGN2018/MapServer",
+    "family": "MARCO_INTEGRADO",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 18,
+    "retrieved_at": "2026-08-24T23:53:09.477033Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1995/Serv_CapasMGN_1995/FeatureServer",
+    "family": "MGN1995",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:21.700962Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1995/Serv_CapasMGN_1995/MapServer",
+    "family": "MGN1995",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:22.508283Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1996/Serv_CapasMGN_1996/MapServer",
+    "family": "MGN1996",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:28.264285Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1996/Serv_CapasMGN_1996/FeatureServer",
+    "family": "MGN1996",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:23.029682Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1997/Serv_CapasMGN_1997/MapServer",
+    "family": "MGN1997",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:35.188652Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1997/Serv_CapasMGN_1997/FeatureServer",
+    "family": "MGN1997",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:30.057226Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1999/Serv_CapasMGN_1999/MapServer",
+    "family": "MGN1999",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:36.354492Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN1999/Serv_CapasMGN_1999/FeatureServer",
+    "family": "MGN1999",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:35.794935Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2000/Serv_CapasMGN_2000/FeatureServer",
+    "family": "MGN2000",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:38.216555Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2001/Serv_CapasMGN_2001/FeatureServer",
+    "family": "MGN2001",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:41.111596Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2000/Serv_CapasMGN_2000/MapServer",
+    "family": "MGN2000",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:39.391190Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_GRUPOS_ETNICOS/Serv_Resg_PoblacionGitano_2018/MapServer",
+    "family": "INDICADORES_GRUPOS_ETNICOS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:44:43.415780Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2001/Serv_CapasMGN_2001/MapServer",
+    "family": "MGN2001",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:42.257273Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2002/Serv_CapasMGN_2002/MapServer",
+    "family": "MGN2002",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:48.431389Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2002/Serv_CapasMGN_2002/FeatureServer",
+    "family": "MGN2002",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:47.400361Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2003/Serv_CapasMGN_2003/FeatureServer",
+    "family": "MGN2003",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:50.851667Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2004/Serv_CapasMGN_2004/FeatureServer",
+    "family": "MGN2004",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:55.637983Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2004/Serv_CapasMGN_2004/MapServer",
+    "family": "MGN2004",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:56.170132Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2003/Serv_CapasMGN_2003/MapServer",
+    "family": "MGN2003",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:54.959212Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2005/Serv_CapasMGN_2005/MapServer",
+    "family": "MGN2005",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:58.262353Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2005/Serv_CapasMGN_2005/FeatureServer",
+    "family": "MGN2005",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:53:57.304295Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2006/Serv_CapasMGN_2006/FeatureServer",
+    "family": "MGN2006",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:01.800118Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2010/Serv_CapasMGN_2010/MapServer",
+    "family": "MGN2010",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:08.299728Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2006/Serv_CapasMGN_2006/MapServer",
+    "family": "MGN2006",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:04.004667Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2008/Serv_CapasMGN_2008/MapServer",
+    "family": "MGN2008",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:04.680853Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2008/Serv_CapasMGN_2008/FeatureServer",
+    "family": "MGN2008",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:04.200863Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2010/Serv_CapasMGN_2010/FeatureServer",
+    "family": "MGN2010",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:06.528242Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2011/Serv_CapasMGN_2011/FeatureServer",
+    "family": "MGN2011",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:10.377424Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2013/Serv_CapasMGN_2013/FeatureServer",
+    "family": "MGN2013",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:19.120129Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2011/Serv_CapasMGN_2011/MapServer",
+    "family": "MGN2011",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:18.077639Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2013/Serv_CapasMGN_2013/MapServer",
+    "family": "MGN2013",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:19.947263Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2014/Serv_CapasMGN_2014/FeatureServer",
+    "family": "MGN2014",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:22.903417Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2012/Serv_CapasMGN_2012/MapServer",
+    "family": "MGN2012",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:18.926992Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_SIPSA/Cache_SIPSATAbastBogotaxDeptos_2013/MapServer",
+    "family": "INDICADORES_SIPSA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:49:44.542135Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2014/Serv_CapasMGN_2014/MapServer",
+    "family": "MGN2014",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:23.279481Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2016/Serv_CapasMGN_2016/FeatureServer",
+    "family": "MGN2016",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 8,
+    "retrieved_at": "2026-08-24T23:54:26.043020Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2012/Serv_CapasMGN_2012/FeatureServer",
+    "family": "MGN2012",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:18.551593Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaSeccionRuralInt_2018/MapServer",
+    "family": "MGN2018",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:33.439164Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaMunicipiosInt_2018/MapServer",
+    "family": "MGN2018",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:32.774899Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaSeccionUrbanaInt_2018/MapServer",
+    "family": "MGN2018",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:33.820168Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaSectorRuralInt_2018/MapServer",
+    "family": "MGN2018",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:34.519011Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_TRAB_INFANTIL/Cache_CiudWITasaAdolescTrabSectorProd_2005_2007/MapServer",
+    "family": "INDICADORES_TRAB_INFANTIL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:49:48.788413Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaSectorUrbanoInt_2018/MapServer",
+    "family": "MGN2018",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:34.564389Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaManzanaInt_2018/MapServer",
+    "family": "MGN2018",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:32.581116Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2016/Serv_CapasMGN_2016/MapServer",
+    "family": "MGN2016",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:26.601204Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2020/Serv_CapaManzana_2020/MapServer",
+    "family": "MGN2020",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:39.120993Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapasMGN_2018/MapServer",
+    "family": "MGN2018",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:35.521536Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaDepartamentosInt_2018/MapServer",
+    "family": "MGN2018",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:32.289575Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2020/Serv_CapaSeccionUrbana2020/MapServer",
+    "family": "MGN2020",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:40.708545Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2020/Serv_CapaSeccionRural_2020/MapServer",
+    "family": "MGN2020",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:40.303288Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2020/Serv_CapaSectorUrbano_2020/MapServer",
+    "family": "MGN2020",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:41.330848Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapasMGN_2018/FeatureServer",
+    "family": "MGN2018",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:35.095709Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2020/Serv_CapaSectorRural_2020/MapServer",
+    "family": "MGN2020",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:41.280694Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2017/Serv_CapasMGN_2017/MapServer",
+    "family": "MGN2017",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:32.189618Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2020/Serv_CapaDepartamentos_2020/MapServer",
+    "family": "MGN2020",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:37.722310Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_TRANSPORTE/Cache_CiuPromMensualPasajTranspTranspTradSegunCiudYNivelServicio_2012/MapServer",
+    "family": "INDICADORES_TRANSPORTE",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:50:01.828066Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2017/Serv_CapasMGN_2017/FeatureServer",
+    "family": "MGN2017",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:30.846661Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2019/Serv_CapasMGN_2019/FeatureServer",
+    "family": "MGN2019",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:35.609382Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2019/Serv_CapasMGN_2019/MapServer",
+    "family": "MGN2019",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:36.797592Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2024/Serv_CapasMGN_2024/MapServer",
+    "family": "MGN2024",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:54:44.271773Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2021/Serv_CapasMGN_2021/MapServer",
+    "family": "MGN2021",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:42.414538Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2021/Serv_CapasMGN_2021/FeatureServer",
+    "family": "MGN2021",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:41.972336Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2017/Serv_CapasMMRA_2017/MapServer",
+    "family": "MMRA2017",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:50.746131Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/FeatureServer",
+    "family": "MGN2025",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:54:46.924228Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/MapServer",
+    "family": "MGN2025",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:54:48.983853Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2017/Serv_CapasMMRA_2017/FeatureServer",
+    "family": "MMRA2017",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:50.406081Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2023/Serv_CapasMGN_2023/MapServer",
+    "family": "MGN2023",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:43.481334Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2023/Serv_CapasMGN_2023/FeatureServer",
+    "family": "MGN2023",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:43.356802Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2020/Serv_CapasMGN_2020/MapServer",
+    "family": "MGN2020",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:41.349930Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2022/Serv_CapaMMRA_2022/FeatureServer",
+    "family": "MMRA2022",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:54.861329Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2020/Serv_CapasMMRA_2020/FeatureServer",
+    "family": "MMRA2020",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:52.856841Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2023/Serv_CapasMMRA_2023/MapServer",
+    "family": "MMRA2023",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:56.964846Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2022/Serv_CapaMMRA_2022/MapServer",
+    "family": "MMRA2022",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:55.873546Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/NIVEL_DE_DIRECCIONES/Serv_NivelDirecciones_2025/FeatureServer",
+    "family": "NIVEL_DE_DIRECCIONES",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:59.613758Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2025/Serv_CapasMMRA_2025/FeatureServer",
+    "family": "MMRA2025",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:58.769886Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2020/Serv_CapasMMRA_2020/MapServer",
+    "family": "MMRA2020",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:54.855467Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2025/Serv_CapasMMRA_2025/MapServer",
+    "family": "MMRA2025",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:58.995931Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/NIVEL_DE_DIRECCIONES/Serv_NivelDirecciones_2025/MapServer",
+    "family": "NIVEL_DE_DIRECCIONES",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:54:59.947532Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/PruebaWFS/MapServer",
+    "family": "PruebaWFS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:55:00.650862Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2023/Serv_CapasMMRA_2023/FeatureServer",
+    "family": "MMRA2023",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:56.371771Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2022/Serv_CapasMGN_2022/MapServer",
+    "family": "MGN2022",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 9,
+    "retrieved_at": "2026-08-24T23:54:43.049517Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/NIVEL_DE_REFERENCIA_DE_VEREDAS/Serv_CapasNivelReferenciaVeredas_2024/MapServer",
+    "family": "NIVEL_DE_REFERENCIA_DE_VEREDAS",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:55:00.472908Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/POBREZA_MULTIDIMENSIONAL/Serv_MGN2020_Integrado_IPM/MapServer",
+    "family": "POBREZA_MULTIDIMENSIONAL",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:55:00.536242Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/TestAnalitica/MapServer",
+    "family": "TestAnalitica",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:55:07.492140Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/POBREZA_MULTIDIMENSIONAL/Serv_MGN2020_Integrado_IPM/FeatureServer",
+    "family": "POBREZA_MULTIDIMENSIONAL",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:55:00.510327Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2024/Serv_CapasMGN_2024/FeatureServer",
+    "family": "MGN2024",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:54:43.995793Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Territoriales_DANE/Serv_Territoriales_DANE_2025/MapServer",
+    "family": "Territoriales_DANE",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 2,
+    "retrieved_at": "2026-08-24T23:55:03.637245Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Serv_niveles_geograficos/MapServer",
+    "family": "Serv_niveles_geograficos",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:55:00.813324Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/WAYUU/SERV_BDGEOWAYUU/MapServer",
+    "family": "WAYUU",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:55:28.009828Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/NIVEL_DE_REFERENCIA_DE_VEREDAS/Serv_CapasNivelReferenciaVeredas_2024/FeatureServer",
+    "family": "NIVEL_DE_REFERENCIA_DE_VEREDAS",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:55:00.241382Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/WAYUU/Reporte4/MapServer",
+    "family": "WAYUU",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:55:27.494155Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Territoriales_DANE/Serv_Sedes_DANE/MapServer",
+    "family": "Territoriales_DANE",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:55:02.228392Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/USO_INTERNO/Serv_Prueba_CNA/MapServer",
+    "family": "USO_INTERNO",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 26,
+    "retrieved_at": "2026-08-24T23:55:24.503692Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Territoriales_DANE/Serv_Sedes_DANE/FeatureServer",
+    "family": "Territoriales_DANE",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 1,
+    "retrieved_at": "2026-08-24T23:55:01.610812Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2024/Serv_CapasMMRA_2024/MapServer",
+    "family": "MMRA2024",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:57.035687Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/TestAnalitica_VT/FeatureServer",
+    "family": "TestAnalitica_VT",
+    "type": "FeatureServer",
+    "ok": false,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:55:11.710320Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/TestAnalitica_VT/MapServer",
+    "family": "TestAnalitica_VT",
+    "type": "MapServer",
+    "ok": false,
+    "layers": 0,
+    "retrieved_at": "2026-08-24T23:55:12.119461Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosPorcVivMatParedesAdobeMaderaResto_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 7,
+    "retrieved_at": "2026-08-24T23:50:42.070164Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosRuralDisperso_TipoVivienda_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:52:20.886832Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_Mpios_Cabecera_CoberturaEnergia_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:52:28.181155Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosVVDensidadViviendasResto_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 6,
+    "retrieved_at": "2026-08-24T23:51:04.884382Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Serv_MpiosRuralDisperso_CoberturaAlcantarillado_2018/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 5,
+    "retrieved_at": "2026-08-24T23:52:01.170200Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MMRA2024/Serv_CapasMMRA_2024/FeatureServer",
+    "family": "MMRA2024",
+    "type": "FeatureServer",
+    "ok": true,
+    "layers": 3,
+    "retrieved_at": "2026-08-24T23:54:56.993148Z"
+  },
+  {
+    "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/INDICADORES_VIVIENDA/Cache_MpiosVVServGasNaturalCabecera_2005/MapServer",
+    "family": "INDICADORES_VIVIENDA",
+    "type": "MapServer",
+    "ok": true,
+    "layers": 10,
+    "retrieved_at": "2026-08-24T23:51:05.968744Z"
+  }
+]

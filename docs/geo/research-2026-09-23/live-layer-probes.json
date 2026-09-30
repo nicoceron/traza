@@ -1,0 +1,399 @@
+[
+  {
+    "key": "census_2018",
+    "layer_url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaManzanaInt_2018/MapServer/0",
+    "scope": "Bogota 11001",
+    "where": "MPIO_CDPMP = '11001'",
+    "checked_at": "2026-09-23T18:19:20.430273+00:00",
+    "metadata": {
+      "http_status": 200,
+      "bytes": 13439,
+      "sha256": "f6598d8ec140a76ecbfb937d7ac679546f2bdfe9651619a082bd65de362ab170",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaManzanaInt_2018/MapServer/0?f=json",
+      "geometry_type": "esriGeometryPolygon",
+      "supports_pagination": true,
+      "last_edit_date": null,
+      "field_count": 109,
+      "requested_field_definitions": [
+        {
+          "name": "OBJECTID",
+          "type": "esriFieldTypeOID",
+          "alias": "OBJECTID",
+          "domain": null
+        },
+        {
+          "name": "MPIO_CDPMP",
+          "type": "esriFieldTypeString",
+          "alias": "Código municipio concatenado",
+          "length": 5,
+          "domain": null
+        },
+        {
+          "name": "TVIVIENDA",
+          "type": "esriFieldTypeDouble",
+          "alias": "TVIVIENDA",
+          "domain": null
+        },
+        {
+          "name": "TP16_HOG",
+          "type": "esriFieldTypeDouble",
+          "alias": "TP16_HOG",
+          "domain": null
+        },
+        {
+          "name": "TP27_PERSO",
+          "type": "esriFieldTypeDouble",
+          "alias": "TP27_PERSO",
+          "domain": null
+        }
+      ]
+    },
+    "count": {
+      "http_status": 200,
+      "bytes": 15,
+      "sha256": "9b7350873cf36e35ab258cc81a4eaa59385b54ab0573c8f5904edd908ad036e5",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaManzanaInt_2018/MapServer/0/query?where=MPIO_CDPMP+%3D+%2711001%27&returnCountOnly=true&f=json",
+      "count": 43408
+    },
+    "sample": {
+      "http_status": 200,
+      "bytes": 17225,
+      "sha256": "e92935223fc0f9e1e3ddb4fe585e6fe0967999e744e6a5421e43bf5bb4e370d1",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/Serv_CapaManzanaInt_2018/MapServer/0/query?where=MPIO_CDPMP+%3D+%2711001%27&outFields=OBJECTID%2CMPIO_CDPMP%2CTVIVIENDA%2CTP16_HOG%2CTP27_PERSO&resultRecordCount=3&outSR=4326&returnGeometry=true&f=json",
+      "features": 3,
+      "geometries": 3,
+      "spatial_reference": {
+        "wkid": 4326,
+        "latestWkid": 4326
+      },
+      "exceeded_transfer_limit": true,
+      "field_nonnull_counts": {
+        "OBJECTID": 3,
+        "MPIO_CDPMP": 3,
+        "TVIVIENDA": 3,
+        "TP16_HOG": 3,
+        "TP27_PERSO": 3
+      }
+    }
+  },
+  {
+    "key": "census_integrated_2018",
+    "layer_url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MARCO_INTEGRADO/Serv_DatosCNPV2018_Integrados_MGN2018/MapServer/808",
+    "scope": "Bogota 11001",
+    "where": "MPIO_CDPMP = '11001'",
+    "checked_at": "2026-09-23T18:19:20.430662+00:00",
+    "metadata": {
+      "http_status": 200,
+      "bytes": 19026,
+      "sha256": "749b45b064dfc3a0f52197f176e7b0f30a8b8e77da58b6f55df5d11f51c37b73",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MARCO_INTEGRADO/Serv_DatosCNPV2018_Integrados_MGN2018/MapServer/808?f=json",
+      "geometry_type": "esriGeometryPolygon",
+      "supports_pagination": true,
+      "last_edit_date": null,
+      "field_count": 107,
+      "requested_field_definitions": [
+        {
+          "name": "OBJECTID",
+          "type": "esriFieldTypeOID",
+          "alias": "OBJECTID",
+          "domain": null
+        },
+        {
+          "name": "MPIO_CDPMP",
+          "type": "esriFieldTypeString",
+          "alias": "Código concatenado que identifica al municipio",
+          "length": 5,
+          "domain": null
+        },
+        {
+          "name": "TVIVIENDA",
+          "type": "esriFieldTypeDouble",
+          "alias": "Conteo de viviendas",
+          "domain": null
+        },
+        {
+          "name": "TP16_HOG",
+          "type": "esriFieldTypeDouble",
+          "alias": "Conteo de hogares",
+          "domain": null
+        },
+        {
+          "name": "TP27_PERSO",
+          "type": "esriFieldTypeDouble",
+          "alias": "Número de personas",
+          "domain": null
+        }
+      ]
+    },
+    "count": {
+      "http_status": 200,
+      "bytes": 15,
+      "sha256": "9b7350873cf36e35ab258cc81a4eaa59385b54ab0573c8f5904edd908ad036e5",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MARCO_INTEGRADO/Serv_DatosCNPV2018_Integrados_MGN2018/MapServer/808/query?where=MPIO_CDPMP+%3D+%2711001%27&returnCountOnly=true&f=json",
+      "count": 43408
+    },
+    "sample": {
+      "http_status": 200,
+      "bytes": 1015,
+      "sha256": "013ebc36ffeddb745b30e76425a31545528ea43c7497f1c95111226ad4ad8e8b",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MARCO_INTEGRADO/Serv_DatosCNPV2018_Integrados_MGN2018/MapServer/808/query?where=MPIO_CDPMP+%3D+%2711001%27&outFields=OBJECTID%2CMPIO_CDPMP%2CTVIVIENDA%2CTP16_HOG%2CTP27_PERSO&resultRecordCount=3&outSR=4326&returnGeometry=true&f=json",
+      "features": 3,
+      "geometries": 0,
+      "spatial_reference": null,
+      "exceeded_transfer_limit": true,
+      "field_nonnull_counts": {
+        "OBJECTID": 3,
+        "MPIO_CDPMP": 3,
+        "TVIVIENDA": 3,
+        "TP16_HOG": 3,
+        "TP27_PERSO": 3
+      }
+    }
+  },
+  {
+    "key": "economic_units",
+    "layer_url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE/FeatureServer/5",
+    "scope": "Bogota 11001",
+    "where": "COD_DPTO = '11' AND COD_MPIO = '001'",
+    "checked_at": "2026-09-23T18:19:20.430791+00:00",
+    "metadata": {
+      "http_status": 200,
+      "bytes": 26333,
+      "sha256": "04895c15ce7e9273d9403194db6cb45d2986dcdb321740b0241b8ca353b217ac",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE/FeatureServer/5?f=json",
+      "geometry_type": "esriGeometryPoint",
+      "supports_pagination": true,
+      "last_edit_date": null,
+      "field_count": 68,
+      "requested_field_definitions": [
+        {
+          "name": "OBJECTID",
+          "type": "esriFieldTypeOID",
+          "alias": "OBJECTID_12",
+          "domain": null,
+          "editable": false,
+          "nullable": false,
+          "defaultValue": null,
+          "modelName": "OBJECTID"
+        },
+        {
+          "name": "COD_DANE",
+          "type": "esriFieldTypeString",
+          "alias": "Código DANE de Manzana",
+          "domain": null,
+          "editable": true,
+          "nullable": true,
+          "length": 22,
+          "defaultValue": null,
+          "modelName": "COD_DANE"
+        },
+        {
+          "name": "PANADERIA_PASTELERIA_CAFETERIA_O_CIGARRERIAS",
+          "type": "esriFieldTypeInteger",
+          "alias": "Número de unidades económicas en la categoria panaderia, pasteleria, cafeteria o cigarrerias",
+          "domain": null,
+          "editable": true,
+          "nullable": true,
+          "defaultValue": null,
+          "modelName": "PANADERIA_PASTELERIA_CAFETERIA_O_CIGARRERIAS"
+        },
+        {
+          "name": "RESTAURANTE_CON_SERVICIO_A_LA_MESA_O_DOMICILIO",
+          "type": "esriFieldTypeInteger",
+          "alias": "Número de unidades económicas en la categoria restaurante con servicio a la mesa o domicilio",
+          "domain": null,
+          "editable": true,
+          "nullable": true,
+          "defaultValue": null,
+          "modelName": "RESTAURANTE_CON_SERVICIO_A_LA_MESA_O_DOMICILIO"
+        }
+      ]
+    },
+    "count": {
+      "http_status": 200,
+      "bytes": 11,
+      "sha256": "618de7d9f46f3f697d827a1b6d84974760d5deda62e4e592adaa3c646602a94c",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE/FeatureServer/5/query?where=COD_DPTO+%3D+%2711%27+AND+COD_MPIO+%3D+%27001%27&returnCountOnly=true&f=json",
+      "count": 0
+    },
+    "sample": {
+      "http_status": 200,
+      "bytes": 155,
+      "sha256": "a8698b1e320a8e6e5cf81e8b1526921cd93c0157c95b51546c49a87a31264aa5",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/CONTEO_UNIDADES_ECONOMICAS/Serv_MGN2020_Integrado_Puntos_ConteoUE/FeatureServer/5/query?where=COD_DPTO+%3D+%2711%27+AND+COD_MPIO+%3D+%27001%27&outFields=OBJECTID%2CCOD_DANE%2CPANADERIA_PASTELERIA_CAFETERIA_O_CIGARRERIAS%2CRESTAURANTE_CON_SERVICIO_A_LA_MESA_O_DOMICILIO&resultRecordCount=3&outSR=4326&returnGeometry=true&f=json",
+      "features": 0,
+      "geometries": 0,
+      "spatial_reference": {
+        "wkid": 4326,
+        "latestWkid": 4326
+      },
+      "exceeded_transfer_limit": null,
+      "field_nonnull_counts": {
+        "OBJECTID": 0,
+        "COD_DANE": 0,
+        "PANADERIA_PASTELERIA_CAFETERIA_O_CIGARRERIAS": 0,
+        "RESTAURANTE_CON_SERVICIO_A_LA_MESA_O_DOMICILIO": 0
+      }
+    }
+  },
+  {
+    "key": "facilities_2025",
+    "layer_url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Equipamientos/Serv_Equipamientos_MGN_2025/FeatureServer/1",
+    "scope": "Bogota 11001",
+    "where": "mpio_cdpmp = '11001'",
+    "checked_at": "2026-09-23T18:19:23.324644+00:00",
+    "metadata": {
+      "http_status": 200,
+      "bytes": 318507,
+      "sha256": "87977de218f7a051740785c8195ca1fc4f1a44571b8d72287fd76ba9da6ebc37",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Equipamientos/Serv_Equipamientos_MGN_2025/FeatureServer/1?f=json",
+      "geometry_type": "esriGeometryPoint",
+      "supports_pagination": true,
+      "last_edit_date": null,
+      "field_count": 16,
+      "requested_field_definitions": [
+        {
+          "name": "OBJECTID",
+          "type": "esriFieldTypeOID",
+          "alias": "OBJECTID",
+          "domain": null,
+          "editable": false,
+          "nullable": false,
+          "defaultValue": null,
+          "modelName": "OBJECTID"
+        },
+        {
+          "name": "mpio_cdpmp",
+          "type": "esriFieldTypeString",
+          "alias": "Código concatenado del departamento y municipio",
+          "domain": null,
+          "editable": true,
+          "nullable": true,
+          "length": 5,
+          "defaultValue": null,
+          "modelName": "mpio_cdpmp"
+        },
+        {
+          "name": "ngrup",
+          "type": "esriFieldTypeString",
+          "alias": "Nombre del grupo",
+          "domain": null,
+          "editable": true,
+          "nullable": true,
+          "length": 255,
+          "defaultValue": null,
+          "modelName": "ngrup"
+        },
+        {
+          "name": "nsubgrup",
+          "type": "esriFieldTypeString",
+          "alias": "Nombre del subgrupo",
+          "domain": null,
+          "editable": true,
+          "nullable": true,
+          "length": 255,
+          "defaultValue": null,
+          "modelName": "nsubgrup"
+        },
+        {
+          "name": "nitem",
+          "type": "esriFieldTypeString",
+          "alias": "Nombre del Item",
+          "domain": null,
+          "editable": true,
+          "nullable": true,
+          "length": 255,
+          "defaultValue": null,
+          "modelName": "nitem"
+        }
+      ]
+    },
+    "count": {
+      "http_status": 200,
+      "bytes": 14,
+      "sha256": "f344277d82f4f5b12f4fcd76ea24f1827005e2a4ed47178fcfa7b8fea6be8331",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Equipamientos/Serv_Equipamientos_MGN_2025/FeatureServer/1/query?where=mpio_cdpmp+%3D+%2711001%27&returnCountOnly=true&f=json",
+      "count": 9811
+    },
+    "sample": {
+      "http_status": 200,
+      "bytes": 1263,
+      "sha256": "c3733da8e9cc55c9acc411b826c9cdfe5d086c7312f3f4639b53150a61edc73c",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/Equipamientos/Serv_Equipamientos_MGN_2025/FeatureServer/1/query?where=mpio_cdpmp+%3D+%2711001%27&outFields=OBJECTID%2Cmpio_cdpmp%2Cngrup%2Cnsubgrup%2Cnitem&resultRecordCount=3&outSR=4326&returnGeometry=true&f=json",
+      "features": 3,
+      "geometries": 3,
+      "spatial_reference": {
+        "wkid": 4326,
+        "latestWkid": 4326
+      },
+      "exceeded_transfer_limit": true,
+      "field_nonnull_counts": {
+        "OBJECTID": 3,
+        "mpio_cdpmp": 3,
+        "ngrup": 3,
+        "nsubgrup": 3,
+        "nitem": 3
+      }
+    }
+  },
+  {
+    "key": "blocks_2025",
+    "layer_url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/FeatureServer/215",
+    "scope": "Bogota 11001",
+    "where": "MPIO_CDPMP = '11001'",
+    "checked_at": "2026-09-23T18:19:24.154179+00:00",
+    "metadata": {
+      "http_status": 200,
+      "bytes": 10079,
+      "sha256": "6cc3404ea136fc5e8b0d519347a72576bc605877a68aab3760b86adfcb149046",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/FeatureServer/215?f=json",
+      "geometry_type": "esriGeometryPolygon",
+      "supports_pagination": false,
+      "last_edit_date": null,
+      "field_count": 21,
+      "requested_field_definitions": [
+        {
+          "name": "OBJECTID",
+          "type": "esriFieldTypeOID",
+          "alias": "FID",
+          "domain": null,
+          "editable": false,
+          "nullable": false,
+          "defaultValue": null,
+          "modelName": "OBJECTID"
+        },
+        {
+          "name": "MPIO_CDPMP",
+          "type": "esriFieldTypeString",
+          "alias": "Código DANE concatenado departamento y municipio",
+          "domain": null,
+          "editable": true,
+          "nullable": true,
+          "length": 5,
+          "defaultValue": null,
+          "modelName": "MPIO_CDPMP"
+        }
+      ]
+    },
+    "count": {
+      "http_status": 200,
+      "bytes": 15,
+      "sha256": "f2d522dd24c1d05182b283a4350be8e9d44ecfd538bb84329813fe483dee7f57",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/FeatureServer/215/query?where=MPIO_CDPMP+%3D+%2711001%27&returnCountOnly=true&f=json",
+      "count": 44374
+    },
+    "sample": {
+      "http_status": 200,
+      "bytes": 113,
+      "sha256": "b6d0819923f24325b2dbe4bf74521a2591fab7dd7a6c84c7188b5349163cfe7b",
+      "url": "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/FeatureServer/215/query?where=MPIO_CDPMP+%3D+%2711001%27&outFields=OBJECTID%2CMPIO_CDPMP&resultRecordCount=3&outSR=4326&returnGeometry=true&f=json",
+      "error": {
+        "code": 400,
+        "message": "Unable to complete operation.",
+        "details": [
+          "Unable to perform query operation."
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,355 @@
+[
+  {
+    "key": "buildings",
+    "layer_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/construccion/MapServer/0",
+    "checked_at": "2026-09-23T18:36:03.799049+00:00",
+    "metadata": {
+      "url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/construccion/MapServer/0?f=json",
+      "status": 200,
+      "bytes": 8111,
+      "sha256": "2c4dc02a52e7127aad9421eacee397b946134f755b2ed1f7984877b2930fde31",
+      "geometry_type": "esriGeometryPolygon",
+      "description": "Edificación con cubierta de carácter permanente asociada a un lote destinada a proteger contra la intemperie a personas, animales o bienes.",
+      "editing_info": null,
+      "fields": [
+        {
+          "name": "OBJECTID",
+          "alias": "OBJECTID",
+          "type": "esriFieldTypeOID"
+        },
+        {
+          "name": "CONCODIGO",
+          "alias": "Identificador unico de la construccion",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "CONNPISOS",
+          "alias": "Numero de pisos",
+          "type": "esriFieldTypeSmallInteger"
+        },
+        {
+          "name": "CONTSEMIS",
+          "alias": "Tiene semisotano",
+          "type": "esriFieldTypeInteger"
+        },
+        {
+          "name": "CONNSOTANO",
+          "alias": "Numero de sotanos",
+          "type": "esriFieldTypeSmallInteger"
+        },
+        {
+          "name": "LOTECODIGO",
+          "alias": "Codigo Lote",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "CONMEJORA",
+          "alias": "Tiene Mejora",
+          "type": "esriFieldTypeInteger"
+        },
+        {
+          "name": "CONVOLADIZ",
+          "alias": "Voladizo",
+          "type": "esriFieldTypeInteger"
+        },
+        {
+          "name": "CONALTURA",
+          "alias": "Altura",
+          "type": "esriFieldTypeDouble"
+        },
+        {
+          "name": "CONELEVACI",
+          "alias": "Elevación",
+          "type": "esriFieldTypeInteger"
+        },
+        {
+          "name": "SHAPE",
+          "alias": "SHAPE",
+          "type": "esriFieldTypeGeometry"
+        },
+        {
+          "name": "SHAPE.AREA",
+          "alias": "SHAPE.AREA",
+          "type": "esriFieldTypeDouble"
+        },
+        {
+          "name": "SHAPE.LEN",
+          "alias": "SHAPE.LEN",
+          "type": "esriFieldTypeDouble"
+        }
+      ],
+      "extent": {
+        "xmin": -74.393373372,
+        "ymin": 3.821356756,
+        "xmax": -73.993890064,
+        "ymax": 4.832323396999979,
+        "spatialReference": {
+          "wkid": 4326,
+          "latestWkid": 4326,
+          "xyTolerance": 8.983152841195215e-09,
+          "zTolerance": 0.001,
+          "mTolerance": 0.001,
+          "falseX": -400,
+          "falseY": -400,
+          "xyUnits": 999999999.9999999,
+          "falseZ": -100000,
+          "zUnits": 10000,
+          "falseM": -100000,
+          "mUnits": 10000
+        }
+      }
+    },
+    "count": {
+      "url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/construccion/MapServer/0/query?f=json&where=1%3D1&returnCountOnly=true",
+      "status": 200,
+      "bytes": 17,
+      "sha256": "e273d3bd9115ee158a24e9824528920a346267088bcffc2495ded19f3372b283",
+      "count": 2422230
+    },
+    "sample": {
+      "url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/construccion/MapServer/0/query?f=json&where=1%3D1&outFields=CONNPISOS%2CCONALTURA%2CCONELEVACI&outSR=4326&returnGeometry=true&resultRecordCount=3",
+      "status": 200,
+      "bytes": 2537,
+      "sha256": "cf054c507b78c83eef37487261ab773aabb443c0e6ed70884610a113a346c61c",
+      "features": 3,
+      "geometries": 3,
+      "nonnull_fields": {
+        "CONNPISOS": 3,
+        "CONALTURA": 3,
+        "CONELEVACI": 3
+      }
+    }
+  },
+  {
+    "key": "construction_change",
+    "layer_url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/variacionareaconstruida/MapServer/1",
+    "checked_at": "2026-09-23T18:36:03.799378+00:00",
+    "metadata": {
+      "url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/variacionareaconstruida/MapServer/1?f=json",
+      "status": 200,
+      "bytes": 6373,
+      "sha256": "b1bebe7269466161949398dc31b2f014bdbcafdfc9a7b4884c9c25798aa1824b",
+      "geometry_type": "esriGeometryPolygon",
+      "description": "Servicio que proporciona el cambio entre vigencias del área edificada en una manzana en las zonas urbanas y de expansión urbana de la ciudad de Bogotá, para los años 2017 a 2026.",
+      "editing_info": null,
+      "fields": [
+        {
+          "name": "OBJECTID",
+          "alias": "OBJECTID",
+          "type": "esriFieldTypeOID"
+        },
+        {
+          "name": "MANCODIGO",
+          "alias": "Identificador único de la manzana",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "AC_M2_MZ_INIC",
+          "alias": "Área construida en M2 por manzana del año inicial",
+          "type": "esriFieldTypeDouble"
+        },
+        {
+          "name": "AC_M2_MZ_FIN",
+          "alias": "Área construida en M2 por manzana del año final",
+          "type": "esriFieldTypeDouble"
+        },
+        {
+          "name": "PVAR_M2_AC",
+          "alias": "% de variación área construida en M2 por manzana en el periodo",
+          "type": "esriFieldTypeDouble"
+        },
+        {
+          "name": "VAR_M2_AC",
+          "alias": "Variación área construida en M2 por manzana en el periodo",
+          "type": "esriFieldTypeDouble"
+        },
+        {
+          "name": "PERIODO",
+          "alias": "Periodo de tiempo en que se mide la variación",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "SHAPE",
+          "alias": "SHAPE",
+          "type": "esriFieldTypeGeometry"
+        }
+      ],
+      "extent": {
+        "xmin": -74.364677557,
+        "ymin": 3.9847824120000195,
+        "xmax": -74.009643423,
+        "ymax": 4.83293406400003,
+        "spatialReference": {
+          "wkid": 4326,
+          "latestWkid": 4326,
+          "xyTolerance": 8.983152841195215e-09,
+          "zTolerance": 0.001,
+          "mTolerance": 0.001,
+          "falseX": -400,
+          "falseY": -400,
+          "xyUnits": 999999999.9999999,
+          "falseZ": -100000,
+          "zUnits": 10000,
+          "falseM": -100000,
+          "mUnits": 10000
+        }
+      }
+    },
+    "count": {
+      "url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/variacionareaconstruida/MapServer/1/query?f=json&where=1%3D1&returnCountOnly=true",
+      "error": "The read operation timed out"
+    },
+    "sample": {
+      "url": "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/catastro/variacionareaconstruida/MapServer/1/query?f=json&where=1%3D1&outFields=AC_M2_MZ_INIC%2CAC_M2_MZ_FIN%2CPVAR_M2_AC%2CVAR_M2_AC%2CPERIODO&outSR=4326&returnGeometry=true&resultRecordCount=3",
+      "error": "The read operation timed out"
+    }
+  },
+  {
+    "key": "crashes_historical",
+    "layer_url": "https://services2.arcgis.com/NEwhEo9GGSHXcRXV/arcgis/rest/services/HistoricoSiniestros/FeatureServer/0",
+    "checked_at": "2026-09-23T18:36:03.799461+00:00",
+    "metadata": {
+      "url": "https://services2.arcgis.com/NEwhEo9GGSHXcRXV/arcgis/rest/services/HistoricoSiniestros/FeatureServer/0?f=json",
+      "status": 200,
+      "bytes": 10260,
+      "sha256": "9af7dc8f12bc1e66720833b9aa4eb12f33ba76158ce337138accd46f52395e82",
+      "geometry_type": "esriGeometryPoint",
+      "description": "siniestros",
+      "editing_info": {
+        "lastEditDate": 1668701884013,
+        "schemaLastEditDate": 1668701884013,
+        "dataLastEditDate": 1654877587935
+      },
+      "fields": [
+        {
+          "name": "OBJECTID",
+          "alias": "OBJECTID",
+          "type": "esriFieldTypeOID"
+        },
+        {
+          "name": "FORMULARIO",
+          "alias": "FORMULARIO",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "CODIGO_ACCIDENTE",
+          "alias": "CODIGO_ACCIDENTE",
+          "type": "esriFieldTypeDouble"
+        },
+        {
+          "name": "FECHA_OCURRENCIA_ACC",
+          "alias": "FECHA_OCURRENCIA",
+          "type": "esriFieldTypeDate"
+        },
+        {
+          "name": "ANO_OCURRENCIA_ACC",
+          "alias": "AÑO",
+          "type": "esriFieldTypeDouble"
+        },
+        {
+          "name": "DIRECCION",
+          "alias": "DIRECCION",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "GRAVEDAD",
+          "alias": "GRAVEDAD",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "CLASE_ACC",
+          "alias": "CLASE_ACC",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "LOCALIDAD",
+          "alias": "LOCALIDAD",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "FECHA_HORA_ACC",
+          "alias": "FECHA_HORA",
+          "type": "esriFieldTypeDate"
+        },
+        {
+          "name": "LATITUD",
+          "alias": "LATITUD",
+          "type": "esriFieldTypeDouble"
+        },
+        {
+          "name": "LONGITUD",
+          "alias": "LONGITUD",
+          "type": "esriFieldTypeDouble"
+        },
+        {
+          "name": "CIV",
+          "alias": "CIV",
+          "type": "esriFieldTypeInteger"
+        },
+        {
+          "name": "PK_CALZADA",
+          "alias": "PK_CALZADA",
+          "type": "esriFieldTypeInteger"
+        },
+        {
+          "name": "FECHA",
+          "alias": "FECHA",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "HORA",
+          "alias": "HORA",
+          "type": "esriFieldTypeString"
+        },
+        {
+          "name": "FECHA_HORA",
+          "alias": "FECHA_HORA",
+          "type": "esriFieldTypeDate"
+        }
+      ],
+      "extent": {
+        "xmin": -74.22829999999993,
+        "ymin": 4.085800000000063,
+        "xmax": -74.01099999999997,
+        "ymax": 4.82804068300004,
+        "spatialReference": {
+          "wkid": 4686,
+          "latestWkid": 4686
+        }
+      }
+    },
+    "count": {
+      "url": "https://services2.arcgis.com/NEwhEo9GGSHXcRXV/arcgis/rest/services/HistoricoSiniestros/FeatureServer/0/query?f=json&where=1%3D1&returnCountOnly=true",
+      "status": 200,
+      "bytes": 16,
+      "sha256": "5daf67e52ae500daec9909fbe019ffd486eb91267134fa3ced9f1087d2085e04",
+      "count": 209861
+    },
+    "sample": {
+      "url": "https://services2.arcgis.com/NEwhEo9GGSHXcRXV/arcgis/rest/services/HistoricoSiniestros/FeatureServer/0/query?f=json&where=1%3D1&outFields=FECHA_OCURRENCIA_ACC%2CHORA%2CGRAVEDAD%2CCLASE_ACC&outSR=4326&returnGeometry=true&resultRecordCount=3",
+      "status": 200,
+      "bytes": 1359,
+      "sha256": "dc8026598aa5050d11cfc319288f31c91f4b383bb6a47ffe69fd00f56884bebf",
+      "features": 3,
+      "geometries": 3,
+      "nonnull_fields": {
+        "FECHA_OCURRENCIA_ACC": 3,
+        "HORA": 3,
+        "GRAVEDAD": 3,
+        "CLASE_ACC": 3
+      }
+    },
+    "date_range": {
+      "url": "https://services2.arcgis.com/NEwhEo9GGSHXcRXV/arcgis/rest/services/HistoricoSiniestros/FeatureServer/0/query?f=json&where=1%3D1&returnGeometry=false&outStatistics=%5B%7B%22statisticType%22%3A+%22min%22%2C+%22onStatisticField%22%3A+%22FECHA_OCURRENCIA_ACC%22%2C+%22outStatisticFieldName%22%3A+%22min_date%22%7D%2C+%7B%22statisticType%22%3A+%22max%22%2C+%22onStatisticField%22%3A+%22FECHA_OCURRENCIA_ACC%22%2C+%22outStatisticFieldName%22%3A+%22max_date%22%7D%5D",
+      "status": 200,
+      "bytes": 566,
+      "sha256": "b1d0906694470687c5d77c9e02e19f62629b02c79830ad073f67f5b49ab21e7b",
+      "aggregate_date_range": [
+        {
+          "min_date": 1420070400000,
+          "max_date": 1640908800000
+        }
+      ]
+    }
+  }
+]
