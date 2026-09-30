@@ -1,0 +1,162 @@
+# Private ClamAV scanner for customer document quarantine
+# (ops/runbooks/DOCUMENT_SCANNING.md). Reachable only from the API pods.
+# Runs on Thinker: signatures need ~1 GiB resident and Pegasus is reserved for
+# the API, Dagster and the retained volume. ConcurrentDatabaseReload is off so a
+# signature reload does not double memory; scans wait briefly during a reload.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clamd-config
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: clamd
+    app.kubernetes.io/part-of: cpdi
+data:
+  clamd.conf: |
+    Foreground yes
+    LogTime yes
+    LocalSocket /tmp/clamd.sock
+    TCPSocket 3310
+    TCPAddr 0.0.0.0
+    StreamMaxLength 25M
+    MaxThreads 4
+    ReadTimeout 60
+    ConcurrentDatabaseReload no
+  freshclam.conf: |
+    Foreground yes
+    LogTime yes
+    DatabaseDirectory /var/lib/clamav
+    DatabaseMirror database.clamav.net
+    ScriptedUpdates yes
+    NotifyClamd /etc/clamav/clamd.conf
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamd
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: clamd
+    app.kubernetes.io/component: document-scanner
+    app.kubernetes.io/part-of: cpdi
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: clamd
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: clamd
+        app.kubernetes.io/component: document-scanner
+        app.kubernetes.io/part-of: cpdi
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: thinker
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        runAsNonRoot: true
+        # The image's clamav user and group.
+        runAsUser: 100
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: clamd
+          # ClamAV 1.5.4 official image, pinned by OCI index digest.
+          image: docker.io/clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
+          imagePullPolicy: IfNotPresent
+          command: ["/init-unprivileged"]
+          env:
+            - name: FRESHCLAM_CHECKS
+              value: "4"
+          ports:
+            - name: clamd
+              containerPort: 3310
+              protocol: TCP
+          # Mount the two files only: /etc/clamav/certs verifies signature databases.
+          volumeMounts:
+            - name: config
+              mountPath: /etc/clamav/clamd.conf
+              subPath: clamd.conf
+              readOnly: true
+            - name: config
+              mountPath: /etc/clamav/freshclam.conf
+              subPath: freshclam.conf
+              readOnly: true
+          startupProbe:
+            exec:
+              command: ["clamdcheck.sh"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: ["clamdcheck.sh"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["clamdcheck.sh"]
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 1280Mi
+            limits:
+              cpu: "1"
+              # ClamAV's documented minimum; freshclam tests new databases in a child.
+              memory: 3Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: config
+          configMap:
+            name: clamd-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clamd
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: clamd
+    app.kubernetes.io/part-of: cpdi
+spec:
+  selector:
+    app.kubernetes.io/name: clamd
+  ports:
+    - name: clamd
+      port: 3310
+      targetPort: clamd
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: clamd-api-only
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: clamd
+    app.kubernetes.io/part-of: cpdi
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: clamd
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cpdi-api
+      ports:
+        - port: 3310
+          protocol: TCP

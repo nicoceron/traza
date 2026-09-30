@@ -14,6 +14,11 @@ data:
   CPDI_ONTOLOGY_COVERAGE_ENABLED: "true"
   # Published city geo layer revisions (written only by run-geo-refresh.sh Jobs).
   CPDI_CITY_GEO_ROOT: /srv/cpdi/work/geo
+  # Customer documents (ops/runbooks/DOCUMENT_SCANNING.md). Local store is
+  # non-production only; the portal origin stays unset while the LAN is HTTP.
+  CPDI_DOCUMENT_STORE_LOCAL_ROOT: /srv/cpdi/work/tenant-documents
+  CPDI_CLAMD_HOST: clamd.cpdi.svc.cluster.local
+  CPDI_CLAMD_PORT: "3310"
   CPDI_STATE_DIR: /srv/cpdi/state
   CPDI_WORK_DIR: /srv/cpdi/work
   CPDI_CACHE_DIR: /srv/cpdi/cache

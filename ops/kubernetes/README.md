@@ -17,7 +17,8 @@ the local compliance reference are kept separately in
 ## Placement
 
 - `thinker`: K3s control plane, CoreDNS, metrics, local-path provisioner,
-  Traefik, and the stateless CPDI analyst web/BFF pod.
+  Traefik, the stateless CPDI analyst web/BFF pod and the private ClamAV
+  document scanner (`clamd.yaml`, reachable only from the API pods).
 - `pegasus`: CPDI API, Dagster code/web/daemon, and the retained `/srv/cpdi`
   local persistent volume. Pegasus is selected by both a node label and the
   local PV's immutable hostname affinity.
