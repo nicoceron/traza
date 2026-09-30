@@ -204,9 +204,18 @@ Run in the worktree after the final commit:
 
 - `uv run ruff format --check . && uv run ruff check .` and
   `uv run python scripts/check_boundaries.py`: pass.
-- `uv run pytest -q packages/cpdi-contracts packages/cpdi-app-state apps/api tests/e2e -x -q -p no:cacheprovider`:
-  see the final report for the exact count; `packages/cpdi-reports` 52 passed.
-- `(cd apps/web && npm run typecheck && npm test)`: pass (node and Vitest).
+- `uv run pytest -q packages/cpdi-contracts packages/cpdi-app-state apps/api tests/e2e -q -p no:cacheprovider`:
+  2,037 passed, 5 skipped, 3 failed. The three failures are
+  `tests/e2e/test_source_foundation_semantic_contracts.py`
+  (`test_real_sidecar_is_deterministic_and_keeps_finance_gap_explicit`,
+  `test_projection_reference_facts_and_finance_metadata_are_fail_closed`,
+  `test_projection_rows_enforce_exact_grain_and_measure_null_withholding`): the
+  retained source-foundation data is a symlink outside the worktree and
+  `Path.relative_to` rejects it. They fail identically on `4381308` with the same
+  symlink layout and are unrelated to this slice.
+- `uv run pytest -q packages/cpdi-reports`: 52 passed.
+- `(cd apps/web && npm run typecheck && npm test)`: typecheck clean; 49 Node
+  gateway/server tests and 217 Vitest tests passed (1 skipped).
 - `git diff --check`: clean.
 
 Local browser acceptance (not customer acceptance): a throwaway TLS API over a
