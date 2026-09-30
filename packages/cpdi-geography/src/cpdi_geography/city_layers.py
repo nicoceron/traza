@@ -2,16 +2,21 @@
 
 A specification is code, not metadata: the source URL, scope filter, retained
 fields, units, value bounds, tile properties and inclusion rules are reviewed
-here and hashed into every published manifest. Profiles translate a request
-into a closed P06 aggregation and shape the result into labelled totals and
+here and hashed into every published manifest. Profiles run one closed P06
+operation for a request and shape the result into labelled totals and
 distributions. They never infer values that the source does not publish.
+
+Field meanings follow each publisher's data dictionary (see the verification
+record in docs/geo/SOURCES_2026_09_30.md). Notably, Catastro's CONALTURA is a
+vertical level offset in floors, not a height in metres.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Literal
 
 from cpdi_contracts import ContractViolation, canonical_json_hash
@@ -28,15 +33,18 @@ from cpdi_contracts.geo_city import (
 )
 from cpdi_lakehouse import (
     GeoAggregateRequest,
-    GeoAggregateResult,
     GeoCategory,
     GeoFilter,
     GeoHistogram,
     GeoLayerColumn,
+    GeoLayerRuntime,
+    GeoZoneRequest,
 )
 
 FieldKind = Literal["count", "measure", "category", "date", "hour", "code", "flag"]
+Transform = Literal["hour_of_text", "weekday_of_date", "year_month_of_date"]
 H3_RESOLUTIONS = (6, 7, 8, 9, 10)
+_CC_BY = "https://creativecommons.org/licenses/by/4.0/"
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +60,7 @@ class CityField:
     categories: Mapping[str, str] | None = None
     missing_values: tuple[str | int | float, ...] = ()
     tile: bool = False
+    transform: Transform | None = None
 
     def descriptor(self) -> GeoFieldDescriptor:
         return GeoFieldDescriptor(
@@ -106,7 +115,12 @@ class CityLayerSpec:
     method_notes: tuple[str, ...]
     max_radius_m: float
     feature_id_limit: int
-    event_time_field: str | None = None
+    map_field: str
+    map_breaks: tuple[float, ...] = ()
+    zone_category: str | None = None
+    zone_value: str | None = None
+    zone_value_edges: tuple[float, ...] = ()
+    hazard_precedence: tuple[str, ...] = ()
     extra: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -115,6 +129,8 @@ class CityLayerSpec:
             raise ContractViolation("City layer spec invalid.", code="GEO_SPEC_INVALID")
         if list(self.tile_zooms) != sorted(set(self.tile_zooms)):
             raise ContractViolation("Tile zooms must ascend.", code="GEO_SPEC_INVALID")
+        if self.map_field not in names or self.map_field not in self.tile_properties():
+            raise ContractViolation("Map field must be a tile property.", code="GEO_SPEC_INVALID")
 
     @property
     def spec_sha256(self) -> str:
@@ -193,7 +209,8 @@ CITIES: dict[str, GeoCity] = {
 }
 
 _AGE_BANDS = ("0-9", "10-19", "20-29", "30-39", "40-49", "50-59", "60-69", "70-79", "80+")
-_CENSUS_TERMS = "https://www.dane.gov.co/index.php/servicios-al-ciudadano/tramites/transparencia-y-acceso-a-la-informacion-publica/terminos-y-condiciones"
+_DANE_TERMS = "https://geoportal.dane.gov.co/acerca-del-geoportal/licencia-y-condiciones-de-uso/"
+_CATASTRO = "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services"
 
 
 def _census_fields() -> tuple[CityField, ...]:
@@ -272,7 +289,7 @@ def census_spec(city: GeoCity) -> CityLayerSpec:
             title="Manzanas censales con datos integrados CNPV 2018",
             publisher="DANE",
             landing_page="https://geoportal.dane.gov.co/servicios/descarga-y-metadatos/datos-geoestadisticos/",
-            terms_url=_CENSUS_TERMS,
+            terms_url=_DANE_TERMS,
             content_period="Censo Nacional de Población y Vivienda 2018",
             content_date=date(2018, 10, 31),
             host_policy_id="geo_dane_geoportal",
@@ -288,15 +305,20 @@ def census_spec(city: GeoCity) -> CityLayerSpec:
             "o fuera de rango se tratan como no publicados y se informan como faltantes.",
             "La distribución por estrato corresponde a viviendas con energía "
             "eléctrica según el estrato de la tarifa, tal como lo publica el censo.",
+            "La exposición a amenazas asigna cada manzana a la categoría más alta del "
+            "polígono de amenaza que contiene su punto interior (POT Decreto 555 de 2021).",
         ),
         max_radius_m=5_000,
         feature_id_limit=20_000,
+        map_field="persons",
+        map_breaks=(0, 50, 150, 400, 900),
     )
 
 
 def buildings_spec(city: GeoCity) -> CityLayerSpec:
     if city.city_id != "bogota":
         raise ContractViolation("Catastro Bogotá covers Bogotá only.", code="GEO_SCOPE_INVALID")
+    flag = {"0": "No", "1": "Sí"}
     return CityLayerSpec(
         layer_id="bogota-buildings",
         city=city,
@@ -304,23 +326,20 @@ def buildings_spec(city: GeoCity) -> CityLayerSpec:
         analytics="buildings",
         title="Construcciones · Catastro Bogotá",
         description=(
-            "Huellas de construcción del catastro de Bogotá con número de pisos, "
-            "sótanos y altura publicada. Cada registro es una construcción catastral, "
-            "no necesariamente un edificio físico distinto."
+            "Bloques de construcción del catastro de Bogotá con número de pisos, "
+            "sótanos, voladizos y nivel de arranque. Cada registro es un bloque "
+            "catastral (un edificio puede tener varios), no un edificio físico único."
         ),
         geometry_kind="polygon",
         source=ArcGisSource(
-            service_url=(
-                "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services/"
-                "catastro/construccion/MapServer/0"
-            ),
+            service_url=f"{_CATASTRO}/catastro/construccion/MapServer/0",
             scope_filter="1=1",
             title="Construcción (capa 0)",
             publisher="Unidad Administrativa Especial de Catastro Distrital · IDECA",
-            landing_page="https://www.ideca.gov.co/recursos/mapas/construccion",
-            terms_url="https://www.ideca.gov.co/recursos/terminos-y-condiciones",
-            content_period="Vigencia catastral publicada por IDECA",
-            content_date=date(2025, 11, 30),
+            landing_page="https://datosabiertos.bogota.gov.co/dataset/construccion",
+            terms_url=_CC_BY,
+            content_period="Capa catastral en línea, vigente a la fecha de consulta",
+            content_date=None,
             host_policy_id="geo_catastro_bogota",
         ),
         fields=(
@@ -330,15 +349,30 @@ def buildings_spec(city: GeoCity) -> CityLayerSpec:
                 "CONNPISOS", "floors", "measure", "SMALLINT", "Pisos", "pisos", 1, 150, tile=True
             ),
             CityField(
+                "CONALTURA",
+                "level_offset",
+                "measure",
+                "DOUBLE",
+                "Nivel de arranque del bloque",
+                "pisos",
+                -10,
+                10,
+                tile=True,
+            ),
+            CityField(
                 "CONNSOTANO", "basements", "measure", "SMALLINT", "Sótanos", "sótanos", 0, 20
             ),
             CityField(
-                "CONTSEMIS",
-                "semi_basement",
+                "CONTSEMIS", "semi_basement", "flag", "SMALLINT", "Semisótano", categories=flag
+            ),
+            CityField(
+                "CONVOLADIZ",
+                "cantilever",
                 "flag",
                 "SMALLINT",
-                "Semisótano",
-                categories={"0": "No", "1": "Sí"},
+                "Voladizo",
+                categories=flag,
+                tile=True,
             ),
             CityField(
                 "CONMEJORA",
@@ -346,35 +380,444 @@ def buildings_spec(city: GeoCity) -> CityLayerSpec:
                 "flag",
                 "SMALLINT",
                 "Mejora sobre predio ajeno",
-                categories={"0": "No", "1": "Sí"},
-                tile=True,
-            ),
-            CityField(
-                "CONALTURA",
-                "height_m",
-                "measure",
-                "DOUBLE",
-                "Altura publicada",
-                "m",
-                0.5,
-                400,
-                missing_values=(0,),
+                categories=flag,
                 tile=True,
             ),
         ),
         tile_layer_name="buildings",
         tile_zooms=(15,),
         method_notes=(
-            "Una construcción entra en la selección cuando su punto interior está "
-            "dentro del círculo.",
-            "La altura publicada en cero se trata como no publicada. En 3D, las "
-            "construcciones sin altura se dibujan con pisos x 3 m y se marcan como "
-            "esquemáticas; ese valor no se usa en las estadísticas.",
-            "El área construida estimada es huella x pisos publicados; no incluye "
-            "sótanos ni mezzanines y no sustituye el área catastral oficial.",
+            "Un bloque entra en la selección cuando su punto interior está dentro del círculo.",
+            "La altura 3D es esquemática: (nivel de arranque + pisos) x 3 m. El catastro "
+            "no publica alturas en metros; CONALTURA es un desplazamiento en pisos (por "
+            "ejemplo, un voladizo que arranca en el piso 1).",
+            "El área construida estimada es huella x pisos publicados; no incluye sótanos "
+            "ni mezzanines y no sustituye el área catastral oficial.",
+            "Cero pisos se trata como valor no válido para un bloque construido y se "
+            "informa como fuera de rango.",
         ),
         max_radius_m=1_500,
         feature_id_limit=30_000,
+        map_field="floors",
+        map_breaks=(1, 3, 6, 11, 21),
+    )
+
+
+_SEVERITY = {"CON MUERTOS": "Con muertos", "CON HERIDOS": "Con heridos", "SOLO DANOS": "Solo daños"}
+_CRASH_CLASS = {
+    "CHOQUE": "Choque",
+    "ATROPELLO": "Atropello",
+    "CAIDA DE OCUPANTE": "Caída de ocupante",
+    "VOLCAMIENTO": "Volcamiento",
+    "INCENDIO": "Incendio",
+    "AUTOLESION": "Autolesión",
+    "OTRO": "Otro",
+}
+_WEEKDAYS = {
+    "1": "Lunes",
+    "2": "Martes",
+    "3": "Miércoles",
+    "4": "Jueves",
+    "5": "Viernes",
+    "6": "Sábado",
+    "7": "Domingo",
+}
+
+
+def bogota_crashes_spec(city: GeoCity) -> CityLayerSpec:
+    return CityLayerSpec(
+        layer_id="bogota-crashes",
+        city=city,
+        theme="road_safety",
+        analytics="events",
+        title="Siniestros viales · SIMUR Bogotá",
+        description=(
+            "Siniestros viales registrados por la Secretaría Distrital de Movilidad "
+            "(SIGAT/SIMUR), un registro por formulario IPAT, con fecha, hora, "
+            "gravedad y clase. Fuente actualizada diariamente."
+        ),
+        geometry_kind="point",
+        source=ArcGisSource(
+            service_url=(
+                "https://sig.simur.gov.co/arcgis/rest/services/Accidentalidad/"
+                "WSAcidentalidad_Publico/FeatureServer/0"
+            ),
+            scope_filter="ANO_OCURRENCIA_ACC >= 2015",
+            title="Siniestro (WSAcidentalidad_Publico)",
+            publisher="Secretaría Distrital de Movilidad · SIMUR",
+            landing_page="https://datos.movilidadbogota.gov.co/",
+            terms_url=None,
+            content_period="Siniestros registrados desde 2015, con actualización diaria",
+            content_date=None,
+            host_policy_id="geo_simur",
+        ),
+        fields=(
+            CityField("FORMULARIO", "form_id", "code", "VARCHAR", "Formulario IPAT"),
+            CityField("FECHA_OCURRENCIA_ACC", "occurred_on", "date", "DATE", "Fecha"),
+            CityField(
+                "ANO_OCURRENCIA_ACC",
+                "year",
+                "measure",
+                "SMALLINT",
+                "Año",
+                None,
+                2000,
+                2100,
+                tile=True,
+            ),
+            CityField(
+                "FECHA_OCURRENCIA_ACC",
+                "weekday",
+                "category",
+                "SMALLINT",
+                "Día de la semana",
+                categories=_WEEKDAYS,
+                transform="weekday_of_date",
+            ),
+            CityField(
+                "FECHA_OCURRENCIA_ACC",
+                "year_month",
+                "code",
+                "VARCHAR",
+                "Mes",
+                transform="year_month_of_date",
+            ),
+            CityField(
+                "HORA_OCURRENCIA_ACC",
+                "hour",
+                "hour",
+                "SMALLINT",
+                "Hora",
+                "hora",
+                0,
+                23,
+                transform="hour_of_text",
+            ),
+            CityField(
+                "GRAVEDAD",
+                "severity",
+                "category",
+                "VARCHAR",
+                "Gravedad",
+                categories=_SEVERITY,
+                tile=True,
+            ),
+            CityField(
+                "CLASE_ACC", "crash_class", "category", "VARCHAR", "Clase", categories=_CRASH_CLASS
+            ),
+            CityField("LOCALIDAD", "locality", "code", "VARCHAR", "Localidad"),
+        ),
+        tile_layer_name="events",
+        tile_zooms=(14,),
+        method_notes=(
+            "Los conteos son registros de siniestros (un formulario IPAT por siniestro), "
+            "no víctimas ni riesgo; cada hexágono H3 suma los siniestros cuyo punto cae en él.",
+            "Desde 2023 los siniestros con solo daños casi no se registran (12.557 en 2022 "
+            "frente a 1.115 en 2023). Para comparar años use solo siniestros con heridos "
+            "o muertos.",
+            "La ubicación es la publicada por la Secretaría de Movilidad; no se corrige ni se "
+            "desplaza. La fuente no declara licencia en su servicio: consulte condiciones "
+            "antes de redistribuir.",
+        ),
+        max_radius_m=3_000,
+        feature_id_limit=0,
+        map_field="severity",
+    )
+
+
+def _zone_spec(
+    layer_id: str,
+    *,
+    theme: Literal["land", "hazard"],
+    title: str,
+    description: str,
+    service: str,
+    scope: str,
+    publisher: str,
+    landing: str,
+    terms: str | None,
+    period: str,
+    content_date: date | None,
+    host: str,
+    fields: tuple[CityField, ...],
+    category: str | None,
+    value: str | None,
+    edges: tuple[float, ...] = (),
+    breaks: tuple[float, ...] = (),
+    notes: tuple[str, ...] = (),
+    precedence: tuple[str, ...] = (),
+    page_size: int = 2_000,
+) -> CityLayerSpec:
+    return CityLayerSpec(
+        layer_id=layer_id,
+        city=CITIES["bogota"],
+        theme=theme,
+        analytics="zones",
+        title=title,
+        description=description,
+        geometry_kind="polygon",
+        source=ArcGisSource(
+            service_url=service,
+            scope_filter=scope,
+            title=title,
+            publisher=publisher,
+            landing_page=landing,
+            terms_url=terms,
+            content_period=period,
+            content_date=content_date,
+            host_policy_id=host,
+            page_size=page_size,
+        ),
+        fields=fields,
+        tile_layer_name="zones",
+        tile_zooms=(11, 12, 13, 14),
+        method_notes=(
+            "Las áreas se calculan como la intersección exacta de cada polígono con el "
+            "círculo, en MAGNA-SIRGAS origen nacional (EPSG:9377).",
+            *notes,
+        ),
+        max_radius_m=5_000,
+        feature_id_limit=0,
+        map_field=category or value or fields[0].name,
+        map_breaks=breaks,
+        zone_category=category,
+        zone_value=value,
+        zone_value_edges=edges,
+        hazard_precedence=precedence,
+    )
+
+
+def land_value_spec() -> CityLayerSpec:
+    return _zone_spec(
+        "bogota-land-value-2026",
+        theme="land",
+        title="Valor de referencia del suelo por manzana · 2026",
+        description=(
+            "Mediana del valor comercial por metro cuadrado de terreno en cada manzana "
+            "(valor de referencia de Catastro Bogotá, vigencia 2026)."
+        ),
+        service=f"{_CATASTRO}/catastro/valorreferencia/MapServer/0",
+        scope="ANO = DATE '2026-01-01'",
+        publisher="Unidad Administrativa Especial de Catastro Distrital · IDECA",
+        landing="https://datosabiertos.bogota.gov.co/dataset/valor-de-referencia-por-metro-cuadrado-de-terreno",
+        terms=_CC_BY,
+        period="Vigencia catastral 2026",
+        content_date=date(2026, 1, 1),
+        host="geo_catastro_bogota",
+        fields=(
+            CityField("MANCODIGO", "block_code", "code", "VARCHAR", "Manzana catastral"),
+            CityField(
+                "V_REF",
+                "value_cop_m2",
+                "measure",
+                "DOUBLE",
+                "Valor de referencia del terreno",
+                "COP/m²",
+                1,
+                200_000_000,
+                tile=True,
+            ),
+        ),
+        category=None,
+        value="value_cop_m2",
+        edges=(0, 500_000, 1_000_000, 2_000_000, 3_000_000, 5_000_000, 8_000_000, 200_000_001),
+        breaks=(0, 1_000_000, 2_000_000, 3_000_000, 5_000_000, 8_000_000),
+        notes=(
+            "El valor medio se pondera por el área de cada manzana dentro del círculo; "
+            "es una referencia catastral, no un precio de transacción.",
+        ),
+    )
+
+
+def land_use_spec() -> CityLayerSpec:
+    uses = {
+        name: name
+        for name in (
+            "Residencial",
+            "Comercio y oficinas",
+            "Dotacional",
+            "Industrial",
+            "Bodegas",
+            "Depósitos y parqueaderos",
+            "Otros",
+        )
+    }
+    return _zone_spec(
+        "bogota-land-use-2026",
+        theme="land",
+        title="Uso económico predominante por manzana · 2026",
+        description=(
+            "Grupo de uso económico con mayor área construida en cada manzana, según "
+            "Catastro Bogotá (vigencia 2026)."
+        ),
+        service=f"{_CATASTRO}/catastro/usopredominante/MapServer/0",
+        scope="ANO = DATE '2026-01-01'",
+        publisher="Unidad Administrativa Especial de Catastro Distrital · IDECA",
+        landing="https://datosabiertos.bogota.gov.co/dataset/uso-predominante-por-manzana",
+        terms=_CC_BY,
+        period="Vigencia catastral 2026",
+        content_date=date(2026, 1, 1),
+        host="geo_catastro_bogota",
+        fields=(
+            CityField("MANCODIGO", "block_code", "code", "VARCHAR", "Manzana catastral"),
+            CityField(
+                "GRUPOUSOECON",
+                "use_group",
+                "category",
+                "VARCHAR",
+                "Uso predominante",
+                categories=uses,
+                tile=True,
+            ),
+        ),
+        category="use_group",
+        value=None,
+    )
+
+
+def stratification_spec() -> CityLayerSpec:
+    strata = {
+        "1": "Estrato 1",
+        "2": "Estrato 2",
+        "3": "Estrato 3",
+        "4": "Estrato 4",
+        "5": "Estrato 5",
+        "6": "Estrato 6",
+        "0": "Sin estrato",
+        "9": "Sin estrato",
+        "7": "Sin información",
+    }
+    return _zone_spec(
+        "bogota-stratification",
+        theme="land",
+        title="Estratificación socioeconómica por manzana",
+        description=(
+            "Estrato asignado a cada manzana por la Secretaría Distrital de Planeación "
+            "según los actos administrativos vigentes."
+        ),
+        service=f"{_CATASTRO}/ordenamientoterritorial/estratificacion/MapServer/1",
+        scope="1=1",
+        publisher="Secretaría Distrital de Planeación · IDECA",
+        landing="https://datosabiertos.bogota.gov.co/dataset/estratificacion-socioeconomica-urbana",
+        terms=_CC_BY,
+        period="Actos de estratificación vigentes (republicados en noviembre de 2025)",
+        content_date=None,
+        host="geo_catastro_bogota",
+        fields=(
+            CityField("CODIGO_MANZANA", "block_code", "code", "VARCHAR", "Manzana"),
+            CityField(
+                "ESTRATO",
+                "stratum",
+                "category",
+                "VARCHAR",
+                "Estrato",
+                categories=strata,
+                tile=True,
+            ),
+        ),
+        category="stratum",
+        value=None,
+        notes=(
+            "Los códigos 0 y 9 de la fuente significan «sin estrato» y se muestran juntos; "
+            "el código 7 significa «sin información».",
+        ),
+    )
+
+
+_HAZARD_LEVELS = {
+    "3": "Amenaza alta",
+    "2": "Amenaza media",
+    "1": "Amenaza baja",
+    "13": "Área no zonificable",
+}
+_SIRE = "https://app10.sire.gov.co/server/rest/services/Z_Normativo_Vigente"
+
+
+def hazard_spec(key: str, title: str, service: str) -> CityLayerSpec:
+    return _zone_spec(
+        f"bogota-hazard-{key}",
+        theme="hazard",
+        title=f"Amenaza por {title} · POT 2021",
+        description=(
+            f"Zonificación normativa de amenaza por {title} del Plan de Ordenamiento "
+            "Territorial de Bogotá (Decreto 555 de 2021), elaborada por el IDIGER."
+        ),
+        service=f"{_SIRE}/{service}",
+        scope="1=1",
+        publisher="IDIGER · Secretaría Distrital de Planeación",
+        landing="https://datosabiertos.bogota.gov.co/dataset/amenazas-pot-bogota",
+        terms=_CC_BY,
+        period="Plan de Ordenamiento Territorial, Decreto 555 de 2021",
+        content_date=date(2021, 12, 29),
+        host="geo_sire_idiger",
+        fields=(
+            CityField(
+                "categorizacion_amenaza",
+                "level",
+                "category",
+                "VARCHAR",
+                "Categoría de amenaza",
+                categories=_HAZARD_LEVELS,
+                tile=True,
+            ),
+            CityField("clase_suelo", "land_class", "code", "VARCHAR", "Clase de suelo"),
+        ),
+        category="level",
+        value=None,
+        notes=(
+            "Las geometrías se leen del visor normativo del IDIGER (SIRE); la misma capa se "
+            "publica con licencia CC BY 4.0 en el portal de datos abiertos de Bogotá.",
+            "Es zonificación de amenaza normativa, no un pronóstico ni un evento ocurrido.",
+        ),
+        precedence=("3", "2", "1", "13"),
+        page_size=1_000,
+    )
+
+
+def facilities_spec() -> CityLayerSpec:
+    city = CITIES["bogota"]
+    return CityLayerSpec(
+        layer_id="bogota-facilities-2025",
+        city=city,
+        theme="facilities",
+        analytics="sites",
+        title="Equipamientos · DANE 2025",
+        description=(
+            "Equipamientos (educación, salud, culto, recreación, administración, "
+            "seguridad y otros) identificados en la cartografía del Marco "
+            "Geoestadístico Nacional 2025."
+        ),
+        geometry_kind="point",
+        source=ArcGisSource(
+            service_url=(
+                "https://geoportal.dane.gov.co/mparcgis/rest/services/Equipamientos/"
+                "Serv_Equipamientos_MGN_2025/FeatureServer/1"
+            ),
+            scope_filter=f"mpio_cdpmp='{city.divipola}'",
+            title="Equipamientos MGN 2025",
+            publisher="DANE",
+            landing_page="https://geoportal.dane.gov.co/servicios/descarga-y-metadatos/datos-geoestadisticos/",
+            terms_url=_DANE_TERMS,
+            content_period="Marco Geoestadístico Nacional 2025",
+            content_date=date(2025, 12, 31),
+            host_policy_id="geo_dane_geoportal",
+        ),
+        fields=(
+            CityField("utop_texto", "name", "code", "VARCHAR", "Nombre"),
+            CityField("ngrup", "group", "category", "VARCHAR", "Grupo", tile=True),
+            CityField("nsubgrup", "subgroup", "category", "VARCHAR", "Subgrupo"),
+            CityField("nitem", "item", "code", "VARCHAR", "Tipo"),
+        ),
+        tile_layer_name="sites",
+        tile_zooms=(12,),
+        method_notes=(
+            "Un equipamiento entra en la selección cuando su punto está dentro del círculo.",
+            "Es un símbolo cartográfico de la edición 2025; no confirma operación, "
+            "capacidad ni horario del establecimiento.",
+        ),
+        max_radius_m=5_000,
+        feature_id_limit=10_000,
+        map_field="group",
     )
 
 
@@ -382,23 +825,66 @@ class Profile:
     def filters(self, spec: CityLayerSpec) -> tuple[GeoFilterDescriptor, ...]:
         return ()
 
-    def request(
+    def closed_filters(
+        self, spec: CityLayerSpec, filters: Mapping[str, Sequence[str | float]]
+    ) -> tuple[GeoFilter, ...]:
+        """Translate declared filters into closed P06 predicates; reject anything else."""
+
+        declared = {item.name: item for item in self.filters(spec)}
+        unknown = set(filters) - set(declared)
+        if unknown:
+            raise ContractViolation("Unknown layer filter.", code="GEO_FILTER_UNKNOWN")
+        closed = []
+        for name, values in filters.items():
+            descriptor = declared[name]
+            if descriptor.kind == "range":
+                low, high = _range(values)
+                if not descriptor.minimum <= low <= high <= descriptor.maximum:
+                    raise ContractViolation("Range filter invalid.", code="GEO_FILTER_INVALID")
+                closed.append(GeoFilter(name, "between", (low, high)))
+            else:
+                chosen = tuple(str(value) for value in values)
+                if not chosen or set(chosen) - set(descriptor.options or {}):
+                    raise ContractViolation("Set filter invalid.", code="GEO_FILTER_INVALID")
+                closed.append(GeoFilter(name, "in", chosen))
+        return tuple(closed)
+
+    def run(
         self,
+        runtime: GeoLayerRuntime,
+        dataset: Path,
         spec: CityLayerSpec,
         circle: GeoCircle | None,
         filters: Mapping[str, Sequence[str | float]],
-    ) -> GeoAggregateRequest:
+    ) -> SelectionOutcome:
         raise NotImplementedError
 
-    def shape(
-        self, spec: CityLayerSpec, result: GeoAggregateResult
-    ) -> tuple[list[GeoValue], list[GeoDistribution], list[GeoStatistic]]:
-        raise NotImplementedError
+
+@dataclass(frozen=True, slots=True)
+class SelectionOutcome:
+    count: int
+    totals: list[GeoValue]
+    distributions: list[GeoDistribution]
+    statistics: list[GeoStatistic]
+    ids: tuple[int, ...] | None = None
+    ids_truncated: bool = False
+
+
+def _range(values: Sequence[str | float]) -> tuple[float, float]:
+    try:
+        low, high = (float(value) for value in values)
+    except ValueError:
+        raise ContractViolation("Range filter is invalid.", code="GEO_FILTER_INVALID") from None
+    return low, high
+
+
+def _circle(circle: GeoCircle | None) -> tuple[float, float, float] | None:
+    return None if circle is None else (circle.lon, circle.lat, circle.radius_m)
 
 
 def _parts(
     spec: CityLayerSpec,
-    result: GeoAggregateResult,
+    sums: Mapping[str, float | None],
     name: str,
     label: str,
     unit: str,
@@ -412,25 +898,57 @@ def _parts(
         unit=unit,
         items=[
             GeoDistributionItem(
-                key=column, label=spec.field(column).label, value=result.sums[column] or 0.0
+                key=column, label=spec.field(column).label, value=sums[column] or 0.0
             )
             for column in columns
         ],
-        missing=None,
         note=note,
     )
 
 
-def _range(values: Sequence[str | float]) -> tuple[float, float]:
-    try:
-        low, high = (float(value) for value in values)
-    except ValueError:
-        raise ContractViolation("Range filter is invalid.", code="GEO_FILTER_INVALID") from None
-    return low, high
+def _categorized(
+    spec: CityLayerSpec,
+    column: str,
+    rows: Sequence[tuple[str | None, float]],
+    *,
+    name: str,
+    label: str,
+    unit: str,
+    order: Sequence[str] | None = None,
+) -> GeoDistribution:
+    labels = spec.field(column).categories or {}
+    merged: dict[str, float] = {}
+    for key, value in rows:
+        text = "Sin dato" if key is None else labels.get(key, key)
+        merged[text] = merged.get(text, 0.0) + value
+    keys = list(merged)
+    if order is not None:
+        ranked = [labels.get(key, key) for key in order]
+        keys = sorted(keys, key=lambda text: ranked.index(text) if text in ranked else len(ranked))
+    return GeoDistribution(
+        name=name,
+        label=label,
+        kind="category",
+        unit=unit,
+        items=[GeoDistributionItem(key=text, label=text, value=merged[text]) for text in keys],
+    )
 
 
-def _circle(circle: GeoCircle | None) -> tuple[float, float, float] | None:
-    return None if circle is None else (circle.lon, circle.lat, circle.radius_m)
+def _statistic(
+    spec: CityLayerSpec, name: str, values: Mapping[str, float | int | None]
+) -> GeoStatistic:
+    item = spec.field(name)
+    return GeoStatistic(
+        name=name,
+        label=item.label,
+        unit=item.unit,
+        count=int(values["count"] or 0),
+        missing=int(values["missing"] or 0),
+        minimum=values["min"],
+        maximum=values["max"],
+        mean=values["mean"],
+        median=values["median"],
+    )
 
 
 class CensusProfile(Profile):
@@ -458,32 +976,31 @@ class CensusProfile(Profile):
         "internet_yes",
     )
 
-    def request(self, spec, circle, filters):
-        if filters:
-            raise ContractViolation("Census layers take no filters.", code="GEO_FILTER_UNKNOWN")
-        return GeoAggregateRequest(
-            sums=(
-                "persons",
-                "households",
-                "dwellings",
-                "area_m2",
-                *self.SEX,
-                *self.AGE,
-                *self.EDUCATION,
-                *self.TYPES,
-                *self.OCCUPANCY,
-                *self.STRATA,
-                *self.SERVICES,
+    def run(self, runtime, dataset, spec, circle, filters):
+        self.closed_filters(spec, filters)
+        result = runtime.aggregate(
+            dataset,
+            GeoAggregateRequest(
+                sums=(
+                    "persons",
+                    "households",
+                    "dwellings",
+                    "area_m2",
+                    *self.SEX,
+                    *self.AGE,
+                    *self.EDUCATION,
+                    *self.TYPES,
+                    *self.OCCUPANCY,
+                    *self.STRATA,
+                    *self.SERVICES,
+                ),
+                circle=_circle(circle),
+                id_limit=spec.feature_id_limit if circle else 0,
             ),
-            circle=_circle(circle),
-            id_limit=spec.feature_id_limit if circle else 0,
         )
-
-    def shape(self, spec, result):
         sums = result.sums
         area_km2 = None if sums["area_m2"] is None else sums["area_m2"] / 1_000_000
         persons = sums["persons"]
-        density = persons / area_km2 if persons is not None and area_km2 else None
         totals = [
             GeoValue(name="blocks", label="Manzanas", value=result.count, unit="manzanas"),
             GeoValue(name="persons", label="Personas (2018)", value=persons, unit="personas"),
@@ -495,29 +1012,27 @@ class CensusProfile(Profile):
             GeoValue(
                 name="density",
                 label="Densidad sobre área de manzanas",
-                value=density,
+                value=persons / area_km2 if persons is not None and area_km2 else None,
                 unit="personas/km²",
             ),
         ]
         distributions = [
-            _parts(spec, result, "sex", "Personas por sexo", "personas", self.SEX),
-            _parts(spec, result, "age", "Personas por grupo de edad", "personas", self.AGE),
+            _parts(spec, sums, "sex", "Personas por sexo", "personas", self.SEX),
+            _parts(spec, sums, "age", "Personas por grupo de edad", "personas", self.AGE),
             _parts(
                 spec,
-                result,
+                sums,
                 "education",
                 "Nivel educativo alcanzado",
                 "personas",
                 self.EDUCATION,
                 "Base publicada por el DANE para la pregunta de nivel educativo.",
             ),
-            _parts(spec, result, "dwelling_type", "Tipo de vivienda", "viviendas", self.TYPES),
-            _parts(
-                spec, result, "occupancy", "Condición de ocupación", "viviendas", self.OCCUPANCY
-            ),
+            _parts(spec, sums, "dwelling_type", "Tipo de vivienda", "viviendas", self.TYPES),
+            _parts(spec, sums, "occupancy", "Condición de ocupación", "viviendas", self.OCCUPANCY),
             _parts(
                 spec,
-                result,
+                sums,
                 "stratum",
                 "Estrato de la tarifa de energía",
                 "viviendas",
@@ -526,7 +1041,7 @@ class CensusProfile(Profile):
             ),
             _parts(
                 spec,
-                result,
+                sums,
                 "services",
                 "Viviendas con servicios",
                 "viviendas",
@@ -534,7 +1049,9 @@ class CensusProfile(Profile):
                 "Cada barra es un conteo independiente; no son partes de un total.",
             ),
         ]
-        return totals, distributions, []
+        return SelectionOutcome(
+            result.count, totals, distributions, [], result.ids, result.ids_truncated
+        )
 
 
 _FLOOR_EDGES = (1, 2, 3, 4, 5, 6, 8, 11, 16, 21, 31, 151)
@@ -547,36 +1064,31 @@ class BuildingsProfile(Profile):
             GeoFilterDescriptor(name="floors", label="Pisos", kind="range", minimum=1, maximum=150),
         )
 
-    def request(self, spec, circle, filters):
-        unknown = set(filters) - {"floors"}
-        if unknown:
-            raise ContractViolation("Unknown building filter.", code="GEO_FILTER_UNKNOWN")
-        closed = []
-        if "floors" in filters:
-            low, high = _range(filters["floors"])
-            if not 1 <= low <= high <= 150:
-                raise ContractViolation("Floor range invalid.", code="GEO_FILTER_INVALID")
-            closed.append(GeoFilter("floors", "between", (low, high)))
-        return GeoAggregateRequest(
-            sums=("area_m2",),
-            weighted_sums=(("floor_area_m2", "area_m2", "floors"),),
-            stats=("floors", "height_m"),
-            histograms=(GeoHistogram("floors_histogram", "floors", _FLOOR_EDGES),),
-            categories=(
-                GeoCategory("basements", "basements", 8),
-                GeoCategory("improvement", "improvement", 3),
+    def run(self, runtime, dataset, spec, circle, filters):
+        result = runtime.aggregate(
+            dataset,
+            GeoAggregateRequest(
+                sums=("area_m2",),
+                weighted_sums=(("floor_area_m2", "area_m2", "floors"),),
+                stats=("floors",),
+                histograms=(GeoHistogram("floors_histogram", "floors", _FLOOR_EDGES),),
+                categories=(
+                    GeoCategory("basements", "basements", 8),
+                    GeoCategory("cantilever", "cantilever", 3),
+                    GeoCategory("improvement", "improvement", 3),
+                ),
+                filters=self.closed_filters(spec, filters),
+                circle=_circle(circle),
+                id_limit=spec.feature_id_limit if circle else 0,
             ),
-            filters=tuple(closed),
-            circle=_circle(circle),
-            id_limit=spec.feature_id_limit if circle else 0,
         )
-
-    def shape(self, spec, result):
         floors = result.stats["floors"]
-        height = result.stats["height_m"]
         totals = [
             GeoValue(
-                name="buildings", label="Construcciones", value=result.count, unit="registros"
+                name="buildings",
+                label="Bloques de construcción",
+                value=result.count,
+                unit="registros",
             ),
             GeoValue(
                 name="footprint_m2", label="Área de huella", value=result.sums["area_m2"], unit="m²"
@@ -591,22 +1103,23 @@ class BuildingsProfile(Profile):
                 name="median_floors", label="Pisos (mediana)", value=floors["median"], unit="pisos"
             ),
         ]
-        histogram = result.histograms["floors_histogram"]
         distributions = [
             GeoDistribution(
                 name="floors",
-                label="Construcciones por número de pisos",
+                label="Bloques por número de pisos",
                 kind="histogram",
                 unit="registros",
                 items=[
                     GeoDistributionItem(key=label, label=label, value=value)
-                    for label, value in zip(_FLOOR_LABELS, histogram, strict=True)
+                    for label, value in zip(
+                        _FLOOR_LABELS, result.histograms["floors_histogram"], strict=True
+                    )
                 ],
                 missing=floors["missing"],
             ),
             GeoDistribution(
                 name="basements",
-                label="Construcciones por sótanos",
+                label="Bloques por número de sótanos",
                 kind="category",
                 unit="registros",
                 items=[
@@ -615,53 +1128,323 @@ class BuildingsProfile(Profile):
                         label="Sin dato" if key is None else f"{key} sótano(s)",
                         value=value,
                     )
-                    for key, value in result.categories["basements"]
+                    for key, value in sorted(
+                        result.categories["basements"],
+                        key=lambda row: (row[0] is None, int(row[0] or 0)),
+                    )
                 ],
             ),
-            GeoDistribution(
+            _categorized(
+                spec,
+                "cantilever",
+                result.categories["cantilever"],
+                name="cantilever",
+                label="Voladizos",
+                unit="registros",
+                order=("1", "0"),
+            ),
+            _categorized(
+                spec,
+                "improvement",
+                result.categories["improvement"],
                 name="improvement",
                 label="Mejoras sobre predio ajeno",
-                kind="category",
                 unit="registros",
-                items=[
-                    GeoDistributionItem(
-                        key="unknown" if key is None else key,
-                        label={"0": "Construcción", "1": "Mejora"}.get(key or "", "Sin dato"),
-                        value=value,
-                    )
-                    for key, value in result.categories["improvement"]
-                ],
+                order=("1", "0"),
             ),
         ]
-        statistics = [
-            GeoStatistic(
-                name=name,
-                label=spec.field(name).label,
-                unit=spec.field(name).unit,
-                count=values["count"],
-                missing=values["missing"],
-                minimum=values["min"],
-                maximum=values["max"],
-                mean=values["mean"],
-                median=values["median"],
-            )
-            for name, values in (("floors", floors), ("height_m", height))
+        return SelectionOutcome(
+            result.count,
+            totals,
+            distributions,
+            [_statistic(spec, "floors", floors)],
+            result.ids,
+            result.ids_truncated,
+        )
+
+
+class EventsProfile(Profile):
+    def filters(self, spec):
+        this_year = datetime.now(UTC).year
+        return (
+            GeoFilterDescriptor(
+                name="year",
+                label="Años",
+                kind="range",
+                minimum=2015,
+                maximum=this_year,
+                default=f"2022,{this_year}",
+            ),
+            GeoFilterDescriptor(
+                name="hour", label="Hora del día", kind="range", minimum=0, maximum=23
+            ),
+            GeoFilterDescriptor(
+                name="severity",
+                label="Gravedad",
+                kind="set",
+                options=dict(spec.field("severity").categories or {}),
+            ),
+            GeoFilterDescriptor(
+                name="crash_class",
+                label="Clase",
+                kind="set",
+                options=dict(spec.field("crash_class").categories or {}),
+            ),
+        )
+
+    def run(self, runtime, dataset, spec, circle, filters):
+        closed = self.closed_filters(spec, filters)
+        this_year = datetime.now(UTC).year
+        result = runtime.aggregate(
+            dataset,
+            GeoAggregateRequest(
+                histograms=(
+                    GeoHistogram("hours", "hour", tuple(range(25))),
+                    GeoHistogram("years", "year", tuple(range(2015, this_year + 2))),
+                ),
+                categories=(
+                    GeoCategory("severity", "severity", 8),
+                    GeoCategory("crash_class", "crash_class", 12),
+                    GeoCategory("weekday", "weekday", 8),
+                    GeoCategory("locality", "locality", 24),
+                ),
+                filters=closed,
+                circle=_circle(circle),
+            ),
+        )
+        severity = {key: value for key, value in result.categories["severity"]}
+        totals = [
+            GeoValue(name="events", label="Siniestros", value=result.count, unit="siniestros"),
+            GeoValue(
+                name="fatal",
+                label="Con muertos",
+                value=severity.get("CON MUERTOS", 0),
+                unit="siniestros",
+            ),
+            GeoValue(
+                name="injury",
+                label="Con heridos",
+                value=severity.get("CON HERIDOS", 0),
+                unit="siniestros",
+            ),
+            GeoValue(
+                name="damage",
+                label="Solo daños",
+                value=severity.get("SOLO DANOS", 0),
+                unit="siniestros",
+            ),
         ]
-        return totals, distributions, statistics
+        hours = result.histograms["hours"]
+        distributions = [
+            GeoDistribution(
+                name="hour",
+                label="Siniestros por hora",
+                kind="histogram",
+                unit="siniestros",
+                items=[
+                    GeoDistributionItem(key=str(h), label=f"{h:02d}", value=hours[h])
+                    for h in range(24)
+                ],
+            ),
+            _categorized(
+                spec,
+                "weekday",
+                result.categories["weekday"],
+                name="weekday",
+                label="Por día de la semana",
+                unit="siniestros",
+                order=tuple(_WEEKDAYS),
+            ),
+            _categorized(
+                spec,
+                "severity",
+                result.categories["severity"],
+                name="severity",
+                label="Por gravedad",
+                unit="siniestros",
+                order=tuple(_SEVERITY),
+            ),
+            _categorized(
+                spec,
+                "crash_class",
+                result.categories["crash_class"],
+                name="crash_class",
+                label="Por clase",
+                unit="siniestros",
+            ),
+            GeoDistribution(
+                name="year",
+                label="Siniestros por año",
+                kind="histogram",
+                unit="siniestros",
+                items=[
+                    GeoDistributionItem(key=str(year), label=str(year), value=value)
+                    for year, value in zip(
+                        range(2015, this_year + 1), result.histograms["years"], strict=True
+                    )
+                ],
+                note="Desde 2023 casi no se registran siniestros con solo daños.",
+            ),
+            _categorized(
+                spec,
+                "locality",
+                result.categories["locality"],
+                name="locality",
+                label="Por localidad",
+                unit="siniestros",
+            ),
+        ]
+        return SelectionOutcome(result.count, totals, distributions, [])
+
+
+class ZonesProfile(Profile):
+    def run(self, runtime, dataset, spec, circle, filters):
+        self.closed_filters(spec, filters)
+        result = runtime.zones(
+            dataset,
+            GeoZoneRequest(
+                category=spec.zone_category,
+                value=spec.zone_value,
+                value_edges=spec.zone_value_edges,
+                circle=_circle(circle),
+            ),
+        )
+        hectares = result.area_m2 / 10_000
+        totals = [
+            GeoValue(name="zones", label="Polígonos", value=result.features, unit="polígonos"),
+            GeoValue(name="area_ha", label="Área cubierta", value=hectares, unit="ha"),
+        ]
+        if result.reference_area_m2:
+            totals.append(
+                GeoValue(
+                    name="coverage",
+                    label="Cobertura del círculo",
+                    value=100 * result.area_m2 / result.reference_area_m2,
+                    unit="%",
+                )
+            )
+        distributions: list[GeoDistribution] = []
+        if spec.zone_category:
+            distributions.append(
+                _categorized(
+                    spec,
+                    spec.zone_category,
+                    [(key, area / 10_000) for key, area, _ in result.categories],
+                    name="area_by_category",
+                    label=f"Área por {spec.field(spec.zone_category).label.lower()}",
+                    unit="ha",
+                    order=spec.hazard_precedence
+                    or tuple(spec.field(spec.zone_category).categories or ()),
+                )
+            )
+        if spec.zone_value:
+            item = spec.field(spec.zone_value)
+            totals.append(
+                GeoValue(
+                    name="value_mean",
+                    label=f"{item.label} (media ponderada por área)",
+                    value=result.value_mean_by_area,
+                    unit=item.unit,
+                )
+            )
+            edges = spec.zone_value_edges
+            distributions.append(
+                GeoDistribution(
+                    name="area_by_value",
+                    label=f"Área por rango de {item.label.lower()}",
+                    kind="histogram",
+                    unit="ha",
+                    items=[
+                        GeoDistributionItem(
+                            key=str(low),
+                            label=_money_range(low, high, last=index == len(edges) - 2),
+                            value=area / 10_000,
+                        )
+                        for index, (low, high, area) in enumerate(
+                            zip(edges[:-1], edges[1:], result.value_histogram_area, strict=True)
+                        )
+                    ],
+                )
+            )
+        return SelectionOutcome(result.features, totals, distributions, [])
+
+
+def _money_range(low: float, high: float, *, last: bool) -> str:
+    def millions(value: float) -> str:
+        return f"{value / 1_000_000:.1f}".rstrip("0").rstrip(".") + " M"
+
+    return f"{millions(low)}+" if last else f"{millions(low)}-{millions(high)}"
+
+
+class SitesProfile(Profile):
+    def run(self, runtime, dataset, spec, circle, filters):
+        self.closed_filters(spec, filters)
+        result = runtime.aggregate(
+            dataset,
+            GeoAggregateRequest(
+                categories=(
+                    GeoCategory("group", "group", 24),
+                    GeoCategory("subgroup", "subgroup", 24),
+                ),
+                circle=_circle(circle),
+                id_limit=spec.feature_id_limit if circle else 0,
+            ),
+        )
+        totals = [GeoValue(name="sites", label="Equipamientos", value=result.count, unit="sitios")]
+        distributions = [
+            _categorized(
+                spec,
+                "group",
+                result.categories["group"],
+                name="group",
+                label="Por grupo",
+                unit="sitios",
+            ),
+            _categorized(
+                spec,
+                "subgroup",
+                result.categories["subgroup"],
+                name="subgroup",
+                label="Por subgrupo",
+                unit="sitios",
+            ),
+        ]
+        return SelectionOutcome(
+            result.count, totals, distributions, [], result.ids, result.ids_truncated
+        )
 
 
 PROFILES: dict[str, Profile] = {
     "census_blocks": CensusProfile(),
     "buildings": BuildingsProfile(),
+    "events": EventsProfile(),
+    "zones": ZonesProfile(),
+    "sites": SitesProfile(),
 }
 
 
 def layer_specs() -> tuple[CityLayerSpec, ...]:
     """Every reviewed layer, in catalog order."""
 
+    bogota = CITIES["bogota"]
     return (
-        census_spec(CITIES["bogota"]),
-        buildings_spec(CITIES["bogota"]),
+        census_spec(bogota),
+        buildings_spec(bogota),
+        bogota_crashes_spec(bogota),
+        land_value_spec(),
+        land_use_spec(),
+        stratification_spec(),
+        hazard_spec("flood", "inundación", "AmenazaRiesgo_Inundacion_POT/FeatureServer/3"),
+        hazard_spec("ponding", "encharcamiento", "Amenaza_Encharcamiento_POT/FeatureServer/0"),
+        hazard_spec(
+            "landslide", "movimientos en masa", "AmenazaRiesgo_Movimientos_Masa_POT/FeatureServer/2"
+        ),
+        hazard_spec(
+            "torrential",
+            "avenidas torrenciales",
+            "AmenazaRiesgo_Avenidas_Torrenciales_POT/FeatureServer/2",
+        ),
+        facilities_spec(),
         *(
             census_spec(CITIES[city])
             for city in ("medellin", "cali", "barranquilla", "bucaramanga")

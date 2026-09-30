@@ -92,43 +92,49 @@ def test_every_reviewed_spec_is_unique_and_hashable() -> None:
 
 def test_stager_accounts_for_missing_and_out_of_range_values(tmp_path: Path) -> None:
     spec = layer_spec("bogota-buildings")
+    base = {"CONCODIGO": "A", "LOTECODIGO": "L", "CONNSOTANO": 0, "CONTSEMIS": 0}
     features = [
         {
             "id": 1,
-            "properties": {
-                "CONCODIGO": "A",
-                "LOTECODIGO": "L",
-                "CONNPISOS": 3,
-                "CONNSOTANO": 0,
-                "CONTSEMIS": 0,
-                "CONMEJORA": 1,
-                "CONALTURA": 0,
-            },
+            "properties": {**base, "CONNPISOS": 3, "CONVOLADIZ": 1, "CONMEJORA": 1, "CONALTURA": 0},
             "geometry": None,
         },
         {
             "id": 2,
             "properties": {
-                "CONCODIGO": "B",
-                "LOTECODIGO": "L",
+                **base,
                 "CONNPISOS": 2.5,
                 "CONNSOTANO": 99,
                 "CONTSEMIS": 7,
+                "CONVOLADIZ": 0,
                 "CONMEJORA": 0,
-                "CONALTURA": 12.5,
+                "CONALTURA": -12,
+            },
+            "geometry": None,
+        },
+        {
+            "id": 3,
+            "properties": {
+                **base,
+                "CONNPISOS": 0,
+                "CONVOLADIZ": None,
+                "CONMEJORA": 0,
+                "CONALTURA": 1.5,
             },
             "geometry": None,
         },
     ]
     with FeatureStager(spec, tmp_path / "s.parquet") as stager:
         stager.add(features)
-    # A published zero height is "not published"; fractional floors are invalid, not rounded.
-    assert stager.missing["height_m"] == 1
+    # A zero level offset is a real value (ground level), unlike the old metres reading;
+    # fractional or zero floors are invalid, never rounded; unpublished stays missing.
+    assert stager.missing == {**{name: 0 for name in stager.missing}, "cantilever": 1}
     assert stager.out_of_range == {
         **{name: 0 for name in stager.out_of_range},
-        "floors": 1,
+        "floors": 2,
         "basements": 1,
         "semi_basement": 1,
+        "level_offset": 1,
     }
     with (
         pytest.raises(IntegrityFailure, match="repeated"),
@@ -136,6 +142,38 @@ def test_stager_accounts_for_missing_and_out_of_range_values(tmp_path: Path) -> 
     ):
         again.add([features[0], features[0]])
     assert not (tmp_path / "d.parquet").exists()
+
+
+def test_event_fields_derive_hour_weekday_and_month(tmp_path: Path) -> None:
+    import pyarrow.parquet as pq
+
+    spec = layer_spec("bogota-crashes")
+    day = int(datetime(2026, 9, 27, tzinfo=UTC).timestamp() * 1000)  # a Sunday
+    base = {
+        "FORMULARIO": "A1",
+        "ANO_OCURRENCIA_ACC": 2026,
+        "FECHA_OCURRENCIA_ACC": day,
+        "GRAVEDAD": "CON HERIDOS",
+        "CLASE_ACC": "ATROPELLO",
+        "LOCALIDAD": "KENNEDY",
+    }
+    point = {"type": "Point", "coordinates": [-74.15, 4.63]}
+    features = [
+        {"id": 1, "properties": {**base, "HORA_OCURRENCIA_ACC": "07:45:00"}, "geometry": point},
+        {
+            "id": 2,
+            "properties": {**base, "HORA_OCURRENCIA_ACC": "sin hora", "GRAVEDAD": "LEVE"},
+            "geometry": point,
+        },
+    ]
+    with FeatureStager(spec, tmp_path / "e.parquet") as stager:
+        stager.add(features)
+    rows = pq.read_table(tmp_path / "e.parquet").to_pylist()
+    assert (rows[0]["hour"], rows[0]["weekday"], rows[0]["year_month"]) == (7, 7, "2026-09")
+    assert rows[0]["h3_r9"] and rows[0]["severity"] == "CON HERIDOS"
+    # Unparseable hours and unknown severities are counted, not guessed.
+    assert rows[1]["hour"] is None and rows[1]["severity"] is None
+    assert (stager.out_of_range["hour"], stager.out_of_range["severity"]) == (1, 1)
 
 
 def test_stager_rejects_source_schema_drift(tmp_path: Path) -> None:
@@ -229,3 +267,96 @@ def test_publication_retains_previous_revision_and_prunes_older(tmp_path: Path) 
     assert store.current("bogota-census-2018") == third and first.revision_id not in kept
     with pytest.raises(ContractViolation, match="already"):
         store.publish(third, tmp_path / "missing")
+
+
+def square(lon: float, lat: float, size: float) -> dict:
+    ring = [[lon, lat], [lon + size, lat], [lon + size, lat + size], [lon, lat + size], [lon, lat]]
+    return {"type": "Polygon", "coordinates": [ring]}
+
+
+def test_census_selection_reports_hazard_exposure_bound_to_both_revisions(published) -> None:
+    root, _ = published
+    hazard = publish(
+        root,
+        [
+            {
+                "id": 1,
+                "properties": {"categorizacion_amenaza": 3, "clase_suelo": "Urbano"},
+                "geometry": square(-74.0802, 4.6098, 0.0015),
+            },
+            {
+                "id": 2,
+                "properties": {"categorizacion_amenaza": 1, "clase_suelo": "Urbano"},
+                "geometry": square(-74.0810, 4.6090, 0.0040),
+            },
+        ],
+        spec=layer_spec("bogota-hazard-flood"),
+        now=NOW + timedelta(seconds=5),
+    )
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    result = service.selection(
+        "bogota-census-2018", GeoCircle(lon=-74.0797, lat=4.6104, radius_m=300), {}
+    )
+    assert result.related_revisions == {"bogota-hazard-flood": hazard.revision_id}
+    exposure = next(d for d in result.distributions if d.name == "exposure_bogota-hazard-flood")
+    by_label = {item.label: item.value for item in exposure.items}
+    # Blocks 1 and 4 sit in both zones and count once under the higher category.
+    assert by_label["Amenaza alta"] == 160.0
+    assert sum(by_label.values()) == 160.0
+    zones = service.selection(
+        "bogota-hazard-flood", GeoCircle(lon=-74.0797, lat=4.6104, radius_m=300), {}
+    )
+    shares = {item.label: item.value for item in zones.distributions[0].items}
+    assert set(shares) == {"Amenaza alta", "Amenaza baja"} and all(v > 0 for v in shares.values())
+    assert next(t for t in zones.totals if t.name == "coverage").value < 100
+
+
+def test_event_selection_filters_and_hexbins(tmp_path: Path) -> None:
+    spec = layer_spec("bogota-crashes")
+    day = int(datetime(2024, 3, 4, tzinfo=UTC).timestamp() * 1000)
+
+    def crash(fid, lon, hour, severity, year=2024):
+        return {
+            "id": fid,
+            "geometry": {"type": "Point", "coordinates": [lon, 4.63]},
+            "properties": {
+                "FORMULARIO": f"F{fid}",
+                "ANO_OCURRENCIA_ACC": year,
+                "FECHA_OCURRENCIA_ACC": day,
+                "HORA_OCURRENCIA_ACC": f"{hour:02d}:10:00",
+                "GRAVEDAD": severity,
+                "CLASE_ACC": "CHOQUE",
+                "LOCALIDAD": "KENNEDY",
+            },
+        }
+
+    publish(
+        tmp_path,
+        [
+            crash(1, -74.1500, 7, "CON HERIDOS"),
+            crash(2, -74.1501, 8, "SOLO DANOS"),
+            crash(3, -74.1502, 18, "CON MUERTOS"),
+            crash(4, -74.1000, 7, "CON HERIDOS", 2019),
+        ],
+        spec=spec,
+    )
+    service = CityGeoService(tmp_path, scratch=tmp_path / "serve", memory_limit_mb=256)
+    morning = service.selection(
+        "bogota-crashes", None, {"hour": ["6", "9"], "year": ["2022", "2026"]}
+    )
+    assert morning.count == 2
+    assert {t.name: t.value for t in morning.totals}["injury"] == 1
+    serious = service.hexbins(
+        "bogota-crashes",
+        resolution=9,
+        bbox=(-74.2, 4.6, -74.0, 4.7),
+        circle=None,
+        filters={"severity": ["CON HERIDOS", "CON MUERTOS"]},
+    )
+    assert serious.total == 3 and serious.maximum == 2
+    with pytest.raises(ContractViolation):
+        service.selection("bogota-crashes", None, {"severity": ["DROP TABLE"]})
+    with pytest.raises(ContractViolation):
+        service.hexbins(
+            "bogota-crashes", resolution=9, bbox=(-76, 3, -72, 6), circle=None, filters={}
+        )

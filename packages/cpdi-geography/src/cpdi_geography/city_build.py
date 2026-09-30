@@ -17,7 +17,7 @@ import os
 import shutil
 import sqlite3
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -136,7 +136,7 @@ class FeatureStager:
         if raw is None or (isinstance(raw, str) and not raw.strip()) or raw in item.missing_values:
             self.missing[item.name] += 1
             return None
-        value = _coerce(item, raw)
+        value = _coerce(item, _derive(item.transform, raw) if item.transform else raw)
         if value is None:
             self.out_of_range[item.name] += 1
         return value
@@ -147,12 +147,14 @@ def _coerce(item: CityField, raw: Any) -> Any:
         text = str(raw).strip()
         if item.categories is not None and text not in item.categories:
             return None
+        if item.transform == "year_month_of_date" and text == "invalid":
+            return None
         return text[:120]
     if item.sql_type == "DATE":
         if isinstance(raw, bool) or not isinstance(raw, int | float):
             return None
-        moment = datetime.fromtimestamp(raw / 1000, tz=UTC)
-        return moment.date() if 1990 <= moment.year <= datetime.now(UTC).year + 1 else None
+        day = _source_date(raw)
+        return day if day and 1990 <= day.year <= datetime.now(UTC).year + 1 else None
     if isinstance(raw, bool):
         return None
     try:
@@ -172,6 +174,32 @@ def _coerce(item: CityField, raw: Any) -> Any:
         if item.categories is not None and str(number) not in item.categories:
             return None
     return number
+
+
+def _source_date(raw: Any) -> date | None:
+    """ArcGIS date fields are epoch milliseconds at UTC midnight of the calendar day."""
+
+    if isinstance(raw, bool) or not isinstance(raw, int | float):
+        return None
+    try:
+        return datetime.fromtimestamp(raw / 1000, tz=UTC).date()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def _derive(transform: str, raw: Any) -> Any:
+    """Reviewed derivations; an unparseable input yields an out-of-range sentinel."""
+
+    if transform == "hour_of_text":
+        text = str(raw).strip()
+        head = text.split(":", 1)[0]
+        return int(head) if ":" in text and head.isdigit() and len(head) <= 2 else -1
+    day = _source_date(raw)
+    if day is None:
+        return "invalid"
+    if transform == "weekday_of_date":
+        return day.isoweekday()
+    return f"{day.year:04d}-{day.month:02d}"
 
 
 def _h3_cells(geometry: Any) -> dict[int, str]:
@@ -198,7 +226,10 @@ class MBTilesWriter:
             "PRIMARY KEY (zoom_level, tile_column, tile_row)) WITHOUT ROWID;"
         )
         west, south, east, north = bounds
-        fields = {name: "Number" for name in spec.tile_properties()}
+        fields = {
+            name: "String" if spec.field(name).sql_type == "VARCHAR" else "Number"
+            for name in spec.tile_properties()
+        }
         metadata = {
             "name": spec.layer_id,
             "format": "pbf",

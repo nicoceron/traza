@@ -16,6 +16,8 @@ from cpdi_contracts import ContractViolation, NotFound
 from cpdi_contracts.geo_city import (
     GeoCatalog,
     GeoCircle,
+    GeoDistribution,
+    GeoDistributionItem,
     GeoHexbins,
     GeoLayerManifest,
     GeoLayerSummary,
@@ -29,7 +31,7 @@ from cpdi_geography.city_layers import (
     layer_spec,
     layer_specs,
 )
-from cpdi_lakehouse import GeoHexbinRequest, GeoLayerRuntime
+from cpdi_lakehouse import GeoHexbinRequest, GeoLayerRuntime, GeoOverlayRequest
 
 _MAX_HEXBIN_SPAN_DEGREES = 1.5
 
@@ -98,6 +100,8 @@ class CityGeoService:
                     quality=manifest.quality,
                     method_notes=manifest.method_notes,
                     filters=list(spec.filters()),
+                    map_field=spec.map_field,
+                    map_breaks=list(spec.map_breaks),
                 )
             )
         return GeoCatalog(cities=list(cities.values()), layers=layers)
@@ -134,23 +138,70 @@ class CityGeoService:
         spec, manifest = self._require(layer_id)
         if circle is not None and circle.radius_m > spec.max_radius_m:
             raise ContractViolation("Selection radius too large.", code="GEO_RADIUS_TOO_LARGE")
-        profile = PROFILES[spec.analytics]
-        request = profile.request(spec, circle, filters)
-        result = self._runtime.aggregate(self._features(manifest), request)
-        totals, distributions, statistics = profile.shape(spec, result)
+        outcome = PROFILES[spec.analytics].run(
+            self._runtime, self._features(manifest), spec, circle, filters
+        )
+        distributions, related = list(outcome.distributions), {}
+        if spec.analytics == "census_blocks":
+            for exposure, hazard in self._exposure(spec, manifest, circle):
+                distributions.append(exposure)
+                related[hazard.layer_id] = hazard.revision_id
         return GeoSelection(
             layer_id=layer_id,
             revision_id=manifest.revision_id,
             circle=circle,
             filters={key: list(values) for key, values in filters.items()},
-            count=result.count,
-            totals=totals,
+            count=outcome.count,
+            totals=outcome.totals,
             distributions=distributions,
-            statistics=statistics,
-            feature_ids=None if result.ids is None else list(result.ids),
-            feature_ids_truncated=result.ids_truncated,
+            statistics=outcome.statistics,
+            feature_ids=None if outcome.ids is None else list(outcome.ids),
+            feature_ids_truncated=outcome.ids_truncated,
             method=spec.method_notes[0] if circle else "Totales de la capa completa publicada.",
+            related_revisions=related,
         )
+
+    def _exposure(self, spec, manifest, circle):
+        """Persons in selected census blocks by the covering hazard category, per hazard layer."""
+
+        for hazard_spec in layer_specs():
+            if hazard_spec.theme != "hazard" or hazard_spec.city.city_id != spec.city.city_id:
+                continue
+            hazard = self._published(hazard_spec)
+            if hazard is None:
+                continue
+            result = self._runtime.overlay(
+                self._features(manifest),
+                self._features(hazard),
+                GeoOverlayRequest(
+                    category=hazard_spec.zone_category,
+                    precedence=hazard_spec.hazard_precedence,
+                    sums=("persons",),
+                    circle=None if circle is None else (circle.lon, circle.lat, circle.radius_m),
+                ),
+            )
+            labels = hazard_spec.field(hazard_spec.zone_category).categories or {}
+            items = [
+                GeoDistributionItem(
+                    key=key or "outside",
+                    label=labels.get(key, key) if key else "Fuera de zonas de amenaza",
+                    value=sums["persons"] or 0.0,
+                )
+                for key, _, sums in result.rows
+            ]
+            yield (
+                GeoDistribution(
+                    name=f"exposure_{hazard_spec.layer_id}",
+                    label=f"Personas (2018) por {hazard_spec.title.split(' · ')[0].lower()}",
+                    kind="category",
+                    unit="personas",
+                    items=items,
+                    note=(
+                        f"Revisión de amenaza {hazard.revision_id}; asignación por punto interior."
+                    ),
+                ),
+                hazard,
+            )
 
     def hexbins(
         self,
@@ -173,14 +224,13 @@ class CityGeoService:
             raise ContractViolation("Hexbin area too large.", code="GEO_BBOX_TOO_LARGE")
         if circle is not None and circle.radius_m > spec.max_radius_m:
             raise ContractViolation("Selection radius too large.", code="GEO_RADIUS_TOO_LARGE")
-        aggregate = PROFILES[spec.analytics].request(spec, circle, filters)
         result = self._runtime.hexbins(
             self._features(manifest),
             GeoHexbinRequest(
                 cell_column=f"h3_r{resolution}",
                 bbox=bbox,
-                filters=aggregate.filters,
-                circle=aggregate.circle,
+                filters=PROFILES[spec.analytics].closed_filters(spec, filters),
+                circle=None if circle is None else (circle.lon, circle.lat, circle.radius_m),
             ),
         )
         return GeoHexbins(

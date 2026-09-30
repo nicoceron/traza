@@ -32,7 +32,6 @@ from uuid import uuid4
 
 from cpdi_contracts import (
     ContractViolation,
-    DependencyUnavailable,
     FetchRequest,
     HostPolicy,
     IntegrityFailure,
@@ -56,6 +55,8 @@ HOSTS = {
     "geo_dane_geoportal": "geoportal.dane.gov.co",
     "geo_catastro_bogota": "serviciosgis.catastrobogota.gov.co",
     "geo_arcgis_online": "services2.arcgis.com",
+    "geo_simur": "sig.simur.gov.co",
+    "geo_sire_idiger": "app10.sire.gov.co",
 }
 
 
@@ -357,9 +358,13 @@ def main(argv: list[str] | None = None) -> int:
             receipt = asyncio.run(
                 refresh(root, arguments.layer, arguments.deadline_seconds, arguments.memory_mb)
             )
-        except (ContractViolation, IntegrityFailure, DependencyUnavailable) as error:
+        except ContractViolation as error:
             print(json.dumps({"status": "failed", "code": error.to_error_detail().code}))
             return 1
+        except Exception:
+            # Unexpected failures still leave a structured receipt before the traceback.
+            print(json.dumps({"status": "failed", "code": "GEO_REFRESH_UNEXPECTED"}), flush=True)
+            raise
     print(json.dumps(receipt, sort_keys=True))
     return 0
 

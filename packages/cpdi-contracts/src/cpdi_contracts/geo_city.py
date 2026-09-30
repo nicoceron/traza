@@ -178,6 +178,8 @@ class GeoLayerSummary(GeoModel):
     quality: GeoLayerQuality
     method_notes: list[str]
     filters: list["GeoFilterDescriptor"]
+    map_field: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,62}$")]
+    map_breaks: list[float]
 
 
 class GeoFilterDescriptor(GeoModel):
@@ -187,6 +189,7 @@ class GeoFilterDescriptor(GeoModel):
     minimum: float | None = None
     maximum: float | None = None
     options: dict[str, Label] | None = None
+    default: Annotated[str, Field(max_length=400)] | None = None
 
 
 class GeoCatalog(GeoModel):
@@ -247,6 +250,7 @@ class GeoSelection(GeoModel):
     feature_ids: list[int] | None
     feature_ids_truncated: bool
     method: Annotated[str, Field(min_length=1, max_length=600)]
+    related_revisions: dict[LayerId, RevisionId] = Field(default_factory=dict)
 
 
 class GeoHexbins(GeoModel):

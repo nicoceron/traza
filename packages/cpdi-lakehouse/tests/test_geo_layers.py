@@ -232,3 +232,81 @@ def test_point_hexbins_respect_filters_and_bbox(tmp_path: Path, runtime) -> None
     assert result.total == 3 and not result.truncated
     west_only = runtime.hexbins(out, GeoHexbinRequest("h3_r9", (-74.2, 4.5, -74.08, 4.7)))
     assert west_only.total == 3
+
+
+def test_zone_areas_are_exact_circle_intersections(polygons: Path, runtime) -> None:
+    from cpdi_lakehouse import GeoZoneRequest
+
+    whole = runtime.zones(polygons, GeoZoneRequest(category="use", value="people"))
+    assert whole.features == 4 and whole.reference_area_m2 is None
+    assert {key for key, *_ in whole.categories} == {"a", "b"}
+    inside = runtime.zones(
+        polygons,
+        GeoZoneRequest(
+            category="use", value="people", value_edges=(0, 15, 100), circle=(-74.1, 4.6, 400.0)
+        ),
+    )
+    full = next(area for key, area, _ in whole.categories if key == "a")
+    # Square 1 lies fully inside; the repaired bowtie too; both are use "a".
+    assert inside.categories[0][0] == "a" and abs(inside.categories[0][1] - full) / full < 0.02
+    assert inside.reference_area_m2 == pytest.approx(3.14159 * 400**2, rel=1e-4)
+    assert len(inside.value_histogram_area) == 2
+    corner = runtime.zones(polygons, GeoZoneRequest(category="use", circle=(-74.1, 4.6, 20.0)))
+    # A 20 m circle on the shared corner: a quarter of it falls in square 1 and the
+    # repaired bowtie's triangle adds its own share; neither exceeds the circle.
+    assert corner.features == 2 and 300 < corner.area_m2 < corner.reference_area_m2
+
+
+def test_overlay_assigns_each_anchor_to_its_highest_precedence_zone(
+    tmp_path: Path, runtime
+) -> None:
+    from cpdi_lakehouse import GeoOverlayRequest
+
+    anchors = stage(
+        tmp_path / "anchors.parquet",
+        [
+            {
+                "fid": 1,
+                "persons": 10,
+                "geometry": {"type": "Point", "coordinates": [-74.1001, 4.6001]},
+            },
+            {
+                "fid": 2,
+                "persons": 20,
+                "geometry": {"type": "Point", "coordinates": [-74.0999, 4.6002]},
+            },
+            {"fid": 3, "persons": 40, "geometry": {"type": "Point", "coordinates": [-74.05, 4.65]}},
+        ],
+        {"persons": pa.int32()},
+    )
+    zones = stage(
+        tmp_path / "zones.parquet",
+        [
+            {"fid": 1, "level": "1", "geometry": square(-74.1003, 4.5998, 0.0010)},
+            {"fid": 2, "level": "3", "geometry": square(-74.1002, 4.5999, 0.0003)},
+        ],
+        {"level": pa.string()},
+    )
+    for staging, name, kind, columns in (
+        (anchors, "a.parquet", "point", (GeoLayerColumn("persons", "INTEGER"),)),
+        (zones, "z.parquet", "polygon", (GeoLayerColumn("level", "VARCHAR"),)),
+    ):
+        runtime.build(GeoLayerBuildPlan(staging, tmp_path / name, kind, BOUNDS, columns))
+    result = runtime.overlay(
+        tmp_path / "a.parquet",
+        tmp_path / "z.parquet",
+        GeoOverlayRequest(category="level", precedence=("3", "2", "1"), sums=("persons",)),
+    )
+    # Anchor 1 lies in both zones and counts once, under the higher-precedence "3".
+    assert result.rows == (
+        ("3", 1, {"persons": 10}),
+        ("1", 1, {"persons": 20}),
+        (None, 1, {"persons": 40}),
+    )
+
+
+def test_small_integer_properties_are_valid_mvt_values(polygons: Path, runtime) -> None:
+    tiles = list(
+        runtime.tiles(polygons, zoom=14, layer_name="blocks", properties=("floors", "use"))
+    )
+    assert tiles and sum(count for *_, count in tiles) >= 4

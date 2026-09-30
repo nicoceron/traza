@@ -158,13 +158,18 @@ class GeoHistogram:
 
 @dataclass(frozen=True, slots=True)
 class GeoCategory:
+    """Rows per category, or the sum of ``weight`` per category when given."""
+
     name: str
     column: str
     limit: int = 24
+    weight: str | None = None
 
     def __post_init__(self) -> None:
         _identifier(self.name)
         _identifier(self.column)
+        if self.weight is not None:
+            _identifier(self.weight)
         if not 1 <= self.limit <= 64:
             raise ContractViolation("Category limit invalid.", code="GEO_CATEGORY_INVALID")
 
@@ -202,7 +207,7 @@ class GeoAggregateResult:
     sums: dict[str, float | None]
     stats: dict[str, dict[str, float | int | None]]
     histograms: dict[str, list[int]]
-    categories: dict[str, list[tuple[str | None, int]]]
+    categories: dict[str, list[tuple[str | None, float]]]
     ids: tuple[int, ...] | None
     ids_truncated: bool
 
@@ -229,6 +234,66 @@ class GeoHexbinResult:
     cells: tuple[tuple[str, int], ...]
     total: int
     truncated: bool
+
+
+@dataclass(frozen=True, slots=True)
+class GeoZoneRequest:
+    """Exact circle-intersection areas of zone polygons, by category and value."""
+
+    category: str | None = None
+    value: str | None = None
+    value_edges: tuple[float, ...] = ()
+    circle: tuple[float, float, float] | None = None
+
+    def __post_init__(self) -> None:
+        for name in (self.category, self.value):
+            if name is not None:
+                _identifier(name)
+        if self.value_edges and (
+            len(self.value_edges) < 2 or list(self.value_edges) != sorted(set(self.value_edges))
+        ):
+            raise ContractViolation("Value edges invalid.", code="GEO_HISTOGRAM_INVALID")
+        if self.circle is not None:
+            GeoAggregateRequest(circle=self.circle)
+
+
+@dataclass(frozen=True, slots=True)
+class GeoZoneResult:
+    area_m2: float
+    reference_area_m2: float | None
+    features: int
+    unmeasured: int
+    categories: tuple[tuple[str | None, float, int], ...]
+    value_mean_by_area: float | None
+    value_min: float | None
+    value_max: float | None
+    value_histogram_area: tuple[float, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class GeoOverlayRequest:
+    """Assign each anchor to its highest-precedence covering zone, then sum measures."""
+
+    category: str
+    precedence: tuple[str, ...]
+    sums: tuple[str, ...]
+    circle: tuple[float, float, float] | None = None
+
+    def __post_init__(self) -> None:
+        _identifier(self.category)
+        for name in self.sums:
+            _identifier(name)
+        if not 1 <= len(self.precedence) <= 32 or len(set(self.precedence)) != len(self.precedence):
+            raise ContractViolation("Overlay precedence invalid.", code="GEO_OVERLAY_INVALID")
+        if self.circle is not None:
+            GeoAggregateRequest(circle=self.circle)
+
+
+@dataclass(frozen=True, slots=True)
+class GeoOverlayResult:
+    """Rows keyed by covering category (``None`` = anchor outside every zone)."""
+
+    rows: tuple[tuple[str | None, int, dict[str, float | None]], ...]
 
 
 @dataclass(slots=True)
@@ -401,7 +466,9 @@ class GeoLayerRuntime:
         for name in properties:
             if name not in schema:
                 raise ContractViolation("Tile property missing.", code="GEO_TILE_PROPERTY_MISSING")
-        props = "".join(f"'{name}': {_identifier(name)}, " for name in properties)
+        props = "".join(
+            f"'{name}': {_mvt_value(_identifier(name), schema[name])}, " for name in properties
+        )
         n = 1 << zoom
         with self._connection(spatial=True) as connection:
             row = connection.execute(
@@ -505,6 +572,7 @@ class GeoLayerRuntime:
             *request.stats,
             *(h.column for h in request.histograms),
             *(c.column for c in request.categories),
+            *(c.weight for c in request.categories if c.weight),
         ):
             if name not in schema:
                 raise ContractViolation("Measure column missing.", code="GEO_MEASURE_MISSING")
@@ -566,14 +634,15 @@ class GeoLayerRuntime:
                         [*bounds, *parameters],
                     ).fetchone()
                 ]
-            categories: dict[str, list[tuple[str | None, int]]] = {}
+            categories: dict[str, list[tuple[str | None, float]]] = {}
             for category in request.categories:
                 column = _identifier(category.column)
+                measure = f"sum({_identifier(category.weight)})" if category.weight else "count(*)"
                 categories[category.name] = [
-                    (None if value is None else str(value), int(total))
+                    (None if value is None else str(value), float(total or 0))
                     for value, total in connection.execute(
-                        f"SELECT {column}, count(*) {source} "
-                        f"GROUP BY {column} ORDER BY count(*) DESC, {column} LIMIT ?",
+                        f"SELECT {column}, {measure} AS total {source} "
+                        f"GROUP BY {column} ORDER BY total DESC, {column} LIMIT ?",
                         [*parameters, category.limit],
                     ).fetchall()
                 ]
@@ -594,6 +663,118 @@ class GeoLayerRuntime:
             categories=categories,
             ids=ids,
             ids_truncated=truncated,
+        )
+
+    def zones(self, dataset: Path, request: GeoZoneRequest) -> GeoZoneResult:
+        schema = self._schema(dataset)
+        for name in (request.category, request.value):
+            if name is not None and name not in schema:
+                raise ContractViolation("Zone column missing.", code="GEO_MEASURE_MISSING")
+        category = _identifier(request.category) if request.category else "NULL"
+        value = _identifier(request.value) if request.value else "NULL::DOUBLE"
+        parameters: list[Any] = [str(dataset)]
+        if request.circle is None:
+            hits = f"SELECT {category} AS cat, {value} AS val, area_m2 AS a FROM read_parquet(?)"  # noqa: S608
+            reference = None
+        else:
+            lon, lat, radius = request.circle
+            dlat = math.degrees(radius / _EARTH_RADIUS_M)
+            dlon = dlat / max(math.cos(math.radians(lat)), 1e-6)
+            # Areas are measured in MAGNA-SIRGAS origen nacional (EPSG:9377) against a true
+            # metric circle; TRY keeps one unmeasurable polygon from failing the whole read.
+            hits = (
+                f"SELECT {category} AS cat, {value} AS val, TRY(ST_Area(ST_Intersection("  # noqa: S608
+                "ST_Transform(geometry, 'EPSG:4326', 'EPSG:9377', always_xy := true), c.g))) AS a "
+                "FROM read_parquet(?), (SELECT ST_Buffer(ST_Transform(ST_Point(?, ?), "
+                "'EPSG:4326', 'EPSG:9377', always_xy := true), ?, 32) AS g) c "
+                "WHERE xmax >= ? AND xmin <= ? AND ymax >= ? AND ymin <= ?"
+            )
+            parameters += [lon, lat, radius, lon - dlon, lon + dlon, lat - dlat, lat + dlat]
+            reference = math.pi * radius * radius
+        with self._connection(spatial=request.circle is not None) as connection:
+            connection.execute(f"CREATE TEMP TABLE hits AS {hits}", parameters)
+            area, features, unmeasured, mean, low, high = connection.execute(
+                "SELECT coalesce(sum(a) FILTER (WHERE a > 0), 0), count(*) FILTER (WHERE a > 0), "
+                "count(*) FILTER (WHERE a IS NULL), sum(val * a) FILTER (WHERE a > 0 AND val "
+                "IS NOT NULL) / nullif(sum(a) FILTER (WHERE a > 0 AND val IS NOT NULL), 0), "
+                "min(val) FILTER (WHERE a > 0), max(val) FILTER (WHERE a > 0) FROM hits"
+            ).fetchone()
+            categories = (
+                tuple(
+                    (None if key is None else str(key), float(total), int(count))
+                    for key, total, count in connection.execute(
+                        "SELECT cat, sum(a), count(*) FROM hits WHERE a > 0 "
+                        "GROUP BY cat ORDER BY sum(a) DESC, cat"
+                    ).fetchall()
+                )
+                if request.category
+                else ()
+            )
+            histogram: tuple[float, ...] = ()
+            if request.value_edges:
+                bins = ", ".join(
+                    "coalesce(sum(a) FILTER (WHERE val >= ? AND val < ?), 0)"
+                    for _ in request.value_edges[:-1]
+                )
+                bounds = [
+                    edge
+                    for pair in zip(request.value_edges[:-1], request.value_edges[1:], strict=True)
+                    for edge in pair
+                ]
+                histogram = tuple(
+                    float(total)
+                    for total in connection.execute(
+                        f"SELECT {bins} FROM hits WHERE a > 0",  # noqa: S608
+                        bounds,
+                    ).fetchone()
+                )
+        return GeoZoneResult(
+            area_m2=float(area),
+            reference_area_m2=reference,
+            features=int(features),
+            unmeasured=int(unmeasured),
+            categories=categories,
+            value_mean_by_area=_number(mean),
+            value_min=_number(low),
+            value_max=_number(high),
+            value_histogram_area=histogram,
+        )
+
+    def overlay(self, anchors: Path, zones: Path, request: GeoOverlayRequest) -> GeoOverlayResult:
+        anchor_schema, zone_schema = self._schema(anchors), self._schema(zones)
+        if request.category not in zone_schema or any(
+            name not in anchor_schema for name in request.sums
+        ):
+            raise ContractViolation("Overlay column missing.", code="GEO_MEASURE_MISSING")
+        where = self._where(anchor_schema, (), request.circle)
+        category = _identifier(request.category)
+        rank = " ".join(f"WHEN ? THEN {index}" for index, _ in enumerate(request.precedence))
+        sums = "".join(f", sum(p.{_identifier(name)})" for name in request.sums)
+        measures = "".join(f", {_identifier(name)}" for name in request.sums)
+        with self._connection(spatial=True) as connection:
+            rows = connection.execute(
+                f"WITH p AS (SELECT fid, cx, cy{measures} FROM read_parquet(?) "  # noqa: S608
+                f"WHERE {where.sql()}), z AS (SELECT CASE CAST({category} AS VARCHAR) {rank} "
+                "ELSE NULL END AS r, xmin, ymin, xmax, ymax, geometry FROM read_parquet(?)), "
+                "hit AS (SELECT p.fid, min(z.r) AS r FROM p JOIN z ON p.cx BETWEEN z.xmin AND "
+                "z.xmax AND p.cy BETWEEN z.ymin AND z.ymax AND z.r IS NOT NULL AND "
+                "ST_Contains(z.geometry, ST_Point(p.cx, p.cy)) GROUP BY p.fid) "
+                f"SELECT hit.r, count(*){sums} FROM p LEFT JOIN hit USING (fid) "
+                "GROUP BY hit.r ORDER BY hit.r NULLS LAST",
+                [str(anchors), *where.parameters, *request.precedence, str(zones)],
+            ).fetchall()
+        return GeoOverlayResult(
+            rows=tuple(
+                (
+                    None if row[0] is None else request.precedence[int(row[0])],
+                    int(row[1]),
+                    {
+                        name: _number(value)
+                        for name, value in zip(request.sums, row[2:], strict=True)
+                    },
+                )
+                for row in rows
+            )
         )
 
     def hexbins(self, dataset: Path, request: GeoHexbinRequest) -> GeoHexbinResult:
@@ -623,6 +804,16 @@ class GeoLayerRuntime:
         return GeoHexbinResult(
             cells=cells, total=sum(total for _, total in cells), truncated=truncated
         )
+
+
+def _mvt_value(column: str, arrow_type: str) -> str:
+    """MVT properties accept only VARCHAR, INTEGER, BIGINT, FLOAT, DOUBLE and BOOLEAN."""
+
+    if arrow_type in ("int8", "int16", "uint8", "uint16"):
+        return f"CAST({column} AS INTEGER)"
+    if arrow_type == "date32[day]":
+        return f"CAST({column} AS VARCHAR)"
+    return column
 
 
 def _number(value: Any) -> float | int | None:

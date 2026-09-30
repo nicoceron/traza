@@ -12,6 +12,10 @@ from cpdi_lakehouse.geo_layers import (
     GeoLayerBuildResult,
     GeoLayerColumn,
     GeoLayerRuntime,
+    GeoOverlayRequest,
+    GeoOverlayResult,
+    GeoZoneRequest,
+    GeoZoneResult,
     tile_range,
 )
 from cpdi_lakehouse.runtime import (
@@ -54,7 +58,11 @@ __all__ = [
     "GeoLayerBuildResult",
     "GeoLayerColumn",
     "GeoLayerRuntime",
+    "GeoOverlayRequest",
+    "GeoOverlayResult",
     "GeoParquetArtifact",
+    "GeoZoneRequest",
+    "GeoZoneResult",
     "LakeCommitService",
     "LakeMigrationRunner",
     "LakeReader",
