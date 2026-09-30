@@ -70,7 +70,7 @@ export function CaseLibrary() {
     {busy ? <p role="status">Consultando la biblioteca…</p> : null}
     {error ? <p role="alert" className="work-message work-error">{error}</p> : null}
     {page && !dirty ? page.items.length ? <>
-      <p>{page.items.length} casos en esta página · corte {when(page.as_of)}. El recuento de la página no es un total de la organización.</p>
+      <p>Casos en esta página: {page.items.length} · corte {when(page.as_of)} · el recuento de la página no es un total de la organización.</p>
       <LibraryTable items={page.items} principal={principal} />
       <div className="action-row"><button type="button" className="button button-secondary" disabled={busy || cursors.length < 2} onClick={() => void load(applied, cursors.slice(0, -1))}>Página anterior</button><button type="button" className="button button-secondary" disabled={busy || !page.next_cursor} onClick={() => void load(applied, [...cursors, page.next_cursor])}>Página siguiente</button></div>
     </> : unfiltered ? <EmptyState title="Tu espacio aún no tiene casos" detail="Crea el primero desde Encontrar clientes, Buscar proveedores o Revisar relación. No se agregan ejemplos." /> : <EmptyState title="Ningún caso coincide con estos filtros" detail="Amplía el rango o limpia los filtros; la consulta cubre toda la biblioteca autorizada." /> : null}

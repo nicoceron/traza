@@ -44,6 +44,8 @@ export function HomeScreen() {
         description={session ? "Tu trabajo asignado, lo que requiere atención y los casos recientes de tu organización. Solo se muestra trabajo guardado real." : "Encuentra clientes, busca proveedores o revisa una relación. Cada resultado conserva fuente y alcance; inicia sesión para continuar tu trabajo privado."}
         actions={<Link className="button button-secondary" to="/cases"><DatabaseZap size={16} /> Biblioteca de casos</Link>}
       />
+      {/* Returning users see actual work first; decision templates follow. */}
+      {session?.principal.tenant_id ? <HomeWork key={`${session.principal.tenant_id}:${session.principal.principal_id}`} /> : null}
       <section className="workflow-grid" aria-label="Flujos de decisión soportados">
         {workflows.map((workflow) => (
           <article className="workflow-card" key={workflow.number}>
@@ -64,7 +66,7 @@ export function HomeScreen() {
           </article>
         ))}
       </section>
-      {session?.principal.tenant_id ? <HomeWork key={`${session.principal.tenant_id}:${session.principal.principal_id}`} /> : <Panel title="Tu trabajo privado" subtitle="Casos, tareas, revisiones y borradores aparecen aquí después de iniciar sesión."><p><Link to="/cases">Inicia sesión para continuar casos guardados.</Link></p></Panel>}
+      {session?.principal.tenant_id ? null : <Panel title="Tu trabajo privado" subtitle="Casos, tareas, revisiones y borradores aparecen aquí después de iniciar sesión."><p><Link to="/cases">Inicia sesión para continuar casos guardados.</Link></p></Panel>}
       <Panel title="Contexto y evidencia" subtitle="Abre solo el alcance que necesitas.">
         <ul className="principle-list">
           <li><Link to="/markets" search={{ department: undefined, municipality: undefined }}>Mercados y territorios: contexto, no demanda de productos.</Link></li>

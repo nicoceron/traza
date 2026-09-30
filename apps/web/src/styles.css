@@ -553,3 +553,5 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .summary-list dt { color: var(--muted); }
 .summary-list dd { margin: 0; }
 @media (max-width: 640px) { .comparison-list dl > div { grid-template-columns: 1fr; gap: 0.2rem; } .comparison-table tbody th[scope="row"], .comparison-table .comparison-corner { min-width: 7.5rem; max-width: 8.5rem; } .comparison-table thead th { min-width: 11rem; } .command-hint { display: none; } .summary-list { grid-template-columns: 1fr; } }
+.button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-dark); color: var(--text); }
+.home-work + .workflow-grid { margin-top: 0.5rem; }
