@@ -14,10 +14,13 @@ slices: [workspace](IMPLEMENTATION_2026_09_30_WORKSPACE.md),
 accessibility, CI and security evidence is in the
 [integration record](INTEGRATION_2026_09_30.md). The objective remains the entire plan.
 
-**Nothing in this matrix is deployed.** The LAN cluster still runs the
-September 9 release `sha-158052c` ([delivery record](../PRODUCT_DELIVERY_2026_09_09.md)).
-No record from September 11 onward shows a cluster deployment, so no September
-11–30 behavior counts as cluster-verified. This matrix is a checkpoint, not a
+**Deployment status (October 1):** the integration is deployed on the LAN pilot as
+`sha-8c6ccc69…` with release verification passing (see the
+[integration record](INTEGRATION_2026_09_30.md#deployment)); rows below are not
+upgraded to cluster-verified individually, and Pegasus is down pending a power
+cycle. **The statuses below were assessed before deployment**, when the LAN cluster ran
+the September 9 release `sha-158052c` ([delivery record](../PRODUCT_DELIVERY_2026_09_09.md))
+and no September 11–30 behavior counted as cluster-verified. This matrix is a checkpoint, not a
 production release certificate.
 
 ## Status counts

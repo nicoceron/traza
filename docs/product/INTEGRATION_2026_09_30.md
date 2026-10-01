@@ -136,8 +136,81 @@ On the final integration commit (`7a90a26` plus this record):
 
 ## Deployment
 
-<!-- filled after the LAN rollout -->
+Two coordinated content-snapshot releases on October 1 (UTC) to the home K3s
+pilot, following the [snapshot release procedure](../CONTENT_SNAPSHOT_RELEASE.md);
+operator receipts live under `artifacts/releases/integration-20260930{,-r2}/` in
+the retained-data checkout (not in Git).
+
+| Release | Base commit | Images (linux/amd64 config digests) |
+| --- | --- | --- |
+| `sha-0dfaf9e825d79e10156a7c7d20ecc08b5fbfa21b` | `2eec1af` | api `1fc0578417…`, dagster `c128b59de6…`, web `f37736ec0d…` |
+| `sha-8c6ccc6981a3a7c386fa0755282c8d28115120ed` (current) | `7d76f08` | api `69d9cf4f62…`, dagster `79a9800a7f…`, web `b6f4b8b1ca…` |
+
+Each release: snapshot packaged from a checkout with real retained data; all
+1,393 archived files verified; images built from the frozen archive; Trivy gate
+(no critical finding, no high finding with a published fix, unfixed high
+findings only in Red Hat OS packages); OCI index → manifest → config chain
+verified; archives transferred and SHA-256-compared on both nodes; imported by
+the bounded import Jobs; existing evidence promoted to the new activation path;
+an online `app.sqlite` backup with integrity check and content fingerprint
+(the rollback path for forward-only migrations); then JSON patches, each with a
+`resourceVersion` test, proven equal to a server-side dry run of the repo
+manifests before being sent.
+
+The first release added the `api-internal` process and Service port 8001, the
+ClamAV Deployment/Service/NetworkPolicy and five configuration keys, and ran
+migrations `p05_0004`–`p05_0027` on the live database. Its verification passed
+25 checks: both API processes ready on the release, migrations matching the
+image checksums, activation manifest hash, Dagster callbacks reaching the
+internal port, `PONG` from ClamAV 1.5.4 via the API, the NetworkPolicy refusing
+web → clamd, LAN app shell, API and BFF health, geo manifest and catalog, and
+the counterparty portal failing closed without a session.
+
+CI on Linux then showed every PDF extraction failing in the API image (the
+address-space cap, `7d76f08`); the deployed image confirmed it
+(`EXTRACTION_PROCESS_FAILED`). The second release is that fix alone: images
+plus the release id and activation path. Its verification passed the same
+checks, and a PDF extracted inside the live API pod (`completed`, 2 pages).
+The release tooling was generalized for steady-state releases (prior identity as
+an argument, every container checked, existing clamd objects compared rather
+than recreated) instead of special-casing this one.
+
+### Geo layers on Pegasus
+
+`ops/kubernetes/run-geo-refresh.sh` Jobs (1 Gi request, 4 Gi limit, DuckDB
+1.5 GiB) published, from the live public services:
+
+| Layer | Retained / source | Job time | Exposure derivation |
+| --- | ---: | ---: | --- |
+| Facilities 2025 | 9,811 / 9,811 | 18 s | — |
+| Census 2018 · Bogotá | 43,408 / 43,408 | 77 s | waits for hazards |
+| Hazard · flood | 1,662 / 1,702 | 42 s | 2,820 blocks assigned |
+| Hazard · landslide | 7,502 / 7,625 | 3 min 21 s | 43,395 blocks assigned |
+| Hazard · torrential flows | 5,947 / 6,051 | 9 min 20 s | 43,395 blocks assigned |
+
+Counts and assignments equal the Mac runs. During the ponding build (resident
+memory steady near 2.8 GiB against the 4 GiB limit, node at 62 % shortly
+before), **Pegasus stopped responding at 22:15:48 local time**: kubelet stopped
+posting status, and both its Ethernet and Wi-Fi addresses stopped answering
+ping and SSH. No OOM or eviction event preceded it. Pegasus hosts the API,
+Dagster and the retained volume, so the LAN application is unavailable until
+the machine is power-cycled. The ponding Job was deleted so nothing restarts
+unattended; the published layers and both backups are on the retained volume.
+
+Remaining after Pegasus returns: read the previous boot's journal
+(`journalctl -b -1`) for the cause before running more heavy Jobs, then refresh
+`bogota-hazard-ponding`, the three 2026 zone layers, SIMUR crashes, the four
+other cities' census and Catastro buildings with the same script, and re-run
+`verify_release.py`.
 
 ## Workspaces after integration
 
-<!-- filled after reconciliation -->
+- `main` = `claude/integration-2026-09-30`; CI on `main` passes every job.
+- The seven merged agent worktrees (private lists, investigations, workspace,
+  operations, documents/KYB, CI gating, acceptance) were removed after checking
+  each was clean and merged; their branches remain.
+- `col-data-engine-native-stack` (the retained-data checkout) moved from
+  `codex/product-kyb-documents` with uncommitted geo preview work to `main`;
+  that work was byte-identical to `4381308`, already in `main`.
+- The primary checkout stays on `retired/data-audit-local`, a deliberately
+  retired line, with its untracked audit outputs untouched.
