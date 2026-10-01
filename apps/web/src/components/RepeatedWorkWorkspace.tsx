@@ -538,7 +538,7 @@ function ConnectedRepeatedWork({
           }
         }}
       >
-        <TabsList aria-label="Trabajo recurrente">
+        <TabsList className="work-tabs" aria-label="Trabajo recurrente">
           <TabsTrigger value="portfolios">Portafolios</TabsTrigger>
           <TabsTrigger value="batches">Lotes</TabsTrigger>
           <TabsTrigger value="watches">Monitoreo</TabsTrigger>
@@ -654,7 +654,7 @@ function ConnectedRepeatedWork({
                     portfolioOwner,
                     setPortfolioOwner,
                   )}
-                  <div className="work-wide table-scroll">
+                  <div className="work-wide table-scroll" role="region" aria-label="Relaciones incluidas en el portafolio" tabIndex={0}>
                     <table className="data-table">
                       <caption>
                         Relaciones incluidas · {portfolioMembers.length} de 100

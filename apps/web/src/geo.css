@@ -56,8 +56,8 @@
 .geo-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
 .geo-chart { min-width: 0; padding: 1rem; border: 1px solid var(--border); background: white; border-radius: .6rem; }
 .geo-chart h3 { font-size: .85rem; font-weight: 650; }
-.geo-chart > p { margin-top: .3rem; font-size: .68rem; color: #667a86; }
-.geo-chart-empty { height: 225px; display: grid; place-items: center; color: #82929a; font-size: .75rem; }
+.geo-chart > p { margin-top: .3rem; font-size: .68rem; color: var(--muted); }
+.geo-chart-empty { height: 225px; display: grid; place-items: center; color: var(--muted); font-size: .75rem; }
 .geo-method { margin-top: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 6px; font-size: .74rem; color: #607281; }
 .geo-method summary { cursor: pointer; color: #344e5a; font-weight: 650; }
 .geo-method p { margin-top: .65rem; }
