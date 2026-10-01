@@ -12,7 +12,7 @@ import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from cpdi_contracts import ContractViolation, IntegrityFailure, NotFound
+from cpdi_contracts import ContractViolation, IntegrityFailure, NotFound, ResourceLimitExceeded
 from cpdi_contracts.geo_city import (
     GeoCatalog,
     GeoCircle,
@@ -46,14 +46,25 @@ class CityGeoService:
 
     def _published(self, spec: CityLayerSpec) -> GeoLayerManifest | None:
         manifest = self._store.current(spec.layer_id)
-        if manifest is None:
-            return None
-        if manifest.spec_sha256 != spec.spec_sha256:
-            # A reviewed specification changed; the old revision no longer
-            # describes what this code would build and must be rebuilt.
+        if manifest is None or manifest.spec_sha256 != spec.spec_sha256:
+            # A changed reviewed specification retires the old revision: it no
+            # longer describes what this code would build and must be rebuilt.
             return None
         self._verify(manifest)
         return manifest
+
+    def _unservable(self, spec: CityLayerSpec) -> str | None:
+        """Why a layer with a published revision cannot be served, or ``None``."""
+
+        try:
+            manifest = self._store.current(spec.layer_id)
+            if manifest is not None and manifest.spec_sha256 != spec.spec_sha256:
+                return "GEO_REVISION_RETIRED"
+            if manifest is not None:
+                self._verify(manifest)
+        except IntegrityFailure as error:
+            return error.to_error_detail().code
+        return None
 
     def _verify(self, manifest: GeoLayerManifest) -> None:
         directory = self._store.revision_dir(manifest.layer_id, manifest.revision_id)
@@ -78,14 +89,20 @@ class CityGeoService:
     def catalog(self) -> GeoCatalog:
         layers, cities, unavailable = [], {}, []
         for spec in layer_specs():
-            try:
-                manifest = self._published(spec)
-            except IntegrityFailure as error:
-                # One damaged revision must not take the other layers down with it.
+            # A damaged or retired revision is listed, never silently dropped, and
+            # does not take the other layers down with it.
+            if code := self._unservable(spec):
+                cities[spec.city.city_id] = spec.city
                 unavailable.append(
-                    GeoUnavailableLayer(layer_id=spec.layer_id, code=error.to_error_detail().code)
+                    GeoUnavailableLayer(
+                        layer_id=spec.layer_id,
+                        city_id=spec.city.city_id,
+                        title=spec.title,
+                        code=code,
+                    )
                 )
                 continue
+            manifest = self._published(spec)
             if manifest is None:
                 continue
             cities[spec.city.city_id] = spec.city
@@ -178,16 +195,37 @@ class CityGeoService:
             hazard = self._published(hazard_spec)
             if hazard is None:
                 continue
-            result = self._runtime.overlay(
-                self._features(manifest),
-                self._features(hazard),
-                GeoOverlayRequest(
-                    category=hazard_spec.zone_category,
-                    precedence=hazard_spec.hazard_precedence,
-                    sums=("persons",),
-                    circle=None if circle is None else (circle.lon, circle.lat, circle.radius_m),
-                ),
-            )
+            label = f"Personas (2018) por {hazard_spec.title.split(' · ')[0].lower()}"
+            try:
+                result = self._runtime.overlay(
+                    self._features(manifest),
+                    self._features(hazard),
+                    GeoOverlayRequest(
+                        category=hazard_spec.zone_category,
+                        precedence=hazard_spec.hazard_precedence,
+                        sums=("persons",),
+                        circle=None
+                        if circle is None
+                        else (circle.lon, circle.lat, circle.radius_m),
+                    ),
+                )
+            except ResourceLimitExceeded:
+                # One hazard layer exceeding its budget must not fail the census read.
+                yield (
+                    GeoDistribution(
+                        name=f"exposure_{hazard_spec.layer_id}",
+                        label=label,
+                        kind="category",
+                        unit="personas",
+                        items=[],
+                        note=(
+                            "No disponible: el cálculo superó el límite de recursos. "
+                            "Reduce el radio o reintenta."
+                        ),
+                    ),
+                    hazard,
+                )
+                continue
             labels = hazard_spec.field(hazard_spec.zone_category).categories or {}
             items = [
                 GeoDistributionItem(
@@ -200,7 +238,7 @@ class CityGeoService:
             yield (
                 GeoDistribution(
                     name=f"exposure_{hazard_spec.layer_id}",
-                    label=f"Personas (2018) por {hazard_spec.title.split(' · ')[0].lower()}",
+                    label=label,
                     kind="category",
                     unit="personas",
                     items=items,

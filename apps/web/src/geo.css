@@ -89,6 +89,10 @@
 .geo-review-detail a { display: inline-flex; gap: .35rem; align-items: center; color: #176f70; width: fit-content; }
 .geo-pagination { display: flex; justify-content: flex-end; gap: 1rem; align-items: center; padding-top: 1rem; border-top: 1px solid var(--border); font-size: .75rem; }
 .geo-notice { padding: 1rem; font-size: .8rem; color: #536d79; }
+.geo-unavailable { margin: 0 0 .8rem; padding: .7rem .9rem; border: 1px solid #e6d3a3; border-radius: .45rem; background: #fdf8ec; color: #5b4a1f; font-size: .78rem; }
+.geo-unavailable ul { margin: .35rem 0 0; padding-left: 1.1rem; display: grid; gap: .2rem; }
+.geo-unavailable span { font-weight: 600; }
+.geo-unavailable code { font-size: .7rem; color: #6f5f35; overflow-wrap: anywhere; }
 .geo-spin { animation: geo-spin 1.3s linear infinite; }
 .geo-freshness { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem 1.5rem; border-left: 3px solid #be944b; background: #f8f5ec; padding: .9rem 1rem; margin-bottom: 1rem; }
 .geo-freshness > div:first-child { flex: 1 1 350px; }

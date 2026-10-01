@@ -335,3 +335,54 @@ def test_polygons_that_collapse_during_repair_are_counted_not_dropped(
         + result.outside_bounds
     )
     assert accounted == result.staged_count == 2 and result.row_count == 1
+
+
+def test_overlay_under_a_circle_reads_only_nearby_zones_with_the_same_answer(
+    tmp_path: Path, runtime
+) -> None:
+    from cpdi_lakehouse import GeoOverlayRequest
+
+    anchors = stage(
+        tmp_path / "a.parquet",
+        [
+            {
+                "fid": i,
+                "persons": 10,
+                "geometry": {"type": "Point", "coordinates": [-74.1 + i * 1e-4, 4.6]},
+            }
+            for i in range(1, 4)
+        ],
+        {"persons": pa.int32()},
+    )
+    zones = stage(
+        tmp_path / "z.parquet",
+        [
+            {"fid": 1, "level": "3", "geometry": square(-74.1005, 4.5995, 0.002)},
+            {"fid": 2, "level": "1", "geometry": square(-74.01, 4.69, 0.002)},
+        ],
+        {"level": pa.string()},
+    )
+    runtime.build(
+        GeoLayerBuildPlan(
+            anchors,
+            tmp_path / "ap.parquet",
+            "point",
+            BOUNDS,
+            (GeoLayerColumn("persons", "INTEGER"),),
+        )
+    )
+    runtime.build(
+        GeoLayerBuildPlan(
+            zones, tmp_path / "zp.parquet", "polygon", BOUNDS, (GeoLayerColumn("level", "VARCHAR"),)
+        )
+    )
+    request = dict(category="level", precedence=("3", "1"), sums=("persons",))
+    whole = runtime.overlay(
+        tmp_path / "ap.parquet", tmp_path / "zp.parquet", GeoOverlayRequest(**request)
+    )
+    near = runtime.overlay(
+        tmp_path / "ap.parquet",
+        tmp_path / "zp.parquet",
+        GeoOverlayRequest(**request, circle=(-74.0998, 4.6, 200.0)),
+    )
+    assert whole.rows == near.rows == (("3", 3, {"persons": 30}),)

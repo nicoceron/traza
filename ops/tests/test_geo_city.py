@@ -14,7 +14,7 @@ from urllib.parse import parse_qs
 import pytest
 from ops.runtime.geo_city import ArcGisAcquirer
 
-from cpdi_contracts import IntegrityFailure
+from cpdi_contracts import IntegrityFailure, RetryableOperationFailure
 from cpdi_geography import FeatureStager, layer_spec
 
 SPEC = layer_spec("bogota-buildings")
@@ -39,8 +39,11 @@ def feature(oid: int) -> dict:
 class FakeArcGis:
     """Serves a sparse object-ID layer; optional faults emulate source drift."""
 
-    def __init__(self, tmp: Path, ids: list[int], *, drift=None, error=None, disorder=False):
+    def __init__(
+        self, tmp: Path, ids: list[int], *, drift=None, error=None, disorder=False, max_rows=None
+    ):
         self.tmp, self.ids, self.drift, self.error, self.disorder = tmp, ids, drift, error, disorder
+        self.max_rows = max_rows
         self.counts = 0
         self.queries: list[dict] = []
 
@@ -62,6 +65,11 @@ class FakeArcGis:
             self.counts += 1
             body = {"count": len(self.ids) + (1 if self.drift and self.counts > 1 else 0)}
         else:
+            if self.max_rows and int(query["resultRecordCount"]) > self.max_rows:
+                # Emulates a gateway that fails on heavy pages.
+                raise RetryableOperationFailure(
+                    "gateway timeout", code="RETRYABLE_OPERATION_FAILURE"
+                )
             last = int(query["where"].rsplit(">", 1)[1])
             page = [oid for oid in self.ids if oid > last][: int(query["resultRecordCount"])]
             if self.disorder:
@@ -151,3 +159,38 @@ def test_refresh_discards_staging_abandoned_by_a_killed_run(tmp_path: Path, monk
     with pytest.raises(Stop):
         asyncio.run(geo_city.refresh(tmp_path, "bogota-buildings", 60, 512))
     assert not abandoned.exists()
+
+
+def test_heavy_pages_are_retried_with_smaller_pages_for_the_same_window(tmp_path: Path) -> None:
+    spec = dataclasses.replace(SPEC, source=dataclasses.replace(SPEC.source, page_size=200))
+    fake = FakeArcGis(tmp_path, list(range(1, 131)), max_rows=50)
+    acquirer = ArcGisAcquirer(spec, fake, "geo-test-run-0002", time.monotonic() + 60)
+    with FeatureStager(spec, tmp_path / "staging.parquet") as stager:
+        result = asyncio.run(acquirer.acquire(stager))
+    assert (stager.rows, acquirer.page_size, acquirer.page_reductions) == (130, 50, 2)
+    assert result.pages == 3 and result.count_after == 130
+
+
+def test_page_reduction_stops_at_the_floor(tmp_path: Path) -> None:
+    spec = dataclasses.replace(SPEC, source=dataclasses.replace(SPEC.source, page_size=100))
+    acquirer = ArcGisAcquirer(
+        spec, FakeArcGis(tmp_path, [1, 2], max_rows=3), "geo-test-run-0003", time.monotonic() + 60
+    )
+    with (
+        pytest.raises(RetryableOperationFailure),
+        FeatureStager(spec, tmp_path / "s.parquet") as stager,
+    ):
+        asyncio.run(acquirer.acquire(stager))
+    assert acquirer.page_size == 5
+
+
+def test_hazard_layers_request_the_reviewed_server_side_generalization(tmp_path: Path) -> None:
+    hazard = layer_spec("bogota-hazard-landslide")
+    acquirer = ArcGisAcquirer(
+        hazard, FakeArcGis(tmp_path, []), "geo-test-run-0004", time.monotonic() + 60
+    )
+    assert acquirer._generalization() == [("maxAllowableOffset", "0.000002246")]
+    assert (
+        ArcGisAcquirer(SPEC, FakeArcGis(tmp_path, []), "geo-test-run-0005", 0)._generalization()
+        == []
+    )

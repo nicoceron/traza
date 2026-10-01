@@ -30,10 +30,19 @@ export const geoLayerSchema = z.strictObject({
   tiles, fields: z.array(field), quality, method_notes: z.array(z.string()), filters: z.array(filterDescriptor),
   map_field: identifier, map_breaks: z.array(finite),
 });
-export const geoCatalogSchema = z.strictObject({ cities: z.array(city), layers: z.array(geoLayerSchema), unavailable: z.array(z.strictObject({ layer_id: layerId, code: z.string().regex(/^[A-Z][A-Z0-9_]{2,80}$/) })) });
+const unavailableLayer = z.strictObject({ layer_id: layerId, city_id: city.shape.city_id, title: label, code: z.string().regex(/^[A-Z][A-Z0-9_]{2,80}$/) });
+export const geoCatalogSchema = z.strictObject({ cities: z.array(city), layers: z.array(geoLayerSchema), unavailable: z.array(unavailableLayer) });
 export type GeoLayer = z.infer<typeof geoLayerSchema>;
 export type GeoCatalog = z.infer<typeof geoCatalogSchema>;
 export type GeoCity = z.infer<typeof city>;
+export type GeoUnavailableLayer = z.infer<typeof unavailableLayer>;
+
+/** Why a published layer is not served; the code itself stays visible for support. */
+export function unavailableReason(code: string): string {
+  if (code === "GEO_REVISION_RETIRED") return "se reconstruye con la especificación revisada";
+  if (code === "GEO_LAYER_INTEGRITY") return "la revisión publicada no pasó la verificación de integridad";
+  return "la revisión publicada no se puede servir";
+}
 
 const circle = z.strictObject({ lon: finite, lat: finite, radius_m: finite });
 const value = z.strictObject({ name: z.string(), label, value: finite.nullable(), unit: z.string().nullable() });

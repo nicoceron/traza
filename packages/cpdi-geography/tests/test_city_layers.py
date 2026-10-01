@@ -257,7 +257,22 @@ def test_changed_specification_retires_old_revision(tmp_path: Path) -> None:
     spec = dataclasses.replace(layer_spec("bogota-census-2018"), title="Especificación anterior")
     publish(tmp_path, [block(1, -74.08, 4.61, 10)], spec=spec)
     service = CityGeoService(tmp_path, scratch=tmp_path / "serve", memory_limit_mb=256)
-    assert service.catalog().layers == []
+    catalog = service.catalog()
+    # Not served, but listed with the reviewed title so the gap is visible until rebuilt.
+    assert catalog.layers == []
+    assert [
+        (item.layer_id, item.city_id, item.title, item.code) for item in catalog.unavailable
+    ] == [
+        (
+            "bogota-census-2018",
+            "bogota",
+            layer_spec("bogota-census-2018").title,
+            "GEO_REVISION_RETIRED",
+        )
+    ]
+    assert [city.city_id for city in catalog.cities] == ["bogota"]
+    with pytest.raises(NotFound):
+        service.selection("bogota-census-2018", None, {})
 
 
 def test_publication_retains_previous_revision_and_prunes_older(tmp_path: Path) -> None:
@@ -366,3 +381,32 @@ def test_event_selection_filters_and_hexbins(tmp_path: Path) -> None:
         service.hexbins(
             "bogota-crashes", resolution=9, bbox=(-76, 3, -72, 6), circle=None, filters={}
         )
+
+
+def test_exposure_failure_on_one_hazard_layer_does_not_fail_the_census_read(published) -> None:
+    from cpdi_contracts import ResourceLimitExceeded
+
+    root, _ = published
+    publish(
+        root,
+        [
+            {
+                "id": 1,
+                "properties": {"categorizacion_amenaza": 3, "clase_suelo": "Urbano"},
+                "geometry": square(-74.0802, 4.6098, 0.0015),
+            }
+        ],
+        spec=layer_spec("bogota-hazard-flood"),
+        now=NOW + timedelta(seconds=5),
+    )
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+
+    def exhausted(*args, **kwargs):
+        raise ResourceLimitExceeded("budget", code="GEO_QUERY_RESOURCE_LIMIT")
+
+    service._runtime.overlay = exhausted
+    result = service.selection(
+        "bogota-census-2018", GeoCircle(lon=-74.0797, lat=4.6104, radius_m=300), {}
+    )
+    exposure = next(d for d in result.distributions if d.name == "exposure_bogota-hazard-flood")
+    assert result.count == 3 and exposure.items == [] and "No disponible" in exposure.note

@@ -58,22 +58,23 @@ spec:
             - --deadline-seconds
             - "10500"
             - --memory-mb
-            - "2048"
+            - "1536"
           env:
             - name: PYTHONDONTWRITEBYTECODE
               value: "1"
             - name: PYTHONUNBUFFERED
               value: "1"
           resources:
-            # The Catastro build peaks near 2.5 GiB RSS with DuckDB bounded at 2 GiB
-            # and spilling to the retained volume, measured on the full 2.42 M rows.
+            # DuckDB is bounded at 1.5 GiB and spills to the retained volume; GEOS
+            # repair of large hazard polygons runs outside that bound. Measured peaks:
+            # IDIGER ponding 2.51 GB RSS, Catastro buildings (2.42 M rows) 2.6 GB.
             requests:
               cpu: 250m
               memory: 1Gi
               ephemeral-storage: 16Mi
             limits:
               cpu: "2"
-              memory: 3Gi
+              memory: 4Gi
               ephemeral-storage: 64Mi
           securityContext:
             allowPrivilegeEscalation: false
