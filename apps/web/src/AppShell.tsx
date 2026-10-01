@@ -21,33 +21,57 @@ import { PrivateWorkspaceProvider } from "./components/PrivateWorkspace";
 import { EvidenceInspectorProvider } from "./components/EvidenceInspector";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "./components/ui/sheet";
 
-const navigation = [
-  { to: "/", label: "Inicio", icon: Landmark },
-  { to: "/customers", label: "Encontrar clientes", icon: SearchCode },
-  { to: "/suppliers", label: "Buscar proveedores", icon: Building2 },
-  { to: "/screening", label: "Revisar relación", icon: ShieldCheck },
-  { to: "/cases", label: "Casos", icon: Database },
-  { to: "/markets", label: "Territorio y mercado", icon: Building2 },
-  { to: "/geo", label: "Geo Analytics", icon: MapPinned },
-  { to: "/scenarios", label: "Escenarios", icon: Building2 },
-  { to: "/investigations", label: "Investigar", icon: SearchCode },
-  { to: "/sources", label: "Explorar fuentes", icon: Database },
-  { to: "/review-queue", label: "Cola de revisión", icon: ShieldCheck },
-  { to: "/work", label: "Trabajo recurrente", icon: Database },
-  { to: "/identity", label: "Resolver identidad", icon: ShieldCheck },
-  { to: "/integrations", label: "Integraciones y API", icon: Database },
-  { to: "/team", label: "Equipo y acceso", icon: ShieldCheck },
-  { to: "/policies", label: "Políticas de revisión", icon: ShieldCheck },
-  { to: "/lifecycle", label: "Retención e informes", icon: ShieldCheck },
-  { to: "/lists", label: "Listas privadas", icon: ShieldCheck },
-  { to: "/support", label: "Soporte y estado", icon: LifeBuoy },
-  { to: "/usage", label: "Uso y presupuesto", icon: Gauge },
-  { to: "/source-operations", label: "Operación de fuentes", icon: Database },
-  { to: "/meaning-review", label: "Revisión de significado", icon: ShieldCheck },
-  { to: "/kyb-templates", label: "Plantillas KYB", icon: ShieldCheck },
+// Grouped by what the analyst is doing: deciding, working a queue, reading context,
+// or administering the workspace. Order within a group is the expected frequency of use.
+const navigationGroups = [
+  {
+    id: "decisions",
+    label: "Decisiones",
+    items: [
+      { to: "/", label: "Inicio", icon: Landmark },
+      { to: "/customers", label: "Encontrar clientes", icon: SearchCode },
+      { to: "/suppliers", label: "Buscar proveedores", icon: Building2 },
+      { to: "/screening", label: "Revisar relación", icon: ShieldCheck },
+      { to: "/cases", label: "Casos", icon: Database },
+    ],
+  },
+  {
+    id: "work",
+    label: "Trabajo",
+    items: [
+      { to: "/review-queue", label: "Cola de revisión", icon: ShieldCheck },
+      { to: "/work", label: "Trabajo recurrente", icon: Database },
+      { to: "/investigations", label: "Investigaciones", icon: SearchCode },
+      { to: "/identity", label: "Resolver identidad", icon: ShieldCheck },
+    ],
+  },
+  {
+    id: "context",
+    label: "Contexto y evidencia",
+    items: [
+      { to: "/markets", label: "Territorio y mercado", icon: Building2 },
+      { to: "/geo", label: "Geo Analytics", icon: MapPinned },
+      { to: "/scenarios", label: "Escenarios", icon: Building2 },
+      { to: "/sources", label: "Explorar fuentes", icon: Database },
+    ],
+  },
+  {
+    id: "administration",
+    label: "Administración",
+    items: [
+      { to: "/team", label: "Equipo y acceso", icon: ShieldCheck },
+      { to: "/policies", label: "Políticas de revisión", icon: ShieldCheck },
+      { to: "/lists", label: "Listas privadas", icon: ShieldCheck },
+      { to: "/kyb-templates", label: "Plantillas KYB", icon: ShieldCheck },
+      { to: "/integrations", label: "Integraciones y API", icon: Database },
+      { to: "/usage", label: "Uso y presupuesto", icon: Gauge },
+      { to: "/source-operations", label: "Operación de fuentes", icon: Database },
+      { to: "/meaning-review", label: "Revisión de significado", icon: ShieldCheck },
+      { to: "/lifecycle", label: "Retención e informes", icon: ShieldCheck },
+      { to: "/support", label: "Soporte y estado", icon: LifeBuoy },
+    ],
+  },
 ] as const;
-
-const administrationPaths = new Set<string>(["/integrations", "/team", "/policies", "/lifecycle", "/lists", "/usage", "/source-operations", "/meaning-review", "/kyb-templates"]);
 
 export function AppShell() {
   // The external counterparty portal renders without workspace navigation, health
@@ -86,35 +110,24 @@ function WorkspaceShell() {
           </button>
         </div>
         <nav className="primary-nav" aria-label="Navegación principal">
-          <span className="nav-section-label">Decisiones</span>
-          {navigation.slice(0, 5).map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              activeOptions={{ exact: item.to === "/" }}
-              activeProps={{ className: "nav-link nav-link-active" }}
-              inactiveProps={{ className: "nav-link" }}
-              onClick={() => setMobileOpen(false)}
-            >
-              <item.icon size={18} aria-hidden="true" />
-              <span>{item.label}</span>
-            </Link>
+          {navigationGroups.map(group => (
+            <div key={group.id} className="nav-group" role="group" aria-labelledby={`nav-group-${group.id}`}>
+              <span id={`nav-group-${group.id}`} className="nav-section-label">{group.label}</span>
+              {group.items.map(item => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  activeOptions={{ exact: item.to === "/" }}
+                  activeProps={{ className: "nav-link nav-link-active" }}
+                  inactiveProps={{ className: "nav-link" }}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <item.icon size={18} aria-hidden="true" />
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+            </div>
           ))}
-          <span className="nav-section-label nav-section-secondary">Contexto y evidencia</span>
-          {navigation.slice(5).filter(item => !administrationPaths.has(item.to)).map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              activeProps={{ className: "nav-link nav-link-active" }}
-              inactiveProps={{ className: "nav-link" }}
-              onClick={() => setMobileOpen(false)}
-            >
-              <item.icon size={18} aria-hidden="true" />
-              <span>{item.label}</span>
-            </Link>
-          ))}
-          <span className="nav-section-label nav-section-secondary">Administración</span>
-          {navigation.filter(item => administrationPaths.has(item.to)).map(item => <Link key={item.to} to={item.to} activeProps={{ className: "nav-link nav-link-active" }} inactiveProps={{ className: "nav-link" }} onClick={() => setMobileOpen(false)}><item.icon size={18} aria-hidden="true" /><span>{item.label}</span></Link>)}
         </nav>
         <div className="sidebar-status">
           <div className="status-line">
