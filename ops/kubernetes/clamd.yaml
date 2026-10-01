@@ -16,8 +16,9 @@ data:
     Foreground yes
     LogTime yes
     LocalSocket /tmp/clamd.sock
+    # No TCPAddr: clamd then listens on IPv4 and IPv6, which the image's
+    # clamdcheck.sh probe needs (it connects to localhost, resolved as ::1 first).
     TCPSocket 3310
-    TCPAddr 0.0.0.0
     StreamMaxLength 25M
     MaxThreads 4
     ReadTimeout 60
