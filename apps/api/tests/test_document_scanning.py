@@ -162,3 +162,21 @@ def test_portal_origin_requires_https_except_loopback_development():
         {"CPDI_COUNTERPARTY_PORTAL_ORIGIN": "http://localhost:3000", "CPDI_ENVIRONMENT": "test"}
     )
     assert local.public_origin == "http://localhost:3000"
+
+
+def test_pdf_child_imports_only_the_standard_library_and_pypdf():
+    """The child's 1 GiB address-space cap only holds if it never loads the package."""
+    import ast
+    import sys as interpreter
+    from pathlib import Path
+
+    from cpdi_api import pdf_text_child
+
+    tree = ast.parse(Path(pdf_text_child.__file__).read_text(encoding="utf-8"))
+    imported = {
+        (node.module if isinstance(node, ast.ImportFrom) else alias.name).split(".")[0]
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import | ast.ImportFrom)
+        for alias in node.names
+    }
+    assert imported - set(interpreter.stdlib_module_names) == {"pypdf"}
