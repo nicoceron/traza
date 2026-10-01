@@ -166,6 +166,37 @@ class GeoLayerManifest(GeoModel):
         return cls.model_validate({**payload, "sha256": canonical_json_hash(payload)})
 
 
+class GeoRevisionRef(GeoModel):
+    layer_id: LayerId
+    revision_id: RevisionId
+    manifest_sha256: Digest
+
+
+class GeoExposureDerivation(GeoModel):
+    """Anchors of one census revision assigned to one hazard revision's zones.
+
+    Derived once per revision pair when either side is published; serving only
+    tallies it. The assignment file is bound by hash to both exact revisions.
+    """
+
+    schema_version: Literal["city-geo-exposure/1"]
+    anchors: GeoRevisionRef
+    zones: GeoRevisionRef
+    category: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,62}$")]
+    precedence: Annotated[list[Label], Field(min_length=1, max_length=32)]
+    anchor_count: Annotated[int, Field(ge=0)]
+    assigned: Annotated[int, Field(ge=0)]
+    sha256: Digest
+    bytes: Annotated[int, Field(ge=0)]
+    built_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.assigned > self.anchor_count or len(set(self.precedence)) != len(self.precedence):
+            raise ValueError("assignment counts or precedence are inconsistent")
+        return self
+
+
 class GeoLayerSummary(GeoModel):
     layer_id: LayerId
     revision_id: RevisionId

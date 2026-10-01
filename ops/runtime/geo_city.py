@@ -44,6 +44,8 @@ from cpdi_geography import (
     CityLayerStore,
     FeatureStager,
     build_revision,
+    derive_exposure,
+    exposure_pairs,
     layer_spec,
     layer_specs,
 )
@@ -333,8 +335,10 @@ async def refresh(root: Path, layer_id: str, deadline_seconds: int, memory_mb: i
         staging.unlink()
         shutil.rmtree(scratch_path / "duckdb", ignore_errors=True)
         store.publish(manifest, built)
+        exposure = derive_pairs(store, exposure_pairs(spec), scratch_path / "exposure", memory_mb)
     return {
         "status": "published",
+        "exposure": exposure,
         "run_id": run_id,
         "layer_id": manifest.layer_id,
         "revision_id": manifest.revision_id,
@@ -348,6 +352,59 @@ async def refresh(root: Path, layer_id: str, deadline_seconds: int, memory_mb: i
         "max_tile_bytes": manifest.tiles.max_tile_bytes,
         "features_bytes": manifest.features.bytes,
     }
+
+
+def derive_pairs(
+    store: CityLayerStore,
+    pairs: list[tuple[CityLayerSpec, CityLayerSpec]],
+    scratch: Path,
+    memory_mb: int,
+) -> list[dict]:
+    """Derive census/hazard assignments for current revisions; one failure stays local.
+
+    A published layer is never rolled back because a derivation failed: serving
+    reports the pair as pending and ``derive`` can complete it later.
+    """
+
+    receipts = []
+    for anchors, zones in pairs:
+        pair = {"anchors": anchors.layer_id, "zones": zones.layer_id}
+        try:
+            derivation = derive_exposure(
+                store,
+                anchors,
+                zones,
+                scratch=scratch,
+                now=datetime.now(UTC),
+                memory_limit_mb=memory_mb,
+            )
+        except ContractViolation as error:
+            receipts.append({**pair, "status": "failed", "code": error.to_error_detail().code})
+            continue
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+        if derivation is None:
+            receipts.append({**pair, "status": "waiting_for_publication"})
+            continue
+        receipts.append(
+            {
+                **pair,
+                "status": "derived",
+                "anchors_revision": derivation.anchors.revision_id,
+                "zones_revision": derivation.zones.revision_id,
+                "assigned": derivation.assigned,
+                "anchor_count": derivation.anchor_count,
+            }
+        )
+    return receipts
+
+
+def all_exposure_pairs() -> list[tuple[CityLayerSpec, CityLayerSpec]]:
+    pairs: dict[tuple[str, str], tuple[CityLayerSpec, CityLayerSpec]] = {}
+    for spec in layer_specs():
+        for anchors, zones in exposure_pairs(spec):
+            pairs[(anchors.layer_id, zones.layer_id)] = (anchors, zones)
+    return [pairs[key] for key in sorted(pairs)]
 
 
 def status(root: Path) -> dict:
@@ -365,7 +422,20 @@ def status(root: Path) -> dict:
                 "retrieved_to": manifest.acquisition.retrieved_to.isoformat(),
             }
         )
-    return {"root": str(root), "layers": layers}
+    exposure = []
+    for anchors_spec, zones_spec in all_exposure_pairs():
+        anchors, zones = store.current(anchors_spec.layer_id), store.current(zones_spec.layer_id)
+        if anchors is None or zones is None:
+            state = "waiting_for_publication"
+        else:
+            try:
+                state = "derived" if store.exposure(anchors, zones) else "missing"
+            except IntegrityFailure:
+                state = "integrity_failed"
+        exposure.append(
+            {"anchors": anchors_spec.layer_id, "zones": zones_spec.layer_id, "state": state}
+        )
+    return {"root": str(root), "layers": layers, "exposure": exposure}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -379,6 +449,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--memory-mb", type=int, default=1536)
     show = commands.add_parser("status")
     show.add_argument("--root", type=Path, required=True)
+    derive = commands.add_parser("derive")
+    derive.add_argument("--root", type=Path, required=True)
+    derive.add_argument("--memory-mb", type=int, default=1536)
     arguments = parser.parse_args(argv)
     if arguments.command == "layers":
         print(json.dumps([spec.layer_id for spec in layer_specs()]))
@@ -389,7 +462,8 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.command == "status":
         print(json.dumps(status(root), sort_keys=True))
         return 0
-    if not 60 <= arguments.deadline_seconds <= 6 * 3600 or not 256 <= arguments.memory_mb <= 4096:
+    deadline = getattr(arguments, "deadline_seconds", 60)
+    if not 60 <= deadline <= 6 * 3600 or not 256 <= arguments.memory_mb <= 4096:
         parser.error("deadline or memory outside the reviewed bounds")
     root.mkdir(parents=True, exist_ok=True)
     with (root / ".refresh.lock").open("w") as lock:
@@ -399,9 +473,20 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"status": "rejected", "code": "GEO_REFRESH_RUNNING"}))
             return 2
         try:
-            receipt = asyncio.run(
-                refresh(root, arguments.layer, arguments.deadline_seconds, arguments.memory_mb)
-            )
+            if arguments.command == "derive":
+                receipt = {
+                    "status": "derived",
+                    "exposure": derive_pairs(
+                        CityLayerStore(root),
+                        all_exposure_pairs(),
+                        root / ".staging" / "exposure",
+                        arguments.memory_mb,
+                    ),
+                }
+            else:
+                receipt = asyncio.run(
+                    refresh(root, arguments.layer, arguments.deadline_seconds, arguments.memory_mb)
+                )
         except ContractViolation as error:
             print(json.dumps({"status": "failed", "code": error.to_error_detail().code}))
             return 1

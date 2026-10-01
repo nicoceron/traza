@@ -276,28 +276,57 @@ class GeoZoneResult:
     value_histogram_area: tuple[float, ...]
 
 
-@dataclass(frozen=True, slots=True)
-class GeoOverlayRequest:
-    """Assign each anchor to its highest-precedence covering zone, then sum measures."""
+def _precedence(values: tuple[str, ...]) -> None:
+    if not 1 <= len(values) <= 32 or len(set(values)) != len(values):
+        raise ContractViolation("Zone precedence invalid.", code="GEO_OVERLAY_INVALID")
 
+
+@dataclass(frozen=True, slots=True)
+class GeoAssignmentPlan:
+    """Assign every anchor to its highest-precedence covering zone, once per revision pair.
+
+    The result depends only on the two retained files, so it is derived when either
+    is published and serving reads it instead of repeating point-in-polygon work.
+    """
+
+    anchors: Path
+    zones: Path
     category: str
+    precedence: tuple[str, ...]
+    destination: Path
+
+    def __post_init__(self) -> None:
+        _identifier(self.category)
+        _precedence(self.precedence)
+
+
+@dataclass(frozen=True, slots=True)
+class GeoAssignmentResult:
+    anchors: int
+    assigned: int
+    sha256: str
+    bytes: int
+
+
+@dataclass(frozen=True, slots=True)
+class GeoTallyRequest:
+    """Sum anchor measures by their assigned zone category, optionally within a circle."""
+
     precedence: tuple[str, ...]
     sums: tuple[str, ...]
     circle: tuple[float, float, float] | None = None
 
     def __post_init__(self) -> None:
-        _identifier(self.category)
+        _precedence(self.precedence)
         for name in self.sums:
             _identifier(name)
-        if not 1 <= len(self.precedence) <= 32 or len(set(self.precedence)) != len(self.precedence):
-            raise ContractViolation("Overlay precedence invalid.", code="GEO_OVERLAY_INVALID")
         if self.circle is not None:
             GeoAggregateRequest(circle=self.circle)
 
 
 @dataclass(frozen=True, slots=True)
-class GeoOverlayResult:
-    """Rows keyed by covering category (``None`` = anchor outside every zone)."""
+class GeoTallyResult:
+    """Rows in precedence order; category ``None`` = anchors outside every zone."""
 
     rows: tuple[tuple[str | None, int, dict[str, float | None]], ...]
 
@@ -759,48 +788,72 @@ class GeoLayerRuntime:
             value_histogram_area=histogram,
         )
 
-    def overlay(self, anchors: Path, zones: Path, request: GeoOverlayRequest) -> GeoOverlayResult:
-        anchor_schema, zone_schema = self._schema(anchors), self._schema(zones)
-        if request.category not in zone_schema or any(
-            name not in anchor_schema for name in request.sums
-        ):
-            raise ContractViolation("Overlay column missing.", code="GEO_MEASURE_MISSING")
+    def assign(self, plan: GeoAssignmentPlan) -> GeoAssignmentResult:
+        """Write ``(fid, category)`` for every anchor inside a zone, ordered by ``fid``."""
+
+        anchor_schema, zone_schema = self._schema(plan.anchors), self._schema(plan.zones)
+        if not {"fid", "cx", "cy"} <= set(anchor_schema) or plan.category not in zone_schema:
+            raise ContractViolation("Assignment column missing.", code="GEO_MEASURE_MISSING")
+        category = _identifier(plan.category)
+        destination = plan.destination.resolve(strict=False)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with self._connection(spatial=True) as connection:
+            connection.execute(
+                "COPY (WITH z AS (SELECT list_position($precedence, "  # noqa: S608
+                f"CAST({category} AS VARCHAR)) AS r, xmin, ymin, xmax, ymax, geometry "
+                "FROM read_parquet($zones)), hit AS (SELECT p.fid, min(z.r) AS r "
+                "FROM read_parquet($anchors) p JOIN z ON p.cx BETWEEN z.xmin AND z.xmax "
+                "AND p.cy BETWEEN z.ymin AND z.ymax AND z.r IS NOT NULL "
+                "AND ST_Contains(z.geometry, ST_Point(p.cx, p.cy)) GROUP BY p.fid) "
+                "SELECT fid, $precedence[r] AS category FROM hit ORDER BY fid) "
+                f"TO '{_path_literal(destination)}' (FORMAT parquet, COMPRESSION zstd)",
+                {
+                    "precedence": list(plan.precedence),
+                    "zones": str(plan.zones),
+                    "anchors": str(plan.anchors),
+                },
+            )
+            (anchors,) = connection.execute(
+                "SELECT count(*) FROM read_parquet(?)", [str(plan.anchors)]
+            ).fetchone()
+            (assigned,) = connection.execute(
+                "SELECT count(*) FROM read_parquet(?)", [str(destination)]
+            ).fetchone()
+        return GeoAssignmentResult(
+            anchors=int(anchors),
+            assigned=int(assigned),
+            sha256=_file_sha256(destination),
+            bytes=destination.stat().st_size,
+        )
+
+    def tally(self, anchors: Path, assignments: Path, request: GeoTallyRequest) -> GeoTallyResult:
+        """Sum anchor measures by assigned category; no geometry is read."""
+
+        anchor_schema, assignment_schema = self._schema(anchors), self._schema(assignments)
+        if any(name not in anchor_schema for name in request.sums) or not {
+            "fid",
+            "category",
+        } <= set(assignment_schema):
+            raise ContractViolation("Tally column missing.", code="GEO_MEASURE_MISSING")
         where = self._where(anchor_schema, (), request.circle)
-        zone_filter, zone_parameters = "TRUE", []
-        if request.circle is not None:
-            lon, lat, radius = request.circle
-            dlat = math.degrees(radius / _EARTH_RADIUS_M)
-            dlon = dlat / max(math.cos(math.radians(lat)), 1e-6)
-            # Only zones whose envelope meets the circle are read (row groups prune).
-            zone_filter = "xmax >= ? AND xmin <= ? AND ymax >= ? AND ymin <= ?"
-            zone_parameters = [lon - dlon, lon + dlon, lat - dlat, lat + dlat]
-        category = _identifier(request.category)
-        rank = " ".join(f"WHEN ? THEN {index}" for index, _ in enumerate(request.precedence))
         sums = "".join(f", sum(p.{_identifier(name)})" for name in request.sums)
         measures = "".join(f", {_identifier(name)}" for name in request.sums)
-        with self._connection(spatial=True) as connection:
+        with self._connection(spatial=False) as connection:
             rows = connection.execute(
-                f"WITH p AS (SELECT fid, cx, cy{measures} FROM read_parquet(?) "  # noqa: S608
-                f"WHERE {where.sql()}), z AS (SELECT CASE CAST({category} AS VARCHAR) {rank} "
-                "ELSE NULL END AS r, xmin, ymin, xmax, ymax, geometry FROM read_parquet(?) "
-                f"WHERE {zone_filter}), "
-                "hit AS (SELECT p.fid, min(z.r) AS r FROM p JOIN z ON p.cx BETWEEN z.xmin AND "
-                "z.xmax AND p.cy BETWEEN z.ymin AND z.ymax AND z.r IS NOT NULL AND "
-                "ST_Contains(z.geometry, ST_Point(p.cx, p.cy)) GROUP BY p.fid) "
-                f"SELECT hit.r, count(*){sums} FROM p LEFT JOIN hit USING (fid) "
-                "GROUP BY hit.r ORDER BY hit.r NULLS LAST",
-                [
-                    str(anchors),
-                    *where.parameters,
-                    *request.precedence,
-                    str(zones),
-                    *zone_parameters,
-                ],
+                f"WITH p AS (SELECT fid{measures} FROM read_parquet(?) "  # noqa: S608
+                f"WHERE {where.sql()}) SELECT a.category, count(*){sums} FROM p "
+                "LEFT JOIN read_parquet(?) a USING (fid) GROUP BY a.category "
+                "ORDER BY list_position(?, a.category) NULLS LAST",
+                [str(anchors), *where.parameters, str(assignments), list(request.precedence)],
             ).fetchall()
-        return GeoOverlayResult(
+        if any(row[0] is not None and row[0] not in request.precedence for row in rows):
+            raise IntegrityFailure(
+                "Zone assignment holds an unknown category.", code="GEO_ASSIGNMENT_INVALID"
+            )
+        return GeoTallyResult(
             rows=tuple(
                 (
-                    None if row[0] is None else request.precedence[int(row[0])],
+                    row[0],
                     int(row[1]),
                     {
                         name: _number(value)

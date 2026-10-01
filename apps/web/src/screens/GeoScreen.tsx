@@ -150,7 +150,7 @@ function GeoWorkspace({ layer, city }: { layer: GeoLayer; city: { center: [numbe
         <div className="geo-source-note"><strong>Método</strong><p>{layer.method_notes[0]}</p></div>
       </aside>
       <section className="geo-map-section" aria-label="Mapa y resultados">
-        <div className="geo-stats" aria-live="polite" aria-busy={settling}>{(headline.length ? headline : [{ name: "loading", label: "Calculando", value: null, unit: null }]).map(item => <div key={item.name}><span>{item.label}</span><strong>{current ? formatValue(item.value, item.unit) : "—"}</strong></div>)}</div>
+        <div className="geo-stats" aria-live="polite" aria-busy={settling}>{(headline.length ? headline : [{ name: "loading", label: result.isError ? "Sin resultado" : "Calculando", value: null, unit: null }]).map(item => <div key={item.name}><span>{item.label}</span><strong>{current ? formatValue(item.value, item.unit) : "—"}</strong></div>)}</div>
         <div className="geo-map-stage">
           <Suspense fallback={<p className="geo-map-loading">Preparando el mapa…</p>}><Map layer={layer} theme={option.theme} center={center} radius={radius} selection={selection} threeD={threeD && (option.extrude || events)} selectedIds={selection && current ? data.feature_ids : null} hexbins={hexFeatures} initialZoom={initialZoom} onCenter={setCenter} onRadius={setRadius} onView={setView} /></Suspense>
           <div className="geo-map-caption"><span className="geo-live-dot" />{layer.title}<span>{threeD ? "3D" : "2D"}</span></div>
