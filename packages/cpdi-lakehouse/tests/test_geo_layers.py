@@ -257,10 +257,10 @@ def test_zone_areas_are_exact_circle_intersections(polygons: Path, runtime) -> N
     assert corner.features == 2 and 300 < corner.area_m2 < corner.reference_area_m2
 
 
-def test_overlay_assigns_each_anchor_to_its_highest_precedence_zone(
+def test_assignment_records_each_anchor_once_under_its_highest_precedence_zone(
     tmp_path: Path, runtime
 ) -> None:
-    from cpdi_lakehouse import GeoOverlayRequest
+    from cpdi_lakehouse import GeoAssignmentPlan, GeoTallyRequest
 
     anchors = stage(
         tmp_path / "anchors.parquet",
@@ -292,10 +292,24 @@ def test_overlay_assigns_each_anchor_to_its_highest_precedence_zone(
         (zones, "z.parquet", "polygon", (GeoLayerColumn("level", "VARCHAR"),)),
     ):
         runtime.build(GeoLayerBuildPlan(staging, tmp_path / name, kind, BOUNDS, columns))
-    result = runtime.overlay(
+    assigned = runtime.assign(
+        GeoAssignmentPlan(
+            anchors=tmp_path / "a.parquet",
+            zones=tmp_path / "z.parquet",
+            category="level",
+            precedence=("3", "2", "1"),
+            destination=tmp_path / "assigned.parquet",
+        )
+    )
+    assert (assigned.anchors, assigned.assigned) == (3, 2)
+    assert pq.read_table(tmp_path / "assigned.parquet").to_pylist() == [
+        {"fid": 1, "category": "3"},
+        {"fid": 2, "category": "1"},
+    ]
+    result = runtime.tally(
         tmp_path / "a.parquet",
-        tmp_path / "z.parquet",
-        GeoOverlayRequest(category="level", precedence=("3", "2", "1"), sums=("persons",)),
+        tmp_path / "assigned.parquet",
+        GeoTallyRequest(precedence=("3", "2", "1"), sums=("persons",)),
     )
     # Anchor 1 lies in both zones and counts once, under the higher-precedence "3".
     assert result.rows == (
@@ -337,10 +351,8 @@ def test_polygons_that_collapse_during_repair_are_counted_not_dropped(
     assert accounted == result.staged_count == 2 and result.row_count == 1
 
 
-def test_overlay_under_a_circle_reads_only_nearby_zones_with_the_same_answer(
-    tmp_path: Path, runtime
-) -> None:
-    from cpdi_lakehouse import GeoOverlayRequest
+def test_tally_under_a_circle_counts_only_anchors_inside_it(tmp_path: Path, runtime) -> None:
+    from cpdi_lakehouse import GeoAssignmentPlan, GeoTallyRequest
 
     anchors = stage(
         tmp_path / "a.parquet",
@@ -351,14 +363,15 @@ def test_overlay_under_a_circle_reads_only_nearby_zones_with_the_same_answer(
                 "geometry": {"type": "Point", "coordinates": [-74.1 + i * 1e-4, 4.6]},
             }
             for i in range(1, 4)
-        ],
+        ]
+        + [{"fid": 9, "persons": 5, "geometry": {"type": "Point", "coordinates": [-74.0, 4.7]}}],
         {"persons": pa.int32()},
     )
     zones = stage(
         tmp_path / "z.parquet",
         [
             {"fid": 1, "level": "3", "geometry": square(-74.1005, 4.5995, 0.002)},
-            {"fid": 2, "level": "1", "geometry": square(-74.01, 4.69, 0.002)},
+            {"fid": 2, "level": "1", "geometry": square(-74.01, 4.69, 0.02)},
         ],
         {"level": pa.string()},
     )
@@ -376,13 +389,42 @@ def test_overlay_under_a_circle_reads_only_nearby_zones_with_the_same_answer(
             zones, tmp_path / "zp.parquet", "polygon", BOUNDS, (GeoLayerColumn("level", "VARCHAR"),)
         )
     )
-    request = dict(category="level", precedence=("3", "1"), sums=("persons",))
-    whole = runtime.overlay(
-        tmp_path / "ap.parquet", tmp_path / "zp.parquet", GeoOverlayRequest(**request)
+    runtime.assign(
+        GeoAssignmentPlan(
+            tmp_path / "ap.parquet", tmp_path / "zp.parquet", "level", ("3", "1"), tmp_path / "x"
+        )
     )
-    near = runtime.overlay(
+    whole = runtime.tally(
+        tmp_path / "ap.parquet", tmp_path / "x", GeoTallyRequest(("3", "1"), ("persons",))
+    )
+    near = runtime.tally(
         tmp_path / "ap.parquet",
-        tmp_path / "zp.parquet",
-        GeoOverlayRequest(**request, circle=(-74.0998, 4.6, 200.0)),
+        tmp_path / "x",
+        GeoTallyRequest(("3", "1"), ("persons",), circle=(-74.0998, 4.6, 200.0)),
     )
-    assert whole.rows == near.rows == (("3", 3, {"persons": 30}),)
+    assert whole.rows == (("3", 3, {"persons": 30}), ("1", 1, {"persons": 5}))
+    assert near.rows == (("3", 3, {"persons": 30}),)
+
+
+def test_tally_rejects_an_assignment_with_an_unknown_category(tmp_path: Path, runtime) -> None:
+    from cpdi_lakehouse import GeoTallyRequest
+
+    anchors = stage(
+        tmp_path / "a.parquet",
+        [{"fid": 1, "persons": 1, "geometry": {"type": "Point", "coordinates": [-74.1, 4.6]}}],
+        {"persons": pa.int32()},
+    )
+    runtime.build(
+        GeoLayerBuildPlan(
+            anchors,
+            tmp_path / "ap.parquet",
+            "point",
+            BOUNDS,
+            (GeoLayerColumn("persons", "INTEGER"),),
+        )
+    )
+    pq.write_table(pa.table({"fid": [1], "category": ["9"]}), tmp_path / "forged.parquet")
+    with pytest.raises(IntegrityFailure):
+        runtime.tally(
+            tmp_path / "ap.parquet", tmp_path / "forged.parquet", GeoTallyRequest(("3",), ())
+        )

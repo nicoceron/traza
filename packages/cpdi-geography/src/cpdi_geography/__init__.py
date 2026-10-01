@@ -7,7 +7,14 @@ from cpdi_geography.backbone import (
     GeographyReconciliationIssue,
     PopulationObservation,
 )
-from cpdi_geography.city_build import CityLayerStore, FeatureStager, MBTilesWriter, build_revision
+from cpdi_geography.city_build import (
+    CityLayerStore,
+    FeatureStager,
+    MBTilesWriter,
+    build_revision,
+    derive_exposure,
+    exposure_pairs,
+)
 from cpdi_geography.city_layers import (
     CITIES,
     H3_RESOLUTIONS,
@@ -67,6 +74,8 @@ __all__ = [
     "MetricProfileProvider",
     "PopulationObservation",
     "build_revision",
+    "derive_exposure",
+    "exposure_pairs",
     "layer_spec",
     "layer_specs",
     "normalize_geography_text",

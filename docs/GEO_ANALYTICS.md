@@ -54,8 +54,12 @@ live in code: `packages/cpdi-geography/src/cpdi_geography/city_layers.py`.
   nacional (EPSG:9377).
 - **Census and building selections** include whole features whose point on
   surface lies inside the circle; values are not apportioned by partial overlap.
-- **Exposure** assigns each selected census block to the highest hazard level of
-  the zone containing its interior point; the response binds both revisions.
+- **Exposure** assigns each census block to the highest hazard level of the zone
+  containing its interior point. The assignment depends only on the two retained
+  revisions, so it is derived once when either layer is published and stored
+  under `.derived/exposure/` with a receipt binding it by hash to both exact
+  revisions; a selection only tallies it. Until a pair is derived the chart says
+  so ("Pendiente") instead of computing it per request.
 - Nulls, published sentinels and out-of-range values stay missing and are counted
   in each revision's quality record; nothing is clamped or imputed.
 
@@ -79,12 +83,17 @@ public ArcGIS layers ──P07 fetch── ops.runtime.geo_city (operator Job, P
 ```
 
 - **P06** (`cpdi_lakehouse.geo_layers`) owns DuckDB: build, per-zoom MVT
-  generation in memory-bounded strips with one-tile-unit generalization, and
-  bounded aggregate / zone-intersection / overlay / hexbin reads. Identifiers are
-  validated against the file schema; values are bound parameters.
+  generation in memory-bounded strips with one-tile-unit generalization,
+  block-to-zone assignment, and bounded aggregate / zone-intersection / tally /
+  hexbin reads. Identifiers are validated against the file schema; values are
+  bound parameters.
 - **P14** (`cpdi_geography.city_*`) owns meaning: reviewed specs, analytics
   profiles, validated staging with missing vs. out-of-range accounting, H3 cells,
-  manifests signed over their exact serialized form, publication and serving.
+  manifests signed over their exact serialized form, publication, derivation and
+  serving. Analytical reads run one at a time per API process with a 768 MiB
+  DuckDB budget (measured sufficient for 5 km circles over the IDIGER ponding
+  polygons); a request that cannot get the slot within 20 s gets the retryable
+  `GEO_QUERY_BUSY` instead of stacking budgets inside the 2 GiB API container.
 - **P20** exposes `GET /v1/geo/catalog`, `…/layers/{id}/tiles/{revision}/{z}/{x}/{y}`,
   `…/selection` and `…/hexbins`. Immutable tiles use their own admission bucket so
   a map view's tile burst cannot exhaust the API's ordinary request limit.
@@ -100,18 +109,24 @@ Refresh one or more layers on Pegasus with the running API image:
 ops/kubernetes/run-geo-refresh.sh bogota-hazard-flood bogota-census-2018 bogota-crashes
 ```
 
-Each run is a bounded Job (`ops/kubernetes/geo-city-refresh.yaml`, 3 GiB / 2 CPU,
+Each run is a bounded Job (`ops/kubernetes/geo-city-refresh.yaml`, 4 GiB / 2 CPU,
 3 h deadline) that prints one JSON receipt. A failed run leaves the published
 revision untouched; abandoned staging from a killed run is removed by the next
-run under the refresh lock. Status of every layer:
+run under the refresh lock. After publishing a census or hazard layer the run
+derives every census/hazard pair of that city whose other side is published and
+lists them under `exposure`; a pair that fails there stays pending without
+touching the published layer, and `python -m ops.runtime.geo_city derive --root
+<root>` completes missing pairs. Status of every layer and pair:
 
 ```bash
 kubectl -n cpdi exec deploy/cpdi-api -c api -- python -m ops.runtime.geo_city status --root /srv/cpdi/work/geo
 ```
 
 The API enables the service when `CPDI_CITY_GEO_ROOT` is set (ConfigMap
-`cpdi-runtime`). A layer whose reviewed specification changed is hidden until it
-is rebuilt, so a manifest can never describe different code.
+`cpdi-runtime`). A layer whose reviewed specification changed is listed as
+unavailable (`GEO_REVISION_RETIRED`) and never served until it is rebuilt, so a
+manifest can never describe different code; damaged revisions are listed the
+same way with their integrity code.
 
 Local development: publish layers into any directory with
 `uv run python -m ops.runtime.geo_city refresh --root /abs/path --layer <id>`.

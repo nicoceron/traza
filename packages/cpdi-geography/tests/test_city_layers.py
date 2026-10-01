@@ -10,13 +10,15 @@ from pathlib import Path
 
 import pytest
 
-from cpdi_contracts import ContractViolation, IntegrityFailure, NotFound
+from cpdi_contracts import ContractViolation, DependencyUnavailable, IntegrityFailure, NotFound
 from cpdi_contracts.geo_city import GeoAcquisition, GeoCircle, GeoLayerManifest
 from cpdi_geography import (
     CityGeoService,
     CityLayerStore,
     FeatureStager,
     build_revision,
+    derive_exposure,
+    exposure_pairs,
     layer_spec,
     layer_specs,
 )
@@ -295,9 +297,8 @@ def square(lon: float, lat: float, size: float) -> dict:
     return {"type": "Polygon", "coordinates": [ring]}
 
 
-def test_census_selection_reports_hazard_exposure_bound_to_both_revisions(published) -> None:
-    root, _ = published
-    hazard = publish(
+def flood(root: Path, now: datetime = NOW + timedelta(seconds=5)) -> GeoLayerManifest:
+    return publish(
         root,
         [
             {
@@ -312,14 +313,43 @@ def test_census_selection_reports_hazard_exposure_bound_to_both_revisions(publis
             },
         ],
         spec=layer_spec("bogota-hazard-flood"),
-        now=NOW + timedelta(seconds=5),
+        now=now,
     )
-    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+
+
+def derive(root: Path):
+    return derive_exposure(
+        CityLayerStore(root),
+        layer_spec("bogota-census-2018"),
+        layer_spec("bogota-hazard-flood"),
+        scratch=root / ".derive",
+        now=NOW,
+        memory_limit_mb=256,
+    )
+
+
+def exposure_of(service: CityGeoService):
     result = service.selection(
         "bogota-census-2018", GeoCircle(lon=-74.0797, lat=4.6104, radius_m=300), {}
     )
+    return result, next(d for d in result.distributions if d.name == "exposure_bogota-hazard-flood")
+
+
+def test_census_selection_reports_hazard_exposure_bound_to_both_revisions(published) -> None:
+    root, census = published
+    hazard = flood(root)
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    # Before the pair is derived the gap is stated, never computed per request.
+    _, pending = exposure_of(service)
+    assert pending.items == [] and pending.note.startswith("Pendiente")
+    derivation = derive(root)
+    assert (derivation.anchors.revision_id, derivation.zones.revision_id) == (
+        census.revision_id,
+        hazard.revision_id,
+    )
+    assert derive(root) == derivation  # idempotent for the same revision pair
+    result, exposure = exposure_of(service)
     assert result.related_revisions == {"bogota-hazard-flood": hazard.revision_id}
-    exposure = next(d for d in result.distributions if d.name == "exposure_bogota-hazard-flood")
     by_label = {item.label: item.value for item in exposure.items}
     # Blocks 1 and 4 sit in both zones and count once under the higher category.
     assert by_label["Amenaza alta"] == 160.0
@@ -330,6 +360,78 @@ def test_census_selection_reports_hazard_exposure_bound_to_both_revisions(publis
     shares = {item.label: item.value for item in zones.distributions[0].items}
     assert set(shares) == {"Amenaza alta", "Amenaza baja"} and all(v > 0 for v in shares.values())
     assert next(t for t in zones.totals if t.name == "coverage").value < 100
+
+
+def test_exposure_pairs_join_census_and_hazard_layers_of_one_city() -> None:
+    hazards = {
+        spec.layer_id
+        for spec in layer_specs()
+        if spec.theme == "hazard" and spec.city.city_id == "bogota"
+    }
+    assert {
+        zones.layer_id for _, zones in exposure_pairs(layer_spec("bogota-census-2018"))
+    } == hazards
+    assert [
+        anchors.layer_id for anchors, _ in exposure_pairs(layer_spec("bogota-hazard-flood"))
+    ] == ["bogota-census-2018"]
+    assert exposure_pairs(layer_spec("cali-census-2018")) == []
+    assert exposure_pairs(layer_spec("bogota-crashes")) == []
+
+
+def test_tampered_exposure_derivation_is_reported_not_served(published) -> None:
+    root, _ = published
+    flood(root)
+    derivation = derive(root)
+    store = CityLayerStore(root)
+    path = store.exposure_path(derivation.anchors, derivation.zones)
+    with path.open("r+b") as handle:
+        handle.seek(10)
+        handle.write(b"\x00\x01")
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    result, exposure = exposure_of(service)
+    assert result.count == 3 and exposure.items == [] and "integridad" in exposure.note
+
+
+def test_derivations_follow_the_retained_revisions(published) -> None:
+    root, _ = published
+    first = flood(root, NOW + timedelta(seconds=5))
+    old = derive(root)
+    store = CityLayerStore(root)
+    for offset in (6, 7):
+        flood(root, NOW + timedelta(seconds=offset))
+    # The first hazard revision is pruned, so its derivation goes with it.
+    assert first.revision_id not in {
+        path.name for path in (store.layer_dir("bogota-hazard-flood") / "revisions").iterdir()
+    }
+    assert not store.exposure_path(old.anchors, old.zones).exists()
+    assert derive(root).zones.revision_id != first.revision_id
+
+
+def test_busy_analytics_fail_retryably_instead_of_stacking_budgets(published) -> None:
+    import threading
+
+    root, _ = published
+    service = CityGeoService(
+        root, scratch=root / "serve", memory_limit_mb=256, slot_wait_seconds=0.05
+    )
+    entered, release = threading.Event(), threading.Event()
+    original = service._runtime.aggregate
+
+    def slow(*args, **kwargs):
+        entered.set()
+        release.wait(5)
+        return original(*args, **kwargs)
+
+    service._runtime.aggregate = slow
+    worker = threading.Thread(target=lambda: service.selection("bogota-census-2018", None, {}))
+    worker.start()
+    assert entered.wait(5)
+    with pytest.raises(DependencyUnavailable) as busy:
+        service.selection("bogota-census-2018", None, {})
+    assert busy.value.to_error_detail().code == "GEO_QUERY_BUSY"
+    assert busy.value.to_error_detail().retryable
+    release.set()
+    worker.join(5)
 
 
 def test_event_selection_filters_and_hexbins(tmp_path: Path) -> None:
@@ -399,12 +501,13 @@ def test_exposure_failure_on_one_hazard_layer_does_not_fail_the_census_read(publ
         spec=layer_spec("bogota-hazard-flood"),
         now=NOW + timedelta(seconds=5),
     )
+    derive(root)
     service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
 
     def exhausted(*args, **kwargs):
         raise ResourceLimitExceeded("budget", code="GEO_QUERY_RESOURCE_LIMIT")
 
-    service._runtime.overlay = exhausted
+    service._runtime.tally = exhausted
     result = service.selection(
         "bogota-census-2018", GeoCircle(lon=-74.0797, lat=4.6104, radius_m=300), {}
     )

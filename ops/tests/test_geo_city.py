@@ -7,6 +7,7 @@ import dataclasses
 import hashlib
 import json
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs
@@ -194,3 +195,90 @@ def test_hazard_layers_request_the_reviewed_server_side_generalization(tmp_path:
         ArcGisAcquirer(SPEC, FakeArcGis(tmp_path, []), "geo-test-run-0005", 0)._generalization()
         == []
     )
+
+
+def _publish(root: Path, layer_id: str, features: list[dict]) -> None:
+    from datetime import timedelta
+
+    from cpdi_contracts.geo_city import GeoAcquisition
+    from cpdi_geography import CityLayerStore, FeatureStager, build_revision, layer_spec
+
+    spec, now = layer_spec(layer_id), datetime(2026, 9, 30, 12, tzinfo=UTC)
+    work = root / ".work" / layer_id
+    with FeatureStager(spec, work / "staging.parquet") as stager:
+        stager.add(features)
+    manifest, built = build_revision(
+        spec,
+        staging=work / "staging.parquet",
+        stager=stager,
+        acquisition=GeoAcquisition(
+            source_metadata_sha256="a" * 64,
+            count_before=len(features),
+            count_after=len(features),
+            pages=1,
+            page_receipts_sha256="b" * 64,
+            retrieved_from=now - timedelta(minutes=1),
+            retrieved_to=now,
+        ),
+        work=work / "revision",
+        scratch=work / "duck",
+        memory_limit_mb=256,
+        now=now,
+    )
+    CityLayerStore(root).publish(manifest, built)
+
+
+def test_derive_command_completes_census_hazard_pairs_and_status_reports_them(
+    tmp_path: Path, capsys
+) -> None:
+    from ops.runtime import geo_city
+
+    from cpdi_geography import layer_spec
+
+    ring = [
+        [-74.081, 4.609],
+        [-74.077, 4.609],
+        [-74.077, 4.613],
+        [-74.081, 4.613],
+        [-74.081, 4.609],
+    ]
+    census = {item.source: 0 for item in layer_spec("bogota-census-2018").fields}
+    census.update(COD_DANE_A="1100100000000000000001", TP27_PERSO=12)
+    block = [[-74.0795, 4.6105], [-74.0790, 4.6105], [-74.0790, 4.6110], [-74.0795, 4.6110]]
+    _publish(
+        tmp_path,
+        "bogota-census-2018",
+        [
+            {
+                "id": 1,
+                "properties": census,
+                "geometry": {"type": "Polygon", "coordinates": [[*block, block[0]]]},
+            }
+        ],
+    )
+    assert geo_city.main(["status", "--root", str(tmp_path)]) == 0
+    before = json.loads(capsys.readouterr().out)["exposure"]
+    assert {item["state"] for item in before} == {"waiting_for_publication"}
+    _publish(
+        tmp_path,
+        "bogota-hazard-flood",
+        [
+            {
+                "id": 1,
+                "properties": {"categorizacion_amenaza": 3, "clase_suelo": "Urbano"},
+                "geometry": {"type": "Polygon", "coordinates": [ring]},
+            }
+        ],
+    )
+    assert geo_city.main(["derive", "--root", str(tmp_path), "--memory-mb", "256"]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    derived = [item for item in receipt["exposure"] if item["status"] == "derived"]
+    assert [(item["anchors"], item["zones"], item["assigned"]) for item in derived] == [
+        ("bogota-census-2018", "bogota-hazard-flood", 1)
+    ]
+    assert geo_city.main(["status", "--root", str(tmp_path)]) == 0
+    states = {
+        item["zones"]: item["state"] for item in json.loads(capsys.readouterr().out)["exposure"]
+    }
+    assert states["bogota-hazard-flood"] == "derived"
+    assert states["bogota-hazard-ponding"] == "waiting_for_publication"

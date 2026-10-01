@@ -28,13 +28,15 @@ import pyarrow.parquet as pq
 from cpdi_contracts import ContractViolation, IntegrityFailure
 from cpdi_contracts.geo_city import (
     GeoAcquisition,
+    GeoExposureDerivation,
     GeoFeatureFile,
     GeoLayerManifest,
     GeoLayerQuality,
+    GeoRevisionRef,
     GeoTileDescriptor,
 )
-from cpdi_geography.city_layers import H3_RESOLUTIONS, CityField, CityLayerSpec
-from cpdi_lakehouse import GeoLayerBuildPlan, GeoLayerRuntime
+from cpdi_geography.city_layers import H3_RESOLUTIONS, CityField, CityLayerSpec, layer_specs
+from cpdi_lakehouse import GeoAssignmentPlan, GeoLayerBuildPlan, GeoLayerRuntime
 
 MAX_TILE_BYTES = 4_000_000
 _ARROW_TYPES = {
@@ -407,6 +409,7 @@ class CityLayerStore:
         )
         os.replace(staging, pointer)
         self._prune(manifest.layer_id, keep=manifest.revision_id)
+        self._prune_exposure()
         return target
 
     def _prune(self, layer_id: str, *, keep: str) -> None:
@@ -418,6 +421,81 @@ class CityLayerStore:
         for path in revisions:
             if path.name not in retained:
                 shutil.rmtree(path)
+
+    def features_path(self, manifest: GeoLayerManifest) -> Path:
+        return self.revision_dir(manifest.layer_id, manifest.revision_id) / "features.parquet"
+
+    def exposure_path(self, anchors: GeoRevisionRef, zones: GeoRevisionRef) -> Path:
+        return (
+            self.root
+            / ".derived"
+            / "exposure"
+            / f"{anchors.layer_id}@{anchors.revision_id}"
+            / f"{zones.layer_id}@{zones.revision_id}.parquet"
+        )
+
+    def exposure(
+        self, anchors: GeoLayerManifest, zones: GeoLayerManifest
+    ) -> GeoExposureDerivation | None:
+        """The verified derivation for exactly these two revisions, if one was made."""
+
+        references = (revision_ref(anchors), revision_ref(zones))
+        path = self.exposure_path(*references)
+        receipt = path.with_suffix(".json")
+        if not receipt.is_file():
+            return None
+        try:
+            derivation = GeoExposureDerivation.model_validate_json(
+                receipt.read_text(encoding="utf-8")
+            )
+        except (OSError, ValueError):
+            raise IntegrityFailure(
+                "Exposure derivation receipt is invalid.", code="GEO_EXPOSURE_INTEGRITY"
+            ) from None
+        if (
+            (derivation.anchors, derivation.zones) != references
+            or not path.is_file()
+            or path.stat().st_size != derivation.bytes
+            or _sha256(path) != derivation.sha256
+        ):
+            raise IntegrityFailure(
+                "Exposure derivation differs from its receipt.", code="GEO_EXPOSURE_INTEGRITY"
+            )
+        return derivation
+
+    def publish_exposure(self, derivation: GeoExposureDerivation, built: Path) -> Path:
+        if built.stat().st_size != derivation.bytes or _sha256(built) != derivation.sha256:
+            raise IntegrityFailure(
+                "Exposure derivation differs from its receipt.", code="GEO_EXPOSURE_INTEGRITY"
+            )
+        path = self.exposure_path(derivation.anchors, derivation.zones)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(built, path)
+        # The receipt lands last: an assignment without one is never served.
+        staging = path.with_suffix(".json.tmp")
+        staging.write_text(
+            json.dumps(derivation.model_dump(mode="json"), sort_keys=True, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        os.replace(staging, path.with_suffix(".json"))
+        self._prune_exposure()
+        return path
+
+    def _prune_exposure(self) -> None:
+        """Drop derivations whose census or hazard revision is no longer retained."""
+
+        base = self.root / ".derived" / "exposure"
+        if not base.is_dir():
+            return
+        for anchors in base.iterdir():
+            layer_id, _, revision_id = anchors.name.partition("@")
+            if not self.revision_dir(layer_id, revision_id).is_dir():
+                shutil.rmtree(anchors)
+                continue
+            for item in anchors.iterdir():
+                layer_id, _, revision_id = item.name.split(".", 1)[0].partition("@")
+                if not self.revision_dir(layer_id, revision_id).is_dir():
+                    item.unlink()
 
     def current(self, layer_id: str) -> GeoLayerManifest | None:
         pointer = self.layer_dir(layer_id) / "current.json"
@@ -462,3 +540,80 @@ class CityLayerStore:
                     "Retained geo layer file differs from its manifest.",
                     code="GEO_LAYER_INTEGRITY",
                 )
+
+
+def revision_ref(manifest: GeoLayerManifest) -> GeoRevisionRef:
+    return GeoRevisionRef(
+        layer_id=manifest.layer_id,
+        revision_id=manifest.revision_id,
+        manifest_sha256=manifest.sha256,
+    )
+
+
+def exposure_pairs(spec: CityLayerSpec) -> list[tuple[CityLayerSpec, CityLayerSpec]]:
+    """Census/hazard layer pairs of the same city whose assignment depends on ``spec``."""
+
+    city = [item for item in layer_specs() if item.city.city_id == spec.city.city_id]
+    census = [item for item in city if item.analytics == "census_blocks"]
+    hazards = [item for item in city if item.theme == "hazard"]
+    if spec in census:
+        return [(spec, hazard) for hazard in hazards]
+    if spec in hazards:
+        return [(anchors, spec) for anchors in census]
+    return []
+
+
+def derive_exposure(
+    store: CityLayerStore,
+    anchors_spec: CityLayerSpec,
+    zones_spec: CityLayerSpec,
+    *,
+    scratch: Path,
+    now: datetime,
+    memory_limit_mb: int = 1_536,
+) -> GeoExposureDerivation | None:
+    """Assign the current census revision's blocks to the current hazard revision's zones.
+
+    Returns the existing derivation when the pair is already derived, and ``None``
+    when either side has no current revision built from its reviewed specification.
+    """
+
+    anchors, zones = store.current(anchors_spec.layer_id), store.current(zones_spec.layer_id)
+    if (
+        anchors is None
+        or zones is None
+        or anchors.spec_sha256 != anchors_spec.spec_sha256
+        or zones.spec_sha256 != zones_spec.spec_sha256
+    ):
+        return None
+    if (existing := store.exposure(anchors, zones)) is not None:
+        return existing
+    for manifest in (anchors, zones):
+        store.verify(manifest, store.revision_dir(manifest.layer_id, manifest.revision_id))
+    if zones_spec.zone_category is None or not zones_spec.hazard_precedence:
+        raise ContractViolation("Zone layer has no precedence.", code="GEO_OVERLAY_INVALID")
+    scratch.mkdir(parents=True, exist_ok=True)
+    built = scratch / f"{anchors.revision_id}-{zones.revision_id}.parquet"
+    result = GeoLayerRuntime(scratch / "duckdb", memory_limit_mb=memory_limit_mb, threads=2).assign(
+        GeoAssignmentPlan(
+            anchors=store.features_path(anchors),
+            zones=store.features_path(zones),
+            category=zones_spec.zone_category,
+            precedence=zones_spec.hazard_precedence,
+            destination=built,
+        )
+    )
+    derivation = GeoExposureDerivation(
+        schema_version="city-geo-exposure/1",
+        anchors=revision_ref(anchors),
+        zones=revision_ref(zones),
+        category=zones_spec.zone_category,
+        precedence=list(zones_spec.hazard_precedence),
+        anchor_count=result.anchors,
+        assigned=result.assigned,
+        sha256=result.sha256,
+        bytes=result.bytes,
+        built_at=now,
+    )
+    store.publish_exposure(derivation, built)
+    return derivation

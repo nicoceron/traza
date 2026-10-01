@@ -76,6 +76,8 @@ const messages: Record<string, string> = {
   GEO_BBOX_TOO_LARGE: "La vista es demasiado amplia para calcular hexágonos. Acerca el mapa.",
   GEO_FILTER_INVALID: "Revisa los filtros: hay un valor fuera del rango permitido.",
   GEO_LAYER_INTEGRITY: "La revisión publicada no superó la verificación de integridad y no se muestra.",
+  GEO_QUERY_BUSY: "El análisis geográfico está atendiendo otra consulta. Reintenta en unos segundos.",
+  GEO_QUERY_RESOURCE_LIMIT: "La consulta superó el presupuesto de memoria del servicio. Reduce el radio o ajusta los filtros.",
 };
 export async function geoRead<T>(params: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/cpdi-geo?${new URLSearchParams(params)}`, { ...(signal ? { signal } : {}), credentials: "omit", redirect: "error", headers: { Accept: "application/json" } });

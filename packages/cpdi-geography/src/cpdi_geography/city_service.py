@@ -9,10 +9,17 @@ from __future__ import annotations
 
 import sqlite3
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
-from cpdi_contracts import ContractViolation, IntegrityFailure, NotFound, ResourceLimitExceeded
+from cpdi_contracts import (
+    ContractViolation,
+    DependencyUnavailable,
+    IntegrityFailure,
+    NotFound,
+    ResourceLimitExceeded,
+)
 from cpdi_contracts.geo_city import (
     GeoCatalog,
     GeoCircle,
@@ -32,17 +39,46 @@ from cpdi_geography.city_layers import (
     layer_spec,
     layer_specs,
 )
-from cpdi_lakehouse import GeoHexbinRequest, GeoLayerRuntime, GeoOverlayRequest
+from cpdi_lakehouse import GeoHexbinRequest, GeoLayerRuntime, GeoTallyRequest
 
 _MAX_HEXBIN_SPAN_DEGREES = 1.5
 
 
 class CityGeoService:
-    def __init__(self, root: Path, *, scratch: Path, memory_limit_mb: int = 384) -> None:
+    """Serves published revisions; analytical reads run one at a time per process.
+
+    Each analytical query may use the whole DuckDB budget (768 MiB measured enough
+    for 5 km circles over the IDIGER ponding polygons), so a bounded slot keeps
+    concurrent requests from stacking budgets inside the API container. A request
+    that cannot get the slot in time fails retryably instead of queueing forever.
+    """
+
+    def __init__(
+        self,
+        root: Path,
+        *,
+        scratch: Path,
+        memory_limit_mb: int = 768,
+        query_slots: int = 1,
+        slot_wait_seconds: float = 20.0,
+    ) -> None:
         self._store = CityLayerStore(root)
         self._runtime = GeoLayerRuntime(scratch, memory_limit_mb=memory_limit_mb)
-        self._verified: dict[tuple[str, str], tuple[int, int]] = {}
+        self._verified: dict[tuple[str, ...], tuple[int, ...]] = {}
         self._lock = threading.Lock()
+        self._slots = threading.BoundedSemaphore(query_slots)
+        self._slot_wait_seconds = slot_wait_seconds
+
+    @contextmanager
+    def _query_slot(self) -> Iterator[None]:
+        if not self._slots.acquire(timeout=self._slot_wait_seconds):
+            raise DependencyUnavailable(
+                "Geo analytics are busy; retry shortly.", code="GEO_QUERY_BUSY"
+            )
+        try:
+            yield
+        finally:
+            self._slots.release()
 
     def _published(self, spec: CityLayerSpec) -> GeoLayerManifest | None:
         manifest = self._store.current(spec.layer_id)
@@ -163,14 +199,15 @@ class CityGeoService:
         spec, manifest = self._require(layer_id)
         if circle is not None and circle.radius_m > spec.max_radius_m:
             raise ContractViolation("Selection radius too large.", code="GEO_RADIUS_TOO_LARGE")
-        outcome = PROFILES[spec.analytics].run(
-            self._runtime, self._features(manifest), spec, circle, filters
-        )
-        distributions, related = list(outcome.distributions), {}
-        if spec.analytics == "census_blocks":
-            for exposure, hazard in self._exposure(spec, manifest, circle):
-                distributions.append(exposure)
-                related[hazard.layer_id] = hazard.revision_id
+        with self._query_slot():
+            outcome = PROFILES[spec.analytics].run(
+                self._runtime, self._features(manifest), spec, circle, filters
+            )
+            distributions, related = list(outcome.distributions), {}
+            if spec.analytics == "census_blocks":
+                for exposure, hazard in self._exposure(spec, manifest, circle):
+                    distributions.append(exposure)
+                    related[hazard.layer_id] = hazard.revision_id
         return GeoSelection(
             layer_id=layer_id,
             revision_id=manifest.revision_id,
@@ -187,22 +224,40 @@ class CityGeoService:
         )
 
     def _exposure(self, spec, manifest, circle):
-        """Persons in selected census blocks by the covering hazard category, per hazard layer."""
+        """Persons in selected census blocks by covering hazard category, per hazard layer.
+
+        Block-to-zone assignments are derived when either layer is published; this
+        only tallies them, so it never repeats point-in-polygon work per request.
+        """
 
         for hazard_spec in layer_specs():
             if hazard_spec.theme != "hazard" or hazard_spec.city.city_id != spec.city.city_id:
                 continue
-            hazard = self._published(hazard_spec)
-            if hazard is None:
-                continue
             label = f"Personas (2018) por {hazard_spec.title.split(' · ')[0].lower()}"
             try:
-                result = self._runtime.overlay(
+                hazard = self._published(hazard_spec)
+            except IntegrityFailure:
+                continue  # the damaged hazard layer is already listed as unavailable
+            if hazard is None:
+                continue
+            try:
+                derivation = self._store.exposure(manifest, hazard)
+                if derivation is None:
+                    yield (
+                        self._exposure_note(
+                            hazard_spec,
+                            label,
+                            "Pendiente: la asignación de manzanas a estas revisiones se calcula al "
+                            "publicar las capas y aún no está disponible.",
+                        ),
+                        hazard,
+                    )
+                    continue
+                result = self._runtime.tally(
                     self._features(manifest),
-                    self._features(hazard),
-                    GeoOverlayRequest(
-                        category=hazard_spec.zone_category,
-                        precedence=hazard_spec.hazard_precedence,
+                    self._store.exposure_path(derivation.anchors, derivation.zones),
+                    GeoTallyRequest(
+                        precedence=tuple(derivation.precedence),
                         sums=("persons",),
                         circle=None
                         if circle is None
@@ -212,16 +267,22 @@ class CityGeoService:
             except ResourceLimitExceeded:
                 # One hazard layer exceeding its budget must not fail the census read.
                 yield (
-                    GeoDistribution(
-                        name=f"exposure_{hazard_spec.layer_id}",
-                        label=label,
-                        kind="category",
-                        unit="personas",
-                        items=[],
-                        note=(
-                            "No disponible: el cálculo superó el límite de recursos. "
-                            "Reduce el radio o reintenta."
-                        ),
+                    self._exposure_note(
+                        hazard_spec,
+                        label,
+                        "No disponible: el cálculo superó el límite de recursos. "
+                        "Reduce el radio o reintenta.",
+                    ),
+                    hazard,
+                )
+                continue
+            except IntegrityFailure:
+                yield (
+                    self._exposure_note(
+                        hazard_spec,
+                        label,
+                        "No disponible: la asignación de manzanas no superó la verificación de "
+                        "integridad y debe derivarse de nuevo.",
                     ),
                     hazard,
                 )
@@ -249,6 +310,17 @@ class CityGeoService:
                 hazard,
             )
 
+    @staticmethod
+    def _exposure_note(hazard_spec: CityLayerSpec, label: str, note: str) -> GeoDistribution:
+        return GeoDistribution(
+            name=f"exposure_{hazard_spec.layer_id}",
+            label=label,
+            kind="category",
+            unit="personas",
+            items=[],
+            note=note,
+        )
+
     def hexbins(
         self,
         layer_id: str,
@@ -270,15 +342,14 @@ class CityGeoService:
             raise ContractViolation("Hexbin area too large.", code="GEO_BBOX_TOO_LARGE")
         if circle is not None and circle.radius_m > spec.max_radius_m:
             raise ContractViolation("Selection radius too large.", code="GEO_RADIUS_TOO_LARGE")
-        result = self._runtime.hexbins(
-            self._features(manifest),
-            GeoHexbinRequest(
-                cell_column=f"h3_r{resolution}",
-                bbox=bbox,
-                filters=PROFILES[spec.analytics].closed_filters(spec, filters),
-                circle=None if circle is None else (circle.lon, circle.lat, circle.radius_m),
-            ),
+        request = GeoHexbinRequest(
+            cell_column=f"h3_r{resolution}",
+            bbox=bbox,
+            filters=PROFILES[spec.analytics].closed_filters(spec, filters),
+            circle=None if circle is None else (circle.lon, circle.lat, circle.radius_m),
         )
+        with self._query_slot():
+            result = self._runtime.hexbins(self._features(manifest), request)
         return GeoHexbins(
             layer_id=layer_id,
             revision_id=manifest.revision_id,
