@@ -20,7 +20,7 @@ jobs:
   web:
     name: analyst web
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: apps/web
@@ -33,6 +33,11 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
+      # Contract-parity suites run the real Python producers (synthetic revisions only).
+      - name: Set up Python environment with DuckDB spatial
+        uses: ./.github/actions/python-env
+        with:
+          spatial: "true"
       - name: Install locked web dependencies
         run: npm ci
       - name: Typecheck analyst application
@@ -46,14 +51,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Python 3.12
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-      - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-      - name: Sync frozen default profile
-        run: uv sync --frozen --no-group ingest-dlt
+      - name: Set up Python environment
+        uses: ./.github/actions/python-env
       - name: Check lock integrity
         run: uv run python scripts/check_lock.py
 
@@ -64,14 +63,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Python 3.12
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-      - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-      - name: Sync frozen default profile
-        run: uv sync --frozen --no-group ingest-dlt
+      - name: Set up Python environment
+        uses: ./.github/actions/python-env
       - name: Ruff format check
         run: uv run ruff format --check .
 
@@ -82,14 +75,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Python 3.12
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-      - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-      - name: Sync frozen default profile
-        run: uv sync --frozen --no-group ingest-dlt
+      - name: Set up Python environment
+        uses: ./.github/actions/python-env
       - name: Ruff lint
         run: uv run ruff check .
 
@@ -100,14 +87,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Python 3.12
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-      - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-      - name: Sync frozen default profile
-        run: uv sync --frozen --no-group ingest-dlt
+      - name: Set up Python environment
+        uses: ./.github/actions/python-env
       - name: Package boundary checks
         run: uv run python scripts/check_boundaries.py
 
@@ -118,31 +99,12 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Python 3.12
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - name: Set up Python environment with DuckDB spatial
+        uses: ./.github/actions/python-env
         with:
-          python-version: "3.12"
-      - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-      - name: Sync frozen default profile
-        run: uv sync --frozen --no-group ingest-dlt
+          spatial: "true"
       - name: Generate deterministic lock report
         run: uv run python scripts/export_lock_report.py > /dev/null
-      - name: Install pinned DuckDB spatial extension
-        run: |
-          uv run python - <<'PY'
-          import duckdb
-
-          connection = duckdb.connect()
-          connection.execute("INSTALL spatial FROM core")
-          connection.execute("LOAD spatial")
-          loaded = connection.execute(
-              "SELECT loaded FROM duckdb_extensions() WHERE extension_name = 'spatial'"
-          ).fetchone()
-          connection.close()
-          if loaded != (True,):
-              raise SystemExit("DuckDB spatial extension did not load")
-          PY
       - name: Run offline tests
         run: uv run pytest -q
 
@@ -153,14 +115,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Python 3.12
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-      - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-      - name: Sync frozen default profile
-        run: uv sync --frozen --no-group ingest-dlt
+      - name: Set up Python environment
+        uses: ./.github/actions/python-env
       - name: Validate reference registry
         run: uv run python scripts/check_references.py --all
       - name: Generate deterministic lock report

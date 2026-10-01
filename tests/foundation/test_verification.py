@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -187,15 +188,27 @@ def test_ci_workflow_exists() -> None:
     assert "\t" not in text, "ci.yml must be valid YAML without tab indentation"
 
 
+def _ci_definition_text() -> str:
+    """The workflow plus every local composite action it uses (shared job setup)."""
+    text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    actions = sorted(set(re.findall(r"uses: (\./\.github/actions/[\w./-]+)", text)))
+    assert actions, "CI must share its Python setup through a local composite action"
+    parts = [text]
+    for action in actions:
+        path = REPO_ROOT / action.removeprefix("./") / "action.yml"
+        assert path.is_file(), f"missing composite action: {action}"
+        parts.append(path.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
 def test_ci_workflow_targets_python_312() -> None:
     """CI workflow pins Python 3.12."""
-    text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "3.12" in text
+    assert 'python-version: "3.12"' in _ci_definition_text()
 
 
 def test_ci_workflow_has_expected_jobs_and_steps() -> None:
     """CI workflow declares sync, format, lint, boundary, test, and registry jobs."""
-    text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    text = _ci_definition_text()
     for job in REQUIRED_CI_JOBS:
         assert f"{job}:" in text, f"missing CI job: {job}"
     assert "uv sync" in text
