@@ -10,8 +10,9 @@ slices: [workspace](IMPLEMENTATION_2026_09_30_WORKSPACE.md),
 [private lists](IMPLEMENTATION_2026_09_30_PRIVATE_LISTS.md),
 [investigations](IMPLEMENTATION_2026_09_30_INVESTIGATIONS.md),
 [documents and KYB](IMPLEMENTATION_2026_09_30_DOCUMENTS_KYB.md) and
-[Geo Analytics](IMPLEMENTATION_2026_09_30_GEO.md) (the geo record is still being
-finalized; its current content is used). The objective remains the entire plan.
+[Geo Analytics](IMPLEMENTATION_2026_09_30_GEO.md); cross-cutting integration,
+accessibility, CI and security evidence is in the
+[integration record](INTEGRATION_2026_09_30.md). The objective remains the entire plan.
 
 **Nothing in this matrix is deployed.** The LAN cluster still runs the
 September 9 release `sha-158052c` ([delivery record](../PRODUCT_DELIVERY_2026_09_09.md)).
@@ -59,7 +60,7 @@ These gaps come from the dated records. They cap many rows at Partial:
   Purged document bytes may survive in object-store versions or backups.
   Deletion exists only for tenant documents.
 - **Accessibility.** Automated axe sweeps only (`/geo`, plus the integration
-  sweep in commit `c0e7b1a`, which has no retained record). Human WCAG 2.2 AA
+  sweep recorded in the [integration record](INTEGRATION_2026_09_30.md#accessibility-and-responsive-sweep)). Human WCAG 2.2 AA
   task review has not been done.
 - **Real-customer acceptance.** There are no genuine customer quotations,
   opportunity cases, counterparty submissions, private lists, identity decisions,
@@ -155,7 +156,7 @@ not be promoted into customer production records or committed datasets.
 | PL | [Private lists record](IMPLEMENTATION_2026_09_30_PRIVATE_LISTS.md): [contracts](../../packages/cpdi-contracts/src/cpdi_contracts/private_lists.py), [repository](../../packages/cpdi-app-state/src/cpdi_app_state/private_lists.py), [screen](../../apps/web/src/screens/PrivateListsScreen.tsx); [state tests](../../packages/cpdi-app-state/tests/test_private_lists.py), [contract tests](../../packages/cpdi-contracts/tests/test_private_list_contract.py), [API tests](../../apps/api/tests/test_private_list_routes.py), [parity tests](../../tests/e2e/test_private_list_parity.py), [client tests](../../apps/web/tests/private-lists.test.ts). Local browser run with isolated test list text. |
 | IN | [Investigations record](IMPLEMENTATION_2026_09_30_INVESTIGATIONS.md): [contracts](../../packages/cpdi-contracts/src/cpdi_contracts/investigations.py), [P05](../../packages/cpdi-app-state/src/cpdi_app_state/investigations.py), [screen](../../apps/web/src/screens/InvestigationScreen.tsx); [contract tests](../../packages/cpdi-contracts/tests/test_investigation_contract.py), [state tests](../../packages/cpdi-app-state/tests/test_investigations.py), [route tests](../../apps/api/tests/test_investigation_routes.py), [P21 tests](../../apps/dagster/tests/test_investigation_orchestration.py), [client tests](../../apps/web/tests/investigations.test.ts). Local runs against live official sources, including a `SIGKILL` restart. |
 | DK | [Documents/KYB record](IMPLEMENTATION_2026_09_30_DOCUMENTS_KYB.md): [document](../../packages/cpdi-contracts/src/cpdi_contracts/documents.py), [KYB](../../packages/cpdi-contracts/src/cpdi_contracts/kyb.py) and [ownership](../../packages/cpdi-contracts/src/cpdi_contracts/ownership.py) contracts, [case tabs](../../apps/web/src/components/CaseDocumentsWorkspace.tsx), [templates](../../apps/web/src/components/KybTemplateWorkspace.tsx), [portal](../../apps/web/src/components/CounterpartyPortal.tsx); [contract tests](../../packages/cpdi-contracts/tests/test_documents_kyb_contracts.py), [document state tests](../../packages/cpdi-app-state/tests/test_documents.py), [KYB state tests](../../packages/cpdi-app-state/tests/test_kyb.py), [document routes](../../apps/api/tests/test_document_routes.py), [KYB routes](../../apps/api/tests/test_kyb_routes.py), [scanning](../../apps/api/tests/test_document_scanning.py), [runbook](../../ops/runbooks/DOCUMENT_SCANNING.md). Local browser run with a real local ClamAV daemon. |
-| GE | [Geo record](IMPLEMENTATION_2026_09_30_GEO.md), [Geo Analytics](../GEO_ANALYTICS.md): [layer specs](../../packages/cpdi-geography/src/cpdi_geography/city_layers.py), [screen](../../apps/web/src/screens/GeoScreen.tsx); [spec/publication tests](../../packages/cpdi-geography/tests/test_city_layers.py), [P06 tests](../../packages/cpdi-lakehouse/tests/test_geo_layers.py), [route tests](../../apps/api/tests/test_geo_routes.py), [acquisition tests](../../ops/tests/test_geo_city.py). Real-data acquisition on the Mac; record still being finalized. |
+| GE | [Geo record](IMPLEMENTATION_2026_09_30_GEO.md), [Geo Analytics](../GEO_ANALYTICS.md): [layer specs](../../packages/cpdi-geography/src/cpdi_geography/city_layers.py), [screen](../../apps/web/src/screens/GeoScreen.tsx); [spec/publication tests](../../packages/cpdi-geography/tests/test_city_layers.py), [P06 tests](../../packages/cpdi-lakehouse/tests/test_geo_layers.py), [route tests](../../apps/api/tests/test_geo_routes.py), [acquisition tests](../../ops/tests/test_geo_city.py). Real-data acquisition, derivation and serving measurements on the Mac; record final. |
 
 ## Requirements R001–R080
 
@@ -233,7 +234,7 @@ not be promoted into customer production records or committed datasets.
 | R070 | Partial | G/F budgets; OP freshness/budget gates with no stale fallback; GE refresh aborts on drift or deadline without touching the published revision (local). | Source-by-source live refresh/backoff/rights failure matrix with scheduled execution. |
 | R071 | Partial | OP rejection/quarantine blocks only the dependent capability and lists each tenant's affected work. | Flags inside case/report screens; notifications; drift does not auto-quarantine. |
 | R072 | Partial | N coverage distinctions; GE lists damaged/retired revisions with reasons. | Audit displayed counters against the final registry; live-accepted workflow counter. |
-| R073 | Partial | Per-slice 375 px overflow checks; GE axe WCAG 2.2 A/AA sweep of `/geo`; commit `c0e7b1a` reports a 24-route sweep at four widths with fixes (no retained record). | Human WCAG 2.2 AA task review; retained sweep results; screen-reader checks. |
+| R073 | Partial | Per-slice 375 px overflow checks; GE axe WCAG 2.2 A/AA sweep of `/geo`; 24-route sweep at four widths, signed out and as an operator, with fixes and a clean re-run ([integration record](INTEGRATION_2026_09_30.md#accessibility-and-responsive-sweep)). | Human WCAG 2.2 AA task review; screen-reader checks. |
 | R074 | Partial | Q procedures; GE measured acquisition time/RSS on the Mac. | Measured latency/concurrency envelopes on the serving environment. |
 | R075 | Partial | OP immutable attempt ledger, billed-once index, retry/cancel/partial/interrupted/reused/refused accounting, rollups, `/usage`. | Meter interactive screening; measured customer runs; price policy. |
 | R076 | Partial | O/K guards; DK capability tokens stored as verifiers with `__Host-` session cookies; portal gateway rejects bearers. | Provider session/CSRF/revocation/log checks; scan disposition for integrated images. |
