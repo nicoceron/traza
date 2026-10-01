@@ -67,7 +67,7 @@ spec:
           resources:
             # DuckDB is bounded at 1.5 GiB and spills to the retained volume; GEOS
             # repair of large hazard polygons runs outside that bound. Measured peaks:
-            # IDIGER ponding 2.97 GB RSS, Catastro buildings (2.42 M rows) 2.6 GB.
+            # IDIGER ponding 2.51 GB RSS, Catastro buildings (2.42 M rows) 2.6 GB.
             requests:
               cpu: 250m
               memory: 1Gi
