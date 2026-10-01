@@ -1,5 +1,7 @@
 # Full product acceptance matrix — September 22, 2026
 
+> Superseded by the [September 30 acceptance matrix](ACCEPTANCE_MATRIX_2026_09_30.md).
+
 This is an implementation audit of **all 116 requirements and all 46 screens** in
 [REQUIREMENTS.md](REQUIREMENTS.md), [SCREENS.md](SCREENS.md) and
 [FINAL_PRODUCT_PLAN.md](FINAL_PRODUCT_PLAN.md). The objective remains the entire
