@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from releases.native_stack_r1.source_foundation_terminal_index import terminal_index_views
 
+pytestmark = pytest.mark.retained_data("source-foundation")
+
 
 @pytest.fixture
 def indexed_terminal(tmp_path):

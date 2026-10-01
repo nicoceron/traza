@@ -11,6 +11,7 @@ from releases.native_stack_r1.build_source_semantics import (
 )
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_actual_review_exports_are_scoped_and_do_not_enable_workflows():
     rules = reviewed_mappings()
     assert len(rules) == 14
@@ -28,6 +29,7 @@ def test_actual_review_exports_are_scoped_and_do_not_enable_workflows():
     assert agriculture["whole_resource_usable"] is False
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_source_contract_targets_have_explicit_concepts():
     product = json.loads((DATA / "ontology-mappings.json").read_text())
     concepts = set(SOURCE_CONCEPTS) | {c["id"] for c in product["concepts"]}
@@ -36,6 +38,7 @@ def test_source_contract_targets_have_explicit_concepts():
             assert field["target"].split(".")[0] in concepts
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_exports_are_isolated_and_evidence_is_retained_without_raw_rows():
     rules = reviewed_mappings()
     original = deepcopy(rules)

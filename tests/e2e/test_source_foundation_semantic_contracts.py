@@ -4,6 +4,7 @@ import gzip
 import json
 from pathlib import Path
 
+import pytest
 from releases.native_stack_r1.source_foundation_semantic_contracts import (
     SUPERSOC_FINANCE_FIELDS,
     _reference_fact,
@@ -55,6 +56,7 @@ def _context(*, currency: str = "COP", period_semantics: str = "year") -> dict:
     }
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_real_sidecar_is_deterministic_and_keeps_finance_gap_explicit(tmp_path):
     first_dir, first_manifest = _build(tmp_path / "first")
     second_dir, second_manifest = _build(tmp_path / "second")
@@ -142,6 +144,7 @@ def test_real_sidecar_is_deterministic_and_keeps_finance_gap_explicit(tmp_path):
     assert all("sample_values" not in row for row in audit)
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_projection_reference_facts_and_finance_metadata_are_fail_closed(tmp_path):
     output, _ = _build(tmp_path)
     bundle = load_contract_bundle(output)
@@ -171,6 +174,7 @@ def test_projection_reference_facts_and_finance_metadata_are_fail_closed(tmp_pat
     assert "FINANCE_EVIDENCE_MISMATCH" in {issue["code"] for issue in rejected.issues}
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_projection_rows_enforce_exact_grain_and_measure_null_withholding(tmp_path):
     output, _ = _build(tmp_path)
     bundle = load_contract_bundle(output)

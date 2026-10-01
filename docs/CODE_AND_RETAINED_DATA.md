@@ -18,10 +18,16 @@ so a code-only clone is not by itself a complete data-bearing release. A release
 must bind and validate the matching retained artifacts before deployment.
 
 Tests that require retained inventories are distinct from isolated unit tests.
-A passing suite with local data is not proof that a code-only checkout includes
-those inputs. Do not fill missing artifacts with mocked product data or suppress
-their absence as a successful release. Clean-checkout artifact provisioning is
-a separate acceptance item tracked in the self-service completion work.
+They declare the ignored datasets they read with
+`@pytest.mark.retained_data("source-foundation", ...)` (handled by the root
+`conftest.py`). Where a named dataset is not installed, as in a code-only clone
+and CI, they are reported as skipped with the missing path; wherever it is
+installed they run and must pass. A passing suite with local data is not proof
+that a code-only checkout includes those inputs, and a skipped retained-data test
+is not acceptance. Do not fill missing artifacts with mocked product data or
+suppress their absence as a successful release. Clean-checkout artifact
+provisioning is a separate acceptance item tracked in the self-service
+completion work.
 
 The small household/survey published-estimate outputs are versioned because
 they contain reviewed aggregate measures and their source provenance, not

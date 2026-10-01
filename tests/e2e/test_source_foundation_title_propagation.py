@@ -80,6 +80,7 @@ def test_only_title_statement_title_is_fallback_not_idno_or_alt_title():
     assert len(target["title_source_claims"]) == 1
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_real_914_claim_propagates_through_actual_builder(tmp_path):
     data, output = fixture_inputs(tmp_path)
     real = Path(__file__).resolve().parents[2] / (

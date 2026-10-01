@@ -35,6 +35,7 @@ def exact(family, sheet, cell):
     )
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_real_receipt_replay_and_exact_56_value_cells():
     result = BUILDER.load_household_indicators(DATA)
     evidence = json.loads((DATA / "cell-evidence.json").read_text())
@@ -70,6 +71,7 @@ def test_live_gzip_is_56_rows_with_six_matching_anda_waves_and_one_publication()
     assert next(r for r in bindings if r["study_id"] == "914")["idno"] == "DANE-DIMPE-EMICRON-2025"
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_enph_historical_acquirer_denominator_and_thousands_not_pesos():
     row = exact("ENPH", "Cuadro 13_División", "F17")
     assert row["value"] == 1909.13907352007
@@ -79,6 +81,7 @@ def test_enph_historical_acquirer_denominator_and_thousands_not_pesos():
     assert row["confidence_interval"] is None
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_entic_ai_users_not_general_population_and_95_percent_margin():
     row = exact("ENTIC Hogares", "Mod.4-10", "J16")
     assert row["value"] == 90.4 and row["unit"] == "percent"
@@ -89,6 +92,7 @@ def test_entic_ai_users_not_general_population_and_95_percent_margin():
     assert not any(r["source_locator"]["worksheet"] == "C.1" for r in published_rows())
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_ecv_current_internet_and_restricted_housing_denominator():
     internet = exact("ECV", "Cuadro 7", "BV16")
     deficit = exact("ECV", "Cuadro 9", "BD15")
@@ -99,6 +103,7 @@ def test_ecv_current_internet_and_restricted_housing_denominator():
     assert internet["period"] == deficit["period"] == "2025"
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_egit_2026_has_publication_identity_not_anda_and_never_fabricates_2025():
     rows = [r for r in published_rows() if r["family"] == "EGIT"]
     assert len(rows) == 12
@@ -115,6 +120,7 @@ def test_egit_2026_has_publication_identity_not_anda_and_never_fabricates_2025()
     assert spend["confidence_interval"] is None and spend["uncertainty"]["level"] is None
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_emicron_914_actual_2025_regional_units_and_published_intervals():
     count = exact("EMICRON", "A1.10_24C", "B15")
     sales = exact("EMICRON", "I.1_24C", "H15")
@@ -129,6 +135,7 @@ def test_emicron_914_actual_2025_regional_units_and_published_intervals():
     assert devices["value"] == 17.35046696991006
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_multipurpose_is_regional_historical_and_areas_not_whole_municipalities():
     pets = exact("Multipurpose", "Cuadro 204A", "I16")
     chia = exact("Multipurpose", "Cuadro 205D", "J18")
@@ -142,6 +149,7 @@ def test_multipurpose_is_regional_historical_and_areas_not_whole_municipalities(
     assert chia["study_id"] == "743" and chia["period"] == "2021"
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_no_unapproved_geographic_or_identity_joins():
     for row in published_rows():
         assert row["geography"]["code"] is None
@@ -164,12 +172,14 @@ def test_bounded_real_acquisition_and_workbook_reopen_receipt():
     assert verification["source_errors"] == []
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_percent_values_are_published_percentage_points_not_fractions():
     percentages = [r for r in published_rows() if r["unit"] == "percent"]
     assert percentages and all(0 <= r["value"] <= 100 for r in percentages)
     assert all(r["uncertainty"]["method"] == "published_annex" for r in percentages)
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_publication_exact_header_hash_recipe_and_scoped_approval():
     result = load_household_indicators(DATA)
     publication = result["publications"][0]
@@ -218,6 +228,7 @@ def repin_changed_file(destination, filename):
     manifest_path.write_text(json.dumps(manifest))
 
 
+@pytest.mark.retained_data("survey-discovery")
 @pytest.mark.parametrize(
     ("field", "invalid"),
     [
@@ -242,6 +253,7 @@ def test_rehashed_actual_indicator_corruption_is_rejected(tmp_path, field, inval
         load_household_indicators(destination)
 
 
+@pytest.mark.retained_data("survey-discovery")
 @pytest.mark.parametrize(
     "field", ["title", "period", "publication_url", "source_sha256", "study_id"]
 )
@@ -256,6 +268,7 @@ def test_rehashed_publication_metadata_corruption_is_rejected(tmp_path, field):
         load_household_indicators(destination)
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_rehashed_cell_receipt_cannot_claim_unchanged_workbook_provenance(tmp_path):
     destination = copy_real_release(tmp_path)
     path = destination / "cell-evidence.json"
@@ -267,6 +280,7 @@ def test_rehashed_cell_receipt_cannot_claim_unchanged_workbook_provenance(tmp_pa
         load_household_indicators(destination)
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_current_registry_hash_and_exact_binding_content_are_required(tmp_path):
     destination = copy_real_release(tmp_path)
     registry = destination.parent / "survey-discovery/studies.jsonl.gz"
@@ -275,6 +289,7 @@ def test_current_registry_hash_and_exact_binding_content_are_required(tmp_path):
         load_household_indicators(destination)
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_rehashed_anda_binding_wave_corruption_is_rejected(tmp_path):
     destination = copy_real_release(tmp_path)
     path = destination / "study-bindings.json"

@@ -73,6 +73,7 @@ def xml_body(bundle, flow=GEO, *, value="42", periods=None):
     ).encode()
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_ui_export_exact_scope_roles_units_and_warning_boundary(bundle):
     mappings = bundle.export_mappings()
     assert len(mappings) == 2
@@ -93,6 +94,7 @@ def test_ui_export_exact_scope_roles_units_and_warning_boundary(bundle):
     assert value["measure_identity"] == SURVIVAL + "/M_DEUE_UE_TS_EA"
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_special_keys_status_and_survival_are_documented_not_guessed(bundle):
     geo, survival = (bundle.contract(f) for f in FLOW_IDS)
     assert geo["geography"]["source_code"] == "_T"
@@ -108,6 +110,7 @@ def test_special_keys_status_and_survival_are_documented_not_guessed(bundle):
     assert "Valor predeterminado" in geo["status"]["names"][0]["value"]
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize("flow,value", [(GEO, 0), (GEO, 42)])
 def test_valid_source_fact_projects_only_proven_meanings(bundle, flow, value):
     output = bundle.project_fact(flow, fact(bundle, flow, value))
@@ -120,6 +123,7 @@ def test_valid_source_fact_projects_only_proven_meanings(bundle, flow, value):
     assert "follow_up_year" not in output
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize("value", [0, 100, Decimal("42.5")])
 def test_declared_percent_bounds_do_not_approve_inconsistent_source_content(bundle, value):
     candidate = fact(bundle, SURVIVAL, value)
@@ -128,6 +132,7 @@ def test_declared_percent_bounds_do_not_approve_inconsistent_source_content(bund
         bundle.project_fact(SURVIVAL, candidate)
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize(
     "flow,value",
     [
@@ -148,6 +153,7 @@ def test_invalid_numbers_fail_closed(bundle, flow, value):
         bundle.validate_fact(flow, fact(bundle, flow, value))
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize(
     "key,value",
     [
@@ -172,6 +178,7 @@ def test_valid_dictionary_codes_from_other_series_still_rejected(bundle, key, va
         bundle.validate_fact(SURVIVAL, candidate)
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize(
     "key",
     [
@@ -194,6 +201,7 @@ def test_context_drift_rejected(bundle, key):
         bundle.validate_fact(GEO, candidate)
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_missing_extra_fields_and_false_zero_substitution_rejected(bundle):
     for change in ("missing", "extra", "zero", "extra_envelope"):
         candidate = fact(bundle)
@@ -210,6 +218,7 @@ def test_missing_extra_fields_and_false_zero_substitution_rejected(bundle):
         assert "synthetic" not in str(error.value)
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_joins_are_only_exact_observation_reconciliation(bundle):
     a = fact(bundle)
     bundle.validate_join(a, copy.deepcopy(a))
@@ -221,6 +230,7 @@ def test_joins_are_only_exact_observation_reconciliation(bundle):
         bundle.validate_join(a, b)
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_returned_contract_mutation_cannot_weaken_validator(bundle):
     returned = bundle.contract(GEO)
     returned["fixed_codes"]["LOCAL_GEOGR"] = "00"
@@ -234,6 +244,7 @@ def test_returned_contract_mutation_cannot_weaken_validator(bundle):
         bundle.contract("DANE:M_DEUE_EA_CIIU:1.0")
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize("flow", FLOW_IDS)
 def test_xml_checks_actual_bytes_and_retains_no_numbers(bundle, flow):
     receipt = inspect_observation_xml(bundle, flow, xml_body(bundle, flow))
@@ -243,6 +254,7 @@ def test_xml_checks_actual_bytes_and_retains_no_numbers(bundle, flow):
     assert "OBS_VALUE" not in json.dumps(receipt)
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize(
     "old,new",
     [
@@ -266,6 +278,7 @@ def test_xml_rejects_identity_shape_and_numeric_drift(bundle, old, new):
         inspect_observation_xml(bundle, GEO, xml_body(bundle).replace(old, new))
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_xml_duplicate_period_caps_and_entity_expansion(bundle):
     for body in (
         xml_body(bundle, periods=["2022", "2022"]),
@@ -277,6 +290,7 @@ def test_xml_duplicate_period_caps_and_entity_expansion(bundle):
             inspect_observation_xml(bundle, GEO, body)
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize("flow", FLOW_IDS)
 def test_source_test_flags_are_preserved_and_block_production(bundle, flow):
     candidate = fact(bundle, flow)
@@ -294,6 +308,7 @@ def test_source_test_flags_are_preserved_and_block_production(bundle, flow):
         bundle.validate_fact(flow, candidate)
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize(
     "old,new",
     [
@@ -308,6 +323,7 @@ def test_message_disposition_drift_rejected(bundle, old, new):
         inspect_observation_xml(bundle, GEO, xml_body(bundle).replace(old, new))
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_documentation_tampering_cannot_be_self_approved(tmp_path: Path):
     doc = json.loads((EVIDENCE / "documentation.json").read_text())
     doc["review_date"] = "changed"
@@ -324,6 +340,7 @@ def test_upstream_revision_drift_requires_review(tmp_path: Path):
         load_contracts(tmp_path, EVIDENCE)
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_export_is_self_contained_in_release_evidence():
     assert EVIDENCE == FOUNDATION.parent / "source-semantics/siep"
     result = export_mappings()
@@ -355,6 +372,7 @@ def _supplemental_fixture(tmp_path, mutation=None):
     return target
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_unrelated_append_preserves_exact_siep_binding(tmp_path):
     _supplemental_fixture(
         tmp_path,
@@ -366,6 +384,7 @@ def test_unrelated_append_preserves_exact_siep_binding(tmp_path):
     assert binding["historical_artifact_sha256"] != binding["current_artifact_sha256"]
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize("mutation", ["change", "add", "delete", "reorder", "relabel"])
 def test_changed_source_sequence_cannot_be_self_rehashed(tmp_path, mutation):
     def mutate(rows):
@@ -387,6 +406,7 @@ def test_changed_source_sequence_cannot_be_self_rehashed(tmp_path, mutation):
         verify_supplemental_binding(tmp_path)
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize("field,value", [("sha256", "0" * 64), ("records", 1)])
 def test_shared_container_manifest_must_match(tmp_path, field, value):
     target = _supplemental_fixture(tmp_path)

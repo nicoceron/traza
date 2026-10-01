@@ -170,4 +170,5 @@ markers = [
     "slow: intentionally long",
     "end_to_end: full stack",
     "release_evidence: explicit P25 gate requiring all current package receipts",
+    "retained_data(*datasets): reads gitignored retained datasets; skipped where not installed",
 ]

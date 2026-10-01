@@ -134,6 +134,7 @@ def _validate_fixture(candidates, ownership, profiles):
     )
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_real_release_emits_exact_9107_rows_and_keeps_seven_unresolved(tmp_path):
     first_dir = tmp_path / "first"
     second_dir = tmp_path / "second"

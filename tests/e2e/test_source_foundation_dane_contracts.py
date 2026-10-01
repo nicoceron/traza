@@ -77,6 +77,7 @@ def test_same_period_different_geography_is_not_duplicate():
     assert validate_rows(payload, definition)["geographic_scopes"] == 2
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_real_artifact_all_definitions_and_fields_accounted(tmp_path):
     document = build(DATA, tmp_path)
     payload, source_hash = read_profile(DATA)
