@@ -29,36 +29,78 @@ sources found in a fresh source verification.
 
 ## Real-data acquisition (Mac, 30 September 2026)
 
-Measured with `ops.runtime.geo_city refresh` against the live public services.
+Measured with `ops.runtime.geo_city refresh` against the live public services
+from the final specifications (DuckDB bound 1.5 GiB except the three
+landslide/torrential/flood hazard rows, measured at 2 GiB). Peak RSS is the
+whole refresh process on macOS. Every retained count equals source rows minus
+the counted geometry exclusions recorded in that revision's quality block.
 
 | Layer | Source rows | Retained | Pages | Wall time | Peak RSS | Tiles (max raw bytes) |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Census 2018 · Bogotá | 43,408 | 43,408 | 22 | 45 s | 0.9 GB | 186 (0.83 MB) |
-| Land use 2026 | 43,714 | 43,714 | 22 | 45 s | 0.86 GB | 167 (0.72 MB) |
-| Land value 2026 | 41,858 | 41,858 | 21 | 34 s | 0.81 GB | 153 (0.84 MB) |
-| Stratification | 45,051 | 45,051 | 23 | 33 s | 0.65 GB | 153 (0.85 MB) |
-| Facilities 2025 | 9,811 | 9,811 | 5 | 6 s | 0.25 GB | 17 (46 KB) |
-| Flood hazard | 1,702 | 1,677 | 9 | 32 s | 0.40 GB | — |
+| Census 2018 · Bogotá | 43,408 | 43,408 | 22 | 50 s | 0.71 GB | 186 (0.83 MB) |
+| Census 2018 · Medellín | 14,328 | 14,328 | 8 | 20 s | 0.61 GB | 87 (0.31 MB) |
+| Census 2018 · Cali | 15,658 | 15,658 | 8 | 14 s | 0.42 GB | 104 (0.47 MB) |
+| Census 2018 · Barranquilla | 8,984 | 8,981 | 5 | 11 s | 0.39 GB | 59 (0.24 MB) |
+| Census 2018 · Bucaramanga | 5,201 | 5,192 | 3 | 8 s | 0.35 GB | 40 (0.10 MB) |
+| Buildings · Catastro | 2,422,176 | 2,422,166 | 1,212 | 15.8 min | 1.78 GB | 723 (1.07 MB) |
+| Road crashes · SIMUR 2015→ | 461,994 | 461,994 | 231 | 5.5 min | 0.74 GB | 127 (0.32 MB) |
+| Land use 2026 | 43,714 | 43,714 | 22 | 44 s | 0.71 GB | 167 (0.72 MB) |
+| Land value 2026 | 41,858 | 41,858 | 21 | 40 s | 0.64 GB | 153 (0.84 MB) |
+| Stratification | 45,051 | 45,051 | 23 | 38 s | 0.50 GB | 153 (0.85 MB) |
+| Facilities 2025 | 9,811 | 9,811 | 5 | 11 s | 0.23 GB | 17 (46 KB) |
+| Hazard · flood | 1,702 | 1,662 | 9 | 21 s | 0.35 GB | 100 (0.11 MB) |
+| Hazard · ponding | 6,228 | 6,100 | 32 | 18.4 min | 2.51 GB | 145 (1.55 MB) |
+| Hazard · landslide | 7,625 | 7,502 | 39 | 2 min | 0.62 GB | 531 (0.39 MB) |
+| Hazard · torrential flows | 6,051 | 5,947 | 31 | 5.5 min | 0.92 GB | 532 (0.35 MB) |
 
-Remaining rows are completed in the final section of this record.
+The IDIGER hazard services are read with their reviewed 0.25 m server-side
+generalization. Releasing each staged copy of the city as soon as it is
+accounted cut the ponding build from 2.97 GB to 2.51 GB with byte-identical
+output; the cluster Job runs these builds under a 4 GiB limit.
+
+Census exposure is derived once per census/hazard revision pair: the four
+Bogotá pairs took 58 s and 0.98 GB, assigning 2,820 (flood), 31,361 (ponding),
+43,395 (landslide) and 43,395 (torrential flows) of 43,408 blocks.
+
+## Serving measurements
+
+| Read (real Bogotá layers) | Before | After |
+| --- | ---: | ---: |
+| Census whole city with four exposure charts | 11.5 s, ponding exposure failed (384 MiB) | 1.2 s, all four |
+| Census 1 km / 5 km circle with exposure | 0.7 s / 29 s at 768 MiB | 0.05 s / 0.08 s |
+| Ponding zones, 1 km circle | 413 `GEO_QUERY_RESOURCE_LIMIT` | 1.3 s |
+| Ponding zones, 3 km / 5 km circle | failed | 7.6 s / 11.6 s |
+
+Figures are identical before and after the derivation change (for example
+1,133,891 / 149,386 / 4,569,519 persons in high / medium / low ponding hazard
+and 1,284,116 outside, city-wide). Analytical reads run one at a time per API
+process with a 768 MiB DuckDB budget; a request that cannot get the slot within
+20 s receives the retryable `GEO_QUERY_BUSY`.
 
 ## Verification
 
-- P06: 12 runtime tests (build accounting, Hilbert GeoParquet, exact circle
-  intersections in EPSG:9377, overlay precedence, MVT typing, identifier/value
-  safety, collapse accounting).
-- P14: 12 tests (spec uniqueness/hash, staging coercion and derivations,
-  publication, tamper isolation, spec retirement, pruning, census exposure bound
-  to both revisions, zone shares, event filters and hexbins).
+- P06: 14 runtime tests (build accounting, Hilbert GeoParquet, exact circle
+  intersections in EPSG:9377, assignment precedence, circle tallies, forged
+  assignment rejection, MVT typing, identifier/value safety, collapse accounting).
+- P14: 17 tests (spec uniqueness/hash, staging coercion and derivations,
+  publication, tamper isolation, retired and damaged layers listed rather than
+  hidden, pruning, exposure pending → derived and bound to both revisions,
+  idempotent derivation, tampered derivation reported, derivations pruned with
+  their revisions, busy slot fails retryably, zone shares, events and hexbins).
 - P20: 4 route tests including the separate vector-tile admission bucket.
-- Ops: 6 acquisition tests with a fake P07 client.
-- Web: BFF gateway tests (7) and client tests including contract parity with the
-  real service output; full web suite green.
-- Headless Chrome against the real published Bogotá census: tiles 200, drag
-  moves the selection (24,393 → 20,008 persons), edge handle resizes (to
-  2.05 km at 375 px), whole-city totals 7,136,912 persons / 43,408 blocks
-  (matching the independent research sum), 3D toggle, no page errors, no
-  horizontal overflow at 1440 or 375 px.
+- Ops: 10 tests (keyset acquisition with a fake P07 client, source faults,
+  schema drift, abandoned staging, adaptive page sizes, generalization, and the
+  `derive`/`status` commands over published census and hazard layers).
+- Web: BFF gateway tests (7) and client tests (6) including contract parity
+  with real service output for a served and a retired layer.
+- Headless Chrome against the integrated build and the real published layers:
+  every Bogotá layer loads tiles and selections (HTTP 200, no page errors);
+  census circle 24,393 persons and whole city 7,136,912 persons / 43,408 blocks
+  with all four exposure charts; buildings whole city 2,422,166; crashes 2022+
+  73,684 with hexbins; land value circle 305 polygons (67.8 % coverage); ponding
+  circle 66 polygons / 314 ha. The September 30 accessibility sweep (axe WCAG
+  2.2 A/AA, 24 routes × 4 widths, signed out and as an operator) found no
+  violations or horizontal overflow on `/geo` after the contrast fixes.
 
 ## Bugs found and fixed during verification
 
@@ -69,6 +111,12 @@ Remaining rows are completed in the final section of this record.
 - Hazard polygons that collapse during repair were dropped unaccounted.
 - The IDIGER SIRE server returns a gateway error for 1,000-row pages; 200 works.
 - One invalid manifest failed the whole catalog; layers are now isolated.
+- Retired and damaged revisions vanished from the catalog and the screen never
+  rendered unavailable layers; both are now listed with their reason.
+- The refresh Job's 2 GiB DuckDB bound under a 3 GiB limit would have killed the
+  ponding build (3.3 GB peak); it now runs at 1.5 GiB under 4 GiB.
+- Census exposure repeated a full point-in-polygon overlay on every request;
+  it is now derived at publication and only tallied when serving.
 
 ## Pending, with reasons
 
@@ -80,4 +128,4 @@ Remaining rows are completed in the final section of this record.
   licence; terms must be confirmed before redistribution.
 - MGN 2025 blocks: the complete 2018→2025 code crosswalk is unverified.
 - Cluster deployment and in-cluster refresh receipts are recorded in the
-  integration release record.
+  [integration release record](INTEGRATION_2026_09_30.md).
