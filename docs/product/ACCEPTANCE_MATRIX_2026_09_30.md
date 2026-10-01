@@ -54,11 +54,13 @@ These gaps come from the dated records. They cap many rows at Partial:
   The OIDC code has only isolated signed-provider tests. September 22 browser
   checks inspected public entry points only. September 30 browser runs used
   local principals against local TLS APIs.
-- **Deployment.** The September 30 integration is not on the cluster. The new
-  Dagster sensors (draft expiry, investigation steps, document processing) ship
-  stopped, like the watch and webhook sensors. `ops/kubernetes/clamd.yaml` is
-  committed but not applied. The counterparty portal stays unconfigured on the
-  HTTP-only LAN.
+- **Deployment.** The integration runs on the LAN pilot as `sha-8c6ccc69…`
+  with ClamAV and the local document store applied, but the new Dagster sensors
+  (draft expiry, investigation steps, document processing) still ship stopped,
+  like the watch and webhook sensors, so uploads are not yet scanned and
+  investigation steps do not advance on their own. The counterparty portal stays
+  unconfigured on the HTTP-only LAN. Pegasus, which holds the whole data plane,
+  went down on October 1 and needs a power cycle.
 - **Backups and recovery.** Off-host backup/restore is unaccepted (R077).
   Purged document bytes may survive in object-store versions or backups.
   Deletion exists only for tenant documents.
