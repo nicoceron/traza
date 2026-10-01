@@ -274,6 +274,7 @@ def test_official_headline_tamper_is_rejected(builder, registry):
         )
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_exact_study_bindings_and_ordinal_replay(builder):
     result = builder.study_bindings()
     raw = builder.DEFAULT_REGISTRY.read_bytes()
@@ -291,6 +292,7 @@ def test_exact_study_bindings_and_ordinal_replay(builder):
     assert json.loads((RELEASE / "study-bindings.json").read_text()) == result
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_binding_only_replay_preserves_all_existing_payload_bytes(builder, tmp_path):
     output = tmp_path / "release"
     shutil.copytree(RELEASE, output)
@@ -301,6 +303,7 @@ def test_binding_only_replay_preserves_all_existing_payload_bytes(builder, tmp_p
     assert manifest["files"]["study-bindings.json"]["records"] == 3
 
 
+@pytest.mark.retained_data("survey-discovery")
 @pytest.mark.parametrize(
     "mutation", ["idno", "title", "wave", "url", "missing", "duplicate", "hash"]
 )
@@ -343,6 +346,7 @@ def test_binding_rejects_wrong_wave_owner_or_registry(builder, tmp_path, mutatio
         builder.study_bindings(path)
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_binding_rejects_annex_period_reassignment(builder, registry):
     rows = copy.deepcopy(registry["rows"])
     rows[0]["period"] = "2018"

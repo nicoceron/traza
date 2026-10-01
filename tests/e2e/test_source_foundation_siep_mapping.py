@@ -44,6 +44,7 @@ def _assert_no_raw_content(value: object) -> None:
             _assert_no_raw_content(child)
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_held_siep_build_emits_exact_230_flows_and_10_reusable_dsds(tmp_path: Path) -> None:
     output = tmp_path / "siep-mapping"
     manifest = build(HELD_ROOT, output)
@@ -72,6 +73,7 @@ def test_held_siep_build_emits_exact_230_flows_and_10_reusable_dsds(tmp_path: Pa
             _assert_no_raw_content(row)
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_official_codelist_metadata_closes_definition_gap_without_approving_semantics(
     tmp_path: Path,
 ) -> None:

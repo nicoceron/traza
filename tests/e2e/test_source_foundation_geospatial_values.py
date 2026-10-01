@@ -153,6 +153,7 @@ def _run_fake(
     return manifest, clients, output
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_frozen_assignment_has_exact_sixteen_allowlisted_layers() -> None:
     assignment = values.load_assignment(ASSIGNMENT)
     assert assignment["assignment_status"] == "frozen_before_fetch"
@@ -167,6 +168,7 @@ def test_frozen_assignment_has_exact_sixteen_allowlisted_layers() -> None:
     )
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_bounded_success_resumes_without_refetching_completed_layers(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -189,6 +191,7 @@ def test_bounded_success_resumes_without_refetching_completed_layers(
     assert values.independent_validate(output)["status"] == "pass"
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_response_bound_uses_no_geometry_fallback_and_keeps_validation_explicit(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -222,6 +225,7 @@ def test_response_bound_uses_no_geometry_fallback_and_keeps_validation_explicit(
     assert values.independent_validate(output)["status"] == "pass"
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_retry_after_stops_queue_and_records_exact_unattempted_deadline(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -253,6 +257,7 @@ def test_retry_after_stops_queue_and_records_exact_unattempted_deadline(
     assert values.independent_validate(output)["status"] == "pass"
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_metadata_profile_failure_has_metadata_stage_and_preserves_evidence(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -276,6 +281,7 @@ def test_metadata_profile_failure_has_metadata_stage_and_preserves_evidence(
     assert values.independent_validate(output)["status"] == "pass"
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_metadata_identity_and_container_classification_require_explicit_evidence() -> None:
     assignment = values.load_assignment(ASSIGNMENT)
     layer_url = assignment["layers"][0]["layer_url"]
@@ -325,6 +331,7 @@ def test_structured_arcgis_error_preserves_numeric_code_and_safe_message() -> No
     }
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_total_fetch_deadline_cancels_dribbling_client(monkeypatch: pytest.MonkeyPatch) -> None:
     class _SlowClient:
         async def fetch(self, _request: object, _context: RunContext) -> object:
@@ -348,6 +355,7 @@ def test_total_fetch_deadline_cancels_dribbling_client(monkeypatch: pytest.Monke
     assert caught.value.to_error_detail().code == "FETCH_TOTAL_DEADLINE"
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_independent_validation_cli_reads_existing_live_receipts_only() -> None:
     assert values.main(["--validate-only", "--output", str(LIVE_OUTPUT)]) == 0
     verified = verify_component(LIVE_OUTPUT)

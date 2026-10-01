@@ -41,6 +41,7 @@ def _flow(tmp_path: Path) -> dict[str, object]:
     return next(flow for flow in assignment["flows"] if "M_DEUE_EA_CIIU" in flow["source_identity"])
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_mapping_refresh_requires_identical_frozen_contract(tmp_path):
     assignment = _assignment(tmp_path)
     assert mapping_compatibility(assignment)["mapping_changed"] is False
@@ -127,6 +128,7 @@ def _no_raw_content(value: object) -> None:
             _no_raw_content(child)
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_freeze_selects_exactly_one_flow_per_dsd_and_freezes_bounded_queries(
     tmp_path: Path,
 ) -> None:
@@ -148,6 +150,7 @@ def test_freeze_selects_exactly_one_flow_per_dsd_and_freezes_bounded_queries(
         assert request.max_response_bytes == MAX_RESPONSE_BYTES
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_wrong_dictionary_or_version_fails_closed(tmp_path: Path) -> None:
     cache = json.loads(CACHE.read_text())
     cache["version"] = "wrong-version"
@@ -164,6 +167,7 @@ def test_wrong_dictionary_or_version_fails_closed(tmp_path: Path) -> None:
         load_official_codelist_cache(wrong_reference)
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_xml_profile_is_aggregate_only_and_matches_official_codes(tmp_path: Path) -> None:
     flow = _flow(tmp_path)
     dictionaries = load_official_codelist_cache(CACHE)["codelists"]
@@ -182,6 +186,7 @@ def test_xml_profile_is_aggregate_only_and_matches_official_codes(tmp_path: Path
     assert b"101" not in json.dumps(profile).encode()
 
 
+@pytest.mark.retained_data("source-foundation")
 @pytest.mark.parametrize(
     ("payload", "content_type", "error"),
     [
@@ -207,6 +212,7 @@ def test_wrong_xml_error_and_html_messages_are_not_empty_success(
         )
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_response_identity_and_csv_roles_are_checked(tmp_path: Path) -> None:
     flow = _flow(tmp_path)
     dictionaries = load_official_codelist_cache(CACHE)["codelists"]
@@ -223,6 +229,7 @@ def test_response_identity_and_csv_roles_are_checked(tmp_path: Path) -> None:
         )
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_row_cap_is_hard_and_not_access_success(tmp_path: Path) -> None:
     flow = _flow(tmp_path)
     profile = parse_observation_body(
@@ -237,6 +244,7 @@ def test_row_cap_is_hard_and_not_access_success(tmp_path: Path) -> None:
     _no_raw_content(profile)
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_actual_probe_has_generic_manifest_compatibility_and_finite_results() -> None:
     result = independent_validate(HELD_VALUES)
     generic = verify_component(HELD_VALUES)

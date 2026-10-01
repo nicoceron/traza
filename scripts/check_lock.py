@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import tomllib
@@ -86,9 +87,13 @@ def check_lock(root: Path) -> list[str]:
 
     pyproject = root / "pyproject.toml"
     if pyproject.is_file():
+        # CI exports UV_FROZEN workflow-wide. Current uv then downgrades `--check` to
+        # an existence-only check (older uv rejects the pair), so drop it here.
+        env = {key: value for key, value in os.environ.items() if key != "UV_FROZEN"}
         result = subprocess.run(
             ["uv", "lock", "--check"],
             cwd=root,
+            env=env,
             check=False,
             capture_output=True,
             text=True,

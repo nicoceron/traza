@@ -21,6 +21,8 @@ from test_source_foundation_recovery_current import pin_history
 
 from cpdi_contracts import ContractViolation
 
+pytestmark = pytest.mark.retained_data("source-foundation")
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "releases/native_stack_r1/data/source-foundation"
 OWNER = ("www.datos.gov.co:gw2d-7n7y", "fch_publ_tarifa_apl")

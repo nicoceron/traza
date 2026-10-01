@@ -6,6 +6,8 @@ from releases.native_stack_r1.source_foundation_terminal_bindings import (
     bind_verified_terminal_records,
 )
 
+pytestmark = pytest.mark.retained_data("source-foundation")
+
 
 def fixtures():
     root = Path(__file__).resolve().parents[2]

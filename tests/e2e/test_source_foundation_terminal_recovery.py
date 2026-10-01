@@ -56,6 +56,7 @@ def test_error_receipt_retains_safe_transport_category_not_untrusted_details():
     assert _safe_error(oversized)[1] == {}
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_assignment_derives_only_the_remaining_exact_targets() -> None:
     assignment = build_assignment(ROOT)
 
@@ -111,6 +112,7 @@ def _series_fixture(key="05.A.M_DEUE_UE_EA", period="2024"):
     ).encode()
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_siep_refinement_stays_in_exact_flow_and_uses_dictionary_codes():
     from releases.native_stack_r1.source_foundation_terminal_recovery import (
         _siep_refined_spec,
@@ -185,6 +187,7 @@ class _FakeClient:
         )
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_live_evidence_is_append_only_aggregate_and_machine_verifiable(tmp_path: Path) -> None:
     output = tmp_path / "terminal-recovery"
     fake = _FakeClient(tmp_path)
@@ -238,6 +241,7 @@ def test_live_evidence_is_append_only_aggregate_and_machine_verifiable(tmp_path:
     assert after["runs"][0] == run
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_live_runner_passes_codelists_not_cache_envelope(tmp_path, monkeypatch):
     import releases.native_stack_r1.source_foundation_terminal_recovery as terminal
 
@@ -264,6 +268,7 @@ def test_live_runner_passes_codelists_not_cache_envelope(tmp_path, monkeypatch):
     assert len(checked) == 2
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_count_only_field_recovery_is_not_a_value_profile(tmp_path):
     import releases.native_stack_r1.source_foundation_terminal_recovery as terminal
 
@@ -314,6 +319,7 @@ def test_count_only_field_recovery_is_not_a_value_profile(tmp_path):
     assert not list(tmp_path.glob("response-*.part"))
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_cancel_flushes_completed_and_unattempted_targets_separately(tmp_path: Path) -> None:
     output = tmp_path / "terminal-recovery"
     fake = _FakeClient(tmp_path, cancel_on_call=2)
@@ -340,6 +346,7 @@ def test_cancel_flushes_completed_and_unattempted_targets_separately(tmp_path: P
     assert verify_component(output)["status"] == "pass"
 
 
+@pytest.mark.retained_data("source-foundation")
 def test_verifier_rejects_false_counts_and_retained_raw_values() -> None:
     assignment = build_assignment(ROOT)
     observation = {

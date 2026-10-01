@@ -14,6 +14,8 @@ from cpdi_api import create_app
 from cpdi_api.survey_brief_models import SurveyBrief
 from cpdi_contracts import canonical_json_hash
 
+pytestmark = pytest.mark.retained_data("survey-discovery")
+
 
 @pytest.fixture(scope="module")
 def brief_service():
