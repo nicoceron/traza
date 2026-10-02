@@ -386,17 +386,21 @@ def workflow_report_input(request, work, template) -> ReportInput:
         )
         sections[-1]["entries"][0]["text"] = _commercial_text(sections[-1]["entries"][0]["record"])
     if content.relationship_assertions:
-        sections.append({
-            "title": "Relaciones privadas declaradas",
-            "classification": "private_case_record",
-            "entries": [entry(
-                "Revisión humana histórica; no verifica identidad, propiedad, licencia, "
-                "operación ni aprobación comercial. Los extremos documentales conservan "
-                "referencias exactas sin copiar valores ni citas; consultar disponibilidad "
-                "actual en el caso. Fechas declaradas, límites desconocidos explícitos.",
-                [item.model_dump(mode="json") for item in content.relationship_assertions],
-            )],
-        })
+        sections.append(
+            {
+                "title": "Relaciones privadas declaradas",
+                "classification": "private_case_record",
+                "entries": [
+                    entry(
+                        "Revisión humana histórica; no verifica identidad, propiedad, licencia, "
+                        "operación ni aprobación comercial. Los extremos documentales conservan "
+                        "referencias exactas sin copiar valores ni citas; consultar disponibilidad "
+                        "actual en el caso. Fechas declaradas, límites desconocidos explícitos.",
+                        [item.model_dump(mode="json") for item in content.relationship_assertions],
+                    )
+                ],
+            }
+        )
     for observed in work.evidence:
         if (
             observed.kind == "market"

@@ -145,12 +145,16 @@ def report_fields(value):
             elif section["title"] == "Relaciones privadas declaradas":
                 if len(section["entries"]) != 1:
                     raise ValueError("REPORT_GROUP_LAYOUT_CHANGED")
-                fields.append(_field(
-                    "relationship_assertions", section["title"], section["entries"][0]["record"],
-                    "Grupo completo: dirección, tipos, fechas declaradas, revisión humana, "
-                    "autores y referencias inseparables. No prueba identidad ni propiedad; "
-                    "los valores documentales no se copian. Consultar el caso vigente.",
-                ))
+                fields.append(
+                    _field(
+                        "relationship_assertions",
+                        section["title"],
+                        section["entries"][0]["record"],
+                        "Grupo completo: dirección, tipos, fechas declaradas, revisión humana, "
+                        "autores y referencias inseparables. No prueba identidad ni propiedad; "
+                        "los valores documentales no se copian. Consultar el caso vigente.",
+                    )
+                )
             elif section["title"] == "Observaciones retenidas de las fuentes":
                 if observed is not None:
                     raise ValueError("REPORT_EVIDENCE_DUPLICATE")

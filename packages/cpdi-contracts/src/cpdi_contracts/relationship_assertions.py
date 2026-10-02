@@ -8,13 +8,20 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from cpdi_contracts import canonical_json_hash
 from cpdi_contracts.commercial_assessments import BoundCitation, DocumentCitation
 
-Identifier = Annotated[str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")]
+Identifier = Annotated[
+    str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
+]
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Reason = Annotated[str, Field(min_length=10, max_length=2000)]
 EntityKind = Literal["company", "site", "project", "brand"]
 Relation = Literal["supplies_to", "operates_at", "participates_in", "uses_brand"]
 Review = Literal["proposed", "accepted", "rejected", "disputed", "withdrawn"]
-TARGET_KINDS = {"supplies_to": "company", "operates_at": "site", "participates_in": "project", "uses_brand": "brand"}
+TARGET_KINDS = {
+    "supplies_to": "company",
+    "operates_at": "site",
+    "participates_in": "project",
+    "uses_brand": "brand",
+}
 
 
 class Model(BaseModel):
@@ -51,7 +58,10 @@ class RelationshipTerms(Model):
 
     @model_validator(mode="after")
     def meaning(self) -> Self:
-        if endpoint_kind(self.source) != "company" or endpoint_kind(self.target) != TARGET_KINDS[self.relation]:
+        if (
+            endpoint_kind(self.source) != "company"
+            or endpoint_kind(self.target) != TARGET_KINDS[self.relation]
+        ):
             raise ValueError("RELATIONSHIP_ENDPOINT_TYPES_INVALID")
         source = self.source.model_dump(mode="json")
         target = self.target.model_dump(mode="json")
@@ -157,7 +167,14 @@ class RelationshipInterpretation(Model):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
     assertion_id: Identifier
     assertion_sha256: Digest
-    evidence_state: Literal["current", "assertion_changed", "scope_changed", "evidence_changed", "evidence_unavailable", "withdrawn"]
+    evidence_state: Literal[
+        "current",
+        "assertion_changed",
+        "scope_changed",
+        "evidence_changed",
+        "evidence_unavailable",
+        "withdrawn",
+    ]
     date_coverage: Literal["within_declared_interval", "outside_declared_interval", "unknown"]
     source_label: str | None = None
     target_label: str | None = None

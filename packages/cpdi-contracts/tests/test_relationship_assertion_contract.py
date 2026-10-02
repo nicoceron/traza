@@ -10,17 +10,43 @@ from cpdi_contracts.workflows import WorkContent
 
 def terms():
     return {
-        "source": {"kind": "directory", "evidence_id": "observed-company", "evidence_sha256": "a" * 64},
-        "target": {"kind": "document", "entity_kind": "site", "citation": {
-            "kind": "document_extraction", "document_id": "document-one", "document_revision": 3,
-            "document_sha256": "b" * 64, "extraction_id": "extraction-one",
-            "extraction_revision": 2, "extraction_sha256": "c" * 64,
-        }},
-        "relation": "operates_at", "as_of": "2026-10-02", "valid_from": None, "valid_to": None,
+        "source": {
+            "kind": "directory",
+            "evidence_id": "observed-company",
+            "evidence_sha256": "a" * 64,
+        },
+        "target": {
+            "kind": "document",
+            "entity_kind": "site",
+            "citation": {
+                "kind": "document_extraction",
+                "document_id": "document-one",
+                "document_revision": 3,
+                "document_sha256": "b" * 64,
+                "extraction_id": "extraction-one",
+                "extraction_revision": 2,
+                "extraction_sha256": "c" * 64,
+            },
+        },
+        "relation": "operates_at",
+        "as_of": "2026-10-02",
+        "valid_from": None,
+        "valid_to": None,
     }
 
 
-@pytest.mark.parametrize("fault", ["person", "ownership", "reversed", "same_endpoint", "wrong_target", "public_url", "automatic_dates"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "person",
+        "ownership",
+        "reversed",
+        "same_endpoint",
+        "wrong_target",
+        "public_url",
+        "automatic_dates",
+    ],
+)
 def test_closed_relation_endpoint_and_date_meaning(fault):
     raw = terms()
     if fault == "person":
@@ -44,8 +70,14 @@ def test_closed_relation_endpoint_and_date_meaning(fault):
 def test_empty_boundaries_are_unknown_and_exact_citations_are_finite_unique():
     raw = terms()
     assert RelationshipTerms.model_validate(raw).valid_to is None
-    body = dict(expected_revision=1, expected_sha256="a" * 64, assertion_id="one", terms=raw,
-                citations=[raw["target"]["citation"]], rationale="Private human assertion only.")
+    body = dict(
+        expected_revision=1,
+        expected_sha256="a" * 64,
+        assertion_id="one",
+        terms=raw,
+        citations=[raw["target"]["citation"]],
+        rationale="Private human assertion only.",
+    )
     assert len(RecordRelationship.model_validate(body).citations) == 1
     for citations in ([], body["citations"] * 2, body["citations"] * 5):
         with pytest.raises(ValidationError):
@@ -53,7 +85,10 @@ def test_empty_boundaries_are_unknown_and_exact_citations_are_finite_unique():
 
 
 def test_legacy_absent_field_hash_stays_identical():
-    content = WorkContent(owner="actor", scope={"question": "Private test question", "geography": "National", "as_of": "2026-10-02"})
+    content = WorkContent(
+        owner="actor",
+        scope={"question": "Private test question", "geography": "National", "as_of": "2026-10-02"},
+    )
     old = content.model_dump(mode="json")
     assert "relationship_assertions" not in old
     assert WorkContent.model_validate(old).model_dump(mode="json") == old

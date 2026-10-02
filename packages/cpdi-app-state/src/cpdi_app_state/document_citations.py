@@ -53,14 +53,18 @@ def resolve_document_citation(repository, work, selection, context):
             or page.text[item.locator.start : item.locator.end] != extraction.quote
         ):
             _invalid()
-    return BoundCitation(
-        selection=selection,
-        provenance=item.provenance,
-        processing=item.processing,
-        source_identity=item.document_id,
-        source_revision=str(document.document.revision),
-        artifact_sha256=document.document.object.sha256,
-        locator=item.locator,
-        extraction_review=item.review,
-        quote_sha256=item.locator.quote_sha256,
-    ), extraction.quote, extraction.value
+    return (
+        BoundCitation(
+            selection=selection,
+            provenance=item.provenance,
+            processing=item.processing,
+            source_identity=item.document_id,
+            source_revision=str(document.document.revision),
+            artifact_sha256=document.document.object.sha256,
+            locator=item.locator,
+            extraction_review=item.review,
+            quote_sha256=item.locator.quote_sha256,
+        ),
+        extraction.quote,
+        extraction.value,
+    )

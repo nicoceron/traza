@@ -81,13 +81,18 @@ class RelationshipRepository:
         if evidence is None or evidence.sha256 != selected.evidence_sha256:
             raise Conflict("Selected company changed.", code="RELATIONSHIP_EVIDENCE_CHANGED")
         if evidence.evidence_id in blocked:
-            raise Conflict("Company source is unavailable.", code="RELATIONSHIP_EVIDENCE_UNAVAILABLE")
+            raise Conflict(
+                "Company source is unavailable.", code="RELATIONSHIP_EVIDENCE_UNAVAILABLE"
+            )
         # This is an existing source-observation contract, not a canonical identity claim.
         try:
             RetainedIdentityObservation(
                 pointer=ObservationPointer(
-                    case_id=work.case_id, work_revision=work.revision, work_sha256=work.sha256,
-                    evidence_id=evidence.evidence_id, evidence_sha256=evidence.sha256,
+                    case_id=work.case_id,
+                    work_revision=work.revision,
+                    work_sha256=work.sha256,
+                    evidence_id=evidence.evidence_id,
+                    evidence_sha256=evidence.sha256,
                 ),
                 evidence=evidence,
             )
@@ -119,7 +124,9 @@ class RelationshipRepository:
     def _expected(self, case_id, body, context):
         work = self._work.get(case_id, context)
         if work.kind not in {"relationship", "shortlist"}:
-            raise ContractViolation("Unsupported workflow kind.", code="RELATIONSHIP_WORK_KIND_INVALID")
+            raise ContractViolation(
+                "Unsupported workflow kind.", code="RELATIONSHIP_WORK_KIND_INVALID"
+            )
         if (work.revision, work.sha256) != (body.expected_revision, body.expected_sha256):
             raise Conflict("Workflow changed; reopen it.", code="RELATIONSHIP_WORK_CHANGED")
         return work
@@ -134,15 +141,24 @@ class RelationshipRepository:
         item = RelationshipAssertion.model_validate({**raw, "sha256": canonical_json_hash(raw)})
         content = work.content.model_copy(deep=True)
         content.relationship_assertions = [
-            previous for previous in content.relationship_assertions
+            previous
+            for previous in content.relationship_assertions
             if previous.assertion_id != item.assertion_id
         ] + [item]
         if len(content.relationship_assertions) > 20:
             raise ContractViolation("At most twenty relationships.", code="RELATIONSHIP_LIMIT")
         content.decision = WorkDecision()
         return self._work._append(
-            work.case_id, work.kind, work.title, content, work.evidence, digest, context,
-            work, "RELATIONSHIP_ASSERTION_CHANGED", relationship_command=True,
+            work.case_id,
+            work.kind,
+            work.title,
+            content,
+            work.evidence,
+            digest,
+            context,
+            work,
+            "RELATIONSHIP_ASSERTION_CHANGED",
+            relationship_command=True,
         )
 
     @_atomic
@@ -151,7 +167,14 @@ class RelationshipRepository:
         if replay is not None:
             return replay
         work = self._expected(case_id, body, context)
-        old = next((item for item in work.content.relationship_assertions if item.assertion_id == body.assertion_id), None)
+        old = next(
+            (
+                item
+                for item in work.content.relationship_assertions
+                if item.assertion_id == body.assertion_id
+            ),
+            None,
+        )
         if (old.sha256 if old else None) != body.prior_sha256:
             raise Conflict("Assertion changed.", code="RELATIONSHIP_ASSERTION_CHANGED")
         source, target, citations, *_ = self._support(work, body, context)
@@ -159,14 +182,22 @@ class RelationshipRepository:
         if len(authors) > 100:
             raise ContractViolation("Material-author history is full.", code="RELATIONSHIP_LIMIT")
         raw = dict(
-            schema_version="private-relationship/1", assertion_id=body.assertion_id,
-            version=old.version + 1 if old else 1, terms=body.terms.model_dump(mode="json"),
-            source=source.model_dump(mode="json"), target=target.model_dump(mode="json"),
+            schema_version="private-relationship/1",
+            assertion_id=body.assertion_id,
+            version=old.version + 1 if old else 1,
+            terms=body.terms.model_dump(mode="json"),
+            source=source.model_dump(mode="json"),
+            target=target.model_dump(mode="json"),
             citations=[value.model_dump(mode="json") for value in citations],
-            scope_sha256=scope_hash(work), rationale=body.rationale,
+            scope_sha256=scope_hash(work),
+            rationale=body.rationale,
             material_authors=authors,
-            review="proposed", review_reason="", reviewed_by=None, reviewed_at=None,
-            updated_by=context.principal_id, updated_at=utc_text(self._r._guard.now()),
+            review="proposed",
+            review_reason="",
+            reviewed_by=None,
+            reviewed_at=None,
+            updated_by=context.principal_id,
+            updated_at=utc_text(self._r._guard.now()),
             previous_sha256=old.sha256 if old else None,
         )
         return self._append(work, raw, digest, context)
@@ -174,41 +205,72 @@ class RelationshipRepository:
     @_atomic
     def review(self, case_id, assertion_id, body, context, *, withdraw=False):
         action = "withdraw" if withdraw else "review"
-        replay, digest = self._start(f"relationship-{action}:{case_id}:{assertion_id}", case_id, body, context)
+        replay, digest = self._start(
+            f"relationship-{action}:{case_id}:{assertion_id}", case_id, body, context
+        )
         if replay is not None:
             return replay
         if not withdraw:
             self._r._require("case:review", "case", case_id, context.tenant_id)
         work = self._expected(case_id, body, context)
-        old = next((item for item in work.content.relationship_assertions if item.assertion_id == assertion_id), None)
+        old = next(
+            (
+                item
+                for item in work.content.relationship_assertions
+                if item.assertion_id == assertion_id
+            ),
+            None,
+        )
         if old is None or old.sha256 != body.assertion_sha256:
             raise Conflict("Assertion changed.", code="RELATIONSHIP_ASSERTION_CHANGED")
         review = "withdrawn" if withdraw else body.review
         if old.review == "withdrawn" or old.review == review:
-            raise ContractViolation("Replace the withdrawn assertion or choose a different review.", code="RELATIONSHIP_REVIEW_UNCHANGED")
+            raise ContractViolation(
+                "Replace the withdrawn assertion or choose a different review.",
+                code="RELATIONSHIP_REVIEW_UNCHANGED",
+            )
         if review == "accepted":
             if context.principal_id in old.material_authors:
-                raise Forbidden("A separate reviewer must accept this assertion.", code="INDEPENDENT_REVIEW_REQUIRED")
+                raise Forbidden(
+                    "A separate reviewer must accept this assertion.",
+                    code="INDEPENDENT_REVIEW_REQUIRED",
+                )
             if old.scope_sha256 != scope_hash(work):
                 raise Conflict("Relationship scope changed.", code="RELATIONSHIP_EVIDENCE_CHANGED")
             source, target, citations, *_ = self._support(work, old, context)
             if (source, target, citations) != (old.source, old.target, old.citations):
-                raise Conflict("Relationship evidence changed.", code="RELATIONSHIP_EVIDENCE_CHANGED")
-            documents = [*citations, *(endpoint.citation for endpoint in (source, target) if endpoint.citation)]
+                raise Conflict(
+                    "Relationship evidence changed.", code="RELATIONSHIP_EVIDENCE_CHANGED"
+                )
+            documents = [
+                *citations,
+                *(endpoint.citation for endpoint in (source, target) if endpoint.citation),
+            ]
             if any(item.extraction_review != "accepted" for item in documents):
-                raise ContractViolation("Review the exact document extractions first.", code="RELATIONSHIP_EXTRACTION_REVIEW_REQUIRED")
+                raise ContractViolation(
+                    "Review the exact document extractions first.",
+                    code="RELATIONSHIP_EXTRACTION_REVIEW_REQUIRED",
+                )
         raw = old.model_dump(mode="json", exclude={"sha256"})
-        raw.update(version=old.version + 1, previous_sha256=old.sha256, review=review,
-                   review_reason=body.rationale, reviewed_by=context.principal_id,
-                   reviewed_at=utc_text(self._r._guard.now()), updated_by=context.principal_id,
-                   updated_at=utc_text(self._r._guard.now()))
+        raw.update(
+            version=old.version + 1,
+            previous_sha256=old.sha256,
+            review=review,
+            review_reason=body.rationale,
+            reviewed_by=context.principal_id,
+            reviewed_at=utc_text(self._r._guard.now()),
+            updated_by=context.principal_id,
+            updated_at=utc_text(self._r._guard.now()),
+        )
         return self._append(work, raw, digest, context)
 
     def view(self, work, context):
         head = self._work.get(work.case_id, context)
         now = self._r._guard.now()
         items = []
-        current_assertions = {item.assertion_id: item.sha256 for item in head.content.relationship_assertions}
+        current_assertions = {
+            item.assertion_id: item.sha256 for item in head.content.relationship_assertions
+        }
         for item in work.content.relationship_assertions:
             state, labels, quotes = "current", (None, None), []
             if current_assertions.get(item.assertion_id) != item.sha256:
@@ -219,7 +281,9 @@ class RelationshipRepository:
                 state = "scope_changed"
             else:
                 try:
-                    source, target, citations, left, right, resolved = self._support(head, item, context)
+                    source, target, citations, left, right, resolved = self._support(
+                        head, item, context
+                    )
                     if (source, target, citations) != (item.source, item.target, item.citations):
                         state = "evidence_changed"
                     else:
@@ -228,12 +292,18 @@ class RelationshipRepository:
                     state = "evidence_unavailable"
                 except Conflict as error:
                     if error.to_error_detail().code not in {
-                        "COMMERCIAL_EVIDENCE_CHANGED", "COMMERCIAL_EVIDENCE_UNAVAILABLE",
-                        "RELATIONSHIP_EVIDENCE_CHANGED", "RELATIONSHIP_EVIDENCE_UNAVAILABLE",
+                        "COMMERCIAL_EVIDENCE_CHANGED",
+                        "COMMERCIAL_EVIDENCE_UNAVAILABLE",
+                        "RELATIONSHIP_EVIDENCE_CHANGED",
+                        "RELATIONSHIP_EVIDENCE_UNAVAILABLE",
                         "DOCUMENT_NOT_RELEASED",
                     }:
                         raise
-                    state = "evidence_changed" if error.to_error_detail().code.endswith("CHANGED") else "evidence_unavailable"
+                    state = (
+                        "evidence_changed"
+                        if error.to_error_detail().code.endswith("CHANGED")
+                        else "evidence_unavailable"
+                    )
                 except ContractViolation as error:
                     if type(error) is not ContractViolation:
                         raise
@@ -244,19 +314,31 @@ class RelationshipRepository:
                 coverage = "outside_declared_interval"
             elif start and end:
                 coverage = "within_declared_interval"
-            items.append(RelationshipInterpretation(
-                assertion_id=item.assertion_id, assertion_sha256=item.sha256,
-                evidence_state=state, date_coverage=coverage,
-                source_label=labels[0], target_label=labels[1], quotes=quotes,
-            ))
-        return RelationshipView(tenant_id=work.tenant_id, case_id=work.case_id,
-                                revision=work.revision, work_sha256=work.sha256,
-                                checked_at=now, items=items)
+            items.append(
+                RelationshipInterpretation(
+                    assertion_id=item.assertion_id,
+                    assertion_sha256=item.sha256,
+                    evidence_state=state,
+                    date_coverage=coverage,
+                    source_label=labels[0],
+                    target_label=labels[1],
+                    quotes=quotes,
+                )
+            )
+        return RelationshipView(
+            tenant_id=work.tenant_id,
+            case_id=work.case_id,
+            revision=work.revision,
+            work_sha256=work.sha256,
+            checked_at=now,
+            items=items,
+        )
 
     def gaps(self, work, context):
         states = {item.assertion_id: item for item in self.view(work, context).items}
-        return ["RELATIONSHIP_REVIEW_REQUIRED:" + item.assertion_id
-                for item in work.content.relationship_assertions
-                if item.review not in {"rejected", "withdrawn"} and (
-                    item.review != "accepted" or states[item.assertion_id].evidence_state != "current"
-                )]
+        return [
+            "RELATIONSHIP_REVIEW_REQUIRED:" + item.assertion_id
+            for item in work.content.relationship_assertions
+            if item.review not in {"rejected", "withdrawn"}
+            and (item.review != "accepted" or states[item.assertion_id].evidence_state != "current")
+        ]
