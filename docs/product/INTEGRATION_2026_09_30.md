@@ -144,7 +144,8 @@ the retained-data checkout (not in Git).
 | Release | Base commit | Images (linux/amd64 config digests) |
 | --- | --- | --- |
 | `sha-0dfaf9e825d79e10156a7c7d20ecc08b5fbfa21b` | `2eec1af` | api `1fc0578417…`, dagster `c128b59de6…`, web `f37736ec0d…` |
-| `sha-8c6ccc6981a3a7c386fa0755282c8d28115120ed` (current) | `7d76f08` | api `69d9cf4f62…`, dagster `79a9800a7f…`, web `b6f4b8b1ca…` |
+| `sha-8c6ccc6981a3a7c386fa0755282c8d28115120ed` | `7d76f08` | api `69d9cf4f62…`, dagster `79a9800a7f…`, web `b6f4b8b1ca…` |
+| `sha-6a7335c59b1cba01e30ff57e9090079f938c38f4` (current) | `da97147` | see `integration-20260930-r3/snapshot/oci-runtime-identity.json` |
 
 Each release: snapshot packaged from a checkout with real retained data; all
 1,393 archived files verified; images built from the frozen archive; Trivy gate
@@ -175,33 +176,67 @@ The release tooling was generalized for steady-state releases (prior identity as
 an argument, every container checked, existing clamd objects compared rather
 than recreated) instead of special-casing this one.
 
+The third release (October 2) carries one fix found by the in-cluster build of
+Catastro buildings: SQLite's plain `VACUUM` staged a full copy of the ~260 MB
+tile file in the Job's 64 MiB ephemeral `/tmp` ("database or disk is full");
+compaction now writes `VACUUM INTO` a sibling file on the layer's own volume.
+Reproduced and verified in the release API image with a 1 MiB `/tmp`. Its
+images were built with a temporary Docker client configuration without a
+credential store, because the workstation's Docker credential helper hung on
+every registry request (all base images are public).
+
+### Product sensors
+
+`document_processing_sensor`, `investigation_step_sensor`,
+`draft_expiry_sensor` and `scheduled_watch_sensor` are running: their
+preconditions (private document store, ClamAV, the internal callback listener)
+are deployed, and a preview of each tick reaches the signed internal API and
+reports no due work. `webhook_delivery_sensor` stays stopped until an authorized
+HTTPS receiver exists, as its runbook requires; the R1 ingestion sensors stay
+stopped by policy (operator-run ingestion).
+
 ### Geo layers on Pegasus
 
+All fifteen layers are published from the live public services with
 `ops/kubernetes/run-geo-refresh.sh` Jobs (1 Gi request, 4 Gi limit, DuckDB
-1.5 GiB) published, from the live public services:
+1.5 GiB):
 
 | Layer | Retained / source | Job time | Exposure derivation |
 | --- | ---: | ---: | --- |
 | Facilities 2025 | 9,811 / 9,811 | 18 s | — |
-| Census 2018 · Bogotá | 43,408 / 43,408 | 77 s | waits for hazards |
-| Hazard · flood | 1,662 / 1,702 | 42 s | 2,820 blocks assigned |
-| Hazard · landslide | 7,502 / 7,625 | 3 min 21 s | 43,395 blocks assigned |
-| Hazard · torrential flows | 5,947 / 6,051 | 9 min 20 s | 43,395 blocks assigned |
+| Census 2018 · Bogotá | 43,408 / 43,408 | 77 s | per hazard below |
+| Hazard · flood | 1,662 / 1,702 | 42 s | 2,820 blocks |
+| Hazard · landslide | 7,502 / 7,625 | 3 min 21 s | 43,395 blocks |
+| Hazard · torrential flows | 5,947 / 6,051 | 9 min 20 s | 43,395 blocks |
+| Hazard · ponding | 6,100 / 6,228 | 43 min | 31,361 blocks |
+| Land use 2026 | 43,714 / 43,714 | 73 s | — |
+| Land value 2026 | 41,858 / 41,858 | 65 s | — |
+| Stratification | 45,051 / 45,051 | 53 s | — |
+| Road crashes · SIMUR (daily) | 462,033 / 462,033 | 6 min 28 s | — |
+| Census 2018 · Medellín / Cali | 14,328 / 14,328 · 15,658 / 15,658 | 47 s · 32 s | — |
+| Census 2018 · Barranquilla / Bucaramanga | 8,981 / 8,984 · 5,192 / 5,201 | 27 s · 23 s | — |
+| Buildings · Catastro | 2,422,166 / 2,422,176 | 14 min 25 s | — |
 
-Counts and assignments equal the Mac runs. During the ponding build (resident
-memory steady near 2.8 GiB against the 4 GiB limit, node at 62 % shortly
-before), **Pegasus stopped responding at 22:15:48 local time**: kubelet stopped
-posting status, and both its Ethernet and Wi-Fi addresses stopped answering
-ping and SSH. No OOM or eviction event preceded it. Pegasus hosts the API,
-Dagster and the retained volume, so the LAN application is unavailable until
-the machine is power-cycled. The ponding Job was deleted so nothing restarts
-unattended; the published layers and both backups are on the retained volume.
+Counts and assignments equal the Mac runs except SIMUR, which gained 39 crashes
+overnight. Headless Chrome against `http://192.168.80.178/geo` loaded every
+layer's tiles and selections (HTTP 200, no page errors): whole-city Bogotá
+7,136,912 persons with four exposure charts in about 1 s, buildings 2,422,166,
+crashes since 2022 73,723 with hexbins, and the four other cities' census.
 
-Remaining after Pegasus returns: read the previous boot's journal
-(`journalctl -b -1`) for the cause before running more heavy Jobs, then refresh
-`bogota-hazard-ponding`, the three 2026 zone layers, SIMUR crashes, the four
-other cities' census and Catastro buildings with the same script, and re-run
-`verify_release.py`.
+### Pegasus outage (October 1)
+
+Pegasus stopped responding at 22:15:48 local time during the first ponding build
+and stayed down until it was power-cycled. Its journal ends abruptly with no
+shutdown, panic, out-of-memory or thermal message, and the machine reports only
+an AC adapter: the laptop has no battery, so a mains interruption stops it
+instantly. The rebuilt ponding Job later completed in-cluster without incident.
+Two hygiene findings from the same journal: k3s logged the node IP changing
+between the Ethernet and Wi-Fi addresses 783 times in that boot (the node IP is
+not pinned), and the current boot shows ACPI embedded-controller query workers
+stuck in uninterruptible wait, which inflates the load average without CPU use.
+A UPS (or a battery) and pinning the k3s node IP to Ethernet are the operator
+follow-ups; Pegasus remains the single host for the API, Dagster and all
+retained data, and the third node has been NotReady since September 10.
 
 ## Workspaces after integration
 

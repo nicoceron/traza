@@ -14,11 +14,10 @@ slices: [workspace](IMPLEMENTATION_2026_09_30_WORKSPACE.md),
 accessibility, CI and security evidence is in the
 [integration record](INTEGRATION_2026_09_30.md). The objective remains the entire plan.
 
-**Deployment status (October 1):** the integration is deployed on the LAN pilot as
-`sha-8c6ccc69…` with release verification passing (see the
+**Deployment status (October 2):** the integration is deployed on the LAN pilot as
+`sha-6a7335c5…` with release verification passing (see the
 [integration record](INTEGRATION_2026_09_30.md#deployment)); rows below are not
-upgraded to cluster-verified individually, and Pegasus is down pending a power
-cycle. **The statuses below were assessed before deployment**, when the LAN cluster ran
+upgraded to cluster-verified individually. **The statuses below were assessed before deployment**, when the LAN cluster ran
 the September 9 release `sha-158052c` ([delivery record](../PRODUCT_DELIVERY_2026_09_09.md))
 and no September 11–30 behavior counted as cluster-verified. This matrix is a checkpoint, not a
 production release certificate.
@@ -54,13 +53,13 @@ These gaps come from the dated records. They cap many rows at Partial:
   The OIDC code has only isolated signed-provider tests. September 22 browser
   checks inspected public entry points only. September 30 browser runs used
   local principals against local TLS APIs.
-- **Deployment.** The integration runs on the LAN pilot as `sha-8c6ccc69…`
-  with ClamAV and the local document store applied, but the new Dagster sensors
-  (draft expiry, investigation steps, document processing) still ship stopped,
-  like the watch and webhook sensors, so uploads are not yet scanned and
-  investigation steps do not advance on their own. The counterparty portal stays
-  unconfigured on the HTTP-only LAN. Pegasus, which holds the whole data plane,
-  went down on October 1 and needs a power cycle.
+- **Deployment.** The integration runs on the LAN pilot (`sha-6a7335c5…`) with
+  ClamAV, the local document store, all fifteen geo layers and the document,
+  investigation, draft-expiry and scheduled-watch sensors running. Webhook
+  delivery stays stopped until an HTTPS receiver exists, and the counterparty
+  portal stays unconfigured on the HTTP-only LAN. Pegasus, the single host for
+  the data plane, has no battery: a mains interruption took it down on
+  October 1.
 - **Backups and recovery.** Off-host backup/restore is unaccepted (R077).
   Purged document bytes may survive in object-store versions or backups.
   Deletion exists only for tenant documents.
