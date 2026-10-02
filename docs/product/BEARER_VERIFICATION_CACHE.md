@@ -48,8 +48,9 @@ Read-only measurements on October 2 against API image
 
 No CPU limit or threshold was raised. Pegasus deployment CPU limits total
 4.25 cores before the bounded two-core geo refresh Job; limits are burst ceilings,
-not reserved simultaneous capacity. Continuous Dagster scheduling remains stopped
-pending its separate operational acceptance. Deployment and rerunning the exact
+not reserved simultaneous capacity. R4 guarded reopen restored the Dagster daemon; enabled sensors follow the
+retained activation receipt. Continuous scheduled-watch and batch crash acceptance
+are separate requirements and are not established by these latency measurements. Deployment and rerunning the exact
 mixed load plan are still required to establish the improvement in the target
 runtime. This change alone is not a production performance acceptance claim.
 
