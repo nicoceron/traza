@@ -9,7 +9,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from ops.kubernetes.snapshot_release.paired_state import private_list_purges
-from ops.runtime.private_list_retention import export_inventory, verify_restore
+from ops.kubernetes.snapshot_release.private_list_retention import (
+    export_inventory,
+    verify_restore,
+)
 
 from cpdi_app_state import SQLiteApplicationState
 from cpdi_contracts import MutationContext, ReadContext

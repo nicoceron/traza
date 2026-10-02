@@ -1,4 +1,4 @@
-"""Export removal receipts or verify a candidate backup, without mutating state."""
+"""Operator-only removal inventory and candidate backup verification."""
 
 import argparse
 import hashlib

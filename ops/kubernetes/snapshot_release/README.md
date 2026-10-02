@@ -213,6 +213,10 @@ The startup lock is an extra check, not a substitute for verified writer absence
 
 ### Private-list removal receipts
 
+The host-side `private_list_retention` module exports a pinned removal inventory
+and verifies a separately governed candidate backup. It belongs to this operator
+package; serving images do not include these Kubernetes recovery dependencies.
+
 Paired restore validates the sealed candidate's private-list removal receipts,
 tombstones and absence of match keys without opening a failed live database.
 The permanent post-public-write rollback fence remains authoritative. Separate

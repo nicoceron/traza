@@ -421,6 +421,14 @@ private-list removal has the separate evidence above. This checkpoint is not
 included in the live R5 images. Automatic geographic integrity incidents and
 department briefs are separate follow-up work.
 
+The first frozen candidate for this checkpoint built and scanned, but an extra
+offline import check exposed a host-only removal-inventory helper placed under
+`ops/runtime` while importing excluded Kubernetes operator dependencies. The
+helper now belongs to `ops/kubernetes/snapshot_release`; its 56 paired-recovery
+and inventory tests pass at the new import path. The original candidate and
+failure log remain recorded; a fresh source archive is required before release.
+This was a packaging/ownership failure, not a demonstrated live serving outage.
+
 ## Additional local archive cleanup
 
 Twenty compressed archives from five superseded releases were verified against

@@ -58,16 +58,18 @@ For a separately governed disaster-restore procedure, export an authoritative
 current identifier/hash inventory before retiring its source of truth:
 
 ```sh
-uv run python -m ops.runtime.private_list_retention inventory \
+uv run python -m ops.kubernetes.snapshot_release.private_list_retention inventory \
   --database /absolute/current-app.sqlite \
   --output /absolute/new-purge-inventory.json
-uv run python -m ops.runtime.private_list_retention verify-restore \
+uv run python -m ops.kubernetes.snapshot_release.private_list_retention verify-restore \
   --database /absolute/candidate-app.sqlite \
   --inventory /absolute/new-purge-inventory.json \
   --expected-sha256 EXACT_SHA256_RETURNED_BY_INVENTORY
 ```
 
-Inventory output is write-once mode 0600 with file/directory fsync and no entry
+This host-side operator lives with the paired-recovery tooling and is not
+included in the API or worker runtime package. Inventory output is write-once
+mode 0600 with file/directory fsync and no entry
 text. Verification is read-only and rejects missing/changed receipts,
 reintroduced content or keys. The supplied inventory must independently be known
 current and its hash preserved. A stale or missing authoritative inventory is a
