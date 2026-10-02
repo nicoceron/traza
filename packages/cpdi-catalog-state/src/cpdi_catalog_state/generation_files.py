@@ -9,7 +9,7 @@ import sqlite3
 import stat
 import tempfile
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from cpdi_catalog_state.company_directory import (
@@ -24,6 +24,36 @@ from cpdi_contracts.source_generations import GenerationContract, SourceGenerati
 
 MAX_GENERATIONS = 100
 MAX_RETAINED_BYTES = 1_000_000_000
+
+
+def _no_sidecars(path):
+    require(
+        not any(os.path.lexists(str(path) + suffix) for suffix in ("-wal", "-shm", "-journal")),
+        "SOURCE_GENERATION_SIDECAR_INVALID",
+    )
+
+
+class _RetainedDirectoryStore(CompanyDirectoryStore):
+    """Only verified retained bytes may participate in a serving transaction."""
+
+    def __init__(self, files, generation, *, read_timeout_seconds=5.0):
+        self.files, self.generation = files, generation
+        super().__init__(
+            files._path(generation.artifact_sha256),
+            immutable=True,
+            read_timeout_seconds=read_timeout_seconds,
+        )
+
+    def with_read_timeout(self, seconds):
+        return type(self)(self.files, self.generation, read_timeout_seconds=seconds)
+
+    @contextmanager
+    def _read(self):
+        self.files.verify(self.generation)
+        with super()._read() as db:
+            yield db
+        # Refuse a late sidecar or changed main file before a result is returned.
+        self.files.verify(self.generation)
 
 
 class SourceGenerationFiles:
@@ -57,7 +87,9 @@ class SourceGenerationFiles:
             except BlockingIOError:
                 require(False, "SOURCE_GENERATION_STAGE_BUSY")
             if destination.exists() or destination.is_symlink():
+                _no_sidecars(destination)
                 require(self._hash(destination) == (digest, size), "SOURCE_GENERATION_FILE_INVALID")
+                _no_sidecars(destination)
                 return
             retained, total = 0, 0
             for path in self.root.glob("*.sqlite"):
@@ -104,6 +136,7 @@ class SourceGenerationFiles:
 
     @staticmethod
     def inspect(path, *, validate_observation=None):
+        _no_sidecars(path)
         store = CompanyDirectoryStore(path)
         with store._read() as db:
             require(
@@ -181,6 +214,7 @@ class SourceGenerationFiles:
                 found["candidate_id"] == observation["candidate_id"],
                 "SOURCE_GENERATION_READER_INVALID",
             )
+        _no_sidecars(path)
         return manifest
 
     def stage(self, source: Path, contract: GenerationContract, *, clock, staged_by):
@@ -254,6 +288,7 @@ class SourceGenerationFiles:
 
     def verify(self, generation: SourceGeneration, *, full=False):
         path = self._path(generation.artifact_sha256)
+        _no_sidecars(path)
         if self._hash(path) != (generation.artifact_sha256, generation.artifact_bytes):
             raise IntegrityFailure(
                 "Retained generation hash failed.", code="SOURCE_GENERATION_FILE_INVALID"
@@ -265,4 +300,12 @@ class SourceGenerationFiles:
                 and manifest["revision_id"] == generation.source_revision,
                 "SOURCE_GENERATION_FILE_INVALID",
             )
+            require(
+                self._hash(path) == (generation.artifact_sha256, generation.artifact_bytes),
+                "SOURCE_GENERATION_FILE_INVALID",
+            )
+        _no_sidecars(path)
         return path
+
+    def reader(self, generation: SourceGeneration):
+        return _RetainedDirectoryStore(self, generation)

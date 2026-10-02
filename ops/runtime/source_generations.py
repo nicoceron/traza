@@ -118,6 +118,7 @@ class SourceGenerationService:
             raise ContractViolation(
                 "Candidate source schema differs.", code="SOURCE_GENERATION_SCHEMA_CHANGED"
             )
+        self.files.verify(generation)
         return path
 
     def page(self, context, *, before=None, limit=20):
@@ -130,6 +131,10 @@ class SourceGenerationService:
         """Explicit initial adoption candidate; copying never changes serving/head."""
         with self.application.read(context) as app:
             app.source_generation_audit.authorize(context)
+            with self.catalog.read(context) as catalog:
+                replay = catalog.source_generations.stage_operation(context)
+                if replay is not None:
+                    return replay
         contract = self.contract()
         generation = self.files.stage(
             self.root / "directory.sqlite",
@@ -144,7 +149,7 @@ class SourceGenerationService:
             if self.contract() != contract:
                 raise Conflict("Contract changed.", code="SOURCE_GENERATION_CONTRACT_CHANGED")
             with self.catalog.write(context) as catalog:
-                return catalog.source_generations.register(generation)
+                return catalog.source_generations.stage(generation, context)
 
     def preview(self, generation_id, action, context):
         if action not in {"promote", "rollback"}:

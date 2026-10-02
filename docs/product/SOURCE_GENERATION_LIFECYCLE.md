@@ -27,6 +27,11 @@ by the actual reader, hashed, fsynced, chmod 0400 and installed without overwrit
 All existing path components must be canonical and free of symlinks. The original
 publication manifest, observations, serving rows and search entries are checked;
 every retained observation is reprojected by the fixed adapter before promotion.
+Retained `-wal`, `-shm` or `-journal` sidecars always refuse verification, even
+when the main file hash still matches. Accepted reads verify before and after
+their transaction and use SQLite's documented [immutable URI mode](https://www.sqlite.org/uri.html)
+so concurrent sidecar bytes cannot participate in the result. The mutable source
+buffer retains ordinary SQLite locking/journal behavior and may be copied from WAL.
 Candidate contracts bind exact reader and adapter code hashes, meaning hash,
 source revision, reuse declaration, manifest hash and independent artifact hash.
 Hashes prove integrity, not publisher authenticity or semantic/legal approval.
@@ -58,6 +63,11 @@ is required for receipt access and projection. Recovery retains the original act
    of the retained file. This private API action has an empty closed body; it
    accepts no source URL, executable code or filesystem path, and performs no
    provider request. It changes neither serving nor the accepted pointer.
+   The required idempotency key binds this copy intent to its original actor and
+   candidate in immutable `source_generation_stage`. Candidate registration and
+   this receipt commit in one P04 transaction. The same key replays that candidate
+   after restart or a later buffer refresh, without recopying; a new explicit key
+   is required to stage newer bytes. Current authorization is checked on replay.
 3. Review/approve the exact `supersoc-company-directory/1` meaning contract in
    **Revisión de significado**. An absent, stale or rejected approval blocks
    preview/publication. A quarantine or withdrawal also blocks new promotion.

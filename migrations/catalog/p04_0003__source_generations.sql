@@ -17,6 +17,22 @@ CREATE TRIGGER source_generation_no_update BEFORE UPDATE ON source_generation
 BEGIN SELECT RAISE(ABORT,'Source generations are immutable'); END;
 CREATE TRIGGER source_generation_no_delete BEFORE DELETE ON source_generation
 BEGIN SELECT RAISE(ABORT,'Retained source generations cannot be deleted'); END;
+CREATE TABLE source_generation_stage (
+    tenant_id TEXT NOT NULL,
+    operation_key_sha256 TEXT NOT NULL CHECK(length(operation_key_sha256)=64),
+    actor_id TEXT NOT NULL,
+    projection TEXT NOT NULL CHECK(projection='supersoc-company-directory/1'),
+    request_sha256 TEXT NOT NULL CHECK(length(request_sha256)=64),
+    generation_id TEXT NOT NULL REFERENCES source_generation(generation_id),
+    generation_sha256 TEXT NOT NULL CHECK(length(generation_sha256)=64),
+    recorded_at TEXT NOT NULL,
+    sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+    PRIMARY KEY(tenant_id,operation_key_sha256)
+);
+CREATE TRIGGER source_generation_stage_no_update BEFORE UPDATE ON source_generation_stage
+BEGIN SELECT RAISE(ABORT,'Source staging receipts are immutable'); END;
+CREATE TRIGGER source_generation_stage_no_delete BEFORE DELETE ON source_generation_stage
+BEGIN SELECT RAISE(ABORT,'Source staging receipts are immutable'); END;
 CREATE TABLE source_generation_head (
     projection TEXT PRIMARY KEY CHECK(projection='supersoc-company-directory/1'),
     version INTEGER NOT NULL CHECK(version>=1),

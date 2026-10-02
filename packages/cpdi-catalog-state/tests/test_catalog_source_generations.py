@@ -331,3 +331,106 @@ def test_wal_source_copy_is_self_contained_delete_mode_without_sidecars(tmp_path
             assert saved.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
         assert not Path(str(retained) + "-wal").exists()
         assert not Path(str(retained) + "-shm").exists()
+
+
+@pytest.mark.parametrize("suffix", ["-wal", "-shm", "-journal"])
+def test_retained_sidecars_fail_before_and_after_proof(setup, suffix, monkeypatch):
+    _, files, generation = setup
+    path = files.verify(generation)
+    original = path.read_bytes()
+    sidecar = Path(str(path) + suffix)
+    sidecar.write_bytes(b"Unexpected retained SQLite state")
+    with pytest.raises(ContractViolation) as error:
+        files.verify(generation)
+    assert error.value.to_error_detail().code == "SOURCE_GENERATION_SIDECAR_INVALID"
+    assert path.read_bytes() == original
+    sidecar.unlink()
+    original_hash = files._hash
+
+    def late_sidecar(target):
+        result = original_hash(target)
+        sidecar.write_bytes(b"Appeared during main-file proof")
+        return result
+
+    monkeypatch.setattr(files, "_hash", late_sidecar)
+    with pytest.raises(ContractViolation) as error:
+        files.verify(generation)
+    assert error.value.to_error_detail().code == "SOURCE_GENERATION_SIDECAR_INVALID"
+    assert path.read_bytes() == original
+
+
+def test_retained_read_refuses_late_sidecar_before_returning_result(setup):
+    _, files, generation = setup
+    reader = files.reader(generation)
+    assert reader.immutable is True
+    path = files.verify(generation)
+    with pytest.raises(ContractViolation) as error, reader._read() as db:
+        assert db.execute("SELECT count(*) FROM directory_candidate").fetchone()[0] == 1
+        Path(str(path) + "-journal").write_bytes(b"Unexpected concurrent journal")
+    assert error.value.to_error_detail().code == "SOURCE_GENERATION_SIDECAR_INVALID"
+    with pytest.raises(ContractViolation) as error:
+        reader.replace_snapshot([], {})
+    assert error.value.to_error_detail().code == "DIRECTORY_IMMUTABLE"
+
+
+def test_stage_key_replay_is_actor_bound_and_transactional(setup, tmp_path):
+    state, files, first = setup
+    ctx = mutation("stage-first")
+    with state.write(ctx) as session:
+        assert session.source_generations.stage(first, ctx) == first
+    second = files.stage(
+        snapshot(tmp_path / "second.sqlite", "Second Unit Fixture"),
+        contract(),
+        clock=CLOCK,
+        staged_by="second",
+    )
+    reopened = SQLiteCatalogState(tmp_path / "catalog.sqlite", clock=CLOCK, id_factory=IDS)
+    with reopened.write(ctx) as session:
+        assert session.source_generations.stage(second, ctx) == first
+        with pytest.raises(Conflict):
+            session.source_generations.stage_operation(
+                mutation("stage-first", actor="another-operator")
+            )
+    with sqlite3.connect(tmp_path / "catalog.sqlite") as db:
+        assert db.execute("SELECT count(*) FROM source_generation_stage").fetchone()[0] == 1
+        for sql in (
+            "DELETE FROM source_generation_stage",
+            "UPDATE source_generation_stage SET sha256=sha256",
+        ):
+            with pytest.raises(sqlite3.IntegrityError):
+                db.execute(sql)
+        db.execute(
+            "CREATE TRIGGER injected_stage_failure BEFORE INSERT ON source_generation_stage "
+            "BEGIN SELECT RAISE(ABORT,'stage failure'); END"
+        )
+    failed = mutation("stage-failed")
+    with state.write(failed) as session:
+        with pytest.raises(sqlite3.IntegrityError):
+            session.source_generations.stage(second, failed)
+        assert session.source_generations.stage_operation(failed) is None
+        assert [value.generation_id for value in session.source_generations.page().items] == [
+            first.generation_id
+        ]
+
+
+def test_concurrent_stage_key_chooses_one_candidate(setup, tmp_path):
+    state, files, first = setup
+    second = files.stage(
+        snapshot(tmp_path / "competing.sqlite", "Competing Unit Fixture"),
+        contract(),
+        clock=CLOCK,
+        staged_by="second",
+    )
+    ctx = mutation("stage-concurrent")
+
+    def register(value):
+        with state.write(ctx) as session:
+            return session.source_generations.stage(value, ctx)
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(register, [first, second]))
+    assert results[0] == results[1]
+    with state.read(read()) as session:
+        assert session.source_generations.stage_operation(ctx) == results[0]
+    with sqlite3.connect(tmp_path / "catalog.sqlite") as db:
+        assert db.execute("SELECT count(*) FROM source_generation_stage").fetchone()[0] == 1
