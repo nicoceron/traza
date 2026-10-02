@@ -19,7 +19,12 @@ export function SurveyIndicatorEvidence({ row }: { row: SurveyIndicator }) {
     {cultural ? <p>Alcance geográfico de la estimación: <code>{row.geographic_scope}</code>. Los totales de dominios distintos no son intercambiables.</p> : null}
     <p>Periodo: {row.period}{cultural ? ` · referencia: ${row.reference_period ?? "No declarada en el resultado"}` : ` · edición: ${row.vintage}`}</p>
     {row.cohort ? <p>Grupo fuente: {Object.entries(row.cohort).map(([key, value]) => `${key}: ${value ?? "No declarado"}`).join(" · ")}</p> : null}
-    {cultural ? <p>Denominador: {row.denominator.label} ({row.denominator.kind})</p> : null}
+    {cultural ? <>
+      <p>Denominador: {row.denominator.label} ({row.denominator.kind})</p>
+      <p>{row.denominator.published_value == null
+        ? "Cantidad del denominador no publicada en esta celda; no se calcula a partir del porcentaje."
+        : `Cantidad publicada: ${number(row.denominator.published_value)} ${row.denominator.unit === "thousand_persons" ? "miles de personas" : row.denominator.unit ?? "unidad no declarada"}; celda ${row.denominator.source_cell ?? "no declarada"}.`}</p>
+    </> : <p>Denominador/universo: {row.population}. Cantidad del denominador no publicada en esta celda; no se calcula.</p>}
     {cultural ? <p>Valor publicado original: <strong>{String(row.published_value)}</strong>.</p> : null}
     <p>Valor numérico de la proyección: {String(row.value)} · unidad de la proyección: <code>{row.unit}</code>.</p>
     {interval ? <>
@@ -42,6 +47,40 @@ export function SurveyIndicatorEvidence({ row }: { row: SurveyIndicator }) {
     <p>SHA-256 de la fuente: <code>{row.source_sha256}</code></p>
     <p>Indicador: <code>{row.indicator_id}</code></p>
   </details>;
+}
+
+export function SurveyIndicatorTable({ rows, selected, onSelect, numbered = false }: {
+  rows: SurveyIndicator[];
+  numbered?: boolean;
+  selected?: ReadonlySet<string>;
+  onSelect?: (row: SurveyIndicator, index: number, checked: boolean) => void;
+}) {
+  return <div className="table-scroll"><table className="data-table">
+    <thead><tr>
+      {numbered ? <th>Celda</th> : null}
+      {onSelect ? <th>Seleccionar celda</th> : null}
+      <th>Indicador y universo</th><th>Estimación / unidad</th>
+      <th>Periodo</th><th>Dominio publicado</th><th>Evidencia</th>
+    </tr></thead>
+    <tbody>{rows.map((row, index) => <tr key={row.indicator_id}>
+      {numbered ? <td>{index + 1}</td> : null}
+      {onSelect ? <td><input type="checkbox" aria-label={`Seleccionar ${row.label}`}
+        checked={selected?.has(row.indicator_id) ?? false}
+        onChange={event => onSelect(row, index, event.target.checked)} /></td> : null}
+      <td><strong>{row.label}</strong><p>{row.population}</p>
+        {row.cohort ? <p>{Object.values(row.cohort).filter(value => value != null).join(" · ")}</p> : null}
+        {"denominator" in row ? <p>Denominador: {row.denominator.label}</p> : null}
+      </td>
+      <td>{number(row.value)} {surveyUnitLabel(row.unit)}
+        {"transformation" in row && row.transformation ? <p>Publicado: {String(row.published_value)} · transformación documentada en evidencia</p> : null}
+      </td>
+      <td>{row.period}{"historical" in row && row.historical ? <Badge tone="warning">Histórico</Badge> : null}</td>
+      <td>{row.geography.label}<p>{row.geography.level}</p>
+        {"geographic_scope" in row ? <p>Alcance: <code>{row.geographic_scope}</code></p> : null}
+      </td>
+      <td><SurveyIndicatorEvidence row={row} /></td>
+    </tr>)}</tbody>
+  </table></div>;
 }
 
 export function SurveyExplorerIndicators({ studyId }: { studyId: string }) {
@@ -68,7 +107,7 @@ export function SurveyExplorerIndicators({ studyId }: { studyId: string }) {
       {data.status === "no_matching_estimates" ? <EmptyState title="No hay estimaciones que coincidan con esta búsqueda" detail="Cambia los términos o borra el filtro. Este registro tiene otras estimaciones publicadas." /> : data.status === "not_materialized" ? <EmptyState title="Sin estimaciones materializadas para esta edición" detail="Puedes explorar las variables y la metodología. No se han calculado porcentajes ni extrapolado resultados de otra encuesta." /> : <>
         <Badge tone="info">{data.total} estimaciones publicadas{query ? ` coincidentes con «${query}»` : " en el alcance verificado"}</Badge>
         <CoverageNotice>El periodo y el universo de cada fila mandan: una estimación histórica no describe el año actual y una media de participantes no es una media de toda la población.</CoverageNotice>
-        <div className="table-scroll"><table className="data-table"><thead><tr><th>Indicador y universo</th><th>Estimación / unidad</th><th>Periodo</th><th>Dominio publicado</th><th>Evidencia</th></tr></thead><tbody>{data.items.map(row => <tr key={row.indicator_id}><td><strong>{row.label}</strong><p>{row.population}</p></td><td>{number(row.value)} {surveyUnitLabel(row.unit)}{"transformation" in row && row.transformation ? <p>Publicado: {String(row.published_value)} · transformación documentada en evidencia</p> : null}</td><td>{row.period}{"historical" in row && row.historical ? <Badge tone="warning">Histórico</Badge> : null}</td><td>{row.geography.label}<p>{row.geography.level}</p>{"geographic_scope" in row ? <p>Alcance: <code>{row.geographic_scope}</code></p> : null}</td><td><SurveyIndicatorEvidence row={row} /></td></tr>)}</tbody></table></div>
+        <SurveyIndicatorTable rows={data.items} />
         <div className="pagination-controls"><span>{data.items.length ? `${data.offset + 1}–${data.offset + data.items.length}` : "0"} de {data.total}</span><div className="action-row"><button type="button" className="button button-secondary" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 100))}>Indicadores anteriores</button><button type="button" className="button button-secondary" disabled={offset + data.limit >= data.total} onClick={() => setOffset(offset + 100)}>Más indicadores</button></div></div>
       </>}
       <details><summary>Alcance y revisiones de las estimaciones</summary><ul>{data.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul>{Object.entries(data.source_revisions ?? {}).map(([source, revision]) => <p key={source}>{source}: <code>{revision}</code></p>)}</details>

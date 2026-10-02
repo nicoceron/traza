@@ -8,8 +8,7 @@ import { EChart } from "../components/EChart";
 import { TerritoryMap } from "../components/TerritoryMap";
 import { TerritoryComparison } from "../components/TerritoryComparison";
 import { SurveyExplorer } from "../components/SurveyExplorer";
-import { SurveyMarketBrief } from "../components/SurveyMarketBrief";
-import { ConsumerCarePanel } from "../components/ConsumerCareBrief";
+import { PublishedConsumerPanel } from "../components/PublishedConsumerBrief";
 import { finiteObservation } from "../territory-comparison";
 import { Badge, CoverageNotice, EmptyState, ErrorState, EvidenceList, LoadingState, PageIntro, Panel, Stat } from "../components/ui";
 import type { GeographyProfile, GeographyUnit, MetricResult, Page } from "../models";
@@ -319,8 +318,7 @@ export function TerritoryScreen() {
   return (
     <>
       <PageIntro eyebrow="Inteligencia territorial" title="Territorio y mercado" description="Evalúa actividad económica, población y condiciones del mercado con los indicadores oficiales de DANE." actions={<button className="button button-secondary" aria-pressed={compare} onClick={() => setCompare(!compare)}>{compare ? "Cerrar comparación" : "Comparar departamentos"}</button>} />
-      <SurveyMarketBrief />
-      <ConsumerCarePanel />
+      <PublishedConsumerPanel />
       <Panel title="Encuestas, consumo y condiciones de vida" subtitle="Explora estudios y variables; consulta estimaciones solo cuando estén publicadas y verificadas." action={<button type="button" className="button button-secondary" aria-expanded={exploreSurveys} onClick={() => setExploreSurveys(!exploreSurveys)}>{exploreSurveys ? "Cerrar encuestas" : "Explorar encuestas"}</button>}>
         {exploreSurveys ? <SurveyExplorer /> : <p>Consulta el registro por familia, estudio o variable, con límites de cobertura explícitos.</p>}
       </Panel>

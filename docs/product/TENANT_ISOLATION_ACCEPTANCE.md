@@ -129,3 +129,10 @@ and `resume`. Other routes added after the current registry require explicit new
 inventory entries and actual owning/foreign records. An
 authentication-only refusal, invalid-body refusal or route not present in this
 baseline must never be silently counted toward R001 completion.
+
+The published-consumer follow-up adds three private POST operations (catalog,
+preview, save) to `not_exercised_in_this_slice`. The original inventory source
+commit/hash remain unchanged; dedicated family acceptance is separate. The
+current protected-operation count is 296, with 164 entries in that residual
+category. This addition is not a claim that the baseline isolation scenario
+exercised the new routes.

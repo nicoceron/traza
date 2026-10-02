@@ -1453,6 +1453,24 @@
       "method": "POST",
       "path": "/v1/workflows/{case_id}/review-escalations/{task_id}",
       "private": true
+    },
+    {
+      "id": "published_consumer.catalog",
+      "method": "POST",
+      "path": "/v1/published-consumer-briefs/catalog",
+      "private": true
+    },
+    {
+      "id": "published_consumer.preview",
+      "method": "POST",
+      "path": "/v1/published-consumer-briefs/preview",
+      "private": true
+    },
+    {
+      "id": "published_consumer.save",
+      "method": "POST",
+      "path": "/v1/published-consumer-briefs",
+      "private": true
     }
   ]
 }

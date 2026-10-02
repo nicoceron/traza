@@ -408,6 +408,10 @@ def workflow_report_input(request, work, template) -> ReportInput:
             from cpdi_reports.consumer_briefs import consumer_brief_report_section
 
             sections.append(consumer_brief_report_section(observed.payload))
+        elif observed.kind == "survey" and observed.payload.get("schema_version") == "published-consumer-brief/1":
+            from cpdi_reports.published_consumer import published_consumer_section
+
+            sections.append(published_consumer_section(observed.payload))
         elif observed.kind == "survey":
             brief = observed.payload
             sections.append(
