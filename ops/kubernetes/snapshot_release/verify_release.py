@@ -704,6 +704,9 @@ def main():
         "pod_uids": {
             name: pod["metadata"]["uid"] for name, pod in own_pods.items() if name in DEPLOYMENTS
         },
+        "pod_nodes": {
+            name: pod["spec"]["nodeName"] for name, pod in own_pods.items() if name in DEPLOYMENTS
+        },
         "pod_image_ids": {
             name: {item["name"]: item["imageID"] for item in pod["status"]["containerStatuses"]}
             for name, pod in own_pods.items()

@@ -490,6 +490,11 @@ def acceptance(setup):
             for name in m.DEPLOYMENTS
             if name != "dagster-daemon"
         },
+        "pod_nodes": {
+            name: cluster.values["pods"][name + "-pod"]["spec"]["nodeName"]
+            for name in m.DEPLOYMENTS
+            if name != "dagster-daemon"
+        },
         "pod_image_ids": {
             name: {
                 item["name"]: item["imageID"]
@@ -535,7 +540,30 @@ def test_reopen_marks_restore_prohibited_before_first_exposure_even_on_failure(s
     assert "reconcile_required_do_not_retry" in (base / "maintenance-reopen.jsonl").read_text()
 
 
-def test_reopen_restores_only_reviewed_original_launch_and_access_paths(setup):
+@pytest.mark.parametrize("affinity", [False, True])
+def test_reopen_restores_only_reviewed_original_launch_and_access_paths(setup, affinity):
+    if affinity:
+        _, _, cluster = setup
+        for deployment in cluster.values["deployments"].values():
+            spec = deployment["spec"]["template"]["spec"]
+            del spec["nodeSelector"]
+            spec["affinity"] = {
+                "nodeAffinity": {
+                    "requiredDuringSchedulingIgnoredDuringExecution": {
+                        "nodeSelectorTerms": [
+                            {
+                                "matchExpressions": [
+                                    {
+                                        "key": "cpdi.platform/storage",
+                                        "operator": "In",
+                                        "values": ["large"],
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            }
     root, base, cluster, path = acceptance(setup)
     cluster.before_patch = lambda: read_json(base / "public-writes-open.json")
     assert m.reopen(root, path)["status"] == "traffic_reopened"
@@ -558,7 +586,9 @@ def test_halt_stops_pretraffic_runtime_without_reopening_or_restoring_state(setu
     assert "restore_not_executed" in (base / "maintenance-halt.jsonl").read_text()
 
 
-@pytest.mark.parametrize("fault", ["uid", "owner", "image", "not-ready", "terminating"])
+@pytest.mark.parametrize(
+    "fault", ["uid", "owner", "image", "not-ready", "terminating", "node", "missing-node-proof"]
+)
 def test_reopen_refuses_changed_pods_despite_unchanged_deployment_version(setup, fault):
     root, base, cluster, path = acceptance(setup)
     pod = cluster.values["pods"]["cpdi-api-pod"]
@@ -572,6 +602,12 @@ def test_reopen_refuses_changed_pods_despite_unchanged_deployment_version(setup,
         pod["status"]["containerStatuses"][0]["imageID"] = "sha256:" + "e" * 64
     elif fault == "not-ready":
         pod["status"]["containerStatuses"][0]["ready"] = False
+    elif fault == "node":
+        pod["spec"]["nodeName"] = "unverified-node"
+    elif fault == "missing-node-proof":
+        evidence = read_json(path)
+        del evidence["pod_nodes"]
+        path.write_text(json.dumps(evidence))
     else:
         pod["metadata"]["deletionTimestamp"] = datetime.now(UTC).isoformat()
     count = len(cluster.actions)

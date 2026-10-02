@@ -302,6 +302,9 @@ def test_acceptance_phase_does_not_reopen_network_or_probe_lan(
     assert receipt["maintenance_receipt_sha256"] == file_hash(plan / "maintenance.json")
     assert receipt["rollout_plan_sha256"] == file_hash(plan / "rollout-plan.json")
     assert receipt["deployment_resource_versions"] == {name: "42" for name in verify.DEPLOYMENTS}
+    assert receipt["pod_nodes"] == {
+        name: verify.EXPECTED[name][0] for name in verify.DEPLOYMENTS if name != "dagster-daemon"
+    }
     assert receipt["configmap_resource_version"] == "51"
     assert receipt["checks"]["lan/ingress_and_bff"]["status"] == "deferred"
     assert fences and execs

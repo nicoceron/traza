@@ -663,7 +663,10 @@ def _durable_receipt(path, value):
 def _accepted_pods(current, evidence):
     expected = set(DEPLOYMENTS) - {"dagster-daemon"}
     require(
-        set(evidence["pod_uids"]) == set(evidence["pod_image_ids"]) == expected,
+        set(evidence["pod_uids"])
+        == set(evidence["pod_image_ids"])
+        == set(evidence.get("pod_nodes", {}))
+        == expected,
         "ACCEPTANCE_POD_INVENTORY",
     )
     pods, replicasets = kjson("get", "pods")["items"], _objects("replicasets")
@@ -715,7 +718,8 @@ def _accepted_pods(current, evidence):
                 item.get("imageID") and item.get("ready") and "running" in item.get("state", {})
                 for item in statuses.values()
             )
-            and pod["spec"].get("nodeName") == template["nodeSelector"]["kubernetes.io/hostname"],
+            and bool(evidence["pod_nodes"][name])
+            and pod["spec"].get("nodeName") == evidence["pod_nodes"][name],
             "ACCEPTANCE_POD_NOT_READY:" + name,
         )
 
