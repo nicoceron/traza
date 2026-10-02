@@ -571,8 +571,13 @@ def main():
         )
         check(
             "networkpolicy/clamd_denies_web",
-            web["clamd_from_web"] in {"timeout", "error:ETIMEDOUT"},
-            {"result": web["clamd_from_web"]},
+            web["clamd_from_web"] in {"timeout", "error:ETIMEDOUT", "error:ECONNREFUSED"}
+            and checks.get("api/clamd_ping", {}).get("status") == "pass",
+            {
+                "result": web["clamd_from_web"],
+                "api_reachability_verified": checks.get("api/clamd_ping", {}).get("status")
+                == "pass",
+            },
         )
 
     if args.phase == "pretraffic":

@@ -152,7 +152,21 @@ def test_labels_alone_do_not_establish_pod_ownership():
 
 
 @pytest.mark.parametrize("config_drift", [False, True])
-def test_acceptance_phase_does_not_reopen_network_or_probe_lan(tmp_path, monkeypatch, config_drift):
+@pytest.mark.parametrize(
+    ("web_clamd", "api_clamd", "network_ok"),
+    [
+        ("timeout", "PONG", True),
+        ("error:ETIMEDOUT", "PONG", True),
+        ("error:ECONNREFUSED", "PONG", True),
+        ("error:ECONNREFUSED", "error", False),
+        ("timeout", "error", False),
+        ("connected", "PONG", False),
+        ("error:ENOTFOUND", "PONG", False),
+    ],
+)
+def test_acceptance_phase_does_not_reopen_network_or_probe_lan(
+    tmp_path, monkeypatch, config_drift, web_clamd, api_clamd, network_ok
+):
     plan = tmp_path / "plan"
     plan.mkdir()
     for name in ("rollout-plan.json", "maintenance.json"):
@@ -217,7 +231,7 @@ def test_acceptance_phase_does_not_reopen_network_or_probe_lan(tmp_path, monkeyp
                         "match_image_checksums": True,
                     },
                     "activation_sha256": MANIFEST,
-                    "clamd_ping": "PONG",
+                    "clamd_ping": api_clamd,
                     "clamd_version": "fixture",
                     "geo_root": {},
                 }
@@ -236,7 +250,7 @@ def test_acceptance_phase_does_not_reopen_network_or_probe_lan(tmp_path, monkeyp
             )
         if verify.IN_WEB in args:
             return json.dumps(
-                {"healthz_status": 200, "healthz": '{"ready":true}', "clamd_from_web": "timeout"}
+                {"healthz_status": 200, "healthz": '{"ready":true}', "clamd_from_web": web_clamd}
             )
         assert verify.IN_WEB_PRETRAFFIC in args
         assert args[-1] == "http://10.42.0.2:8000"
@@ -276,10 +290,13 @@ def test_acceptance_phase_does_not_reopen_network_or_probe_lan(tmp_path, monkeyp
     )
     with pytest.raises(SystemExit) as ended:
         verify.main()
-    assert ended.value.code == (1 if config_drift else 0)
+    assert ended.value.code == (1 if config_drift or not network_ok else 0)
     receipt = json.loads(next(plan.glob("release-verification-*.json")).read_text())
-    assert receipt["status"] == ("fail" if config_drift else "pass")
+    assert receipt["status"] == ("fail" if config_drift or not network_ok else "pass")
     assert receipt["checks"]["configmap"]["status"] == ("fail" if config_drift else "pass")
+    assert receipt["checks"]["networkpolicy/clamd_denies_web"]["status"] == (
+        "pass" if network_ok else "fail"
+    )
     assert receipt["phase"] == "pretraffic" and receipt["rollback"] is False
     assert receipt["release_id"] == NEW and receipt["prior_release_id"] == OLD
     assert receipt["maintenance_receipt_sha256"] == file_hash(plan / "maintenance.json")
