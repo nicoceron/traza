@@ -349,7 +349,13 @@ def _compose_serving_dependencies(
                 ("open_reader",),
                 code="REPORT_OBJECT_STORE_UNAVAILABLE",
             )
-            candidate = replace(candidate, reports=ReportReadService(report_state, report_store))
+            from cpdi_reports import RetainedReportService
+
+            candidate = replace(
+                candidate,
+                reports=ReportReadService(report_state, report_store),
+                report_views=RetainedReportService(candidate.application_state, report_store),
+            )
             if dependencies.report_workspace is not None and callable(
                 getattr(report_store, "put_file", None)
             ):
@@ -1578,8 +1584,12 @@ def build_runtime_services(
             serving_dependencies.document_object_store if serving_dependencies else None,
             settings.common.work_dir,
         ),
-        repeated_work=RepeatedWorkService(application_state, candidate.organization_reads)
-        if candidate.organization_reads is not None
+        repeated_work=RepeatedWorkService(
+            application_state,
+            candidate.organization_reads,
+            company_directory=candidate.company_directory,
+        )
+        if candidate.organization_reads is not None or candidate.company_directory is not None
         else None,
     )
 

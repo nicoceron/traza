@@ -109,8 +109,14 @@ def validate_scope(scope: BuyerScope | dict[str, Any]) -> BuyerScope:
 
 def used_schema(scope: BuyerScope) -> dict[str, str]:
     scope = validate_scope(scope)
-    fields = {name: kind for _, name, kind in PROJECTIONS[scope.stage]}
-    if scope.stage == "plans":
+    return schema_for_stage(scope.stage)
+
+
+def schema_for_stage(stage: str) -> dict[str, str]:
+    if stage not in SOURCES:
+        raise invalid("BUYER_SCOPE_INVALID")
+    fields = {name: kind for _, name, kind in PROJECTIONS[stage]}
+    if stage == "plans":
         fields["annio"] = "number"
     return fields
 
@@ -162,28 +168,32 @@ class SourceMetadata:
 
 def validate_metadata(scope: BuyerScope, payload: object) -> SourceMetadata:
     scope = validate_scope(scope)
-    if not isinstance(payload, dict) or payload.get("id") != SOURCES[scope.stage]:
-        raise invalid("BUYER_METADATA_INVALID", scope.stage)
+    return validate_schema_metadata(scope.stage, payload)
+
+
+def validate_schema_metadata(stage: str, payload: object) -> SourceMetadata:
+    expected = schema_for_stage(stage)
+    if not isinstance(payload, dict) or payload.get("id") != SOURCES[stage]:
+        raise invalid("BUYER_METADATA_INVALID", stage)
     revision = payload.get("rowsUpdatedAt")
     if type(revision) not in (str, int) or not re.fullmatch(r"[0-9]{1,20}", str(revision)):
-        raise invalid("BUYER_REVISION_INVALID", scope.stage)
+        raise invalid("BUYER_REVISION_INVALID", stage)
     columns = payload.get("columns")
     if not isinstance(columns, list):
-        raise invalid("BUYER_SCHEMA_CHANGED", scope.stage)
-    expected = used_schema(scope)
+        raise invalid("BUYER_SCHEMA_CHANGED", stage)
     actual: dict[str, str] = {}
     for column in columns:
         if not isinstance(column, dict):
-            raise invalid("BUYER_SCHEMA_CHANGED", scope.stage)
+            raise invalid("BUYER_SCHEMA_CHANGED", stage)
         field = column.get("fieldName")
         if not isinstance(field, str):
-            raise invalid("BUYER_SCHEMA_CHANGED", scope.stage)
+            raise invalid("BUYER_SCHEMA_CHANGED", stage)
         if field in expected:
             if field in actual or column.get("dataTypeName") != expected[field]:
-                raise invalid("BUYER_SCHEMA_CHANGED", scope.stage)
+                raise invalid("BUYER_SCHEMA_CHANGED", stage)
             actual[field] = column["dataTypeName"]
     if actual != expected:
-        raise invalid("BUYER_SCHEMA_CHANGED", scope.stage)
+        raise invalid("BUYER_SCHEMA_CHANGED", stage)
     return SourceMetadata(str(revision), canonical_json_hash(actual))
 
 

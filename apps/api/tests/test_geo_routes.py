@@ -200,3 +200,34 @@ def test_vector_tiles_use_their_own_admission_bucket():
     burst, next_tile, next_request = asyncio.run(scenario())
     assert burst == [200] * 7
     assert (next_tile, next_request) == (429, 429)
+
+
+def test_population_projection_api_binds_source_join_and_complete_zone_scope(api_bundle, tmp_path):
+    import runpy
+    from pathlib import Path
+
+    helpers = runpy.run_path(
+        str(
+            Path(__file__).resolve().parents[3]
+            / "packages/cpdi-geography/tests/test_city_population.py"
+        )
+    )
+    manifest, built = helpers["build_population"](tmp_path / "build")
+    CityLayerStore(tmp_path / "geo").publish(manifest, built)
+    service = CityGeoService(tmp_path / "geo", scratch=tmp_path / "serve", memory_limit_mb=256)
+    with client_for(api_bundle, service) as client:
+        catalog = client.get("/v1/geo/catalog", headers=api_bundle.auth)
+        assert catalog.status_code == 200
+        layer = catalog.json()["layers"][0]
+        assert layer["analytics"] == "population_zones" and layer["row_count"] == 112
+        assert layer["table_join"]["table_url"] == layer["source"]["service_url"]
+        assert layer["table_join"]["boundary_acquisition"]["count_after"] == 112
+        response = client.get(
+            f"/v1/geo/layers/{manifest.layer_id}/selection?revision={manifest.revision_id}",
+            headers=api_bundle.auth,
+        )
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["circle"] is None and result["count"] == 112
+        assert result["totals"][1]["value"] == 112 * 54
+        assert "Cabecera Municipal" in result["method"] and result["related_revisions"] == {}

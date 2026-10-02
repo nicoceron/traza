@@ -453,6 +453,8 @@ class WorkflowRepository:
         context: MutationContext,
         prior: WorkRevision | None = None,
         reopened: str | None = None,
+        *,
+        receipt_key: str | None = None,
     ) -> WorkRevision:
         self._r._write()
         tenant = self._scope(context, "case:write")
@@ -513,7 +515,7 @@ class WorkflowRepository:
             "INSERT INTO work_operation VALUES (?, ?, ?, ?, ?, ?)",
             (
                 tenant,
-                canonical_json_hash(context.idempotency_key),
+                canonical_json_hash(receipt_key or context.idempotency_key),
                 context.principal_id,
                 request_hash,
                 case_id,
@@ -602,11 +604,22 @@ class WorkflowRepository:
 
     @_atomic
     def update(
-        self, case_id: str, body: UpdateWorkRequest, context: MutationContext
+        self,
+        case_id: str,
+        body: UpdateWorkRequest,
+        context: MutationContext,
+        *,
+        receipt_key: str | None = None,
     ) -> WorkRevision:
         self._scope(context, "case:write")
+        if receipt_key is not None:
+            expected_key = "owner-assignment:" + canonical_json_hash(
+                [context.idempotency_key, case_id]
+            )
+            if receipt_key != expected_key:
+                raise ContractViolation("Invalid internal assignment receipt key.")
         request_hash = _digest(f"update:{case_id}", body)
-        replay = self.operation(context.idempotency_key, request_hash, context)
+        replay = self.operation(receipt_key or context.idempotency_key, request_hash, context)
         if replay is not None:
             return replay
         prior = self.get(case_id, context)
@@ -632,6 +645,7 @@ class WorkflowRepository:
             context,
             prior,
             reopened,
+            receipt_key=receipt_key,
         )
 
     @_atomic
@@ -717,6 +731,21 @@ class WorkflowRepository:
             return replay
         prior = self.get(case_id, context)
         ensure_version(prior.revision, body.expected_revision, "Workflow")
+        content, current_evidence, reopened = self.compose_screening(prior, evidence)
+        return self._append(
+            case_id,
+            prior.kind,
+            prior.title,
+            content,
+            current_evidence,
+            request_hash,
+            context,
+            prior,
+            reopened,
+        )
+
+    def compose_screening(self, prior, evidence):
+        """Prepare checks and evidence; the caller owns the atomic append."""
         if (
             prior.kind != "relationship"
             or not evidence
@@ -792,17 +821,7 @@ class WorkflowRepository:
             content.decision = WorkDecision()
         incoming = {e.evidence_id for e in evidence}
         current_evidence = [e for e in prior.evidence if e.evidence_id not in incoming] + evidence
-        return self._append(
-            case_id,
-            prior.kind,
-            prior.title,
-            content,
-            current_evidence,
-            request_hash,
-            context,
-            prior,
-            "SOURCE_EVIDENCE_CHANGED" if changed else None,
-        )
+        return content, current_evidence, "SOURCE_EVIDENCE_CHANGED" if changed else None
 
     def list(
         self,

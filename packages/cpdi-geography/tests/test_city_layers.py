@@ -579,3 +579,10 @@ def test_tile_compaction_stays_beside_the_layer(tmp_path: Path) -> None:
     assert sorted(item.name for item in tmp_path.iterdir()) == ["tiles.mbtiles"]
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT count(*) FROM tiles").fetchone() == (1,)
+
+
+def test_existing_manifest_serialization_omits_population_join(published):
+    _root, manifest = published
+    payload = manifest.model_dump(mode="json")
+    assert "table_join" not in payload
+    assert GeoLayerManifest.model_validate(payload).sha256 == manifest.sha256

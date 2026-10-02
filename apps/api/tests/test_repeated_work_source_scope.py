@@ -1,7 +1,6 @@
 """Repeated-work accounting uses selected sources from the exact retained revision."""
 
 import asyncio
-from types import SimpleNamespace
 
 from apps.api.tests.test_policy_routes import policy_body
 from ops.runtime import organization_reads as runtime
@@ -11,6 +10,7 @@ from tests.e2e.test_policy_source_selection import case_with_policy, context, re
 from cpdi_api.repeated_work_execution import RepeatedWorkService
 from cpdi_contracts import canonical_json_hash
 from cpdi_contracts.policy import ApplyPolicyRequest, PolicyContent, PublishPolicy
+from cpdi_contracts.repeated_work import BatchInput, BatchRow, ConfirmBatch
 from cpdi_contracts.workflows import WorkRevision
 
 
@@ -18,7 +18,11 @@ def test_repeated_refresh_counts_only_selected_sources_after_policy_narrowing(ap
     from cpdi_contracts.workflow_policy import pinned_policy
 
     fetch = SourceFetcher()
-    reads = runtime.OrganizationReads(tmp_path / "narrowed-runtime", fetcher=fetch)
+    reads = runtime.OrganizationReads(
+        tmp_path / "narrowed-runtime",
+        fetcher=fetch,
+        now=lambda: api_bundle.state._clock.now_utc().timestamp(),
+    )
     work = case_with_policy(api_bundle.state, additional_source="UN_SECURITY_COUNCIL")
     response = refresh_request(api_bundle, reads, work, "initial-two-sources")
     assert response.status_code == 200, response.text
@@ -51,18 +55,27 @@ def test_repeated_refresh_counts_only_selected_sources_after_policy_narrowing(ap
             ),
             ctx,
         )
-    claim = SimpleNamespace(
-        case_id=narrowed.case_id,
-        case_revision=narrowed.revision,
-        policy_version=narrowed.content.scope.policy_version,
-        operation_key="narrowed-repeat-refresh",
-    )
+    ctx = context("narrowed-batch")
+    with api_bundle.state.write(ctx) as session:
+        preview = session.repeated_work.preview_batch(
+            BatchInput(
+                title="Narrowed source batch",
+                policy_version=narrowed.content.scope.policy_version,
+                rows=[BatchRow(row_id="one", case_id=narrowed.case_id)],
+            ),
+            ctx,
+        )
+        batch = session.repeated_work.create_batch(
+            ConfirmBatch(input=preview.input, preview_sha256=preview.preview_sha256), ctx
+        )
     service = RepeatedWorkService(api_bundle.state, reads)
-    result = asyncio.run(service.refresh(claim, context("repeat-request")))
-    assert result.shared_reuse is True and result.source_calls == 0
-    assert [item.source_identity for item in result.collections] == [
-        "isolated-test-company:UN_SECURITY_COUNCIL"
-    ]
+    request = context("repeat-request")
+    result = asyncio.run(service.execute_batch(batch.batch_id, request, max_items=1))
+    assert result.items[0].state == "succeeded"
+    with api_bundle.state.read(request) as session:
+        attempt = session.usage.attempts(request).items[0]
+        assert attempt.source_calls == 0 and attempt.outcome == "reused"
+        assert attempt.sources == ["isolated-test-company:UN_SECURITY_COUNCIL"]
     assert len(fetch.calls) == 3
     ctx = context("restore-broad-policy")
     with api_bundle.state.write(ctx) as session:
@@ -78,6 +91,12 @@ def test_repeated_refresh_counts_only_selected_sources_after_policy_narrowing(ap
             ),
             ctx,
         )
+
     # A retry uses its retained result and policy, even though today's head widened.
-    assert asyncio.run(service.refresh(claim, context("repeat-retry"))) == result
+    class ClosedGate:
+        async def require_async(self, _capability):
+            raise AssertionError("A retained replay must not consult a source gate")
+
+    service.gate = ClosedGate()
+    assert asyncio.run(service.execute_batch(batch.batch_id, request, max_items=1)) == result
     assert len(fetch.calls) == 3

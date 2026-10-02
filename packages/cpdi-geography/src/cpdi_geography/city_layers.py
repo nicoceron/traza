@@ -102,11 +102,42 @@ class ArcGisSource:
 
 
 @dataclass(frozen=True, slots=True)
+class PopulationTableSpec:
+    file_url: str
+    file_sha256: str
+    file_bytes: int
+    landing_page: str
+    publication_date: date
+    year: int = 2026
+    sheet: str = "Hoja1"
+    input_rows: int = 3472
+    selected_rows: int = 112
+    population_scope: str = "Cabecera Municipal"
+    boundary_code_field: str = "CODIGO_UPZ"
+    boundary_name_field: str = "NOMBRE"
+
+    def descriptor(self) -> GeoSourceDescriptor:
+        return GeoSourceDescriptor(
+            title="Proyecciones y retroproyecciones de población por UPZ, edición marzo 2025",
+            publisher="Secretaría Distrital de Planeación (SDP)",
+            service_url=self.file_url,
+            landing_page=self.landing_page,
+            terms_url=_CC_BY,
+            scope_filter="Municipio 11001; Área=Cabecera Municipal; AÑO=2026;112 UPZ",
+            content_period=(
+                "Proyección 2026, Cabecera Municipal; edición marzo 2025; "
+                f"publicación {self.publication_date.isoformat()}"
+            ),
+            content_date=None,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class CityLayerSpec:
     layer_id: str
     city: GeoCity
     theme: Literal["population", "buildings", "road_safety", "hazard", "facilities", "land"]
-    analytics: Literal["census_blocks", "buildings", "events", "zones", "sites"]
+    analytics: Literal["census_blocks", "population_zones", "buildings", "events", "zones", "sites"]
     title: str
     description: str
     geometry_kind: Literal["polygon", "point"]
@@ -124,6 +155,7 @@ class CityLayerSpec:
     zone_value_edges: tuple[float, ...] = ()
     hazard_precedence: tuple[str, ...] = ()
     extra: Mapping[str, str] = field(default_factory=dict)
+    table_projection: PopulationTableSpec | None = None
 
     def __post_init__(self) -> None:
         names = [item.name for item in self.fields]
@@ -137,8 +169,29 @@ class CityLayerSpec:
     @property
     def spec_sha256(self) -> str:
         payload = _jsonable(asdict(self))
+        if self.table_projection is None:
+            payload.pop("table_projection")
+        else:
+            payload["table_projection"]["descriptor"] = (
+                self.table_projection.descriptor().model_dump(mode="json")
+            )
         payload["city"] = self.city.model_dump(mode="json")
         return canonical_json_hash(payload)
+
+    def source_fields(self) -> tuple[str, ...]:
+        if self.table_projection:
+            return (
+                self.table_projection.boundary_code_field,
+                self.table_projection.boundary_name_field,
+            )
+        return tuple(item.source for item in self.fields)
+
+    def source_descriptor(self) -> GeoSourceDescriptor:
+        return (
+            self.table_projection.descriptor()
+            if self.table_projection
+            else self.source.descriptor()
+        )
 
     def field(self, name: str) -> CityField:
         for item in self.fields:
@@ -1069,6 +1122,67 @@ class CensusProfile(Profile):
         )
 
 
+class PopulationZonesProfile(Profile):
+    """Whole statistical zones; no circle population or area apportionment."""
+
+    def run(self, runtime, dataset, spec, circle, filters):
+        self.closed_filters(spec, filters)
+        age = tuple(item.name for item in spec.fields if item.name.startswith("age_"))
+        result = runtime.aggregate(
+            dataset,
+            GeoAggregateRequest(
+                sums=("persons", "men", "women", *age),
+                circle=_circle(circle),
+                id_limit=spec.feature_id_limit if circle else 0,
+            ),
+        )
+        scope = "UPZ completas seleccionadas" if circle else "112 UPZ · Cabecera Municipal"
+        totals = [
+            GeoValue(name="zones", label="UPZ completas", value=result.count, unit="UPZ"),
+            GeoValue(
+                name="persons",
+                label="Población proyectada 2026 de UPZ completas",
+                value=result.sums["persons"],
+                unit="personas",
+            ),
+            GeoValue(
+                name="men",
+                label="Hombres proyectados 2026",
+                value=result.sums["men"],
+                unit="personas",
+            ),
+            GeoValue(
+                name="women",
+                label="Mujeres proyectadas 2026",
+                value=result.sums["women"],
+                unit="personas",
+            ),
+        ]
+        distributions = [
+            _parts(
+                spec,
+                result.sums,
+                "sex",
+                "Proyección 2026 por sexo · UPZ completas",
+                "personas",
+                ("men", "women"),
+                scope,
+            ),
+            _parts(
+                spec,
+                result.sums,
+                "age",
+                "Proyección 2026 por edad · UPZ completas",
+                "personas",
+                age,
+                scope,
+            ),
+        ]
+        return SelectionOutcome(
+            result.count, totals, distributions, [], result.ids, result.ids_truncated
+        )
+
+
 _FLOOR_EDGES = (1, 2, 3, 4, 5, 6, 8, 11, 16, 21, 31, 151)
 _FLOOR_LABELS = ("1", "2", "3", "4", "5", "6-7", "8-10", "11-15", "16-20", "21-30", "31+")
 
@@ -1431,6 +1545,7 @@ class SitesProfile(Profile):
 
 PROFILES: dict[str, Profile] = {
     "census_blocks": CensusProfile(),
+    "population_zones": PopulationZonesProfile(),
     "buildings": BuildingsProfile(),
     "events": EventsProfile(),
     "zones": ZonesProfile(),
@@ -1441,8 +1556,11 @@ PROFILES: dict[str, Profile] = {
 def layer_specs() -> tuple[CityLayerSpec, ...]:
     """Every reviewed layer, in catalog order."""
 
+    from cpdi_geography.city_population import population_spec
+
     bogota = CITIES["bogota"]
     return (
+        population_spec(),
         census_spec(bogota),
         buildings_spec(bogota),
         bogota_crashes_spec(bogota),

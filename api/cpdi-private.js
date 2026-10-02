@@ -85,6 +85,10 @@ function policy(path, method) {
   if (new RegExp(`^/v1/workflows/${ID}/source-impact$`).test(path) && method === "GET") return ["revision"];
   if (new RegExp(`^/v1/workflows/${ID}/reports$`).test(path) && ["GET", "POST"].includes(method)) return [];
   if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}/execute$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}/view$`).test(path) && method === "GET") return ["version"];
+  if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}/(?:redaction-preview|derivatives)$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/report-derivatives/${ID}$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/report-derivative-operations/${UUID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/reports/${ID}(?:/artifacts/(?:pdf|html|input_json|evidence_json))?$`).test(path) && method === "GET") return [];
   // Customer documents, extraction review, declared ownership and KYB requests.
   if (path === "/v1/documents/config" && method === "GET") return [];
@@ -130,6 +134,8 @@ function policy(path, method) {
   if (new RegExp(`^/v1/investigation-runs/${ID}/observations$`).test(path) && method === "GET") return ["step_id", "cursor", "limit"];
   if (new RegExp(`^/v1/investigation-runs/${ID}/(?:cancel|resume|execute|attachments)$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/investigation-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (["/v1/case-assignments", "/v1/case-assignments/preview"].includes(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/case-assignment-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   // Workspace productivity: typed search, the case library and actor-private drafts.
   if (path === "/v1/search" && method === "GET") return ["query"];
   if (path === "/v1/case-library" && method === "GET") return ["query", "kind", "owner", "assignee", "reviewer", "review", "disposition", "freshness", "updated_from", "updated_to", "limit", "cursor"];

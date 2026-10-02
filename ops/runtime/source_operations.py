@@ -289,6 +289,15 @@ class SourceOperationsIndex:
     def ontology_version(self):
         return canonical_json_hash(self._ontology.mappings) if self._ontology else "0" * 64
 
+    async def revalidate_schema(self, capability_id, incidents):
+        if capability_id != "buyer_discovery" or self._services[capability_id] is None:
+            raise ContractViolation(
+                "Schema verification is unavailable.", code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED"
+            )
+        from ops.runtime.source_drift import revalidate_buyer_schema
+
+        return await revalidate_buyer_schema(self._services[capability_id], incidents)
+
     # Capabilities
     def _runs(self, capability_id):
         producer = _PRODUCERS[capability_id]
@@ -314,6 +323,8 @@ class SourceOperationsIndex:
                 "retained_bytes": item["bytes"] if item["status"] == "succeeded" else None,
             }
             for item in snapshot["recent"]
+            # Probe attempts count against budgets but are not accepted data reads.
+            if not item["run_id"].startswith("buyer-schema-probe-")
         ]
         return runs, snapshot
 

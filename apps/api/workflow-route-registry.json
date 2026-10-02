@@ -91,6 +91,54 @@
       "method": "POST",
       "path": "/v1/workflows/{case_id}/reports/{report_id}/execute",
       "private": true
+    },
+    {
+      "id": "workflows.reports.view",
+      "method": "GET",
+      "path": "/v1/workflows/{case_id}/reports/{report_id}/view",
+      "private": true
+    },
+    {
+      "id": "workflows.reports.redaction_preview",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/reports/{report_id}/redaction-preview",
+      "private": true
+    },
+    {
+      "id": "workflows.reports.derivative_create",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/reports/{report_id}/derivatives",
+      "private": true
+    },
+    {
+      "id": "reports.derivative_get",
+      "method": "GET",
+      "path": "/v1/report-derivatives/{report_id}",
+      "private": true
+    },
+    {
+      "id": "reports.derivative_reconcile",
+      "method": "GET",
+      "path": "/v1/report-derivative-operations/{key}",
+      "private": true
+    },
+    {
+      "id": "case_assignments.preview",
+      "method": "POST",
+      "path": "/v1/case-assignments/preview",
+      "private": true
+    },
+    {
+      "id": "case_assignments.assign",
+      "method": "POST",
+      "path": "/v1/case-assignments",
+      "private": true
+    },
+    {
+      "id": "case_assignments.operation",
+      "method": "GET",
+      "path": "/v1/case-assignment-operations/{key}",
+      "private": true
     }
   ]
 }

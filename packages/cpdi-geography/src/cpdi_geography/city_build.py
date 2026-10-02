@@ -32,6 +32,7 @@ from cpdi_contracts.geo_city import (
     GeoFeatureFile,
     GeoLayerManifest,
     GeoLayerQuality,
+    GeoPopulationJoin,
     GeoRevisionRef,
     GeoTileDescriptor,
 )
@@ -297,6 +298,7 @@ def build_revision(
     scratch: Path,
     now: datetime,
     memory_limit_mb: int = 1_536,
+    table_join: GeoPopulationJoin | None = None,
 ) -> tuple[GeoLayerManifest, Path]:
     """Build a complete revision directory under ``work``; return its manifest.
 
@@ -321,6 +323,24 @@ def build_revision(
     )
     if built.staged_count != stager.rows:
         raise IntegrityFailure("Staging file changed.", code="GEO_STAGING_CHANGED")
+    if spec.table_projection:
+        projection = spec.table_projection
+        if (
+            table_join is None
+            or table_join.table_url != projection.file_url
+            or table_join.table_sha256 != projection.file_sha256
+            or table_join.table_bytes != projection.file_bytes
+            or table_join.boundary_source != spec.source.descriptor()
+            or table_join.boundary_acquisition != acquisition
+            or built.row_count != projection.selected_rows
+            or any(stager.missing.values())
+            or any(stager.out_of_range.values())
+        ):
+            raise IntegrityFailure(
+                "Population join changed or lost rows.", code="GEO_POPULATION_JOIN_INVALID"
+            )
+    elif table_join is not None:
+        raise IntegrityFailure("Unexpected population join.", code="GEO_POPULATION_JOIN_INVALID")
     tiles_path = work / "tiles.mbtiles"
     writer = MBTilesWriter(tiles_path, spec, built.bounds or spec.city.bounds)
     try:
@@ -356,7 +376,7 @@ def build_revision(
         "title": spec.title,
         "description": spec.description,
         "geometry_kind": spec.geometry_kind,
-        "source": spec.source.descriptor().model_dump(mode="json"),
+        "source": spec.source_descriptor().model_dump(mode="json"),
         "fields": [item.descriptor().model_dump(mode="json") for item in spec.fields],
         "acquisition": acquisition.model_dump(mode="json"),
         "features": GeoFeatureFile(
@@ -377,6 +397,8 @@ def build_revision(
         "method_notes": list(spec.method_notes),
         "built_at": now.astimezone(UTC),
     }
+    if table_join is not None:
+        body["table_join"] = table_join.model_dump(mode="json")
     manifest = GeoLayerManifest.sign(body)
     (work / "manifest.json").write_text(
         json.dumps(manifest.model_dump(mode="json"), sort_keys=True, indent=2) + "\n",

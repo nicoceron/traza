@@ -13,6 +13,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import canonical_json_hash
+from cpdi_contracts.source_incidents import ActiveSchemaIncident
 
 Identifier = Annotated[
     str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
@@ -187,10 +188,19 @@ class CapabilityRuntime(OperationsModel):
 
 
 class CapabilityDecisionCommand(OperationsModel):
+    incident_snapshot_sha256: Digest | None = None
     expected_revision: Annotated[int, Field(ge=1)] | None = None
     action: Literal["quarantine", "withdraw", "restore"]
     reason: Reason
     customer_message: CustomerMessage
+
+
+def capability_command_digest(capability_id: str, body: CapabilityDecisionCommand) -> str:
+    payload = body.model_dump(mode="json")
+    # Preserve the digest of commands accepted before automatic incidents existed.
+    if payload["incident_snapshot_sha256"] is None:
+        del payload["incident_snapshot_sha256"]
+    return canonical_json_hash({"action": "capability", "subject": capability_id, "body": payload})
 
 
 class CapabilityDecision(OperationsModel):
@@ -322,6 +332,10 @@ class CapabilityImpact(OperationsModel):
 
 
 class CapabilityDetail(CapabilityOperations):
+    schema_incidents: Annotated[list[ActiveSchemaIncident], Field(max_length=20)] = Field(
+        default_factory=list
+    )
+    schema_incident_snapshot_sha256: Digest | None = None
     decisions: Annotated[list[CapabilityDecision], Field(max_length=10)]
     impact: CapabilityImpact
 

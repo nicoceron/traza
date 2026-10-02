@@ -21,6 +21,18 @@ def pinned_policy(evidence) -> PolicyRevision | None:
     return policy
 
 
+def refresh_sources(work) -> tuple[list[str], list[str]]:
+    """Executable source IDs from the exact retained policy, never today's draft."""
+    policy = pinned_policy(work.evidence)
+    if policy is None:
+        return ["OFAC_SDN", "UN_SECURITY_COUNCIL"], []
+    selected = [rule for rule in policy.content.checks if rule.requirement != "not_applicable"]
+    return (
+        [rule.source_id for rule in selected if rule.collection == "existing_reader"],
+        [rule.source_id for rule in selected if rule.collection == "private_list"],
+    )
+
+
 def rule_observation(rule, item) -> bool:
     """Only the rule's own producer observation can satisfy a connected policy check."""
     if rule.collection == "existing_reader":

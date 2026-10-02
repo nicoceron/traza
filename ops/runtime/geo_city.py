@@ -43,6 +43,7 @@ from cpdi_geography import (
     CityLayerSpec,
     CityLayerStore,
     FeatureStager,
+    PopulationJoinStager,
     build_revision,
     derive_exposure,
     exposure_pairs,
@@ -59,6 +60,7 @@ HOSTS = {
     "geo_arcgis_online": "services2.arcgis.com",
     "geo_simur": "sig.simur.gov.co",
     "geo_sire_idiger": "app10.sire.gov.co",
+    "geo_sdp_open_data": "datosabiertos.bogota.gov.co",
 }
 
 
@@ -198,7 +200,7 @@ class ArcGisAcquirer:
             "GEO_SOURCE_METADATA",
         )
         names = {item.get("name") for item in payload["fields"]}
-        missing = [item.source for item in self.spec.fields if item.source not in names]
+        missing = [name for name in self.spec.source_fields() if name not in names]
         if missing:
             raise IntegrityFailure(
                 "Source schema lacks reviewed fields.", code="GEO_SOURCE_SCHEMA_CHANGED"
@@ -229,7 +231,7 @@ class ArcGisAcquirer:
         started = datetime.now(UTC)
         fingerprint, oid = await self.metadata()
         before = await self.count()
-        fields = ",".join([oid, *(item.source for item in self.spec.fields)])
+        fields = ",".join([oid, *self.spec.source_fields()])
         last = -1
         while True:
             try:
@@ -310,15 +312,35 @@ async def refresh(root: Path, layer_id: str, deadline_seconds: int, memory_mb: i
         scratch_path = Path(scratch)
         staging = scratch_path / "staging.parquet"
         http = ManagedHttpClient(
-            HostPolicyRegistry([host_policy(spec.source.host_policy_id)]),
+            HostPolicyRegistry(
+                [
+                    host_policy(spec.source.host_policy_id),
+                    *([host_policy("geo_sdp_open_data")] if spec.table_projection else []),
+                ]
+            ),
             scratch_path / "spool",
             clock=Clock(),
             max_redirects=0,
         )
+        table_join = None
         try:
+            selected = None
+            if spec.table_projection:
+                from ops.runtime.geo_population import fetch_population
+
+                selected, digest, size = await fetch_population(
+                    http, spec.table_projection, scratch_path / "population", run_id, deadline
+                )
             with FeatureStager(spec, staging) as stager:
                 acquirer = ArcGisAcquirer(spec, http, run_id, deadline)
-                acquisition = await acquirer.acquire(stager)
+                target = (
+                    PopulationJoinStager(stager, selected, spec.table_projection)
+                    if selected is not None
+                    else stager
+                )
+                acquisition = await acquirer.acquire(target)
+                if selected is not None:
+                    table_join = target.receipt(spec, acquisition, digest=digest, size=size)
         finally:
             await http.close()
         require(time.monotonic() < deadline, "GEO_DEADLINE")
@@ -327,6 +349,7 @@ async def refresh(root: Path, layer_id: str, deadline_seconds: int, memory_mb: i
             staging=staging,
             stager=stager,
             acquisition=acquisition,
+            table_join=table_join,
             work=scratch_path / "revision",
             scratch=scratch_path / "duckdb",
             memory_limit_mb=memory_mb,

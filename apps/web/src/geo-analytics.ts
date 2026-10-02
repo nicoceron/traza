@@ -16,7 +16,7 @@ const revisionId = z.string().regex(/^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}$/);
 const identifier = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
 const label = z.string().min(1).max(200);
 const httpsUrl = z.string().regex(/^https:\/\/\S+$/).max(400);
-const analytics = z.enum(["census_blocks", "buildings", "events", "zones", "sites"]);
+const analytics = z.enum(["census_blocks", "population_zones", "buildings", "events", "zones", "sites"]);
 const theme = z.enum(["population", "buildings", "road_safety", "hazard", "facilities", "land"]);
 
 const city = z.strictObject({ city_id: z.string().regex(/^[a-z][a-z0-9-]{1,31}$/), name: label, divipola: z.string().regex(/^[0-9]{5}$/), bounds, center: z.tuple([finite, finite]) });
@@ -25,11 +25,26 @@ const source = z.strictObject({ title: label, publisher: label, service_url: htt
 const tiles = z.strictObject({ layer_name: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/), min_zoom: z.number().int().min(0).max(20), max_zoom: z.number().int().min(0).max(20), properties: z.array(identifier), tile_count: count, feature_instances: count, max_tile_bytes: count, bytes: count, sha256: z.string().regex(/^[a-f0-9]{64}$/) });
 const quality = z.strictObject({ source_rows: count, retained: count, unparseable_geometry: count, wrong_geometry_type: count, collapsed_geometry: count, outside_city_bounds: count, repaired_geometry: count, values_out_of_range: z.record(z.string(), count), values_missing: z.record(z.string(), count) });
 const filterDescriptor = z.strictObject({ name: identifier, label, kind: z.enum(["range", "set"]), minimum: finite.nullable(), maximum: finite.nullable(), options: z.record(z.string(), label).nullable(), default: z.string().max(400).nullable() });
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const acquisition = z.strictObject({ source_metadata_sha256: digest, count_before: count, count_after: count, pages: count, page_receipts_sha256: digest, retrieved_from: z.iso.datetime({ offset: true }), retrieved_to: z.iso.datetime({ offset: true }) });
+const populationJoin = z.strictObject({
+  schema_version: z.literal("sdp-upz-population-join/1"), table_url: httpsUrl, table_sha256: digest,
+  table_bytes: z.number().int().positive().max(8 * 1024 * 1024), sheet: z.literal("Hoja1"), projection_year: z.literal(2026),
+  population_scope: z.literal("Cabecera Municipal"), input_rows: z.literal(3472), selected_rows: z.literal(112), matched_rows: z.literal(112),
+  table_join_field: z.literal("Código UPZ"), boundary_join_field: z.literal("CODIGO_UPZ"), normalization: z.literal("decimal_integer_code"),
+  parser: z.literal("P08/spreadsheet/1.0.0"), parser_warnings: z.tuple([z.literal("FORMULAS_USE_CACHED_VALUES")]),
+  boundary_source: source, boundary_acquisition: acquisition,
+});
 export const geoLayerSchema = z.strictObject({
   layer_id: layerId, revision_id: revisionId, city_id: city.shape.city_id, theme, analytics, title: label, description: z.string(),
   geometry_kind: z.enum(["polygon", "point"]), source, retrieved_to: z.iso.datetime({ offset: true }), row_count: count, bounds: bounds.nullable(),
   tiles, fields: z.array(field), quality, method_notes: z.array(z.string()), filters: z.array(filterDescriptor),
-  map_field: identifier, map_breaks: z.array(finite),
+  map_field: identifier, map_breaks: z.array(finite), table_join: populationJoin.optional(),
+}).superRefine((layer, ctx) => {
+  if (layer.analytics === "population_zones") {
+    if (!layer.table_join || layer.row_count !== 112 || layer.source.service_url !== layer.table_join.table_url
+      || layer.table_join.boundary_acquisition.count_before !== 112 || layer.table_join.boundary_acquisition.count_after !== 112) ctx.addIssue({ code: "custom", message: "GEO_POPULATION_JOIN_INVALID" });
+  } else if (layer.table_join) ctx.addIssue({ code: "custom", message: "GEO_POPULATION_JOIN_UNEXPECTED" });
 });
 const unavailableLayer = z.strictObject({ layer_id: layerId, city_id: city.shape.city_id, title: label, code: z.string().regex(/^[A-Z][A-Z0-9_]{2,80}$/) });
 export const geoCatalogSchema = z.strictObject({ cities: z.array(city), layers: z.array(geoLayerSchema), unavailable: z.array(unavailableLayer) });
@@ -164,3 +179,6 @@ export function totalsOf(selection: GeoSelection | undefined): Record<string, nu
 
 export const topicLabels: Record<string, string> = { all: "Todos los temas", urban: "Ciudad y población", mobility: "Movilidad", environment: "Ambiente y clima", hazards: "Amenazas y riesgo", land: "Suelo y producción", access: "Equipamientos" };
 export const downloadLabels = { downloaded: "Descarga registrada", not_downloaded: "Sin descarga completa", unconfirmed: "Descarga por confirmar" };
+
+/** Coarse projected zones start at their complete published urban scope. */
+export const initialCircleSelection = (layer: GeoLayer) => layer.analytics !== "events" && layer.analytics !== "population_zones";

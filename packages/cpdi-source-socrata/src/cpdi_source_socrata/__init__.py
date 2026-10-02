@@ -62,8 +62,10 @@ from cpdi_source_socrata.opportunity_discovery import (
     VERSION as BUYER_DISCOVERY_VERSION,
     normalize_snapshot as normalize_buyer_snapshot,
     query_parameters as buyer_query_parameters,
+    schema_for_stage as buyer_schema_for_stage,
     used_schema as buyer_used_schema,
     validate_metadata as validate_buyer_metadata,
+    validate_schema_metadata as validate_buyer_schema_metadata,
     validate_scope as validate_buyer_scope,
 )
 from cpdi_source_socrata.planning import (
@@ -168,6 +170,7 @@ __all__ = [
     "build_interpreter",
     "build_snapshot_planner",
     "buyer_query_parameters",
+    "buyer_schema_for_stage",
     "buyer_used_schema",
     "classify_catalog_record",
     "compare_decision_periods",
@@ -193,6 +196,7 @@ __all__ = [
     "trm_for_date",
     "trm_mapping_contract",
     "validate_buyer_metadata",
+    "validate_buyer_schema_metadata",
     "validate_buyer_scope",
     "validate_contract_count",
     "validate_procurement_join",

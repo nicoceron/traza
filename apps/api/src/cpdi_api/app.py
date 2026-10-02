@@ -311,6 +311,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.workflow_routes import register_workflow_routes
 
     register_workflow_routes(app, services, security)
+    from cpdi_api.report_view_routes import register_report_view_routes
+
+    register_report_view_routes(app, services, security)
     register_scenario_routes(app, services, security)
     register_identity_routes(app, services, security, services.customer_identity)
     from cpdi_api.repeated_work_routes import register_repeated_work_routes
@@ -351,6 +354,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.workspace_routes import register_workspace_routes
 
     register_workspace_routes(app, services, security)
+    from cpdi_api.case_assignment_routes import register_case_assignment_routes
+
+    register_case_assignment_routes(app, services, security)
     from cpdi_api.source_operation_routes import register_source_operation_routes
     from cpdi_api.support_routes import register_support_routes
     from cpdi_api.usage_routes import register_usage_routes

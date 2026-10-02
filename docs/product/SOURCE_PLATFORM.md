@@ -135,6 +135,13 @@ This checks only the existing capability-to-evidence bindings. Unmapped evidence
 is explicitly unassessed. The annotation does not rewrite a report or infer
 source supersession, freshness or clearance from operational availability.
 
+The first automatic structural detector is the bounded
+[SECOP required-metadata quarantine](AUTOMATIC_SOURCE_QUARANTINE.md). Typed schema
+failure records an immutable P05 incident and closes only buyer discovery;
+transport failures cannot create incidents. Restoration requires a privileged
+review and a fresh incident-bound schema proof. This does not yet generalize
+automatic drift handling to all sources or meaning changes.
+
 The first useful review unit is an exact projection/question, not every field of
 every source. Continue accounting for all known objects and unresolved fields,
 but do not make universal completion a prerequisite for honest scoped delivery.

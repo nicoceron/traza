@@ -274,3 +274,33 @@ test("durable investigation routes stay private with exact methods, queries and 
     assert.deepEqual(seen, { url: "https://api.example.test/v1/investigations?limit=20", purpose: "private_investigation" });
   } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
 });
+
+test("retained views and derivatives use exact private methods and closed query keys", () => {
+  const root = "/v1/workflows/case-a/reports/report-a";
+  assert.deepEqual(handler.policy(`${root}/view`, "GET"), ["version"]);
+  for (const suffix of ["redaction-preview", "derivatives"]) {
+    assert.deepEqual(handler.policy(`${root}/${suffix}`, "POST"), []);
+    assert.equal(handler.policy(`${root}/${suffix}`, "GET"), null);
+    assert.equal(publicHandler.routePolicy(`${root}/${suffix}`), null);
+  }
+  assert.equal(handler.policy(`${root}/view`, "POST"), null);
+  assert.deepEqual(handler.policy("/v1/report-derivatives/report-a", "GET"), []);
+  assert.deepEqual(handler.policy("/v1/report-derivative-operations/11111111-1111-4111-8111-111111111111", "GET"), ["request_sha256"]);
+  assert.equal(handler.policy("/v1/report-derivative-operations/11111111-1111-4111-8111-111111111111", "POST"), null);
+  assert.equal(publicHandler.routePolicy(`${root}/view`), null);
+});
+
+test("finite case assignment permits only explicit preview/commit and hash-bound receipt reads", async () => {
+  for (const path of ["/v1/case-assignments", "/v1/case-assignments/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  const operation = "/v1/case-assignment-operations/4f6994b2-7f08-4a99-8c74-4517a3b60ba2";
+  assert.deepEqual(handler.policy(operation, "GET"), ["request_sha256"]);
+  assert.equal(handler.policy(operation, "POST"), null);
+  assert.equal(publicHandler.routePolicy(operation), null);
+  const response = res();
+  await handler(req(operation + "&all=true"), response);
+  assert.equal(response.statusCode, 403);
+});

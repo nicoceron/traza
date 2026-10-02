@@ -84,12 +84,21 @@ class CreateReportShare(LifecycleModel):
     artifact_kinds: list[ShareKind] = Field(min_length=1, max_length=2)
     expires_in_hours: int = Field(default=24, ge=1, le=168)
     full_report_acknowledged: Literal[True]
+    expected_report_version: int | None = Field(default=None, ge=0)
+    expected_derivative_sha256: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
 
 
 class SharedArtifact(LifecycleModel):
     kind: ShareKind
     sha256: str
     size_bytes: int
+
+
+class ShareDerivative(LifecycleModel):
+    derivative_sha256: str = Field(pattern="^[a-f0-9]{64}$")
+    parent_input_sha256: str = Field(pattern="^[a-f0-9]{64}$")
+    policy_sha256: str = Field(pattern="^[a-f0-9]{64}$")
+    field_count: int = Field(ge=1, le=100)
 
 
 class ReportShare(LifecycleModel):
@@ -107,6 +116,7 @@ class ReportShare(LifecycleModel):
     created_at: AwareDatetime
     expires_at: AwareDatetime
     revoked_at: AwareDatetime | None = None
+    derivative: ShareDerivative | None = None
 
 
 class ShareSecretOnce(LifecycleModel):
@@ -123,6 +133,7 @@ class ExchangeShare(LifecycleModel):
 
 
 class SharedReportView(LifecycleModel):
+    derivative: ShareDerivative | None = None
     title: str
     case_revision: int
     report_version: int

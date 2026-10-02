@@ -16,8 +16,6 @@ from cpdi_contracts.repeated_work import (
     BatchRow,
     ConfirmBatch,
     ExecuteBatch,
-    RefreshResult,
-    SnapshotCollection,
 )
 from cpdi_contracts.workflows import CreateWorkRequest, WorkContent, WorkEvidence, WorkScope
 
@@ -103,30 +101,21 @@ class BarrierGate:
 
 class Executor(RepeatedWorkService):
     def __init__(self, state, cases, gate=None):
-        super().__init__(state, None, gate)
+        from ops.runtime.organization_reads import OrganizationReads
+        from tests.e2e.test_multisource_organization_screening import SourceFetcher
+
+        reads = OrganizationReads(
+            state._database.path.parent / "isolated-repeat-sources",
+            fetcher=SourceFetcher(),
+            now=lambda: state._clock.now_utc().timestamp(),
+        )
+        super().__init__(state, reads, gate)
         self.cases = cases
         self.source_rows = []
 
     async def refresh(self, claim, ctx):
         self.source_rows.append(claim.row_id)
-        case = self.cases[claim.case_id]
-        return RefreshResult(
-            case_id=case.case_id,
-            case_revision=case.revision,
-            observed_at=case.updated_at,
-            policy_version="test-v1",
-            source_calls=1,
-            collections=[
-                SnapshotCollection(
-                    source_identity="test-source",
-                    comparison_key="test-source:v1",
-                    revision="test-r1",
-                    complete=True,
-                    accepted=True,
-                    records={"one": canonical_json_hash("one")},
-                )
-            ],
-        )
+        return await super().refresh(claim, ctx)
 
 
 @pytest.mark.parametrize("same_key", [True, False])
@@ -177,7 +166,7 @@ def test_cancel_then_resume_between_items_stops_the_old_execution(api_bundle, mo
     def inject_command(ctx, method, *args):
         nonlocal interrupted
         result = transaction(ctx, method, *args)
-        if method == "complete_execution_item" and not interrupted:
+        if method == "complete_refresh" and not interrupted:
             interrupted = True
             cancel = context("separate-cancel")
             with api_bundle.state.write(cancel) as session:

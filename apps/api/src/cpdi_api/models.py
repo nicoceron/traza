@@ -194,6 +194,7 @@ class ApiServices:
     survey_briefs: SurveyBriefService | None = None
     opportunity_reads: OpportunityReadService | None = None
     case_reports: Any = None
+    report_views: Any = None
     customer_identity: Any = None
     repeated_work: Any = None
     webhooks: Any = None

@@ -213,7 +213,7 @@ def test_credential_quota_applies_only_to_that_service_account(state):
         issued = session.service_accounts.create(
             CreateServiceAccount(
                 display_name="Integration runner",
-                scopes=["case:read", "case:write"],
+                scopes=["case:read", "case:write", "entity:read"],
                 expires_in_days=30,
                 reason="Scheduled supplier refresh integration",
             ),

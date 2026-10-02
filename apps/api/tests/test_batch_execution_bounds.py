@@ -22,8 +22,9 @@ def executor(monkeypatch):
 
     async def refresh(_claim, _context):
         actions.append("source_refresh")
-        return object()
+        return [], None
 
+    monkeypatch.setattr(service, "_execution_replay", lambda *_args: None)
     monkeypatch.setattr(service, "_transaction", transaction)
     monkeypatch.setattr(service, "_read", lambda *_args: retained)
     monkeypatch.setattr(service, "refresh", refresh)
@@ -39,7 +40,7 @@ def test_confirmed_bound_limits_claims_and_source_calls(monkeypatch):
     assert (
         actions
         == ["begin_batch_execution"]
-        + ["claim_execution_item", "source_refresh", "complete_execution_item"] * 2
+        + ["claim_execution_item", "source_refresh", "complete_refresh"] * 2
     )
 
 

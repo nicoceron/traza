@@ -25,6 +25,7 @@ from cpdi_geography.city_layers import (
     layer_spec,
     layer_specs,
 )
+from cpdi_geography.city_population import PopulationJoinStager, reviewed_population_rows
 from cpdi_geography.city_service import CityGeoService
 from cpdi_geography.contracts import GEOGRAPHY_APPROVED_VIEWS, GEOGRAPHY_TABLE_CONTRACTS
 from cpdi_geography.crosswalk import GeographyCrosswalkService
@@ -72,6 +73,7 @@ __all__ = [
     "GeometryService",
     "MBTilesWriter",
     "MetricProfileProvider",
+    "PopulationJoinStager",
     "PopulationObservation",
     "build_revision",
     "derive_exposure",
@@ -79,4 +81,5 @@ __all__ = [
     "layer_spec",
     "layer_specs",
     "normalize_geography_text",
+    "reviewed_population_rows",
 ]

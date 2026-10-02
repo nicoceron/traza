@@ -173,6 +173,7 @@ class CityGeoService:
                     description=manifest.description,
                     geometry_kind=manifest.geometry_kind,
                     source=manifest.source,
+                    table_join=manifest.table_join,
                     retrieved_to=manifest.acquisition.retrieved_to,
                     row_count=manifest.features.row_count,
                     bounds=manifest.features.bounds,
@@ -243,7 +244,13 @@ class CityGeoService:
             statistics=outcome.statistics,
             feature_ids=None if outcome.ids is None else list(outcome.ids),
             feature_ids_truncated=outcome.ids_truncated,
-            method=spec.method_notes[0] if circle else "Totales de la capa completa publicada.",
+            method=spec.method_notes[0]
+            if circle
+            else (
+                "Proyección 2026:112 UPZ de la Cabecera Municipal. No incluye población rural."
+                if spec.analytics == "population_zones"
+                else "Totales de la capa completa publicada."
+            ),
             related_revisions=related,
         )
 

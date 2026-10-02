@@ -2,12 +2,17 @@
 
 from starlette.concurrency import run_in_threadpool
 
-from cpdi_api.organization_models import ScreeningSourceCheck
-from cpdi_api.workflow_screening import ScreeningRefreshService, screening_source_ids
-from cpdi_contracts import Conflict, ContractViolation, PolicyRejected, canonical_json_hash
-from cpdi_contracts.repeated_work import Batch, ExecuteBatch, RefreshResult, SnapshotCollection
+from cpdi_api.workflow_screening import ScreeningRefreshService
+from cpdi_contracts import (
+    Conflict,
+    ContractViolation,
+    DependencyUnavailable,
+    NotFound,
+    PolicyRejected,
+)
+from cpdi_contracts.repeated_work import Batch, ExecuteBatch
 from cpdi_contracts.usage import UsageRefusal
-from cpdi_contracts.workflows import RefreshWorkRequest
+from cpdi_contracts.workflow_policy import refresh_sources
 
 
 def _failure_code(error):
@@ -20,79 +25,63 @@ def _failure_code(error):
 
 
 class RepeatedWorkService:
-    def __init__(self, application_state, organization_reads, gate=None):
+    def __init__(self, application_state, organization_reads, gate=None, company_directory=None):
         self.state = application_state
         self.screening = ScreeningRefreshService(application_state, organization_reads)
         self.gate = gate
+        self.directory = company_directory
 
-    def gated(self, organization_reads, gate):
+    def gated(self, organization_reads, gate, company_directory=None):
         """The same service reading through the serving capability gate."""
-        return RepeatedWorkService(self.state, organization_reads, gate)
+        return RepeatedWorkService(self.state, organization_reads, gate, company_directory)
 
     async def refresh(self, claim, context):
-        context = context.model_copy(update={"idempotency_key": claim.operation_key})
-        work = await self.screening.refresh(
-            claim.case_id, RefreshWorkRequest(expected_revision=claim.case_revision), context
-        )
-        if work.content.scope.policy_version != claim.policy_version:
-            raise ContractViolation("Review policy changed.", code="REPEAT_POLICY_CHANGED")
-        subjects = [item for item in work.evidence if item.kind == "directory"]
-        if len(subjects) != 1:
-            raise ContractViolation("Refresh subject changed.", code="REPEAT_RESULT_SCOPE")
-        # Policy changes retain historical observations. Only the selected sources
-        # for this exact refreshed revision belong to this attempt's accounting.
-        retained = {
-            item.source_identity: item for item in work.evidence if item.kind == "screening"
-        }
-        identities = [
-            f"{subjects[0].source_identity}:{source}" for source in screening_source_ids(work)
-        ]
-        if not identities or any(identity not in retained for identity in identities):
-            raise ContractViolation("Refresh scope is incomplete.", code="REPEAT_RESULT_SCOPE")
-        observations = [retained[identity] for identity in identities]
-        collections = []
-        checks = []
-        for item in observations:
-            check = ScreeningSourceCheck.model_validate(item.payload["check"])
-            checks.append(check)
-            records = {}
-            # The same source listing may match its primary name and aliases.
-            # Group before hashing so result order cannot create a false change.
-            for candidate in check.candidates:
-                records.setdefault(candidate.listing_id, []).append(
-                    candidate.model_dump(mode="json")
+        """Collect outside SQLite. P05 alone accepts the result under its current lease."""
+
+        def resolve():
+            with self.state.read(context) as session:
+                return session.repeated_work.refresh_input(claim, context)
+
+        work, legacy = await run_in_threadpool(resolve)
+        if legacy:
+            return [], None
+        public, private = refresh_sources(work)
+        evidence = await self.screening._collect(work) if public else []
+        subject = None
+        if private:
+            if self.directory is None:
+                raise DependencyUnavailable(
+                    "Directory unavailable.", code="COMPANY_DIRECTORY_DISABLED"
                 )
-            collections.append(
-                SnapshotCollection(
-                    source_identity=item.source_identity,
-                    comparison_key=canonical_json_hash(
-                        {
-                            "subject": item.payload["subject_id"],
-                            "name": item.payload["subject_name"],
-                            "source": check.source_id,
-                            "normalization": check.normalization_version,
-                            "not_checked": sorted(check.not_checked),
-                            "aliases_complete": check.aliases_complete,
-                        }
-                    ),
-                    revision=item.source_revision,
-                    complete=item.complete,
-                    accepted=check.status in {"matched", "no_name_candidate"},
-                    records={
-                        identity: canonical_json_hash(sorted(rows, key=canonical_json_hash))
-                        for identity, rows in records.items()
-                    },
+            selected = next(item for item in work.evidence if item.kind == "directory")
+            try:
+                candidate = await run_in_threadpool(
+                    self.directory.lookup_candidate, selected.source_identity
                 )
-            )
-        return RefreshResult(
-            case_id=work.case_id,
-            case_revision=work.revision,
-            observed_at=max(check.checked_at for check in checks),
-            policy_version=claim.policy_version,
-            collections=collections,
-            shared_reuse=all(check.cache_status == "reused" for check in checks),
-            source_calls=sum(check.cache_status == "fetched" for check in checks),
-        )
+            except NotFound:
+                raise Conflict(
+                    "Refresh the selected directory observation.",
+                    code="PRIVATE_LIST_SUBJECT_MISMATCH",
+                ) from None
+            subject = {key: candidate[key] for key in ("candidate_id", "name", "nit_base")}
+        return evidence, subject
+
+    async def _preflight(self, identity, context, *, watch, max_items=10):
+        if self.gate is None:
+            return
+
+        def required():
+            with self.state.read(context) as session:
+                scopes = session.repeated_work.refresh_scopes(
+                    identity, context, watch=watch, max_items=max_items
+                )
+                return any(public for public, _ in scopes), any(private for _, private in scopes)
+
+        public, private = await run_in_threadpool(required)
+        if public:
+            await self.gate.require_async("organization_screening")
+        if private:
+            await self.gate.require_async("company_directory")
 
     def _transaction(self, context, method, *args):
         with self.state.write(context) as session:
@@ -105,9 +94,8 @@ class RepeatedWorkService:
     async def _run(self, identity, context, *, watch, max_items=10):
         claim_method = "claim_watch" if watch else "claim_execution_item"
         complete_method = "complete_watch" if watch else "complete_execution_item"
-        if watch and self.gate is not None:
-            # A stopped capability refuses before any unit is admitted or claimed.
-            await self.gate.require_async("organization_screening")
+        if watch:
+            await self._preflight(identity, context, watch=True)
         refusal, completed = None, 0
         for _ in range(1 if watch else max_items):
             claim = await run_in_threadpool(self._transaction, context, claim_method, identity)
@@ -119,7 +107,10 @@ class RepeatedWorkService:
                 refusal = claim
                 break
             try:
-                result = await self.refresh(claim, context)
+                evidence, subject = await self.refresh(claim, context)
+                await run_in_threadpool(
+                    self._transaction, context, "complete_refresh", claim, evidence, subject
+                )
             except Exception as error:
                 await run_in_threadpool(
                     self._transaction,
@@ -128,10 +119,6 @@ class RepeatedWorkService:
                     claim,
                     None,
                     _failure_code(error),
-                )
-            else:
-                await run_in_threadpool(
-                    self._transaction, context, complete_method, claim, result, None
                 )
             completed += 1
         value = await run_in_threadpool(
@@ -146,17 +133,25 @@ class RepeatedWorkService:
             )
         return value
 
+    def _execution_replay(self, batch_id, request, context):
+        with self.state.read(context) as session:
+            return session.repeated_work.execution_replay(batch_id, request, context)
+
     async def execute_batch(self, batch_id, context, *, max_items=10, expected_version=None):
         if not 1 <= max_items <= 10:
             raise ContractViolation("Batch execution is bounded.", code="BATCH_EXECUTION_LIMIT")
-        if self.gate is not None:
-            await self.gate.require_async("organization_screening")
+        request = ExecuteBatch(max_items=max_items, expected_version=expected_version)
+
+        retained = await run_in_threadpool(self._execution_replay, batch_id, request, context)
+        if retained is not None:
+            return retained
+        await self._preflight(batch_id, context, watch=False, max_items=max_items)
         execution = await run_in_threadpool(
             self._transaction,
             context,
             "begin_batch_execution",
             batch_id,
-            ExecuteBatch(max_items=max_items, expected_version=expected_version),
+            request,
         )
         if isinstance(execution, Batch):
             return execution

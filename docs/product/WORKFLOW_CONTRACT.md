@@ -108,6 +108,35 @@ the exact refreshed revision. Historical observations retained after narrowing
 a policy are not counted again; a replay uses its retained policy even when the
 current case has since changed.
 
+Policy-selected private lists now participate in both batch and watch refreshes,
+including policies with no public screening check. The exact claimed case and
+policy select the public sources and list IDs. Public fetches and the accepted
+directory lookup run outside SQLite; P05 then rechecks the persisted lease,
+reserved actor, exact case revision, owner and scheduled creator permissions.
+Within that same transaction it matches the current authorized private-list
+heads, appends one combined workflow revision, records the existing repeat
+usage attempt and completes the row or watch comparison. A failed final step
+rolls back that entire change. A cancelled, expired or superseded lease cannot
+append partial evidence. Historical public refresh receipts retain their
+original scope; recovery never silently adds a private-list check.
+
+Private matching uses the existing P05 list owner and retains only its masked
+subject and version/manifest-bound evidence. Retirement, retention expiry,
+disabled or expired list ownership and expired matching entries prevent a
+complete comparison. Removal is inferred only between complete, accepted
+observations with the same subject, list, purpose and normalization scope;
+an incomplete observation preserves the last complete baseline. A fresh
+complete private match costs one existing batch/watch unit, even when selected
+public checks were cached. It does not create an interactive-screening charge.
+The `source_calls` counter remains the number of selected public checks marked
+`fetched` (0–2), excluding local list matching and the directory lookup; it is
+not a count of HTTP attempts or a monetary price.
+
+Isolated `test_repeat_refresh_atomic.py` and `test_repeated_private_lists.py`
+exercise private-only and mixed policies, legacy replay, atomic rollback,
+actor and tenant isolation, cancellation, lease expiry, current list versions,
+list ownership/retention, scheduled creator revocation and removal comparison.
+
 October 2 local regression evidence: `test_batch_intake.py`,
 `test_repeated_work.py::test_csv_confirmation_binds_raw_file_and_mapping_to_the_source_preview`,
 `test_repeated_work_routes.py::test_csv_preview_requires_auth_and_revalidates_the_explicit_mapping`,
@@ -172,3 +201,44 @@ interactive execution table. Earlier migration bytes, existing attempts and
 payload hashes, reservation rows, unique billing index, immutable triggers and
 foreign keys remain preserved. This is isolated regression evidence, not deployed
 billing or customer pricing approval.
+
+### Finite case-library owner assignment (R055 / S27)
+
+The library supports an explicit selection of at most 50 workflow cases on its
+current page. Changing pages or filters clears the editable selection. It never
+expands the selection to all matching search results. Plain cases without a
+workflow are disclosed as unsupported and cannot be selected for this action.
+
+`POST /v1/case-assignments/preview` accepts a target member and sorted unique
+`{case_id, revision, sha256}` selections. The private preview contains each exact
+current revision, title and owner, a target membership/permission fingerprint,
+and a canonical preview hash. `POST /v1/case-assignments` confirms that hash with
+the same finite selection and an idempotency key. The target must remain active,
+within the tenant, and authorized to read and write every selected case; expired
+or revoked API credentials cannot become owners. The current actor needs
+`case:write` and ordinary current access to every case.
+
+P05 owns one transaction covering all workflow revisions, projections, audit
+entries, existing workflow notifications, and the immutable bulk receipt in
+migration `p05_0031`. It invokes the ordinary owner update with a command/case
+bound internal receipt key and the original guard context. Only the case owner
+changes: task owners, evidence and recorded decisions follow the existing
+owner-only update semantics. A changed case, membership, permission, or failed
+append/audit rejects the complete assignment. There are no partial successes.
+
+Same-key replay precedes stale revision or target membership checks, but always
+requires the original actor's current access and verifies the retained result
+and previous revision hashes. `GET /v1/case-assignment-operations/{key}` requires
+`request_sha256` and returns only that actor's matching committed receipt.
+Replaying after a later case edit returns the original immutable receipt.
+
+The browser retains only command IDs, target ID, selected revision/hash tuples,
+key and digests in session storage, under a tenant/actor/token/session hash. It
+stores no case titles, subject text, or credentials. It preserves uncertain
+commands across page/filter changes and offers receipt lookup or an identical
+same-key retry. Even a successful POST is followed by authorized receipt lookup
+and exact revision readback before success is displayed or recovery is cleared.
+Only a narrow definitive precommit validation/conflict response together with
+an authorized `ASSIGNMENT_OPERATION_NOT_FOUND` HTTP 404 releases an uncommitted
+command. Authentication errors, permission errors, timeouts, rate limits,
+server errors, corrupt receipts and mismatched revision hashes retain recovery.

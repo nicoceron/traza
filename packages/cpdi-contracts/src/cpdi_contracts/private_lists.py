@@ -498,7 +498,13 @@ class ExportFile(ListModel):
 
 
 UseState = Literal[
-    "current", "superseded", "list_retired", "list_expired", "review_overdue", "entry_expired"
+    "current",
+    "superseded",
+    "list_retired",
+    "list_expired",
+    "review_overdue",
+    "entry_expired",
+    "owner_unavailable",
 ]
 
 

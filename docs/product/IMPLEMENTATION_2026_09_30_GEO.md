@@ -122,8 +122,10 @@ process with a 768 MiB DuckDB budget; a request that cannot get the slot within
 
 - **2026 population by UPZ/localidad (SDP):** the ODS table joins cleanly
   (112 rows ↔ 112 UPZ polygons after integer code normalization), but reading it
-  properly needs the P08 spreadsheet parser to accept an explicit header row and
-  a reviewed table-join step; not shipped in this checkpoint.
+  was not shipped in this checkpoint. October 2 correction: the locked P08 parser
+  reads the actual ODS correctly with its default first header row; no parser
+  workaround is needed. The new [reviewed projection join](../geo/SDP_UPZ_POPULATION_2026.md)
+  is implemented and locally verified, with deployment tracked separately.
 - Medellín crash points and TransMilenio/SITP: their services declare no
   licence; terms must be confirmed before redistribution.
 - MGN 2025 blocks: the complete 2018→2025 code crosswalk is unverified.
