@@ -73,6 +73,8 @@ class DecisionReadService(Protocol):
 
     async def read(self, recipe_id: str, department: str, year: int) -> dict[str, Any]: ...
 
+    def retained_snapshot(self, selector: Any) -> Any: ...
+
 
 class OpportunityReadService(Protocol):
     """Bounded public-buyer reads and immutable retained snapshot resolution."""

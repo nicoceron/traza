@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Download, Play, X } from "lucide-react";
 import { decisionRead, decisionRows, readTerritoryPair, type DecisionCatalog, type DecisionResult } from "../decision-read";
+import { DepartmentBriefPanel } from "./DepartmentBriefPanel";
 import { DecisionTerritoryComparison } from "./DecisionTerritoryComparison";
 import { downloadJson } from "../workspace-export";
 import { formatNumber } from "../ui-model";
@@ -70,5 +71,6 @@ export function DecisionWorkbench() {
         <Link className="button button-secondary" to="/markets" search={{ department: `geo-divipola-${result.department.code}`, municipality: undefined }}>Explorar {result.department.name}</Link><p>No se mezclan cohortes RNT, PIB nominal y producción física en un puntaje inventado.</p></Panel>
       <Panel title="Evidencia y limpieza" subtitle={result.scratch_removed ? "Archivos temporales eliminados. Evidencia y resultado retenidos para reutilización." : "Limpieza no confirmada."}>{result.evidence.map(e => <details key={e.year}><summary>{e.year} · {e.retrieved_at} · {formatNumber(e.size_bytes)} bytes</summary><a href={e.source_url} target="_blank" rel="noreferrer">Abrir fuente oficial</a><p className="mono">SHA-256 {e.body_sha256}</p><pre>{JSON.stringify(e.query, null, 2)}</pre></details>)}</Panel>
     </> : null}
+    {!comparisonResult ? <DepartmentBriefPanel results={result ? [result] : []} period={period} groupFilter={term} /> : null}
   </div>;
 }

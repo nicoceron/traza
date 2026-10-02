@@ -4,12 +4,13 @@ import { privateCaseRequest } from "../private-cases";
 import { readRetainedReport, derivativeSchema, type RetainedView } from "../report-views";
 import { canonicalHash, canonicalJson } from "../opportunities";
 import { Panel } from "./ui";
+import { DocumentRetentionPanel } from "./DocumentRetentionPanel";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "./PrivateWorkspace";
 import { recoverLifecyclePending, closeSharedReport, consumeShareFragment, currentSharedReport, downloadSharedReport, exchangeShare, listShares, loadLifecycle, loadRetentionPlan, mutateLifecycle, shareSchema, shareUrl, type Lifecycle, type ReportShare, type RetentionPlan, type SharedView } from "../lifecycle";
 
 export function LifecycleWorkspace() {
   const { session } = usePrivateWorkspace();
-  return <LifecycleWorkspaceBody key={JSON.stringify([session?.principal.tenant_id, session?.principal.principal_id, session?.token])} />;
+  return <LifecycleWorkspaceBody key={JSON.stringify([session?.principal.tenant_id, session?.principal.principal_id, session?.token, session?.expiresAt, session?.principal.permissions])} />;
 }
 
 function LifecycleWorkspaceBody() {
@@ -64,7 +65,8 @@ function LifecycleWorkspaceBody() {
           <details><summary>Resolver una respuesta pendiente</summary><p>Si perdiste la respuesta, reintenta la misma operación. Si vas a preparar otra, consulta primero el estado guardado y comprueba los cambios y enlaces creados. El secreto de un enlace perdido no se puede recuperar: revócalo antes de reemitirlo.</p><button disabled={busy} onClick={() => void run(async attempt => { const recovered = await recoverLifecyclePending(session.token, tenant, principal!.principal_id, () => attempt === epoch.current); await refresh(attempt, 0, recovered.case_id); if (attempt === epoch.current) { setCaseId(recovered.case_id); setMessage("Operación encontrada y estado consultado. Si se creó un enlace y perdiste el secreto, revócalo antes de reemitirlo."); } })}>Recuperar operación guardada</button></details>
         </> : null}
       </Panel>
-      {plan ? <Panel title="Plan de eliminación para revisión"><p>{plan.eligible_for_review ? "Puede revisarse un plan de eliminación." : `Bloqueos: ${plan.blockers.join(", ")}`}</p><p>El borrado físico no está habilitado. Se conservan evidencias, revisiones e historial de auditoría.</p><p>{plan.managed_objects.length} objetos de informes identificados · huella {plan.sha256}</p><ul>{plan.required_follow_up.map(item => <li key={item}>{item}</li>)}</ul></Panel> : null}
+      {plan ? <Panel title="Plan de eliminación para revisión"><p>{plan.eligible_for_review ? "Puede revisarse un plan de eliminación." : `Bloqueos: ${plan.blockers.join(", ")}`}</p><p>El borrado físico del caso y sus informes no está habilitado. Los documentos entregados se revisan por separado abajo; se conservan evidencias, revisiones e historial de auditoría.</p><p>{plan.managed_objects.length} objetos de informes identificados · huella <code className="hash-text">{plan.sha256}</code></p><ul>{plan.required_follow_up.map(item => <li key={item}>{item}</li>)}</ul></Panel> : null}
+      {value ? <DocumentRetentionPanel key={`${value.case_id}:${value.version}`} token={session.token} scope={{ tenant, actor: principal!.principal_id, caseId: value.case_id }} disabled={busy} /> : null}
       {value && permitted("report:share") ? <Panel title="Enlaces de informes con vencimiento">
         <p>Comparte una versión exacta de un informe original o de un extracto ya generado. Revisa los archivos y el contenido seleccionado antes de crear el enlace. El destinatario puede conservar una copia; la revocación no recupera descargas. No se comparten los archivos de entrada ni el JSON de evidencias.</p>
         <form className="case-search" onSubmit={event => { event.preventDefault(); void run(async attempt => {

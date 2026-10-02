@@ -3,7 +3,7 @@ import { principalSchema, privateCaseRequest } from "../private-cases";
 import type { z } from "zod";
 import { Panel } from "./ui";
 import { CustomerAccess } from "./CustomerAccess";
-import { clearCustomerSession, customerSession, invalidateCustomerSession, signOutCustomer, subscribeCustomerSessionInvalidation } from "../customer-auth";
+import { clearCustomerSession, customerSession, invalidateCustomerSession, signOutCustomer, subscribeCustomerSessionInvalidation, subscribeOperatorCredentialInvalidation } from "../customer-auth";
 
 type Session = { token: string; principal: z.infer<typeof principalSchema>; expiresAt?: string };
 const Context = createContext<{ session: Session | null; accessError: string; connect: (token: string) => Promise<void>; disconnect: () => Promise<void> } | null>(null);
@@ -15,6 +15,14 @@ export function PrivateWorkspaceProvider({ children }: { children: ReactNode }) 
     epoch.current += 1;
     setSession(current => current?.token ? current : null);
   }), []);
+  useEffect(() => {
+    const token = session?.token;
+    if (!token) return;
+    return subscribeOperatorCredentialInvalidation(token, () => {
+      // A late failure from a replaced credential cannot clear the new session.
+      setSession(current => current?.token === token ? null : current);
+    });
+  }, [session?.token]);
   useEffect(() => {
     const attempt = ++epoch.current;
     void customerSession().then(value => {

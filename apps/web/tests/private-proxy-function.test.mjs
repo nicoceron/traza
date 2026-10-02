@@ -6,6 +6,51 @@ const require = createRequire(import.meta.url);
 const handler = require("../../../api/cpdi-private.js");
 const publicHandler = require("../../../api/cpdi-public.js");
 
+test("retained scenario commands use closed private POST routes", () => {
+  for (const suffix of ["scenario-preview", "scenario-comparison", "scenario"]) {
+    const path = `/v1/workflows/case-one/${suffix}`;
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+    assert.equal(handler.policy(path + "/extra", "POST"), null);
+  }
+});
+
+test("unfinished owner reads are private, read-only and narrowly routed", () => {
+  assert.deepEqual(handler.policy("/v1/unfinished-work", "GET"), ["kind", "limit", "cursor"]);
+  for (const path of ["/v1/unfinished-work", "/v1/watches/watch-one/occurrences/dispatch-one", "/v1/workflows/case-one/reports/report-one"]) {
+    assert.notEqual(handler.policy(path, "GET"), null);
+    assert.equal(handler.policy(path, "POST"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy("/v1/watches/watch-one/occurrences", "GET"), null);
+});
+
+test("submitted-document retention uses private lifecycle metadata and exact methods", () => {
+  for (const [path, query] of [
+    ["/v1/lifecycle/cases/case-test/documents", ["after", "limit"]],
+    ["/v1/lifecycle/documents/doc-test", ["revision"]],
+    ["/v1/lifecycle/documents/doc-test/retention-plan", []],
+    ["/v1/lifecycle/document-operations/operation-test", ["request_sha256"]],
+  ]) {
+    assert.deepEqual(handler.policy(path, "GET"), query);
+    assert.equal(handler.policy(path, "POST"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.deepEqual(handler.policy("/v1/lifecycle/documents/doc-test/retire", "POST"), []);
+  assert.equal(handler.policy("/v1/lifecycle/documents/doc-test/retire", "GET"), null);
+  assert.equal(handler.policy("/v1/lifecycle/documents/doc-test/content", "GET"), null);
+});
+
+test("retained department briefs use private closed POST routes only", () => {
+  for (const path of ["/v1/territory-briefs", "/v1/territory-briefs/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy("/v1/territory-briefs/arbitrary", "POST"), null);
+});
+
 test("change inbox history is a bounded private read with closed filters", () => {
   assert.deepEqual(handler.policy("/v1/changes", "GET"), ["cursor", "limit", "state", "owner", "case_id"]);
   assert.deepEqual(handler.policy("/v1/changes/change-test/history", "GET"), ["cursor", "limit"]);
@@ -346,4 +391,13 @@ test("commercial citations remain private with explicit read revision and closed
   assert.deepEqual(handler.policy(path, "POST"), []);
   assert.equal(handler.policy(path, "DELETE"), null);
   assert.equal(publicHandler.routePolicy(path), null);
+});
+
+test("extraction corrections and retained history stay private with exact verbs", () => {
+  assert.deepEqual(handler.policy("/v1/extractions/extraction-test/correct", "POST"), []);
+  assert.deepEqual(handler.policy("/v1/extractions/extraction-test/history", "GET"), ["before", "limit"]);
+  assert.equal(handler.policy("/v1/extractions/extraction-test/correct", "GET"), null);
+  assert.equal(handler.policy("/v1/extractions/extraction-test/history", "POST"), null);
+  assert.equal(publicHandler.routePolicy("/v1/extractions/extraction-test/history"), null);
+  assert.equal(handler.policy("/v1/extractions/extraction-test/export", "GET"), null);
 });

@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import fcntl
 import hashlib
 import json
 import shutil
@@ -28,7 +27,6 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 from cpdi_contracts import (
     ContractViolation,
@@ -42,6 +40,7 @@ from cpdi_contracts.geo_city import GeoAcquisition
 from cpdi_geography import (
     CityLayerSpec,
     CityLayerStore,
+    CityRefreshJournal,
     FeatureStager,
     PopulationJoinStager,
     build_revision,
@@ -293,10 +292,34 @@ class ArcGisAcquirer:
         )
 
 
-async def refresh(root: Path, layer_id: str, deadline_seconds: int, memory_mb: int) -> dict:
+async def refresh(
+    root: Path, layer_id: str, deadline_seconds: int, memory_mb: int, *, journal=None
+) -> dict:
+    if journal is None:
+        with CityRefreshJournal(root).locked() as locked:
+            return await refresh(root, layer_id, deadline_seconds, memory_mb, journal=locked)
+    admission = journal.admit(layer_id)
+    try:
+        return await _refresh(root, layer_id, deadline_seconds, memory_mb, journal, admission)
+    except BaseException as failure:
+        code = (
+            failure.to_error_detail().code
+            if isinstance(failure, ContractViolation)
+            else "GEO_REFRESH_INTERRUPTED"
+        )
+        # Settle only a positively verified current/prior binding. If that is
+        # uncertain, keep the admission unresolved and preserve the original error.
+        try:
+            journal.reconcile(layer_id, admission.run_id, code=code)
+        except (ContractViolation, OSError, ValueError):
+            pass
+        raise
+
+
+async def _refresh(root, layer_id, deadline_seconds, memory_mb, journal, admission) -> dict:
     spec = layer_spec(layer_id)
     store = CityLayerStore(root)
-    run_id = f"geo-{spec.layer_id}-{uuid4().hex[:12]}"
+    run_id = admission.run_id
     deadline = time.monotonic() + deadline_seconds
     staging_root = root / ".staging"
     # The caller holds the refresh lock, so anything left here belongs to an
@@ -357,7 +380,8 @@ async def refresh(root: Path, layer_id: str, deadline_seconds: int, memory_mb: i
         )
         staging.unlink()
         shutil.rmtree(scratch_path / "duckdb", ignore_errors=True)
-        store.publish(manifest, built)
+        prepared = journal.prepare(admission, manifest, built)
+        store.publish(manifest, built, on_published=lambda: journal.published(prepared))
         exposure = derive_pairs(store, exposure_pairs(spec), scratch_path / "exposure", memory_mb)
     return {
         "status": "published",
@@ -470,6 +494,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--layer", required=True)
     run.add_argument("--deadline-seconds", type=int, default=3 * 3600)
     run.add_argument("--memory-mb", type=int, default=1536)
+    reconcile = commands.add_parser("reconcile")
+    reconcile.add_argument("--root", type=Path, required=True)
+    reconcile.add_argument("--layer", required=True)
+    reconcile.add_argument("--run-id", required=True)
     show = commands.add_parser("status")
     show.add_argument("--root", type=Path, required=True)
     derive = commands.add_parser("derive")
@@ -485,18 +513,17 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.command == "status":
         print(json.dumps(status(root), sort_keys=True))
         return 0
-    deadline = getattr(arguments, "deadline_seconds", 60)
-    if not 60 <= deadline <= 6 * 3600 or not 256 <= arguments.memory_mb <= 4096:
-        parser.error("deadline or memory outside the reviewed bounds")
-    root.mkdir(parents=True, exist_ok=True)
-    with (root / ".refresh.lock").open("w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            print(json.dumps({"status": "rejected", "code": "GEO_REFRESH_RUNNING"}))
-            return 2
-        try:
-            if arguments.command == "derive":
+    if arguments.command != "reconcile":
+        deadline = getattr(arguments, "deadline_seconds", 60)
+        if not 60 <= deadline <= 6 * 3600 or not 256 <= arguments.memory_mb <= 4096:
+            parser.error("deadline or memory outside the reviewed bounds")
+    try:
+        with CityRefreshJournal(root).locked() as journal:
+            if arguments.command == "reconcile":
+                receipt = journal.reconcile(arguments.layer, arguments.run_id).model_dump(
+                    mode="json"
+                )
+            elif arguments.command == "derive":
                 receipt = {
                     "status": "derived",
                     "exposure": derive_pairs(
@@ -508,15 +535,23 @@ def main(argv: list[str] | None = None) -> int:
                 }
             else:
                 receipt = asyncio.run(
-                    refresh(root, arguments.layer, arguments.deadline_seconds, arguments.memory_mb)
+                    refresh(
+                        root,
+                        arguments.layer,
+                        arguments.deadline_seconds,
+                        arguments.memory_mb,
+                        journal=journal,
+                    )
                 )
-        except ContractViolation as error:
-            print(json.dumps({"status": "failed", "code": error.to_error_detail().code}))
-            return 1
-        except Exception:
-            # Unexpected failures still leave a structured receipt before the traceback.
-            print(json.dumps({"status": "failed", "code": "GEO_REFRESH_UNEXPECTED"}), flush=True)
-            raise
+    except ContractViolation as error:
+        code = error.to_error_detail().code
+        locked = code == "GEO_REFRESH_RUNNING"
+        print(json.dumps({"status": "rejected" if locked else "failed", "code": code}))
+        return 2 if locked else 1
+    except Exception:
+        print(json.dumps({"status": "failed", "code": "GEO_REFRESH_UNEXPECTED"}), flush=True)
+        raise
+
     print(json.dumps(receipt, sort_keys=True))
     return 0
 

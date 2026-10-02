@@ -1,3 +1,4 @@
+import { HomeUnfinished } from "./HomeUnfinished";
 import { HomeInvestigations } from "./HomeInvestigations";
 import { changeLink } from "../change-links";
 import { useEffect, useState, type ReactNode } from "react";
@@ -59,6 +60,7 @@ export function HomeWork() {
   const tasks = (items: QueueItem[]) => items.flatMap(item => item.tasks.filter(task => task.owner === actor).map(task => ({ item, task }))).sort((a, b) => (a.task.due_date ?? "9999").localeCompare(b.task.due_date ?? "9999")).slice(0, 8);
   return <div className="home-work">
     {firstCaseGuide}
+    <HomeUnfinished key={JSON.stringify(principal.permissions)} token={token} scope={{ tenant, actor }} canRead={principal.permissions.some(value => ["*", "case:read", "investigation:read"].includes(value))} />
     <HomeInvestigations token={token} canRead={principal.permissions.includes("*") || principal.permissions.includes("investigation:read")} />
     <Section title="Requiere tu atención" subtitle="Casos a tu cargo o con tareas tuyas, priorizados por evidencia obligatoria faltante; no es un nivel de riesgo." load={attention} retry={retryAttention} empty={value => !value.items.length} more={<Link to="/review-queue">Abrir la cola de revisión</Link>}>
       {value => <ul className="home-list">{value.items.slice(0, 5).map(item => <li key={item.case_id}><Link {...caseLink(item)}>{item.title}</Link><small>{priorities[item.priority]} · {kindLabels[item.kind]} · revisión {item.revision}{item.overdue_tasks ? ` · ${item.overdue_tasks} tareas vencidas` : ""}</small></li>)}</ul>}

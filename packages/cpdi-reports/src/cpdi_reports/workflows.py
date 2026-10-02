@@ -386,6 +386,13 @@ def workflow_report_input(request, work, template) -> ReportInput:
         )
         sections[-1]["entries"][0]["text"] = _commercial_text(sections[-1]["entries"][0]["record"])
     for observed in work.evidence:
+        if (
+            observed.kind == "market"
+            and observed.payload.get("schema_version") == "department-brief/1"
+        ):
+            from cpdi_reports.territory_briefs import department_brief_report_section
+
+            sections.append(department_brief_report_section(observed.payload))
         if observed.kind == "market" and observed.payload.get("schema_version") == "city-brief/1":
             from cpdi_reports.geo_briefs import city_brief_report_section
 

@@ -27,6 +27,11 @@ function privateListPolicy(path, method) {
   return null;
 }
 function policy(path, method) {
+  if (new RegExp(`^/v1/lifecycle/cases/${ID}/documents$`).test(path) && method === "GET") return ["after", "limit"];
+  if (new RegExp(`^/v1/lifecycle/documents/${ID}$`).test(path) && method === "GET") return ["revision"];
+  if (new RegExp(`^/v1/lifecycle/documents/${ID}/retention-plan$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/lifecycle/documents/${ID}/retire$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/lifecycle/document-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (typeof path === "string" && (path.startsWith("/v1/private-list") || /^\/v1\/workflows\/[^/]+\/private-lists$/.test(path))) return privateListPolicy(path, method);
   if (path === "/v1/review-queue" && method === "GET") return ["query", "kind", "assignment", "owner", "review_state", "overdue", "freshness", "acknowledged", "limit", "cursor"];
   if (new RegExp(`^/v1/review-queue/${ID}/acknowledge$`).test(path) && method === "POST") return [];
@@ -79,8 +84,12 @@ function policy(path, method) {
   if (["/v1/identity/invites", "/v1/identity/members"].includes(path) && method === "GET") return ["limit", "offset"];
   if (["/v1/identity/invites", "/v1/identity/organizations"].includes(path) && method === "POST") return [];
   if (new RegExp(`^/v1/identity/(?:invites/${ID}/revoke|members/${ID})$`).test(path) && method === "POST") return [];
-  if (["/v1/geo-briefs", "/v1/geo-briefs/preview"].includes(path) && method === "POST") return [];
+  if (["/v1/geo-briefs", "/v1/geo-briefs/preview", "/v1/territory-briefs", "/v1/territory-briefs/preview"].includes(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/(?:scenario|scenario-preview|scenario-comparison)$`).test(path) && method === "POST") return [];
   if (["/v1/scenarios", "/v1/scenarios/evaluate"].includes(path) && method === "POST") return [];
+  if (path === "/v1/unfinished-work" && method === "GET") return ["kind", "limit", "cursor"];
+  if (new RegExp(`^/v1/watches/${ID}/occurrences/${ID}$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}$`).test(path) && method === "GET") return [];
   if (path === "/v1/workflows") return method === "GET" ? ["query", "kind", "limit", "cursor"] : method === "POST" ? [] : null;
   if (path === "/v1/workspace/members" && method === "GET") return [];
   if (new RegExp(`^/v1/workflow-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
@@ -109,8 +118,9 @@ function policy(path, method) {
   if (new RegExp(`^/v1/documents/${ID}/(?:rescan|delete)$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/document-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (path === "/v1/extractions") return method === "GET" ? ["case_id", "document_id", "cursor", "limit"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/extractions/${ID}/history$`).test(path) && method === "GET") return ["before", "limit"];
   if (new RegExp(`^/v1/extractions/${ID}$`).test(path) && method === "GET") return ["revision"];
-  if (new RegExp(`^/v1/extractions/${ID}/review$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/extractions/${ID}/(?:review|correct)$`).test(path) && method === "POST") return [];
   if (path === "/v1/ownership") return method === "GET" ? ["case_id", "cursor", "limit"] : method === "POST" ? [] : null;
   if (path === "/v1/ownership/validate" && method === "POST") return [];
   if (new RegExp(`^/v1/ownership/${ID}$`).test(path) && method === "GET") return ["revision"];

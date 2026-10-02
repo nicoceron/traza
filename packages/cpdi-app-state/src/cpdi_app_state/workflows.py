@@ -688,6 +688,24 @@ class WorkflowRepository:
             receipt_key=receipt_key,
         )
 
+    def scenario_preview(self, case_id, body, context):
+        from cpdi_app_state.scenario_work import ScenarioWork
+
+        return ScenarioWork(self).comparison(case_id, body, context)
+
+    def scenario_comparison(self, case_id, body, context):
+        from cpdi_app_state.scenario_work import ScenarioWork
+
+        return ScenarioWork(self).comparison(case_id, body, context, retained=True)
+
+    @_atomic
+    def revise_scenario(self, case_id, body, context):
+        from cpdi_app_state.scenario_work import ScenarioWork
+
+        return ScenarioWork(self).revise(
+            case_id, body, context, _digest(f"scenario:{case_id}", body)
+        )
+
     @_atomic
     def assess_commercial(
         self, case_id: str, body: RecordCommercialAssessment, context: MutationContext
@@ -1083,6 +1101,26 @@ class WorkflowRepository:
                     {"report_id": report_id, "revision": row["revision"]},
                     context,
                 )
+
+    def report(self, case_id, report_id, context):
+        """Exact case/report binding, including requests outside the recent list page."""
+        from cpdi_contracts.unfinished_work import CaseReportRun
+
+        tenant = self._scope(context)
+        row = self._r._db.execute(
+            "SELECT revision FROM work_report WHERE tenant_id=? AND case_id=? AND report_id=?",
+            (tenant, case_id, report_id),
+        ).fetchone()
+        if row is None:
+            raise NotFound("Case report not found.", code="WORK_REPORT_NOT_FOUND")
+        work = self.get(case_id, context, row["revision"])
+        return CaseReportRun(
+            tenant_id=tenant,
+            case_id=case_id,
+            revision=work.revision,
+            work_sha256=work.sha256,
+            state=self._r.get_report(report_id, context),
+        )
 
     def claim_report(self, report_id: str, execution_token: str, context: MutationContext) -> bool:
         db = self._r._write()

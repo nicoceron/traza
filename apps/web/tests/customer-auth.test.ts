@@ -102,6 +102,56 @@ it("does not let a late rejection clear a newer customer session", async () => {
   } finally { unsubscribe(); }
 });
 
+it("rejects only the matching operator view before parsing a non-JSON401", async () => {
+  const { privateCaseRequest } = await import("../src/private-cases");
+  const { subscribeOperatorCredentialInvalidation } = await import("../src/customer-auth");
+  vi.stubGlobal("window", { location: { protocol: "https:", origin: "https://workspace.test" } });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(session)).mockResolvedValueOnce(new Response("Unauthorized", { status: 401 })));
+  const matching = vi.fn(), other = vi.fn();
+  const stopMatching = subscribeOperatorCredentialInvalidation("operator-a", matching);
+  const stopOther = subscribeOperatorCredentialInvalidation("operator-b", other);
+  const storage = { removeItem: vi.fn(), clear: vi.fn(), setItem: vi.fn() };
+  vi.stubGlobal("sessionStorage", storage);
+  try {
+    await customerSession();
+    await expect(privateCaseRequest("operator-a", "/v1/cases")).rejects.toThrow();
+    expect(matching).toHaveBeenCalledTimes(1);
+    expect(other).not.toHaveBeenCalled();
+    expect(customerHeaders()).toHaveProperty("X-CSRF-Token", session.csrf_token);
+    expect(storage.removeItem).not.toHaveBeenCalled();
+    expect(storage.clear).not.toHaveBeenCalled();
+    expect(storage.setItem).not.toHaveBeenCalled();
+  } finally { stopMatching(); stopOther(); }
+});
+
+it("does not invalidate replacement operator authority when an old request finishes late", async () => {
+  const { privateRequestFetch, subscribeOperatorCredentialInvalidation } = await import("../src/customer-auth");
+  let finish!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })));
+  const old = vi.fn(), current = vi.fn();
+  const stopOld = subscribeOperatorCredentialInvalidation("old-operator", old);
+  const request = privateRequestFetch("old-operator", "/api/cpdi-private?path=%2Fv1%2Fcases");
+  stopOld();
+  const stopCurrent = subscribeOperatorCredentialInvalidation("current-operator", current);
+  try {
+    finish(json({}, 401)); await request;
+    expect(old).not.toHaveBeenCalled(); expect(current).not.toHaveBeenCalled();
+  } finally { stopCurrent(); }
+});
+
+it("does not treat permission, network or service failures as revoked operator credentials", async () => {
+  const { privateRequestFetch, subscribeOperatorCredentialInvalidation } = await import("../src/customer-auth");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({}, 403)).mockResolvedValueOnce(json({}, 503)).mockRejectedValueOnce(new Error("Network failure")));
+  const invalidated = vi.fn(), stop = subscribeOperatorCredentialInvalidation("operator-a", invalidated);
+  try {
+    await privateRequestFetch("operator-a", "/api/cpdi-private?path=%2Fv1%2Fcases");
+    await privateRequestFetch("operator-a", "/api/cpdi-private?path=%2Fv1%2Fcases");
+    await expect(privateRequestFetch("operator-a", "/api/cpdi-private?path=%2Fv1%2Fcases")).rejects.toThrow("Network failure");
+    expect(invalidated).not.toHaveBeenCalled();
+    expect(() => subscribeOperatorCredentialInvalidation("", invalidated)).toThrow("OPERATOR_CREDENTIAL_REQUIRED");
+  } finally { stop(); }
+});
+
 it("does not restore a session from an initial read that finishes after logout", async () => {
   let finish!: (response: Response) => void;
   vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })));

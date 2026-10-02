@@ -75,9 +75,9 @@ it("locates exact quotes and repeated occurrences without guessing", () => {
 
 it("stores only operation metadata, reuses the key after an unknown outcome and blocks a new intention", async () => {
   const keys: string[] = []; let fail = true;
-  const body = { expected_revision: 3, reason: "Motivo privado de eliminación", confirm_document_id: "document_1" };
-  vi.stubGlobal("fetch", vi.fn(async (_url: string, options: RequestInit) => { keys.push((options.headers as Record<string, string>)["Idempotency-Key"]!); if (fail) { fail = false; throw new Error("Transport failure"); } return json(fixture.document); }));
-  const command = { action: "document.delete:document_1", body };
+  const body = { expected_revision: 3, reason: "Motivo privado de eliminación", confirm_document_id: fixture.document.document.document_id };
+  vi.stubGlobal("fetch", vi.fn(async (url: string, options: RequestInit) => { if (options.method === "POST") { keys.push((options.headers as Record<string, string>)["Idempotency-Key"]!); if (fail) { fail = false; throw new Error("Transport failure"); } } const path = new URL(url, "https://app.example.test").searchParams.get("path")!; return json(path.startsWith("/v1/document-operations/") ? { action: "document.delete", resource_type: "document", resource_id: fixture.document.document.document_id, revision: fixture.document.document.revision } : fixture.document); }));
+  const command = { action: `document.delete:${fixture.document.document.document_id}`, body };
   await expect(mutateDocument("token", "tenant-a", "actor", command, raw => validateDocument(raw, "tenant-a"))).rejects.toThrow("Transport");
   const stored = JSON.stringify([...(sessionStorage as unknown as Storage).values.values()]);
   expect(stored).not.toContain("Motivo privado"); expect(pendingDocumentOperation("tenant-a", "actor")?.digest).toBe(await canonicalHash(command));

@@ -36,6 +36,15 @@ from cpdi_contracts.geo_city import (
     GeoRevisionRef,
     GeoTileDescriptor,
 )
+from cpdi_contracts.geo_integrity import GeoArtifactEvidence, GeoArtifactProof
+from cpdi_geography.city_durability import (
+    install_bytes,
+    read_record_bytes,
+    safe_directory,
+    sync_directory,
+    sync_file,
+)
+from cpdi_geography.city_integrity import RetainedArtifactMismatch, verified_digest
 from cpdi_geography.city_layers import H3_RESOLUTIONS, CityField, CityLayerSpec, layer_specs
 from cpdi_lakehouse import GeoAssignmentPlan, GeoLayerBuildPlan, GeoLayerRuntime
 
@@ -421,24 +430,38 @@ class CityLayerStore:
     def revision_dir(self, layer_id: str, revision_id: str) -> Path:
         return self.layer_dir(layer_id) / "revisions" / revision_id
 
-    def publish(self, manifest: GeoLayerManifest, built: Path) -> Path:
+    def publish(self, manifest: GeoLayerManifest, built: Path, *, on_published=None) -> Path:
         target = self.revision_dir(manifest.layer_id, manifest.revision_id)
         if target.exists():
             raise ContractViolation("Revision already published.", code="GEO_REVISION_EXISTS")
-        self.verify(manifest, built)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(built, target)
-        pointer = self.layer_dir(manifest.layer_id) / "current.json"
-        staging = pointer.with_suffix(".json.tmp")
-        staging.write_text(
-            json.dumps(
-                {"revision_id": manifest.revision_id, "manifest_sha256": manifest.sha256},
-                sort_keys=True,
-            )
-            + "\n",
-            encoding="utf-8",
+        retained = GeoLayerManifest.model_validate_json(
+            read_record_bytes(built / "manifest.json", 131072)
         )
-        os.replace(staging, pointer)
+        if retained != manifest:
+            raise IntegrityFailure("Built manifest differs.", code="GEO_MANIFEST_INVALID")
+        self.verify(manifest, built)
+        safe_directory(target.parent, create=True)
+        for name in ("features.parquet", "tiles.mbtiles", "manifest.json"):
+            sync_file(built / name)
+        sync_directory(built)
+        os.replace(built, target)
+        sync_directory(target.parent)
+        pointer = self.layer_dir(manifest.layer_id) / "current.json"
+        install_bytes(
+            pointer,
+            (
+                json.dumps(
+                    {"revision_id": manifest.revision_id, "manifest_sha256": manifest.sha256},
+                    sort_keys=True,
+                )
+                + "\n"
+            ).encode(),
+            replace=True,
+        )
+        # The accepted pointer is durable before outcome recording and pruning.
+        # A failed outcome write leaves the prior files for explicit reconciliation.
+        if on_published is not None:
+            on_published()
         self._prune(manifest.layer_id, keep=manifest.revision_id)
         self._prune_exposure()
         return target
@@ -556,21 +579,33 @@ class CityLayerStore:
         return manifest
 
     @staticmethod
-    def verify(manifest: GeoLayerManifest, directory: Path) -> None:
+    def verify(manifest: GeoLayerManifest, directory: Path, *, deadline=None):
+        proofs = []
         for name, expected in (
             ("features.parquet", manifest.features),
             ("tiles.mbtiles", manifest.tiles),
         ):
             path = directory / name
-            if (
-                not path.is_file()
-                or path.stat().st_size != expected.bytes
-                or _sha256(path) != expected.sha256
-            ):
-                raise IntegrityFailure(
-                    "Retained geo layer file differs from its manifest.",
-                    code="GEO_LAYER_INTEGRITY",
+            digest, identity = verified_digest(path, expected.bytes, deadline)
+            if digest != expected.sha256:
+                raise RetainedArtifactMismatch(
+                    GeoArtifactEvidence(
+                        layer_id=manifest.layer_id,
+                        revision_id=manifest.revision_id,
+                        spec_sha256=manifest.spec_sha256,
+                        manifest_sha256=manifest.sha256,
+                        artifact=name,
+                        expected_sha256=expected.sha256,
+                        observed_sha256=digest,
+                        bytes=expected.bytes,
+                    )
                 )
+            proofs.append(
+                GeoArtifactProof(
+                    artifact=name, sha256=digest, bytes=expected.bytes, identity=identity
+                )
+            )
+        return proofs
 
 
 def revision_ref(manifest: GeoLayerManifest) -> GeoRevisionRef:

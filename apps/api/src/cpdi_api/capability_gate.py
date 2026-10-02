@@ -112,6 +112,12 @@ class GatedDecisionReads:
         await self._gate.require_async("decision_reads")
         return await self._delegate.read(recipe_id, department, year)
 
+    def retained_snapshot(self, selector):
+        self._gate.require("decision_reads")
+        value = self._delegate.retained_snapshot(selector)
+        self._gate.require("decision_reads")
+        return value
+
 
 class GatedSurveyReads:
     def __init__(self, delegate, gate):

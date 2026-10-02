@@ -17,8 +17,11 @@ from cpdi_contracts import (
     canonical_json_dumps,
     canonical_json_hash,
 )
+from cpdi_contracts.geo_capabilities import GEO_CAPABILITY_IDS
 from cpdi_contracts.source_incidents import (
     ActiveSchemaIncident,
+    GeoIntegrityFailure,
+    GeoIntegrityProof,
     SchemaFailure,
     SchemaRestoreProof,
     SourceSchemaIncident,
@@ -29,6 +32,10 @@ MONITOR_PRINCIPAL = "source-monitor"
 INCIDENT_MESSAGES = {
     "buyer_discovery": "La consulta de compras públicas está en revisión por un cambio de esquema.",
     "company_directory": "El directorio empresarial está en revisión por un cambio de esquema.",
+    **{
+        key: "La capa está en revisión por un fallo de integridad verificado."
+        for key in GEO_CAPABILITY_IDS
+    },
 }
 _FAILURE = TypeAdapter(SchemaFailure)
 
@@ -208,6 +215,10 @@ class SourceIncidentRepository:
             ),
             None,
         )
+        if incident is not None and isinstance(observation, GeoIntegrityFailure):
+            # The final restore file-identity fence prevents a repeated mismatch
+            # from racing a fresh proof. Repeated reads do not grow the ledger.
+            return incident
         if incident is None:
             if len(active) >= 20:
                 raise ContractViolation("Incident bound exceeded.", code="SOURCE_INCIDENT_BOUND")
@@ -231,13 +242,17 @@ class SourceIncidentRepository:
             )
             self._r.append_audit(
                 AuditEventInput(
-                    event_type="source_schema.quarantined",
+                    event_type="source_integrity.quarantined"
+                    if isinstance(observation, GeoIntegrityFailure)
+                    else "source_schema.quarantined",
                     action="audit:append",
                     decision="allowed",
                     resource=ResourceRef(
                         resource_type="source_capability", resource_id=observation.capability_id
                     ),
-                    reason_code="verified_source_schema_change",
+                    reason_code="verified_retained_artifact_mismatch"
+                    if isinstance(observation, GeoIntegrityFailure)
+                    else "verified_source_schema_change",
                     metadata={
                         "incident_id": incident.incident_id,
                         "sha256": incident.sha256,
@@ -304,6 +319,30 @@ class SourceIncidentRepository:
                 "Restore evidence has different bindings.",
                 code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
             )
+        by_source = {item.source_id: item for item in proof.sources}
+        for item in active:
+            failure = item.incident.first_observation
+            if isinstance(failure, GeoIntegrityFailure):
+                source = by_source[failure.source_id]
+                if (
+                    not isinstance(source, GeoIntegrityProof)
+                    or source.manifest_sha256 != failure.manifest_sha256
+                ):
+                    raise ContractViolation(
+                        "Retained manifest binding changed.",
+                        code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
+                    )
+                artifact = next(
+                    x for x in source.verified.files if x.artifact == failure.evidence.artifact
+                )
+                if (
+                    artifact.sha256 != failure.evidence.expected_sha256
+                    or artifact.bytes != failure.evidence.bytes
+                ):
+                    raise ContractViolation(
+                        "Retained artifact binding changed.",
+                        code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
+                    )
         return active
 
     def resolve(self, decision, proof):

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -34,7 +35,9 @@ from cpdi_contracts.geo_city import (
     GeoSelection,
     GeoUnavailableLayer,
 )
+from cpdi_contracts.geo_integrity import GeoRevisionIntegrityProof
 from cpdi_geography.city_build import CityLayerStore
+from cpdi_geography.city_integrity import RetainedArtifactMismatch, file_identity
 from cpdi_geography.city_layers import (
     H3_RESOLUTIONS,
     PROFILES,
@@ -64,6 +67,7 @@ class CityGeoService:
         memory_limit_mb: int = 768,
         query_slots: int = 1,
         slot_wait_seconds: float = 20.0,
+        integrity_observer=None,
     ) -> None:
         self._store = CityLayerStore(root)
         self._runtime = GeoLayerRuntime(scratch, memory_limit_mb=memory_limit_mb)
@@ -71,6 +75,8 @@ class CityGeoService:
         self._lock = threading.Lock()
         self._slots = threading.BoundedSemaphore(query_slots)
         self._slot_wait_seconds = slot_wait_seconds
+        self._integrity_observer = integrity_observer
+        self._proof_slot = threading.BoundedSemaphore(1)
 
     @contextmanager
     def _query_slot(self) -> Iterator[None]:
@@ -94,22 +100,10 @@ class CityGeoService:
 
     @staticmethod
     def _file_stamp(directory: Path) -> tuple[int, ...]:
-        try:
-            stats = [(directory / name).stat() for name in ("features.parquet", "tiles.mbtiles")]
-        except OSError:
-            raise IntegrityFailure(
-                "Retained geo layer file is unavailable.", code="GEO_LAYER_INTEGRITY"
-            ) from None
         return tuple(
             value
-            for stat in stats
-            for value in (
-                stat.st_dev,
-                stat.st_ino,
-                stat.st_size,
-                stat.st_mtime_ns,
-                stat.st_ctime_ns,
-            )
+            for name in ("manifest.json", "features.parquet", "tiles.mbtiles")
+            for value in file_identity(directory / name)
         )
 
     def _verify(self, manifest: GeoLayerManifest) -> None:
@@ -119,7 +113,14 @@ class CityGeoService:
         with self._lock:
             if self._verified.get(key) == stamp:
                 return
-        self._store.verify(manifest, directory)
+        try:
+            self._store.verify(manifest, directory)
+        except RetainedArtifactMismatch as error:
+            if self._integrity_observer is not None:
+                self._integrity_observer(
+                    error.evidence, lambda: self._confirm_stamp(directory, stamp, manifest)
+                )
+            raise
         if self._file_stamp(directory) != stamp:
             raise IntegrityFailure(
                 "Retained geo layer changed during verification.", code="GEO_LAYER_INTEGRITY"
@@ -129,6 +130,15 @@ class CityGeoService:
             # Repeated publications must not grow a process-lifetime proof history.
             while len(self._verified) > 64:
                 del self._verified[next(iter(self._verified))]
+
+    def _confirm_stamp(self, directory, stamp, manifest):
+        if (
+            self._file_stamp(directory) != stamp
+            or self._store.manifest(manifest.layer_id, manifest.revision_id) != manifest
+        ):
+            raise IntegrityFailure(
+                "Retained observation changed before recording.", code="GEO_LAYER_INTEGRITY"
+            )
 
     def _require(
         self, layer_id: str, revision_id: str | None = None
@@ -289,9 +299,84 @@ class CityGeoService:
             related_revisions=related,
         )
 
+    def refresh_attempts(self, layer_id: str):
+        from cpdi_geography.city_refresh import CityRefreshJournal
+
+        return CityRefreshJournal(self._store.root).attempts(layer_id)
+
     def retained_manifest(self, layer_id: str, revision_id: str | None = None) -> GeoLayerManifest:
         """Return the manifest only after normal spec and retained-file verification."""
         return self._require(layer_id, revision_id)[1]
+
+    def integrity_proof(self, layer_id: str, revision_id: str | None, *, deadline: float):
+        """Fresh bounded hashes for restoration; never use a warm proof cache."""
+        spec = layer_spec(layer_id)
+        if not self._proof_slot.acquire(blocking=False):
+            raise DependencyUnavailable("Geo verification busy.", code="GEO_QUERY_BUSY")
+        try:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("GEO_INTEGRITY_PROOF_DEADLINE")
+            pointer = self._store.layer_dir(layer_id) / "current.json"
+            pointer_stamp = file_identity(pointer) if revision_id is None else None
+            manifest = (
+                self._store.current(layer_id)
+                if revision_id is None
+                else self._store.manifest(layer_id, revision_id)
+            )
+            if manifest is None or manifest.spec_sha256 != spec.spec_sha256:
+                raise IntegrityFailure(
+                    "Retained specification unavailable.", code="GEO_LAYER_INTEGRITY"
+                )
+            directory = self._store.revision_dir(layer_id, manifest.revision_id)
+            observation_stamp = self._file_stamp(directory)
+            stamp = file_identity(directory / "manifest.json")
+            # The first parsed manifest and this descriptor must still name the same bytes.
+            if self._store.manifest(layer_id, manifest.revision_id) != manifest:
+                raise IntegrityFailure("Geo manifest changed.", code="GEO_LAYER_INTEGRITY")
+            try:
+                files = self._store.verify(manifest, directory, deadline=deadline)
+            except RetainedArtifactMismatch as error:
+                if self._integrity_observer is not None:
+                    self._integrity_observer(
+                        error.evidence,
+                        lambda: self._confirm_stamp(directory, observation_stamp, manifest),
+                    )
+                raise
+            proof = GeoRevisionIntegrityProof(
+                layer_id=layer_id,
+                revision_id=manifest.revision_id,
+                spec_sha256=manifest.spec_sha256,
+                manifest_sha256=manifest.sha256,
+                manifest_identity=stamp,
+                files=files,
+                pointer_identity=pointer_stamp,
+            )
+            self.confirm_integrity_proof(proof)
+            return proof
+        finally:
+            self._proof_slot.release()
+
+    def confirm_integrity_proof(self, proof: GeoRevisionIntegrityProof):
+        """A short final identity fence; callers hold their existing decision writer."""
+        spec = layer_spec(proof.layer_id)
+        directory = self._store.revision_dir(proof.layer_id, proof.revision_id)
+        changed = (
+            spec.spec_sha256 != proof.spec_sha256
+            or file_identity(directory / "manifest.json") != proof.manifest_identity
+        )
+        changed = changed or any(
+            file_identity(directory / item.artifact) != item.identity for item in proof.files
+        )
+        if proof.pointer_identity is not None:
+            changed = (
+                changed
+                or file_identity(self._store.layer_dir(proof.layer_id) / "current.json")
+                != proof.pointer_identity
+            )
+        if changed:
+            raise IntegrityFailure(
+                "Retained proof changed before restoration.", code="GEO_INTEGRITY_PROOF_CHANGED"
+            )
 
     def retained_snapshot(self, selector: CityBriefSelection) -> CityBriefSnapshot:
         """Capture the explicit layer and related revisions without any source fetch."""
@@ -350,7 +435,16 @@ class CityGeoService:
                 try:
                     hazard = self._published(hazard_spec)
                 except IntegrityFailure:
-                    continue  # the damaged hazard layer is already listed as unavailable
+                    yield (
+                        self._exposure_note(
+                            hazard_spec,
+                            label,
+                            "No disponible: la capa de amenaza no superó la verificación "
+                            "de integridad de sus archivos retenidos.",
+                        ),
+                        None,
+                    )
+                    continue
             if hazard is None:
                 continue
             try:

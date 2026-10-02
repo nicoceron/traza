@@ -73,9 +73,11 @@ const can = (permissions: string[], permission: string) =>
 
 export function RepeatedWorkWorkspace({
   initialTab = "portfolios",
+  initialRecord,
   onOpenCase,
 }: {
   initialTab?: View;
+  initialRecord?: Batch | Watch;
   onOpenCase?: (caseId: string) => void;
 }) {
   const { session } = usePrivateWorkspace();
@@ -92,6 +94,7 @@ export function RepeatedWorkWorkspace({
           }}
           permissions={session.principal.permissions}
           initialTab={initialTab}
+          initialRecord={initialRecord}
           onOpenCase={onOpenCase}
         />
       ) : null}
@@ -103,12 +106,14 @@ function ConnectedRepeatedWork({
   scope,
   permissions,
   initialTab,
+  initialRecord,
   onOpenCase,
 }: {
   token: string;
   scope: RepeatScope;
   permissions: string[];
   initialTab: View;
+  initialRecord: Batch | Watch | undefined;
   onOpenCase: ((caseId: string) => void) | undefined;
 }) {
   const [tab, setTab] = useState<View>(initialTab);
@@ -267,6 +272,7 @@ function ConnectedRepeatedWork({
     setCaseCursor(page.next_cursor);
   };
   useEffect(() => {
+    if (initialRecord) accept(initialRecord);
     void action(async () => {
       const current = z
         .object({ items: z.array(z.object({ principal_id: z.string() })) })

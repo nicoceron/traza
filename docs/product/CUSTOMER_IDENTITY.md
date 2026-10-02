@@ -94,6 +94,14 @@ a newer session; operator credential failures and transient service errors do
 not clear a customer session. Initial session-read failures are visible instead
 of being silently presented as an ordinary signed-out state.
 
+An operator request's `401` also removes the private workspace, but only when
+the rejected credential still matches that workspace. A late response for an
+older credential cannot clear a newer operator or customer session. Permission
+denials, transient service failures and network errors do not imply credential
+revocation. Pending mutation receipt markers remain available for normal
+reconciliation after reauthentication; the browser never interprets session
+removal as proof that a previous write did not commit.
+
 ## Verification boundary
 
 `packages/cpdi-app-state/tests/test_identity.py` proves isolated invite expiry,

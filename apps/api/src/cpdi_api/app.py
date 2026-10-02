@@ -348,6 +348,10 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.geo_brief_routes import register_geo_brief_routes
 
     register_geo_brief_routes(app, services, security)
+
+    from cpdi_api.territory_brief_routes import register_territory_brief_routes
+
+    register_territory_brief_routes(app, services, security)
     from cpdi_api.private_list_routes import register_private_list_routes
 
     register_private_list_routes(app, services, security)
@@ -357,6 +361,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.workspace_routes import register_workspace_routes
 
     register_workspace_routes(app, services, security)
+    from cpdi_api.unfinished_work_routes import register_unfinished_work_routes
+
+    register_unfinished_work_routes(app, services, security)
     from cpdi_api.case_assignment_routes import register_case_assignment_routes
 
     register_case_assignment_routes(app, services, security)
@@ -378,6 +385,10 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.kyb_routes import register_counterparty_routes, register_kyb_routes
 
     register_document_routes(app, services, security)
+
+    from cpdi_api.document_retention_routes import register_document_retention_routes
+
+    register_document_retention_routes(app, services, security)
     register_kyb_routes(app, services, security)
     register_counterparty_routes(app, services)
 

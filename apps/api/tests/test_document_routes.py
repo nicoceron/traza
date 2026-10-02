@@ -578,3 +578,98 @@ def test_unconfigured_storage_and_foreign_tenant_fail_closed(api_bundle):
         assert response.status_code == 503
         assert response.json()["error"]["code"] == "DOCUMENT_STORAGE_NOT_CONFIGURED"
         assert client.get("/v1/documents", params={"case_id": work.case_id}).status_code == 401
+
+
+def test_extraction_correction_history_and_exact_receipt(documents_bundle):
+    with ClamdTestServer() as clamd:
+        env = documents_bundle(
+            scanner=ClamdScanner(ClamdSettings(host="127.0.0.1", port=clamd.port, read_timeout=5))
+        )
+        work = make_case(env)
+        with (
+            TestClient(env.public, base_url="https://api.example.test") as client,
+            TestClient(env.internal, base_url="http://127.0.0.1:8001") as internal,
+        ):
+            uploaded = upload(
+                client, env.auth, work.case_id, pdf_bytes([PAGE]), key="correction-upload"
+            ).json()
+            document_id = uploaded["document"]["document_id"]
+            drain(env, internal)
+            doc = client.get(f"/v1/documents/{document_id}", headers=env.auth).json()["document"]
+            text = client.get(f"/v1/documents/{document_id}/pages/1", headers=env.auth).json()[
+                "text"
+            ]
+            replacement = dict(
+                document_id=document_id,
+                document_revision=doc["revision"],
+                document_sha256=doc["sha256"],
+                page_number=1,
+                method="text_layer_span",
+                start=0,
+                end=5,
+                quote=text[:5],
+                label="Name",
+                value="Incorrect",
+                value_kind="text",
+                request_field_id=None,
+            )
+            recorded = client.post(
+                "/v1/extractions",
+                json=replacement,
+                headers={**env.auth, "Idempotency-Key": "correction-record"},
+            ).json()
+            extraction_id = recorded["extraction"]["extraction_id"]
+            path = f"/v1/extractions/{extraction_id}/correct"
+            body = dict(
+                expected_revision=1,
+                expected_sha256=recorded["extraction"]["sha256"],
+                replacement={**replacement, "value": "Corrected"},
+                reason="Correct the isolated source transcription.",
+            )
+            headers = {**env.auth, "Idempotency-Key": "correction-command"}
+            result = client.post(path, json=body, headers=headers)
+            assert result.status_code == 200, result.text
+            assert result.headers["cache-control"] == "no-store, private"
+            assert result.json()["extraction"]["revision"] == 2
+            assert result.json()["extraction"]["review"] == "unreviewed"
+            assert client.post(path, json=body, headers=headers).json() == result.json()
+            assert (
+                client.post(
+                    path, json=body, headers={**env.auth, "Idempotency-Key": "new-stale-key"}
+                ).status_code
+                == 409
+            )
+            digest = canonical_json_hash(
+                {"action": f"extraction.correct:{extraction_id}", "body": body}
+            )
+            receipt = client.get(
+                f"/v1/document-operations/correction-command?request_sha256={digest}",
+                headers=env.auth,
+            )
+            assert receipt.status_code == 200
+            assert receipt.json() == dict(
+                action="extraction.correct",
+                resource_type="extraction",
+                resource_id=extraction_id,
+                revision=2,
+            )
+            readback = client.get(f"/v1/extractions/{extraction_id}?revision=2", headers=env.auth)
+            assert readback.json() == result.json()
+            first = client.get(
+                f"/v1/extractions/{extraction_id}/history?limit=1", headers=env.auth
+            ).json()
+            assert first["items"] == [result.json()] and first["next_cursor"] == "2"
+            second = client.get(
+                f"/v1/extractions/{extraction_id}/history?before=2&limit=1", headers=env.auth
+            ).json()
+            assert second["items"] == [recorded] and second["next_cursor"] is None
+            assert (
+                client.get(
+                    f"/v1/extractions/{extraction_id}/history?limit=1&limit=2", headers=env.auth
+                ).status_code
+                == 400
+            )
+            assert (
+                client.post(path + "?unexpected=true", json=body, headers=headers).status_code
+                == 400
+            )

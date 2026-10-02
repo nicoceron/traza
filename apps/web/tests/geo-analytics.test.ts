@@ -13,7 +13,9 @@ from pathlib import Path
 from cpdi_contracts.geo_city import GeoAcquisition, GeoCircle
 from cpdi_geography import CityGeoService, CityLayerStore, FeatureStager, build_revision, layer_spec
 workspace = tempfile.TemporaryDirectory()
-root = Path(workspace.name)
+# macOS temporary roots may use /var -> /private/var. Canonicalize the trusted
+# fixture root once; retained revision/file symlinks must still be rejected.
+root = Path(workspace.name).resolve(strict=True)
 spec = layer_spec("bogota-census-2018")
 features = []
 for fid, (lon, lat, persons) in enumerate([(-74.08, 4.61, 120), (-74.079, 4.611, 80)], start=1):

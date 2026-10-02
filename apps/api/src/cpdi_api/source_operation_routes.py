@@ -277,12 +277,18 @@ def register_source_operation_routes(app, services, security):
                 current = session.source_operations.meaning_decisions(context, "source:operate")
                 gates = [*(value.gates if value else []), semantic_gate(value, current)]
                 if proof is not None:
+                    if proof.geo_current is not None:
+                        services.source_operations.confirm_geo_restore(proof)
                     gates = [gate for gate in gates if gate.gate != "schema"] + [
                         CapabilityGate(
                             gate="schema",
                             state="passed",
-                            code="INCIDENT_SCHEMAS_REVALIDATED",
-                            detail="Esquemas afectados verificados de nuevo para estos incidentes.",
+                            code="GEO_RETAINED_REVISION_VERIFIED"
+                            if proof.geo_current is not None
+                            else "INCIDENT_SCHEMAS_REVALIDATED",
+                            detail="Archivos afectados y revisión actual verificados."
+                            if proof.geo_current is not None
+                            else "Esquemas afectados verificados de nuevo para estos incidentes.",
                         )
                     ]
                 return session.source_operations.decide(

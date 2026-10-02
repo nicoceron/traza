@@ -18,6 +18,7 @@ from cpdi_contracts.geo_capabilities import (
     GEO_CAPABILITY_LABELS,
     GeoCapabilityId,
 )
+from cpdi_contracts.geo_refresh import GeoRefreshStatus
 from cpdi_contracts.source_incidents import ActiveSchemaIncident
 
 Identifier = Annotated[
@@ -119,9 +120,14 @@ CAPABILITY_BINDINGS: dict[str, CapabilityBinding] = {
             capability_id="decision_reads",
             label="Recetas territoriales de decisión",
             description="Agregados acotados de EVA, RNT y SECOP II por departamento y año.",
-            operations=["decisions.list", "decisions.read"],
-            evidence_kinds=[],
-            surfaces=["Territorio y mercado"],
+            operations=[
+                "decisions.list",
+                "decisions.read",
+                "territory_briefs.preview",
+                "territory_briefs.save",
+            ],
+            evidence_kinds=["market"],
+            surfaces=["Territorio y mercado", "Casos guardados", "Informes de casos"],
             watches_depend=False,
         ),
         CapabilityBinding(
@@ -215,6 +221,20 @@ class CapabilityRuntime(OperationsModel):
     gates: Annotated[list[CapabilityGate], Field(max_length=4)]
     observed_at: AwareDatetime
     index_sha256: Digest
+    geo_refresh: GeoRefreshStatus | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def geo_attempt_scope(self) -> Self:
+        if self.geo_refresh is not None:
+            layer = self.capability_id.removeprefix("geo:")
+            references = [item.layer_id for item in self.geo_refresh.attempts]
+            if self.geo_refresh.accepted is not None:
+                references.append(self.geo_refresh.accepted.layer_id)
+            if self.capability_id not in GEO_CAPABILITY_IDS or any(
+                item != layer for item in references
+            ):
+                raise ValueError("GEO_REFRESH_CAPABILITY_BINDING")
+        return self
 
 
 class CapabilityDecisionCommand(OperationsModel):

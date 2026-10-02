@@ -84,6 +84,19 @@ export async function validateScenarioResult(value: unknown, expected?: Scenario
 }
 
 export type ScenarioCostSlot = { id: string; kind: ScenarioCostKind };
+/** Restore only the exact retained request; no inferred business defaults. */
+export function scenarioFormValues(request: ScenarioRequest): Record<string, string | string[]> {
+  const result: Record<string, string | string[]> = { title: request.title, ...request.scope };
+  const input = (name: string, value: ScenarioInput) => { for (const [key, item] of Object.entries(value)) if (item !== null) result[`${name}.${key}`] = item; };
+  for (const [key, value] of Object.entries(request.inputs)) input(key, value);
+  for (const bounds of request.sensitivity) { result[`${bounds.input_key}.low`] = bounds.low; result[`${bounds.input_key}.high`] = bounds.high; }
+  if (request.template === "paint") { result.area_basis = request.area_basis; result.area_eligibility = request.area_eligibility; }
+  if (request.template === "delivered_cost") {
+    result.currency = request.currency; result.delivered_unit = request.delivered_unit; result.delivery_basis = request.delivery_basis;
+    for (const cost of request.costs) { input(cost.cost_id, cost.amount); for (const key of ["currency", "delivery_basis", "tax_basis", "tax_code", "applies_to"] as const) if (cost[key] !== null) result[`${cost.cost_id}.${key}`] = cost[key]; }
+  }
+  return result;
+}
 export function scenarioFromForm(form: FormData, template: ScenarioTemplate, costs: readonly ScenarioCostSlot[]): ScenarioRequest {
   const read = (name: string) => { const value = form.get(name); return typeof value === "string" ? value.trim() : ""; };
   const input = (name: string, unit: ScenarioInput["unit"]) => ({

@@ -47,6 +47,7 @@ def geo_runtime(capability_id, service):
             if manifest.layer_id != spec.layer_id or manifest.spec_sha256 != spec.spec_sha256:
                 raise ValueError("GEO_SPEC_BINDING_INVALID")
         except (ContractViolation, OSError, ValueError) as failure:
+            manifest = None
             error = (
                 failure.to_error_detail().code
                 if isinstance(failure, ContractViolation)
@@ -84,18 +85,21 @@ def geo_runtime(capability_id, service):
             {"name": "page_rows", "value": spec.source.page_size, "unit": "rows"},
             {"name": "feature_id_limit", "value": spec.feature_id_limit, "unit": "rows"},
         ],
-        "runs": []
-        if manifest is None
-        else [
-            {
-                "run_id": manifest.revision_id,
-                "store": "city-geo",
-                "started_at": manifest.built_at.isoformat(),
-                "status": "succeeded",
-                "code": None,
-                "retained_bytes": manifest.features.bytes + manifest.tiles.bytes,
+        "runs": [],
+        "geo_refresh": {
+            "accepted": {
+                "layer_id": manifest.layer_id,
+                "revision_id": manifest.revision_id,
+                "manifest_sha256": manifest.sha256,
             }
-        ],
+            if manifest
+            else None,
+            "attempts": [
+                item.model_dump(mode="json") for item in service.refresh_attempts(spec.layer_id)
+            ]
+            if service is not None
+            else [],
+        },
         "run_store_shared_with": [],
         "contracts": [
             {
@@ -122,8 +126,8 @@ def geo_runtime(capability_id, service):
             },
         ],
     }
-    # Bind the exact verified manifest in the index hash, without changing the
-    # existing response shape or suggesting a transaction across files and P05.
+    # Bind the exact verified manifest and attempt receipts in the index hash;
+    # this does not suggest a transaction across files and P05.
     return {
         **value,
         "observed_at": datetime.now(UTC).isoformat(),

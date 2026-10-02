@@ -6,6 +6,135 @@ not redefine completion around the fixes below or promote fixture tests into
 customer acceptance. The September 30 integration was the starting point at
 `9192ed9`; the live pilot initially ran `sha-6a7335c5…`.
 
+## Retained department briefs — isolated follow-up
+
+The department adapter now saves one or two exact retained recipe results in
+normal market cases and reports. It uses the original P03 result/source receipt
+chain, current authorization and serving gates, and the existing workflow
+operation owner. The former API-only recipe validator now has one shared P01
+owner, reused for private capture; no parallel persistence or migration was
+added. Missing/ambiguous groups do not become zero or a fabricated delta, and
+dynamic DANE context remains explicitly outside this capture.
+
+The isolated real API/BFF journey passed filtered pair preview, deliberate lost
+accepted-save reply, reload/reconnect and exact operation/revision recovery
+without another recipe read. Saved source annotation, desktop 1488×982 and
+mobile 375×812 with document width 375 passed. Temporary credentials, state,
+servers and browser overrides were removed. The retained receipt is
+`artifacts/department-brief-20261002/browser/acceptance.json`; actual HTML/PDF
+generation after source pruning/withdrawal is covered by P03/P05/P18 tests.
+See [the contract and limits](RETAINED_GEO_BRIEFS.md). This follow-up is not part
+of the frozen R6 release and does not close genuine-customer or broader
+answerability-builder acceptance.
+
+## Scenario and unfinished-work acceptance — isolated follow-up
+
+The actual built UI, BFF, TLS API, P05 and P18 completed a declared paint
+scenario: 100 m², surface ratio 2, two coats, 10 m²/litre coverage and 10% waste
+produced 44 litres; coverage sensitivity of 5 and 20 produced 88 and 22 litres.
+Blanking the required area immediately invalidated the preview. A deliberately
+lost successful save response recovered the exact committed case without a
+second creation. After an explicit needs-information decision, report generation
+produced four verified artifacts. The browser's downloaded PDF matched P03, and
+restarting the API preserved the exact case revision, scenario and artifact
+hashes. All records were synthetic and isolated. Retained evidence is in
+`artifacts/completion-20261002/scenario-ui/acceptance.json` with the PDF and
+before/after restart receipts.
+
+At an actual 375 × 812 CSS viewport, document width was 375 and the saved
+evidence disclosure worked by keyboard. This establishes DOM overflow and
+disclosure behavior, not full mobile visual acceptance. The check identified
+missing keyboard focus on scenario table regions and a missing explanation for
+the disabled report button while a decision is pending. Those findings and
+retained scenario editing/comparison are addressed by the local follow-up below.
+The temporary database, credentials, certificate, duplicate browser
+download, servers and test tab were removed; the verified PDF remains.
+
+The [unfinished-work feed](UNFINISHED_WORK.md) is now integrated locally. Its
+four authorized execution owners and exact historical destinations passed
+isolated browser acceptance in its workstream. Root integration preserves the
+document evidence recovery guards and passed nine API/state tests, 51 client
+tests and TypeScript validation. It is not included in live R6.
+
+## Integrated follow-up checkpoint
+
+The next source checkpoint also integrates [submitted-document retention](SUBMITTED_DOCUMENT_RETENTION.md)
+and [durable geographic refresh outcomes](GEO_REFRESH_OUTCOMES.md). Exact
+submitted-file removal retains the original immutable submission and operation
+receipts; physical deletion and its restore-inventory checks remain separate
+from admission. Geographic attempts retain their own interrupted, failed or
+published outcomes alongside the independently verified accepted edition.
+Neither workflow was exercised against private production records.
+
+An isolated real P05/API/TLS-BFF browser check reproduced a revoked operator's
+old private Home content remaining visible after a 401. The shared private
+transport now invalidates only the matching active operator credential and
+unmounts its private workspace. A late rejection cannot clear a newer session;
+403, server and transport errors remain distinct, and uncertain-command markers
+are preserved. The same browser journey then proved that revocation removes
+the loaded case and every private Home section. Fourteen focused tests pass,
+including unchanged customer CSRF behavior; independent review found no blocker.
+The temporary database, keys, certificates, listeners and browser tab were
+removed. Evidence is in `operator-revocation-ui/acceptance.json` under the main
+completion artifacts directory.
+
+[Retained scenario editing and comparison](RETAINED_SCENARIOS.md) now binds the
+selected case revision, scenario and preview hashes, requires explicit review of
+changed input provenance, and appends a new revision without changing the prior
+report. The isolated browser checked 44-to-88-litre comparison, a separate
+88-to-132-litre edit with a deliberately replaced 502 save response, reload and
+original GET-receipt recovery. An earlier transport-level failure was transparently
+retried by Chromium with the same key; that is recorded separately as idempotent
+replay. Wrong-tenant selection made no case request, restricted-case denial
+removed the editor, and restart preserved the original report's four artifact
+hashes. Temporary state, credentials, listeners, tabs and overrides were removed.
+Result tables are now named keyboard-focusable regions, and the pending-decision
+report gate explains the required saved decision.
+
+[Source-operation recovery](SOURCE_OPERATION_RECOVERY.md) also preserves the
+original uncertain marker after permission loss or any refused retry. Late
+responses can remove only their exact matching marker within the current editor
+session. This prevents an old source or meaning decision from clearing a newer
+command's recovery state. It changes no source admission or backend authority.
+
+The release operators now include a reusable offline image runtime check derived
+from frozen source inventories. Both actual R6 Python images passed P22 module
+imports, generated OpenAPI equality, all 36 migration checksums and disposable
+database integrity without network or host mounts. The stateful entrypoint still
+requires normal pretraffic acceptance. Independent review found no material
+blocker and requested an added refusal for future unclassified runtime Python
+files, so a new module cannot silently escape this gate.
+
+At `58fb5ff`, the integrated focused geographic refresh, document-retention and
+restore-inventory suites pass all 30 tests. The complete web run passes 75 Node
+checks and 644 Vitest tests (one skipped), with TypeScript, build, Ruff, package
+boundaries, references and lock integrity. Both current OpenAPI snapshots are
+regenerated together; frozen R1 remains unchanged.
+
+The final integrated scenario/recovery checkpoint passes 29 focused server and
+operator tests, 76 Node checks and 675 Vitest tests (one skipped), with TypeScript,
+build, Ruff, package boundaries, references and lock integrity. Its frozen R1
+specification remains unchanged. Full Python and operations regressions and a
+versioned release are the next gates.
+
+The earlier `ec113bb` full Python run passed 3,808 tests (25 skipped, four
+deselected) with one failure caused by the invocation placing temporary files
+outside the required `artifacts/tmp` tree. The exact failing tooling test passes
+with the normal configured invocation; no product or test code was changed for
+it. This records a full run plus a focused correction, not a clean full-run
+result. The separate operations run passed 669 tests (nine skipped, one
+deselected). Its full web baseline passed 74 Node and 621 Vitest tests (one
+skipped). Subsequent changes still require their final combined source and
+release checks.
+
+A separate bounded middleware audit at `ec113bb` rejected all 825 requests to
+275 protected operations using missing, invalid and normally revoked operator
+credentials. It used isolated normal P05 principals and fresh applications to
+stay within the unchanged request limiter. This proves those authentication
+refusals; it does not establish all-route cross-tenant resource isolation or
+coverage of routes added after that source checkpoint. The earlier rate-limited
+attempt and corrected audit receipts both remain retained.
+
 ## Completed operational work
 
 - Rechecked the current checkout, every registered worktree and the live cluster.
@@ -60,6 +189,9 @@ customer acceptance. The September 30 integration was the starting point at
   current-release and host-resource instructions. CI now installs the locked
   frozen-client TypeScript compiler and runs the operations suite. Its Oracle
   memory check accounts for the separate internal API process (8,448 MiB total).
+- After PR #7 acceptance, fast-forwarded the clean main checkout to `3207c19`
+  and removed two more fully merged local branches using ancestry-checked
+  deletion. Their commits, release receipts and remote branches remain retained.
 
 K3s references: [agent options](https://docs.k3s.io/cli/agent),
 [configuration files](https://docs.k3s.io/installation/configuration).
@@ -404,7 +536,7 @@ caches remain. Commercial fit and certificate scope bind exact retained fields
 or clean document pages, distinguish issuer accreditation from supplier
 certification, and reopen qualification after an explicit reassessment.
 
-The combined browser suite passes 71 Node checks and 547 Vitest tests (one
+The combined browser suite passes 71 Node checks and 575 Vitest tests (one
 optional skip), with type checking, build, Ruff, boundaries, references and lock
 integrity. Current API/consumer OpenAPI snapshots are regenerated together;
 frozen R1 is unchanged. The complete operations rerun passes 655 tests (nine
@@ -417,17 +549,66 @@ Adding 0036 to that current inventory preserved its old-digest/case checks; the
 complete affected-file rerun passed all 55 tests. Hosted CI runs the final head.
 Independent actual local API/BFF browser journeys for city and commercial
 cases include accepted-save response loss, reload and exact-receipt recovery;
-private-list removal has the separate evidence above. This checkpoint is not
-included in the live R5 images. Automatic geographic integrity incidents and
-department briefs are separate follow-up work.
+private-list removal has the separate evidence above. This checkpoint is now
+included in the accepted R6 release described below. Automatic geographic
+integrity incidents and department briefs are separate follow-up work.
 
 The first frozen candidate for this checkpoint built and scanned, but an extra
 offline import check exposed a host-only removal-inventory helper placed under
 `ops/runtime` while importing excluded Kubernetes operator dependencies. The
 helper now belongs to `ops/kubernetes/snapshot_release`; its 56 paired-recovery
-and inventory tests pass at the new import path. The original candidate and
-failure log remain recorded; a fresh source archive is required before release.
+and inventory tests pass at the new import path. A later transport regression
+also corrected the private client's geographic capability path allowlist,
+exercising detail/history/decision transport for all 22 declared capabilities.
+The rejected candidate's source inventory and failure log remain recorded.
 This was a packaging/ownership failure, not a demonstrated live serving outage.
+
+A replacement candidate, `sha-cce39fa1925dbe90b34f6637df71403c2465974d`, freezes
+`242e74e` as its Git baseline with full content hash
+`cce39fa1925dbe90b34f6637df71403c2465974d9ad8c4508fa1999adde4f4d3`. All three
+linux/amd64 images built from that archive and passed complete OCI-chain checks.
+API and worker passed offline import closure, all 36 application migrations and
+isolated database integrity checks. The bounded LAN scan gate passed with 20
+unfixed OS high findings in each Python image and none in web; this is not
+production security approval.
+
+PR #7 merged as `3207c1919f5cb47d850bd301fc24d8fe26887d48` after all seven
+hosted checks passed on exact head `242e74e`. Hosted Python checks passed 3,589
+tests (201 skipped, four deselected), and operations passed 598 (66 skipped,
+one deselected). Those skips reflect the hosted environment and do not claim
+coverage of the local retained-data checks.
+
+R6 image transfers were hash-verified before UID-bound import acceptance on
+Pegasus and Thinker. With traffic closed and all five writers stopped, the fresh
+paired backup `pair.20261002T164856Z.initial` captured the current application and
+catalog stores before promotion. Promotion, compare-and-swap image/configuration
+patches, application migration 0036, all four serving deployment rollouts and
+pretraffic verification passed. Traffic reopened at approximately 17:02 UTC;
+posttraffic verification passed at 17:03 UTC. The permanent public-write fence
+now forbids restoring that pre-cutover backup over newer state. Source PVC
+CronJobs remain suspended pending their separately governed refresh admission.
+
+The bounded 40-request LAN check at concurrency two passed with no HTTP errors
+in 8.50 seconds. Scenario p95 values were readiness 70 ms, catalog 1,110 ms,
+census 1,428 ms, nearby facilities 410 ms and population 283 ms. This is not a
+production capacity claim. Actual read-only browser acceptance verified the
+home/private-access notice, 12 Bogotá layers, the 112-UPZ projection total of
+7,902,685 and city census totals of 43,408 blocks and 7,136,912 people. At a
+measured 375 × 812 viewport the document width remained 375 pixels, navigation
+opened and closed by keyboard with focus returning, and changing layers cleared
+old totals and disabled export during calculation. No browser console errors
+were observed. Customer identity remains unconfigured; no private live records
+were created or changed by these checks.
+
+Retained evidence is under `artifacts/releases/completion-20261002-r6-retry1/`
+and `artifacts/completion-20261002/`: the pretraffic/posttraffic receipts,
+`load-post-r6.json`, and `r6-browser/acceptance.json` with desktop/mobile captures.
+
+The next local branch contains exact retained department briefs, immutable
+extraction correction history with lost-response recovery, and migration 0037
+for stable-hash-proven geographic corruption incidents. Their focused and
+isolated browser checks remain separate from R6 live acceptance. The combined
+next-wave contract export, regression checks and release have not yet completed.
 
 ## Additional local archive cleanup
 
@@ -439,6 +620,21 @@ all source/scan/acceptance receipts and the remote archive copies remain. Each
 affected snapshot has exact restore commands and hashes; the full stat/hash
 proof and per-file deletion journal are in `workspace-archive/`. This is archive
 deduplication, not private-state backup acceptance or removal of the final copy.
+
+After R6 acceptance, the eight R4/R5 compressed archives were likewise verified
+against their exact retained copies on Pegasus and Thinker. Removing only the
+redundant local copies reclaimed a further 4,908,439,977 bytes (about 4.6 GiB).
+The live R6 local archives remain. Per-snapshot restore instructions, original
+source/OCI/scan/acceptance records, remote full-hash proof and the per-file removal
+journal are retained. No private application state or cluster image was deleted.
+
+The rejected, never-deployed R6 candidate's four exact local context/image
+archives (2,454,482,037 bytes) and three unused local image tags were also removed
+after hash, current cluster-reference and local-container checks. Build/scan
+reports, source inventory, failure logs and the retained source commit remain;
+its original archive bytes are deliberately no longer retained. The directory
+is marked discarded and cannot be used as a release/recovery target. The R5
+live release, older recovery material and replacement candidate are unaffected.
 
 ## Remaining scope
 

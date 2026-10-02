@@ -29,6 +29,7 @@ uv run python -m ops.kubernetes.snapshot_release.verify_oci_chain \
 uv run python -m ops.kubernetes.snapshot_release.build_images api --snapshot "$snapshot_dir"
 uv run python -m ops.kubernetes.snapshot_release.build_images dagster --snapshot "$snapshot_dir"
 uv run python -m ops.kubernetes.snapshot_release.build_images web --snapshot "$snapshot_dir"
+uv run python -m ops.kubernetes.snapshot_release.check_image_runtime --snapshot "$snapshot_dir"
 uv run python -m ops.kubernetes.snapshot_release.scan_images --snapshot "$snapshot_dir"
 uv run python -m ops.kubernetes.snapshot_release.verify_oci_chain \
   --snapshot "$snapshot_dir" api dagster web --finalize
@@ -38,6 +39,17 @@ Builds use the frozen tarball, never push images, and retain their logs. A faile
 build needs an explicit `--attempt retry1` (through `retry9`); existing success
 receipts and archives are never overwritten. `--no-save` is a build-only trial;
 `--save-existing` later archives only the exact image ID recorded by that trial.
+
+The offline runtime check starts the exact recorded API and Dagster image IDs
+with no network, no host mounts, a read-only root, an unprivileged user and one
+temporary memory filesystem. It verifies frozen P22 file hashes, imports every
+P22 Python module except the stateful API entrypoint, compares the generated
+current OpenAPI hash and initializes a disposable application database with the
+exact frozen migration IDs/checksums and a passing integrity check. This replaces
+dated import scripts and fixed migration counts. It does not open retained
+application state, prove provider connectivity or replace pretraffic startup.
+Failures retain their logs; `--attempt retry1` through `retry9` writes a separate
+attempt and never overwrites the failed one.
 
 The scanner writes full Trivy reports exclusively. Critical findings, fixable
 high findings and unfixed application-package high findings block both scanning

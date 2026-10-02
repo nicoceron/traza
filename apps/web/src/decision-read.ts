@@ -56,7 +56,7 @@ const contextSchema = z.strictObject({
   missing_metrics: z.array(z.string()).optional(), missing_periods: z.record(z.string(), z.array(year)).optional(),
   source_revision_ids: z.array(z.string()).optional(), caveats: z.array(z.string()).optional(), safe_code: z.string().nullable().optional(),
 });
-export const decisionResultSchema = z.strictObject({
+const decisionRecordObject = z.strictObject({
   schema_version: z.literal("decision-reads/4"), run_id: z.string().regex(/^decision-[a-f0-9]{32}$/),
   recipe: decisionRecipeSchema, department, year: year.min(2022), rows: z.array(decisionRowSchema).max(2000),
   comparisons: z.array(comparison).max(1000),
@@ -66,9 +66,9 @@ export const decisionResultSchema = z.strictObject({
     group_count: count.max(1000), revision_id: z.string(), manifest_sha256: digest,
   })).length(2),
   empty_periods: z.array(year), coverage: z.literal("bounded_source_aggregate_not_universal"),
-  cache_status: z.enum(["fetched", "reused", "stale"]), scratch_removed: z.literal(true), upstream_error: z.string().nullable(),
-  created_at: z.iso.datetime({ offset: true }), served_at: z.iso.datetime({ offset: true }), territory_context: contextSchema.nullable().optional(),
-}).superRefine((result, ctx) => {
+  scratch_removed: z.literal(true), created_at: z.iso.datetime({ offset: true }),
+});
+function validateDecisionRecord(result: z.infer<typeof decisionRecordObject>, ctx: z.RefinementCtx) {
   const years = [result.year - 1, result.year];
   const sameSource = result.recipe.source_url === `https://www.datos.gov.co/d/${result.recipe.dataset_id}`;
   const sameRows = result.rows.every(row => row.kind === result.recipe.recipe_id && years.includes(row.year));
@@ -79,7 +79,13 @@ export const decisionResultSchema = z.strictObject({
   const sameEmpty = JSON.stringify([...result.empty_periods].sort()) === JSON.stringify(empty.sort());
   if (!sameSource || !sameRows || !sameEvidence || !sameEmpty || grains.size !== result.rows.length) ctx.addIssue({ code: "custom", message: "DECISION_EVIDENCE_SCOPE_MISMATCH" });
   if (result.recipe.recipe_id === "tourism-register" && result.comparisons.length) ctx.addIssue({ code: "custom", message: "DECISION_COHORT_COMPARISON_FORBIDDEN" });
-});
+}
+export const decisionRecordSchema = decisionRecordObject.superRefine(validateDecisionRecord);
+export const decisionResultSchema = decisionRecordObject.extend({
+  cache_status: z.enum(["fetched", "reused", "stale"]), upstream_error: z.string().nullable(),
+  served_at: z.iso.datetime({ offset: true }), territory_context: contextSchema.nullable().optional(),
+  retained_result_sha256: digest.nullable().optional(),
+}).superRefine(validateDecisionRecord);
 
 export type DecisionRecipe = z.infer<typeof decisionRecipeSchema>;
 export type DecisionCatalog = z.infer<typeof decisionCatalogSchema>;

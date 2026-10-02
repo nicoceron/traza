@@ -138,3 +138,7 @@ customer OIDC sessions, a genuine counterparty submission, natural-person data
 review (R031), backup/restore handling of purged objects and any e-mail delivery
 (explicitly not configured) remain outside this checkpoint. See the
 [operator runbook](../../ops/runbooks/DOCUMENT_SCANNING.md).
+
+## Extraction correction follow-up
+
+The same-ID append-only correction and paginated retained history now have an explicit contract in [EXTRACTION_CORRECTIONS.md](EXTRACTION_CORRECTIONS.md). A correction resets review/corroboration, preserves prior hashes and text until normal document deletion, and makes prior extraction citations unavailable as current commercial support. Document command recovery verifies the exact retained result before clearing an uncertain operation. This closes the bounded extraction correction journey; it does not claim complete cross-artifact erasure or external KYB delivery.

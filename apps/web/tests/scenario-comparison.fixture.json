@@ -1,0 +1,248 @@
+{
+  "schema_version": "scenario-difference/1",
+  "baseline": {
+    "schema_version": "scenario-result/1",
+    "evidence_class": "scenario",
+    "formula_version": "paint/1",
+    "formula": "area * surface_ratio * coats / coverage * (1 + waste)",
+    "request": {
+      "schema_version": "scenario-input/1",
+      "title": "Isolated scenario",
+      "scope": {
+        "question": "Test question",
+        "geography": "Test scope",
+        "universe": "Test universe",
+        "period_start": "2026-01-01",
+        "period_end": "2026-01-31",
+        "as_of": "2026-01-15"
+      },
+      "inputs": {
+        "area": {
+          "value": "100",
+          "unit": "m2",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "surface_ratio": {
+          "value": "2",
+          "unit": "surface_ratio",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "coats": {
+          "value": "2",
+          "unit": "coats",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "coverage": {
+          "value": "10",
+          "unit": "m2_per_litre",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "waste": {
+          "value": "0.1",
+          "unit": "fraction",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        }
+      },
+      "sensitivity": [
+        {
+          "input_key": "coverage",
+          "low": "5",
+          "high": "20"
+        }
+      ],
+      "template": "paint",
+      "area_basis": "measured_existing_surface",
+      "area_eligibility": "Test measured area only, excluding unrelated permit totals"
+    },
+    "result": "44",
+    "unit": "litres",
+    "currency": null,
+    "precision": "28 significant decimal digits; ROUND_HALF_EVEN",
+    "sensitivity": [
+      {
+        "input_key": "coverage",
+        "low_input": "5",
+        "high_input": "20",
+        "low_result": "88",
+        "high_result": "22",
+        "interpretation": "one_input_at_a_time_not_confidence_interval"
+      }
+    ],
+    "limitations": [
+      "Resultado condicionado a los datos y supuestos declarados; no es demanda observada ni pronóstico validado.",
+      "Las referencias de origen suministradas no acreditan por sí solas autenticidad ni validación de la fuente.",
+      "La sensibilidad cambia una entrada a la vez; no es un intervalo de confianza ni una probabilidad.",
+      "No se convierten monedas, unidades, universos ni periodos de manera implícita."
+    ],
+    "input_sha256": "2cc523dc9c5fbb0e2164f571525cc0a715297eebfb093b0980418e02bf57a245",
+    "sha256": "2532b641dd8a68cfaa3a3e47895ce0f12fe9d218f56fb2e02b8136cce11f9d8d"
+  },
+  "candidate": {
+    "schema_version": "scenario-result/1",
+    "evidence_class": "scenario",
+    "formula_version": "paint/1",
+    "formula": "area * surface_ratio * coats / coverage * (1 + waste)",
+    "request": {
+      "schema_version": "scenario-input/1",
+      "title": "Isolated scenario",
+      "scope": {
+        "question": "Test question",
+        "geography": "Test scope",
+        "universe": "Test universe",
+        "period_start": "2026-01-01",
+        "period_end": "2026-01-31",
+        "as_of": "2026-01-15"
+      },
+      "inputs": {
+        "area": {
+          "value": "200",
+          "unit": "m2",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "surface_ratio": {
+          "value": "2",
+          "unit": "surface_ratio",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "coats": {
+          "value": "2",
+          "unit": "coats",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "coverage": {
+          "value": "10",
+          "unit": "m2_per_litre",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        },
+        "waste": {
+          "value": "0.1",
+          "unit": "fraction",
+          "origin": "assumption",
+          "explanation": "Isolated test input",
+          "locator": "Isolated test assumption record",
+          "source_id": null,
+          "source_revision": null,
+          "valid_from": "2026-01-01",
+          "valid_until": "2026-12-31",
+          "geography": "Test scope",
+          "universe": "Test universe"
+        }
+      },
+      "sensitivity": [
+        {
+          "input_key": "coverage",
+          "low": "5",
+          "high": "20"
+        }
+      ],
+      "template": "paint",
+      "area_basis": "measured_existing_surface",
+      "area_eligibility": "Test measured area only, excluding unrelated permit totals"
+    },
+    "result": "88",
+    "unit": "litres",
+    "currency": null,
+    "precision": "28 significant decimal digits; ROUND_HALF_EVEN",
+    "sensitivity": [
+      {
+        "input_key": "coverage",
+        "low_input": "5",
+        "high_input": "20",
+        "low_result": "176",
+        "high_result": "44",
+        "interpretation": "one_input_at_a_time_not_confidence_interval"
+      }
+    ],
+    "limitations": [
+      "Resultado condicionado a los datos y supuestos declarados; no es demanda observada ni pronóstico validado.",
+      "Las referencias de origen suministradas no acreditan por sí solas autenticidad ni validación de la fuente.",
+      "La sensibilidad cambia una entrada a la vez; no es un intervalo de confianza ni una probabilidad.",
+      "No se convierten monedas, unidades, universos ni periodos de manera implícita."
+    ],
+    "input_sha256": "1c88d2186b71f73bd8d4fa53b6504aaac5c9ffbc89635c812b05fdc4131838d4",
+    "sha256": "9b3077d4334a83c3429297f6e81a93034bf2dbc72bdb09351db43dd84bccf762"
+  },
+  "comparable": true,
+  "reasons": [],
+  "changed_fields": [
+    "inputs.area.value"
+  ],
+  "review_input_keys": [
+    "area"
+  ],
+  "delta": "44",
+  "interpretation": "candidate_minus_baseline_not_observed_change",
+  "precision": "28 significant decimal digits; ROUND_HALF_EVEN"
+}

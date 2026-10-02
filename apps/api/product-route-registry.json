@@ -1065,6 +1065,18 @@
       "private": true
     },
     {
+      "id": "extractions.correct",
+      "method": "POST",
+      "path": "/v1/extractions/{extraction_id}/correct",
+      "private": true
+    },
+    {
+      "id": "extractions.history",
+      "method": "GET",
+      "path": "/v1/extractions/{extraction_id}/history",
+      "private": true
+    },
+    {
       "id": "extractions.review",
       "method": "POST",
       "path": "/v1/extractions/{extraction_id}/review",
@@ -1302,6 +1314,84 @@
       "id": "geo_briefs.save",
       "method": "POST",
       "path": "/v1/geo-briefs",
+      "private": true
+    },
+    {
+      "id": "territory_briefs.preview",
+      "method": "POST",
+      "path": "/v1/territory-briefs/preview",
+      "private": true
+    },
+    {
+      "id": "territory_briefs.save",
+      "method": "POST",
+      "path": "/v1/territory-briefs",
+      "private": true
+    },
+    {
+      "id": "workspace.unfinished",
+      "method": "GET",
+      "path": "/v1/unfinished-work",
+      "private": true
+    },
+    {
+      "id": "repeat.watch_occurrence",
+      "method": "GET",
+      "path": "/v1/watches/{watch_id}/occurrences/{dispatch_id}",
+      "private": true
+    },
+    {
+      "id": "workflows.report",
+      "method": "GET",
+      "path": "/v1/workflows/{case_id}/reports/{report_id}",
+      "private": true
+    },
+    {
+      "id": "document_retention.documents",
+      "method": "GET",
+      "path": "/v1/lifecycle/cases/{case_id}/documents",
+      "private": true
+    },
+    {
+      "id": "document_retention.metadata",
+      "method": "GET",
+      "path": "/v1/lifecycle/documents/{document_id}",
+      "private": true
+    },
+    {
+      "id": "document_retention.plan",
+      "method": "GET",
+      "path": "/v1/lifecycle/documents/{document_id}/retention-plan",
+      "private": true
+    },
+    {
+      "id": "document_retention.retire",
+      "method": "POST",
+      "path": "/v1/lifecycle/documents/{document_id}/retire",
+      "private": true
+    },
+    {
+      "id": "document_retention.operation",
+      "method": "GET",
+      "path": "/v1/lifecycle/document-operations/{operation_key}",
+      "private": true
+    },
+    {
+      "id": "scenarios.edit_preview",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/scenario-preview",
+      "private": true
+    },
+    {
+      "id": "scenarios.compare_retained",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/scenario-comparison",
+      "private": true
+    },
+    {
+      "id": "scenarios.revise",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/scenario",
       "private": true
     }
   ]

@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from urllib.parse import quote
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from cpdi_contracts import canonical_json_hash
 
@@ -115,6 +115,22 @@ class ExtractionSummary(DocumentModel):
         return self
 
 
+class DocumentRetentionBinding(DocumentModel):
+    """Exact reviewed retention scope, without private text or submission values."""
+
+    plan_sha256: Digest
+    document_revision: Annotated[int, Field(ge=1)]
+    document_sha256: Digest
+    lifecycle_version: Annotated[int, Field(ge=1)]
+    retain_until: AwareDatetime
+    submission_id: Identifier
+    submission_sha256: Digest
+    content_inventory_sha256: Digest
+    linkage_sha256: Digest
+    content_bytes_removed: Annotated[int, Field(ge=0)]
+    extraction_revisions_retained: Annotated[int, Field(ge=0)]
+
+
 class DeletionReceipt(DocumentModel):
     requested_by: Actor
     requested_at: AwareDatetime
@@ -124,6 +140,9 @@ class DeletionReceipt(DocumentModel):
     content_rows_removed: Annotated[int, Field(ge=0)]
     object_deleted: bool = False
     object_deleted_at: AwareDatetime | None = None
+    retention: DocumentRetentionBinding | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def consistent(self) -> Self:
@@ -313,6 +332,21 @@ class RecordExtraction(DocumentModel):
         return self
 
 
+class CorrectionValue(RecordExtraction):
+    quote: Annotated[
+        str, StringConstraints(strip_whitespace=False, min_length=1, max_length=MAX_QUOTE_CHARS)
+    ]
+
+
+class CorrectExtraction(DocumentModel):
+    """Replace a value under the same identity; no review or provenance is inherited."""
+
+    expected_revision: Annotated[int, Field(ge=1)]
+    expected_sha256: Digest
+    replacement: CorrectionValue
+    reason: Reason
+
+
 class ReviewExtraction(DocumentModel):
     expected_revision: Annotated[int, Field(ge=1)]
     review: Review
@@ -372,6 +406,8 @@ class ExtractionRevision(DocumentModel):
 
 
 class ExtractionView(DocumentModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
+
     extraction: ExtractionRevision
     quote: Annotated[str, Field(max_length=MAX_QUOTE_CHARS)] | None
     value: Annotated[str, Field(max_length=1000)] | None
@@ -511,6 +547,8 @@ __all__ = [
     "MAX_PAGE_CHARS",
     "MAX_QUOTE_CHARS",
     "MEDIA_EXTENSIONS",
+    "CorrectExtraction",
+    "CorrectionValue",
     "CorroborationLink",
     "DeleteDocument",
     "DeletionReceipt",

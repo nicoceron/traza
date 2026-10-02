@@ -1,6 +1,10 @@
 // Exact private routes and query keys for documents, extraction review, ownership and KYB.
 const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,159}";
 const routes: [RegExp, readonly string[]][] = [
+  [new RegExp(`^/v1/lifecycle/cases/${ID}/documents$`), ["after", "limit"]],
+  [new RegExp(`^/v1/lifecycle/documents/${ID}$`), ["revision"]],
+  [new RegExp(`^/v1/lifecycle/documents/${ID}/(?:retention-plan|retire)$`), []],
+  [new RegExp(`^/v1/lifecycle/document-operations/${ID}$`), ["request_sha256"]],
   [/^\/v1\/documents\/config$/, []],
   [/^\/v1\/documents$/, ["case_id", "cursor", "limit"]],
   [new RegExp(`^/v1/documents/${ID}$`), ["revision"]],
@@ -10,7 +14,8 @@ const routes: [RegExp, readonly string[]][] = [
   [new RegExp(`^/v1/document-operations/${ID}$`), ["request_sha256"]],
   [/^\/v1\/extractions$/, ["case_id", "document_id", "cursor", "limit"]],
   [new RegExp(`^/v1/extractions/${ID}$`), ["revision"]],
-  [new RegExp(`^/v1/extractions/${ID}/review$`), []],
+  [new RegExp(`^/v1/extractions/${ID}/(?:review|correct)$`), []],
+  [new RegExp(`^/v1/extractions/${ID}/history$`), ["before", "limit"]],
   [/^\/v1\/ownership$/, ["case_id", "cursor", "limit"]],
   [/^\/v1\/ownership\/validate$/, []],
   [new RegExp(`^/v1/ownership/${ID}$`), ["revision"]],

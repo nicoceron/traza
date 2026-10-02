@@ -24,14 +24,20 @@ from cpdi_contracts import (
     DependencyUnavailable,
     FetchRequest,
     HostPolicy,
+    IntegrityFailure,
+    NotFound,
     ObjectKey,
     ObjectMetadata,
     ObjectRef,
     RateLimited,
+    RawArtifactManifest,
     RunContext,
     SourceAsset,
     canonical_json_dumps,
+    canonical_json_hash,
 )
+from cpdi_contracts.decision_reads import DecisionRecord
+from cpdi_contracts.territory_briefs import DepartmentBriefSelection, DepartmentBriefSnapshot
 from cpdi_ingest import HostPolicyRegistry, ManagedHttpClient, RawPreservationService
 from cpdi_object_store import LocalFilesystemObjectStore
 from cpdi_source_socrata import (
@@ -109,7 +115,123 @@ class DecisionReads:
         result["cache_status"] = status
         result["served_at"] = datetime.fromtimestamp(now, UTC).isoformat()
         result["upstream_error"] = error
+        result["retained_result_sha256"] = canonical_json_hash(payload)
         return result
+
+    def retained_snapshot(self, selector: DepartmentBriefSelection) -> DepartmentBriefSnapshot:
+        """Prove one exact immutable result and its source recipe; never fill the cache."""
+        selector = DepartmentBriefSelection.model_validate(selector)
+        key = ObjectKey(f"results/{selector.retained_result_sha256}.json")
+        try:
+            stat = self.store.stat(key)
+        except NotFound:
+            raise NotFound(
+                "Retained decision result is unavailable.", code="DECISION_RESULT_UNAVAILABLE"
+            ) from None
+        if (
+            stat.sha256 is None
+            or stat.sha256.hex_digest != selector.retained_result_sha256
+            or stat.size_bytes > MAX_BYTES
+        ):
+            raise IntegrityFailure(
+                "Retained decision identity changed.", code="DECISION_RETAINED_INTEGRITY"
+            )
+        root = ObjectRef(
+            bucket=stat.bucket, key=key, sha256=stat.sha256, size_bytes=stat.size_bytes
+        )
+        refs = [root]
+
+        def read(ref):
+            if ref.size_bytes > MAX_BYTES:
+                raise ValueError("Retained object exceeds the reviewed bound")
+            with self.store.open_reader(ref) as stream:
+                data = stream.read(MAX_BYTES + 1)
+            if (
+                len(data) != ref.size_bytes
+                or hashlib.sha256(data).hexdigest() != ref.sha256.hex_digest
+            ):
+                raise ValueError("Retained object changed during read")
+            return data
+
+        try:
+            raw = read(root)
+            payload = json.loads(raw)
+            if canonical_json_dumps(payload).encode() != raw:
+                raise ValueError("Retained result is not canonical")
+            recipe = recipe_request(selector.recipe_id, selector.department, selector.year)
+            if payload["recipe"] != recipe.public() or payload["department"] != {
+                "code": selector.department,
+                "name": DEPARTMENTS[selector.department],
+            }:
+                raise ValueError("Retained recipe or department changed")
+            if payload["run_id"] != selector.run_id or payload["year"] != selector.year:
+                raise ValueError("Retained result scope changed")
+            reproduced = []
+            for receipt in payload["evidence"]:
+                period = receipt["year"]
+                if period not in {selector.year - 1, selector.year}:
+                    raise ValueError("Retained period changed")
+                query = query_parameters(recipe, selector.department, period)
+                if receipt["query"] != [list(pair) for pair in query]:
+                    raise ValueError("Retained query changed")
+                body_ref = ObjectRef.model_validate(receipt["body_ref"])
+                manifest_ref = ObjectRef.model_validate(receipt["manifest_ref"])
+                refs.extend([body_ref, manifest_ref])
+                body = read(body_ref)
+                manifest = RawArtifactManifest.model_validate_json(read(manifest_ref))
+                url = f"https://www.datos.gov.co/resource/{recipe.dataset_id}.json"
+                if (
+                    manifest.body != body_ref
+                    or manifest_ref.sha256.hex_digest != receipt["manifest_sha256"]
+                    or body_ref.sha256.hex_digest != receipt["body_sha256"]
+                    or body_ref.size_bytes != receipt["size_bytes"]
+                    or str(manifest.revision_id) != receipt["revision_id"]
+                    or manifest.source_system_id != "socrata-www-datos-gov-co"
+                    or manifest.asset_id
+                    != f"decision-{recipe.dataset_id}-{selector.department}-{period}"
+                    or manifest.external_id != recipe.dataset_id
+                    or str(manifest.canonical_url) != recipe.source_url
+                    or manifest.access_class != "PUBLIC_AGGREGATE"
+                    or manifest.pipeline_run_id != selector.run_id
+                    or manifest.software != {"decision-recipes": VERSION}
+                    or manifest.http.status_code != 200
+                    or str(manifest.http.request_url) != url
+                    or str(manifest.http.final_url) != url
+                    or manifest.http.redirect_chain
+                    or manifest.retrieved_at.isoformat() != receipt["retrieved_at"]
+                    or manifest.source_metadata is None
+                ):
+                    raise ValueError("Retained source proof changed")
+                refs.append(manifest.source_metadata)
+                if json.loads(read(manifest.source_metadata)) != {
+                    "recipe_version": VERSION,
+                    "query": [list(pair) for pair in query],
+                    "department": selector.department,
+                    "year": period,
+                }:
+                    raise ValueError("Retained source parameters changed")
+                reproduced.extend(normalize_rows(recipe, json.loads(body), period))
+            if (
+                reproduced != payload["rows"]
+                or compare_periods(recipe, reproduced, selector.year) != payload["comparisons"]
+            ):
+                raise ValueError("Retained normalized result changed")
+            public = json.loads(raw)
+            for receipt in public["evidence"]:
+                del receipt["body_ref"], receipt["manifest_ref"]
+            record = DecisionRecord.model_validate(public)
+            # Do not accept a source replacement that occurred during interpretation.
+            for ref in refs:
+                read(ref)
+            return DepartmentBriefSnapshot(
+                selector=selector,
+                result_json=canonical_json_dumps(record),
+                result_sha256=canonical_json_hash(record),
+            )
+        except (ValueError, KeyError, TypeError):
+            raise IntegrityFailure(
+                "Retained decision evidence failed validation.", code="DECISION_RETAINED_INTEGRITY"
+            ) from None
 
     async def read(self, recipe_id: str, department: str, year: int) -> dict[str, Any]:
         recipe = recipe_request(recipe_id, department, year)

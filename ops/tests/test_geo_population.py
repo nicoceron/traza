@@ -10,7 +10,7 @@ from ops.runtime.geo_city import refresh
 from ops.runtime.geo_population import fetch_population, parse_population
 
 from cpdi_contracts import IntegrityFailure
-from cpdi_geography import layer_spec
+from cpdi_geography import CityRefreshJournal, layer_spec
 
 PROJECTION = layer_spec("bogota-population-upz-2026").table_projection
 
@@ -90,9 +90,7 @@ def test_local_table_corruption_is_refused_before_parser(tmp_path):
     assert not (tmp_path / "parser").exists()
 
 
-def test_normal_refresh_failure_preserves_previous_pointer_and_cleans_scratch(
-    tmp_path, monkeypatch
-):
+def test_corrupt_previous_pointer_refuses_before_acquisition(tmp_path, monkeypatch):
     from ops.runtime import geo_city
 
     root = tmp_path / "geo"
@@ -103,12 +101,32 @@ def test_normal_refresh_failure_preserves_previous_pointer_and_cleans_scratch(
     monkeypatch.setattr(
         geo_city,
         "ManagedHttpClient",
-        lambda *args, **kwargs: FakeTable(root / ".staging" / "failed.ods"),
+        lambda *args, **kwargs: pytest.fail("Corrupt retained pointer must refuse acquisition"),
     )
-    with pytest.raises(IntegrityFailure):
+    with pytest.raises(IntegrityFailure) as failure:
         asyncio.run(refresh(root, "bogota-population-upz-2026", 60, 256))
+    assert failure.value.to_error_detail().code == "GEO_POINTER_INVALID"
     assert pointer.read_bytes() == previous
+    assert not (root / ".staging").exists()
+
+
+def test_first_refresh_fetch_failure_cleans_scratch_and_records_exact_failure(
+    tmp_path, monkeypatch
+):
+    from ops.runtime import geo_city
+
+    root = tmp_path / "geo"
+    source = FakeTable(root / ".staging" / "failed.ods")
+    monkeypatch.setattr(geo_city, "ManagedHttpClient", lambda *args, **kwargs: source)
+    with pytest.raises(IntegrityFailure) as failure:
+        asyncio.run(refresh(root, "bogota-population-upz-2026", 60, 256))
+    assert failure.value.to_error_detail().code == "GEO_POPULATION_FILE_CHANGED"
+    assert source.calls == 1 and not source.spool.exists()
     assert list((root / ".staging").iterdir()) == []
+    assert not (root / "bogota-population-upz-2026" / "current.json").exists()
+    (outcome,) = CityRefreshJournal(root).attempts("bogota-population-upz-2026")
+    assert outcome.phase == "interrupted" and outcome.code == "GEO_POPULATION_FILE_CHANGED"
+    assert outcome.prior is None and outcome.candidate is None
 
 
 def test_fetch_cannot_exceed_its_remaining_deadline(tmp_path):

@@ -1,5 +1,9 @@
 # Persisted investigations on Home
 
+Home now also has a separate [four-owner unfinished-work overview](UNFINISHED_WORK.md).
+The saved-investigation section below retains its distinct purpose, including
+unexecuted and terminal plans; it is not used as a substitute for that overview.
+
 R003/S03 now includes an independent **Investigaciones guardadas** section. It
 uses the existing authorized `GET /v1/investigations?limit=5` list and its opaque
 cursor. Ordering is investigation creation time, with each investigation's latest
