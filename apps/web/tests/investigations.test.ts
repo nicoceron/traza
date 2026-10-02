@@ -92,3 +92,37 @@ it("clears a marker only on a definitive refusal and reconciles through the rece
   expect(urls[0]).toContain(`/v1/investigation-operations/${marker.key}`); expect(urls[0]).toContain(marker.digest);
   expect(pendingInvestigation("tenant-test", "actor-test")).toBeNull();
 });
+
+it("keeps the recovery marker when a session ends during mutation or reconciliation", async () => {
+  let active = true;
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, options: RequestInit) => { if (options.method === "POST") active = false; return json(fixture.run); }));
+  const command = { action: "cancel:run_fixture" as const, body: { expected_control_version: 1 } };
+  await expect(mutateInvestigation("test-token", "tenant-test", "actor-test", command, () => active)).rejects.toThrow("SESSION_CHANGED");
+  const retained = pendingInvestigation("tenant-test", "actor-test"); expect(retained).toBeTruthy();
+  active = true;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.includes("investigation-operations")) return json({ action: "cancel", investigation: null, run: fixture.run, attachment: null });
+    active = false; return json(fixture.run);
+  }));
+  await expect(reconcileInvestigation("test-token", "tenant-test", "actor-test", () => active)).rejects.toThrow("SESSION_CHANGED");
+  expect(pendingInvestigation("tenant-test", "actor-test")).toEqual(retained);
+});
+it("an old successful response cannot remove a replacement operation marker", async () => {
+  const replacement = { key: crypto.randomUUID(), digest: "a".repeat(64), action: "resume:run_fixture" };
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, options: RequestInit) => {
+    if (options.method !== "POST") sessionStorage.setItem("cpdi-investigation-operation:tenant-test:actor-test", JSON.stringify(replacement));
+    return json(fixture.run);
+  }));
+  await mutateInvestigation("test-token", "tenant-test", "actor-test", { action: "cancel:run_fixture", body: { expected_control_version: 1 } });
+  expect(pendingInvestigation("tenant-test", "actor-test")).toEqual(replacement);
+});
+
+it.each(["PERMISSION_DENIED", "ROLE_PERMISSION_DENIED"])("retains an uncertain operation when current authorization refuses %s", async code => {
+  const command = { action: "cancel:run_fixture" as const, body: { expected_control_version: 1 } };
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Response lost"); }));
+  await expect(mutateInvestigation("test-token", "tenant-test", "actor-test", command)).rejects.toThrow("Response lost");
+  const marker = pendingInvestigation("tenant-test", "actor-test");
+  vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code } }, 403)));
+  await expect(mutateInvestigation("test-token", "tenant-test", "actor-test", command)).rejects.toThrow(code);
+  expect(pendingInvestigation("tenant-test", "actor-test")).toEqual(marker);
+});

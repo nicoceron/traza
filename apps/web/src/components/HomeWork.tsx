@@ -1,3 +1,4 @@
+import { HomeInvestigations } from "./HomeInvestigations";
 import { changeLink } from "../change-links";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -46,7 +47,7 @@ export function HomeWork() {
   const [decisions, retryDecisions] = useLoad(() => reviewer ? reviewQueue(token, tenant, { ...defaultQueueFilters, assignment: "all", review_state: "pending" }) : Promise.resolve(null), `${key}:${reviewer}`);
   const [changes, retryChanges] = useLoad(() => readChangeInbox(token, { tenant, principal: actor }, defaultChangeFilters, undefined, 5), key);
   const firstRun = recent.state === "ready" && !recent.value.items.length && drafts.state === "ready" && !drafts.value.items.length;
-  if (firstRun) return <Panel title="Tu espacio aún no tiene trabajo guardado" subtitle="No se muestran ejemplos, alertas ni contadores simulados.">
+  const firstCaseGuide = firstRun ? <Panel title="Aún no hay casos ni borradores" subtitle="Puedes crear tu primer caso y consultar las demás secciones de trabajo guardado.">
     <p>Empieza con una decisión soportada. Cada flujo guarda un caso privado con su alcance, evidencia y responsable.</p>
     <ul className="principle-list">
       <li><Link to="/customers">Encontrar compradores públicos</Link>: planes, procesos o contratos publicados para una frase literal y un año.</li>
@@ -54,9 +55,11 @@ export function HomeWork() {
       <li><Link to="/screening" search={{ q: "", entity: undefined, tab: "overview" }}>Revisar una relación</Link> con verificaciones por fuente y una decisión responsable.</li>
       <li><Link to="/markets" search={{ department: undefined, municipality: undefined }}>Analizar un territorio</Link> con contexto oficial; no es demanda de productos.</li>
     </ul>
-  </Panel>;
+  </Panel> : null;
   const tasks = (items: QueueItem[]) => items.flatMap(item => item.tasks.filter(task => task.owner === actor).map(task => ({ item, task }))).sort((a, b) => (a.task.due_date ?? "9999").localeCompare(b.task.due_date ?? "9999")).slice(0, 8);
   return <div className="home-work">
+    {firstCaseGuide}
+    <HomeInvestigations token={token} canRead={principal.permissions.includes("*") || principal.permissions.includes("investigation:read")} />
     <Section title="Requiere tu atención" subtitle="Casos a tu cargo o con tareas tuyas, priorizados por evidencia obligatoria faltante; no es un nivel de riesgo." load={attention} retry={retryAttention} empty={value => !value.items.length} more={<Link to="/review-queue">Abrir la cola de revisión</Link>}>
       {value => <ul className="home-list">{value.items.slice(0, 5).map(item => <li key={item.case_id}><Link {...caseLink(item)}>{item.title}</Link><small>{priorities[item.priority]} · {kindLabels[item.kind]} · revisión {item.revision}{item.overdue_tasks ? ` · ${item.overdue_tasks} tareas vencidas` : ""}</small></li>)}</ul>}
     </Section>
