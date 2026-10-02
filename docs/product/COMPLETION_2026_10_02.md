@@ -373,6 +373,21 @@ snapshots regenerate without a diff; the frozen R1 contract remains unchanged.
 Territory briefs, typed commercial assessments and manual geo controls are
 separate work in progress and are not asserted by these results.
 
+PR #6 passed all seven hosted checks at `7db21d1` (the tests job took
+24m24s) and merged on October 2 at 15:29 UTC as `f40360a`. This source merge
+does not change the live R5 image.
+
+## Private-list entry retention checkpoint
+
+[Bounded entry removal](PRIVATE_LIST_ENTRY_RETENTION.md) adds a closed plan and
+manager-confirmed purge for retired lists after inclusive expiry, refuses active
+historical case holds, and atomically removes all entry payloads and match keys
+with minimal immutable receipts. Governance and old case/report evidence remain.
+It includes exact-key lost-response recovery, stale confirmation invalidation and
+read-only restore inventory checks. Isolated real API/BFF/browser acceptance passed
+with one accepted POST, reload/recovery, keyboard access and actual 375 px layout.
+No production record was deleted, and backup/WAL/media destruction is not claimed.
+
 ## Remaining scope
 
 Every unclosed condition in the full acceptance matrix remains in scope. Engineering

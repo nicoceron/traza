@@ -250,6 +250,14 @@ test("private lists stay private, keep content out of URLs and bound only import
   assert.equal(handler.policy("/v1/private-lists/another-id", "GET"), null);
   assert.equal(handler.policy("/v1/private-lists/plist_test/exports", "GET"), null);
   assert.deepEqual(handler.policy("/v1/workflows/test-case/private-lists", "POST"), []);
+  for (const part of ["plan", "receipt"]) {
+    assert.deepEqual(handler.policy(`/v1/private-lists/plist_test/retention/${part}`, "GET"), []);
+    assert.equal(handler.policy(`/v1/private-lists/plist_test/retention/${part}`, "POST"), null);
+    assert.equal(publicHandler.routePolicy(`/v1/private-lists/plist_test/retention/${part}`), null);
+  }
+  assert.deepEqual(handler.policy("/v1/private-lists/plist_test/retention/purge", "POST"), []);
+  assert.equal(handler.policy("/v1/private-lists/plist_test/retention/purge", "GET"), null);
+  assert.deepEqual(handler.policy("/v1/private-list-purge-operations/test-key", "GET"), ["request_sha256"]);
   const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
   process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
   const seen = [];

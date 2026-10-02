@@ -210,3 +210,12 @@ pretraffic acceptance. Never remove a restore intent to unblock traffic.
 Do not run prior readers against new state merely because the migration count
 is unchanged: new application payload fields can also break an older reader.
 The startup lock is an extra check, not a substitute for verified writer absence.
+
+### Private-list removal receipts
+
+Paired restore validates the sealed candidate's private-list removal receipts,
+tombstones and absence of match keys without opening a failed live database.
+The permanent post-public-write rollback fence remains authoritative. Separate
+disaster restore must also verify against an independently known-current, pinned
+removal inventory; see [entry retention and restore limits](../../../docs/product/PRIVATE_LIST_ENTRY_RETENTION.md).
+A self-consistent old backup is not proof that no later removal occurred.

@@ -65,7 +65,8 @@ These gaps come from the dated records. They cap many rows at Partial:
   October 1.
 - **Backups and recovery.** Off-host backup/restore is unaccepted (R077).
   Purged document bytes may survive in object-store versions or backups.
-  Deletion exists only for tenant documents.
+  Tenant document removal and [private-list entry removal](PRIVATE_LIST_ENTRY_RETENTION.md)
+  are bounded paths; broader evidence and backup deletion remain open.
 - **Accessibility.** Automated axe sweeps only (`/geo`, plus the integration
   sweep recorded in the [integration record](INTEGRATION_2026_09_30.md#accessibility-and-responsive-sweep)). Human WCAG 2.2 AA
   task review has not been done.
@@ -191,7 +192,7 @@ not be promoted into customer production records or committed datasets.
 | R019 | Verified | B/F retain source-specific list revisions, times, scope and interpretation; J reports preserve evidence; PL evidence carries list version, manifest and entry hashes. | Each additional source needs its own provenance validation; hash is integrity, not publisher authentication. |
 | R020 | Partial | C scoped disposition and reopening; PL dispositions survive only unchanged list versions. | Supervisor escalation/reassignment queue and a genuine reviewed finding. |
 | R021 | Partial | F reuse, C replay, L retry; OP counts reuse/retry/partial attempts without double billing; interactive screening now uses durable billed-once admission and same-key recovery. | Live subject/policy/revision/freshness acceptance for stale/partial sources; measured customer runs. |
-| R022 | Partial | PL purpose-bound lists, safe import and versioned matching; watch/batch refresh now executes exact policy-selected private checks with atomic work/usage/receipt finalization and conservative completeness guards. | Physical purge of expired content; genuine customer list and deployed recurring recheck acceptance. |
+| R022 | Partial | PL purpose-bound lists, safe import and versioned matching; watch/batch refresh now executes exact policy-selected private checks with atomic work/usage/receipt finalization and conservative completeness guards. | October 2 bounded entry purge now passes isolated state/API/BFF/browser/recovery checks ([record](PRIVATE_LIST_ENTRY_RETENTION.md)); live purge acceptance, backup/WAL/media copies, genuine customer list and deployed recurring recheck acceptance remain open. |
 | R023 | External gate | F supports narrow OFAC/UN only. | Permitted PEP/judicial/disciplinary/fiscal/media access, adapters and matching acceptance per source. |
 | R024 | Partial | C/U separate identity, finding, review and disposition; PL keeps match method, identifier conflict and policy requirement apart; no scoring. | Review-queue priority application and usability proof. |
 | R025 | Verified | DK versioned templates with closed conditions and purpose/retention/attestation notices; requests freeze resolved requirements to the template hash; local draft → preview → publish → frozen request. An update is a new request on a later revision. | Customer-authored templates and legal review of notices (external); customer-session acceptance. |
@@ -201,7 +202,7 @@ not be promoted into customer production records or committed datasets.
 | R029 | Verified | B/C tasks reject unreceipted closure; DK request issuance adds a linked task that closes only with the submission receipt (local run). | Customer-session acceptance. |
 | R030 | Verified | DK ownership declarations: per-basis totals ≤100 %, undeclared remainder, incomplete chains, cycle rejection, `declared_not_registry_verified`, independent review; local 70/30 declaration. | Genuine declarations; natural-person data waits for the R031 review. |
 | R031 | External gate | No general natural-person product; PL rejects natural-person identifiers; DK defers natural-person handling. | Approved purpose/legal basis/retention for any sensitive flow; rights handling. |
-| R032 | Partial | V holds/restriction/offboarding; DK physically deletes tenant document bytes and private text, refuses under holds, keeps receipts. | Deletion for reports, indexes, caches and backups; correction lineage. |
+| R032 | Partial | V holds/restriction/offboarding; DK physically deletes tenant document bytes and private text, refuses under holds, keeps receipts; [private-list entry removal](PRIVATE_LIST_ENTRY_RETENTION.md) adds exact retired/expired list payload/key removal and minimal immutable receipts. | Deletion for reports, indexes, caches and backups; correction lineage. |
 | R033 | Partial | H/I explicit territory selection; GE city layers; [SDP2026 urban UPZ population](../geo/SDP_UPZ_POPULATION_2026.md) locally retains112matched zones with exact ODS/boundary provenance. | Deploy population image/revision and verify live UI; answerability builder and saved territory journeys. |
 | R034 | Partial | H/I compare only approved compatible dimensions. | Full GDP/value-added/IPC/labor/survey incompatibility matrix with accepted sources and reports. |
 | R035 | Partial | I retained projections; Z five recipes live on the cluster (historical); GE census labelled 2018. | Exact current release/cell/grain per advertised metric; saved territorial report. |

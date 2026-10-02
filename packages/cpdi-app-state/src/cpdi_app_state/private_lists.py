@@ -234,6 +234,8 @@ class PrivateListRepository:
         return value
 
     def _entry(self, row) -> PrivateListEntry:
+        if row["payload_json"] == '{"purged":true}':
+            raise Forbidden("List entry content was removed.", code="PRIVATE_LIST_CONTENT_PURGED")
         try:
             value = PrivateListEntry.model_validate_json(row["payload_json"])
             if (
@@ -377,6 +379,11 @@ class PrivateListRepository:
 
     def _content_version(self, tenant, head, requested, context) -> int:
         """Current content needs read access; earlier versions are an audit function."""
+        if self._r._db.execute(
+            "SELECT 1 FROM private_list_purge WHERE tenant_id=? AND list_id=?",
+            (tenant, head.list_id),
+        ).fetchone():
+            raise Forbidden("List entry content was removed.", code="PRIVATE_LIST_CONTENT_PURGED")
         if head.metadata.retain_until < self._today():
             raise Forbidden("Retention ended; content is withheld.", code="PRIVATE_LIST_EXPIRED")
         version = head.content_version if requested is None else requested

@@ -1267,6 +1267,30 @@
       "method": "GET",
       "path": "/v1/webhooks/changes/{identity}/deliveries",
       "private": true
+    },
+    {
+      "id": "private_lists.retention.plan",
+      "method": "GET",
+      "path": "/v1/private-lists/{list_id}/retention/plan",
+      "private": true
+    },
+    {
+      "id": "private_lists.retention.receipt",
+      "method": "GET",
+      "path": "/v1/private-lists/{list_id}/retention/receipt",
+      "private": true
+    },
+    {
+      "id": "private_lists.retention.operation",
+      "method": "GET",
+      "path": "/v1/private-list-purge-operations/{key}",
+      "private": true
+    },
+    {
+      "id": "private_lists.retention.purge",
+      "method": "POST",
+      "path": "/v1/private-lists/{list_id}/retention/purge",
+      "private": true
     }
   ]
 }

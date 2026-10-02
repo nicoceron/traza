@@ -13,6 +13,9 @@ const LIST = "plist_[A-Za-z0-9._:-]{1,120}";
 const LIST_IMPORT_BODY = 1_200_000;
 function bodyLimit(path) { if (["/v1/batches", "/v1/batches/preview", "/v1/batches/import/preview"].includes(path)) return 350_000; return new RegExp(`^/v1/private-lists/${LIST}/imports(?:/preview)?$`).test(path) ? LIST_IMPORT_BODY : MAX_BODY; }
 function privateListPolicy(path, method) {
+  if (new RegExp(`^/v1/private-list-purge-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (new RegExp(`^/v1/private-lists/${LIST}/retention/(?:plan|receipt)$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/private-lists/${LIST}/retention/purge$`).test(path) && method === "POST") return [];
   if (path === "/v1/private-lists") return method === "GET" ? ["cursor", "limit"] : method === "POST" ? [] : null;
   if (new RegExp(`^/v1/private-list-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/private-lists/${LIST}$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;

@@ -3,8 +3,9 @@ import { createColumnHelper, tableFeatures, useTable, type ColumnDef, type RowDa
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { privateCaseRequest } from "../private-cases";
-import { affectedCases, codeLabels, discardListMarker, entryHistory, exportVersion, importFields, listErrorText, listHistory, listLists, listVersions, mutateList, pendingList, previewImport, purposes, readCsvFile, readList, reconcileList, searchEntries, stateLabels, type EntryDraft, type ImportField, type ImportPreview, type ListCommand, type ListEntry, type ListMetadata, type ListVersion, type PrivateList } from "../private-lists";
+import { affectedCases, codeLabels, entryHistory, exportVersion, importFields, listErrorText, listHistory, listLists, listVersions, mutateList, pendingList, previewImport, purposes, readCsvFile, readList, reconcileList, searchEntries, stateLabels, type EntryDraft, type ImportField, type ImportPreview, type ListCommand, type ListEntry, type ListMetadata, type ListVersion, type PrivateList } from "../private-lists";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "./PrivateWorkspace";
+import { PrivateListRetention } from "./PrivateListRetention";
 import { Badge, CoverageNotice, EmptyState, ErrorState, LoadingState, Panel } from "./ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
@@ -41,7 +42,7 @@ function MetadataFields({ value, onChange, members, purposeLocked }: { value: Li
 
 export function PrivateListsWorkspace() {
   const { session } = usePrivateWorkspace();
-  return <><PrivateWorkspaceAccess />{session?.principal.tenant_id ? <ListsStudio key={`${session.principal.tenant_id}:${session.principal.principal_id}`} token={session.token} tenant={session.principal.tenant_id} actor={session.principal.principal_id} permissions={session.principal.permissions} /> : null}</>;
+  return <><PrivateWorkspaceAccess />{session?.principal.tenant_id ? <ListsStudio key={`${session.principal.tenant_id}:${session.principal.principal_id}:${session.token}:${session.expiresAt}:${session.principal.permissions.join(",")}`} token={session.token} tenant={session.principal.tenant_id} actor={session.principal.principal_id} permissions={session.principal.permissions} /> : null}</>;
 }
 
 function ListsStudio({ token, tenant, actor, permissions }: { token: string; tenant: string; actor: string; permissions: string[] }) {
@@ -51,7 +52,8 @@ function ListsStudio({ token, tenant, actor, permissions }: { token: string; ten
   const [draft, setDraft] = useState(() => freshMetadata(actor)), [reason, setReason] = useState(""), [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState<Error | null>(null), [message, setMessage] = useState("");
   const [pending, setPending] = useState(() => pendingList(tenant, actor)), [stale, setStale] = useState(false);
-  const epoch = useRef(0), locked = useRef(false);
+  const epoch = useRef(0), locked = useRef(false), mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     let current = true;
     if (canRead) void listLists(token, tenant).then(page => { if (current) { setLists(page.items); setCursor(page.next_cursor); } }).catch(failure => { if (current) { setLists([]); setError(describe(failure)); } });
@@ -66,7 +68,7 @@ function ListsStudio({ token, tenant, actor, permissions }: { token: string; ten
     finally { locked.current = false; if (generation === epoch.current) { setBusy(false); setPending(pendingList(tenant, actor)); } }
   }
   function accept(value: PrivateList) { setSelected(value); setStale(false); setLists(prior => prior ? [...prior.filter(item => item.list_id !== value.list_id), value].sort((a, b) => a.list_id.localeCompare(b.list_id)) : [value]); }
-  const run = (command: ListCommand) => mutateList(token, tenant, actor, command);
+  const run = (command: ListCommand) => mutateList(token, tenant, actor, command, () => mounted.current);
   const helper = createColumnHelper<typeof features, PrivateList>();
   const columns = useMemo(() => helper.columns([
     helper.accessor(row => row.metadata.name, { id: "name", header: "Lista", cell: ({ row }) => <button type="button" className="table-action" disabled={busy} aria-pressed={selected?.list_id === row.original.list_id} onClick={() => void operate(async () => accept(await readList(token, tenant, row.original.list_id)))}>{row.original.metadata.name}</button> }),
@@ -79,7 +81,7 @@ function ListsStudio({ token, tenant, actor, permissions }: { token: string; ten
   if (!canRead && !canManage) return <EmptyState title="Sin acceso a listas privadas" detail="Tu rol puede usar listas en verificaciones de casos, pero no consultar su contenido. Pide acceso a un administrador del espacio." />;
   return <div className="stack">
     <CoverageNotice>Las listas privadas son registros de tu organización con un propósito declarado. No se publican, no se comparten con otros espacios ni se usan fuera de las verificaciones de relación. Una coincidencia es un candidato que exige revisión humana; sin coincidencia no equivale a aprobación.</CoverageNotice>
-    {pending ? <Panel title="Operación pendiente de comprobar"><p role="status">Una pérdida de conexión no demuestra que el cambio falló. Recupera el recibo con la misma clave antes de hacer otro cambio.</p><div className="action-row"><button type="button" className="button button-primary" disabled={busy} onClick={() => void operate(async () => { const result = await reconcileList(token, tenant, actor); accept(result.list); setMessage(`Recibo recuperado: revisión ${result.list.revision}${result.version ? `, versión ${result.version.version}` : ""}.`); })}>Recuperar recibo</button><button type="button" className="button button-secondary" disabled={busy} onClick={() => { discardListMarker(tenant, actor); setPending(null); }}>Olvidar la clave pendiente</button></div><p>Olvidar la clave no deshace un cambio que ya se hubiera guardado; solo permite otra operación.</p></Panel> : null}
+    {pending ? <Panel title="Operación pendiente de comprobar"><p role="status">Una pérdida de conexión no demuestra que el cambio falló. Recupera el recibo con la misma clave antes de hacer otro cambio.</p><div className="action-row"><button type="button" className="button button-primary" disabled={busy} onClick={() => void operate(async () => { const result = await reconcileList(token, tenant, actor, () => mounted.current); accept(result.list); setMessage(`Recibo recuperado: revisión ${result.list.revision}${result.version ? `, versión ${result.version.version}` : ""}.`); })}>Recuperar recibo</button></div><p>La clave se conserva hasta verificar el recibo o comprobar que una solicitud rechazada no se guardó.</p></Panel> : null}
     {error ? <ErrorState error={error} /> : null}
     {stale && selected ? <button type="button" className="button button-secondary" disabled={busy} onClick={() => void operate(async () => accept(await readList(token, tenant, selected.list_id)))}>Volver a abrir la versión vigente</button> : null}
     {message ? <p className="work-message" role="status">{message}</p> : null}
@@ -93,6 +95,7 @@ function ListsStudio({ token, tenant, actor, permissions }: { token: string; ten
       <button className="button button-primary" type="submit">Crear lista</button>
     </fieldset></form></details> : null}
     {selected ? <ListDetail key={selected.list_id} list={selected} token={token} tenant={tenant} canManage={canManage} members={members} busy={busy || Boolean(pending)} operate={operate} run={run} accept={accept} setMessage={setMessage} /> : null}
+    {selected && canManage ? <PrivateListRetention key={`${selected.list_id}:${selected.revision}`} session={{ token, tenant, actor }} list={selected.list_id} /> : null}
   </div>;
 }
 
