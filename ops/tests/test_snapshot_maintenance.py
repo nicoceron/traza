@@ -543,7 +543,7 @@ def test_reopen_marks_restore_prohibited_before_first_exposure_even_on_failure(s
 @pytest.mark.parametrize("affinity", [False, True])
 def test_reopen_restores_only_reviewed_original_launch_and_access_paths(setup, affinity):
     if affinity:
-        _, _, cluster = setup
+        _, base, cluster = setup
         for deployment in cluster.values["deployments"].values():
             spec = deployment["spec"]["template"]["spec"]
             del spec["nodeSelector"]
@@ -564,6 +564,11 @@ def test_reopen_restores_only_reviewed_original_launch_and_access_paths(setup, a
                     }
                 }
             }
+        plan = read_json(base / "rollout-plan.json")
+        plan["api_pod_spec_before"] = cluster.values["deployments"]["cpdi-api"]["spec"]["template"][
+            "spec"
+        ]
+        (base / "rollout-plan.json").write_text(json.dumps(plan))
     root, base, cluster, path = acceptance(setup)
     cluster.before_patch = lambda: read_json(base / "public-writes-open.json")
     assert m.reopen(root, path)["status"] == "traffic_reopened"
