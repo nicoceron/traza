@@ -283,3 +283,16 @@ case authorization is rechecked by the existing APIs on every read and command.
 The detail page owns review editing and existing uncertain-command recovery;
 Home and the filtered inbox link to it. A review receipt records an
 internal action and does not establish external notification delivery.
+
+
+## Citation-bound commercial assessment
+
+Opportunity fit and supplier certificate scope use the ordinary immutable work
+revision, audit and command-recovery owner. A dedicated command binds the human
+conclusion to exact selected source spans or retained document/extraction
+versions. Current interpretation separately checks source serving, document
+availability, case scope and certificate dates; old notes are not reinterpreted
+as cited evidence. Changing a qualified/pursuing opportunity's scope reopens
+qualification to needs-information. See
+[commercial assessments](COMMERCIAL_ASSESSMENTS.md) for supported citations,
+legacy hash preservation, explicit limits and review behavior.

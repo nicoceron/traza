@@ -90,6 +90,7 @@ function policy(path, method) {
   if (new RegExp(`^/v1/screening-operations/${UUID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/screening-operations/${UUID}/reconcile$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/readiness$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/commercial-assessments$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;
   if (new RegExp(`^/v1/workflows/${ID}/source-impact$`).test(path) && method === "GET") return ["revision"];
   if (new RegExp(`^/v1/workflows/${ID}/reports$`).test(path) && ["GET", "POST"].includes(method)) return [];
   if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}/execute$`).test(path) && method === "POST") return [];

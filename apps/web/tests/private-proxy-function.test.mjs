@@ -339,3 +339,11 @@ test("retained city briefs have only bounded private preview/save POST routes", 
   }
   assert.equal(handler.policy("/v1/geo-briefs/arbitrary", "POST"), null);
 });
+
+test("commercial citations remain private with explicit read revision and closed mutation query", () => {
+  const path = "/v1/workflows/case-test/commercial-assessments";
+  assert.deepEqual(handler.policy(path, "GET"), ["revision"]);
+  assert.deepEqual(handler.policy(path, "POST"), []);
+  assert.equal(handler.policy(path, "DELETE"), null);
+  assert.equal(publicHandler.routePolicy(path), null);
+});

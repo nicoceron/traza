@@ -360,6 +360,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.case_assignment_routes import register_case_assignment_routes
 
     register_case_assignment_routes(app, services, security)
+    from cpdi_api.commercial_assessment_routes import register_commercial_assessment_routes
+
+    register_commercial_assessment_routes(app, services, security)
     from cpdi_api.source_operation_routes import register_source_operation_routes
     from cpdi_api.support_routes import register_support_routes
     from cpdi_api.usage_routes import register_usage_routes

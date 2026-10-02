@@ -129,6 +129,19 @@ def report_fields(value):
                         "y registros privados de sus valores.",
                     )
                 )
+            elif section["title"] == "Evaluaciones comerciales con referencias":
+                if len(section["entries"]) != 1:
+                    raise ValueError("REPORT_GROUP_LAYOUT_CHANGED")
+                fields.append(
+                    _field(
+                        "commercial_assessments",
+                        section["title"],
+                        section["entries"][0]["record"],
+                        "Grupo completo: evaluación humana histórica, alcance, fechas, autor y "
+                        "referencias inseparables; no autentica documentos ni aprueba capacidad. "
+                        "Revisar disponibilidad y vigencia actuales en el caso.",
+                    )
+                )
             elif section["title"] == "Observaciones retenidas de las fuentes":
                 if observed is not None:
                     raise ValueError("REPORT_EVIDENCE_DUPLICATE")

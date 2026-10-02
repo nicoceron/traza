@@ -11,7 +11,7 @@ Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 FieldId = Annotated[
     str,
     Field(
-        pattern=r"^(?:scope\.[a-z_]+|decision|owner|note|checks|tasks|qualification|shortlist|evidence:[A-Za-z0-9._:-]+)$",
+        pattern=r"^(?:scope\.[a-z_]+|decision|owner|note|checks|tasks|qualification|shortlist|commercial_assessments|evidence:[A-Za-z0-9._:-]+)$",
         max_length=200,
     ),
 ]

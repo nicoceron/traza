@@ -341,8 +341,9 @@ def test_commercial_stages_preserve_source_and_require_preceding_stage(initializ
     content.qualification.status = "triage"
     triaged = save(initialized_state, work, content)
     content.qualification.status = "qualified"
-    qualified = save(initialized_state, triaged, content, "commercial-qualify")
-    assert qualified.evidence == original_evidence
+    with pytest.raises(ContractViolation, match="citation-bound"):
+        save(initialized_state, triaged, content, "commercial-qualify")
+    assert triaged.evidence == original_evidence
     with pytest.raises(ValueError, match="WIN_RECEIPT"):
         Qualification(status="won", rationale="Claim without a receipt")
 

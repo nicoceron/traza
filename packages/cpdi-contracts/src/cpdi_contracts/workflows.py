@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import canonical_json_hash
 from cpdi_contracts.buyer_intent import BuyerCommercialContext
+from cpdi_contracts.commercial_assessments import CommercialAssessment
 from cpdi_contracts.scenarios import ScenarioRequest
 
 Identifier = Annotated[
@@ -226,6 +227,9 @@ class WorkDecision(WorkModel):
 
 
 class WorkContent(WorkModel):
+    commercial_assessments: Annotated[
+        list[CommercialAssessment], Field(max_length=20, exclude_if=lambda value: not value)
+    ] = []
     owner: Identifier
     scope: WorkScope
     qualification: Qualification | None = None
@@ -240,7 +244,11 @@ class WorkContent(WorkModel):
 
     @model_validator(mode="after")
     def unique_ids(self) -> Self:
-        for items, field in ((self.tasks, "task_id"), (self.checks, "check_id")):
+        for items, field in (
+            (self.tasks, "task_id"),
+            (self.checks, "check_id"),
+            (self.commercial_assessments, "assessment_id"),
+        ):
             ids = [getattr(item, field) for item in items]
             if len(set(ids)) != len(ids):
                 raise ValueError("WORK_ITEM_DUPLICATE")

@@ -6,6 +6,7 @@ import { readWorkReadiness } from "../workflow-readiness";
 import { attributeAssessments, comparisonColumns, comparisonRows, reasonLabels, relationshipHandoff, type Attribution, type ComparisonColumn, type ComparisonRow, type Readiness } from "../shortlist-comparison";
 import { labels, pageSchema, readWork, type Work } from "../workflows";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "../components/PrivateWorkspace";
+import { CommercialAssessmentPanel } from "../components/CommercialAssessmentPanel";
 import { WorkflowWorkspace } from "../components/WorkflowWorkspace";
 import { Badge, CoverageNotice, EmptyState, ErrorState, LoadingState, PageIntro, Panel } from "../components/ui";
 import { useCaseView } from "./CaseDetailScreen";
@@ -26,7 +27,7 @@ export function ShortlistScreen() {
   if (view.state === "missing") return <>{intro}<EmptyState title="Lista no disponible" detail="No existe, está restringida o no pertenece a tu organización." /></>;
   if (view.state === "error") return <>{intro}<ErrorState error={new Error(`No se pudo abrir la lista (${view.code}).`)} retry={reload} /></>;
   if (view.state !== "work" || view.work.kind !== "shortlist" || !view.work.content.shortlist) return <>{intro}<EmptyState title="Este caso no es una lista de proveedores" detail="Ábrelo desde la página del caso para ver su tipo de trabajo." /></>;
-  return <>{intro}<Comparison key={`${view.work.case_id}:${view.work.revision}`} work={view.work} token={session.token} tenant={session.principal.tenant_id!} actor={session.principal.principal_id} canWrite={session.principal.permissions.includes("*") || session.principal.permissions.includes("case:write")} /><details className="panel"><summary>Editar evaluación de proveedores y selección</summary><WorkflowWorkspace key={view.work.case_id} caseId={view.work.case_id} showAccess={false} initialTab="suppliers" onSaved={reload} /></details></>;
+  return <>{intro}<Comparison key={`${view.work.case_id}:${view.work.revision}`} work={view.work} token={session.token} tenant={session.principal.tenant_id!} actor={session.principal.principal_id} canWrite={session.principal.permissions.includes("*") || session.principal.permissions.includes("case:write")} /><CommercialAssessmentPanel key={JSON.stringify([session.token, session.expiresAt, session.principal.permissions, view.work.case_id, view.work.revision])} work={view.work} token={session.token} tenant={session.principal.tenant_id!} actor={session.principal.principal_id} /><details className="panel"><summary>Editar evaluación de proveedores y selección</summary><WorkflowWorkspace key={view.work.case_id} caseId={view.work.case_id} showAccess={false} initialTab="suppliers" onSaved={reload} /></details></>;
 }
 
 function Comparison({ work, token, tenant, actor, canWrite }: { work: Work; token: string; tenant: string; actor: string; canWrite: boolean }) {
@@ -62,7 +63,7 @@ function Comparison({ work, token, tenant, actor, canWrite }: { work: Work; toke
         <button type="button" className="button button-secondary" aria-pressed={layout === "list"} onClick={() => setLayout("list")}>Lista por proveedor</button>
       </div>
       {layout === "table" ? <ComparisonTable columns={columns} rows={rows} /> : <ComparisonList columns={columns} rows={rows} />}
-      <p className="muted">Capacidades, certificados, entregas y cotizaciones son registros aportados por el cliente, no hechos oficiales. Un precio observado públicamente, una cotización y un costo entregado modelado son valores distintos.</p>
+      <p className="muted">Las notas de capacidad y certificado de esta tabla son declaraciones sin vínculo verificable. Las evaluaciones con referencias exactas aparecen en «Alcance de certificados por proveedor», más abajo. Capacidades, certificados, entregas y cotizaciones son registros aportados por el cliente, no hechos oficiales. Un precio observado públicamente, una cotización y un costo entregado modelado son valores distintos.</p>
     </Panel>
     <Panel title="Continuar a revisión de relación" subtitle="Seleccionar un proveedor no aprueba la relación ni su cumplimiento.">
       {!draft ? <p>{shortlist.selected_id ? "Marca la lista como «Seleccionado» con la razón de la selección para continuar." : "Elige un proveedor y registra la razón de la selección en «Editar evaluación de proveedores y selección»."}</p> : !canWrite ? <p>Tu acceso permite consultar la lista, no iniciar revisiones.</p> : <>
