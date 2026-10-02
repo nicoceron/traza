@@ -253,8 +253,10 @@ job/sensor and authorized route tests remain. The canonical package graph is
 unchanged. Paired recovery passes 50 checks; the integrated operations suite
 passes 604 checks with nine optional/retained-data skips and one deselection.
 The full web build/typecheck passes with 67 Node checks and 433 Vitest tests
-(one optional skip). Final route/contract/migration checks pass 30 tests. Full
-Python regression and hosted CI are still running at this checkpoint.
+(one optional skip). The full Python regression passed 3,677 tests with 25
+declared skips and four deselections; the subsequent prototype removal is
+covered by 30 passing final route/contract/migration checks. Hosted CI is still
+running at this checkpoint.
 
 ## Remaining scope
 
