@@ -1,12 +1,24 @@
 # Coordinated local content-snapshot release
 
-Current accepted bounded LAN snapshot:
-`sha-158052c9596702d3097385a8d8c8ac0146f757b1` (September 9 UTC).
-All five services are on this coordinated snapshot. The memory-only API
-follow-up sets a 512 MiB request / 2 GiB limit without changing its image, CPU
-limit or query deadlines. See [current delivery](PRODUCT_DELIVERY_2026_09_09.md)
-for exact identities, live search/recipe/survey/browser acceptance, build-only
-follow-ups and remaining product gaps. The immediate predecessor
+The reusable build, scan, OCI verification, backup, rollout and acceptance tools
+are versioned under [`ops/kubernetes/snapshot_release`](../ops/kubernetes/snapshot_release/README.md).
+They take explicit absolute snapshot paths and retain each release's outputs
+separately. Historical identities and counts below remain the records of their
+original releases, not a current cluster-state assertion.
+
+The latest live baseline checked on October 2 is the September 30 integration
+snapshot `sha-6a7335c59b1cba01e30ff57e9090079f938c38f4`. See the
+[integration receipt](product/INTEGRATION_2026_09_30.md) and the
+[active completion record](product/COMPLETION_2026_10_02.md) for newer work and
+remaining acceptance gates. Re-read the live ConfigMap and image identities
+before planning a release; a document is not a deployment lock.
+
+Historical September 9 bounded LAN snapshot:
+`sha-158052c9596702d3097385a8d8c8ac0146f757b1`.
+Its memory-only API follow-up set a 512 MiB request / 2 GiB limit without changing
+its image, CPU limit or query deadlines. See the
+[September 9 delivery](PRODUCT_DELIVERY_2026_09_09.md) for that release's identities
+and acceptance. Its immediate predecessor
 `sha-5d6996200e35a63cd44f637d278c944c3f93ef08` is retained for rollback.
 Its RUES directory generation was separately validated and promoted without
 changing that earlier runtime image. The previously listed
@@ -79,6 +91,15 @@ Both are bounded and expire; neither receives a service-account token. This
 reuses the existing image-import mechanism and does not weaken the restricted
 CPDI namespace or SSH sudo policy.
 
+The preparer emits a non-executable promotion template. The guarded rollout
+operator requires recorded maintenance closure, drained runs, all runtime writers
+stopped, and a verified prior-image app-state backup before creating the promotion
+Job. Promotion initializes application state, so it must follow the backup.
+This tool backs up app.sqlite only. It refuses releases whose frozen catalog or
+DuckLake SQL migration paths/hashes differ from the prior release; it does not
+provide multi-store recovery. Startup implementation and DuckDB/extension changes
+also require compatibility review because initialization opens those stores for
+writing even when their existing migrations are unchanged.
 The promotion Job itself remains in the restricted CPDI namespace. It uses the
 new Dagster image, the existing retained PVC and secret mounts, the unchanged
 resource envelope and a ten-minute deadline. The provenance files are available
@@ -86,8 +107,13 @@ through the retained PVC; no hostPath is added to that namespace. Follow
 [retained evidence promotion](EXISTING_EVIDENCE_PROMOTION.md) before changing live
 activation configuration. Failure is not permission to relabel old evidence.
 
-After a successful promotion, roll out the coordinated API/Dagster/web images
-and the exact new activation path. Keep old images and evidence for rollback.
+After successful guarded promotion, patch the coordinated API/Dagster/web images
+and exact activation path while replicas remain zero. Start four runtimes behind
+closed traffic, verify pretraffic acceptance, then reopen and verify ingress. The
+Dagster daemon starts only at accepted reopening. Keep old images and evidence
+for rollback while traffic remains closed. Once the reopen intent is recorded,
+restoring the old backup is prohibited because new writes may exist. Follow the
+complete [maintenance cutover sequence](../ops/kubernetes/snapshot_release/README.md).
 Verify pod image IDs against configuration hashes derived through the pinned
 [OCI index and platform-manifest chain](https://github.com/opencontainers/image-spec/blob/main/manifest.md), node placement,
 resource limits, health, source-index paging, DANE/Company queries, independent
@@ -96,8 +122,8 @@ create synthetic cases, notes, companies or source results in the product for
 release acceptance. Optional case persistence checks read an explicitly selected
 existing genuine case before and after a restart; if none is available, record
 that acceptance gap instead of inserting a test record. Live browser acceptance
-is separate from isolated unit tests. Existing no-backup, LAN-only and
-non-production boundaries remain.
+is separate from isolated unit tests. No off-host recovery has been proved; LAN-only and non-production boundaries
+remain.
 
 ## Historical first candidate — not deployed now
 

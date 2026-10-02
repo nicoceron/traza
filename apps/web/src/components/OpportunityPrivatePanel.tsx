@@ -1,4 +1,5 @@
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "./PrivateWorkspace";
+import { opportunityInitialContent } from "../workflows";
 import { WorkflowWorkspace } from "./WorkflowWorkspace";
 import { useEffect, useRef, useState } from "react";
 import { safePrivateOrigin } from "../private-cases";
@@ -80,6 +81,6 @@ export function OpportunityPrivatePanel({ draft, initialCaseId = "" }: { draft?:
       {busy ? <p role="status">Verificando operación privada… No inicies otro guardado.</p> : null}
       {error ? <p role="alert">{error}</p> : null}
     </Panel>
-    {evidence && tenant ? <><OpportunityEvidenceView evidence={evidence} /><details className="panel"><summary>Iniciar calificación comercial y tareas</summary><WorkflowWorkspace showAccess={false} draft={{ kind: "opportunity", opportunityCaseId: evidence.case_id, title: evidence.intent.title }} /></details></> : null}
+    {evidence && tenant ? <><OpportunityEvidenceView evidence={evidence} /><details className="panel"><summary>Iniciar calificación comercial y tareas</summary><WorkflowWorkspace showAccess={false} draft={{ kind: "opportunity", opportunityCaseId: evidence.case_id, title: evidence.intent.title, content: opportunityInitialContent(evidence, workspace.session!.principal.principal_id) }} /></details></> : null}
   </section>;
 }

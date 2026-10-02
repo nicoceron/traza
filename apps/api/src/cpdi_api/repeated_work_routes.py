@@ -7,11 +7,14 @@ from cpdi_api.security import require_idempotency
 from cpdi_contracts import DependencyUnavailable, Principal
 from cpdi_contracts.repeated_work import (
     Batch,
+    BatchFile,
+    BatchFilePreview,
     BatchInput,
     BatchPreview,
     Change,
     ChangeCommand,
     ConfirmBatch,
+    ExecuteBatch,
     Portfolio,
     PortfolioContent,
     RepeatPage,
@@ -21,6 +24,7 @@ from cpdi_contracts.repeated_work import (
     VersionCommand,
     Watch,
     WatchContent,
+    preview_batch_file,
 )
 
 
@@ -108,6 +112,14 @@ def register_repeated_work_routes(app, services, security):
         with services.application_state.write(context) as session:
             return session.repeated_work.update_portfolio(portfolio_id, body, context)
 
+    @app.post(
+        "/v1/batches/import/preview",
+        response_model=BatchFilePreview,
+        operation_id="batches.import_preview",
+    )
+    def import_preview(body: BatchFile, principal: Principal = Depends(reader)):
+        return preview_batch_file(body)
+
     @app.post("/v1/batches/preview", response_model=BatchPreview, operation_id="batches.preview")
     def preview(body: BatchInput, request: Request, principal: Principal = Depends(reader)):
         context = read_context(request, principal)
@@ -176,10 +188,16 @@ def register_repeated_work_routes(app, services, security):
     async def execute_batch(
         batch_id: str,
         request: Request,
+        body: ExecuteBatch | None = None,
         principal: Principal = Depends(writer),
         key: str = Depends(require_idempotency),
     ):
-        return await executor().execute_batch(batch_id, mutation_context(request, principal, key))
+        context = mutation_context(request, principal, key)
+        if body is None:
+            return await executor().execute_batch(batch_id, context)
+        return await executor().execute_batch(
+            batch_id, context, max_items=body.max_items, expected_version=body.expected_version
+        )
 
     @app.get("/v1/watches", response_model=RepeatPage[Watch], operation_id="watches.list")
     def watches(

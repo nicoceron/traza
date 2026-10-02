@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { privateCaseRequest } from "../private-cases";
 import { canonicalJson } from "../opportunities";
+import { type BatchFileSelection } from "../batch-intake";
+import { usageAdmission } from "../usage";
+import { BatchFileIntake } from "./BatchFileIntake";
+import { BatchAdmission } from "./BatchAdmission";
 import {
   pageSchema as workflowPageSchema,
   type WorkSummary,
@@ -11,7 +15,7 @@ import {
   batchSchema,
   changeSchema,
   portfolioSchema,
-  previewSchema,
+  readBatchPreview,
   repeatLabels,
   repeatMutation,
   repeatPageSchema,
@@ -48,6 +52,8 @@ const errorMessages: Record<string, string> = {
     "El registro cambió. Recarga la versión actual antes de editar de nuevo.",
   BATCH_PREVIEW_CHANGED:
     "La evidencia cambió después de la vista previa. Valida las filas otra vez.",
+  BATCH_PREVIEW_MISMATCH: "La respuesta no coincide con las filas solicitadas. Valida el alcance otra vez.",
+  BATCH_ADMISSION_REQUIRED: "Consulta las cuotas y corrige los pendientes antes de confirmar este alcance.",
   BATCH_ROWS_LIMIT: "Incluye entre 1 y 100 IDs de caso, uno por línea.",
   BATCH_CASE_ID_INVALID:
     "Las filas deben contener IDs de caso completos. No se interpretan fórmulas ni nombres como identidades.",
@@ -133,6 +139,10 @@ function ConnectedRepeatedWork({
     [rowsText, setRowsText] = useState(""),
     [preview, setPreview] = useState<BatchPreview | null>(null),
     [batch, setBatch] = useState<Batch | null>(null);
+  const [batchInputMode, setBatchInputMode] = useState<"manual" | "file">("manual");
+  const [fileSelection, setFileSelection] = useState<BatchFileSelection | null>(null);
+  const [admission, setAdmission] = useState<Awaited<ReturnType<typeof usageAdmission>> | null>(null);
+  const [runAdmission, setRunAdmission] = useState<{ batchId: string; version: number; value: Awaited<ReturnType<typeof usageAdmission>> } | null>(null);
   const [watch, setWatch] = useState<Watch | null>(null),
     [watchTitle, setWatchTitle] = useState(""),
     [watchCase, setWatchCase] = useState(""),
@@ -391,22 +401,19 @@ function ConnectedRepeatedWork({
       <code>{id}</code>
     );
   const previewRows = async () => {
-    const value = previewSchema.parse(
-      await privateCaseRequest(
-        token,
-        "/v1/batches/preview",
-        {
-          title: batchTitle,
-          policy_version: policy,
-          rows: batchRows(rowsText),
-        },
-        crypto.randomUUID(),
-      ),
-    );
+    setPreview(null); setAdmission(null);
+    if (batchInputMode === "file" && !fileSelection) throw new Error("BATCH_ADMISSION_REQUIRED");
+    const value = await readBatchPreview(token, {
+      title: batchTitle, policy_version: policy,
+      ...(batchInputMode === "file" ? fileSelection! : { rows: batchRows(rowsText) }),
+    });
     setPreview(value);
+    if (value.executable_items && !value.rows.some(row => row.error)) {
+      setAdmission(await usageAdmission(token, value.executable_items, scope.tenant));
+    }
   };
   const createBatch = async () => {
-    if (!preview) return;
+    if (!preview || !admission?.admitted || admission.units !== preview.executable_items) throw new Error("BATCH_ADMISSION_REQUIRED");
     const value = await repeatMutation(
       token,
       scope,
@@ -416,17 +423,25 @@ function ConnectedRepeatedWork({
     );
     setBatch(value);
     setPreview(null);
+    setAdmission(null);
+    setFileSelection(null);
+    setBatchInputMode("manual");
+    setRowsText("");
     await load("batches");
     setNotice("Lote confirmado. Sus filas esperan una ejecución real.");
   };
   const batchCommand = async (command: "cancel" | "resume" | "execute") => {
     if (!batch) return;
+    if (command === "execute") {
+      if (runAdmission?.batchId !== batch.batch_id || runAdmission.version !== batch.version || !runAdmission.value.admitted) throw new Error("BATCH_ADMISSION_REQUIRED");
+      const current = await usageAdmission(token, runAdmission.value.units, scope.tenant);
+      setRunAdmission({ batchId: batch.batch_id, version: batch.version, value: current });
+      if (!current.admitted) throw new Error("BATCH_ADMISSION_REQUIRED");
+    }
     const path = `/v1/batches/${batch.batch_id}/${command}`;
     const value =
       command === "execute"
-        ? batchSchema.parse(
-            await privateCaseRequest(token, path, {}, crypto.randomUUID()),
-          )
+        ? await repeatMutation(token, scope, path, { expected_version: batch.version, max_items: runAdmission!.value.units }, batchSchema)
         : await repeatMutation(
             token,
             scope,
@@ -437,6 +452,7 @@ function ConnectedRepeatedWork({
     if (value.tenant_id !== scope.tenant || value.batch_id !== batch.batch_id)
       throw new Error("REPEAT_SCOPE_MISMATCH");
     setBatch(value);
+    setRunAdmission(null);
     await load("batches");
   };
   const watchContent = (enabled: boolean) => ({
@@ -831,7 +847,8 @@ function ConnectedRepeatedWork({
                       setPreview(null);
                     }}
                   />
-                  <label className="work-field work-wide">
+                  <label className="work-field">Preparar filas desde<select value={batchInputMode} onChange={event => { setBatchInputMode(event.target.value as "manual" | "file"); setFileSelection(null); setPreview(null); setAdmission(null); }}><option value="manual">IDs de caso escritos o pegados</option><option value="file">Archivo CSV con asignación de columna</option></select></label>
+                  {batchInputMode === "manual" ? <label className="work-field work-wide">
                     IDs de caso, uno por línea
                     <textarea
                       rows={6}
@@ -843,8 +860,8 @@ function ConnectedRepeatedWork({
                         setPreview(null);
                       }}
                     />
-                  </label>
-                  <button className="button button-primary">
+                  </label> : <BatchFileIntake token={token} disabled={busy} onChange={selection => { setFileSelection(selection); setPreview(null); setAdmission(null); }} />}
+                  <button className="button button-primary" disabled={batchInputMode === "file" && !fileSelection}>
                     Validar y ver alcance
                   </button>
                 </fieldset>
@@ -858,6 +875,7 @@ function ConnectedRepeatedWork({
                   los intentos limitados de recuperación. No se autorizan
                   proveedores de pago.
                 </p>
+                {admission ? <BatchAdmission value={admission} /> : <p role="status">Las cuotas todavía no están verificadas para este alcance. Corrige los errores o vuelve a validar antes de confirmar.</p>}
                 <div className="table-scroll">
                   <table className="data-table">
                     <caption>
@@ -897,7 +915,7 @@ function ConnectedRepeatedWork({
                 <button
                   className="button button-primary"
                   disabled={
-                    busy || preview.rows.some((row) => row.error !== null)
+                    busy || !admission?.admitted || preview.rows.some((row) => row.error !== null)
                   }
                   onClick={() => void action(createBatch)}
                 >
@@ -957,11 +975,13 @@ function ConnectedRepeatedWork({
                         disabled={
                           busy || !["queued", "running"].includes(batch.state)
                         }
-                        onClick={() =>
-                          void action(() => batchCommand("execute"))
-                        }
+                        onClick={() => void action(async () => {
+                          const units = Math.min(10, batch.items.filter(item => item.state === "pending" || item.state === "running").length);
+                          if (!units) throw new Error("BATCH_ADMISSION_REQUIRED");
+                          setRunAdmission({ batchId: batch.batch_id, version: batch.version, value: await usageAdmission(token, units, scope.tenant) });
+                        })}
                       >
-                        Procesar hasta 10 filas
+                        Consultar cuotas para hasta 10 filas
                       </button>
                       <button
                         className="button button-secondary"
@@ -989,6 +1009,10 @@ function ConnectedRepeatedWork({
                     </>
                   ) : null}
                 </div>
+                {runAdmission?.batchId === batch.batch_id && runAdmission.version === batch.version ? <>
+                  <BatchAdmission value={runAdmission.value} />
+                  <button type="button" className="button button-primary" disabled={busy || !runAdmission.value.admitted || !["queued", "running"].includes(batch.state)} onClick={() => void action(() => batchCommand("execute"))}>Confirmar y procesar hasta {runAdmission.value.units} filas</button>
+                </> : null}
                 <div className="table-scroll">
                   <table className="data-table">
                     <caption>

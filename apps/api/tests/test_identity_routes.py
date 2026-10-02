@@ -25,7 +25,7 @@ ISSUER = "https://identity.example.test"
 @pytest.fixture
 def identity_app(api_bundle, monkeypatch):
     key = RSAKey.generate_key(2048, parameters={"kid": "isolated-key"})
-    flow = {"override": {}}
+    flow = {"override": {}, "metadata_override": {}, "token_requests": 0}
 
     def provider(request):
         if request.url.path == "/.well-known/openid-configuration":
@@ -40,11 +40,13 @@ def identity_app(api_bundle, monkeypatch):
                     "subject_types_supported": ["public"],
                     "id_token_signing_alg_values_supported": ["RS256"],
                     "code_challenge_methods_supported": ["S256"],
+                    **flow["metadata_override"],
                 },
             )
         if request.url.path == "/keys":
             return httpx.Response(200, json={"keys": [key.as_dict(private=False)]})
         if request.url.path == "/token":
+            flow["token_requests"] += 1
             posted = parse_qs(request.content.decode())
             verifier = posted["code_verifier"][0]
             challenge = (
@@ -265,6 +267,45 @@ def test_configuration_requires_https_fixed_callback_and_signing_secret():
         {"issuer": "http://identity.example.test"},
         {"cookie_secret": "short"},
         {"callback_url": "https://evil.example.test/callback"},
+        {"callback_url": ORIGIN + "/unregistered-callback"},
     ):
         with pytest.raises(ValueError):
             OIDCConfiguration(**(config | change))
+
+
+@pytest.mark.parametrize("endpoint", ["authorization_endpoint", "token_endpoint", "jwks_uri"])
+@pytest.mark.parametrize(
+    "target",
+    [
+        None,
+        "http://identity.example.test/endpoint",
+        "https://user:password@identity.example.test/endpoint",
+        "https://identity.example.test/endpoint#fragment",
+        "https://identity.example.test:invalid/endpoint",
+        "https://identity.example.test/endpoint\n",
+    ],
+)
+def test_unsafe_provider_endpoints_fail_before_code_exchange(identity_app, endpoint, target):
+    client, invitation, flow, _ = identity_app
+    flow["metadata_override"][endpoint] = target
+    response = client.post(
+        "/v1/auth/login",
+        headers={"Origin": ORIGIN},
+        json={"invite_token": invitation.token.get_secret_value()},
+    )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "OIDC_ENDPOINT_INVALID"
+    assert flow["token_requests"] == 0
+    assert not client.cookies.get(SESSION_COOKIE)
+    assert not client.cookies.get("__Host-cpdi-oauth")
+
+
+@pytest.mark.parametrize("invitation", ["x" * 39, "x" * 129, "?" * 43])
+def test_unbounded_or_invalid_invitation_cannot_create_oauth_state(identity_app, invitation):
+    client, _, flow, _ = identity_app
+    response = client.post(
+        "/v1/auth/login", headers={"Origin": ORIGIN}, json={"invite_token": invitation}
+    )
+    assert response.status_code == 422
+    assert flow["token_requests"] == 0
+    assert not client.cookies.get("__Host-cpdi-oauth")

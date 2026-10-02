@@ -7,8 +7,8 @@ not the whole roadmap. DTOs: `cpdi_contracts.opportunities`. R1 remains frozen.
 
 | Route | Input | Output / permissions |
 | --- | --- | --- |
-| GET /v1/buyer-discovery | stage, literal term (3–80), year 2022–2026, optional reviewed department, limit 1–50 | BuyerResult; entity:read; allowlisted public BFF |
-| POST /v1/cases/from-opportunity | Server snapshot ID, 1–10 observation IDs, title, offering kind, private specification/note; Idempotency-Key | OpportunityCaseEvidence; tenant case:create, case:read and case:write; caller credential only |
+| GET /v1/buyer-discovery | stage, literal term (3–80), year 2022–2026, optional reviewed department, limit 1–50, buyer channel | BuyerResult; entity:read; allowlisted public BFF; only `public_institutions` is answerable |
+| POST /v1/cases/from-opportunity | Server snapshot ID, 1–10 observation IDs, title, offering kind, private commercial context/specification/note; Idempotency-Key | OpportunityCaseEvidence; tenant case:create, case:read and case:write; caller credential only |
 | GET /v1/cases/{case_id}/opportunity | Case ID | Original immutable source snapshot and intent; case:read; respects quarantine |
 | GET /v1/case-operations/{operation_key}?request_sha256=… | Original key and canonical request hash | Private reconciliation after uncertain write; matching tenant/request, no fresh source request |
 
@@ -72,6 +72,42 @@ Across reload, only operation ID, request digest and known case ID may be kept i
 session storage. No credential, private text or original request is persisted
 there. The authorized operation reader can reconcile a successful write. A 404
 does not prove a delayed POST cannot still finish; it must not trigger a new key.
+
+## Buyer intent and answerability
+
+The intake requires an explicit channel: public institutions, private businesses
+or households. Only public institutions can execute this SECOP reader. Browser
+and API both reject the other two channels before source access, with
+`BUYER_CHANNEL_UNSUPPORTED`; an unavailable channel is never converted into a
+public purchasing result. Omitting `buyer_channel` in an older API call retains
+its original public-only meaning. Duplicate channel parameters are rejected.
+
+Private `commercial_context` uses `buyer-intent/1`. It records `buyer_channel`
+and a separate `buyer_industry`, either `{ "status": "unknown" }` or an explicit
+customer declaration with `status`, `scheme`, `version` and `code`. The supported
+declaration shapes are CIIU/ISIC, a bounded published-version label and a
+four-digit class code. Shape validation does **not** verify the code exists,
+classify a buyer or prove industry membership. No product-to-industry mapping is
+guessed. SECOP does not filter by this field or select a sector pack; the UI and
+report state those limits.
+
+Offering kind remains independent. Industry, specification and notes travel
+only in the private save; they never enter the public URL, source query or shared
+snapshot. Editing channel or industry invalidates the pending result just like
+other intake edits. The private save binds the submitted context to the original
+snapshot/selection with its request and evidence hashes. New opportunity
+qualification starts with that saved context, offering and specification; the
+server rejects a different initial context or offering. Subsequent private
+versions, retained evidence and reports preserve the distinction. A procurement
+workflow cannot relabel its buyer channel as private business or household.
+
+`buyer-discovery/1` snapshots remain unchanged. Older intent and workflow records
+omit absent context during serialization, preserving their hashes and replay
+receipts; the UI describes missing historical industry as unrecorded. The
+October 2 regression checks cover legacy hashes, unknown/declared industry,
+unsupported-channel zero-acquisition, save/replay/restart/tenant denial,
+qualification binding and report records. They do not establish reviewed
+classification coverage, real customer acceptance or a production deployment.
 
 ## Acceptance required
 

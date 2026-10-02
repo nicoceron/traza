@@ -10,7 +10,7 @@ const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,127}";
 // Tenant-private lists: search/CSV/entry text only in bounded JSON bodies, never in URLs.
 const LIST = "plist_[A-Za-z0-9._:-]{1,120}";
 const LIST_IMPORT_BODY = 1_200_000;
-function bodyLimit(path) { return new RegExp(`^/v1/private-lists/${LIST}/imports(?:/preview)?$`).test(path) ? LIST_IMPORT_BODY : MAX_BODY; }
+function bodyLimit(path) { if (["/v1/batches", "/v1/batches/preview", "/v1/batches/import/preview"].includes(path)) return 350_000; return new RegExp(`^/v1/private-lists/${LIST}/imports(?:/preview)?$`).test(path) ? LIST_IMPORT_BODY : MAX_BODY; }
 function privateListPolicy(path, method) {
   if (path === "/v1/private-lists") return method === "GET" ? ["cursor", "limit"] : method === "POST" ? [] : null;
   if (new RegExp(`^/v1/private-list-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
@@ -61,7 +61,7 @@ function policy(path, method) {
   if (["/v1/shared/session", "/v1/shared/artifacts/pdf", "/v1/shared/artifacts/html"].includes(path) && method === "GET") return [];
   if (new RegExp(`^/v1/repeat-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (["/v1/portfolios", "/v1/batches", "/v1/watches", "/v1/changes", "/v1/usage"].includes(path) && method === "GET") return path === "/v1/watches" ? ["cursor", "limit", "due_only"] : ["cursor", "limit"];
-  if (["/v1/portfolios", "/v1/batches", "/v1/batches/preview", "/v1/watches"].includes(path) && method === "POST") return [];
+  if (["/v1/portfolios", "/v1/batches", "/v1/batches/preview", "/v1/batches/import/preview", "/v1/watches"].includes(path) && method === "POST") return [];
   if (new RegExp(`^/v1/(?:portfolios|watches|changes)/${ID}$`).test(path) && ["GET", "POST"].includes(method)) return [];
   if (new RegExp(`^/v1/batches/${ID}$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/(?:batches/${ID}/(?:cancel|resume|execute)|watches/${ID}/execute)$`).test(path) && method === "POST") return [];

@@ -103,10 +103,20 @@ jobs:
         uses: ./.github/actions/python-env
         with:
           spatial: "true"
+      - name: Set up Node.js for the frozen client contract
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web-contract/package-lock.json
+      - name: Install locked client-contract compiler
+        run: npm --prefix apps/web-contract ci
       - name: Generate deterministic lock report
         run: uv run python scripts/export_lock_report.py > /dev/null
       - name: Run offline tests
         run: uv run pytest -q
+      - name: Verify operational tooling and deployment contracts
+        run: uv run pytest -q ops/tests --basetemp=artifacts/tmp-ops
 
   registry:
     name: registry

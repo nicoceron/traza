@@ -68,8 +68,18 @@ class OnboardOrganization(IdentityModel):
 
 
 class StartLogin(IdentityModel):
-    invite_token: SecretStr | None = None
+    invite_token: SecretStr | None = Field(default=None, min_length=40, max_length=128)
     tenant_id: str | None = Field(default=None, max_length=128)
+
+    @field_validator("invite_token")
+    @classmethod
+    def invitation_token(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and any(
+            character not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+            for character in value.get_secret_value()
+        ):
+            raise ValueError("INVITATION_TOKEN_INVALID")
+        return value
 
 
 class VerifiedIdentity(IdentityModel):

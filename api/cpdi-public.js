@@ -85,7 +85,7 @@ function routePolicy(rawPath) {
   }
   if (path === "/v1/buyer-discovery") {
     return { path, authenticated: true, purposeCode: "public_procurement_research",
-      query: new Set(["stage", "term", "year", "department", "limit"]) };
+      query: new Set(["stage", "term", "year", "department", "limit", "buyer_channel"]) };
   }
   if (/^\/v1\/surveys(?:\/(?:[0-9]{1,8}|publication-[a-f0-9]{24})(?:\/indicators)?)?$/.test(path)) {
     return { path, authenticated: true, purposeCode: "public_territory_pilot",

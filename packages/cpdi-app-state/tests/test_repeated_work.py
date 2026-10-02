@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 from test_app_state import initialized_state, make_state, mutation, read
-from test_workflows import body, evidence
+from test_workflows import body, evidence, save
 
 from cpdi_contracts import Conflict, ContractViolation, NotFound, canonical_json_hash
 from cpdi_contracts.repeated_work import (
@@ -12,6 +12,7 @@ from cpdi_contracts.repeated_work import (
     BatchRow,
     ChangeCommand,
     ConfirmBatch,
+    ExecuteBatch,
     PortfolioContent,
     PortfolioMember,
     RefreshResult,
@@ -52,6 +53,68 @@ def batch(state, cases):
     ctx = mutation(key="create-batch-0001")
     with state.write(ctx) as session:
         return session.repeated_work.create_batch(request, ctx)
+
+
+def test_csv_confirmation_binds_raw_file_and_mapping_to_the_source_preview(state):
+    from cpdi_contracts.repeated_work import BatchFile
+
+    subject = work(state)
+    request = BatchInput(
+        title="Isolated file intake",
+        policy_version="test-v1",
+        rows=[BatchRow(row_id="2", case_id=subject.case_id)],
+        import_file=BatchFile(
+            csv_text=f"case_id,nota\n{subject.case_id},original\n", case_id_column=0
+        ),
+    )
+    with state.read(read()) as session:
+        planned = session.repeated_work.preview_batch(request, read())
+    changed = request.model_copy(deep=True)
+    changed.import_file.csv_text = changed.import_file.csv_text.replace("original", "changed")
+    context = mutation(key="file-preview-changed")
+    with state.write(context) as session, pytest.raises(Conflict) as failure:
+        session.repeated_work.create_batch(
+            ConfirmBatch(input=changed, preview_sha256=planned.preview_sha256), context
+        )
+    assert failure.value.to_error_detail().code == "BATCH_PREVIEW_CHANGED"
+    context = mutation(key="file-preview-confirmed")
+    with state.write(context) as session:
+        saved = session.repeated_work.create_batch(
+            ConfirmBatch(input=request, preview_sha256=planned.preview_sha256), context
+        )
+    assert saved.items[0].row_id == "2" and saved.items[0].case_id == subject.case_id
+    assert "csv_text" not in saved.model_dump_json() and "original" not in saved.model_dump_json()
+
+
+def test_execution_does_not_replace_a_stale_selected_row_with_an_unconfirmed_row(state):
+    one, two = work(state), work(state, "repeat-case-0002")
+    value = batch(state, [one, two])
+    context = mutation(key="bounded-stale-row")
+    request = ExecuteBatch(expected_version=value.version, max_items=1)
+    with state.write(context) as session:
+        execution = session.repeated_work.begin_batch_execution(value.batch_id, request, context)
+    assert execution.row_ids == ["1"]
+    content = one.content.model_copy(deep=True)
+    content.scope.question = "Changed after admission"
+    save(state, one, content)
+    with state.write(context) as session:
+        stopped = session.repeated_work.claim_execution_item(value.batch_id, context)
+    assert stopped.items[0].state == "failed"
+    assert stopped.items[0].error_code == "CASE_REVISION_CHANGED"
+    assert stopped.items[1].state == "pending" and stopped.items[1].attempts == 0
+    with state.write(context) as session:
+        assert (
+            session.repeated_work.begin_batch_execution(value.batch_id, request, context) == stopped
+        )
+    digest = canonical_json_hash(
+        {
+            "action": "batch.execute",
+            "body": {"id": value.batch_id, **request.model_dump(mode="json")},
+        }
+    )
+    with state.read(read()) as session:
+        assert session.repeated_work.operation(context.idempotency_key, digest, read()) == stopped
+        assert session.repeated_work.usage(read())["items"] == []
 
 
 def claim(state, value):

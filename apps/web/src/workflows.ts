@@ -1,10 +1,12 @@
 import { z } from "zod";
-import { canonicalHash } from "./opportunities";
+import { buyerCommercialContextSchema } from "./buyer-intent";
+import { canonicalHash, type OpportunityEvidence } from "./opportunities";
 import { privateCaseRequest, safePrivateOrigin } from "./private-cases";
+import { privateRequestFetch } from "./customer-auth";
 
 const text = z.string();
 const nullableDate = text.nullable();
-export const scopeSchema = z.strictObject({ question: text, jurisdiction: text, relationship: text, activity: text, geography: text, as_of: text, offering_kind: z.enum(["goods", "service", "mixed"]), specification: text, policy_name: text, policy_version: text });
+export const scopeSchema = z.strictObject({ question: text, jurisdiction: text, relationship: text, activity: text, geography: text, as_of: text, offering_kind: z.enum(["goods", "service", "mixed"]), commercial_context: buyerCommercialContextSchema.optional(), specification: text, policy_name: text, policy_version: text });
 export const qualificationSchema = z.strictObject({ status: z.enum(["discovered", "triage", "qualified", "pursuing", "won", "lost", "closed", "needs_information", "not_relevant"]), fit_reasons: text, exclusions: text, missing_evidence: text, rationale: text, next_action: text, due_date: nullableDate, win_receipt: text });
 export const quoteSchema = z.strictObject({ origin: z.literal("customer_record"), receipt: text, currency: text, quantity: text, unit: text, total: text, tax_basis: text, delivery_basis: text, incoterm: text, quoted_on: text, valid_until: text });
 export const supplierSchema = z.strictObject({ evidence_id: text, identity: z.enum(["source_observation", "unresolved", "corroborated", "disputed"]), identity_receipt: text, capability: text, capability_receipt: text, operating_site: text, certificate_holder: text, certificate_scope: text, certificate_expiry: nullableDate, certificate_receipt: text, delivery_evidence: text, unknowns: text, quote: quoteSchema.nullable() });
@@ -26,6 +28,18 @@ export const labels: Record<string, string> = { pending: "Pendiente", needs_info
 export function initialContent(owner: string): WorkContent {
   return { owner, scope: { question: "", jurisdiction: "Colombia", relationship: "", activity: "", geography: "", as_of: new Date().toISOString().slice(0, 10), offering_kind: "goods", specification: "", policy_name: "", policy_version: "" }, qualification: null, shortlist: null, checks: [], decision: { disposition: "pending", rationale: "", alternatives: "", conditions: "", expires_on: null }, tasks: [], tags: [], note: "" };
 }
+/** Start qualification from the submitted intent, including service/mixed offerings. */
+export function opportunityInitialContent(evidence: OpportunityEvidence, owner: string): WorkContent {
+  const content = initialContent(owner);
+  content.scope.question = evidence.intent.title;
+  content.scope.geography = evidence.snapshot.scope.department ? `Departamento DIVIPOLA ${evidence.snapshot.scope.department} · registro del comprador` : "Nacional · fuente de compras públicas";
+  content.scope.as_of = evidence.snapshot.observed_at.slice(0, 10);
+  content.scope.offering_kind = evidence.intent.offering_kind;
+  content.scope.specification = evidence.intent.specification;
+  if (evidence.intent.commercial_context) content.scope.commercial_context = structuredClone(evidence.intent.commercial_context);
+  return content;
+}
+
 export async function validateWork(payload: unknown, tenant: string): Promise<Work> {
   const work = workSchema.parse(payload);
   if (work.tenant_id !== tenant) throw new Error("WORK_TENANT_MISMATCH");
@@ -45,39 +59,58 @@ function trimmed(value: unknown): unknown {
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, trimmed(v)]));
   return value;
 }
-const pendingKey = "cpdi.workflow.operation.v1";
+export type WorkActor = { tenant: string; actor: string };
+const legacyPendingKey = "cpdi.workflow.operation.v1";
 const markerSchema = z.strictObject({ key: z.string().uuid(), digest: z.string().regex(/^[a-f0-9]{64}$/) });
-export function workPending() { const raw = sessionStorage.getItem(pendingKey); return raw ? markerSchema.parse(JSON.parse(raw)) : null; }
-export async function mutateWork(token: string, tenant: string, action: string, path: string, input: unknown): Promise<Work> {
+function pendingKey(scope: WorkActor) {
+  if (!scope.tenant || !scope.actor) throw new Error("WORK_ACTOR_REQUIRED");
+  return `cpdi.workflow.operation.v2:${JSON.stringify([scope.tenant, scope.actor])}`;
+}
+function pendingOperation(scope: WorkActor) {
+  // Older clients did not record an actor. Keep their uncertain command recoverable;
+  // only a successful actor-authorized receipt and readback may clear that marker.
+  for (const storageKey of [pendingKey(scope), legacyPendingKey]) {
+    const raw = sessionStorage.getItem(storageKey);
+    if (raw) return { storageKey, marker: markerSchema.parse(JSON.parse(raw)) };
+  }
+  return null;
+}
+export function workPending(scope: WorkActor) { return pendingOperation(scope)?.marker ?? null; }
+export async function mutateWork(token: string, scope: WorkActor, action: string, path: string, input: unknown): Promise<Work> {
   const body = trimmed(input), digest = await canonicalHash({ action, body });
-  const pending = workPending();
+  const operation = pendingOperation(scope);
+  if (operation?.storageKey === legacyPendingKey) throw new Error("WORK_RECONCILE_PENDING_OPERATION");
+  const pending = operation?.marker;
   if (pending && pending.digest !== digest) throw new Error("WORK_RECONCILE_PENDING_OPERATION");
   const marker = pending ?? { key: crypto.randomUUID(), digest };
-  sessionStorage.setItem(pendingKey, JSON.stringify(marker));
+  const storageKey = pendingKey(scope);
+  sessionStorage.setItem(storageKey, JSON.stringify(marker));
   let saved: Work;
-  try { saved = await validateWork(await privateCaseRequest(token, path, body, marker.key), tenant); }
+  try { saved = await validateWork(await privateCaseRequest(token, path, body, marker.key), scope.tenant); }
   catch (error) {
     // Explicit validation/conflict responses prove this command did not commit.
     // Transport failures and 5xx retain their operation marker.
-    if (error instanceof Error && /^(?:VERSION_CONFLICT|DIRECTORY_REFRESH_SCOPE_INVALID|IDENTITY_SOURCE_PROVENANCE_REQUIRED|DIRECTORY_REFRESH_QUERY_INVALID|WORK_OWNER_INVALID|QUALIFICATION_TRANSITION_INVALID|APPROVAL_REQUIRED_GAPS|INDEPENDENT_REVIEW_REQUIRED|QUOTES_NOT_COMPARABLE|VALIDATION_ERROR|REQUEST_VALIDATION_ERROR|REQUEST_VALIDATION_FAILED|WORK_KIND_MISMATCH|SHORTLIST_EVIDENCE_INVALID|WORK_INITIAL_REVIEW_INVALID|WORK_EVIDENCE_SCOPE_INVALID|CHECK_SOURCE_KIND_INVALID|WORK_POLICY_BINDING_INVALID|WORK_POLICY_CHECK_INVALID|WORK_POLICY_SUBJECT_UNSUPPORTED|WORK_POLICY_JURISDICTION_MISMATCH|WORK_POLICY_NO_AUTOMATIC_CHECKS|WORK_POLICY_SOURCE_SCOPE_INVALID|POLICY_NOT_FOUND|POLICY_HASH_MISMATCH|WORK_POLICY_NO_PRIVATE_LISTS|PRIVATE_LIST_SUBJECT_MISMATCH|WORK_SCREENING_SCOPE_INVALID|PERMISSION_DENIED|KYB_TASK_SUBMISSION_RECEIPT_REQUIRED|KYB_TASK_REQUEST_OPEN)$/.test(error.message)) sessionStorage.removeItem(pendingKey);
+    if (error instanceof Error && /^(?:VERSION_CONFLICT|DIRECTORY_REFRESH_SCOPE_INVALID|IDENTITY_SOURCE_PROVENANCE_REQUIRED|DIRECTORY_REFRESH_QUERY_INVALID|WORK_OWNER_INVALID|QUALIFICATION_TRANSITION_INVALID|APPROVAL_REQUIRED_GAPS|INDEPENDENT_REVIEW_REQUIRED|QUOTES_NOT_COMPARABLE|VALIDATION_ERROR|REQUEST_VALIDATION_ERROR|REQUEST_VALIDATION_FAILED|WORK_KIND_MISMATCH|SHORTLIST_EVIDENCE_INVALID|WORK_INITIAL_REVIEW_INVALID|WORK_EVIDENCE_SCOPE_INVALID|CHECK_SOURCE_KIND_INVALID|WORK_POLICY_BINDING_INVALID|WORK_POLICY_CHECK_INVALID|WORK_POLICY_SUBJECT_UNSUPPORTED|WORK_POLICY_JURISDICTION_MISMATCH|WORK_POLICY_NO_AUTOMATIC_CHECKS|WORK_POLICY_SOURCE_SCOPE_INVALID|POLICY_NOT_FOUND|POLICY_HASH_MISMATCH|WORK_POLICY_NO_PRIVATE_LISTS|PRIVATE_LIST_SUBJECT_MISMATCH|WORK_SCREENING_SCOPE_INVALID|PERMISSION_DENIED|KYB_TASK_SUBMISSION_RECEIPT_REQUIRED|KYB_TASK_REQUEST_OPEN)$/.test(error.message)) sessionStorage.removeItem(storageKey);
     throw error;
   }
-  const reopened = await readWork(token, tenant, saved.case_id, saved.revision);
+  const reopened = await readWork(token, scope.tenant, saved.case_id, saved.revision);
   if (reopened.sha256 !== saved.sha256) throw new Error("WORK_READBACK_MISMATCH");
-  sessionStorage.removeItem(pendingKey);
+  sessionStorage.removeItem(storageKey);
   return reopened;
 }
-export async function reconcileWork(token: string, tenant: string) {
-  const marker = workPending();
-  if (!marker) throw new Error("WORK_PENDING_OPERATION_REQUIRED");
-  const saved = await validateWork(await privateCaseRequest(token, `/v1/workflow-operations/${marker.key}?request_sha256=${marker.digest}`), tenant);
-  const result = await readWork(token, tenant, saved.case_id, saved.revision);
-  sessionStorage.removeItem(pendingKey); return result;
+export async function reconcileWork(token: string, scope: WorkActor) {
+  const operation = pendingOperation(scope);
+  if (!operation) throw new Error("WORK_PENDING_OPERATION_REQUIRED");
+  const { marker, storageKey } = operation;
+  const saved = await validateWork(await privateCaseRequest(token, `/v1/workflow-operations/${marker.key}?request_sha256=${marker.digest}`), scope.tenant);
+  const result = await readWork(token, scope.tenant, saved.case_id, saved.revision);
+  if (result.sha256 !== saved.sha256) throw new Error("WORK_READBACK_MISMATCH");
+  sessionStorage.removeItem(storageKey); return result;
 }
 export async function downloadWorkReport(token: string, id: string, kind: "html" | "pdf" | "input_json" | "evidence_json", expectedHash: string) {
   if (!safePrivateOrigin(window.location.origin) || !/^[\w.:-]+$/.test(id)) throw new Error("PRIVATE_DOWNLOAD_INVALID");
   const query = new URLSearchParams({ path: `/v1/reports/${id}/artifacts/${kind}` });
-  const response = await fetch(`/api/cpdi-private?${query}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: token ? "omit" : "same-origin", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000) });
+  const response = await privateRequestFetch(token, `/api/cpdi-private?${query}`, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000) });
   if (!response.ok) throw new Error(`PRIVATE_HTTP_${response.status}`);
   const bytes = await response.arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");

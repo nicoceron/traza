@@ -3,6 +3,7 @@ import { distance } from "@turf/distance";
 import { destination } from "@turf/destination";
 import { cellToBoundary } from "h3-js";
 import type { FeatureCollection, Polygon } from "geojson";
+import type { FilterSpecification } from "maplibre-gl";
 
 export type Center = [number, number];
 export type Bounds = [number, number, number, number];
@@ -72,6 +73,8 @@ const messages: Record<string, string> = {
   GEO_LAYERS_UNAVAILABLE: "El servicio de capas geográficas no está disponible en este momento. Puedes reintentar o revisar las fuentes pendientes.",
   GEO_LAYERS_DISABLED: "Las capas geográficas aún no están configuradas en este entorno.",
   GEO_LAYER_UNPUBLISHED: "Esta capa todavía no tiene una revisión completa publicada.",
+  GEO_REVISION_RETIRED: "La especificación de esta capa cambió. Actualiza las capas para consultar la revisión disponible.",
+  GEO_REVISION_UNAVAILABLE: "Esta revisión ya no está retenida. Actualiza las capas para consultar la revisión disponible.",
   GEO_RADIUS_TOO_LARGE: "El radio supera el máximo de esta capa. Reduce el área seleccionada.",
   GEO_BBOX_TOO_LARGE: "La vista es demasiado amplia para calcular hexágonos. Acerca el mapa.",
   GEO_FILTER_INVALID: "Revisa los filtros: hay un valor fuera del rango permitido.",
@@ -91,11 +94,48 @@ export function tileTemplate(layer: GeoLayer): string {
 }
 
 export type FilterValues = Record<string, string>;
+const queryOnlyFields = new Set(["view", "layer", "revision", "lon", "lat", "radius_m", "west", "south", "east", "north", "resolution"]);
 export function selectionParams(layer: GeoLayer, center: Center | null, radiusKm: number, filterValues: FilterValues): Record<string, string> {
-  const params: Record<string, string> = { view: "selection", layer: layer.layer_id };
+  const params: Record<string, string> = { view: "selection", layer: layer.layer_id, revision: layer.revision_id };
   if (center) Object.assign(params, { lon: center[0].toFixed(6), lat: center[1].toFixed(6), radius_m: String(Math.round(radiusKm * 1000)) });
   for (const descriptor of layer.filters) if (filterValues[descriptor.name]) params[descriptor.name] = filterValues[descriptor.name]!;
   return params;
+}
+
+/** A response is usable only for the exact scope currently shown in the controls. */
+export function currentGeoResult<T extends GeoSelection | GeoHexbins>(result: T | undefined, params: Record<string, string>): T | undefined {
+  if (!result || result.layer_id !== params.layer || result.revision_id !== params.revision) return undefined;
+  if (params.lon === undefined) {
+    if (result.circle !== null) return undefined;
+  } else if (!result.circle
+    || result.circle.lon !== Number(params.lon)
+    || result.circle.lat !== Number(params.lat)
+    || result.circle.radius_m !== Number(params.radius_m)) return undefined;
+  const expected = Object.entries(params).filter(([key]) => !queryOnlyFields.has(key));
+  if (expected.length !== Object.keys(result.filters).length
+    || expected.some(([key, value]) => result.filters[key]?.map(String).join(",") !== value)) return undefined;
+  if ("cells" in result) {
+    const bbox = [params.west, params.south, params.east, params.north].map(Number);
+    if (result.resolution !== Number(params.resolution)
+      || result.bbox.some((value, i) => value !== bbox[i])) return undefined;
+  }
+  return result;
+}
+
+/** Apply the same declared analytical filters to the retained vector tile features. */
+export function tileFilter(layer: GeoLayer, values: FilterValues): FilterSpecification | null {
+  const clauses: unknown[] = [];
+  for (const descriptor of layer.filters) {
+    const value = values[descriptor.name];
+    if (!value) continue;
+    // A pre-refresh tile schema cannot faithfully render the active filter.
+    if (!layer.tiles.properties.includes(descriptor.name)) return ["literal", false];
+    if (descriptor.kind === "range") {
+      const [low, high] = value.split(",").map(Number);
+      clauses.push(["has", descriptor.name], [">=", ["get", descriptor.name], low], ["<=", ["get", descriptor.name], high]);
+    } else clauses.push(["in", ["to-string", ["get", descriptor.name]], ["literal", value.split(",")]]);
+  }
+  return clauses.length ? ["all", ...clauses] as FilterSpecification : null;
 }
 
 /** Selection radius limits in km, matching each analytics profile's server bound. */

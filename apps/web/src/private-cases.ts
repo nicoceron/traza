@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { customerHeaders } from "./customer-auth";
+import { privateRequestFetch } from "./customer-auth";
 import { documentRoute } from "./document-paths";
 
 export { principalSchema } from "./principal-contract";
@@ -27,7 +27,7 @@ export async function privateCaseRequest(token: string, path: string, body?: unk
   if (!safePrivateOrigin(window.location.origin)) throw new Error("PRIVATE_TRANSPORT_REQUIRES_HTTPS_OR_LOOPBACK");
   const target = new URL(path, window.location.origin);
   const documentQuery = documentRoute(target.pathname);
-  if (!path.startsWith("/v1/") || target.origin !== window.location.origin || target.hash || !documentQuery && !/^\/v1\/(?:me|review-queue(?:\/[\w.:-]+\/acknowledge)?|webhooks(?:\/(?:config|deliveries|(?:operations|subscriptions|deliveries)\/[\w.:-]+(?:\/(?:attempts|revoke|redrive))?))?|service-accounts(?:\/[\w.:-]+(?:\/revoke)?)?|service-account-operations\/[\w.:-]+|identity-mappings(?:\/[\w.:-]+(?:\/(?:history|conflicts|observations|review))?)?|feedback(?:\/[\w.:-]+(?:\/(?:triage|history))?)?|policies(?:\/[\w.:-]+(?:\/(?:draft|publish|history))?)?|lifecycle\/(?:cases\/[\w.:-]+(?:\/(?:retention-plan|shares|holds(?:\/[\w.:-]+\/release)?))?|(?:shares|operations)\/[\w.:-]+(?:\/revoke)?|workspace\/offboard)|(?:portfolios|watches|changes)(?:\/[\w.:-]+(?:\/execute)?)?|batches(?:\/[\w.:-]+(?:\/(?:cancel|resume|execute))?)?|usage|scenarios(?:\/evaluate)?|cases(?:\/[\w.:-]+(?:\/(?:notes|opportunity))?)?|(?:case|workflow|repeat|policy|feedback|identity-mapping|draft)-operations\/[a-f0-9-]{36}|search|case-library|drafts(?:\/draft-[a-f0-9]{40}(?:\/discard)?)?|workspace\/members|workflows(?:\/[\w.:-]+(?:\/(?:history|readiness|screening|directory|policy|private-lists|reports)(?:\/[\w.:-]+\/execute)?)?)?|reports\/[\w.:-]+|private-lists(?:\/plist_[\w.:-]+(?:\/(?:history|versions|affected-cases|entries(?:\/search|\/[\w.:-]+\/history)?|imports(?:\/preview)?|exports))?)?|private-list-operations\/[a-f0-9-]{36}|investigation-capabilities|investigations(?:\/[\w.:-]+(?:\/(?:plans|runs))?)?|investigation-runs\/[\w.:-]+(?:\/(?:observations|summary|attachments|cancel|resume|execute))?|investigation-operations\/[\w.:-]+)$/.test(target.pathname)) throw new Error("PRIVATE_PATH_INVALID");
+  if (!path.startsWith("/v1/") || target.origin !== window.location.origin || target.hash || !documentQuery && !/^\/v1\/(?:me|review-queue(?:\/[\w.:-]+\/acknowledge)?|webhooks(?:\/(?:config|deliveries|(?:operations|subscriptions|deliveries)\/[\w.:-]+(?:\/(?:attempts|revoke|redrive))?))?|service-accounts(?:\/[\w.:-]+(?:\/revoke)?)?|service-account-operations\/[\w.:-]+|identity-mappings(?:\/[\w.:-]+(?:\/(?:history|conflicts|observations|review))?)?|feedback(?:\/[\w.:-]+(?:\/(?:triage|history))?)?|policies(?:\/[\w.:-]+(?:\/(?:draft|publish|history))?)?|lifecycle\/(?:cases\/[\w.:-]+(?:\/(?:retention-plan|shares|holds(?:\/[\w.:-]+\/release)?))?|(?:shares|operations)\/[\w.:-]+(?:\/revoke)?|workspace\/offboard)|(?:portfolios|watches|changes)(?:\/[\w.:-]+(?:\/execute)?)?|batches(?:\/import\/preview|\/[\w.:-]+(?:\/(?:cancel|resume|execute))?)?|usage|scenarios(?:\/evaluate)?|cases(?:\/[\w.:-]+(?:\/(?:notes|opportunity))?)?|(?:case|workflow|repeat|policy|feedback|identity-mapping|draft)-operations\/[a-f0-9-]{36}|search|case-library|drafts(?:\/draft-[a-f0-9]{40}(?:\/discard)?)?|workspace\/members|workflows(?:\/[\w.:-]+(?:\/(?:history|readiness|screening|directory|policy|private-lists|reports)(?:\/[\w.:-]+\/execute)?)?)?|reports\/[\w.:-]+|private-lists(?:\/plist_[\w.:-]+(?:\/(?:history|versions|affected-cases|entries(?:\/search|\/[\w.:-]+\/history)?|imports(?:\/preview)?|exports))?)?|private-list-operations\/[a-f0-9-]{36}|investigation-capabilities|investigations(?:\/[\w.:-]+(?:\/(?:plans|runs))?)?|investigation-runs\/[\w.:-]+(?:\/(?:observations|summary|attachments|cancel|resume|execute))?|investigation-operations\/[\w.:-]+)$/.test(target.pathname)) throw new Error("PRIVATE_PATH_INVALID");
   const parameters = new URLSearchParams({ path: target.pathname });
   for (const [key, value] of target.searchParams) {
     if (documentQuery) {
@@ -42,9 +42,9 @@ export async function privateCaseRequest(token: string, path: string, body?: unk
   }
   if (/[\r\n]/.test(token)) throw new Error("PRIVATE_CREDENTIAL_REQUIRED");
   if (body !== undefined && !idempotency) throw new Error("PRIVATE_IDEMPOTENCY_REQUIRED");
-  const response = await fetch(`/api/cpdi-private?${parameters}`, {
-    method: body === undefined ? "GET" : "POST", credentials: token ? "omit" : "same-origin", cache: "no-store", redirect: "error",
-    headers: { ...(token ? { Authorization: `Bearer ${token}` } : customerHeaders()), ...(body === undefined ? {} : { "Content-Type": "application/json", "Idempotency-Key": idempotency! }) },
+  const response = await privateRequestFetch(token, `/api/cpdi-private?${parameters}`, {
+    method: body === undefined ? "GET" : "POST", cache: "no-store", redirect: "error",
+    headers: { ...(body === undefined ? {} : { "Content-Type": "application/json", "Idempotency-Key": idempotency! }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25_000)]) : AbortSignal.timeout(25_000),
   });
   const payload = await response.json();

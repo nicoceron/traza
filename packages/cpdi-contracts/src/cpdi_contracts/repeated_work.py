@@ -7,6 +7,12 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from cpdi_contracts.batch_intake import (
+    BatchFile,
+    BatchFilePreview as BatchFilePreview,
+    preview_batch_file,
+)
+
 
 class RepeatModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
@@ -55,11 +61,20 @@ class BatchInput(RepeatModel):
     title: str = Field(min_length=1, max_length=160)
     policy_version: str = Field(min_length=1, max_length=256)
     rows: list[BatchRow] = Field(min_length=1, max_length=100)
+    import_file: BatchFile | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def unique_rows(self):
         if len({r.row_id for r in self.rows}) != len(self.rows):
             raise ValueError("Original row identifiers must be unique")
+        if self.import_file is not None:
+            preview = preview_batch_file(self.import_file)
+            if preview.blockers:
+                raise ValueError("BATCH_IMPORT_INVALID_ROWS")
+            if [(row.row_id, row.case_id) for row in self.rows] != [
+                (row.row_id, row.case_id) for row in preview.rows
+            ]:
+                raise ValueError("BATCH_IMPORT_ROWS_MISMATCH")
         return self
 
 
@@ -112,6 +127,22 @@ class Batch(RepeatModel):
 
 class VersionCommand(RepeatModel):
     expected_version: int = Field(ge=1)
+
+
+class ExecuteBatch(RepeatModel):
+    expected_version: int | None = Field(default=None, ge=1)
+    max_items: int = Field(default=10, ge=1, le=10)
+
+
+class BatchExecution(RepeatModel):
+    """Durable command admission; retries observe this receipt without adding work."""
+
+    kind: Literal["batch.execution/1"] = "batch.execution/1"
+    batch: Batch
+    row_ids: list[str] = Field(max_length=10)
+    completed_rows: list[str] = Field(default_factory=list, max_length=10)
+    next_version: int = Field(ge=1)
+    finished: bool = False
 
 
 class SnapshotCollection(RepeatModel):

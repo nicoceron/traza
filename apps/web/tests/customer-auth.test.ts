@@ -57,3 +57,63 @@ it("paginates workspace members through a bounded exact query without broadening
   await expect(workspaceMembers(-1)).rejects.toThrow("CUSTOMER_PAGE_INVALID");
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+it("invalidates all customer views on a rejected private request, including non-JSON failures", async () => {
+  const { privateCaseRequest } = await import("../src/private-cases");
+  const { subscribeCustomerSessionInvalidation } = await import("../src/customer-auth");
+  vi.stubGlobal("window", { location: { protocol: "https:", origin: "https://workspace.test" } });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(session)).mockResolvedValueOnce(new Response("Unauthorized", { status: 401 })));
+  const invalidated = vi.fn(), unsubscribe = subscribeCustomerSessionInvalidation(invalidated);
+  try {
+    await customerSession();
+    await expect(privateCaseRequest("", "/v1/cases")).rejects.toThrow();
+    expect(customerHeaders()).toEqual({});
+    expect(invalidated).toHaveBeenCalledTimes(1);
+  } finally { unsubscribe(); }
+});
+
+it("keeps customer authority on operator rejection and transient customer failures", async () => {
+  const { privateRequestFetch, subscribeCustomerSessionInvalidation } = await import("../src/customer-auth");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(session)).mockResolvedValueOnce(json({}, 401)).mockResolvedValueOnce(json({}, 503)));
+  const invalidated = vi.fn(), unsubscribe = subscribeCustomerSessionInvalidation(invalidated);
+  try {
+    await customerSession();
+    await privateRequestFetch("operator-token", "/api/cpdi-private?path=%2Fv1%2Fme");
+    await privateRequestFetch("", "/api/cpdi-private?path=%2Fv1%2Fme");
+    expect(customerHeaders()).toHaveProperty("X-CSRF-Token", session.csrf_token);
+    expect(invalidated).not.toHaveBeenCalled();
+  } finally { unsubscribe(); }
+});
+
+it("does not let a late rejection clear a newer customer session", async () => {
+  const { privateRequestFetch, subscribeCustomerSessionInvalidation } = await import("../src/customer-auth");
+  let rejectOld!: (response: Response) => void;
+  const newer = { ...session, csrf_token: "new-session-token-".repeat(3) };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(session)).mockImplementationOnce(() => new Promise<Response>(resolve => { rejectOld = resolve; })).mockResolvedValueOnce(json(newer)));
+  const invalidated = vi.fn(), unsubscribe = subscribeCustomerSessionInvalidation(invalidated);
+  try {
+    await customerSession();
+    const oldRequest = privateRequestFetch("", "/api/cpdi-private?path=%2Fv1%2Fcases");
+    clearCustomerSession();
+    await customerSession();
+    rejectOld(json({}, 401)); await oldRequest;
+    expect(customerHeaders()).toHaveProperty("X-CSRF-Token", newer.csrf_token);
+    expect(invalidated).not.toHaveBeenCalled();
+  } finally { unsubscribe(); }
+});
+
+it("does not restore a session from an initial read that finishes after logout", async () => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })));
+  const pending = customerSession();
+  clearCustomerSession();
+  finish(json(session));
+  expect(await pending).toBeNull();
+  expect(customerHeaders()).toEqual({});
+});
+
+it("allows concurrent reads of the same session during React strict initialization", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => json(session)));
+  expect(await Promise.all([customerSession(), customerSession()])).toEqual([session, session]);
+  expect(customerHeaders()).toHaveProperty("X-CSRF-Token", session.csrf_token);
+});

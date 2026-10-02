@@ -35,6 +35,10 @@ def prepare(root: Path, output: Path, *, old_release: str, old_manifest: str) ->
     release = "sha-" + context_hash[:40]
     if source["release_id"] != release or source["context_tar_sha256"] != context_hash:
         raise ValueError("CONTEXT_HASH_MISMATCH")
+    for template in ("image-import.yaml", "image-import-web.yaml", "dagster.yaml"):
+        relative = "ops/kubernetes/" + template
+        if digest(root / relative) != source["files"][relative]:
+            raise ValueError("RELEASE_TEMPLATE_CHANGED_SINCE_FREEZE:" + template)
     provenance = "/srv/cpdi/work/release-inputs/" + release
     transfer = "/home/ceron/cpdi-image-transfer/" + release
     images = {}
@@ -155,7 +159,7 @@ def prepare(root: Path, output: Path, *, old_release: str, old_manifest: str) ->
             },
         },
     }
-    write_json(output / "promote.json", job)
+    write_json(output / "promotion-template.json", {"job": job})
     receipt = {
         "prior_release_id": old_release,
         "prior_activation_manifest": old_manifest,
@@ -167,6 +171,7 @@ def prepare(root: Path, output: Path, *, old_release: str, old_manifest: str) ->
         "provenance_dir": provenance,
         "import_jobs": jobs,
         "promotion_job": job["metadata"]["name"],
+        "promotion_template_sha256": digest(output / "promotion-template.json"),
         "expected_activation": (
             f"/srv/cpdi/work/release-evidence/{release}/activation-manifest-with-dane.json"
         ),

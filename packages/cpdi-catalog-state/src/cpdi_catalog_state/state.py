@@ -1861,6 +1861,20 @@ class SQLiteCatalogQueryService:
             return session.assets.list_revisions(asset_id, page)
 
     def coverage(self, request: CoverageQuery, context: ReadContext) -> CoverageResult:
+        # Scan summaries have no publisher/access dimensions. Applying these
+        # filters to today's assets would rewrite the meaning of historical scans.
+        if any(
+            (
+                request.publisher_ids,
+                request.resource_kinds,
+                request.statuses,
+                request.access_classes,
+            )
+        ):
+            raise ContractViolation(
+                "Scan coverage supports source-system and scan filters only.",
+                code="COVERAGE_FILTER_UNSUPPORTED",
+            )
         clauses = ["1 = 1"]
         parameters: list[Any] = []
         if request.source_system_ids:
@@ -1874,20 +1888,46 @@ class SQLiteCatalogQueryService:
         with self._state.read(context) as session:
             rows = session._repository._db.execute(
                 f"SELECT payload_json FROM registry_catalog_scan WHERE {' AND '.join(clauses)} "  # noqa: S608
-                "ORDER BY started_at DESC",
+                "ORDER BY started_at DESC, scan_run_id DESC",
                 parameters,
             ).fetchall()
         scans = [load_model(CatalogScan, row["payload_json"]) for row in rows]
+        if request.scan_run_id is None:
+            # Repeated scans of the same surface are observations over time,
+            # not additional resources. Keep the newest attempt (including an
+            # incomplete attempt), so failure is not hidden behind an older success.
+            latest: dict[str, CatalogScan] = {}
+            for scan in scans:
+                latest.setdefault(str(scan.source_system_id), scan)
+            scans = list(latest.values())
+        # Counters are committed only by finish_scan. The initial zeros on a
+        # running scan are not a measurement of its already-observed resources.
+        finalized = [scan for scan in scans if scan.completed_at is not None]
         totals = CoverageBucket(
-            dimensions={},
-            discovered=sum(scan.discovered_count for scan in scans),
-            classified=sum(scan.classified_count for scan in scans),
-            inaccessible=sum(scan.inaccessible_count for scan in scans),
-            unresolved=sum(scan.unresolved_count for scan in scans),
+            dimensions={
+                "scope": "latest_attempts_with_finalized_counters",
+                "finalized_scans": str(len(finalized)),
+                "unfinalized_scans": str(len(scans) - len(finalized)),
+            },
+            discovered=sum(scan.discovered_count for scan in finalized),
+            classified=sum(scan.classified_count for scan in finalized),
+            inaccessible=sum(scan.inaccessible_count for scan in finalized),
+            unresolved=sum(scan.unresolved_count for scan in finalized),
         )
         buckets = [
             CoverageBucket(
-                dimensions={"source_system_id": str(scan.source_system_id)},
+                dimensions={
+                    "source_system_id": str(scan.source_system_id),
+                    "scan_run_id": str(scan.scan_run_id),
+                    "scanner_version": scan.scanner_version,
+                    "status": scan.status,
+                    "started_at": utc_text(scan.started_at),
+                    "completed_at": utc_text(scan.completed_at) if scan.completed_at else "",
+                    "counters_finalized": "true" if scan.completed_at else "false",
+                    "terminal_exceptions": (
+                        str(scan.terminal_exception_count) if scan.completed_at else ""
+                    ),
+                },
                 discovered=scan.discovered_count,
                 classified=scan.classified_count,
                 inaccessible=scan.inaccessible_count,
@@ -1900,7 +1940,15 @@ class SQLiteCatalogQueryService:
             as_of=self._clock.now_utc(),
             totals=totals,
             buckets=buckets,
-            warnings=[],
+            warnings=[
+                "COVERAGE_SCAN_COUNTS_NOT_UNIQUE_RESOURCES",
+                *(["COVERAGE_COUNTS_UNFINALIZED"] if len(finalized) != len(scans) else []),
+                *(
+                    ["COVERAGE_INCOMPLETE_SCAN"]
+                    if any(scan.status != "completed" for scan in scans)
+                    else []
+                ),
+            ],
         )
 
 

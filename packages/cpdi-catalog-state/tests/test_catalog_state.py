@@ -205,6 +205,59 @@ def test_catalog_round_trip_search_coverage_and_session_expiry(tmp_path: Path) -
     assert closed_error.value.to_error_detail().code == "SESSION_CLOSED"
 
 
+def test_coverage_does_not_add_repeated_scans_or_hide_new_incomplete_attempts(
+    tmp_path: Path,
+) -> None:
+    state = make_state(tmp_path)
+    state.initialize()
+    first, _asset = seed_asset(state)
+    counts = CoverageBucket(dimensions={}, discovered=1, classified=1, inaccessible=0, unresolved=0)
+    with state.write(mutation_context("coverage-second-scan")) as session:
+        session.scans.finish_scan(first.scan_run_id, counts, NOW + timedelta(minutes=1))
+        second = session.scans.begin_scan("source-test", "2.0.0", NOW + timedelta(minutes=2))
+        session.scans.record_observation(second.scan_run_id, resource())
+        session.scans.finish_scan(second.scan_run_id, counts, NOW + timedelta(minutes=3))
+    query = SQLiteCatalogQueryService(state, clock=FixedClock())
+    result = query.coverage(CoverageQuery(), read_context())
+    assert result.scan_run_ids == [second.scan_run_id]
+    assert result.totals.discovered == 1
+    assert result.buckets[0].dimensions["scanner_version"] == "2.0.0"
+    assert result.buckets[0].dimensions["status"] == "completed"
+    assert result.warnings == ["COVERAGE_SCAN_COUNTS_NOT_UNIQUE_RESOURCES"]
+    historical = query.coverage(CoverageQuery(scan_run_id=first.scan_run_id), read_context())
+    assert historical.scan_run_ids == [first.scan_run_id]
+    assert historical.buckets[0].dimensions["scanner_version"] == "1.0.0"
+    with state.write(mutation_context("coverage-incomplete")) as session:
+        latest = session.scans.begin_scan("source-test", "3.0.0", NOW + timedelta(minutes=4))
+        session.scans.record_observation(latest.scan_run_id, resource())
+    current = query.coverage(CoverageQuery(), read_context())
+    assert current.scan_run_ids == [latest.scan_run_id]
+    assert current.buckets[0].dimensions["status"] == "running"
+    assert "COVERAGE_INCOMPLETE_SCAN" in current.warnings
+    assert "COVERAGE_COUNTS_UNFINALIZED" in current.warnings
+    assert current.totals.dimensions["finalized_scans"] == "0"
+    assert current.totals.dimensions["unfinalized_scans"] == "1"
+    assert current.buckets[0].dimensions["counters_finalized"] == "false"
+    assert current.buckets[0].dimensions["terminal_exceptions"] == ""
+
+
+@pytest.mark.parametrize(
+    "dimension", ["publisher_ids", "resource_kinds", "statuses", "access_classes"]
+)
+def test_coverage_never_silently_ignores_unavailable_dimensions(
+    tmp_path: Path, dimension: str
+) -> None:
+    state = make_state(tmp_path)
+    state.initialize()
+    seed_asset(state)
+    query = SQLiteCatalogQueryService(state, clock=FixedClock())
+    with pytest.raises(ContractViolation) as error:
+        query.coverage(
+            CoverageQuery.model_validate({dimension: ["requested-filter"]}), read_context()
+        )
+    assert error.value.to_error_detail().code == "COVERAGE_FILTER_UNSUPPORTED"
+
+
 def test_exact_canonical_aliases_are_superseded_without_deleting_unique_assets(
     tmp_path: Path,
 ) -> None:

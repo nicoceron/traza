@@ -8,10 +8,34 @@ const sessionSchema = z.object({
 }).strict();
 export type CustomerSession = z.infer<typeof sessionSchema>;
 let csrfToken = "";
+let sessionRevision = 0;
+const sessionInvalidationListeners = new Set<() => void>();
 
-export function clearCustomerSession() { csrfToken = ""; }
+export function clearCustomerSession() { csrfToken = ""; sessionRevision += 1; }
+export function subscribeCustomerSessionInvalidation(listener: () => void) {
+  sessionInvalidationListeners.add(listener);
+  return () => { sessionInvalidationListeners.delete(listener); };
+}
+export function invalidateCustomerSession() {
+  clearCustomerSession();
+  for (const listener of sessionInvalidationListeners) listener();
+}
 export function customerHeaders(): Record<string, string> {
   return csrfToken ? { "X-CSRF-Token": csrfToken } : {};
+}
+
+/** One credential boundary for customer JSON, file and operator requests. */
+export async function privateRequestFetch(token: string, path: string, options: Omit<RequestInit, "headers" | "credentials"> & { headers?: Record<string, string> } = {}) {
+  const revision = sessionRevision;
+  const response = await fetch(path, {
+    ...options,
+    credentials: token ? "omit" : "same-origin",
+    headers: { ...options.headers, ...(token ? { Authorization: `Bearer ${token}` } : customerHeaders()) },
+  });
+  // A late rejection from an old session must not clear a newer login. Operator
+  // credential failures likewise cannot revoke the customer's browser session.
+  if (!token && response.status === 401 && revision === sessionRevision) invalidateCustomerSession();
+  return response;
 }
 
 export async function customerRequest(path: string, options: { body?: unknown; key?: string; page?: { limit: number; offset: number } } = {}): Promise<unknown> {
@@ -23,17 +47,16 @@ export async function customerRequest(path: string, options: { body?: unknown; k
     if (!["/v1/identity/members", "/v1/identity/invites"].includes(path) || options.body !== undefined || !Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100_000) throw new Error("CUSTOMER_PAGE_INVALID");
     parameters.set("limit", String(limit)); parameters.set("offset", String(offset));
   }
-  const response = await fetch(`/api/cpdi-private?${parameters}`, {
+  const response = await privateRequestFetch("", `/api/cpdi-private?${parameters}`, {
     method: options.body === undefined ? "GET" : "POST",
-    credentials: "same-origin", cache: "no-store", redirect: "error",
-    headers: { Accept: "application/json", ...customerHeaders(),
+    cache: "no-store", redirect: "error",
+    headers: { Accept: "application/json",
       ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
       ...(options.key ? { "Idempotency-Key": options.key } : {}),
     },
     ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
   });
   if (!response.ok) {
-    if (response.status === 401) clearCustomerSession();
     const payload: unknown = await response.json().catch(() => null);
     const error = z.object({ error: z.object({ code: z.string().regex(/^[A-Z0-9_]+$/) }) }).safeParse(payload);
     throw new Error(error.success ? error.data.error.code : "CUSTOMER_REQUEST_FAILED");
@@ -42,13 +65,16 @@ export async function customerRequest(path: string, options: { body?: unknown; k
 }
 
 export async function customerSession(): Promise<CustomerSession | null> {
+  const revision = sessionRevision;
   try {
     const session = sessionSchema.parse(await customerRequest("/v1/auth/session"));
+    if (revision !== sessionRevision && csrfToken !== session.csrf_token) return null;
     if (!session.principal.active || !session.principal.tenant_id || Date.parse(session.expires_at) <= Date.now()) throw new Error("SESSION_INVALID");
+    if (csrfToken !== session.csrf_token) sessionRevision += 1;
     csrfToken = session.csrf_token;
     return session;
   } catch (error) {
-    clearCustomerSession();
+    if (revision === sessionRevision) clearCustomerSession();
     if (error instanceof Error && ["SESSION_INVALID", "CUSTOMER_LOGIN_DISABLED", "BEARER_REQUIRED"].includes(error.message)) return null;
     throw error;
   }

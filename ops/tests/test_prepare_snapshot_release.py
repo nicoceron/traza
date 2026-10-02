@@ -26,7 +26,15 @@ def test_promotion_has_immutable_application_import_root(tmp_path):
             {
                 "release_id": release,
                 "context_tar_sha256": digest,
-                "files": {helper: hashlib.sha256((ROOT / helper).read_bytes()).hexdigest()},
+                "files": {
+                    path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+                    for path in (
+                        helper,
+                        "ops/kubernetes/image-import.yaml",
+                        "ops/kubernetes/image-import-web.yaml",
+                        "ops/kubernetes/dagster.yaml",
+                    )
+                },
             }
         )
     )
@@ -53,7 +61,8 @@ def test_promotion_has_immutable_application_import_root(tmp_path):
         module.prepare(ROOT, tmp_path, old_release=old_release, old_manifest="/unrelated.json")
     assert not (tmp_path / "release-identity.json").exists()
     module.prepare(ROOT, tmp_path, old_release=old_release, old_manifest=old_manifest)
-    job = json.loads((tmp_path / "promote.json").read_text())
+    job = json.loads((tmp_path / "promotion-template.json").read_text())["job"]
+    assert not (tmp_path / "promote.json").exists()
     container = job["spec"]["template"]["spec"]["containers"][0]
     env = {entry["name"]: entry["value"] for entry in container["env"]}
     assert env["PYTHONPATH"] == "/app"

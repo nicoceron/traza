@@ -1,3 +1,4 @@
+import { buyerChannelLabels, buyerIndustryLabel } from "../buyer-intent";
 import { useState } from "react";
 import { dateLabels, referenceDateLabels, endDateLabels, stageLabels, opportunityEvidencePacket, type BuyerObservation, type BuyerSnapshot, type OpportunityEvidence } from "../opportunities";
 import { Badge, Panel } from "./ui";
@@ -54,6 +55,7 @@ export function OpportunityEvidenceView({ evidence }: { evidence: OpportunityEvi
     <Badge tone="info">Lectura posterior verificada · no decisión de cumplimiento</Badge>
     <p>Caso {evidence.case_id} · versión {evidence.case_version} · guardado {evidence.saved_at}</p>
     <p>Oferta declarada: {({ goods: "Bienes", service: "Servicio", mixed: "Mixta" })[evidence.intent.offering_kind]}</p>
+    {evidence.intent.commercial_context ? <p>Canal: {buyerChannelLabels[evidence.intent.commercial_context.buyer_channel]} · Industria: {buyerIndustryLabel(evidence.intent.commercial_context.buyer_industry)}. El código no acredita una clasificación fuente ni activa un cruce sectorial.</p> : <p>Captura anterior: el canal de esta fuente es público; no se registró una declaración separada de industria.</p>}
     <details><summary>Especificación y nota privadas del cliente</summary><h4>Especificación declarada</h4><p className="buyer-literal">{evidence.intent.specification || "No aportada"}</p><h4>Nota del analista</h4><p className="buyer-literal">{evidence.intent.note || "No aportada"}</p></details>
     <p>{chosen.length} observaciones seleccionadas; no fusionan compradores ni prueban encaje comercial.</p>
     {chosen.map(row => <details key={row.observation_id}><summary>{row.buyer_name} · {row.record_id}</summary><BuyerObservationDetail row={row} snapshot={evidence.snapshot} /></details>)}
@@ -61,6 +63,6 @@ export function OpportunityEvidenceView({ evidence }: { evidence: OpportunityEvi
     <p>La descarga local incluye la especificación y nota PRIVADAS del cliente. No sube datos a otro servicio ni incluye credenciales. Es un paquete de evidencia, no un informe de cumplimiento emitido.</p>
     <button type="button" className="button button-secondary" disabled={exporting} onClick={() => void download()}>Descargar evidencia verificada JSON · incluye texto privado</button>
     {exportError ? <p role="alert">{exportError}</p> : null}
-    <p>Asignación, estados de calificación, tareas, informe emitido y cotizaciones no están habilitados en esta entrega.</p>
+    <p>La calificación, las tareas y el informe se gestionan en el flujo privado del caso; esta captura conserva la evidencia original.</p>
   </Panel>;
 }

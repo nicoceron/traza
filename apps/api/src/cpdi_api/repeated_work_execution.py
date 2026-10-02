@@ -3,9 +3,9 @@
 from starlette.concurrency import run_in_threadpool
 
 from cpdi_api.organization_models import ScreeningSourceCheck
-from cpdi_api.workflow_screening import ScreeningRefreshService
-from cpdi_contracts import ContractViolation, PolicyRejected, canonical_json_hash
-from cpdi_contracts.repeated_work import RefreshResult, SnapshotCollection
+from cpdi_api.workflow_screening import ScreeningRefreshService, screening_source_ids
+from cpdi_contracts import Conflict, ContractViolation, PolicyRejected, canonical_json_hash
+from cpdi_contracts.repeated_work import Batch, ExecuteBatch, RefreshResult, SnapshotCollection
 from cpdi_contracts.usage import UsageRefusal
 from cpdi_contracts.workflows import RefreshWorkRequest
 
@@ -36,7 +36,20 @@ class RepeatedWorkService:
         )
         if work.content.scope.policy_version != claim.policy_version:
             raise ContractViolation("Review policy changed.", code="REPEAT_POLICY_CHANGED")
-        observations = [item for item in work.evidence if item.kind == "screening"]
+        subjects = [item for item in work.evidence if item.kind == "directory"]
+        if len(subjects) != 1:
+            raise ContractViolation("Refresh subject changed.", code="REPEAT_RESULT_SCOPE")
+        # Policy changes retain historical observations. Only the selected sources
+        # for this exact refreshed revision belong to this attempt's accounting.
+        retained = {
+            item.source_identity: item for item in work.evidence if item.kind == "screening"
+        }
+        identities = [
+            f"{subjects[0].source_identity}:{source}" for source in screening_source_ids(work)
+        ]
+        if not identities or any(identity not in retained for identity in identities):
+            raise ContractViolation("Refresh scope is incomplete.", code="REPEAT_RESULT_SCOPE")
+        observations = [retained[identity] for identity in identities]
         collections = []
         checks = []
         for item in observations:
@@ -89,15 +102,17 @@ class RepeatedWorkService:
         with self.state.read(context) as session:
             return getattr(session.repeated_work, method)(identity, context)
 
-    async def _run(self, identity, context, *, watch):
-        claim_method = "claim_watch" if watch else "claim_item"
-        complete_method = "complete_watch" if watch else "complete_item"
-        if self.gate is not None:
+    async def _run(self, identity, context, *, watch, max_items=10):
+        claim_method = "claim_watch" if watch else "claim_execution_item"
+        complete_method = "complete_watch" if watch else "complete_execution_item"
+        if watch and self.gate is not None:
             # A stopped capability refuses before any unit is admitted or claimed.
             await self.gate.require_async("organization_screening")
         refusal, completed = None, 0
-        for _ in range(1 if watch else 10):
+        for _ in range(1 if watch else max_items):
             claim = await run_in_threadpool(self._transaction, context, claim_method, identity)
+            if isinstance(claim, Batch):
+                return claim
             if claim is None:
                 break
             if isinstance(claim, UsageRefusal):
@@ -131,8 +146,32 @@ class RepeatedWorkService:
             )
         return value
 
-    async def execute_batch(self, batch_id, context):
-        return await self._run(batch_id, context, watch=False)
+    async def execute_batch(self, batch_id, context, *, max_items=10, expected_version=None):
+        if not 1 <= max_items <= 10:
+            raise ContractViolation("Batch execution is bounded.", code="BATCH_EXECUTION_LIMIT")
+        if self.gate is not None:
+            await self.gate.require_async("organization_screening")
+        execution = await run_in_threadpool(
+            self._transaction,
+            context,
+            "begin_batch_execution",
+            batch_id,
+            ExecuteBatch(max_items=max_items, expected_version=expected_version),
+        )
+        if isinstance(execution, Batch):
+            return execution
+        try:
+            return await self._run(batch_id, context, watch=False, max_items=max_items)
+        except Conflict as error:
+            if error.to_error_detail().code not in {
+                "REPEAT_VERSION_CONFLICT",
+                "REPEAT_LEASE_CONFLICT",
+                "REPEAT_LEASE_EXPIRED",
+            }:
+                raise
+            return await run_in_threadpool(
+                self._transaction, context, "stop_batch_execution", batch_id
+            )
 
     async def execute_watch(self, watch_id, context):
         return await self._run(watch_id, context, watch=True)

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { buyerCommercialContextSchema, requirePublicBuyerChannel, type BuyerChannel } from "./buyer-intent";
 import { publicJsonRead } from "./public-json";
 import { privateCaseRequest } from "./private-cases";
 
@@ -51,8 +52,8 @@ export type BuyerObservation = z.infer<typeof buyerObservationSchema>;
 export type BuyerResult = z.infer<typeof buyerResultSchema>;
 export const saveOpportunitySchema = z.strictObject({
   snapshot_id: snapshotId, observation_ids: z.array(observationId).min(1).max(10), title: z.string().min(3).max(300).refine(value => Boolean(value.trim())),
-  offering_kind: z.enum(["goods", "service", "mixed"]), specification: z.string().max(5000).default(""), note: z.string().max(5000).default(""),
-}).refine(value => new Set(value.observation_ids).size === value.observation_ids.length, "Selecciona observaciones distintas.");
+  offering_kind: z.enum(["goods", "service", "mixed"]), commercial_context: buyerCommercialContextSchema.optional(), specification: z.string().max(5000).default(""), note: z.string().max(5000).default(""),
+}).refine(value => !value.commercial_context || value.commercial_context.buyer_channel === "public_institutions", "BUYER_CHANNEL_UNSUPPORTED").refine(value => new Set(value.observation_ids).size === value.observation_ids.length, "Selecciona observaciones distintas.");
 export type SaveOpportunity = z.infer<typeof saveOpportunitySchema>;
 export const opportunityEvidenceSchema = z.strictObject({
   case_id: z.string().min(1), tenant_id: z.string().min(1), case_version: z.number().int().min(1), snapshot: buyerSnapshotSchema,
@@ -78,10 +79,11 @@ export async function verifySnapshotHashes(snapshot: BuyerSnapshot) {
   if (snapshot.projection_sha256 !== await canonicalHash(snapshot.rows) || snapshot_id !== `bd-${await canonicalHash(payload)}`) throw new Error("BUYER_SNAPSHOT_HASH_MISMATCH");
   for (const row of snapshot.rows) if (row.observation_id !== `bo-${await canonicalHash({ dataset_id: snapshot.dataset_id, source_row_id: row.source_row_id })}`) throw new Error("BUYER_OBSERVATION_ID_MISMATCH");
 }
-export async function readBuyers(scope: BuyerScope, signal: AbortSignal): Promise<BuyerResult> {
+export async function readBuyers(scope: BuyerScope, signal: AbortSignal, channel: BuyerChannel = "public_institutions"): Promise<BuyerResult> {
+  requirePublicBuyerChannel(channel);
   const checked = buyerScopeSchema.parse(scope);
   const result = buyerResultSchema.safeParse(await publicJsonRead("/v1/buyer-discovery", {
-    stage: checked.stage, term: checked.term, year: String(checked.year), limit: String(checked.limit), ...(checked.department ? { department: checked.department } : {}),
+    buyer_channel: channel, stage: checked.stage, term: checked.term, year: String(checked.year), limit: String(checked.limit), ...(checked.department ? { department: checked.department } : {}),
   }, signal));
   if (!result.success) throw new Error("BUYER_RESPONSE_INVALID");
   if (canonicalJson(result.data.snapshot.scope) !== canonicalJson(checked)) throw new Error("BUYER_RESPONSE_SCOPE_MISMATCH");

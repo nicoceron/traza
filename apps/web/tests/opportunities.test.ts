@@ -77,7 +77,7 @@ describe("buyer contracts and literal scope (unit fixtures)", () => {
     const result = fixture();
     const fetcher = vi.fn(async (url: string, init: RequestInit) => {
       const params = new URL(url, "http://localhost").searchParams;
-      expect([...params.keys()].sort()).toEqual(["limit", "path", "stage", "term", "year"]);
+      expect([...params.keys()].sort()).toEqual(["buyer_channel", "limit", "path", "stage", "term", "year"]);
       expect(init.credentials).toBe("omit"); expect(init.body).toBeUndefined();
       return jsonResponse(result);
     });
@@ -205,6 +205,33 @@ describe("commercial display boundaries (SSR unit fixtures, not browser acceptan
     const html = renderToStaticMarkup(createElement(PrivateWorkspaceProvider, { children: createElement(OpportunityPrivatePanel) }));
     expect(html).toContain('type="password"'); expect(html).not.toContain("Lectura posterior verificada");
     expect(privateOperationError(new Error("NOT_FOUND"))).toContain("POST demorado"); expect(privateOperationError(new Error("FORBIDDEN"))).toContain("no autorizada");
-    const saved = renderToStaticMarkup(createElement(OpportunityEvidenceView, { evidence: evidence() })); expect(saved).toContain("no decisión de cumplimiento"); expect(saved).toContain("no están habilitados");
+    const saved = renderToStaticMarkup(createElement(OpportunityEvidenceView, { evidence: evidence() })); expect(saved).toContain("no decisión de cumplimiento"); expect(saved).toContain("se gestionan en el flujo privado del caso");
   });
+});
+
+
+it("refuses private and household channels before a public network request", async () => {
+  const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+  for (const channel of ["private_businesses", "households"] as const) {
+    await expect(readBuyers(fixture().snapshot.scope, new AbortController().signal, channel)).rejects.toThrow("BUYER_CHANNEL_UNSUPPORTED");
+  }
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it.each(["goods", "service", "mixed"] as const)("retains %s buyer intent through private evidence and qualification", async offering_kind => {
+  const { opportunityInitialContent } = await import("../src/workflows");
+  const context = { schema_version: "buyer-intent/1", buyer_channel: "public_institutions", buyer_industry: { status: "declared", scheme: "CIIU", version: "isolated-test", code: "0000" } };
+  const request = saveOpportunitySchema.parse({ ...intent(), offering_kind, specification: "Private ".repeat(625), commercial_context: context });
+  const saved = evidence(fixture().snapshot, request);
+  const verified = await validateOpportunityEvidence(saved, tenant, hash(request));
+  expect(verified.intent.commercial_context).toEqual(context);
+  const seeded = opportunityInitialContent(verified, "test-actor");
+  expect(seeded.scope.offering_kind).toBe(offering_kind);
+  expect(seeded.owner).toBe("test-actor");
+  expect(seeded.scope.as_of).toBe(saved.snapshot.observed_at.slice(0, 10));
+  expect(seeded.scope.specification).toBe(request.specification);
+  expect(seeded.scope.commercial_context).toEqual(context);
+  expect(JSON.parse((await opportunityEvidencePacket(verified)).text).intent.commercial_context).toEqual(context);
+  expect(saveOpportunitySchema.safeParse({ ...request, commercial_context: { ...context, buyer_channel: "households" } }).success).toBe(false);
+  expect(saveOpportunitySchema.parse(intent())).not.toHaveProperty("commercial_context");
 });

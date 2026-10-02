@@ -9,6 +9,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import canonical_json_hash
+from cpdi_contracts.buyer_intent import BuyerCommercialContext
 from cpdi_contracts.scenarios import ScenarioRequest
 
 Identifier = Annotated[
@@ -32,7 +33,10 @@ class WorkScope(WorkModel):
     geography: Annotated[str, Field(min_length=1, max_length=300)]
     as_of: date
     offering_kind: Literal["goods", "service", "mixed"] = "goods"
-    specification: Note = ""
+    commercial_context: BuyerCommercialContext | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    specification: Annotated[str, Field(max_length=5000)] = ""
     policy_name: Annotated[str, Field(max_length=200)] = ""
     policy_version: Annotated[str, Field(max_length=256)] = ""
 

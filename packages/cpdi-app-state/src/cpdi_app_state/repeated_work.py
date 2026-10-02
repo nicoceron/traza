@@ -22,6 +22,7 @@ from cpdi_contracts import (
 )
 from cpdi_contracts.repeated_work import (
     Batch,
+    BatchExecution,
     BatchInput,
     BatchItem,
     BatchPreview,
@@ -30,6 +31,7 @@ from cpdi_contracts.repeated_work import (
     ClaimedItem,
     ClaimedWatch,
     ConfirmBatch,
+    ExecuteBatch,
     Portfolio,
     PortfolioContent,
     PreviewRow,
@@ -139,6 +141,10 @@ class RepeatedWorkRepository:
         import json
 
         payload = json.loads(row["payload_json"])
+        if payload.get("kind") == "batch.execution/1":
+            execution = BatchExecution.model_validate(payload)
+            self.batch(execution.batch.batch_id, context)
+            return execution.batch
         for field, model, getter in (
             ("portfolio_id", Portfolio, self.portfolio),
             ("batch_id", Batch, self.batch),
@@ -439,6 +445,104 @@ class RepeatedWorkRepository:
             )
         self._store("repeat_batch", "batch_id", value)
 
+    def _execution(self, batch_id, context):
+        self._scope(context, True)
+        row = self._r._db.execute(
+            "SELECT principal_id,payload_json FROM repeat_operation "
+            "WHERE tenant_id=? AND key_hash=?",
+            (context.tenant_id, canonical_json_hash(context.idempotency_key)),
+        ).fetchone()
+        if row is None or row["principal_id"] != context.principal_id:
+            raise Conflict("Execution admission was not found.", code="REPEAT_OPERATION_MISMATCH")
+        execution = BatchExecution.model_validate_json(row["payload_json"])
+        if execution.batch.batch_id != batch_id:
+            raise Conflict("Execution admission changed.", code="REPEAT_OPERATION_MISMATCH")
+        return execution
+
+    def _save_execution(self, execution, context):
+        self._r._write().execute(
+            "UPDATE repeat_operation SET payload_json=? WHERE tenant_id=? AND key_hash=?",
+            (
+                canonical_json_dumps(execution),
+                context.tenant_id,
+                canonical_json_hash(context.idempotency_key),
+            ),
+        )
+
+    @atomic
+    def begin_batch_execution(self, batch_id, request: ExecuteBatch, context):
+        """Only the first committed request obtains a plan; replays never extend it."""
+        self._scope(context, True)
+        value = self.batch(batch_id, context)
+        payload = {"id": batch_id, **request.model_dump(mode="json")}
+        replay = self._replay("batch.execute", payload, BatchExecution, context)
+        if replay is not None:
+            return replay.batch
+        if request.expected_version is not None:
+            self._version(value.version, request.expected_version)
+        now = self._r._guard.now()
+        if any(item.state == "running" and item.lease_until > now for item in value.items):
+            raise Conflict("An item is already executing.", code="REPEAT_EXECUTION_ACTIVE")
+        row_ids = (
+            [
+                item.row_id
+                for item in value.items
+                if item.state == "pending" or (item.state == "running" and item.lease_until <= now)
+            ][: request.max_items]
+            if value.state not in {"cancelled", "completed", "partial"}
+            else []
+        )
+        # Admission itself changes the revision, so two confirmations of the same
+        # version cannot both acquire a different set of rows.
+        self._save_batch(value)
+        execution = BatchExecution(
+            batch=value,
+            row_ids=row_ids,
+            next_version=value.version,
+            finished=not row_ids,
+        )
+        self._audit(batch_id, "batch_execution_admitted", context, {"rows": row_ids})
+        return self._remember("batch.execute", payload, execution, context)
+
+    @atomic
+    def claim_execution_item(self, batch_id, context):
+        execution = self._execution(batch_id, context)
+        if execution.finished:
+            return execution.batch
+        claim = self.claim_item(
+            batch_id,
+            context,
+            expected_version=execution.next_version,
+            row_ids=set(execution.row_ids) - set(execution.completed_rows),
+        )
+        execution.batch = self.batch(batch_id, context)
+        execution.next_version = execution.batch.version
+        execution.finished = not isinstance(claim, ClaimedItem)
+        self._save_execution(execution, context)
+        return claim if claim is not None else execution.batch
+
+    @atomic
+    def complete_execution_item(self, claim, result, error_code, context):
+        execution = self._execution(claim.batch_id, context)
+        if execution.finished or claim.row_id not in execution.row_ids:
+            raise Conflict("Item is outside this execution.", code="REPEAT_OPERATION_MISMATCH")
+        self._version(self.batch(claim.batch_id, context).version, execution.next_version)
+        value = self.complete_item(claim, result, error_code, context)
+        execution.batch, execution.next_version = value, value.version
+        execution.completed_rows.append(claim.row_id)
+        execution.finished = len(execution.completed_rows) == len(execution.row_ids)
+        self._save_execution(execution, context)
+        return value
+
+    @atomic
+    def stop_batch_execution(self, batch_id, context):
+        """An intervening command stops this run; retain its actual current state."""
+        execution = self._execution(batch_id, context)
+        execution.batch = self.batch(batch_id, context)
+        execution.next_version, execution.finished = execution.batch.version, True
+        self._save_execution(execution, context)
+        return execution.batch
+
     @atomic
     def command_batch(self, batch_id, action, expected_version, context):
         self._scope(context, True)
@@ -473,9 +577,11 @@ class RepeatedWorkRepository:
         return self._remember("batch.command", payload, value, context)
 
     @atomic
-    def claim_item(self, batch_id, context):
+    def claim_item(self, batch_id, context, *, expected_version=None, row_ids=None):
         self._scope(context, True)
         value = self.batch(batch_id, context)
+        if expected_version is not None:
+            self._version(value.version, expected_version)
         if value.state in {"cancelled", "completed", "partial"}:
             return None
         now = self._r._guard.now()
@@ -485,6 +591,8 @@ class RepeatedWorkRepository:
         ):
             return None
         for item in value.items:
+            if row_ids is not None and item.row_id not in row_ids:
+                continue
             if item.state == "pending" or (item.state == "running" and item.lease_until <= now):
                 if item.attempts >= 3:
                     item.state, item.error_code, item.lease_until = "failed", "ATTEMPT_LIMIT", None

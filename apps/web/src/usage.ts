@@ -50,8 +50,11 @@ export async function usageAttempts(token: string, tenant: string, month: string
   if (items.some(item => item.period !== month)) throw new Error("USAGE_SCOPE_MISMATCH");
   return { ...page, items };
 }
-export async function usageAdmission(token: string, units: number) {
-  return admissionSchema.parse(await operationsRequest(token, `/v1/usage/admission?units=${z.number().int().min(1).max(100).parse(units)}`));
+export async function usageAdmission(token: string, units: number, tenant?: string) {
+  const value = admissionSchema.parse(await operationsRequest(token, `/v1/usage/admission?units=${z.number().int().min(1).max(100).parse(units)}`));
+  if (value.units !== units || value.admitted === (value.refusal !== null)) throw new Error("USAGE_SCOPE_MISMATCH");
+  if (tenant) await Promise.all(value.budgets.map(item => verifyBudget(item.budget, tenant)));
+  return value;
 }
 export async function budgetHistory(token: string, tenant: string, budgetId: string, before?: number) {
   id.parse(budgetId);

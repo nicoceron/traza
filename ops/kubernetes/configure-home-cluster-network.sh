@@ -121,7 +121,7 @@ actual_context=$(kubectl config current-context 2>/dev/null) || die "CONTEXT_UNA
   die "CONTEXT_MISMATCH:expected=${expected_context}:actual=${actual_context}"
 }
 
-node_json=$(kubectl get nodes -o json 2>/dev/null) || die "NODES_UNAVAILABLE"
+node_json=$(kubectl get nodes thinker pegasus -o json 2>/dev/null) || die "NODES_UNAVAILABLE"
 node_facts=$(
   printf '%s' "${node_json}" | python3 -c '
 import ipaddress
@@ -383,6 +383,14 @@ spec:
       enableServiceLinks: false
       hostNetwork: true
       hostPID: true
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [thinker, pegasus]
       restartPolicy: Always
       terminationGracePeriodSeconds: 1
       tolerations:
@@ -482,19 +490,26 @@ expected_ip=$1
 expected_iface=$2
 
 config_files=()
+yaml_files=()
+for directory in /etc/rancher/k3s /etc/rancher/k3s/config.yaml.d /etc/systemd/system/k3s-agent.service.d; do
+  [[ ! -L "${directory}" ]]
+done
 for file in \
   /etc/rancher/k3s/config.yaml \
+  /etc/rancher/k3s/config.yaml.d/*.yaml; do
+  if [[ -e "${file}" || -L "${file}" ]]; then
+    yaml_files+=("${file}")
+    config_files+=("${file}")
+  fi
+done
+for file in \
   /etc/systemd/system/k3s-agent.service \
   /etc/systemd/system/k3s-agent.service.env \
   /etc/default/k3s-agent \
-  /etc/sysconfig/k3s-agent; do
-  [[ -f "${file}" ]] && config_files+=("${file}")
+  /etc/sysconfig/k3s-agent \
+  /etc/systemd/system/k3s-agent.service.d/*.conf; do
+  [[ -e "${file}" || -L "${file}" ]] && config_files+=("${file}")
 done
-if [[ -d /etc/systemd/system/k3s-agent.service.d ]]; then
-  while IFS= read -r file; do
-    config_files+=("${file}")
-  done < <(find /etc/systemd/system/k3s-agent.service.d -maxdepth 1 -type f -name '*.conf' -print | sort)
-fi
 [[ ${#config_files[@]} -gt 0 ]]
 
 for file in "${config_files[@]}"; do
@@ -513,63 +528,87 @@ while IFS= read -r file; do
 done < <(find /etc/netplan -maxdepth 1 -type f \( -name '*.yaml' -o -name '*.yml' \) -print | sort)
 [[ "${netplan_ok}" == true ]]
 
-while IFS= read -r value; do
-  [[ "${value}" == "${expected_ip}" ]]
-done < <(
-  grep -Eho 'K3S_NODE_IP=[0-9]+(\.[0-9]+){3}' "${config_files[@]}" 2>/dev/null \
-    | cut -d= -f2 || true
-)
-while IFS= read -r value; do
-  [[ "${value}" == "${expected_iface}" ]]
-done < <(
-  grep -Eho 'K3S_FLANNEL_IFACE=[A-Za-z0-9_.-]+' "${config_files[@]}" 2>/dev/null \
-    | cut -d= -f2 || true
-)
-while IFS= read -r value; do
-  [[ "${value}" == "${expected_ip}" ]]
-done < <(
-  grep -Eho 'node-ip:[[:space:]]*"?[0-9]+(\.[0-9]+){3}' "${config_files[@]}" 2>/dev/null \
-    | sed -E 's/.*[[:space:]]([0-9]+(\.[0-9]+){3}).*/\1/' || true
-)
-while IFS= read -r value; do
-  [[ "${value}" == "${expected_iface}" ]]
-done < <(
-  grep -Eho 'flannel-iface:[[:space:]]*"?[A-Za-z0-9_.-]+' "${config_files[@]}" 2>/dev/null \
-    | sed -E 's/.*[[:space:]]([A-Za-z0-9_.-]+).*/\1/' || true
-)
-while IFS= read -r value; do
-  [[ "${value}" == "${expected_ip}" ]]
-done < <(
-  grep -Eho -- '--node-ip(=|[[:space:]]+)[0-9]+(\.[0-9]+){3}' "${config_files[@]}" 2>/dev/null \
-    | sed -E 's/.*(=|[[:space:]])([0-9]+(\.[0-9]+){3}).*/\2/' || true
-)
-while IFS= read -r value; do
-  [[ "${value}" == "${expected_iface}" ]]
-done < <(
-  grep -Eho -- '--flannel-iface(=|[[:space:]]+)[A-Za-z0-9_.-]+' "${config_files[@]}" 2>/dev/null \
-    | sed -E 's/.*(=|[[:space:]])([A-Za-z0-9_.-]+).*/\2/' || true
-)
-
-persistent_pair=false
-for file in "${config_files[@]}"; do
-  if grep -Fq "K3S_NODE_IP=${expected_ip}" "${file}" \
-    && grep -Fq "K3S_FLANNEL_IFACE=${expected_iface}" "${file}"; then
-    persistent_pair=true
-  fi
-  if grep -Eq "^[[:space:]]*node-ip:[[:space:]]*(\\\"?${expected_ip}\\\"?)[[:space:]]*(#.*)?$" "${file}" \
-    && grep -Eq "^[[:space:]]*flannel-iface:[[:space:]]*(\\\"?${expected_iface}\\\"?)[[:space:]]*(#.*)?$" "${file}"; then
-    persistent_pair=true
-  fi
-  if grep -Eq -- "--node-ip(=|[[:space:]])${expected_ip}([[:space:]]|$)" "${file}" \
-    && grep -Eq -- "--flannel-iface(=|[[:space:]])${expected_iface}([[:space:]]|$)" "${file}"; then
-    persistent_pair=true
-  fi
-done
-[[ "${persistent_pair}" == true ]]
+# K3s exposes neither K3S_NODE_IP nor K3S_FLANNEL_IFACE as environment
+# variables. This preflight attests only consistent pins in default-path YAML.
+# CLI pins (including -i), custom config paths (-c), and complex YAML require
+# manual review; do not guess at systemd quoting or K3s merge precedence.
+config_override_pattern="K3S_CONFIG_FILE|--config|--node-ip|--flannel-iface|(^|[[:space:]\"'])-[ci]"
+if grep -Eq -- "${config_override_pattern}" "${config_files[@]}"; then
+  exit 1
+fi
+[[ ${#yaml_files[@]} -gt 0 ]]
+# Validate complete documents in a deliberately small YAML subset, so quoted
+# keys, aliases, merges or multiline scalars cannot hide an overriding pin.
+# Unrelated top-level scalars and scalar lists are accepted. Every pin across
+# all files must be the same nonempty scalar; pin lists/appends/nulls are refused.
+awk -v expected_ip="${expected_ip}" -v expected_iface="${expected_iface}" '
+function trim(value) {
+  sub(/^[[:space:]]+/, "", value)
+  sub(/[[:space:]]+$/, "", value)
+  return value
+}
+function scalar(value, quote) {
+  value = trim(value)
+  quote = substr(value, 1, 1)
+  if (quote == "\"" || quote == sprintf("%c", 39)) {
+    value = substr(value, 2)
+    closing = index(value, quote)
+    if (!closing || substr(value, 1, closing - 1) ~ /\\/) return 0
+    tail = substr(value, closing + 1)
+    if (tail !~ /^([[:space:]]+#.*)?$/) return 0
+    parsed_scalar = substr(value, 1, closing - 1)
+  } else {
+    if (value !~ /^[A-Za-z0-9_.\/:@,=+-]+([[:space:]]+#.*)?$/) return 0
+    sub(/[[:space:]]+#.*$/, "", value)
+    parsed_scalar = value
+  }
+  return 1
+}
+FNR == 1 { list_key = ""; content_seen = 0; document_seen = 0 }
+/^[[:space:]]*(#.*)?$/ { next }
+/^---[[:space:]]*$/ {
+  if (content_seen || document_seen) exit 1
+  document_seen = 1
+  next
+}
+{
+  content_seen = 1
+  if ($0 ~ /^[[:space:]]/) {
+    if (list_key == "" || $0 !~ /^[[:space:]]+-[[:space:]]+/) exit 1
+    value = $0
+    sub(/^[[:space:]]+-[[:space:]]+/, "", value)
+    if (!scalar(value)) exit 1
+    next
+  }
+  if ($0 !~ /^[A-Za-z][A-Za-z0-9_-]*[+]?:([[:space:]]|$)/) exit 1
+  separator = index($0, ":")
+  key = substr($0, 1, separator - 1)
+  if (seen[FILENAME SUBSEP key]++) exit 1
+  value = trim(substr($0, separator + 1))
+  pin = key == "node-ip" || key == "flannel-iface"
+  if (key == "node-ip+" || key == "flannel-iface+") exit 1
+  list_key = ""
+  if (value == "" || value ~ /^#/) {
+    if (pin) exit 1
+    list_key = key
+    next
+  }
+  if (!scalar(value)) exit 1
+  if (key == "node-ip") {
+    if (parsed_scalar != expected_ip) exit 1
+    ip_seen = 1
+  }
+  if (key == "flannel-iface") {
+    if (parsed_scalar != expected_iface) exit 1
+    iface_seen = 1
+  }
+}
+END { if (!ip_seen || !iface_seen) exit 1 }
+' "${yaml_files[@]}"
 printf '%s\n' PERSISTENCE_OK
 REMOTE_PERSISTENCE
 then
-  manual_pegasus_persistence "A persistent Pegasus network/K3s binding was missing, stale, conflicting, or not safely owned."
+  manual_pegasus_persistence "The default-path K3s pin check needs manual review: missing, conflicting, complex, overridden, or not safely owned configuration."
 fi
 
 for node in thinker pegasus; do

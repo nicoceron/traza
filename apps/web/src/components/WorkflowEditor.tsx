@@ -1,3 +1,4 @@
+import { buyerChannelLabels, buyerIndustryLabel } from "../buyer-intent";
 import { checkSchema, labels, qualificationSchema, type Work, type WorkContent } from "../workflows";
 import { TabsContent } from "./ui/tabs";
 import { WorkField as Field, WorkSelect as Select } from "./WorkFields";
@@ -15,7 +16,8 @@ export function WorkflowEditor({ work, content, edit, title, setTitle, members, 
       <Field label="Geografía y base de ubicación" value={content.scope.geography} onChange={v => edit(c => { c.scope.geography = v; })} required />
       <Field label="Fecha de corte" type="date" value={content.scope.as_of} onChange={v => edit(c => { c.scope.as_of = v; })} required />
       <label>Oferta<select value={content.scope.offering_kind} onChange={e => edit(c => { c.scope.offering_kind = e.target.value as "goods" | "service" | "mixed"; })}><option value="goods">Bienes</option><option value="service">Servicios</option><option value="mixed">Mixta</option></select></label>
-      <Field label="Especificación privada" value={content.scope.specification} onChange={v => edit(c => { c.scope.specification = v; })} multiline />
+      {content.scope.commercial_context ? <p className="work-wide">Canal: {buyerChannelLabels[content.scope.commercial_context.buyer_channel]} · Industria del comprador: {buyerIndustryLabel(content.scope.commercial_context.buyer_industry)}. Contexto declarado; no es un filtro SECOP ni una correspondencia de productos.</p> : null}
+      <Field maxLength={5000} label="Especificación privada" value={content.scope.specification} onChange={v => edit(c => { c.scope.specification = v; })} multiline />
       <Field label="Notas del cliente" value={content.note} onChange={v => edit(c => { c.note = v; })} multiline />
     </div></TabsContent>
     <TabsContent value="qualification">{content.qualification ? <div className="work-form-grid"><Select label="Etapa comercial" value={content.qualification.status} options={qualificationSchema.shape.status.options} onChange={v => edit(c => { c.qualification!.status = v as NonNullable<WorkContent["qualification"]>["status"]; })} />

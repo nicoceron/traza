@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { circle } from "@turf/circle";
 import type { ExpressionSpecification, GeoJSONSource, Map as LibreMap } from "maplibre-gl";
 import type { FeatureCollection, Polygon } from "geojson";
-import { radiusRange, selectionEdge, selectionRadius, tileTemplate, type Bounds, type Center, type GeoLayer } from "../geo-analytics";
+import { radiusRange, selectionEdge, selectionRadius, tileFilter, tileTemplate, type FilterValues, type Bounds, type Center, type GeoLayer } from "../geo-analytics";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
@@ -13,7 +13,7 @@ export type MapTheme = {
 } & ({ kind: "step"; stops: [number, string][] } | { kind: "match"; colors: [string, string][] });
 export type MapView = { bounds: Bounds; zoom: number; center: Center };
 type Props = {
-  layer: GeoLayer; theme: MapTheme; center: Center; radius: number; selection: boolean; threeD: boolean;
+  layer: GeoLayer; filters: FilterValues; theme: MapTheme; center: Center; radius: number; selection: boolean; threeD: boolean;
   selectedIds: number[] | null; hexbins: FeatureCollection<Polygon, { cell: string; count: number; share: number }> | null;
   initialZoom: number; onCenter: (center: Center) => void; onRadius: (radius: number) => void; onView: (view: MapView) => void;
 };
@@ -91,6 +91,8 @@ export function GeoAnalysisMap(props: Props) {
         (map.getSource("selection") as GeoJSONSource).setData(q.selection ? circle(q.center, q.radius, { steps: 96, units: "kilometers" }) : empty);
         (map.getSource("hexbins") as GeoJSONSource).setData(q.hexbins ?? empty);
         const base = colorExpression(q.theme);
+        const filter = tileFilter(q.layer, q.filters);
+        for (const id of ["layer-fill", "layer-extrusion", "layer-points"]) if (map.getLayer(id)) map.setFilter(id, filter);
         const color: ExpressionSpecification = active ? ["case", ["boolean", ["feature-state", "selected"], false], base, "#c9d2d6"] : base;
         for (const id of ["layer-fill", "layer-extrusion"]) {
           if (!map.getLayer(id)) continue;
@@ -142,7 +144,7 @@ export function GeoAnalysisMap(props: Props) {
           map.addLayer({ id: "layer-extrusion", type: "fill-extrusion", source: "layer", "source-layer": q.layer.tiles.layer_name, paint: { "fill-extrusion-color": "#247f85", "fill-extrusion-height": q.theme.height, "fill-extrusion-opacity": 0.9, "fill-extrusion-base": 0 } });
         } else {
           // Individual records appear only close in; aggregated cells carry the overview.
-          map.addLayer({ id: "layer-points", type: "circle", source: "layer", "source-layer": q.layer.tiles.layer_name, minzoom: 14, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 17, 5], "circle-color": "#247f85", "circle-opacity": 0.8 } });
+          map.addLayer({ id: "layer-points", type: "circle", source: "layer", "source-layer": q.layer.tiles.layer_name, minzoom: q.layer.tiles.min_zoom, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 17, 5], "circle-color": "#247f85", "circle-opacity": 0.8 } });
         }
         map.addLayer({ id: "hex-fill", type: "fill", source: "hexbins", paint: { "fill-color": hexColor, "fill-opacity": 0.78, "fill-outline-color": "rgba(255,255,255,0.5)" } });
         map.addLayer({ id: "hex-extrusion", type: "fill-extrusion", source: "hexbins", paint: { "fill-extrusion-color": hexColor, "fill-extrusion-height": ["*", ["get", "share"], 1400], "fill-extrusion-opacity": 0.86 } });
@@ -165,7 +167,7 @@ export function GeoAnalysisMap(props: Props) {
     }).catch(() => { if (!disposed) setState("error"); });
     return () => { disposed = true; cleanup(); };
   }, []);
-  useEffect(() => { sync.current(); }, [props.center, props.radius, props.selection, props.selectedIds, props.hexbins, props.theme]);
+  useEffect(() => { sync.current(); }, [props.center, props.radius, props.selection, props.selectedIds, props.hexbins, props.theme, props.filters]);
   useEffect(() => { sync.current(); const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; mapRef.current?.easeTo({ pitch: props.threeD ? 50 : 0, duration: reduced ? 0 : 450 }); }, [props.threeD]);
   const belowTiles = zoom < props.layer.tiles.min_zoom;
   return <>

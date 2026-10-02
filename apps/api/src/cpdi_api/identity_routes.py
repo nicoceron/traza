@@ -64,6 +64,8 @@ class OIDCConfiguration(BaseModel):
             raise ValueError("OIDC_ORIGIN_INVALID")
         if (callback.scheme, callback.netloc) != (origin.scheme, origin.netloc):
             raise ValueError("OIDC_CALLBACK_ORIGIN_INVALID")
+        if callback.path != "/v1/auth/callback":
+            raise ValueError("OIDC_CALLBACK_PATH_INVALID")
         if len(self.cookie_secret.get_secret_value()) < 32:
             raise ValueError("OIDC_COOKIE_SECRET_TOO_SHORT")
         return self
@@ -74,6 +76,36 @@ def require_same_origin(request: Request, configuration: OIDCConfiguration) -> N
         raise Forbidden("A same-origin request is required.", code="SESSION_ORIGIN_DENIED")
     if request.headers.get("sec-fetch-site") == "cross-site":
         raise Forbidden("Cross-site writes are not allowed.", code="SESSION_ORIGIN_DENIED")
+
+
+def validate_provider_metadata(metadata: dict, configuration: OIDCConfiguration) -> None:
+    """Enforce OIDC Discovery's TLS boundary before using discovered endpoints."""
+    if metadata.get("issuer") != configuration.issuer:
+        raise DependencyUnavailable(
+            "Provider issuer does not match configuration.", code="OIDC_ISSUER_INVALID"
+        )
+    for name in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
+        value = metadata.get(name)
+        try:
+            endpoint = urlsplit(value) if isinstance(value, str) else None
+            valid = (
+                endpoint is not None
+                and endpoint.scheme == "https"
+                and endpoint.hostname
+                and not endpoint.username
+                and not endpoint.password
+                and not endpoint.fragment
+                and not any(character.isspace() for character in value)
+            )
+            if valid:
+                # Accessing port also rejects a malformed/non-numeric port.
+                _ = endpoint.port
+        except ValueError:
+            valid = False
+        if not valid:
+            raise DependencyUnavailable(
+                "Provider endpoints must use valid HTTPS URLs.", code="OIDC_ENDPOINT_INVALID"
+            )
 
 
 def resolve_customer_session(request: Request, application_state) -> Principal:
@@ -146,15 +178,12 @@ def register_identity_routes(app, services, security, configuration: OIDCConfigu
         require_same_origin(request, configuration)
         # A fresh browser flow prevents an attacker-supplied session being adopted.
         request.session.clear()
+        metadata = await provider.load_server_metadata()
+        validate_provider_metadata(metadata, configuration)
         request.session["cpdi_login"] = {
             "tenant_id": body.tenant_id,
             "invite_token": body.invite_token.get_secret_value() if body.invite_token else None,
         }
-        metadata = await provider.load_server_metadata()
-        if metadata.get("issuer") != configuration.issuer:
-            raise DependencyUnavailable(
-                "Provider issuer does not match configuration.", code="OIDC_ISSUER_INVALID"
-            )
         nonce = secrets.token_urlsafe(32)
         request.session["cpdi_nonce"] = nonce
         response = await provider.authorize_redirect(
@@ -176,6 +205,7 @@ def register_identity_routes(app, services, security, configuration: OIDCConfigu
             flow = request.session.get("cpdi_login")
             if not isinstance(flow, dict):
                 raise Unauthorized("Login expired. Start again.", code="OIDC_FLOW_INVALID")
+            validate_provider_metadata(await provider.load_server_metadata(), configuration)
             # Authlib verifies state, issuer, audience, time, signature, nonce and
             # PKCE during authorization-code exchange. Raw claims are never decoded here.
             token = await provider.authorize_access_token(

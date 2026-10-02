@@ -63,6 +63,69 @@ def test_plan_rejects_insecure_origins_and_secret_fields(tmp_path: Path) -> None
         load_plan(_plan(tmp_path, profile=profile))
 
 
+def test_lan_profile_is_explicit_read_only_and_cannot_claim_production(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(LoadAcceptanceError, match="LOAD_BASE_URL_INVALID"):
+        load_plan(_plan(tmp_path, base_url="http://192.168.80.178"))
+    path = _plan(tmp_path, environment="lan_pilot", base_url="http://192.168.80.178")
+    document = json.loads(path.read_text())
+    document["profile"]["estimated_monthly_cost_usd"] = None
+    document["profile"]["load_test_cost_usd"] = None
+    document["scenarios"][0]["path"] = "/api/cpdi-geo?view=layers"
+    path.write_text(json.dumps(document))
+    monkeypatch.setattr(
+        load_acceptance,
+        "_one_request",
+        lambda **_kwargs: {
+            "status": 200,
+            "elapsed_ms": 10.0,
+            "response_bytes": 64,
+            "passed": True,
+            "safe_error_code": None,
+        },
+    )
+    report = run_load_acceptance(load_plan(path))
+    assert report["status"] == "pass"
+    assert report["environment"] == "lan_pilot"
+    assert report["acceptance_scope"] == "bounded_lan_pilot_http"
+    assert report["profile"]["load_test_cost_usd"] is None
+    assert report["release_identity_verified"] is False
+    token = tmp_path / "token"
+    token.write_text("private-token")
+    token.chmod(0o600)
+    with pytest.raises(LoadAcceptanceError, match="LOAD_PILOT_READ_ONLY_ANONYMOUS"):
+        run_load_acceptance(load_plan(path), token_file=token)
+    document["scenarios"][0]["method"] = "POST"
+    path.write_text(json.dumps(document))
+    with pytest.raises(LoadAcceptanceError, match="LOAD_PILOT_READ_ONLY_ANONYMOUS"):
+        load_plan(path)
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://127.0.0.1",
+        "http://169.254.169.254",
+        "http://8.8.8.8",
+        "http://localhost",
+        "http://api.cpdi.test",
+        "http://[::1]",
+    ],
+)
+def test_lan_profile_rejects_non_lan_destinations(tmp_path: Path, origin: str) -> None:
+    with pytest.raises(LoadAcceptanceError, match="LOAD_BASE_URL_INVALID"):
+        load_plan(_plan(tmp_path, environment="lan_pilot", base_url=origin))
+
+
+@pytest.mark.parametrize("view", ["tile", "manifest", "unknown", "layers&view=selection"])
+def test_geo_load_only_accepts_analytical_json_reads(tmp_path: Path, view: str) -> None:
+    document = json.loads(_plan(tmp_path).read_text())
+    document["scenarios"][0]["path"] = f"/api/cpdi-geo?view={view}"
+    with pytest.raises(LoadAcceptanceError, match="LOAD_GEO_VIEW_INVALID"):
+        load_plan(_plan(tmp_path, scenarios=document["scenarios"]))
+
+
 def test_plan_requires_complete_load_profile_and_safe_routes(tmp_path: Path) -> None:
     with pytest.raises(LoadAcceptanceError, match="LOAD_PROFILE_INVALID"):
         load_plan(_plan(tmp_path, profile={"cache_state": "warm"}))
@@ -141,6 +204,7 @@ def test_receipt_is_bounded_and_contains_no_token_or_response_body(
     encoded = json.dumps(report)
     assert report["status"] == "pass"
     assert report["raw_response_bodies_retained"] is False
+    assert report["release_identity_verified"] is True
     assert report["scenarios"][0]["p95_ms"] == 12.5
     assert report["profile"]["catalog_asset_count"] == 100
     assert report["total_requests"] == 3
@@ -161,6 +225,7 @@ def test_threshold_failure_is_explicit(tmp_path: Path, monkeypatch: pytest.Monke
     )
     report = run_load_acceptance(load_plan(_plan(tmp_path)))
     assert report["status"] == "fail"
+    assert report["release_identity_verified"] is False
     assert report["scenarios"][0]["safe_error_counts"] == {"LOAD_STATUS_UNEXPECTED": 3}
 
 

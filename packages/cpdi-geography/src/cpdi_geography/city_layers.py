@@ -494,6 +494,7 @@ def bogota_crashes_spec(city: GeoCity) -> CityLayerSpec:
                 0,
                 23,
                 transform="hour_of_text",
+                tile=True,
             ),
             CityField(
                 "GRAVEDAD",
@@ -505,7 +506,13 @@ def bogota_crashes_spec(city: GeoCity) -> CityLayerSpec:
                 tile=True,
             ),
             CityField(
-                "CLASE_ACC", "crash_class", "category", "VARCHAR", "Clase", categories=_CRASH_CLASS
+                "CLASE_ACC",
+                "crash_class",
+                "category",
+                "VARCHAR",
+                "Clase",
+                categories=_CRASH_CLASS,
+                tile=True,
             ),
             CityField("LOCALIDAD", "locality", "code", "VARCHAR", "Localidad"),
         ),

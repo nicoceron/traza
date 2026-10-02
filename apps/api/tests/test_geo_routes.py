@@ -95,6 +95,18 @@ def test_catalog_selection_and_tiles(api_bundle, tmp_path):
         body = near.json()
         assert body["count"] == 2 and body["feature_ids"] == [1, 2]
         assert {item["name"]: item["value"] for item in body["totals"]}["persons"] == 200
+        pinned = client.get(
+            f"/v1/geo/layers/bogota-census-2018/selection?revision={manifest.revision_id}",
+            headers=api_bundle.auth,
+        )
+        assert pinned.status_code == 200, pinned.text
+        assert pinned.json()["revision_id"] == manifest.revision_id
+        assert pinned.json()["count"] == 3
+        invalid_revision = client.get(
+            "/v1/geo/layers/bogota-census-2018/selection?revision=latest",
+            headers=api_bundle.auth,
+        )
+        assert invalid_revision.status_code == 422
 
         base = f"/v1/geo/layers/bogota-census-2018/tiles/{manifest.revision_id}"
         tile = client.get(f"{base}/14/4820/7981", headers=api_bundle.auth)
@@ -118,6 +130,11 @@ def test_invalid_geo_requests_fail_closed(api_bundle, tmp_path):
             ("/v1/geo/layers/bogota-census-2018/selection?floors=1,2", "GEO_QUERY_INVALID"),
             ("/v1/geo/layers/atlantis-census/selection", "GEO_LAYER_UNKNOWN"),
             ("/v1/geo/layers/bogota-buildings/selection", "GEO_LAYER_UNPUBLISHED"),
+            (
+                "/v1/geo/layers/bogota-census-2018/selection"
+                "?revision=20200101T000000Z-000000000000",
+                "GEO_REVISION_UNAVAILABLE",
+            ),
             (
                 "/v1/geo/layers/bogota-census-2018/hexbins?resolution=9"
                 "&west=-74.2&south=4.5&east=-74.0&north=4.7",

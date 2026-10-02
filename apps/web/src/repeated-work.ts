@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { canonicalHash } from "./opportunities";
 import { privateCaseRequest } from "./private-cases";
+import { batchFileSchema } from "./batch-intake";
 
 const text = z.string();
 const time = text;
@@ -26,6 +27,7 @@ const batchInputSchema = z.strictObject({
   title: text,
   policy_version: text,
   rows: z.array(batchRowSchema).min(1).max(100),
+  import_file: batchFileSchema.optional(),
 });
 const previewRowSchema = batchRowSchema.extend({
   source_identities: z.array(text),
@@ -42,6 +44,12 @@ export const previewSchema = z.strictObject({
   provider_cost: z.literal("no_paid_provider_authorized"),
   usage_policy: text,
 });
+export async function readBatchPreview(token: string, input: z.infer<typeof batchInputSchema>) {
+  const body = { ...input, title: input.title.trim(), policy_version: input.policy_version.trim() };
+  const preview = previewSchema.parse(await privateCaseRequest(token, "/v1/batches/preview", body, crypto.randomUUID()));
+  if (await canonicalHash(preview.input) !== await canonicalHash(body) || preview.preview_sha256 !== await canonicalHash({ input: preview.input, rows: preview.rows })) throw new Error("BATCH_PREVIEW_MISMATCH");
+  return preview;
+}
 export const batchSchema = z.strictObject({
   batch_id: text,
   tenant_id: text,
@@ -241,7 +249,7 @@ function clean(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(clean);
   if (value && typeof value === "object")
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, clean(item)]),
+      Object.entries(value).map(([key, item]) => [key, key === "import_file" ? item : clean(item)]),
     );
   return value;
 }
@@ -254,6 +262,11 @@ export function repeatIntent(path: string, body: Record<string, unknown>) {
     changes: "change",
   }[collection ?? ""];
   if (!kind) throw new Error("REPEAT_COMMAND_INVALID");
+  if (command === "execute" && kind === "batch")
+    return {
+      action: "batch.execute",
+      body: { id, expected_version: body.expected_version ?? null, max_items: body.max_items ?? 10 },
+    };
   if (command && kind === "batch" && ["cancel", "resume"].includes(command))
     return {
       action: "batch.command",
@@ -313,7 +326,7 @@ export async function repeatMutation<T extends RepeatedRecord>(
   } catch (error) {
     if (
       error instanceof Error &&
-      /^(?:REPEAT_VERSION_CONFLICT|REPEAT_OWNER_INVALID|BATCH_PREVIEW_CHANGED|BATCH_INVALID_ROWS|WATCH_SCOPE_INVALID|WATCH_SUBJECT_IMMUTABLE|REQUEST_VALIDATION_FAILED|REQUEST_VALIDATION_ERROR|REPEAT_NOT_FOUND)$/.test(
+      /^(?:REPEAT_VERSION_CONFLICT|REPEAT_EXECUTION_ACTIVE|REPEAT_OWNER_INVALID|BATCH_PREVIEW_CHANGED|BATCH_INVALID_ROWS|WATCH_SCOPE_INVALID|WATCH_SUBJECT_IMMUTABLE|REQUEST_VALIDATION_FAILED|REQUEST_VALIDATION_ERROR|REPEAT_NOT_FOUND)$/.test(
         error.message,
       )
     )

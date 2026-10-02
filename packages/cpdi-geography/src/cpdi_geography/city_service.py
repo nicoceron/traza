@@ -104,8 +104,16 @@ class CityGeoService:
 
     def _verify(self, manifest: GeoLayerManifest) -> None:
         directory = self._store.revision_dir(manifest.layer_id, manifest.revision_id)
+        try:
+            stats = [(directory / name).stat() for name in ("features.parquet", "tiles.mbtiles")]
+        except OSError:
+            raise IntegrityFailure(
+                "Retained geo layer file is unavailable.", code="GEO_LAYER_INTEGRITY"
+            ) from None
         stamp = tuple(
-            (directory / name).stat().st_mtime_ns for name in ("features.parquet", "tiles.mbtiles")
+            value
+            for stat in stats
+            for value in (stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
         )
         key = (manifest.layer_id, manifest.revision_id)
         with self._lock:
@@ -115,8 +123,20 @@ class CityGeoService:
         with self._lock:
             self._verified[key] = stamp
 
-    def _require(self, layer_id: str) -> tuple[CityLayerSpec, GeoLayerManifest]:
+    def _require(
+        self, layer_id: str, revision_id: str | None = None
+    ) -> tuple[CityLayerSpec, GeoLayerManifest]:
         spec = layer_spec(layer_id)
+        if revision_id is not None:
+            if not self._store.revision_dir(layer_id, revision_id).is_dir():
+                raise NotFound(
+                    "City layer revision is no longer retained.", code="GEO_REVISION_UNAVAILABLE"
+                )
+            manifest = self._store.manifest(layer_id, revision_id)
+            if manifest.spec_sha256 != spec.spec_sha256:
+                raise NotFound("City layer revision is retired.", code="GEO_REVISION_RETIRED")
+            self._verify(manifest)
+            return spec, manifest
         manifest = self._published(spec)
         if manifest is None:
             raise NotFound("City layer is not published.", code="GEO_LAYER_UNPUBLISHED")
@@ -195,8 +215,12 @@ class CityGeoService:
         layer_id: str,
         circle: GeoCircle | None,
         filters: Mapping[str, Sequence[str | float]],
+        *,
+        revision_id: str | None = None,
     ) -> GeoSelection:
-        spec, manifest = self._require(layer_id)
+        """Read a retained revision, or the current revision when no id is supplied."""
+
+        spec, manifest = self._require(layer_id, revision_id)
         if circle is not None and circle.radius_m > spec.max_radius_m:
             raise ContractViolation("Selection radius too large.", code="GEO_RADIUS_TOO_LARGE")
         with self._query_slot():
@@ -329,8 +353,9 @@ class CityGeoService:
         bbox: tuple[float, float, float, float],
         circle: GeoCircle | None,
         filters: Mapping[str, Sequence[str | float]],
+        revision_id: str | None = None,
     ) -> GeoHexbins:
-        spec, manifest = self._require(layer_id)
+        spec, manifest = self._require(layer_id, revision_id)
         if spec.geometry_kind != "point":
             raise ContractViolation("Layer has no event cells.", code="GEO_HEXBIN_UNSUPPORTED")
         if resolution not in H3_RESOLUTIONS:

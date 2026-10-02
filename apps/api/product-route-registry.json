@@ -117,6 +117,12 @@
       "private": true
     },
     {
+      "id": "batches.import_preview",
+      "method": "POST",
+      "path": "/v1/batches/import/preview",
+      "private": true
+    },
+    {
       "id": "batches.preview",
       "method": "POST",
       "path": "/v1/batches/preview",

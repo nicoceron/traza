@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { z } from "zod";
 import { validCaseId } from "../case-links";
 import { privateCaseRequest } from "../private-cases";
+import { readWorkReadiness } from "../workflow-readiness";
 import { attributeAssessments, comparisonColumns, comparisonRows, reasonLabels, relationshipHandoff, type Attribution, type ComparisonColumn, type ComparisonRow, type Readiness } from "../shortlist-comparison";
 import { labels, pageSchema, readWork, type Work } from "../workflows";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "../components/PrivateWorkspace";
@@ -11,7 +11,6 @@ import { Badge, CoverageNotice, EmptyState, ErrorState, LoadingState, PageIntro,
 import { useCaseView } from "./CaseDetailScreen";
 
 const route = getRouteApi("/cases/$caseId/shortlist");
-const readinessSchema = z.object({ quotes: z.object({ comparable: z.boolean(), reasons: z.array(z.string()), ranking: z.array(z.object({ evidence_id: z.string(), total: z.string(), unit_price: z.string() })) }).nullable() });
 const HISTORY_WINDOW = 10;
 
 /** S46: side-by-side comparison of up to ten explicitly selected candidates. */
@@ -36,7 +35,7 @@ function Comparison({ work, token, tenant, actor, canWrite }: { work: Work; toke
   const [layout, setLayout] = useState<"table" | "list">("table"), [handoff, setHandoff] = useState(false);
   useEffect(() => {
     let active = true;
-    void privateCaseRequest(token, `/v1/workflows/${work.case_id}/readiness`).then(raw => { if (active) setReadiness(readinessSchema.parse(raw).quotes); }).catch(() => { if (active) { setReadiness(null); setReadinessError(true); } });
+    void readWorkReadiness(token, work).then(result => { if (active) setReadiness(result.quotes); }).catch(() => { if (active) { setReadiness(null); setReadinessError(true); } });
     // Bounded attribution: the latest revisions only, each verified before use.
     void (async () => {
       const page = pageSchema.parse(await privateCaseRequest(token, `/v1/workflows/${work.case_id}/history?limit=${HISTORY_WINDOW}`));
@@ -54,7 +53,7 @@ function Comparison({ work, token, tenant, actor, canWrite }: { work: Work; toke
   return <>
     <Panel title={`${columns.length} candidatos · ${labels[shortlist.status] ?? shortlist.status}`} subtitle={`Revisión ${work.revision} · fecha de corte ${work.content.scope.as_of} · ${work.content.scope.geography}`}>
       {readiness === undefined && !readinessError ? <p role="status">Comprobando comparabilidad de cotizaciones…</p> : null}
-      {readinessError ? <CoverageNotice>La comprobación de comparabilidad no está disponible. Ningún candidato se ordena por precio.</CoverageNotice> : null}
+      {readinessError ? <CoverageNotice>La comprobación de comparabilidad no está disponible para esta revisión. Vuelve a abrir la lista si otro usuario la cambió. Ningún candidato se ordena por precio.</CoverageNotice> : null}
       {readiness && !readiness.comparable ? <p>Las cotizaciones no se ordenan: {readiness.reasons.map(reason => reasonLabels[reason] ?? reason).join("; ")}.</p> : null}
       {readiness?.comparable ? <p>Todas las cotizaciones comparten moneda, cantidad, unidad, impuestos y entrega, y están vigentes: el orden por valor total es comparable.</p> : null}
       {reviewersError ? <p className="muted">No se pudo consultar el historial para atribuir cada evaluación.</p> : null}
