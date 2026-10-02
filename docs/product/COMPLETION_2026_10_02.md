@@ -361,7 +361,7 @@ in the live R5 images above:
   also stops on failed Jobs and retains UID-bound diagnostics without automatic
   retry; a failure condition alone does not establish writer quiescence.
 
-The combined checkpoint passes type checking, 67 Node gateway/server checks,
+The combined checkpoint passes type checking, 69 Node gateway/server checks,
 502 web tests (one optional test skipped), 650 operational tests (nine skipped,
 one deselected), Ruff, package boundaries, reference checks and lock integrity.
 The full Python regression run is still in progress. Both current OpenAPI
