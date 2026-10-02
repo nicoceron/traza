@@ -156,7 +156,10 @@ def relationship_case(api_bundle):
         purpose_code="test",
         idempotency_key="operations-case",
     )
-    payload = {"isolated_test": "not a production observation"}
+    payload = {
+        "name": "Isolated usage test subject",
+        "isolated_test": "not a production observation",
+    }
     evidence = WorkEvidence(
         evidence_id="test-directory",
         kind="directory",

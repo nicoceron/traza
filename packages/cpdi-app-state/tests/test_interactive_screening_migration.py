@@ -207,12 +207,19 @@ def historical(tmp_path):
 
 
 def upgrade(historical):
-    original, directory, _, _, _, _ = historical
-    migrated = make_state(directory)
+    original, directory, legacy, _, _, _ = historical
+    target = directory / "interactive-migrations"
+    shutil.copytree(legacy, target)
+    shutil.copy2(MIGRATIONS / MIGRATION, target / MIGRATION)
+    # This regression owns the exact 0027 -> 0028 table rebuild, independently
+    # of migrations subsequently added to the production migration directory.
+    migrated = make_state(directory, migrations_dir=target)
     # Reopening the database must not restart the fixture's sequential UUIDs.
     # Production uses fresh UUIDs; retain this factory for post-migration writes.
     migrated._id_factory = original._id_factory
     result = migrated.initialize()
+    assert result.prior_version == "p05_0027"
+    assert result.current_version == "p05_0028"
     assert [item.migration_id for item in result.applied] == ["p05_0028"]
     return migrated
 
@@ -413,8 +420,60 @@ def test_migration_failure_rolls_back_table_rebuild_and_preserves_retryability(h
     shutil.copy2(MIGRATIONS / MIGRATION, path)
     assert [item.migration_id for item in original.initialize().applied] == ["p05_0028"]
     assert original.integrity_check().status == "pass"
-    reopened = make_state(directory)
+    reopened = make_state(directory, migrations_dir=legacy)
     assert reopened.initialize().applied == []
+
+
+def test_populated_interactive_schema_upgrades_to_current_without_rewriting_receipts(historical):
+    original = upgrade(historical)
+    context = mutation(key="historical-interactive-cancelled")
+    with original.read(read()) as session:
+        case = session.workflows.get(historical[4][0].case_id, read())
+    with original.write(context) as session:
+        operation, token = session.screening_usage.begin(
+            case, RefreshWorkRequest(expected_revision=case.revision), ["OFAC_SDN"], context
+        )
+    assert token is not None
+    with original.write(context) as session:
+        terminal = session.screening_usage.reconcile(
+            context.idempotency_key, operation.request_sha256, context, cancel=True
+        )
+    before = retained_snapshot(original)
+    structure = accounting_schema(original)
+    with original.read(read()) as session:
+        summary = session.usage.summary(read())
+
+    migrated = make_state(historical[1])
+    migrated._id_factory = original._id_factory
+    result = migrated.initialize()
+    assert result.prior_version == "p05_0028"
+    assert result.current_version == "p05_0031"
+    assert [item.migration_id for item in result.applied] == [
+        "p05_0029",
+        "p05_0030",
+        "p05_0031",
+    ]
+    after = retained_snapshot(migrated)
+    for table, expected in before.items():
+        if table != "schema_migration":
+            assert after[table] == expected, table
+    assert [row for row in after["schema_migration"] if row[0] <= "p05_0028"] == before[
+        "schema_migration"
+    ]
+    assert accounting_schema(migrated) == structure
+    assert_legacy_constraints(migrated)
+    with migrated.read(read()) as session:
+        assert (
+            session.screening_usage.operation(
+                context.idempotency_key, operation.request_sha256, read()
+            )
+            == terminal
+        )
+        assert session.usage.summary(read()).model_dump(
+            exclude={"generated_at"}
+        ) == summary.model_dump(exclude={"generated_at"})
+    assert migrated.initialize().applied == []
+    assert migrated.integrity_check().status == "pass"
 
 
 def test_new_execution_uses_retained_case_and_attempt_foreign_keys_and_terminal_binding(historical):
