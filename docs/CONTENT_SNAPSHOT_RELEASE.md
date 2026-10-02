@@ -6,11 +6,11 @@ They take explicit absolute snapshot paths and retain each release's outputs
 separately. Historical identities and counts below remain the records of their
 original releases, not a current cluster-state assertion.
 
-The latest live baseline verified on October 2 is the parser-packaging follow-up
-snapshot `sha-ef6b7667b0c362199e529b325712c5ee38293808`. See the
+The latest live baseline verified on October 2 is the third-wave snapshot
+`sha-72b56e9f23e01984643e9eee62d99138317c3fdc`. See the
 [active completion record](product/COMPLETION_2026_10_02.md) for its cutover,
 source refresh, browser/load findings and remaining gates. Its prior release
-was `sha-023d8fda291dadaffdc604732d61fa513a3d07a7`. Re-read the live ConfigMap and image identities
+was `sha-ef6b7667b0c362199e529b325712c5ee38293808`. Re-read the live ConfigMap and image identities
 before planning a release; a document is not a deployment lock.
 
 Historical September 9 bounded LAN snapshot:

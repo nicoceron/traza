@@ -18,6 +18,11 @@ from cpdi_contracts import (
     Principal,
     canonical_json_hash,
 )
+from cpdi_contracts.private_list_retention import (
+    PrivateListPurgePlan,
+    PrivateListPurgeReceipt,
+    PurgePrivateList,
+)
 from cpdi_contracts.private_lists import (
     AffectedCasePage,
     ChangePrivateList,
@@ -66,6 +71,61 @@ def register_private_list_routes(app, services, security):
         context = mutation(request, principal, key)
         with state.write(context) as session:
             return getattr(session.private_lists, method)(*args, context)
+
+    @app.get(
+        "/v1/private-lists/{list_id}/retention/plan",
+        response_model=PrivateListPurgePlan,
+        operation_id="private_lists.retention.plan",
+    )
+    def retention_plan(list_id: str, request: Request, principal: Principal = Depends(manager)):
+        query(request)
+        context = security.read_context(request, principal)
+        with state.read(context) as session:
+            return session.private_list_retention.plan(list_id, context)
+
+    @app.get(
+        "/v1/private-lists/{list_id}/retention/receipt",
+        response_model=PrivateListPurgeReceipt,
+        operation_id="private_lists.retention.receipt",
+    )
+    def retention_receipt(list_id: str, request: Request, principal: Principal = Depends(manager)):
+        query(request)
+        context = security.read_context(request, principal)
+        with state.read(context) as session:
+            return session.private_list_retention.receipt(list_id, context)
+
+    @app.get(
+        "/v1/private-list-purge-operations/{key}",
+        response_model=PrivateListPurgeReceipt,
+        operation_id="private_lists.retention.operation",
+    )
+    def retention_operation(
+        key: str,
+        request: Request,
+        request_sha256: str = Query(pattern=r"^[a-f0-9]{64}$"),
+        principal: Principal = Depends(manager),
+    ):
+        query(request, {"request_sha256"})
+        context = security.read_context(request, principal)
+        with state.read(context) as session:
+            return session.private_list_retention.operation(key, request_sha256, context)
+
+    @app.post(
+        "/v1/private-lists/{list_id}/retention/purge",
+        response_model=PrivateListPurgeReceipt,
+        operation_id="private_lists.retention.purge",
+    )
+    def retention_purge(
+        list_id: str,
+        body: PurgePrivateList,
+        request: Request,
+        principal: Principal = Depends(manager),
+        key: str = Depends(require_idempotency),
+    ):
+        query(request)
+        context = mutation(request, principal, key)
+        with state.write(context) as session:
+            return session.private_list_retention.purge(list_id, body, context)
 
     @app.get("/v1/private-lists", response_model=PrivateListPage, operation_id="private_lists.list")
     def listing(

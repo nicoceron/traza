@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { capabilityIds } from "../source-capabilities";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { affectedWork, categoryLabels, componentLabels, failedOperations, mutateSupport, pendingSupport, reconcileSupport, serviceStatus, stateLabels, supportHistory, supportRequest, supportRequests, traceBindingLabels, type AffectedWork, type FailedOperation, type ServiceStatus, type SupportCommand, type SupportRequest } from "../support";
 import { workflowLabels, outcomeLabels } from "../usage";
@@ -29,7 +30,7 @@ function StatusPanel({ token, canReadCases }: { token: string; canReadCases: boo
   const [status, setStatus] = useState<ServiceStatus | null>(null), [error, setError] = useState<unknown>(null), [loading, setLoading] = useState(true);
   const load = useCallback(() => { setLoading(true); setError(null); void serviceStatus(token).then(setStatus).catch(failure => { setStatus(null); setError(failure); }).finally(() => setLoading(false)); }, [token]);
   useEffect(load, [load]);
-  const stopped = status?.components.filter(item => item.status === "unavailable" && ["organization_lookup", "organization_screening", "company_directory", "buyer_discovery", "decision_reads", "survey_reads"].includes(item.key)) ?? [];
+  const stopped = status?.components.filter(item => item.status === "unavailable" && capabilityIds.some(capability => capability === item.key)) ?? [];
   return <Panel className="ops-panel" title="Estado del servicio" subtitle="Derivado de las comprobaciones de disponibilidad y de las decisiones de operación. No expone servidores, rutas internas ni errores técnicos detallados." action={<button className="button button-secondary" disabled={loading} onClick={load}>Actualizar estado</button>}>
     {error ? <OperationsError error={error} /> : null}
     {loading && !status ? <LoadingState label="Consultando el estado del servicio…" /> : null}

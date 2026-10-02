@@ -26,6 +26,7 @@ from cpdi_contracts import (
     canonical_json_dumps,
     canonical_json_hash,
 )
+from cpdi_contracts.commercial_assessments import RecordCommercialAssessment
 from cpdi_contracts.policy import ApplyPolicyRequest
 from cpdi_contracts.workflow_policy import (
     pinned_policy,
@@ -391,6 +392,27 @@ class WorkflowRepository:
                     "Commercial transition requires the preceding stage.",
                     code="QUALIFICATION_TRANSITION_INVALID",
                 )
+            if new != old and new in {"qualified", "pursuing"}:
+                from cpdi_app_state.commercial_assessments import CommercialEvidence, scope_hash
+
+                displayed = prior.model_copy(update={"content": content})
+                interpretation = CommercialEvidence(self._r).view(prior, context)
+                current_ids = {
+                    item.assessment_id
+                    for item in interpretation.items
+                    if item.status == "current_human_assessment"
+                }
+                if not any(
+                    item.kind == "specification_fit"
+                    and item.conclusion == "supported"
+                    and item.assessment_id in current_ids
+                    and item.scope_sha256 == scope_hash(displayed, None)
+                    for item in content.commercial_assessments
+                ):
+                    raise ContractViolation(
+                        "Qualifying requires a current citation-bound human fit assessment.",
+                        code="QUALIFICATION_CITED_FIT_REQUIRED",
+                    )
         changed_decision = prior is None or content.decision != prior.content.decision
         if changed_decision and content.decision.disposition not in {
             "pending",
@@ -550,6 +572,10 @@ class WorkflowRepository:
         if replay is not None:
             return replay
         content = body.content.model_copy(deep=True)
+        if content.commercial_assessments:
+            raise ContractViolation(
+                "Use the citation-bound assessment command.", code="COMMERCIAL_COMMAND_REQUIRED"
+            )
         if content.decision.disposition != "pending" or any(
             c.review != "unreviewed" for c in content.checks
         ):
@@ -625,6 +651,10 @@ class WorkflowRepository:
         prior = self.get(case_id, context)
         ensure_version(prior.revision, body.expected_revision, "Workflow")
         content = body.content.model_copy(deep=True)
+        if content.commercial_assessments != prior.content.commercial_assessments:
+            raise ContractViolation(
+                "Use the citation-bound assessment command.", code="COMMERCIAL_COMMAND_REQUIRED"
+            )
         reopened = None
         review_changed = (
             content.scope != prior.content.scope or content.checks != prior.content.checks
@@ -635,6 +665,16 @@ class WorkflowRepository:
         # A check review is version-scoped; a changed scope invalidates prior dispositions.
         if content.scope != prior.content.scope:
             content.checks = [c.model_copy(update={"review": "unreviewed"}) for c in content.checks]
+            if content.qualification and content.qualification.status in {"qualified", "pursuing"}:
+                content.qualification = content.qualification.model_copy(
+                    update={
+                        "status": "needs_information",
+                        "rationale": (
+                            "Cambió el alcance; requiere nueva evaluación con evidencia citada."
+                        ),
+                    }
+                )
+                reopened = "COMMERCIAL_SCOPE_CHANGED"
         return self._append(
             case_id,
             prior.kind,
@@ -647,6 +687,57 @@ class WorkflowRepository:
             reopened,
             receipt_key=receipt_key,
         )
+
+    @_atomic
+    def assess_commercial(
+        self, case_id: str, body: RecordCommercialAssessment, context: MutationContext
+    ) -> WorkRevision:
+        from cpdi_app_state.commercial_assessments import CommercialEvidence
+
+        self._scope(context, "case:write")
+        request_hash = _digest(f"commercial-assessment:{case_id}", body)
+        replay = self.operation(context.idempotency_key, request_hash, context)
+        if replay is not None:
+            return replay
+        prior = self.get(case_id, context)
+        ensure_version(prior.revision, body.expected_revision, "Workflow")
+        assessment = CommercialEvidence(self._r).prepare(prior, body, context)
+        content = prior.content.model_copy(deep=True)
+        content.commercial_assessments = [
+            item
+            for item in content.commercial_assessments
+            if item.assessment_id != body.assessment_id
+        ] + [assessment]
+        if len(content.commercial_assessments) > 20:
+            raise ContractViolation(
+                "At most twenty current commercial assessments are supported.",
+                code="COMMERCIAL_ASSESSMENT_LIMIT",
+            )
+        content.decision = WorkDecision()
+        if content.qualification and content.qualification.status in {"qualified", "pursuing"}:
+            content.qualification = content.qualification.model_copy(
+                update={
+                    "status": "needs_information",
+                    "rationale": "Cambió la evaluación citada; requiere revisar la calificación.",
+                }
+            )
+        return self._append(
+            case_id,
+            prior.kind,
+            prior.title,
+            content,
+            prior.evidence,
+            request_hash,
+            context,
+            prior,
+            "COMMERCIAL_ASSESSMENT_CHANGED",
+        )
+
+    def commercial_assessments(self, case_id, context, revision):
+        from cpdi_app_state.commercial_assessments import CommercialEvidence
+
+        work = self.get(case_id, context, revision)
+        return CommercialEvidence(self._r).view(work, context)
 
     @_atomic
     def apply_policy(

@@ -139,7 +139,9 @@ The first release was merged as PR#3 (`4d34e44`); the clean native-stack checkou
 fast-forwarded to it. The temporary CI repair worktree was archived recoverably.
 Seventeen merged local branch references were removed after ancestry verification;
 names, hashes and restore instructions remain in the cleanup receipt. No remote,
-archive, active or unique-history branch was removed.
+archive, active or unique-history branch was removed. After PR #6 merged, two more
+unattached ancestor branch references were removed with exact restoration hashes
+retained; the active implementation worktrees and their unique receipts remain.
 The second wave initially deployed as `sha-023d8fda291dadaffdc604732d61fa513a3d07a7`.
 Its population refresh exposed a packaging omission; the corrected forward
 release and successful publication are recorded below. Acceptance boundaries remain explicit:
@@ -372,6 +374,71 @@ one deselected), including both original failures. Both current OpenAPI
 snapshots regenerate without a diff; the frozen R1 contract remains unchanged.
 Territory briefs, typed commercial assessments and manual geo controls are
 separate work in progress and are not asserted by these results.
+
+PR #6 passed all seven hosted checks at `7db21d1` (the tests job took
+24m24s) and merged on October 2 at 15:29 UTC as `f40360a`. This source merge
+does not change the live R5 image.
+
+## Private-list entry retention checkpoint
+
+[Bounded entry removal](PRIVATE_LIST_ENTRY_RETENTION.md) adds a closed plan and
+manager-confirmed purge for retired lists after inclusive expiry, refuses active
+historical case holds, and atomically removes all entry payloads and match keys
+with minimal immutable receipts. Governance and old case/report evidence remain.
+It includes exact-key lost-response recovery, stale confirmation invalidation and
+read-only restore inventory checks. Isolated real API/BFF/browser acceptance passed
+with one accepted POST, reload/recovery, keyboard access and actual 375 px layout.
+No production record was deleted, and backup/WAL/media destruction is not claimed.
+
+## Fifth implementation wave: exact evidence and source controls
+
+This combined source checkpoint also includes [retained city briefs](RETAINED_GEO_BRIEFS.md),
+[manual per-layer controls](GEO_SOURCE_CONTROLS.md) and
+[citation-bound commercial assessments](COMMERCIAL_ASSESSMENTS.md). City captures
+bind explicit primary/related revisions, filters, methods and compatible comparison
+bases to an ordinary market-case revision and fetch-free report. Geographic
+quarantine/withdrawal/restoration covers all 16 declared layers with current and
+transactional write gates; a denied hazard remains unavailable rather than zero
+risk. Browser tile cache bypasses were removed; retained P14 file/query proof
+caches remain. Commercial fit and certificate scope bind exact retained fields
+or clean document pages, distinguish issuer accreditation from supplier
+certification, and reopen qualification after an explicit reassessment.
+
+The combined browser suite passes 71 Node checks and 547 Vitest tests (one
+optional skip), with type checking, build, Ruff, boundaries, references and lock
+integrity. Current API/consumer OpenAPI snapshots are regenerated together;
+frozen R1 is unchanged. The complete operations rerun passes 655 tests (nine
+skipped, one deselected). Its initial run exposed nine failures in one directory
+fixture that assumed its contract was first; selecting the exact mapping ID fixes
+the fixture without changing product ordering or weakening binding. The full
+Python regression completed with 3,764 passes (25 skipped, four deselected)
+and one stale expected-migration assertion in the opportunity upgrade test.
+Adding 0036 to that current inventory preserved its old-digest/case checks; the
+complete affected-file rerun passed all 55 tests. Hosted CI runs the final head.
+Independent actual local API/BFF browser journeys for city and commercial
+cases include accepted-save response loss, reload and exact-receipt recovery;
+private-list removal has the separate evidence above. This checkpoint is not
+included in the live R5 images. Automatic geographic integrity incidents and
+department briefs are separate follow-up work.
+
+The first frozen candidate for this checkpoint built and scanned, but an extra
+offline import check exposed a host-only removal-inventory helper placed under
+`ops/runtime` while importing excluded Kubernetes operator dependencies. The
+helper now belongs to `ops/kubernetes/snapshot_release`; its 56 paired-recovery
+and inventory tests pass at the new import path. The original candidate and
+failure log remain recorded; a fresh source archive is required before release.
+This was a packaging/ownership failure, not a demonstrated live serving outage.
+
+## Additional local archive cleanup
+
+Twenty compressed archives from five superseded releases were verified against
+their original context/OCI receipts and byte-identical copies already on Pegasus
+(15 files) and Thinker (five web archives). Only those redundant local copies
+were removed, reclaiming 12,250,949,852 bytes (about 11.4 GiB). R4/R5 archives,
+all source/scan/acceptance receipts and the remote archive copies remain. Each
+affected snapshot has exact restore commands and hashes; the full stat/hash
+proof and per-file deletion journal are in `workspace-archive/`. This is archive
+deduplication, not private-state backup acceptance or removal of the final copy.
 
 ## Remaining scope
 

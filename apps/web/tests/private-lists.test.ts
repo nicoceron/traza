@@ -72,3 +72,32 @@ it("reads files strictly as UTF-8 and rejects UTF-16 or undecodable bytes", asyn
   await expect(readCsvFile(new Blob([new Uint8Array([0x6e, 0xc3, 0x28])]))).rejects.toThrow("ENCODING");
   await expect(readCsvFile(new Blob([new Uint8Array(512 * 1024 + 1)]))).rejects.toThrow("TOO_LARGE");
 });
+
+it("preserves uncertain list writes through permission changes and releases only exact authorized absence", async () => {
+  const command: ListCommand = { action: "create", body: { metadata, reason: "Lista aislada" } };
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Lost reply"); }));
+  await expect(mutateList("test-token", "tenant-test", "actor-test", command)).rejects.toThrow();
+  const marker = pendingList("tenant-test", "actor-test");
+  vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "PERMISSION_DENIED" } }, 403)));
+  await expect(mutateList("test-token", "tenant-test", "actor-test", command)).rejects.toThrow("PERMISSION");
+  expect(pendingList("tenant-test", "actor-test")).toEqual(marker);
+  let absent = false;
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, options: RequestInit) => options.method === "POST" ? json({ error: { code: "PRIVATE_LIST_OWNER_INVALID" } }, 400) : json({ error: { code: absent ? "PRIVATE_LIST_OPERATION_NOT_FOUND" : "PERMISSION_DENIED" } }, absent ? 404 : 403)));
+  await expect(mutateList("test-token", "tenant-test", "actor-test", command)).rejects.toThrow("OWNER");
+  expect(pendingList("tenant-test", "actor-test")).toEqual(marker); absent = true;
+  await expect(mutateList("test-token", "tenant-test", "actor-test", command)).rejects.toThrow("OWNER");
+  expect(pendingList("tenant-test", "actor-test")).toBeNull();
+});
+
+it("does not post a list command after the session changes during its digest", async () => {
+  let checks = 0; const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+  await expect(mutateList("test-token", "tenant-test", "actor-test", { action: "create", body: { metadata, reason: "Lista aislada" } }, () => ++checks < 2)).rejects.toThrow("SESSION_CHANGED");
+  expect(fetch).not.toHaveBeenCalled(); expect(pendingList("tenant-test", "actor-test")).toBeNull();
+});
+
+it("a completed list response preserves a replacement marker", async () => {
+  const value = await revision(); let calls = 0;
+  vi.stubGlobal("fetch", vi.fn(async () => { if (++calls === 1) return json({ list: value, version: null }); const old = pendingList("tenant-test", "actor-test")!; sessionStorage.setItem("cpdi-private-list-operation:tenant-test:actor-test", JSON.stringify({ ...old, key: crypto.randomUUID() })); return json(value); }));
+  await mutateList("test-token", "tenant-test", "actor-test", { action: "create", body: { metadata, reason: "Lista aislada" } });
+  expect(pendingList("tenant-test", "actor-test")).not.toBeNull();
+});

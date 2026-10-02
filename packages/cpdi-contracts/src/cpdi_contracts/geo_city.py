@@ -286,6 +286,9 @@ class GeoUnavailableLayer(GeoModel):
     city_id: CityId
     title: Label
     code: Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{2,80}$")]
+    customer_message: Annotated[str, Field(max_length=300)] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class GeoCatalog(GeoModel):

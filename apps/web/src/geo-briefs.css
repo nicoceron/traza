@@ -1,0 +1,11 @@
+.geo-brief { min-width: 0; }
+.geo-brief article { padding: 1rem 0; border-bottom: 1px solid var(--border, #dfe7e7); }
+.geo-brief dl > div { display: flex; justify-content: space-between; gap: 1rem; padding: .25rem 0; }
+.geo-brief dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.geo-brief code { overflow-wrap: anywhere; }
+.geo-brief-table { max-width: 100%; overflow-x: auto; margin: 1rem 0; border: 1px solid var(--border, #dfe7e7); border-radius: .5rem; }
+.geo-brief-table table { min-width: 680px; width: 100%; table-layout: auto; border-collapse: collapse; }
+.geo-brief-table th, .geo-brief-table td { padding: .65rem; text-align: left; overflow-wrap: normal; word-break: normal; }
+.geo-brief-table td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.geo-brief-table th:first-child { min-width: 170px; }
+.geo-brief-table:focus-visible { outline: 2px solid #247f85; outline-offset: 2px; }

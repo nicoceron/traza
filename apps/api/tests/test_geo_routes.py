@@ -112,7 +112,7 @@ def test_catalog_selection_and_tiles(api_bundle, tmp_path):
         tile = client.get(f"{base}/14/4820/7981", headers=api_bundle.auth)
         assert tile.status_code == 200
         assert tile.headers["content-type"] == "application/vnd.mapbox-vector-tile"
-        assert tile.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert tile.headers["cache-control"] == "no-store"
         empty = client.get(f"{base}/14/0/0", headers=api_bundle.auth)
         assert empty.status_code == 204
 

@@ -1,3 +1,4 @@
+import { commercialAssessmentSchema } from "./commercial-assessment-schema";
 import { z } from "zod";
 import { buyerCommercialContextSchema } from "./buyer-intent";
 import { canonicalHash, type OpportunityEvidence } from "./opportunities";
@@ -13,7 +14,7 @@ export const supplierSchema = z.strictObject({ evidence_id: text, identity: z.en
 export const checkSchema = z.strictObject({ check_id: text, label: text, required: z.boolean(), execution: z.enum(["not_requested", "queued", "running", "succeeded", "partial", "failed", "cancelled"]), identity: z.enum(["source_observation", "unresolved", "corroborated", "disputed"]), outcome: z.enum(["not_checked", "no_match_within_scope", "candidate_finding", "unavailable", "stale", "not_applicable"]), provenance: z.enum(["official_publication", "counterparty_declaration", "customer_record", "licensed_provider"]), processing: z.enum(["original_observation", "extracted_value", "deterministic_calculation", "analyst_inference"]), review: z.enum(["unreviewed", "accepted", "rejected_match", "escalated", "needs_information"]), evidence_ids: z.array(text), receipt: text, rationale: text, valid_until: nullableDate });
 export const decisionSchema = z.strictObject({ disposition: z.enum(["pending", "needs_information", "conditionally_approved", "approved", "declined", "expired"]), rationale: text, alternatives: text, conditions: text, expires_on: nullableDate });
 export const taskSchema = z.strictObject({ task_id: text, title: text, owner: text, due_date: nullableDate, status: z.enum(["open", "done", "cancelled"]), receipt: text, evidence_ids: z.array(text) });
-export const contentSchema = z.strictObject({ owner: text, scope: scopeSchema, qualification: qualificationSchema.nullable(), shortlist: z.strictObject({ status: z.enum(["draft", "evidence_requested", "comparable", "selected", "closed"]), candidates: z.array(supplierSchema).max(10), selected_id: text.nullable(), rationale: text }).nullable(), checks: z.array(checkSchema), decision: decisionSchema, tasks: z.array(taskSchema), tags: z.array(text), note: text });
+export const contentSchema = z.strictObject({ commercial_assessments: z.array(commercialAssessmentSchema).max(20).optional(), owner: text, scope: scopeSchema, qualification: qualificationSchema.nullable(), shortlist: z.strictObject({ status: z.enum(["draft", "evidence_requested", "comparable", "selected", "closed"]), candidates: z.array(supplierSchema).max(10), selected_id: text.nullable(), rationale: text }).nullable(), checks: z.array(checkSchema), decision: decisionSchema, tasks: z.array(taskSchema), tags: z.array(text), note: text });
 const evidenceSchema = z.strictObject({ evidence_id: text, kind: z.enum(["procurement", "directory", "screening", "market", "survey", "scenario", "policy", "private_list", "investigation"]), source_identity: text, source_revision: text, observed_at: text, complete: z.boolean(), payload: z.record(z.string(), z.unknown()), sha256: text });
 export const workSchema = z.strictObject({ case_id: text, tenant_id: text, kind: z.enum(["opportunity", "shortlist", "relationship", "market"]), revision: z.number().int().positive(), title: text, content: contentSchema, evidence: z.array(evidenceSchema), updated_by: text, updated_at: text, decision_by: text.nullable(), decision_at: text.nullable(), previous_sha256: text.nullable(), sha256: text, reopened_reason: text.nullable() });
 export const summarySchema = z.strictObject({ case_id: text, kind: workSchema.shape.kind, title: text, revision: z.number(), owner: text, status: text, updated_at: text, updated_by: text });
@@ -88,7 +89,7 @@ function operationPath(marker: z.infer<typeof markerSchema>) {
 }
 // These rejections permit correction only after an authorized, exact absence
 // lookup. A retry can be rejected even though its earlier reply was lost.
-const correctableRejection = /^(?:VERSION_CONFLICT|DIRECTORY_REFRESH_SCOPE_INVALID|IDENTITY_SOURCE_PROVENANCE_REQUIRED|DIRECTORY_REFRESH_QUERY_INVALID|WORK_OWNER_INVALID|QUALIFICATION_TRANSITION_INVALID|APPROVAL_REQUIRED_GAPS|INDEPENDENT_REVIEW_REQUIRED|QUOTES_NOT_COMPARABLE|VALIDATION_ERROR|REQUEST_VALIDATION_ERROR|REQUEST_VALIDATION_FAILED|WORK_KIND_MISMATCH|SHORTLIST_EVIDENCE_INVALID|WORK_INITIAL_REVIEW_INVALID|WORK_EVIDENCE_SCOPE_INVALID|CHECK_SOURCE_KIND_INVALID|WORK_POLICY_BINDING_INVALID|WORK_POLICY_CHECK_INVALID|WORK_POLICY_SUBJECT_UNSUPPORTED|WORK_POLICY_JURISDICTION_MISMATCH|WORK_POLICY_NO_AUTOMATIC_CHECKS|WORK_POLICY_SOURCE_SCOPE_INVALID|POLICY_NOT_FOUND|POLICY_HASH_MISMATCH|WORK_POLICY_NO_PRIVATE_LISTS|PRIVATE_LIST_SUBJECT_MISMATCH|WORK_SCREENING_SCOPE_INVALID|KYB_TASK_SUBMISSION_RECEIPT_REQUIRED|KYB_TASK_REQUEST_OPEN)$/;
+const correctableRejection = /^(?:GEO_BRIEF_PREVIEW_CHANGED|GEO_BRIEF_COMPARISON_INCOMPATIBLE|GEO_BRIEF_INVALID|GEO_BRIEF_WORK_SCOPE_MISMATCH|VERSION_CONFLICT|DIRECTORY_REFRESH_SCOPE_INVALID|IDENTITY_SOURCE_PROVENANCE_REQUIRED|DIRECTORY_REFRESH_QUERY_INVALID|WORK_OWNER_INVALID|QUALIFICATION_TRANSITION_INVALID|APPROVAL_REQUIRED_GAPS|INDEPENDENT_REVIEW_REQUIRED|QUOTES_NOT_COMPARABLE|VALIDATION_ERROR|REQUEST_VALIDATION_ERROR|REQUEST_VALIDATION_FAILED|WORK_KIND_MISMATCH|SHORTLIST_EVIDENCE_INVALID|WORK_INITIAL_REVIEW_INVALID|WORK_EVIDENCE_SCOPE_INVALID|CHECK_SOURCE_KIND_INVALID|WORK_POLICY_BINDING_INVALID|WORK_POLICY_CHECK_INVALID|WORK_POLICY_SUBJECT_UNSUPPORTED|WORK_POLICY_JURISDICTION_MISMATCH|WORK_POLICY_NO_AUTOMATIC_CHECKS|WORK_POLICY_SOURCE_SCOPE_INVALID|POLICY_NOT_FOUND|POLICY_HASH_MISMATCH|WORK_POLICY_NO_PRIVATE_LISTS|PRIVATE_LIST_SUBJECT_MISMATCH|WORK_SCREENING_SCOPE_INVALID|KYB_TASK_SUBMISSION_RECEIPT_REQUIRED|KYB_TASK_REQUEST_OPEN|QUALIFICATION_CITED_FIT_REQUIRED|COMMERCIAL_CITATION_INVALID|COMMERCIAL_KIND_SCOPE_INVALID|COMMERCIAL_EVIDENCE_CHANGED|COMMERCIAL_EVIDENCE_UNAVAILABLE|COMMERCIAL_SPECIFICATION_REQUIRED|CERTIFICATE_TARGET_SCOPE_MISMATCH|CERTIFICATE_HOLDER_MISMATCH|CERTIFICATE_NOT_CURRENT|CERTIFICATE_TEXT_SUPPORT_REQUIRED)$/;
 export async function mutateWork(token: string, scope: WorkActor, action: string, path: string, input: unknown, current: () => boolean = () => true): Promise<Work> {
   requireCurrent(current);
   const body = trimmed(input), digest = await canonicalHash({ action, body });
@@ -107,7 +108,7 @@ export async function mutateWork(token: string, scope: WorkActor, action: string
     saved = await validateWork(await privateCaseRequest(token, path, body, marker.key), scope.tenant);
   } catch (error) {
     requireCurrent(current);
-    if (error instanceof PrivateRequestError && [400, 409, 422].includes(error.status) && correctableRejection.test(error.message)) {
+    if (error instanceof PrivateRequestError && ([400, 409, 422].includes(error.status) && correctableRejection.test(error.message) || error.status === 404 && /^(GEO_REVISION_UNAVAILABLE|GEO_REVISION_RETIRED|GEO_LAYER_UNPUBLISHED)$/.test(error.message))) {
       let absent = false;
       try { await privateCaseRequest(token, operationPath(marker)); }
       catch (lookup) { absent = lookup instanceof PrivateRequestError && lookup.status === 404 && lookup.message === "WORK_OPERATION_NOT_FOUND"; }
@@ -117,6 +118,8 @@ export async function mutateWork(token: string, scope: WorkActor, action: string
     throw error;
   }
   requireCurrent(current);
+  const target = /^\/v1\/workflows\/([^/]+)(?:\/|$)/.exec(path)?.[1];
+  if (target && saved.case_id !== decodeURIComponent(target)) throw new Error("WORK_SCOPE_MISMATCH");
   const reopened = await readWork(token, scope.tenant, saved.case_id, saved.revision);
   requireCurrent(current);
   if (reopened.sha256 !== saved.sha256) throw new Error("WORK_READBACK_MISMATCH");

@@ -250,6 +250,14 @@ test("private lists stay private, keep content out of URLs and bound only import
   assert.equal(handler.policy("/v1/private-lists/another-id", "GET"), null);
   assert.equal(handler.policy("/v1/private-lists/plist_test/exports", "GET"), null);
   assert.deepEqual(handler.policy("/v1/workflows/test-case/private-lists", "POST"), []);
+  for (const part of ["plan", "receipt"]) {
+    assert.deepEqual(handler.policy(`/v1/private-lists/plist_test/retention/${part}`, "GET"), []);
+    assert.equal(handler.policy(`/v1/private-lists/plist_test/retention/${part}`, "POST"), null);
+    assert.equal(publicHandler.routePolicy(`/v1/private-lists/plist_test/retention/${part}`), null);
+  }
+  assert.deepEqual(handler.policy("/v1/private-lists/plist_test/retention/purge", "POST"), []);
+  assert.equal(handler.policy("/v1/private-lists/plist_test/retention/purge", "GET"), null);
+  assert.deepEqual(handler.policy("/v1/private-list-purge-operations/test-key", "GET"), ["request_sha256"]);
   const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
   process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
   const seen = [];
@@ -320,5 +328,22 @@ test("meaningful change deliveries are a closed private read, never a public or 
   const path = "/v1/webhooks/changes/change-test/deliveries";
   assert.deepEqual(handler.policy(path, "GET"), ["after", "limit"]);
   assert.equal(handler.policy(path, "POST"), null);
+  assert.equal(publicHandler.routePolicy(path), null);
+});
+
+test("retained city briefs have only bounded private preview/save POST routes", () => {
+  for (const path of ["/v1/geo-briefs", "/v1/geo-briefs/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy("/v1/geo-briefs/arbitrary", "POST"), null);
+});
+
+test("commercial citations remain private with explicit read revision and closed mutation query", () => {
+  const path = "/v1/workflows/case-test/commercial-assessments";
+  assert.deepEqual(handler.policy(path, "GET"), ["revision"]);
+  assert.deepEqual(handler.policy(path, "POST"), []);
+  assert.equal(handler.policy(path, "DELETE"), null);
   assert.equal(publicHandler.routePolicy(path), null);
 });

@@ -793,6 +793,7 @@ def compose_runtime_services(settings, logger):
         decision_reads=services.decision_reads,
         survey_reads=services.survey_reads,
         ontology_coverage=services.ontology_coverage,
+        city_geo=services.city_geo,
     )
     return replace(
         services,

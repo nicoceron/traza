@@ -6,6 +6,10 @@ relationship-review check model. It is an implementation checkpoint on branch
 does not edit the [acceptance matrix](ACCEPTANCE_MATRIX_2026_09_22.md); the status
 below is proposed for the integration lead.
 
+October 2 follow-up: [bounded entry-content removal](PRIVATE_LIST_ENTRY_RETENTION.md)
+adds retired/expired-list purge receipts and verified recovery. The original
+append-only description below is the September 30 baseline.
+
 ## What a private list is
 
 A private list is the customer's own record, created for one declared purpose

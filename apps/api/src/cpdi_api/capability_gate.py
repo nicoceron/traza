@@ -144,6 +144,7 @@ def apply_capability_gates(services):
 
     if getattr(services, "capability_gate", None) is not None:
         return services
+    from cpdi_api.geo_capability_gate import GatedCityGeo
     from cpdi_api.repeated_work_execution import RepeatedWorkService
 
     gate = CapabilityGate(services.application_state)
@@ -165,6 +166,7 @@ def apply_capability_gates(services):
         decision_reads=wrap(services.decision_reads, GatedDecisionReads),
         survey_reads=wrap(services.survey_reads, GatedSurveyReads),
         survey_briefs=wrap(services.survey_briefs, GatedSurveyBriefs),
+        city_geo=wrap(services.city_geo, GatedCityGeo),
         repeated_work=repeated_work,
         capability_gate=gate,
     )

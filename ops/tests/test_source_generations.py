@@ -104,7 +104,13 @@ def setup(tmp_path):
 
 
 def approve(service, key="approve-contract", decision="approve", expected=None):
-    contract = MeaningContract.model_validate(service.index.meaning_contracts()[0])
+    contract = MeaningContract.model_validate(
+        next(
+            item
+            for item in service.index.meaning_contracts()
+            if item["mapping_id"] == adapter.VERSION
+        )
+    )
     ctx = context(key)
     with service.application.write(ctx) as session:
         return session.source_operations.decide_meaning(

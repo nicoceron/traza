@@ -15,7 +15,7 @@ export type MapView = { bounds: Bounds; zoom: number; center: Center };
 type Props = {
   layer: GeoLayer; filters: FilterValues; theme: MapTheme; center: Center; radius: number; selection: boolean; threeD: boolean;
   selectedIds: number[] | null; hexbins: FeatureCollection<Polygon, { cell: string; count: number; share: number }> | null;
-  initialZoom: number; onCenter: (center: Center) => void; onRadius: (radius: number) => void; onView: (view: MapView) => void;
+  initialZoom: number; onLayerError: () => void; onCenter: (center: Center) => void; onRadius: (radius: number) => void; onView: (view: MapView) => void;
 };
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
 const HEX_COLORS: [number, string][] = [[0, "#f1d9a6"], [.25, "#df9d48"], [.5, "#c9663a"], [.75, "#9b2f2f"]];
@@ -162,7 +162,14 @@ export function GeoAnalysisMap(props: Props) {
         });
         map.on("mouseleave", id, () => popup.remove());
       }
-      map.on("error", () => { if (!disposed && !map.getSource("layer")) setState("error"); });
+      let layerErrorReported = false;
+      map.on("error", event => {
+        if (disposed) return;
+        if ("sourceId" in event && event.sourceId === "layer" && !layerErrorReported) {
+          layerErrorReported = true;
+          current.current.onLayerError();
+        } else if (!map.getSource("layer")) setState("error");
+      });
       cleanup = () => { cancelAnimationFrame(frame); observer.disconnect(); popup.remove(); marker.remove(); edgeMarker.remove(); map.remove(); mapRef.current = null; sync.current = () => {}; };
     }).catch(() => { if (!disposed) setState("error"); });
     return () => { disposed = true; cleanup(); };

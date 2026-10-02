@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { readUtf8CsvFile } from "./tabular-intake";
 import { canonicalHash } from "./opportunities";
-import { privateCaseRequest } from "./private-cases";
+import { PrivateRequestError, privateCaseRequest } from "./private-cases";
 
 // Tenant-private customer lists. Every record is re-hashed and tenant checked; the
 // browser keeps only operation markers (key/digest/action), never list content.
@@ -147,18 +147,24 @@ export function readCsvFile(file: Blob) {
 const storageKey = (tenant: string, actor: string) => `cpdi-private-list-operation:${tenant}:${actor}`;
 const markerSchema = z.strictObject({ key: z.string().uuid(), digest, action: z.string().min(1).max(200) });
 export function pendingList(tenant: string, actor: string) { const raw = sessionStorage.getItem(storageKey(tenant, actor)); return raw ? markerSchema.parse(JSON.parse(raw)) : null; }
-const definitive = /^(?:PRIVATE_LIST_(?:VERSION_CONFLICT|PREVIEW_CHANGED|IMPORT_BLOCKED|ENTRY_INVALID|ENTRY_DUPLICATE|ENTRY_REMOVED|ENTRY_NOT_FOUND|ENTRY_LIMIT|UNCHANGED|PURPOSE_IMMUTABLE|OWNER_INVALID|RETENTION_INVALID|RETIRED|EXPIRED|NOT_FOUND|MAPPING_INVALID|ENCODING_INVALID|CSV_INVALID|IMPORT_TOO_LARGE|IMPORT_SHAPE_INVALID|IMPORT_EMPTY)|REQUEST_VALIDATION_FAILED|PERMISSION_DENIED)$/;
-async function readback(token: string, tenant: string, saved: z.infer<typeof commandSchema>) {
+const requireCurrent = (current: () => boolean) => { if (!current()) throw new Error("PRIVATE_LIST_SESSION_CHANGED"); };
+const clearListOperation = (key: string, marker: z.infer<typeof markerSchema>) => { if (sessionStorage.getItem(key) === JSON.stringify(marker)) sessionStorage.removeItem(key); };
+const definitive = /^(?:PRIVATE_LIST_(?:VERSION_CONFLICT|PREVIEW_CHANGED|IMPORT_BLOCKED|ENTRY_INVALID|ENTRY_DUPLICATE|ENTRY_REMOVED|ENTRY_NOT_FOUND|ENTRY_LIMIT|UNCHANGED|PURPOSE_IMMUTABLE|OWNER_INVALID|RETENTION_INVALID|RETIRED|EXPIRED|NOT_FOUND|MAPPING_INVALID|ENCODING_INVALID|CSV_INVALID|IMPORT_TOO_LARGE|IMPORT_SHAPE_INVALID|IMPORT_EMPTY)|REQUEST_VALIDATION_FAILED)$/;
+async function readback(token: string, tenant: string, saved: z.infer<typeof commandSchema>, current: () => boolean) {
   const list = await readList(token, tenant, saved.list.list_id, saved.list.revision);
+  requireCurrent(current);
   if (list.sha256 !== saved.list.sha256) throw new Error("PRIVATE_LIST_READBACK_MISMATCH");
   if (saved.version) {
     const page = await listVersions(token, tenant, saved.list.list_id, String(saved.version.version + 1), 1);
+    requireCurrent(current);
     if (page.items[0]?.sha256 !== saved.version.sha256) throw new Error("PRIVATE_LIST_READBACK_MISMATCH");
   }
   return saved;
 }
-export async function mutateList(token: string, tenant: string, actor: string, input: ListCommand) {
+export async function mutateList(token: string, tenant: string, actor: string, input: ListCommand, current: () => boolean = () => true) {
+  requireCurrent(current);
   const command = normalizeCommand(input), hash = await canonicalHash(command), key = storageKey(tenant, actor);
+  requireCurrent(current);
   const pending = pendingList(tenant, actor);
   if (pending && (pending.digest !== hash || pending.action !== command.action)) throw new Error("PRIVATE_LIST_RECONCILE_REQUIRED");
   const marker = pending ?? { key: crypto.randomUUID(), digest: hash, action: command.action };
@@ -167,20 +173,31 @@ export async function mutateList(token: string, tenant: string, actor: string, i
   const path = operation === "create" ? "/v1/private-lists" : operation === "change" ? base(list!) : operation === "edit" ? `${base(list!)}/entries` : `${base(list!)}/imports`;
   let saved: z.infer<typeof commandSchema>;
   try { saved = await validateCommand(await privateCaseRequest(token, path, command.body, marker.key), tenant); }
-  catch (failure) { if (failure instanceof Error && definitive.test(failure.message)) sessionStorage.removeItem(key); throw failure; }
+  catch (failure) {
+    requireCurrent(current);
+    if (failure instanceof PrivateRequestError && [400, 409, 422].includes(failure.status) && definitive.test(failure.message)) {
+      let absent = false;
+      try { await privateCaseRequest(token, `/v1/private-list-operations/${marker.key}?request_sha256=${marker.digest}`); }
+      catch (lookup) { absent = lookup instanceof PrivateRequestError && lookup.status === 404 && lookup.message === "PRIVATE_LIST_OPERATION_NOT_FOUND"; }
+      requireCurrent(current); if (absent) clearListOperation(key, marker);
+    }
+    throw failure;
+  }
+  requireCurrent(current);
   if (saved.list.updated_by !== actor || (list ? saved.list.list_id !== list : saved.list.revision !== 1) || ((operation === "edit" || operation === "import") && !saved.version)) throw new Error("PRIVATE_LIST_SCOPE_MISMATCH");
-  const result = await readback(token, tenant, saved);
-  sessionStorage.removeItem(key); return result;
+  const result = await readback(token, tenant, saved, current);
+  requireCurrent(current); clearListOperation(key, marker); return result;
 }
-export async function reconcileList(token: string, tenant: string, actor: string) {
+export async function reconcileList(token: string, tenant: string, actor: string, current: () => boolean = () => true) {
+  requireCurrent(current);
   const pending = pendingList(tenant, actor); if (!pending) throw new Error("PRIVATE_LIST_PENDING_REQUIRED");
   const saved = await validateCommand(await privateCaseRequest(token, `/v1/private-list-operations/${pending.key}?request_sha256=${pending.digest}`), tenant);
+  requireCurrent(current);
   const [, list] = pending.action.split(":");
   if (saved.list.updated_by !== actor || (list && saved.list.list_id !== list)) throw new Error("PRIVATE_LIST_SCOPE_MISMATCH");
-  const result = await readback(token, tenant, saved);
-  sessionStorage.removeItem(storageKey(tenant, actor)); return result;
+  const result = await readback(token, tenant, saved, current);
+  requireCurrent(current); clearListOperation(storageKey(tenant, actor), pending); return result;
 }
-export const discardListMarker = (tenant: string, actor: string) => sessionStorage.removeItem(storageKey(tenant, actor));
 export const listErrorText: Record<string, string> = {
   PRIVATE_LIST_VERSION_CONFLICT: "La lista cambió mientras la editabas. Vuelve a abrirla; tu borrador sigue en pantalla.",
   PRIVATE_LIST_PREVIEW_CHANGED: "El archivo, la asignación o la lista cambiaron después de la vista previa. Genera una vista previa nueva.",
@@ -192,6 +209,7 @@ export const listErrorText: Record<string, string> = {
   PRIVATE_LIST_OWNER_INVALID: "El responsable debe ser un miembro activo del espacio.",
   PRIVATE_LIST_RETENTION_INVALID: "La retención debe terminar entre hoy y diez años.",
   PRIVATE_LIST_RETIRED: "La lista está retirada; su contenido ya no se usa ni se edita.",
+  PRIVATE_LIST_CONTENT_PURGED: "El contenido de las entradas fue eliminado. Consulta el recibo de conservación.",
   PRIVATE_LIST_EXPIRED: "Terminó el plazo de retención: el contenido ya no se muestra ni se usa. Solo puede retirarse.",
   PRIVATE_LIST_ENCODING_INVALID: "El archivo no es texto UTF-8 seguro. Guárdalo como CSV UTF-8 y vuelve a intentarlo.",
   PRIVATE_LIST_IMPORT_TOO_LARGE: "El archivo supera 512 KiB o 5.000 filas.",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { capabilitySchema } from "./source-capabilities";
 import { canonicalHash } from "./opportunities";
 import { operationsRequest } from "./operations-client";
 
@@ -13,9 +14,9 @@ export const requestSchema = z.strictObject({ schema_version: z.literal("support
 const requestPageSchema = z.strictObject({ items: z.array(requestSchema).max(50), next_cursor: z.string().nullable() });
 export const failureSchema = z.strictObject({ source: z.enum(["request", "run_attempt"]), trace_id: trace, occurred_at: datetime, operation: z.string().min(1).max(200), status_code: z.number().int().min(400).max(599).nullable(), outcome: z.enum(["failed", "partial", "cancelled", "interrupted", "refused"]).nullable(), error_code: z.string().regex(/^[A-Z][A-Z0-9_]{1,119}$/).nullable(), case_id: id.nullable(), principal_id: id });
 const failurePageSchema = z.strictObject({ items: z.array(failureSchema).max(50), next_cursor: z.string().nullable() });
-export const statusSchema = z.strictObject({ schema_version: z.literal("service-status/1"), ready: z.boolean(), checked_at: datetime, components: z.array(z.strictObject({ key: z.string().regex(/^[a-z][a-z0-9_]{1,63}$/), label: z.string().min(3).max(120), status: z.enum(["operational", "degraded", "disabled", "unavailable"]), checked_at: datetime, explanation: z.string().min(3).max(300) })).max(40), unlisted_unavailable: z.number().int().min(0).max(100) });
+export const statusSchema = z.strictObject({ schema_version: z.literal("service-status/1"), ready: z.boolean(), checked_at: datetime, components: z.array(z.strictObject({ key: z.union([z.string().regex(/^[a-z][a-z0-9_]{1,63}$/), capabilitySchema]), label: z.string().min(3).max(120), status: z.enum(["operational", "degraded", "disabled", "unavailable"]), checked_at: datetime, explanation: z.string().min(3).max(300) })).max(40), unlisted_unavailable: z.number().int().min(0).max(100) });
 const serving = z.enum(["active", "quarantined", "withdrawn", "blocked_by_meaning_review"]);
-export const affectedSchema = z.strictObject({ kind: z.enum(["case", "report", "watch"]), item_id: id, case_id: id, case_revision: z.number().int().positive().nullable(), capability_id: z.string().min(3).max(40), serving_state: serving, report_status: z.string().max(40).nullable(), since: datetime.nullable() });
+export const affectedSchema = z.strictObject({ kind: z.enum(["case", "report", "watch"]), item_id: id, case_id: id, case_revision: z.number().int().positive().nullable(), capability_id: capabilitySchema, serving_state: serving, report_status: z.string().max(40).nullable(), since: datetime.nullable() });
 const affectedPageSchema = z.strictObject({ items: z.array(affectedSchema).max(50), next_cursor: z.string().nullable() });
 export type SupportRequest = z.infer<typeof requestSchema>;
 export type FailedOperation = z.infer<typeof failureSchema>;
@@ -38,7 +39,7 @@ export async function failedOperations(token: string, cursor?: string) {
   return failurePageSchema.parse(await operationsRequest(token, `/v1/support/failures?${new URLSearchParams({ limit: "20", ...(cursor ? { cursor } : {}) })}`));
 }
 export async function affectedWork(token: string, capabilityId: string, kind: AffectedWork["kind"], cursor?: string) {
-  const page = affectedPageSchema.parse(await operationsRequest(token, `/v1/support/affected-work?${new URLSearchParams({ capability_id: capabilityId, kind, limit: "20", ...(cursor ? { cursor } : {}) })}`));
+  const page = affectedPageSchema.parse(await operationsRequest(token, `/v1/support/affected-work?${new URLSearchParams({ capability_id: capabilitySchema.parse(capabilityId), kind, limit: "20", ...(cursor ? { cursor } : {}) })}`));
   if (page.items.some(item => item.capability_id !== capabilityId || item.kind !== kind)) throw new Error("SUPPORT_SCOPE_MISMATCH");
   return page;
 }

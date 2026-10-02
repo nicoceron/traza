@@ -223,6 +223,66 @@ def _record_text(value, key=""):
     return _REPORT_STATES.get(str(value), str(value)) if key in _ENUM_FIELDS else str(value)
 
 
+_COMMERCIAL_LABELS = {
+    "assessment_id": "Evaluación",
+    "kind": "Tipo",
+    "candidate_evidence_id": "Proveedor citado",
+    "scope_sha256": "Huella del alcance",
+    "requirement": "Requisito",
+    "conclusion": "Conclusión humana",
+    "citations": "Referencias exactas",
+    "certificate": "Alcance documental",
+    "assessed_by": "Analista",
+    "assessed_at": "Fecha de evaluación",
+    "sha256": "SHA-256",
+    "selection": "Selección retenida",
+    "source_identity": "Identidad fuente",
+    "source_revision": "Revisión fuente",
+    "artifact_sha256": "SHA-256 del archivo",
+    "locator": "Página y ubicación",
+    "extraction_review": "Revisión del extracto",
+    "quote_sha256": "SHA-256 de la cita",
+    "document_kind": "Tipo de documento",
+    "issuer": "Emisor",
+    "holder": "Titular",
+    "site": "Sede",
+    "product": "Producto",
+    "target": "Objetivo del caso",
+    "observed": "Valor literal observado",
+    "coverage": "Cobertura según el analista",
+    "citation_indexes": "Índices de citas (desde cero)",
+    "valid_from": "Vigente desde",
+    "page_number": "Página",
+}
+
+_COMMERCIAL_STATES = {
+    "specification_fit": "Ajuste de especificación",
+    "certificate_scope": "Alcance de certificado",
+    "supported": "Sustentado según el analista",
+    "contradicted": "Contradicho según el analista",
+    "supplier_certificate": "Certificado aportado del proveedor",
+    "issuer_accreditation": "Acreditación del emisor; no certifica al proveedor",
+    "within_scope": "Dentro del alcance según el analista",
+    "outside_scope": "Fuera del alcance según el analista",
+    "analyst_transcription": "Transcripción del analista",
+    "document_extraction": "Extracto documental",
+    "source_text": "Texto publicado",
+}
+
+
+def _commercial_text(value, key=""):
+    if isinstance(value, dict):
+        return "\n".join(
+            f"{_COMMERCIAL_LABELS.get(k, _REPORT_LABELS.get(k, k))}: {_commercial_text(v, k)}"
+            for k, v in value.items()
+        )
+    if isinstance(value, list):
+        return "\n\n".join(f"{i + 1}. {_commercial_text(v)}" for i, v in enumerate(value))
+    if key in {"kind", "conclusion", "document_kind", "coverage", "processing"}:
+        return _COMMERCIAL_STATES.get(str(value), _record_text(value, key))
+    return _record_text(value, key)
+
+
 def workflow_report_input(request, work, template) -> ReportInput:
     if request.parameters != {
         "case_id": work.case_id,
@@ -309,8 +369,28 @@ def workflow_report_input(request, work, template) -> ReportInput:
                 ],
             }
         )
+    if content.commercial_assessments:
+        sections.append(
+            {
+                "title": "Evaluaciones comerciales con referencias",
+                "classification": "private_case_record",
+                "entries": [
+                    entry(
+                        "Evaluación humana al momento de esta revisión; referencias exactas, no "
+                        "autenticación del emisor ni aprobación de capacidad o cumplimiento. "
+                        "Consultar disponibilidad, alcance y vigencia actuales en el caso.",
+                        [item.model_dump(mode="json") for item in content.commercial_assessments],
+                    )
+                ],
+            }
+        )
+        sections[-1]["entries"][0]["text"] = _commercial_text(sections[-1]["entries"][0]["record"])
     for observed in work.evidence:
-        if observed.kind == "scenario":
+        if observed.kind == "market" and observed.payload.get("schema_version") == "city-brief/1":
+            from cpdi_reports.geo_briefs import city_brief_report_section
+
+            sections.append(city_brief_report_section(observed.payload))
+        elif observed.kind == "scenario":
             from cpdi_reports.scenarios import scenario_report_section
 
             sections.append(scenario_report_section(observed.payload))

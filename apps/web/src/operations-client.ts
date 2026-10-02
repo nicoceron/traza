@@ -1,8 +1,10 @@
 import { privateRequestFetch } from "./customer-auth";
 import { safePrivateOrigin } from "./private-cases";
+import { capabilityIds } from "./source-capabilities";
 
 // Closed allowlist for usage, support and source-operations routes; the private
 // gateway re-checks the same paths and query keys before reaching the API.
+const CAPABILITY = capabilityIds.join("|");
 const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,159}";
 const routes: [RegExp, string[]][] = [
   [new RegExp(`^/v1/source-operations/company-directory/schema-probes(?:/${ID}(?:/reconcile)?)?$`), []],
@@ -23,7 +25,7 @@ const routes: [RegExp, string[]][] = [
   [new RegExp(`^/v1/support/requests/${ID}$`), ["revision"]],
   [new RegExp(`^/v1/support/requests/${ID}/history$`), ["before", "limit"]],
   [new RegExp(`^/v1/support/requests/${ID}/(?:respond|inform)$`), []],
-  [/^\/v1\/source-operations\/capabilities(?:\/[a-z_]{3,40}(?:\/decisions)?)?$/, ["before", "limit"]],
+  [new RegExp(`^/v1/source-operations/capabilities(?:/(?:${CAPABILITY})(?:/decisions)?)?$`), ["before", "limit"]],
   [/^\/v1\/source-operations\/meaning(?:\/(?:contract|decisions))?$/, ["mapping_id"]],
   [new RegExp(`^/v1/source-operation-receipts/${ID}$`), ["request_sha256"]],
 ];

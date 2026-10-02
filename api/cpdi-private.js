@@ -13,6 +13,9 @@ const LIST = "plist_[A-Za-z0-9._:-]{1,120}";
 const LIST_IMPORT_BODY = 1_200_000;
 function bodyLimit(path) { if (["/v1/batches", "/v1/batches/preview", "/v1/batches/import/preview"].includes(path)) return 350_000; return new RegExp(`^/v1/private-lists/${LIST}/imports(?:/preview)?$`).test(path) ? LIST_IMPORT_BODY : MAX_BODY; }
 function privateListPolicy(path, method) {
+  if (new RegExp(`^/v1/private-list-purge-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (new RegExp(`^/v1/private-lists/${LIST}/retention/(?:plan|receipt)$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/private-lists/${LIST}/retention/purge$`).test(path) && method === "POST") return [];
   if (path === "/v1/private-lists") return method === "GET" ? ["cursor", "limit"] : method === "POST" ? [] : null;
   if (new RegExp(`^/v1/private-list-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/private-lists/${LIST}$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;
@@ -76,6 +79,7 @@ function policy(path, method) {
   if (["/v1/identity/invites", "/v1/identity/members"].includes(path) && method === "GET") return ["limit", "offset"];
   if (["/v1/identity/invites", "/v1/identity/organizations"].includes(path) && method === "POST") return [];
   if (new RegExp(`^/v1/identity/(?:invites/${ID}/revoke|members/${ID})$`).test(path) && method === "POST") return [];
+  if (["/v1/geo-briefs", "/v1/geo-briefs/preview"].includes(path) && method === "POST") return [];
   if (["/v1/scenarios", "/v1/scenarios/evaluate"].includes(path) && method === "POST") return [];
   if (path === "/v1/workflows") return method === "GET" ? ["query", "kind", "limit", "cursor"] : method === "POST" ? [] : null;
   if (path === "/v1/workspace/members" && method === "GET") return [];
@@ -86,6 +90,7 @@ function policy(path, method) {
   if (new RegExp(`^/v1/screening-operations/${UUID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/screening-operations/${UUID}/reconcile$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/readiness$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/commercial-assessments$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;
   if (new RegExp(`^/v1/workflows/${ID}/source-impact$`).test(path) && method === "GET") return ["revision"];
   if (new RegExp(`^/v1/workflows/${ID}/reports$`).test(path) && ["GET", "POST"].includes(method)) return [];
   if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}/execute$`).test(path) && method === "POST") return [];
@@ -170,8 +175,8 @@ function policy(path, method) {
   if (path === "/v1/source-operations/company-directory/schema-probes" && method === "POST") return [];
   if (/^\/v1\/source-operations\/company-directory\/schema-probes\/[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(path) && method === "GET") return [];
   if (/^\/v1\/source-operations\/company-directory\/schema-probes\/[A-Za-z0-9][A-Za-z0-9._:-]{0,159}\/reconcile$/.test(path) && method === "POST") return [];
-  if (/^\/v1\/source-operations\/capabilities\/[a-z_]{3,40}$/.test(path) && method === "GET") return [];
-  if (/^\/v1\/source-operations\/capabilities\/[a-z_]{3,40}\/decisions$/.test(path)) return method === "GET" ? ["before", "limit"] : method === "POST" ? [] : null;
+  if (/^\/v1\/source-operations\/capabilities\/(?:[a-z_]{3,40}|geo:[a-z][a-z0-9-]{2,63})$/.test(path) && method === "GET") return [];
+  if (/^\/v1\/source-operations\/capabilities\/(?:[a-z_]{3,40}|geo:[a-z][a-z0-9-]{2,63})\/decisions$/.test(path)) return method === "GET" ? ["before", "limit"] : method === "POST" ? [] : null;
   if (path === "/v1/source-operations/meaning" && method === "GET") return [];
   if (path === "/v1/source-operations/meaning/contract" && method === "GET") return ["mapping_id"];
   if (path === "/v1/source-operations/meaning/decisions" && method === "POST") return [];

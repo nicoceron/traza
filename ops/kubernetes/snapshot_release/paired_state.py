@@ -98,6 +98,90 @@ def content(path, *, migrations=True):
         connection.close()
 
 
+def private_list_purges(path):
+    """Verify receipt-bound tombstones before trusting a restoration candidate.
+
+    This inventory contains identifiers and receipt hashes only. It cannot prove
+    that an independently retained inventory is the latest or erase backup bytes.
+    """
+    path = safe(path)
+    connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("PRAGMA query_only=ON")
+        connection.execute("BEGIN")
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='private_list_purge'"
+        ).fetchone()
+        if exists is None:
+            require(
+                not connection.execute(
+                    "SELECT 1 FROM schema_migration WHERE migration_id='p05_0036'"
+                ).fetchone(),
+                "PURGE_TABLE_MISSING",
+            )
+            return {}
+        result = {}
+        for row in connection.execute(
+            "SELECT * FROM private_list_purge ORDER BY tenant_id,list_id LIMIT 100001"
+        ):
+            require(len(result) < 100000, "PURGE_INVENTORY_LIMIT")
+            value = json.loads(row["payload_json"])
+            claimed = value.pop("sha256")
+            calculated = hashlib.sha256(
+                json.dumps(
+                    value,
+                    sort_keys=True,
+                    ensure_ascii=False,
+                    allow_nan=False,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+            ).hexdigest()
+            require(claimed == calculated == row["sha256"], "PURGE_RECEIPT_HASH")
+            require(
+                value["schema_version"] == "private-list-purge-receipt/1"
+                and value["scope"] == "current_sqlite_entry_payloads_and_match_keys"
+                and value["tenant_id"] == row["tenant_id"]
+                and value["list_id"] == row["list_id"]
+                and value["list_revision"] == row["list_revision"]
+                and value["removed_by"] == row["principal_id"],
+                "PURGE_RECEIPT_BINDING",
+            )
+            args = (row["tenant_id"], row["list_id"])
+            head = connection.execute(
+                "SELECT sha256 FROM private_list_revision "
+                "WHERE tenant_id=? AND list_id=? AND revision=?",
+                (*args, row["list_revision"]),
+            ).fetchone()
+            require(head and head[0] == value["list_sha256"], "PURGE_LIST_BINDING")
+            counts = connection.execute(
+                "SELECT count(*),coalesce(sum(payload_json<>'{\"purged\":true}'),0) "
+                "FROM private_list_entry_revision WHERE tenant_id=? AND list_id=?",
+                args,
+            ).fetchone()
+            require(
+                tuple(counts) == (value["entry_payloads_removed"], 0)
+                and connection.execute(
+                    "SELECT count(*) FROM private_list_match_key WHERE tenant_id=? AND list_id=?",
+                    args,
+                ).fetchone()[0]
+                == 0,
+                "PURGED_CONTENT_RETURNED",
+            )
+            result[row["tenant_id"] + "/" + row["list_id"]] = claimed
+        return result
+    finally:
+        connection.close()
+
+
+def require_retained_purges(required, candidate):
+    require(
+        isinstance(required, dict)
+        and all(candidate.get(key) == value for key, value in required.items()),
+        "RESTORE_WOULD_FORGET_PRIVATE_LIST_PURGE",
+    )
+
+
 def runtime():
     native = list(RUNTIME.glob(".venv/lib/python3.12/site-packages/_duckdb*.so"))
     require(len(native) == 1, "DUCKDB_NATIVE_LIBRARY")
@@ -401,6 +485,10 @@ def restore(binding):
     require(set(pair["stores"]) == set(STATES), "PAIR_INCOMPLETE")
     for record in pair["stores"].values():
         validate_copy(record)
+    # Validate retained tombstones in the sealed candidate. Do not open failed
+    # live SQLite files: their journals may be corrupt and must be preserved.
+    # The host's permanent post-traffic fence remains the temporal rollback gate.
+    private_list_purges(Path(pair["stores"]["app"]["backup_path"]))
     unchanged_lake(pair)  # never restore either DB if the unbacked-up lake changed
     require(
         generation_files(Path(pair["stores"]["catalog"]["backup_path"]))

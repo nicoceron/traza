@@ -22,6 +22,15 @@ def review_material(content: WorkContent, evidence: list[WorkEvidence]) -> str:
             "scope": content.scope.model_dump(mode="json"),
             "checks": [check.model_dump(mode="json") for check in content.checks],
             "evidence": [item.model_dump(mode="json") for item in evidence],
+            **(
+                {
+                    "commercial_assessments": [
+                        item.model_dump(mode="json") for item in content.commercial_assessments
+                    ]
+                }
+                if content.commercial_assessments
+                else {}
+            ),
         }
     )
 

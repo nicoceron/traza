@@ -1849,6 +1849,9 @@ class ApplicationSession:
         )
 
         self.private_lists = PrivateListRepository(repository)
+        from cpdi_app_state.private_list_retention import PrivateListRetentionRepository
+
+        self.private_list_retention = PrivateListRetentionRepository(repository)
         self.workflow_private_lists = WorkflowPrivateListRepository(repository)
         from cpdi_app_state.investigations import InvestigationRepository
 

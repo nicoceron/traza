@@ -19,7 +19,10 @@ from cpdi_contracts import (
     IntegrityFailure,
     NotFound,
     ResourceLimitExceeded,
+    canonical_json_dumps,
+    canonical_json_hash,
 )
+from cpdi_contracts.geo_briefs import CityBriefSelection, CityBriefSnapshot
 from cpdi_contracts.geo_city import (
     GeoCatalog,
     GeoCircle,
@@ -231,21 +234,40 @@ class CityGeoService:
         filters: Mapping[str, Sequence[str | float]],
         *,
         revision_id: str | None = None,
+        related_revisions: Mapping[str, str] | None = None,
+        unavailable_related_layers: Mapping[str, str] | None = None,
     ) -> GeoSelection:
         """Read a retained revision, or the current revision when no id is supplied."""
 
         spec, manifest = self._require(layer_id, revision_id)
         if circle is not None and circle.radius_m > spec.max_radius_m:
             raise ContractViolation("Selection radius too large.", code="GEO_RADIUS_TOO_LARGE")
+        if related_revisions is not None:
+            allowed = (
+                {
+                    item.layer_id
+                    for item in layer_specs()
+                    if item.theme == "hazard" and item.city.city_id == spec.city.city_id
+                }
+                if spec.analytics == "census_blocks"
+                else set()
+            )
+            if set(related_revisions) - allowed:
+                raise ContractViolation(
+                    "Unrelated layer revision.", code="GEO_BRIEF_RELATED_INVALID"
+                )
         with self._query_slot():
             outcome = PROFILES[spec.analytics].run(
                 self._runtime, self._features(manifest), spec, circle, filters
             )
             distributions, related = list(outcome.distributions), {}
             if spec.analytics == "census_blocks":
-                for exposure, hazard in self._exposure(spec, manifest, circle):
+                for exposure, hazard in self._exposure(
+                    spec, manifest, circle, related_revisions, unavailable_related_layers
+                ):
                     distributions.append(exposure)
-                    related[hazard.layer_id] = hazard.revision_id
+                    if hazard is not None:
+                        related[hazard.layer_id] = hazard.revision_id
         return GeoSelection(
             layer_id=layer_id,
             revision_id=manifest.revision_id,
@@ -267,7 +289,38 @@ class CityGeoService:
             related_revisions=related,
         )
 
-    def _exposure(self, spec, manifest, circle):
+    def retained_manifest(self, layer_id: str, revision_id: str | None = None) -> GeoLayerManifest:
+        """Return the manifest only after normal spec and retained-file verification."""
+        return self._require(layer_id, revision_id)[1]
+
+    def retained_snapshot(self, selector: CityBriefSelection) -> CityBriefSnapshot:
+        """Capture the explicit layer and related revisions without any source fetch."""
+        _, manifest = self._require(selector.layer_id, selector.revision_id)
+        result = self.selection(
+            selector.layer_id,
+            None if selector.circle is None else selector.circle.geo_circle(),
+            selector.filters,
+            revision_id=selector.revision_id,
+            related_revisions=selector.related_revisions,
+        )
+        related = [
+            self._require(layer, revision)[1]
+            for layer, revision in sorted(selector.related_revisions.items())
+        ]
+        # Any retained-byte change during analytics prevents accepting the capture.
+        for item in (manifest, *related):
+            self._verify(item)
+        return CityBriefSnapshot(
+            selector=selector,
+            manifest_json=canonical_json_dumps(manifest),
+            selection_json=canonical_json_dumps(result),
+            selection_sha256=canonical_json_hash(result),
+            related_manifest_json=[canonical_json_dumps(item) for item in related],
+        )
+
+    def _exposure(
+        self, spec, manifest, circle, related_revisions=None, unavailable_related_layers=None
+    ):
         """Persons in selected census blocks by covering hazard category, per hazard layer.
 
         Block-to-zone assignments are derived when either layer is published; this
@@ -278,10 +331,26 @@ class CityGeoService:
             if hazard_spec.theme != "hazard" or hazard_spec.city.city_id != spec.city.city_id:
                 continue
             label = f"Personas (2018) por {hazard_spec.title.split(' · ')[0].lower()}"
-            try:
-                hazard = self._published(hazard_spec)
-            except IntegrityFailure:
-                continue  # the damaged hazard layer is already listed as unavailable
+            if hazard_spec.layer_id in (unavailable_related_layers or {}):
+                yield (
+                    self._exposure_note(
+                        hazard_spec, label, unavailable_related_layers[hazard_spec.layer_id]
+                    ),
+                    None,
+                )
+                continue
+            if related_revisions is not None:
+                if hazard_spec.layer_id not in related_revisions:
+                    continue
+                # Retained capture never substitutes today's hazard revision.
+                _, hazard = self._require(
+                    hazard_spec.layer_id, related_revisions[hazard_spec.layer_id]
+                )
+            else:
+                try:
+                    hazard = self._published(hazard_spec)
+                except IntegrityFailure:
+                    continue  # the damaged hazard layer is already listed as unavailable
             if hazard is None:
                 continue
             try:

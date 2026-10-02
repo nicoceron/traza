@@ -65,7 +65,8 @@ These gaps come from the dated records. They cap many rows at Partial:
   October 1.
 - **Backups and recovery.** Off-host backup/restore is unaccepted (R077).
   Purged document bytes may survive in object-store versions or backups.
-  Deletion exists only for tenant documents.
+  Tenant document removal and [private-list entry removal](PRIVATE_LIST_ENTRY_RETENTION.md)
+  are bounded paths; broader evidence and backup deletion remain open.
 - **Accessibility.** Automated axe sweeps only (`/geo`, plus the integration
   sweep recorded in the [integration record](INTEGRATION_2026_09_30.md#accessibility-and-responsive-sweep)). Human WCAG 2.2 AA
   task review has not been done.
@@ -191,7 +192,7 @@ not be promoted into customer production records or committed datasets.
 | R019 | Verified | B/F retain source-specific list revisions, times, scope and interpretation; J reports preserve evidence; PL evidence carries list version, manifest and entry hashes. | Each additional source needs its own provenance validation; hash is integrity, not publisher authentication. |
 | R020 | Partial | C scoped disposition and reopening; PL dispositions survive only unchanged list versions. | Supervisor escalation/reassignment queue and a genuine reviewed finding. |
 | R021 | Partial | F reuse, C replay, L retry; OP counts reuse/retry/partial attempts without double billing; interactive screening now uses durable billed-once admission and same-key recovery. | Live subject/policy/revision/freshness acceptance for stale/partial sources; measured customer runs. |
-| R022 | Partial | PL purpose-bound lists, safe import and versioned matching; watch/batch refresh now executes exact policy-selected private checks with atomic work/usage/receipt finalization and conservative completeness guards. | Physical purge of expired content; genuine customer list and deployed recurring recheck acceptance. |
+| R022 | Partial | PL purpose-bound lists, safe import and versioned matching; watch/batch refresh now executes exact policy-selected private checks with atomic work/usage/receipt finalization and conservative completeness guards. | October 2 bounded entry purge now passes isolated state/API/BFF/browser/recovery checks ([record](PRIVATE_LIST_ENTRY_RETENTION.md)); live purge acceptance, backup/WAL/media copies, genuine customer list and deployed recurring recheck acceptance remain open. |
 | R023 | External gate | F supports narrow OFAC/UN only. | Permitted PEP/judicial/disciplinary/fiscal/media access, adapters and matching acceptance per source. |
 | R024 | Partial | C/U separate identity, finding, review and disposition; PL keeps match method, identifier conflict and policy requirement apart; no scoring. | Review-queue priority application and usability proof. |
 | R025 | Verified | DK versioned templates with closed conditions and purpose/retention/attestation notices; requests freeze resolved requirements to the template hash; local draft → preview → publish → frozen request. An update is a new request on a later revision. | Customer-authored templates and legal review of notices (external); customer-session acceptance. |
@@ -201,7 +202,7 @@ not be promoted into customer production records or committed datasets.
 | R029 | Verified | B/C tasks reject unreceipted closure; DK request issuance adds a linked task that closes only with the submission receipt (local run). | Customer-session acceptance. |
 | R030 | Verified | DK ownership declarations: per-basis totals ≤100 %, undeclared remainder, incomplete chains, cycle rejection, `declared_not_registry_verified`, independent review; local 70/30 declaration. | Genuine declarations; natural-person data waits for the R031 review. |
 | R031 | External gate | No general natural-person product; PL rejects natural-person identifiers; DK defers natural-person handling. | Approved purpose/legal basis/retention for any sensitive flow; rights handling. |
-| R032 | Partial | V holds/restriction/offboarding; DK physically deletes tenant document bytes and private text, refuses under holds, keeps receipts. | Deletion for reports, indexes, caches and backups; correction lineage. |
+| R032 | Partial | V holds/restriction/offboarding; DK physically deletes tenant document bytes and private text, refuses under holds, keeps receipts; [private-list entry removal](PRIVATE_LIST_ENTRY_RETENTION.md) adds exact retired/expired list payload/key removal and minimal immutable receipts. | Deletion for reports, indexes, caches and backups; correction lineage. |
 | R033 | Partial | H/I explicit territory selection; GE city layers; [SDP2026 urban UPZ population](../geo/SDP_UPZ_POPULATION_2026.md) locally retains112matched zones with exact ODS/boundary provenance. | Deploy population image/revision and verify live UI; answerability builder and saved territory journeys. |
 | R034 | Partial | H/I compare only approved compatible dimensions. | Full GDP/value-added/IPC/labor/survey incompatibility matrix with accepted sources and reports. |
 | R035 | Partial | I retained projections; Z five recipes live on the cluster (historical); GE census labelled 2018. | Exact current release/cell/grain per advertised metric; saved territorial report. |
@@ -235,7 +236,7 @@ not be promoted into customer production records or committed datasets.
 | R063 | Partial | Y scoped expiring service accounts; OP per-credential monthly quotas. | Actual customer-system and authenticated browser acceptance. |
 | R064 | External gate | No CRM/ERP/document connector workflow. | Reviewed connector contracts, mapping preview, revoke/resync; authorized provider. |
 | R065 | Partial | N distinctions; GE accounts each geo revision (retained, unparseable, wrong type, collapsed, outside envelope). | Registry-wide identity/accounting check and field-level lineage UI. |
-| R066 | Partial | OP studio shows access, structure, meaning and serving gates with quarantine/withdraw/restore; nothing auto-promotes. | Onboarding/promotion UI for a new source; one live promotion and withdrawal; geo layers are outside the studio. |
+| R066 | Partial | OP studio shows access, structure, meaning and serving gates with quarantine/withdraw/restore; nothing auto-promotes. | Onboarding/promotion UI for a new source; one live promotion and withdrawal. October 2 [manual controls](GEO_SOURCE_CONTROLS.md) include all 16 geo layers, exact case impact and positive retained restore proof; live control acceptance and automatic geo producers remain open. |
 | R067 | Partial | H/I/N pinned units/grain; OP meaning decisions bound to contract hashes, stale on change. | Full used-field/crosswalk/version coverage per pack. |
 | R068 | Partial | N exact join tests; OP shows join proofs as stated by contracts. | Runtime partition/cardinality/duplicate/temporal validation for each enabled join. |
 | R069 | Verified | GE reviewed layer specs bind typed profiles; four more cities enrich the census view through specs; identifiers checked before SQL and values bound; IN closed capability registry. | Repeat for a non-geo market pack (S19). |
@@ -264,14 +265,14 @@ not be promoted into customer production records or committed datasets.
 | C107 | Verified | A/G visible count/truncation; IN marks a truncated 50-contract read as partial. | Each new producer exposes its own caps. |
 | C108 | Verified | A/C/G keep native buyer identity separate from canonical company. | No name-based joining in new packs. |
 | C109 | Partial | G avoids open-tender assertions. | Documented actionability assessment and renewal hypothesis with dates/evidence. |
-| C110 | Partial | G literal relevance; WS S45 shows published records as unverified requirements. | Specification-to-text/document evidence selection and fit review. |
+| C110 | Partial | G literal relevance; WS S45 shows published records as unverified requirements. | October 2 [citation-bound fit](COMMERCIAL_ASSESSMENTS.md) now binds exact source text or clean document pages, with reassessment reopening and isolated browser recovery. Genuine customer specification/qualification acceptance remains open. |
 | C111 | External gate | No mixed-basket unit prices. | Accepted item/quantity/unit/delivery/tax source contract. |
 | C112 | Verified | B/C durable private owner/stage/next task/rationale with restart/readback; WS stable S45 page. | Customer-role UI regression. |
 | C113 | Verified | A/B/E supplier lookup asserts no capacity or quote. | Separate capability discovery only with an accepted source. |
 | C114 | Verified | B/C explicit up-to-ten shortlist; WS S46 compares only explicit selections. | Browser selection/reload under a customer session. |
 | C115 | Partial | C basis validity tests; WS S46 server-only ranking refuses incompatible/missing/expired bases (unit fixtures). | Genuine customer quotations through UI and report. |
 | C116 | Partial | N typed relations; E no implicit location/name merges. | Dated company/site/project/brand review model. |
-| C117 | Partial | C stores certificate holder/scope/expiry; WS S46 shows certificate evidence rows. | Issuer/activity/site/product validation and expiry effect. |
+| C117 | Partial | C stores certificate holder/scope/expiry; WS S46 shows certificate evidence rows. | October 2 [certificate assessment](COMMERCIAL_ASSESSMENTS.md) adds issuer/holder/site/product dimensions, dates, exact citations and current-availability checks. Genuine issuer/certificate validation and customer acceptance remain open. |
 | C118 | Verified | B/C review context and scope reset; U pinned policy publication. | Browser policy journeys under R017. |
 | C119 | Verified | C independent dimensions; PL lists are `customer_record` evidence; DK keeps origin/processing/review/corroboration separate. | — |
 | C120 | Verified | C mandatory gaps block approval; PL stale/superseded lists block approval. | Configured-policy reviewer journey with new sources. |
@@ -342,10 +343,10 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 | S39 | Partial | OP `/usage`: totals, attempt ledger, budgets/history, admin limit form, admission preview (local). | Measured customer runs; no provider cost or price configured. |
 | S40 | Partial | OP `/support`: customer-safe status, failures with trace IDs, support requests, affected work; a real local 503 bound to a request. | Incident communication, support process, receipt retention job, customer acceptance. |
 | S41 | Partial | `/customers`, A/G actual SECOP query and drawer. | Offering/channel/industry scope and all three stages under a customer session. |
-| S42 | Partial | `/suppliers`, E/B explicit shortlist. | Capability evidence checklist and selected-supplier handoff. |
+| S42 | Partial | `/suppliers`, E/B explicit shortlist. | October 2 [commercial assessment](COMMERCIAL_ASSESSMENTS.md) adds citation-bound fit/certificate evidence to the selected shortlist, with isolated browser reload/recovery. Genuine supplier/customer acceptance remains open. |
 | S43 | Partial | G scope fields and explicit year/stage/phrase. | Buyer-industry/channel answerability and saved/repeated separation. |
 | S44 | Verified | A/G row drawer, native IDs/status/dates/receipt, allowlisted URL, keyboard close/focus return. | Reverify viewport/keyboard on the integrated build. |
-| S45 | Partial | WS `/cases/$caseId/opportunity`: owner, stage track, private spec, unverified published requirements, fit, missing evidence, tasks, decision. | Not exercised in a browser: no genuine opportunity case existed. |
+| S45 | Partial | WS `/cases/$caseId/opportunity`: owner, stage track, private spec, unverified published requirements, fit, missing evidence, tasks, decision. | October 2 isolated real API/BFF browser now exercises cited fit, lost-response recovery and qualification reopening ([record](COMMERCIAL_ASSESSMENTS.md)); no genuine customer opportunity acceptance. |
 | S46 | Partial | WS `/cases/$caseId/shortlist`: side-by-side candidates, "Sin cotización" never zero, server-only ranking, selected-only handoff; local run at 375 px. | Genuine quotations; compatible/incompatible rendering proven only by fixtures. |
 
 ## Concrete remaining work and external decisions
