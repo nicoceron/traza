@@ -252,11 +252,29 @@ entrypoint review confirmed that the signed P20 job owns real execution; its
 job/sensor and authorized route tests remain. The canonical package graph is
 unchanged. Paired recovery passes 50 checks; the integrated operations suite
 passes 604 checks with nine optional/retained-data skips and one deselection.
-The full web build/typecheck passes with 67 Node checks and 433 Vitest tests
+The final web build/typecheck passes with 67 Node checks and 447 Vitest tests
 (one optional skip). The full Python regression passed 3,677 tests with 25
 declared skips and four deselections; the subsequent prototype removal is
 covered by 30 passing final route/contract/migration checks. Hosted CI is still
 running at this checkpoint.
+
+Home now lists bounded [persisted investigations and their latest runs](HOME_INVESTIGATIONS.md),
+including current-session isolation and denied-access clearing. Independent review
+and isolated authenticated browser acceptance cover resume, reload, revocation,
+tenant changes and a true 375 px layout. Actual-process SIGKILL acceptance and
+locked abandoned-spool cleanup are described in [batch recovery](BATCH_PROCESS_RECOVERY.md);
+55 final integrated process/source checks pass. These do not prove continuous
+Dagster scheduling or a configured customer session.
+
+The mobile drawer failure was reproduced on the current live image: its overlay
+had z-index 70 while navigation content remained at 50, so pointer input reached
+the overlay. The shared sheet-content layer now uses 80, matching dialogs and
+removing duplicate inspector overrides. Compiled 375 px pointer and keyboard
+navigation pass; receipts and the exact-size screenshot are retained under
+`artifacts/completion-20261002/browser/drawer-compiled-*`. The browser input tool's
+coordinate scaling was independently measured and calibrated; actual received
+pointer coordinates match the link center. This frontend-only preview had no
+API backend and does not count as live verification.
 
 ## Remaining scope
 
