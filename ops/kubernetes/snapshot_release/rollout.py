@@ -42,6 +42,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -295,6 +296,69 @@ class Release:
         return f"{PREFIX}{service}:{release or self.release}"
 
 
+def wait_helper_job(created, *, timeout=300, clock=time.monotonic, sleep=time.sleep):
+    """FailureTarget stops observation, but does not establish writer quiescence."""
+    deadline = clock() + timeout
+    name, uid = created["metadata"]["name"], created["metadata"]["uid"]
+    observed = created
+    while clock() < deadline:
+        observed = kjson("get", "job", name, timeout=30)
+        require(observed["metadata"]["uid"] == uid, "HELPER_JOB_UID_CHANGED")
+        require(not observed["metadata"].get("deletionTimestamp"), "HELPER_JOB_TERMINATING")
+        conditions = {
+            item["type"]
+            for item in observed.get("status", {}).get("conditions", [])
+            if item.get("status") == "True"
+        }
+        if conditions & {"Failed", "FailureTarget"}:
+            return observed, "failed"
+        if "Complete" in conditions:
+            return observed, "complete"
+        sleep(min(2, max(0, deadline - clock())))
+    return observed, "deadline_exceeded"
+
+
+def helper_evidence(base, name, retained):
+    """Retain bounded diagnostics before interpreting a terminal helper outcome."""
+    write_x(base / f"{name}.observed-job.json", retained)
+    pods = kjson("get", "pods", "-l", "job-name=" + name, timeout=30)["items"]
+    write_x(base / f"{name}.pods.json", pods)
+    require(len(pods) <= 5, "HELPER_POD_COUNT")
+    logs = []
+    for index, pod in enumerate(pods):
+        owners = [
+            row for row in pod["metadata"].get("ownerReferences", []) if row.get("controller")
+        ]
+        require(
+            len(owners) == 1
+            and owners[0].get("kind") == "Job"
+            and owners[0].get("uid") == retained["metadata"]["uid"],
+            "HELPER_POD_BINDING",
+        )
+        result = kubectl(
+            "logs",
+            pod["metadata"]["name"],
+            "-c",
+            "helper",
+            "--limit-bytes=10485760",
+            timeout=30,
+            check=False,
+        )
+        filename = f"{name}.pod-{index}.log"
+        write_x(base / filename, result.stdout)
+        logs.append(
+            {
+                "pod_uid": pod["metadata"]["uid"],
+                "path": filename,
+                "returncode": result.returncode,
+                "stderr": result.stderr,
+                "may_be_truncated": len(result.stdout.encode()) >= 10485760,
+            }
+        )
+    write_x(base / f"{name}.logs.json", logs)
+    return pods, logs
+
+
 def run_helper(release, maintenance, base, name, script, arguments):
     """One bounded prior-image stdlib Job while application writers are stopped."""
     from ops.kubernetes.snapshot_release.maintenance import helper_manifest
@@ -306,18 +370,33 @@ def run_helper(release, maintenance, base, name, script, arguments):
         fd = os.open(durable, os.O_RDONLY)
         os.fsync(fd)
         os.close(fd)
-    kubectl("create", "-f", "-", namespace=None, stdin=json.dumps(job))
-    kubectl("wait", "--for=condition=complete", "job/" + name, "--timeout=300s", timeout=310)
-    retained = kjson("get", "job", name)
-    pods = kjson("get", "pods", "-l", "job-name=" + name)["items"]
-    require(retained["status"].get("succeeded") == 1 and len(pods) == 1, "HELPER_NOT_COMPLETE")
+    created = json.loads(
+        kubectl("create", "-f", "-", "-o", "json", namespace=None, stdin=json.dumps(job)).stdout
+    )
+    write_x(base / f"{name}.created-job.json", created)
+    require(
+        created["metadata"]["name"] == name and bool(created["metadata"]["uid"]),
+        "HELPER_CREATED_IDENTITY",
+    )
+    retained, outcome = wait_helper_job(created)
+    pods, logs = helper_evidence(base, name, retained)
+    require(outcome == "complete", "HELPER_" + outcome.upper())
+    require(
+        retained["status"].get("succeeded") == 1
+        and not retained["status"].get("active", 0)
+        and not retained["status"].get("terminating", 0)
+        and len(pods) == 1,
+        "HELPER_NOT_COMPLETE",
+    )
     pod = pods[0]
     require(
         any(
             o.get("controller") and o["uid"] == retained["metadata"]["uid"]
             for o in pod["metadata"].get("ownerReferences", [])
         )
-        and pod["spec"]["nodeName"] == "pegasus",
+        and pod["spec"]["nodeName"] == "pegasus"
+        and pod["status"].get("phase") == "Succeeded"
+        and not pod["metadata"].get("deletionTimestamp"),
         "HELPER_POD_BINDING",
     )
     statuses = pod["status"].get("containerStatuses", [])
@@ -329,7 +408,10 @@ def run_helper(release, maintenance, base, name, script, arguments):
         == release.prior_configs["api"],
         "HELPER_PRIOR_IMAGE",
     )
-    output = kubectl("logs", "job/" + name).stdout
+    require(
+        logs[0]["returncode"] == 0 and not logs[0]["may_be_truncated"], "HELPER_LOG_UNAVAILABLE"
+    )
+    output = (base / logs[0]["path"]).read_text()
     write_x(base / f"{name}.log", output)
     return output, {
         "job_name": name,
