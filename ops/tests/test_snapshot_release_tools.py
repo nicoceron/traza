@@ -122,6 +122,25 @@ def test_snapshot_paths_are_explicit_and_not_symlink_aliases(tmp_path):
         snapshot_directory(alias)
 
 
+@pytest.mark.parametrize(
+    "mode,databases",
+    [
+        ("app-only", "app.sqlite"),
+        ("app-catalog", "app.sqlite and catalog.sqlite as one bound recovery set"),
+    ],
+)
+def test_rollback_note_names_the_selected_recovery_set(mode, databases):
+    assert rollout.rollback_note(mode) == (
+        "Apply ONLY via the documented rollback procedure, "
+        f"after scaling writers to 0 and restoring {databases}."
+    )
+
+
+def test_rollback_note_refuses_an_unknown_recovery_mode():
+    with pytest.raises(SystemExit, match="RECOVERY_MODE"):
+        rollout.rollback_note("catalog-only")
+
+
 def test_context_verification_checks_every_frozen_member(snapshot):
     result = verify_oci_chain.context_check(snapshot)
     assert result["archived_files_verified"] == 2

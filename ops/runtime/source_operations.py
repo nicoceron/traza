@@ -206,6 +206,7 @@ class SourceOperationsIndex:
         *,
         organization_reads=None,
         company_directory=None,
+        directory_schema_probes=None,
         opportunity_reads=None,
         decision_reads=None,
         survey_reads=None,
@@ -222,6 +223,7 @@ class SourceOperationsIndex:
         }
         self._ontology = ontology_coverage
         self._now = now
+        self.directory_schema_probes = directory_schema_probes
 
     # Meaning contracts
     def _entries(self):
@@ -298,7 +300,16 @@ class SourceOperationsIndex:
     def ontology_version(self):
         return canonical_json_hash(list(self._entries())) if self._ontology else "0" * 64
 
-    async def revalidate_schema(self, capability_id, incidents):
+    async def probe_directory_schema(self, context):
+        if self.directory_schema_probes is None:
+            raise ContractViolation(
+                "Directory schema probing is unavailable.", code="SOURCE_MONITOR_UNAVAILABLE"
+            )
+        return await self.directory_schema_probes.execute(context)
+
+    async def revalidate_schema(self, capability_id, incidents, context=None):
+        if capability_id == "company_directory" and self.directory_schema_probes is not None:
+            return await self.directory_schema_probes.revalidate(context, incidents)
         if capability_id != "buyer_discovery" or self._services[capability_id] is None:
             raise ContractViolation(
                 "Schema verification is unavailable.", code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED"

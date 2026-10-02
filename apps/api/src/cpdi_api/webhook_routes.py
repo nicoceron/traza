@@ -37,7 +37,10 @@ def register_webhook_routes(app, services, security):
         allowed = (
             {"after", "limit"}
             if request.method == "GET"
-            and request.url.path in {"/v1/webhooks", "/v1/webhooks/deliveries"}
+            and (
+                request.url.path in {"/v1/webhooks", "/v1/webhooks/deliveries"}
+                or request.scope.get("route").path == "/v1/webhooks/changes/{identity}/deliveries"
+            )
             else set()
         )
         if set(request.query_params) - allowed or any(
@@ -167,6 +170,29 @@ def register_webhook_routes(app, services, security):
                 [
                     v.model_dump(mode="json")
                     for v in session.webhooks.deliveries(ctx, after=after, limit=limit)
+                ]
+            )
+
+    @app.get(
+        "/v1/webhooks/changes/{identity}/deliveries",
+        response_model=list[WebhookDelivery],
+        operation_id="webhooks.change_deliveries",
+    )
+    def change_deliveries(
+        identity: str,
+        request: Request,
+        after: str = Query("", max_length=160),
+        limit: int = Query(50, ge=1, le=100),
+        principal: Principal = Depends(manager),
+    ):
+        ctx = security.read_context(request, principal)
+        with services.application_state.read(ctx) as session:
+            return answer(
+                [
+                    value.model_dump(mode="json")
+                    for value in session.webhooks.change_deliveries(
+                        identity, ctx, after=after, limit=limit
+                    )
                 ]
             )
 

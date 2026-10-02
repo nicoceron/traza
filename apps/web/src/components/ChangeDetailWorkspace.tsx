@@ -4,6 +4,7 @@ import { z } from "zod";
 import { changeAccessFailure, readChangeDetail } from "../change-inbox";
 import { PrivateRequestError, privateCaseRequest } from "../private-cases";
 import { changeSchema, repeatLabels, repeatMutation, repeatPending, repeatReconcile, type Change, type RepeatScope } from "../repeated-work";
+import { ChangeDeliveries } from "./ChangeDeliveries";
 import { ChangeHistory } from "./ChangeHistory";
 import { EmptyState, LoadingState, Panel } from "./ui";
 import { WorkField } from "./WorkFields";
@@ -32,7 +33,7 @@ export function ChangeEvidence({ value }: { value: Change }) {
 }
 
 /** The route owner keys this component by tenant, actor, credential, expiry and ID. */
-export function ChangeDetailWorkspace({ token, scope, changeId, writable }: { token: string; scope: RepeatScope; changeId: string; writable: boolean }) {
+export function ChangeDetailWorkspace({ token, scope, changeId, writable, webhookManager = false }: { token: string; scope: RepeatScope; changeId: string; writable: boolean; webhookManager?: boolean }) {
   const [view, setView] = useState<View>({ state: "loading" });
   const [owner, setOwner] = useState(""), [receipt, setReceipt] = useState("");
   const [members, setMembers] = useState<string[] | null>(null), [memberError, setMemberError] = useState(false);
@@ -119,6 +120,7 @@ export function ChangeDetailWorkspace({ token, scope, changeId, writable }: { to
           </fieldset>
         </form>}
       </Panel>
+      <ChangeDeliveries token={token} scope={scope} changeId={value.change_id} caseId={value.case_id} manager={webhookManager} onUnavailable={unavailable} />
       <ChangeHistory key={`${value.change_id}:${value.version}`} token={token} scope={scope} changeId={value.change_id} caseId={value.case_id} onUnavailable={unavailable} />
     </> : null}
   </div>;

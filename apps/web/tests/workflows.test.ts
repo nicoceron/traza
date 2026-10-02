@@ -98,11 +98,134 @@ it("preserves legacy uncertain commands until the authenticated actor recovers t
   expect(sessionStorage.getItem("cpdi.workflow.operation.v1")).toBeNull();
 });
 it("allows correction after a proven validation rejection", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "REQUEST_VALIDATION_FAILED" } }, 422)));
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => init.method === "POST" ? json({ error: { code: "REQUEST_VALIDATION_FAILED" } }, 422) : json({ error: { code: "WORK_OPERATION_NOT_FOUND" } }, 404)));
   await expect(mutateWork(token, scope, "create", "/v1/workflows", {})).rejects.toThrow("VALIDATION");
   expect(workPending(scope)).toBeNull();
 });
 it("rejects a report whose downloaded bytes differ from the stored hash", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("tampered", { headers: { "content-type": "application/pdf" } })));
   await expect(downloadWorkReport(token, "test-report", "pdf", "a".repeat(64))).rejects.toThrow("REPORT_DOWNLOAD_HASH_MISMATCH");
+});
+
+const failure = (code: string, status: number) => json({ error: { code } }, status);
+const storageKey = `cpdi.workflow.operation.v2:${JSON.stringify([scope.tenant, scope.actor])}`;
+it("recovers the original lost reply after a role refusal without issuing a new command", async () => {
+  const saved = await fixture(); let roleAllowsWrite = true; let responseLost = true; const keys: string[] = [];
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+    if (init.method === "POST") {
+      keys.push((init.headers as Record<string, string>)["Idempotency-Key"]!);
+      if (!roleAllowsWrite) return failure("PERMISSION_DENIED", 403);
+      if (responseLost) { responseLost = false; throw new Error("Committed reply lost"); }
+    }
+    if (url.includes("workflow-operations")) expect(new URL(url, window.location.origin).searchParams.get("request_sha256")).toBe(workPending(scope)!.digest);
+    return json(saved);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  await expect(mutateWork(token, scope, "create", "/v1/workflows", {})).rejects.toThrow("Committed reply lost");
+  const marker = workPending(scope)!; roleAllowsWrite = false;
+  await expect(mutateWork(token, scope, "create", "/v1/workflows", {})).rejects.toThrow("PERMISSION_DENIED");
+  expect(workPending(scope)).toEqual(marker); expect(keys).toEqual([marker.key, marker.key]);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  // Retained receipt recovery needs current case-read permission, not case-write.
+  await expect(reconcileWork(token, scope)).resolves.toEqual(saved);
+  expect(workPending(scope)).toBeNull(); expect(keys).toHaveLength(2);
+});
+it.each([
+  ["SESSION_INVALID", 401], ["PERMISSION_DENIED", 403], ["ROLE_PERMISSION_DENIED", 403],
+  ["RATE_LIMIT_EXCEEDED", 429], ["REQUEST_VALIDATION_FAILED", 503],
+])("retains uncertainty on %s (%i) without treating it as validation absence", async (code, status) => {
+  const fetcher = vi.fn(async () => failure(code, status)); vi.stubGlobal("fetch", fetcher);
+  await expect(mutateWork(token, scope, "create", "/v1/workflows", {})).rejects.toThrow(code);
+  expect(workPending(scope)).not.toBeNull(); expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it.each([
+  ["WORK_NOT_FOUND", 404], ["PERMISSION_DENIED", 403], ["SESSION_INVALID", 401],
+  ["WORK_OPERATION_NOT_FOUND", 503], ["WORK_OPERATION_CONFLICT", 409],
+])("retains a validation-rejected command when recovery returns %s (%i)", async (code, status) => {
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => init.method === "POST" ? failure("VERSION_CONFLICT", 409) : failure(code, status)));
+  await expect(mutateWork(token, scope, "update:test-case", "/v1/workflows/test-case", {})).rejects.toThrow("VERSION_CONFLICT");
+  expect(workPending(scope)).not.toBeNull();
+});
+it("retains validation-refused retries when their prior committed receipt exists", async () => {
+  const saved = await fixture();
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => init.method === "POST" ? failure("VERSION_CONFLICT", 409) : json(saved)));
+  await expect(mutateWork(token, scope, "update:test-case", "/v1/workflows/test-case", {})).rejects.toThrow("VERSION_CONFLICT");
+  const marker = workPending(scope)!;
+  vi.stubGlobal("fetch", vi.fn(async () => json(saved)));
+  await expect(reconcileWork(token, scope)).resolves.toEqual(saved);
+  expect(marker).not.toBeNull(); expect(workPending(scope)).toBeNull();
+});
+it("preserves a missing receipt on standalone reconciliation because a lost request can still be running", async () => {
+  const marker = { key: crypto.randomUUID(), digest: "a".repeat(64) };
+  sessionStorage.setItem(storageKey, JSON.stringify(marker));
+  vi.stubGlobal("fetch", vi.fn(async () => failure("WORK_OPERATION_NOT_FOUND", 404)));
+  await expect(reconcileWork(token, scope)).rejects.toThrow("WORK_OPERATION_NOT_FOUND");
+  expect(workPending(scope)).toEqual(marker);
+});
+it("does not send an old cookie-backed command when the session changes during hashing", async () => {
+  let active = true; let complete!: (value: ArrayBuffer) => void;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("isolated digest"));
+  vi.spyOn(crypto.subtle, "digest").mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+  const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+  const result = mutateWork("", scope, "create", "/v1/workflows", {}, () => active);
+  active = false; complete(digest);
+  await expect(result).rejects.toThrow("WORK_SCOPE_CHANGED");
+  expect(fetcher).not.toHaveBeenCalled(); expect(workPending(scope)).toBeNull();
+});
+it("checks a concurrent pending command after hashing instead of overwriting it", async () => {
+  let complete!: (value: ArrayBuffer) => void;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("isolated digest"));
+  vi.spyOn(crypto.subtle, "digest").mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+  const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+  const result = mutateWork(token, scope, "create", "/v1/workflows", {});
+  const other = { key: crypto.randomUUID(), digest: "b".repeat(64) };
+  sessionStorage.setItem(storageKey, JSON.stringify(other)); complete(digest);
+  await expect(result).rejects.toThrow("WORK_RECONCILE_PENDING_OPERATION");
+  expect(fetcher).not.toHaveBeenCalled(); expect(workPending(scope)).toEqual(other);
+});
+it.each([false, true])("does not read back or clear after a session change following %s reconciliation", async reconcile => {
+  const saved = await fixture(); let active = true;
+  const marker = { key: crypto.randomUUID(), digest: await canonicalHash({ action: "create", body: {} }) };
+  sessionStorage.setItem(storageKey, JSON.stringify(marker));
+  const fetcher = vi.fn(async () => { active = false; return json(saved); }); vi.stubGlobal("fetch", fetcher);
+  const result = reconcile ? reconcileWork(token, scope, () => active) : mutateWork(token, scope, "create", "/v1/workflows", {}, () => active);
+  await expect(result).rejects.toThrow("WORK_SCOPE_CHANGED");
+  expect(fetcher).toHaveBeenCalledTimes(1); expect(workPending(scope)).toEqual(marker);
+});
+it.each(["saved", "reconciled", "absent"])("cannot erase a newer command when an older result is %s", async outcome => {
+  const saved = await fixture();
+  const original = { key: crypto.randomUUID(), digest: await canonicalHash({ action: "create", body: {} }) };
+  const newer = { key: crypto.randomUUID(), digest: "c".repeat(64) };
+  sessionStorage.setItem(storageKey, JSON.stringify(original));
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+    if (init.method === "POST") return outcome === "absent" ? failure("REQUEST_VALIDATION_FAILED", 422) : json(saved);
+    if (outcome === "reconciled" && url.includes("workflow-operations")) return json(saved);
+    sessionStorage.setItem(storageKey, JSON.stringify(newer));
+    return outcome === "absent" ? failure("WORK_OPERATION_NOT_FOUND", 404) : json(saved);
+  }));
+  const result = outcome === "reconciled" ? reconcileWork(token, scope) : mutateWork(token, scope, "create", "/v1/workflows", {});
+  await expect(result).rejects.toThrow("WORK_PENDING_CHANGED"); expect(workPending(scope)).toEqual(newer);
+});
+it("retains the pending key if the session changes during the authorized absence lookup", async () => {
+  let active = true;
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+    if (init.method === "POST") return failure("REQUEST_VALIDATION_FAILED", 422);
+    active = false; return failure("WORK_OPERATION_NOT_FOUND", 404);
+  }));
+  await expect(mutateWork(token, scope, "create", "/v1/workflows", {}, () => active)).rejects.toThrow("WORK_SCOPE_CHANGED");
+  expect(workPending(scope)).not.toBeNull();
+});
+
+it.each([false, true])("retains the exact marker if the session changes during immutable readback (recovery=%s)", async reconcile => {
+  const saved = await fixture(); let active = true;
+  const marker = { key: crypto.randomUUID(), digest: await canonicalHash({ action: "create", body: {} }) };
+  sessionStorage.setItem(storageKey, JSON.stringify(marker));
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+    if (init.method !== "POST" && !url.includes("workflow-operations")) active = false;
+    return json(saved);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const result = reconcile ? reconcileWork(token, scope, () => active) : mutateWork(token, scope, "create", "/v1/workflows", {}, () => active);
+  await expect(result).rejects.toThrow("WORK_SCOPE_CHANGED");
+  expect(fetcher).toHaveBeenCalledTimes(2); expect(workPending(scope)).toEqual(marker);
 });

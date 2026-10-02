@@ -3,6 +3,8 @@
 import json
 from datetime import timedelta
 
+from pydantic import TypeAdapter
+
 from cpdi_app_state.source_operations import SourceOperationRepository, _atomic
 from cpdi_app_state.sqlite import utc_text
 from cpdi_contracts import (
@@ -17,21 +19,25 @@ from cpdi_contracts import (
 )
 from cpdi_contracts.source_incidents import (
     ActiveSchemaIncident,
-    BuyerSchemaFailure,
+    SchemaFailure,
     SchemaRestoreProof,
     SourceSchemaIncident,
     incident_snapshot,
 )
 
 MONITOR_PRINCIPAL = "source-monitor"
-INCIDENT_MESSAGE = "La consulta de compras públicas está en revisión por un cambio de esquema."
+INCIDENT_MESSAGES = {
+    "buyer_discovery": "La consulta de compras públicas está en revisión por un cambio de esquema.",
+    "company_directory": "El directorio empresarial está en revisión por un cambio de esquema.",
+}
+_FAILURE = TypeAdapter(SchemaFailure)
 
 
 class SourceIncidentRepository:
     def __init__(self, repository):
         self._r = repository
 
-    def _monitor(self, context):
+    def _monitor(self, context, capability_id):
         self._r._context_matches(context)
         principal = self._r.get_principal(context.principal_id)
         if (
@@ -43,7 +49,7 @@ class SourceIncidentRepository:
             raise Forbidden(
                 "Only the local source monitor records incidents.", code="SOURCE_MONITOR_REQUIRED"
             )
-        self._r._require("audit:append", "source_capability", "buyer_discovery", None)
+        self._r._require("audit:append", "source_capability", capability_id, None)
 
     @staticmethod
     def _incident(row):
@@ -65,7 +71,7 @@ class SourceIncidentRepository:
     @staticmethod
     def _observation(row):
         try:
-            value = BuyerSchemaFailure.model_validate_json(row["payload_json"])
+            value = _FAILURE.validate_json(row["payload_json"])
             if (
                 value.observation_id != row["observation_id"]
                 or canonical_json_hash(value) != row["sha256"]
@@ -154,7 +160,7 @@ class SourceIncidentRepository:
 
     def active(self, capability_id):
         self._r._guard.check()
-        if capability_id != "buyer_discovery":
+        if capability_id not in INCIDENT_MESSAGES:
             return []
         resolved = self._resolved(capability_id)
         rows = self._r._db.execute(
@@ -171,8 +177,8 @@ class SourceIncidentRepository:
 
     @_atomic
     def record(self, observation, context):
-        self._monitor(context)
-        observation = BuyerSchemaFailure.model_validate(observation.model_dump(mode="json"))
+        observation = _FAILURE.validate_python(observation.model_dump(mode="json"))
+        self._monitor(context, observation.capability_id)
         prior = self._r._db.execute(
             "SELECT * FROM source_schema_observation WHERE observation_id=?",
             (observation.observation_id,),
@@ -193,7 +199,7 @@ class SourceIncidentRepository:
             raise ContractViolation(
                 "Observation is not current.", code="SOURCE_INCIDENT_TIME_INVALID"
             )
-        active = self.active("buyer_discovery")
+        active = self.active(observation.capability_id)
         incident = next(
             (
                 item.incident
@@ -218,7 +224,7 @@ class SourceIncidentRepository:
                 (
                     incident.incident_id,
                     observation.fingerprint,
-                    "buyer_discovery",
+                    observation.capability_id,
                     incident.sha256,
                     canonical_json_dumps(incident),
                 ),
@@ -229,7 +235,7 @@ class SourceIncidentRepository:
                     action="audit:append",
                     decision="allowed",
                     resource=ResourceRef(
-                        resource_type="source_capability", resource_id="buyer_discovery"
+                        resource_type="source_capability", resource_id=observation.capability_id
                     ),
                     reason_code="verified_source_schema_change",
                     metadata={
@@ -282,6 +288,7 @@ class SourceIncidentRepository:
             )
         expected = {
             (
+                item.incident.first_observation.capability_id,
                 item.incident.first_observation.source_id,
                 item.incident.first_observation.producer_version,
                 item.incident.first_observation.expected_schema_sha256,
@@ -289,7 +296,7 @@ class SourceIncidentRepository:
             for item in active
         }
         actual = {
-            (item.source_id, item.producer_version, item.expected_schema_sha256)
+            (item.capability_id, item.source_id, item.producer_version, item.expected_schema_sha256)
             for item in proof.sources
         }
         if actual != expected:

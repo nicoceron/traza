@@ -71,11 +71,15 @@ class GatedCompanyDirectory:
 
     def discover(self, query, limit):
         self._gate.require("company_directory")
-        return self._delegate.discover(query, limit)
+        value = self._delegate.discover(query, limit)
+        self._gate.require("company_directory")
+        return value
 
     def lookup_candidate(self, candidate_id):
         self._gate.require("company_directory")
-        return self._delegate.lookup_candidate(candidate_id)
+        value = self._delegate.lookup_candidate(candidate_id)
+        self._gate.require("company_directory")
+        return value
 
 
 class GatedOpportunityReads:

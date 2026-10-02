@@ -58,7 +58,16 @@ class ChangeInboxRepository:
             ),
         )
 
-    def _revision(self, row, context):
+        if event in {"detected", "recurred"}:
+            # Shares the existing repeat command savepoint: history, usage and outbox
+            # either all persist or all roll back. P05 performs no network I/O.
+            from cpdi_app_state.webhooks import WebhookRepository
+
+            WebhookRepository(self._r).enqueue_change(value.change_id, value.version, context)
+
+    @classmethod
+    def decode_revision(cls, row, tenant):
+        """Verify immutable bytes without manufacturing a different actor context."""
         value = Change.model_validate_json(row["payload_json"])
         if (value.change_id, value.version, value.case_id, value.state, value.owner) != (
             row["change_id"],
@@ -66,17 +75,21 @@ class ChangeInboxRepository:
             row["case_id"],
             row["state"],
             row["owner"],
-        ) or row["tenant_id"] != context.tenant_id:
+        ) or row["tenant_id"] != tenant:
             raise ContractViolation(
                 "Change history binding changed.", code="CHANGE_HISTORY_INVALID"
             )
-        self._repeat._work(value.case_id, context)
-        entry = self._entry(
+        entry = cls._entry(
             value, row["tenant_id"], row["event"], row["principal_id"], row["recorded_at"]
         )
         if row["event"] != "legacy_baseline" and entry.sha256 != row["sha256"]:
             raise ContractViolation("Change history hash changed.", code="CHANGE_HISTORY_INVALID")
         return ChangeRevision(entry=entry, value=value)
+
+    def _revision(self, row, context):
+        retained = self.decode_revision(row, context.tenant_id)
+        self._repeat._work(retained.value.case_id, context)
+        return retained
 
     def _window(self, context, cursor, filters):
         tenant = self._repeat._scope(context)

@@ -38,3 +38,46 @@ it("requires HTTPS before creating a signing secret", async () => {
   const request = vi.fn(); vi.stubGlobal("fetch", request); vi.stubGlobal("window", { location: { protocol: "http:" } });
   await expect(mutateWebhook("", "tenant-test", "actor", create)).rejects.toThrow("WEBHOOK_SECRET_HTTPS_REQUIRED"); expect(request).not.toHaveBeenCalled();
 });
+
+it("keeps the original marker after authorization denial or an unconfirmed validation refusal", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("lost")).mockResolvedValueOnce(json({ error: { code: "PERMISSION_DENIED" } }, 403)).mockResolvedValueOnce(json({ error: { code: "WEBHOOKS_DISABLED" } }, 503)).mockResolvedValueOnce(json({ error: { code: "PERMISSION_DENIED" } }, 403)));
+  await expect(mutateWebhook("", "tenant-test", "actor", create)).rejects.toThrow();
+  const raw = sessionStorage.getItem("cpdi-webhook-operation:tenant-test:actor");
+  await expect(mutateWebhook("", "tenant-test", "actor", create)).rejects.toThrow("PERMISSION_DENIED");
+  await expect(mutateWebhook("", "tenant-test", "actor", create)).rejects.toThrow("WEBHOOKS_DISABLED");
+  expect(sessionStorage.getItem("cpdi-webhook-operation:tenant-test:actor")).toBe(raw);
+});
+it("clears only narrow validation followed by authorized absence", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ error: { code: "REQUEST_VALIDATION_FAILED" } }, 422)).mockResolvedValueOnce(json({ error: { code: "WEBHOOK_OPERATION_NOT_FOUND" } }, 404)));
+  await expect(mutateWebhook("", "tenant-test", "actor", create)).rejects.toThrow("REQUEST_VALIDATION_FAILED");
+  expect(sessionStorage.getItem("cpdi-webhook-operation:tenant-test:actor")).toBeNull();
+});
+it("never clears a replacement marker after late success or crosses an inactive session", async () => {
+  const key = "cpdi-webhook-operation:tenant-test:actor";
+  const replacement = JSON.stringify({ key: crypto.randomUUID(), sha256: "b".repeat(64), action: "revoke", resourceId: "hook-other" });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ subscription, signing_secret: secret })).mockImplementationOnce(async () => { sessionStorage.setItem(key, replacement); return json(subscription); }));
+  await mutateWebhook("", "tenant-test", "actor", create);
+  expect(sessionStorage.getItem(key)).toBe(replacement);
+  sessionStorage.removeItem(key);
+  let active = true;
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ subscription, signing_secret: secret })).mockImplementationOnce(async () => { active = false; return json(subscription); }));
+  await expect(mutateWebhook("", "tenant-test", "actor", create, () => active)).rejects.toThrow("WEBHOOK_SESSION_CHANGED");
+  expect(sessionStorage.getItem(key)).not.toBeNull();
+});
+it("requires explicit requested event type to match the creation receipt", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ subscription, signing_secret: secret })));
+  await expect(mutateWebhook("", "tenant-test", "actor", { ...create, body: { ...create.body, event_type: "watch.change.detected" } })).rejects.toThrow("WEBHOOK_RECEIPT_MISMATCH");
+});
+it("reconciles a contract-valid retained legacy receipt with omitted default event type", async () => {
+  const { event_type: _ignored, ...oldReceipt } = subscription;
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("lost")).mockResolvedValueOnce(json(oldReceipt)).mockResolvedValueOnce(json(subscription)));
+  await expect(mutateWebhook("", "tenant-test", "actor", create)).rejects.toThrow("lost");
+  expect((await recoverWebhook("", "tenant-test", "actor")).value).toEqual(subscription);
+});
+it("retains a prior key when lookup404 could be revoked case access rather than operation absence", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("lost")).mockResolvedValueOnce(json({ error: { code: "REQUEST_VALIDATION_FAILED" } }, 422)).mockResolvedValueOnce(json({ error: { code: "NOT_FOUND" } }, 404)));
+  await expect(mutateWebhook("", "tenant-test", "actor", create)).rejects.toThrow();
+  const original = sessionStorage.getItem("cpdi-webhook-operation:tenant-test:actor");
+  await expect(mutateWebhook("", "tenant-test", "actor", create)).rejects.toThrow("REQUEST_VALIDATION_FAILED");
+  expect(sessionStorage.getItem("cpdi-webhook-operation:tenant-test:actor")).toBe(original);
+});

@@ -776,13 +776,19 @@ def compose_runtime_services(settings, logger):
                 Path(geo_root), scratch=settings.common.cache_dir / "geo-duckdb"
             ),
         )
+    from ops.runtime.directory_schema_probe import DirectorySchemaProbes
     from ops.runtime.source_generations import SourceGenerationService
     from ops.runtime.source_operations import SourceOperationsIndex
 
     # Operator evidence is derived from exactly the producers composed above.
+    if services.company_directory is not None:
+        services.application_state.register_internal_service("source-monitor")
     index = SourceOperationsIndex(
         organization_reads=services.organization_reads,
         company_directory=services.company_directory,
+        directory_schema_probes=DirectorySchemaProbes(services.application_state, clock)
+        if services.company_directory is not None
+        else None,
         opportunity_reads=services.opportunity_reads,
         decision_reads=services.decision_reads,
         survey_reads=services.survey_reads,

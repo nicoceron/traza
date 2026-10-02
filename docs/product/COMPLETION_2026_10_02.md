@@ -335,6 +335,44 @@ scheduler interruption recovery and further workflow acceptance are later,
 separate implementation checkpoints. They are not included in this image or
 covered by its live acceptance. The full product goal remains open.
 
+## Fourth implementation wave: combined source checkpoint
+
+This checkpoint combines four independently reviewed changes. It is not included
+in the live R5 images above:
+
+- The fixed Supersociedades directory metadata probe has bounded admission,
+  actor-bound recovery, immutable terminal outcomes and incident-bound restore
+  evidence. A healthy probe does not publish or reopen a generation. See
+  [automatic source quarantine](AUTOMATIC_SOURCE_QUARANTINE.md).
+- Meaningful watch changes can enqueue an opted-in webhook bound to the exact
+  occurrence, work revision and history hash. Ordinary edits, unchanged runs and
+  unknown-only observations do not emit it. Delivery uses the existing secured
+  outbox, current authority and exact authorized readback; the isolated acceptance
+  used a mock transport, not an external receiver. See
+  [watch change webhooks](WATCH_CHANGE_WEBHOOKS.md).
+- Actual Dagster worker loss and cancellation are exercised through the real
+  daemon and launcher. The normal monitoring deadline terminates an orphaned
+  run, the next sensor attempt reuses its exact dispatch, and cancellation does
+  not become a retry. See [process recovery](SCHEDULED_WORK_PROCESS_RECOVERY.md).
+- Workflow clients preserve uncertain-write markers through permission changes
+  and only clear correctable refusals after authorized, exact-key absence. A
+  session change during digest or readback cannot post under the old session or
+  erase the replacement session's pending operation. Snapshot helper observation
+  also stops on failed Jobs and retains UID-bound diagnostics without automatic
+  retry; a failure condition alone does not establish writer quiescence.
+
+The combined checkpoint passes type checking, 69 Node gateway/server checks,
+502 web tests (one optional test skipped), 650 operational tests (nine skipped,
+one deselected), Ruff, package boundaries, reference checks and lock integrity.
+The full Python run passed 3,715 tests (25 skipped, four deselected) and exposed
+two stale current-migration assertions, which still expected 0033 after 0034 and
+0035 were integrated. Updating those explicit inventories preserved the historical
+upgrade fixtures; their complete two-file rerun passed 33 tests (one skipped,
+one deselected), including both original failures. Both current OpenAPI
+snapshots regenerate without a diff; the frozen R1 contract remains unchanged.
+Territory briefs, typed commercial assessments and manual geo controls are
+separate work in progress and are not asserted by these results.
+
 ## Remaining scope
 
 Every unclosed condition in the full acceptance matrix remains in scope. Engineering

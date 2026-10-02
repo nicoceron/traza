@@ -19,13 +19,15 @@ export const decisionSchema = z.strictObject({ schema_version: z.literal("capabi
 const operationsSchema = z.strictObject({ binding: bindingSchema, serving: servingSchema, runtime: runtimeSchema.nullable(), runtime_error: code.nullable(), semantic_gate: gateSchema });
 const pageSchema = z.strictObject({ items: z.array(operationsSchema).max(20), index_available: z.boolean(), generated_at: datetime });
 const affectedSchema = z.strictObject({ kind: z.enum(["case", "report", "watch"]), item_id: id, case_id: id, case_revision: z.number().int().positive().nullable(), capability_id: capability, serving_state: serving, report_status: z.string().max(40).nullable(), since: datetime.nullable() });
-const schemaFailure = z.strictObject({
+const buyerSchemaFailure = z.strictObject({
   capability_id: z.literal("buyer_discovery"), source_id: z.enum(["9sue-ezhx", "p6dx-8zbt", "jbjy-vk9h"]),
   producer_version: z.string().min(1).max(100), expected_schema_sha256: hash,
   category: z.literal("required_metadata_schema"), code: z.literal("BUYER_SCHEMA_CHANGED"),
   observation_id: z.string().min(1).max(200), observed_schema_sha256: hash, response_sha256: hash, observed_at: datetime,
 });
-const schemaIncident = z.strictObject({ incident_id: z.string().min(1).max(200), first_observation: schemaFailure, recorded_at: datetime, sha256: hash });
+const directorySchemaFailure = buyerSchemaFailure.extend({ capability_id: z.literal("company_directory"), source_id: z.literal("www.datos.gov.co:6cat-2gcs"), producer_version: z.literal("supersoc-company-directory/1"), code: z.literal("DIRECTORY_SCHEMA_DRIFT") });
+const schemaFailure = z.discriminatedUnion("capability_id", [buyerSchemaFailure, directorySchemaFailure]);
+export const schemaIncident = z.strictObject({ incident_id: z.string().min(1).max(200), first_observation: schemaFailure, recorded_at: datetime, sha256: hash });
 const activeIncident = z.strictObject({ incident: schemaIncident, latest_observation: schemaFailure });
 const detailSchema = operationsSchema.extend({ schema_incidents: z.array(activeIncident).max(20).default([]), schema_incident_snapshot_sha256: hash.nullable().default(null), decisions: z.array(decisionSchema).max(10), impact: z.strictObject({ capability_id: capability, surfaces: z.array(z.string()).max(8), evidence_kinds: z.array(z.string()).max(4), watches_depend: z.boolean(), unaffected_capabilities: z.array(capability).max(6), tenant_work: z.enum(["visible", "requires_case_read"]), tenant_cases: z.number().int().nonnegative().nullable(), tenant_reports: z.number().int().nonnegative().nullable(), tenant_watches: z.number().int().nonnegative().nullable(), tenant_counts_capped: z.boolean(), tenant_sample: z.array(affectedSchema).max(20) }) });
 const facetsSchema = z.strictObject({ grain: z.string().max(2000).nullable(), units: z.array(z.strictObject({ field: z.string(), target: z.string(), unit: z.string().nullable() })).max(60), universe: z.array(z.string()).max(20), crosswalk: z.array(z.string()).max(20), partition: z.array(z.string()).max(20), time_basis: z.array(z.string()).max(20), evidence: z.array(z.strictObject({ label: z.string(), url: z.string().nullable(), sha256: hash.nullable() })).max(20), warnings: z.array(z.string()).max(40) });
