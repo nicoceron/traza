@@ -33,7 +33,7 @@ export function RelationshipViews({ rows, view, selected, select }: {
   };
   const timeline = [...rows].sort((a, b) => (a.terms.valid_from ?? "9999").localeCompare(b.terms.valid_from ?? "9999") || a.assertion_id.localeCompare(b.assertion_id));
   return <>
-    <div className="table-scroll"><table className="data-table">
+    <div className="table-scroll" role="region" aria-label="Tabla de relaciones privadas" tabIndex={0}><table className="data-table">
       <caption>Relaciones privadas: {rows.length} afirmaciones del filtro</caption>
       <thead><tr><th>Origen → destino</th><th>Tipo</th><th>Fechas declaradas</th><th>Revisión</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.assertion_id} data-selected={selected === row.assertion_id}>
@@ -175,7 +175,7 @@ export function PrivateRelationships({ work, token, tenant, actor, disabled, pen
     {draftChanged ? <p role="status">Hay texto sin enviar, conservado solo en esta pantalla. <button type="button" disabled={disabled || pending} onClick={discardDraft}>Descartar edición sin enviar</button></p> : null}
     <Link to="/cases/$caseId" params={{ caseId: work.case_id }} search={{ tenant, tab: "relationships" }}>Dirección estable de esta sección</Link>
     {pending ? <p role="status">Hay un guardado incierto. Usa la reconciliación del caso; conserva la misma clave. {resend.current ? <button type="button" disabled={disabled} onClick={() => run(async current => { const action = resend.current; if (action) await commit(action, current); })}>Reenviar exactamente el mismo comando</button> : "Después de recargar, solo se recupera el recibo original; no se inventa un cuerpo nuevo."}</p> : null}
-    {error ? <><p role="alert">No se pudo verificar el acceso y respaldo ({error}). Se ocultan las etiquetas y citas privadas.</p><button type="button" disabled={disabled || pending} onClick={() => setRetry(value => value + 1)}>Volver a comprobar</button></> : !view || pending ? <p role="status">{pending ? "Respaldo oculto hasta reconciliar el guardado pendiente." : "Comprobando revisión y respaldo actual…"}</p> : <>
+    {error ? <><p role="alert">No se pudo verificar el acceso y respaldo ({error}). Se ocultan las etiquetas y citas privadas.</p><button type="button" disabled={pending} onClick={() => setRetry(value => value + 1)}>Volver a comprobar</button></> : !view || pending ? <p role="status">{pending ? "Respaldo oculto hasta reconciliar el guardado pendiente." : "Comprobando revisión y respaldo actual…"}</p> : <>
       <label>Filtrar revisión<select value={filter} onChange={event => { setFilter(event.target.value); setSelected(""); }}>
         <option value="all">Todas</option>{Object.entries(relationshipReviewLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>

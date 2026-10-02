@@ -189,7 +189,8 @@ it("renders the same finite IDs in table, directed graph and timeline with expli
   expect(html).toContain("Grafo dirigido equivalente · 1 aristas");
   expect(html).toContain("Inicio desconocido");
   expect(html).toContain("Fin desconocido");
-  expect(html).toContain('tabindex="0"');
+  expect(html).toContain('<g role="button" tabindex="0"');
+  expect(html).toContain('<div class="table-scroll" role="region" aria-label="Tabla de relaciones privadas" tabindex="0">');
   expect(html).not.toContain("<script>");
   expect(html).not.toContain(quote);
   const empty = renderToStaticMarkup(createElement(RelationshipViews, { rows: [], view, selected: record.assertion_id, select: () => {} }));
