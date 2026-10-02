@@ -161,8 +161,20 @@ def rotate(
     # Exclusive private directory journals every attempt, including a crash. A
     # leftover directory must be reconciled; it is never silently overwritten.
     handoff_dir.mkdir(mode=0o700)
-    if stat.S_IMODE(handoff_dir.stat().st_mode) != 0o700:
-        raise RotationRefused("HANDOFF_DIRECTORY_UNSAFE")
+    # fsGroup-backed Kubernetes emptyDir can inherit setgid even for mkdir0700.
+    # Normalize only this newly created, owned directory through its descriptor;
+    # never relax the final owner-only mode or modify an existing handoff.
+    descriptor = os.open(handoff_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        created = os.fstat(descriptor)
+        if created.st_uid != os.getuid() or not stat.S_ISDIR(created.st_mode):
+            raise RotationRefused("HANDOFF_DIRECTORY_UNSAFE")
+        os.fchmod(descriptor, 0o700)
+        if stat.S_IMODE(os.fstat(descriptor).st_mode) != 0o700:
+            raise RotationRefused("HANDOFF_DIRECTORY_UNSAFE")
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
     _sync_directory(handoff_dir.parent)
     _write_once(
         handoff_dir / "intent.json",

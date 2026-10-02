@@ -1,7 +1,9 @@
 """Real P05 issuance without bootstrapping/migrating during rotation."""
 
 import json
+import os
 import sqlite3
+import stat
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
@@ -217,3 +219,31 @@ def test_foreign_tenant_and_mismatched_token_refuse(fixture):
     with pytest.raises(Forbidden, match="outside the active tenant"):
         rotation.rotate(**{**args, "tenant": "tenant-b"})
     assert counts(args["database"]) == before
+
+
+def test_new_handoff_under_setgid_parent_is_normalized_before_secret(fixture, monkeypatch):
+    _, args, _ = fixture
+    parent = args["handoff_dir"].with_name("fs-group-parent")
+    parent.mkdir(mode=0o700)
+    parent.chmod(0o2700)
+    target = parent / "handoff"
+    original = os.mkdir
+    observed = []
+
+    def inherited(path, mode=0o777, *, dir_fd=None):
+        original(path, mode, dir_fd=dir_fd)
+        if path == target:
+            # Linux emptyDir inheritance, including on test hosts that do not
+            # inherit setgid for the current user's primary group.
+            os.chmod(path, os.stat(path).st_mode | stat.S_ISGID)
+            observed.append(stat.S_IMODE(os.stat(path).st_mode))
+
+    monkeypatch.setattr(os, "mkdir", inherited)
+    receipt = rotation.rotate(**{**args, "handoff_dir": target})
+    assert observed == [0o2700]
+    assert receipt["committed"]
+    assert stat.S_IMODE(target.stat().st_mode) == 0o700
+    assert stat.S_IMODE((target / "public-reader.bearer").stat().st_mode) == 0o600
+    with pytest.raises(FileExistsError):
+        rotation.rotate(**{**args, "handoff_dir": target})
+    assert stat.S_IMODE(target.stat().st_mode) == 0o700
