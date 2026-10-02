@@ -688,6 +688,22 @@ class WorkflowRepository:
             receipt_key=receipt_key,
         )
 
+    def scenario_preview(self, case_id, body, context):
+        from cpdi_app_state.scenario_work import ScenarioWork
+
+        return ScenarioWork(self).comparison(case_id, body, context)
+
+    def scenario_comparison(self, case_id, body, context):
+        from cpdi_app_state.scenario_work import ScenarioWork
+
+        return ScenarioWork(self).comparison(case_id, body, context, retained=True)
+
+    @_atomic
+    def revise_scenario(self, case_id, body, context):
+        from cpdi_app_state.scenario_work import ScenarioWork
+
+        return ScenarioWork(self).revise(case_id, body, context, _digest(f"scenario:{case_id}", body))
+
     @_atomic
     def assess_commercial(
         self, case_id: str, body: RecordCommercialAssessment, context: MutationContext

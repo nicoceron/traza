@@ -1,17 +1,20 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "../components/PrivateWorkspace";
 import { ScenarioWorkspace } from "../components/ScenarioWorkspace";
+import { RetainedScenarioWorkspace } from "../components/RetainedScenarioWorkspace";
+import { scenarioSearch, type ScenarioSelection } from "../scenario-comparison";
 import { PageIntro } from "../components/ui";
 import { privateCaseRequest } from "../private-cases";
 import { initialContent, mutateWork, reconcileWork, workPending } from "../workflows";
 
 export function ScenariosScreen() {
   const { session } = usePrivateWorkspace();
+  const selection = scenarioSearch(useSearch({ strict: false }) as Record<string, unknown>);
   return <>
     <PageIntro eyebrow="Supuestos trazables" title="Escenarios de negocio" description="Calcula necesidades de pintura, carga de lavandería o costo entregado. Cada valor conserva su origen y alcance; el resultado depende de los supuestos indicados." />
     <PrivateWorkspaceAccess />
-    {session ? <ScenarioCaseActions key={JSON.stringify([session.principal.tenant_id, session.principal.principal_id, session.token, session.expiresAt, session.principal.permissions])} token={session.token} tenant={session.principal.tenant_id!} actor={session.principal.principal_id} /> : null}
+    {selection.invalid ? <p role="alert">La selección de escenario no es válida. Abre una revisión desde el caso.</p> : session ? selection.case_id ? selection.tenant !== session.principal.tenant_id ? <p role="alert">Esta selección pertenece a otro espacio. No se consultaron sus registros.</p> : <RetainedScenarioWorkspace key={JSON.stringify([session, selection])} token={session.token} tenant={session.principal.tenant_id!} actor={session.principal.principal_id} selection={selection as ScenarioSelection} canWrite={session.principal.permissions.includes("*") || session.principal.permissions.includes("case:write")} /> : <ScenarioCaseActions key={JSON.stringify([session.principal.tenant_id, session.principal.principal_id, session.token, session.expiresAt, session.principal.permissions])} token={session.token} tenant={session.principal.tenant_id!} actor={session.principal.principal_id} /> : null}
   </>;
 }
 

@@ -6,6 +6,16 @@ const require = createRequire(import.meta.url);
 const handler = require("../../../api/cpdi-private.js");
 const publicHandler = require("../../../api/cpdi-public.js");
 
+test("retained scenario commands use closed private POST routes", () => {
+  for (const suffix of ["scenario-preview", "scenario-comparison", "scenario"]) {
+    const path = `/v1/workflows/case-one/${suffix}`;
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+    assert.equal(handler.policy(path + "/extra", "POST"), null);
+  }
+});
+
 test("unfinished owner reads are private, read-only and narrowly routed", () => {
   assert.deepEqual(handler.policy("/v1/unfinished-work", "GET"), ["kind", "limit", "cursor"]);
   for (const path of ["/v1/unfinished-work", "/v1/watches/watch-one/occurrences/dispatch-one", "/v1/workflows/case-one/reports/report-one"]) {

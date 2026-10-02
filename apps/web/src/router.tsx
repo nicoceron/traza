@@ -1,3 +1,4 @@
+import { scenarioSearch } from "./scenario-comparison";
 import { workSearch, reportSearch } from "./unfinished-work";
 import { changeRoutePath } from "./change-links";
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
@@ -65,7 +66,7 @@ const sourcesRoute = createRoute({
 const customersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/customers", component: lazyRouteComponent(() => import("./screens/CustomersScreen"), "CustomersScreen") });
 const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/suppliers", component: lazyRouteComponent(() => import("./screens/SuppliersScreen"), "SuppliersScreen") });
 const casesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases", validateSearch: casesSearch, beforeLoad: legacyCaseRedirect, component: lazyRouteComponent(() => import("./screens/CasesScreen"), "CasesScreen") });
-const scenariosRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scenarios", component: lazyRouteComponent(() => import("./screens/ScenariosScreen"), "ScenariosScreen") });
+const scenariosRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scenarios", validateSearch: scenarioSearch, component: lazyRouteComponent(() => import("./screens/ScenariosScreen"), "ScenariosScreen") });
 const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/team", component: lazyRouteComponent(() => import("./screens/TeamScreen"), "TeamScreen") });
 const repeatedRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work", validateSearch: workSearch, component: lazyRouteComponent(() => import("./screens/RepeatedWorkScreen"), "RepeatedWorkScreen") });
 const changeRoute = createRoute({ getParentRoute: () => rootRoute, path: changeRoutePath, component: lazyRouteComponent(() => import("./screens/ChangeDetailScreen"), "ChangeDetailScreen") });

@@ -1375,6 +1375,24 @@
       "method": "GET",
       "path": "/v1/lifecycle/document-operations/{operation_key}",
       "private": true
+    },
+    {
+      "id": "scenarios.edit_preview",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/scenario-preview",
+      "private": true
+    },
+    {
+      "id": "scenarios.compare_retained",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/scenario-comparison",
+      "private": true
+    },
+    {
+      "id": "scenarios.revise",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/scenario",
+      "private": true
     }
   ]
 }
