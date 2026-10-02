@@ -1441,6 +1441,18 @@
       "method": "POST",
       "path": "/v1/consumer-briefs",
       "private": true
+    },
+    {
+      "id": "workflows.escalation_request",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/review-escalations",
+      "private": true
+    },
+    {
+      "id": "workflows.escalation_change",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/review-escalations/{task_id}",
+      "private": true
     }
   ]
 }

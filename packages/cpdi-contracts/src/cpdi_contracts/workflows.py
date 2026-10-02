@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from cpdi_contracts import canonical_json_hash
 from cpdi_contracts.buyer_intent import BuyerCommercialContext
 from cpdi_contracts.commercial_assessments import CommercialAssessment
+from cpdi_contracts.review_escalations import ReviewEscalation
 from cpdi_contracts.scenarios import ScenarioRequest
 
 Identifier = Annotated[
@@ -50,6 +51,7 @@ class WorkTask(WorkModel):
     status: Literal["open", "done", "cancelled"] = "open"
     receipt: Note = ""
     evidence_ids: Annotated[list[Identifier], Field(max_length=20)] = []
+    escalation: ReviewEscalation | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def completion(self) -> Self:

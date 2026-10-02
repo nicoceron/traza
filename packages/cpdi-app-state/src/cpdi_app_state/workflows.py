@@ -174,7 +174,9 @@ class WorkflowRepository:
         return work
 
     def _owners(self, content: WorkContent, tenant: str) -> None:
-        for owner in {content.owner, *(task.owner for task in content.tasks)}:
+        # Managed escalation commands validate current reviewer credentials and permissions.
+        # Historical assignee revocation must not prevent cancellation or reassignment.
+        for owner in {content.owner, *(task.owner for task in content.tasks if task.escalation is None)}:
             row = self._r._db.execute(
                 "SELECT active FROM identity_principal WHERE principal_id = ? AND tenant_id = ?",
                 (owner, tenant),
@@ -477,10 +479,18 @@ class WorkflowRepository:
         reopened: str | None = None,
         *,
         receipt_key: str | None = None,
+        escalation_command: bool = False,
     ) -> WorkRevision:
         self._r._write()
         tenant = self._scope(context, "case:write")
         self._r._visible_case_row(tenant, case_id)
+        from cpdi_app_state.workflow_escalations import guard_managed_tasks, reopen_material_changes
+
+        content = content.model_copy(deep=True)
+        if not escalation_command:
+            guard_managed_tasks(prior, content)
+        if reopen_material_changes(prior, content, evidence):
+            reopened = reopened or "ESCALATION_MATERIAL_CHANGED"
         content = self._validate(kind, content, evidence, context, prior)
         raw = dict(
             case_id=case_id,
@@ -651,6 +661,9 @@ class WorkflowRepository:
         prior = self.get(case_id, context)
         ensure_version(prior.revision, body.expected_revision, "Workflow")
         content = body.content.model_copy(deep=True)
+        from cpdi_app_state.workflow_escalations import guard_generic_update
+
+        guard_generic_update(prior, content)
         if content.commercial_assessments != prior.content.commercial_assessments:
             raise ContractViolation(
                 "Use the citation-bound assessment command.", code="COMMERCIAL_COMMAND_REQUIRED"
@@ -686,6 +699,24 @@ class WorkflowRepository:
             prior,
             reopened,
             receipt_key=receipt_key,
+        )
+
+    @_atomic
+    def request_escalation(self, case_id, body, context):
+        from cpdi_app_state.workflow_escalations import WorkflowEscalations
+
+        self._scope(context, "case:write")
+        return WorkflowEscalations(self).request(
+            case_id, body, context, _digest(f"escalation.request:{case_id}", body)
+        )
+
+    @_atomic
+    def change_escalation(self, case_id, task_id, body, context):
+        from cpdi_app_state.workflow_escalations import WorkflowEscalations
+
+        self._scope(context, "case:write")
+        return WorkflowEscalations(self).change(
+            case_id, task_id, body, context, _digest(f"escalation.change:{case_id}:{task_id}", body)
         )
 
     def scenario_preview(self, case_id, body, context):

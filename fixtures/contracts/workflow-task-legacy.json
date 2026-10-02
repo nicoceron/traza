@@ -1,0 +1,53 @@
+{
+  "case_id": "case-legacy",
+  "tenant_id": "tenant-legacy",
+  "kind": "relationship",
+  "revision": 1,
+  "title": "Isolated old workflow payload",
+  "content": {
+    "owner": "legacy-owner",
+    "scope": {
+      "question": "Retained legacy workflow",
+      "jurisdiction": "Colombia",
+      "relationship": "Supplier",
+      "activity": "Isolated test",
+      "geography": "National",
+      "as_of": "2026-08-27",
+      "offering_kind": "goods",
+      "specification": "",
+      "policy_name": "",
+      "policy_version": ""
+    },
+    "qualification": null,
+    "shortlist": null,
+    "checks": [],
+    "decision": {
+      "disposition": "needs_information",
+      "rationale": "Missing information retained before escalation metadata",
+      "alternatives": "",
+      "conditions": "",
+      "expires_on": null
+    },
+    "tasks": [
+      {
+        "task_id": "legacy-task",
+        "title": "Collect retained evidence",
+        "owner": "legacy-owner",
+        "due_date": "2026-09-01",
+        "status": "open",
+        "receipt": "",
+        "evidence_ids": []
+      }
+    ],
+    "tags": [],
+    "note": "Legacy customer note"
+  },
+  "evidence": [],
+  "updated_by": "legacy-owner",
+  "updated_at": "2026-08-27T12:00:00Z",
+  "decision_by": "legacy-owner",
+  "decision_at": "2026-08-27T12:00:00Z",
+  "previous_sha256": null,
+  "reopened_reason": null,
+  "sha256": "69d3e0b8946172557870abdc7aae709209a0b7153e2762daa9a769676be927cf"
+}
