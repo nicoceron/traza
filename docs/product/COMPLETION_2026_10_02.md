@@ -36,6 +36,13 @@ customer acceptance. The September 30 integration was the starting point at
 - Archived and removed two suspended September 8 RUES Jobs after verifying they
   had no active pods, using UID/resource-version deletion preconditions. Original
   and suspended restore manifests are retained; source checkpoints were unchanged.
+- Removed the later fully merged screening/source-impact local branch and 43
+  empty inactive test directories. Six unused local R2/R3 Docker tags were removed
+  after checking that no container referenced them and hashing their retained
+  image archives against verified OCI receipts. Current R4 tags, cluster images,
+  frozen contexts and all recovery evidence remain; this is not an image-archive
+  deletion or a global Docker prune. Exact restoration commands and results are
+  in `workspace-archive/`.
 - Hydrated and verified this checkout's real 379-file retained metadata closure
   against the trusted manifest (1,156,160,253 bytes).
 - Measured the existing LAN release with 32 anonymous requests at concurrency 2:
@@ -205,7 +212,8 @@ The population refresh then published 112/112 UPZ, zero geometry exclusions,
 catalog now has 16 layers (12 for Bogotá). Browser checks verify the exact source
 edition/links, revision and whole-zone method. They also found two mobile
 overflow causes: an unwrapped legend and the expanded SHA-256. A scoped CSS
-correction is in progress and is not yet deployed. The first 40-request load run
+correction is committed and passes a 375px preview with the exact edited stylesheet;
+compiled live acceptance is still pending. The first 40-request load run
 failed catalog/census timing bounds despite zero HTTP errors. The exact-plan
 repeat with the browser closed again failed catalog p95 (5,917 ms versus 3,000),
 while readiness, census, facilities and population passed. Both failures remain
@@ -219,6 +227,34 @@ Detailed scope/receipts: [relationship selection](COMPANY_RELATIONSHIP_SELECTION
 [search](DEDICATED_WORKSPACE_SEARCH.md), [source quarantine](AUTOMATIC_SOURCE_QUARANTINE.md),
 [retained reports](RETAINED_REPORT_VIEWS.md), and
 [SDP population](../geo/SDP_UPZ_POPULATION_2026.md).
+
+## Next integration — not yet deployed
+
+[PR#5](https://github.com/nicoceron/col-data-engine/pull/5) adds the
+[directory generation lifecycle](SOURCE_GENERATION_LIFECYCLE.md), immutable
+[change history and private detail links](CHANGE_INBOX.md), and
+[paired app/catalog recovery](../../ops/kubernetes/snapshot_release/PAIRED_RECOVERY.md).
+Staging retries bind their original generation, retained readers reject SQLite
+sidecars, and recovery verifies the final four-table generation schema. The
+retained screening migration check reaches `p05_0033` without rewriting its
+receipts. These are integrated engineering changes, not a live source adoption.
+
+The independent security review of the bounded
+[bearer verification proof cache](BEARER_VERIFICATION_CACHE.md) found no material
+blocker. Current credential, service-account and route authorization still run
+for every request. No CPU resource limit or load threshold changed. Geo catalog
+reads resolve each manifest once and bind cached file proofs to its exact hash.
+The same live load plan must pass after deployment before claiming improvement.
+
+The unused Dagster `RepeatedWorkExecution`, gateway and producer prototypes were
+removed with their two isolated synthetic tests. Repository, exported API and
+entrypoint review confirmed that the signed P20 job owns real execution; its
+job/sensor and authorized route tests remain. The canonical package graph is
+unchanged. Paired recovery passes 50 checks; the integrated operations suite
+passes 604 checks with nine optional/retained-data skips and one deselection.
+The full web build/typecheck passes with 67 Node checks and 433 Vitest tests
+(one optional skip). Final route/contract/migration checks pass 30 tests. Full
+Python regression and hosted CI are still running at this checkpoint.
 
 ## Remaining scope
 
