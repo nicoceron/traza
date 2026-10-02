@@ -39,7 +39,7 @@ export async function readChangeHistory(token: string, scope: RepeatScope, chang
   if (new Set(value.items.map(item => item.version)).size !== value.items.length || value.items.some((item, i) => i > 0 && item.version >= value.items[i - 1]!.version)) throw new Error("CHANGE_HISTORY_INVALID");
   return value;
 }
-export async function readChangeRevision(token: string, scope: RepeatScope, expected: ChangeHistoryEntry) {
+export async function readChangeRevision(token: string, scope: RepeatScope, expected: Pick<ChangeHistoryEntry, "change_id" | "case_id" | "version" | "sha256" | "change_sha256">) {
   const result = revisionSchema.parse(await privateCaseRequest(token, `/v1/changes/${encodeURIComponent(expected.change_id)}/history/${expected.version}`));
   await verifyEntry(result.entry, scope, expected.change_id, expected.case_id);
   if (result.entry.sha256 !== expected.sha256 || result.value.version !== expected.version ||

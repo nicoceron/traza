@@ -23,6 +23,7 @@ from cpdi_contracts.webhooks import (
     HookReceipt,
     HookTicket,
     HookTicketPage,
+    WebhookChange,
     WebhookDelivery,
     WebhookSubscription,
 )
@@ -163,7 +164,7 @@ class WebhookRepository:
             (context.tenant_id, canonical_json_hash(key)),
         ).fetchone()
         if row is None or row["actor_id"] != context.principal_id:
-            raise NotFound("Webhook operation not found.")
+            raise NotFound("Webhook operation not found.", code="WEBHOOK_OPERATION_NOT_FOUND")
         import json
 
         result = json.loads(row["payload_json"])
@@ -177,6 +178,9 @@ class WebhookRepository:
         self._r._visible_case_row(tenant, body.case_id)
         self._r._require("case:read", "case", body.case_id, tenant)
         payload = body.model_dump(mode="json")
+        # Preserve pre-extension request hashes, including explicit legacy defaults.
+        if body.event_type == "case.revision.changed":
+            payload.pop("event_type")
         if self._replay("create", payload, context):
             raise Conflict(
                 "Secret already issued; reconcile, revoke and recreate if lost.",
@@ -205,6 +209,7 @@ class WebhookRepository:
             title=body.title,
             created_by=context.principal_id,
             created_at=self._r._guard.now(),
+            event_type=body.event_type,
         )
         self._r._write().execute(
             "INSERT INTO webhook_subscription VALUES(?,?,?,?,?,?,?,NULL,?)",
@@ -277,44 +282,144 @@ class WebhookRepository:
             }
         )
         for row in rows:
+            if self._subscription(row).event_type != "case.revision.changed":
+                continue
             try:
                 self._authorized(row)
             except (Forbidden, Unauthorized, NotFound):
                 continue
-            exists = self._r._db.execute(
-                "SELECT 1 FROM webhook_delivery WHERE subscription_id=? AND event_id=?",
-                (row["subscription_id"], event_id),
-            ).fetchone()
-            if exists:
-                continue
-            count = self._r._db.execute(
-                "SELECT count(*) FROM (SELECT 1 FROM webhook_delivery WHERE "
-                "subscription_id=? AND state IN ('pending','sending') LIMIT 1000)",
-                (row["subscription_id"],),
-            ).fetchone()[0]
-            if count >= 1000:
-                raise ContractViolation(
-                    "Webhook backlog full; pause the subscription before continuing.",
-                    code="WEBHOOK_BACKPRESSURE",
-                )
-            import hashlib
+            self._enqueue(row, event_id, work.revision, payload)
 
-            self._r._write().execute(
-                "INSERT INTO "
-                "webhook_delivery(delivery_id,subscription_id,tenant_id,case_id,event_id,revision,payload,payload_sha256,state,next_attempt_at)"
-                " VALUES(?,?,?,?,?,?,?,?,'pending',?)",
-                (
-                    self._r._guard.new_id("delivery"),
-                    row["subscription_id"],
-                    work.tenant_id,
-                    work.case_id,
-                    event_id,
-                    work.revision,
-                    payload,
-                    hashlib.sha256(payload.encode()).hexdigest(),
-                    utc_text(self._r._guard.now()),
-                ),
+    def _enqueue(self, subscription, event_id, revision, payload):
+        exists = self._r._db.execute(
+            "SELECT delivery_id FROM webhook_delivery WHERE subscription_id=? AND event_id=?",
+            (subscription["subscription_id"], event_id),
+        ).fetchone()
+        if exists:
+            return None
+        count = self._r._db.execute(
+            "SELECT count(*) FROM (SELECT 1 FROM webhook_delivery WHERE "
+            "subscription_id=? AND state IN ('pending','sending') LIMIT 1000)",
+            (subscription["subscription_id"],),
+        ).fetchone()[0]
+        if count >= 1000:
+            raise ContractViolation(
+                "Webhook backlog full; pause the subscription before continuing.",
+                code="WEBHOOK_BACKPRESSURE",
             )
+        identity = self._r._guard.new_id("delivery")
+        self._r._write().execute(
+            "INSERT INTO webhook_delivery(delivery_id,subscription_id,tenant_id,case_id,"
+            "event_id,revision,payload,payload_sha256,state,next_attempt_at)"
+            " VALUES(?,?,?,?,?,?,?,?,'pending',?)",
+            (
+                identity,
+                subscription["subscription_id"],
+                subscription["tenant_id"],
+                subscription["case_id"],
+                event_id,
+                revision,
+                payload,
+                hashlib.sha256(payload.encode()).hexdigest(),
+                utc_text(self._r._guard.now()),
+            ),
+        )
+        return identity
+
+    def _change_event(self, tenant, identity, version):
+        from cpdi_app_state.change_inbox import ChangeInboxRepository
+
+        row = self._r._db.execute(
+            "SELECT * FROM repeat_change_revision WHERE tenant_id=? AND change_id=? AND version=?",
+            (tenant, identity, version),
+        ).fetchone()
+        if row is None:
+            raise ContractViolation(
+                "Webhook change version missing.", code="WEBHOOK_PAYLOAD_INVALID"
+            )
+        retained = ChangeInboxRepository.decode_revision(row, tenant)
+        entry, value = retained.entry, retained.value
+        if entry.event not in {"detected", "recurred"} or entry.recorded_at is None:
+            raise ContractViolation("Webhook change event invalid.", code="WEBHOOK_PAYLOAD_INVALID")
+        change = WebhookChange(
+            case_id=value.case_id,
+            watch_id=value.watch_id,
+            change_id=value.change_id,
+            version=value.version,
+            change_sha256=entry.change_sha256,
+            history_sha256=entry.sha256,
+            reason=entry.event,
+            before_revision=entry.before_revision,
+            after_revision=entry.after_revision,
+        )
+        event_id = (
+            "evt_"
+            + canonical_json_hash(
+                ["watch.change.detected", tenant, identity, version, entry.sha256]
+            )[:40]
+        )
+        payload = canonical_json_dumps(
+            {
+                "type": "watch.change.detected",
+                "timestamp": utc_text(entry.recorded_at),
+                "data": change.model_dump(mode="json"),
+            }
+        )
+        return change, event_id, payload
+
+    @atomic
+    def enqueue_change(self, identity, version, context):
+        self._r._context_matches(context)
+        change, event_id, payload = self._change_event(context.tenant_id, identity, version)
+        row = self._r._db.execute(
+            "SELECT principal_id FROM repeat_change_revision "
+            "WHERE tenant_id=? AND change_id=? AND version=?",
+            (context.tenant_id, identity, version),
+        ).fetchone()
+        if row["principal_id"] != context.principal_id:
+            raise Forbidden("Webhook event does not match change actor.")
+        rows = self._r._db.execute(
+            "SELECT * FROM webhook_subscription WHERE tenant_id=? AND case_id=? "
+            "AND revoked_at IS NULL ORDER BY subscription_id LIMIT 11",
+            (context.tenant_id, change.case_id),
+        ).fetchall()
+        if len(rows) > 10:
+            raise ContractViolation("Webhook fanout exceeds bound.")
+        for subscription in rows:
+            if self._subscription(subscription).event_type != "watch.change.detected":
+                continue
+            try:
+                self._authorized(subscription)
+            except (Forbidden, Unauthorized, NotFound):
+                continue
+            delivery_id = self._enqueue(subscription, event_id, change.after_revision, payload)
+            if delivery_id:
+                self._r._write().execute(
+                    "INSERT INTO webhook_change_binding VALUES(?,?,?,?)",
+                    (delivery_id, context.tenant_id, identity, version),
+                )
+
+    def _event(self, row):
+        binding = self._r._db.execute(
+            "SELECT * FROM webhook_change_binding WHERE delivery_id=?", (row["delivery_id"],)
+        ).fetchone()
+        if binding is None:
+            if json.loads(row["payload"])["type"] != "case.revision.changed":
+                raise Forbidden("Webhook change binding missing.", code="WEBHOOK_PAYLOAD_INVALID")
+            return "case.revision.changed", None
+        change, event_id, payload = self._change_event(
+            binding["tenant_id"], binding["change_id"], binding["version"]
+        )
+        if (
+            binding["tenant_id"] != row["tenant_id"]
+            or change.case_id != row["case_id"]
+            or change.after_revision != row["revision"]
+            or event_id != row["event_id"]
+            or payload != row["payload"]
+            or hashlib.sha256(payload.encode()).hexdigest() != row["payload_sha256"]
+        ):
+            raise Forbidden("Webhook change binding invalid.", code="WEBHOOK_PAYLOAD_INVALID")
+        return "watch.change.detected", change
 
     def _delivery(self, identity):
         row = self._r._db.execute(
@@ -324,10 +429,18 @@ class WebhookRepository:
             raise NotFound("Webhook delivery not found.")
         return row
 
-    @staticmethod
-    def _view(row):
+    def _view(self, row):
+        event_type, change = self._event(row)
         return WebhookDelivery.model_validate(
-            {key: row[key] for key in WebhookDelivery.model_fields}
+            {
+                **{
+                    key: row[key]
+                    for key in WebhookDelivery.model_fields
+                    if key not in {"event_type", "change"}
+                },
+                "event_type": event_type,
+                "change": change,
+            }
         )
 
     def delivery(self, identity, context):
@@ -353,6 +466,22 @@ class WebhookRepository:
                 "cpdi_utc_deadline(l.retain_until)<=cpdi_utc_deadline(?))) "
                 "ORDER BY d.delivery_id LIMIT ?",
                 (tenant, after, utc_text(self._r._guard.now()), min(100, max(1, limit))),
+            )
+        ]
+
+    def change_deliveries(self, identity, context, *, after="", limit=50):
+        from cpdi_app_state.repeated_work import RepeatedWorkRepository
+
+        tenant = self._scope(context)
+        # Authorization precedes both the empty response and every subsequent page.
+        RepeatedWorkRepository(self._r).change(identity, context)
+        return [
+            self._view(row)
+            for row in self._r._db.execute(
+                "SELECT d.* FROM webhook_change_binding b JOIN webhook_delivery d "
+                "ON d.delivery_id=b.delivery_id WHERE b.tenant_id=? AND b.change_id=? "
+                "AND d.delivery_id>? ORDER BY d.delivery_id LIMIT ?",
+                (tenant, identity, after, min(100, max(1, limit))),
             )
         ]
 
@@ -455,6 +584,9 @@ class WebhookRepository:
                 (ticket.delivery_id,),
             )
             return self._receipt(self._delivery(ticket.delivery_id))
+        # Refuse corrupt retained identity before consuming an attempt, and again
+        # in the pre-send guard after DNS resolution.
+        self._event(row)
         lease = self._r._guard.new_id("lease")
         self._r._write().execute(
             "UPDATE webhook_attempt SET "
@@ -498,6 +630,7 @@ class WebhookRepository:
         subscription = self._sub_row(row["subscription_id"])
         self._authorized(subscription)
         try:
+            event_type, _ = self._event(row)
             payload = json.loads(claim.payload)
             revision = self._r._db.execute(
                 "SELECT sha256 FROM work_revision WHERE case_id=? AND tenant_id=? AND revision=?",
@@ -514,17 +647,25 @@ class WebhookRepository:
                 and subscription["endpoint_key"] == claim.endpoint_key
                 and subscription["endpoint_url"] == claim.endpoint_url
                 and subscription["sealed_secret"] == claim.sealed_secret.get_secret_value()
-                and payload["type"] == "case.revision.changed"
-                and payload["data"]
-                == {
-                    "case_id": row["case_id"],
-                    "revision": row["revision"],
-                    "sha256": revision[0] if revision else None,
-                }
-                and set(payload) == {"type", "timestamp", "data"}
-                and row["event_id"]
-                == "evt_"
-                + canonical_json_hash([row["tenant_id"], row["case_id"], row["revision"]])[:40]
+                and self._subscription(subscription).event_type == event_type
+                and (
+                    event_type == "watch.change.detected"
+                    or (
+                        payload["type"] == "case.revision.changed"
+                        and payload["data"]
+                        == {
+                            "case_id": row["case_id"],
+                            "revision": row["revision"],
+                            "sha256": revision[0] if revision else None,
+                        }
+                        and set(payload) == {"type", "timestamp", "data"}
+                        and row["event_id"]
+                        == "evt_"
+                        + canonical_json_hash([row["tenant_id"], row["case_id"], row["revision"]])[
+                            :40
+                        ]
+                    )
+                )
             )
         except (ValueError, KeyError, TypeError):
             valid = False

@@ -1261,6 +1261,12 @@
       "method": "POST",
       "path": "/v1/source-generation-operations/{operation_key}/reconcile",
       "private": true
+    },
+    {
+      "id": "webhooks.change_deliveries",
+      "method": "GET",
+      "path": "/v1/webhooks/changes/{identity}/deliveries",
+      "private": true
     }
   ]
 }

@@ -29,6 +29,7 @@ function policy(path, method) {
   if (new RegExp(`^/v1/review-queue/${ID}/acknowledge$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/directory$`).test(path) && method === "POST") return [];
   if (["/v1/webhooks", "/v1/webhooks/deliveries"].includes(path) && method === "GET") return ["after", "limit"];
+  if (new RegExp(`^/v1/webhooks/changes/${ID}/deliveries$`).test(path) && method === "GET") return ["after", "limit"];
   if (path === "/v1/webhooks" && method === "POST") return [];
   if (path === "/v1/webhooks/config" && method === "GET") return [];
   if (new RegExp(`^/v1/webhooks/(?:operations|subscriptions|deliveries)/${ID}(?:/attempts)?$`).test(path) && method === "GET") return [];

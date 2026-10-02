@@ -47,3 +47,8 @@ The receiver must follow [Standard Webhooks](https://github.com/standard-webhook
 P20 verifies DNS addresses are all globally routable, pins the actual connection address while retaining TLS hostname validation, disables redirects/proxies and bounds body/response sizes. P05 rechecks creator activity, permissions, API-client expiry, tenant activity and case visibility at enqueue, claim, pre-send and completion. Presend validation also binds the exact payload hash and identifiers to the immutable work revision. These checks prevent queued authority from outliving revocation; they cannot recall bytes already in transit.
 
 The audit/attempt log stores only status, safe error codes and a bounded response digest. It never stores receiver response bodies, plaintext signing secrets, source evidence or callback authorization headers. Fernet encryption follows the [cryptography documentation](https://cryptography.io/en/latest/fernet/); the separately mounted vault key is essential to confidentiality and recovery.
+
+Subscriptions may explicitly opt into `watch.change.detected` for meaningful
+watch occurrences. Existing subscriptions retain `case.revision.changed`.
+See [WATCH_CHANGE_WEBHOOKS.md](WATCH_CHANGE_WEBHOOKS.md) for exact immutable
+change/version/hash binding, transaction ownership and per-change delivery reads.

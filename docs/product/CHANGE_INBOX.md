@@ -84,14 +84,13 @@ and signout clearing. The observed mobile viewport and document width were both
 `artifacts/completion-20261002/change-detail-ui/`; the disposable database,
 credentials, certificates, servers and browser tab were removed after acceptance.
 
-The remaining R061/S31 delivery gap is larger than routing. The current
-[webhook contract](CUSTOMER_WEBHOOKS.md) emits `case.revision.changed`, while a
-meaningful watch change and its immutable review version are separate records.
-A bounded next slice should bind detected/recurred change IDs, versions and
-hashes to the existing P05 outbox in the same transaction, retain unchanged-data
-suppression, and expose exact authorized attempt/delivery receipts in this view.
-It must reuse current subscription, expiry/revocation, signing and retry owners,
-without treating internal acknowledgement or an HTTP 2xx as customer processing.
-Then the [scheduled-work acceptance](SCHEDULED_WORK.md) requires one genuine
-scheduled source change and an authorized receiver's independently persisted
-matching event. An isolated browser fixture does not establish that acceptance.
+The remaining R061/S31 acceptance requires one genuine scheduled source change
+and an authorized receiver's independently persisted matching event. An isolated
+browser fixture does not establish that customer acceptance. Internal review or
+an HTTP 2xx alone does not prove receiver processing.
+
+Meaningful delivery binding is now implemented by the existing signed outbox:
+[WATCH_CHANGE_WEBHOOKS.md](WATCH_CHANGE_WEBHOOKS.md). Change detail can inspect
+exact occurrence versions and delivery attempts under current webhook-management
+and case authorization. This is independent of the internal review receipt;
+live scheduled receiver acceptance is still unproven.

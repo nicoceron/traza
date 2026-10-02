@@ -315,3 +315,10 @@ test("finite case assignment permits only explicit preview/commit and hash-bound
   await handler(req(operation + "&all=true"), response);
   assert.equal(response.statusCode, 403);
 });
+
+test("meaningful change deliveries are a closed private read, never a public or write route", () => {
+  const path = "/v1/webhooks/changes/change-test/deliveries";
+  assert.deepEqual(handler.policy(path, "GET"), ["after", "limit"]);
+  assert.equal(handler.policy(path, "POST"), null);
+  assert.equal(publicHandler.routePolicy(path), null);
+});
