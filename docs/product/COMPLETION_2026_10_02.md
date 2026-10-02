@@ -26,8 +26,21 @@ attempts. Peak memory was 775.1 MiB for web and 443.3 MiB for the Python retry,
 with no swap. Both OpenAPI exports have SHA-256
 `fa71f8180b70faed719d974a06e2edd597035f4e3900d390b4a1f9fb156a5d84`.
 
-Browser, native PDF/derivative restart, full regression, deployment and genuine
-customer acceptance remain open. The earlier PR9 CI fixture failure was corrected
+The finite ENUT browser journey passed at `ed33617` using actual retained
+SurveyReads, normal API/P05 owners and the Node BFF. It covered preview, annex
+invalidation, committed 201 deliberately replaced with 503, reload and original
+receipt recovery, and six typed cells surviving case reload. The exact result was
+`case_00000004` revision 1, SHA-256
+`daf7bb3366f5dfbe2ad491e37c3cde5a2942d9ae0c2a8641f0cc22f03354ac35`.
+P05 retained one revision and no reports; three producer calls remained unchanged
+after recovery. Mobile 375×812 had document width 375 and keyboard table scrolling;
+signout cleared private evidence. Teardown removed temporary state, credentials,
+servers and tunnel without forced termination; peak memory was 436.3 MiB. The
+receipt is `artifacts/completion-20261002/enut-browser-r1/acceptance.json`.
+
+Escalation browser acceptance, native PDF/derivative restart, report-retention
+browser acceptance, full regression, deployment and genuine customer acceptance
+remain open. The earlier PR9 CI fixture failure was corrected
 through normal retained report ownership; its 11 focused download/callback tests
 pass on Pegasus and the replacement hosted CI run is pending.
 

@@ -351,6 +351,8 @@ def test_restart_then_report_reads_exact_revision_without_any_source_service(api
             payloads[artifact.kind] = reader.read()
     html = payloads["html"].decode()
     pdf = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(payloads["pdf"])).pages)
+    # PDF layout inserts line breaks within appendix prose; preserve all content.
+    pdf = " ".join(pdf.split())
     for output in (html, pdf):
         assert "97 minutos por participante" in output
         assert "Número de participantes no publicado" in output

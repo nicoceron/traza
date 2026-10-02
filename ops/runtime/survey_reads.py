@@ -168,6 +168,7 @@ class SurveyReads:
         root = data / "survey-discovery"
         manifest, self.revision = _manifest(root, self._budget)
         discovery_revision = self.revision
+        self.discovery_revision = discovery_revision
         _require(manifest["schema_version"] == "survey-discovery/1")
         _require(manifest["raw_sample_values_retained"] is False)
         _require(manifest["raw_microdata_retained"] is False)
@@ -208,6 +209,9 @@ class SurveyReads:
             {r["family_claim"] for r in self.studies.values() if r.get("family_claim")}
         )
         _require(_manifest(root)[1] == discovery_revision, "SURVEY_RELEASE_CHANGED")
+        from ops.runtime.published_consumer import PublishedQuestions
+
+        self.published_questions = PublishedQuestions(self)
 
     def _load_publications(self, root: Path, manifest: dict) -> None:
         declarations = manifest.get("artifacts", manifest.get("files", {}))
@@ -467,6 +471,12 @@ class SurveyReads:
             "offset": offset,
             "limit": limit,
         }
+
+    def published_catalog(self, query):
+        return self.published_questions.catalog(query)
+
+    def published_snapshot(self, request):
+        return self.published_questions.snapshot(request)
 
     def consumer_snapshot(self, request):
         """Select a closed reviewed topic from the already source-replayed release."""

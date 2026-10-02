@@ -19,3 +19,14 @@ the retained discovery index or calling a source. The separate retained-data
 producer test constructs the real SurveyReads owner and checks the same cells.
 Neither fixture is evidence of current upstream availability, a rights decision
 or an independent estimate. No values were synthesized or rounded.
+
+## Broad published consumer fixture
+
+`published-consumer-cells.json` contains 16 unchanged real retained rows across
+all nine materialized families, including both ENUT annexes, a conditional
+duration, EGIT official-publication identity, ENPH acquiring-household expense
+and EMICRON nominal income. Its `inputs` pins both actual compressed indicator
+files. Fixture SHA-256: `47490e83cf4cd2ae5966743737cdcf0eebd2e67d13bb01d58b59bd5001c96fc8`.
+These are source excerpts, not synthetic acceptance data or complete topic
+coverage. Full registry reconciliation must use the normal retained reader on
+Pegasus, including its original discovery and source-cell replay closure.

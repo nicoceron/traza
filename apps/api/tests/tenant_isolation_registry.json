@@ -2,7 +2,7 @@
   "schema_version": "tenant-isolation-audit/1",
   "source_commit": "883112e7b3f1c7ef67cae83ba6450c79a55c2882",
   "source_openapi_sha256": "a67751ac18760d019067c671b811fd841760a458fd80bfad04737cfac28cf1b4",
-  "protected_operations": 295,
+  "protected_operations": 298,
   "coverage": {
     "resource_refusal": [
       "batches.cancel",
@@ -228,6 +228,9 @@
       "ownership.validate",
       "policies.test",
       "private_lists.list",
+      "published_consumer.catalog",
+      "published_consumer.preview",
+      "published_consumer.save",
       "query.execute",
       "report_retention.operation",
       "report_retention.plan",

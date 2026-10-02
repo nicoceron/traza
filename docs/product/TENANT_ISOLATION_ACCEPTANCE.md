@@ -15,8 +15,9 @@ OpenAPI SHA-256 is
 The integrated route registry at `3c99272` adds six `report_retention` operations.
 The consumer-brief and review-escalation follow-up adds two operations each,
 bringing that inventory to 293. Contract-renewal preview/save adds two more,
-bringing this source checkpoint to 295. Its original audit provenance remains
-unchanged. The generated OpenAPI and inventory must include all twelve additions.
+bringing that inventory to 295. The published-consumer catalog, preview and save
+add three more; the combined source checkpoint contains 298. Its original audit
+provenance remains unchanged. The generated OpenAPI and inventory must include all fifteen additions.
 
 [The inventory](../../apps/api/tests/tenant_isolation_registry.json) lists every
 operation in that finite scope. These are classifications of the new scenario
@@ -28,13 +29,13 @@ assertions, not claims that every existing test for each family was audited:
 | `collection_filtering` | 14 | The owner collection must contain a concrete eligible fixture ID; the other tenant's collection cannot contain that identity or private canaries. |
 | `row_unavailable` | 1 | Batch preview returns `CASE_UNAVAILABLE` for the foreign case instead of revealing case details. |
 | `setup_only` | 5 | Creation constructs owner records. It is not counted as a foreign-resource refusal. |
-| `not_exercised_in_this_slice` | 163 | No new acceptance claim. This includes all six report-retention and four consumer-brief/review-escalation operations, plus the two renewal-review commands. Some already have separate family tests; others are shared-source, stateless or privileged-global operations requiring different expected behavior. |
+| `not_exercised_in_this_slice` | 166 | No new acceptance claim. This includes all six report-retention and four consumer-brief/review-escalation operations, plus the two renewal-review commands and three published-consumer operations. Some already have separate family tests; others are shared-source, stateless or privileged-global operations requiring different expected behavior. |
 
 The registry test requires explicit classification when the protected operation
 set changes. It also checks that referenced scenario sources still contain each
 classified operation. That static check is bookkeeping, not authorization proof.
 Cookie logout, counterparty/share capability routes, public BFF routes and signed
-internal callbacks are not counted in the 295-operation denominator.
+internal callbacks are not counted in the 298-operation denominator.
 
 ## Real owners and valid commands
 
@@ -130,3 +131,11 @@ and `resume`. Other routes added after the current registry require explicit new
 inventory entries and actual owning/foreign records. An
 authentication-only refusal, invalid-body refusal or route not present in this
 baseline must never be silently counted toward R001 completion.
+
+The published-consumer follow-up adds three private POST operations (catalog,
+preview, save) to `not_exercised_in_this_slice`. The original inventory source
+commit/hash remain unchanged; dedicated family acceptance is separate. The
+published-consumer checkpoint contained 296 protected operations, with 164 entries
+in that residual category. Adding the two renewal-review commands produces the
+combined 298/166 counts above. Neither addition claims that the baseline isolation
+scenario exercised the new routes.
