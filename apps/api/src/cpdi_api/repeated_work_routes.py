@@ -1,10 +1,14 @@
 """Private repeated-work commands; external refresh runs outside SQLite transactions."""
 
 # ruff: noqa: B008
-from fastapi import Depends, Query, Request
+from typing import Literal
+
+from fastapi import Depends, Path, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 
 from cpdi_api.security import require_idempotency
-from cpdi_contracts import DependencyUnavailable, Principal
+from cpdi_contracts import ContractViolation, DependencyUnavailable, Principal
 from cpdi_contracts.repeated_work import (
     Batch,
     BatchFile,
@@ -13,6 +17,8 @@ from cpdi_contracts.repeated_work import (
     BatchPreview,
     Change,
     ChangeCommand,
+    ChangeHistoryEntry,
+    ChangeRevision,
     ConfirmBatch,
     ExecuteBatch,
     Portfolio,
@@ -47,6 +53,16 @@ def register_repeated_work_routes(app, services, security):
                 "Repeated-work execution is not configured.", code="REPEATED_WORK_DISABLED"
             )
         return service
+
+    def change_query(request, allowed=()):
+        params = request.query_params
+        if set(params) - set(allowed) or len(params) != len(params.multi_items()):
+            raise ContractViolation(
+                "Unknown or repeated change query.", code="REQUEST_VALIDATION_FAILED"
+            )
+
+    def private_change(value):
+        return JSONResponse(jsonable_encoder(value), headers={"Cache-Control": "no-store, private"})
 
     @app.get(
         "/v1/repeat-operations/{operation_key}",
@@ -257,12 +273,57 @@ def register_repeated_work_routes(app, services, security):
     def changes(
         request: Request,
         principal: Principal = Depends(reader),
-        cursor: str = Query("", max_length=200),
+        cursor: str = Query("", max_length=1000),
         limit: int = Query(20, ge=1, le=50),
+        state: Literal["all", "open", "acknowledged"] = "all",
+        owner: str = Query("", max_length=160),
+        case_id: str = Query("", max_length=160),
     ):
+        change_query(request, {"cursor", "limit", "state", "owner", "case_id"})
         context = read_context(request, principal)
         with services.application_state.read(context) as session:
-            return session.repeated_work.changes(context, after=cursor, limit=limit)
+            return private_change(
+                session.repeated_work.changes(
+                    context, after=cursor, limit=limit, state=state, owner=owner, case_id=case_id
+                )
+            )
+
+    @app.get(
+        "/v1/changes/{change_id}/history",
+        response_model=RepeatPage[ChangeHistoryEntry],
+        operation_id="changes.history",
+    )
+    def change_history(
+        change_id: str,
+        request: Request,
+        principal: Principal = Depends(reader),
+        cursor: str = Query("", max_length=1000),
+        limit: int = Query(10, ge=1, le=20),
+    ):
+        change_query(request, {"cursor", "limit"})
+        context = read_context(request, principal)
+        with services.application_state.read(context) as session:
+            return private_change(
+                session.repeated_work.change_history(change_id, context, after=cursor, limit=limit)
+            )
+
+    @app.get(
+        "/v1/changes/{change_id}/history/{version}",
+        response_model=ChangeRevision,
+        operation_id="changes.revision",
+    )
+    def change_revision(
+        change_id: str,
+        request: Request,
+        version: int = Path(ge=1, le=2_147_483_647),
+        principal: Principal = Depends(reader),
+    ):
+        change_query(request)
+        context = read_context(request, principal)
+        with services.application_state.read(context) as session:
+            return private_change(
+                session.repeated_work.change_revision(change_id, version, context)
+            )
 
     @app.get("/v1/changes/{change_id}", response_model=Change, operation_id="changes.get")
     def change(change_id: str, request: Request, principal: Principal = Depends(reader)):

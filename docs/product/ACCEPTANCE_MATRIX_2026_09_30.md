@@ -226,7 +226,7 @@ not be promoted into customer production records or committed datasets.
 | R058 | Partial | L per-item state/leases/cancel. | Real partial failure/restart/cancel run with retained rows and bounded export. |
 | R059 | Partial | W one real local sensor/job run; OP gate-refused scheduled runs fail dispatch and show the watch overdue. | Deploy and run the scheduler continuously; lease/crash and freshness acceptance. |
 | R060 | Partial | C refresh reopens cases; L comparisons; PL new list versions reopen dependent cases. | Live meaningful source-change receipt; complete-revision removal guards. |
-| R061 | Partial | C/L change tasks and history; WS home lists unacknowledged changes. | Change inbox assign/acknowledge/reopen after real scheduled runs. |
+| R061 | Partial | C/L change tasks; [immutable change history](CHANGE_INBOX.md) adds exact historical evidence, recurrence receipts, filtered snapshot paging and current access checks. Isolated actual API/BFF browser acknowledge/reopen/reload verified, including 375px history. | Acceptance after real scheduled runs and authorized delivery. |
 | R062 | Partial | Y signed thin events, outbox, DNS/TLS constraints, bounded retries, dead letters, revocation. | Authorized customer endpoint and actual receiver receipt. |
 | R063 | Partial | Y scoped expiring service accounts; OP per-credential monthly quotas. | Actual customer-system and authenticated browser acceptance. |
 | R064 | External gate | No CRM/ERP/document connector workflow. | Reviewed connector contracts, mapping preview, revoke/resync; authorized provider. |
@@ -327,7 +327,7 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 | S28 | Partial | C/D case editor; WS drafts and conflicts; DK case tabs. | Alternatives/reassignment/expiry workflow; type-tab overflow at 375 px. |
 | S29 | Partial | Case reports tab compares two exact retained inputs, shows revision-bound source-impact flags, previews selected fields and recovers derivative creation; V shares distinguish originals/extracts. | Genuine customer/browser accessibility and source-correction acceptance; no fabricated superseded lineage. |
 | S30 | Partial | L/W watches with one real local sensor/job run. | Deployed continuous scheduler; exceptional-state browser acceptance. |
-| S31 | Partial | C/L change tasks; WS home lists unacknowledged changes. | Before/after inbox with assignment and a real change. |
+| S31 | Partial | [Change inbox](CHANGE_INBOX.md) filters current review state before pagination and retains before/after evidence, assignment and acknowledgement/reopen history; isolated browser journey verified. | Stable dedicated change-detail route and genuine scheduled source-change/delivery acceptance. |
 | S32 | Partial | `/sources`, N workbench. | Exact coverage counters after new packs. |
 | S33 | Partial | R inspector and source details. | Field lineage/license/freshness view for all claim types. |
 | S34 | Partial | OP `/source-operations`: capability table, gate badges, runs, contracts, impact and decisions (local 1440/375 px). | New-source onboarding/promotion; data-generation rollback; geo layers not covered. |

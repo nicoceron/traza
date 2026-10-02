@@ -244,6 +244,10 @@ export function repeatPending(scope: RepeatScope) {
   const raw = sessionStorage.getItem(markerKey(scope));
   return raw ? markerSchema.parse(JSON.parse(raw)) : null;
 }
+function clearPending(scope: RepeatScope, marker: z.infer<typeof markerSchema>) {
+  const key = markerKey(scope);
+  if (sessionStorage.getItem(key) === JSON.stringify(marker)) sessionStorage.removeItem(key);
+}
 function clean(value: unknown): unknown {
   if (typeof value === "string") return value.trim();
   if (Array.isArray(value)) return value.map(clean);
@@ -309,9 +313,11 @@ export async function repeatMutation<T extends RepeatedRecord>(
   path: string,
   input: Record<string, unknown>,
   schema: z.ZodType<T>,
+  active: () => boolean = () => true,
 ): Promise<T> {
   const body = clean(input) as Record<string, unknown>,
     digest = await canonicalHash(repeatIntent(path, body));
+  if (!active()) throw new Error("REPEAT_SCOPE_CHANGED");
   const pending = repeatPending(scope);
   if (pending && pending.digest !== digest)
     throw new Error("REPEAT_RECONCILE_PENDING");
@@ -325,16 +331,17 @@ export async function repeatMutation<T extends RepeatedRecord>(
     );
   } catch (error) {
     if (
-      error instanceof Error &&
+      active() && error instanceof Error &&
       /^(?:REPEAT_VERSION_CONFLICT|REPEAT_EXECUTION_ACTIVE|REPEAT_OWNER_INVALID|BATCH_PREVIEW_CHANGED|BATCH_INVALID_ROWS|WATCH_SCOPE_INVALID|WATCH_SUBJECT_IMMUTABLE|REQUEST_VALIDATION_FAILED|REQUEST_VALIDATION_ERROR|REPEAT_NOT_FOUND)$/.test(
         error.message,
       )
     )
-      sessionStorage.removeItem(markerKey(scope));
+      clearPending(scope, marker);
     throw error;
   }
   const current = schema.parse(await readBack(token, scope, saved));
-  sessionStorage.removeItem(markerKey(scope));
+  if (!active()) throw new Error("REPEAT_SCOPE_CHANGED");
+  clearPending(scope, marker);
   return current;
 }
 export async function repeatReconcile(token: string, scope: RepeatScope) {
@@ -347,6 +354,6 @@ export async function repeatReconcile(token: string, scope: RepeatScope) {
     repeatedRecordSchema,
   );
   const result = await readBack(token, scope, saved);
-  sessionStorage.removeItem(markerKey(scope));
+  clearPending(scope, marker);
   return result;
 }

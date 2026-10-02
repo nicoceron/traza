@@ -45,7 +45,7 @@ export function HomeScreen() {
         actions={<Link className="button button-secondary" to="/cases"><DatabaseZap size={16} /> Biblioteca de casos</Link>}
       />
       {/* Returning users see actual work first; decision templates follow. */}
-      {session?.principal.tenant_id ? <HomeWork key={`${session.principal.tenant_id}:${session.principal.principal_id}`} /> : null}
+      {session?.principal.tenant_id ? <HomeWork key={JSON.stringify([session.principal.tenant_id, session.principal.principal_id, session.token, session.expiresAt])} /> : null}
       <section className="workflow-grid" aria-label="Flujos de decisión soportados">
         {workflows.map((workflow) => (
           <article className="workflow-card" key={workflow.number}>

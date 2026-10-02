@@ -6,6 +6,8 @@ import { type BatchFileSelection } from "../batch-intake";
 import { usageAdmission } from "../usage";
 import { BatchFileIntake } from "./BatchFileIntake";
 import { BatchAdmission } from "./BatchAdmission";
+import { defaultChangeFilters, readChangeInbox, type ChangeFilters } from "../change-inbox";
+import { ChangeHistory } from "./ChangeHistory";
 import {
   pageSchema as workflowPageSchema,
   type WorkSummary,
@@ -82,7 +84,7 @@ export function RepeatedWorkWorkspace({
       <PrivateWorkspaceAccess />
       {session ? (
         <ConnectedRepeatedWork
-          key={`${session.principal.tenant_id}:${session.principal.principal_id}`}
+          key={JSON.stringify([session.principal.tenant_id, session.principal.principal_id, session.token, session.expiresAt])}
           token={session.token}
           scope={{
             tenant: session.principal.tenant_id!,
@@ -153,6 +155,8 @@ function ConnectedRepeatedWork({
   const [change, setChange] = useState<Change | null>(null),
     [changeOwner, setChangeOwner] = useState(scope.principal),
     [receipt, setReceipt] = useState("");
+  const [changeFilters, setChangeFilters] = useState<ChangeFilters>(defaultChangeFilters);
+  const [draftChangeFilters, setDraftChangeFilters] = useState<ChangeFilters>(defaultChangeFilters);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -195,7 +199,8 @@ function ConnectedRepeatedWork({
       }
     }
   };
-  const load = async (view: View, after?: string) => {
+  const load = async (view: View, after?: string, filters = changeFilters) => {
+    const current = generation.current;
     const query = new URLSearchParams({
       limit: view === "usage" ? "50" : "20",
       ...(after ? { cursor: after } : {}),
@@ -232,13 +237,10 @@ function ConnectedRepeatedWork({
       cursor = page.next_cursor;
     }
     if (view === "changes") {
-      const page = await repeatRead(
-        token,
-        scope,
-        `/v1/changes?${query}`,
-        repeatPageSchema(changeSchema),
-      );
+      const page = await readChangeInbox(token, scope, filters, after);
+      if (current !== generation.current) return;
       setChanges((old) => (after ? [...old, ...page.items] : page.items));
+      setChangeFilters(filters);
       cursor = page.next_cursor;
     }
     if (view === "usage") {
@@ -482,6 +484,7 @@ function ConnectedRepeatedWork({
   );
   const saveChange = async (state: "open" | "acknowledged") => {
     if (!change) return;
+    const current = generation.current;
     const value = await repeatMutation(
       token,
       scope,
@@ -493,7 +496,9 @@ function ConnectedRepeatedWork({
         receipt,
       },
       changeSchema,
+      () => current === generation.current,
     );
+    if (current !== generation.current) return;
     chooseChange(value);
     await load("changes");
   };
@@ -594,7 +599,7 @@ function ConnectedRepeatedWork({
           {cursors[tab] ? (
             <button
               className="button button-secondary"
-              disabled={busy}
+              disabled={busy || (tab === "changes" && JSON.stringify(draftChangeFilters) !== JSON.stringify(changeFilters))}
               onClick={() => void action(() => load(tab, cursors[tab]!))}
             >
               Cargar siguientes
@@ -1261,6 +1266,15 @@ function ConnectedRepeatedWork({
             title="Cambios que requieren revisión"
             subtitle="Las ausencias parciales, fallas de fuente y cambios de alcance no prueban una eliminación."
           >
+            <form className="work-form" onSubmit={event => { event.preventDefault(); void action(async () => { await load("changes", undefined, draftChangeFilters); setChange(null); }); }}>
+              <fieldset disabled={busy || changeDirty}>
+                <label>Estado<select value={draftChangeFilters.state} onChange={event => setDraftChangeFilters(value => ({ ...value, state: event.target.value as ChangeFilters["state"] }))}><option value="open">Sin reconocer</option><option value="acknowledged">Reconocidos</option><option value="all">Todos</option></select></label>
+                <label>Responsable (vacío: todos)<input value={draftChangeFilters.owner} maxLength={160} onChange={event => setDraftChangeFilters(value => ({ ...value, owner: event.target.value.trim() }))} /></label>
+                <label>Identificador de caso (vacío: todos)<input value={draftChangeFilters.case_id} maxLength={160} onChange={event => setDraftChangeFilters(value => ({ ...value, case_id: event.target.value.trim() }))} /></label>
+                <button className="button button-secondary">Aplicar filtros de cambios</button>
+              </fieldset>
+            </form>
+            <p>Orden de actividad conservada, más reciente primero. Cada consulta conserva su corte mientras cargas páginas. Actualiza el estado para incluir actividad nueva; al abrir un cambio se consulta su versión actual.</p>
             {changes.length ? (
               <div className="work-list">
                 {changes.map((value) => (
@@ -1268,7 +1282,11 @@ function ConnectedRepeatedWork({
                     className="work-list-item"
                     key={value.change_id}
                     disabled={busy || changeDirty}
-                    onClick={() => chooseChange(value)}
+                    onClick={() => void action(async () => {
+                      const current = generation.current;
+                      const fresh = await repeatRead(token, scope, `/v1/changes/${value.change_id}`, changeSchema);
+                      if (current === generation.current) chooseChange(fresh);
+                    })}
                   >
                     <span>
                       <strong>
@@ -1284,8 +1302,8 @@ function ConnectedRepeatedWork({
               </div>
             ) : loaded ? (
               <EmptyState
-                title="Sin cambios detectados"
-                detail="Aquí aparecen diferencias significativas entre observaciones. Las consultas sin cambios no generan alertas."
+                title="Sin cambios para estos filtros"
+                detail="No hay cambios que coincidan con esta consulta. Prueba otros filtros o actualiza el estado para incluir actividad nueva."
               />
             ) : null}
             {change ? (
@@ -1327,7 +1345,7 @@ function ConnectedRepeatedWork({
                   <summary>
                     Revisiones de fuente y evidencia de comparación
                   </summary>
-                  <pre>
+                  <pre className="work-json">
                     {JSON.stringify(
                       { before: change.before, after: change.after },
                       null,
@@ -1385,6 +1403,7 @@ function ConnectedRepeatedWork({
                     </button>
                   </fieldset>
                 </form>
+                <ChangeHistory key={`${change.change_id}:${change.version}`} token={token} scope={scope} changeId={change.change_id} caseId={change.case_id} />
               </>
             ) : null}
           </Panel>

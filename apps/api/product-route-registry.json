@@ -201,6 +201,18 @@
       "private": true
     },
     {
+      "id": "changes.history",
+      "method": "GET",
+      "path": "/v1/changes/{change_id}/history",
+      "private": true
+    },
+    {
+      "id": "changes.revision",
+      "method": "GET",
+      "path": "/v1/changes/{change_id}/history/{version}",
+      "private": true
+    },
+    {
       "id": "changes.get",
       "method": "GET",
       "path": "/v1/changes/{change_id}",
