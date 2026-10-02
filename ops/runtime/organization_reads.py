@@ -10,6 +10,7 @@ import asyncio
 import fcntl
 import hashlib
 import json
+import shutil
 import tempfile
 import time
 import uuid
@@ -119,6 +120,12 @@ class OrganizationReads:
                 raise RateLimited(
                     "A source snapshot is loading.", code="ORGANIZATION_FILL_BUSY"
                 ) from None
+            # SIGKILL releases flock but bypasses TemporaryDirectory cleanup.
+            # Only this lock's run directories are disposable; retained objects
+            # and symlink targets must survive the next exclusive source fill.
+            for orphan in self.scratch.glob("run-*"):
+                if orphan.is_dir() and not orphan.is_symlink():
+                    shutil.rmtree(orphan)
             cached = self._cached(key, ttl, url, query, version)
             if cached:
                 return cached

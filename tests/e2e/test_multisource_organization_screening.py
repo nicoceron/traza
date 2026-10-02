@@ -519,6 +519,58 @@ def test_parallel_cold_request_returns_explicit_busy_without_multiplying_snapsho
     asyncio.run(scenario())
 
 
+def test_exclusive_fill_removes_only_orphan_runs_and_preserves_retained_projections(tmp_path):
+    fetch = SourceFetcher()
+    epoch = [1_000_000.0]
+    root = tmp_path / "sources"
+    service = runtime.OrganizationReads(root, fetcher=fetch, now=lambda: epoch[0])
+    assert all(check.status == "matched" for check in screen(service).checks)
+    retained = {path: path.read_bytes() for path in retained_files(root / "objects")}
+    orphan = service.scratch / "run-killed"
+    orphan.mkdir()
+    (orphan / "download.part").write_bytes(b"INTERRUPTED_RAW_BYTES")
+    unrelated = service.scratch / "operator-note"
+    unrelated.write_bytes(b"PRESERVE")
+    external = tmp_path / "outside"
+    external.mkdir()
+    target = external / "retained-marker"
+    target.write_bytes(b"DO_NOT_FOLLOW")
+    linked = service.scratch / "run-link"
+    linked.symlink_to(external, target_is_directory=True)
+    # A valid retained read neither acquires the fill lock nor sweeps scratch.
+    screen(service)
+    assert orphan.is_dir() and len(fetch.calls) == 3
+    epoch[0] += runtime.SCREENING_TTL_SECONDS + 1
+    restarted = runtime.OrganizationReads(root, fetcher=fetch, now=lambda: epoch[0])
+    assert all(check.status == "matched" for check in screen(restarted).checks)
+    assert not orphan.exists() and len(fetch.calls) == 6
+    assert linked.is_symlink() and target.read_bytes() == b"DO_NOT_FOLLOW"
+    assert unrelated.read_bytes() == b"PRESERVE"
+    assert {path: path.read_bytes() for path in retained} == retained
+
+
+def test_other_reader_never_sweeps_an_active_fill_scratch(tmp_path):
+    async def scenario():
+        fetch = SourceFetcher()
+        fetch.blocks[runtime.SDN_URL] = asyncio.Event()
+        owner = runtime.OrganizationReads(tmp_path, fetcher=fetch)
+        pending = asyncio.create_task(owner.screening("Synthetic Corp"))
+        await asyncio.wait_for(fetch.started.wait(), 2)
+        spools = list(owner.scratch.glob("run-*/download.part"))
+        assert len(spools) == 1
+        before = spools[0].read_bytes()
+        other = runtime.OrganizationReads(tmp_path, fetcher=fetch)
+        result = OrganizationScreening.model_validate(await other.screening("Other Corp"))
+        assert [check.errors for check in result.checks] == [["ORGANIZATION_FILL_BUSY"]] * 2
+        assert spools[0].read_bytes() == before and len(fetch.calls) == 1
+        fetch.blocks[runtime.SDN_URL].set()
+        completed = OrganizationScreening.model_validate(await asyncio.wait_for(pending, 3))
+        assert [check.status for check in completed.checks] == ["matched", "matched"]
+        assert not list(owner.scratch.iterdir())
+
+    asyncio.run(scenario())
+
+
 def test_storage_budget_blocks_network_for_every_check(tmp_path, monkeypatch):
     monkeypatch.setattr(runtime, "STORAGE_BUDGET", 1)
     fetch = SourceFetcher()
