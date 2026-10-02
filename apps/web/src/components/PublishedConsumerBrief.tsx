@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   catalogQuerySchema, publishedFamilies, publishedRecord, publishedRequestSchema,
@@ -56,6 +56,7 @@ export function PublishedConsumerPanel() {
 }
 
 function Actions({ token, tenant, actor, allowed }: { token: string; tenant: string; actor: string; allowed: boolean }) {
+  const filterId = useId();
   const [family, setFamily] = useState("");
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState<CatalogQuery | null>(null);
@@ -102,6 +103,8 @@ function Actions({ token, tenant, actor, allowed }: { token: string; tenant: str
   }, [queryKey, token, allowed, retry]);
   const data = catalog?.key === queryKey && !loading ? catalog.data : null;
   const reviewed = preview?.key === requestKey ? preview.brief : null;
+  const selectedQuestion = data?.questions.find(item => item.id === query?.question_id);
+  const selectedCohort = data?.cohorts.find(item => item.id === query?.cohort_id);
 
   function filter(update: Partial<CatalogQuery>) {
     if (query) setQuery({ ...query, ...update, offset: update.offset ?? 0 });
@@ -132,7 +135,7 @@ function Actions({ token, tenant, actor, allowed }: { token: string; tenant: str
 
   return <>
     {!allowed ? <p>Tu acceso actual no permite preparar y guardar informes de consumo.</p> : null}
-    <fieldset disabled={!allowed || busy}>
+    <fieldset className="published-consumer-filters" disabled={!allowed || busy}>
       <legend>Buscar preguntas y poblaciones publicadas</legend>
       <label>Familia<select value={family} onChange={event => {
         setFamily(event.target.value); setDraft(""); setSaved("");
@@ -144,7 +147,7 @@ function Actions({ token, tenant, actor, allowed }: { token: string; tenant: str
           <button className="button button-secondary">Buscar celdas publicadas</button>
         </form>
         {data ? <div className="decision-controls">
-          <label>Pregunta del anexo<select value={query.question_id ?? ""} onChange={event => filter({ question_id: event.target.value || null, period: null, domain_id: null, cohort_id: null })}>
+          <label>Pregunta del anexo<select value={query.question_id ?? ""} aria-describedby={selectedQuestion ? `${filterId}-question` : undefined} onChange={event => filter({ question_id: event.target.value || null, period: null, domain_id: null, cohort_id: null })}>
             <option value="">Todas las preguntas publicadas coincidentes</option>{data.questions.map(item => <option key={item.id} value={item.id}>{item.label} ({item.count})</option>)}
           </select></label>
           <label>Periodo<select value={query.period ?? ""} onChange={event => filter({ period: event.target.value || null, domain_id: null, cohort_id: null })}>
@@ -153,10 +156,12 @@ function Actions({ token, tenant, actor, allowed }: { token: string; tenant: str
           <label>Dominio<select value={query.domain_id ?? ""} onChange={event => filter({ domain_id: event.target.value || null, cohort_id: null })}>
             <option value="">Todos los dominios publicados coincidentes</option>{data.domains.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select></label>
-          <label>Población, cohorte y medida<select value={query.cohort_id ?? ""} onChange={event => filter({ cohort_id: event.target.value || null })}>
+          <label>Población, cohorte y medida<select value={query.cohort_id ?? ""} aria-describedby={selectedCohort ? `${filterId}-cohort` : undefined} onChange={event => filter({ cohort_id: event.target.value || null })}>
             <option value="">Todas las cohortes publicadas coincidentes</option>{data.cohorts.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select></label>
         </div> : null}
+        {selectedQuestion ? <p className="published-consumer-filter-context" id={`${filterId}-question`}><strong>Pregunta seleccionada: </strong>{selectedQuestion.label}</p> : null}
+        {selectedCohort ? <p className="published-consumer-filter-context" id={`${filterId}-cohort`}><strong>Población, cohorte y medida seleccionadas: </strong>{selectedCohort.label}</p> : null}
       </> : null}
     </fieldset>
     {loading ? <p role="status">Verificando preguntas y celdas publicadas…</p> : null}
