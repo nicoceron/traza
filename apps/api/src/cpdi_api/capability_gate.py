@@ -99,6 +99,18 @@ class GatedOpportunityReads:
         self._gate.require("buyer_discovery")
         return value
 
+    async def revalidate_contract(self, identity):
+        await self._gate.require_async("buyer_discovery")
+        value = await self._delegate.revalidate_contract(identity)
+        await self._gate.require_async("buyer_discovery")
+        return value
+
+    def resolve_contract(self, proof_id):
+        self._gate.require("buyer_discovery")
+        value = self._delegate.resolve_contract(proof_id)
+        self._gate.require("buyer_discovery")
+        return value
+
 
 class GatedDecisionReads:
     def __init__(self, delegate, gate):

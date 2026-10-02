@@ -25,6 +25,15 @@ test("ENUT brief commands use private closed POST routes only", () => {
   }
 });
 
+test("contract renewal review commands stay on exact private POST paths", () => {
+  for (const path of ["/v1/workflows/case-one/renewal-review", "/v1/workflows/case-one/renewal-review/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+    assert.equal(handler.policy(path + "/extra", "POST"), null);
+  }
+});
+
 test("review escalation commands are private exact POST routes", () => {
   for (const path of ["/v1/workflows/case-one/review-escalations", "/v1/workflows/case-one/review-escalations/review-one"]) {
     assert.deepEqual(handler.policy(path, "POST"), []);

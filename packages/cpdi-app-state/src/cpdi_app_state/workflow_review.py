@@ -33,6 +33,15 @@ def review_material(content: WorkContent, evidence: list[WorkEvidence]) -> str:
             "evidence": [item.model_dump(mode="json") for item in evidence],
             **(
                 {
+                    "renewal_reviews": [
+                        item.model_dump(mode="json") for item in content.renewal_reviews
+                    ]
+                }
+                if content.renewal_reviews
+                else {}
+            ),
+            **(
+                {
                     "commercial_assessments": [
                         item.model_dump(mode="json") for item in content.commercial_assessments
                     ]

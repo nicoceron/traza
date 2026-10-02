@@ -1,3 +1,4 @@
+import { RenewalReviewPanel } from "../components/RenewalReviewPanel";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { validCaseId } from "../case-links";
 import { opportunityEvidenceSchema } from "../opportunities";
@@ -29,7 +30,40 @@ export function OpportunityScreen() {
   if (view.state === "error") return <>{intro}<ErrorState error={new Error(`No se pudo abrir la oportunidad (${view.code}).`)} retry={reload} /></>;
   if (view.state === "opportunity") return <>{intro}<Panel title="Aún sin calificación comercial" subtitle="La evidencia está guardada, pero no hay responsable, etapa ni tareas."><Link className="button button-primary" to="/cases/$caseId" params={{ caseId }}>Iniciar calificación en el caso</Link></Panel><OpportunityEvidenceView evidence={view.evidence} /></>;
   if (view.state !== "work" || view.work.kind !== "opportunity" || !view.work.content.qualification) return <>{intro}<EmptyState title="Este caso no es una oportunidad" detail="Ábrelo desde la página del caso para ver su tipo de trabajo." /></>;
-  return <>{intro}<OpportunitySummary work={view.work} actor={session.principal.principal_id} /><CommercialAssessmentPanel key={JSON.stringify([session.token, session.expiresAt, session.principal.permissions, view.work.case_id, view.work.revision])} work={view.work} token={session.token} tenant={session.principal.tenant_id!} actor={session.principal.principal_id} /><details className="panel"><summary>Editar calificación, requisitos y tareas</summary><WorkflowWorkspace key={view.work.case_id} caseId={view.work.case_id} showAccess={false} initialTab="qualification" onSaved={reload} /></details></>;
+  const retainedKey = JSON.stringify([
+    session.token, session.expiresAt, session.principal.permissions,
+    view.work.case_id, view.work.revision,
+  ]);
+  return (
+    <>
+      {intro}
+      <OpportunitySummary work={view.work} actor={session.principal.principal_id} />
+      <CommercialAssessmentPanel
+        key={retainedKey}
+        work={view.work}
+        token={session.token}
+        tenant={session.principal.tenant_id!}
+        actor={session.principal.principal_id}
+      />
+      <RenewalReviewPanel
+        key={retainedKey}
+        work={view.work}
+        token={session.token}
+        tenant={session.principal.tenant_id!}
+        actor={session.principal.principal_id}
+      />
+      <details className="panel">
+        <summary>Editar calificación, requisitos y tareas</summary>
+        <WorkflowWorkspace
+          key={view.work.case_id}
+          caseId={view.work.case_id}
+          showAccess={false}
+          initialTab="qualification"
+          onSaved={reload}
+        />
+      </details>
+    </>
+  );
 }
 
 function OpportunitySummary({ work, actor }: { work: Work; actor: string }) {

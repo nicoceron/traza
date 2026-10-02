@@ -175,6 +175,18 @@
       "method": "POST",
       "path": "/v1/workflows/{case_id}/relationships/{assertion_id}/withdraw",
       "private": true
+    },
+    {
+      "id": "workflows.renewal_preview",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/renewal-review/preview",
+      "private": true
+    },
+    {
+      "id": "workflows.review_renewal",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/renewal-review",
+      "private": true
     }
   ]
 }

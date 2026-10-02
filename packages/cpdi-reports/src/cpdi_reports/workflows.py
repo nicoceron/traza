@@ -369,6 +369,10 @@ def workflow_report_input(request, work, template) -> ReportInput:
                 ],
             }
         )
+    if content.renewal_reviews:
+        from cpdi_reports.renewal_reviews import renewal_report_section
+
+        sections.append(renewal_report_section(content.renewal_reviews))
     if content.commercial_assessments:
         sections.append(
             {

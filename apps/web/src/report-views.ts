@@ -4,7 +4,7 @@ import { privateCaseRequest, PrivateRequestError } from "./private-cases";
 
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
-const fieldId = z.string().max(200).regex(/^(?:scope\.[a-z_]+|decision|owner|note|checks|tasks|qualification|shortlist|commercial_assessments|relationship_assertions|evidence:[A-Za-z0-9._:-]+)$/);
+const fieldId = z.string().max(200).regex(/^(?:scope\.[a-z_]+|decision|owner|note|checks|tasks|qualification|shortlist|commercial_assessments|relationship_assertions|renewal_reviews|evidence:[A-Za-z0-9._:-]+)$/);
 const field = z.strictObject({ field_id: fieldId, label: z.string().min(1).max(300), value: z.json(), context: z.string().min(1).max(500) });
 const binding = z.strictObject({ tenant_id: id, case_id: id, case_revision: z.number().int().positive(), work_sha256: digest, report_id: id, report_version: z.number().int().nonnegative(), input_sha256: digest, template_code: z.string(), template_version: z.number().int().positive(), template_sha256: digest, cutoff: z.string().datetime({ offset: true }) });
 export const retainedViewSchema = z.strictObject({ schema_version: z.literal("retained-report-view/1"), binding, title: z.string(), author: z.string(), reviewer: z.string().nullable(), caveats: z.array(z.string()), fields: z.array(field).max(100), derivative: z.boolean(), parent_report_id: id.nullable(), sha256: digest });

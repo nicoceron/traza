@@ -197,18 +197,18 @@ def validate_schema_metadata(stage: str, payload: object) -> SourceMetadata:
     return SourceMetadata(str(revision), canonical_json_hash(actual))
 
 
-def _number(value: object, scope: BuyerScope) -> str:
+def _number(value: object, stage: str) -> str:
     # SODA numbers are normally JSON strings. Preserve a literal string, including
     # leading zeroes; never round identifiers through float or remove a check digit.
     if type(value) not in (str, int) or len(str(value)) > 500:
-        raise invalid("BUYER_NUMBER_INVALID", scope.stage)
+        raise invalid("BUYER_NUMBER_INVALID", stage)
     literal = str(value)
     try:
         number = Decimal(literal)
     except InvalidOperation:
-        raise invalid("BUYER_NUMBER_INVALID", scope.stage) from None
+        raise invalid("BUYER_NUMBER_INVALID", stage) from None
     if not number.is_finite() or number < 0 or number != number.to_integral_value():
-        raise invalid("BUYER_NUMBER_INVALID", scope.stage)
+        raise invalid("BUYER_NUMBER_INVALID", stage)
     return literal
 
 
@@ -226,6 +226,53 @@ def _url(value: object) -> tuple[str | None, bool]:
         return None, True
 
 
+def normalize_observation(stage: str, raw: object, *, parse_dates: bool = True):
+    """Normalize approved fields independently of a discovery query's filters."""
+    allowed = set(schema_for_stage(stage)) | {"source_row_id"}
+    if not isinstance(raw, dict) or set(raw) - allowed:
+        raise invalid("BUYER_PROJECTION_INVALID", stage)
+    row: dict[str, Any] = {
+        alias: None
+        for alias in (
+            "buyer_identifier",
+            "buyer_department",
+            "buyer_city",
+            "classification",
+            "source_status",
+            "reference_date",
+            "end_date",
+            "source_url",
+        )
+    }
+    row["source_row_id"] = raw.get("source_row_id")
+    if not isinstance(row["source_row_id"], str) or not row["source_row_id"].strip():
+        raise invalid("BUYER_REQUIRED_FIELD_MISSING", stage)
+    unsafe_url = False
+    for alias, field, kind in PROJECTIONS[stage]:
+        value = raw.get(field)
+        if alias == "source_url":
+            value, unsafe_url = _url(value)
+        elif value is not None:
+            if kind == "number":
+                value = _number(value, stage)
+            elif not isinstance(value, str):
+                raise invalid("BUYER_FIELD_TYPE_INVALID", stage)
+            elif kind == "calendar_date" and parse_dates:
+                try:
+                    datetime.fromisoformat(value)
+                except ValueError:
+                    raise invalid("BUYER_DATE_INVALID", stage) from None
+        row[alias] = value
+    for required in ("record_id", "buyer_name", "description"):
+        if not isinstance(row[required], str) or not row[required].strip():
+            raise invalid("BUYER_REQUIRED_FIELD_MISSING", stage)
+    row["observation_id"] = observation_id(SOURCES[stage], row["source_row_id"])
+    try:
+        return BuyerObservation.model_validate(row), unsafe_url
+    except (ValidationError, ValueError):
+        raise invalid("BUYER_PROJECTION_INVALID", stage) from None
+
+
 def normalize_snapshot(
     scope: BuyerScope,
     payload: object,
@@ -241,56 +288,23 @@ def normalize_snapshot(
         raise invalid("BUYER_SOURCE_CHANGED", scope.stage)
     if not isinstance(payload, list) or len(payload) > scope.limit + 1:
         raise invalid("BUYER_ROW_BOUND_EXCEEDED", scope.stage)
-    allowed = set(used_schema(scope)) | {"source_row_id"}
     rows, seen = [], set()
     unsafe_url = False
     for raw in payload:
-        if not isinstance(raw, dict) or set(raw) - allowed:
-            raise invalid("BUYER_PROJECTION_INVALID", scope.stage)
-        row: dict[str, Any] = {
-            alias: None
-            for alias in (
-                "buyer_identifier",
-                "buyer_department",
-                "buyer_city",
-                "classification",
-                "source_status",
-                "reference_date",
-                "end_date",
-                "source_url",
-            )
-        }
-        row["source_row_id"] = raw.get("source_row_id")
-        if not isinstance(row["source_row_id"], str) or not row["source_row_id"].strip():
-            raise invalid("BUYER_REQUIRED_FIELD_MISSING", scope.stage)
+        observed, withheld = normalize_observation(scope.stage, raw)
+        unsafe_url |= withheld
+        row = observed.model_dump(mode="json")
         if row["source_row_id"] in seen:
             raise invalid("BUYER_DUPLICATE_ROWS", scope.stage)
         seen.add(row["source_row_id"])
-        for alias, field, kind in PROJECTIONS[scope.stage]:
-            value = raw.get(field)
-            if alias == "source_url":
-                value, withheld = _url(value)
-                unsafe_url |= withheld
-            elif value is not None:
-                if kind == "number":
-                    value = _number(value, scope)
-                elif not isinstance(value, str):
-                    raise invalid("BUYER_FIELD_TYPE_INVALID", scope.stage)
-                elif kind == "calendar_date":
-                    try:
-                        parsed = datetime.fromisoformat(value)
-                    except ValueError:
-                        raise invalid("BUYER_DATE_INVALID", scope.stage) from None
-                    if alias == "reference_date" and parsed.year != scope.year:
-                        raise invalid("BUYER_SCOPE_MISMATCH", scope.stage)
-            row[alias] = value
-        for required in ("record_id", "buyer_name", "description"):
-            if not isinstance(row[required], str) or not row[required].strip():
-                raise invalid("BUYER_REQUIRED_FIELD_MISSING", scope.stage)
         if scope.term.upper() not in row["description"].upper():
             raise invalid("BUYER_SCOPE_MISMATCH", scope.stage)
-        if scope.stage == "plans" and Decimal(_number(raw.get("annio"), scope)) != scope.year:
-            raise invalid("BUYER_SCOPE_MISMATCH", scope.stage)
+        if scope.stage == "plans":
+            if Decimal(_number(raw.get("annio"), scope.stage)) != scope.year:
+                raise invalid("BUYER_SCOPE_MISMATCH", scope.stage)
+        elif row["reference_date"] is not None:
+            if datetime.fromisoformat(row["reference_date"]).year != scope.year:
+                raise invalid("BUYER_SCOPE_MISMATCH", scope.stage)
         label = department_label(scope)
         if label is not None:
             actual = row["buyer_department"]
@@ -301,11 +315,7 @@ def normalize_snapshot(
             )
             if not matches:
                 raise invalid("BUYER_SCOPE_MISMATCH", scope.stage)
-        row["observation_id"] = observation_id(SOURCES[scope.stage], row["source_row_id"])
-        try:
-            rows.append(BuyerObservation.model_validate(row).model_dump(mode="json"))
-        except (ValidationError, ValueError):
-            raise invalid("BUYER_PROJECTION_INVALID", scope.stage) from None
+        rows.append(row)
     # Validate even the sentinel before excluding it; never silently drop a bad row.
     truncated = len(rows) > scope.limit
     rows = rows[: scope.limit]

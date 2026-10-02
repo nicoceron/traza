@@ -594,6 +594,10 @@ class WorkflowRepository:
         if replay is not None:
             return replay
         content = body.content.model_copy(deep=True)
+        if content.renewal_reviews:
+            raise ContractViolation(
+                "Use the source-bound renewal review command.", code="RENEWAL_COMMAND_REQUIRED"
+            )
         if content.commercial_assessments:
             raise ContractViolation(
                 "Use the citation-bound assessment command.", code="COMMERCIAL_COMMAND_REQUIRED"
@@ -676,6 +680,10 @@ class WorkflowRepository:
         from cpdi_app_state.workflow_escalations import guard_generic_update
 
         guard_generic_update(prior, content)
+        if content.renewal_reviews != prior.content.renewal_reviews:
+            raise ContractViolation(
+                "Use the source-bound renewal review command.", code="RENEWAL_COMMAND_REQUIRED"
+            )
         if content.commercial_assessments != prior.content.commercial_assessments:
             raise ContractViolation(
                 "Use the citation-bound assessment command.", code="COMMERCIAL_COMMAND_REQUIRED"
@@ -823,6 +831,25 @@ class WorkflowRepository:
 
         work = self.get(case_id, context, revision)
         return CommercialEvidence(self._r).view(work, context)
+
+    def renewal_identity(self, case_id, body, context):
+        from cpdi_app_state.renewal_reviews import RenewalReviews
+
+        return RenewalReviews(self).basis(case_id, body, context)[1]
+
+    def renewal_preview(self, case_id, body, proof, context):
+        from cpdi_app_state.renewal_reviews import RenewalReviews
+
+        return RenewalReviews(self).preview(case_id, body, proof, context)
+
+    @_atomic
+    def review_renewal(self, case_id, body, proof, context):
+        from cpdi_app_state.renewal_reviews import RenewalReviews
+
+        self._scope(context, "case:write")
+        return RenewalReviews(self).save(
+            case_id, body, proof, context, _digest(f"renewal-review:{case_id}", body)
+        )
 
     @_atomic
     def apply_policy(
