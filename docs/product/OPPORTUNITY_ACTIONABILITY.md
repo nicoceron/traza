@@ -4,9 +4,9 @@ Source implementation checkpoint, October 2, 2026. C109/S44/S45 now has an
 optional **unconfirmed renewal planning hypothesis** for one selected contract.
 It requires an explicit bounded source read, exact identity and a user-declared
 planning rule. It does not establish an announced renewal or an open tender.
-Local work remains source parsing and peer review only. The first focused
-Pegasus run passed the client and source-reader checks but exposed three gaps
-described below; the corrected backend/report checkpoint awaits its retry.
+Local work remains source parsing and peer review only. Focused Pegasus runs
+passed the source, client, API, retained-report and state checks after the
+bounded corrections described below.
 Real-source acceptance and browser acceptance remain pending.
 No deployment or whole-C109 completion is claimed.
 
