@@ -62,3 +62,11 @@ normal P14 integrity cache and current P05 bearer/layer checks remain enabled.
 This measures local test overhead; it does not establish deployed network latency,
 browser acceptance, continuous monitoring or customer acceptance. No live source
 decision, artifact refresh, migration or deployment was performed for this slice.
+
+A subsequent actual `operationsRequest` client test exposed a missing path rule:
+Geo capability detail and decision URLs were refused before reaching the BFF.
+The original checks above covered API/BFF and client result invalidation, not an
+operator browser journey. The correction derives the request allowlist from the
+closed capability registry and tests detail, history and decision transport for
+all 22 declared capabilities, plus refusal of unknown IDs and invalid query keys.
+Actual isolated browser acceptance remains separate from these transport tests.
