@@ -139,7 +139,9 @@ The first release was merged as PR#3 (`4d34e44`); the clean native-stack checkou
 fast-forwarded to it. The temporary CI repair worktree was archived recoverably.
 Seventeen merged local branch references were removed after ancestry verification;
 names, hashes and restore instructions remain in the cleanup receipt. No remote,
-archive, active or unique-history branch was removed.
+archive, active or unique-history branch was removed. After PR #6 merged, two more
+unattached ancestor branch references were removed with exact restoration hashes
+retained; the active implementation worktrees and their unique receipts remain.
 The second wave initially deployed as `sha-023d8fda291dadaffdc604732d61fa513a3d07a7`.
 Its population refresh exposed a packaging omission; the corrected forward
 release and successful publication are recorded below. Acceptance boundaries remain explicit:
@@ -405,7 +407,11 @@ certification, and reopen qualification after an explicit reassessment.
 The combined browser suite passes 71 Node checks and 547 Vitest tests (one
 optional skip), with type checking, build, Ruff, boundaries, references and lock
 integrity. Current API/consumer OpenAPI snapshots are regenerated together;
-frozen R1 is unchanged. Full Python and operations regressions are running.
+frozen R1 is unchanged. The complete operations rerun passes 655 tests (nine
+skipped, one deselected). Its initial run exposed nine failures in one directory
+fixture that assumed its contract was first; selecting the exact mapping ID fixes
+the fixture without changing product ordering or weakening binding. The full
+Python regression is running.
 Independent actual local API/BFF browser journeys for city and commercial
 cases include accepted-save response loss, reload and exact-receipt recovery;
 private-list removal has the separate evidence above. This checkpoint is not
