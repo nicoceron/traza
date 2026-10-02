@@ -134,7 +134,7 @@ export async function retryReportRemoval(token: string, scope: ReportRetentionSc
   active(current); return submit(token, scope, marker, body, current);
 }
 export async function resumeReportRemoval(token: string, scope: ReportRetentionScope, admission: string, current: ReportCurrent) {
-  active(current); await readReportRemoval(token, scope, admission, current);
+  active(current); await readReportRemoval(token, scope, admission, current); active(current);
   await verifyReportRemovalStatus(await privateCaseRequest(token, `/v1/lifecycle/report-removals/${digest.parse(admission)}/resume`, {}, crypto.randomUUID()), scope, admission);
   active(current); return readReportRemoval(token, scope, admission, current);
 }

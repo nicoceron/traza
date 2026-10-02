@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { canonicalHash } from "../src/opportunities";
 import { privateCaseRequest } from "../src/private-cases";
-import { pendingReportRemoval, previewReportRetention, recoverReportRemoval, retireReportFamily, retryReportRemoval, verifyReportRemovalStatus, type ReportRetentionPlan } from "../src/report-retention";
+import { pendingReportRemoval, previewReportRetention, recoverReportRemoval, resumeReportRemoval, retireReportFamily, retryReportRemoval, verifyReportRemovalStatus, type ReportRetentionPlan } from "../src/report-retention";
 const scope = {tenant:"tenant-a",actor:"actor-a",caseId:"case-a"}, reportId="report-a", hash="a".repeat(64), reason="Private exact removal reason";
 const now="2026-10-02T12:00:00Z", current=()=>true;
 class Storage { values=new Map<string,string>(); getItem(k:string){return this.values.get(k)??null;} setItem(k:string,v:string){this.values.set(k,v);} removeItem(k:string){this.values.delete(k);} }
@@ -61,6 +61,17 @@ it("same command retry keeps key and refuses changed private reason",async()=>{
 it("changed session after reply keeps marker and prevents readback",async()=>{
  let active=true;vi.stubGlobal("fetch",vi.fn(async()=>{const receipt=await admission();active=false;return json(receipt);}));
  await expect(execute(()=>active)).rejects.toThrow("SCOPE_CHANGED");expect(fetch).toHaveBeenCalledTimes(1);expect(pendingReportRemoval(scope)).not.toBeNull();
+});
+it.each(["unmount", "session replacement"])("does not resume removal when %s occurs after the deferred read's final check",async()=>{
+ vi.stubGlobal("fetch",vi.fn(async()=>{throw new Error("lost reply");}));await expect(execute()).rejects.toThrow();
+ const retained=await status(), marker=pendingReportRemoval(scope);let release!:(value:Response)=>void;
+ const deferred=new Promise<Response>(resolve=>{release=resolve;});
+ vi.stubGlobal("fetch",vi.fn(()=>deferred));let epoch=0,checks=0;
+ const check=()=>{if(++checks===3)queueMicrotask(()=>{epoch+=1;});return epoch===0;};
+ const pending=resumeReportRemoval("token",scope,retained.admission.sha256,check);
+ const refused=expect(pending).rejects.toThrow("REPORT_RETENTION_SCOPE_CHANGED");
+ expect(fetch).toHaveBeenCalledTimes(1);release(json(retained));await refused;
+ expect(fetch).toHaveBeenCalledTimes(1);expect(pendingReportRemoval(scope)).toEqual(marker);
 });
 it("late response cannot clear another pending command",async()=>{
  vi.stubGlobal("fetch",vi.fn(async()=>{throw new Error("lost");}));await expect(execute()).rejects.toThrow();const original=pendingReportRemoval(scope)!;let replacement=original;

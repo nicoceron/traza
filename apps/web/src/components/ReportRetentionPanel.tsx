@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Panel } from "./ui";
 import { retentionBlockers } from "../document-retention";
 import { pendingReportRemoval, previewReportRetention, readReportRemoval, recoverReportRemoval, resumeReportRemoval, retentionReports, retireReportFamily, retryReportRemoval,
@@ -11,7 +11,7 @@ export function ReportRetentionPanel({ token, scope, disabled = false }: { token
   const marker = () => { try { return pendingReportRemoval(scope); } catch { return undefined; } };
   const [pending, setPending] = useState(marker);
   const epoch = useRef(0), locked = useRef(false);
-  useEffect(() => { epoch.current += 1; locked.current = false; return () => { epoch.current += 1; locked.current = true; }; }, []);
+  useLayoutEffect(() => { epoch.current += 1; locked.current = false; return () => { epoch.current += 1; locked.current = true; }; }, []);
   async function run(action: (current: ReportCurrent) => Promise<void>) {
     if (locked.current || disabled) return;
     locked.current = true; const attempt = epoch.current, current = () => epoch.current === attempt;
