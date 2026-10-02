@@ -17,6 +17,14 @@ from the frozen context's file inventory instead of a fixed migration count.
 
 ## Freeze, build and verify
 
+For this home-cluster workspace, execute image builds, image runtime checks,
+vulnerability scans and full test suites on **Pegasus**, through SSH. The Mac is
+memory-constrained; use it for editing and lightweight orchestration only. Run
+heavy jobs serially with a bounded resource budget, leaving capacity for the
+existing cluster workloads. Do not start Docker Desktop or local containers for
+this project. Prepare the supported build tooling on Pegasus before running the
+commands below; K3s containerd alone cannot build Dockerfiles.
+
 Use the existing `package-content-snapshot.py` and `prepare-snapshot-release.py`
 as described in [the release contract](../../../docs/CONTENT_SNAPSHOT_RELEASE.md).
 The packager includes this versioned tooling in the frozen context. Record any

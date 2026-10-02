@@ -624,7 +624,11 @@ deduplication, not private-state backup acceptance or removal of the final copy.
 After R6 acceptance, the eight R4/R5 compressed archives were likewise verified
 against their exact retained copies on Pegasus and Thinker. Removing only the
 redundant local copies reclaimed a further 4,908,439,977 bytes (about 4.6 GiB).
-The live R6 local archives remain. Per-snapshot restore instructions, original
+At that cleanup checkpoint the live R6 local archives remained. Its two Python
+archives were subsequently removed after fresh full-hash verification against
+the retained Pegasus copies, reclaiming 1,899,600,665 bytes. The R6 source context,
+web archive and all recovery identities remain locally; the snapshot's
+`REMOTE_PYTHON_ARCHIVES.md` contains exact recovery commands. Per-snapshot restore instructions, original
 source/OCI/scan/acceptance records, remote full-hash proof and the per-file removal
 journal are retained. No private application state or cluster image was deleted.
 
@@ -635,6 +639,27 @@ reports, source inventory, failure logs and the retained source commit remain;
 its original archive bytes are deliberately no longer retained. The directory
 is marked discarded and cannot be used as a release/recovery target. The R5
 live release, older recovery material and replacement candidate are unaffected.
+
+## Pegasus execution requirement
+
+The owner clarified that the Mac is memory-constrained and CPDI builds and heavy
+test runs must execute on Pegasus. Local image builds were a workflow mistake.
+All 19 remaining CPDI image tags were removed from Docker Desktop after exact
+image identity and unused-container checks. A subsequent inventory found zero
+CPDI-tagged or CPDI-labeled images, containers, networks or volumes. Other
+projects' Docker resources and the live K3s deployment were unchanged.
+
+The documented CPDI-description cache filter reclaimed zero bytes. Docker's
+shared cache inventory still fails on an existing missing snapshot, so complete
+CPDI cache removal is not established; no global prune, reset or unrelated
+resource deletion was performed. The exact image deletion journal is retained
+under `artifacts/completion-20261002/workspace-archive/local-docker-removal-results.jsonl`.
+
+Pegasus has SSH access and K3s but initially lacked the Dockerfile build tooling.
+User-owned tool setup is separate from the one-time administrator prerequisite
+for distro `uidmap`, `rootlesskit` and `slirp4netns`. Do not substitute the live
+containerd socket, weaken AppArmor or resume Mac builds when that prerequisite
+is unavailable. No R7 candidate has been deployed at this checkpoint.
 
 ## Remaining scope
 
