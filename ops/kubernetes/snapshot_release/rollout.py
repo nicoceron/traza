@@ -45,6 +45,7 @@ import tarfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from ops.kubernetes.snapshot_release import recovery
 from ops.kubernetes.snapshot_release.common import (
     PREFIX,
     app_migrations,
@@ -205,7 +206,11 @@ def unchanged_non_app_migrations(source, prior_source):
 
 # ---------------------------------------------------------------- receipts
 class Release:
-    def __init__(self, snapshot, prior_identity, allow_missing_scans=False):
+    def __init__(
+        self, snapshot, prior_identity, allow_missing_scans=False, recovery_mode="app-only"
+    ):
+        require(recovery_mode in recovery.MODES, "RECOVERY_MODE")
+        self.recovery_mode = recovery_mode
         self.dir = snapshot_directory(snapshot)
         self.source = source_metadata(self.dir)
         verified_context = context_check(Snapshot(self.dir))
@@ -261,7 +266,10 @@ class Release:
         prior_context = context_check(Snapshot(prior_path.parent))
         require(self.prior_source["release_id"] == self.prior, "PRIOR_SOURCE_BINDING")
         self.prior_migrations = app_migrations(self.prior_source)
-        unchanged_non_app_migrations(self.source, self.prior_source)
+        if recovery_mode == "app-catalog":
+            recovery.paired_compatibility(self.source, self.prior_source)
+        else:
+            unchanged_non_app_migrations(self.source, self.prior_source)
         self.prior_configs = {}
         for service in ("api", "dagster", "web"):
             require(
@@ -515,16 +523,27 @@ def deployment_patch(live, desired, release):
 
 def plan_dir(release, name):
     require(re.fullmatch(r"plan(-retry[1-9])?", name), "PLAN_DIR_NAME")
-    return release.dir / name
+    base = release.dir / name
+    require(base.resolve() == base and not base.is_symlink(), "PLAN_DIR_CANONICAL")
+    if (base / "rollout-plan.json").exists():
+        recovery.check_plan(release, base)
+    return base
 
 
 def plan(args):
-    release = Release(args.snapshot, args.prior_identity, args.allow_missing_scans)
+    release = Release(
+        args.snapshot,
+        args.prior_identity,
+        args.allow_missing_scans,
+        getattr(args, "recovery_mode", "app-only"),
+    )
     base = plan_dir(release, args.plan_dir)
     base.mkdir(exist_ok=False)
     out = base / "rendered"
     out.mkdir()
     cm = kjson("get", "configmap", "cpdi-runtime")
+    if release.recovery_mode == "app-catalog":
+        recovery.validate_paths(cm["data"])
     require(
         cm["data"]["CPDI_RELEASE_ID"] == release.prior
         and cm["data"]["CPDI_API_ACTIVATION_FILE"] == release.plan["prior_activation_manifest"],
@@ -550,6 +569,8 @@ def plan(args):
     patches, proofs, clamd_before = {}, {}, {}
     # ConfigMap cpdi-runtime: replace changed keys, add new keys, keep live-only keys.
     want = desired[("ConfigMap", "cpdi-runtime")]["data"]
+    if release.recovery_mode == "app-catalog":
+        recovery.validate_paths(want)
     p = [
         {
             "op": "test",
@@ -701,6 +722,7 @@ def plan(args):
         rollback["deployment/" + name] = ops
     write_x(base / "rollback-plan.json", rollback)
     record = {
+        "recovery_mode": release.recovery_mode,
         "planned_at": datetime.now(UTC).isoformat(),
         "release": release.release,
         "prior": release.prior,
@@ -804,6 +826,8 @@ print(
 def backup_receipt(release, base, name="app-state-backup.json", max_age=None):
     require(re.fullmatch(r"app-state-backup(?:\.retry[1-9])?\.json", name), "BACKUP_NAME")
     backup = release.read(name)
+    recovery.validate_pair(release, backup)
+    paired = recovery.mode_of(release) == "app-catalog"
     require(
         backup["status"] == "backed_up"
         and backup["new_release"] == release.release
@@ -811,19 +835,24 @@ def backup_receipt(release, base, name="app-state-backup.json", max_age=None):
         and backup["prior_api_config_digest"] == release.prior_configs["api"]
         and backup["integrity"] == "ok"
         and backup["live_unchanged_during_backup"] is True
-        and backup["migrations"] == release.prior_migrations
+        and (paired or backup["migrations"] == release.prior_migrations)
         and backup["maintenance_receipt_sha256"] == sha256_file(base / "maintenance.json")
         and backup["rollout_plan_sha256"] == sha256_file(base / "rollout-plan.json")
-        and re.fullmatch(r"[a-f0-9]{64}", backup["backup_sha256"])
-        and re.fullmatch(r"[a-f0-9]{64}", backup["content_sha256"])
         and re.fullmatch(r"[a-f0-9]{64}", backup["prior_activation_sha256"])
-        and re.fullmatch(
-            r"/srv/cpdi/work/release-backups/"
-            + release.release
-            + r"/app\.sqlite\.pre-"
-            + release.release
-            + r"\.[0-9]{8}T[0-9]{6}Z",
-            backup["backup_path"],
+        and (
+            paired
+            or (
+                re.fullmatch(r"[a-f0-9]{64}", backup["backup_sha256"])
+                and re.fullmatch(r"[a-f0-9]{64}", backup["content_sha256"])
+                and re.fullmatch(
+                    r"/srv/cpdi/work/release-backups/"
+                    + release.release
+                    + r"/app\.sqlite\.pre-"
+                    + release.release
+                    + r"\.[0-9]{8}T[0-9]{6}Z",
+                    backup["backup_path"],
+                )
+            )
         ),
         "BACKUP_RECEIPT",
     )
@@ -840,27 +869,45 @@ def restore_job(args):
     """Render a prior-image restore only while traffic and every writer remain stopped."""
     from ops.kubernetes.snapshot_release.maintenance import assert_quiesced, helper_manifest
 
-    release = Release(args.snapshot, args.prior_identity)
+    release = Release(
+        args.snapshot, args.prior_identity, recovery_mode=getattr(args, "recovery_mode", "app-only")
+    )
     base = plan_dir(release, args.plan_dir)
     maintenance = assert_quiesced(release.dir, args.plan_dir)
     backup = backup_receipt(release, base, args.backup_receipt)
     require(re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", args.stamp), "RESTORE_STAMP")
+    script, arguments = restore_program(release, base, backup, args)
     job = helper_manifest(
         maintenance,
         "cpdi-restore-" + release.release[4:16],
         release.ref("api", release.prior),
-        RESTORE,
-        [
-            backup["backup_path"],
-            backup["backup_sha256"],
-            f"/srv/cpdi/work/release-backups/{release.release}/failed-{args.stamp}",
-            json.dumps(release.prior_migrations),
-            backup["content_sha256"],
-        ],
+        script,
+        arguments,
     )
     path = base / f"rollback-restore-template-{args.stamp}.json"
     write_x(path, {"job": job})
     print(json.dumps({"status": "rendered_not_created", "path": str(path)}))
+
+
+def restore_program(release, base, backup, args):
+    if release.recovery_mode == "app-catalog":
+        binding = recovery.restore_binding(
+            release,
+            base,
+            backup,
+            args.backup_receipt,
+            args.stamp,
+            resume=getattr(args, "resume_restore", False),
+        )
+        return recovery.helper_source(), ["restore", json.dumps(binding)]
+    require(not getattr(args, "resume_restore", False), "APP_ONLY_RESTORE_RECONCILE_MANUALLY")
+    return RESTORE, [
+        backup["backup_path"],
+        backup["backup_sha256"],
+        f"/srv/cpdi/work/release-backups/{release.release}/failed-{args.stamp}",
+        json.dumps(release.prior_migrations),
+        backup["content_sha256"],
+    ]
 
 
 FINGERPRINT = r"""
@@ -963,10 +1010,13 @@ def promotion_result(release):
 def promote(args):
     from ops.kubernetes.snapshot_release.maintenance import assert_quiesced
 
-    release = Release(args.snapshot, args.prior_identity)
+    release = Release(
+        args.snapshot, args.prior_identity, recovery_mode=getattr(args, "recovery_mode", "app-only")
+    )
     base = plan_dir(release, args.plan_dir)
     assert_quiesced(release.dir, args.plan_dir)
     backup = backup_receipt(release, base, args.backup_receipt, args.max_backup_age_minutes)
+    recovery.assert_restore_complete(release.dir, base)
     template = release.dir / "promotion-template.json"
     require(
         sha256_file(template) == release.plan["promotion_template_sha256"], "PROMOTION_TEMPLATE"
@@ -975,9 +1025,14 @@ def promote(args):
     require(job["metadata"]["name"] == release.plan["promotion_job"], "PROMOTION_JOB_NAME")
     container = job["spec"]["template"]["spec"]["containers"][0]
     require(container["image"] == release.ref("dagster"), "PROMOTION_TEMPLATE_IMAGE")
-    binding = {
-        k: backup[k] for k in ("backup_path", "backup_sha256", "content_sha256", "migrations")
-    }
+    paired = release.recovery_mode == "app-catalog"
+    binding = (
+        recovery.pair_binding(backup, release.plan["expected_activation"])
+        if paired
+        else {
+            k: backup[k] for k in ("backup_path", "backup_sha256", "content_sha256", "migrations")
+        }
+    )
     binding["inputs"] = {
         release.plan["provenance_dir"] + "/promote-existing-evidence.py": release.source["files"][
             "ops/kubernetes/promote-existing-evidence.py"
@@ -987,10 +1042,13 @@ def promote(args):
         ),
     }
     binding["activation_path"] = release.plan["expected_activation"]
+    if paired:
+        binding["expected_migrations"] = recovery.paired_migrations(release.source)
     container["args"] = [
         "python",
         "-c",
-        PROMOTION_GUARD,
+        recovery.helper_source() if paired else PROMOTION_GUARD,
+        *(["promote"] if paired else []),
         json.dumps(binding),
         json.dumps(container["args"]),
     ]
@@ -1010,11 +1068,23 @@ def promote(args):
     )
     retained, state = promotion_result(release)
     assert_quiesced(release.dir, args.plan_dir)
-    require(state["backup_sha256"] == backup["backup_sha256"], "PROMOTION_BACKUP_CHANGED")
-    require(state["migrations"] == app_migrations(release.source), "PROMOTION_MIGRATIONS")
+    if paired:
+        require(
+            state["backup_sha256"] == {k: v["backup_sha256"] for k, v in backup["stores"].items()},
+            "PROMOTION_BACKUP_CHANGED",
+        )
+        require(
+            {k: v["migration_sha256"] for k, v in state["stores"].items()}
+            == recovery.paired_migrations(release.source),
+            "PROMOTION_MIGRATIONS",
+        )
+    else:
+        require(state["backup_sha256"] == backup["backup_sha256"], "PROMOTION_BACKUP_CHANGED")
+        require(state["migrations"] == app_migrations(release.source), "PROMOTION_MIGRATIONS")
     write_x(
         base / "promotion-state.json",
         {
+            "recovery_mode": release.recovery_mode,
             "release": release.release,
             "prior": release.prior,
             "job_uid": retained["metadata"]["uid"],
@@ -1031,8 +1101,11 @@ def promote(args):
 def apply(args):
     from ops.kubernetes.snapshot_release.maintenance import assert_quiesced
 
-    release = Release(args.snapshot, args.prior_identity, False)
+    release = Release(
+        args.snapshot, args.prior_identity, False, getattr(args, "recovery_mode", "app-only")
+    )
     base = plan_dir(release, args.plan_dir)
+    recovery.assert_restore_complete(release.dir, base)
     maintenance = assert_quiesced(release.dir, args.plan_dir)
     record = read_json(base / "rollout-plan.json")
     require(
@@ -1046,6 +1119,7 @@ def apply(args):
     job, state = promotion_result(release)
     require(
         promoted["release"] == release.release
+        and promoted.get("recovery_mode", "app-only") == release.recovery_mode
         and promoted["prior"] == release.prior
         and promoted["job_uid"] == job["metadata"]["uid"]
         and promoted["state"] == state
@@ -1055,17 +1129,29 @@ def apply(args):
         and promoted["rollout_plan_sha256"] == sha256_file(base / "rollout-plan.json"),
         "PROMOTION_STATE_BINDING",
     )
+    paired = release.recovery_mode == "app-catalog"
     output, _ = run_helper(
         release,
         maintenance,
         base,
         "cpdi-fingerprint-" + release.release[4:16],
-        FINGERPRINT,
-        [backup["backup_path"], release.plan["expected_activation"]],
+        recovery.helper_source() if paired else FINGERPRINT,
+        [
+            "fingerprint",
+            json.dumps(recovery.pair_binding(backup, release.plan["expected_activation"])),
+        ]
+        if paired
+        else [backup["backup_path"], release.plan["expected_activation"]],
     )
     now = json.loads(output)
     require(
-        now == state and now["backup_sha256"] == backup["backup_sha256"],
+        now == state
+        and now["backup_sha256"]
+        == (
+            {k: v["backup_sha256"] for k, v in backup["stores"].items()}
+            if paired
+            else backup["backup_sha256"]
+        ),
         "POST_PROMOTION_STATE_CHANGED",
     )
     maintenance = assert_quiesced(release.dir, args.plan_dir)
@@ -1171,6 +1257,7 @@ def apply(args):
     write_x(
         base / "applied.json",
         {
+            "recovery_mode": release.recovery_mode,
             "release": release.release,
             "deployment_specs": expected_deployments,
             "backup_receipt": args.backup_receipt,
@@ -1214,14 +1301,18 @@ def mutation_patch(journal, kind, current, field, value):
 def start(args):
     from ops.kubernetes.snapshot_release.maintenance import assert_quiesced
 
-    release = Release(args.snapshot, args.prior_identity)
+    release = Release(
+        args.snapshot, args.prior_identity, recovery_mode=getattr(args, "recovery_mode", "app-only")
+    )
     base = plan_dir(release, args.plan_dir)
+    recovery.assert_restore_complete(release.dir, base, rollback=args.rollback)
     maintenance = assert_quiesced(release.dir, args.plan_dir)
     filename = "rollback-restored.json" if args.rollback else "applied.json"
     receipt = read_json(base / filename)
     expected_release = release.prior if args.rollback else release.release
     require(
         receipt["release"] == expected_release
+        and receipt.get("recovery_mode", "app-only") == release.recovery_mode
         and receipt["rollout_plan_sha256"] == sha256_file(base / "rollout-plan.json")
         and receipt["maintenance_receipt_sha256"] == sha256_file(base / "maintenance.json"),
         "START_BINDING",
@@ -1252,7 +1343,9 @@ def start(args):
 def rollback(args):
     from ops.kubernetes.snapshot_release.maintenance import assert_quiesced
 
-    release = Release(args.snapshot, args.prior_identity)
+    release = Release(
+        args.snapshot, args.prior_identity, recovery_mode=getattr(args, "recovery_mode", "app-only")
+    )
     base = plan_dir(release, args.plan_dir)
     maintenance = assert_quiesced(release.dir, args.plan_dir)
     backup = backup_receipt(release, base, args.backup_receipt)
@@ -1286,31 +1379,51 @@ def rollback(args):
         maintenance["live_services"]["api"]["spec"] in (service_spec, next_service_spec),
         "ROLLBACK_SERVICE_DRIFT",
     )
+    paired = release.recovery_mode == "app-catalog"
+    script, arguments = restore_program(release, base, backup, args)
+    attempt = getattr(args, "restore_attempt", "initial")
+    require(re.fullmatch(r"initial|retry[1-9]", attempt), "RESTORE_ATTEMPT")
+    require(
+        (attempt != "initial") == getattr(args, "resume_restore", False), "RESTORE_RETRY_EXPLICIT"
+    )
+    if paired:
+        recovery.begin_restore(release, base, json.loads(arguments[1]))
     output, helper = run_helper(
         release,
         maintenance,
         base,
-        "cpdi-restore-" + release.release[4:16],
-        RESTORE,
-        [
-            backup["backup_path"],
-            backup["backup_sha256"],
-            f"/srv/cpdi/work/release-backups/{release.release}/failed-{args.stamp}",
-            json.dumps(release.prior_migrations),
-            backup["content_sha256"],
-        ],
+        "cpdi-restore-" + release.release[4:16] + ("-" + attempt if paired else ""),
+        script,
+        arguments,
     )
-    lines = [
-        line for line in output.splitlines() if line.startswith("CPDI_APP_STATE_RESTORE_RESULT:")
-    ]
+    lines = (
+        [line for line in output.splitlines() if line.startswith("CPDI_APP_STATE_RESTORE_RESULT:")]
+        if not paired
+        else [output]
+    )
     require(len(lines) == 1, "RESTORE_RESULT")
-    restored = json.loads(lines[0].split(":", 1)[1])
+    restored = json.loads(lines[0] if paired else lines[0].split(":", 1)[1])
     require(
-        restored["status"] == "restored" and restored["migrations"] == release.prior_migrations,
+        restored["status"] == "restored"
+        and (
+            restored["stores"]
+            == {
+                name: {k: record[k] for k in ("content_sha256", "migration_sha256")}
+                for name, record in backup["stores"].items()
+            }
+            and restored["lake"] == backup["lake"]
+            if paired
+            else restored["migrations"] == release.prior_migrations
+        ),
         "RESTORE_MIGRATIONS",
     )
     maintenance = assert_quiesced(release.dir, args.plan_dir)
-    with (base / "rollback-progress.jsonl").open("x") as journal:
+    progress = base / "rollback-progress.jsonl"
+    if paired and args.resume_restore and progress.exists():
+        # Retain the original journal, including an uncertain last request. Fresh
+        # whole-field CAS below accepts only the known prior/new configurations.
+        require(progress.is_file() and not progress.is_symlink(), "ROLLBACK_JOURNAL_PATH")
+    with progress.open("a" if paired and args.resume_restore else "x") as journal:
         # Re-read CAS inputs after the helper; every earlier check must still hold.
         cm = kjson("get", "configmap", "cpdi-runtime")
         require(
@@ -1329,10 +1442,21 @@ def rollback(args):
             newer["replicas"] = 0
             require(current["spec"] in (desired[name], newer), "ROLLBACK_DEPLOYMENT_CHANGED")
             mutation_patch(journal, "deployment", current, "spec", desired[name])
-    write_x(
+    recovery.durable_new(
         base / "rollback-restored.json",
         {
             "status": "restored",
+            "recovery_mode": release.recovery_mode,
+            **(
+                {
+                    "paired_restore_intent_sha256": sha256_file(
+                        base / "paired-restore-intent.json"
+                    ),
+                    "restored_pair": restored,
+                }
+                if paired
+                else {}
+            ),
             "release": release.prior,
             "failed_release": release.release,
             "deployment_specs": desired,
@@ -1364,6 +1488,12 @@ def main():
         "rollback", help="MUTATING: restore prior database and templates behind maintenance"
     )
     b.add_argument("--stamp", required=True)
+    b.add_argument(
+        "--resume-restore",
+        action="store_true",
+        help="reconcile the same paired restore intent after an interrupted attempt",
+    )
+    b.add_argument("--restore-attempt", default="initial", help="initial or retry1 through retry9")
     t = sub.add_parser("start", help="MUTATING: start four runtimes behind maintenance")
     t.add_argument("--rollback", action="store_true")
     for command in (a, m, r, b):
@@ -1372,6 +1502,7 @@ def main():
         command.add_argument("--prior-identity", required=True)
         command.add_argument("--snapshot", required=True)
         command.add_argument("--plan-dir", default="plan")
+        command.add_argument("--recovery-mode", choices=recovery.MODES, default="app-only")
     args = parser.parse_args()
     if args.mode == "promote":
         require(1 <= args.max_backup_age_minutes <= 60, "BACKUP_AGE_BOUND")

@@ -540,6 +540,24 @@ def test_reopen_marks_restore_prohibited_before_first_exposure_even_on_failure(s
     assert "reconcile_required_do_not_retry" in (base / "maintenance-reopen.jsonl").read_text()
 
 
+@pytest.mark.parametrize("fault", ["wrong_mode", "missing_pair_proof"])
+def test_paired_plan_reopen_rejects_app_only_or_missing_pair_acceptance(setup, fault):
+    _, base, _ = setup
+    plan = read_json(base / "rollout-plan.json")
+    plan["recovery_mode"] = "app-catalog"
+    (base / "rollout-plan.json").write_text(json.dumps(plan))
+    root, base, cluster, path = acceptance(setup)
+    evidence = read_json(path)
+    if fault == "missing_pair_proof":
+        evidence["recovery_mode"] = "app-catalog"
+        path.write_text(json.dumps(evidence))
+    before = len(cluster.actions)
+    with pytest.raises(RuntimeError, match="ACCEPTANCE"):
+        m.reopen(root, path)
+    assert len(cluster.actions) == before
+    assert not (base / "public-writes-open.json").exists()
+
+
 @pytest.mark.parametrize("affinity", [False, True])
 def test_reopen_restores_only_reviewed_original_launch_and_access_paths(setup, affinity):
     if affinity:

@@ -38,6 +38,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from ops.kubernetes.snapshot_release import recovery
 from ops.kubernetes.snapshot_release.common import (
     app_migrations,
     file_hash,
@@ -322,9 +323,13 @@ def owned_by_deployment(pod, deployment, replicasets):
     )
 
 
-def verification_inputs(snapshot, plan_dir, prior_identity, phase, rollback=False):
-    release = Release(snapshot, prior_identity)
+def verification_inputs(
+    snapshot, plan_dir, prior_identity, phase, rollback=False, recovery_mode="app-only"
+):
+    release = Release(snapshot, prior_identity, recovery_mode=recovery_mode)
     rollout_plan = read_json(snapshot / plan_dir / "rollout-plan.json")
+    recovery.check_plan(release, snapshot / plan_dir)
+    recovery.assert_restore_complete(snapshot, snapshot / plan_dir, rollback=rollback)
     if rollout_plan["release"] != release.release or rollout_plan["prior"] != release.prior:
         raise ValueError("ROLLOUT_PLAN_BINDING")
     if phase == "pretraffic":
@@ -347,6 +352,8 @@ def target_context(frozen, base, prior_identity, rollback):
     }
     if applied["release"] != target or any(applied.get(key) != val for key, val in hashes.items()):
         raise ValueError("APPLIED_RECEIPT_BINDING")
+    if applied.get("recovery_mode", "app-only") != recovery.mode_of(frozen):
+        raise ValueError("APPLIED_RECOVERY_MODE")
     backup = backup_receipt(frozen, base, applied["backup_receipt"])
     if applied["backup_receipt_sha256"] != file_hash(frozen.dir / applied["backup_receipt"]):
         raise ValueError("BACKUP_RECEIPT_CHANGED")
@@ -376,7 +383,13 @@ def target_context(frozen, base, prior_identity, rollback):
         or any(promoted.get(key) != val for key, val in hashes.items())
         or promoted["backup_receipt"] != applied["backup_receipt"]
         or promoted["backup_receipt_sha256"] != applied["backup_receipt_sha256"]
-        or promoted["state"]["backup_sha256"] != backup["backup_sha256"]
+        or promoted.get("recovery_mode", "app-only") != recovery.mode_of(frozen)
+        or promoted["state"]["backup_sha256"]
+        != (
+            {k: v["backup_sha256"] for k, v in backup["stores"].items()}
+            if recovery.mode_of(frozen) == "app-catalog"
+            else backup["backup_sha256"]
+        )
         or not re.fullmatch(r"[a-f0-9]{64}", promoted["state"]["activation_sha256"])
     ):
         raise ValueError("PROMOTION_RECEIPT_BINDING")
@@ -396,6 +409,7 @@ def main():
     )
     parser.add_argument("--snapshot", required=True, help="absolute frozen snapshot directory")
     parser.add_argument("--plan-dir", default="plan")
+    parser.add_argument("--recovery-mode", choices=recovery.MODES, default="app-only")
     parser.add_argument("--phase", choices=("pretraffic", "posttraffic"), required=True)
     parser.add_argument("--prior-oci-identity", required=True)
     parser.add_argument(
@@ -421,7 +435,12 @@ def main():
         raise SystemExit("PRETRAFFIC_LAN_PROBES_FORBIDDEN")
     snapshot = snapshot_directory(args.snapshot)
     frozen = verification_inputs(
-        snapshot, args.plan_dir, args.prior_oci_identity, args.phase, args.rollback
+        snapshot,
+        args.plan_dir,
+        args.prior_oci_identity,
+        args.phase,
+        args.rollback,
+        args.recovery_mode,
     )
     source, chain, release, activation, manifest_sha, applied = target_context(
         frozen, snapshot / args.plan_dir, args.prior_oci_identity, args.rollback
@@ -489,6 +508,41 @@ def main():
     )
 
     if "cpdi-api" in pod_names:
+        if args.recovery_mode == "app-catalog":
+            backup = backup_receipt(frozen, snapshot / args.plan_dir, applied["backup_receipt"])
+            binding = {
+                "migrations": recovery.paired_migrations(source),
+                "lake": backup["lake"],
+                "lake_runtime_sha256": backup["lake_runtime_sha256"],
+                "require_unchanged_lake": args.phase == "pretraffic",
+            }
+            # Prior/new startup may write legitimate app/catalog audit state.
+            # Pretraffic checks migrations and the untouched lake, not old rows.
+            paired = json.loads(
+                kubectl(
+                    "exec",
+                    pod_names["cpdi-api"],
+                    "-c",
+                    "api",
+                    "--",
+                    "python",
+                    "-c",
+                    recovery.helper_source(),
+                    "probe",
+                    json.dumps(binding),
+                )
+            )
+            check(
+                "recovery/paired_state",
+                paired
+                == {
+                    "status": "pass",
+                    "recovery_mode": "app-catalog",
+                    "lake": backup["lake"] if args.phase == "pretraffic" else None,
+                    "lake_unchanged_required": args.phase == "pretraffic",
+                },
+                paired,
+            )
         api = json.loads(
             kubectl(
                 "exec", pod_names["cpdi-api"], "-c", "api", "--", "python", "-c", IN_API, activation
@@ -692,6 +746,18 @@ def main():
     )
 
     receipt = {
+        "recovery_mode": args.recovery_mode,
+        **(
+            {
+                "paired_recovery": {
+                    "backup_receipt": applied["backup_receipt"],
+                    "backup_receipt_sha256": file_hash(snapshot / applied["backup_receipt"]),
+                    "binding": binding,
+                }
+            }
+            if args.recovery_mode == "app-catalog" and "cpdi-api" in pod_names
+            else {}
+        ),
         "status": "pass" if not failures else "fail",
         "failures": failures,
         "release_id": release,

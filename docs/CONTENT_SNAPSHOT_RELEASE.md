@@ -95,11 +95,15 @@ The preparer emits a non-executable promotion template. The guarded rollout
 operator requires recorded maintenance closure, drained runs, all runtime writers
 stopped, and a verified prior-image app-state backup before creating the promotion
 Job. Promotion initializes application state, so it must follow the backup.
-This tool backs up app.sqlite only. It refuses releases whose frozen catalog or
-DuckLake SQL migration paths/hashes differ from the prior release; it does not
-provide multi-store recovery. Startup implementation and DuckDB/extension changes
-also require compatibility review because initialization opens those stores for
-writing even when their existing migrations are unchanged.
+Its default app-only mode refuses catalog or DuckLake SQL migration changes.
+The optional [paired app/catalog mode](../ops/kubernetes/snapshot_release/PAIRED_RECOVERY.md)
+permits additive catalog migrations with a common quiesced backup interval,
+immutable pair receipt and journaled recovery of both SQLite stores. It still
+refuses DuckLake migration/runtime changes and checks actual native/extension
+bytes and unchanged lake metadata. Neither mode backs up lake data or immutable
+directory generation files; retain those files and verify their hashes separately.
+Initialization opens stores for writing even with existing migrations, so these
+bounded recovery checks must precede promotion and traffic reopening.
 The promotion Job itself remains in the restricted CPDI namespace. It uses the
 new Dagster image, the existing retained PVC and secret mounts, the unchanged
 resource envelope and a ten-minute deadline. The provenance files are available

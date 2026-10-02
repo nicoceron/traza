@@ -20,6 +20,7 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from ops.kubernetes.snapshot_release import recovery
 from ops.kubernetes.snapshot_release.common import (
     PREFIX,
     file_hash,
@@ -724,8 +725,59 @@ def _accepted_pods(current, evidence):
         )
 
 
+def _paired_reopen_probe(snapshot, evidence):
+    """Recheck the unbacked-up lake immediately before the irreversible marker."""
+    paired = evidence["paired_recovery"]
+    require(
+        bool(re.fullmatch(r"app-state-backup(?:\.retry[1-9])?\.json", paired["backup_receipt"])),
+        "PAIRED_BACKUP_NAME",
+    )
+    path = Path(snapshot) / paired["backup_receipt"]
+    require(file_hash(path) == paired["backup_receipt_sha256"], "PAIRED_BACKUP_CHANGED")
+    backup = read_json(path)
+    binding = paired["binding"]
+    require(
+        binding["require_unchanged_lake"] is True
+        and binding["lake"] == backup["lake"]
+        and binding["lake_runtime_sha256"] == backup["lake_runtime_sha256"],
+        "PAIRED_ACCEPTANCE_BINDING",
+    )
+    pods = [
+        pod
+        for pod in _objects("pods").values()
+        if pod["metadata"]["uid"] == evidence["pod_uids"]["cpdi-api"]
+    ]
+    require(len(pods) == 1, "PAIRED_PROBE_POD")
+    result = json.loads(
+        kubectl(
+            "exec",
+            pods[0]["metadata"]["name"],
+            "-c",
+            "api",
+            "--",
+            "python",
+            "-c",
+            recovery.helper_source(),
+            "probe",
+            json.dumps(binding),
+        )
+    )
+    require(
+        result == evidence["checks"]["recovery/paired_state"]["detail"]
+        and result
+        == {
+            "status": "pass",
+            "recovery_mode": "app-catalog",
+            "lake": backup["lake"],
+            "lake_unchanged_required": True,
+        },
+        "PAIRED_REOPEN_PROBE",
+    )
+
+
 def reopen(snapshot, acceptance, plan_dir="plan", *, rollback=False):
     base, plan = _base(snapshot, plan_dir)
+    recovery.assert_restore_complete(snapshot, base, rollback=rollback)
     current = assert_closed(snapshot, plan_dir)
     path = Path(acceptance)
     require(
@@ -752,6 +804,7 @@ def reopen(snapshot, acceptance, plan_dir="plan", *, rollback=False):
     )
     require(
         evidence["status"] == "pass"
+        and evidence.get("recovery_mode", "app-only") == plan.get("recovery_mode", "app-only")
         and evidence["phase"] == "pretraffic"
         and evidence.get("rollback", False) is rollback
         and evidence["release_id"] == release
@@ -760,6 +813,11 @@ def reopen(snapshot, acceptance, plan_dir="plan", *, rollback=False):
         and evidence["maintenance_receipt_sha256"] == file_hash(base / "maintenance.json"),
         "ACCEPTANCE_BINDING",
     )
+    if plan.get("recovery_mode") == "app-catalog":
+        require(
+            evidence.get("checks", {}).get("recovery/paired_state", {}).get("status") == "pass",
+            "PAIRED_ACCEPTANCE_MISSING",
+        )
     require(
         evidence["deployment_resource_versions"]
         == {
@@ -785,6 +843,8 @@ def reopen(snapshot, acceptance, plan_dir="plan", *, rollback=False):
             require(container["image"] == PREFIX + service + ":" + release, "PRETRAFFIC_IMAGE")
     _writers(allow_runtime=True)
     _accepted_pods(current, evidence)
+    if plan.get("recovery_mode") == "app-catalog":
+        _paired_reopen_probe(snapshot, evidence)
     # Persist before the FIRST write-enabling mutation. An uncertain result is
     # enough to forbid restoring an old database over possible customer writes.
     _durable_receipt(
