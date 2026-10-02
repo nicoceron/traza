@@ -425,7 +425,7 @@ caches remain. Commercial fit and certificate scope bind exact retained fields
 or clean document pages, distinguish issuer accreditation from supplier
 certification, and reopen qualification after an explicit reassessment.
 
-The combined browser suite passes 71 Node checks and 547 Vitest tests (one
+The combined browser suite passes 71 Node checks and 575 Vitest tests (one
 optional skip), with type checking, build, Ruff, boundaries, references and lock
 integrity. Current API/consumer OpenAPI snapshots are regenerated together;
 frozen R1 is unchanged. The complete operations rerun passes 655 tests (nine
@@ -446,9 +446,21 @@ The first frozen candidate for this checkpoint built and scanned, but an extra
 offline import check exposed a host-only removal-inventory helper placed under
 `ops/runtime` while importing excluded Kubernetes operator dependencies. The
 helper now belongs to `ops/kubernetes/snapshot_release`; its 56 paired-recovery
-and inventory tests pass at the new import path. The original candidate and
-failure log remain recorded; a fresh source archive is required before release.
+and inventory tests pass at the new import path. A later transport regression
+also corrected the private client's geographic capability path allowlist,
+exercising detail/history/decision transport for all 22 declared capabilities.
+The rejected candidate's source inventory and failure log remain recorded.
 This was a packaging/ownership failure, not a demonstrated live serving outage.
+
+A replacement candidate, `sha-cce39fa1925dbe90b34f6637df71403c2465974d`, freezes
+`242e74e` as its Git baseline with full content hash
+`cce39fa1925dbe90b34f6637df71403c2465974d9ad8c4508fa1999adde4f4d3`. All three
+linux/amd64 images built from that archive and passed complete OCI-chain checks.
+API and worker passed offline import closure, all 36 application migrations and
+isolated database integrity checks. The bounded LAN scan gate passed with 20
+unfixed OS high findings in each Python image and none in web; this is not
+production security approval. Transfer, hosted final-head CI and live cutover
+remain separate gates; this paragraph does not assert deployment.
 
 ## Additional local archive cleanup
 
@@ -460,6 +472,14 @@ all source/scan/acceptance receipts and the remote archive copies remain. Each
 affected snapshot has exact restore commands and hashes; the full stat/hash
 proof and per-file deletion journal are in `workspace-archive/`. This is archive
 deduplication, not private-state backup acceptance or removal of the final copy.
+
+The rejected, never-deployed R6 candidate's four exact local context/image
+archives (2,454,482,037 bytes) and three unused local image tags were also removed
+after hash, current cluster-reference and local-container checks. Build/scan
+reports, source inventory, failure logs and the retained source commit remain;
+its original archive bytes are deliberately no longer retained. The directory
+is marked discarded and cannot be used as a release/recovery target. The R5
+live release, older recovery material and replacement candidate are unaffected.
 
 ## Remaining scope
 
