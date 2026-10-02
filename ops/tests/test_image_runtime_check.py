@@ -89,6 +89,14 @@ def test_new_runtime_modules_and_migrations_come_from_frozen_inventory(frozen):
     assert "ops/runtime/api_entrypoint.py" in expected["runtime_files"]
 
 
+@pytest.mark.parametrize("name", ["ops/runtime/nested/adapter.py", "ops/runtime/non-importable.py"])
+def test_new_unclassified_python_files_cannot_escape_import_acceptance(frozen, name):
+    _, source = frozen
+    source["files"][name] = "2" * 64
+    with pytest.raises(RuntimeError, match="MODULE_UNCLASSIFIED"):
+        checker.expectations(source)
+
+
 def test_checks_exact_immutable_images_without_network_or_host_mounts(frozen, monkeypatch):
     path, source = frozen
     commands = fake_docker(monkeypatch, source)

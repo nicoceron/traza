@@ -78,6 +78,11 @@ def expectations(source: dict) -> dict:
         for name, digest in files.items()
         if re.fullmatch(r"ops/runtime/[a-z_][a-z_0-9]*\.py", name)
     }
+    require(
+        set(runtime)
+        == {name for name in files if name.startswith("ops/runtime/") and name.endswith(".py")},
+        "IMAGE_RUNTIME_MODULE_UNCLASSIFIED",
+    )
     require("ops/runtime/api_entrypoint.py" in runtime, "IMAGE_ENTRYPOINT_MISSING")
     modules = sorted(
         name.removesuffix(".py").replace("/", ".")

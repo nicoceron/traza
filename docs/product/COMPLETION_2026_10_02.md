@@ -45,9 +45,9 @@ At an actual 375 × 812 CSS viewport, document width was 375 and the saved
 evidence disclosure worked by keyboard. This establishes DOM overflow and
 disclosure behavior, not full mobile visual acceptance. The check identified
 missing keyboard focus on scenario table regions and a missing explanation for
-the disabled report button while a decision is pending. Retained scenario
-editing/comparison is also unfinished. These findings remain explicit follow-up
-work. The temporary database, credentials, certificate, duplicate browser
+the disabled report button while a decision is pending. Those findings and
+retained scenario editing/comparison are addressed by the local follow-up below.
+The temporary database, credentials, certificate, duplicate browser
 download, servers and test tab were removed; the verified PDF remains.
 
 The [unfinished-work feed](UNFINISHED_WORK.md) is now integrated locally. Its
@@ -78,11 +78,44 @@ The temporary database, keys, certificates, listeners and browser tab were
 removed. Evidence is in `operator-revocation-ui/acceptance.json` under the main
 completion artifacts directory.
 
+[Retained scenario editing and comparison](RETAINED_SCENARIOS.md) now binds the
+selected case revision, scenario and preview hashes, requires explicit review of
+changed input provenance, and appends a new revision without changing the prior
+report. The isolated browser checked 44-to-88-litre comparison, a separate
+88-to-132-litre edit with a deliberately replaced 502 save response, reload and
+original GET-receipt recovery. An earlier transport-level failure was transparently
+retried by Chromium with the same key; that is recorded separately as idempotent
+replay. Wrong-tenant selection made no case request, restricted-case denial
+removed the editor, and restart preserved the original report's four artifact
+hashes. Temporary state, credentials, listeners, tabs and overrides were removed.
+Result tables are now named keyboard-focusable regions, and the pending-decision
+report gate explains the required saved decision.
+
+[Source-operation recovery](SOURCE_OPERATION_RECOVERY.md) also preserves the
+original uncertain marker after permission loss or any refused retry. Late
+responses can remove only their exact matching marker within the current editor
+session. This prevents an old source or meaning decision from clearing a newer
+command's recovery state. It changes no source admission or backend authority.
+
+The release operators now include a reusable offline image runtime check derived
+from frozen source inventories. Both actual R6 Python images passed P22 module
+imports, generated OpenAPI equality, all 36 migration checksums and disposable
+database integrity without network or host mounts. The stateful entrypoint still
+requires normal pretraffic acceptance. Independent review found no material
+blocker and requested an added refusal for future unclassified runtime Python
+files, so a new module cannot silently escape this gate.
+
 At `58fb5ff`, the integrated focused geographic refresh, document-retention and
 restore-inventory suites pass all 30 tests. The complete web run passes 75 Node
 checks and 644 Vitest tests (one skipped), with TypeScript, build, Ruff, package
 boundaries, references and lock integrity. Both current OpenAPI snapshots are
 regenerated together; frozen R1 remains unchanged.
+
+The final integrated scenario/recovery checkpoint passes 29 focused server and
+operator tests, 76 Node checks and 675 Vitest tests (one skipped), with TypeScript,
+build, Ruff, package boundaries, references and lock integrity. Its frozen R1
+specification remains unchanged. Full Python and operations regressions and a
+versioned release are the next gates.
 
 The earlier `ec113bb` full Python run passed 3,808 tests (25 skipped, four
 deselected) with one failure caused by the invocation placing temporary files

@@ -702,7 +702,9 @@ class WorkflowRepository:
     def revise_scenario(self, case_id, body, context):
         from cpdi_app_state.scenario_work import ScenarioWork
 
-        return ScenarioWork(self).revise(case_id, body, context, _digest(f"scenario:{case_id}", body))
+        return ScenarioWork(self).revise(
+            case_id, body, context, _digest(f"scenario:{case_id}", body)
+        )
 
     @_atomic
     def assess_commercial(
