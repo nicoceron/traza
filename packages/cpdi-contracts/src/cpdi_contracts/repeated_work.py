@@ -247,6 +247,30 @@ class ChangeCommand(VersionCommand):
     receipt: str = Field(min_length=1, max_length=2000)
 
 
+class ChangeHistoryEntry(RepeatModel):
+    tenant_id: str
+    change_id: str
+    case_id: str
+    version: int = Field(ge=1)
+    event: Literal["legacy_baseline", "detected", "reviewed", "recurred"]
+    principal_id: str | None
+    recorded_at: AwareDatetime | None
+    state: Literal["open", "acknowledged"]
+    owner: str
+    receipt: str | None
+    acknowledged_by: str | None
+    acknowledged_at: AwareDatetime | None
+    before_revision: int
+    after_revision: int
+    change_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class ChangeRevision(RepeatModel):
+    entry: ChangeHistoryEntry
+    value: Change
+
+
 class ClaimedItem(RepeatModel):
     batch_id: str
     row_id: str

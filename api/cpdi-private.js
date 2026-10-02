@@ -61,7 +61,10 @@ function policy(path, method) {
   if (["/v1/shared/exchange", "/v1/shared/close"].includes(path) && method === "POST") return [];
   if (["/v1/shared/session", "/v1/shared/artifacts/pdf", "/v1/shared/artifacts/html"].includes(path) && method === "GET") return [];
   if (new RegExp(`^/v1/repeat-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
-  if (["/v1/portfolios", "/v1/batches", "/v1/watches", "/v1/changes", "/v1/usage"].includes(path) && method === "GET") return path === "/v1/watches" ? ["cursor", "limit", "due_only"] : ["cursor", "limit"];
+  if (path === "/v1/changes" && method === "GET") return ["cursor", "limit", "state", "owner", "case_id"];
+  if (new RegExp(`^/v1/changes/${ID}/history$`).test(path) && method === "GET") return ["cursor", "limit"];
+  if (new RegExp(`^/v1/changes/${ID}/history/[1-9][0-9]*$`).test(path) && method === "GET") return [];
+  if (["/v1/portfolios", "/v1/batches", "/v1/watches", "/v1/usage"].includes(path) && method === "GET") return path === "/v1/watches" ? ["cursor", "limit", "due_only"] : ["cursor", "limit"];
   if (["/v1/portfolios", "/v1/batches", "/v1/batches/preview", "/v1/batches/import/preview", "/v1/watches"].includes(path) && method === "POST") return [];
   if (new RegExp(`^/v1/(?:portfolios|watches|changes)/${ID}$`).test(path) && ["GET", "POST"].includes(method)) return [];
   if (new RegExp(`^/v1/batches/${ID}$`).test(path) && method === "GET") return [];

@@ -242,3 +242,12 @@ Only a narrow definitive precommit validation/conflict response together with
 an authorized `ASSIGNMENT_OPERATION_NOT_FOUND` HTTP 404 releases an uncommitted
 command. Authentication errors, permission errors, timeouts, rate limits,
 server errors, corrupt receipts and mismatched revision hashes retain recovery.
+
+## Change review history
+
+The existing repeat-work change commands append an immutable P05 version for
+each detection, review/assignment, reopen and recurrence. Inbox pagination holds
+an actor/filter-bound event cut while checking current case access on every
+page. Historical acknowledgements never accept a later recurrence. Legacy rows
+are explicitly labelled known-current baselines, with no invented earlier
+history. See [change inbox](CHANGE_INBOX.md) for API, migration and browser bounds.

@@ -447,14 +447,21 @@ def test_populated_interactive_schema_upgrades_to_current_without_rewriting_rece
     migrated._id_factory = original._id_factory
     result = migrated.initialize()
     assert result.prior_version == "p05_0028"
-    assert result.current_version == "p05_0031"
+    assert result.current_version == "p05_0032"
     assert [item.migration_id for item in result.applied] == [
         "p05_0029",
         "p05_0030",
         "p05_0031",
+        "p05_0032",
     ]
     after = retained_snapshot(migrated)
     for table, expected in before.items():
+        if table == "sqlite_sequence":
+            assert [row for row in after[table] if row[0] != "repeat_change_revision"] == expected
+            assert [row for row in after[table] if row[0] == "repeat_change_revision"] == [
+                ("repeat_change_revision", 0)
+            ]
+            continue
         if table != "schema_migration":
             assert after[table] == expected, table
     assert [row for row in after["schema_migration"] if row[0] <= "p05_0028"] == before[

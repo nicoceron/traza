@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { caseLink, defaultLibraryFilters, readLibrary, type LibraryItem } from "../case-library";
 import { draftLabel, listDrafts } from "../drafts";
-import { changeSchema, repeatPageSchema, repeatRead, repeatLabels, type Change } from "../repeated-work";
+import { repeatLabels } from "../repeated-work";
+import { readChangeInbox, defaultChangeFilters } from "../change-inbox";
 import { defaultQueueFilters, reviewQueue, type QueueItem } from "../review-queue";
 import { kindLabels, labels } from "../workflows";
 import { usePrivateWorkspace } from "./PrivateWorkspace";
@@ -36,13 +37,13 @@ export function HomeWork() {
   const { session } = usePrivateWorkspace();
   const principal = session!.principal, token = session!.token, tenant = principal.tenant_id!, actor = principal.principal_id;
   const reviewer = principal.permissions.includes("*") || principal.permissions.includes("case:review");
-  const key = `${tenant}:${actor}`;
+  const key = `${tenant}:${actor}:${token}`;
   const [recent, retryRecent] = useLoad(() => readLibrary(token, defaultLibraryFilters, null, 5), key);
   const [drafts, retryDrafts] = useLoad(() => listDrafts(token, null, 5), key);
   const [attention, retryAttention] = useLoad(() => reviewQueue(token, tenant, { ...defaultQueueFilters, assignment: "mine" }), key);
   const [assigned, retryAssigned] = useLoad(() => reviewQueue(token, tenant, { ...defaultQueueFilters, assignment: "assigned", acknowledged: "all" }), key);
   const [decisions, retryDecisions] = useLoad(() => reviewer ? reviewQueue(token, tenant, { ...defaultQueueFilters, assignment: "all", review_state: "pending" }) : Promise.resolve(null), `${key}:${reviewer}`);
-  const [changes, retryChanges] = useLoad(() => repeatRead(token, { tenant, principal: actor }, "/v1/changes?limit=50", repeatPageSchema(changeSchema)), key);
+  const [changes, retryChanges] = useLoad(() => readChangeInbox(token, { tenant, principal: actor }, defaultChangeFilters, undefined, 5), key);
   const firstRun = recent.state === "ready" && !recent.value.items.length && drafts.state === "ready" && !drafts.value.items.length;
   if (firstRun) return <Panel title="Tu espacio aún no tiene trabajo guardado" subtitle="No se muestran ejemplos, alertas ni contadores simulados.">
     <p>Empieza con una decisión soportada. Cada flujo guarda un caso privado con su alcance, evidencia y responsable.</p>
@@ -54,7 +55,6 @@ export function HomeWork() {
     </ul>
   </Panel>;
   const tasks = (items: QueueItem[]) => items.flatMap(item => item.tasks.filter(task => task.owner === actor).map(task => ({ item, task }))).sort((a, b) => (a.task.due_date ?? "9999").localeCompare(b.task.due_date ?? "9999")).slice(0, 8);
-  const openChanges = (items: Change[]) => items.filter(item => item.state === "open").sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
   return <div className="home-work">
     <Section title="Requiere tu atención" subtitle="Casos a tu cargo o con tareas tuyas, priorizados por evidencia obligatoria faltante; no es un nivel de riesgo." load={attention} retry={retryAttention} empty={value => !value.items.length} more={<Link to="/review-queue">Abrir la cola de revisión</Link>}>
       {value => <ul className="home-list">{value.items.slice(0, 5).map(item => <li key={item.case_id}><Link {...caseLink(item)}>{item.title}</Link><small>{priorities[item.priority]} · {kindLabels[item.kind]} · revisión {item.revision}{item.overdue_tasks ? ` · ${item.overdue_tasks} tareas vencidas` : ""}</small></li>)}</ul>}
@@ -68,8 +68,8 @@ export function HomeWork() {
     <Section title="Borradores recuperables" subtitle="Cambios sin guardar que se conservan solo para ti durante 7 días." load={drafts} retry={retryDrafts} empty={value => !value.items.length} more={<Link to="/cases">Ver todos los borradores</Link>}>
       {value => <ul className="home-list">{value.items.map(item => <li key={item.draft_id}><Link to="/drafts/$draftId" params={{ draftId: item.draft_id }}>{item.label || draftLabel(item.target)}</Link><small>{draftLabel(item.target)} · guardado {when(item.updated_at)}</small></li>)}</ul>}
     </Section>
-    <Section title="Cambios de evidencia sin reconocer" subtitle="Detectados por vigilancias; una fuente no disponible no se registra como cambio." load={changes} retry={retryChanges} empty={value => !openChanges(value.items).length} more={<Link to="/work">Abrir trabajo recurrente</Link>}>
-      {value => <><ul className="home-list">{openChanges(value.items).map(item => <li key={item.change_id}><Link to="/cases/$caseId" params={{ caseId: item.case_id }}>{repeatLabels[item.kind] ?? item.kind}: {item.changed.length + item.added.length + item.removed.length} elementos</Link><small>{when(item.created_at)}{item.unknown.length ? ` · ${item.unknown.length} sin determinar` : ""}</small></li>)}</ul>{value.next_cursor ? <p className="muted">Se revisaron los primeros 50 cambios; hay más en Trabajo recurrente.</p> : null}</>}
+    <Section title="Cambios de evidencia sin reconocer" subtitle="Detectados por vigilancias; una fuente no disponible no se registra como cambio." load={changes} retry={retryChanges} empty={value => !value.items.length} more={<Link to="/work">Abrir trabajo recurrente</Link>}>
+      {value => <><ul className="home-list">{value.items.map(item => <li key={item.change_id}><Link to="/cases/$caseId" params={{ caseId: item.case_id }}>{repeatLabels[item.kind] ?? item.kind}: {item.changed.length + item.added.length + item.removed.length} elementos</Link><small>{when(item.created_at)}{item.unknown.length ? ` · ${item.unknown.length} sin determinar` : ""}</small></li>)}</ul>{value.next_cursor ? <p className="muted">Hay más cambios sin reconocer en Trabajo recurrente.</p> : null}</>}
     </Section>
     <Section title="Casos recientes" subtitle="Últimos casos actualizados en tu organización." load={recent} retry={retryRecent} empty={value => !value.items.length} more={<Link to="/cases">Abrir biblioteca de casos</Link>}>
       {value => <ul className="home-list">{value.items.map((item: LibraryItem) => <li key={item.case_id}><Link {...caseLink(item)}>{item.title}</Link><small>{item.kind === "case" ? "Caso" : kindLabels[item.kind]} · {labels[item.status] ?? item.status}{item.owner === actor ? " · a tu cargo" : ""} · {when(item.updated_at)}</small></li>)}</ul>}

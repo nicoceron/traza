@@ -6,6 +6,17 @@ const require = createRequire(import.meta.url);
 const handler = require("../../../api/cpdi-private.js");
 const publicHandler = require("../../../api/cpdi-public.js");
 
+test("change inbox history is a bounded private read with closed filters", () => {
+  assert.deepEqual(handler.policy("/v1/changes", "GET"), ["cursor", "limit", "state", "owner", "case_id"]);
+  assert.deepEqual(handler.policy("/v1/changes/change-test/history", "GET"), ["cursor", "limit"]);
+  assert.deepEqual(handler.policy("/v1/changes/change-test/history/2", "GET"), []);
+  for (const path of ["/v1/changes/change-test/history", "/v1/changes/change-test/history/2"]) {
+    assert.equal(handler.policy(path, "POST"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy("/v1/changes/change-test/history/0", "GET"), null);
+});
+
 test("shared report capability never inherits a customer session or bearer", async () => {
   const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
   process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
