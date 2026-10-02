@@ -637,3 +637,14 @@ fieldset { min-width: 0; }
 .relationship-toolbar > label { display: grid; flex: 1 1 180px; min-width: 0; gap: .3rem; }
 .relationship-toolbar input, .relationship-toolbar select { width: 100%; min-width: 0; }
 .relationship-toolbar > .badge { white-space: normal; max-width: 100%; }
+
+/* Shared global-search presentation, independent from the command dialog. */
+.search-page-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 1rem; align-items: start; }
+.search-page-limit { color: var(--muted); font-size: .8rem; }
+.search-page-warning { color: var(--gold); font-size: .8rem; }
+.search-page-results { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.search-page-results a { display: grid; gap: .25rem; padding: .75rem; color: var(--text); border: 1px solid var(--border-soft); border-radius: .4rem; overflow-wrap: anywhere; text-decoration: none; }
+.search-page-results a:hover, .search-page-results a:focus-visible { background: var(--surface); border-color: var(--teal); }
+.search-page-results span { color: var(--muted); font-size: .78rem; }
+.search-page-access { margin-top: 1rem; }
+.search-page-access > summary { cursor: pointer; padding: .75rem 0; }

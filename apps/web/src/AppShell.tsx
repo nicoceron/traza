@@ -29,6 +29,7 @@ const navigationGroups = [
     label: "Decisiones",
     items: [
       { to: "/", label: "Inicio", icon: Landmark },
+      { to: "/search", label: "Buscar", icon: SearchCode },
       { to: "/customers", label: "Encontrar clientes", icon: SearchCode },
       { to: "/suppliers", label: "Buscar proveedores", icon: Building2 },
       { to: "/screening", label: "Revisar relación", icon: ShieldCheck },

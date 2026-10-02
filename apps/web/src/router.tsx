@@ -16,6 +16,7 @@ const geoRoute = createRoute({
   }),
   component: lazyRouteComponent(() => import("./screens/GeoScreen"), "GeoScreen"),
 });
+const searchRoute = createRoute({ getParentRoute: () => rootRoute, path: "/search", component: lazyRouteComponent(() => import("./screens/SearchScreen"), "SearchScreen") });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeScreen });
 const screeningRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -85,7 +86,7 @@ const meaningReviewRoute = createRoute({ getParentRoute: () => rootRoute, path: 
 // Documents, KYB requests and the external counterparty portal (p05_0020-0022).
 const kybTemplatesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/kyb-templates", component: lazyRouteComponent(() => import("./screens/KybTemplatesScreen"), "KybTemplatesScreen") });
 const counterpartyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/submit", component: lazyRouteComponent(() => import("./screens/CounterpartyPortalScreen"), "CounterpartyPortalScreen") });
-const routeTree = rootRoute.addChildren([homeRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, privateListsRoute, caseRoute, caseOpportunityRoute, caseShortlistRoute, draftRoute, usageRoute, supportRoute, sourceOperationsRoute, meaningReviewRoute, kybTemplatesRoute, counterpartyRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, searchRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, privateListsRoute, caseRoute, caseOpportunityRoute, caseShortlistRoute, draftRoute, usageRoute, supportRoute, sourceOperationsRoute, meaningReviewRoute, kybTemplatesRoute, counterpartyRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 
