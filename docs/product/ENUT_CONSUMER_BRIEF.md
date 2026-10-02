@@ -1,6 +1,8 @@
 # Published ENUT care brief
 
-Status: implementation in progress; no deployed or customer acceptance claimed.
+Status: bounded implementation and isolated browser acceptance complete;
+native PDF/derivative restart acceptance remains open. No deployed or customer
+acceptance claimed.
 This bounded slice advances R033/R036/R069 and S19/S22. It does not establish
 coverage of every consumer topic or statistical estimation from microdata.
 
@@ -90,6 +92,25 @@ retry did not start tests because its systemd process lacked the user-tool PATH;
 that failed attempt remains in `enut-pegasus-focused-r2.log`.
 
 The one restart/report test was explicitly deselected because the remote host
-still lacks the required native Pango libraries. Actual isolated browser
-acceptance, full PDF/derivative restart acceptance, deployment and customer
-usefulness acceptance remain open.
+still lacks the required native Pango libraries. Full PDF/derivative restart
+acceptance, deployment and customer usefulness acceptance remain open.
+
+At exact source `ed33617`, the isolated Pegasus API/P05/P03/P18 composition and
+actual Node BFF passed the finite ENUT browser journey using the retained
+SurveyReads producer. Preview returned 200; changing the annex invalidated the
+preview. The first committed save returned 201 upstream and was deliberately
+replaced with 503 for the browser. Reload and same-actor receipt recovery returned
+`case_00000004`, revision 1, with WorkRevision SHA-256
+`daf7bb3366f5dfbe2ad491e37c3cde5a2942d9ae0c2a8641f0cc22f03354ac35`.
+All six typed cells survived case reload. The original operation receipt and
+retained work matched, only one revision existed, and the producer call count
+remained three after recovery. No report was created or rendered.
+
+The 375×812 viewport retained document width 375; keyboard input scrolled the
+evidence table by 40 pixels. Signout cleared private evidence. Temporary state,
+credentials, servers, browser overrides and SSH tunnel were removed, both ports
+were free, and the shared lock was released without forced termination. Peak
+memory was 436.3 MiB. The receipt is
+`artifacts/completion-20261002/enut-browser-r1/acceptance.json`. Unrelated inherited
+test adapters were outside this finite journey. This does not prove report
+retention, customer OIDC, complete accessibility, deployment or customer utility.
