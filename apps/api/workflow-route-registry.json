@@ -151,6 +151,30 @@
       "method": "POST",
       "path": "/v1/workflows/{case_id}/commercial-assessments",
       "private": true
+    },
+    {
+      "id": "workflows.relationships",
+      "method": "GET",
+      "path": "/v1/workflows/{case_id}/relationships",
+      "private": true
+    },
+    {
+      "id": "workflows.relationship_record",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/relationships",
+      "private": true
+    },
+    {
+      "id": "workflows.relationship_review",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/relationships/{assertion_id}/review",
+      "private": true
+    },
+    {
+      "id": "workflows.relationship_withdraw",
+      "method": "POST",
+      "path": "/v1/workflows/{case_id}/relationships/{assertion_id}/withdraw",
+      "private": true
     }
   ]
 }

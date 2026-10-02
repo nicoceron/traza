@@ -240,6 +240,7 @@ def register_workflow_routes(app, services, security):
             work = session.workflows.get(case_id, context)
             # Read-time state of retained private-list matches against each list head.
             lists = session.private_lists.use_states(context.tenant_id, work.content, work.evidence)
+            relationship_gaps = session.workflows.relationship_gaps(work, context)
         return {
             "revision": work.revision,
             "approval_gaps": approval_gaps(
@@ -248,6 +249,7 @@ def register_workflow_routes(app, services, security):
                 has_published_policy=pinned_policy(work.evidence) is not None,
             )
             + policy_gaps(work.content, work.evidence, datetime.now(UTC))
+            + relationship_gaps
             + (
                 ["PUBLISHED_POLICY_REQUIRED"]
                 if work.kind == "relationship" and pinned_policy(work.evidence) is None

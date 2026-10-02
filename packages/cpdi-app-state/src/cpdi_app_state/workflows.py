@@ -436,6 +436,7 @@ class WorkflowRepository:
                     )
                     or policy_gaps(content, evidence, self._r._guard.now())
                     or self._private_list_gaps(content, evidence, context)
+                    or (prior is not None and self.relationship_gaps(prior, context))
                 ):
                     raise ContractViolation(
                         "Required evidence is missing or outdated.", code="APPROVAL_REQUIRED_GAPS"
@@ -483,6 +484,7 @@ class WorkflowRepository:
         *,
         receipt_key: str | None = None,
         escalation_command: bool = False,
+        relationship_command: bool = False,
     ) -> WorkRevision:
         self._r._write()
         tenant = self._scope(context, "case:write")
@@ -490,6 +492,13 @@ class WorkflowRepository:
         from cpdi_app_state.workflow_escalations import guard_managed_tasks, reopen_material_changes
 
         content = content.model_copy(deep=True)
+        from cpdi_app_state.workflow_relationships import basis_changed, guard_relationships
+
+        if not relationship_command:
+            guard_relationships(prior, content)
+        if basis_changed(prior, content, evidence):
+            content.decision = WorkDecision()
+            reopened = reopened or "RELATIONSHIP_BASIS_CHANGED"
         if not escalation_command:
             guard_managed_tasks(prior, content)
         if reopen_material_changes(prior, content, evidence):
@@ -784,6 +793,30 @@ class WorkflowRepository:
             prior,
             "COMMERCIAL_ASSESSMENT_CHANGED",
         )
+
+    def record_relationship(self, case_id, body, context):
+        from cpdi_app_state.workflow_relationships import RelationshipRepository
+
+        return RelationshipRepository(self._r).record(case_id, body, context)
+
+    def review_relationship(self, case_id, assertion_id, body, context, *, withdraw=False):
+        from cpdi_app_state.workflow_relationships import RelationshipRepository
+
+        return RelationshipRepository(self._r).review(
+            case_id, assertion_id, body, context, withdraw=withdraw
+        )
+
+    def relationship_assertions(self, case_id, context, revision):
+        from cpdi_app_state.workflow_relationships import RelationshipRepository
+
+        return RelationshipRepository(self._r).view(self.get(case_id, context, revision), context)
+
+    def relationship_gaps(self, work, context):
+        if not work.content.relationship_assertions:
+            return []
+        from cpdi_app_state.workflow_relationships import RelationshipRepository
+
+        return RelationshipRepository(self._r).gaps(work, context)
 
     def commercial_assessments(self, case_id, context, revision):
         from cpdi_app_state.commercial_assessments import CommercialEvidence

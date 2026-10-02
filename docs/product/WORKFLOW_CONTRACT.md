@@ -301,3 +301,14 @@ as cited evidence. Changing a qualified/pursuing opportunity's scope reopens
 qualification to needs-information. See
 [commercial assessments](COMMERCIAL_ASSESSMENTS.md) for supported citations,
 legacy hash preservation, explicit limits and review behavior.
+
+## Private relationship assertions
+
+Relationship and shortlist cases have a bounded, dedicated human assertion workflow
+for company-to-company/site/project/brand relationships. Exact same-case directory or
+document references, independent review, immutable versions, current-support withholding,
+and the complete optional report group are specified in
+[PRIVATE_RELATIONSHIP_ASSERTIONS.md](PRIVATE_RELATIONSHIP_ASSERTIONS.md).
+The field is absent for legacy work; generic workflow edits cannot manufacture an
+assertion. This source checkpoint awaits coordinated Pegasus and synthetic browser
+acceptance; it does not promote declarations into public or verified relationships.

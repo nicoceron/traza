@@ -377,6 +377,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.commercial_assessment_routes import register_commercial_assessment_routes
 
     register_commercial_assessment_routes(app, services, security)
+    from cpdi_api.relationship_routes import register_relationship_routes
+
+    register_relationship_routes(app, services, security)
     from cpdi_api.review_escalation_routes import register_review_escalation_routes
 
     register_review_escalation_routes(app, services, security)

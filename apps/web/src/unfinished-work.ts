@@ -57,8 +57,12 @@ export function workSearch(raw: Record<string, unknown>): WorkSearch {
   if (!id.safeParse(raw.tenant).success || ["batch", "watch", "dispatch"].some(key => raw[key] !== undefined && !id.safeParse(raw[key]).success) || raw.batch && (raw.watch || raw.dispatch) || raw.dispatch && !raw.watch || (!raw.batch && !raw.watch) || raw.batch && tab !== "batches" || raw.watch && tab !== "watches") return { invalid: true };
   return { tab: tab!, tenant: raw.tenant as string, ...(raw.batch ? { batch: raw.batch as string } : {}), ...(raw.watch ? { watch: raw.watch as string } : {}), ...(raw.dispatch ? { dispatch: raw.dispatch as string } : {}) };
 }
-export type ReportSearch = { tenant?: string; report?: string; invalid?: boolean };
+export type ReportSearch = { tab?: "relationships"; tenant?: string; report?: string; invalid?: boolean };
 export function reportSearch(raw: Record<string, unknown>): ReportSearch {
+  if (raw.tab !== undefined) {
+    if (raw.tab !== "relationships" || raw.report !== undefined || !id.safeParse(raw.tenant).success) return { invalid: true };
+    return { tab: "relationships", tenant: raw.tenant as string };
+  }
   if (raw.report === undefined && raw.tenant === undefined) return {};
   return id.safeParse(raw.report).success && id.safeParse(raw.tenant).success ? { report: raw.report as string, tenant: raw.tenant as string } : { invalid: true };
 }

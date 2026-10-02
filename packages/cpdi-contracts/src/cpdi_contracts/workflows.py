@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from cpdi_contracts import canonical_json_hash
 from cpdi_contracts.buyer_intent import BuyerCommercialContext
 from cpdi_contracts.commercial_assessments import CommercialAssessment
+from cpdi_contracts.relationship_assertions import RelationshipAssertion
 from cpdi_contracts.review_escalations import ReviewEscalation
 from cpdi_contracts.scenarios import ScenarioRequest
 
@@ -231,6 +232,9 @@ class WorkDecision(WorkModel):
 
 
 class WorkContent(WorkModel):
+    relationship_assertions: Annotated[
+        list[RelationshipAssertion], Field(max_length=20, exclude_if=lambda value: not value)
+    ] = []
     commercial_assessments: Annotated[
         list[CommercialAssessment], Field(max_length=20, exclude_if=lambda value: not value)
     ] = []
@@ -252,6 +256,7 @@ class WorkContent(WorkModel):
             (self.tasks, "task_id"),
             (self.checks, "check_id"),
             (self.commercial_assessments, "assessment_id"),
+            (self.relationship_assertions, "assertion_id"),
         ):
             ids = [getattr(item, field) for item in items]
             if len(set(ids)) != len(ids):

@@ -448,3 +448,18 @@ test("extraction corrections and retained history stay private with exact verbs"
   assert.equal(publicHandler.routePolicy("/v1/extractions/extraction-test/history"), null);
   assert.equal(handler.policy("/v1/extractions/extraction-test/export", "GET"), null);
 });
+
+test("private relationship assertions have exact private methods and revision reads", () => {
+  const root = "/v1/workflows/case-test/relationships";
+  assert.deepEqual(handler.policy(root, "GET"), ["revision"]);
+  assert.deepEqual(handler.policy(root, "POST"), []);
+  for (const suffix of ["review", "withdraw"]) {
+    const path = `${root}/assertion-test/${suffix}`;
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy(root + "/assertion-test", "POST"), null);
+  assert.equal(handler.policy(root + "/assertion-test/delete", "POST"), null);
+  assert.equal(publicHandler.routePolicy(root), null);
+});

@@ -1,6 +1,6 @@
 """Resolve commercial citations using P05's existing authorized immutable owners."""
 
-from cpdi_app_state.documents import DocumentRepository
+from cpdi_app_state.document_citations import resolve_document_citation
 from cpdi_app_state.sqlite import utc_text
 from cpdi_contracts import (
     Conflict,
@@ -50,7 +50,6 @@ def _invalid(code="COMMERCIAL_CITATION_INVALID"):
 class CommercialEvidence:
     def __init__(self, repository):
         self._r = repository
-        self.documents = DocumentRepository(repository)
 
     def _source_blocks(self, work, context):
         from cpdi_app_state.source_operations import SourceOperationRepository
@@ -115,56 +114,8 @@ class CommercialEvidence:
                 artifact_sha256=evidence.sha256,
                 quote_sha256=selection.quote_sha256,
             ), quote
-        current = self.documents.released(selection.document_id, context)
-        document = self.documents.get(selection.document_id, context, selection.document_revision)
-        extraction = self.documents.get_extraction(
-            selection.extraction_id, context, selection.extraction_revision
-        )
-        latest = self.documents.get_extraction(selection.extraction_id, context)
-        item = extraction.extraction
-        if (
-            document.document.case_id != work.case_id
-            or item.case_id != work.case_id
-            or item.document_id != selection.document_id
-            or document.document.sha256 != selection.document_sha256
-            or item.sha256 != selection.extraction_sha256
-            or item.locator.object_sha256 != document.document.object.sha256
-            or not document.document.releasable
-            or not document.content_available
-            or extraction.quote is None
-            or extraction.value is None
-        ):
-            _invalid()
-        if current.sha256 != document.document.sha256 or latest.extraction.sha256 != item.sha256:
-            raise Conflict(
-                "Document review changed; reopen the cited revision.",
-                code="COMMERCIAL_EVIDENCE_CHANGED",
-            )
-        if item.review in {"rejected", "needs_information"}:
-            raise Conflict(
-                "The cited extraction is not usable as supporting evidence.",
-                code="COMMERCIAL_EVIDENCE_UNAVAILABLE",
-            )
-        if item.locator.method == "text_layer_span":
-            page = self.documents.page(item.document_id, item.locator.page_number, context)
-            if (
-                page.text is None
-                or page.text_sha256 != item.locator.page_text_sha256
-                or page.object_sha256 != item.locator.object_sha256
-                or page.text[item.locator.start : item.locator.end] != extraction.quote
-            ):
-                _invalid()
-        return BoundCitation(
-            selection=selection,
-            provenance=item.provenance,
-            processing=item.processing,
-            source_identity=item.document_id,
-            source_revision=str(document.document.revision),
-            artifact_sha256=document.document.object.sha256,
-            locator=item.locator,
-            extraction_review=item.review,
-            quote_sha256=item.locator.quote_sha256,
-        ), extraction.quote
+        bound, quote, _ = resolve_document_citation(self._r, work, selection, context)
+        return bound, quote
 
     def prepare(self, work, body, context):
         if body.kind == "specification_fit":

@@ -20,6 +20,15 @@ def review_material(content: WorkContent, evidence: list[WorkEvidence]) -> str:
     return canonical_json_hash(
         {
             "scope": content.scope.model_dump(mode="json"),
+            **(
+                {
+                    "relationship_assertions": [
+                        item.model_dump(mode="json") for item in content.relationship_assertions
+                    ]
+                }
+                if content.relationship_assertions
+                else {}
+            ),
             "checks": [check.model_dump(mode="json") for check in content.checks],
             "evidence": [item.model_dump(mode="json") for item in evidence],
             **(

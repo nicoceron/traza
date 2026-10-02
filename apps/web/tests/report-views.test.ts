@@ -96,3 +96,24 @@ it("recovery validates receipt and readback but never executes a new command", a
   const fetcher = vi.fn(async (_url: string, options: RequestInit) => { expect(options.method).toBe("GET"); return json(await receipt()); }); vi.stubGlobal("fetch", fetcher);
   await recoverDerivative(token, scope, current); expect(fetcher).toHaveBeenCalledTimes(2); expect(pendingDerivative(scope)).toBeNull();
 });
+
+it("retains the exact complete private relationship group through the public report field schema", async () => {
+  const before = await view();
+  const { sha256: _, ...body } = before;
+  const group = {
+    field_id: "relationship_assertions", label: "Relaciones privadas declaradas",
+    value: [{ assertion_id: "synthetic-one", relation: "operates_at", review: "proposed" }],
+    context: "Complete historical human declaration with inseparable references and limits.",
+  };
+  const value = await hashed({ ...body, fields: [group] });
+  vi.stubGlobal("fetch", vi.fn(async () => json(value)));
+  expect((await readRetainedReport(token, scope, selected, current)).fields).toEqual([group]);
+  const projected = await hashed({
+    schema_version: "report-redaction-preview/1" as const, parent, fields: [group], omitted_fields: 0,
+    policy_sha256: await canonicalHash({ schema_version: "report-redaction-policy/1", field_ids: [group.field_id] }),
+    mandatory_caveats: [group.context],
+  });
+  vi.stubGlobal("fetch", vi.fn(async () => json(projected)));
+  expect((await previewRedaction(token, scope, value, [group.field_id], current)).fields).toEqual([group]);
+  await expect(previewRedaction(token, scope, value, ["relationship_assertions.review"], current)).rejects.toThrow("SELECTION");
+});
