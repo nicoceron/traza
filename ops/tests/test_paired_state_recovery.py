@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import sqlite3
 import sys
+import tracemalloc
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,6 +15,41 @@ from types import SimpleNamespace
 import pytest
 from ops.kubernetes.snapshot_release import paired_state as helper, recovery
 from ops.kubernetes.snapshot_release.common import file_hash
+
+
+@pytest.mark.parametrize("with_rows", [False, True])
+def test_streamed_content_preserves_legacy_fingerprint(tmp_path, with_rows):
+    path = tmp_path / "fingerprint.sqlite"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE evidence(id INTEGER PRIMARY KEY, text TEXT, bytes BLOB)")
+        if with_rows:
+            db.executemany(
+                "INSERT INTO evidence VALUES(?,?,?)",
+                [(1, "Bogotá\n'quoted'", bytes(range(256))), (2, "", b""), (3, None, None)],
+            )
+        expected = hashlib.sha256("\n".join(db.iterdump()).encode()).hexdigest()
+    assert helper.content(path, migrations=False) == {"content_sha256": expected}
+
+
+def test_content_memory_does_not_scale_with_complete_dump(tmp_path):
+    path = tmp_path / "large.sqlite"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE evidence(id INTEGER PRIMARY KEY, payload BLOB)")
+        db.executemany(
+            "INSERT INTO evidence VALUES(?,?)",
+            ((index, b"x" * (64 * 1024)) for index in range(512)),
+        )
+    assert path.stat().st_size > 32 * 1024 * 1024
+    tracemalloc.start()
+    try:
+        result = helper.content(path, migrations=False)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    # The legacy join creates a >64 MiB SQL dump and another encoded copy.
+    # Streaming holds a SQL statement at a time, not all 512 retained rows.
+    assert peak < 8 * 1024 * 1024
+    assert len(result["content_sha256"]) == 64
 
 
 @pytest.fixture
