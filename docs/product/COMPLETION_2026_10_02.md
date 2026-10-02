@@ -27,6 +27,15 @@ customer acceptance. The September 30 integration was the starting point at
   worktrees (about 3.9 GiB before removal). Every ignored non-cache file was
   compared with the retained-data checkout. The unique lock receipt and symlink
   inventory were preserved; branch history and original retained datasets remain.
+- Converted the retired primary checkout to a reversible cone sparse checkout.
+  It remains the shared Git administration directory. All tracked blobs and
+  unique untracked evidence were preserved and hash checked; this reclaimed
+  3.739 GiB. Restore its tracked working files with `git sparse-checkout disable`
+  in that checkout. Removed 2,450,183,312 bytes of verified, never-deployed
+  superseded build artifacts and three exact unused local image tags.
+- Archived and removed two suspended September 8 RUES Jobs after verifying they
+  had no active pods, using UID/resource-version deletion preconditions. Original
+  and suspended restore manifests are retained; source checkpoints were unchanged.
 - Hydrated and verified this checkout's real 379-file retained metadata closure
   against the trusted manifest (1,156,160,253 bytes).
 - Measured the existing LAN release with 32 anonymous requests at concurrency 2:
@@ -49,7 +58,7 @@ K3s references: [agent options](https://docs.k3s.io/cli/agent),
 [configuration files](https://docs.k3s.io/installation/configuration).
 Operational receipts are under `artifacts/completion-20261002/`.
 
-## Implementation and verification in progress
+## First implementation wave deployed to the LAN pilot
 
 | Work | Boundary |
 | --- | --- |
@@ -58,14 +67,33 @@ Operational receipts are under `artifacts/completion-20261002/`.
 | Geo consistency | One retained revision for map/analytics, immediate invalidation after selection edits, point filters, declared tile zoom, bounded cache/timeout behavior. New crash tile fields require refresh before acceptance. |
 | Batch intake | Safe bounded file parsing, explicit case-ID mapping, row errors and duplicate correspondence; preview-bound execution and server usage admission. |
 | Commercial scope | Offering, buyer industry and buyer channel are separate; unsupported channels cannot execute a procurement query as demand evidence. |
-| Repeatable releases | Versioned operators now fence traffic, drain launches and stop writers before backup and promotion. Independent safety review, a new frozen build and deployment acceptance remain pending. |
+| Repeatable releases | Versioned operators fence traffic, drain launches and stop writers before backup and promotion. Independent safety review, frozen image/scan/OCI checks, a live backup, promotion and pre/post-traffic acceptance passed for the first wave. |
 | Coverage counters | Latest scan per source, traceable scanner/version/status/dates, incomplete warnings and explicit unsupported filters. This remains distinct from unique-resource inventory. |
 | Measured pilot load | Explicit anonymous LAN measurement mode; publish actual bounds, unknown costs and failures separately from production acceptance. |
 
 The current product changes pass the full Python suite: 3,492 passed, 25 skipped
 and four deselected. The web suite passes 61 Node checks and 282 Vitest tests
-(one skipped), with TypeScript validation. Operations changes made after that
-run have their own safety suite and must pass before freezing the release.
+(one skipped), with TypeScript validation. The frozen operator suite passed 485 tests (nine skipped, one deselected).
+Live cutover exposed three operator assumptions: empty EndpointSlice lists can
+be null; network-policy rejection may return ECONNREFUSED; deployment placement
+may use affinity. Corrections preserve the closed-traffic guards, require a
+positive API-to-scanner check and bind reopening to verified pod node identities.
+Their 82 focused safety tests, independent review and full operations suite
+(505 passed, nine skipped, one deselected) passed. These operator-only
+changes are separately committed and recorded; they do not rewrite frozen images.
+
+The deployed first-wave release is
+`sha-9c3a59a462656c1359bd084001f0a62308f101c9`, built from frozen content based on
+`01e16725bc8df1c2329e23e79b1b356d947d3847`. All three image archives and their OCI
+chains passed verification; image scanning passed the documented LAN policy,
+including recorded accepted unfixed OS findings. All app writers were stopped
+before the prior-image SQLite backup. Integrity, content fingerprints and all 27
+migration IDs passed; promotion and configuration changes occurred while traffic
+was closed. Pre-traffic acceptance passed at 09:45 UTC and post-traffic acceptance
+at 09:46 UTC on October 2. All five app deployments became ready with the verified
+images. No synthetic product records were created. The Bogotá crash refresh and
+its live filter acceptance remain pending; the full goal is open.
+Release receipts: `artifacts/releases/completion-20261002-r2/snapshot/plan/`.
 
 An isolated browser journey exercised the actual HTTP API, Node gateway and P05
 SQLite state with disposable source fixtures. It rejected a formula in an
