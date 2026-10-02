@@ -211,7 +211,7 @@ def test_consistently_rehashed_foreign_identity_is_refused(tmp_path, field):
     with state.read(read()) as session:
         with pytest.raises(ContractViolation) as error:
             session.workflows.renewal_preview(work.case_id, request, proof, read())
-    assert error.value.code == "RENEWAL_IDENTITY_UNRESOLVED"
+    assert error.value.to_error_detail().code == "RENEWAL_IDENTITY_UNRESOLVED"
 
 
 @pytest.mark.parametrize("field", ["work_sha256", "evidence_sha256", "observation_id"])
@@ -234,7 +234,7 @@ def test_other_procurement_stages_cannot_enter_renewal_rule(tmp_path, stage):
     with state.read(read()) as session:
         with pytest.raises(ContractViolation) as error:
             session.workflows.renewal_identity(work.case_id, request, read())
-    assert error.value.code == "RENEWAL_SELECTION_INVALID"
+    assert error.value.to_error_detail().code == "RENEWAL_SELECTION_INVALID"
 
 
 def test_current_actor_and_tenant_protect_retained_receipt(tmp_path):
@@ -300,7 +300,7 @@ def test_save_cannot_substitute_a_reviewed_proof(tmp_path, change):
         body = body.model_copy(update={change: value})
     with pytest.raises(Conflict) as error:
         accept(state, work, body, proof)
-    assert error.value.code == "RENEWAL_PREVIEW_CHANGED"
+    assert error.value.to_error_detail().code == "RENEWAL_PREVIEW_CHANGED"
     with state.read(read()) as session:
         assert session.workflows.get(work.case_id, read()) == work
 
@@ -350,7 +350,7 @@ def test_generic_edits_cannot_manufacture_remove_or_change_review(tmp_path):
                 [],
                 context,
             )
-    assert error.value.code == "RENEWAL_COMMAND_REQUIRED"
+    assert error.value.to_error_detail().code == "RENEWAL_COMMAND_REQUIRED"
 
 
 def test_existing_report_request_keeps_exact_reviewed_work(tmp_path):

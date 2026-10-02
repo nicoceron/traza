@@ -159,8 +159,6 @@ def test_retained_report_selects_only_the_complete_renewal_group():
     assert selection.field_ids == ["renewal_reviews"]
     for partial in ("renewal_reviews.outcome", "renewal_reviews:0", "renewal_reviews_fake"):
         with pytest.raises(ValidationError):
-            SelectReportFields(
-                parent_version=3, parent_input_sha256="a" * 64, field_ids=[partial]
-            )
+            SelectReportFields(parent_version=3, parent_input_sha256="a" * 64, field_ids=[partial])
         with pytest.raises(ValidationError):
             ReportField.model_validate({**field.model_dump(), "field_id": partial})
