@@ -411,12 +411,26 @@ frozen R1 is unchanged. The complete operations rerun passes 655 tests (nine
 skipped, one deselected). Its initial run exposed nine failures in one directory
 fixture that assumed its contract was first; selecting the exact mapping ID fixes
 the fixture without changing product ordering or weakening binding. The full
-Python regression is running.
+Python regression completed with 3,764 passes (25 skipped, four deselected)
+and one stale expected-migration assertion in the opportunity upgrade test.
+Adding 0036 to that current inventory preserved its old-digest/case checks; the
+complete affected-file rerun passed all 55 tests. Hosted CI runs the final head.
 Independent actual local API/BFF browser journeys for city and commercial
 cases include accepted-save response loss, reload and exact-receipt recovery;
 private-list removal has the separate evidence above. This checkpoint is not
 included in the live R5 images. Automatic geographic integrity incidents and
 department briefs are separate follow-up work.
+
+## Additional local archive cleanup
+
+Twenty compressed archives from five superseded releases were verified against
+their original context/OCI receipts and byte-identical copies already on Pegasus
+(15 files) and Thinker (five web archives). Only those redundant local copies
+were removed, reclaiming 12,250,949,852 bytes (about 11.4 GiB). R4/R5 archives,
+all source/scan/acceptance receipts and the remote archive copies remain. Each
+affected snapshot has exact restore commands and hashes; the full stat/hash
+proof and per-file deletion journal are in `workspace-archive/`. This is archive
+deduplication, not private-state backup acceptance or removal of the final copy.
 
 ## Remaining scope
 
