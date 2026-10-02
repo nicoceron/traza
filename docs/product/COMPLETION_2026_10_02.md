@@ -335,7 +335,7 @@ scheduler interruption recovery and further workflow acceptance are later,
 separate implementation checkpoints. They are not included in this image or
 covered by its live acceptance. The full product goal remains open.
 
-## Fourth implementation wave: combined checks in progress
+## Fourth implementation wave: combined source checkpoint
 
 This checkpoint combines four independently reviewed changes. It is not included
 in the live R5 images above:
@@ -364,7 +364,11 @@ in the live R5 images above:
 The combined checkpoint passes type checking, 69 Node gateway/server checks,
 502 web tests (one optional test skipped), 650 operational tests (nine skipped,
 one deselected), Ruff, package boundaries, reference checks and lock integrity.
-The full Python regression run is still in progress. Both current OpenAPI
+The full Python run passed 3,715 tests (25 skipped, four deselected) and exposed
+two stale current-migration assertions, which still expected 0033 after 0034 and
+0035 were integrated. Updating those explicit inventories preserved the historical
+upgrade fixtures; their complete two-file rerun passed 33 tests (one skipped,
+one deselected), including both original failures. Both current OpenAPI
 snapshots regenerate without a diff; the frozen R1 contract remains unchanged.
 Territory briefs, typed commercial assessments and manual geo controls are
 separate work in progress and are not asserted by these results.

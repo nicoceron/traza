@@ -263,9 +263,11 @@ def test_catalog_and_app_migrations_from_empty_and_previous_state(tmp_path: Path
         "p05_0031",
         "p05_0032",
         "p05_0033",
+        "p05_0034",
+        "p05_0035",
     ]
     assert upgraded.prior_version == "p05_0001"
-    assert upgraded.current_version == "p05_0033"
+    assert upgraded.current_version == "p05_0035"
     assert upgraded.checksum_verified is True
     assert current_app.initialize().applied == []
     assert current_app.integrity_check().status == "pass"
