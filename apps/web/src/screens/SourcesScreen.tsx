@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { api, publicReadOptions } from "../api";
-import { Badge, EmptyState, ErrorState, EvidenceList, LoadingState, PageIntro, Panel, Stat } from "../components/ui";
+import { Badge, CoverageNotice, EmptyState, ErrorState, EvidenceList, LoadingState, PageIntro, Panel, Stat } from "../components/ui";
 import type { AssetDetail, CatalogResult, CoverageResult } from "../models";
 import { formatNumber, humanizeStatus, shortId } from "../ui-model";
 
@@ -85,11 +85,28 @@ export function SourcesScreen() {
       {coverage.isLoading ? <LoadingState label="Calculando cobertura del catálogo…" /> : null}
       {coverage.isError ? <ErrorState error={coverage.error} retry={() => void coverage.refetch()} /> : null}
       {coverage.data ? (
-        <section className="catalog-kpis">
-          <Stat label="Observaciones descubiertas" value={formatNumber(coverage.data.totals.discovered)} note="Contadores acumulados, no activos únicos" />
-          <Stat label="Clasificadas" value={formatNumber(coverage.data.totals.classified)} />
-          <Stat label="Inaccesibles" value={formatNumber(coverage.data.totals.inaccessible)} />
-          <Stat label="Sin resolver" value={formatNumber(coverage.data.totals.unresolved)} />
+        <section className="stack">
+        <div className="catalog-kpis">
+          <Stat label="Observaciones descubiertas" value={coverage.data.totals.dimensions?.finalized_scans === "0" ? "—" : formatNumber(coverage.data.totals.discovered)} note="Último intento por fuente con contadores cerrados; no activos únicos" />
+          <Stat label="Clasificadas" value={coverage.data.totals.dimensions?.finalized_scans === "0" ? "—" : formatNumber(coverage.data.totals.classified)} />
+          <Stat label="Inaccesibles" value={coverage.data.totals.dimensions?.finalized_scans === "0" ? "—" : formatNumber(coverage.data.totals.inaccessible)} />
+          <Stat label="Sin resolver" value={coverage.data.totals.dimensions?.finalized_scans === "0" ? "—" : formatNumber(coverage.data.totals.unresolved)} />
+        </div>
+        {coverage.data.warnings?.includes("COVERAGE_INCOMPLETE_SCAN") ? <CoverageNotice>Hay exploraciones sin completar. La cobertura no prueba ausencia de recursos.</CoverageNotice> : null}
+        {coverage.data.warnings?.includes("COVERAGE_COUNTS_UNFINALIZED") ? <CoverageNotice>Los contadores de exploraciones en curso todavía no están disponibles y se excluyen de estos totales. No se sustituyen por una exploración anterior.</CoverageNotice> : null}
+        <Panel title="Alcance de las exploraciones" subtitle="Cada fuente conserva el último intento. Las fuentes pueden compartir recursos; sus observaciones no son un total de conjuntos únicos.">
+          <div className="table-scroll" role="region" aria-label="Exploraciones por fuente" tabIndex={0}>
+            <table><thead><tr><th>Fuente</th><th>Exploración</th><th>Estado</th><th>Observaciones</th><th>Fecha</th></tr></thead><tbody>
+              {coverage.data.buckets.map((bucket) => <tr key={bucket.dimensions.scan_run_id ?? bucket.dimensions.source_system_id}>
+                <td>{bucket.dimensions.source_system_id}</td>
+                <td>{bucket.dimensions.scan_run_id ?? "Sin identificador"}<br />{bucket.dimensions.scanner_version ?? "Versión no reportada"}</td>
+                <td>{humanizeStatus(bucket.dimensions.status ?? "unknown")}</td>
+                <td>{bucket.dimensions.counters_finalized === "false" ? "Contadores aún no disponibles" : formatNumber(bucket.discovered)}</td>
+                <td>{bucket.dimensions.started_at ? new Date(bucket.dimensions.started_at).toLocaleString("es-CO") : "No reportada"}</td>
+              </tr>)}
+            </tbody></table>
+          </div>
+        </Panel>
         </section>
       ) : null}
       {results.isLoading ? <LoadingState label={`Buscando “${search.q}”…`} /> : null}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { customerHeaders } from "./customer-auth";
+import { privateRequestFetch } from "./customer-auth";
 import { canonicalHash } from "./opportunities";
 import { privateCaseRequest, safePrivateOrigin } from "./private-cases";
 
@@ -177,7 +177,7 @@ export async function uploadDocument(token: string, tenant: string, actor: strin
   const marker = await begin(tenant, actor, { action: "document.upload", body });
   return settle(tenant, actor, async () => {
     const form = new FormData(); form.append("case_id", caseId); form.append("provenance", origin); form.append("file", file, file.name);
-    const response = await fetch(`/api/cpdi-private?${new URLSearchParams({ path: "/v1/documents" })}`, { method: "POST", credentials: token ? "omit" : "same-origin", cache: "no-store", redirect: "error", headers: { ...(token ? { Authorization: `Bearer ${token}` } : customerHeaders()), "Idempotency-Key": marker.key }, body: form, signal: AbortSignal.timeout(120_000) });
+    const response = await privateRequestFetch(token, `/api/cpdi-private?${new URLSearchParams({ path: "/v1/documents" })}`, { method: "POST", cache: "no-store", redirect: "error", headers: { "Idempotency-Key": marker.key }, body: form, signal: AbortSignal.timeout(120_000) });
     const payload = await response.json();
     if (!response.ok) { const found = payload?.error?.code; throw new Error(typeof found === "string" && /^[A-Z][A-Z_0-9]{1,80}$/.test(found) ? found : `PRIVATE_HTTP_${response.status}`); }
     const view = await validateDocument(payload, tenant);
@@ -187,7 +187,7 @@ export async function uploadDocument(token: string, tenant: string, actor: strin
 }
 export async function downloadDocument(token: string, document: DocumentRevision) {
   if (document.quarantine !== "clean") throw new Error("DOCUMENT_NOT_RELEASED");
-  const response = await fetch(`/api/cpdi-private?${new URLSearchParams({ path: `/v1/documents/${document.document_id}/content` })}`, { credentials: token ? "omit" : "same-origin", cache: "no-store", redirect: "error", headers: token ? { Authorization: `Bearer ${token}` } : customerHeaders(), signal: AbortSignal.timeout(60_000) });
+  const response = await privateRequestFetch(token, `/api/cpdi-private?${new URLSearchParams({ path: `/v1/documents/${document.document_id}/content` })}`, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(60_000) });
   if (!response.ok) throw new Error("DOCUMENT_DOWNLOAD_UNAVAILABLE");
   const bytes = await response.arrayBuffer();
   if (bytes.byteLength !== document.object.size_bytes || await sha256Hex(bytes) !== document.object.sha256) throw new Error("DOCUMENT_INTEGRITY_INVALID");

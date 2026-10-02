@@ -14,12 +14,16 @@ def test_oracle_pilot_stays_within_memory_budget_and_single_run_concurrency() ->
     services = overlay["services"]
     expected_mebibytes = {
         "api": 1536,
+        "api-internal": 1536,
         "dagster-code": 3072,
         "dagster-web": 768,
         "dagster-daemon": 1536,
     }
     assert set(services) == set(expected_mebibytes)
-    assert sum(expected_mebibytes.values()) == 6912
+    # Both API listeners are separate processes; omitting the internal service
+    # understates the fixed host's consumption by 1.5 GiB.
+    assert sum(expected_mebibytes.values()) == 8448
+    assert sum(expected_mebibytes.values()) <= 9 * 1024
 
     for name, mebibytes in expected_mebibytes.items():
         memory = services[name]["deploy"]["resources"]["limits"]["memory"]

@@ -1,4 +1,4 @@
-import { customerHeaders } from "./customer-auth";
+import { privateRequestFetch } from "./customer-auth";
 import { safePrivateOrigin } from "./private-cases";
 
 // Closed allowlist for usage, support and source-operations routes; the private
@@ -40,9 +40,9 @@ export async function operationsRequest(token: string, path: string, body?: unkn
   }
   if (/[\r\n]/.test(token)) throw new Error("PRIVATE_CREDENTIAL_REQUIRED");
   if (body !== undefined && !idempotency) throw new Error("PRIVATE_IDEMPOTENCY_REQUIRED");
-  const response = await fetch(`/api/cpdi-private?${parameters}`, {
-    method: body === undefined ? "GET" : "POST", credentials: token ? "omit" : "same-origin", cache: "no-store", redirect: "error",
-    headers: { ...(token ? { Authorization: `Bearer ${token}` } : customerHeaders()), ...(body === undefined ? {} : { "Content-Type": "application/json", "Idempotency-Key": idempotency! }) },
+  const response = await privateRequestFetch(token, `/api/cpdi-private?${parameters}`, {
+    method: body === undefined ? "GET" : "POST", cache: "no-store", redirect: "error",
+    headers: { ...(body === undefined ? {} : { "Content-Type": "application/json", "Idempotency-Key": idempotency! }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(25_000),
   });
   const payload = await response.json();

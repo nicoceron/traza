@@ -3,7 +3,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { validCaseId } from "../case-links";
 import { caseSchema, privateCaseRequest, type SavedCase } from "../private-cases";
 import { readOpportunity, type OpportunityEvidence } from "../opportunities";
-import { kindLabels, readWork, type Work } from "../workflows";
+import { kindLabels, opportunityInitialContent, readWork, type Work } from "../workflows";
 import { OpportunityEvidenceView } from "../components/BuyerEvidence";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "../components/PrivateWorkspace";
 import { WorkflowWorkspace } from "../components/WorkflowWorkspace";
@@ -17,11 +17,12 @@ export function useCaseView(caseId: string | null): [CaseView, () => void] {
   const { session } = usePrivateWorkspace();
   const [view, setView] = useState<CaseView>({ state: "loading" }), [attempt, setAttempt] = useState(0);
   const tenant = session?.principal.tenant_id ?? "", actor = session?.principal.principal_id ?? "";
+  const scope = JSON.stringify([tenant, actor, caseId]);
   const shown = useRef("");
   useEffect(() => {
     // A refresh of the same case keeps the verified view visible until the new read settles.
-    let active = true; const key = `${tenant}:${actor}:${caseId}`;
-    if (shown.current !== key) { shown.current = key; setView({ state: "loading" }); }
+    let active = true;
+    if (shown.current !== scope) { shown.current = scope; setView({ state: "loading" }); }
     if (!session || !caseId) return;
     const settle = (value: CaseView) => { if (active) setView(value); };
     const missing = (error: unknown) => error instanceof Error && /NOT_FOUND/.test(error.message);
@@ -36,8 +37,9 @@ export function useCaseView(caseId: string | null): [CaseView, () => void] {
       } catch (error) { settle(missing(error) ? { state: "missing" } : { state: "error", code: error instanceof Error ? error.message : "CASE_READ_FAILED" }); }
     })();
     return () => { active = false; };
-  }, [caseId, tenant, actor, attempt]); // Reload per case, actor or retry.
-  return [view, () => setAttempt(value => value + 1)];
+  }, [scope, session?.token, attempt]); // Reload per case, session or retry.
+  // Effects run after rendering: hide the previous private scope immediately.
+  return [shown.current === scope ? view : { state: "loading" }, () => setAttempt(value => value + 1)];
 }
 
 export function CaseDetailScreen() {
@@ -53,7 +55,7 @@ export function CaseDetailScreen() {
     {view.state === "missing" ? <EmptyState title="Caso no disponible" detail="No existe, está restringido o no pertenece a tu organización. No se distingue entre esos casos." /> : null}
     {view.state === "error" ? <ErrorState error={new Error(`No se pudo abrir el caso (${view.code}). Un error no significa que el caso no exista.`)} retry={retry} /> : null}
     {view.state === "work" ? <WorkflowWorkspace key={view.work.case_id} caseId={view.work.case_id} showAccess={false} /> : null}
-    {view.state === "opportunity" ? <><OpportunityEvidenceView evidence={view.evidence} /><Panel title="Iniciar calificación comercial" subtitle="Responsable, etapas, requisitos, evidencia de ajuste, tareas y decisión. La observación pública no cambia."><WorkflowWorkspace showAccess={false} draft={{ kind: "opportunity", opportunityCaseId: view.evidence.case_id, title: view.evidence.intent.title }} onSaved={retry} /></Panel></> : null}
+    {view.state === "opportunity" ? <><OpportunityEvidenceView evidence={view.evidence} /><Panel title="Iniciar calificación comercial" subtitle="Responsable, etapas, requisitos, evidencia de ajuste, tareas y decisión. La observación pública no cambia."><WorkflowWorkspace showAccess={false} draft={{ kind: "opportunity", opportunityCaseId: view.evidence.case_id, title: view.evidence.intent.title, content: opportunityInitialContent(view.evidence, session.principal.principal_id) }} onSaved={retry} /></Panel></> : null}
     {view.state === "plain" ? <Panel title="Notas del caso" subtitle={`Versión ${view.detail.version}. Las notas son aportes del analista, no conclusiones certificadas.`}>{view.detail.recent_notes.length ? view.detail.recent_notes.map(note => <details key={note.note_id}><summary>Nota · {new Date(note.created_at).toLocaleString("es-CO")}</summary><pre className="case-note-receipt">{note.body}</pre></details>) : <p>Sin notas registradas.</p>}</Panel> : null}
   </>;
 }

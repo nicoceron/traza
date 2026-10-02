@@ -7,9 +7,13 @@ distributed database.
 The secret-free live acceptance evidence is recorded in
 [`LIVE_RECEIPT.md`](LIVE_RECEIPT.md) and the machine-readable
 [`catalog-reconciliation-k3s-verification-2026-09-01.json`](../../releases/native_stack_r1/catalog-reconciliation-k3s-verification-2026-09-01.json).
-Current bounded decision-read, Company 360 and DANE acceptance is recorded in
+Historical bounded decision-read, Company 360 and DANE acceptance is recorded in
 [`decision-reads-k3s-verification-2026-09-05.json`](../../releases/native_stack_r1/decision-reads-k3s-verification-2026-09-05.json).
 Earlier receipts above are historical evidence, not the current release proof.
+The [September 30 integration](../../docs/product/INTEGRATION_2026_09_30.md)
+records the live baseline rechecked on October 2. Follow the
+[content-snapshot release contract](../../docs/CONTENT_SNAPSHOT_RELEASE.md) and
+[versioned operator commands](snapshot_release/README.md) for coordinated releases.
 The product requirements extracted from
 the local compliance reference are kept separately in
 [`docs/COMPLIANCE_REFERENCE_GAP_MAP.md`](../../docs/COMPLIANCE_REFERENCE_GAP_MAP.md).
@@ -35,11 +39,16 @@ action is required to reclaim the directory.
 | Process | CPU request/limit | Memory request/limit |
 | --- | ---: | ---: |
 | Analyst web and read-only BFF | 0.02 / 0.25 | 48 MiB / 256 MiB |
-| API | 0.10 / 0.75 | 256 MiB / 1 GiB |
+| API, each of public and internal containers | 0.10 / 0.75 | 512 MiB / 2 GiB |
 | Dagster code and run execution | 0.25 / 2.0 | 512 MiB / 3 GiB |
 | Dagster web | 0.05 / 0.25 | 128 MiB / 512 MiB |
 | Dagster daemon | 0.10 / 0.50 | 256 MiB / 1 GiB |
-| **Total** | **0.52 / 3.75** | **1.172 GiB / 5.75 GiB** |
+| ClamAV on Thinker | 0.05 / 1.0 | 1280 MiB / 3 GiB |
+
+These live requests and limits were rechecked on October 2. Limits can exceed
+physical RAM in aggregate; they are not a capacity guarantee. The public and
+internal API containers isolate ingress capabilities while sharing application
+state on Pegasus. Check live manifests before changing the resource envelope.
 
 The runtime additionally limits DuckDB to one thread and 512 MiB and Dagster to
 one run. Every schedule is stopped by the checked-in definitions. Live ingestion
@@ -68,15 +77,10 @@ persisted heartbeat and the pilot verification journey.
 
 ## Bootstrap and verify
 
-The current analyst web image is independently versioned at
-`3dba204fd10fab6815e5f20ccb4af3489120a6b1`. It adds bounded decision reads and
-uses a minimal, patched runtime without npm/Yarn.
-The API/data activation is at `d94311a28b4b41e02bbce4231f1170c7a2b4360f`.
-The importer verifies the web release separately; a UI-only update does not
-re-ingest data or change the existing activation evidence.
-
-The API, Dagster, and web images were built for `linux/amd64` from those exact
-commits. The deployment uses immutable SHA tags with `imagePullPolicy: Never`.
+API, Dagster and web currently share the coordinated content-snapshot identity
+`sha-6a7335c59b1cba01e30ff57e9090079f938c38f4` (rechecked October 2).
+This identifies a frozen context archive, not a Git commit. Images target
+`linux/amd64` and use immutable SHA tags with `imagePullPolicy: Never`.
 Exact archive, OCI-manifest, and scan
 hashes are in the machine-readable live receipt. The accepted images were
 transferred over the LAN. API and Dagster were imported into Pegasus containerd;
@@ -95,7 +99,7 @@ images on Pegasus and the web image on Thinker. Each Job receives no
 service-account token, mounts only the exact release transfer directory, K3s
 `ctr` client and containerd socket, and is removed by a five-minute TTL. The
 data transfer defaults to the `pegasus` Ethernet SSH alias
-(`192.168.80.130`); Kubernetes, Flannel, and cross-node pod traffic use the same
+(`192.168.80.129` when rechecked October 2); Kubernetes, Flannel, and cross-node pod traffic use the same
 `enp4s0` path. The web transfer defaults to `thinker`. After a clean cluster
 installation, configure and verify the home-network path before bootstrapping
 CPDI:
@@ -111,6 +115,21 @@ cross-node pod and service traffic. It prefers passwordless SSH sudo. When that
 is unavailable, it uses a digest-pinned, transient privileged DaemonSet only for
 the root-owned host checks and UFW rules, and removes that helper on every exit.
 It does not open an Internet-facing application port.
+Pegasus now persists `node-ip` and `flannel-iface` in the documented K3s YAML
+drop-in. Unsupported `K3S_NODE_IP`/`K3S_FLANNEL_IFACE` environment variables do
+not count as configuration. The preflight attests a conservative subset of the
+default K3s YAML files: top-level scalars and scalar lists, with every network
+pin expressed as the same nonempty scalar. Plain, single-quoted and
+double-quoted pin values are accepted. Conflicting values, pin lists, append
+keys, nulls, aliases, merge keys and complex YAML require manual review, as do
+CLI network pins or custom config paths. This check does not claim to resolve
+arbitrary systemd commands or all K3s configuration precedence. K3s supports
+more configurations than this preflight accepts; see the documented
+[configuration merge behavior](https://docs.k3s.io/installation/configuration).
+The verifier checks only the two target nodes, so
+an unrelated offline node does not prevent validation. Keep the chosen address
+assigned with a router reservation or static host configuration; the K3s pin
+does not reserve a DHCP lease.
 The server kubeconfig, Thinker user copy, and operator copy are mode `0600`;
 the K3s unit now persists `--write-kubeconfig-mode 600` across restarts.
 The bootstrap script verifies both expected nodes, labels them, and uses a

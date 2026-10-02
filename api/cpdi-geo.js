@@ -20,7 +20,10 @@ const FILTER_VALUE = /^[A-Za-z0-9 ._:,-]{1,400}$/;
 const INTEGER = /^(0|[1-9][0-9]{0,6})$/;
 const NUMBER = /^-?[0-9]{1,5}(\.[0-9]{1,8})?$/;
 const UPSTREAM_TIMEOUT_MS = 20_000;
+// The core permits a 20 s analytical-slot wait before executing the query.
+const ANALYTICS_TIMEOUT_MS = 60_000;
 const TILE_CACHE_BYTES = 32 * 1024 * 1024;
+const TILE_CACHE_ENTRIES = 2048;
 const error = (code, status = 503) => Object.assign(new Error(code), { status });
 const norm = text => String(text).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -70,6 +73,10 @@ function validateParameters(params) {
     const numeric = new Set(["lon", "lat", "radius_m", "west", "south", "east", "north", "resolution"]);
     for (const [key, value] of params.entries()) {
       if (key === "view" || key === "layer") continue;
+      if (key === "revision") {
+        if (!REVISION.test(value)) throw error("GEO_INVALID_QUERY", 400);
+        continue;
+      }
       if (numeric.has(key) ? !NUMBER.test(value) : !FILTER_NAME.test(key) || !FILTER_VALUE.test(value)) throw error("GEO_INVALID_QUERY", 400);
     }
     if ([...params.keys()].length > 24) throw error("GEO_INVALID_QUERY", 400);
@@ -123,7 +130,7 @@ async function upstream(view, params, fetcher = fetch) {
       headers: { Accept: view === "tile" ? "application/vnd.mapbox-vector-tile" : "application/json", Authorization: `Bearer ${token}`, "X-Purpose-Code": "public_geo_analytics" },
       redirect: "error",
       cache: "no-store",
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      signal: AbortSignal.timeout(view === "selection" || view === "hexbins" ? ANALYTICS_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS),
     });
   } catch {
     throw error("GEO_LAYERS_UNAVAILABLE");
@@ -139,9 +146,11 @@ const tileCache = new Map();
 let tileCacheBytes = 0;
 function remember(key, entry) {
   if (entry.body.byteLength > TILE_CACHE_BYTES / 64) return;
+  tileCacheBytes -= tileCache.get(key)?.body.byteLength ?? 0;
   tileCache.delete(key);
   tileCache.set(key, entry); tileCacheBytes += entry.body.byteLength;
-  while (tileCacheBytes > TILE_CACHE_BYTES) {
+  // Empty tiles also consume keys and metadata; a bytes-only bound grows forever.
+  while (tileCacheBytes > TILE_CACHE_BYTES || tileCache.size > TILE_CACHE_ENTRIES) {
     const [oldest, value] = tileCache.entries().next().value;
     tileCache.delete(oldest); tileCacheBytes -= value.body.byteLength;
   }
@@ -212,4 +221,8 @@ async function handler(request, response, fetcher = fetch) {
 }
 
 module.exports = handler;
-module.exports._test = { validateParameters, catalogPage, upstreamPath, tileCache };
+module.exports._test = {
+  validateParameters, catalogPage, upstreamPath, tileCache,
+  clearTileCache() { tileCache.clear(); tileCacheBytes = 0; },
+  tileCacheBytes: () => tileCacheBytes,
+};

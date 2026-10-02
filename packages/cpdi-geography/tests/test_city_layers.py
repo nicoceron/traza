@@ -91,6 +91,9 @@ def test_every_reviewed_spec_is_unique_and_hashable() -> None:
     ids = [spec.layer_id for spec in layer_specs()]
     assert len(ids) == len(set(ids)) and "bogota-buildings" in ids
     assert all(len(spec.spec_sha256) == 64 for spec in layer_specs())
+    # Every active control must be reproducible by the point/polygon renderer.
+    for spec in layer_specs():
+        assert {item.name for item in spec.filters()} <= set(spec.tile_properties())
 
 
 def test_stager_accounts_for_missing_and_out_of_range_values(tmp_path: Path) -> None:
@@ -254,6 +257,34 @@ def test_tampered_files_fail_closed(published) -> None:
     assert catalog.unavailable[0].code == "GEO_LAYER_INTEGRITY"
     with pytest.raises(IntegrityFailure):
         service.selection("bogota-census-2018", None, {})
+
+
+@pytest.mark.parametrize("filename", ["features.parquet", "tiles.mbtiles"])
+def test_missing_retained_file_is_reported_without_failing_catalog(published, filename) -> None:
+    root, manifest = published
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    assert len(service.catalog().layers) == 1  # verify, then remove a once-valid file
+    (CityLayerStore(root).revision_dir(manifest.layer_id, manifest.revision_id) / filename).unlink()
+    catalog = service.catalog()
+    assert catalog.layers == []
+    assert catalog.unavailable[0].code == "GEO_LAYER_INTEGRITY"
+    with pytest.raises(IntegrityFailure):
+        service.selection(manifest.layer_id, None, {})
+
+
+def test_revision_bound_selection_does_not_follow_a_new_publication(published) -> None:
+    root, original = published
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    before = service.selection(original.layer_id, None, {}, revision_id=original.revision_id)
+    fresh = publish(root, [block(1, -74.08, 4.61, 99)], now=NOW + timedelta(seconds=1))
+    pinned = service.selection(original.layer_id, None, {}, revision_id=original.revision_id)
+    assert pinned == before
+    latest = service.selection(original.layer_id, None, {})
+    assert latest.revision_id == fresh.revision_id and latest.count == 1
+    publish(root, [block(1, -74.08, 4.61, 101)], now=NOW + timedelta(seconds=2))
+    with pytest.raises(NotFound) as missing:
+        service.selection(original.layer_id, None, {}, revision_id=original.revision_id)
+    assert missing.value.to_error_detail().code == "GEO_REVISION_UNAVAILABLE"
 
 
 def test_changed_specification_retires_old_revision(tmp_path: Path) -> None:
@@ -478,6 +509,21 @@ def test_event_selection_filters_and_hexbins(tmp_path: Path) -> None:
         filters={"severity": ["CON HERIDOS", "CON MUERTOS"]},
     )
     assert serious.total == 3 and serious.maximum == 2
+    publish(
+        tmp_path,
+        [crash(5, -74.15, 7, "CON HERIDOS")],
+        spec=spec,
+        now=NOW + timedelta(seconds=1),
+    )
+    pinned = service.hexbins(
+        "bogota-crashes",
+        revision_id=serious.revision_id,
+        resolution=9,
+        bbox=(-74.2, 4.6, -74.0, 4.7),
+        circle=None,
+        filters={"severity": ["CON HERIDOS", "CON MUERTOS"]},
+    )
+    assert pinned == serious
     with pytest.raises(ContractViolation):
         service.selection("bogota-crashes", None, {"severity": ["DROP TABLE"]})
     with pytest.raises(ContractViolation):

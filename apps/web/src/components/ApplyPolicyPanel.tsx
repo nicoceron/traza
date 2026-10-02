@@ -3,8 +3,8 @@ import { listPolicies, readPolicy, type PolicyRevision } from "../policies";
 import { mutateWork, type Work } from "../workflows";
 import { ErrorState } from "./ui";
 
-export function ApplyPolicyPanel({ work, token, tenant, disabled, onApplied }: {
-  work: Work; token: string; tenant: string; disabled: boolean; onApplied: (work: Work) => void;
+export function ApplyPolicyPanel({ work, token, tenant, actor, disabled, onApplied }: {
+  work: Work; token: string; tenant: string; actor: string; disabled: boolean; onApplied: (work: Work) => void;
 }) {
   const [policies, setPolicies] = useState<PolicyRevision[]>([]); const [cursor, setCursor] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState<Error | null>(null);
@@ -29,7 +29,7 @@ export function ApplyPolicyPanel({ work, token, tenant, disabled, onApplied }: {
       void (async () => {
         const pinned = await readPolicy(token, tenant, selected.policy_id, selected.revision);
         if (pinned.sha256 !== selected.sha256) throw new Error("POLICY_SELECTION_MISMATCH");
-        const applied = await mutateWork(token, tenant, `policy:${work.case_id}`, `/v1/workflows/${work.case_id}/policy`, { expected_revision: work.revision, policy_id: selected.policy_id, policy_revision: selected.revision, policy_sha256: selected.sha256 });
+        const applied = await mutateWork(token, { tenant, actor }, `policy:${work.case_id}`, `/v1/workflows/${work.case_id}/policy`, { expected_revision: work.revision, policy_id: selected.policy_id, policy_revision: selected.revision, policy_sha256: selected.sha256 });
         if (current === generation.current) onApplied(applied);
       })().catch(failure => { if (current === generation.current) setError(failure instanceof Error ? failure : new Error("No se pudo aplicar la política.")); }).finally(() => { if (current === generation.current) setBusy(false); });
     }}>Aplicar versión y reiniciar revisión</button>

@@ -7,6 +7,8 @@ import stat
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "ops/kubernetes/configure-home-cluster-network.sh"
 
@@ -284,3 +286,135 @@ def test_missing_passwordless_sudo_uses_and_cleans_transient_root_helper(
     )
     assert create_index < rollout_index < cleanup_index
     assert mutation_log.read_text(encoding="utf-8") == ""
+
+
+@pytest.mark.parametrize(
+    ("configuration", "expected_success"),
+    [
+        (
+            {
+                "systemd/system/k3s-agent.service.d/network.conf": (
+                    '[Service]\nEnvironment="K3S_NODE_IP=192.168.80.130"\n'
+                    'Environment="K3S_FLANNEL_IFACE=enp4s0"\n'
+                )
+            },
+            False,
+        ),
+        ({"rancher/k3s/config.yaml": "node-ip: 192.168.80.130\nflannel-iface: enp4s0\n"}, True),
+        (
+            {
+                "rancher/k3s/config.yaml": (
+                    'node-ip: "192.168.80.130" # expected address\n'
+                    "flannel-iface: 'enp4s0' # expected interface\n"
+                    "tls-san:\n  - 192.168.80.130\n  - 'cpdi.local'\n"
+                    'node-label:\n  - "role=worker"\n'
+                    "resolv-conf: /etc/rancher/k3s/resolv.conf\n"
+                )
+            },
+            True,
+        ),
+        (
+            {
+                "rancher/k3s/config.yaml.d/99-network.yaml": (
+                    "node-ip: 192.168.80.130\nflannel-iface: enp4s0\n"
+                )
+            },
+            True,
+        ),
+        (
+            {
+                "rancher/k3s/config.yaml": "node-ip: 192.168.80.130\nflannel-iface: enp4s0\n",
+                "rancher/k3s/config.yaml.d/99-network.yaml": "node-ip: 192.168.80.143\n",
+            },
+            False,
+        ),
+        (
+            {
+                "rancher/k3s/config.yaml": "node-ip: 192.168.80.130\nflannel-iface: enp4s0\n",
+                "systemd/system/k3s-agent.service.env": "K3S_CONFIG_FILE=/other/config.yaml\n",
+            },
+            False,
+        ),
+        *[
+            (
+                {
+                    "rancher/k3s/config.yaml": "node-ip: 192.168.80.130\nflannel-iface: enp4s0\n",
+                    "rancher/k3s/config.yaml.d/99-network.yaml": override,
+                },
+                False,
+            )
+            for override in (
+                "node-ip: '192.168.80.143'\n",
+                'node-ip: "192.168.80.143"\n',
+                "node-ip:\n  - 192.168.80.143\n",
+                "node-ip: [192.168.80.143]\n",
+                "node-ip+: 192.168.80.143\n",
+                "node-ip:\n",
+                "node-ip: null\n",
+                "node-ip: ~\n",
+                "flannel-iface: 'wlan0'\n",
+                "flannel-iface+: enp4s0\n",
+                '"node-ip": 192.168.80.143\n',
+                '"node\\x2dip": 192.168.80.143\n',
+                "network: &pins {node-ip: 192.168.80.143}\n<<: *pins\n",
+            )
+        ],
+        *[
+            (
+                {
+                    "rancher/k3s/config.yaml": "node-ip: 192.168.80.130\nflannel-iface: enp4s0\n",
+                    "systemd/system/k3s-agent.service": (
+                        f"[Service]\nExecStart=/usr/local/bin/k3s agent {options}\n"
+                    ),
+                },
+                False,
+            )
+            for options in (
+                "--node-ip=192.168.80.143",
+                "--node-ip='192.168.80.143'",
+                "-i 192.168.80.143",
+                "-i192.168.80.143",
+                "--flannel-iface=wlan0",
+                "-c /other/config.yaml",
+                "-c/other/config.yaml",
+                "--config=/other/config.yaml",
+            )
+        ],
+    ],
+)
+def test_real_persistence_check_accepts_only_supported_configuration(
+    tmp_path: Path, configuration: dict[str, str], expected_success: bool
+) -> None:
+    """Execute the actual remote preflight against an isolated host layout."""
+    source = SCRIPT.read_text(encoding="utf-8")
+    remote = source.split("<<'REMOTE_PERSISTENCE'\n", 1)[1].split("\nREMOTE_PERSISTENCE", 1)[0]
+    etc = tmp_path / "etc"
+    configuration = {
+        "systemd/system/k3s-agent.service": "[Service]\nExecStart=/usr/local/bin/k3s agent\n",
+        "netplan/50-network.yaml": "network:\n  ethernets:\n    enp4s0:\n      dhcp4: true\n",
+        **configuration,
+    }
+    for name, value in configuration.items():
+        path = etc / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(value, encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    # The fixture files belong to the test runner. Model the host's root-owned
+    # files portably; all configuration discovery/parsing runs unchanged.
+    _write_executable(
+        bin_dir / "stat",
+        "#!/bin/sh\ncase \"$2\" in '%u:%g') echo 0:0;; '%a') echo 644;; *) exit 1;; esac\n",
+    )
+    environment = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    result = subprocess.run(
+        ["bash", "-s", "--", "192.168.80.130", "enp4s0"],
+        input=remote.replace("/etc/", f"{etc}/"),
+        text=True,
+        capture_output=True,
+        env=environment,
+        check=False,
+        timeout=10,
+    )
+    assert (result.returncode == 0) is expected_success, result.stderr
+    assert ("PERSISTENCE_OK" in result.stdout) is expected_success

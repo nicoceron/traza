@@ -27,7 +27,8 @@ from pydantic import (
     model_validator,
 )
 
-from cpdi_contracts import ContractViolation, canonical_json_hash
+from cpdi_contracts import canonical_json_hash
+from cpdi_contracts.tabular_intake import UNSAFE_TEXT, read_delimited_text
 
 Identifier = Annotated[
     str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
@@ -56,13 +57,6 @@ MAX_PREVIEW_ROWS = 250
 NIT_WEIGHTS = (41, 37, 29, 23, 19, 17, 13, 7, 3)
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
-# Controls, bidirectional overrides/isolates, zero-width marks, byte-order marks,
-# replacement characters (evidence of a lossy decode) and unpaired surrogates.
-_UNSAFE = re.compile(
-    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029"
-    r"\u202a-\u202e\u2060-\u2069\ufeff\ufffd\ud800-\udfff]"
-)
-
 
 def normalized_name(value: str) -> str:
     """Accent/case/punctuation equivalence; identical to organization screening."""
@@ -82,7 +76,7 @@ def nit_check_digit(base: str) -> str:
 
 def _clean(value: str, multiline: bool) -> str:
     value = unicodedata.normalize("NFC", value)
-    if _UNSAFE.search(value) or re.search(r"\t" if multiline else r"[\t\r\n]", value):
+    if UNSAFE_TEXT.search(value) or re.search(r"\t" if multiline else r"[\t\r\n]", value):
         raise ValueError("PRIVATE_LIST_TEXT_UNSAFE")
     if multiline:
         return "\n".join(
@@ -668,51 +662,16 @@ def propose_mapping(headers: list[str]) -> list[ImportField]:
 
 
 def read_import(text: str, delimiter: str, has_header: bool) -> tuple[list[str], list]:
-    """Strict bounded parse; an unsafe encoding rejects the whole file, never a guess."""
-    try:
-        size = len(text.encode("utf-8"))
-    except UnicodeEncodeError:
-        raise ContractViolation(
-            "The file is not valid UTF-8 text.", code="PRIVATE_LIST_ENCODING_INVALID"
-        ) from None
-    if size > MAX_IMPORT_BYTES:
-        raise ContractViolation("The file exceeds 512 KiB.", code="PRIVATE_LIST_IMPORT_TOO_LARGE")
-    text = text.removeprefix("\N{ZERO WIDTH NO-BREAK SPACE}")
-    unsafe = _UNSAFE.search(text)
-    if unsafe:
-        raise ContractViolation(
-            "The file contains unsafe or undecodable characters.",
-            code="PRIVATE_LIST_ENCODING_INVALID",
-            details={"line": text.count("\n", 0, unsafe.start()) + 1},
-        )
-    rows = []
-    try:
-        reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
-        for ordinal, cells in enumerate(reader, 1):
-            if not any(cell.strip() for cell in cells):
-                continue
-            if len(cells) > MAX_IMPORT_COLUMNS or any(
-                len(cell) > MAX_CELL_CHARACTERS for cell in cells
-            ):
-                raise ContractViolation(
-                    "A row exceeds the column or cell bound.",
-                    code="PRIVATE_LIST_IMPORT_SHAPE_INVALID",
-                    details={"row": ordinal},
-                )
-            rows.append((ordinal, cells))
-            if len(rows) > MAX_IMPORT_ROWS + int(has_header):
-                raise ContractViolation(
-                    "The file exceeds 5,000 rows.", code="PRIVATE_LIST_IMPORT_TOO_LARGE"
-                )
-    except csv.Error:
-        raise ContractViolation(
-            "The file is not valid delimited text.", code="PRIVATE_LIST_CSV_INVALID"
-        ) from None
-    if not rows:
-        raise ContractViolation("The file has no rows.", code="PRIVATE_LIST_IMPORT_EMPTY")
-    width = len(rows[0][1])
-    headers = [" ".join(v.split())[:120] for v in rows[0][1]] if has_header else []
-    return headers or [f"Columna {i + 1}" for i in range(width)], rows[int(has_header) :]
+    return read_delimited_text(
+        text,
+        delimiter,
+        has_header,
+        max_bytes=MAX_IMPORT_BYTES,
+        max_rows=MAX_IMPORT_ROWS,
+        max_columns=MAX_IMPORT_COLUMNS,
+        max_cell_characters=MAX_CELL_CHARACTERS,
+        error_prefix="PRIVATE_LIST",
+    )
 
 
 def _date(value: str) -> date:

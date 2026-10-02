@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { gunzipSync } from "node:zlib";
 const handler = createRequire(import.meta.url)("../../../api/cpdi-geo.js");
-const { validateParameters, catalogPage, upstreamPath, tileCache } = handler._test;
+const { validateParameters, catalogPage, upstreamPath, tileCache, clearTileCache, tileCacheBytes } = handler._test;
 const params = text => new URLSearchParams(text);
 const REVISION = "20260930T190113Z-9f3eb0734252";
 
@@ -31,9 +31,11 @@ test("geo gateway rejects unknown views, repeated or injected parameters and mal
     "view=tile&layer=bogota-census-2018&revision=" + REVISION + "&z=21&x=1&y=1", "view=selection&layer=bogota-census-2018&lon=-74%20OR%201",
     "view=selection&layer=bogota-buildings&floors;drop=1", "view=hexbins&layer=bogota-crashes&resolution=9&path=/v1/private",
     "view=layers&extra=1", "q=" + "x".repeat(161),
+    "view=selection&layer=bogota-buildings&revision=latest",
   ]) assert.throws(() => validateParameters(params(query)), /GEO_INVALID_QUERY/, query);
   assert.equal(validateParameters(params("view=selection&layer=bogota-buildings&lon=-74.063&lat=4.653&radius_m=500&floors=3,10")), "selection");
   assert.equal(validateParameters(params(`view=tile&layer=bogota-census-2018&revision=${REVISION}&z=14&x=4820&y=7981`)), "tile");
+  assert.equal(validateParameters(params(`view=selection&layer=bogota-buildings&revision=${REVISION}`)), "selection");
 });
 
 test("upstream paths are composed only from validated parts", () => {
@@ -50,7 +52,7 @@ test("geo gateway is read only", async () => {
 });
 
 test("tiles are always delivered as gzip even when fetch already decoded the upstream body", async () => {
-  tileCache.clear();
+  clearTileCache();
   const raw = Buffer.from("raw-mvt-bytes");
   const fetcher = async () => new Response(raw, { status: 200, headers: { "Content-Type": "application/vnd.mapbox-vector-tile", "Content-Encoding": "gzip" } });
   const out = capture();
@@ -60,7 +62,7 @@ test("tiles are always delivered as gzip even when fetch already decoded the ups
 });
 
 test("tiles pass through gzip bytes with immutable caching and are served from the bounded cache", async () => {
-  tileCache.clear();
+  clearTileCache();
   const calls = [];
   const fetcher = async (url, options) => {
     calls.push({ url: String(url), options });
@@ -81,6 +83,37 @@ test("tiles pass through gzip bytes with immutable caching and are served from t
   assert.equal(calls[0].url, `https://api.cpdi.test/v1/geo/layers/bogota-census-2018/tiles/${REVISION}/14/4820/7981`);
   assert.equal(calls[0].options.redirect, "error");
   assert.equal(calls[0].options.headers.Authorization, "Bearer public-read-token");
+});
+
+test("concurrent reads account a tile once and empty tiles cannot grow the cache forever", async () => {
+  clearTileCache();
+  const raw = Buffer.from("concurrent-tile");
+  const fetcher = async () => new Response(raw, { status: 200, headers: { "Content-Type": "application/vnd.mapbox-vector-tile", "Content-Encoding": "gzip" } });
+  const url = `/api/cpdi-geo?view=tile&layer=bogota-census-2018&revision=${REVISION}&z=14&x=4820&y=7981`;
+  await withUpstream({}, async () => {
+    await Promise.all(Array.from({ length: 8 }, () => handler({ method: "GET", url }, capture().response, fetcher)));
+    assert.equal(tileCache.size, 1);
+    assert.equal(tileCacheBytes(), [...tileCache.values()][0].body.byteLength);
+    for (let x = 0; x < 2050; x++) {
+      const out = capture();
+      await handler({ method: "GET", url: url.replace("x=4820", `x=${x}`) }, out.response, async () => new Response(null, { status: 204 }));
+      assert.equal(out.response.statusCode, 204);
+    }
+    assert.equal(tileCache.size, 2048);
+    assert.equal(tileCacheBytes(), 0);
+  });
+});
+
+test("revision-bound analytics preserve the selected revision through the gateway", async () => {
+  await withUpstream({}, async () => {
+    const out = capture();
+    await handler({ method: "GET", url: `/api/cpdi-geo?view=hexbins&layer=bogota-crashes&revision=${REVISION}&resolution=9&west=-74.2&south=4.5&east=-74&north=4.7` }, out.response, async url => {
+      assert.equal(new URL(url).searchParams.get("revision"), REVISION);
+      return new Response(JSON.stringify({ revision_id: REVISION }), { headers: { "Content-Type": "application/json" } });
+    });
+    assert.equal(out.response.statusCode, 200);
+    assert.equal(JSON.parse(out.body).revision_id, REVISION);
+  });
 });
 
 test("analytics forward only the upstream error code and never unconfigured success", async () => {

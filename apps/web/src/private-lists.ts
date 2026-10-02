@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readUtf8CsvFile } from "./tabular-intake";
 import { canonicalHash } from "./opportunities";
 import { privateCaseRequest } from "./private-cases";
 
@@ -139,16 +140,8 @@ export async function exportVersion(token: string, list: string, version: number
   return file;
 }
 /** Reads a local CSV strictly as UTF-8; UTF-16 or undecodable bytes are rejected, never guessed. */
-export async function readCsvFile(file: Blob) {
-  if (file.size > 512 * 1024) throw new Error("PRIVATE_LIST_IMPORT_TOO_LARGE");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff)) throw new Error("PRIVATE_LIST_ENCODING_INVALID");
-  let text: string;
-  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { throw new Error("PRIVATE_LIST_ENCODING_INVALID"); }
-  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
-  const first = text.split(/\r?\n/, 1)[0] ?? "";
-  const delimiter = ([";", "\t", ","] as const).reduce((best, next) => first.split(next).length > first.split(best).length ? next : best, "," as ";" | "\t" | ",");
-  return { text, delimiter };
+export function readCsvFile(file: Blob) {
+  return readUtf8CsvFile(file, 512 * 1024, "PRIVATE_LIST");
 }
 
 const storageKey = (tenant: string, actor: string) => `cpdi-private-list-operation:${tenant}:${actor}`;

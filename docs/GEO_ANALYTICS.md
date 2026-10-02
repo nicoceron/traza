@@ -21,6 +21,9 @@ city layers retained on the data node**:
 - Every total, distribution and hexbin is computed **server-side over the whole
   retained layer**, so a selection never depends on which tiles happened to load.
 - A new revision is published atomically; the previous one stays on disk.
+- Map tiles and analytical requests use the same explicit revision. Changing the
+  circle, filters or viewport immediately invalidates the previous corresponding
+  result, including charts, highlights and export, while the new request settles.
 
 ## Published layers (Bogotá and four more cities)
 
@@ -97,9 +100,20 @@ public ArcGIS layers ──P07 fetch── ops.runtime.geo_city (operator Job, P
 - **P20** exposes `GET /v1/geo/catalog`, `…/layers/{id}/tiles/{revision}/{z}/{x}/{y}`,
   `…/selection` and `…/hexbins`. Immutable tiles use their own admission bucket so
   a map view's tile burst cannot exhaust the API's ordinary request limit.
+  Selection and hexbin reads accept an optional `revision` query parameter; the
+  browser always supplies it to match the map. A retained older revision remains
+  readable after publication, while pruned or retired revisions fail explicitly.
 - The **web BFF** forwards only declared views and parameters, re-gzips tiles
-  that `fetch()` decoded, caches immutable tiles (32 MB) and forwards only error
-  codes. The review inventory remains a hash-verified static artifact.
+  that `fetch()` decoded, caches immutable tiles (32 MB / 2,048 entries, including
+  empty tiles) and forwards only error codes. Its analytical timeout is 60 s,
+  allowing the core's bounded 20 s slot wait plus query execution. The review
+  inventory remains a hash-verified static artifact.
+
+Crash vector tiles carry year, hour, severity and class so individual points and
+H3 cells obey the same filters. This tile schema change requires a normal
+`bogota-crashes` refresh; older revisions are listed as retired until rebuilt.
+Facilities begin drawing at their declared tile zoom (12), including the initial
+map view. Building floor filters apply to both the map and analytical results.
 
 ## Operations
 

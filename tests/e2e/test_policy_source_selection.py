@@ -33,11 +33,19 @@ def context(key):
     )
 
 
-def case_with_policy(state, source_id="OFAC_SDN", requirement="required"):
+def case_with_policy(state, source_id="OFAC_SDN", requirement="required", additional_source=None):
     body = policy_body()
     body["checks"][0].update(
         source_id=source_id, check_id="source-" + source_id, requirement=requirement
     )
+    if additional_source:
+        body["checks"].append(
+            {
+                **body["checks"][0],
+                "source_id": additional_source,
+                "check_id": "source-" + additional_source,
+            }
+        )
     ctx = context("create-scope-policy")
     with state.write(ctx) as session:
         draft = session.policies.create(PolicyContent.model_validate(body), ctx)

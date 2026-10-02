@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   batchRows,
+  batchSchema,
   portfolioSchema,
   repeatIntent,
   repeatMutation,
@@ -75,6 +76,45 @@ it("binds update and cancellation digests to the repository command", () => {
     action: "batch.command",
     body: { id: "b-one", action: "cancel", expected_version: 3 },
   });
+});
+it("binds bounded execution and legacy defaults to the persisted command", () => {
+  expect(repeatIntent("/v1/batches/b-one/execute", {})).toEqual({
+    action: "batch.execute",
+    body: { id: "b-one", expected_version: null, max_items: 10 },
+  });
+  expect(repeatIntent("/v1/batches/b-one/execute", { expected_version: 3, max_items: 2 })).toEqual({
+    action: "batch.execute",
+    body: { id: "b-one", expected_version: 3, max_items: 2 },
+  });
+});
+it("recovers an interrupted execution with the same bound and command key", async () => {
+  const saved = {
+    batch_id: "b-one", tenant_id: scope.tenant, title: "Private batch", policy_version: "test-v1",
+    version: 4, state: "queued", items: [], created_at: portfolio.updated_at, updated_at: portfolio.updated_at,
+  };
+  const keys: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+    if (init.method === "POST") {
+      keys.push((init.headers as Record<string, string>)["Idempotency-Key"]!);
+      if (keys.length === 1) throw new Error("Interrupted");
+    }
+    return response(saved);
+  }));
+  const path = "/v1/batches/b-one/execute", input = { expected_version: 3, max_items: 2 };
+  await expect(repeatMutation("isolated-token", scope, path, input, batchSchema)).rejects.toThrow("Interrupted");
+  await expect(repeatMutation("isolated-token", scope, path, { ...input, max_items: 3 }, batchSchema)).rejects.toThrow("REPEAT_RECONCILE_PENDING");
+  expect(await repeatMutation("isolated-token", scope, path, input, batchSchema)).toEqual(saved);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBe(keys[1]);
+  expect(repeatPending(scope)).toBeNull();
+});
+it("clears an execution marker when a live run refuses admission before a receipt exists", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => response({ error: { code: "REPEAT_EXECUTION_ACTIVE" } }, 409)));
+  await expect(repeatMutation(
+    "isolated-token", scope, "/v1/batches/b-one/execute",
+    { expected_version: 3, max_items: 1 }, batchSchema,
+  )).rejects.toThrow("REPEAT_EXECUTION_ACTIVE");
+  expect(repeatPending(scope)).toBeNull();
 });
 it("retries uncertain creates with one key, keeps only metadata and verifies readback", async () => {
   let first = true;

@@ -98,12 +98,15 @@ def register_geo_routes(app, services, security):
     def selection(
         request: Request,
         layer_id: str = Path(pattern=LAYER),
+        revision: str | None = Query(default=None, pattern=REVISION),
         principal: Principal = Depends(reader),
     ):
         del principal
         names = filter_names(layer_id)
-        closed(request, _BASE | names)
-        return service().selection(layer_id, circle(request), filters(request, names))
+        closed(request, _BASE | names | {"revision"})
+        return service().selection(
+            layer_id, circle(request), filters(request, names), revision_id=revision
+        )
 
     @app.get(
         "/v1/geo/layers/{layer_id}/hexbins",
@@ -118,11 +121,14 @@ def register_geo_routes(app, services, security):
         south: float = Query(ge=-85, le=85),
         east: float = Query(ge=-180, le=180),
         north: float = Query(ge=-85, le=85),
+        revision: str | None = Query(default=None, pattern=REVISION),
         principal: Principal = Depends(reader),
     ):
         del principal
         names = filter_names(layer_id)
-        closed(request, _BASE | names | {"resolution", "west", "south", "east", "north"})
+        closed(
+            request, _BASE | names | {"revision", "resolution", "west", "south", "east", "north"}
+        )
         if not (west < east and south < north):
             raise ContractViolation("Bounding box is invalid.", code="GEO_BBOX_INVALID")
         return service().hexbins(
@@ -131,4 +137,5 @@ def register_geo_routes(app, services, security):
             bbox=(west, south, east, north),
             circle=circle(request),
             filters=filters(request, names),
+            revision_id=revision,
         )

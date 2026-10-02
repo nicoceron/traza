@@ -834,9 +834,19 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         year: int = Query(ge=2022, le=2026),
         department: str | None = Query(None, pattern="^[0-9]{2}$"),
         limit: int = Query(20, ge=1, le=50),
+        buyer_channel: str = Query(
+            "public_institutions", pattern="^(public_institutions|private_businesses|households)$"
+        ),
     ) -> BuyerResult:
         del principal
-        _closed_parameters(request, {"stage", "term", "year", "department", "limit"})
+        _closed_parameters(
+            request, {"stage", "term", "year", "department", "limit", "buyer_channel"}
+        )
+        if buyer_channel != "public_institutions":
+            raise ContractViolation(
+                "SECOP cannot answer private-business or household buyer demand.",
+                code="BUYER_CHANNEL_UNSUPPORTED",
+            )
         try:
             scope = BuyerScope(
                 stage=stage, term=term, year=year, department=department, limit=limit

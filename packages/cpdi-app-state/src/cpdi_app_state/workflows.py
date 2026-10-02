@@ -201,6 +201,31 @@ class WorkflowRepository:
             raise ContractViolation(
                 "Shortlist content does not match work kind.", code="WORK_KIND_MISMATCH"
             )
+        commercial = content.scope.commercial_context
+        if (
+            kind == "opportunity"
+            and commercial
+            and commercial.buyer_channel != "public_institutions"
+        ):
+            raise ContractViolation(
+                "Public procurement cannot establish another buyer channel.",
+                code="BUYER_CHANNEL_UNSUPPORTED",
+            )
+        if kind == "opportunity" and prior is None:
+            for observation in evidence:
+                if observation.kind != "procurement":
+                    continue
+                intent = observation.payload.get("intent", {})
+                original = intent.get("commercial_context") if isinstance(intent, dict) else None
+                if original is not None and (
+                    commercial is None
+                    or commercial.model_dump(mode="json") != original
+                    or content.scope.offering_kind != intent.get("offering_kind")
+                ):
+                    raise ContractViolation(
+                        "Begin qualification with the saved buyer intent.",
+                        code="WORK_BUYER_CONTEXT_MISMATCH",
+                    )
         identities = {e.evidence_id: e for e in evidence}
         policy = pinned_policy(evidence)
         if policy is not None:

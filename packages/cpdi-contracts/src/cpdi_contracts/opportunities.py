@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from cpdi_contracts.buyer_intent import BuyerCommercialContext
 from cpdi_contracts.canonical import canonical_json_hash
 
 Stage = Literal["plans", "processes", "contracts"]
@@ -164,11 +165,20 @@ class SaveOpportunityRequest(ClosedModel):
     observation_ids: Annotated[list[ObservationId], Field(min_length=1, max_length=10)]
     title: Annotated[str, Field(min_length=3, max_length=300)]
     offering_kind: Literal["goods", "service", "mixed"]
+    # Omit absent legacy context so retained v1 intent/evidence hashes remain exact.
+    commercial_context: BuyerCommercialContext | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     specification: Annotated[str, Field(max_length=5000)] = ""
     note: Annotated[str, Field(max_length=5000)] = ""
 
     @model_validator(mode="after")
     def unique_selection(self) -> Self:
+        if (
+            self.commercial_context
+            and self.commercial_context.buyer_channel != "public_institutions"
+        ):
+            raise ValueError("BUYER_CHANNEL_UNSUPPORTED")
         if len(set(self.observation_ids)) != len(self.observation_ids):
             raise ValueError("BUYER_SELECTION_DUPLICATE")
         if not self.title.strip():

@@ -345,3 +345,59 @@ def test_commercial_stages_preserve_source_and_require_preceding_stage(initializ
     assert qualified.evidence == original_evidence
     with pytest.raises(ValueError, match="WIN_RECEIPT"):
         Qualification(status="won", rationale="Claim without a receipt")
+
+
+def test_buyer_context_is_bound_to_initial_evidence_and_survives_revisions(initialized_state):
+    from cpdi_contracts import CreateCaseRequest
+    from cpdi_contracts.opportunities import BuyerCommercialContext
+
+    commercial = BuyerCommercialContext.model_validate(
+        {
+            "schema_version": "buyer-intent/1",
+            "buyer_channel": "public_institutions",
+            "buyer_industry": {
+                "status": "declared",
+                "scheme": "CIIU",
+                "version": "isolated-test",
+                "code": "0000",
+            },
+        }
+    )
+    payload = {
+        "intent": {
+            "offering_kind": "service",
+            "commercial_context": commercial.model_dump(mode="json"),
+        }
+    }
+    observed = evidence().model_copy(
+        update={"kind": "procurement", "payload": payload, "sha256": canonical_json_hash(payload)}
+    )
+    ctx = mutation(key="buyer-context-create")
+    with initialized_state.write(ctx) as session:
+        case = session.cases.create(
+            CreateCaseRequest(title="Isolated buyer context", purpose_code="investigation"), ctx
+        )
+        request = CreateWorkRequest(
+            kind="opportunity",
+            title=case.title,
+            opportunity_case_id=case.case_id,
+            content=body().content,
+        )
+        with pytest.raises(ContractViolation, match="saved buyer intent"):
+            session.workflows.create(request, [observed], ctx)
+        request.content.scope.offering_kind = "service"
+        request.content.scope.specification = "x" * 5000
+        request.content.scope.commercial_context = commercial
+        work = session.workflows.create(request, [observed], ctx)
+    next_content = work.content.model_copy(deep=True)
+    next_content.note = "New private follow-up"
+    updated = save(initialized_state, work, next_content, "buyer-context-follow-up")
+    assert updated.content.scope.commercial_context == commercial
+    assert updated.content.scope.specification == "x" * 5000
+    assert updated.evidence == work.evidence
+    with initialized_state.read(read()) as session:
+        assert session.workflows.get(work.case_id, read(), 1) == work
+        assert session.workflows.get(work.case_id, read()) == updated
+    next_content.scope.commercial_context.buyer_channel = "households"
+    with pytest.raises(ContractViolation, match="another buyer channel"):
+        save(initialized_state, updated, next_content, "buyer-context-wrong-channel")

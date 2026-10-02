@@ -41,6 +41,9 @@ _PLAN_FIELDS = {
     "profile",
     "scenarios",
 }
+_LAN_NETWORKS = tuple(
+    ipaddress.ip_network(value) for value in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+)
 _PROFILE_STRING_FIELDS = ("release_id", "region", "instance_type")
 _PROFILE_COUNT_FIELDS = (
     "cpu_count",
@@ -83,6 +86,9 @@ _ALLOWED_LOAD_ROUTES = tuple(
         r"^/v1/query$",
         r"^/v1/reports$",
         r"^/v1/reports/[^/]+$",
+        r"^/v1/geo/catalog$",
+        r"^/v1/geo/layers/[a-z0-9-]+/(?:selection|hexbins)$",
+        r"^/api/cpdi-geo$",
     )
 )
 
@@ -131,24 +137,34 @@ def load_plan(path: Path) -> dict[str, Any]:
     if not isinstance(document, dict) or document.get("schema_version") != "1.0":
         raise LoadAcceptanceError("LOAD_PLAN_INVALID")
     _reject_secret_fields(document)
-    if set(document) != _PLAN_FIELDS:
+    if set(document) not in (_PLAN_FIELDS, _PLAN_FIELDS | {"environment"}):
         raise LoadAcceptanceError("LOAD_PLAN_INVALID")
+    environment = document.get("environment", "production")
+    if environment not in {"production", "lan_pilot"}:
+        raise LoadAcceptanceError("LOAD_ENVIRONMENT_INVALID")
     parsed = urllib.parse.urlsplit(str(document.get("base_url", "")))
     hostname = (parsed.hostname or "").casefold()
     try:
-        ipaddress.ip_address(hostname)
+        address = ipaddress.ip_address(hostname)
     except ValueError:
         direct_ip = False
     else:
         direct_ip = True
+    valid_origin = (
+        parsed.scheme in {"http", "https"}
+        and direct_ip
+        and any(address in network for network in _LAN_NETWORKS)
+        if environment == "lan_pilot"
+        else parsed.scheme == "https"
+        and not direct_ip
+        and hostname != "localhost"
+        and not hostname.endswith((".localhost", ".local", ".internal"))
+    )
     if (
-        parsed.scheme != "https"
+        not valid_origin
         or not parsed.hostname
         or hostname.endswith(".invalid")
         or "example" in hostname
-        or direct_ip
-        or hostname == "localhost"
-        or hostname.endswith((".localhost", ".local", ".internal"))
         or parsed.username
         or parsed.password
         or parsed.query
@@ -162,6 +178,7 @@ def load_plan(path: Path) -> dict[str, Any]:
     scenarios = document.get("scenarios")
     if (
         not isinstance(concurrency, int)
+        or isinstance(concurrency, bool)
         or not 1 <= concurrency <= _MAX_CONCURRENCY
         or not isinstance(timeout_seconds, (int, float))
         or isinstance(timeout_seconds, bool)
@@ -184,12 +201,25 @@ def load_plan(path: Path) -> dict[str, Any]:
         raise LoadAcceptanceError("LOAD_PROFILE_INVALID")
     for name in _PROFILE_COUNT_FIELDS:
         value = profile.get(name)
+        if (
+            value is None
+            and environment == "lan_pilot"
+            and name not in {"cpu_count", "memory_bytes"}
+        ):
+            continue
         minimum = 1 if name in {"cpu_count", "memory_bytes"} else 0
-        if not isinstance(value, int) or value < minimum:
+        if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
             raise LoadAcceptanceError("LOAD_PROFILE_INVALID")
     for name in _PROFILE_COST_FIELDS:
         value = profile.get(name)
-        if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
+        if value is None and environment == "lan_pilot":
+            continue
+        if (
+            not isinstance(value, (int, float))
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+            or value < 0
+        ):
             raise LoadAcceptanceError("LOAD_PROFILE_INVALID")
     identifiers: set[str] = set()
     total_requests = 0
@@ -217,7 +247,7 @@ def load_plan(path: Path) -> dict[str, Any]:
             or not isinstance(route, str)
             or route_parts is None
             or bool(route_parts.scheme or route_parts.netloc or route_parts.fragment)
-            or not decoded_path.startswith(("/v1/", "/health/"))
+            or not decoded_path.startswith(("/v1/", "/health/", "/api/"))
             or "//" in route
             or "\\" in route
             or any(segment in {".", ".."} for segment in path_segments)
@@ -233,6 +263,16 @@ def load_plan(path: Path) -> dict[str, Any]:
             raise LoadAcceptanceError("LOAD_SCENARIO_AUTH_REQUIRED")
         if decoded_path.startswith("/health/") and auth != "none":
             raise LoadAcceptanceError("LOAD_SCENARIO_AUTH_INVALID")
+        if environment == "lan_pilot" and (method != "GET" or auth != "none"):
+            raise LoadAcceptanceError("LOAD_PILOT_READ_ONLY_ANONYMOUS")
+        if decoded_path == "/api/cpdi-geo":
+            query = urllib.parse.parse_qs(route_parts.query)
+            if (
+                method != "GET"
+                or auth != "none"
+                or query.get("view") not in (["layers"], ["selection"], ["hexbins"])
+            ):
+                raise LoadAcceptanceError("LOAD_GEO_VIEW_INVALID")
         if method == "GET" and "body" in scenario:
             raise LoadAcceptanceError("LOAD_SCENARIO_INVALID")
         for name in ("max_p95_ms", "max_error_rate"):
@@ -351,6 +391,8 @@ def run_load_acceptance(
 ) -> dict[str, object]:
     run_started = time.monotonic()
     token = _read_token(token_file)
+    if plan.get("environment") == "lan_pilot" and token is not None:
+        raise LoadAcceptanceError("LOAD_PILOT_READ_ONLY_ANONYMOUS")
     if any(scenario["auth"] == "bearer" for scenario in plan["scenarios"]) and token is None:
         raise LoadAcceptanceError("LOAD_BEARER_TOKEN_REQUIRED")
     observations_by_scenario: dict[str, list[dict[str, object]]] = {
@@ -415,11 +457,22 @@ def run_load_acceptance(
                 "status": "pass" if passed else "fail",
             }
         )
+    health_results = [item for item in results if str(item["path"]).startswith("/health/")]
     return {
         "schema_version": "1.0",
+        "environment": plan.get("environment", "production"),
+        "acceptance_scope": (
+            "bounded_lan_pilot_http"
+            if plan.get("environment") == "lan_pilot"
+            else "bounded_production_http"
+        ),
         "generated_at": datetime.now(UTC).isoformat(),
         "target_origin": urllib.parse.urlsplit(plan["base_url"]).netloc,
         "profile": dict(plan["profile"]),
+        # Non-health routes do not carry a checked release identity. Do not
+        # promote the operator's declared profile to verified deployment proof.
+        "release_identity_verified": bool(health_results)
+        and all(item["error_rate"] == 0 for item in health_results),
         "concurrency": plan["concurrency"],
         "load_schedule": "mixed_round_robin",
         "total_requests": sum(int(item["request_count"]) for item in results),

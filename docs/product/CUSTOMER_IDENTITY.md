@@ -15,6 +15,14 @@ acceptance also requires the ID token's `email_verified` claim to be the boolean
 an unverified ID token, customer-supplied identity claim, role claim or tenant
 claim as authority.
 
+Before redirecting or exchanging a code, the adapter validates the exact issuer
+and the authorization, token and JWK endpoint URLs against the
+[OIDC Discovery TLS requirements](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderMetadata).
+Missing, insecure, credential-bearing or malformed endpoints fail closed before
+the confidential exchange. The registered callback path is exactly
+`/v1/auth/callback`. Invitation tokens are bounded URL-safe values before they
+can enter the temporary signed OAuth cookie.
+
 Configure these deployment inputs together:
 
 - `CPDI_OIDC_ISSUER`: exact HTTPS issuer from the provider.
@@ -78,6 +86,14 @@ session before clearing its cookie; a transport failure is not reported as a
 successful logout. Private reads, report downloads and writes use the same
 server-side tenant authorization as operator API access.
 
+Private JSON requests, document transfers and report downloads share the browser
+credential boundary. A customer-session `401` clears the in-memory credential
+and removes the active private view, and the browser expires its view at the
+server's session deadline. Late failures from an earlier session cannot clear
+a newer session; operator credential failures and transient service errors do
+not clear a customer session. Initial session-read failures are visible instead
+of being silently presented as an ordinary signed-out state.
+
 ## Verification boundary
 
 `packages/cpdi-app-state/tests/test_identity.py` proves isolated invite expiry,
@@ -92,3 +108,11 @@ audience, issuer, expiry, verified email and invitation email, middleware cookie
 handling, same-origin CSRF protection and revocation. These tests are protocol
 integration evidence; they are not a claim that a production identity provider
 has been configured or that real customer onboarding has been accepted.
+
+October 2 regression checks additionally cover insecure discovery endpoints,
+oversized/malformed invitation state, stale session responses, revocation during
+private reads, and concurrent session restoration. Customer/provider and real
+counterparty acceptance remain deployment checks. The external KYB portal keeps
+its separate request capability and cannot inherit a customer/operator session;
+its HTTPS, scanner and upload-host requirements remain in the
+[document runbook](../../ops/runbooks/DOCUMENT_SCANNING.md).

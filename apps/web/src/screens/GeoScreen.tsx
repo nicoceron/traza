@@ -10,7 +10,7 @@ import { EChart } from "../components/EChart";
 import { GeoReviewCatalog } from "../components/GeoReviewCatalog";
 import { GeoNewerSources, GeoRoadPublications } from "../components/GeoSourceFreshness";
 import type { MapTheme, MapView } from "../components/GeoAnalysisMap";
-import { geoCatalogSchema, geoHexbinsSchema, geoManifestSchema, geoRead, geoSelectionSchema, hexbinFeatures, initialFilters, radiusRange, resolutionForZoom, selectionParams, unavailableReason, type Center, type FilterValues, type GeoDistribution, type GeoLayer, type GeoSelection, type GeoUnavailableLayer } from "../geo-analytics";
+import { currentGeoResult, geoCatalogSchema, geoHexbinsSchema, geoManifestSchema, geoRead, geoSelectionSchema, hexbinFeatures, initialFilters, radiusRange, resolutionForZoom, selectionParams, unavailableReason, type Center, type FilterValues, type GeoDistribution, type GeoLayer, type GeoUnavailableLayer } from "../geo-analytics";
 import { formatNumber } from "../ui-model";
 import "../geo.css";
 
@@ -102,13 +102,13 @@ function FilterControls({ layer, values, onChange }: { layer: GeoLayer; values: 
     }
     if (filter.kind === "set" && filter.options) {
       const all = Object.keys(filter.options), chosen = new Set((values[filter.name] || "").split(",").filter(Boolean));
-      return <fieldset key={filter.name} className="geo-set"><legend>{filter.label}</legend>{all.map(key => <label key={key} className="geo-check"><input type="checkbox" checked={!chosen.size || chosen.has(key)} onChange={event => { const next = new Set(chosen.size ? chosen : all); if (event.target.checked) next.add(key); else next.delete(key); onChange({ ...values, [filter.name]: next.size === all.length || !next.size ? "" : [...next].join(",") }); }} /> {filter.options![key]}</label>)}</fieldset>;
+      return <fieldset key={filter.name} className="geo-set"><legend>{filter.label}</legend>{all.map(key => <label key={key} className="geo-check"><input type="checkbox" checked={!chosen.size || chosen.has(key)} disabled={chosen.size === 1 && chosen.has(key)} onChange={event => { const next = new Set(chosen.size ? chosen : all); if (event.target.checked) next.add(key); else next.delete(key); onChange({ ...values, [filter.name]: next.size === all.length || !next.size ? "" : [...next].join(",") }); }} /> {filter.options![key]}</label>)}</fieldset>;
     }
     return null;
   })}</>;
 }
 
-function GeoWorkspace({ layer, city }: { layer: GeoLayer; city: { center: [number, number]; name: string } }) {
+function GeoWorkspace({ layer, city, onRefresh }: { layer: GeoLayer; city: { center: [number, number]; name: string }; onRefresh: () => void }) {
   const [minRadius, maxRadius] = radiusRange(layer);
   const events = layer.analytics === "events";
   const initialZoom = layer.analytics === "buildings" ? 15.5 : events ? 11.3 : 12.5;
@@ -118,16 +118,18 @@ function GeoWorkspace({ layer, city }: { layer: GeoLayer; city: { center: [numbe
   const [filterValues, setFilterValues] = useState<FilterValues>(() => initialFilters(layer)), [view, setView] = useState<MapView | null>(null);
   const option = useMemo(() => themes(layer), [layer]);
   // Debounce the serialized request: a fresh object each render must not restart the timer.
-  const wanted = JSON.stringify(selectionParams(layer, selection ? center : null, radius, filterValues));
+  const desiredParams = selectionParams(layer, selection ? center : null, radius, filterValues);
+  const wanted = JSON.stringify(desiredParams);
   const settledKey = useDebounced(wanted, 160);
   const params = useMemo(() => JSON.parse(settledKey) as Record<string, string>, [settledKey]);
   const result = useQuery({ queryKey: ["geo-selection", layer.revision_id, params], queryFn: ({ signal }) => geoRead(params, geoSelectionSchema, signal), placeholderData: keepPreviousData, staleTime: 5 * 60000, retry: 1 });
   const hexParams = events && view ? { ...params, view: "hexbins", resolution: String(resolutionForZoom(view.zoom)), west: view.bounds[0].toFixed(4), south: view.bounds[1].toFixed(4), east: view.bounds[2].toFixed(4), north: view.bounds[3].toFixed(4) } : null;
   const hexbins = useQuery({ queryKey: ["geo-hexbins", layer.revision_id, hexParams], queryFn: ({ signal }) => geoRead(hexParams!, geoHexbinsSchema, signal), enabled: Boolean(hexParams), placeholderData: keepPreviousData, staleTime: 5 * 60000, retry: 1 });
-  const hexFeatures = useMemo(() => hexbins.data ? hexbinFeatures(hexbins.data) : null, [hexbins.data]);
-  const data: GeoSelection | undefined = result.data;
-  const current = data !== undefined && data.revision_id === layer.revision_id;
-  const settling = result.isFetching || settledKey !== wanted;
+  const hexData = hexParams && settledKey === wanted ? currentGeoResult(hexbins.data, hexParams) : undefined;
+  const hexFeatures = useMemo(() => hexData ? hexbinFeatures(hexData) : null, [hexData]);
+  const data = currentGeoResult(result.data, desiredParams);
+  const current = data !== undefined;
+  const settling = result.isFetching || settledKey !== wanted || (events && hexbins.isFetching);
   const reset = () => { setCenter(city.center); setRadius(startRadius); setFilterValues(initialFilters(layer)); setSelection(!events); };
   const exportSummary = () => {
     if (!data) return;
@@ -136,7 +138,7 @@ function GeoWorkspace({ layer, city }: { layer: GeoLayer; city: { center: [numbe
     const link = document.createElement("a"); link.href = url; link.download = `cpdi-geo-${layer.layer_id}-${layer.revision_id}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const headline = (data?.totals ?? []).slice(0, 4);
-  const hexLegend: [string, string][] = [["#f1d9a6", "Menos"], ["#df9d48", ""], ["#c9663a", ""], ["#9b2f2f", `Más (${whole(hexbins.data?.maximum)})`]];
+  const hexLegend: [string, string][] = [["#f1d9a6", "Menos"], ["#df9d48", ""], ["#c9663a", ""], ["#9b2f2f", `Más (${whole(hexData?.maximum)})`]];
   return <>
     <div className="geo-workspace">
       <aside className="geo-controls">
@@ -152,14 +154,15 @@ function GeoWorkspace({ layer, city }: { layer: GeoLayer; city: { center: [numbe
       <section className="geo-map-section" aria-label="Mapa y resultados">
         <div className="geo-stats" aria-live="polite" aria-busy={settling}>{(headline.length ? headline : [{ name: "loading", label: result.isError ? "Sin resultado" : "Calculando", value: null, unit: null }]).map(item => <div key={item.name}><span>{item.label}</span><strong>{current ? formatValue(item.value, item.unit) : "—"}</strong></div>)}</div>
         <div className="geo-map-stage">
-          <Suspense fallback={<p className="geo-map-loading">Preparando el mapa…</p>}><Map layer={layer} theme={option.theme} center={center} radius={radius} selection={selection} threeD={threeD && (option.extrude || events)} selectedIds={selection && current ? data.feature_ids : null} hexbins={hexFeatures} initialZoom={initialZoom} onCenter={setCenter} onRadius={setRadius} onView={setView} /></Suspense>
+          <Suspense fallback={<p className="geo-map-loading">Preparando el mapa…</p>}><Map layer={layer} filters={filterValues} theme={option.theme} center={center} radius={radius} selection={selection} threeD={threeD && (option.extrude || events)} selectedIds={selection && current ? data.feature_ids : null} hexbins={hexFeatures} initialZoom={initialZoom} onCenter={setCenter} onRadius={setRadius} onView={setView} /></Suspense>
           <div className="geo-map-caption"><span className="geo-live-dot" />{layer.title}<span>{threeD ? "3D" : "2D"}</span></div>
           {settling ? <div className="geo-map-notice" role="status"><RefreshCw className="geo-spin" size={16} /> Calculando la selección sobre la capa completa…</div> : null}
-          {result.isError ? <div className="geo-map-notice geo-map-notice-error" role="alert"><p>{result.error.message}</p><button onClick={() => void result.refetch()}>Reintentar</button></div> : null}
+          {result.isError ? <div className="geo-map-notice geo-map-notice-error" role="alert"><p>{result.error.message}</p><button onClick={() => void result.refetch()}>Reintentar</button><button onClick={onRefresh}>Actualizar capas</button></div> : null}
           {hexbins.isError ? <div className="geo-map-notice geo-map-notice-error" role="alert"><p>{hexbins.error.message}</p></div> : null}
+          {hexData?.truncated ? <div className="geo-map-notice" role="status">La vista muestra {whole(hexData.cells.length)} hexágonos; acerca el mapa para ver el detalle completo. Los totales de selección incluyen todos los registros filtrados.</div> : null}
           {current && data.feature_ids_truncated ? <div className="geo-map-notice" role="status">Los totales incluyen toda la selección; el resaltado del mapa se limita a {whole(data.feature_ids?.length)} elementos.</div> : null}
           {current && !settling && data.count === 0 ? <div className="geo-map-notice" role="status">No hay registros en esta selección. Mueve el área o restablece los filtros.</div> : null}
-          <div className="geo-legend"><strong>{events && hexFeatures ? `Siniestros por hexágono · H3 ${hexbins.data?.resolution ?? ""}` : option.label}</strong><div>{(events && hexFeatures ? hexLegend : option.legend).map(([color, text], i) => <span key={`${color}${i}`}><i style={{ background: color }} />{text}</span>)}</div><small>{events ? "Altura y color relativos al hexágono con más registros visibles" : "Gris: sin dato publicado"}</small></div>
+          <div className="geo-legend"><strong>{events && hexFeatures ? `Siniestros por hexágono · H3 ${hexData?.resolution ?? ""}` : option.label}</strong><div>{(events && hexFeatures ? hexLegend : option.legend).map(([color, text], i) => <span key={`${color}${i}`}><i style={{ background: color }} />{text}</span>)}</div><small>{events ? "Altura y color relativos al hexágono con más registros visibles" : "Gris: sin dato publicado"}</small></div>
         </div>
         <div className="geo-data-footer"><span>{whole(layer.row_count)} registros retenidos · {layer.source.publisher} · actualizado {date(layer.retrieved_to)}</span><button disabled={!current} onClick={exportSummary}><ArrowDownToLine size={14} /> Exportar análisis</button></div>
       </section>
@@ -210,7 +213,7 @@ export function GeoScreen() {
           {missing.length ? <Unavailable items={missing} /> : null}
           {layer ? <>
             <Freshness layer={layer} onReview={review} />
-            <GeoWorkspace key={layer.revision_id} layer={layer} city={{ center: city.center, name: city.name }} />
+            <GeoWorkspace key={`${layer.layer_id}:${layer.revision_id}`} layer={layer} city={{ center: city.center, name: city.name }} onRefresh={() => void catalog.refetch()} />
           </> : <div className="geo-notice" role="status"><p>{city.name} no tiene capas servibles en este momento.</p></div>}
         </>}
     </Tabs.Content> : <Tabs.Content value="review">{manifest.data ? <div className="geo-inventory-summary"><div><strong>{formatNumber(manifest.data.total)}</strong><span>Recursos en el inventario completo</span></div><div><strong>{formatNumber(manifest.data.counts.geo_candidates)}</strong><span>Candidatos geográficos por revisar</span></div><div><strong>{formatNumber(manifest.data.counts.not_downloaded)}</strong><span>Sin descarga completa registrada</span></div><div><strong>{formatNumber(manifest.data.counts.unconfirmed)}</strong><span>Descarga aún por confirmar</span></div></div> : null}<GeoRoadPublications /><GeoNewerSources /><GeoReviewCatalog /></Tabs.Content>}

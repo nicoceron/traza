@@ -13,6 +13,20 @@ from cpdi_contracts import (
 from cpdi_contracts.workflows import RefreshWorkRequest, WorkEvidence
 
 
+def screening_source_ids(work):
+    """Resolve the selected sources from this exact retained revision, including replays."""
+    from cpdi_contracts.workflow_policy import pinned_policy
+
+    policy = pinned_policy(work.evidence)
+    if policy is None:
+        return ["OFAC_SDN", "UN_SECURITY_COUNCIL"]
+    return [
+        check.source_id
+        for check in policy.content.checks
+        if check.collection == "existing_reader" and check.requirement != "not_applicable"
+    ]
+
+
 def _evidence(kind, identity, revision, payload, *, complete, observed_at):
     return WorkEvidence(
         evidence_id=f"we-{canonical_json_hash([kind, identity])}",
@@ -80,11 +94,7 @@ class ScreeningRefreshService:
 
         policy = pinned_policy(work.evidence)
         if policy is not None:
-            source_ids = [
-                check.source_id
-                for check in policy.content.checks
-                if check.collection == "existing_reader" and check.requirement != "not_applicable"
-            ]
+            source_ids = screening_source_ids(work)
             if not source_ids:
                 raise ContractViolation(
                     "This policy has no automatic check selected.",

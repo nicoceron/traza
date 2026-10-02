@@ -110,6 +110,17 @@ def test_auth_closed_scope_and_unavailable(api_bundle):
             ).status_code
             == 400
         )
+        for channel in ("private_businesses", "households"):
+            rejected = client.get(good + "&buyer_channel=" + channel, headers=api_bundle.auth)
+            assert rejected.status_code == 400
+            assert rejected.json()["error"]["code"] == "BUYER_CHANNEL_UNSUPPORTED"
+        assert (
+            client.get(
+                good + "&buyer_channel=public_institutions&buyer_channel=households",
+                headers=api_bundle.auth,
+            ).status_code
+            == 400
+        )
         assert reads.calls == 1
 
 
@@ -146,10 +157,24 @@ def test_invalid_producer_data_never_becomes_success(api_bundle, corruption):
         assert "private-test-value" not in result.text
 
 
-def test_atomic_case_replay_reconcile_restart_and_tenant_denial(api_bundle):
+@pytest.mark.parametrize(
+    "industry",
+    [
+        None,
+        {"status": "unknown"},
+        {"status": "declared", "scheme": "CIIU", "version": "isolated-test", "code": "0000"},
+    ],
+)
+def test_atomic_case_replay_reconcile_restart_and_tenant_denial(api_bundle, industry):
     reads = Reads()
     services = replace(api_bundle.services, opportunity_reads=reads)
     body = save_body(reads)
+    if industry is not None:
+        body["commercial_context"] = {
+            "schema_version": "buyer-intent/1",
+            "buyer_channel": "public_institutions",
+            "buyer_industry": industry,
+        }
     headers = {**api_bundle.auth, "Idempotency-Key": "test-buyer-case"}
     with TestClient(create_app(api_bundle.settings, services)) as client:
         missing_key = client.post("/v1/cases/from-opportunity", headers=api_bundle.auth, json=body)
@@ -158,7 +183,7 @@ def test_atomic_case_replay_reconcile_restart_and_tenant_denial(api_bundle):
         assert result.status_code == 201, result.text
         saved = result.json()
         assert saved["snapshot"]["snapshot_id"] == reads.evidence.snapshot_id
-        assert saved["intent"]["specification"] == body["specification"]
+        assert saved["intent"] == body
         assert reads.resolutions == 1
         again = client.post("/v1/cases/from-opportunity", headers=headers, json=body)
         assert again.status_code == 201 and again.json() == saved

@@ -16,6 +16,12 @@ claim.
 - Network: one VCN and public subnet; the API is exposed through Nginx only
 - Runtime: native `linux/arm64`; emulation is prohibited
 
+The Compose overlay caps five processes at 8,448 MiB combined: public API
+1,536 MiB, internal API 1,536 MiB, Dagster code 3,072 MiB, Dagster web 768 MiB
+and daemon 1,536 MiB. The internal listener is a separate process and counts
+against the host budget. These static limits leave headroom on the specified
+12 GB host but do not prove workload capacity; live acceptance below is required.
+
 The tenancy must have no conflicting Always Free A1 or block-volume allocation.
 Oracle's estimate panel does not apply Free Tier unit pricing, so inventory and
 the Always Free eligibility label are checked before creation.

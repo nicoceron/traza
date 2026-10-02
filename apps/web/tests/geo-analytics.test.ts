@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { geoCatalogSchema, geoHexbinsSchema, geoSelectionSchema, hexbinFeatures, radiusRange, resolutionForZoom, selectionEdge, selectionParams, selectionRadius, tileTemplate, totalsOf, unavailableReason, type GeoLayer } from "../src/geo-analytics";
+import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
+import { currentGeoResult, tileFilter, geoCatalogSchema, geoHexbinsSchema, geoSelectionSchema, hexbinFeatures, radiusRange, resolutionForZoom, selectionEdge, selectionParams, selectionRadius, tileTemplate, totalsOf, unavailableReason, type GeoLayer } from "../src/geo-analytics";
 
 // Real P14 service output over a synthetic, test-only revision (no invented source data in product paths).
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -11,7 +12,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from cpdi_contracts.geo_city import GeoAcquisition, GeoCircle
 from cpdi_geography import CityGeoService, CityLayerStore, FeatureStager, build_revision, layer_spec
-root = Path(tempfile.mkdtemp())
+workspace = tempfile.TemporaryDirectory()
+root = Path(workspace.name)
 spec = layer_spec("bogota-census-2018")
 features = []
 for fid, (lon, lat, persons) in enumerate([(-74.08, 4.61, 120), (-74.079, 4.611, 80)], start=1):
@@ -32,6 +34,7 @@ CityLayerStore(root / "geo").publish(manifest, built)
 service = CityGeoService(root / "geo", scratch=root / "serve", memory_limit_mb=256)
 selection = service.selection("bogota-census-2018", GeoCircle(lon=-74.0795, lat=4.6105, radius_m=300), {})
 print(json.dumps({"catalog": service.catalog().model_dump(mode="json"), "selection": selection.model_dump(mode="json")}))
+workspace.cleanup()
 `], { encoding: "utf8" }));
 
 describe("geo client contract", () => {
@@ -65,7 +68,7 @@ describe("geo client contract", () => {
 
 describe("selection geometry and requests", () => {
   const layer = geoCatalogSchema.parse(produced.catalog).layers[0]!;
-  const buildings = { ...layer, analytics: "buildings", filters: [{ name: "floors", label: "Pisos", kind: "range", minimum: 1, maximum: 150, options: null }] } as GeoLayer;
+  const buildings = { ...layer, analytics: "buildings", tiles: { ...layer.tiles, properties: ["floors"] }, filters: [{ name: "floors", label: "Pisos", kind: "range", minimum: 1, maximum: 150, options: null }] } as GeoLayer;
 
   it("keeps handle-driven radii inside each layer's server bound", () => {
     expect(radiusRange(layer)).toEqual([.2, 5]);
@@ -79,13 +82,48 @@ describe("selection geometry and requests", () => {
   });
 
   it("sends only declared filters and omits the circle for whole-city totals", () => {
-    expect(selectionParams(buildings, [-74.0501234, 4.6751234], .4, { floors: "3,10", injected: "1" })).toEqual({ view: "selection", layer: "bogota-census-2018", lon: "-74.050123", lat: "4.675123", radius_m: "400", floors: "3,10" });
-    expect(selectionParams(buildings, null, .4, {})).toEqual({ view: "selection", layer: "bogota-census-2018" });
+    expect(selectionParams(buildings, [-74.0501234, 4.6751234], .4, { floors: "3,10", injected: "1" })).toEqual({ view: "selection", layer: "bogota-census-2018", lon: "-74.050123", lat: "4.675123", radius_m: "400", revision: layer.revision_id, floors: "3,10" });
+    expect(selectionParams(buildings, null, .4, {})).toEqual({ view: "selection", layer: "bogota-census-2018", revision: layer.revision_id });
+  });
+
+  it("invalidates results immediately when controls change, before a debounced request settles", () => {
+    const selection = geoSelectionSchema.parse(produced.selection);
+    const params = selectionParams(layer, [-74.0795, 4.6105], .3, {});
+    expect(currentGeoResult(selection, params)).toBe(selection);
+    expect(currentGeoResult(selection, { ...params, radius_m: "500" })).toBeUndefined();
+    expect(currentGeoResult(selection, { ...params, lon: "-74.1" })).toBeUndefined();
+    expect(currentGeoResult(selection, selectionParams(layer, null, .3, {}))).toBeUndefined();
+    expect(currentGeoResult(selection, { ...params, layer: "medellin-census-2018" })).toBeUndefined();
+    expect(currentGeoResult(selection, { ...params, revision: "20261002T120000Z-0123456789ab" })).toBeUndefined();
+    expect(currentGeoResult(selection, { ...params, floors: "3,10" })).toBeUndefined();
+    const filtered = { ...selection, filters: { floors: [3, 10] } };
+    expect(currentGeoResult(filtered, { ...params, floors: "3,10" })).toBe(filtered);
+    expect(currentGeoResult(filtered, params)).toBeUndefined();
+  });
+
+  it("uses real MapLibre filter evaluation for range, category, missing and pre-refresh tile fields", () => {
+    const filter = tileFilter(buildings, { floors: "3,10" });
+    const matches = featureFilter(filter ?? undefined, "layers[0].filter").filter;
+    expect(matches({ zoom: 15 }, { type: 3, properties: { floors: 3 } })).toBe(true);
+    expect(matches({ zoom: 15 }, { type: 3, properties: { floors: 10 } })).toBe(true);
+    expect(matches({ zoom: 15 }, { type: 3, properties: { floors: 11 } })).toBe(false);
+    expect(matches({ zoom: 15 }, { type: 3, properties: {} })).toBe(false);
+    const events = { ...layer, tiles: { ...layer.tiles, properties: ["severity"] }, filters: [{ name: "severity", label: "Gravedad", kind: "set", minimum: null, maximum: null, options: { "CON HERIDOS": "Con heridos", "SOLO DANOS": "Solo daños" }, default: null }] } as GeoLayer;
+    const category = featureFilter(tileFilter(events, { severity: "CON HERIDOS" }) ?? undefined, "layers[0].filter").filter;
+    expect(category({ zoom: 15 }, { type: 1, properties: { severity: "CON HERIDOS" } })).toBe(true);
+    expect(category({ zoom: 15 }, { type: 1, properties: { severity: "SOLO DANOS" } })).toBe(false);
+    const unavailable = featureFilter(tileFilter({ ...buildings, tiles: layer.tiles }, { floors: "3,10" }) ?? undefined, "layers[0].filter").filter;
+    expect(unavailable({ zoom: 15 }, { type: 3, properties: {} })).toBe(false);
+    expect(tileFilter(buildings, {})).toBeNull();
   });
 
   it("changes H3 resolution with zoom and closes every hexagon ring", () => {
     expect([10, 11.9, 13, 15].map(resolutionForZoom)).toEqual([7, 8, 9, 10]);
     const cells = geoHexbinsSchema.parse({ layer_id: "bogota-crashes", revision_id: "20260930T120000Z-0123456789ab", resolution: 9, bbox: [-74.2, 4.5, -74, 4.7], circle: null, filters: {}, cells: [["89668a2a47bffff", 4], ["89668a2a43bffff", 1]], total: 5, maximum: 4, truncated: false });
+    const params = { view: "hexbins", layer: cells.layer_id, revision: cells.revision_id, west: "-74.2", south: "4.5", east: "-74", north: "4.7", resolution: "9" };
+    expect(currentGeoResult(cells, params)).toBe(cells);
+    expect(currentGeoResult(cells, { ...params, resolution: "10" })).toBeUndefined();
+    expect(currentGeoResult(cells, { ...params, west: "-74.3" })).toBeUndefined();
     const features = hexbinFeatures(cells).features;
     expect(features.map(f => f.properties.share)).toEqual([1, .25]);
     for (const feature of features) {

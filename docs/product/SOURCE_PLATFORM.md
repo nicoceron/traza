@@ -44,6 +44,23 @@ model, without requiring an RDF database migration.
 121,714 objects with `first_layer_complete=false`; product readiness is scoped,
 not achieved by changing that flag.
 
+The catalog's `/v1/catalog/coverage` endpoint reports scan observations, a
+different denominator from unique resources in the source foundation. Its
+default is the newest scan attempt per source system, including incomplete
+attempts; repeated scans are not added together. An explicit `scan_run_id`
+returns that historical attempt. Each bucket carries its scan ID, scanner
+version, dates, status and counter availability. `finish_scan` finalizes counters;
+running attempts expose `counters_finalized=false`, an unavailable terminal count,
+and `COVERAGE_COUNTS_UNFINALIZED`. Their initialized integer placeholders are not
+measurements. Totals include only finalized counters from the selected attempts
+and disclose the number excluded. The UI hides unfinalized counts rather than
+displaying a measured zero or substituting an older success. Counts across overlapping
+source systems are still not unique-resource totals. The response discloses
+that limitation and incomplete attempts. Publisher, kind, status and access
+filters that the scan-summary store cannot apply are rejected explicitly;
+they never silently produce an unfiltered total. The source screen exposes
+these scan receipts alongside the separate ontology inventory.
+
 ## Proposed capability binding
 
 This is a design contract, not an API claimed to exist already. Extend current

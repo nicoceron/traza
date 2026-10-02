@@ -43,7 +43,26 @@ upstream `429`/retry behavior, and actual billed or prorated cost. Aggregate
 HTTP latency alone does not prove source ingestion, report generation, soak,
 capacity, or monthly availability.
 
+## Bounded LAN pilot measurements
+
+The same load runner accepts an explicit `"environment": "lan_pilot"` plan
+for a private RFC 1918 IP origin. This mode supports anonymous GET requests only;
+it rejects bearer credentials, writes, loopback, link-local and public addresses.
+For the public geo gateway, only `view=layers`, `selection` and `hexbins` are
+accepted. Existing production plans retain the HTTPS requirement.
+
+Set unknown cost and inventory values to JSON `null` in a pilot plan, rather than claiming
+that electricity, hardware or operator time is free. Fill every count and
+resource field from the target host. The receipt records
+`acceptance_scope: bounded_lan_pilot_http`; it cannot establish production load,
+source refresh performance, customer-session acceptance or off-host recovery.
+Include a health scenario to bind the declared release to the serving runtime.
+`release_identity_verified` is true only when a health scenario ran and every
+health response matched that release; a geo-only run leaves it false.
+Keep the plan, thresholds, pod resource observations and receipt together.
+
 ## Frontend and accessibility
+
 
 Build the frontend only with the production API origin and the same release ID:
 

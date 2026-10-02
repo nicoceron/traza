@@ -39,6 +39,32 @@ function req(path, { method = "GET", token = "client.synthetic_bearer_1234567890
 }
 function res() { return { statusCode: 0, headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(body) { this.body = JSON.parse(body); } }; }
 
+test("batch CSV intake uses only its private POST route and a bounded larger JSON body", async () => {
+  const path = "/v1/batches/import/preview";
+  assert.deepEqual(handler.policy(path, "POST"), []);
+  assert.equal(handler.policy(path, "GET"), null);
+  assert.equal(publicHandler.routePolicy(path), null);
+  const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
+  let calls = 0;
+  globalThis.fetch = async (_url, options) => { calls++; assert.equal(options.headers.Authorization, "Bearer client.synthetic_bearer_1234567890"); return Response.json({ bounded: true }); };
+  try {
+    for (const route of [path, "/v1/batches/preview", "/v1/batches"]) {
+      const accepted = res();
+      await handler(req(route, { method: "POST", body: { csv_text: "x".repeat(65_000) } }), accepted);
+      assert.equal(accepted.statusCode, 200);
+    }
+    const oversized = res();
+    await handler(req(path, { method: "POST", body: { csv_text: "x".repeat(350_001) } }), oversized);
+    assert.equal(oversized.statusCode, 413);
+    assert.equal(oversized.body.error.code, "PRIVATE_BODY_BOUND");
+    assert.equal(calls, 3);
+    const ordinary = res();
+    await handler(req("/v1/cases", { method: "POST", body: { title: "x".repeat(65_000) } }), ordinary);
+    assert.equal(ordinary.statusCode, 413);
+  } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
+});
+
 test("private proxy never borrows public credentials or exposes private routes publicly", async () => {
   assert.equal(publicHandler.routePolicy("/v1/me"), null);
   assert.equal(publicHandler.routePolicy("/v1/cases"), null);
