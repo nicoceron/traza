@@ -12,11 +12,14 @@ COPY packages ./packages
 COPY apps ./apps
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable --package cpdi-api
-# P22 composes the organization adapter; P20 does not import P12 directly.
+# P22 composes the organization adapter and geo spreadsheet refresh. P20 does
+# not import those acquisition/parsing packages directly.
 # --inexact preserves the already locked API dependency closure.
 # https://docs.astral.sh/uv/reference/cli/#uv-sync
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable --inexact --package cpdi-source-web
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-editable --inexact --package cpdi-parsers
 RUN HOME=/app /app/.venv/bin/python -c \
     "import duckdb; connection = duckdb.connect(); [connection.execute(statement) for statement in ('INSTALL ducklake FROM core', 'INSTALL sqlite FROM core', 'INSTALL spatial FROM core')]; connection.close()"
 
@@ -46,6 +49,6 @@ ENV PATH=/app/.venv/bin:$PATH HOME=/app LANG=C.UTF-8 LOGNAME=cpdi USER=cpdi \
 USER 10001:10001
 # Exercise P22's optional adapters using the exact non-development closure.
 # Workspace tests can otherwise hide a missing dependency from another package.
-RUN python -c "import ops.runtime.organization_reads; import ops.runtime.ontology_coverage; import ops.runtime.company_directory; import ops.runtime.survey_reads"
+RUN python -c "import ops.runtime.organization_reads; import ops.runtime.ontology_coverage; import ops.runtime.company_directory; import ops.runtime.survey_reads; import ops.runtime.geo_population"
 EXPOSE 8000 8001
 ENTRYPOINT ["python", "/app/ops/runtime/secure_entrypoint.py", "--", "uvicorn", "ops.runtime.api_entrypoint:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1"]
