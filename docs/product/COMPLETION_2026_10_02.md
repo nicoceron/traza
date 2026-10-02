@@ -760,6 +760,18 @@ accepted live release; the never-deployed R7 image tags remain removed from the
 Mac. The Docker client on Pegasus is ready for configuration checks, but a
 rootless daemon and image-build readiness are not yet established.
 
+## Private relationship assertion validation
+
+[Private relationship assertions](PRIVATE_RELATIONSHIP_ASSERTIONS.md) now have bounded
+Pegasus evidence: R1 passed 95 Python checks, 113 focused client checks, 31 BFF checks,
+both TypeScript checks, build and repository static gates, while retaining four fixture
+failures. The corrected `f63c852` R2 passed all 18 affected P05/API checks plus Ruff,
+format and paired schema pins; successful private reads and command/replay responses
+now explicitly prohibit caching. Normal authority and immutable evidence rules were
+not relaxed. Both runs were serialized under 3 GiB/two-core limits with no swap.
+The actual-browser document/independent-review/recovery/375 px journey remains planned,
+not executed. Native report, live customer/source and deployment acceptance remain open.
+
 ## Remaining scope
 
 Every unclosed condition in the full acceptance matrix remains in scope. Engineering

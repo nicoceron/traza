@@ -133,17 +133,32 @@ keep their representation. Existing report retirement/share/hold controls are un
 
 ## Validation boundary
 
-This checkpoint contains source and regression tests for closed meaning, absent-field
-hashes, normal P05 commands/replay/restart, independent review, current support after
-correction/deletion/source quarantine, generic mutation refusal, cross-case/tenant
-scope, rollback on audit failure, API authority/query closure, exact browser readbacks,
-lost-reply markers and inseparable report groups. They are prepared for coordinated
-Pegasus execution. No local runtime or browser suite has been run for this slice.
+The bounded Pegasus R1 run at `2e0ff10` applied ordinary Python formatting and the
+paired current OpenAPI export, then passed 95 Python checks, 113 focused Vitest checks,
+31 private BFF checks, both TypeScript checks, the web build, full Ruff/format,
+boundaries, references and lock checks. Four Python fixtures failed before their
+intended assertions: three omitted the explicit case candidate, and one constructed
+`RecordExtraction` where correction requires `CorrectionValue`. These fixtures were
+corrected without changing authority or validation rules.
 
-Before acceptance, run the focused P01/P05/P18/API and browser-client tests, the shared
-commercial/document regressions (the exact document resolver is shared), typecheck,
-BFF checks, boundary/lint checks and combined OpenAPI export on Pegasus. A normal
-synthetic API/P05/document browser journey must still prove direct reload, independent
-review, lost-reply recovery, changed/deleted support, navigation and mobile behavior.
-No live data, purge, source promotion, production deployment or customer acceptance is
-claimed by this source checkpoint.
+At `f63c852`, R2 passed all 18 focused P05/API checks, including successful read,
+record/replay, review/replay and withdrawal/replay `no-store, private` responses.
+Full Ruff/format and the paired schema pin passed; R2 produced no source changes.
+The two runs used the shared 3 GiB/two-core/zero-swap Pegasus boundary. R1 took
+198.73 seconds with 827.6 MiB peak memory; R2 took 38.977 seconds with 403.8 MiB.
+Ignored receipts are under
+`artifacts/completion-20261002/private-relationships-pegasus-r1/r1/` and `r2/`.
+The first run's failed overall status is retained; this is an affected-file retry,
+not a claim that a new complete regression suite was run at the final commit.
+
+Coverage includes closed meaning, absent-field hashes, normal P05 commands/replay/
+restart, independent review, current support after correction/deletion/source
+quarantine, generic mutation refusal, cross-case/tenant scope, audit rollback,
+API query closure and authority, exact client readbacks, lost-reply markers and
+inseparable report groups. No local runtime or browser suite was run for this slice.
+
+A normal synthetic API/P05/P03/document browser journey remains pending for direct
+reload, independent review, lost-reply recovery, changed support/withdrawal, navigation
+and true 375 px behavior. The source-only plan is retained beside the run receipts.
+Native report rendering, genuine antivirus signatures, live data, purge, public source
+promotion, production deployment and customer acceptance are not claimed by these checks.
