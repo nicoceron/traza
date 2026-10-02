@@ -1,10 +1,17 @@
 from __future__ import annotations
 
+import hashlib
 import json
+from dataclasses import replace
+from io import BytesIO
+from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
+from test_lifecycle_routes import setup as setup_lifecycle_report
 
-from cpdi_api import CallbackSigner
+from cpdi_api import CallbackSigner, create_app
+from cpdi_reports import P05ReportStateGateway, ReportReadService
 
 
 def _create_report(api_bundle, key: str = "report-request-1"):
@@ -66,20 +73,54 @@ def test_agent_run_uses_p05_generated_id(api_bundle) -> None:
     assert payload["status"] == "insufficient_evidence"
 
 
-def test_report_artifact_stream_and_etag(api_bundle) -> None:
-    etag = '"' + "a" * 64 + '"'
-    with TestClient(api_bundle.public) as client:
-        first = client.get("/v1/reports/report-test/artifacts/pdf", headers=api_bundle.auth)
+@pytest.fixture
+def retained_artifact(api_bundle):
+    """Normal retained report ownership with an isolated object-reader port."""
+    _, _, report, auth, contents = setup_lifecycle_report(api_bundle)
+    store = SimpleNamespace(contents=contents)
+    store.open_reader = lambda _: BytesIO(store.contents)
+    reports = ReportReadService(P05ReportStateGateway(api_bundle.state), store)
+    app = create_app(api_bundle.settings, replace(api_bundle.services, reports=reports))
+    return SimpleNamespace(
+        app=app,
+        path=f"/v1/reports/{report.report_id}/artifacts/pdf",
+        auth=auth,
+        contents=contents,
+        store=store,
+        etag='"' + hashlib.sha256(contents).hexdigest() + '"',
+    )
+
+
+def test_report_artifact_stream_and_etag(retained_artifact) -> None:
+    env = retained_artifact
+    with TestClient(env.app) as client:
+        first = client.get(env.path, headers=env.auth)
         cached = client.get(
-            "/v1/reports/report-test/artifacts/pdf",
-            headers={**api_bundle.auth, "If-None-Match": etag},
+            env.path,
+            headers={**env.auth, "If-None-Match": env.etag},
         )
-    assert first.status_code == 200
-    assert first.content == b"%PDF-x"
-    assert first.headers["etag"] == etag
+    assert first.status_code == 200, first.text
+    assert first.content == env.contents
+    assert first.headers["etag"] == env.etag
     assert first.headers["content-type"].startswith("application/pdf")
+    assert first.headers["cache-control"] == "no-store, private"
     assert cached.status_code == 304
     assert cached.content == b""
+
+
+@pytest.mark.parametrize("corruption", ["truncated", "same_size"])
+def test_report_artifact_integrity_checked_even_for_matching_etag(
+    retained_artifact, corruption
+):
+    env = retained_artifact
+    env.store.contents = (
+        env.contents[:-1] if corruption == "truncated" else b"x" * len(env.contents)
+    )
+    with TestClient(env.app) as client:
+        result = client.get(env.path, headers={**env.auth, "If-None-Match": env.etag})
+    assert result.status_code == 503, result.text
+    assert result.json()["error"]["code"] == "REPORT_ARTIFACT_INTEGRITY"
+    assert env.store.contents not in result.content
 
 
 def test_invalid_callback_signature_is_rejected(api_bundle) -> None:
