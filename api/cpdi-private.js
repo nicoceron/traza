@@ -61,7 +61,10 @@ function policy(path, method) {
   if (["/v1/shared/exchange", "/v1/shared/close"].includes(path) && method === "POST") return [];
   if (["/v1/shared/session", "/v1/shared/artifacts/pdf", "/v1/shared/artifacts/html"].includes(path) && method === "GET") return [];
   if (new RegExp(`^/v1/repeat-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
-  if (["/v1/portfolios", "/v1/batches", "/v1/watches", "/v1/changes", "/v1/usage"].includes(path) && method === "GET") return path === "/v1/watches" ? ["cursor", "limit", "due_only"] : ["cursor", "limit"];
+  if (path === "/v1/changes" && method === "GET") return ["cursor", "limit", "state", "owner", "case_id"];
+  if (new RegExp(`^/v1/changes/${ID}/history$`).test(path) && method === "GET") return ["cursor", "limit"];
+  if (new RegExp(`^/v1/changes/${ID}/history/[1-9][0-9]*$`).test(path) && method === "GET") return [];
+  if (["/v1/portfolios", "/v1/batches", "/v1/watches", "/v1/usage"].includes(path) && method === "GET") return path === "/v1/watches" ? ["cursor", "limit", "due_only"] : ["cursor", "limit"];
   if (["/v1/portfolios", "/v1/batches", "/v1/batches/preview", "/v1/batches/import/preview", "/v1/watches"].includes(path) && method === "POST") return [];
   if (new RegExp(`^/v1/(?:portfolios|watches|changes)/${ID}$`).test(path) && ["GET", "POST"].includes(method)) return [];
   if (new RegExp(`^/v1/batches/${ID}$`).test(path) && method === "GET") return [];
@@ -157,6 +160,11 @@ function policy(path, method) {
   if (new RegExp(`^/v1/support/requests/${ID}$`).test(path) && method === "GET") return ["revision"];
   if (new RegExp(`^/v1/support/requests/${ID}/history$`).test(path) && method === "GET") return ["before", "limit"];
   if (new RegExp(`^/v1/support/requests/${ID}/(?:respond|inform)$`).test(path) && method === "POST") return [];
+  if (path === "/v1/source-generations" && method === "GET") return ["before", "limit"];
+  if (["/v1/source-generations/stage-retained", "/v1/source-generations/promotions"].includes(path) && method === "POST") return [];
+  if (/^\/v1\/source-generations\/generation-[a-f0-9]{64}\/preview$/.test(path) && method === "GET") return ["action"];
+  if (new RegExp(`^/v1/source-generation-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (new RegExp(`^/v1/source-generation-operations/${ID}/reconcile$`).test(path) && method === "POST") return [];
   if (path === "/v1/source-operations/capabilities" && method === "GET") return [];
   if (/^\/v1\/source-operations\/capabilities\/[a-z_]{3,40}$/.test(path) && method === "GET") return [];
   if (/^\/v1\/source-operations\/capabilities\/[a-z_]{3,40}\/decisions$/.test(path)) return method === "GET" ? ["before", "limit"] : method === "POST" ? [] : null;

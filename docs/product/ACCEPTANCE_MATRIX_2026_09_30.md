@@ -14,13 +14,15 @@ slices: [workspace](IMPLEMENTATION_2026_09_30_WORKSPACE.md),
 accessibility, CI and security evidence is in the
 [integration record](INTEGRATION_2026_09_30.md). The objective remains the entire plan.
 
-**Deployment status (October 2):** the integration is deployed on the LAN pilot as
-`sha-6a7335c5…` with release verification passing (see the
-[integration record](INTEGRATION_2026_09_30.md#deployment)); rows below are not
-upgraded to cluster-verified individually. **The statuses below were assessed before deployment**, when the LAN cluster ran
-the September 9 release `sha-158052c` ([delivery record](../PRODUCT_DELIVERY_2026_09_09.md))
-and no September 11–30 behavior counted as cluster-verified. This matrix is a checkpoint, not a
-production release certificate.
+**Deployment update (October 2):** see the [current completion record](COMPLETION_2026_10_02.md)
+for the LAN cutovers, their immutable identities, passing regression/CI checks,
+live public search and the published 2026 Bogotá population layer. The latest
+live snapshot is `sha-ef6b7667b0c362199e529b325712c5ee38293808`; its catalog load
+gate and mobile overflow remain open pending the next release. The September 30
+integration and first October 2 wave are historical baselines. Rows are not upgraded
+to fully cluster-verified merely because their code is deployed. The original
+status counts below remain the September 30 checkpoint; dated evidence updates
+within individual rows retain explicit unclosed conditions.
 
 ## Status counts
 
@@ -53,8 +55,8 @@ These gaps come from the dated records. They cap many rows at Partial:
   The OIDC code has only isolated signed-provider tests. September 22 browser
   checks inspected public entry points only. September 30 browser runs used
   local principals against local TLS APIs.
-- **Deployment.** The integration runs on the LAN pilot (`sha-6a7335c5…`) with
-  ClamAV, the local document store, all fifteen geo layers and the document,
+- **Deployment.** The October 2 LAN pilot runs snapshot `sha-ef6b7667…` with
+  ClamAV, the local document store, sixteen geo layers and the document,
   investigation, draft-expiry and scheduled-watch sensors running. Webhook
   delivery stays stopped until an HTTPS receiver exists, and the counterparty
   portal stays unconfigured on the HTTP-only LAN. Pegasus, the single host for
@@ -71,13 +73,13 @@ These gaps come from the dated records. They cap many rows at Partial:
   positive screening findings or feedback. The C136 usefulness study is not
   started.
 - **Cost.** Usage is metered in units only: no price policy and no measured
-  provider/model cost. Interactive single-case screening is not metered.
+  provider/model cost. Interactive single-case screening is now metered; pricing and measured provider cost remain unaccepted.
 - **Delivery channels.** CPDI sends no e-mail. No webhook receiver is configured.
 - **Regression baseline.** Records report three
   `tests/e2e/test_source_foundation_semantic_contracts.py` failures (retained data
   symlinked outside worktrees) and one `ops` oracle-pilot memory failure. All four
   are pre-existing. Commit `288b85c` says hosted CI on `main` has failed since
-  September 22. Its fix is unpushed, so no hosted CI run covers this integration.
+  September 22. Those historical failures were repaired. The October 2 full local and hosted CI runs pass; see the completion record for retained-data boundaries and exact counts.
 
 ## Status meanings
 
@@ -154,7 +156,7 @@ not be promoted into customer production records or committed datasets.
 | W | [Scheduling contract](SCHEDULED_WORK.md), [policy/lifecycle checkpoint](IMPLEMENTATION_2026_09_22_POLICY_LIFECYCLE.md), `artifacts/workflow-live/policy-scheduled-20260922.json`: one real local sensor evaluation and job; no continuous daemon or cluster activation. |
 | X | [Identity adjudication contract](IDENTITY_ADJUDICATION_CONTRACT.md), [state tests](../../packages/cpdi-app-state/tests/test_identity_mappings.py), [API journeys](../../apps/api/tests/test_identity_mapping_routes.py), [client tests](../../apps/web/tests/identity-mappings.test.ts): versioned accept/reject/dispute mappings, conflicts and re-review in isolation. |
 | Y | [Review and integration checkpoint](IMPLEMENTATION_2026_09_22_REVIEW_INTEGRATIONS.md), [service accounts](SERVICE_ACCOUNTS.md), [customer webhooks](CUSTOMER_WEBHOOKS.md), [feedback](PRODUCT_FEEDBACK.md), [review queue](REVIEW_QUEUE.md), [integrations screen](../../apps/web/src/screens/IntegrationsScreen.tsx), `artifacts/workflow-live/review-integrations-20260922.json`: bounded implementation with local receipts. |
-| Z | [September 9 delivery](../PRODUCT_DELIVERY_2026_09_09.md), release `sha-158052c`. This is **the only cluster evidence**: live public-BFF company discovery, organization-only OFAC/UN checks, twelve ECV/ENTIC brief cells and five decision recipes. Private-case persistence was explicitly not checked. Historical; it predates every row change since September 11. |
+| Z | [September 9 delivery](../PRODUCT_DELIVERY_2026_09_09.md), release `sha-158052c`: historical live public-BFF company discovery, organization-only OFAC/UN checks, twelve ECV/ENTIC brief cells and five decision recipes. Private-case persistence was explicitly not checked. Later cluster checks and their limits are in the [October 2 completion record](COMPLETION_2026_10_02.md). |
 | WS | [Workspace record](IMPLEMENTATION_2026_09_30_WORKSPACE.md): [typed search](../../apps/api/src/cpdi_api/workspace_search.py), [drafts and library](../../packages/cpdi-app-state/src/cpdi_app_state/workspace.py), [library UI](../../apps/web/src/components/CaseLibrary.tsx), [S45](../../apps/web/src/screens/OpportunityScreen.tsx), [S46](../../apps/web/src/screens/ShortlistScreen.tsx); [draft/library tests](../../packages/cpdi-app-state/tests/test_workspace_drafts.py), [route tests](../../apps/api/tests/test_workspace_routes.py), [expiry orchestration tests](../../apps/dagster/tests/test_draft_expiry_orchestration.py), [comparison tests](../../apps/web/tests/shortlist-comparison.test.ts). Local browser run at 1440/375 px with a retained directory case. |
 | OP | [Operations record](IMPLEMENTATION_2026_09_30_OPERATIONS.md): [usage](../../packages/cpdi-app-state/src/cpdi_app_state/usage.py), [source operations index](../../ops/runtime/source_operations.py), [usage screen](../../apps/web/src/components/UsageWorkspace.tsx), [support](../../apps/web/src/components/SupportWorkspace.tsx), [studio](../../apps/web/src/components/SourceOperationsWorkspace.tsx), [meaning review](../../apps/web/src/components/MeaningReviewWorkspace.tsx); [usage tests](../../packages/cpdi-app-state/tests/test_usage.py), [support tests](../../packages/cpdi-app-state/tests/test_support.py), [operations state tests](../../packages/cpdi-app-state/tests/test_source_operations.py), [route tests](../../apps/api/tests/test_operations_routes.py), [index tests](../../ops/tests/test_source_operations_index.py). Local browser run over empty P05 state. |
 | PL | [Private lists record](IMPLEMENTATION_2026_09_30_PRIVATE_LISTS.md): [contracts](../../packages/cpdi-contracts/src/cpdi_contracts/private_lists.py), [repository](../../packages/cpdi-app-state/src/cpdi_app_state/private_lists.py), [screen](../../apps/web/src/screens/PrivateListsScreen.tsx); [state tests](../../packages/cpdi-app-state/tests/test_private_lists.py), [contract tests](../../packages/cpdi-contracts/tests/test_private_list_contract.py), [API tests](../../apps/api/tests/test_private_list_routes.py), [parity tests](../../tests/e2e/test_private_list_parity.py), [client tests](../../apps/web/tests/private-lists.test.ts). Local browser run with isolated test list text. |
@@ -168,8 +170,8 @@ not be promoted into customer production records or committed datasets.
 | --- | --- | --- | --- |
 | R001 | Partial | C/O deny other-tenant work. WS, PL, IN, DK and OP add cross-tenant denial tests for drafts, lists, investigations, documents/KYB and usage/support. | One all-route isolation audit across two real test tenants, including revoked membership/session, every export and operation ID. |
 | R002 | Partial | K OIDC/invitation/session code with isolated signed-provider tests; Sep 30 runs used local principals. | Configure an actual provider; complete invitation, expiry, sign-in, role assignment, revocation and browser renewal. |
-| R003 | Partial | WS home: attention queue, assigned tasks, reviewer decisions, drafts, unacknowledged changes and recent cases, each with its own empty/failure state; local run at 375 px. `RecentWork` removed. | Customer-session first-run/returning acceptance; durable investigation runs are not on home; changes list reads only the first 50 by identifier. |
-| R004 | Partial | WS typed groups (companies, territories, supported questions, cases, sources) with fixed limits, per-group deadlines and honest unavailable states; public route never reads cases; route/web tests and local run. | Source group proven only with isolated catalog readers; customer-session acceptance; no cross-group ranking or document-text search. |
+| R003 | Partial | WS Home has independent attention, task, decision, draft, snapshot-filtered change and recent-case sections; [persisted investigations](HOME_INVESTIGATIONS.md) adds five creation-ordered saved investigations per page with latest run, current-authorized deep links and exact run/plan binding. Actual isolated API/P05/BFF keyboard resume/reload, revocation, second-tenant and 375 px proof. Empty cases no longer hide other work. | Customer-session first-run/returning acceptance; investigations are not a global unfinished-run queue. Mobile drawer navigation tracked separately. |
+| R004 | Partial | WS typed groups (companies, territories, supported questions, cases, sources) with fixed limits, per-group deadlines and honest unavailable states; public route never reads cases; route/web tests and local run. | Live public source groups now verified; customer-session acceptance remains; no cross-group ranking or document-text search. |
 | R005 | Partial | WS server-side drafts (`p05_0025`) with versions, conflict display, restore/discard and no private text in browser storage; IN opaque investigation/run deep links survive reload. | Real customer session expiry/renewal and network-reconnect runs; discovery-screen selections remain page state. |
 | R006 | Partial | Sep 30 screens use Spanish labels and "Sin dato"/"Sin cotización" for missing values; M still exposes technical formula/unit identifiers. | Locale audit across dates/COP/scales/unknowns on every screen. |
 | R007 | Verified | B/C prove owned scope/status, atomic save, restart/readback and immutable historical versions. | Re-run migration/restart on the integrated build through `p05_0027`. |
@@ -226,7 +228,7 @@ not be promoted into customer production records or committed datasets.
 | R058 | Partial | L per-item state/leases/cancel. | Real partial failure/restart/cancel run with retained rows and bounded export. |
 | R059 | Partial | W one real local sensor/job run; OP gate-refused scheduled runs fail dispatch and show the watch overdue. | Deploy and run the scheduler continuously; lease/crash and freshness acceptance. |
 | R060 | Partial | C refresh reopens cases; L comparisons; PL new list versions reopen dependent cases. | Live meaningful source-change receipt; complete-revision removal guards. |
-| R061 | Partial | C/L change tasks and history; WS home lists unacknowledged changes. | Change inbox assign/acknowledge/reopen after real scheduled runs. |
+| R061 | Partial | C/L change tasks; [immutable change history](CHANGE_INBOX.md) adds exact historical evidence, recurrence receipts, filtered snapshot paging and current access checks. Isolated actual API/BFF browser acknowledge/reopen/reload verified, including 375px history. | Acceptance after real scheduled runs and authorized delivery. |
 | R062 | Partial | Y signed thin events, outbox, DNS/TLS constraints, bounded retries, dead letters, revocation. | Authorized customer endpoint and actual receiver receipt. |
 | R063 | Partial | Y scoped expiring service accounts; OP per-credential monthly quotas. | Actual customer-system and authenticated browser acceptance. |
 | R064 | External gate | No CRM/ERP/document connector workflow. | Reviewed connector contracts, mapping preview, revoke/resync; authorized provider. |
@@ -299,8 +301,8 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 | --- | --- | --- | --- |
 | S01 | Partial | `/` (R) with supported entrances; WS shows only supported first actions in an empty workspace. | Customer-session entry-to-task acceptance across roles. |
 | S02 | Partial | K CustomerAccess and membership foundations. | Organization/role/purpose setup with actual OIDC and invite expiry/denial. |
-| S03 | Partial | WS home sections plus `/review-queue` (Y). | Customer-session returning/empty acceptance; runs not in a unified queue. |
-| S04 | Partial | WS `⌘K` palette plus [dedicated `/search` page](DEDICATED_WORKSPACE_SEARCH.md), shared typed groups/deep links, session-scoped result invalidation and isolated keyboard/browser checks. | Configured customer-session and genuine promoted-catalog acceptance; new page375px viewport not verified (observed560px). |
+| S03 | Partial | WS Home sections plus `/review-queue` (Y), snapshot-filtered changes and [bounded persisted investigations/latest runs](HOME_INVESTIGATIONS.md), with independent loading/failure/empty states and actual isolated run resumption/readback. | Customer-session returning/empty acceptance; global unfinished-run queue and mobile drawer navigation remain separate. |
+| S04 | Partial | WS `⌘K` palette plus [dedicated `/search` page](DEDICATED_WORKSPACE_SEARCH.md), shared typed groups/deep links, session-scoped result invalidation and isolated keyboard/browser checks. | Configured customer-session and human accessibility acceptance; live public groups, keyboard navigation and actual 375px layout are verified in the October 2 browser receipt. |
 | S05 | Partial | `/screening`, `/suppliers`, E; Z historical live discovery. | Representative name/NIT/ambiguity/failure set under customer auth. |
 | S06 | Partial | `/identity` (X). | Browser role/tenant denial, competing mappings and re-review receipts. |
 | S07 | Partial | `/screening` profile tabs, E/F. | Directory-only/covered/ambiguous overviews with review reopen. |
@@ -327,7 +329,7 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 | S28 | Partial | C/D case editor; WS drafts and conflicts; DK case tabs. | Alternatives/reassignment/expiry workflow; type-tab overflow at 375 px. |
 | S29 | Partial | Case reports tab compares two exact retained inputs, shows revision-bound source-impact flags, previews selected fields and recovers derivative creation; V shares distinguish originals/extracts. | Genuine customer/browser accessibility and source-correction acceptance; no fabricated superseded lineage. |
 | S30 | Partial | L/W watches with one real local sensor/job run. | Deployed continuous scheduler; exceptional-state browser acceptance. |
-| S31 | Partial | C/L change tasks; WS home lists unacknowledged changes. | Before/after inbox with assignment and a real change. |
+| S31 | Partial | [Change inbox/detail](CHANGE_INBOX.md) filters current review state before pagination and retains before/after evidence, assignment and acknowledgement/reopen history. Stable workspace-bound `/w/:w/changes/:id` supports direct URL/reload/recovery; actual isolated browser keyboard, 375px, missing/revoked access and signout checks passed. | Genuine scheduled source-change acceptance and exact meaningful-change delivery binding/authorized receiver receipts. |
 | S32 | Partial | `/sources`, N workbench. | Exact coverage counters after new packs. |
 | S33 | Partial | R inspector and source details. | Field lineage/license/freshness view for all claim types. |
 | S34 | Partial | OP `/source-operations`: capability table, gate badges, runs, contracts, impact and decisions (local 1440/375 px). | New-source onboarding/promotion; data-generation rollback; geo layers not covered. |
@@ -346,18 +348,22 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 
 ## Concrete remaining work and external decisions
 
-1. Deploy the integrated build to the LAN cluster and verify it live with
-   retained receipts: migrations through `p05_0027`, sensor activation decisions,
-   clamd, and the portal origin. Until then, keep every September 11–30 row local.
+1. Release the next integrated changes with paired app/catalog backup and
+   pretraffic checks for `p04_0003` and `p05_0032`–`p05_0033`. The current LAN
+   pilot is already verified through `p05_0031`; deploying code does not by
+   itself accept every private workflow. Repeat the unchanged load plan and
+   verify the compiled mobile layout with the live population layer.
 2. Configure a customer identity provider. Repeat each slice's browser journey
    under customer sessions.
-3. Close the product gaps named above. Batches: admission preview and safe intake
-   (S14). Metering: interactive screening. Flags: affected status inside case and
-   report screens. Sources: auto-quarantine on drift, new-source onboarding,
-   report version viewer and redaction, synchronized company relationships.
-   Delivery: KYB requests and webhooks. Connectors: CRM/ERP. Home: unified runs.
-   Search: a `/search` page. Library: bulk assignment. Deletion: physical purge
-   beyond documents. Watches: list re-checks.
+3. Close the remaining product gaps named in each row. New-source onboarding,
+   broader drift producers, Home investigation runs, physical purge beyond
+   documents and real worker/crash acceptance still need work. Interactive
+   screening metering, batch admission, affected status, a dedicated search page,
+   retained report views, source quarantine and bulk assignment now have scoped
+   implementation and acceptance records; retain the unclosed conditions in
+   their rows. Directory generation promotion/recovery is integrated locally
+   and requires the paired release. Delivery and CRM/ERP need reviewed provider
+   contracts as well as working product code.
 4. External inputs remain gates:
    - genuine quotations, opportunities, counterparty submissions, lists, identity
      decisions and positive screening findings;

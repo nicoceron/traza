@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { canonicalHash } from "./opportunities";
-import { privateCaseRequest } from "./private-cases";
+import { PrivateRequestError, privateCaseRequest } from "./private-cases";
 import { pageSchema as workPageSchema, readWork, type Work } from "./workflows";
 
 // Durable investigations: every served plan, observation and summary is re-hashed here,
@@ -65,6 +65,7 @@ export type PlanInput = z.infer<typeof planInputSchema>;
 export type PlanPreview = z.infer<typeof previewSchema>;
 export type Investigation = z.infer<typeof investigationSchema>;
 export type InvestigationRun = z.infer<typeof runSchema>;
+export type InvestigationPage = z.infer<typeof listSchema>;
 export type StepProgress = InvestigationRun["steps"][number];
 export type Observation = z.infer<typeof observationSchema>;
 export type Summary = z.infer<typeof summarySchema>;
@@ -153,8 +154,17 @@ export async function previewPlan(token: string, input: PlanInput) {
   if (await canonicalHash(body) !== preview_sha256) throw new Error("INVESTIGATION_PREVIEW_INTEGRITY_INVALID");
   return value;
 }
-export async function listInvestigations(token: string, cursor?: string | null) {
-  return listSchema.parse(await privateCaseRequest(token, `/v1/investigations?${new URLSearchParams({ limit: "20", ...(cursor ? { cursor } : {}) })}`));
+export async function listInvestigations(token: string, cursor?: string | null, limit = 20) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("INVESTIGATION_PAGE_LIMIT");
+  const page = listSchema.parse(await privateCaseRequest(token, `/v1/investigations?${new URLSearchParams({ limit: String(limit), ...(cursor ? { cursor } : {}) })}`));
+  if (page.items.length > limit || new Set(page.items.map(item => item.investigation_id)).size !== page.items.length) throw new Error("INVESTIGATION_PAGE_INVALID");
+  return page;
+}
+export const investigationAccessFailure = (error: unknown) => error instanceof PrivateRequestError && [401, 403, 404].includes(error.status);
+export const investigationRetry = (attempt: number, error: unknown) => !investigationAccessFailure(error) && attempt < 3;
+export function investigationLink(investigationId: string, runId?: string) {
+  id.parse(investigationId); if (runId) id.parse(runId);
+  return { to: "/investigations" as const, search: { q: "", tab: "investigation" as const, investigation: investigationId, ...(runId ? { run: runId } : {}) } };
 }
 export async function readInvestigation(token: string, tenant: string, investigationId: string, version?: number) {
   id.parse(investigationId);
@@ -166,6 +176,14 @@ export async function readRun(token: string, tenant: string, runId: string) {
   id.parse(runId);
   const value = runSchema.parse(await privateCaseRequest(token, `/v1/investigation-runs/${runId}`));
   if (value.run_id !== runId || value.tenant_id !== tenant) throw new Error("INVESTIGATION_SCOPE_MISMATCH");
+  return value;
+}
+/** Bind a bookmarked run to its displayed investigation and exact approved plan. */
+export async function readInvestigationRun(token: string, tenant: string, runId: string, investigation: Investigation) {
+  const value = await readRun(token, tenant, runId);
+  if (value.investigation_id !== investigation.investigation_id) throw new Error("INVESTIGATION_SCOPE_MISMATCH");
+  const approved = value.plan_version === investigation.plan.version ? investigation : await readInvestigation(token, tenant, investigation.investigation_id, value.plan_version);
+  if (value.plan_sha256 !== approved.plan.sha256) throw new Error("INVESTIGATION_PLAN_INTEGRITY_INVALID");
   return value;
 }
 /** Every page of a run's retained observations (bounded to 400), each re-hashed. */
@@ -204,7 +222,6 @@ export function pendingInvestigation(tenant: string, actor: string) {
   const raw = sessionStorage.getItem(storageKey(tenant, actor));
   return raw ? markerSchema.parse(JSON.parse(raw)) : null;
 }
-export function discardInvestigationMarker(tenant: string, actor: string) { sessionStorage.removeItem(storageKey(tenant, actor)); }
 function path(action: string) {
   const [verb, target] = action.split(":") as [string, string | undefined];
   if (target !== undefined) id.parse(target);
@@ -233,9 +250,16 @@ async function readback(token: string, tenant: string, command: InvestigationCom
   if (reopened.control_version < run.control_version || (verb === "start" && reopened.plan_sha256 !== (command.body as { plan_sha256: string }).plan_sha256)) throw new Error("INVESTIGATION_READBACK_MISMATCH");
   return { run: reopened };
 }
-const definitive = /^(?:INVESTIGATION_(?:PREVIEW_CHANGED|PLAN_EMPTY|PLAN_CONFLICT|RUN_ACTIVE|RUN_CONFLICT|RUN_FINISHED|RESUME_INVALID|PLAN_MISMATCH|PLAN_SUPERSEDED|CASE_CONFLICT|EVIDENCE_ALREADY_ATTACHED|ATTACH_LIMIT|OPERATION_CONFLICT|DEPARTMENT_UNAVAILABLE)|REQUEST_VALIDATION_FAILED|WORK_OWNER_INVALID|PERMISSION_DENIED|ROLE_PERMISSION_DENIED)$/;
-export async function mutateInvestigation(token: string, tenant: string, actor: string, command: InvestigationCommand): Promise<Result> {
+const definitive = /^(?:INVESTIGATION_(?:PREVIEW_CHANGED|PLAN_EMPTY|PLAN_CONFLICT|RUN_ACTIVE|RUN_CONFLICT|RUN_FINISHED|RESUME_INVALID|PLAN_MISMATCH|PLAN_SUPERSEDED|CASE_CONFLICT|EVIDENCE_ALREADY_ATTACHED|ATTACH_LIMIT|OPERATION_CONFLICT|DEPARTMENT_UNAVAILABLE)|REQUEST_VALIDATION_FAILED|WORK_OWNER_INVALID)$/;
+function requireActive(active: () => boolean) { if (!active()) throw new Error("INVESTIGATION_SESSION_CHANGED"); }
+function clearMatchingMarker(key: string, marker: z.infer<typeof markerSchema>, active: () => boolean) {
+  requireActive(active);
+  if (sessionStorage.getItem(key) === JSON.stringify(marker)) sessionStorage.removeItem(key);
+}
+export async function mutateInvestigation(token: string, tenant: string, actor: string, command: InvestigationCommand, active: () => boolean = () => true): Promise<Result> {
+  requireActive(active);
   const digest = await canonicalHash(command), key = storageKey(tenant, actor);
+  requireActive(active);
   const pending = pendingInvestigation(tenant, actor);
   if (pending && (pending.digest !== digest || pending.action !== command.action)) throw new Error("INVESTIGATION_RECONCILE_REQUIRED");
   const marker = pending ?? { key: crypto.randomUUID(), digest, action: command.action };
@@ -244,23 +268,26 @@ export async function mutateInvestigation(token: string, tenant: string, actor: 
   try { raw = await privateCaseRequest(token, path(command.action), command.body, marker.key); }
   catch (error) {
     // An explicit refusal proves nothing committed; transport failures keep the marker.
-    if (error instanceof Error && definitive.test(error.message)) sessionStorage.removeItem(key);
+    if (active() && error instanceof Error && definitive.test(error.message)) clearMatchingMarker(key, marker, active);
     throw error;
   }
+  requireActive(active);
   const result = await readback(token, tenant, command, raw);
-  sessionStorage.removeItem(key); return result;
+  clearMatchingMarker(key, marker, active); return result;
 }
-export async function reconcileInvestigation(token: string, tenant: string, actor: string): Promise<Result & { action: string }> {
+export async function reconcileInvestigation(token: string, tenant: string, actor: string, active: () => boolean = () => true): Promise<Result & { action: string }> {
+  requireActive(active);
   const pending = pendingInvestigation(tenant, actor); if (!pending) throw new Error("INVESTIGATION_PENDING_REQUIRED");
   const operation = operationSchema.parse(await privateCaseRequest(token, `/v1/investigation-operations/${pending.key}?request_sha256=${pending.digest}`));
   if (operation.action !== pending.action.split(":")[0]) throw new Error("INVESTIGATION_SCOPE_MISMATCH");
   const value = operation.investigation ?? operation.run ?? operation.attachment;
   if (!value) throw new Error("INVESTIGATION_SCOPE_MISMATCH");
+  requireActive(active);
   let result: Result;
   if (operation.investigation) result = { investigation: await readInvestigation(token, tenant, operation.investigation.investigation_id, operation.investigation.plan.version) };
   else if (operation.run) result = { run: await readRun(token, tenant, operation.run.run_id) };
   else { const receipt = operation.attachment!; result = { attachment: receipt, work: await readWork(token, tenant, receipt.case_id, receipt.case_revision) }; }
-  sessionStorage.removeItem(storageKey(tenant, actor));
+  clearMatchingMarker(storageKey(tenant, actor), pending, active);
   return { ...result, action: pending.action };
 }
 /** Foreground execution of at most one step under the same P05 lease as the scheduler. */

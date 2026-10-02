@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from cpdi_catalog_state.source_generations import SourceGenerationRepository
 from cpdi_catalog_state.sqlite import (
     CatalogDatabase,
     dump_model,
@@ -1470,6 +1471,7 @@ class CatalogSession:
         self.materializations = _Materializations(repository)
         self.search_indexes = _SearchIndexes(repository)
         self.events = _Events(repository)
+        self.source_generations = SourceGenerationRepository(repository)
 
 
 class _SourceSystems:

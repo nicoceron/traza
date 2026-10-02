@@ -26,6 +26,15 @@ The immutable receipt binds both files, their hashes and sizes, prior activation
 lake metadata/runtime, the maintenance receipt and the rollout plan. Partial
 copies never produce an accepted pair. Failed attempts are retained.
 
+Canonical content hashing streams the SQLite dump one statement at a time,
+preserving the historical UTF-8, newline-separated fingerprint exactly. Memory
+for the dump is bounded by the largest quoted statement instead of the complete
+database dump; SQLite's native allocations remain separate. This matters for
+large retained catalogs within the helper's existing memory limit. An operator
+repair after image freeze must retain its own source hash and diff; it does not
+change the already-frozen image identity. A failed backup still requires a new
+explicit attempt and complete integrity and consistency checks.
+
 Online backup includes committed WAL content. Only the copies are converted to
 DELETE journal mode. Never copy a live main file alone or discard a live WAL.
 SQLite guarantees atomicity within one WAL database, not across attached WAL
@@ -60,7 +69,9 @@ prior generations. For the reviewed P04_0003 schema, the helper verifies every
 immutable `source_generation` row, its canonical payload/identity hashes and
 the fixed `company-directory/generations/<artifact_sha256>.sqlite` file's size
 and SHA-256. The closure includes current, previous, staged and historical rows;
-it is bound in the pair receipt and checked before/after backup and restoration,
+the reviewed table set includes the immutable `source_generation_stage` retry
+receipts, whose foreign keys must also reference retained generation rows.
+The closure is bound in the pair receipt and checked before/after backup and restoration,
 before promotion, and again at pretraffic acceptance/reopen. Missing bytes,
 symlinks, mutable WAL sidecars, unknown schemas, more than 1,000 rows or more than
 1 GB of referenced files fail closed. The existing per-file bound is 100 MB.

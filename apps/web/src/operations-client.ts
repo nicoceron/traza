@@ -5,6 +5,11 @@ import { safePrivateOrigin } from "./private-cases";
 // gateway re-checks the same paths and query keys before reaching the API.
 const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,159}";
 const routes: [RegExp, string[]][] = [
+  [/^\/v1\/source-generations$/, ["before", "limit"]],
+  [/^\/v1\/source-generations\/(?:stage-retained|promotions)$/, []],
+  [/^\/v1\/source-generations\/generation-[a-f0-9]{64}\/preview$/, ["action"]],
+  [new RegExp(`^/v1/source-generation-operations/${ID}$`), ["request_sha256"]],
+  [new RegExp(`^/v1/source-generation-operations/${ID}/reconcile$`), []],
   [/^\/v1\/usage\/summary$/, ["period"]],
   [/^\/v1\/usage\/attempts$/, ["period", "outcome", "cursor", "limit"]],
   [/^\/v1\/usage\/admission$/, ["units"]],
@@ -54,6 +59,12 @@ export async function operationsRequest(token: string, path: string, body?: unkn
 }
 
 const messages: Record<string, string> = {
+  SOURCE_GENERATION_MEANING_REQUIRED: "Revisa y aprueba el contrato exacto del directorio en Significado antes de publicar.",
+  SOURCE_GENERATION_BLOCKED: "El directorio está bloqueado o en cuarentena; resuelve su estado antes de publicar.",
+  SOURCE_GENERATION_CONTRACT_CHANGED: "El código o el contrato cambió; prepara y revisa otra copia candidata.",
+  SOURCE_GENERATION_PREVIEW_CHANGED: "La revisión cambió. Vuelve a revisar la generación antes de decidir.",
+  SOURCE_GENERATION_VERSION_CONFLICT: "Otro operador cambió la publicación. Actualiza y revisa de nuevo.",
+  SOURCE_PROMOTION_NOT_FOUND: "Aún no hay un recibo de publicación para esta operación.",
   USAGE_BUDGET_EXHAUSTED: "El presupuesto de uso no admite otra ejecución en este periodo.",
   USAGE_BUDGET_VERSION_CONFLICT: "Otro administrador cambió este presupuesto; recarga antes de guardar.",
   USAGE_BUDGET_UNCHANGED: "El límite indicado ya es el vigente.",

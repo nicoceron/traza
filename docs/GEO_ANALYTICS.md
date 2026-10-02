@@ -129,6 +129,11 @@ Refresh one or more layers on Pegasus with the running API image:
 ops/kubernetes/run-geo-refresh.sh bogota-hazard-flood bogota-census-2018 bogota-crashes
 ```
 
+That image includes P22's locked acquisition and parser dependencies as well as
+the API dependency closure. Population refresh uses P08 to read the reviewed
+SDP spreadsheet; both runtime images import that composition during their build.
+Workspace tests alone cannot establish an image's non-development dependencies.
+
 Each run is a bounded Job (`ops/kubernetes/geo-city-refresh.yaml`, 4 GiB / 2 CPU,
 3 h deadline) that prints one JSON receipt. The launcher requires Python 3 and
 kubectl, uses a unique Job name, and never deletes an earlier Job. It refuses a

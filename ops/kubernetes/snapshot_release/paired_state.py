@@ -78,9 +78,15 @@ def content(path, *, migrations=True):
             connection.execute("PRAGMA foreign_key_check").fetchone() is None,
             "FOREIGN_KEY_INTEGRITY:" + path.name,
         )
-        value = {
-            "content_sha256": hashlib.sha256("\n".join(connection.iterdump()).encode()).hexdigest()
-        }
+        # Keep the exact historical newline-joined fingerprint without retaining
+        # the complete SQL dump and its encoded copy in the bounded helper.
+        fingerprint = hashlib.sha256()
+        separator = b""
+        for statement in connection.iterdump():
+            fingerprint.update(separator)
+            fingerprint.update(statement.encode())
+            separator = b"\n"
+        value = {"content_sha256": fingerprint.hexdigest()}
         if migrations:
             rows = connection.execute(
                 "SELECT migration_id, sha256 FROM schema_migration ORDER BY migration_id"
@@ -143,7 +149,12 @@ def generation_files(catalog):
             return {}
         require(
             tables
-            == {"source_generation", "source_generation_head", "source_generation_promotion"},
+            == {
+                "source_generation",
+                "source_generation_stage",
+                "source_generation_head",
+                "source_generation_promotion",
+            },
             "GENERATION_SCHEMA_UNREVIEWED",
         )
         rows = connection.execute(

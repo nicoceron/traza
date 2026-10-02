@@ -6,6 +6,7 @@ from datetime import timedelta
 from functools import wraps
 from typing import TYPE_CHECKING
 
+from cpdi_app_state.change_inbox import ChangeInboxRepository
 from cpdi_app_state.sqlite import cursor_decode, cursor_encode, utc_deadline_key, utc_text
 from cpdi_app_state.usage import UsageRepository, refresh_outcome
 from cpdi_contracts import (
@@ -1219,6 +1220,7 @@ class RepeatedWorkRepository:
                             context,
                             {"watch_id": value.watch_id, "case_id": value.case_id},
                         )
+                        ChangeInboxRepository(self).record(change, "detected", context)
                     else:
                         recurring = self.change(existing["change_id"], context)
                         if recurring.state == "acknowledged":
@@ -1249,6 +1251,7 @@ class RepeatedWorkRepository:
                                     "version": recurring.version,
                                 },
                             )
+                            ChangeInboxRepository(self).record(recurring, "recurred", context)
             if complete:
                 value.last_success = result.observed_at
                 observation = canonical_json_dumps(result)
@@ -1291,25 +1294,22 @@ class RepeatedWorkRepository:
         self._work(value.case_id, context)
         return value
 
-    def changes(self, context, *, after="", limit=20):
-        self._scope(context)
-        limit = max(1, min(50, limit))
-        rows = self._r._db.execute(
-            (
-                "SELECT change_id FROM repeat_change WHERE tenant_id=? AND "
-                "change_id>? ORDER BY change_id LIMIT ?"
-            ),
-            (context.tenant_id, after, limit + 1),
-        ).fetchall()
-        return {
-            "items": [self.change(r["change_id"], context) for r in rows[:limit]],
-            "next_cursor": rows[limit - 1]["change_id"] if len(rows) > limit else None,
-        }
+    def changes(self, context, *, after="", limit=20, state="all", owner="", case_id=""):
+        return ChangeInboxRepository(self).changes(
+            context, after=after, limit=limit, state=state, owner=owner, case_id=case_id
+        )
+
+    def change_history(self, change_id, context, *, after="", limit=10):
+        return ChangeInboxRepository(self).history(change_id, context, after=after, limit=limit)
+
+    def change_revision(self, change_id, version, context):
+        return ChangeInboxRepository(self).revision(change_id, version, context)
 
     @atomic
     def command_change(self, change_id, body: ChangeCommand, context):
         self._scope(context, True)
         value = self.change(change_id, context)
+        self._r._require("case:write", "case", value.case_id, context.tenant_id)
         payload = {"id": change_id, **body.model_dump(mode="json")}
         replay = self._replay("change.command", payload, Change, context)
         if replay:
@@ -1330,6 +1330,7 @@ class RepeatedWorkRepository:
             context,
             {"owner": body.owner, "receipt": body.receipt, "version": value.version},
         )
+        ChangeInboxRepository(self).record(value, "reviewed", context)
         return self._remember("change.command", payload, value, context)
 
     def usage(self, context, *, after="", limit=50):
