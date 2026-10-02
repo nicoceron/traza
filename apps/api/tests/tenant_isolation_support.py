@@ -100,6 +100,37 @@ def read_pair(client, operation_id, path, owner, foreign, *, params=None):
     return accepted
 
 
+def collection_pair(client, operation_id, path, owner, foreign, *, expected, foreign_empty=False):
+    """Require an eligible owner fixture before claiming tenant collection filtering."""
+    assert len(expected) == 1, (
+        "Use one retained identity; state/label changes must not hide a leak."
+    )
+    accepted = call(client, operation_id, path, owner)
+    assert accepted.status_code == 200, (operation_id, accepted.status_code, accepted.text)
+    payload = accepted.json()
+    owned_items = payload if isinstance(payload, list) else payload["items"]
+    assert any(
+        all(item.get(key) == value for key, value in expected.items()) for item in owned_items
+    ), (
+        operation_id,
+        expected,
+        accepted.text,
+    )
+    before = private_rows(client.isolation_state)
+    response = call(client, operation_id, path, foreign)
+    assert response.status_code == 200, (operation_id, response.status_code, response.text)
+    payload = response.json()
+    foreign_items = payload if isinstance(payload, list) else payload["items"]
+    assert not any(
+        all(item.get(key) == value for key, value in expected.items()) for item in foreign_items
+    ), (operation_id, response.text)
+    if foreign_empty:
+        assert foreign_items == [], (operation_id, response.text)
+    assert "private-canary-tenant-a" not in response.text, (operation_id, response.text)
+    assert "private-canary-tenant-b" not in accepted.text, (operation_id, accepted.text)
+    assert private_rows(client.isolation_state) == before, operation_id
+
+
 def assert_refused(response, label):
     assert response.status_code in {403, 404}, (label, response.status_code, response.text)
     assert "error" in response.json(), (label, response.text)

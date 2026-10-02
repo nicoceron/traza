@@ -3,7 +3,15 @@
 from dataclasses import replace
 
 from fastapi.testclient import TestClient
-from tenant_isolation_support import ORIGIN, call, credentials, read_pair, work, write_pair
+from tenant_isolation_support import (
+    ORIGIN,
+    call,
+    collection_pair,
+    credentials,
+    read_pair,
+    work,
+    write_pair,
+)
 from test_change_inbox_routes import retained_change
 from test_private_list_routes import Directory
 from test_repeated_private_lists import prepare
@@ -97,8 +105,18 @@ def test_portfolio_batch_watch_execution_and_scheduled_occurrence(api_bundle):
         )
         assert created.status_code == 201, created.text
         batch = created.json()
+        assert batch["state"] == "queued"
         base = f"/v1/batches/{batch['batch_id']}"
         read_pair(client, "batches.get", base, owner, foreign)
+        collection_pair(
+            client,
+            "workspace.unfinished",
+            "/v1/unfinished-work",
+            owner,
+            foreign,
+            expected={"resource_id": batch["batch_id"]},
+            foreign_empty=True,
+        )
         cancelled = write_pair(
             client,
             "batches.cancel",
@@ -165,18 +183,25 @@ def test_portfolio_batch_watch_execution_and_scheduled_occurrence(api_bundle):
             client, "watches.execute", base + "/execute", owner, foreign, body={}
         ).json()
         assert result["watch_id"] == updated["watch_id"]
-        for operation_id, path in (
-            ("portfolios.list", "/v1/portfolios"),
-            ("batches.list", "/v1/batches"),
-            ("watches.list", "/v1/watches"),
-            ("workspace.unfinished", "/v1/unfinished-work"),
-            ("usage.list", "/v1/usage"),
-            ("usage.attempts", "/v1/usage/attempts"),
+        for operation_id, path, expected in (
+            ("portfolios.list", "/v1/portfolios", {"portfolio_id": portfolio["portfolio_id"]}),
+            ("batches.list", "/v1/batches", {"batch_id": batch["batch_id"]}),
+            ("watches.list", "/v1/watches", {"watch_id": watch.watch_id}),
+            ("usage.list", "/v1/usage", {"case_id": case.case_id}),
+            (
+                "usage.attempts",
+                "/v1/usage/attempts",
+                {"resource_id": batch["batch_id"]},
+            ),
         ):
-            response = call(client, operation_id, path, foreign)
-            assert response.status_code == 200 and response.json()["items"] == [], (
+            collection_pair(
+                client,
                 operation_id,
-                response.text,
+                path,
+                owner,
+                foreign,
+                expected=expected,
+                foreign_empty=True,
             )
 
 
@@ -207,5 +232,12 @@ def test_change_records_history_and_review_cannot_cross_tenants(api_bundle):
                 "receipt": "private-canary-tenant-a reviewed change",
             },
         )
-        response = call(client, "changes.list", "/v1/changes", foreign)
-        assert response.status_code == 200 and response.json()["items"] == []
+        collection_pair(
+            client,
+            "changes.list",
+            "/v1/changes",
+            owner,
+            foreign,
+            expected={"change_id": change.change_id},
+            foreign_empty=True,
+        )

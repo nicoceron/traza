@@ -12,6 +12,10 @@ The baseline is `883112e7b3f1c7ef67cae83ba6450c79a55c2882`. Its checked-in OpenA
 has 283 operations declaring `BearerAuth` or `CustomerSession`. The original
 OpenAPI SHA-256 is
 `a67751ac18760d019067c671b811fd841760a458fd80bfad04737cfac28cf1b4`.
+The integrated route registry at `3c99272` adds six `report_retention` operations,
+bringing the current inventory to 289. Its original audit provenance remains
+unchanged. Normal OpenAPI export must include those routes before running the
+inventory check on the integrated tree.
 
 [The inventory](../../apps/api/tests/tenant_isolation_registry.json) lists every
 operation in that finite scope. These are classifications of the new scenario
@@ -20,16 +24,16 @@ assertions, not claims that every existing test for each family was audited:
 | Classification | Operations | Assertion in this slice |
 | --- | ---: | --- |
 | `resource_refusal` | 112 | A real owning principal succeeds; a different tenant with equivalent roles receives 403/404 for the same existing resource and otherwise valid request. |
-| `collection_filtering` | 14 | The other tenant's records/canaries are absent, or its collection is empty despite retained owner records. |
+| `collection_filtering` | 14 | The owner collection must contain a concrete eligible fixture ID; the other tenant's collection cannot contain that identity or private canaries. |
 | `row_unavailable` | 1 | Batch preview returns `CASE_UNAVAILABLE` for the foreign case instead of revealing case details. |
 | `setup_only` | 5 | Creation constructs owner records. It is not counted as a foreign-resource refusal. |
-| `not_exercised_in_this_slice` | 151 | No new acceptance claim. Some already have separate family tests; others are shared-source, stateless or privileged-global operations requiring different expected behavior. |
+| `not_exercised_in_this_slice` | 157 | No new acceptance claim. This includes all six added report-retention operations. Some already have separate family tests; others are shared-source, stateless or privileged-global operations requiring different expected behavior. |
 
 The registry test requires explicit classification when the protected operation
 set changes. It also checks that referenced scenario sources still contain each
 classified operation. That static check is bookkeeping, not authorization proof.
 Cookie logout, counterparty/share capability routes, public BFF routes and signed
-internal callbacks are not counted in the 283-operation denominator.
+internal callbacks are not counted in the 289-operation denominator.
 
 ## Real owners and valid commands
 
@@ -47,6 +51,10 @@ request must then succeed through the same registered route. Read tests first
 prove an owner success. Selected owned business tables are snapshotted around
 foreign refusals; credential last-use and denial diagnostics are deliberately
 outside that comparison. Authentication metadata has its own owner and lifecycle.
+Collection checks run while their positive records are eligible: the draft is
+listed before discard, the service account before revocation, and the unfinished
+batch while it is queued. All fourteen collection assertions bind a real owner
+identity; a changed label or state cannot make a leaked identity pass.
 
 The tests reuse existing fixture adapters for external boundaries. Reports render
 real P18 HTML/PDF/JSON through the normal P05 report owner, but their object port
@@ -81,7 +89,10 @@ Nine API scenario functions passed in their focused runs before local execution
 was stopped at the user's Mac-memory correction. Source review then corrected
 the no-mutation snapshot's table prefixes for policy, feedback and service-account
 owners and included their related receipts/projections. Those stronger assertions
-and the new registry check have not yet had a final combined run. Run that
+and the new registry check have not yet had a final combined run. Independent
+review then identified a draft-list check after physical discard; the follow-up
+moves it before discard and requires concrete owner identities for all collection
+checks. That correction also awaits execution. Run that
 validation on Pegasus; do not start local Docker or a heavy Mac suite:
 
 ```sh
@@ -113,7 +124,9 @@ current source-specific authorization and actor-bound receipts rather than
 inventing a tenant partition for shared source authority. Public share and
 counterparty capabilities require their separate exact grant/session boundaries.
 
-Routes added after this baseline, including report-family artifact retention,
-require explicit new inventory entries and actual owning/foreign records. An
+The six report-family artifact-retention operations are explicitly classified as
+unexercised: `report_retention.reports`, `plan`, `retire`, `operation`, `status`
+and `resume`. Other routes added after the current registry require explicit new
+inventory entries and actual owning/foreign records. An
 authentication-only refusal, invalid-body refusal or route not present in this
 baseline must never be silently counted toward R001 completion.

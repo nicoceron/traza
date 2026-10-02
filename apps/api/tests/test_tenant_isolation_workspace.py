@@ -1,7 +1,15 @@
 """Actual tenant administrators, retained drafts, policy and feedback operation receipts."""
 
 from fastapi.testclient import TestClient
-from tenant_isolation_support import ORIGIN, call, credentials, read_pair, work, write_pair
+from tenant_isolation_support import (
+    ORIGIN,
+    call,
+    collection_pair,
+    credentials,
+    read_pair,
+    work,
+    write_pair,
+)
 from test_policy_routes import policy_body
 
 from cpdi_contracts import canonical_json_hash
@@ -48,6 +56,15 @@ def test_draft_policy_feedback_support_and_service_account_ids(api_bundle):
                     {"action": "save", "draft_id": draft_id, "body": body}
                 )
             },
+        )
+        collection_pair(
+            client,
+            "drafts.list",
+            "/v1/drafts",
+            owner,
+            foreign,
+            expected={"draft_id": draft_id},
+            foreign_empty=True,
         )
         write_pair(
             client,
@@ -196,6 +213,15 @@ def test_draft_policy_feedback_support_and_service_account_ids(api_bundle):
             ("service_accounts.operation", "/v1/service-account-operations/isolation-service"),
         ):
             read_pair(client, operation_id, path, owner, foreign)
+        collection_pair(
+            client,
+            "service_accounts.list",
+            "/v1/service-accounts",
+            owner,
+            foreign,
+            expected={"api_client_id": account},
+            foreign_empty=True,
+        )
         write_pair(
             client,
             "service_accounts.revoke",
@@ -205,22 +231,15 @@ def test_draft_policy_feedback_support_and_service_account_ids(api_bundle):
             body={"reason": "Isolated integration finished"},
         )
         # Real collections exclude the other tenant even when both tenants own cases.
-        for operation_id, path, params in (
-            ("cases.list", "/v1/cases", None),
-            ("workflows.list", "/v1/workflows", None),
-            ("workspace.case_library", "/v1/case-library", None),
-            ("service_accounts.list", "/v1/service-accounts", None),
-            ("policies.list", "/v1/policies", None),
-            ("drafts.list", "/v1/drafts", None),
-            ("support.requests.list", "/v1/support/requests", None),
+        for operation_id, path, expected in (
+            ("cases.list", "/v1/cases", {"case_id": case.case_id}),
+            ("workflows.list", "/v1/workflows", {"case_id": case.case_id}),
+            ("workspace.case_library", "/v1/case-library", {"case_id": case.case_id}),
+            ("policies.list", "/v1/policies", {"policy_id": policy["policy_id"]}),
+            (
+                "support.requests.list",
+                "/v1/support/requests",
+                {"request_id": support["request_id"]},
+            ),
         ):
-            own = call(client, operation_id, path, owner, params=params)
-            response = call(client, operation_id, path, foreign, params=params)
-            assert own.status_code == response.status_code == 200, (
-                operation_id,
-                own.text,
-                response.text,
-            )
-            assert "private-canary-tenant-a" not in response.text
-            assert case.case_id not in response.text
-            assert "private-canary-tenant-b" not in own.text
+            collection_pair(client, operation_id, path, owner, foreign, expected=expected)

@@ -2,7 +2,7 @@
   "schema_version": "tenant-isolation-audit/1",
   "source_commit": "883112e7b3f1c7ef67cae83ba6450c79a55c2882",
   "source_openapi_sha256": "a67751ac18760d019067c671b811fd841760a458fd80bfad04737cfac28cf1b4",
-  "protected_operations": 283,
+  "protected_operations": 289,
   "coverage": {
     "resource_refusal": [
       "batches.cancel",
@@ -227,6 +227,12 @@
       "policies.test",
       "private_lists.list",
       "query.execute",
+      "report_retention.operation",
+      "report_retention.plan",
+      "report_retention.reports",
+      "report_retention.resume",
+      "report_retention.retire",
+      "report_retention.status",
       "reports.create",
       "review_queue.acknowledge",
       "review_queue.list",
@@ -297,5 +303,6 @@
       "workspace.search",
       "workspace.search_public"
     ]
-  }
+  },
+  "registry_commit": "3c99272725b179931d6c4e2d5c7fb5091dc57e88"
 }
