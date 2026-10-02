@@ -111,7 +111,10 @@ CAPABILITY_BINDINGS: dict[str, CapabilityBinding] = {
             capability_id="buyer_discovery",
             label="Compradores públicos en SECOP II",
             description="Planes, procesos y contratos publicados, consultados por separado.",
-            operations=["buyers.discover", "cases.opportunity.create"],
+            operations=[
+                "buyers.discover", "cases.opportunity.create",
+                "workflows.renewal_preview", "workflows.review_renewal",
+            ],
             evidence_kinds=["procurement"],
             surfaces=["Encontrar clientes", "Informes de casos"],
             watches_depend=False,

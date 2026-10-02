@@ -1,0 +1,335 @@
+{
+  "notice": "Synthetic isolated protocol fixture. No real contract or customer record.",
+  "metadata": {
+    "id": "jbjy-vk9h",
+    "rowsUpdatedAt": 1790967669,
+    "columns": [
+      {
+        "fieldName": "id_contrato",
+        "dataTypeName": "text"
+      },
+      {
+        "fieldName": "nombre_entidad",
+        "dataTypeName": "text"
+      },
+      {
+        "fieldName": "nit_entidad",
+        "dataTypeName": "number"
+      },
+      {
+        "fieldName": "departamento",
+        "dataTypeName": "text"
+      },
+      {
+        "fieldName": "ciudad",
+        "dataTypeName": "text"
+      },
+      {
+        "fieldName": "descripcion_del_proceso",
+        "dataTypeName": "text"
+      },
+      {
+        "fieldName": "codigo_de_categoria_principal",
+        "dataTypeName": "text"
+      },
+      {
+        "fieldName": "estado_contrato",
+        "dataTypeName": "text"
+      },
+      {
+        "fieldName": "fecha_de_firma",
+        "dataTypeName": "calendar_date"
+      },
+      {
+        "fieldName": "fecha_de_fin_del_contrato",
+        "dataTypeName": "calendar_date"
+      },
+      {
+        "fieldName": "urlproceso",
+        "dataTypeName": "url"
+      }
+    ]
+  },
+  "raw_row": {
+    "id_contrato": "contract-isolated-001",
+    "nombre_entidad": "Entidad sintética de prueba",
+    "nit_entidad": "000123",
+    "departamento": "Antioquia",
+    "ciudad": "Municipio sintético",
+    "descripcion_del_proceso": "  Servicio de aseo sintético para pruebas  ",
+    "codigo_de_categoria_principal": null,
+    "estado_contrato": "Texto literal no interpretado",
+    "fecha_de_firma": "2025-02-01T00:00:00",
+    "fecha_de_fin_del_contrato": "2026-10-31T00:00:00",
+    "urlproceso": "https://community.secop.gov.co/Public/Tendering/Notice",
+    "source_row_id": "row-isolated-001",
+    "source_updated_at": "2026-10-02T00:00:00Z"
+  },
+  "query": [
+    [
+      "$select",
+      ":id AS source_row_id,:updated_at AS source_updated_at,id_contrato,nombre_entidad,nit_entidad,departamento,ciudad,descripcion_del_proceso,codigo_de_categoria_principal,estado_contrato,fecha_de_firma,fecha_de_fin_del_contrato,urlproceso"
+    ],
+    [
+      "$where",
+      "(:id='row-isolated-001' OR id_contrato='contract-isolated-001')"
+    ],
+    [
+      "$order",
+      ":id ASC"
+    ],
+    [
+      "$limit",
+      "2"
+    ]
+  ],
+  "proof": {
+    "schema_version": "contract-revalidation/1",
+    "dataset_id": "jbjy-vk9h",
+    "identity": {
+      "source_row_id": "row-isolated-001",
+      "record_id": "contract-isolated-001",
+      "buyer_identifier": "000123",
+      "buyer_name": "Entidad sintética de prueba"
+    },
+    "row": {
+      "source_row_id": "row-isolated-001",
+      "record_id": "contract-isolated-001",
+      "buyer_name": "Entidad sintética de prueba",
+      "buyer_identifier": "000123",
+      "buyer_department": "Antioquia",
+      "buyer_city": "Municipio sintético",
+      "description": "  Servicio de aseo sintético para pruebas  ",
+      "classification": null,
+      "source_status": "Texto literal no interpretado",
+      "reference_date": "2025-02-01T00:00:00",
+      "end_date": "2026-10-31T00:00:00",
+      "source_url": "https://community.secop.gov.co/Public/Tendering/Notice",
+      "observation_id": "bo-8412f210738ec404349bfc4e33977a3657bec18ece02d8988b28a0612fb9f480"
+    },
+    "row_sha256": "29a473b23dafce4e21630cc28ad0827fab61010577376ce21d1d7ad86631311f",
+    "source_updated_at": "2026-10-02T00:00:00Z",
+    "source_revision": "1790967669",
+    "schema_sha256": "3ec330cd765a772e88bc3416f9c6fb072c88e8fdb6dc9253d10d5ec9d913a18a",
+    "query_sha256": "f3ba88d6c36fa3eb5005c234a4334d895ca3c417070b894d957cd19c04ec7344",
+    "responses": [
+      {
+        "url": "https://www.datos.gov.co/api/views/jbjy-vk9h.json",
+        "status": 200,
+        "retrieved_at": "2026-10-02T12:00:00Z",
+        "body_sha256": "7501a9b67dd23abcbf6ded316bd0790f9a3cd6e553b31f409010be499e169fd2",
+        "size_bytes": 675
+      },
+      {
+        "url": "https://www.datos.gov.co/resource/jbjy-vk9h.json",
+        "status": 200,
+        "retrieved_at": "2026-10-02T12:00:00Z",
+        "body_sha256": "0555ed948b7e9ef6012cb09cd7fb1e8941dc4ca2cf432d9b2c44ef68176c9f99",
+        "size_bytes": 568
+      },
+      {
+        "url": "https://www.datos.gov.co/api/views/jbjy-vk9h.json",
+        "status": 200,
+        "retrieved_at": "2026-10-02T12:00:00Z",
+        "body_sha256": "7501a9b67dd23abcbf6ded316bd0790f9a3cd6e553b31f409010be499e169fd2",
+        "size_bytes": 675
+      }
+    ],
+    "proof_id": "cr-46dbe153c787095d125120be4137b85b62d29cbefdb1444e5fa4b2f129c53a34"
+  },
+  "request": {
+    "selection": {
+      "expected_revision": 1,
+      "work_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "evidence_id": "procurement",
+      "evidence_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "observation_id": "bo-8412f210738ec404349bfc4e33977a3657bec18ece02d8988b28a0612fb9f480"
+    },
+    "planning_date": "2026-10-02",
+    "horizon_days": 30
+  },
+  "preview": {
+    "schema_version": "renewal-review-preview/1",
+    "tenant_id": "tenant-test",
+    "principal_id": "actor-test",
+    "case_id": "case-test",
+    "request": {
+      "selection": {
+        "expected_revision": 1,
+        "work_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "evidence_id": "procurement",
+        "evidence_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "observation_id": "bo-8412f210738ec404349bfc4e33977a3657bec18ece02d8988b28a0612fb9f480"
+      },
+      "planning_date": "2026-10-02",
+      "horizon_days": 30
+    },
+    "proof": {
+      "schema_version": "contract-revalidation/1",
+      "dataset_id": "jbjy-vk9h",
+      "identity": {
+        "source_row_id": "row-isolated-001",
+        "record_id": "contract-isolated-001",
+        "buyer_identifier": "000123",
+        "buyer_name": "Entidad sintética de prueba"
+      },
+      "row": {
+        "source_row_id": "row-isolated-001",
+        "record_id": "contract-isolated-001",
+        "buyer_name": "Entidad sintética de prueba",
+        "buyer_identifier": "000123",
+        "buyer_department": "Antioquia",
+        "buyer_city": "Municipio sintético",
+        "description": "  Servicio de aseo sintético para pruebas  ",
+        "classification": null,
+        "source_status": "Texto literal no interpretado",
+        "reference_date": "2025-02-01T00:00:00",
+        "end_date": "2026-10-31T00:00:00",
+        "source_url": "https://community.secop.gov.co/Public/Tendering/Notice",
+        "observation_id": "bo-8412f210738ec404349bfc4e33977a3657bec18ece02d8988b28a0612fb9f480"
+      },
+      "row_sha256": "29a473b23dafce4e21630cc28ad0827fab61010577376ce21d1d7ad86631311f",
+      "source_updated_at": "2026-10-02T00:00:00Z",
+      "source_revision": "1790967669",
+      "schema_sha256": "3ec330cd765a772e88bc3416f9c6fb072c88e8fdb6dc9253d10d5ec9d913a18a",
+      "query_sha256": "f3ba88d6c36fa3eb5005c234a4334d895ca3c417070b894d957cd19c04ec7344",
+      "responses": [
+        {
+          "url": "https://www.datos.gov.co/api/views/jbjy-vk9h.json",
+          "status": 200,
+          "retrieved_at": "2026-10-02T12:00:00Z",
+          "body_sha256": "7501a9b67dd23abcbf6ded316bd0790f9a3cd6e553b31f409010be499e169fd2",
+          "size_bytes": 675
+        },
+        {
+          "url": "https://www.datos.gov.co/resource/jbjy-vk9h.json",
+          "status": 200,
+          "retrieved_at": "2026-10-02T12:00:00Z",
+          "body_sha256": "0555ed948b7e9ef6012cb09cd7fb1e8941dc4ca2cf432d9b2c44ef68176c9f99",
+          "size_bytes": 568
+        },
+        {
+          "url": "https://www.datos.gov.co/api/views/jbjy-vk9h.json",
+          "status": 200,
+          "retrieved_at": "2026-10-02T12:00:00Z",
+          "body_sha256": "7501a9b67dd23abcbf6ded316bd0790f9a3cd6e553b31f409010be499e169fd2",
+          "size_bytes": 675
+        }
+      ],
+      "proof_id": "cr-46dbe153c787095d125120be4137b85b62d29cbefdb1444e5fa4b2f129c53a34"
+    },
+    "evaluation": {
+      "rule": "contract-renewal-review/1",
+      "outcome": "review_potential_renewal",
+      "reason": "end_in_window",
+      "end_calendar_date": "2026-10-31",
+      "signature_calendar_date": "2025-02-01",
+      "days_to_published_end": 29,
+      "opening": "not_established",
+      "renewal": "unconfirmed"
+    },
+    "limitations": [
+      "Hipótesis de planificación sin confirmar; no anuncia renovación ni licitación abierta.",
+      "La publicación consultada puede no reflejar las últimas modificaciones en SECOP.",
+      "El estado se conserva literalmente; no se interpreta vigencia ni elegibilidad.",
+      "Fecha y horizonte son supuestos del usuario; comparación por días, sin plazo legal.",
+      "Revisar el contrato oficial, sus modificaciones y futuros avisos antes de perseguirlo."
+    ],
+    "sha256": "41abebcdd5d442a41e22770659ef0a7fbc9601ffcf722b73a2ec11af188206c4"
+  },
+  "review": {
+    "schema_version": "renewal-review/1",
+    "preview": {
+      "schema_version": "renewal-review-preview/1",
+      "tenant_id": "tenant-test",
+      "principal_id": "actor-test",
+      "case_id": "case-test",
+      "request": {
+        "selection": {
+          "expected_revision": 1,
+          "work_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "evidence_id": "procurement",
+          "evidence_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "observation_id": "bo-8412f210738ec404349bfc4e33977a3657bec18ece02d8988b28a0612fb9f480"
+        },
+        "planning_date": "2026-10-02",
+        "horizon_days": 30
+      },
+      "proof": {
+        "schema_version": "contract-revalidation/1",
+        "dataset_id": "jbjy-vk9h",
+        "identity": {
+          "source_row_id": "row-isolated-001",
+          "record_id": "contract-isolated-001",
+          "buyer_identifier": "000123",
+          "buyer_name": "Entidad sintética de prueba"
+        },
+        "row": {
+          "source_row_id": "row-isolated-001",
+          "record_id": "contract-isolated-001",
+          "buyer_name": "Entidad sintética de prueba",
+          "buyer_identifier": "000123",
+          "buyer_department": "Antioquia",
+          "buyer_city": "Municipio sintético",
+          "description": "  Servicio de aseo sintético para pruebas  ",
+          "classification": null,
+          "source_status": "Texto literal no interpretado",
+          "reference_date": "2025-02-01T00:00:00",
+          "end_date": "2026-10-31T00:00:00",
+          "source_url": "https://community.secop.gov.co/Public/Tendering/Notice",
+          "observation_id": "bo-8412f210738ec404349bfc4e33977a3657bec18ece02d8988b28a0612fb9f480"
+        },
+        "row_sha256": "29a473b23dafce4e21630cc28ad0827fab61010577376ce21d1d7ad86631311f",
+        "source_updated_at": "2026-10-02T00:00:00Z",
+        "source_revision": "1790967669",
+        "schema_sha256": "3ec330cd765a772e88bc3416f9c6fb072c88e8fdb6dc9253d10d5ec9d913a18a",
+        "query_sha256": "f3ba88d6c36fa3eb5005c234a4334d895ca3c417070b894d957cd19c04ec7344",
+        "responses": [
+          {
+            "url": "https://www.datos.gov.co/api/views/jbjy-vk9h.json",
+            "status": 200,
+            "retrieved_at": "2026-10-02T12:00:00Z",
+            "body_sha256": "7501a9b67dd23abcbf6ded316bd0790f9a3cd6e553b31f409010be499e169fd2",
+            "size_bytes": 675
+          },
+          {
+            "url": "https://www.datos.gov.co/resource/jbjy-vk9h.json",
+            "status": 200,
+            "retrieved_at": "2026-10-02T12:00:00Z",
+            "body_sha256": "0555ed948b7e9ef6012cb09cd7fb1e8941dc4ca2cf432d9b2c44ef68176c9f99",
+            "size_bytes": 568
+          },
+          {
+            "url": "https://www.datos.gov.co/api/views/jbjy-vk9h.json",
+            "status": 200,
+            "retrieved_at": "2026-10-02T12:00:00Z",
+            "body_sha256": "7501a9b67dd23abcbf6ded316bd0790f9a3cd6e553b31f409010be499e169fd2",
+            "size_bytes": 675
+          }
+        ],
+        "proof_id": "cr-46dbe153c787095d125120be4137b85b62d29cbefdb1444e5fa4b2f129c53a34"
+      },
+      "evaluation": {
+        "rule": "contract-renewal-review/1",
+        "outcome": "review_potential_renewal",
+        "reason": "end_in_window",
+        "end_calendar_date": "2026-10-31",
+        "signature_calendar_date": "2025-02-01",
+        "days_to_published_end": 29,
+        "opening": "not_established",
+        "renewal": "unconfirmed"
+      },
+      "limitations": [
+        "Hipótesis de planificación sin confirmar; no anuncia renovación ni licitación abierta.",
+        "La publicación consultada puede no reflejar las últimas modificaciones en SECOP.",
+        "El estado se conserva literalmente; no se interpreta vigencia ni elegibilidad.",
+        "Fecha y horizonte son supuestos del usuario; comparación por días, sin plazo legal.",
+        "Revisar el contrato oficial, sus modificaciones y futuros avisos antes de perseguirlo."
+      ],
+      "sha256": "41abebcdd5d442a41e22770659ef0a7fbc9601ffcf722b73a2ec11af188206c4"
+    },
+    "rationale": "Revisar modificaciones y avisos oficiales antes de cualquier seguimiento.",
+    "recorded_at": "2026-10-02T12:05:00Z",
+    "sha256": "f86a189b50c09234df447e3e3b77d32062c33f572a3f6da52471e586cf463a05"
+  }
+}

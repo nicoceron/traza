@@ -1,5 +1,10 @@
 """Pure Socrata connector plans for the Colombian public-data platform."""
 
+from cpdi_source_socrata.contract_revalidation import (
+    contract_query,
+    normalize_contract,
+)
+
 from cpdi_source_socrata.contracts import (
     HOST_POLICY_REQUIREMENTS,
     SOCRATA_HOST_POLICY_ID,
@@ -112,6 +117,8 @@ from .company_lookup import (
 )
 
 __all__ = [
+    "contract_query",
+    "normalize_contract",
     "BUYER_DISCOVERY_HOST",
     "BUYER_DISCOVERY_VERSION",
     "COMPANY_LOOKUP_URL",

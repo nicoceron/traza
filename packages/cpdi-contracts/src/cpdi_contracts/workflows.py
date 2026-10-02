@@ -12,6 +12,7 @@ from cpdi_contracts import canonical_json_hash
 from cpdi_contracts.buyer_intent import BuyerCommercialContext
 from cpdi_contracts.commercial_assessments import CommercialAssessment
 from cpdi_contracts.review_escalations import ReviewEscalation
+from cpdi_contracts.renewal_reviews import RenewalReview
 from cpdi_contracts.scenarios import ScenarioRequest
 
 Identifier = Annotated[
@@ -231,6 +232,9 @@ class WorkDecision(WorkModel):
 
 
 class WorkContent(WorkModel):
+    renewal_reviews: Annotated[
+        list[RenewalReview], Field(max_length=10, exclude_if=lambda value: not value)
+    ] = []
     commercial_assessments: Annotated[
         list[CommercialAssessment], Field(max_length=20, exclude_if=lambda value: not value)
     ] = []
@@ -248,6 +252,15 @@ class WorkContent(WorkModel):
 
     @model_validator(mode="after")
     def unique_ids(self) -> Self:
+        renewal_keys = [
+            (
+                item.preview.request.selection.evidence_id,
+                item.preview.request.selection.observation_id,
+            )
+            for item in self.renewal_reviews
+        ]
+        if len(renewal_keys) != len(set(renewal_keys)):
+            raise ValueError("WORK_ITEM_DUPLICATE")
         for items, field in (
             (self.tasks, "task_id"),
             (self.checks, "check_id"),

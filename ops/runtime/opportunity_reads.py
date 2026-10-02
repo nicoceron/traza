@@ -531,119 +531,107 @@ class OpportunityReads:
             ) from None
         return snapshot_ref, sum(r.size_bytes for r in (snapshot_ref, projection_ref, bundle_ref))
 
-    async def _fill(self, scope: BuyerScope, run_id: str) -> tuple[dict, ObjectRef, int]:
-        dataset = SOURCES[scope.stage]
+    async def _acquire(self, stage, query, run_id, work):
+        """One bounded P07 acquisition shared by discovery and exact-row reads."""
+        dataset = SOURCES[stage]
         metadata_url = f"{HOST}/api/views/{dataset}.json"
         rows_url = f"{HOST}/resource/{dataset}.json"
         context = RunContext(
-            trace_id=run_id,
-            pipeline_run_id=run_id,
-            package_id="P22",
-            idempotency_key=run_id,
-            requested_by="public-buyer-discovery",
+            trace_id=run_id, pipeline_run_id=run_id, package_id="P22",
+            idempotency_key=run_id, requested_by="public-buyer-discovery",
         )
         policy = host_policy()
+        http = ManagedHttpClient(HostPolicyRegistry([policy]), work, clock=Clock(), max_redirects=0)
+        payloads, responses, acquired = [], [], 0
+        projection_path = None
+        try:
+            for index, url in enumerate((metadata_url, rows_url, metadata_url)):
+                request = FetchRequest(
+                    source_system_id="socrata-www-datos-gov-co", asset_id=f"buyer-{dataset}",
+                    url=url, query=query if index == 1 else [],
+                    host_policy_id=policy.host_policy_id,
+                    expected_content_types=["application/json"], max_response_bytes=MAX_BYTES,
+                    idempotency_key=f"{run_id}:{index}",
+                )
+                fetched = await http.fetch(request, context)
+                if fetched.observation.status_code != 200:
+                    raise DependencyUnavailable(
+                        "La fuente rechazó la consulta de esta etapa.",
+                        code="BUYER_SOURCE_ACCESS_UNAVAILABLE"
+                        if fetched.observation.status_code in {401, 403}
+                        else "BUYER_SOURCE_UNAVAILABLE",
+                        details={
+                            "stage": stage, "status_code": fetched.observation.status_code,
+                            "phase": ("metadata_before", "projection", "metadata_after")[index],
+                        },
+                    )
+                if fetched.classification != "expected_data" or fetched.warning_codes:
+                    raise ContractViolation(
+                        "La fuente no devolvió el formato aprobado.",
+                        code="BUYER_SOURCE_FORMAT_INVALID", details={"stage": stage},
+                    )
+                data = fetched.local_spool_path.read_bytes()
+                if (
+                    len(data) > MAX_BYTES or len(data) != fetched.size_bytes
+                    or hashlib.sha256(data).hexdigest() != fetched.sha256.hex_digest
+                ):
+                    raise IntegrityFailure(
+                        "La respuesta no supera la verificación.", code="BUYER_FETCH_INTEGRITY"
+                    )
+                try:
+                    payload = _json(data)
+                except (ValueError, UnicodeError):
+                    raise ContractViolation(
+                        "La fuente no devolvió JSON válido.", code="BUYER_SOURCE_FORMAT_INVALID",
+                        details={"stage": stage},
+                    ) from None
+                acquired += len(data)
+                responses.append({
+                    "url": str(fetched.observation.final_url),
+                    "status": fetched.observation.status_code,
+                    "retrieved_at": fetched.observation.retrieved_at.isoformat(),
+                    "body_sha256": fetched.sha256.hex_digest, "size_bytes": fetched.size_bytes,
+                })
+                if index != 1:
+                    from ops.runtime.source_drift import validate_metadata_with_incident
+
+                    validate_metadata_with_incident(
+                        stage, payload, monitor=self.schema_monitor,
+                        response_sha256=fetched.sha256.hex_digest, run_id=run_id,
+                        phase="metadata_before" if index == 0 else "metadata_after",
+                        observed_at=datetime.fromtimestamp(self.now(), UTC),
+                    )
+                else:
+                    projection_path = fetched.local_spool_path
+                payloads.append(payload)
+        finally:
+            await http.close()
+        if projection_path is None:
+            raise IntegrityFailure("Proyección ausente.", code="BUYER_FETCH_INTEGRITY")
+        return payloads, responses, projection_path, acquired
+
+    async def _fill(self, scope: BuyerScope, run_id: str) -> tuple[dict, ObjectRef, int]:
         with tempfile.TemporaryDirectory(prefix="run-", dir=self.scratch) as temporary:
             work = Path(temporary)
-            http = ManagedHttpClient(
-                HostPolicyRegistry([policy]),
-                work,
-                clock=Clock(),
-                max_redirects=0,
+            payloads, responses, projection_path, acquired = await self._acquire(
+                scope.stage, query_parameters(scope), run_id, work
             )
-            payloads, responses, acquired = [], [], 0
-            projection_path = None
-            try:
-                for index, url in enumerate((metadata_url, rows_url, metadata_url)):
-                    request = FetchRequest(
-                        source_system_id="socrata-www-datos-gov-co",
-                        asset_id=f"buyer-{dataset}",
-                        url=url,
-                        query=query_parameters(scope) if index == 1 else [],
-                        host_policy_id=policy.host_policy_id,
-                        expected_content_types=["application/json"],
-                        max_response_bytes=MAX_BYTES,
-                        idempotency_key=f"{run_id}:{index}",
-                    )
-                    fetched = await http.fetch(request, context)
-                    if fetched.observation.status_code != 200:
-                        raise DependencyUnavailable(
-                            "La fuente rechazó la consulta de esta etapa.",
-                            code="BUYER_SOURCE_ACCESS_UNAVAILABLE"
-                            if fetched.observation.status_code in {401, 403}
-                            else "BUYER_SOURCE_UNAVAILABLE",
-                            details={
-                                "stage": scope.stage,
-                                "status_code": fetched.observation.status_code,
-                                "phase": ("metadata_before", "projection", "metadata_after")[index],
-                            },
-                        )
-                    if fetched.classification != "expected_data" or fetched.warning_codes:
-                        raise ContractViolation(
-                            "La fuente no devolvió el formato aprobado.",
-                            code="BUYER_SOURCE_FORMAT_INVALID",
-                            details={"stage": scope.stage},
-                        )
-                    data = fetched.local_spool_path.read_bytes()
-                    if (
-                        len(data) > MAX_BYTES
-                        or len(data) != fetched.size_bytes
-                        or hashlib.sha256(data).hexdigest() != fetched.sha256.hex_digest
-                    ):
-                        raise IntegrityFailure(
-                            "La respuesta no supera la verificación.", code="BUYER_FETCH_INTEGRITY"
-                        )
-                    try:
-                        payload = _json(data)
-                    except (ValueError, UnicodeError):
-                        raise ContractViolation(
-                            "La fuente no devolvió JSON válido.",
-                            code="BUYER_SOURCE_FORMAT_INVALID",
-                            details={"stage": scope.stage},
-                        ) from None
-                    acquired += len(data)
-                    responses.append(
-                        {
-                            "url": str(fetched.observation.final_url),
-                            "status": fetched.observation.status_code,
-                            "retrieved_at": fetched.observation.retrieved_at.isoformat(),
-                            "body_sha256": fetched.sha256.hex_digest,
-                            "size_bytes": fetched.size_bytes,
-                        }
-                    )
-                    if index != 1:
-                        from ops.runtime.source_drift import validate_metadata_with_incident
-
-                        validate_metadata_with_incident(
-                            scope.stage,
-                            payload,
-                            monitor=self.schema_monitor,
-                            response_sha256=fetched.sha256.hex_digest,
-                            run_id=run_id,
-                            phase="metadata_before" if index == 0 else "metadata_after",
-                            observed_at=datetime.fromtimestamp(self.now(), UTC),
-                        )
-                    else:
-                        projection_path = fetched.local_spool_path
-                    payloads.append(payload)
-                snapshot = normalize_snapshot(
-                    scope,
-                    payloads[1],
-                    payloads[0],
-                    payloads[2],
-                    observed_at=datetime.fromtimestamp(self.now(), UTC).isoformat(),
-                )
-                if projection_path is None:
-                    raise IntegrityFailure("Proyección ausente.", code="BUYER_FETCH_INTEGRITY")
-                reference, retained_bytes = self._retain(
-                    snapshot,
-                    work,
-                    projection_path=projection_path,
-                    metadata_before=payloads[0],
-                    metadata_after=payloads[2],
-                    responses=responses,
-                )
-            finally:
-                await http.close()
-        # TemporaryDirectory has removed all source bodies, including failures.
+            snapshot = normalize_snapshot(
+                scope, payloads[1], payloads[0], payloads[2],
+                observed_at=datetime.fromtimestamp(self.now(), UTC).isoformat(),
+            )
+            reference, retained_bytes = self._retain(
+                snapshot, work, projection_path=projection_path,
+                metadata_before=payloads[0], metadata_after=payloads[2], responses=responses,
+            )
         return snapshot.model_dump(mode="json"), reference, acquired + retained_bytes
+
+    async def revalidate_contract(self, identity):
+        from ops.runtime.contract_reads import ContractRevalidationReads
+
+        return await ContractRevalidationReads(self).read(identity)
+
+    def resolve_contract(self, proof_id):
+        from ops.runtime.contract_reads import ContractRevalidationReads
+
+        return ContractRevalidationReads(self).resolve(proof_id)

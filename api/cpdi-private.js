@@ -27,6 +27,7 @@ function privateListPolicy(path, method) {
   return null;
 }
 function policy(path, method) {
+  if (new RegExp(`^/v1/workflows/${ID}/renewal-review(?:/preview)?$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/review-escalations(?:/${ID})?$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/lifecycle/cases/${ID}/documents$`).test(path) && method === "GET") return ["after", "limit"];
   if (new RegExp(`^/v1/lifecycle/documents/${ID}$`).test(path) && method === "GET") return ["revision"];

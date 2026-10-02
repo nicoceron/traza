@@ -14,8 +14,9 @@ OpenAPI SHA-256 is
 `a67751ac18760d019067c671b811fd841760a458fd80bfad04737cfac28cf1b4`.
 The integrated route registry at `3c99272` adds six `report_retention` operations.
 The consumer-brief and review-escalation follow-up adds two operations each,
-bringing the current inventory to 293. Its original audit provenance remains
-unchanged. The generated OpenAPI and inventory must include all ten additions.
+bringing that inventory to 293. Contract-renewal preview/save adds two more,
+bringing this source checkpoint to 295. Its original audit provenance remains
+unchanged. The generated OpenAPI and inventory must include all twelve additions.
 
 [The inventory](../../apps/api/tests/tenant_isolation_registry.json) lists every
 operation in that finite scope. These are classifications of the new scenario
@@ -27,13 +28,13 @@ assertions, not claims that every existing test for each family was audited:
 | `collection_filtering` | 14 | The owner collection must contain a concrete eligible fixture ID; the other tenant's collection cannot contain that identity or private canaries. |
 | `row_unavailable` | 1 | Batch preview returns `CASE_UNAVAILABLE` for the foreign case instead of revealing case details. |
 | `setup_only` | 5 | Creation constructs owner records. It is not counted as a foreign-resource refusal. |
-| `not_exercised_in_this_slice` | 161 | No new acceptance claim. This includes all six report-retention and four consumer-brief/review-escalation operations. Some already have separate family tests; others are shared-source, stateless or privileged-global operations requiring different expected behavior. |
+| `not_exercised_in_this_slice` | 163 | No new acceptance claim. This includes all six report-retention and four consumer-brief/review-escalation operations, plus the two renewal-review commands. Some already have separate family tests; others are shared-source, stateless or privileged-global operations requiring different expected behavior. |
 
 The registry test requires explicit classification when the protected operation
 set changes. It also checks that referenced scenario sources still contain each
 classified operation. That static check is bookkeeping, not authorization proof.
 Cookie logout, counterparty/share capability routes, public BFF routes and signed
-internal callbacks are not counted in the 293-operation denominator.
+internal callbacks are not counted in the 295-operation denominator.
 
 ## Real owners and valid commands
 

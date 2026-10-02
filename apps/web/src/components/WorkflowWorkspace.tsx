@@ -1,3 +1,4 @@
+import { RenewalReviewPanel } from "./RenewalReviewPanel";
 import { ReviewEscalationPanel } from "./ReviewEscalationPanel";
 import { scenarioSelector } from "../scenario-comparison";
 import { pendingDocumentEvidence } from "../documents";
@@ -215,6 +216,18 @@ function ConnectedWork({ draft, caseId, initialTab, selectedReportId, onSaved, t
       ) : null}
       {work && ["opportunity", "shortlist"].includes(work.kind) ? documentEvidenceUnverified ? <section className="work-message" aria-label="Evaluaciones pendientes de comprobar"><p>La evidencia documental cambió o tiene una operación pendiente. Las evaluaciones conservadas no se presentan como respaldo vigente hasta comprobar el resultado.</p><button type="button" className="button button-secondary" disabled={locking || historical || pendingDocumentEvidence(tenant, principal)} onClick={() => void operate(current => refreshDocumentEvidence(current))}>Volver a comprobar evaluaciones</button></section> : <CommercialAssessmentPanel key={JSON.stringify([tenant, principal, token, work.case_id, work.revision, documentEvidenceRevision])} work={work} token={token} tenant={tenant} actor={principal} disabled={locking || historical || pending} onSaved={canWrite && !historical ? next => { accept(next); onSaved?.(next); } : undefined} onBusyChange={onPolicyBusy} /> : null}
       <Tabs value={tab} onValueChange={next => { if (feedbackGuard.current) { setError(errorText.FEEDBACK_DRAFT_PENDING!); return; } setTab(next); }}><TabsList className="work-tabs" aria-label="Secciones del caso"><TabsTrigger value="scope">Alcance</TabsTrigger>{content.qualification ? <TabsTrigger value="qualification">Calificación</TabsTrigger> : null}{content.shortlist ? <TabsTrigger value="suppliers">Proveedores</TabsTrigger> : null}<TabsTrigger value="review">Revisión y decisión</TabsTrigger><TabsTrigger value="tasks">Tareas</TabsTrigger>{work ? <><TabsTrigger value="evidence">Evidencia</TabsTrigger><TabsTrigger value="reports">Informes e historial</TabsTrigger><TabsTrigger value="documents">Documentos</TabsTrigger><TabsTrigger value="requests">Solicitudes</TabsTrigger><TabsTrigger value="ownership">Propiedad</TabsTrigger></> : null}</TabsList>
+      {work?.kind === "opportunity" ? (
+        <RenewalReviewPanel
+          key={JSON.stringify([tenant, principal, token, work.case_id, work.revision, work.sha256])}
+          work={work}
+          token={token}
+          tenant={tenant}
+          actor={principal}
+          disabled={locking || historical || pending}
+          onSaved={canWrite && !historical ? next => { accept(next); onSaved?.(next); } : undefined}
+          onBusyChange={onPolicyBusy}
+        />
+      ) : null}
       <form onSubmit={e => { e.preventDefault(); void operate(save); }}><fieldset className="work-fieldset" disabled={busy || policyBusy || screeningLocked || feedbackDirty || historical || !canWrite || blocked}>
         <WorkflowEditor work={work} content={content} edit={edit} title={title} setTitle={setTitle} members={members} canReview={canReview} listUses={readiness?.private_lists ?? null} />
       </fieldset>{!["evidence", "reports", "documents", "requests", "ownership"].includes(tab) && canWrite && !historical ? <div className="work-save"><button className="button button-primary" disabled={busy || policyBusy || screeningLocked || feedbackDirty || blocked || (!dirty && Boolean(work))} type="submit">{work ? "Guardar nueva revisión" : "Crear caso y verificar"}</button>{dirty ? <><span>Hay cambios sin guardar en el caso.</span><button type="button" className="button button-secondary" disabled={busy || sync.busy} onClick={() => void discardEdits()}>Descartar edición</button></> : null}</div> : null}</form>
