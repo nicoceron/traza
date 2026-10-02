@@ -10,6 +10,15 @@ export type CustomerSession = z.infer<typeof sessionSchema>;
 let csrfToken = "";
 let sessionRevision = 0;
 const sessionInvalidationListeners = new Set<() => void>();
+const operatorInvalidationListeners = new Set<(token: string) => void>();
+
+/** Rejection belongs only to the credential used for that request. */
+export function subscribeOperatorCredentialInvalidation(token: string, listener: () => void) {
+  if (!token) throw new Error("OPERATOR_CREDENTIAL_REQUIRED");
+  const reject = (rejected: string) => { if (rejected === token) listener(); };
+  operatorInvalidationListeners.add(reject);
+  return () => { operatorInvalidationListeners.delete(reject); };
+}
 
 export function clearCustomerSession() { csrfToken = ""; sessionRevision += 1; }
 export function subscribeCustomerSessionInvalidation(listener: () => void) {
@@ -35,6 +44,9 @@ export async function privateRequestFetch(token: string, path: string, options: 
   // A late rejection from an old session must not clear a newer login. Operator
   // credential failures likewise cannot revoke the customer's browser session.
   if (!token && response.status === 401 && revision === sessionRevision) invalidateCustomerSession();
+  if (token && response.status === 401) {
+    for (const listener of operatorInvalidationListeners) listener(token);
+  }
   return response;
 }
 
