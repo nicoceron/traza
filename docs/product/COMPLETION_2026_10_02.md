@@ -81,6 +81,9 @@ answerability-builder acceptance.
   current-release and host-resource instructions. CI now installs the locked
   frozen-client TypeScript compiler and runs the operations suite. Its Oracle
   memory check accounts for the separate internal API process (8,448 MiB total).
+- After PR #7 acceptance, fast-forwarded the clean main checkout to `3207c19`
+  and removed two more fully merged local branches using ancestry-checked
+  deletion. Their commits, release receipts and remote branches remain retained.
 
 K3s references: [agent options](https://docs.k3s.io/cli/agent),
 [configuration files](https://docs.k3s.io/installation/configuration).

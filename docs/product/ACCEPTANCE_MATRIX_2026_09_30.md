@@ -17,7 +17,7 @@ accessibility, CI and security evidence is in the
 **Deployment update (October 2):** see the [current completion record](COMPLETION_2026_10_02.md)
 for the LAN cutovers, their immutable identities, passing regression/CI checks,
 live public search and the published 2026 Bogotá population layer. The latest
-live snapshot is `sha-72b56e9f23e01984643e9eee62d99138317c3fdc`; the identical
+live snapshot is `sha-cce39fa1925dbe90b34f6637df71403c2465974d`; the identical
 40-request LAN load gate and actual 375 px drawer/geo layout checks now pass.
 The September 30
 integration and first October 2 wave are historical baselines. Rows are not upgraded
@@ -56,7 +56,7 @@ These gaps come from the dated records. They cap many rows at Partial:
   The OIDC code has only isolated signed-provider tests. September 22 browser
   checks inspected public entry points only. September 30 browser runs used
   local principals against local TLS APIs.
-- **Deployment.** The October 2 LAN pilot runs snapshot `sha-72b56e9f…` with
+- **Deployment.** The October 2 LAN pilot runs snapshot `sha-cce39fa1…` with
   ClamAV, the local document store, sixteen geo layers and the document,
   investigation, draft-expiry and scheduled-watch sensors running. Webhook
   delivery stays stopped until an HTTPS receiver exists, and the counterparty
@@ -319,7 +319,7 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 | S15 | Partial | `/work` item state; L one-success/one-duplicate batch. | Partial-failure/cancel/retry/worker-crash/export acceptance. |
 | S16 | Partial | DK `/kyb-templates`: notices, closed conditions, draft → preview → publish, history; request issue is a separate confirmed action. Checked at desktop width only. | 375 px/keyboard task flow (not checked per record); customer-session acceptance. |
 | S17 | Verified | DK `/submit` minimal shell: notices, conditional fields, ownership table, quarantined uploads, server draft, attestation, receipt; revoked/expired/submitted links fail with one message; 375 px checked. | Real counterparty; serverless gateway body limit (~4.5 MB) is below the 10 MiB cap; portal unconfigured on the HTTP-only LAN. |
-| S18 | Partial | DK case tabs Documentos, Solicitudes, Propiedad: quarantine, extraction, exact span or manual value, separate dimensions, deletion receipt; local run. | The case type-tab list overflowed by 44 px at 375 px (recorded as pre-existing; no fix evidenced); customer workflow acceptance. |
+| S18 | Partial | DK case tabs Documentos, Solicitudes, Propiedad: quarantine, extraction, exact span or manual value, separate dimensions, deletion receipt. October 2 isolated API/BFF checks additionally cover immutable extraction correction history, exact lost-response recovery and keyboard history at 375 px without horizontal overflow; this follow-up is not in R6. | Submitted-document retention and configured customer workflow acceptance. |
 | S19 | Partial | `/markets`, H/I recipes and territory selectors; bounded city/department save adapters with exact preview and normal workflow recovery. | Broader question/population/geography answerability builder; genuine customer saved-brief journey. |
 | S20 | Partial | `/markets` territory panels; GE `/geo` city layers; typed immutable case briefs with current exact-revision source-impact annotation. | Current cell evidence for remaining metrics; live retained-brief acceptance. |
 | S21 | Partial | TerritoryComparison and DecisionTerritoryComparison; compatible retained city/department pairs, explicit missing/ambiguous groups, actual isolated HTML/PDF and mobile lost-response recovery. | Two genuine compatible territories with customer-reviewed retained report; no synthetic fixture counts as that proof. |
@@ -335,7 +335,7 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 | S31 | Partial | [Change inbox/detail](CHANGE_INBOX.md) filters current review state before pagination and retains before/after evidence, assignment and acknowledgement/reopen history. Stable workspace-bound `/w/:w/changes/:id` supports direct URL/reload/recovery; actual isolated browser keyboard, 375px, missing/revoked access and signout checks passed. Meaningful watch occurrence/version/hash binding and exact delivery readback: [WATCH_CHANGE_WEBHOOKS](WATCH_CHANGE_WEBHOOKS.md); no live receiver acceptance. | Genuine scheduled source-change acceptance and authorized receiver receipts. |
 | S32 | Partial | `/sources`, N workbench. | Exact coverage counters after new packs. |
 | S33 | Partial | R inspector and source details. | Field lineage/license/freshness view for all claim types. |
-| S34 | Partial | OP `/source-operations`: capability table, gate badges, runs, contracts, impact and decisions (local 1440/375 px). | New-source onboarding/promotion; data-generation rollback; geo layers not covered. |
+| S34 | Partial | OP `/source-operations`: capability table, gate badges, runs, contracts, impact and decisions. R6 includes manual controls for the closed geo capability registry. The subsequent local [integrity quarantine](GEO_INTEGRITY_QUARANTINE.md) slice verifies stable file-hash incidents and guarded restore in the real isolated API/BFF/browser. | Registry-wide onboarding/promotion and data-generation rollback; durable Geo refresh outcomes remain separate work. |
 | S35 | Partial | OP `/meaning-review`: 33 contracts as facets, hash-bound approve/reject, stale on change, impact preview. | Runtime partition re-validation; decisions by real stewards. |
 | S36 | Partial | Y `/integrations` (service accounts, webhook subscriptions, attempt history); OP credential quotas. Meaningful watch occurrence/version/hash binding and exact delivery readback: [WATCH_CHANGE_WEBHOOKS](WATCH_CHANGE_WEBHOOKS.md); no live receiver acceptance. | CRM/ERP mapping; authorized receiver and customer-system acceptance. |
 | S37 | Partial | `/team` (K). | Real invitations, role lifecycle and revoked-access tests under OIDC. |
