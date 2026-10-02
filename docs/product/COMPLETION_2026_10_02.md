@@ -149,7 +149,7 @@ The current working branch retains the next wave, without claiming it is deploye
   session boundary. Isolated browser checks passed; the browser's observed560px
   viewport does not establish375px acceptance.
 - Automatic SECOP required-schema drift quarantine has immutable incidents and
-  guarded restore proof. This does not implement semantic drift or every producer.
+  guarded restore proof. An explicit Supersociedades metadata probe now retains immutable admission/terminal receipts and quarantines only verified directory schema drift. The secretless refresh worker is unchanged; automatic directory incident production and semantic drift remain open.
 - Retained report comparison reads two exact original artifact snapshots. Explicit
   selected-field extracts have independent artifacts, immutable lineage and bound
   sharing; omission canaries, access revocation and recovery tests are included.

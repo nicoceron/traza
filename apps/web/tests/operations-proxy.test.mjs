@@ -32,3 +32,15 @@ test("source generation commands are private, finite and have no URL/path execut
   assert.equal(handler.policy("/v1/source-generation-operations/op-123456/reconcile", "GET"), null);
   assert.equal(publicHandler.routePolicy("/v1/source-generations"), null);
 });
+
+test("fixed directory schema probes keep writes, receipt reads and reconciliation closed", () => {
+  const base = "/v1/source-operations/company-directory/schema-probes";
+  assert.deepEqual(handler.policy(base, "POST"), []);
+  assert.equal(handler.policy(base, "GET"), null);
+  assert.deepEqual(handler.policy(`${base}/probe-123`, "GET"), []);
+  assert.equal(handler.policy(`${base}/probe-123`, "POST"), null);
+  assert.deepEqual(handler.policy(`${base}/probe-123/reconcile`, "POST"), []);
+  assert.equal(handler.policy(`${base}/probe-123/reconcile`, "GET"), null);
+  assert.equal(handler.policy(base.replace("company-directory", "arbitrary"), "POST"), null);
+  assert.equal(publicHandler.routePolicy(base), null);
+});

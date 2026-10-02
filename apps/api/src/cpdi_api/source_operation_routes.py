@@ -9,7 +9,11 @@ from starlette.concurrency import run_in_threadpool
 
 from cpdi_api.security import require_idempotency
 from cpdi_contracts import Conflict, ContractViolation, DependencyUnavailable, NotFound, Principal
-from cpdi_contracts.source_incidents import incident_snapshot
+from cpdi_contracts.source_incidents import (
+    DirectoryProbeCommand,
+    DirectorySchemaProbe,
+    incident_snapshot,
+)
 from cpdi_contracts.source_operations import (
     CAPABILITY_BINDINGS,
     CapabilityDecision,
@@ -252,7 +256,14 @@ def register_source_operation_routes(app, services, security):
                     code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
                 )
             try:
-                proof = await services.source_operations.revalidate_schema(capability_id, incidents)
+                if capability_id == "company_directory":
+                    proof = await services.source_operations.revalidate_schema(
+                        capability_id, incidents, context=context
+                    )
+                else:
+                    proof = await services.source_operations.revalidate_schema(
+                        capability_id, incidents
+                    )
             except (ContractViolation, OSError, ValueError, TimeoutError):
                 raise DependencyUnavailable(
                     "Schema verification did not pass; serving remains closed.",
@@ -284,6 +295,66 @@ def register_source_operation_routes(app, services, security):
                 )
 
         return await run_in_threadpool(commit)
+
+    @app.post(
+        "/v1/source-operations/company-directory/schema-probes",
+        response_model=DirectorySchemaProbe,
+        operation_id="source_operations.directory_schema_probe",
+    )
+    async def directory_schema_probe(
+        request: Request,
+        body: DirectoryProbeCommand,
+        principal: Principal = Depends(operator),
+        key: str = Depends(require_idempotency),
+    ):
+        query(request)
+        if services.source_operations is None or not hasattr(
+            services.source_operations, "probe_directory_schema"
+        ):
+            raise DependencyUnavailable(
+                "Directory schema probing is unavailable.", code="SOURCE_MONITOR_UNAVAILABLE"
+            )
+        context = security.mutation_context(
+            request, principal, key, purpose_code="source_operations"
+        )
+        return await services.source_operations.probe_directory_schema(context)
+
+    @app.get(
+        "/v1/source-operations/company-directory/schema-probes/{key}",
+        response_model=DirectorySchemaProbe,
+        operation_id="source_operations.directory_schema_probe_receipt",
+    )
+    def directory_schema_probe_receipt(
+        request: Request,
+        key: str,
+        principal: Principal = Depends(operator),
+    ):
+        query(request)
+        with services.application_state.read(read(request, principal)) as session:
+            return session.source_probes.read(key, read(request, principal))
+
+    @app.post(
+        "/v1/source-operations/company-directory/schema-probes/{operation_key}/reconcile",
+        response_model=DirectorySchemaProbe,
+        operation_id="source_operations.directory_schema_probe_reconcile",
+    )
+    def directory_schema_probe_reconcile(
+        request: Request,
+        operation_key: str,
+        body: DirectoryProbeCommand,
+        principal: Principal = Depends(operator),
+        key: str = Depends(require_idempotency),
+    ):
+        query(request)
+        if key != operation_key:
+            raise ContractViolation(
+                "Probe operation key changed.", code="SOURCE_PROBE_KEY_MISMATCH"
+            )
+        context = security.mutation_context(
+            request, principal, key, purpose_code="source_operations"
+        )
+        with services.application_state.write(context) as session:
+            return session.source_probes.reconcile(operation_key, context)
 
     @app.get(
         "/v1/source-operations/meaning",

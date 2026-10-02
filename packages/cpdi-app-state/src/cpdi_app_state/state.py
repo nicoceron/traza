@@ -1807,6 +1807,7 @@ class ApplicationSession:
         from cpdi_app_state.source_generation_audit import SourceGenerationAuditRepository
         from cpdi_app_state.source_incidents import SourceIncidentRepository
         from cpdi_app_state.source_operations import SourceOperationRepository
+        from cpdi_app_state.source_probes import SourceProbeRepository
         from cpdi_app_state.support import SupportRepository
         from cpdi_app_state.usage import UsageRepository
         from cpdi_app_state.webhooks import WebhookRepository
@@ -1849,6 +1850,7 @@ class ApplicationSession:
         self.support = SupportRepository(repository)
         self.source_operations = SourceOperationRepository(repository)
         self.source_incidents = SourceIncidentRepository(repository)
+        self.source_probes = SourceProbeRepository(repository)
         self.source_generation_audit = SourceGenerationAuditRepository(repository)
         # Customer documents, KYB requests and declared ownership (P05 0020-0022).
         self.documents = DocumentRepository(repository)
