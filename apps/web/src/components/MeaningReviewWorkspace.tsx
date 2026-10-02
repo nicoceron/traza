@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { capabilityLabels } from "../source-capabilities";
 import { decideMeaning, decisionStateLabels, originStatusLabel, facetLabels, meaningDetail, meaningPage, pendingSourceOperation, reconcileSourceOperation, servingLabels, type Facet, type MeaningDetail, type MeaningReview } from "../source-operations";
 import { Badge, CoverageNotice, EmptyState, LoadingState, Panel } from "./ui";
 import { OperationsAccess, OperationsError, formatDate, formatInteger } from "./OperationsCommon";
 
 const stateTone = { undecided: "neutral", approved: "success", rejected: "danger", stale: "warning" } as const;
 const kindLabels = { projection_mapping: "Proyección del producto", source_extension: "Extensión de fuente", source_semantic_contract: "Contrato semántico de fuente" } as const;
-const capabilityLabels: Record<string, string> = { organization_lookup: "Consulta de sociedades", organization_screening: "Verificación en listas", company_directory: "Directorio de empresas", buyer_discovery: "Compradores públicos", decision_reads: "Recetas territoriales", survey_reads: "Encuestas publicadas" };
 const facets = Object.keys(facetLabels) as Facet[];
 
 function safeUrl(value: string | null) { if (!value) return null; try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? url.toString() : null; } catch { return null; } }

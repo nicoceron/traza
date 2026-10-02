@@ -11,7 +11,7 @@ import { EChart } from "../components/EChart";
 import { GeoReviewCatalog } from "../components/GeoReviewCatalog";
 import { GeoNewerSources, GeoRoadPublications } from "../components/GeoSourceFreshness";
 import type { MapTheme, MapView } from "../components/GeoAnalysisMap";
-import { currentGeoResult, geoCatalogSchema, geoHexbinsSchema, geoManifestSchema, geoRead, geoSelectionSchema, hexbinFeatures, initialCircleSelection, initialFilters, radiusRange, resolutionForZoom, selectionParams, unavailableReason, type Center, type FilterValues, type GeoDistribution, type GeoLayer, type GeoUnavailableLayer } from "../geo-analytics";
+import { usableGeoResult, geoCatalogSchema, geoHexbinsSchema, geoManifestSchema, geoRead, geoSelectionSchema, hexbinFeatures, initialCircleSelection, initialFilters, radiusRange, resolutionForZoom, selectionParams, selectedGeoLayer, unavailableReason, type Center, type FilterValues, type GeoDistribution, type GeoLayer, type GeoUnavailableLayer } from "../geo-analytics";
 import { formatNumber } from "../ui-model";
 import "../geo.css";
 
@@ -117,6 +117,7 @@ function GeoWorkspace({ layer, city, onRefresh }: { layer: GeoLayer; city: { cen
   const events = layer.analytics === "events", populationZones = layer.analytics === "population_zones";
   const initialZoom = layer.analytics === "buildings" ? 15.5 : events ? 11.3 : 12.5;
   const startRadius = layer.analytics === "buildings" ? .4 : 1;
+  const [mapUnavailable, setMapUnavailable] = useState(false);
   const [center, setCenter] = useState<Center>(city.center), [radius, setRadius] = useState(startRadius);
   const [selection, setSelection] = useState(initialCircleSelection(layer)), [threeD, setThreeD] = useState(layer.analytics === "buildings" || events);
   const [filterValues, setFilterValues] = useState<FilterValues>(() => initialFilters(layer)), [view, setView] = useState<MapView | null>(null);
@@ -126,14 +127,16 @@ function GeoWorkspace({ layer, city, onRefresh }: { layer: GeoLayer; city: { cen
   const wanted = JSON.stringify(desiredParams);
   const settledKey = useDebounced(wanted, 160);
   const params = useMemo(() => JSON.parse(settledKey) as Record<string, string>, [settledKey]);
-  const result = useQuery({ queryKey: ["geo-selection", layer.revision_id, params], queryFn: ({ signal }) => geoRead(params, geoSelectionSchema, signal), placeholderData: keepPreviousData, staleTime: 5 * 60000, retry: 1 });
+  const result = useQuery({ queryKey: ["geo-selection", layer.revision_id, params], queryFn: ({ signal }) => geoRead(params, geoSelectionSchema, signal), placeholderData: keepPreviousData, staleTime: 0, retry: 1 });
   const hexParams = events && view ? { ...params, view: "hexbins", resolution: String(resolutionForZoom(view.zoom)), west: view.bounds[0].toFixed(4), south: view.bounds[1].toFixed(4), east: view.bounds[2].toFixed(4), north: view.bounds[3].toFixed(4) } : null;
-  const hexbins = useQuery({ queryKey: ["geo-hexbins", layer.revision_id, hexParams], queryFn: ({ signal }) => geoRead(hexParams!, geoHexbinsSchema, signal), enabled: Boolean(hexParams), placeholderData: keepPreviousData, staleTime: 5 * 60000, retry: 1 });
-  const hexData = hexParams && settledKey === wanted ? currentGeoResult(hexbins.data, hexParams) : undefined;
+  const hexbins = useQuery({ queryKey: ["geo-hexbins", layer.revision_id, hexParams], queryFn: ({ signal }) => geoRead(hexParams!, geoHexbinsSchema, signal), enabled: Boolean(hexParams), placeholderData: keepPreviousData, staleTime: 0, retry: 1 });
+  const hexData = !mapUnavailable && hexParams && settledKey === wanted ? usableGeoResult(hexbins, hexParams) : undefined;
   const hexFeatures = useMemo(() => hexData ? hexbinFeatures(hexData) : null, [hexData]);
-  const data = currentGeoResult(result.data, desiredParams);
+  const data = mapUnavailable ? undefined : usableGeoResult(result, desiredParams, hexParams ? hexbins : undefined);
   const current = data !== undefined;
   const settling = result.isFetching || settledKey !== wanted || (events && hexbins.isFetching);
+  const unavailable = mapUnavailable || result.isError || Boolean(hexParams && hexbins.isError);
+  const retryAnalysis = () => { setMapUnavailable(false); void result.refetch(); if (hexParams) void hexbins.refetch(); };
   const reset = () => { setCenter(city.center); setRadius(startRadius); setFilterValues(initialFilters(layer)); setSelection(initialCircleSelection(layer)); };
   const exportSummary = () => {
     if (!data) return;
@@ -157,13 +160,14 @@ function GeoWorkspace({ layer, city, onRefresh }: { layer: GeoLayer; city: { cen
         <div className="geo-source-note"><strong>Método</strong><p>{layer.method_notes[0]}</p></div>
       </aside>
       <section className="geo-map-section" aria-label="Mapa y resultados">
-        <div className="geo-stats" aria-live="polite" aria-busy={settling}>{(headline.length ? headline : [{ name: "loading", label: result.isError ? "Sin resultado" : "Calculando", value: null, unit: null }]).map(item => <div key={item.name}><span>{item.label}</span><strong>{current ? formatValue(item.value, item.unit) : "—"}</strong></div>)}</div>
+        <div className="geo-stats" aria-live="polite" aria-busy={settling}>{(headline.length ? headline : [{ name: "loading", label: unavailable ? "Sin resultado" : "Calculando", value: null, unit: null }]).map(item => <div key={item.name}><span>{item.label}</span><strong>{current ? formatValue(item.value, item.unit) : "—"}</strong></div>)}</div>
         <div className="geo-map-stage">
-          <Suspense fallback={<p className="geo-map-loading">Preparando el mapa…</p>}><Map layer={layer} filters={filterValues} theme={option.theme} center={center} radius={radius} selection={selection} threeD={threeD && (option.extrude || events)} selectedIds={selection && current ? data.feature_ids : null} hexbins={hexFeatures} initialZoom={initialZoom} onCenter={setCenter} onRadius={setRadius} onView={setView} /></Suspense>
+          {!mapUnavailable && !result.isError && !hexbins.isError ? <Suspense fallback={<p className="geo-map-loading">Preparando el mapa…</p>}><Map layer={layer} filters={filterValues} theme={option.theme} center={center} radius={radius} selection={selection} threeD={threeD && (option.extrude || events)} selectedIds={selection && current ? data.feature_ids : null} hexbins={hexFeatures} initialZoom={initialZoom} onCenter={setCenter} onRadius={setRadius} onView={setView} onLayerError={() => setMapUnavailable(true)} /></Suspense> : null}
           <div className="geo-map-caption"><span className="geo-live-dot" />{layer.title}<span>{threeD ? "3D" : "2D"}</span></div>
           {settling ? <div className="geo-map-notice" role="status"><RefreshCw className="geo-spin" size={16} /> Calculando la selección sobre la capa completa…</div> : null}
-          {result.isError ? <div className="geo-map-notice geo-map-notice-error" role="alert"><p>{result.error.message}</p><button onClick={() => void result.refetch()}>Reintentar</button><button onClick={onRefresh}>Actualizar capas</button></div> : null}
-          {hexbins.isError ? <div className="geo-map-notice geo-map-notice-error" role="alert"><p>{hexbins.error.message}</p></div> : null}
+          {mapUnavailable ? <div className="geo-map-notice geo-map-notice-error" role="alert"><p>No se pudo verificar la disponibilidad de las teselas. El mapa y el análisis se han ocultado.</p><button onClick={retryAnalysis}>Reintentar</button><button onClick={onRefresh}>Actualizar capas</button></div> : null}
+          {result.isError ? <div className="geo-map-notice geo-map-notice-error" role="alert"><p>{result.error.message}</p><button onClick={retryAnalysis}>Reintentar</button><button onClick={onRefresh}>Actualizar capas</button></div> : null}
+          {hexParams && hexbins.isError ? <div className="geo-map-notice geo-map-notice-error" role="alert"><p>{hexbins.error.message}</p><button onClick={retryAnalysis}>Reintentar</button><button onClick={onRefresh}>Actualizar capas</button></div> : null}
           {hexData?.truncated ? <div className="geo-map-notice" role="status">La vista muestra {whole(hexData.cells.length)} hexágonos; acerca el mapa para ver el detalle completo. Los totales de selección incluyen todos los registros filtrados.</div> : null}
           {current && data.feature_ids_truncated ? <div className="geo-map-notice" role="status">Los totales incluyen toda la selección; el resaltado del mapa se limita a {whole(data.feature_ids?.length)} elementos.</div> : null}
           {current && !settling && data.count === 0 ? <div className="geo-map-notice" role="status">No hay registros en esta selección. Mueve el área o restablece los filtros.</div> : null}
@@ -193,18 +197,18 @@ function Freshness({ layer, onReview }: { layer: GeoLayer; onReview: () => void 
 }
 
 function Unavailable({ items }: { items: GeoUnavailableLayer[] }) {
-  return <aside className="geo-unavailable" aria-label="Capas no disponibles"><strong>No disponibles en este momento</strong><ul>{items.map(item => <li key={item.layer_id}><span>{item.title}</span> — {unavailableReason(item.code)} <code>{item.code}</code></li>)}</ul></aside>;
+  return <aside className="geo-unavailable" aria-label="Capas no disponibles"><strong>No disponibles en este momento</strong><ul>{items.map(item => <li key={item.layer_id}><span>{item.title}</span> — {item.customer_message ?? unavailableReason(item.code)} <code>{item.code}</code></li>)}</ul></aside>;
 }
 
 export function GeoScreen() {
   const search = route.useSearch(), navigate = route.useNavigate();
   const manifest = useQuery({ queryKey: ["geo-manifest"], queryFn: ({ signal }) => geoRead({ view: "manifest" }, geoManifestSchema, signal), staleTime: 600000, retry: false });
-  const catalog = useQuery({ queryKey: ["geo-layers"], queryFn: ({ signal }) => geoRead({ view: "layers" }, geoCatalogSchema, signal), staleTime: 60000, retry: 1 });
+  const catalog = useQuery({ queryKey: ["geo-layers"], queryFn: ({ signal }) => geoRead({ view: "layers" }, geoCatalogSchema, signal), staleTime: 0, retry: 1 });
   const cities = catalog.data?.cities ?? [];
   const city = cities.find(item => item.city_id === search.city) ?? cities.find(item => item.city_id === "bogota") ?? cities[0];
   const layers = (catalog.data?.layers ?? []).filter(item => item.city_id === city?.city_id);
-  const layer = layers.find(item => item.layer_id === search.layer) ?? layers[0];
   const missing = (catalog.data?.unavailable ?? []).filter(item => item.city_id === city?.city_id);
+  const layer = selectedGeoLayer(layers, missing, search.layer);
   const groups = Object.entries(themeNames).map(([key, name]) => [name, layers.filter(item => item.theme === key)] as const).filter(([, items]) => items.length);
   const review = () => void navigate({ search: { ...search, tab: "review" } });
   return <div className="geo-screen">
@@ -215,13 +219,13 @@ export function GeoScreen() {
         : catalog.isError ? <div className="geo-notice" role="alert"><p>{catalog.error.message}</p><button className="button button-secondary" onClick={() => void catalog.refetch()}>Reintentar</button></div>
         : !city ? <div className="geo-notice" role="status"><p>Aún no hay capas completas publicadas en este entorno. Las fuentes identificadas siguen disponibles en «Pendientes de revisión».</p><button className="button button-secondary" onClick={review}>Ver fuentes</button></div>
         : <>
-          <div className="geo-city-bar">{cities.length > 1 ? <label>Ciudad<select value={city.city_id} onChange={event => void navigate({ search: { tab: search.tab, city: event.target.value } })}>{cities.map(item => <option key={item.city_id} value={item.city_id}>{item.name}</option>)}</select></label> : <strong>{city.name}</strong>}<span>{layers.length} capas completas</span></div>
-          {layer ? <nav className="geo-layer-groups" aria-label="Capas publicadas">{groups.map(([name, items]) => <div key={name} className="geo-layer-group"><span className="geo-layer-group-name">{name}</span><div className="geo-layer-picker">{items.map(item => { const Icon = icons[item.theme]; return <button key={item.layer_id} aria-pressed={item.layer_id === layer.layer_id} onClick={() => void navigate({ search: { ...search, city: city.city_id, layer: item.layer_id } })}><Icon size={19} /><span><strong>{item.title}</strong><small>{formatNumber(item.row_count)} registros · {item.source.content_period}</small></span></button>; })}</div></div>)}</nav> : null}
+          <div className="geo-city-bar">{cities.length > 1 ? <label>Ciudad<select value={city.city_id} onChange={event => void navigate({ search: { tab: search.tab, city: event.target.value } })}>{cities.map(item => <option key={item.city_id} value={item.city_id}>{item.name}</option>)}</select></label> : <strong>{city.name}</strong>}<span>{layers.length} capas disponibles</span></div>
+          {layers.length ? <nav className="geo-layer-groups" aria-label="Capas publicadas">{groups.map(([name, items]) => <div key={name} className="geo-layer-group"><span className="geo-layer-group-name">{name}</span><div className="geo-layer-picker">{items.map(item => { const Icon = icons[item.theme]; return <button key={item.layer_id} aria-pressed={item.layer_id === layer?.layer_id} onClick={() => void navigate({ search: { ...search, city: city.city_id, layer: item.layer_id } })}><Icon size={19} /><span><strong>{item.title}</strong><small>{formatNumber(item.row_count)} registros · {item.source.content_period}</small></span></button>; })}</div></div>)}</nav> : null}
           {missing.length ? <Unavailable items={missing} /> : null}
           {layer ? <>
             <Freshness layer={layer} onReview={review} />
             <GeoWorkspace key={`${layer.layer_id}:${layer.revision_id}`} layer={layer} city={{ center: city.center, name: city.name }} onRefresh={() => void catalog.refetch()} />
-          </> : <div className="geo-notice" role="status"><p>{city.name} no tiene capas servibles en este momento.</p></div>}
+          </> : <div className="geo-notice" role="status"><p>{layers.length ? "La capa seleccionada no está disponible. Elige otra capa para continuar." : `${city.name} no tiene capas servibles en este momento.`}</p></div>}
         </>}
     </Tabs.Content> : <Tabs.Content value="review">{manifest.data ? <div className="geo-inventory-summary"><div><strong>{formatNumber(manifest.data.total)}</strong><span>Recursos en el inventario completo</span></div><div><strong>{formatNumber(manifest.data.counts.geo_candidates)}</strong><span>Candidatos geográficos por revisar</span></div><div><strong>{formatNumber(manifest.data.counts.not_downloaded)}</strong><span>Sin descarga completa registrada</span></div><div><strong>{formatNumber(manifest.data.counts.unconfirmed)}</strong><span>Descarga aún por confirmar</span></div></div> : null}<GeoRoadPublications /><GeoNewerSources /><GeoReviewCatalog /></Tabs.Content>}
     </Tabs.Root>

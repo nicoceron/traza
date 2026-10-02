@@ -16,6 +16,9 @@ test("usage, support and source operations are private, closed and query-bounded
   assert.equal(handler.policy("/v1/support/requests/support_1/respond", "GET"), null);
   assert.deepEqual(handler.policy("/v1/source-operations/capabilities/organization_screening/decisions", "POST"), []);
   assert.equal(handler.policy("/v1/source-operations/capabilities/../decisions", "POST"), null);
+  assert.deepEqual(handler.policy("/v1/source-operations/capabilities/geo:bogota-hazard-flood/decisions", "POST"), []);
+  assert.deepEqual(handler.policy("/v1/source-operations/capabilities/geo:bogota-census-2018", "GET"), []);
+  assert.equal(handler.policy("/v1/source-operations/capabilities/geo:../decisions", "POST"), null);
   assert.deepEqual(handler.policy("/v1/source-operations/meaning/contract", "GET"), ["mapping_id"]);
   assert.equal(handler.policy("/internal/health/details", "GET"), null);
   for (const path of ["/v1/usage/summary", "/v1/support/status", "/v1/source-operations/capabilities"]) assert.equal(publicHandler.routePolicy(path), null);

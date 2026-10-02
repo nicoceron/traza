@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { privateCaseRequest } from "./private-cases";
+import { capabilityIds, capabilitySchema as capability } from "./source-capabilities";
 import type { Work } from "./workflows";
 
 const id = z.string().min(1).max(160).regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
-const capability = z.enum(["organization_lookup", "organization_screening", "company_directory", "buyer_discovery", "decision_reads", "survey_reads"]);
 export const sourceImpactSchema = z.strictObject({
   schema_version: z.literal("workflow-source-impact/1"),
   tenant_id: id, case_id: id, revision: z.number().int().positive(),
@@ -16,7 +16,7 @@ export const sourceImpactSchema = z.strictObject({
     since: z.string().datetime({ offset: true }).nullable(),
     customer_message: z.string().min(10).max(300).nullable(),
     decision_revision: z.number().int().positive().nullable(),
-  })).max(6),
+  })).max(capabilityIds.length),
   unassessed_evidence_ids: z.array(id).max(40),
 });
 export type WorkflowSourceImpact = z.infer<typeof sourceImpactSchema>;

@@ -1,6 +1,6 @@
 """Public read routes over published city geo layer revisions.
 
-Tiles are immutable per revision and cached accordingly. Selections and H3
+Tile content is immutable, but its current serving permission is rechecked. Selections and H3
 cells are computed over the complete retained layer, never over the tiles a
 browser loaded.
 """
@@ -57,9 +57,10 @@ def register_geo_routes(app, services, security):
         return {item.name for item in layer_spec(layer_id).filters()}
 
     @app.get("/v1/geo/catalog", response_model=GeoCatalog, operation_id="geo.catalog")
-    def catalog(request: Request, principal: Principal = Depends(reader)):
+    def catalog(request: Request, response: Response, principal: Principal = Depends(reader)):
         del principal
         closed(request, set())
+        response.headers["Cache-Control"] = "no-store"
         return service().catalog()
 
     @app.get(
@@ -80,8 +81,8 @@ def register_geo_routes(app, services, security):
         del principal
         closed(request, set())
         data = service().tile(layer_id, revision_id, z, x, y)
-        # A revision never changes, so an empty tile is as cacheable as a full one.
-        headers = {"Cache-Control": "public, max-age=31536000, immutable"}
+        # Content retention does not override a later source withdrawal.
+        headers = {"Cache-Control": "no-store"}
         if data is None:
             return Response(status_code=204, headers=headers)
         return Response(
@@ -97,11 +98,13 @@ def register_geo_routes(app, services, security):
     )
     def selection(
         request: Request,
+        response: Response,
         layer_id: str = Path(pattern=LAYER),
         revision: str | None = Query(default=None, pattern=REVISION),
         principal: Principal = Depends(reader),
     ):
         del principal
+        response.headers["Cache-Control"] = "no-store"
         names = filter_names(layer_id)
         closed(request, _BASE | names | {"revision"})
         return service().selection(
@@ -115,6 +118,7 @@ def register_geo_routes(app, services, security):
     )
     def hexbins(
         request: Request,
+        response: Response,
         layer_id: str = Path(pattern=LAYER),
         resolution: int = Query(ge=5, le=10),
         west: float = Query(ge=-180, le=180),
@@ -125,6 +129,7 @@ def register_geo_routes(app, services, security):
         principal: Principal = Depends(reader),
     ):
         del principal
+        response.headers["Cache-Control"] = "no-store"
         names = filter_names(layer_id)
         closed(
             request, _BASE | names | {"revision", "resolution", "west", "south", "east", "north"}

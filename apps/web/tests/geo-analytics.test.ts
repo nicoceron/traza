@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
-import { currentGeoResult, initialCircleSelection, tileFilter, geoCatalogSchema, geoHexbinsSchema, geoSelectionSchema, hexbinFeatures, radiusRange, resolutionForZoom, selectionEdge, selectionParams, selectionRadius, tileTemplate, totalsOf, unavailableReason, type GeoLayer } from "../src/geo-analytics";
+import { currentGeoResult, usableGeoResult, initialCircleSelection, tileFilter, geoCatalogSchema, geoHexbinsSchema, geoSelectionSchema, hexbinFeatures, radiusRange, resolutionForZoom, selectionEdge, selectionParams, selectedGeoLayer, selectionRadius, tileTemplate, totalsOf, unavailableReason, type GeoLayer } from "../src/geo-analytics";
 
 // Real P14 service output over a synthetic, test-only revision (no invented source data in product paths).
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -52,7 +52,7 @@ describe("geo client contract", () => {
     expect(totalsOf(selection).persons).toBe(200);
     const age = selection.distributions.find(item => item.name === "age")!;
     expect(age.items.find(item => item.key === "age_3")!.value).toBe(200);
-    expect(tileTemplate(layer)).toBe(`/api/cpdi-geo?view=tile&layer=bogota-census-2018&revision=${layer.revision_id}&z={z}&x={x}&y={y}`);
+    expect(tileTemplate(layer)).toBe(`/api/cpdi-geo?view=tile&layer=bogota-census-2018&revision=${layer.revision_id}&delivery=2&z={z}&x={x}&y={y}`);
   });
 
   it("lists a retired revision with its reviewed title instead of dropping it", () => {
@@ -62,6 +62,13 @@ describe("geo client contract", () => {
     expect(catalog.cities.map(item => item.city_id).sort()).toEqual(["bogota", "medellin"]);
     expect(unavailableReason("GEO_REVISION_RETIRED")).toMatch(/reconstruye/);
     expect(unavailableReason("GEO_SOMETHING_NEW")).toMatch(/no se puede servir/);
+  });
+
+  it("keeps an explicitly withdrawn layer unavailable instead of substituting another", () => {
+    const catalog = geoCatalogSchema.parse(produced.catalog);
+    expect(selectedGeoLayer(catalog.layers, catalog.unavailable, "medellin-census-2018")).toBeUndefined();
+    expect(selectedGeoLayer(catalog.layers, catalog.unavailable)).toBe(catalog.layers[0]);
+    expect(unavailableReason("CAPABILITY_QUARANTINED")).toContain("cuarentena");
   });
 
   it("rejects responses that drift from the contract instead of rendering them", () => {
@@ -103,6 +110,26 @@ describe("selection geometry and requests", () => {
     const filtered = { ...selection, filters: { floors: [3, 10] } };
     expect(currentGeoResult(filtered, { ...params, floors: "3,10" })).toBe(filtered);
     expect(currentGeoResult(filtered, params)).toBeUndefined();
+  });
+
+  it("does not show retained cached results during pending or failed authority revalidation", () => {
+    const data = geoSelectionSchema.parse(produced.selection);
+    const params = selectionParams(layer, [-74.0795, 4.6105], .3, {});
+    expect(usableGeoResult({ data, isFetching: false, isError: false }, params)).toBe(data);
+    expect(usableGeoResult({ data, isFetching: true, isError: false }, params)).toBeUndefined();
+    expect(usableGeoResult({ data, isFetching: false, isError: true }, params)).toBeUndefined();
+  });
+
+  it("withholds a successful selection after a later hex denial until both reads revalidate", () => {
+    const data = geoSelectionSchema.parse(produced.selection);
+    const params = selectionParams(layer, [-74.0795, 4.6105], .3, {});
+    const selection = { data, isFetching: false, isError: false };
+    const hex = { isFetching: false, isError: false };
+    expect(usableGeoResult(selection, params, hex)).toBe(data);
+    expect(usableGeoResult(selection, params, { ...hex, isError: true })).toBeUndefined();
+    expect(usableGeoResult(selection, params, { ...hex, isFetching: true })).toBeUndefined();
+    expect(usableGeoResult({ ...selection, isFetching: true }, params, hex)).toBeUndefined();
+    expect(usableGeoResult(selection, params, hex)).toBe(data);
   });
 
   it("uses real MapLibre filter evaluation for range, category, missing and pre-refresh tile fields", () => {

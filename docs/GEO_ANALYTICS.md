@@ -110,8 +110,11 @@ public ArcGIS layers ──P07 fetch── ops.runtime.geo_city (operator Job, P
   browser always supplies it to match the map. A retained older revision remains
   readable after publication, while pruned or retired revisions fail explicitly.
 - The **web BFF** forwards only declared views and parameters, re-gzips tiles
-  that `fetch()` decoded, caches immutable tiles (32 MB / 2,048 entries, including
-  empty tiles) and forwards only error codes. Its analytical timeout is 60 s,
+  that `fetch()` decoded, rechecks upstream serving authority on every tile
+  request and forwards only error codes. Managed tiles and analytics use
+  `no-store`; versioned client URLs avoid previously cached delivery URLs.
+  See [per-layer source controls](product/GEO_SOURCE_CONTROLS.md).
+  Its analytical timeout is 60 s,
   allowing the core's bounded 20 s slot wait plus query execution. The review
   inventory remains a hash-verified static artifact.
 

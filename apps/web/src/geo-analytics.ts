@@ -46,15 +46,23 @@ export const geoLayerSchema = z.strictObject({
       || layer.table_join.boundary_acquisition.count_before !== 112 || layer.table_join.boundary_acquisition.count_after !== 112) ctx.addIssue({ code: "custom", message: "GEO_POPULATION_JOIN_INVALID" });
   } else if (layer.table_join) ctx.addIssue({ code: "custom", message: "GEO_POPULATION_JOIN_UNEXPECTED" });
 });
-const unavailableLayer = z.strictObject({ layer_id: layerId, city_id: city.shape.city_id, title: label, code: z.string().regex(/^[A-Z][A-Z0-9_]{2,80}$/) });
+const unavailableLayer = z.strictObject({ layer_id: layerId, city_id: city.shape.city_id, title: label, code: z.string().regex(/^[A-Z][A-Z0-9_]{2,80}$/), customer_message: z.string().max(300).nullable().optional() });
 export const geoCatalogSchema = z.strictObject({ cities: z.array(city), layers: z.array(geoLayerSchema), unavailable: z.array(unavailableLayer) });
 export type GeoLayer = z.infer<typeof geoLayerSchema>;
 export type GeoCatalog = z.infer<typeof geoCatalogSchema>;
 export type GeoCity = z.infer<typeof city>;
 export type GeoUnavailableLayer = z.infer<typeof unavailableLayer>;
 
+/** A withdrawn explicit selection must not silently become a different layer. */
+export function selectedGeoLayer(layers: GeoLayer[], unavailable: GeoUnavailableLayer[], requested?: string): GeoLayer | undefined {
+  return layers.find(item => item.layer_id === requested) ?? (unavailable.some(item => item.layer_id === requested) ? undefined : layers[0]);
+}
+
 /** Why a published layer is not served; the code itself stays visible for support. */
 export function unavailableReason(code: string): string {
+  if (code === "CAPABILITY_QUARANTINED") return "capa en cuarentena";
+  if (code === "CAPABILITY_WITHDRAWN") return "capa retirada del servicio";
+  if (code === "CAPABILITY_MEANING_BLOCKED") return "capa bloqueada por revisión de significado";
   if (code === "GEO_REVISION_RETIRED") return "se reconstruye con la especificación revisada";
   if (code === "GEO_LAYER_INTEGRITY") return "la revisión publicada no pasó la verificación de integridad";
   return "la revisión publicada no se puede servir";
@@ -85,6 +93,10 @@ export const geoReviewPageSchema = z.object({
 });
 
 const messages: Record<string, string> = {
+  CAPABILITY_QUARANTINED: "Esta capa está en cuarentena. Sus análisis no están disponibles.",
+  CAPABILITY_WITHDRAWN: "Esta capa fue retirada del servicio.",
+  CAPABILITY_MEANING_BLOCKED: "Esta capa está bloqueada mientras se revisa el significado de sus datos.",
+  CAPABILITY_STATE_UNAVAILABLE: "No se pudo verificar la disponibilidad actual de esta capa.",
   GEO_LAYERS_UNAVAILABLE: "El servicio de capas geográficas no está disponible en este momento. Puedes reintentar o revisar las fuentes pendientes.",
   GEO_LAYERS_DISABLED: "Las capas geográficas aún no están configuradas en este entorno.",
   GEO_LAYER_UNPUBLISHED: "Esta capa todavía no tiene una revisión completa publicada.",
@@ -98,14 +110,14 @@ const messages: Record<string, string> = {
   GEO_QUERY_RESOURCE_LIMIT: "La consulta superó el presupuesto de memoria del servicio. Reduce el radio o ajusta los filtros.",
 };
 export async function geoRead<T>(params: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/cpdi-geo?${new URLSearchParams(params)}`, { ...(signal ? { signal } : {}), credentials: "omit", redirect: "error", headers: { Accept: "application/json" } });
+  const response = await fetch(`/api/cpdi-geo?${new URLSearchParams({ ...params, ...(["layers", "selection", "hexbins"].includes(params.view ?? "") ? { delivery: "2" } : {}) })}`, { cache: "no-store", ...(signal ? { signal } : {}), credentials: "omit", redirect: "error", headers: { Accept: "application/json" } });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(messages[data?.error?.code] || "No fue posible completar la consulta geográfica. Puedes reintentar.");
   return schema.parse(data);
 }
 
 export function tileTemplate(layer: GeoLayer): string {
-  return `/api/cpdi-geo?${new URLSearchParams({ view: "tile", layer: layer.layer_id, revision: layer.revision_id })}&z={z}&x={x}&y={y}`;
+  return `/api/cpdi-geo?${new URLSearchParams({ view: "tile", layer: layer.layer_id, revision: layer.revision_id, delivery: "2" })}&z={z}&x={x}&y={y}`;
 }
 
 export type FilterValues = Record<string, string>;
@@ -135,6 +147,11 @@ export function currentGeoResult<T extends GeoSelection | GeoHexbins>(result: T 
       || result.bbox.some((value, i) => value !== bbox[i])) return undefined;
   }
   return result;
+}
+
+/** Any active layer read can invalidate an earlier successful analytical result. */
+export function usableGeoResult<T extends GeoSelection | GeoHexbins>(query: { data: T | undefined; isFetching: boolean; isError: boolean }, params: Record<string, string>, relatedRead?: { isFetching: boolean; isError: boolean }): T | undefined {
+  return query.isFetching || query.isError || relatedRead?.isFetching || relatedRead?.isError ? undefined : currentGeoResult(query.data, params);
 }
 
 /** Apply the same declared analytical filters to the retained vector tile features. */

@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from cpdi_app_state import PublicReadCache
 from cpdi_contracts import ContractViolation, canonical_json_hash
+from cpdi_contracts.geo_capabilities import GEO_CAPABILITY_IDS, GEO_LAYER_IDS
 from cpdi_contracts.opportunities import SOURCES as BUYER_SOURCES
 from cpdi_contracts.source_operations import CAPABILITY_BINDINGS
 from cpdi_source_socrata import (
@@ -39,6 +40,7 @@ from ops.runtime import (
     organization_reads as organization_runtime,
     survey_reads as survey_runtime,
 )
+from ops.runtime.geo_source_operations import geo_meaning_contract, geo_runtime
 
 _SAFE_CODE = re.compile(r"^[A-Z][A-Z0-9_]{1,119}$")
 _STATUS_BYTES = 64 * 1024
@@ -211,6 +213,7 @@ class SourceOperationsIndex:
         decision_reads=None,
         survey_reads=None,
         ontology_coverage=None,
+        city_geo=None,
         now=time.time,
     ):
         self._services = {
@@ -221,6 +224,7 @@ class SourceOperationsIndex:
             "decision_reads": decision_reads,
             "survey_reads": survey_reads,
         }
+        self._city_geo = city_geo
         self._ontology = ontology_coverage
         self._now = now
         self.directory_schema_probes = directory_schema_probes
@@ -233,6 +237,8 @@ class SourceOperationsIndex:
             )
         from ops.runtime.source_generations import directory_meaning_contract
 
+        for layer_id in GEO_LAYER_IDS:
+            yield "source_semantic_contract", geo_meaning_contract(layer_id)
         mappings = self._ontology.mappings
         yield "source_extension", directory_meaning_contract()
         for key, kind in _ONTOLOGY_KINDS:
@@ -246,6 +252,8 @@ class SourceOperationsIndex:
                 yield kind, entry
 
     def _used(self, capability_id):
+        if capability_id in GEO_CAPABILITY_IDS:
+            return {capability_id}
         used = set(_PRODUCERS[capability_id]["used"])
         if capability_id == "decision_reads":
             # Recipe projections are the reviewed mappings over the recipe datasets.
@@ -506,6 +514,8 @@ class SourceOperationsIndex:
         return [schema, freshness, budget]
 
     def capability(self, capability_id):
+        if capability_id in GEO_CAPABILITY_IDS:
+            return geo_runtime(capability_id, self._city_geo)
         if capability_id not in CAPABILITY_BINDINGS:
             raise ContractViolation("Capability not found.", code="CAPABILITY_NOT_FOUND")
         producer = _PRODUCERS[capability_id]
@@ -607,7 +617,8 @@ def _facets(entry):
         "partition": _texts([entry.get("scope"), entry.get("global_key_uniqueness")])
         or mentioning("PARTITION", "PARTICI"),
         "time_basis": _texts(
-            [
+            [entry.get("time_basis")]
+            + [
                 f"{item.get('source')}: {item.get('rule')}"
                 for item in fields
                 if re.search(r"period|year|a_o|date|fecha|time", str(item.get("source", "")), re.I)

@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from cpdi_api.security import require_idempotency
 from cpdi_contracts import ContractViolation, MutationContext, Principal, TraceId
+from cpdi_contracts.geo_capabilities import GEO_CAPABILITY_IDS
 from cpdi_contracts.source_operations import (
     CAPABILITY_BINDINGS,
     AffectedWorkPage,
@@ -55,6 +56,7 @@ _SERVICES = {
     "buyer_discovery": "opportunity_reads",
     "decision_reads": "decision_reads",
     "survey_reads": "survey_reads",
+    **dict.fromkeys(GEO_CAPABILITY_IDS, "city_geo"),
 }
 _RECORDED = {429, 500, 502, 503, 504}
 _CODE = re.compile(r"^[A-Z][A-Z0-9_]{1,119}$")

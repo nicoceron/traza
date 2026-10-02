@@ -5,6 +5,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import canonical_json_hash
+from cpdi_contracts.geo_capabilities import GeoCapabilityId
 
 Identifier = Annotated[
     str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
@@ -152,7 +153,7 @@ class FailedOperationPage(SupportModel):
 
 
 class ServiceComponent(SupportModel):
-    key: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{1,63}$")]
+    key: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{1,63}$")] | GeoCapabilityId
     label: Annotated[str, Field(min_length=3, max_length=120)]
     status: ComponentStatus
     checked_at: AwareDatetime

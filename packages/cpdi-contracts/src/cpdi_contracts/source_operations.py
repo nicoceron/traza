@@ -13,6 +13,11 @@ from typing import Annotated, Literal, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import canonical_json_hash
+from cpdi_contracts.geo_capabilities import (
+    GEO_CAPABILITY_IDS,
+    GEO_CAPABILITY_LABELS,
+    GeoCapabilityId,
+)
 from cpdi_contracts.source_incidents import ActiveSchemaIncident
 
 Identifier = Annotated[
@@ -25,7 +30,7 @@ MappingId = Annotated[str, Field(min_length=1, max_length=300, pattern=r"^[\x21-
 Reason = Annotated[str, Field(min_length=10, max_length=2000)]
 CustomerMessage = Annotated[str, Field(min_length=10, max_length=300)]
 
-CapabilityId = Literal[
+PublicCapabilityId = Literal[
     "organization_lookup",
     "organization_screening",
     "company_directory",
@@ -33,7 +38,9 @@ CapabilityId = Literal[
     "decision_reads",
     "survey_reads",
 ]
-EvidenceKind = Literal["procurement", "directory", "screening", "survey"]
+CapabilityId = PublicCapabilityId | GeoCapabilityId
+MAX_CAPABILITIES = 6 + len(GEO_CAPABILITY_IDS)
+EvidenceKind = Literal["procurement", "directory", "screening", "survey", "market"]
 GateName = Literal["schema", "semantic", "freshness", "budget"]
 GateState = Literal["passed", "attention", "failed", "not_evaluated"]
 CapabilityState = Literal["active", "quarantined", "withdrawn"]
@@ -136,6 +143,29 @@ CAPABILITY_BINDINGS: dict[str, CapabilityBinding] = {
 }
 
 
+CAPABILITY_BINDINGS.update(
+    {
+        capability: CapabilityBinding(
+            capability_id=capability,
+            label=GEO_CAPABILITY_LABELS[capability],
+            description="Capa retenida; alcance y edición definidos por su especificación.",
+            operations=[
+                "geo.catalog",
+                "geo.tile",
+                "geo.selection",
+                "geo.hexbins",
+                "geo_briefs.preview",
+                "geo_briefs.save",
+            ],
+            evidence_kinds=["market"],
+            surfaces=["Geo Analytics", "Territorio y mercado", "Informes de casos"],
+            watches_depend=False,
+        )
+        for capability in GEO_CAPABILITY_IDS
+    }
+)
+
+
 class CapabilityGate(OperationsModel):
     gate: GateName
     state: GateState
@@ -180,7 +210,7 @@ class CapabilityRuntime(OperationsModel):
     sources: Annotated[list[CapabilitySource], Field(max_length=20)]
     budgets: Annotated[list[CapabilityBudget], Field(max_length=20)]
     runs: Annotated[list[CapabilityRun], Field(max_length=20)]
-    run_store_shared_with: Annotated[list[CapabilityId], Field(max_length=6)]
+    run_store_shared_with: Annotated[list[CapabilityId], Field(max_length=MAX_CAPABILITIES)]
     contracts: Annotated[list[MeaningContractRef], Field(max_length=40)]
     gates: Annotated[list[CapabilityGate], Field(max_length=4)]
     observed_at: AwareDatetime
@@ -249,7 +279,7 @@ class CapabilityOperations(OperationsModel):
 
 
 class CapabilityOperationsPage(OperationsModel):
-    items: Annotated[list[CapabilityOperations], Field(max_length=20)]
+    items: Annotated[list[CapabilityOperations], Field(max_length=MAX_CAPABILITIES)]
     index_available: bool
     generated_at: AwareDatetime
 
@@ -296,7 +326,7 @@ class WorkflowSourceImpact(OperationsModel):
     revision: Annotated[int, Field(ge=1)]
     work_sha256: Digest
     checked_at: AwareDatetime
-    capabilities: Annotated[list[WorkflowCapabilityImpact], Field(max_length=6)]
+    capabilities: Annotated[list[WorkflowCapabilityImpact], Field(max_length=MAX_CAPABILITIES)]
     unassessed_evidence_ids: Annotated[list[Identifier], Field(max_length=40)]
 
     @model_validator(mode="after")
@@ -322,7 +352,7 @@ class CapabilityImpact(OperationsModel):
     surfaces: Annotated[list[Label], Field(max_length=8)]
     evidence_kinds: Annotated[list[EvidenceKind], Field(max_length=4)]
     watches_depend: bool
-    unaffected_capabilities: Annotated[list[CapabilityId], Field(max_length=6)]
+    unaffected_capabilities: Annotated[list[CapabilityId], Field(max_length=MAX_CAPABILITIES)]
     tenant_work: Literal["visible", "requires_case_read"]
     tenant_cases: Annotated[int, Field(ge=0)] | None
     tenant_reports: Annotated[int, Field(ge=0)] | None
@@ -370,7 +400,7 @@ class MeaningContract(OperationsModel):
     status: Annotated[str, Field(min_length=1, max_length=120)]
     contract_sha256: Digest
     facets: MeaningFacets
-    used_by: Annotated[list[CapabilityId], Field(max_length=6)]
+    used_by: Annotated[list[CapabilityId], Field(max_length=MAX_CAPABILITIES)]
 
 
 class MeaningDecisionCommand(OperationsModel):
@@ -397,7 +427,7 @@ class MeaningDecision(OperationsModel):
     contract_sha256: Digest
     rationale: Reason
     evidence_checked: Annotated[list[MeaningFacet], Field(min_length=1, max_length=6)]
-    affected_capabilities: Annotated[list[CapabilityId], Field(max_length=6)]
+    affected_capabilities: Annotated[list[CapabilityId], Field(max_length=MAX_CAPABILITIES)]
     scope_statement: Literal[MEANING_SCOPE_STATEMENT] = MEANING_SCOPE_STATEMENT
     decided_by: Identifier
     decided_by_tenant: Identifier
@@ -428,9 +458,9 @@ class MeaningReviewPage(OperationsModel):
 
 class MeaningImpact(OperationsModel):
     mapping_id: MappingId
-    used_by: Annotated[list[CapabilityId], Field(max_length=6)]
-    reject_blocks: Annotated[list[CapabilityId], Field(max_length=6)]
-    serving: Annotated[list[ServingState], Field(max_length=6)]
+    used_by: Annotated[list[CapabilityId], Field(max_length=MAX_CAPABILITIES)]
+    reject_blocks: Annotated[list[CapabilityId], Field(max_length=MAX_CAPABILITIES)]
+    serving: Annotated[list[ServingState], Field(max_length=MAX_CAPABILITIES)]
     tenant_work: Literal["visible", "requires_case_read"]
     tenant_cases: Annotated[int, Field(ge=0)] | None
     tenant_reports: Annotated[int, Field(ge=0)] | None

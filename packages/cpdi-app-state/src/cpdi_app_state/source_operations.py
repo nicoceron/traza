@@ -9,12 +9,14 @@ from __future__ import annotations
 from functools import wraps
 from typing import TYPE_CHECKING
 
+from cpdi_app_state.geo_source_impact import geo_evidence_capabilities
 from cpdi_app_state.sqlite import cursor_decode, cursor_encode, utc_deadline_key, utc_text
 from cpdi_app_state.workflows import WorkflowRepository
 from cpdi_contracts import (
     AuditEventInput,
     Conflict,
     ContractViolation,
+    DependencyUnavailable,
     Forbidden,
     IntegrityFailure,
     MutationContext,
@@ -23,6 +25,7 @@ from cpdi_contracts import (
     canonical_json_dumps,
     canonical_json_hash,
 )
+from cpdi_contracts.geo_capabilities import GEO_CAPABILITY_IDS
 from cpdi_contracts.source_operations import (
     CAPABILITY_BINDINGS,
     MEANING_SCOPE_STATEMENT,
@@ -181,6 +184,25 @@ class SourceOperationRepository:
             blocking_contracts=[],
         )
 
+    def require_active(self, capability_id) -> None:
+        """Use the caller's existing read/write snapshot; never open a nested session."""
+
+        state = self.serving_state(capability_id)
+        if state.state != "active":
+            code = {
+                "quarantined": "CAPABILITY_QUARANTINED",
+                "withdrawn": "CAPABILITY_WITHDRAWN",
+                "blocked_by_meaning_review": "CAPABILITY_MEANING_BLOCKED",
+            }[state.state]
+            raise DependencyUnavailable(
+                "This capability is temporarily out of service.",
+                code=code,
+                details={
+                    "capability_id": capability_id,
+                    "customer_message": state.customer_message,
+                },
+            )
+
     def serving_states(self) -> list[ServingState]:
         return [self.serving_state(capability_id) for capability_id in CAPABILITY_BINDINGS]
 
@@ -299,6 +321,16 @@ class SourceOperationRepository:
             if index_sha256 is None:
                 raise ContractViolation(
                     "Restoration requires current operational evidence.",
+                    code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
+                )
+            if capability_id in GEO_CAPABILITY_IDS and not any(
+                gate.gate == "schema"
+                and gate.state == "passed"
+                and gate.code == "GEO_RETAINED_REVISION_VERIFIED"
+                for gate in gates
+            ):
+                raise ContractViolation(
+                    "Restore requires verified retained geo data and its current specification.",
                     code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
                 )
             if any(
@@ -519,9 +551,20 @@ class SourceOperationRepository:
             raise ContractViolation("Exact revision required.", code="IMPACT_REVISION_INVALID")
         work = WorkflowRepository(self._r).get(case_id, context, revision)
         capabilities, assessed = [], set()
+        geo = {
+            item.evidence_id: geo_evidence_capabilities(item, work.tenant_id)
+            for item in work.evidence
+            if item.kind == "market"
+        }
         for capability_id, binding in CAPABILITY_BINDINGS.items():
             evidence_ids = [
-                item.evidence_id for item in work.evidence if item.kind in binding.evidence_kinds
+                item.evidence_id
+                for item in work.evidence
+                if (
+                    capability_id in geo.get(item.evidence_id, ())
+                    if capability_id in GEO_CAPABILITY_IDS
+                    else item.kind in binding.evidence_kinds
+                )
             ]
             if not evidence_ids:
                 continue
@@ -557,21 +600,36 @@ class SourceOperationRepository:
             return False
         return True
 
-    def _case_rows(self, tenant, kinds, after, limit):
+    @staticmethod
+    def _evidence_filter(kinds, capability_id):
+        if capability_id in GEO_CAPABILITY_IDS:
+            layer = capability_id.removeprefix("geo:")
+            return (
+                "json_extract(e.value,'$.kind')='market' "
+                "AND json_extract(e.value,'$.payload.schema_version')='city-brief/1' "
+                "AND EXISTS(SELECT 1 FROM json_each(e.value,'$.payload.snapshots') s "
+                "WHERE json_extract(s.value,'$.selector.layer_id')=? OR EXISTS("
+                "SELECT 1 FROM json_each(s.value,'$.selector.related_revisions') d WHERE d.key=?))",
+                (layer, layer),
+            )
         placeholders = ",".join("?" for _ in kinds)
+        return f"json_extract(e.value,'$.kind') IN ({placeholders})", tuple(kinds)
+
+    def _case_rows(self, tenant, kinds, after, limit, capability_id):
+        predicate, values = self._evidence_filter(kinds, capability_id)
         # Only a closed number of placeholders is composed; every value is bound.
         return self._r._db.execute(
             "SELECT w.case_id, w.revision FROM work_revision w WHERE w.tenant_id=? "  # noqa: S608
             "AND w.revision=(SELECT MAX(x.revision) FROM work_revision x "
             "WHERE x.tenant_id=w.tenant_id AND x.case_id=w.case_id) AND w.case_id>? "
             "AND EXISTS(SELECT 1 FROM json_each(w.payload_json,'$.evidence') e "
-            f"WHERE json_extract(e.value,'$.kind') IN ({placeholders})) "
+            f"WHERE {predicate}) "
             "ORDER BY w.case_id LIMIT ?",
-            (tenant, after, *kinds, limit),
+            (tenant, after, *values, limit),
         ).fetchall()
 
-    def _report_rows(self, tenant, kinds, after, limit):
-        placeholders = ",".join("?" for _ in kinds)
+    def _report_rows(self, tenant, kinds, after, limit, capability_id):
+        predicate, values = self._evidence_filter(kinds, capability_id)
         return self._r._db.execute(
             "SELECT r.report_id, r.case_id, r.revision, q.status FROM work_report r "  # noqa: S608
             "JOIN work_revision w ON w.tenant_id=r.tenant_id AND w.case_id=r.case_id "
@@ -579,9 +637,9 @@ class SourceOperationRepository:
             "ON q.report_id=r.report_id AND q.tenant_id=r.tenant_id "
             "WHERE r.tenant_id=? AND r.report_id>? AND EXISTS(SELECT 1 FROM "
             "json_each(w.payload_json,'$.evidence') e "
-            f"WHERE json_extract(e.value,'$.kind') IN ({placeholders})) "
+            f"WHERE {predicate}) "
             "ORDER BY r.report_id LIMIT ?",
-            (tenant, after, *kinds, limit),
+            (tenant, after, *values, limit),
         ).fetchall()
 
     def _watch_rows(self, tenant, after, limit):
@@ -592,26 +650,40 @@ class SourceOperationRepository:
             (tenant, after, limit),
         ).fetchall()
 
-    def _work(self, tenant, capability_id, kind, after, limit, serving):
+    def _work(self, tenant, capability_id, kind, after, limit, serving, context):
         """Up to ``limit`` visible items after ``after`` and the cursor to resume from."""
 
         binding = _capability(capability_id)
         kinds = list(binding.evidence_kinds)
         if kind == "case" and kinds:
-            fetch, field = lambda last: self._case_rows(tenant, kinds, last, limit), "case_id"
+            fetch, field = (
+                lambda last: self._case_rows(tenant, kinds, last, limit, capability_id),
+                "case_id",
+            )
         elif kind == "report" and kinds:
-            fetch, field = lambda last: self._report_rows(tenant, kinds, last, limit), "report_id"
+            fetch, field = (
+                lambda last: self._report_rows(tenant, kinds, last, limit, capability_id),
+                "report_id",
+            )
         elif kind == "watch" and binding.watches_depend:
             fetch, field = lambda last: self._watch_rows(tenant, last, limit), "watch_id"
         else:
             return [], None
-        items, last = [], after
+        items, last, scanned = [], after, 0
         while True:
             rows = fetch(last)
             for row in rows:
                 last = row[field]
+                scanned += 1
                 if not self._visible(tenant, row["case_id"]):
                     continue
+                if capability_id in GEO_CAPABILITY_IDS:
+                    work = WorkflowRepository(self._r).get(row["case_id"], context, row["revision"])
+                    if not any(
+                        capability_id in geo_evidence_capabilities(item, tenant)
+                        for item in work.evidence
+                    ):
+                        continue
                 items.append(
                     AffectedWork(
                         kind=kind,
@@ -628,6 +700,8 @@ class SourceOperationRepository:
                     return items, last
             if len(rows) < limit:
                 return items, None
+            if scanned >= IMPACT_SCAN_LIMIT:
+                return items, last
 
     def affected_work(self, context, capability_id, kind, *, cursor=None, limit=20):
         """The caller's own work produced by a capability that is no longer serving."""
@@ -642,7 +716,7 @@ class SourceOperationRepository:
         scope = f"affected:{tenant}:{capability_id}:{kind}:{serving.decision_revision}"
         position = cursor_decode(cursor, scope)
         items, last = self._work(
-            tenant, capability_id, kind, position[0] if position else "", limit, serving
+            tenant, capability_id, kind, position[0] if position else "", limit, serving, context
         )
         return AffectedWorkPage(
             items=items, next_cursor=cursor_encode(scope, [last]) if last is not None else None
@@ -658,7 +732,9 @@ class SourceOperationRepository:
         serving = self.serving_state(capability_id)
         counts, sample, capped = {}, [], False
         for kind in ("case", "report", "watch"):
-            items, last = self._work(tenant, capability_id, kind, "", IMPACT_SCAN_LIMIT, serving)
+            items, last = self._work(
+                tenant, capability_id, kind, "", IMPACT_SCAN_LIMIT, serving, context
+            )
             counts[kind] = len(items)
             capped = capped or last is not None
             sample.extend(items[: 20 - len(sample)])

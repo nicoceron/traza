@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { gunzipSync } from "node:zlib";
 const handler = createRequire(import.meta.url)("../../../api/cpdi-geo.js");
-const { validateParameters, catalogPage, upstreamPath, tileCache, clearTileCache, tileCacheBytes } = handler._test;
+const { validateParameters, catalogPage, upstreamPath } = handler._test;
 const params = text => new URLSearchParams(text);
 const REVISION = "20260930T190113Z-9f3eb0734252";
 
@@ -30,7 +30,7 @@ test("geo gateway rejects unknown views, repeated or injected parameters and mal
     "view=tile&layer=bogota-census-2018&revision=latest&z=14&x=1&y=1", "view=tile&layer=../x&revision=" + REVISION + "&z=1&x=1&y=1",
     "view=tile&layer=bogota-census-2018&revision=" + REVISION + "&z=21&x=1&y=1", "view=selection&layer=bogota-census-2018&lon=-74%20OR%201",
     "view=selection&layer=bogota-buildings&floors;drop=1", "view=hexbins&layer=bogota-crashes&resolution=9&path=/v1/private",
-    "view=layers&extra=1", "q=" + "x".repeat(161),
+    "view=layers&extra=1", "view=layers&delivery=1", "view=manifest&delivery=2", "q=" + "x".repeat(161),
     "view=selection&layer=bogota-buildings&revision=latest",
   ]) assert.throws(() => validateParameters(params(query)), /GEO_INVALID_QUERY/, query);
   assert.equal(validateParameters(params("view=selection&layer=bogota-buildings&lon=-74.063&lat=4.653&radius_m=500&floors=3,10")), "selection");
@@ -52,7 +52,6 @@ test("geo gateway is read only", async () => {
 });
 
 test("tiles are always delivered as gzip even when fetch already decoded the upstream body", async () => {
-  clearTileCache();
   const raw = Buffer.from("raw-mvt-bytes");
   const fetcher = async () => new Response(raw, { status: 200, headers: { "Content-Type": "application/vnd.mapbox-vector-tile", "Content-Encoding": "gzip" } });
   const out = capture();
@@ -61,8 +60,7 @@ test("tiles are always delivered as gzip even when fetch already decoded the ups
   assert.deepEqual(gunzipSync(out.body), raw);
 });
 
-test("tiles pass through gzip bytes with immutable caching and are served from the bounded cache", async () => {
-  clearTileCache();
+test("tiles pass through gzip but every request rechecks current upstream authority", async () => {
   const calls = [];
   const fetcher = async (url, options) => {
     calls.push({ url: String(url), options });
@@ -75,32 +73,34 @@ test("tiles pass through gzip bytes with immutable caching and are served from t
       await handler({ method: "GET", url }, out.response, fetcher);
       assert.equal(out.response.statusCode, 200);
       assert.equal(out.headers["content-encoding"], "gzip");
-      assert.equal(out.headers["cache-control"], "public, max-age=31536000, immutable");
+      assert.equal(out.headers["cache-control"], "no-store");
       assert.equal(out.body.byteLength, 4);
     }
   });
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
   assert.equal(calls[0].url, `https://api.cpdi.test/v1/geo/layers/bogota-census-2018/tiles/${REVISION}/14/4820/7981`);
   assert.equal(calls[0].options.redirect, "error");
   assert.equal(calls[0].options.headers.Authorization, "Bearer public-read-token");
 });
 
-test("concurrent reads account a tile once and empty tiles cannot grow the cache forever", async () => {
-  clearTileCache();
-  const raw = Buffer.from("concurrent-tile");
-  const fetcher = async () => new Response(raw, { status: 200, headers: { "Content-Type": "application/vnd.mapbox-vector-tile", "Content-Encoding": "gzip" } });
-  const url = `/api/cpdi-geo?view=tile&layer=bogota-census-2018&revision=${REVISION}&z=14&x=4820&y=7981`;
-  await withUpstream({}, async () => {
-    await Promise.all(Array.from({ length: 8 }, () => handler({ method: "GET", url }, capture().response, fetcher)));
-    assert.equal(tileCache.size, 1);
-    assert.equal(tileCacheBytes(), [...tileCache.values()][0].body.byteLength);
-    for (let x = 0; x < 2050; x++) {
-      const out = capture();
-      await handler({ method: "GET", url: url.replace("x=4820", `x=${x}`) }, out.response, async () => new Response(null, { status: 204 }));
-      assert.equal(out.response.statusCode, 204);
-    }
-    assert.equal(tileCache.size, 2048);
-    assert.equal(tileCacheBytes(), 0);
+test("previous nonempty and empty tile responses cannot bypass later withdrawal", async () => {
+  for (const firstStatus of [200, 204]) await withUpstream({}, async () => {
+    const url = `/api/cpdi-geo?view=tile&layer=bogota-census-2018&revision=${REVISION}&delivery=2&z=14&x=4820&y=7981`;
+    let calls = 0;
+    const fetcher = async (target) => {
+      assert.equal(new URL(target).searchParams.has("delivery"), false);
+      calls++;
+      if (calls === 1) return firstStatus === 204 ? new Response(null, { status: 204 }) : new Response(Buffer.from("mvt"), { headers: { "Content-Type": "application/vnd.mapbox-vector-tile", "Content-Encoding": "gzip" } });
+      return new Response(JSON.stringify({ error: { code: "CAPABILITY_WITHDRAWN", details: { secret: "hidden" } } }), { status: 503, headers: { "Content-Type": "application/json" } });
+    };
+    const first = capture(), second = capture();
+    await handler({ method: "GET", url }, first.response, fetcher);
+    await handler({ method: "GET", url }, second.response, fetcher);
+    assert.equal(first.response.statusCode, firstStatus);
+    assert.equal(second.response.statusCode, 503);
+    assert.deepEqual(JSON.parse(second.body), { error: { code: "CAPABILITY_WITHDRAWN" } });
+    assert.equal(second.headers["cache-control"], "no-store");
+    assert.equal(calls, 2);
   });
 });
 
@@ -113,6 +113,7 @@ test("revision-bound analytics preserve the selected revision through the gatewa
     });
     assert.equal(out.response.statusCode, 200);
     assert.equal(JSON.parse(out.body).revision_id, REVISION);
+    assert.equal(out.headers["cache-control"], "no-store");
   });
 });
 
