@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from urllib.parse import quote
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from cpdi_contracts import canonical_json_hash
 
@@ -313,6 +313,21 @@ class RecordExtraction(DocumentModel):
         return self
 
 
+class CorrectionValue(RecordExtraction):
+    quote: Annotated[
+        str, StringConstraints(strip_whitespace=False, min_length=1, max_length=MAX_QUOTE_CHARS)
+    ]
+
+
+class CorrectExtraction(DocumentModel):
+    """Replace a value under the same identity; no review or provenance is inherited."""
+
+    expected_revision: Annotated[int, Field(ge=1)]
+    expected_sha256: Digest
+    replacement: CorrectionValue
+    reason: Reason
+
+
 class ReviewExtraction(DocumentModel):
     expected_revision: Annotated[int, Field(ge=1)]
     review: Review
@@ -372,6 +387,8 @@ class ExtractionRevision(DocumentModel):
 
 
 class ExtractionView(DocumentModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
+
     extraction: ExtractionRevision
     quote: Annotated[str, Field(max_length=MAX_QUOTE_CHARS)] | None
     value: Annotated[str, Field(max_length=1000)] | None
@@ -511,6 +528,8 @@ __all__ = [
     "MAX_PAGE_CHARS",
     "MAX_QUOTE_CHARS",
     "MEDIA_EXTENSIONS",
+    "CorrectExtraction",
+    "CorrectionValue",
     "CorroborationLink",
     "DeleteDocument",
     "DeletionReceipt",

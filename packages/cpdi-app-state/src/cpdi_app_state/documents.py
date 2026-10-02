@@ -30,6 +30,7 @@ from cpdi_contracts import (
 )
 from cpdi_contracts.documents import (
     MAX_PAGES,
+    CorrectExtraction,
     DeleteDocument,
     DeletionReceipt,
     DocumentClaim,
@@ -1191,8 +1192,18 @@ class DocumentRepository:
         return value
 
     def extraction_view(self, tenant, value: ExtractionRevision) -> ExtractionView:
-        quote = self._content(tenant, value.document_id, "quote", value.extraction_id)
-        item = self._content(tenant, value.document_id, "value", value.extraction_id)
+        # Legacy rows used the extraction ID. Corrections retain each private value
+        # by its immutable content hash; deletion still removes all document text.
+        def content(kind, sha256):
+            text = self._content(tenant, value.document_id, kind, f"{value.extraction_id}@{sha256}")
+            if text is None:
+                text = self._content(tenant, value.document_id, kind, value.extraction_id)
+            if text is not None and canonical_json_hash(text) != sha256:
+                raise IntegrityFailure("Extraction text differs.", code="CONTENT_INTEGRITY")
+            return text
+
+        quote = content("quote", value.locator.quote_sha256)
+        item = content("value", value.value_sha256)
         if (quote is None) != (item is None):
             raise IntegrityFailure("Extraction text is incomplete.", code="CONTENT_INTEGRITY")
         return ExtractionView(extraction=value, quote=quote, value=item)
@@ -1202,6 +1213,25 @@ class DocumentRepository:
         value = self.extraction(tenant, extraction_id, revision)
         self._r._visible_case_row(tenant, value.case_id)
         return self.extraction_view(tenant, value)
+
+    def extraction_history(self, extraction_id, context, *, before=None, limit=20):
+        tenant = self._scope(context)
+        current = self.extraction(tenant, extraction_id)
+        self._r._visible_case_row(tenant, current.case_id)
+        if not 1 <= limit <= 50 or (before is not None and before < 1):
+            raise ContractViolation("History page invalid.", code="EXTRACTION_QUERY_INVALID")
+        rows = self._r._db.execute(
+            "SELECT revision FROM document_extraction_revision WHERE tenant_id=? "
+            "AND extraction_id=? AND (? IS NULL OR revision<?) ORDER BY revision DESC LIMIT ?",
+            (tenant, extraction_id, before, before, limit + 1),
+        ).fetchall()
+        return ExtractionPage(
+            items=[
+                self.extraction_view(tenant, self.extraction(tenant, extraction_id, row[0]))
+                for row in rows[:limit]
+            ],
+            next_cursor=str(rows[limit - 1][0]) if len(rows) > limit else None,
+        )
 
     def extractions(self, context, *, case_id=None, document_id=None, after="", limit=20):
         tenant = self._scope(context)
@@ -1259,15 +1289,7 @@ class DocumentRepository:
                 "The field was not part of this request.", code="EXTRACTION_FIELD_INVALID"
             )
 
-    @atomic
-    def record_extraction(self, body: RecordExtraction, context) -> ExtractionView:
-        tenant = self._scope(context, "case:write")
-        digest = request_digest("extraction.record", body)
-        found = self._receipts.find(tenant, context.idempotency_key, context.principal_id, digest)
-        if found is not None:
-            return self.extraction_view(
-                tenant, self.extraction(tenant, found.resource_id, found.revision)
-            )
+    def _extraction_source(self, body, context, tenant):
         _, document = self._visible(context, body.document_id, action="case:write")
         if (document.revision, document.sha256) != (body.document_revision, body.document_sha256):
             raise Conflict("Document changed; reopen it.", code="DOCUMENT_VERSION_CONFLICT")
@@ -1297,7 +1319,6 @@ class DocumentRepository:
                 )
             page_sha = canonical_json_hash(text)
         self._requested_field(tenant, document, body.request_field_id)
-        extraction_id = self._r._guard.new_id("extraction")
         locator = PageLocator(
             document_id=document.document_id,
             object_sha256=document.object.sha256,
@@ -1308,6 +1329,17 @@ class DocumentRepository:
             page_text_sha256=page_sha,
             quote_sha256=canonical_json_hash(body.quote),
         )
+        return document, locator
+
+    @atomic
+    def record_extraction(self, body: RecordExtraction, context) -> ExtractionView:
+        tenant = self._scope(context, "case:write")
+        digest = request_digest("extraction.record", body)
+        found = self._receipts.find(tenant, context.idempotency_key, context.principal_id, digest)
+        if found is not None:
+            return self.get_extraction(found.resource_id, context, found.revision)
+        document, locator = self._extraction_source(body, context, tenant)
+        extraction_id = self._r._guard.new_id("extraction")
         raw = dict(
             schema_version="document-extraction/1",
             tenant_id=tenant,
@@ -1361,6 +1393,87 @@ class DocumentRepository:
         )
         return self.extraction_view(tenant, value)
 
+    @atomic
+    def correct_extraction(self, extraction_id, body: CorrectExtraction, context) -> ExtractionView:
+        tenant = self._scope(context, "case:write")
+        digest = request_digest("extraction.correct:" + extraction_id, body)
+        found = self._receipts.find(tenant, context.idempotency_key, context.principal_id, digest)
+        if found is not None:
+            return self.get_extraction(extraction_id, context, found.revision)
+        prior = self.extraction(tenant, extraction_id)
+        self._r._visible_case_row(tenant, prior.case_id)
+        if (prior.revision, prior.sha256) != (body.expected_revision, body.expected_sha256):
+            raise Conflict("Extraction changed; reopen it.", code="EXTRACTION_VERSION_CONFLICT")
+        replacement = body.replacement
+        if replacement.document_id != prior.document_id:
+            raise ContractViolation(
+                "A correction must retain its source document.", code="EXTRACTION_SOURCE_INVALID"
+            )
+        document, locator = self._extraction_source(replacement, context, tenant)
+        if (document.case_id, document.provenance) != (prior.case_id, prior.provenance):
+            raise IntegrityFailure(
+                "Extraction source binding differs.", code="EXTRACTION_INTEGRITY_INVALID"
+            )
+        updates = dict(
+            locator=locator.model_dump(mode="json"),
+            label=replacement.label,
+            value_sha256=canonical_json_hash(replacement.value),
+            value_kind=replacement.value_kind,
+            request_field_id=replacement.request_field_id,
+        )
+        raw = prior.model_dump(mode="json", exclude={"sha256"})
+        if all(raw[name] == value for name, value in updates.items()):
+            raise ContractViolation(
+                "The extracted value is unchanged.", code="EXTRACTION_UNCHANGED"
+            )
+        raw.update(
+            **updates,
+            revision=prior.revision + 1,
+            processing="extracted_value"
+            if replacement.method == "text_layer_span"
+            else "analyst_transcription",
+            review="unreviewed",
+            corroboration="not_corroborated",
+            links=[],
+            rationale=body.reason,
+            recorded_by=context.principal_id,
+            updated_by=context.principal_id,
+            updated_at=utc_text(self._r._guard.now()),
+            previous_sha256=prior.sha256,
+        )
+        value = self._insert_extraction(raw)
+        for kind, text in (("quote", replacement.quote), ("value", replacement.value)):
+            content_key = f"{extraction_id}@{canonical_json_hash(text)}"
+            retained = self._content(tenant, prior.document_id, kind, content_key)
+            if retained is None:
+                self._put_content(tenant, prior.document_id, kind, content_key, text)
+            elif retained != text:
+                raise IntegrityFailure("Extraction text differs.", code="CONTENT_INTEGRITY")
+        self._receipts.remember(
+            tenant,
+            context.idempotency_key,
+            context.principal_id,
+            digest,
+            "extraction.correct",
+            "extraction",
+            extraction_id,
+            value.revision,
+        )
+        self._audit(
+            tenant,
+            prior.case_id,
+            "document.value_corrected",
+            context,
+            {
+                "extraction_id": extraction_id,
+                "document_id": prior.document_id,
+                "revision": value.revision,
+                "previous_sha256": prior.sha256,
+                "sha256": value.sha256,
+            },
+        )
+        return self.extraction_view(tenant, value)
+
     def link_digest(self, tenant, case_id, link, context) -> str | None:
         """Resolve a corroboration link inside the same case to its retained hash."""
         if link.kind == "case_evidence":
@@ -1403,9 +1516,7 @@ class DocumentRepository:
         digest = request_digest("extraction.review:" + extraction_id, body)
         found = self._receipts.find(tenant, context.idempotency_key, context.principal_id, digest)
         if found is not None:
-            return self.extraction_view(
-                tenant, self.extraction(tenant, extraction_id, found.revision)
-            )
+            return self.get_extraction(extraction_id, context, found.revision)
         prior = self.extraction(tenant, extraction_id)
         self._r._visible_case_row(tenant, prior.case_id)
         if prior.revision != body.expected_revision:

@@ -356,3 +356,12 @@ test("commercial citations remain private with explicit read revision and closed
   assert.equal(handler.policy(path, "DELETE"), null);
   assert.equal(publicHandler.routePolicy(path), null);
 });
+
+test("extraction corrections and retained history stay private with exact verbs", () => {
+  assert.deepEqual(handler.policy("/v1/extractions/extraction-test/correct", "POST"), []);
+  assert.deepEqual(handler.policy("/v1/extractions/extraction-test/history", "GET"), ["before", "limit"]);
+  assert.equal(handler.policy("/v1/extractions/extraction-test/correct", "GET"), null);
+  assert.equal(handler.policy("/v1/extractions/extraction-test/history", "POST"), null);
+  assert.equal(publicHandler.routePolicy("/v1/extractions/extraction-test/history"), null);
+  assert.equal(handler.policy("/v1/extractions/extraction-test/export", "GET"), null);
+});

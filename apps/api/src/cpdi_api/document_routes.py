@@ -23,6 +23,7 @@ from cpdi_contracts import (
 )
 from cpdi_contracts.documents import (
     MEDIA_EXTENSIONS,
+    CorrectExtraction,
     DeleteDocument,
     DocumentHistory,
     DocumentOperation,
@@ -431,6 +432,42 @@ def register_document_routes(app, services, security):
         ctx = read(request, principal)
         with services.application_state.read(ctx) as session:
             return private(session.documents.get_extraction(extraction_id, ctx, revision))
+
+    @app.get(
+        "/v1/extractions/{extraction_id}/history",
+        response_model=ExtractionPage,
+        operation_id="extractions.history",
+    )
+    def extraction_history(
+        extraction_id: str,
+        request: Request,
+        before: int | None = Query(None, ge=1),
+        limit: int = Query(20, ge=1, le=50),
+        principal: Principal = Depends(reader),
+    ):
+        closed_query(request, {"before", "limit"})
+        ctx = read(request, principal)
+        with services.application_state.read(ctx) as session:
+            return private(
+                session.documents.extraction_history(extraction_id, ctx, before=before, limit=limit)
+            )
+
+    @app.post(
+        "/v1/extractions/{extraction_id}/correct",
+        response_model=ExtractionView,
+        operation_id="extractions.correct",
+    )
+    def correct(
+        extraction_id: str,
+        body: CorrectExtraction,
+        request: Request,
+        principal: Principal = Depends(writer),
+        key: str = Depends(require_idempotency),
+    ):
+        closed_query(request)
+        ctx = mutation(request, principal, key)
+        with services.application_state.write(ctx) as session:
+            return private(session.documents.correct_extraction(extraction_id, body, ctx))
 
     @app.post(
         "/v1/extractions/{extraction_id}/review",

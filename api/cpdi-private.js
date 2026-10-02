@@ -109,8 +109,9 @@ function policy(path, method) {
   if (new RegExp(`^/v1/documents/${ID}/(?:rescan|delete)$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/document-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (path === "/v1/extractions") return method === "GET" ? ["case_id", "document_id", "cursor", "limit"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/extractions/${ID}/history$`).test(path) && method === "GET") return ["before", "limit"];
   if (new RegExp(`^/v1/extractions/${ID}$`).test(path) && method === "GET") return ["revision"];
-  if (new RegExp(`^/v1/extractions/${ID}/review$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/extractions/${ID}/(?:review|correct)$`).test(path) && method === "POST") return [];
   if (path === "/v1/ownership") return method === "GET" ? ["case_id", "cursor", "limit"] : method === "POST" ? [] : null;
   if (path === "/v1/ownership/validate" && method === "POST") return [];
   if (new RegExp(`^/v1/ownership/${ID}$`).test(path) && method === "GET") return ["revision"];

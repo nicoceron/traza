@@ -39,23 +39,27 @@ function TemplateStudio({ token, tenant, actor, manager }: { token: string; tena
   const opened = (value: TemplateRevision) => { setSelected(value); setContent(structuredClone(value.content)); setDirty(false); setPreview(null); setHistory([]); };
   async function operate(work: () => Promise<void>) { const current = epoch.current; setBusy(true); setError(""); setNotice(""); try { await work(); } catch (failure) { if (current === epoch.current) { const code = failure instanceof Error ? failure.message : ""; setError(failures[code] ?? (/^[A-Z_0-9]+$/.test(code) ? `No se completó la operación (${code}).` : "Revisa la plantilla: hay campos incompletos o inválidos.")); } } finally { if (current === epoch.current) setBusy(false); } }
   const save = async () => {
+    const version = epoch.current, current = () => epoch.current === version;
     const parsed = templateContentSchema.parse(content);
-    const saved = await mutateDocument(token, tenant, actor, selected ? { action: `template.draft:${selected.template_id}`, body: { expected_revision: selected.revision, content: parsed } } : { action: "template.create", body: parsed }, raw => validateTemplate(raw, tenant)) as TemplateRevision;
+    const saved = await mutateDocument(token, tenant, actor, selected ? { action: `template.draft:${selected.template_id}`, body: { expected_revision: selected.revision, content: parsed } } : { action: "template.create", body: parsed }, raw => validateTemplate(raw, tenant), current) as TemplateRevision;
     const reopened = await readTemplate(token, tenant, saved.template_id, saved.revision, true);
     if (reopened.sha256 !== saved.sha256) throw new Error("KYB_READBACK_MISMATCH");
+    if (!current()) return;
     opened(reopened); setItems(prior => [reopened, ...prior.filter(item => item.template_id !== reopened.template_id)]); setNotice(`Borrador ${reopened.revision} guardado y verificado.`);
   };
   const publish = async () => {
+    const version = epoch.current, current = () => epoch.current === version;
     if (!selected || !preview || dirty || selected.status !== "draft") return;
     if (await canonicalHash(selected.content) !== preview.sha) throw new Error("KYB_TEMPLATE_PREVIEW_MISMATCH");
-    const published = await mutateDocument(token, tenant, actor, { action: `template.publish:${selected.template_id}`, body: { expected_revision: selected.revision, content_sha256: preview.sha } }, raw => validateTemplate(raw, tenant)) as TemplateRevision;
+    const published = await mutateDocument(token, tenant, actor, { action: `template.publish:${selected.template_id}`, body: { expected_revision: selected.revision, content_sha256: preview.sha } }, raw => validateTemplate(raw, tenant), current) as TemplateRevision;
+    if (!current()) return;
     opened(published); setItems(prior => [published, ...prior.filter(item => item.template_id !== published.template_id)]); setNotice(`Versión ${published.revision} publicada. Las solicitudes emitidas antes conservan su versión.`);
   };
   const pending = (() => { try { return pendingDocumentOperation(tenant, actor); } catch { return null; } })();
   return <div className="stack">
     <CoverageNotice>Una plantilla define qué se pide a una contraparte, con qué propósito y por cuánto tiempo. Publicar crea una versión inmutable; las solicitudes emitidas fijan su versión y las ediciones posteriores no reescriben lo que ya se pidió o se envió.</CoverageNotice>
     {error ? <p className="work-message work-error" role="alert">{error}</p> : null}{notice ? <p className="work-message" role="status">{notice}</p> : null}{busy ? <p role="status">Guardando y verificando…</p> : null}
-    {pending ? <Panel title="Operación pendiente de comprobar"><p>Se conserva su clave. Reconcilia antes de repetir.</p><button className="button button-secondary" disabled={busy} onClick={() => void operate(async () => { await reconcileDocument(token, tenant, actor); setItems(await listTemplates(token, tenant, manager)); })}>Reconciliar operación</button></Panel> : null}
+    {pending ? <Panel title="Operación pendiente de comprobar"><p>Se conserva su clave. Reconcilia antes de repetir.</p><button className="button button-secondary" disabled={busy} onClick={() => void operate(async () => { const version = epoch.current; await reconcileDocument(token, tenant, actor, () => epoch.current === version); setItems(await listTemplates(token, tenant, manager)); })}>Reconciliar operación</button></Panel> : null}
     <Panel title={manager ? "Plantillas del espacio (última revisión)" : "Plantillas publicadas"}>
       {items.length ? <div className="work-list">{items.map(item => <button type="button" className="work-list-item" key={item.template_id} disabled={busy || dirty} onClick={() => void operate(async () => opened(await readTemplate(token, tenant, item.template_id, item.revision, manager)))}><span><strong>{item.content.name}</strong><small>Revisión {item.revision} · {item.updated_by} · {new Date(item.updated_at).toLocaleString("es-CO")}</small></span><Badge tone={item.status === "published" ? "success" : "info"}>{item.status === "published" ? "Publicada" : "Borrador"}</Badge></button>)}</div> : <EmptyState title="Sin plantillas" detail={manager ? "Crea una plantilla con propósito, avisos y requisitos explícitos." : "Un administrador debe publicar una plantilla antes de emitir solicitudes."} />}
       {manager ? <button type="button" className="button button-secondary" disabled={busy || dirty || Boolean(pending)} onClick={() => { setSelected(null); setContent(freshTemplate()); setPreview(null); }}>Nueva plantilla</button> : null}
@@ -108,5 +112,5 @@ function TemplateStudio({ token, tenant, actor, manager }: { token: string; tena
 
 export function KybTemplateWorkspace() {
   const { session } = usePrivateWorkspace();
-  return <><PrivateWorkspaceAccess />{session?.principal.tenant_id ? <TemplateStudio key={`${session.principal.tenant_id}:${session.principal.principal_id}`} token={session.token} tenant={session.principal.tenant_id} actor={session.principal.principal_id} manager={session.principal.permissions.includes("*") || session.principal.permissions.includes("kyb:template")} /> : null}</>;
+  return <><PrivateWorkspaceAccess />{session?.principal.tenant_id ? <TemplateStudio key={JSON.stringify([session.principal.tenant_id, session.principal.principal_id, session.token, session.expiresAt, session.principal.permissions])} token={session.token} tenant={session.principal.tenant_id} actor={session.principal.principal_id} manager={session.principal.permissions.includes("*") || session.principal.permissions.includes("kyb:template")} /> : null}</>;
 }

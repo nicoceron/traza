@@ -1065,6 +1065,18 @@
       "private": true
     },
     {
+      "id": "extractions.correct",
+      "method": "POST",
+      "path": "/v1/extractions/{extraction_id}/correct",
+      "private": true
+    },
+    {
+      "id": "extractions.history",
+      "method": "GET",
+      "path": "/v1/extractions/{extraction_id}/history",
+      "private": true
+    },
+    {
       "id": "extractions.review",
       "method": "POST",
       "path": "/v1/extractions/{extraction_id}/review",
