@@ -56,6 +56,52 @@ isolated browser acceptance in its workstream. Root integration preserves the
 document evidence recovery guards and passed nine API/state tests, 51 client
 tests and TypeScript validation. It is not included in live R6.
 
+## Integrated follow-up checkpoint
+
+The next source checkpoint also integrates [submitted-document retention](SUBMITTED_DOCUMENT_RETENTION.md)
+and [durable geographic refresh outcomes](GEO_REFRESH_OUTCOMES.md). Exact
+submitted-file removal retains the original immutable submission and operation
+receipts; physical deletion and its restore-inventory checks remain separate
+from admission. Geographic attempts retain their own interrupted, failed or
+published outcomes alongside the independently verified accepted edition.
+Neither workflow was exercised against private production records.
+
+An isolated real P05/API/TLS-BFF browser check reproduced a revoked operator's
+old private Home content remaining visible after a 401. The shared private
+transport now invalidates only the matching active operator credential and
+unmounts its private workspace. A late rejection cannot clear a newer session;
+403, server and transport errors remain distinct, and uncertain-command markers
+are preserved. The same browser journey then proved that revocation removes
+the loaded case and every private Home section. Fourteen focused tests pass,
+including unchanged customer CSRF behavior; independent review found no blocker.
+The temporary database, keys, certificates, listeners and browser tab were
+removed. Evidence is in `operator-revocation-ui/acceptance.json` under the main
+completion artifacts directory.
+
+At `58fb5ff`, the integrated focused geographic refresh, document-retention and
+restore-inventory suites pass all 30 tests. The complete web run passes 75 Node
+checks and 644 Vitest tests (one skipped), with TypeScript, build, Ruff, package
+boundaries, references and lock integrity. Both current OpenAPI snapshots are
+regenerated together; frozen R1 remains unchanged.
+
+The earlier `ec113bb` full Python run passed 3,808 tests (25 skipped, four
+deselected) with one failure caused by the invocation placing temporary files
+outside the required `artifacts/tmp` tree. The exact failing tooling test passes
+with the normal configured invocation; no product or test code was changed for
+it. This records a full run plus a focused correction, not a clean full-run
+result. The separate operations run passed 669 tests (nine skipped, one
+deselected). Its full web baseline passed 74 Node and 621 Vitest tests (one
+skipped). Subsequent changes still require their final combined source and
+release checks.
+
+A separate bounded middleware audit at `ec113bb` rejected all 825 requests to
+275 protected operations using missing, invalid and normally revoked operator
+credentials. It used isolated normal P05 principals and fresh applications to
+stay within the unchanged request limiter. This proves those authentication
+refusals; it does not establish all-route cross-tenant resource isolation or
+coverage of routes added after that source checkpoint. The earlier rate-limited
+attempt and corrected audit receipts both remain retained.
+
 ## Completed operational work
 
 - Rechecked the current checkout, every registered worktree and the live cluster.
