@@ -27,6 +27,35 @@ See [the contract and limits](RETAINED_GEO_BRIEFS.md). This follow-up is not par
 of the frozen R6 release and does not close genuine-customer or broader
 answerability-builder acceptance.
 
+## Scenario and unfinished-work acceptance — isolated follow-up
+
+The actual built UI, BFF, TLS API, P05 and P18 completed a declared paint
+scenario: 100 m², surface ratio 2, two coats, 10 m²/litre coverage and 10% waste
+produced 44 litres; coverage sensitivity of 5 and 20 produced 88 and 22 litres.
+Blanking the required area immediately invalidated the preview. A deliberately
+lost successful save response recovered the exact committed case without a
+second creation. After an explicit needs-information decision, report generation
+produced four verified artifacts. The browser's downloaded PDF matched P03, and
+restarting the API preserved the exact case revision, scenario and artifact
+hashes. All records were synthetic and isolated. Retained evidence is in
+`artifacts/completion-20261002/scenario-ui/acceptance.json` with the PDF and
+before/after restart receipts.
+
+At an actual 375 × 812 CSS viewport, document width was 375 and the saved
+evidence disclosure worked by keyboard. This establishes DOM overflow and
+disclosure behavior, not full mobile visual acceptance. The check identified
+missing keyboard focus on scenario table regions and a missing explanation for
+the disabled report button while a decision is pending. Retained scenario
+editing/comparison is also unfinished. These findings remain explicit follow-up
+work. The temporary database, credentials, certificate, duplicate browser
+download, servers and test tab were removed; the verified PDF remains.
+
+The [unfinished-work feed](UNFINISHED_WORK.md) is now integrated locally. Its
+four authorized execution owners and exact historical destinations passed
+isolated browser acceptance in its workstream. Root integration preserves the
+document evidence recovery guards and passed nine API/state tests, 51 client
+tests and TypeScript validation. It is not included in live R6.
+
 ## Completed operational work
 
 - Rechecked the current checkout, every registered worktree and the live cluster.
@@ -512,6 +541,13 @@ all source/scan/acceptance receipts and the remote archive copies remain. Each
 affected snapshot has exact restore commands and hashes; the full stat/hash
 proof and per-file deletion journal are in `workspace-archive/`. This is archive
 deduplication, not private-state backup acceptance or removal of the final copy.
+
+After R6 acceptance, the eight R4/R5 compressed archives were likewise verified
+against their exact retained copies on Pegasus and Thinker. Removing only the
+redundant local copies reclaimed a further 4,908,439,977 bytes (about 4.6 GiB).
+The live R6 local archives remain. Per-snapshot restore instructions, original
+source/OCI/scan/acceptance records, remote full-hash proof and the per-file removal
+journal are retained. No private application state or cluster image was deleted.
 
 The rejected, never-deployed R6 candidate's four exact local context/image
 archives (2,454,482,037 bytes) and three unused local image tags were also removed

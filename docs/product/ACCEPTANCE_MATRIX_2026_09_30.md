@@ -209,7 +209,7 @@ not be promoted into customer production records or committed datasets.
 | R036 | Partial | H reviewed cells; Z twelve brief cells live on the cluster (historical). | Per-topic question/cohort acceptance with locators, denominators and uncertainty. |
 | R037 | Partial | H/I pack labels keep agriculture/tourism/procurement distinctions. | Real sector pack journeys and exports for each stated distinction. |
 | R038 | Partial | H/I/M label limits; GE labels census year, units and method notes and keeps schematic heights out of statistics. | Inspect every claim/export on the integrated build. |
-| R039 | Partial | M formulas and one-input sensitivity in isolated tests. | Declared input → server calculation → retained case/report → restart in a browser. |
+| R039 | Partial | M formulas and one-input sensitivity; October 2 isolated actual API/BFF/browser verified 44-litre calculation, 88/22 sensitivity, input invalidation, lost-save recovery, exact retained report/PDF and API restart ([record](COMPLETION_2026_10_02.md)). | Retained editing/comparison and genuine customer scenario acceptance; remaining templates need browser journeys. |
 | R040 | External gate | H rejects microdata promotion; household estimation disabled. | Microdata rights, weights/design/privacy/uncertainty; forecast backtesting. |
 | R041 | Verified | IN closed six-capability registry; topic rules only propose capabilities; parameters come only from validated scope; unsupported parts kept with reasons; hash-sealed approved plan; live local previews. | Keyword rules miss some phrasings (fail closed); widen only by reviewed rules. |
 | R042 | Partial | IN per-step/whole-run limits; OP fail-closed pre-run quotas; batch preparation now requires a bound admission preview before confirmation. | Measured provider/model cost and pause-on-budget; integrated customer acceptance. |
@@ -279,7 +279,7 @@ not be promoted into customer production records or committed datasets.
 | C121 | Verified | B/J exportable needs-information without clearance. | Preserve in new producers. |
 | C122 | Partial | N classification registries and join tests. | Versioned reviewed correspondences for each advertised calculation. |
 | C123 | Partial | H/I/M value classes; GE labels geo metric classes, units and denominators. | Metric-wide class/denominator inspection outside geo. |
-| C124 | Partial | M decimal units/origin/validity in isolated tests. | Integrated source/input/save/report/restart scenario journey. |
+| C124 | Partial | M decimal units/origin/validity; October 2 explicit synthetic paint assumptions passed save/report/download/restart in the actual UI, with all retained hashes unchanged. | Genuine source/input acceptance and compatible retained comparison; no publisher verification follows from fixture hashes. |
 | C125 | Verified | IN planner loads only applicable capabilities; unconfigured readers explicit (`test_unconfigured_readers_are_explicit_and_cross_tenant_reads_denied`); live local plans. | Other packs need reviewed adapters before planning includes them. |
 | C126 | Verified | A/C separate private terms from public cache; WS/PL/IN/DK cross-tenant denial; lists absent from public BFF. | Final all-route isolation audit (R001). |
 | C127 | Partial | A/S cleanup; DK, IN and GE terminal/restart paths tested. | Success/error/cancel/crash receipts for every remaining producer. |
@@ -325,7 +325,7 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 | S21 | Partial | TerritoryComparison and DecisionTerritoryComparison; compatible retained city/department pairs, explicit missing/ambiguous groups, actual isolated HTML/PDF and mobile lost-response recovery. | Two genuine compatible territories with customer-reviewed retained report; no synthetic fixture counts as that proof. |
 | S22 | Partial | SurveyExplorer and brief cells (H); Z historical live brief. | Every supported topic/cohort/interval journey. |
 | S23 | Partial | I recipes with sector contexts. | Supported sector briefs with retained output. |
-| S24 | Partial | `/scenarios` (M). | Preview → persisted version → report/reopen with editable comparison. |
+| S24 | Partial | `/scenarios` (M); isolated preview → saved version → verified report/download → restart/reopen passes October 2. Actual 375 px DOM has no document overflow; full mobile visual acceptance is not claimed. | Retained editing/comparison, keyboard-focusable result tables, report-gate explanation and customer acceptance. |
 | S25 | Verified | IN planner and plan review: supported/unsupported subquestions, per-step and whole-run limits, immutable approval; local 1024/375 px. | Customer-session acceptance. |
 | S26 | Verified | IN run strip, interrupted-lease notice, cancel/resume, verified answer, synchronized table/timeline/map/graph, case attachment, deep link after reload. | Daemon-driven progress (local runs used signed calls); customer-session acceptance. |
 | S27 | Partial | WS `/cases` library and drafts. | As R055; customer-role acceptance. |
