@@ -20,6 +20,9 @@ the closed artifact filename, expected/observed artifact hashes and the manifest
 The opened descriptor and canonical path must keep device, inode, size, mtime and
 ctime unchanged. P14 rechecks those identities and the exact parsed manifest
 inside the existing P05 writer before recording the observation.
+Callers supply canonical retained/build paths. Test fixture owners resolve a
+platform temporary-root alias before building; readers never normalize a
+symlinked revision or artifact into an apparently valid retained path.
 It records no customer input, source rows, tenant context or arbitrary path.
 Identical unresolved mismatches share one incident; repeated detections remain
 bounded and idempotent. A later recurrence after an explicit restore creates a
