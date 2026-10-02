@@ -184,3 +184,18 @@ and SITP stops, SED schools / SDS health / IDRD parks as dedicated site layers,
 POT 555 treatments and activity areas, and year-over-year block change
 (2017–2026). Cali, Barranquilla and Bucaramanga publish no georeferenced crash
 points. National IDEAM flood-depth sets cover none of the five cities.
+
+## Serving verification cost
+
+The current catalog resolves each layer pointer once, then uses that exact
+manifest for both integrity verification and the response. A publication is
+visible on the next request; the catalog itself has no TTL cache. File proofs
+bind the manifest SHA plus device/inode/size/mtime/ctime, are bounded to 64 entries,
+and are recorded only when both file identities remain stable through hashing.
+A changed manifest or file forces verification again; damaged layers remain
+explicitly unavailable. The initial read still verifies every served byte.
+
+The October 2 measured API bottleneck also includes per-request Argon2 credential
+verification under its 750m CPU limit; see the [bounded bearer proof design and
+measurement record](product/BEARER_VERIFICATION_CACHE.md). Local regressions do not
+replace the failed live load receipts or the required post-deployment rerun.
