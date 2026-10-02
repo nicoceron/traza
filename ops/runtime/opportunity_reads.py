@@ -537,8 +537,11 @@ class OpportunityReads:
         metadata_url = f"{HOST}/api/views/{dataset}.json"
         rows_url = f"{HOST}/resource/{dataset}.json"
         context = RunContext(
-            trace_id=run_id, pipeline_run_id=run_id, package_id="P22",
-            idempotency_key=run_id, requested_by="public-buyer-discovery",
+            trace_id=run_id,
+            pipeline_run_id=run_id,
+            package_id="P22",
+            idempotency_key=run_id,
+            requested_by="public-buyer-discovery",
         )
         policy = host_policy()
         http = ManagedHttpClient(HostPolicyRegistry([policy]), work, clock=Clock(), max_redirects=0)
@@ -547,10 +550,13 @@ class OpportunityReads:
         try:
             for index, url in enumerate((metadata_url, rows_url, metadata_url)):
                 request = FetchRequest(
-                    source_system_id="socrata-www-datos-gov-co", asset_id=f"buyer-{dataset}",
-                    url=url, query=query if index == 1 else [],
+                    source_system_id="socrata-www-datos-gov-co",
+                    asset_id=f"buyer-{dataset}",
+                    url=url,
+                    query=query if index == 1 else [],
                     host_policy_id=policy.host_policy_id,
-                    expected_content_types=["application/json"], max_response_bytes=MAX_BYTES,
+                    expected_content_types=["application/json"],
+                    max_response_bytes=MAX_BYTES,
                     idempotency_key=f"{run_id}:{index}",
                 )
                 fetched = await http.fetch(request, context)
@@ -561,18 +567,21 @@ class OpportunityReads:
                         if fetched.observation.status_code in {401, 403}
                         else "BUYER_SOURCE_UNAVAILABLE",
                         details={
-                            "stage": stage, "status_code": fetched.observation.status_code,
+                            "stage": stage,
+                            "status_code": fetched.observation.status_code,
                             "phase": ("metadata_before", "projection", "metadata_after")[index],
                         },
                     )
                 if fetched.classification != "expected_data" or fetched.warning_codes:
                     raise ContractViolation(
                         "La fuente no devolvió el formato aprobado.",
-                        code="BUYER_SOURCE_FORMAT_INVALID", details={"stage": stage},
+                        code="BUYER_SOURCE_FORMAT_INVALID",
+                        details={"stage": stage},
                     )
                 data = fetched.local_spool_path.read_bytes()
                 if (
-                    len(data) > MAX_BYTES or len(data) != fetched.size_bytes
+                    len(data) > MAX_BYTES
+                    or len(data) != fetched.size_bytes
                     or hashlib.sha256(data).hexdigest() != fetched.sha256.hex_digest
                 ):
                     raise IntegrityFailure(
@@ -582,22 +591,29 @@ class OpportunityReads:
                     payload = _json(data)
                 except (ValueError, UnicodeError):
                     raise ContractViolation(
-                        "La fuente no devolvió JSON válido.", code="BUYER_SOURCE_FORMAT_INVALID",
+                        "La fuente no devolvió JSON válido.",
+                        code="BUYER_SOURCE_FORMAT_INVALID",
                         details={"stage": stage},
                     ) from None
                 acquired += len(data)
-                responses.append({
-                    "url": str(fetched.observation.final_url),
-                    "status": fetched.observation.status_code,
-                    "retrieved_at": fetched.observation.retrieved_at.isoformat(),
-                    "body_sha256": fetched.sha256.hex_digest, "size_bytes": fetched.size_bytes,
-                })
+                responses.append(
+                    {
+                        "url": str(fetched.observation.final_url),
+                        "status": fetched.observation.status_code,
+                        "retrieved_at": fetched.observation.retrieved_at.isoformat(),
+                        "body_sha256": fetched.sha256.hex_digest,
+                        "size_bytes": fetched.size_bytes,
+                    }
+                )
                 if index != 1:
                     from ops.runtime.source_drift import validate_metadata_with_incident
 
                     validate_metadata_with_incident(
-                        stage, payload, monitor=self.schema_monitor,
-                        response_sha256=fetched.sha256.hex_digest, run_id=run_id,
+                        stage,
+                        payload,
+                        monitor=self.schema_monitor,
+                        response_sha256=fetched.sha256.hex_digest,
+                        run_id=run_id,
                         phase="metadata_before" if index == 0 else "metadata_after",
                         observed_at=datetime.fromtimestamp(self.now(), UTC),
                     )
@@ -617,12 +633,19 @@ class OpportunityReads:
                 scope.stage, query_parameters(scope), run_id, work
             )
             snapshot = normalize_snapshot(
-                scope, payloads[1], payloads[0], payloads[2],
+                scope,
+                payloads[1],
+                payloads[0],
+                payloads[2],
                 observed_at=datetime.fromtimestamp(self.now(), UTC).isoformat(),
             )
             reference, retained_bytes = self._retain(
-                snapshot, work, projection_path=projection_path,
-                metadata_before=payloads[0], metadata_after=payloads[2], responses=responses,
+                snapshot,
+                work,
+                projection_path=projection_path,
+                metadata_before=payloads[0],
+                metadata_after=payloads[2],
+                responses=responses,
             )
         return snapshot.model_dump(mode="json"), reference, acquired + retained_bytes
 

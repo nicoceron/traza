@@ -4,8 +4,10 @@ Source implementation checkpoint, October 2, 2026. C109/S44/S45 now has an
 optional **unconfirmed renewal planning hypothesis** for one selected contract.
 It requires an explicit bounded source read, exact identity and a user-declared
 planning rule. It does not establish an announced renewal or an open tender.
-At this checkpoint only source parsing and peer review have run locally;
-Pegasus execution, real-source acceptance and browser acceptance remain pending.
+Local work remains source parsing and peer review only. The first focused
+Pegasus run passed the client and source-reader checks but exposed three gaps
+described below; the corrected backend/report checkpoint awaits its retry.
+Real-source acceptance and browser acceptance remain pending.
 No deployment or whole-C109 completion is claimed.
 
 This replaces the earlier proposal for a separate date-context subsystem. Saving
@@ -205,6 +207,19 @@ Source code and explicitly synthetic fixtures are now written. No real contract
 query, live private record, source execution or deployment occurred in this slice.
 
 ## Implementation and finite validation scope
+
+The first Pegasus run at `f3d116ff` plus reviewed formatting/OpenAPI changes
+passed 120 Python checks, 97 Vitest checks, 31 Node gateway checks, both
+TypeScript checks, the web build, boundaries, references, lock and formatting.
+Three live tests were deselected by the normal project policy. The 23 Python
+failures comprised 18 fixtures using the wrong opportunity purpose, four API
+checks stopped by missing private cache headers, and one retained-report field
+allowlist omission. Production purpose enforcement stays unchanged; the fixture
+now uses its normal procurement context. Both renewal responses use the existing
+route-owned private JSON response pattern, and the strict report field contracts
+include only the complete renewal group. New contract/client checks reject
+partial outcome-only selection. These corrections and the five remaining long
+Python strings require a Pegasus retry; they are not counted as passed yet.
 
 P01 [`renewal_reviews.py`](../../packages/cpdi-contracts/src/cpdi_contracts/renewal_reviews.py)
 owns canonical proof/rule/private result. P09

@@ -191,16 +191,19 @@ def test_lost_reply_exact_receipt_replay_without_source_or_proof_lookup(api_bund
         )
     other_auth = {"Authorization": "Bearer " + other.bearer_token.get_secret_value()}
     assert client.get(operation, headers=other_auth).status_code == 409
-    assert client.post(
-        path, json=body, headers={**other_auth, "Idempotency-Key": key}
-    ).status_code == 409
+    assert (
+        client.post(path, json=body, headers={**other_auth, "Idempotency-Key": key}).status_code
+        == 409
+    )
     # The response is treated as lost; recover the exact actor/request receipt.
     assert client.get(operation, headers=api_bundle.auth).json() == accepted
-    assert client.get(
-        f"/v1/workflows/{work['case_id']}?revision=2", headers=api_bundle.auth
-    ).json() == accepted
+    assert (
+        client.get(f"/v1/workflows/{work['case_id']}?revision=2", headers=api_bundle.auth).json()
+        == accepted
+    )
     replay = client.post(path, json=body, headers=headers)
     assert replay.status_code == 200, replay.text
+    assert "no-store" in replay.headers["cache-control"]
     assert replay.json() == accepted
     assert (source.fresh_reads, source.proof_reads) == (1, 1)
     history = client.get(f"/v1/workflows/{work['case_id']}/history", headers=api_bundle.auth)

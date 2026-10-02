@@ -145,8 +145,14 @@ class RenewalEvaluation(Closed):
     rule: Literal["contract-renewal-review/1"] = "contract-renewal-review/1"
     outcome: Literal["review_potential_renewal", "outside_planning_window", "insufficient_evidence"]
     reason: Literal[
-        "end_in_window", "end_before_window", "end_after_window", "end_missing",
-        "end_invalid", "signature_missing", "signature_invalid", "status_missing",
+        "end_in_window",
+        "end_before_window",
+        "end_after_window",
+        "end_missing",
+        "end_invalid",
+        "signature_missing",
+        "signature_invalid",
+        "status_missing",
         "end_before_signature",
     ]
     end_calendar_date: date | None
@@ -200,9 +206,7 @@ def evaluate_renewal(
         else:
             reason = "end_in_window"
         outcome = (
-            "review_potential_renewal"
-            if reason == "end_in_window"
-            else "outside_planning_window"
+            "review_potential_renewal" if reason == "end_in_window" else "outside_planning_window"
         )
     return RenewalEvaluation(
         outcome=outcome,
@@ -228,7 +232,8 @@ class RenewalReviewPreview(Closed):
     def integrity(self) -> Self:
         if (
             self.proof.row.observation_id != self.request.selection.observation_id
-            or self.evaluation != evaluate_renewal(
+            or self.evaluation
+            != evaluate_renewal(
                 self.proof.row, self.request.planning_date, self.request.horizon_days
             )
             or self.limitations != LIMITATIONS
@@ -250,8 +255,11 @@ class RenewalReviewPreview(Closed):
         )
         raw = {
             "schema_version": "renewal-review-preview/1",
-            "tenant_id": tenant_id, "principal_id": principal_id, "case_id": case_id,
-            "request": request.model_dump(mode="json"), "proof": proof.model_dump(mode="json"),
+            "tenant_id": tenant_id,
+            "principal_id": principal_id,
+            "case_id": case_id,
+            "request": request.model_dump(mode="json"),
+            "proof": proof.model_dump(mode="json"),
             "evaluation": evaluate_renewal(
                 proof.row, request.planning_date, request.horizon_days
             ).model_dump(mode="json"),

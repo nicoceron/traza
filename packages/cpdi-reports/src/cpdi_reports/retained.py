@@ -134,7 +134,9 @@ def report_fields(value):
                     raise ValueError("REPORT_GROUP_LAYOUT_CHANGED")
                 fields.append(
                     _field(
-                        "renewal_reviews", section["title"], section["entries"][0]["record"],
+                        "renewal_reviews",
+                        section["title"],
+                        section["entries"][0]["record"],
                         "Grupo completo: prueba fuente, regla y horizonte del usuario, autor, "
                         "razón y límites. Hipótesis histórica sin confirmar, "
                         "no licitación abierta.",

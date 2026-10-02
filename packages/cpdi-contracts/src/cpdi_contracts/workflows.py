@@ -11,8 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from cpdi_contracts import canonical_json_hash
 from cpdi_contracts.buyer_intent import BuyerCommercialContext
 from cpdi_contracts.commercial_assessments import CommercialAssessment
-from cpdi_contracts.review_escalations import ReviewEscalation
 from cpdi_contracts.renewal_reviews import RenewalReview
+from cpdi_contracts.review_escalations import ReviewEscalation
 from cpdi_contracts.scenarios import ScenarioRequest
 
 Identifier = Annotated[

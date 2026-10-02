@@ -4,7 +4,6 @@ from cpdi_source_socrata.contract_revalidation import (
     contract_query,
     normalize_contract,
 )
-
 from cpdi_source_socrata.contracts import (
     HOST_POLICY_REQUIREMENTS,
     SOCRATA_HOST_POLICY_ID,
@@ -117,8 +116,6 @@ from .company_lookup import (
 )
 
 __all__ = [
-    "contract_query",
-    "normalize_contract",
     "BUYER_DISCOVERY_HOST",
     "BUYER_DISCOVERY_VERSION",
     "COMPANY_LOOKUP_URL",
@@ -182,6 +179,7 @@ __all__ = [
     "classify_catalog_record",
     "compare_decision_periods",
     "contract_for_company_profile_input",
+    "contract_query",
     "decision_query_parameters",
     "decision_recipe_request",
     "export_procurement_contracts",
@@ -190,6 +188,7 @@ __all__ = [
     "is_socrata_id",
     "lookup_query",
     "normalize_buyer_snapshot",
+    "normalize_contract",
     "normalize_decision_rows",
     "normalize_domain",
     "normalize_lookup",

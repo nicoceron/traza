@@ -5,7 +5,11 @@ from datetime import date, datetime
 
 import pytest
 from test_app_state import initialized_state, make_state, mutation, read
-from test_opportunities import request as opportunity_request, snapshot
+from test_opportunities import (
+    context as opportunity_context,
+    request as opportunity_request,
+    snapshot,
+)
 
 from cpdi_contracts import (
     Conflict,
@@ -78,7 +82,7 @@ def prepared(state, *, actor="admin-a", stage="contracts"):
     raw["projection_sha256"] = canonical_json_hash(raw["rows"])
     source = BuyerSnapshot.model_validate({**raw, "snapshot_id": snapshot_id(raw)})
     intent = opportunity_request(source, observation_ids=[source.rows[0].observation_id])
-    context = mutation(principal=actor, key="renewal-opportunity")
+    context = opportunity_context("renewal-opportunity", principal_id=actor)
     with state.write(context) as session:
         case = session.cases.save_opportunity(intent, source, context)
     context = mutation(principal=actor, key="renewal-work")
@@ -104,9 +108,7 @@ def prepared(state, *, actor="admin-a", stage="contracts"):
                     kind="procurement",
                     source_identity=source.snapshot_id,
                     source_revision=source.source_revision,
-                    observed_at=datetime.fromisoformat(
-                        source.observed_at.replace("Z", "+00:00")
-                    ),
+                    observed_at=datetime.fromisoformat(source.observed_at.replace("Z", "+00:00")),
                     complete=True,
                     payload=payload,
                     sha256=canonical_json_hash(payload),
@@ -201,9 +203,7 @@ def test_exact_review_restart_and_replay_before_stale_head(tmp_path):
         accept(reopened, first, body.model_copy(update={"rationale": "Changed intent"}), proof)
 
 
-@pytest.mark.parametrize(
-    "field", ["source_row_id", "record_id", "buyer_identifier", "buyer_name"]
-)
+@pytest.mark.parametrize("field", ["source_row_id", "record_id", "buyer_identifier", "buyer_name"])
 def test_consistently_rehashed_foreign_identity_is_refused(tmp_path, field):
     state = initialized_state(tmp_path)
     work, request, source = prepared(state)
@@ -387,9 +387,7 @@ def test_existing_report_request_keeps_exact_reviewed_work(tmp_path):
         changed_proof,
         key="another-renewal-review",
     )
-    assert (
-        latest.content.renewal_reviews[0].preview.evaluation.outcome == "outside_planning_window"
-    )
+    assert latest.content.renewal_reviews[0].preview.evaluation.outcome == "outside_planning_window"
     assert latest.content.decision.disposition == "pending"
     with state.read(read()) as session:
         retained = session.reports.get_request(report.report_id, read())

@@ -42,14 +42,28 @@ def test_exact_source_query_and_replay_match_shared_fixture():
 
 def test_identity_literal_escaping_never_becomes_an_arbitrary_predicate():
     raw = values()
-    identity = ContractIdentity.model_validate({
-        **raw["proof"]["identity"], "source_row_id": "x' OR true --", "record_id": "a'b"
-    })
-    assert dict(contract_query(identity))["$where"] == "(:id='x'' OR true --' OR id_contrato='a''b')"
+    identity = ContractIdentity.model_validate(
+        {**raw["proof"]["identity"], "source_row_id": "x' OR true --", "record_id": "a'b"}
+    )
+    assert (
+        dict(contract_query(identity))["$where"] == "(:id='x'' OR true --' OR id_contrato='a''b')"
+    )
     assert not any("buyer" in key or "horizon" in key for key, _ in contract_query(identity))
 
 
-@pytest.mark.parametrize("fault", ["none", "duplicate", "other-row", "other-contract", "other-buyer", "other-name", "no-updated", "extra"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "none",
+        "duplicate",
+        "other-row",
+        "other-contract",
+        "other-buyer",
+        "other-name",
+        "no-updated",
+        "extra",
+    ],
+)
 def test_identity_requires_one_record_with_all_original_bindings(fault):
     raw = values()
     row = deepcopy(raw["raw_row"])
@@ -63,7 +77,12 @@ def test_identity_requires_one_record_with_all_original_bindings(fault):
     elif fault == "no-updated":
         row.pop("source_updated_at")
     else:
-        field = {"other-row": "source_row_id", "other-contract": "id_contrato", "other-buyer": "nit_entidad", "other-name": "nombre_entidad"}[fault]
+        field = {
+            "other-row": "source_row_id",
+            "other-contract": "id_contrato",
+            "other-buyer": "nit_entidad",
+            "other-name": "nombre_entidad",
+        }[fault]
         row[field] = "456" if field == "nit_entidad" else "different"
     with pytest.raises(ContractViolation):
         normalize(raw, rows=rows)

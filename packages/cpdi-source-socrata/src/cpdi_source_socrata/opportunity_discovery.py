@@ -226,7 +226,6 @@ def _url(value: object) -> tuple[str | None, bool]:
         return None, True
 
 
-
 def normalize_observation(stage: str, raw: object, *, parse_dates: bool = True):
     """Normalize approved fields independently of a discovery query's filters."""
     allowed = set(schema_for_stage(stage)) | {"source_row_id"}
@@ -235,8 +234,14 @@ def normalize_observation(stage: str, raw: object, *, parse_dates: bool = True):
     row: dict[str, Any] = {
         alias: None
         for alias in (
-            "buyer_identifier", "buyer_department", "buyer_city", "classification",
-            "source_status", "reference_date", "end_date", "source_url",
+            "buyer_identifier",
+            "buyer_department",
+            "buyer_city",
+            "classification",
+            "source_status",
+            "reference_date",
+            "end_date",
+            "source_url",
         )
     }
     row["source_row_id"] = raw.get("source_row_id")

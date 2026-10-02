@@ -37,7 +37,9 @@ class ContractRevalidationReads:
             raise ResourceLimitExceeded("Proof too large.", code="BUYER_SNAPSHOT_TOO_LARGE")
         path = work / name
         path.write_bytes(data)
-        return self.store.put_file(path, ObjectKey(key(data)), ObjectMetadata(content_type="application/json"))
+        return self.store.put_file(
+            path, ObjectKey(key(data)), ObjectMetadata(content_type="application/json")
+        )
 
     def _retain(self, proof, payloads, responses, projection_path, work):
         raw = projection_path.read_bytes()
@@ -47,7 +49,8 @@ class ContractRevalidationReads:
         if replay != proof:
             raise IntegrityFailure("Proof changed.", code="BUYER_FETCH_INTEGRITY")
         projection = self.store.put_file(
-            projection_path, ObjectKey(f"projections/{hashlib.sha256(raw).hexdigest()}.json"),
+            projection_path,
+            ObjectKey(f"projections/{hashlib.sha256(raw).hexdigest()}.json"),
             ObjectMetadata(content_type="application/json"),
         )
         retained = self._put(
@@ -56,21 +59,29 @@ class ContractRevalidationReads:
         # Full metadata may contain contacts: retain only the approved schema and
         # exported revision. Exact original metadata response hashes stay in proof.
         metadata = {
-            "id": proof.dataset_id, "rowsUpdatedAt": proof.source_revision,
+            "id": proof.dataset_id,
+            "rowsUpdatedAt": proof.source_revision,
             "columns": [
                 {"fieldName": field, "dataTypeName": kind}
                 for field, kind in buyer_schema_for_stage("contracts").items()
             ],
         }
         bundle = {
-            "version": "contract-provenance/1", "proof_ref": retained.model_dump(mode="json"),
+            "version": "contract-provenance/1",
+            "proof_ref": retained.model_dump(mode="json"),
             "projection_ref": projection.model_dump(mode="json"),
-            "query": contract_query(proof.identity), "metadata_before": metadata,
-            "metadata_after": metadata, "metadata_bodies_retained": False,
+            "query": contract_query(proof.identity),
+            "metadata_before": metadata,
+            "metadata_after": metadata,
+            "metadata_bodies_retained": False,
         }
         provenance = self._put(
-            work, "provenance.json", bundle,
-            lambda data: f"contract-provenance/{proof.proof_id}/{hashlib.sha256(data).hexdigest()}.json",
+            work,
+            "provenance.json",
+            bundle,
+            lambda data: (
+                f"contract-provenance/{proof.proof_id}/{hashlib.sha256(data).hexdigest()}.json"
+            ),
         )
         self._verify(proof, retained)
         return retained, sum(item.size_bytes for item in (retained, projection, provenance))
@@ -78,18 +89,30 @@ class ContractRevalidationReads:
     def _verify(self, proof, proof_ref):
         prefix = f"contract-provenance/{proof.proof_id}/"
         objects = list(self.store.list_prefix(prefix, limit=2))
-        if len(objects) != 1 or objects[0].key.root != f"{prefix}{objects[0].sha256.hex_digest}.json":
+        if (
+            len(objects) != 1
+            or objects[0].key.root != f"{prefix}{objects[0].sha256.hex_digest}.json"
+        ):
             raise ValueError("provenance binding")
         stat = objects[0]
         ref = ObjectRef(
-            bucket=BUCKET, key=stat.key, sha256=stat.sha256,
-            size_bytes=stat.size_bytes, content_type="application/json",
+            bucket=BUCKET,
+            key=stat.key,
+            sha256=stat.sha256,
+            size_bytes=stat.size_bytes,
+            content_type="application/json",
         )
         bundle = _json(self.owner._object_bytes(ref))
         if (
-            set(bundle) != {
-                "version", "proof_ref", "projection_ref", "query", "metadata_before",
-                "metadata_after", "metadata_bodies_retained",
+            set(bundle)
+            != {
+                "version",
+                "proof_ref",
+                "projection_ref",
+                "query",
+                "metadata_before",
+                "metadata_after",
+                "metadata_bodies_retained",
             }
             or bundle["version"] != "contract-provenance/1"
             or bundle["proof_ref"] != proof_ref.model_dump(mode="json")
@@ -106,8 +129,10 @@ class ContractRevalidationReads:
         ):
             raise ValueError("source response binding")
         replay = normalize_contract(
-            proof.identity, _json(self.owner._object_bytes(projection)),
-            bundle["metadata_before"], bundle["metadata_after"],
+            proof.identity,
+            _json(self.owner._object_bytes(projection)),
+            bundle["metadata_before"],
+            bundle["metadata_after"],
             [item.model_dump(mode="json") for item in proof.responses],
         )
         if replay != proof:
@@ -119,11 +144,16 @@ class ContractRevalidationReads:
         try:
             stat = self.store.stat(ObjectKey(f"contract-proofs/{proof_id}.json"))
         except NotFound:
-            raise NotFound("Contract proof is unavailable.", code="BUYER_CONTRACT_PROOF_NOT_FOUND") from None
+            raise NotFound(
+                "Contract proof is unavailable.", code="BUYER_CONTRACT_PROOF_NOT_FOUND"
+            ) from None
         try:
             ref = ObjectRef(
-                bucket=BUCKET, key=stat.key, sha256=stat.sha256,
-                size_bytes=stat.size_bytes, content_type="application/json",
+                bucket=BUCKET,
+                key=stat.key,
+                sha256=stat.sha256,
+                size_bytes=stat.size_bytes,
+                content_type="application/json",
             )
             proof = ContractRevalidation.model_validate_json(self.owner._object_bytes(ref))
             if proof.proof_id != proof_id:
@@ -131,7 +161,9 @@ class ContractRevalidationReads:
             self._verify(proof, ref)
             return proof.model_dump(mode="json")
         except (ContractViolation, ValueError, TypeError, KeyError, OSError):
-            raise IntegrityFailure("Contract proof failed verification.", code="BUYER_CONTRACT_PROOF_INTEGRITY") from None
+            raise IntegrityFailure(
+                "Contract proof failed verification.", code="BUYER_CONTRACT_PROOF_INTEGRITY"
+            ) from None
 
     async def read(self, identity):
         identity = ContractIdentity.model_validate(
@@ -144,20 +176,33 @@ class ContractRevalidationReads:
                     run_id = f"buyer-contract-{uuid.uuid4().hex}"
                     # No lookup path: every explicit revalidation spends one normal
                     # shared acquisition admission. A read retry is never called reuse.
-                    key = canonical_json_hash({
-                        "version": "contract-revalidation/1",
-                        "contract": identity.model_dump(mode="json"),
-                        "query": contract_query(identity),
-                    })
+                    key = canonical_json_hash(
+                        {
+                            "version": "contract-revalidation/1",
+                            "contract": identity.model_dump(mode="json"),
+                            "query": contract_query(identity),
+                        }
+                    )
                     self.owner._reserve(key, run_id)
                     try:
-                        with tempfile.TemporaryDirectory(prefix="run-", dir=self.owner.scratch) as temporary:
+                        with tempfile.TemporaryDirectory(
+                            prefix="run-", dir=self.owner.scratch
+                        ) as temporary:
                             work = Path(temporary)
-                            payloads, responses, projection_path, acquired = await self.owner._acquire(
+                            (
+                                payloads,
+                                responses,
+                                projection_path,
+                                acquired,
+                            ) = await self.owner._acquire(
                                 "contracts", contract_query(identity), run_id, work
                             )
-                            proof = normalize_contract(identity, payloads[1], payloads[0], payloads[2], responses)
-                            reference, retained = self._retain(proof, payloads, responses, projection_path, work)
+                            proof = normalize_contract(
+                                identity, payloads[1], payloads[0], payloads[2], responses
+                            )
+                            reference, retained = self._retain(
+                                proof, payloads, responses, projection_path, work
+                            )
                             verified = self.resolve(proof.proof_id)
                         self.owner.cache.commit(key, run_id, self.owner.now(), reference)
                         self.owner.cache.account(run_id, acquired + retained)
@@ -165,10 +210,18 @@ class ContractRevalidationReads:
                     except BaseException as error:
                         details = safe_cause(error, "contracts")
                         self.owner.cache.fail(run_id, details["cause_code"])
-                        if isinstance(error, (asyncio.CancelledError, KeyboardInterrupt, SystemExit)):
+                        if isinstance(
+                            error, (asyncio.CancelledError, KeyboardInterrupt, SystemExit)
+                        ):
                             raise
                         if isinstance(error, ContractViolation):
                             raise
-                        raise DependencyUnavailable("Contract read failed.", code="BUYER_SOURCE_UNAVAILABLE", details=details) from None
+                        raise DependencyUnavailable(
+                            "Contract read failed.",
+                            code="BUYER_SOURCE_UNAVAILABLE",
+                            details=details,
+                        ) from None
         except TimeoutError:
-            raise DependencyUnavailable("Contract read timed out.", code="BUYER_SOURCE_TIMEOUT") from None
+            raise DependencyUnavailable(
+                "Contract read timed out.", code="BUYER_SOURCE_TIMEOUT"
+            ) from None

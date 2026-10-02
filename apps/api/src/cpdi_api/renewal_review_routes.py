@@ -2,6 +2,7 @@
 
 # ruff: noqa: B008
 from fastapi import Depends, Request
+from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from cpdi_api.security import require_idempotency
@@ -19,13 +20,20 @@ def register_renewal_review_routes(app, services, security):
     reader = security.require("case:read", resource_type="case")
     writer = security.require("case:write", resource_type="case")
 
+    def private(value):
+        return JSONResponse(
+            value.model_dump(mode="json"), headers={"Cache-Control": "no-store, private"}
+        )
+
     def closed(request):
         if request.query_params:
             raise ContractViolation("Unexpected query parameters.", code="QUERY_PARAMETER_INVALID")
 
     def source():
         if services.opportunity_reads is None:
-            raise DependencyUnavailable("Buyer reader unavailable.", code="BUYER_DISCOVERY_DISABLED")
+            raise DependencyUnavailable(
+                "Buyer reader unavailable.", code="BUYER_DISCOVERY_DISABLED"
+            )
         return services.opportunity_reads
 
     @app.post(
@@ -34,7 +42,9 @@ def register_renewal_review_routes(app, services, security):
         operation_id="workflows.renewal_preview",
     )
     async def preview(
-        case_id: str, body: RenewalReviewRequest, request: Request,
+        case_id: str,
+        body: RenewalReviewRequest,
+        request: Request,
         principal: Principal = Depends(reader),
     ):
         closed(request)
@@ -51,7 +61,7 @@ def register_renewal_review_routes(app, services, security):
             with services.application_state.read(context) as session:
                 return session.workflows.renewal_preview(case_id, body, proof, context)
 
-        return await run_in_threadpool(validate)
+        return private(await run_in_threadpool(validate))
 
     @app.post(
         "/v1/workflows/{case_id}/renewal-review",
@@ -59,27 +69,36 @@ def register_renewal_review_routes(app, services, security):
         operation_id="workflows.review_renewal",
     )
     async def save(
-        case_id: str, body: SaveRenewalReview, request: Request,
-        principal: Principal = Depends(writer), key: str = Depends(require_idempotency),
+        case_id: str,
+        body: SaveRenewalReview,
+        request: Request,
+        principal: Principal = Depends(writer),
+        key: str = Depends(require_idempotency),
     ):
         closed(request)
-        context = security.mutation_context(request, principal, key, purpose_code="private_workflow")
-        digest = canonical_json_hash({"action": f"renewal-review:{case_id}", "body": body.model_dump(mode="json")})
+        context = security.mutation_context(
+            request, principal, key, purpose_code="private_workflow"
+        )
+        digest = canonical_json_hash(
+            {"action": f"renewal-review:{case_id}", "body": body.model_dump(mode="json")}
+        )
 
         def replay():
             with services.application_state.read(context) as session:
                 result = session.workflows.operation(key, digest, context)
                 if result is None:
-                    reviewed = RenewalReviewRequest.model_validate({
-                        name: body.model_dump(mode="json")[name]
-                        for name in RenewalReviewRequest.model_fields
-                    })
+                    reviewed = RenewalReviewRequest.model_validate(
+                        {
+                            name: body.model_dump(mode="json")[name]
+                            for name in RenewalReviewRequest.model_fields
+                        }
+                    )
                     session.workflows.renewal_identity(case_id, reviewed, context)
                 return result
 
         prior = await run_in_threadpool(replay)
         if prior is not None:
-            return prior
+            return private(prior)
         proof = ContractRevalidation.model_validate(
             await run_in_threadpool(source().resolve_contract, body.proof_id)
         )
@@ -88,4 +107,4 @@ def register_renewal_review_routes(app, services, security):
             with services.application_state.write(context) as session:
                 return session.workflows.review_renewal(case_id, body, proof, context)
 
-        return await run_in_threadpool(accept)
+        return private(await run_in_threadpool(accept))
