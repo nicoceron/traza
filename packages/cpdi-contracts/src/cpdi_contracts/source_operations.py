@@ -13,6 +13,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import canonical_json_hash
+from cpdi_contracts.source_incidents import ActiveSchemaIncident
 
 Identifier = Annotated[
     str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
@@ -187,10 +188,19 @@ class CapabilityRuntime(OperationsModel):
 
 
 class CapabilityDecisionCommand(OperationsModel):
+    incident_snapshot_sha256: Digest | None = None
     expected_revision: Annotated[int, Field(ge=1)] | None = None
     action: Literal["quarantine", "withdraw", "restore"]
     reason: Reason
     customer_message: CustomerMessage
+
+
+def capability_command_digest(capability_id: str, body: CapabilityDecisionCommand) -> str:
+    payload = body.model_dump(mode="json")
+    # Preserve the digest of commands accepted before automatic incidents existed.
+    if payload["incident_snapshot_sha256"] is None:
+        del payload["incident_snapshot_sha256"]
+    return canonical_json_hash({"action": "capability", "subject": capability_id, "body": payload})
 
 
 class CapabilityDecision(OperationsModel):
@@ -267,6 +277,46 @@ class AffectedWorkPage(OperationsModel):
     next_cursor: str | None
 
 
+class WorkflowCapabilityImpact(OperationsModel):
+    """Current operational state, not source freshness or evidence supersession."""
+
+    capability_id: CapabilityId
+    label: Label
+    evidence_ids: Annotated[list[Identifier], Field(min_length=1, max_length=40)]
+    serving_state: ServingStateName
+    since: AwareDatetime | None
+    customer_message: CustomerMessage | None
+    decision_revision: Annotated[int, Field(ge=1)] | None
+
+
+class WorkflowSourceImpact(OperationsModel):
+    schema_version: Literal["workflow-source-impact/1"] = "workflow-source-impact/1"
+    tenant_id: Identifier
+    case_id: Identifier
+    revision: Annotated[int, Field(ge=1)]
+    work_sha256: Digest
+    checked_at: AwareDatetime
+    capabilities: Annotated[list[WorkflowCapabilityImpact], Field(max_length=6)]
+    unassessed_evidence_ids: Annotated[list[Identifier], Field(max_length=40)]
+
+    @model_validator(mode="after")
+    def distinct_scope(self) -> Self:
+        ids = [item.capability_id for item in self.capabilities]
+        if len(set(ids)) != len(ids):
+            raise ValueError("SOURCE_IMPACT_CAPABILITY_DUPLICATE")
+        unassessed = set(self.unassessed_evidence_ids)
+        if len(unassessed) != len(self.unassessed_evidence_ids):
+            raise ValueError("SOURCE_IMPACT_EVIDENCE_DUPLICATE")
+        for item in self.capabilities:
+            if len(set(item.evidence_ids)) != len(item.evidence_ids):
+                raise ValueError("SOURCE_IMPACT_EVIDENCE_DUPLICATE")
+            if unassessed.intersection(item.evidence_ids):
+                raise ValueError("SOURCE_IMPACT_EVIDENCE_SCOPE")
+            if item.serving_state != "active" and not item.customer_message:
+                raise ValueError("SOURCE_IMPACT_MESSAGE_REQUIRED")
+        return self
+
+
 class CapabilityImpact(OperationsModel):
     capability_id: CapabilityId
     surfaces: Annotated[list[Label], Field(max_length=8)]
@@ -282,6 +332,10 @@ class CapabilityImpact(OperationsModel):
 
 
 class CapabilityDetail(CapabilityOperations):
+    schema_incidents: Annotated[list[ActiveSchemaIncident], Field(max_length=20)] = Field(
+        default_factory=list
+    )
+    schema_incident_snapshot_sha256: Digest | None = None
     decisions: Annotated[list[CapabilityDecision], Field(max_length=10)]
     impact: CapabilityImpact
 

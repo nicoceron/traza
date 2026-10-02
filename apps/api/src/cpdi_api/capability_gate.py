@@ -84,11 +84,16 @@ class GatedOpportunityReads:
 
     async def read(self, scope):
         await self._gate.require_async("buyer_discovery")
-        return await self._delegate.read(scope)
+        value = await self._delegate.read(scope)
+        # A concurrent source incident may have closed serving during acquisition.
+        await self._gate.require_async("buyer_discovery")
+        return value
 
     def resolve(self, snapshot_id):
         self._gate.require("buyer_discovery")
-        return self._delegate.resolve(snapshot_id)
+        value = self._delegate.resolve(snapshot_id)
+        self._gate.require("buyer_discovery")
+        return value
 
 
 class GatedDecisionReads:
@@ -145,7 +150,9 @@ def apply_capability_gates(services):
     organization_reads = wrap(services.organization_reads, GatedOrganizationReads)
     repeated_work = services.repeated_work
     if isinstance(repeated_work, RepeatedWorkService):
-        repeated_work = repeated_work.gated(organization_reads, gate)
+        repeated_work = repeated_work.gated(
+            organization_reads, gate, wrap(services.company_directory, GatedCompanyDirectory)
+        )
     return replace(
         services,
         organization_reads=organization_reads,

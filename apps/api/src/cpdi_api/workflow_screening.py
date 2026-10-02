@@ -1,5 +1,8 @@
 """One source refresh implementation shared by interactive and repeated work."""
 
+import asyncio
+
+import anyio
 from starlette.concurrency import run_in_threadpool
 
 from cpdi_api.organization_models import OrganizationScreening, ScreeningSourceCheck
@@ -7,9 +10,11 @@ from cpdi_contracts import (
     Conflict,
     ContractViolation,
     DependencyUnavailable,
+    PolicyRejected,
     ResourceRef,
     canonical_json_hash,
 )
+from cpdi_contracts.screening_usage import screening_request_hash
 from cpdi_contracts.workflows import RefreshWorkRequest, WorkEvidence
 
 
@@ -45,38 +50,23 @@ class ScreeningRefreshService:
         self.state = state
         self.organization_reads = organization_reads
 
-    async def refresh(self, case_id, body: RefreshWorkRequest, context):
-        key = context.idempotency_key
-
-        def resolve():
-            with self.state.read(context) as session:
-                principal = session.principals.get_principal(context.principal_id)
+    def _resolve(self, case_id, body, context):
+        with self.state.read(context) as session:
+            principal = session.principals.get_principal(context.principal_id)
+            for action in ("entity:read", "case:write"):
                 session.authorization.require(
                     principal,
-                    "entity:read",
+                    action,
                     ResourceRef(
                         resource_type="case", resource_id=case_id, tenant_id=principal.tenant_id
                     ),
                 )
-                session.authorization.require(
-                    principal,
-                    "case:write",
-                    ResourceRef(
-                        resource_type="case", resource_id=case_id, tenant_id=principal.tenant_id
-                    ),
-                )
-                replay = session.workflows.operation(
-                    key,
-                    canonical_json_hash(
-                        {"action": f"screening:{case_id}", "body": body.model_dump(mode="json")}
-                    ),
-                    context,
-                )
-                return replay, session.workflows.get(case_id, context)
+            replay = session.workflows.operation(
+                context.idempotency_key, screening_request_hash(case_id, body), context
+            )
+            return replay, session.workflows.get(case_id, context)
 
-        replay, work = await run_in_threadpool(resolve)
-        if replay is not None:
-            return replay
+    def _validate(self, work, body):
         if work.revision != body.expected_revision:
             raise Conflict("Workflow changed before refresh.", code="VERSION_CONFLICT")
         if work.kind != "relationship":
@@ -89,7 +79,28 @@ class ScreeningRefreshService:
             raise DependencyUnavailable(
                 "Selected subject or screening unavailable.", code="ORGANIZATION_READS_DISABLED"
             )
-        selected = candidates[0]
+        source_ids = screening_source_ids(work)
+        if not source_ids:
+            raise ContractViolation(
+                "This policy has no automatic check selected.",
+                code="WORK_POLICY_NO_AUTOMATIC_CHECKS",
+            )
+        if len(source_ids) != len(set(source_ids)) or not set(source_ids) <= {
+            "OFAC_SDN",
+            "UN_SECURITY_COUNCIL",
+        }:
+            raise ContractViolation(
+                "Unsupported screening source scope.", code="WORK_POLICY_SOURCE_SCOPE_INVALID"
+            )
+        name = candidates[0].payload.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ContractViolation(
+                "Selected subject has no usable name.", code="WORK_SCREENING_SCOPE_INVALID"
+            )
+        return source_ids
+
+    async def _collect(self, work):
+        selected = next(item for item in work.evidence if item.kind == "directory")
         from cpdi_contracts.workflow_policy import pinned_policy
 
         policy = pinned_policy(work.evidence)
@@ -131,8 +142,103 @@ class ScreeningRefreshService:
             for check in checks
         ]
 
+        return evidence
+
+    async def refresh(self, case_id, body: RefreshWorkRequest, context):
+        """Shared refresh core; batch/watch own admission and accounting."""
+        replay, work = await run_in_threadpool(self._resolve, case_id, body, context)
+        if replay is not None:
+            return replay
+        self._validate(work, body)
+        evidence = await self._collect(work)
+
         def persist():
             with self.state.write(context) as session:
                 return session.workflows.capture_screening(case_id, body, evidence, context)
 
         return await run_in_threadpool(persist)
+
+    def _transaction(self, context, method, *args, **kwargs):
+        with self.state.write(context) as session:
+            return getattr(session.screening_usage, method)(*args, context=context, **kwargs)
+
+    def _operation(self, key, digest, context):
+        with self.state.read(context) as session:
+            return session.screening_usage.operation(key, digest, context)
+
+    def _response(self, operation, context):
+        if operation.work_revision is not None:
+            with self.state.read(context) as session:
+                return session.workflows.get(operation.case_id, context, operation.work_revision)
+        if operation.state == "refused":
+            refusal = operation.usage.refusal
+            raise PolicyRejected(
+                "The usage budget does not admit this check.",
+                code=refusal.code,
+                details=refusal.model_dump(mode="json"),
+            )
+        raise Conflict(
+            "Screening requires reconciliation or a new explicit command.",
+            code="SCREENING_OPERATION_" + operation.state.upper(),
+            details={"operation": operation.model_dump(mode="json")},
+        )
+
+    async def interactive(self, case_id, body: RefreshWorkRequest, context, gate=None):
+        # Existing accepted operations, including those created before metering,
+        # replay before admission/capability checks and never fetch or bill again.
+        replay, work = await run_in_threadpool(self._resolve, case_id, body, context)
+        if replay is not None:
+            return replay
+        digest = screening_request_hash(case_id, body)
+        prior = await run_in_threadpool(self._operation, context.idempotency_key, digest, context)
+        if prior is not None:
+            return await run_in_threadpool(self._response, prior, context)
+        source_ids = self._validate(work, body)
+        if gate is not None:
+            await gate.require_async("organization_screening")
+        operation, token = await run_in_threadpool(
+            self._transaction, context, "begin", work, body, source_ids
+        )
+        if token is None:
+            return await run_in_threadpool(self._response, operation, context)
+        try:
+            evidence = await self._collect(work)
+            operation = await run_in_threadpool(
+                self._transaction,
+                context,
+                "finish",
+                context.idempotency_key,
+                digest,
+                token,
+                body=body,
+                evidence=evidence,
+            )
+        except asyncio.CancelledError:
+            with anyio.CancelScope(shield=True):
+                await run_in_threadpool(
+                    self._transaction,
+                    context,
+                    "finish",
+                    context.idempotency_key,
+                    digest,
+                    token,
+                    cancelled=True,
+                )
+            raise
+        except Exception as error:
+            code = (
+                error.to_error_detail().code
+                if hasattr(error, "to_error_detail")
+                else "SOURCE_REFRESH_FAILED"
+            )
+            await run_in_threadpool(
+                self._transaction,
+                context,
+                "finish",
+                context.idempotency_key,
+                digest,
+                token,
+                error_code=code,
+            )
+            raise
+        return await run_in_threadpool(self._response, operation, context)

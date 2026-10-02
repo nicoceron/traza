@@ -29,6 +29,7 @@ city layers retained on the data node**:
 
 | Layer | Source (verified 30 Sep 2026) | Scope | Analytics |
 | --- | --- | --- | --- |
+| Población proyectada por UPZ · 2026 | SDP March 2025 edition, 112 legacy UPZ boundaries | Bogotá Cabecera Municipal only; 7,902,685 projected residents in locally verified source | Whole UPZ totals; sex and 18 age bands. Local implementation/refresh verified; deployment tracked separately. |
 | Población y vivienda · CNPV 2018 | DANE MGN 2018 integrated census blocks | Bogotá 43,408 blocks; Medellín, Cali, Barranquilla, Bucaramanga | Circle/city totals; sex, 9 age bands, education, dwelling type, occupancy, electricity stratum, services; **hazard exposure** |
 | Construcciones · Catastro | UAECD construction layer (live; August 2026 cut) | 2.42 M construction blocks | Floors histogram, footprint and estimated floor area, basements, cantilevers, improvements; schematic 3D |
 | Siniestros viales · SIMUR | SDM SIGAT/SIMUR public crash layer, daily refresh | 2015 → 27 Sep 2026 (461,994 events) | H3 res. 6–10 by zoom; year/hour/severity/class filters; hour, weekday, year, class, locality charts |
@@ -44,6 +45,11 @@ live in code: `packages/cpdi-geography/src/cpdi_geography/city_layers.py`.
 
 ### Meaning that matters
 
+- **Projected population is whole UPZ, urban scope only.** The SDP 2026 layer starts
+  at all 112 UPZ in Cabecera Municipal. A circle selects whole UPZ by interior point;
+  its total never estimates people physically inside that circle. The table and
+  geometry have separate typed provenance. See the
+  [reviewed projection join](geo/SDP_UPZ_POPULATION_2026.md).
 - **Census population is 2018.** It is the latest census count per block; it is
   not current population. The service says so on every census view.
 - **Catastro `CONALTURA` is not metres.** It is the block's starting level in
@@ -123,6 +129,11 @@ Refresh one or more layers on Pegasus with the running API image:
 ops/kubernetes/run-geo-refresh.sh bogota-hazard-flood bogota-census-2018 bogota-crashes
 ```
 
+That image includes P22's locked acquisition and parser dependencies as well as
+the API dependency closure. Population refresh uses P08 to read the reviewed
+SDP spreadsheet; both runtime images import that composition during their build.
+Workspace tests alone cannot establish an image's non-development dependencies.
+
 Each run is a bounded Job (`ops/kubernetes/geo-city-refresh.yaml`, 4 GiB / 2 CPU,
 3 h deadline) that prints one JSON receipt. A failed run leaves the published
 revision untouched; abandoned staging from a killed run is removed by the next
@@ -162,7 +173,8 @@ timings, memory and tile sizes, and the headless-browser interaction receipts.
 ## Not yet incorporated
 
 Listed under *Pendientes de revisión* with their evidence: SDP population
-projections by localidad/UPZ for 2026 (needs ODS parsing and boundary joins),
+projections by localidad/UPL for 2026 (additional reviewed boundary joins); the
+112-UPZ urban layer is now locally implemented and verified as documented above,
 DANE MGN 2025 blocks, Medellín crash points (2019–2025), TransMilenio stations
 and SITP stops, SED schools / SDS health / IDRD parks as dedicated site layers,
 POT 555 treatments and activity areas, and year-over-year block change

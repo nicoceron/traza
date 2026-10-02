@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Extracto de campos seleccionados</title>
+<style>/*__CPDI_PINNED_STYLESHEET__*/</style></head><body>
+<header><p class="eyebrow">CPDI · Extracto redactado del informe conservado</p><h1>Extracto de campos seleccionados</h1>
+<p>Caso {{ report.generated_for.case_id }} · Revisión {{ report.generated_for.revision }}</p>
+<p>Corte original: {{ report.generated_at }} · Informe original: {{ report.generated_for.parent_report_id }}</p>
+<p>Campos o grupos omitidos: {{ report.generated_for.omitted_fields }}</p></header>
+<aside>{% for caveat in report.caveats %}<p>{{ caveat }}</p>{% endfor %}</aside>
+{% for section in report.sections %}<section><h2>{{ section.title }}</h2>
+{% for entry in section.entries %}<h3>{{ entry.label }}</h3><pre>{{ entry.text }}</pre>{% endfor %}
+</section>{% endfor %}
+<footer><p>SHA-256 del input original: {{ report.generated_for.parent_input_sha256 }}</p>
+<p>SHA-256 del registro: {{ report.generated_for.sha256 }}</p><p>SHA-256 de selección: {{ report.generated_for.policy_sha256 }}</p>
+<p>Este archivo contiene solo los campos seleccionados y los límites obligatorios; no sustituye al informe original.</p></footer>
+</body></html>

@@ -151,7 +151,12 @@ class Clock:
 
 class OpportunityReads:
     def __init__(
-        self, root: Path, *, scratch_root: Path, now: Callable[[], float] = time.time
+        self,
+        root: Path,
+        *,
+        scratch_root: Path,
+        now: Callable[[], float] = time.time,
+        schema_monitor=None,
     ) -> None:
         if not isinstance(root, Path) or not isinstance(scratch_root, Path):
             raise TypeError("Buyer reader root and scratch_root must be Path values.")
@@ -163,6 +168,7 @@ class OpportunityReads:
         self.store = LocalFilesystemObjectStore(self.root / "objects", bucket=BUCKET)
         self.cache = PublicReadCache(self.root / "cache.sqlite")
         self.now = now
+        self.schema_monitor = schema_monitor
 
     @staticmethod
     def cache_key(scope: BuyerScope) -> str:
@@ -606,7 +612,17 @@ class OpportunityReads:
                         }
                     )
                     if index != 1:
-                        validate_metadata(scope, payload)
+                        from ops.runtime.source_drift import validate_metadata_with_incident
+
+                        validate_metadata_with_incident(
+                            scope.stage,
+                            payload,
+                            monitor=self.schema_monitor,
+                            response_sha256=fetched.sha256.hex_digest,
+                            run_id=run_id,
+                            phase="metadata_before" if index == 0 else "metadata_after",
+                            observed_at=datetime.fromtimestamp(self.now(), UTC),
+                        )
                     else:
                         projection_path = fetched.local_spool_path
                     payloads.append(payload)

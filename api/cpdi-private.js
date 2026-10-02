@@ -7,6 +7,7 @@ const MAX_BODY = 60_000, MAX_RESPONSE = 2_000_000;
 const MAX_UPLOAD = 10 * 1024 * 1024 + 64 * 1024, UPLOAD_PATH = "/v1/documents";
 const MULTIPART = /^multipart\/form-data; ?boundary=([0-9A-Za-z'()+_,.\/:=?-]{1,70})$/;
 const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,127}";
+const UUID = "[a-f0-9-]{36}";
 // Tenant-private lists: search/CSV/entry text only in bounded JSON bodies, never in URLs.
 const LIST = "plist_[A-Za-z0-9._:-]{1,120}";
 const LIST_IMPORT_BODY = 1_200_000;
@@ -78,9 +79,16 @@ function policy(path, method) {
   if (new RegExp(`^/v1/workflows/${ID}$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;
   if (new RegExp(`^/v1/workflows/${ID}/history$`).test(path) && method === "GET") return ["limit", "cursor"];
   if (new RegExp(`^/v1/workflows/${ID}/(?:screening|policy)$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/screening-operations/${UUID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (new RegExp(`^/v1/screening-operations/${UUID}/reconcile$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/readiness$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/source-impact$`).test(path) && method === "GET") return ["revision"];
   if (new RegExp(`^/v1/workflows/${ID}/reports$`).test(path) && ["GET", "POST"].includes(method)) return [];
   if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}/execute$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}/view$`).test(path) && method === "GET") return ["version"];
+  if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}/(?:redaction-preview|derivatives)$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/report-derivatives/${ID}$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/report-derivative-operations/${UUID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/reports/${ID}(?:/artifacts/(?:pdf|html|input_json|evidence_json))?$`).test(path) && method === "GET") return [];
   // Customer documents, extraction review, declared ownership and KYB requests.
   if (path === "/v1/documents/config" && method === "GET") return [];
@@ -126,6 +134,8 @@ function policy(path, method) {
   if (new RegExp(`^/v1/investigation-runs/${ID}/observations$`).test(path) && method === "GET") return ["step_id", "cursor", "limit"];
   if (new RegExp(`^/v1/investigation-runs/${ID}/(?:cancel|resume|execute|attachments)$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/investigation-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (["/v1/case-assignments", "/v1/case-assignments/preview"].includes(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/case-assignment-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   // Workspace productivity: typed search, the case library and actor-private drafts.
   if (path === "/v1/search" && method === "GET") return ["query"];
   if (path === "/v1/case-library" && method === "GET") return ["query", "kind", "owner", "assignee", "reviewer", "review", "disposition", "freshness", "updated_from", "updated_to", "limit", "cursor"];

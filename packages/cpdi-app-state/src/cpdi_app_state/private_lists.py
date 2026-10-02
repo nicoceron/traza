@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from functools import wraps
 from typing import TYPE_CHECKING
 
-from cpdi_app_state.sqlite import ensure_version, utc_text
+from cpdi_app_state.sqlite import ensure_version, utc_deadline_key, utc_text
 from cpdi_app_state.workflows import WorkflowRepository, _atomic as _work_atomic, _digest
 from cpdi_contracts import (
     AuditEventInput,
@@ -297,6 +297,27 @@ class PrivateListRepository:
         if row is None:
             raise NotFound("List entry not found.", code="PRIVATE_LIST_ENTRY_NOT_FOUND")
         return self._entry(row)
+
+    def _owner_available(self, head):
+        row = self._r._db.execute(
+            "SELECT active FROM identity_principal WHERE tenant_id=? AND principal_id=?",
+            (head.tenant_id, head.metadata.owner_id),
+        ).fetchone()
+        if row is None or not row["active"]:
+            return False
+        client = self._r._db.execute(
+            "SELECT active,revoked_at,expires_at FROM identity_api_client "
+            "WHERE tenant_id=? AND api_client_id=?",
+            (head.tenant_id, head.metadata.owner_id),
+        ).fetchone()
+        return client is None or bool(
+            client["active"]
+            and not client["revoked_at"]
+            and (
+                not client["expires_at"]
+                or utc_deadline_key(client["expires_at"]) > utc_deadline_key(self._r._guard.now())
+            )
+        )
 
     def _usable(self, head: PrivateListRevision) -> None:
         """Retirement and retention end content use; only retirement stays possible."""
@@ -1113,6 +1134,8 @@ class PrivateListRepository:
             if head.status == "retired"
             else "PRIVATE_LIST_EXPIRED"
             if head.metadata.retain_until < today
+            else "PRIVATE_LIST_OWNER_UNAVAILABLE"
+            if not self._owner_available(head)
             else "PRIVATE_LIST_EMPTY_VERSION"
             if head.content_version == 0
             else None
@@ -1235,6 +1258,8 @@ class PrivateListRepository:
                 if head.status == "retired"
                 else "list_expired"
                 if head.metadata.retain_until < today
+                else "owner_unavailable"
+                if not self._owner_available(head)
                 else "superseded"
                 if used != head.content_version
                 else "review_overdue"
@@ -1280,6 +1305,7 @@ class PrivateListRepository:
             head.status == "retired"
             or head.metadata.retain_until < today
             or today > head.review_due_on
+            or not self._owner_available(head)
         )
         rows = self._r._db.execute(
             "SELECT u.*, c.title FROM private_list_case_use u JOIN cases_case c "
@@ -1314,6 +1340,8 @@ class PrivateListRepository:
                 if head.status == "retired"
                 else "list_expired"
                 if head.metadata.retain_until < today
+                else "owner_unavailable"
+                if not self._owner_available(head)
                 else "superseded"
                 if row["list_version"] != head.content_version
                 else "review_overdue"
@@ -1347,13 +1375,31 @@ class WorkflowPrivateListRepository(WorkflowRepository):
     def capture_private_lists(self, case_id, body: RunPrivateLists, subject: dict, context):
         self._scope(context, "case:write")
         lists = PrivateListRepository(self._r)
-        tenant = lists._scope(context, "private_list:screen")
+        lists._scope(context, "private_list:screen")
         request_hash = _digest(f"private-lists:{case_id}", body)
         replay = self.operation(context.idempotency_key, request_hash, context)
         if replay is not None:
             return replay
         prior = self.get(case_id, context)
         ensure_version(prior.revision, body.expected_revision, "Workflow")
+        content, evidence, reopened = self.compose_private_lists(prior, subject, context)
+        return self._append(
+            case_id,
+            prior.kind,
+            prior.title,
+            content,
+            evidence,
+            request_hash,
+            context,
+            prior,
+            reopened,
+        )
+
+    def compose_private_lists(self, prior, subject, context, *, content=None, evidence=None):
+        """Match current lists in the caller's transaction without writing a revision."""
+        self._scope(context, "case:write")
+        lists = PrivateListRepository(self._r)
+        tenant = lists._scope(context, "private_list:screen")
         policy = pinned_policy(prior.evidence)
         rules = [
             rule
@@ -1400,7 +1446,7 @@ class WorkflowPrivateListRepository(WorkflowRepository):
         )
         now = self._r._guard.now()
         previous = {item.evidence_id: item for item in prior.evidence}
-        content = prior.content.model_copy(deep=True)
+        content = (content or prior.content).model_copy(deep=True)
         changed = reopened = False
         observed = []
 
@@ -1478,15 +1524,7 @@ class WorkflowPrivateListRepository(WorkflowRepository):
         if changed:
             content.decision = WorkDecision()
         incoming = {item.evidence_id for item in observed}
-        evidence = [item for item in prior.evidence if item.evidence_id not in incoming] + observed
-        return self._append(
-            case_id,
-            prior.kind,
-            prior.title,
-            content,
-            evidence,
-            request_hash,
-            context,
-            prior,
-            "PRIVATE_LIST_EVIDENCE_CHANGED" if reopened else None,
-        )
+        evidence = [
+            item for item in (evidence or prior.evidence) if item.evidence_id not in incoming
+        ] + observed
+        return content, evidence, "PRIVATE_LIST_EVIDENCE_CHANGED" if reopened else None

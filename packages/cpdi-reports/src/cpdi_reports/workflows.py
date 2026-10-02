@@ -470,7 +470,10 @@ class WorkflowClaimVerifier(ClaimVerifier):
 
 class CaseReportExecution:
     def __init__(self, state, object_store, workspace: Path, clock):
+        from cpdi_reports.retained import DerivativeReportExecution
+
         self.state, self.workspace = state, Path(workspace)
+        self.derivatives = DerivativeReportExecution(state, object_store, workspace, clock)
         self.template = workflow_template()
         self.verifier = WorkflowClaimVerifier(state, self.template)
         self.artifacts = ReportArtifactService(
@@ -478,6 +481,8 @@ class CaseReportExecution:
         )
 
     def execute(self, request, context, run_context):
+        if request.template_code == "case_workflow_redacted_v1":
+            return self.derivatives.execute(request, context, run_context)
         if request.template_code != "case_workflow_v1" or request.template_version != 1:
             raise PolicyRejected(
                 "Unknown case report producer.", code="CASE_REPORT_TEMPLATE_INVALID"
@@ -566,5 +571,9 @@ class WorkflowReportRouter:
         self.artifacts = default.artifacts
 
     def execute(self, request, context, run_context):
-        executor = self.cases if request.template_code == "case_workflow_v1" else self.default
+        executor = (
+            self.cases
+            if request.template_code in {"case_workflow_v1", "case_workflow_redacted_v1"}
+            else self.default
+        )
         return executor.execute(request, context, run_context)

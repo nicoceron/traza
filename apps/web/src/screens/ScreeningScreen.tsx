@@ -8,13 +8,12 @@ import { CompanyDiscoveryCoverage } from "../components/CompanyDiscoveryCoverage
 import { supplierForReview } from "../supplier-handoff";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
 import { Download, FileText, Network, Printer, Search, ShieldAlert } from "lucide-react";
-import { useMemo, useState, useCallback, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { api, publicReadOptions } from "../api";
-import { RelationshipGraph } from "../components/RelationshipGraph";
+import { RelationshipWorkspace, useCompanyRelationships } from "../components/RelationshipWorkspace";
 import { useEvidenceInspector } from "../components/EvidenceInspector";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
 import {
@@ -29,7 +28,6 @@ import {
   Stat,
 } from "../components/ui";
 import type { EntityDetail, EntitySummary, EvidenceRef, Page, Relationship } from "../models";
-import { relationshipClusters, type RelationshipCluster } from "../product-model";
 import {
   FINANCIAL_METRICS,
   companyCoverageCards,
@@ -191,72 +189,6 @@ function Financials({ detail }: { detail: EntityDetail }) {
   );
 }
 
-const procurementFeatures = tableFeatures({});
-const procurementHelper = createColumnHelper<typeof procurementFeatures, RelationshipCluster>();
-const procurementColumns = procurementHelper.columns([
-  procurementHelper.accessor("counterpartyName", { header: "Contraparte", cell: ({ getValue }) => <strong>{getValue()}</strong> }),
-  procurementHelper.accessor("relationshipCount", { header: "Relaciones", cell: ({ getValue }) => formatNumber(getValue()) }),
-  procurementHelper.accessor("earliestDate", { header: "Desde", cell: ({ getValue }) => getValue()?.slice(0, 10) ?? "—" }),
-  procurementHelper.accessor("latestDate", { header: "Hasta", cell: ({ getValue }) => getValue()?.slice(0, 10) ?? "—" }),
-  procurementHelper.accessor("evidenceCount", { header: "Recibos", cell: ({ getValue }) => formatNumber(getValue()) }),
-  procurementHelper.accessor("reviewStatuses", { header: "Estado", cell: ({ getValue }) => humanizeStatus(getValue().join(", ")) }),
-]);
-
-function Procurement({ relationships, subjectId }: { relationships: Relationship[]; subjectId: string }) {
-  const [filter, setFilter] = useState("");
-  const [page, setPage] = useState(0);
-  const [sort, setSort] = useState("count");
-  const inspect = useEvidenceInspector();
-  const clusters = useMemo(() => relationshipClusters(relationships, subjectId), [relationships, subjectId]);
-  const matched = useMemo(() => clusters.filter((item) => item.counterpartyName.toLocaleLowerCase().includes(filter.toLocaleLowerCase())).sort((a, b) => sort === "name" ? a.counterpartyName.localeCompare(b.counterpartyName, "es") : sort === "recent" ? (b.latestDate ?? "").localeCompare(a.latestDate ?? "") : b.relationshipCount - a.relationshipCount), [clusters, filter, sort]);
-  const filtered = matched.slice(page * 20, (page + 1) * 20);
-  const table = useTable({ features: procurementFeatures, columns: procurementColumns, data: filtered, getRowId: (row) => row.counterpartyId });
-  return (
-    <div className="stack">
-      <Panel title="Actividad de contratación pública" subtitle="Agrupada por contraparte sobre la ventana SECOP promovida; no representa toda la historia contractual.">
-        <div className="table-toolbar">
-          <label><Search size={16} /><input aria-label="Filtrar contraparte" value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }} placeholder="Filtrar contraparte" /></label>
-          <select aria-label="Ordenar contrapartes" value={sort} onChange={event => { setSort(event.target.value); setPage(0); }}><option value="count">Más relaciones</option><option value="name">Nombre A–Z</option><option value="recent">Más reciente</option></select>
-          <Badge tone="info">{clusters.length} contrapartes · {relationships.length} relaciones</Badge>
-        </div>
-        {filtered.length ? (
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>{table.getHeaderGroups().map((group) => <tr key={group.id}>{group.headers.map((header) => <th key={header.id}>{header.isPlaceholder ? null : <table.FlexRender header={header} />}</th>)}<th>Evidencia</th></tr>)}</thead>
-              <tbody>{table.getRowModel().rows.map((row) => <tr key={row.id}>{row.getAllCells().map((cell) => <td key={cell.id}><table.FlexRender cell={cell} /></td>)}<td><button className="table-action" onClick={() => inspectCounterparty(row.id, subjectId, relationships, inspect)}>Inspeccionar</button></td></tr>)}</tbody>
-            </table>
-          </div>
-        ) : <EmptyState title="Sin contrapartes coincidentes" detail="Cambia el filtro o revisa la cobertura de la ventana promovida." />}
-        <div className="pagination-controls"><span>{matched.length} contrapartes · página {page + 1} de {Math.max(1, Math.ceil(matched.length / 20))}</span><div className="action-row"><button className="button button-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</button><button className="button button-secondary" disabled={(page + 1) * 20 >= matched.length} onClick={() => setPage(page + 1)}>Siguiente</button></div></div>
-      </Panel>
-    </div>
-  );
-}
-
-function inspectCounterparty(id: string, subjectId: string, relationships: Relationship[], inspect: ReturnType<typeof useEvidenceInspector>) {
-  const rows = relationships.filter(row => row.source_entity_id === id || row.target_entity_id === id);
-  const cluster = relationshipClusters(rows, subjectId).find(item => item.counterpartyId === id);
-  inspect({ title: cluster?.counterpartyName ?? "Contraparte", evidence: rows.flatMap(row => row.evidence), details: [["Relaciones observadas", String(rows.length)], ["Revisión", cluster?.reviewStatuses.join(", ") ?? "No reportada"], ["Periodo observado", `${cluster?.earliestDate?.slice(0, 10) ?? "—"} → ${cluster?.latestDate?.slice(0, 10) ?? "—"}`], ["Interpretación", "Actividad contractual; no prueba propiedad, control ni una conducta ilícita."]] });
-}
-
-function NetworkView({ detail, relationships }: { detail: EntityDetail; relationships: Relationship[] }) {
-  const inspect = useEvidenceInspector();
-  const select = useCallback((id: string) => inspectCounterparty(id, detail.entity_id, relationships, inspect), [detail.entity_id, relationships, inspect]);
-  const clusters = relationshipClusters(relationships, detail.entity_id);
-  return (
-    <div className="stack">
-      <Panel title="Red de relaciones observadas" subtitle="Tamaño de nodo y grosor de arista reflejan frecuencia en la ventana materializada, no control ni propiedad.">
-        {relationships.length ? <div className="network-workbench"><RelationshipGraph relationships={relationships} subjectEntityId={detail.entity_id} subjectName={detail.preferred_name} onSelectCounterparty={select} /><div className="network-index" aria-label="Contrapartes de la red">{clusters.slice(0, 80).map(item => <button key={item.counterpartyId} onClick={() => select(item.counterpartyId)}><strong>{item.counterpartyName}</strong><span>{item.relationshipCount} relaciones · inspeccionar</span></button>)}</div></div> : <EmptyState title="Sin relaciones promovidas" detail="No se puede dibujar una red para esta ventana." />}
-      </Panel>
-      <div className="network-summary">
-        <Stat label="Nodos de contraparte" value={formatNumber(clusters.length)} note="Identidades públicas separadas" />
-        <Stat label="Aristas fuente" value={formatNumber(relationships.length)} note="Relaciones sin inferir propiedad" />
-        <Stat label="Pendientes de revisión" value={formatNumber(clusters.filter((item) => item.reviewStatuses.some((status) => !/approved|source_asserted/i.test(status))).length)} note="La revisión se conserva" />
-      </div>
-    </div>
-  );
-}
-
 function SourceCoverage({ detail, relationships }: { detail: EntityDetail; relationships: Relationship[] }) {
   const coverage = companyCoverageCards(detail.source_asset_ids, detail.facts, relationships);
   const evidence = collectEvidence(detail, relationships);
@@ -331,6 +263,8 @@ function Dossier({ detail, relationships, complete }: { detail: EntityDetail; re
   );
 }
 
+const noRelationships: Relationship[] = [];
+
 export function ScreeningScreen() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
@@ -362,7 +296,8 @@ export function ScreeningScreen() {
     queryFn: () => loadRelationships(selected!.entity_id),
     enabled: Boolean(selected),
   });
-  const ready = selected && detail.data && relationships.data;
+  const relationshipView = useCompanyRelationships(selected?.entity_id ?? "", relationships.isError ? noRelationships : relationships.data?.items ?? noRelationships);
+  const ready = selected && detail.data && relationships.data && !detail.isError && !relationships.isError;
   return (
     <>
       <PageIntro eyebrow="Debida diligencia · fuentes públicas" title="Revisar relación · Empresa 360" description="Elige explícitamente una identidad y revisa sus observaciones. Los vacíos no se convierten en un visto bueno; no se presupone capacidad de suministro." />
@@ -395,8 +330,8 @@ export function ScreeningScreen() {
             <TabsList className="workspace-tablist" aria-label="Secciones de Empresa 360">{tabItems.map(item => <TabsTrigger key={item.id} value={item.id}>{item.label}</TabsTrigger>)}</TabsList>
             <TabsContent value="overview"><Overview detail={detail.data} relationships={relationships.data.items} /></TabsContent>
             <TabsContent value="financials"><Financials detail={detail.data} /></TabsContent>
-            <TabsContent value="procurement"><Procurement key={detail.data.entity_id} relationships={relationships.data.items} subjectId={detail.data.entity_id} /></TabsContent>
-            <TabsContent value="network"><NetworkView detail={detail.data} relationships={relationships.data.items} /></TabsContent>
+            <TabsContent value="procurement"><RelationshipWorkspace view={relationshipView} subjectId={detail.data.entity_id} subjectName={detail.data.preferred_name} mode="table" /></TabsContent>
+            <TabsContent value="network"><RelationshipWorkspace view={relationshipView} subjectId={detail.data.entity_id} subjectName={detail.data.preferred_name} mode="network" /></TabsContent>
             <TabsContent value="screening"><OrganizationWorkbench key={detail.data.entity_id} initialName={detail.data.preferred_name} /></TabsContent>
             <TabsContent value="evidence"><SourceCoverage detail={detail.data} relationships={relationships.data.items} /></TabsContent>
             <TabsContent value="dossier"><Dossier detail={detail.data} relationships={relationships.data.items} complete={relationships.data.complete} /></TabsContent>

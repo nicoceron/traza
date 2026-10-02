@@ -1,4 +1,4 @@
-"""Metered repeated work, workspace budgets and credential quotas; units, never prices."""
+"""Interactive and repeated work accounting, workspace budgets and credential quotas."""
 
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal, Self
@@ -15,7 +15,8 @@ USAGE_POLICY = (
     "una misma unidad lógica no se cuentan dos veces; la reutilización compartida y el "
     "trabajo parcial, fallido, interrumpido, cancelado o rechazado cuentan cero unidades. "
     "Cada intento iniciado consume el límite de intentos. Las fuentes pagas están "
-    "deshabilitadas."
+    "deshabilitadas. source_calls cuenta verificaciones seleccionadas con cache_status=fetched "
+    "(0 a 2), no intentos HTTP ni costos monetarios."
 )
 
 Identifier = Annotated[
@@ -31,14 +32,15 @@ SafeCode = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{1,119}$")]
 SourceIdentity = Annotated[str, Field(min_length=1, max_length=500)]
 Count = Annotated[int, Field(ge=0, le=1_000_000_000)]
 
-UsageWorkflow = Literal["batch_refresh", "watch_refresh"]
+UsageWorkflow = Literal["batch_refresh", "watch_refresh", "interactive_screening"]
 UsageOutcome = Literal[
     "completed", "partial", "failed", "cancelled", "interrupted", "reused", "refused"
 ]
 UsageInitiator = Literal["member", "service_account", "scheduler"]
 UsageMetric = Literal["billable_units", "run_attempts"]
 BudgetScope = Literal["workspace", "service_account"]
-# A refresh result carries at most two source calls (RefreshResult.source_calls).
+# A source check is counted once when cache_status=fetched, regardless of its
+# actual transport requests/retries; this counter does not measure HTTP attempts.
 MAX_SOURCE_CALLS_PER_ATTEMPT = 2
 
 
@@ -97,7 +99,17 @@ class UsageAttempt(UsageModel):
     outcome: UsageOutcome
     units: Annotated[int, Field(ge=0, le=1)]
     already_billed: bool
-    source_calls: Annotated[int, Field(ge=0, le=MAX_SOURCE_CALLS_PER_ATTEMPT)] | None
+    source_calls: (
+        Annotated[
+            int,
+            Field(
+                ge=0,
+                le=MAX_SOURCE_CALLS_PER_ATTEMPT,
+                description="Fetched selected source checks; not HTTP attempts or monetary cost.",
+            ),
+        ]
+        | None
+    )
     sources: Annotated[list[SourceIdentity], Field(max_length=20)]
     principal_id: Identifier
     initiator: UsageInitiator

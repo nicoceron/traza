@@ -35,6 +35,7 @@ from cpdi_contracts.lifecycle import (
     RetentionObject,
     RetentionPlan,
     SharedArtifact,
+    ShareDerivative,
     SharedReportView,
     ShareSecretOnce,
 )
@@ -435,6 +436,25 @@ class LifecycleRepository:
         value = ReportShare.model_validate_json(row["payload_json"])
         return ReportShare.model_validate({**value.model_dump(), "revoked_at": row["revoked_at"]})
 
+    def _derivative_source(self, report):
+        if report.template_code != "case_workflow_redacted_v1":
+            return None
+        from cpdi_app_state.report_views import ReportViewRepository
+
+        row = self._r._db.execute(
+            "SELECT * FROM report_derivative WHERE tenant_id=? AND report_id=?",
+            (report.tenant_id, str(report.report_id)),
+        ).fetchone()
+        if row is None:
+            raise ContractViolation("Derivative lineage missing.", code="SHARE_DERIVATIVE_INVALID")
+        receipt = ReportViewRepository(self._r)._record(row)
+        return ShareDerivative(
+            derivative_sha256=receipt.sha256,
+            parent_input_sha256=receipt.parent.input_sha256,
+            policy_sha256=receipt.policy_sha256,
+            field_count=len(receipt.field_ids),
+        )
+
     @_atomic
     def create_share(self, case_id, body: CreateReportShare, context):
         self._scope(context, "report:share")
@@ -456,7 +476,20 @@ class LifecycleRepository:
             raise ContractViolation(
                 "A completed retained report is required.", code="SHARE_REPORT_NOT_READY"
             )
-        action = {"case_id": case_id, **body.model_dump(mode="json")}
+        derivative = self._derivative_source(report)
+        if (derivative is not None and body.expected_report_version is None) or (
+            body.expected_report_version is not None
+            and body.expected_report_version != report.version
+        ):
+            raise Conflict("Reviewed report version changed.", code="SHARE_VERSION_MISMATCH")
+        if body.expected_derivative_sha256 != (
+            derivative.derivative_sha256 if derivative else None
+        ):
+            raise Conflict(
+                "Review the exact derivative before sharing.", code="SHARE_DERIVATIVE_MISMATCH"
+            )
+        # Absent additive fields preserve historical idempotency request hashes.
+        action = {"case_id": case_id, **body.model_dump(mode="json", exclude_none=True)}
         if self._replay("share.create", action, context):
             raise Conflict(
                 "The share was created; its secret is shown once. Revoke and reissue if lost.",
@@ -484,6 +517,7 @@ class LifecycleRepository:
             )
         now = self._r._guard.now()
         share = ReportShare(
+            derivative=derivative,
             share_id=self._r._guard.new_id("share"),
             tenant_id=context.tenant_id,
             case_id=case_id,
@@ -609,6 +643,8 @@ class LifecycleRepository:
                 (share.tenant_id, share.report_id),
             ).fetchone()
             report = _report_state(report_row[0])
+            if self._derivative_source(report) != share.derivative:
+                raise ValueError("SHARE_DERIVATIVE_CHANGED")
             if report.version != share.report_version or not report.result:
                 raise ValueError("SHARE_REPORT_CHANGED")
             for allowed in share.artifacts:
@@ -731,6 +767,7 @@ class LifecycleRepository:
     @staticmethod
     def shared_view(share):
         return SharedReportView(
+            derivative=share.derivative,
             title=share.title,
             case_revision=share.case_revision,
             report_version=share.report_version,

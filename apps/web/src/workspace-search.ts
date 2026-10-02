@@ -58,12 +58,12 @@ export type SearchLink =
   | { to: "/markets"; search: { department: undefined; municipality: undefined } };
 
 /** Deep links carry public identifiers or the tenant's own case path, never private text. */
-export function searchLink(hit: { kind: "companies"; item: CompanyHit } | { kind: "territories"; item: TerritoryHit } | { kind: "questions"; item: QuestionHit } | { kind: "cases"; item: CaseHit } | { kind: "sources"; item: SourceHit }, query: string): SearchLink {
+export function searchLink(hit: { kind: "companies"; item: CompanyHit } | { kind: "territories"; item: TerritoryHit } | { kind: "questions"; item: QuestionHit } | { kind: "cases"; item: CaseHit } | { kind: "sources"; item: SourceHit }, _query: string): SearchLink {
   switch (hit.kind) {
     case "companies": return { to: "/screening", search: { q: hit.item.name.slice(0, 160), candidate: hit.item.candidate_id, entity: undefined, tab: "overview" } };
     case "territories": return hit.item.level === "department" ? { to: "/markets", search: { department: hit.item.geography_id, municipality: undefined } } : { to: "/markets", search: { department: hit.item.parent_geography_id ?? "", municipality: hit.item.geography_id } };
     case "cases": return { to: hit.item.kind === "opportunity" ? "/cases/$caseId/opportunity" : hit.item.kind === "shortlist" ? "/cases/$caseId/shortlist" : "/cases/$caseId", params: { caseId: hit.item.case_id } };
-    case "sources": return { to: "/sources", search: { q: query.slice(0, 160), asset: hit.item.asset_id } };
+    case "sources": return { to: "/sources", search: { q: hit.item.title.slice(0, 160), asset: hit.item.asset_id } };
     case "questions": {
       const route = hit.item.route;
       if (route === "/screening") return { to: "/screening", search: { q: "", entity: undefined, tab: "overview" } };

@@ -1,5 +1,12 @@
 # Operations checkpoint: usage, support, source operations and meaning review — September 30, 2026
 
+Later local implementation, October2: exact-revision case/evidence/report
+[source-impact annotations](WORKFLOW_CONTRACT.md#current-source-impact-on-retained-revisions)
+and [automatic SECOP schema quarantine](AUTOMATIC_SOURCE_QUARANTINE.md) now cover
+those bounded integration gaps. The checkpoint below remains the September30
+scope. Other-source automatic drift, general meaning-change detection and live
+acceptance of the new detector remain separate work; no deployment is implied.
+
 This branch (`claude/product-operations`, based on `4381308`) adds metered usage
 with budgets and credential quotas, a customer-safe support and status screen,
 the steward-only source operations studio, and versioned meaning review. It

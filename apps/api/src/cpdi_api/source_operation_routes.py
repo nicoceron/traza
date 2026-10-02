@@ -8,7 +8,8 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from cpdi_api.security import require_idempotency
-from cpdi_contracts import ContractViolation, DependencyUnavailable, NotFound, Principal
+from cpdi_contracts import Conflict, ContractViolation, DependencyUnavailable, NotFound, Principal
+from cpdi_contracts.source_incidents import incident_snapshot
 from cpdi_contracts.source_operations import (
     CAPABILITY_BINDINGS,
     CapabilityDecision,
@@ -27,6 +28,7 @@ from cpdi_contracts.source_operations import (
     MeaningImpact,
     MeaningReview,
     MeaningReviewPage,
+    capability_command_digest,
 )
 
 CAPABILITY = r"^[a-z_]{3,40}$"
@@ -162,11 +164,14 @@ def register_source_operation_routes(app, services, security):
             base = operations(capability_id, session, context)
             decisions = session.source_operations.decisions(capability_id, context, limit=10)
             impact = session.source_operations.impact(context, capability_id)
+            incidents = session.source_incidents.active(capability_id)
         target = binding(capability_id)
         counts, sample, capped = impact if impact is not None else (None, [], False)
         return CapabilityDetail(
             **base.model_dump(),
             decisions=decisions.items,
+            schema_incidents=incidents,
+            schema_incident_snapshot_sha256=incident_snapshot(incidents),
             impact=CapabilityImpact(
                 capability_id=capability_id,
                 surfaces=target.surfaces,
@@ -220,19 +225,62 @@ def register_source_operation_routes(app, services, security):
         context = security.mutation_context(
             request, principal, key, purpose_code="source_operations"
         )
-        # Evidence is re-derived server-side at decision time; the client supplies none.
+
+        def resolve_or_snapshot():
+            with services.application_state.read(context) as session:
+                try:
+                    return session.source_operations.operation(
+                        key, capability_command_digest(capability_id, body), context
+                    ), []
+                except NotFound as error:
+                    if error.to_error_detail().code != "SOURCE_OPERATION_NOT_FOUND":
+                        raise
+                return None, session.source_incidents.active(capability_id)
+
+        replay, incidents = await run_in_threadpool(resolve_or_snapshot)
+        if replay is not None:
+            return replay
+        proof = None
+        if body.action == "restore" and incidents:
+            if body.incident_snapshot_sha256 != incident_snapshot(incidents):
+                raise Conflict("Incident set changed; reload.", code="CAPABILITY_INCIDENT_CHANGED")
+            if services.source_operations is None or not hasattr(
+                services.source_operations, "revalidate_schema"
+            ):
+                raise ContractViolation(
+                    "Fresh schema verification unavailable.",
+                    code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
+                )
+            try:
+                proof = await services.source_operations.revalidate_schema(capability_id, incidents)
+            except (ContractViolation, OSError, ValueError, TimeoutError):
+                raise DependencyUnavailable(
+                    "Schema verification did not pass; serving remains closed.",
+                    code="CAPABILITY_SCHEMA_PROBE_FAILED",
+                ) from None
+        # Evidence is re-derived server-side; customer input cannot supply a probe.
         value, _error = await run_in_threadpool(runtime, capability_id)
 
         def commit():
             with services.application_state.write(context) as session:
                 current = session.source_operations.meaning_decisions(context, "source:operate")
                 gates = [*(value.gates if value else []), semantic_gate(value, current)]
+                if proof is not None:
+                    gates = [gate for gate in gates if gate.gate != "schema"] + [
+                        CapabilityGate(
+                            gate="schema",
+                            state="passed",
+                            code="INCIDENT_SCHEMAS_REVALIDATED",
+                            detail="Esquemas afectados verificados de nuevo para estos incidentes.",
+                        )
+                    ]
                 return session.source_operations.decide(
                     capability_id,
                     body,
                     context,
                     gates=gates,
                     index_sha256=value.index_sha256 if value else None,
+                    schema_proof=proof,
                 )
 
         return await run_in_threadpool(commit)

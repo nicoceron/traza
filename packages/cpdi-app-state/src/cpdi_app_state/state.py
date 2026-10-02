@@ -1798,10 +1798,13 @@ class ApplicationSession:
         from cpdi_app_state.ownership import OwnershipRepository
         from cpdi_app_state.policies import PolicyRepository
         from cpdi_app_state.repeated_work import RepeatedWorkRepository
-        from cpdi_app_state.review_queue import ReviewQueueRepository
-        from cpdi_app_state.service_accounts import ServiceAccountRepository
 
         # Usage metering, support and platform source operations (p05_0026-0027).
+        from cpdi_app_state.report_views import ReportViewRepository
+        from cpdi_app_state.review_queue import ReviewQueueRepository
+        from cpdi_app_state.screening_usage import ScreeningUsageRepository
+        from cpdi_app_state.service_accounts import ServiceAccountRepository
+        from cpdi_app_state.source_incidents import SourceIncidentRepository
         from cpdi_app_state.source_operations import SourceOperationRepository
         from cpdi_app_state.support import SupportRepository
         from cpdi_app_state.usage import UsageRepository
@@ -1811,6 +1814,8 @@ class ApplicationSession:
 
         repository = ApplicationRepositories(guard)
         self.workflows = WorkflowRepository(repository)
+        self.screening_usage = ScreeningUsageRepository(repository)
+        self.report_views = ReportViewRepository(repository)
         self.identity = IdentityRepository(repository)
         self.lifecycle = LifecycleRepository(repository)
         self.policies = PolicyRepository(repository)
@@ -1836,9 +1841,13 @@ class ApplicationSession:
 
         self.drafts = DraftRepository(repository)
         self.case_library = CaseLibraryRepository(repository)
+        from cpdi_app_state.case_assignment import CaseAssignmentRepository
+
+        self.case_assignments = CaseAssignmentRepository(repository)
         self.usage = UsageRepository(repository)
         self.support = SupportRepository(repository)
         self.source_operations = SourceOperationRepository(repository)
+        self.source_incidents = SourceIncidentRepository(repository)
         # Customer documents, KYB requests and declared ownership (P05 0020-0022).
         self.documents = DocumentRepository(repository)
         self.kyb = KybRepository(repository)

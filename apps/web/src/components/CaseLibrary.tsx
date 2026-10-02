@@ -6,6 +6,7 @@ import { draftLabel, listDrafts, prepareDraftCommand, sendDraftCommand, type Dra
 import { kindLabels, labels } from "../workflows";
 import { usePrivateWorkspace } from "./PrivateWorkspace";
 import { Badge, EmptyState, Panel } from "./ui";
+import { CaseAssignmentPanel } from "./CaseAssignmentPanel";
 
 const decisionLabels: Record<string, string> = { pending: "Pendiente", needs_information: "Requiere información", conditionally_approved: "Aprobado con condiciones", approved: "Aprobado bajo política", declined: "Declinado", expired: "Vencido" };
 const failures: Record<string, string> = {
@@ -19,6 +20,11 @@ const when = (value: string) => new Date(value).toLocaleString("es-CO", { dateSt
 /** S27: server-filtered complete library with a snapshot-bound cursor and no private query in the URL. */
 export function CaseLibrary() {
   const { session } = usePrivateWorkspace();
+  if (!session) return null;
+  return <CaseLibraryContent key={JSON.stringify([session.principal.tenant_id, session.principal.principal_id, session.token, session.expiresAt])} />;
+}
+function CaseLibraryContent() {
+  const { session } = usePrivateWorkspace();
   const navigate = useNavigate();
   const principal = session?.principal.principal_id ?? "", tenant = session?.principal.tenant_id ?? "";
   const [filters, setFilters] = useState<LibraryFilters>({ ...defaultLibraryFilters });
@@ -26,12 +32,13 @@ export function CaseLibrary() {
   const [page, setPage] = useState<LibraryPage | null>(null);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [openId, setOpenId] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
   const epoch = useRef(0);
   const load = async (selected: LibraryFilters, history: (string | null)[]) => {
     if (!session) return;
     const valid = libraryFiltersSchema.safeParse(selected);
     if (!valid.success) { setError(failures.CASE_LIBRARY_QUERY_INVALID!); return; }
-    const attempt = ++epoch.current; setBusy(true); setError("");
+    const attempt = ++epoch.current; setBusy(true); setError(""); setSelected([]);
     try {
       const result = await readLibrary(session.token, selected, history.at(-1) ?? null);
       if (attempt === epoch.current) { setPage(result); setApplied(selected); setCursors(history); }
@@ -71,18 +78,20 @@ export function CaseLibrary() {
     {error ? <p role="alert" className="work-message work-error">{error}</p> : null}
     {page && !dirty ? page.items.length ? <>
       <p>Casos en esta página: {page.items.length} · corte {when(page.as_of)} · el recuento de la página no es un total de la organización.</p>
-      <LibraryTable items={page.items} principal={principal} />
+      <LibraryTable items={page.items} principal={principal} selected={selected} disabled={busy} toggle={id => setSelected(prior => prior.includes(id) ? prior.filter(value => value !== id) : [...prior, id])} />
       <div className="action-row"><button type="button" className="button button-secondary" disabled={busy || cursors.length < 2} onClick={() => void load(applied, cursors.slice(0, -1))}>Página anterior</button><button type="button" className="button button-secondary" disabled={busy || !page.next_cursor} onClick={() => void load(applied, [...cursors, page.next_cursor])}>Página siguiente</button></div>
     </> : unfiltered ? <EmptyState title="Tu espacio aún no tiene casos" detail="Crea el primero desde Encontrar clientes, Buscar proveedores o Revisar relación. No se agregan ejemplos." /> : <EmptyState title="Ningún caso coincide con estos filtros" detail="Amplía el rango o limpia los filtros; la consulta cubre toda la biblioteca autorizada." /> : null}
+    <CaseAssignmentPanel scope={{ tenant, actor: principal, token: session.token, session: session.expiresAt }} items={!dirty && !busy ? (page?.items ?? []).filter(item => selected.includes(item.case_id) && item.revision !== null && item.work_sha256 !== null).map(item => ({ case_id: item.case_id, revision: item.revision!, sha256: item.work_sha256! })).sort((a, b) => a.case_id < b.case_id ? -1 : a.case_id > b.case_id ? 1 : 0) : []} onCommitted={() => void load(applied, [null])} />
     <form className="case-search" onSubmit={event => { event.preventDefault(); const value = openId.trim(); if (caseIdPattern.test(value)) void navigate({ to: "/cases/$caseId", params: { caseId: value } }); else setError("El identificador del caso no es válido."); }}><label>Abrir caso por identificador<input value={openId} maxLength={160} onChange={event => setOpenId(event.target.value)} /></label><button className="button button-secondary">Abrir</button></form>
   </Panel>;
 }
 
-function LibraryTable({ items, principal }: { items: LibraryItem[]; principal: string }) {
+function LibraryTable({ items, principal, selected, disabled, toggle }: { items: LibraryItem[]; principal: string; selected: string[]; disabled: boolean; toggle: (id: string) => void }) {
   return <div className="table-scroll library-table" role="region" aria-label="Casos de esta página" tabIndex={0}>
     <table className="data-table">
-      <thead><tr><th scope="col">Caso</th><th scope="col">Tipo y estado</th><th scope="col">Responsable</th><th scope="col">Decisión</th><th scope="col">Evidencia obligatoria</th><th scope="col">Tareas</th><th scope="col">Actualizado</th></tr></thead>
+      <thead><tr><th scope="col">Seleccionar</th><th scope="col">Caso</th><th scope="col">Tipo y estado</th><th scope="col">Responsable</th><th scope="col">Decisión</th><th scope="col">Evidencia obligatoria</th><th scope="col">Tareas</th><th scope="col">Actualizado</th></tr></thead>
       <tbody>{items.map(item => <tr key={item.case_id}>
+        <td><input type="checkbox" aria-label={`Seleccionar ${item.title}`} disabled={disabled || item.kind === "case"} checked={selected.includes(item.case_id)} onChange={() => toggle(item.case_id)} />{item.kind === "case" ? <small>Sin flujo; no admite asignación conjunta</small> : null}</td>
         <th scope="row"><Link {...caseLink(item)}>{item.title}</Link>{item.subjects.length ? <small>{item.subjects.join(" · ")}{item.subject_count > item.subjects.length ? ` · y ${item.subject_count - item.subjects.length} más` : ""}</small> : null}</th>
         <td>{item.kind === "case" ? item.has_opportunity_evidence ? "Evidencia de oportunidad sin calificación" : "Caso sin flujo de trabajo" : kindLabels[item.kind]}<small>{labels[item.status] ?? item.status}{item.revision ? ` · revisión ${item.revision}` : ""}</small></td>
         <td>{item.owner ? <>{item.owner}{item.owner === principal ? <Badge tone="info">A tu cargo</Badge> : null}</> : "Sin dato"}</td>

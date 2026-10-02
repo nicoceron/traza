@@ -6,11 +6,11 @@ They take explicit absolute snapshot paths and retain each release's outputs
 separately. Historical identities and counts below remain the records of their
 original releases, not a current cluster-state assertion.
 
-The latest live baseline checked on October 2 is the September 30 integration
-snapshot `sha-6a7335c59b1cba01e30ff57e9090079f938c38f4`. See the
-[integration receipt](product/INTEGRATION_2026_09_30.md) and the
-[active completion record](product/COMPLETION_2026_10_02.md) for newer work and
-remaining acceptance gates. Re-read the live ConfigMap and image identities
+The latest live baseline verified on October 2 is the first completion-wave
+snapshot `sha-9c3a59a462656c1359bd084001f0a62308f101c9`. See the
+[active completion record](product/COMPLETION_2026_10_02.md) for its cutover,
+source refresh, browser/load acceptance and remaining gates. Its prior release
+was the [September30 integration](product/INTEGRATION_2026_09_30.md). Re-read the live ConfigMap and image identities
 before planning a release; a document is not a deployment lock.
 
 Historical September 9 bounded LAN snapshot:

@@ -5,11 +5,12 @@ import { canonicalHash } from "./opportunities";
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/);
 const date = z.string().datetime({ offset: true });
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const derivativeDisclosure = z.strictObject({ derivative_sha256: digest, parent_input_sha256: digest, policy_sha256: digest, field_count: z.number().int().min(1).max(100) });
 const artifact = z.strictObject({ kind: z.enum(["pdf", "html"]), sha256: digest, size_bytes: z.number().int().nonnegative() });
 export const lifecycleSchema = z.strictObject({ case_id: id, tenant_id: id, version: z.number().int().nonnegative(), access: z.enum(["active", "restricted"]), retain_until: date.nullable(), reason: z.string(), holds: z.array(z.strictObject({ hold_id: id, reason: z.string(), created_by: id, created_at: date, released_by: id.nullable(), released_at: date.nullable(), release_reason: z.string().nullable() })), holds_history_truncated: z.boolean(), updated_by: id.nullable(), updated_at: date.nullable() });
-export const shareSchema = z.strictObject({ share_id: id, tenant_id: id, case_id: id, report_id: id, case_revision: z.number().int().positive(), report_version: z.number().int().nonnegative(), title: z.string(), audience: z.string(), rationale: z.string(), artifacts: z.array(artifact), created_by: id, created_at: date, expires_at: date, revoked_at: date.nullable() });
+export const shareSchema = z.strictObject({ derivative: derivativeDisclosure.nullable().optional(), share_id: id, tenant_id: id, case_id: id, report_id: id, case_revision: z.number().int().positive(), report_version: z.number().int().nonnegative(), title: z.string(), audience: z.string(), rationale: z.string(), artifacts: z.array(artifact), created_by: id, created_at: date, expires_at: date, revoked_at: date.nullable() });
 export const planSchema = z.strictObject({ case_id: id, tenant_id: id, lifecycle_version: z.number().int().nonnegative(), generated_at: date, eligible_for_review: z.boolean(), blockers: z.array(z.string()), managed_objects: z.array(z.strictObject({ report_id: id, artifact_kind: z.string(), object_key: z.string(), sha256: digest, size_bytes: z.number().int().nonnegative(), owner: z.literal("P03") })), retained_record_counts: z.record(z.string(), z.number().int().nonnegative()), required_follow_up: z.array(z.string()), physical_deletion_enabled: z.literal(false), sha256: digest });
-export const sharedViewSchema = z.strictObject({ title: z.string(), case_revision: z.number().int().positive(), report_version: z.number().int().nonnegative(), artifacts: z.array(artifact).min(1).max(2), expires_at: date, offline_copy_notice: z.string() });
+export const sharedViewSchema = z.strictObject({ derivative: derivativeDisclosure.nullable().optional(), title: z.string(), case_revision: z.number().int().positive(), report_version: z.number().int().nonnegative(), artifacts: z.array(artifact).min(1).max(2), expires_at: date, offline_copy_notice: z.string() });
 export type Lifecycle = z.infer<typeof lifecycleSchema>;
 export type ReportShare = z.infer<typeof shareSchema>;
 export type RetentionPlan = z.infer<typeof planSchema>;
@@ -43,11 +44,13 @@ export async function getShare(token: string, tenant: string, shareId: string) {
   if (result.tenant_id !== tenant || result.share_id !== shareId) throw new Error("LIFECYCLE_SCOPE_MISMATCH");
   return result;
 }
-export async function recoverLifecyclePending(token: string, tenant: string, actor: string) {
+export async function recoverLifecyclePending(token: string, tenant: string, actor: string, isCurrent: () => boolean = () => true) {
+  if (!isCurrent()) throw new Error("LIFECYCLE_REQUEST_SUPERSEDED");
   const storageKey = markerKey(tenant, actor); const raw = sessionStorage.getItem(storageKey);
   if (!raw) throw new Error("LIFECYCLE_PENDING_REQUIRED");
   const marker = markerSchema.parse(JSON.parse(raw));
   const result = await privateCaseRequest(token, `/v1/lifecycle/operations/${marker.key}`);
+  if (!isCurrent()) throw new Error("LIFECYCLE_REQUEST_SUPERSEDED");
   let caseId: string;
   if (marker.path.endsWith("/shares") || /\/shares\/[^/]+\/revoke$/.test(marker.path)) {
     const saved = shareSchema.parse(result);
@@ -59,15 +62,20 @@ export async function recoverLifecyclePending(token: string, tenant: string, act
     if (reopened.version < saved.version) throw new Error("LIFECYCLE_READBACK_MISMATCH");
     caseId = reopened.case_id;
   }
-  sessionStorage.removeItem(storageKey); return { case_id: caseId };
+  if (!isCurrent()) throw new Error("LIFECYCLE_REQUEST_SUPERSEDED");
+  if (sessionStorage.getItem(storageKey) === raw) sessionStorage.removeItem(storageKey); return { case_id: caseId };
 }
-export async function mutateLifecycle(token: string, tenant: string, actor: string, path: string, body: unknown) {
-  const requestHash = await canonicalHash({ path, body }); const storageKey = markerKey(tenant, actor);
+export async function mutateLifecycle(token: string, tenant: string, actor: string, path: string, body: unknown, isCurrent: () => boolean = () => true) {
+  if (!isCurrent()) throw new Error("LIFECYCLE_REQUEST_SUPERSEDED");
+  const requestHash = await canonicalHash({ path, body });
+  if (!isCurrent()) throw new Error("LIFECYCLE_REQUEST_SUPERSEDED");
+  const storageKey = markerKey(tenant, actor);
   const prior = sessionStorage.getItem(storageKey); const marker = prior ? markerSchema.parse(JSON.parse(prior)) : { key: crypto.randomUUID(), digest: requestHash, path };
   if (marker.digest !== requestHash || marker.path !== path) throw new Error("LIFECYCLE_RECONCILE_REQUIRED");
   sessionStorage.setItem(storageKey, JSON.stringify(marker));
   try {
     const result = await privateCaseRequest(token, path, body, marker.key);
+    if (!isCurrent()) throw new Error("LIFECYCLE_REQUEST_SUPERSEDED");
     if (path === "/v1/lifecycle/workspace/offboard") {
       const saved = z.strictObject({ tenant_id: id, status: z.literal("offboarded"), physical_deletion: z.literal(false), retained_evidence: z.string() }).parse(result);
       if (saved.tenant_id !== tenant) throw new Error("LIFECYCLE_SCOPE_MISMATCH");
@@ -76,8 +84,8 @@ export async function mutateLifecycle(token: string, tenant: string, actor: stri
       const saved = created ? z.strictObject({ share: shareSchema, token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).parse(result).share : shareSchema.parse(result);
       if (saved.tenant_id !== tenant || (created && saved.case_id !== path.split("/")[4]) || (!created && saved.share_id !== path.split("/")[4])) throw new Error("LIFECYCLE_SCOPE_MISMATCH");
       if (created) {
-        const requested = z.object({ report_id: id, expected_case_revision: z.number().int().positive(), artifact_kinds: z.array(z.enum(["pdf", "html"])) }).parse(body);
-        if (saved.report_id !== requested.report_id || saved.case_revision !== requested.expected_case_revision || [...saved.artifacts.map(item => item.kind)].sort().join() !== [...requested.artifact_kinds].sort().join()) throw new Error("LIFECYCLE_SCOPE_MISMATCH");
+        const requested = z.object({ report_id: id, expected_case_revision: z.number().int().positive(), artifact_kinds: z.array(z.enum(["pdf", "html"])), expected_report_version: z.number().int().nonnegative().optional(), expected_derivative_sha256: digest.optional() }).parse(body);
+        if (saved.report_id !== requested.report_id || saved.case_revision !== requested.expected_case_revision || (requested.expected_report_version !== undefined && saved.report_version !== requested.expected_report_version) || (saved.derivative?.derivative_sha256 ?? undefined) !== requested.expected_derivative_sha256 || [...saved.artifacts.map(item => item.kind)].sort().join() !== [...requested.artifact_kinds].sort().join()) throw new Error("LIFECYCLE_SCOPE_MISMATCH");
       }
       const reopened = await getShare(token, tenant, saved.share_id);
       if (!reopened || JSON.stringify(reopened) !== JSON.stringify(saved)) throw new Error("LIFECYCLE_READBACK_MISMATCH");
@@ -86,10 +94,11 @@ export async function mutateLifecycle(token: string, tenant: string, actor: stri
       const reopened = await loadLifecycle(token, tenant, saved.case_id);
       if (reopened.version !== saved.version || JSON.stringify(reopened) !== JSON.stringify(saved)) throw new Error("LIFECYCLE_READBACK_MISMATCH");
     }
-    sessionStorage.removeItem(storageKey); return result;
+    if (!isCurrent()) throw new Error("LIFECYCLE_REQUEST_SUPERSEDED");
+    if (sessionStorage.getItem(storageKey) === JSON.stringify(marker)) sessionStorage.removeItem(storageKey); return result;
   }
   catch (failure) {
-    if (failure instanceof Error && /^(LIFECYCLE_VERSION_CONFLICT|REQUEST_VALIDATION_FAILED)$/.test(failure.message)) sessionStorage.removeItem(storageKey);
+    if (isCurrent() && failure instanceof Error && /^(LIFECYCLE_VERSION_CONFLICT|REQUEST_VALIDATION_FAILED)$/.test(failure.message)) sessionStorage.removeItem(storageKey);
     throw failure;
   }
 }

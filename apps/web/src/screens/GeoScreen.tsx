@@ -10,7 +10,7 @@ import { EChart } from "../components/EChart";
 import { GeoReviewCatalog } from "../components/GeoReviewCatalog";
 import { GeoNewerSources, GeoRoadPublications } from "../components/GeoSourceFreshness";
 import type { MapTheme, MapView } from "../components/GeoAnalysisMap";
-import { currentGeoResult, geoCatalogSchema, geoHexbinsSchema, geoManifestSchema, geoRead, geoSelectionSchema, hexbinFeatures, initialFilters, radiusRange, resolutionForZoom, selectionParams, unavailableReason, type Center, type FilterValues, type GeoDistribution, type GeoLayer, type GeoUnavailableLayer } from "../geo-analytics";
+import { currentGeoResult, geoCatalogSchema, geoHexbinsSchema, geoManifestSchema, geoRead, geoSelectionSchema, hexbinFeatures, initialCircleSelection, initialFilters, radiusRange, resolutionForZoom, selectionParams, unavailableReason, type Center, type FilterValues, type GeoDistribution, type GeoLayer, type GeoUnavailableLayer } from "../geo-analytics";
 import { formatNumber } from "../ui-model";
 import "../geo.css";
 
@@ -72,6 +72,9 @@ function themes(layer: GeoLayer): ThemeOption {
   if (layer.analytics === "census_blocks") {
     return { label: "Personas por manzana (2018)", extrude: true, legend: stepLegend(layer.map_breaks, SEQUENTIAL, whole), theme: { kind: "step", property: "persons", stops: steps(SEQUENTIAL), missing: "#c7d0d4", height: ["*", ["sqrt", ["coalesce", ["get", "persons"], 0]], 9], label: p => `${typeof p.persons === "number" ? formatNumber(p.persons) : "Sin dato de"} personas (2018)` } };
   }
+  if (layer.analytics === "population_zones") {
+    return { label: "Población proyectada 2026 por UPZ completa", extrude: false, legend: stepLegend(layer.map_breaks, SEQUENTIAL, whole), theme: { kind: "step", property: "persons", stops: steps(SEQUENTIAL), missing: "#c7d0d4", height: 0, label: p => `${String(p.upz_name ?? "UPZ")} · ${whole(typeof p.persons === "number" ? p.persons : null)} personas proyectadas (2026, UPZ completa)` } };
+  }
   if (field.categories) {
     const byLabel: Record<string, string> = {};
     const colors = Object.entries(field.categories).map(([key, text]) => {
@@ -110,11 +113,11 @@ function FilterControls({ layer, values, onChange }: { layer: GeoLayer; values: 
 
 function GeoWorkspace({ layer, city, onRefresh }: { layer: GeoLayer; city: { center: [number, number]; name: string }; onRefresh: () => void }) {
   const [minRadius, maxRadius] = radiusRange(layer);
-  const events = layer.analytics === "events";
+  const events = layer.analytics === "events", populationZones = layer.analytics === "population_zones";
   const initialZoom = layer.analytics === "buildings" ? 15.5 : events ? 11.3 : 12.5;
   const startRadius = layer.analytics === "buildings" ? .4 : 1;
   const [center, setCenter] = useState<Center>(city.center), [radius, setRadius] = useState(startRadius);
-  const [selection, setSelection] = useState(!events), [threeD, setThreeD] = useState(layer.analytics === "buildings" || events);
+  const [selection, setSelection] = useState(initialCircleSelection(layer)), [threeD, setThreeD] = useState(layer.analytics === "buildings" || events);
   const [filterValues, setFilterValues] = useState<FilterValues>(() => initialFilters(layer)), [view, setView] = useState<MapView | null>(null);
   const option = useMemo(() => themes(layer), [layer]);
   // Debounce the serialized request: a fresh object each render must not restart the timer.
@@ -130,10 +133,10 @@ function GeoWorkspace({ layer, city, onRefresh }: { layer: GeoLayer; city: { cen
   const data = currentGeoResult(result.data, desiredParams);
   const current = data !== undefined;
   const settling = result.isFetching || settledKey !== wanted || (events && hexbins.isFetching);
-  const reset = () => { setCenter(city.center); setRadius(startRadius); setFilterValues(initialFilters(layer)); setSelection(!events); };
+  const reset = () => { setCenter(city.center); setRadius(startRadius); setFilterValues(initialFilters(layer)); setSelection(initialCircleSelection(layer)); };
   const exportSummary = () => {
     if (!data) return;
-    const body = { layer: { id: layer.layer_id, revision: layer.revision_id, title: layer.title, city: city.name }, related_revisions: data.related_revisions, source: layer.source, retrieved_to: layer.retrieved_to, selection: data.circle, filters: data.filters, count: data.count, totals: data.totals, distributions: data.distributions, statistics: data.statistics, method: data.method, method_notes: layer.method_notes, quality: layer.quality, exported_at: new Date().toISOString() };
+    const body = { layer: { id: layer.layer_id, revision: layer.revision_id, title: layer.title, city: city.name }, related_revisions: data.related_revisions, source: layer.source, ...(layer.table_join ? { table_join: layer.table_join } : {}), retrieved_to: layer.retrieved_to, selection: data.circle, filters: data.filters, count: data.count, totals: data.totals, distributions: data.distributions, statistics: data.statistics, method: data.method, method_notes: layer.method_notes, quality: layer.quality, exported_at: new Date().toISOString() };
     const url = URL.createObjectURL(new Blob([JSON.stringify(body, null, 2)], { type: "application/json" }));
     const link = document.createElement("a"); link.href = url; link.download = `cpdi-geo-${layer.layer_id}-${layer.revision_id}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -142,10 +145,11 @@ function GeoWorkspace({ layer, city, onRefresh }: { layer: GeoLayer; city: { cen
   return <>
     <div className="geo-workspace">
       <aside className="geo-controls">
-        <div className="geo-control-title"><CircleDot size={19} /><div><h2>Área de análisis</h2><span>{city.name} · capa completa publicada</span></div></div>
-        <div className="geo-segmented" role="group" aria-label="Alcance"><button aria-pressed={selection} onClick={() => setSelection(true)}>Círculo</button><button aria-pressed={!selection} onClick={() => setSelection(false)}>Toda la ciudad</button></div>
+        <div className="geo-control-title"><CircleDot size={19} /><div><h2>Área de análisis</h2><span>{city.name} · {populationZones ? "Cabecera Municipal" : "capa completa publicada"}</span></div></div>
+        <div className="geo-segmented" role="group" aria-label="Alcance"><button aria-pressed={selection} onClick={() => setSelection(true)}>{populationZones ? "UPZ por punto interior" : "Círculo"}</button><button aria-pressed={!selection} onClick={() => setSelection(false)}>{populationZones ? "112 UPZ urbanas" : "Toda la ciudad"}</button></div>
         <label>Radio <strong>{whole(radius * 1000)} m</strong><input aria-label="Radio de selección" type="range" min={minRadius} max={maxRadius} step="0.05" value={radius} disabled={!selection} onChange={event => setRadius(Number(event.target.value))} /></label>
         <p className="geo-control-hint">Arrastra el punto central o haz clic en el mapa para mover el área; usa el control ↔ del borde para cambiar el radio. Los totales se calculan sobre toda la capa retenida, no sobre lo que el mapa haya cargado.</p>
+        {populationZones ? <p className="geo-control-hint"><strong>Se suman UPZ completas.</strong> El círculo selecciona sus puntos interiores; el total no estima personas dentro del círculo. La cobertura excluye población rural.</p> : null}
         <FilterControls layer={layer} values={filterValues} onChange={setFilterValues} />
         {option.extrude || events ? <label className="geo-check"><input type="checkbox" checked={threeD} onChange={event => setThreeD(event.target.checked)} /> Visualización 3D</label> : null}
         <button className="button button-secondary" onClick={reset}><RefreshCw size={14} /> Restablecer</button>
@@ -172,6 +176,7 @@ function GeoWorkspace({ layer, city, onRefresh }: { layer: GeoLayer; city: { cen
     </section>
     <details className="geo-method"><summary>Fuente, cobertura y método</summary>
       <p><a href={layer.source.landing_page} target="_blank" rel="noreferrer">{layer.source.publisher} · {layer.source.title}</a> · {layer.source.content_period}{layer.source.content_date ? ` · contenido fechado ${date(layer.source.content_date)}` : ""}. {layer.source.terms_url ? <a href={layer.source.terms_url} target="_blank" rel="noreferrer">Condiciones de uso</a> : <span>La fuente no declara licencia en su servicio.</span>}</p>
+      {layer.table_join ? <div><p><a href={layer.table_join.table_url} target="_blank" rel="noreferrer">Tabla ODS original de población</a> · hoja {layer.table_join.sheet} · {whole(layer.table_join.input_rows)} filas de edición · {layer.table_join.selected_rows} UPZ de {layer.table_join.projection_year}. La tabla publica fórmulas en caché; los componentes se reconciliaron con cada total.</p><p><a href={layer.table_join.boundary_source.service_url} target="_blank" rel="noreferrer">Límites de las UPZ · {layer.table_join.boundary_source.publisher}</a> · {layer.table_join.matched_rows} códigos coincidentes, uno a uno. <a href={layer.table_join.boundary_source.landing_page} target="_blank" rel="noreferrer">Documentación cartográfica</a>. SHA256 de tabla: <code>{layer.table_join.table_sha256}</code>. La exportación incluye ambos recibos de origen.</p></div> : null}
       <p>Revisión {layer.revision_id}: {whole(layer.quality.source_rows)} filas de la fuente, {whole(layer.quality.retained)} retenidas; {whole(layer.quality.unparseable_geometry + layer.quality.wrong_geometry_type + layer.quality.collapsed_geometry)} sin geometría utilizable y {whole(layer.quality.outside_city_bounds)} fuera de la envolvente de la ciudad. {whole(layer.quality.repaired_geometry)} geometrías inválidas fueron reparadas.</p>
       {Object.keys(layer.quality.values_out_of_range).length ? <p>Valores fuera de rango tratados como no publicados: {Object.entries(layer.quality.values_out_of_range).map(([name, n]) => `${layer.fields.find(f => f.name === name)?.label ?? name} (${whole(n)})`).join(", ")}.</p> : null}
       {Object.keys(data?.related_revisions ?? {}).length ? <p>Revisiones relacionadas usadas en este cálculo: {Object.entries(data!.related_revisions).map(([id, revision]) => `${id} ${revision}`).join(" · ")}.</p> : null}

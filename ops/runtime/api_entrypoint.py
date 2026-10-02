@@ -715,12 +715,16 @@ def compose_runtime_services(settings, logger):
         )
     if os.environ.get("CPDI_BUYER_DISCOVERY_ENABLED") == "true":
         from ops.runtime.opportunity_reads import OpportunityReads
+        from ops.runtime.source_drift import BuyerSchemaMonitor
+
+        services.application_state.register_internal_service("source-monitor")
 
         services = replace(
             services,
             opportunity_reads=OpportunityReads(
                 settings.common.state_dir / "buyer-discovery",
                 scratch_root=settings.common.state_dir / "buyer-discovery-scratch",
+                schema_monitor=BuyerSchemaMonitor(services.application_state),
             ),
         )
     if os.environ.get("CPDI_ORGANIZATION_READS_ENABLED") == "true":
@@ -728,11 +732,14 @@ def compose_runtime_services(settings, logger):
         from ops.runtime.organization_reads import OrganizationReads
 
         organization_reads = OrganizationReads(settings.common.state_dir / "organizations")
+        directory = CompanyDirectory(settings.common.state_dir / "company-directory")
         services = replace(
             services,
             organization_reads=organization_reads,
-            company_directory=CompanyDirectory(settings.common.state_dir / "company-directory"),
-            repeated_work=RepeatedWorkService(services.application_state, organization_reads),
+            company_directory=directory,
+            repeated_work=RepeatedWorkService(
+                services.application_state, organization_reads, company_directory=directory
+            ),
         )
     if os.environ.get("CPDI_ONTOLOGY_COVERAGE_ENABLED") == "true":
         from ops.runtime.ontology_coverage import OntologyCoverage

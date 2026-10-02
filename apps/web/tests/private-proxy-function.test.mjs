@@ -112,6 +112,39 @@ test("workflow commands and reports remain private with exact method and query p
   assert.deepEqual(handler.policy("/v1/workflows/test-case", "GET"), ["revision"]);
 });
 
+test("source impact is an authenticated read with one exact revision query", async () => {
+  const path = "/v1/workflows/test-case/source-impact";
+  assert.deepEqual(handler.policy(path, "GET"), ["revision"]);
+  assert.equal(handler.policy(path, "POST"), null);
+  assert.equal(publicHandler.routePolicy(path), null);
+  const unauthenticated = res(); await handler(req(path, { token: "" }), unauthenticated);
+  assert.equal(unauthenticated.statusCode, 401);
+  for (const query of ["&revision=1&revision=2", "&revision=1&tenant_id=foreign"]) {
+    const request = req(path); request.url += query;
+    const rejected = res(); await handler(request, rejected);
+    assert.equal(rejected.statusCode, 400);
+  }
+});
+
+test("screening recovery stays private with separate read and reconciliation methods", async () => {
+  const path = "/v1/screening-operations/11111111-1111-4111-8111-111111111111";
+  assert.deepEqual(handler.policy(path, "GET"), ["request_sha256"]);
+  assert.equal(handler.policy(path, "POST"), null);
+  assert.deepEqual(handler.policy(`${path}/reconcile`, "POST"), []);
+  assert.equal(handler.policy(`${path}/reconcile`, "GET"), null);
+  for (const target of [path, `${path}/reconcile`]) assert.equal(publicHandler.routePolicy(target), null);
+  const anonymous = res(); await handler(req(path, { token: "" }), anonymous);
+  assert.equal(anonymous.statusCode, 401);
+  for (const query of ["&request_sha256=a&request_sha256=b", "&tenant_id=foreign"]) {
+    const request = req(path); request.url += query;
+    const rejected = res(); await handler(request, rejected);
+    assert.equal(rejected.statusCode, 400);
+  }
+  const noCsrf = res();
+  await handler(req(`${path}/reconcile`, { method: "POST", token: "", body: { action: "cancel" }, headers: { cookie: "__Host-cpdi-session=isolated_session", origin: "https://localhost:1234" } }), noCsrf);
+  assert.equal(noCsrf.statusCode, 403);
+});
+
 test("private report download preserves bytes and forces sandboxed attachment", async () => {
   const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
   process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
@@ -240,4 +273,34 @@ test("durable investigation routes stay private with exact methods, queries and 
     assert.equal(response.statusCode, 200);
     assert.deepEqual(seen, { url: "https://api.example.test/v1/investigations?limit=20", purpose: "private_investigation" });
   } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
+});
+
+test("retained views and derivatives use exact private methods and closed query keys", () => {
+  const root = "/v1/workflows/case-a/reports/report-a";
+  assert.deepEqual(handler.policy(`${root}/view`, "GET"), ["version"]);
+  for (const suffix of ["redaction-preview", "derivatives"]) {
+    assert.deepEqual(handler.policy(`${root}/${suffix}`, "POST"), []);
+    assert.equal(handler.policy(`${root}/${suffix}`, "GET"), null);
+    assert.equal(publicHandler.routePolicy(`${root}/${suffix}`), null);
+  }
+  assert.equal(handler.policy(`${root}/view`, "POST"), null);
+  assert.deepEqual(handler.policy("/v1/report-derivatives/report-a", "GET"), []);
+  assert.deepEqual(handler.policy("/v1/report-derivative-operations/11111111-1111-4111-8111-111111111111", "GET"), ["request_sha256"]);
+  assert.equal(handler.policy("/v1/report-derivative-operations/11111111-1111-4111-8111-111111111111", "POST"), null);
+  assert.equal(publicHandler.routePolicy(`${root}/view`), null);
+});
+
+test("finite case assignment permits only explicit preview/commit and hash-bound receipt reads", async () => {
+  for (const path of ["/v1/case-assignments", "/v1/case-assignments/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  const operation = "/v1/case-assignment-operations/4f6994b2-7f08-4a99-8c74-4517a3b60ba2";
+  assert.deepEqual(handler.policy(operation, "GET"), ["request_sha256"]);
+  assert.equal(handler.policy(operation, "POST"), null);
+  assert.equal(publicHandler.routePolicy(operation), null);
+  const response = res();
+  await handler(req(operation + "&all=true"), response);
+  assert.equal(response.statusCode, 403);
 });

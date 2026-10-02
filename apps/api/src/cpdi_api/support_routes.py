@@ -11,7 +11,11 @@ from starlette.concurrency import run_in_threadpool
 
 from cpdi_api.security import require_idempotency
 from cpdi_contracts import ContractViolation, MutationContext, Principal, TraceId
-from cpdi_contracts.source_operations import CAPABILITY_BINDINGS, AffectedWorkPage
+from cpdi_contracts.source_operations import (
+    CAPABILITY_BINDINGS,
+    AffectedWorkPage,
+    WorkflowSourceImpact,
+)
 from cpdi_contracts.support import (
     AddSupportInformation,
     FailedOperationPage,
@@ -244,6 +248,22 @@ def register_support_routes(app, services, security):
             return session.source_operations.affected_work(
                 context, capability_id, kind, cursor=cursor, limit=limit
             )
+
+    @app.get(
+        "/v1/workflows/{case_id}/source-impact",
+        response_model=WorkflowSourceImpact,
+        operation_id="workflows.source_impact",
+    )
+    def workflow_source_impact(
+        case_id: str,
+        request: Request,
+        revision: int = Query(..., ge=1),
+        principal: Principal = Depends(case_reader),
+    ):
+        query(request, {"revision"})
+        context = security.read_context(request, principal, purpose_code="private_workflow")
+        with services.application_state.read(context) as session:
+            return session.source_operations.workflow_impact(case_id, context, revision=revision)
 
     @app.get(
         "/v1/support/requests",

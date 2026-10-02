@@ -65,3 +65,28 @@ it("recovers only a committed actor operation and reopens its own case", async (
   expect(new URL(fetcher.mock.calls[3]![0], "https://workspace.test").searchParams.get("path")).toBe("/v1/lifecycle/cases/case-original");
   expect(sessionStorage.getItem("cpdi-lifecycle-operation:tenant-a:author")).toBeNull();
 });
+
+it("keeps a pending lifecycle request when its actor/token generation changes during receipt readback", async () => {
+  const saved = { case_id: "case-a", tenant_id: "tenant-a", version: 1, access: "active", retain_until: null, reason: "", holds: [], holds_history_truncated: false, updated_by: null, updated_at: null };
+  let active = true, calls = 0;
+  vi.stubGlobal("fetch", vi.fn(async () => { if (++calls === 2) active = false; return json(saved); }));
+  await expect(mutateLifecycle("operator", "tenant-a", "author", "/v1/lifecycle/cases/case-a/holds", { expected_version: 0, reason: "Preserve evidence" }, () => active)).rejects.toThrow("LIFECYCLE_REQUEST_SUPERSEDED");
+  expect(sessionStorage.getItem("cpdi-lifecycle-operation:tenant-a:author")).not.toBeNull();
+});
+
+it("rejects a derived-share receipt bound to a different reviewed policy before clearing", async () => {
+  const share = { ...shared, offline_copy_notice: undefined, share_id: "share-extract", tenant_id: "tenant-a", case_id: "case-a", report_id: "derived-a", audience: "Intended reviewer", rationale: "Completed review", created_by: "author", created_at: "2026-01-01T00:00:00Z", revoked_at: null, derivative: { derivative_sha256: "b".repeat(64), parent_input_sha256: "c".repeat(64), policy_sha256: "d".repeat(64), field_count: 1 } };
+  delete share.offline_copy_notice;
+  vi.stubGlobal("fetch", vi.fn(async () => json({ share, token })));
+  await expect(mutateLifecycle("operator", "tenant-a", "author", "/v1/lifecycle/cases/case-a/shares", { report_id: "derived-a", expected_case_revision: 2, expected_report_version: 1, expected_derivative_sha256: "e".repeat(64), artifact_kinds: ["pdf"] })).rejects.toThrow("LIFECYCLE_SCOPE_MISMATCH");
+  expect(sessionStorage.getItem("cpdi-lifecycle-operation:tenant-a:author")).not.toBeNull();
+});
+
+it("does not send or create a marker if the session changes during preflight hashing", async () => {
+  let active = true;
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  vi.spyOn(crypto.subtle, "digest").mockImplementationOnce(async (...args) => { active = false; return digest(...args); });
+  const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+  await expect(mutateLifecycle("", "tenant-a", "author", "/v1/lifecycle/cases/case-a/holds", { reason: "Preserve evidence" }, () => active)).rejects.toThrow("LIFECYCLE_REQUEST_SUPERSEDED");
+  expect(fetcher).not.toHaveBeenCalled(); expect(sessionStorage.getItem("cpdi-lifecycle-operation:tenant-a:author")).toBeNull();
+});

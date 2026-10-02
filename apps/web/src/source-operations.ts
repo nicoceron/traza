@@ -19,7 +19,15 @@ export const decisionSchema = z.strictObject({ schema_version: z.literal("capabi
 const operationsSchema = z.strictObject({ binding: bindingSchema, serving: servingSchema, runtime: runtimeSchema.nullable(), runtime_error: code.nullable(), semantic_gate: gateSchema });
 const pageSchema = z.strictObject({ items: z.array(operationsSchema).max(20), index_available: z.boolean(), generated_at: datetime });
 const affectedSchema = z.strictObject({ kind: z.enum(["case", "report", "watch"]), item_id: id, case_id: id, case_revision: z.number().int().positive().nullable(), capability_id: capability, serving_state: serving, report_status: z.string().max(40).nullable(), since: datetime.nullable() });
-const detailSchema = operationsSchema.extend({ decisions: z.array(decisionSchema).max(10), impact: z.strictObject({ capability_id: capability, surfaces: z.array(z.string()).max(8), evidence_kinds: z.array(z.string()).max(4), watches_depend: z.boolean(), unaffected_capabilities: z.array(capability).max(6), tenant_work: z.enum(["visible", "requires_case_read"]), tenant_cases: z.number().int().nonnegative().nullable(), tenant_reports: z.number().int().nonnegative().nullable(), tenant_watches: z.number().int().nonnegative().nullable(), tenant_counts_capped: z.boolean(), tenant_sample: z.array(affectedSchema).max(20) }) });
+const schemaFailure = z.strictObject({
+  capability_id: z.literal("buyer_discovery"), source_id: z.enum(["9sue-ezhx", "p6dx-8zbt", "jbjy-vk9h"]),
+  producer_version: z.string().min(1).max(100), expected_schema_sha256: hash,
+  category: z.literal("required_metadata_schema"), code: z.literal("BUYER_SCHEMA_CHANGED"),
+  observation_id: z.string().min(1).max(200), observed_schema_sha256: hash, response_sha256: hash, observed_at: datetime,
+});
+const schemaIncident = z.strictObject({ incident_id: z.string().min(1).max(200), first_observation: schemaFailure, recorded_at: datetime, sha256: hash });
+const activeIncident = z.strictObject({ incident: schemaIncident, latest_observation: schemaFailure });
+const detailSchema = operationsSchema.extend({ schema_incidents: z.array(activeIncident).max(20).default([]), schema_incident_snapshot_sha256: hash.nullable().default(null), decisions: z.array(decisionSchema).max(10), impact: z.strictObject({ capability_id: capability, surfaces: z.array(z.string()).max(8), evidence_kinds: z.array(z.string()).max(4), watches_depend: z.boolean(), unaffected_capabilities: z.array(capability).max(6), tenant_work: z.enum(["visible", "requires_case_read"]), tenant_cases: z.number().int().nonnegative().nullable(), tenant_reports: z.number().int().nonnegative().nullable(), tenant_watches: z.number().int().nonnegative().nullable(), tenant_counts_capped: z.boolean(), tenant_sample: z.array(affectedSchema).max(20) }) });
 const facetsSchema = z.strictObject({ grain: z.string().max(2000).nullable(), units: z.array(z.strictObject({ field: z.string(), target: z.string(), unit: z.string().nullable() })).max(60), universe: z.array(z.string()).max(20), crosswalk: z.array(z.string()).max(20), partition: z.array(z.string()).max(20), time_basis: z.array(z.string()).max(20), evidence: z.array(z.strictObject({ label: z.string(), url: z.string().nullable(), sha256: hash.nullable() })).max(20), warnings: z.array(z.string()).max(40) });
 const contractSchema = z.strictObject({ mapping_id: mappingId, kind: z.enum(["projection_mapping", "source_extension", "source_semantic_contract"]), source_identity: z.string().min(1).max(500), status: z.string(), contract_sha256: hash, facets: facetsSchema, used_by: z.array(capability).max(6) });
 export const meaningDecisionSchema = z.strictObject({ schema_version: z.literal("meaning-decision/1"), mapping_id: mappingId, revision: z.number().int().positive(), decision: z.enum(["approve", "reject"]), contract_sha256: hash, rationale: z.string().min(10).max(2000), evidence_checked: z.array(facet).min(1).max(6), affected_capabilities: z.array(capability).max(6), scope_statement: z.string(), decided_by: id, decided_by_tenant: id, decided_at: datetime, previous_sha256: hash.nullable(), sha256: hash });
@@ -33,7 +41,7 @@ export type MeaningReview = z.infer<typeof reviewSchema>;
 export type MeaningDetail = z.infer<typeof meaningDetailSchema>;
 export type MeaningDecision = z.infer<typeof meaningDecisionSchema>;
 export type Facet = z.infer<typeof facet>;
-export type CapabilityCommand = { expected_revision: number | null; action: "quarantine" | "withdraw" | "restore"; reason: string; customer_message: string };
+export type CapabilityCommand = { incident_snapshot_sha256?: string; expected_revision: number | null; action: "quarantine" | "withdraw" | "restore"; reason: string; customer_message: string };
 export type MeaningCommand = { mapping_id: string; contract_sha256: string; expected_revision: number | null; decision: "approve" | "reject"; rationale: string; evidence_checked: Facet[] };
 
 export const servingLabels = { active: "Habilitada", quarantined: "En cuarentena", withdrawn: "Retirada", blocked_by_meaning_review: "Bloqueada por revisión de significado" } as const;
@@ -77,6 +85,18 @@ export async function capabilityPage(token: string) {
 export async function capabilityDetail(token: string, capabilityId: string) {
   const value = detailSchema.parse(await operationsRequest(token, `/v1/source-operations/capabilities/${capability.parse(capabilityId)}`));
   await Promise.all(value.decisions.map(verifyDecision));
+  await Promise.all(value.schema_incidents.map(async item => {
+    await verified(item.incident, "SOURCE_INCIDENT_INTEGRITY_INVALID");
+    const fingerprint = (observation: z.infer<typeof schemaFailure>) => {
+      const { observation_id: _id, response_sha256: _response, observed_at: _at, ...binding } = observation;
+      return canonicalHash(binding);
+    };
+    if (await fingerprint(item.incident.first_observation) !== await fingerprint(item.latest_observation)) throw new Error("SOURCE_INCIDENT_INTEGRITY_INVALID");
+  }));
+  if (new Set(value.schema_incidents.map(item => item.incident.incident_id)).size !== value.schema_incidents.length
+    || value.schema_incidents.some(item => item.incident.first_observation.capability_id !== capabilityId || item.latest_observation.capability_id !== capabilityId)
+    || (value.schema_incident_snapshot_sha256 !== null && await canonicalHash(value.schema_incidents) !== value.schema_incident_snapshot_sha256)
+    || (value.schema_incidents.length > 0 && value.schema_incident_snapshot_sha256 === null)) throw new Error("SOURCE_INCIDENT_INTEGRITY_INVALID");
   if (value.binding.capability_id !== capabilityId || value.decisions.some(item => item.capability_id !== capabilityId)) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
   return value;
 }
@@ -102,7 +122,7 @@ async function submit<T>(token: string, actor: string, marker: z.infer<typeof ma
   sessionStorage.setItem(storageKey(actor), JSON.stringify(current));
   try { return await verify(await operationsRequest(token, path, body, current.key)); }
   catch (error) {
-    if (error instanceof Error && /^(?:CAPABILITY_(?:VERSION_CONFLICT|TRANSITION_INVALID|MEANING_REJECTED|GATE_FAILED|RESTORE_EVIDENCE_REQUIRED)|MEANING_(?:CONTRACT_CHANGED|VERSION_CONFLICT|DECISION_UNCHANGED|CONTRACT_NOT_FOUND)|REQUEST_VALIDATION_FAILED|PERMISSION_DENIED)$/.test(error.message)) sessionStorage.removeItem(storageKey(actor));
+    if (error instanceof Error && /^(?:CAPABILITY_(?:VERSION_CONFLICT|TRANSITION_INVALID|MEANING_REJECTED|GATE_FAILED|RESTORE_EVIDENCE_REQUIRED|INCIDENT_CHANGED|SCHEMA_PROBE_FAILED)|MEANING_(?:CONTRACT_CHANGED|VERSION_CONFLICT|DECISION_UNCHANGED|CONTRACT_NOT_FOUND)|REQUEST_VALIDATION_FAILED|PERMISSION_DENIED)$/.test(error.message)) sessionStorage.removeItem(storageKey(actor));
     throw error;
   }
 }

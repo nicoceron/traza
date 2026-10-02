@@ -322,8 +322,10 @@ class RepeatedWorkRepository:
         return self._remember("portfolio.update", payload, value, context)
 
     def preview_batch(self, body: BatchInput, context):
+        from cpdi_contracts.workflow_policy import refresh_sources
+
         self._scope(context)
-        rows, seen = [], {}
+        rows, seen, source_counts = [], {}, {}
         for item in body.rows:
             row = PreviewRow(**item.model_dump())
             try:
@@ -336,6 +338,7 @@ class RepeatedWorkRepository:
                     row.error = "SELECTED_SOURCE_IDENTITY_REQUIRED"
                 else:
                     row.case_revision = work.revision
+                    source_counts[item.case_id] = len(refresh_sources(work)[0])
                     row.source_identities = [
                         e.source_identity for e in work.evidence if e.kind == "directory"
                     ]
@@ -358,7 +361,11 @@ class RepeatedWorkRepository:
             rows=rows,
             preview_sha256=digest,
             executable_items=count,
-            maximum_source_calls=count * 6,
+            maximum_source_calls=sum(
+                source_counts[row.case_id] * 3
+                for row in rows
+                if row.error is None and row.duplicate_of is None
+            ),
         )
 
     @atomic
@@ -468,6 +475,41 @@ class RepeatedWorkRepository:
                 canonical_json_hash(context.idempotency_key),
             ),
         )
+
+    def execution_replay(self, batch_id, request: ExecuteBatch, context):
+        """Read retained admission before source gates or another reservation."""
+        self._scope(context, True)
+        self.batch(batch_id, context)
+        payload = {"id": batch_id, **request.model_dump(mode="json")}
+        replay = self._replay("batch.execute", payload, BatchExecution, context)
+        return replay.batch if replay is not None else None
+
+    def refresh_scopes(self, identity, context, *, watch, max_items=10):
+        from cpdi_contracts.workflow_policy import refresh_sources
+
+        self._scope(context, True)
+        now = self._r._guard.now()
+        if watch:
+            value = self.watch(identity, context)
+            row = self._row("repeat_watch", "watch_id", identity, context)
+            if (
+                not value.enabled
+                or value.next_due > now
+                or (
+                    row["lease_until"]
+                    and utc_deadline_key(row["lease_until"]) > utc_deadline_key(now)
+                )
+            ):
+                return []
+            cases = [value.case_id]
+        else:
+            value = self.batch(identity, context)
+            if value.state in {"cancelled", "completed", "partial"}:
+                return []
+            cases = [item.case_id for item in value.items if item.state in {"pending", "running"}][
+                :max_items
+            ]
+        return [refresh_sources(self._work(case, context)) for case in cases]
 
     @atomic
     def begin_batch_execution(self, batch_id, request: ExecuteBatch, context):
@@ -606,6 +648,7 @@ class RepeatedWorkRepository:
                 if not item.ever_started and work.revision != item.case_revision:
                     item.state, item.error_code = "failed", "CASE_REVISION_CHANGED"
                     continue
+                self._refresh_permissions(work, context)
                 token = self._r._guard.new_id("lease")
                 until = now + timedelta(minutes=5)
                 refusal = UsageRepository(self._r).admit(
@@ -641,6 +684,130 @@ class RepeatedWorkRepository:
                 )
         self._save_batch(value)
         return None
+
+    def _refresh_permissions(self, work, context):
+        from cpdi_app_state.repeat_refresh import selected_scope
+
+        public, private, _subject = selected_scope(work)
+        self._r._require("entity:read", "case", work.case_id, context.tenant_id)
+        if private:
+            self._r._require("private_list:screen", "case", work.case_id, context.tenant_id)
+        return public, private
+
+    def _refresh_claim(self, claim, context):
+        """Recheck the persisted lease before any evidence can be appended."""
+        self._scope(context, True)
+        now = self._r._guard.now()
+        if isinstance(claim, ClaimedItem):
+            execution = self._execution(claim.batch_id, context)
+            value = self.batch(claim.batch_id, context)
+            self._version(value.version, execution.next_version)
+            item = next((item for item in value.items if item.row_id == claim.row_id), None)
+            lease = self._r._db.execute(
+                "SELECT * FROM repeat_item_lease WHERE tenant_id=? AND batch_id=? AND row_id=?",
+                (context.tenant_id, claim.batch_id, claim.row_id),
+            ).fetchone()
+            valid = (
+                not execution.finished
+                and claim.row_id in execution.row_ids
+                and claim.row_id not in execution.completed_rows
+                and item is not None
+                and item.state == "running"
+                and claim.case_id == item.case_id
+                and claim.case_revision == item.case_revision
+                and claim.policy_version == value.policy_version
+                and claim.operation_key
+                == f"repeat:{claim.batch_id}:{item.row_id}:{item.refresh_generation}"
+            )
+        elif isinstance(claim, ClaimedWatch):
+            value = self.watch(claim.watch_id, context)
+            lease = self._row("repeat_watch", "watch_id", claim.watch_id, context)
+            self._watch_content(value, context)
+            if context.purpose_code == "scheduled_watch":
+                self._scheduled_authorizers(lease)
+            valid = (
+                value.enabled
+                and claim.case_id == value.case_id
+                and claim.case_revision == lease["claim_revision"]
+                and claim.policy_version == value.policy_version
+                and claim.operation_key == lease["operation_key"]
+            )
+        else:
+            raise ContractViolation("A persisted claim is required.", code="REPEAT_RESULT_SCOPE")
+        reservation = self._r._db.execute(
+            "SELECT * FROM usage_reservation WHERE tenant_id=? AND logical_key=?",
+            (
+                context.tenant_id,
+                f"repeat:{claim.batch_id}:{claim.row_id}"
+                if isinstance(claim, ClaimedItem)
+                else claim.operation_key,
+            ),
+        ).fetchone()
+        if (
+            reservation is None
+            or reservation["principal_id"] != context.principal_id
+            or reservation["case_id"] != claim.case_id
+            or reservation["case_revision"] != claim.case_revision
+            or reservation["expires_key"] != utc_deadline_key(claim.lease_until)
+        ):
+            raise Conflict("Refresh admission changed.", code="REPEAT_LEASE_CONFLICT")
+        if not valid or lease is None or lease["lease_token"] != claim.lease_token:
+            raise Conflict("Refresh lease changed.", code="REPEAT_LEASE_CONFLICT")
+        if not lease["lease_until"] or utc_deadline_key(lease["lease_until"]) <= utc_deadline_key(
+            now
+        ):
+            raise Conflict("Refresh lease expired.", code="REPEAT_LEASE_EXPIRED")
+
+    def refresh_input(self, claim, context):
+        from cpdi_app_state.workflows import WorkflowRepository
+        from cpdi_contracts.screening_usage import screening_request_hash
+        from cpdi_contracts.workflows import RefreshWorkRequest
+
+        self._refresh_claim(claim, context)
+        repository = WorkflowRepository(self._r)
+        legacy = repository.operation(
+            claim.operation_key,
+            screening_request_hash(
+                claim.case_id, RefreshWorkRequest(expected_revision=claim.case_revision)
+            ),
+            context,
+        )
+        if legacy is not None:
+            if (
+                legacy.case_id != claim.case_id
+                or legacy.content.scope.policy_version != claim.policy_version
+            ):
+                raise ContractViolation("Legacy refresh scope changed.", code="REPEAT_RESULT_SCOPE")
+            return legacy, True
+        work = self._work(claim.case_id, context)
+        if (
+            work.revision != claim.case_revision
+            or work.content.scope.policy_version != claim.policy_version
+        ):
+            raise Conflict("Workflow changed during refresh.", code="VERSION_CONFLICT")
+        self._owner(work.content.owner, context.tenant_id)
+        self._refresh_permissions(work, context)
+        return work, False
+
+    @atomic
+    def complete_refresh(self, claim, public_evidence, subject, context):
+        """One transaction owns evidence, lease completion, usage, changes and receipt."""
+        from cpdi_app_state.repeat_refresh import compose, result
+
+        work, legacy = self.refresh_input(claim, context)
+        if not legacy:
+            work = compose(
+                self._r,
+                work,
+                public_evidence,
+                subject,
+                context,
+                receipt_key=claim.operation_key + ":policy-refresh-v1",
+            )
+        observed = result(work, legacy=legacy)
+        if isinstance(claim, ClaimedItem):
+            return self.complete_execution_item(claim, observed, None, context)
+        return self.complete_watch(claim, observed, None, context)
 
     def _result(self, result, case_id, policy, context):
         if result.case_id != case_id or result.policy_version != policy:
@@ -912,6 +1079,10 @@ class RepeatedWorkRepository:
             or (row["lease_until"] and row["lease_until"] > utc_text(now))
         ):
             return None
+        work = self._work(value.case_id, context)
+        self._refresh_permissions(work, context)
+        if context.purpose_code == "scheduled_watch":
+            self._scheduled_authorizers(row)
         token, until = self._r._guard.new_id("lease"), now + timedelta(minutes=5)
         revision = row["claim_revision"] or self._work(value.case_id, context).revision
         operation = row["operation_key"] or (
@@ -1203,13 +1374,38 @@ class RepeatedWorkRepository:
         watch = Watch.model_validate_json(row["payload_json"])
         resource = ResourceRef(resource_type="case", resource_id=watch.case_id, tenant_id=tenant)
         self._r._visible_case_row(tenant, watch.case_id)
+        from cpdi_contracts.workflow_policy import refresh_sources
+        from cpdi_contracts.workflows import WorkRevision
+
+        # The internal scheduler has no tenant context. Validate the exact retained
+        # workflow before deriving conditional authorizer permissions, never impersonate.
+        stored = self._r._db.execute(
+            "SELECT * FROM work_revision WHERE tenant_id=? AND case_id=? "
+            "ORDER BY revision DESC LIMIT 1",
+            (tenant, watch.case_id),
+        ).fetchone()
+        if stored is None:
+            raise NotFound("Scheduled workflow was not found.")
+        work = WorkRevision.model_validate_json(stored["payload_json"])
+        if (work.tenant_id, work.case_id, work.revision, work.sha256) != (
+            tenant,
+            watch.case_id,
+            stored["revision"],
+            stored["sha256"],
+        ):
+            raise ContractViolation(
+                "Scheduled workflow binding changed.", code="REPEAT_RESULT_SCOPE"
+            )
+        permissions = ["case:read", "case:write", "entity:read"]
+        if refresh_sources(work)[1]:
+            permissions.append("private_list:screen")
         for principal_id in {row["created_by"], watch.owner}:
             principal = self._r.get_principal(principal_id)
             if principal.tenant_id != tenant or principal.principal_type == "internal_service":
                 raise Forbidden(
                     "Watch authorizer is outside its tenant.", code="WATCH_AUTHORIZER_REVOKED"
                 )
-            for permission in ("case:read", "case:write", "entity:read"):
+            for permission in permissions:
                 self._r._policy.require(principal, permission, resource)
             client = self._r._db.execute(
                 "SELECT active,expires_at,revoked_at FROM identity_api_client "

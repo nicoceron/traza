@@ -1,13 +1,25 @@
 import { useEffect, useMemo, useRef } from "react";
+import type { Core } from "cytoscape";
+import { graphCounterparties } from "../company-relationships";
 import type { Relationship } from "../models";
-import { relationshipClusters } from "../product-model";
+import { relationshipClusters, type RelationshipCluster } from "../product-model";
 
-export function RelationshipGraph({ relationships, subjectEntityId, subjectName, onSelectCounterparty }: { relationships: Relationship[]; subjectEntityId: string; subjectName: string; onSelectCounterparty?: (id: string) => void }) {
+export function RelationshipGraph({ relationships, subjectEntityId, subjectName, onSelectCounterparty, selectedCounterparty = null, counterparties }: { relationships: Relationship[]; subjectEntityId: string; subjectName: string; onSelectCounterparty?: (id: string) => void; selectedCounterparty?: string | null; counterparties?: RelationshipCluster[] }) {
   const host = useRef<HTMLDivElement>(null);
+  const graphRef = useRef<Core | null>(null);
+  const callback = useRef(onSelectCounterparty);
+  const chosen = useRef(selectedCounterparty);
   const clusters = useMemo(
-    () => relationshipClusters(relationships, subjectEntityId).slice(0, 80),
-    [relationships, subjectEntityId],
+    () => counterparties ?? graphCounterparties(relationshipClusters(relationships, subjectEntityId), selectedCounterparty),
+    [relationships, subjectEntityId, selectedCounterparty, counterparties],
   );
+  const membership = JSON.stringify(clusters);
+  useEffect(() => { callback.current = onSelectCounterparty; }, [onSelectCounterparty]);
+  useEffect(() => {
+    chosen.current = selectedCounterparty;
+    const graph = graphRef.current;
+    if (graph) { graph.elements().removeClass("cpdi-selected"); if (selectedCounterparty) graph.getElementById(selectedCounterparty).addClass("cpdi-selected"); }
+  }, [selectedCounterparty]);
 
   useEffect(() => {
     let disposed = false;
@@ -26,6 +38,7 @@ export function RelationshipGraph({ relationships, subjectEntityId, subjectName,
         elements,
         minZoom: 0.35,
         maxZoom: 2.2,
+        autounselectify: true,
         style: [
           {
             selector: "node",
@@ -63,7 +76,7 @@ export function RelationshipGraph({ relationships, subjectEntityId, subjectName,
               "curve-style": "bezier",
             },
           },
-          { selector: ":selected", style: { "background-color": "#f0b95a", "line-color": "#f0b95a" } },
+          { selector: ".cpdi-selected", style: { "background-color": "#f0b95a", "line-color": "#f0b95a" } },
         ],
         layout: {
           name: "cose",
@@ -73,21 +86,23 @@ export function RelationshipGraph({ relationships, subjectEntityId, subjectName,
           randomize: true,
         },
       });
-      graph.on("tap", "node[kind = 'counterparty']", event => onSelectCounterparty?.(event.target.id()));
+      graphRef.current = graph;
+      if (chosen.current) graph.getElementById(chosen.current).addClass("cpdi-selected");
+      graph.on("tap", "node[kind = 'counterparty']", event => callback.current?.(event.target.id()));
       const observer = new ResizeObserver(() => { graph.resize(); graph.fit(undefined, 30); });
       observer.observe(host.current);
-      destroy = () => { observer.disconnect(); graph.destroy(); };
+      destroy = () => { observer.disconnect(); graph.destroy(); if (graphRef.current === graph) graphRef.current = null; };
     });
     return () => {
       disposed = true;
       destroy();
     };
-  }, [clusters, relationships.length, subjectEntityId, subjectName, onSelectCounterparty]);
+  }, [membership, relationships.length, subjectEntityId, subjectName]);
 
   return (
     <div>
       <div ref={host} className="relationship-graph" role="img" aria-label={`Red de ${subjectName} con ${clusters.length} contrapartes priorizadas`} />
-      <p className="chart-caption">Se muestran las {clusters.length} contrapartes con más relaciones. El conteo completo permanece en la tabla y el dossier.</p>
+      <p className="chart-caption">Se muestran las {clusters.length} contrapartes priorizadas del filtro, incluyendo la seleccionada. El conjunto filtrado completo permanece en la tabla.</p>
     </div>
   );
 }

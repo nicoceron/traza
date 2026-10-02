@@ -27,6 +27,7 @@ from cpdi_reports.models import (
     ReportTemplateDefinition,
 )
 from cpdi_reports.renderer import JinjaReportRenderer, PdfRenderer
+from cpdi_reports.retained import RetainedReportService
 from cpdi_reports.service import (
     ClaimVerifier,
     P05ReportStateGateway,
@@ -69,6 +70,7 @@ __all__ = [
     "ReportReadService",
     "ReportTemplateDefinition",
     "ReportTemplateRegistry",
+    "RetainedReportService",
     "WorkflowReportRouter",
     "build_production_report_runtime",
     "default_report_registry",

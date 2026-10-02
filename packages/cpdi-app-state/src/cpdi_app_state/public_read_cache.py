@@ -75,6 +75,11 @@ class PublicReadCache:
             )
             db.execute("UPDATE attempts SET status='succeeded' WHERE id=?", (run_id,))
 
+    def complete_validation(self, run_id: str) -> None:
+        """Finish a metered metadata probe without publishing any serving cache entry."""
+        with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
+            db.execute("UPDATE attempts SET status='schema_validated' WHERE id=?", (run_id,))
+
     def fail(self, run_id: str, code: str) -> None:
         with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
             db.execute("UPDATE attempts SET status=? WHERE id=?", (code, run_id))

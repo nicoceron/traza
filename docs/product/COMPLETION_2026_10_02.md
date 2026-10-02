@@ -126,15 +126,53 @@ reported a 582 px CSS viewport despite requesting 390 px; only the observed
 are under `artifacts/completion-20261002/browser/`; fixture servers, credentials
 and the temporary database were removed.
 
+## Next implementation wave — local verification in progress
+
+The first release was merged as PR#3 (`4d34e44`); the clean native-stack checkout
+fast-forwarded to it. The temporary CI repair worktree was archived recoverably.
+Seventeen merged local branch references were removed after ancestry verification;
+names, hashes and restore instructions remain in the cleanup receipt. No remote,
+archive, active or unique-history branch was removed.
+The current working branch retains the next wave, without claiming it is deployed:
+
+- Interactive screening now has durable quota admission, atomic usage/work receipts,
+  lease recovery and same-key browser reconciliation. Source-impact flags bind the
+  exact retained work revision and leave original reports/cutoffs unchanged.
+- Repeated watch/batch refresh executes the policy's selected private and public
+  checks under the current actor/owner authority. One transaction finishes work,
+  usage, projection, change and audit records; unknown completeness cannot remove
+  earlier findings or advance an incompatible baseline.
+- Company relationship table, graph, dated timeline and evidence inspector share
+  selection and filter ownership. Browser checks exercised graph membership,
+  refreshed receipts, keyboard selection and scope clearing.
+- Dedicated workspace search reuses the palette's typed request/results and current
+  session boundary. Isolated browser checks passed; the browser's observed560px
+  viewport does not establish375px acceptance.
+- Automatic SECOP required-schema drift quarantine has immutable incidents and
+  guarded restore proof. This does not implement semantic drift or every producer.
+- Retained report comparison reads two exact original artifact snapshots. Explicit
+  selected-field extracts have independent artifacts, immutable lineage and bound
+  sharing; omission canaries, access revocation and recovery tests are included.
+- Finite bulk owner assignment binds explicit case IDs/revisions/hashes, current
+  target membership, preview and all-or-nothing update receipts.
+- SDP2026 urban population locally joins112UPZ zones and7,902,685 residents, with
+  exact spreadsheet edition, source/boundary links and cached-formula warning.
+  Strict joins and all15legacy layer hashes pass. No household/within-circle
+  allocation or municipality-wide total is inferred. Live deployment is pending.
+
+Detailed scope/receipts: [relationship selection](COMPANY_RELATIONSHIP_SELECTION.md),
+[search](DEDICATED_WORKSPACE_SEARCH.md), [source quarantine](AUTOMATIC_SOURCE_QUARANTINE.md),
+[retained reports](RETAINED_REPORT_VIEWS.md), and
+[SDP population](../geo/SDP_UPZ_POPULATION_2026.md).
+
 ## Remaining scope
 
-Every unclosed condition in the full acceptance matrix remains in scope. The
-next engineering items include source-impact flags in cases/reports, automatic
-drift quarantine, source onboarding/promotion, report version comparison and
-redaction, synchronized relationship views, interactive screening metering,
-unified runs, full search, bulk assignment, deletion beyond documents and
-private-list watch rechecks. Delivery and CRM/ERP connectors require their
-reviewed provider contracts as well as working product code.
+Every unclosed condition in the full acceptance matrix remains in scope. Engineering
+work still includes source onboarding/promotion and more drift producers, unified
+runs, deletion beyond documents, integrated recurring/worker/crash acceptance and
+all remaining per-workflow journeys. Delivery and CRM/ERP connectors require their
+reviewed provider contracts as well as working product code. Current local features
+still need the normal integrated checks, versioned release and live acceptance.
 
 External acceptance still includes customer identity/TLS configuration,
 authorized delivery endpoints and email service, genuine customer input and

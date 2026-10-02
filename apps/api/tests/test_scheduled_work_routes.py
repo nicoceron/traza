@@ -40,8 +40,8 @@ def make_watch(state):
         source_revision="r1",
         observed_at=datetime(2026, 8, 27, tzinfo=UTC),
         complete=True,
-        payload={"fixture": True},
-        sha256=canonical_json_hash({"fixture": True}),
+        payload={"fixture": True, "name": "Isolated scheduled subject"},
+        sha256=canonical_json_hash({"fixture": True, "name": "Isolated scheduled subject"}),
     )
     with state.write(ctx) as session:
         case = session.workflows.create(

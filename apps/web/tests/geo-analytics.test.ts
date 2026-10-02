@@ -2,12 +2,12 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
-import { currentGeoResult, tileFilter, geoCatalogSchema, geoHexbinsSchema, geoSelectionSchema, hexbinFeatures, radiusRange, resolutionForZoom, selectionEdge, selectionParams, selectionRadius, tileTemplate, totalsOf, unavailableReason, type GeoLayer } from "../src/geo-analytics";
+import { currentGeoResult, initialCircleSelection, tileFilter, geoCatalogSchema, geoHexbinsSchema, geoSelectionSchema, hexbinFeatures, radiusRange, resolutionForZoom, selectionEdge, selectionParams, selectionRadius, tileTemplate, totalsOf, unavailableReason, type GeoLayer } from "../src/geo-analytics";
 
 // Real P14 service output over a synthetic, test-only revision (no invented source data in product paths).
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const produced = JSON.parse(execFileSync(`${root}/.venv/bin/python`, ["-c", `
-import dataclasses, json, tempfile
+import dataclasses, json, tempfile, runpy
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from cpdi_contracts.geo_city import GeoAcquisition, GeoCircle
@@ -33,7 +33,11 @@ manifest, built = build_revision(retired, staging=root / "m.parquet", stager=old
 CityLayerStore(root / "geo").publish(manifest, built)
 service = CityGeoService(root / "geo", scratch=root / "serve", memory_limit_mb=256)
 selection = service.selection("bogota-census-2018", GeoCircle(lon=-74.0795, lat=4.6105, radius_m=300), {})
-print(json.dumps({"catalog": service.catalog().model_dump(mode="json"), "selection": selection.model_dump(mode="json")}))
+population_helpers = runpy.run_path("${root}/packages/cpdi-geography/tests/test_city_population.py")
+population_manifest, population_built = population_helpers["build_population"](root / "population-build")
+CityLayerStore(root / "population").publish(population_manifest, population_built)
+population_service = CityGeoService(root / "population", scratch=root / "population-serve", memory_limit_mb=256)
+print(json.dumps({"catalog": service.catalog().model_dump(mode="json"), "selection": selection.model_dump(mode="json"), "population_catalog": population_service.catalog().model_dump(mode="json"), "population_selection": population_service.selection("bogota-population-upz-2026", None, {}).model_dump(mode="json")}))
 workspace.cleanup()
 `], { encoding: "utf8" }));
 
@@ -131,5 +135,35 @@ describe("selection geometry and requests", () => {
       expect(ring[0]).toEqual(ring.at(-1));
       expect(ring[0]![0]).toBeLessThan(-74);
     }
+  });
+});
+
+
+describe("reviewed population projection zones", () => {
+  it("accepts actual P14 join provenance and starts from complete urban scope", () => {
+    const layer = geoCatalogSchema.parse(produced.population_catalog).layers[0]!;
+    const data = geoSelectionSchema.parse(produced.population_selection);
+    expect(layer.analytics).toBe("population_zones");
+    expect(layer.table_join?.selected_rows).toBe(112);
+    expect(layer.table_join?.parser_warnings).toEqual(["FORMULAS_USE_CACHED_VALUES"]);
+    expect(layer.source.service_url).toBe(layer.table_join?.table_url);
+    expect(layer.table_join?.boundary_source.service_url).toContain("unidadplaneamientozonal");
+    expect(layer.tiles.properties).toEqual(["upz_code", "upz_name", "persons"]);
+    expect(initialCircleSelection(layer)).toBe(false);
+    expect(data.method).toContain("Cabecera Municipal");
+    expect(data.count).toBe(112);
+    expect(data.distributions.map(item => item.name)).toEqual(["sex", "age"]);
+    expect(data.related_revisions).toEqual({});
+  });
+
+  it("refuses missing or wrongly bound population provenance", () => {
+    const catalog = structuredClone(produced.population_catalog);
+    const join = catalog.layers[0].table_join;
+    delete catalog.layers[0].table_join;
+    expect(() => geoCatalogSchema.parse(catalog)).toThrow("GEO_POPULATION_JOIN_INVALID");
+    catalog.layers[0].table_join = { ...join, table_url: "https://example.test/wrong.ods" };
+    expect(() => geoCatalogSchema.parse(catalog)).toThrow("GEO_POPULATION_JOIN_INVALID");
+    catalog.layers[0].table_join = { ...join, matched_rows: 111 };
+    expect(() => geoCatalogSchema.parse(catalog)).toThrow();
   });
 });

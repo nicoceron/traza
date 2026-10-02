@@ -10,6 +10,7 @@ from functools import wraps
 from typing import TYPE_CHECKING
 
 from cpdi_app_state.sqlite import cursor_decode, cursor_encode, utc_deadline_key, utc_text
+from cpdi_app_state.workflows import WorkflowRepository
 from cpdi_contracts import (
     AuditEventInput,
     Conflict,
@@ -35,6 +36,9 @@ from cpdi_contracts.source_operations import (
     MeaningDecisionCommand,
     MeaningDecisionPage,
     ServingState,
+    WorkflowCapabilityImpact,
+    WorkflowSourceImpact,
+    capability_command_digest,
 )
 
 if TYPE_CHECKING:
@@ -156,6 +160,18 @@ class SourceOperationRepository:
                 decision_revision=decision.revision if decision else None,
                 blocking_contracts=[item.mapping_id for item in blocking],
             )
+        from cpdi_app_state.source_incidents import INCIDENT_MESSAGE, SourceIncidentRepository
+
+        incidents = SourceIncidentRepository(self._r).active(capability_id)
+        if incidents:
+            return ServingState(
+                capability_id=capability_id,
+                state="quarantined",
+                since=min(item.incident.recorded_at for item in incidents),
+                customer_message=INCIDENT_MESSAGE,
+                decision_revision=decision.revision if decision else None,
+                blocking_contracts=[],
+            )
         return ServingState(
             capability_id=capability_id,
             state="active",
@@ -244,27 +260,37 @@ class SourceOperationRepository:
         *,
         gates,
         index_sha256,
+        schema_proof=None,
     ) -> CapabilityDecision:
         """Record one transition; restoration requires current passing evidence."""
 
         tenant = self._scope(context, "source:operate")
         _capability(capability_id)
-        digest = canonical_json_hash(
-            {"action": "capability", "subject": capability_id, "body": body.model_dump(mode="json")}
-        )
+        digest = capability_command_digest(capability_id, body)
         replay = self._receipt(context.idempotency_key, digest, context)
         if replay is not None:
             return self._latest_decision(replay["subject_id"], replay["revision"])
         current = self._latest_decision(capability_id)
         if body.expected_revision != (current.revision if current else None):
             raise Conflict("Capability state changed; reload.", code="CAPABILITY_VERSION_CONFLICT")
+        from cpdi_app_state.source_incidents import SourceIncidentRepository
+        from cpdi_contracts.source_incidents import incident_snapshot
+
+        incidents = SourceIncidentRepository(self._r)
+        active = incidents.active(capability_id)
+        current_state = current.state if current else "active"
+        if current_state == "active" and active:
+            current_state = "quarantined"
         allowed, state = _TRANSITIONS[body.action]
-        if (current.state if current else "active") not in allowed:
+        if current_state not in allowed:
             raise Conflict(
                 "This transition is not allowed from the current state.",
                 code="CAPABILITY_TRANSITION_INVALID",
             )
         if body.action == "restore":
+            if active and body.incident_snapshot_sha256 != incident_snapshot(active):
+                raise Conflict("Incident set changed; reload.", code="CAPABILITY_INCIDENT_CHANGED")
+            incidents.validate_restore(capability_id, schema_proof)
             if self._blocking(capability_id):
                 raise ContractViolation(
                     "A rejected meaning contract still blocks this capability.",
@@ -312,6 +338,8 @@ class SourceOperationRepository:
                 canonical_json_dumps(value),
             ),
         )
+        if body.action == "restore":
+            incidents.resolve(value, schema_proof)
         self._remember(tenant, digest, "capability", capability_id, value.revision, context)
         self._audit(
             tenant,
@@ -484,6 +512,44 @@ class SourceOperationRepository:
         return value
 
     # Tenant impact, always inside the caller's tenant and case visibility
+    def workflow_impact(self, case_id, context, *, revision: int) -> WorkflowSourceImpact:
+        """Check only evidence from one authorized, integrity-verified saved revision."""
+
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+            raise ContractViolation("Exact revision required.", code="IMPACT_REVISION_INVALID")
+        work = WorkflowRepository(self._r).get(case_id, context, revision)
+        capabilities, assessed = [], set()
+        for capability_id, binding in CAPABILITY_BINDINGS.items():
+            evidence_ids = [
+                item.evidence_id for item in work.evidence if item.kind in binding.evidence_kinds
+            ]
+            if not evidence_ids:
+                continue
+            state = self.serving_state(capability_id)
+            capabilities.append(
+                WorkflowCapabilityImpact(
+                    capability_id=capability_id,
+                    label=binding.label,
+                    evidence_ids=evidence_ids,
+                    serving_state=state.state,
+                    since=state.since,
+                    customer_message=state.customer_message,
+                    decision_revision=state.decision_revision,
+                )
+            )
+            assessed.update(evidence_ids)
+        return WorkflowSourceImpact(
+            tenant_id=work.tenant_id,
+            case_id=work.case_id,
+            revision=work.revision,
+            work_sha256=work.sha256,
+            checked_at=self._r._guard.now(),
+            capabilities=capabilities,
+            unassessed_evidence_ids=[
+                item.evidence_id for item in work.evidence if item.evidence_id not in assessed
+            ],
+        )
+
     def _visible(self, tenant, case_id) -> bool:
         try:
             self._r._visible_case_row(tenant, case_id)

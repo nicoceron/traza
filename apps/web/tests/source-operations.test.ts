@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { canonicalHash } from "../src/opportunities";
-import { decideCapability, decideMeaning, meaningDetail, pendingSourceOperation, reconcileSourceOperation } from "../src/source-operations";
+import { capabilityDetail, decideCapability, decideMeaning, meaningDetail, pendingSourceOperation, reconcileSourceOperation } from "../src/source-operations";
 
 class Storage { values = new Map<string, string>(); getItem(key: string) { return this.values.get(key) ?? null; } setItem(key: string, value: string) { this.values.set(key, value); } removeItem(key: string) { this.values.delete(key); } }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -43,4 +43,49 @@ it("drops the marker only for definite refusals, not for uncertain outcomes", as
   vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "PRIVATE_WRITE_OUTCOME_UNKNOWN" } }, 503)));
   await expect(decideCapability("test-token", "steward-test", "organization_screening", command)).rejects.toThrow("PRIVATE_WRITE_OUTCOME_UNKNOWN");
   expect(pendingSourceOperation("steward-test")).not.toBeNull();
+});
+
+async function incidentDetail() {
+  const observation = { capability_id: "buyer_discovery", source_id: "9sue-ezhx", producer_version: "buyer-discovery/1", expected_schema_sha256: "a".repeat(64), category: "required_metadata_schema", code: "BUYER_SCHEMA_CHANGED", observation_id: "isolated:before", observed_schema_sha256: "b".repeat(64), response_sha256: "c".repeat(64), observed_at: "2026-10-02T12:00:00Z" };
+  const receipt = { incident_id: "source-incident-isolated", first_observation: observation, recorded_at: observation.observed_at };
+  const incidents = [{ incident: { ...receipt, sha256: await canonicalHash(receipt) }, latest_observation: { ...observation, observation_id: "isolated:after" } }];
+  return { binding: { capability_id: "buyer_discovery", label: "Compras públicas", description: "Esquema revisado", operations: [], evidence_kinds: [], surfaces: [], watches_depend: false }, serving: { capability_id: "buyer_discovery", state: "quarantined", since: observation.observed_at, customer_message: "En revisión", decision_revision: null, blocking_contracts: [] }, runtime: null, runtime_error: null, semantic_gate: gate, decisions: [], schema_incidents: incidents, schema_incident_snapshot_sha256: await canonicalHash(incidents), impact: { capability_id: "buyer_discovery", surfaces: [], evidence_kinds: [], watches_depend: false, unaffected_capabilities: [], tenant_work: "requires_case_read", tenant_cases: null, tenant_reports: null, tenant_watches: null, tenant_counts_capped: false, tenant_sample: [] } };
+}
+
+it("verifies the exact incident receipt and observation snapshot before review", async () => {
+  const value = await incidentDetail();
+  vi.stubGlobal("fetch", vi.fn(async () => json(value)));
+  await expect(capabilityDetail("test-token", "buyer_discovery")).resolves.toEqual(value);
+  value.schema_incidents[0].incident.first_observation.response_sha256 = "d".repeat(64);
+  value.schema_incident_snapshot_sha256 = await canonicalHash(value.schema_incidents);
+  await expect(capabilityDetail("test-token", "buyer_discovery")).rejects.toThrow("SOURCE_INCIDENT_INTEGRITY_INVALID");
+});
+
+it("rejects latest observations from a different schema even with a matching outer snapshot", async () => {
+  const value = await incidentDetail();
+  value.schema_incidents[0].latest_observation.expected_schema_sha256 = "e".repeat(64);
+  value.schema_incident_snapshot_sha256 = await canonicalHash(value.schema_incidents);
+  vi.stubGlobal("fetch", vi.fn(async () => json(value)));
+  await expect(capabilityDetail("test-token", "buyer_discovery")).rejects.toThrow("SOURCE_INCIDENT_INTEGRITY_INVALID");
+});
+
+it("rejects a changed observation snapshot and duplicate incidents", async () => {
+  const value = await incidentDetail();
+  value.schema_incidents[0].latest_observation.observation_id = "isolated:concurrent";
+  vi.stubGlobal("fetch", vi.fn(async () => json(value)));
+  await expect(capabilityDetail("test-token", "buyer_discovery")).rejects.toThrow("SOURCE_INCIDENT_INTEGRITY_INVALID");
+  value.schema_incidents.push(value.schema_incidents[0]);
+  value.schema_incident_snapshot_sha256 = await canonicalHash(value.schema_incidents);
+  await expect(capabilityDetail("test-token", "buyer_discovery")).rejects.toThrow("SOURCE_INCIDENT_INTEGRITY_INVALID");
+});
+
+it("pins restore intent to reviewed incidents and permits a fresh attempt after a failed probe", async () => {
+  const command = { expected_revision: null, action: "restore" as const, reason: "Reviewed isolated schema proof", customer_message: "Esquema verificado de nuevo.", incident_snapshot_sha256: "a".repeat(64) };
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Transport failure"); }));
+  await expect(decideCapability("test-token", "steward-test", "buyer_discovery", command)).rejects.toThrow("Transport");
+  expect(pendingSourceOperation("steward-test")?.digest).toBe(await canonicalHash({ action: "capability", subject: "buyer_discovery", body: command }));
+  await expect(decideCapability("test-token", "steward-test", "buyer_discovery", { ...command, incident_snapshot_sha256: "b".repeat(64) })).rejects.toThrow("SOURCE_OPERATION_RECONCILE_REQUIRED");
+  vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "CAPABILITY_SCHEMA_PROBE_FAILED" } }, 503)));
+  await expect(decideCapability("test-token", "steward-test", "buyer_discovery", command)).rejects.toThrow("CAPABILITY_SCHEMA_PROBE_FAILED");
+  expect(pendingSourceOperation("steward-test")).toBeNull();
 });

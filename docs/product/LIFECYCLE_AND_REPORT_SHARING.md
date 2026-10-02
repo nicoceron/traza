@@ -1,6 +1,6 @@
 # Private lifecycle and managed report sharing
 
-This implements an access-control and retention-planning foundation for R032 and managed, exact-version report links for R053. It does not claim physical deletion, redacted reports, verified recipient identity, or recall of downloaded copies.
+This implements an access-control and retention-planning foundation for R032 and managed, exact-version report links for R053. It does not claim physical deletion, verified recipient identity, or recall of downloaded copies. Retained comparison and server-rendered selected-field derivatives are specified in [RETAINED_REPORT_VIEWS.md](RETAINED_REPORT_VIEWS.md).
 
 ## Retention and offboarding
 
@@ -18,7 +18,7 @@ Organization offboarding requires `membership:manage`, the exact current tenant 
 
 A share is bound to one tenant, case, retained case revision, report ID, report-state version, allowed artifact kinds, content digests, sizes, creator, audience, rationale, and expiry. Supported artifacts are retained PDF (maximum 25 MB) and HTML (maximum 2 MB). Input JSON and evidence JSON are not allowed.
 
-The creator must explicitly acknowledge that the selected artifact is the **complete report**, including visible private notes and evidence. There is no field-level redaction in this implementation. A link grants access to its bearer; the audience label is an authorization rationale, not proof of recipient identity. Audit events identify external access as an unidentified capability holder.
+The creator must explicitly acknowledge sharing the **entire selected artifact**, including all its visible private notes and evidence. The artifact can be an original or an already generated selected-field derivative; a link applies no additional redaction. The UI reads the exact retained input and report version before the acknowledgement. A derivative additionally requires its exact immutable lineage receipt hash, and the recipient view labels it as an extract with the selected-group count and provenance hashes. Historical original-share commands retain their original request hashes when the new optional review fields are absent. A link grants access to its bearer; the audience label is an authorization rationale, not proof of recipient identity. Audit events identify external access as an unidentified capability holder.
 
 The original link expires within 1–168 hours and can be revoked at any time. Every exchange and artifact access rechecks tenant status, case restrictions/deadlines, quarantine, creator permissions and API-client revocation, the frozen report binding, and artifact metadata. Bytes are read with a strict bound, verified against the retained hash and size, and authorization is checked again before delivery. Changing report version invalidates an existing grant instead of silently changing its contents.
 

@@ -26,7 +26,7 @@ Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Label = Annotated[str, Field(min_length=1, max_length=200)]
 Bounds = tuple[float, float, float, float]
 Theme = Literal["population", "buildings", "road_safety", "hazard", "facilities", "land"]
-Analytics = Literal["census_blocks", "buildings", "events", "zones", "sites"]
+Analytics = Literal["census_blocks", "population_zones", "buildings", "events", "zones", "sites"]
 FieldKind = Literal["count", "measure", "category", "date", "hour", "code", "flag"]
 
 
@@ -123,6 +123,34 @@ class GeoAcquisition(GeoModel):
         return self
 
 
+class GeoPopulationJoin(GeoModel):
+    """Exact reviewed SDP table joined one-to-one to its legacy UPZ boundaries."""
+
+    schema_version: Literal["sdp-upz-population-join/1"] = "sdp-upz-population-join/1"
+    table_url: Annotated[str, Field(pattern=r"^https://[^\s]+$", max_length=400)]
+    table_sha256: Digest
+    table_bytes: Annotated[int, Field(gt=0, le=8 * 1024 * 1024)]
+    sheet: Literal["Hoja1"] = "Hoja1"
+    projection_year: Literal[2026] = 2026
+    population_scope: Literal["Cabecera Municipal"] = "Cabecera Municipal"
+    input_rows: Literal[3472] = 3472
+    selected_rows: Literal[112] = 112
+    matched_rows: Literal[112] = 112
+    table_join_field: Literal["Código UPZ"] = "Código UPZ"
+    boundary_join_field: Literal["CODIGO_UPZ"] = "CODIGO_UPZ"
+    normalization: Literal["decimal_integer_code"] = "decimal_integer_code"
+    parser: Literal["P08/spreadsheet/1.0.0"] = "P08/spreadsheet/1.0.0"
+    parser_warnings: tuple[Literal["FORMULAS_USE_CACHED_VALUES"]] = ("FORMULAS_USE_CACHED_VALUES",)
+    boundary_source: GeoSourceDescriptor
+    boundary_acquisition: GeoAcquisition
+
+    @model_validator(mode="after")
+    def reconciled(self) -> Self:
+        if self.boundary_acquisition.count_after != self.matched_rows:
+            raise ValueError("GEO_POPULATION_JOIN_COUNT_MISMATCH")
+        return self
+
+
 class GeoLayerManifest(GeoModel):
     schema_version: Literal["city-geo-layer/1"] = "city-geo-layer/1"
     layer_id: LayerId
@@ -137,6 +165,9 @@ class GeoLayerManifest(GeoModel):
     source: GeoSourceDescriptor
     fields: list[GeoFieldDescriptor]
     acquisition: GeoAcquisition
+    table_join: GeoPopulationJoin | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     features: GeoFeatureFile
     tiles: GeoTileDescriptor
     quality: GeoLayerQuality
@@ -153,6 +184,18 @@ class GeoLayerManifest(GeoModel):
             raise ValueError("GEO_MANIFEST_HASH_MISMATCH")
         if self.quality.source_rows != self.acquisition.count_after:
             raise ValueError("GEO_MANIFEST_COUNT_MISMATCH")
+        if self.analytics == "population_zones":
+            if (
+                self.table_join is None
+                or self.features.row_count != self.table_join.matched_rows
+                or self.table_join.boundary_acquisition != self.acquisition
+                or self.source.service_url != self.table_join.table_url
+                or self.quality.values_missing
+                or self.quality.values_out_of_range
+            ):
+                raise ValueError("GEO_POPULATION_JOIN_INVALID")
+        elif self.table_join is not None:
+            raise ValueError("GEO_POPULATION_JOIN_UNEXPECTED")
         if self.features.row_count != self.quality.retained:
             raise ValueError("GEO_MANIFEST_RETAINED_MISMATCH")
         return self
@@ -207,6 +250,9 @@ class GeoLayerSummary(GeoModel):
     description: str
     geometry_kind: Literal["polygon", "point"]
     source: GeoSourceDescriptor
+    table_join: GeoPopulationJoin | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     retrieved_to: AwareDatetime
     row_count: Annotated[int, Field(ge=0)]
     bounds: Bounds | None

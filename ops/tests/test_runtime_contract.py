@@ -116,12 +116,17 @@ def test_images_are_digest_pinned_frozen_and_non_root() -> None:
         content = (ROOT / name).read_text(encoding="utf-8")
         assert content.count("@sha256:") >= 3
         assert "uv sync --frozen --no-dev --no-editable" in content
-        assert content.count("uv sync ") == (3 if name == "Dockerfile.api" else 2)
+        assert content.count("uv sync ") == (4 if name == "Dockerfile.api" else 2)
         if name == "Dockerfile.api":
             assert (
                 "uv sync --locked --no-dev --no-editable --inexact --package cpdi-source-web"
                 in content
             )
+            assert (
+                "uv sync --locked --no-dev --no-editable --inexact --package cpdi-parsers"
+                in content
+            )
+        assert "import ops.runtime.geo_population" in content
         assert "--no-install-workspace" in content
         assert "uv sync --locked --no-dev --no-editable --package" in content
         assert "registry.access.redhat.com/ubi9/ubi-micro@sha256:" in content
