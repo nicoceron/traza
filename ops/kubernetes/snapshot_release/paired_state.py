@@ -143,7 +143,12 @@ def generation_files(catalog):
             return {}
         require(
             tables
-            == {"source_generation", "source_generation_head", "source_generation_promotion"},
+            == {
+                "source_generation",
+                "source_generation_stage",
+                "source_generation_head",
+                "source_generation_promotion",
+            },
             "GENERATION_SCHEMA_UNREVIEWED",
         )
         rows = connection.execute(

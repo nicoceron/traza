@@ -190,6 +190,7 @@ def register_generations(pair, monkeypatch):
         "current_generation_id TEXT REFERENCES source_generation,"
         "previous_generation_id TEXT REFERENCES source_generation);"
         "CREATE TABLE source_generation_promotion(generation_id TEXT REFERENCES source_generation);"
+        "CREATE TABLE source_generation_stage(generation_id TEXT REFERENCES source_generation);"
     )
     paths, ids = [], []
     # Current, previous and an unaccepted retained candidate all belong to closure.
@@ -227,6 +228,7 @@ def register_generations(pair, monkeypatch):
         ids.append(generation_id)
     db.execute("INSERT INTO source_generation_head VALUES(?,?)", ids[:2])
     db.execute("INSERT INTO source_generation_promotion VALUES(?)", (ids[1],))
+    db.execute("INSERT INTO source_generation_stage VALUES(?)", (ids[2],))
     db.commit()
     return paths
 
@@ -278,6 +280,29 @@ def test_generation_payload_row_binding_is_checked_before_backup(pair, monkeypat
 
 def test_partial_or_unknown_generation_schema_requires_separate_review(pair):
     pair.connections[1].execute("CREATE TABLE source_generation_future(id TEXT)")
+    pair.connections[1].commit()
+    with pytest.raises(RuntimeError, match="GENERATION_SCHEMA_UNREVIEWED"):
+        helper.backup(pair.binding)
+
+
+def test_pair_accepts_complete_p04_0003_schema_with_stage_receipts(pair):
+    migration = Path(__file__).resolve().parents[2] / (
+        "migrations/catalog/p04_0003__source_generations.sql"
+    )
+    db = pair.connections[1]
+    db.executescript(migration.read_text())
+    checksum = file_hash(migration)
+    db.execute("INSERT INTO schema_migration VALUES(?,?)", ("p04_0003", checksum))
+    db.commit()
+    pair.binding["migrations"]["catalog"]["p04_0003"] = checksum
+    backup = take(pair)
+    assert backup["generation_files"] == {}
+    assert backup["stores"]["catalog"]["migration_sha256"]["p04_0003"] == checksum
+
+
+def test_missing_stage_receipt_schema_refuses_backup(pair, monkeypatch):
+    register_generations(pair, monkeypatch)
+    pair.connections[1].execute("DROP TABLE source_generation_stage")
     pair.connections[1].commit()
     with pytest.raises(RuntimeError, match="GENERATION_SCHEMA_UNREVIEWED"):
         helper.backup(pair.binding)
