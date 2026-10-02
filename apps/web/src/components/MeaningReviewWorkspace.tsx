@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { capabilityLabels } from "../source-capabilities";
 import { decideMeaning, decisionStateLabels, originStatusLabel, facetLabels, meaningDetail, meaningPage, pendingSourceOperation, reconcileSourceOperation, servingLabels, type Facet, type MeaningDetail, type MeaningReview } from "../source-operations";
 import { Badge, CoverageNotice, EmptyState, LoadingState, Panel } from "./ui";
@@ -11,7 +11,7 @@ const facets = Object.keys(facetLabels) as Facet[];
 function safeUrl(value: string | null) { if (!value) return null; try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? url.toString() : null; } catch { return null; } }
 
 export function MeaningReviewWorkspace({ mapping }: { mapping?: string | undefined }) {
-  return <OperationsAccess permission="semantics:review" title="Revisión de significado" denial="Esta revisión es exclusiva de custodios de fuentes. Aprobar un significado nunca habilita por sí solo un flujo de cliente.">{session => <MeaningContent key={session.actor} token={session.token} actor={session.actor} initial={mapping} />}</OperationsAccess>;
+  return <OperationsAccess permission="semantics:review" title="Revisión de significado" denial="Esta revisión es exclusiva de custodios de fuentes. Aprobar un significado nunca habilita por sí solo un flujo de cliente.">{session => <MeaningContent key={`${session.tenant}:${session.actor}:${session.token}`} token={session.token} actor={session.actor} initial={mapping} />}</OperationsAccess>;
 }
 
 function MeaningContent({ token, actor, initial }: { token: string; actor: string; initial?: string | undefined }) {
@@ -47,7 +47,9 @@ function ContractPanel({ token, actor, mapping, onDecided }: { token: string; ac
   const locked = useRef(false), heading = useRef<HTMLHeadingElement>(null);
   const load = useCallback(async () => { setDetail(await meaningDetail(token, mapping)); }, [token, mapping]);
   useEffect(() => { void load().then(() => heading.current?.focus()).catch(setError); }, [load]);
-  async function run(task: () => Promise<void>) { if (locked.current) return; locked.current = true; setBusy(true); setError(null); setMessage(""); try { await task(); } catch (failure) { setError(failure); } finally { locked.current = false; setBusy(false); setPending(pendingSourceOperation(actor)); } }
+  const lifetime = useRef(0);
+  useLayoutEffect(() => () => { lifetime.current += 1; }, []);
+  async function run(task: (isCurrent: () => boolean) => Promise<void>) { if (locked.current) return; const generation = lifetime.current; const isCurrent = () => lifetime.current === generation; locked.current = true; setBusy(true); setError(null); setMessage(""); try { await task(isCurrent); } catch (failure) { if (isCurrent()) setError(failure); } finally { locked.current = false; if (isCurrent()) { setBusy(false); setPending(pendingSourceOperation(actor)); } } }
   if (!detail) return error ? <OperationsError error={error} /> : <LoadingState label="Leyendo el contrato…" />;
   const { contract, impact } = detail, view = contract.facets;
   return <Panel className="ops-panel" title={contract.mapping_id} subtitle={`${kindLabels[contract.kind]} · ${originStatusLabel(contract.status)} · ${contract.source_identity} · ${decisionStateLabels[detail.decision_state]}`}>
@@ -67,8 +69,8 @@ function ContractPanel({ token, actor, mapping, onDecided }: { token: string; ac
     <h3>Historial</h3>
     {detail.history.length ? <ol>{detail.history.map(item => <li key={item.revision}>Revisión {item.revision}: {item.decision === "approve" ? "Aprobado" : "Rechazado"} · {item.decided_by} · {formatDate(item.decided_at)} · revisado: {item.evidence_checked.map(key => facetLabels[key]).join(", ")}<p>{item.rationale}</p><small>Contenido <code>{item.contract_sha256.slice(0, 16)}</code></small></li>)}</ol> : <p>Sin decisiones de custodio.</p>}
     {error ? <OperationsError error={error} /> : null}
-    {pending ? <div role="status" className="work-message"><p>Hay una decisión sin confirmar. Recupera su recibo antes de decidir otra vez.</p><button className="button button-secondary" disabled={busy} onClick={() => void run(async () => { await reconcileSourceOperation(token, actor); await load(); onDecided(); setMessage("Recibo recuperado."); })}>Recuperar recibo</button></div> : null}
-    <form onSubmit={event => { event.preventDefault(); if (!decision) return; void run(async () => { const saved = await decideMeaning(token, actor, { mapping_id: contract.mapping_id, contract_sha256: contract.contract_sha256, expected_revision: detail.history[0]?.revision ?? null, decision, rationale, evidence_checked: checked }); setRationale(""); setChecked([]); setDecision(""); await load(); onDecided(); setMessage(`Decisión registrada: revisión ${saved.revision}.`); }); }}><fieldset className="work-fieldset work-form-grid" disabled={busy || Boolean(pending)}>
+    {pending ? <div role="status" className="work-message"><p>Hay una decisión sin confirmar. Recupera su recibo antes de decidir otra vez.</p><button className="button button-secondary" disabled={busy} onClick={() => void run(async isCurrent => { await reconcileSourceOperation(token, actor, isCurrent); if (!isCurrent()) return; await load(); if (!isCurrent()) return; onDecided(); setMessage("Recibo recuperado."); })}>Recuperar recibo</button></div> : null}
+    <form onSubmit={event => { event.preventDefault(); if (!decision) return; void run(async isCurrent => { const saved = await decideMeaning(token, actor, { mapping_id: contract.mapping_id, contract_sha256: contract.contract_sha256, expected_revision: detail.history[0]?.revision ?? null, decision, rationale, evidence_checked: checked }, isCurrent); if (!isCurrent()) return; setRationale(""); setChecked([]); setDecision(""); await load(); if (!isCurrent()) return; onDecided(); setMessage(`Decisión registrada: revisión ${saved.revision}.`); }); }}><fieldset className="work-fieldset work-form-grid" disabled={busy || Boolean(pending)}>
       <legend>Decidir sobre este contenido exacto</legend>
       <fieldset className="work-wide work-fieldset"><legend>Resultado</legend><label className="work-check"><input type="radio" name="decision" checked={decision === "approve"} onChange={() => setDecision("approve")} />Aprobar el significado en este alcance</label><label className="work-check"><input type="radio" name="decision" checked={decision === "reject"} onChange={() => setDecision("reject")} />Rechazar y bloquear las capacidades que lo usan</label></fieldset>
       <fieldset className="work-wide work-fieldset"><legend>Evidencia que revisaste</legend>{facets.map(key => <label key={key} className="work-check"><input type="checkbox" checked={checked.includes(key)} onChange={event => setChecked(event.target.checked ? [...checked, key] : checked.filter(item => item !== key))} />{facetLabels[key]}</label>)}</fieldset>

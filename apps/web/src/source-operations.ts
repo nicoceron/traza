@@ -2,7 +2,7 @@ import { z } from "zod";
 import { canonicalHash } from "./opportunities";
 import { capabilityIds, capabilitySchema as capability } from "./source-capabilities";
 export { capabilityIds } from "./source-capabilities";
-import { operationsRequest } from "./operations-client";
+import { OperationsRequestError, operationsRequest } from "./operations-client";
 import { geoRefreshSchema, verifyGeoRefresh } from "./geo-refresh";
 
 const id = z.string().min(1).max(160).regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
@@ -160,42 +160,73 @@ export async function meaningDetail(token: string, mapping: string) {
 
 const storageKey = (actor: string) => `cpdi-source-operation:${actor}`;
 const markerSchema = z.strictObject({ key: z.string().uuid(), digest: hash, subject: z.string().min(1).max(300), action: z.enum(["capability", "meaning"]) });
+type SourceMarker = z.infer<typeof markerSchema>;
+type CurrentSourceEditor = () => boolean;
 export function pendingSourceOperation(actor: string) { const raw = sessionStorage.getItem(storageKey(actor)); return raw ? markerSchema.parse(JSON.parse(raw)) : null; }
-async function submit<T>(token: string, actor: string, marker: z.infer<typeof markerSchema>, path: string, body: unknown, verify: (raw: unknown) => Promise<T>) {
+function requireCurrent(current: CurrentSourceEditor) { if (!current()) throw new Error("SOURCE_OPERATION_SCOPE_CHANGED"); }
+function clearExactMarker(actor: string, marker: SourceMarker, current: CurrentSourceEditor) {
+  requireCurrent(current);
   const pending = pendingSourceOperation(actor);
-  if (pending && (pending.digest !== marker.digest || pending.subject !== marker.subject)) throw new Error("SOURCE_OPERATION_RECONCILE_REQUIRED");
+  if (pending && pending.key === marker.key && pending.digest === marker.digest && pending.subject === marker.subject && pending.action === marker.action) sessionStorage.removeItem(storageKey(actor));
+}
+function correctableFirstRefusal(error: unknown) {
+  if (!(error instanceof OperationsRequestError) || error.status === 401 || error.status === 403) return false;
+  if (!(error.status >= 400 && error.status < 500) && !(error.status === 503 && error.code === "CAPABILITY_SCHEMA_PROBE_FAILED")) return false;
+  return /^(?:CAPABILITY_(?:VERSION_CONFLICT|TRANSITION_INVALID|MEANING_REJECTED|GATE_FAILED|RESTORE_EVIDENCE_REQUIRED|INCIDENT_CHANGED|SCHEMA_PROBE_FAILED)|MEANING_(?:CONTRACT_CHANGED|VERSION_CONFLICT|DECISION_UNCHANGED|CONTRACT_NOT_FOUND)|REQUEST_VALIDATION_FAILED)$/.test(error.code);
+}
+async function submit<T>(token: string, actor: string, marker: SourceMarker, path: string, body: unknown, verify: (raw: unknown) => Promise<T>, isCurrent: CurrentSourceEditor) {
+  requireCurrent(isCurrent);
+  const pending = pendingSourceOperation(actor);
+  if (pending && (pending.digest !== marker.digest || pending.subject !== marker.subject || pending.action !== marker.action)) throw new Error("SOURCE_OPERATION_RECONCILE_REQUIRED");
   const current = pending ?? marker;
   sessionStorage.setItem(storageKey(actor), JSON.stringify(current));
-  try { return await verify(await operationsRequest(token, path, body, current.key)); }
-  catch (error) {
-    if (error instanceof Error && /^(?:CAPABILITY_(?:VERSION_CONFLICT|TRANSITION_INVALID|MEANING_REJECTED|GATE_FAILED|RESTORE_EVIDENCE_REQUIRED|INCIDENT_CHANGED|SCHEMA_PROBE_FAILED)|MEANING_(?:CONTRACT_CHANGED|VERSION_CONFLICT|DECISION_UNCHANGED|CONTRACT_NOT_FOUND)|REQUEST_VALIDATION_FAILED|PERMISSION_DENIED)$/.test(error.message)) sessionStorage.removeItem(storageKey(actor));
+  try {
+    const raw = await operationsRequest(token, path, body, current.key);
+    requireCurrent(isCurrent);
+    const saved = await verify(raw);
+    requireCurrent(isCurrent);
+    return { saved, marker: current };
+  } catch (error) {
+    // A refused retry does not prove what happened to the earlier request.
+    if (!pending && isCurrent() && correctableFirstRefusal(error)) clearExactMarker(actor, current, isCurrent);
     throw error;
   }
 }
 /** The server re-derives the gate evidence; the client never supplies it. */
-export async function decideCapability(token: string, actor: string, capabilityId: string, input: CapabilityCommand) {
+export async function decideCapability(token: string, actor: string, capabilityId: string, input: CapabilityCommand, isCurrent: CurrentSourceEditor = () => true) {
+  requireCurrent(isCurrent);
   const body = { ...input, reason: input.reason.trim(), customer_message: input.customer_message.trim() };
   const subject = capability.parse(capabilityId), digest = await canonicalHash({ action: "capability", subject, body });
-  const saved = await submit(token, actor, { key: crypto.randomUUID(), digest, subject, action: "capability" }, `/v1/source-operations/capabilities/${subject}/decisions`, body, verifyDecision);
+  requireCurrent(isCurrent);
+  const { saved, marker } = await submit(token, actor, { key: crypto.randomUUID(), digest, subject, action: "capability" }, `/v1/source-operations/capabilities/${subject}/decisions`, body, verifyDecision, isCurrent);
   if (saved.capability_id !== subject || saved.decided_by !== actor || saved.action !== body.action || saved.revision !== (body.expected_revision ?? 0) + 1) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  requireCurrent(isCurrent);
   const reopened = (await capabilityDetail(token, subject)).decisions.find(item => item.revision === saved.revision);
+  requireCurrent(isCurrent);
   if (reopened?.sha256 !== saved.sha256) throw new Error("SOURCE_OPERATIONS_READBACK_MISMATCH");
-  sessionStorage.removeItem(storageKey(actor)); return saved;
+  clearExactMarker(actor, marker, isCurrent); return saved;
 }
-export async function decideMeaning(token: string, actor: string, input: MeaningCommand) {
+export async function decideMeaning(token: string, actor: string, input: MeaningCommand, isCurrent: CurrentSourceEditor = () => true) {
+  requireCurrent(isCurrent);
   const body = { ...input, rationale: input.rationale.trim(), evidence_checked: [...new Set(input.evidence_checked)].sort() };
   const digest = await canonicalHash({ action: "meaning", body });
-  const saved = await submit(token, actor, { key: crypto.randomUUID(), digest, subject: mappingId.parse(body.mapping_id), action: "meaning" }, "/v1/source-operations/meaning/decisions", body, verifyMeaningDecision);
-  if (saved.mapping_id !== body.mapping_id || saved.decided_by !== actor || saved.decision !== body.decision || saved.contract_sha256 !== body.contract_sha256) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  requireCurrent(isCurrent);
+  const { saved, marker } = await submit(token, actor, { key: crypto.randomUUID(), digest, subject: mappingId.parse(body.mapping_id), action: "meaning" }, "/v1/source-operations/meaning/decisions", body, verifyMeaningDecision, isCurrent);
+  if (saved.mapping_id !== body.mapping_id || saved.decided_by !== actor || saved.decision !== body.decision || saved.contract_sha256 !== body.contract_sha256 || saved.revision !== (body.expected_revision ?? 0) + 1) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  requireCurrent(isCurrent);
   const reopened = (await meaningDetail(token, body.mapping_id)).history.find(item => item.revision === saved.revision);
+  requireCurrent(isCurrent);
   if (reopened?.sha256 !== saved.sha256) throw new Error("SOURCE_OPERATIONS_READBACK_MISMATCH");
-  sessionStorage.removeItem(storageKey(actor)); return saved;
+  clearExactMarker(actor, marker, isCurrent); return saved;
 }
-export async function reconcileSourceOperation(token: string, actor: string) {
+export async function reconcileSourceOperation(token: string, actor: string, isCurrent: CurrentSourceEditor = () => true) {
+  requireCurrent(isCurrent);
   const pending = pendingSourceOperation(actor); if (!pending) throw new Error("SOURCE_OPERATION_PENDING_REQUIRED");
   const raw = await operationsRequest(token, `/v1/source-operation-receipts/${pending.key}?request_sha256=${pending.digest}`);
+  requireCurrent(isCurrent);
   const saved = pending.action === "capability" ? await verifyDecision(raw) : await verifyMeaningDecision(raw);
+  requireCurrent(isCurrent);
   const subject = "capability_id" in saved ? saved.capability_id : saved.mapping_id;
   if (subject !== pending.subject || saved.decided_by !== actor) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
-  sessionStorage.removeItem(storageKey(actor)); return saved;
+  clearExactMarker(actor, pending, isCurrent); return saved;
 }

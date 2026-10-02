@@ -81,7 +81,7 @@ it("rejects a changed observation snapshot and duplicate incidents", async () =>
   await expect(capabilityDetail("test-token", "buyer_discovery")).rejects.toThrow("SOURCE_INCIDENT_INTEGRITY_INVALID");
 });
 
-it("pins restore intent to reviewed incidents and permits a fresh attempt after a failed probe", async () => {
+it("pins restore intent and preserves an uncertain original after a failed retry probe", async () => {
   const command = { expected_revision: null, action: "restore" as const, reason: "Reviewed isolated schema proof", customer_message: "Esquema verificado de nuevo.", incident_snapshot_sha256: "a".repeat(64) };
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Transport failure"); }));
   await expect(decideCapability("test-token", "steward-test", "buyer_discovery", command)).rejects.toThrow("Transport");
@@ -89,7 +89,9 @@ it("pins restore intent to reviewed incidents and permits a fresh attempt after 
   await expect(decideCapability("test-token", "steward-test", "buyer_discovery", { ...command, incident_snapshot_sha256: "b".repeat(64) })).rejects.toThrow("SOURCE_OPERATION_RECONCILE_REQUIRED");
   vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "CAPABILITY_SCHEMA_PROBE_FAILED" } }, 503)));
   await expect(decideCapability("test-token", "steward-test", "buyer_discovery", command)).rejects.toThrow("CAPABILITY_SCHEMA_PROBE_FAILED");
-  expect(pendingSourceOperation("steward-test")).toBeNull();
+  expect(pendingSourceOperation("steward-test")).not.toBeNull();
+  await expect(decideCapability("test-token", "fresh-steward", "buyer_discovery", command)).rejects.toThrow("CAPABILITY_SCHEMA_PROBE_FAILED");
+  expect(pendingSourceOperation("fresh-steward")).toBeNull();
 });
 
 async function geoIncidentDetail(changes: Record<string, unknown> = {}) {
@@ -198,4 +200,138 @@ it("clears successful reads on revalidation denial and ignores late success afte
   epoch.current += 1;
   delayed(value.page);
   expect(await abandoned).toBe(false); expect(rendered).toBeNull();
+});
+
+
+const capabilityCommand = { expected_revision: null, action: "quarantine" as const, reason: "Isolated schema change under review", customer_message: "Verificación en mantenimiento." };
+async function meaningCommand() { return { mapping_id: "isolated/1", contract_sha256: await canonicalHash(raw), expected_revision: null, decision: "reject" as const, rationale: "Universe not documented for this partition", evidence_checked: ["universe" as const] }; }
+const operationPath = (url: string) => new URL(url, "https://app.example.test").searchParams.get("path")!;
+async function capabilityReadback(saved: Awaited<ReturnType<typeof decision>>) {
+  const base = await incidentDetail();
+  return { ...base, binding: { ...base.binding, capability_id: saved.capability_id }, serving: { ...base.serving, capability_id: saved.capability_id }, impact: { ...base.impact, capability_id: saved.capability_id }, decisions: [saved], schema_incidents: [], schema_incident_snapshot_sha256: null };
+}
+
+it.each([[401, "UNAUTHORIZED"], [403, "PERMISSION_DENIED"], [401, "REQUEST_VALIDATION_FAILED"], [403, "CAPABILITY_VERSION_CONFLICT"]] as const)("keeps even a fresh marker after access refusal: %s", async (status, code) => {
+  vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code } }, status)));
+  await expect(decideCapability("token", "steward-test", "organization_screening", capabilityCommand)).rejects.toThrow(code);
+  expect(pendingSourceOperation("steward-test")?.action).toBe("capability");
+});
+
+it.each([[401, "UNAUTHORIZED"], [403, "PERMISSION_DENIED"]] as const)("retains a lost accepted operation through revoked retry and recovery access: %s", async (status, code) => {
+  const saved = await decision();
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Accepted response lost"); }));
+  await expect(decideCapability("old-token", "steward-test", "organization_screening", capabilityCommand)).rejects.toThrow("lost");
+  const original = pendingSourceOperation("steward-test")!;
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, options: RequestInit) => {
+    if (options.method === "POST") expect((options.headers as Record<string, string>)["Idempotency-Key"]).toBe(original.key);
+    return json({ error: { code } }, status);
+  }));
+  await expect(decideCapability("old-token", "steward-test", "organization_screening", capabilityCommand)).rejects.toThrow(code);
+  await expect(reconcileSourceOperation("old-token", "steward-test")).rejects.toThrow(code);
+  expect(pendingSourceOperation("steward-test")).toEqual(original);
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const query = new URL(url, "https://app.example.test").searchParams;
+    expect(query.get("path")).toBe(`/v1/source-operation-receipts/${original.key}`);
+    expect(query.get("request_sha256")).toBe(original.digest);
+    return json(saved);
+  }));
+  expect(await reconcileSourceOperation("renewed-token", "steward-test")).toEqual(saved);
+  expect(pendingSourceOperation("steward-test")).toBeNull();
+});
+
+it.each(["capability", "meaning"] as const)("a late %s readback cannot erase a newer uncertain command", async action => {
+  const saved = action === "capability" ? await decision() : await meaning();
+  const readback = action === "capability" ? await capabilityReadback(saved as Awaited<ReturnType<typeof decision>>) : await detail([saved]);
+  const meaningInput = await meaningCommand();
+  let complete!: (response: Response) => void; let posts = 0;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, options: RequestInit) => {
+    if (options.method === "POST") {
+      if (++posts === 1) return new Promise<Response>(resolve => { complete = resolve; });
+      throw new Error("New command reply lost");
+    }
+    return json(operationPath(url).startsWith("/v1/source-operation-receipts/") ? saved : readback);
+  }));
+  const old = action === "capability" ? decideCapability("token", "steward-test", "organization_screening", capabilityCommand) : decideMeaning("token", "steward-test", meaningInput);
+  await vi.waitFor(() => expect(posts).toBe(1));
+  await reconcileSourceOperation("token", "steward-test");
+  const next = action === "capability" ? decideMeaning("token", "steward-test", meaningInput) : decideCapability("token", "steward-test", "organization_screening", capabilityCommand);
+  await expect(next).rejects.toThrow("New command reply lost");
+  const newer = pendingSourceOperation("steward-test")!;
+  complete(json(saved)); expect(await old).toEqual(saved);
+  expect(pendingSourceOperation("steward-test")).toEqual(newer);
+});
+
+it("a delayed reconciliation cannot clear a new command started after another exact recovery", async () => {
+  const saved = await decision();
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Lost reply"); }));
+  await expect(decideCapability("token", "steward-test", "organization_screening", capabilityCommand)).rejects.toThrow("Lost reply");
+  let finish!: (response: Response) => void; let reads = 0;
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, options: RequestInit) => {
+    if (options.method === "POST") throw new Error("New uncertain command");
+    if (++reads === 1) return new Promise<Response>(resolve => { finish = resolve; });
+    return json(saved);
+  }));
+  const old = reconcileSourceOperation("token", "steward-test");
+  await vi.waitFor(() => expect(reads).toBe(1));
+  await reconcileSourceOperation("token", "steward-test");
+  await expect(decideMeaning("token", "steward-test", await meaningCommand())).rejects.toThrow("New uncertain command");
+  const newer = pendingSourceOperation("steward-test");
+  finish(json(saved)); await old;
+  expect(pendingSourceOperation("steward-test")).toEqual(newer);
+});
+
+it.each(["key", "digest", "subject", "action"] as const)("a late first-attempt refusal cannot clear a marker with changed %s", async field => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })));
+  const request = decideCapability("token", "steward-test", "organization_screening", capabilityCommand);
+  await vi.waitFor(() => expect(pendingSourceOperation("steward-test")).not.toBeNull());
+  const changed = { ...pendingSourceOperation("steward-test")!, [field]: { key: crypto.randomUUID(), digest: "f".repeat(64), subject: "company_directory", action: "meaning" }[field] };
+  sessionStorage.setItem("cpdi-source-operation:steward-test", JSON.stringify(changed));
+  finish(json({ error: { code: "CAPABILITY_VERSION_CONFLICT" } }, 409));
+  await expect(request).rejects.toThrow("CAPABILITY_VERSION_CONFLICT");
+  expect(pendingSourceOperation("steward-test")).toEqual(changed);
+});
+
+it.each(["capability", "meaning"] as const)("a replaced editor during %s hashing makes no request or marker", async action => {
+  let current = true; const input = await meaningCommand();
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  vi.spyOn(crypto.subtle, "digest").mockImplementationOnce(async (...args) => { const value = await digest(...args); current = false; return value; });
+  const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+  const request = action === "capability" ? decideCapability("token", "steward-test", "organization_screening", capabilityCommand, () => current) : decideMeaning("token", "steward-test", input, () => current);
+  await expect(request).rejects.toThrow("SOURCE_OPERATION_SCOPE_CHANGED");
+  expect(fetch).not.toHaveBeenCalled(); expect(pendingSourceOperation("steward-test")).toBeNull();
+});
+
+it.each(["capability", "meaning"] as const)("a replaced editor during %s readback leaves the original marker recoverable", async action => {
+  let current = true; const saved = action === "capability" ? await decision() : await meaning();
+  const readback = action === "capability" ? await capabilityReadback(saved as Awaited<ReturnType<typeof decision>>) : await detail([saved]);
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, options: RequestInit) => { if (options.method === "POST") return json(saved); current = false; return json(readback); }));
+  const input = await meaningCommand();
+  const request = action === "capability" ? decideCapability("token", "steward-test", "organization_screening", capabilityCommand, () => current) : decideMeaning("token", "steward-test", input, () => current);
+  await expect(request).rejects.toThrow("SOURCE_OPERATION_SCOPE_CHANGED");
+  expect(pendingSourceOperation("steward-test")?.action).toBe(action);
+});
+
+it("keeps a recovery marker if the session changes before the receipt returns", async () => {
+  let current = true;
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Lost reply"); }));
+  await expect(decideCapability("token", "steward-test", "organization_screening", capabilityCommand)).rejects.toThrow("Lost reply");
+  const original = pendingSourceOperation("steward-test"); const saved = await decision();
+  vi.stubGlobal("fetch", vi.fn(async () => { current = false; return json(saved); }));
+  await expect(reconcileSourceOperation("token", "steward-test", () => current)).rejects.toThrow("SOURCE_OPERATION_SCOPE_CHANGED");
+  expect(pendingSourceOperation("steward-test")).toEqual(original);
+});
+
+it("retains an uncertain marker after not-found and blocks a different action even at the same digest", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Lost reply"); }));
+  await expect(decideCapability("token", "steward-test", "organization_screening", capabilityCommand)).rejects.toThrow("Lost reply");
+  const original = pendingSourceOperation("steward-test")!;
+  vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "SOURCE_OPERATION_NOT_FOUND" } }, 404)));
+  await expect(reconcileSourceOperation("token", "steward-test")).rejects.toThrow("SOURCE_OPERATION_NOT_FOUND");
+  expect(pendingSourceOperation("steward-test")).toEqual(original);
+  const changed = { ...original, action: "meaning" };
+  sessionStorage.setItem("cpdi-source-operation:steward-test", JSON.stringify(changed));
+  const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+  await expect(decideCapability("token", "steward-test", "organization_screening", capabilityCommand)).rejects.toThrow("SOURCE_OPERATION_RECONCILE_REQUIRED");
+  expect(fetch).not.toHaveBeenCalled(); expect(pendingSourceOperation("steward-test")).toEqual(changed);
 });
