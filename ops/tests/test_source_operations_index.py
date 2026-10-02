@@ -34,7 +34,7 @@ def test_real_registry_binds_used_contracts_by_producer_version_only():
         item["mapping_id"]: MeaningContract.model_validate(item)
         for item in (index.meaning_contracts())
     }
-    assert len(contracts) == sum(
+    assert len(contracts) == 1 + sum(
         len(MAPPINGS[key]) for key in ("mappings", "source_extensions", "source_semantic_contracts")
     )
     assert contracts["ofac-organization-names/1"].used_by == ["organization_screening"]
@@ -46,6 +46,7 @@ def test_real_registry_binds_used_contracts_by_producer_version_only():
     assert {(item.mapping_id, item.used) for item in lookup.contracts} == {
         ("supersoc-organization-lookup/1", True),
         ("finance-semantics/6cat-2gcs/20260908-v1", False),
+        ("supersoc-company-directory/1", False),
     }
     assert [gate.code for gate in lookup.gates] == ["NOT_CONFIGURED"] * 3
     assert lookup.configured is False and lookup.runs == []

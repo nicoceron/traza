@@ -702,6 +702,13 @@ def runtime_startup_lock(state_dir: Path):
 
 
 def compose_runtime_services(settings, logger):
+    clock = RuntimeClock()
+    catalog = SQLiteCatalogState(
+        settings.catalog_db_path,
+        clock=clock,
+        id_factory=RuntimeIds(),
+        production=settings.common.environment == "production",
+    )
     services = build_runtime_services(
         settings,
         logger,
@@ -732,7 +739,9 @@ def compose_runtime_services(settings, logger):
         from ops.runtime.organization_reads import OrganizationReads
 
         organization_reads = OrganizationReads(settings.common.state_dir / "organizations")
-        directory = CompanyDirectory(settings.common.state_dir / "company-directory")
+        directory = CompanyDirectory(
+            settings.common.state_dir / "company-directory", catalog=catalog
+        )
         services = replace(
             services,
             organization_reads=organization_reads,
@@ -767,19 +776,30 @@ def compose_runtime_services(settings, logger):
                 Path(geo_root), scratch=settings.common.cache_dir / "geo-duckdb"
             ),
         )
+    from ops.runtime.source_generations import SourceGenerationService
     from ops.runtime.source_operations import SourceOperationsIndex
 
     # Operator evidence is derived from exactly the producers composed above.
+    index = SourceOperationsIndex(
+        organization_reads=services.organization_reads,
+        company_directory=services.company_directory,
+        opportunity_reads=services.opportunity_reads,
+        decision_reads=services.decision_reads,
+        survey_reads=services.survey_reads,
+        ontology_coverage=services.ontology_coverage,
+    )
     return replace(
         services,
-        source_operations=SourceOperationsIndex(
-            organization_reads=services.organization_reads,
-            company_directory=services.company_directory,
-            opportunity_reads=services.opportunity_reads,
-            decision_reads=services.decision_reads,
-            survey_reads=services.survey_reads,
-            ontology_coverage=services.ontology_coverage,
-        ),
+        source_operations=index,
+        source_generations=SourceGenerationService(
+            services.application_state,
+            catalog,
+            settings.common.state_dir / "company-directory",
+            index,
+            clock,
+        )
+        if services.company_directory is not None
+        else None,
     )
 
 

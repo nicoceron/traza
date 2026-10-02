@@ -229,9 +229,18 @@ class SourceOperationsIndex:
             raise ContractViolation(
                 "The ontology registry is not configured.", code="SOURCE_INDEX_UNAVAILABLE"
             )
+        from ops.runtime.source_generations import directory_meaning_contract
+
         mappings = self._ontology.mappings
+        yield "source_extension", directory_meaning_contract()
         for key, kind in _ONTOLOGY_KINDS:
             for entry in mappings.get(key, []):
+                if entry["mapping_id"] == directory.VERSION:
+                    if entry != directory_meaning_contract():
+                        raise ContractViolation(
+                            "Directory contract conflicts with code.", code="SOURCE_INDEX_INVALID"
+                        )
+                    continue
                 yield kind, entry
 
     def _used(self, capability_id):
@@ -287,7 +296,7 @@ class SourceOperationsIndex:
         raise ContractViolation("Meaning contract not found.", code="MEANING_CONTRACT_NOT_FOUND")
 
     def ontology_version(self):
-        return canonical_json_hash(self._ontology.mappings) if self._ontology else "0" * 64
+        return canonical_json_hash(list(self._entries())) if self._ontology else "0" * 64
 
     async def revalidate_schema(self, capability_id, incidents):
         if capability_id != "buyer_discovery" or self._services[capability_id] is None:
@@ -345,6 +354,26 @@ class SourceOperationsIndex:
             ("rues-refresh-status.json", directory.RUES_SOURCE_ID),
         ):
             status = self._status_file(Path(service.root) / name)
+            if source == directory.SOURCE_ID and getattr(service, "catalog", None) is not None:
+                try:
+                    accepted = service.accepted_store()
+                    if accepted.path != service.store.path:
+                        retained = accepted.snapshot()
+                        # After adoption refresh-status describes the mutable staging
+                        # buffer. Only the catalog-selected immutable bytes can say
+                        # what is currently served.
+                        status = {
+                            **retained,
+                            "status": "pass",
+                            "run_id": f"accepted:{source}:{retained['revision_id']}",
+                        }
+                except (ContractViolation, OSError, ValueError):
+                    status = {
+                        "status": "failed",
+                        "checked_at": datetime.fromtimestamp(self._now(), UTC).isoformat(),
+                        "safe_code": "SOURCE_GENERATION_UNAVAILABLE",
+                        "run_id": "accepted:supersoc-unavailable",
+                    }
             moment = status and (status.get("observed_at") or status.get("checked_at"))
             if not status or not isinstance(moment, str):
                 continue
@@ -396,7 +425,14 @@ class SourceOperationsIndex:
                 ),
             ]
         finished = [run for run in runs if run["status"] != "running"]
-        if not finished:
+        if any(run["code"] == "SOURCE_GENERATION_UNAVAILABLE" for run in finished):
+            schema = _gate(
+                "schema",
+                "failed",
+                "SOURCE_GENERATION_UNAVAILABLE",
+                "La generación publicada no superó su verificación.",
+            )
+        elif not finished:
             schema = _gate("schema", "not_evaluated", "NO_RUNS_RECORDED", "Sin ejecuciones.")
         elif finished[0]["code"] and re.search(r"SCHEMA|DRIFT", finished[0]["code"]):
             schema = _gate(

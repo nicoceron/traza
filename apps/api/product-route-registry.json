@@ -1207,6 +1207,42 @@
       "method": "POST",
       "path": "/v1/submissions/current/close",
       "private": false
+    },
+    {
+      "id": "source_generations.list",
+      "method": "GET",
+      "path": "/v1/source-generations",
+      "private": true
+    },
+    {
+      "id": "source_generations.stage",
+      "method": "POST",
+      "path": "/v1/source-generations/stage-retained",
+      "private": true
+    },
+    {
+      "id": "source_generations.preview",
+      "method": "GET",
+      "path": "/v1/source-generations/{generation_id}/preview",
+      "private": true
+    },
+    {
+      "id": "source_generations.promote",
+      "method": "POST",
+      "path": "/v1/source-generations/promotions",
+      "private": true
+    },
+    {
+      "id": "source_generations.operation",
+      "method": "GET",
+      "path": "/v1/source-generation-operations/{operation_key}",
+      "private": true
+    },
+    {
+      "id": "source_generations.reconcile",
+      "method": "POST",
+      "path": "/v1/source-generation-operations/{operation_key}/reconcile",
+      "private": true
     }
   ]
 }
