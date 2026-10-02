@@ -438,9 +438,9 @@ Adding 0036 to that current inventory preserved its old-digest/case checks; the
 complete affected-file rerun passed all 55 tests. Hosted CI runs the final head.
 Independent actual local API/BFF browser journeys for city and commercial
 cases include accepted-save response loss, reload and exact-receipt recovery;
-private-list removal has the separate evidence above. This checkpoint is not
-included in the live R5 images. Automatic geographic integrity incidents and
-department briefs are separate follow-up work.
+private-list removal has the separate evidence above. This checkpoint is now
+included in the accepted R6 release described below. Automatic geographic
+integrity incidents and department briefs are separate follow-up work.
 
 The first frozen candidate for this checkpoint built and scanned, but an extra
 offline import check exposed a host-only removal-inventory helper placed under
@@ -459,8 +459,45 @@ linux/amd64 images built from that archive and passed complete OCI-chain checks.
 API and worker passed offline import closure, all 36 application migrations and
 isolated database integrity checks. The bounded LAN scan gate passed with 20
 unfixed OS high findings in each Python image and none in web; this is not
-production security approval. Transfer, hosted final-head CI and live cutover
-remain separate gates; this paragraph does not assert deployment.
+production security approval.
+
+PR #7 merged as `3207c1919f5cb47d850bd301fc24d8fe26887d48` after all seven
+hosted checks passed on exact head `242e74e`. Hosted Python checks passed 3,589
+tests (201 skipped, four deselected), and operations passed 598 (66 skipped,
+one deselected). Those skips reflect the hosted environment and do not claim
+coverage of the local retained-data checks.
+
+R6 image transfers were hash-verified before UID-bound import acceptance on
+Pegasus and Thinker. With traffic closed and all five writers stopped, the fresh
+paired backup `pair.20261002T164856Z.initial` captured the current application and
+catalog stores before promotion. Promotion, compare-and-swap image/configuration
+patches, application migration 0036, all four serving deployment rollouts and
+pretraffic verification passed. Traffic reopened at approximately 17:02 UTC;
+posttraffic verification passed at 17:03 UTC. The permanent public-write fence
+now forbids restoring that pre-cutover backup over newer state. Source PVC
+CronJobs remain suspended pending their separately governed refresh admission.
+
+The bounded 40-request LAN check at concurrency two passed with no HTTP errors
+in 8.50 seconds. Scenario p95 values were readiness 70 ms, catalog 1,110 ms,
+census 1,428 ms, nearby facilities 410 ms and population 283 ms. This is not a
+production capacity claim. Actual read-only browser acceptance verified the
+home/private-access notice, 12 Bogotá layers, the 112-UPZ projection total of
+7,902,685 and city census totals of 43,408 blocks and 7,136,912 people. At a
+measured 375 × 812 viewport the document width remained 375 pixels, navigation
+opened and closed by keyboard with focus returning, and changing layers cleared
+old totals and disabled export during calculation. No browser console errors
+were observed. Customer identity remains unconfigured; no private live records
+were created or changed by these checks.
+
+Retained evidence is under `artifacts/releases/completion-20261002-r6-retry1/`
+and `artifacts/completion-20261002/`: the pretraffic/posttraffic receipts,
+`load-post-r6.json`, and `r6-browser/acceptance.json` with desktop/mobile captures.
+
+The next local branch contains exact retained department briefs, immutable
+extraction correction history with lost-response recovery, and migration 0037
+for stable-hash-proven geographic corruption incidents. Their focused and
+isolated browser checks remain separate from R6 live acceptance. The combined
+next-wave contract export, regression checks and release have not yet completed.
 
 ## Additional local archive cleanup
 
