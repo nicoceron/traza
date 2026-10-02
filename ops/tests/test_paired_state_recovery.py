@@ -40,12 +40,14 @@ def pair(tmp_path, monkeypatch):
         db.execute("CREATE TABLE ducklake_snapshot(id INTEGER)")
         db.execute("INSERT INTO ducklake_snapshot VALUES(1)")
     runtime = tmp_path / "image"
-    native = runtime / ".venv/lib/python3.12/site-packages/_duckdb.test.so"
+    native = runtime / ".venv/lib/python3.12/site-packages/_duckdb.cpython-312-x86_64-linux-gnu.so"
     native.parent.mkdir(parents=True)
     native.write_bytes(b"isolated native runtime bytes")
-    extensions = runtime / ".duckdb/extensions/v-test/linux_amd64"
+    extensions = runtime / ".duckdb/extensions/v1.5.5/linux_amd64"
     extensions.mkdir(parents=True)
-    for name in ("ducklake", "sqlite", "spatial"):
+    # Physical inventory observed in the accepted API/Dagster image receipts;
+    # sqlite is the INSTALL alias, not the filename.
+    for name in ("ducklake", "sqlite_scanner", "spatial"):
         (extensions / (name + ".duckdb_extension")).write_bytes(name.encode())
     activation = tmp_path / "activation.json"
     activation.write_text("{}")
@@ -151,6 +153,134 @@ def test_backup_detects_writer_during_common_backup_interval(pair, monkeypatch):
     with pytest.raises(RuntimeError, match="LIVE_CHANGED"):
         helper.backup(pair.binding)
     assert not (Path(pair.binding["directory"]) / "backup-set.json").exists()
+
+
+def test_observed_image_extension_inventory_uses_sqlite_scanner(pair):
+    inventory = helper.runtime()
+    assert ".duckdb/extensions/v1.5.5/linux_amd64/sqlite_scanner.duckdb_extension" in inventory
+    assert len(inventory) == 4
+    path = pair.runtime / ".duckdb/extensions/v1.5.5/linux_amd64/sqlite_scanner.duckdb_extension"
+    path.rename(path.with_name("sqlite.duckdb_extension"))
+    with pytest.raises(RuntimeError, match="DUCKDB_EXTENSION:sqlite_scanner"):
+        helper.runtime()
+
+
+def test_foreign_key_violation_refuses_backup_even_when_integrity_check_passes(pair):
+    connection = pair.connections[1]
+    connection.executescript(
+        "CREATE TABLE parent(id INTEGER PRIMARY KEY);"
+        "CREATE TABLE child(parent_id INTEGER REFERENCES parent(id));"
+        "INSERT INTO child VALUES(999);"
+    )
+    assert connection.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+    with pytest.raises(RuntimeError, match="FOREIGN_KEY_INTEGRITY"):
+        helper.backup(pair.binding)
+    assert not (Path(pair.binding["directory"]) / "backup-set.json").exists()
+
+
+def register_generations(pair, monkeypatch):
+    root = pair.states["catalog"].parent / "company-directory/generations"
+    root.mkdir(parents=True)
+    monkeypatch.setattr(helper, "GENERATIONS", root)
+    db = pair.connections[1]
+    db.executescript(
+        "CREATE TABLE source_generation(generation_id TEXT PRIMARY KEY,projection TEXT,sha256 TEXT,"
+        "artifact_sha256 TEXT,artifact_bytes INTEGER,staged_at TEXT,payload_json TEXT);"
+        "CREATE TABLE source_generation_head("
+        "current_generation_id TEXT REFERENCES source_generation,"
+        "previous_generation_id TEXT REFERENCES source_generation);"
+        "CREATE TABLE source_generation_promotion(generation_id TEXT REFERENCES source_generation);"
+    )
+    paths, ids = [], []
+    # Current, previous and an unaccepted retained candidate all belong to closure.
+    for index in range(3):
+        scratch = root / f"candidate-{index}.sqlite"
+        with closing(sqlite3.connect(scratch)) as candidate, candidate:
+            candidate.execute("CREATE TABLE candidate(name TEXT)")
+            candidate.execute("INSERT INTO candidate VALUES(?)", (f"fixture-{index}",))
+        digest = file_hash(scratch)
+        path = root / (digest + ".sqlite")
+        scratch.rename(path)
+        body = {
+            "schema_version": "source-generation/1",
+            "contract": {"projection": "supersoc-company-directory/1"},
+            "artifact_sha256": digest,
+            "artifact_bytes": path.stat().st_size,
+            "source_revision": str(index),
+        }
+        generation_id = "generation-" + helper.canonical_hash(body)
+        body.update(generation_id=generation_id, staged_at="2026-10-02T00:00:00Z", staged_by="test")
+        payload = {**body, "sha256": helper.canonical_hash(body)}
+        db.execute(
+            "INSERT INTO source_generation VALUES(?,?,?,?,?,?,?)",
+            (
+                generation_id,
+                body["contract"]["projection"],
+                payload["sha256"],
+                digest,
+                path.stat().st_size,
+                body["staged_at"],
+                json.dumps(payload),
+            ),
+        )
+        paths.append(path)
+        ids.append(generation_id)
+    db.execute("INSERT INTO source_generation_head VALUES(?,?)", ids[:2])
+    db.execute("INSERT INTO source_generation_promotion VALUES(?)", (ids[1],))
+    db.commit()
+    return paths
+
+
+def test_pair_binds_current_previous_and_candidate_file_closure_through_restore(pair, monkeypatch):
+    paths = register_generations(pair, monkeypatch)
+    backup = take(pair)
+    assert len(backup["generation_files"]) == 3
+    assert {v["artifact_sha256"] for v in backup["generation_files"].values()} == {
+        path.stem for path in paths
+    }
+    damaged(pair)
+    result = helper.restore(restoring(pair, backup))
+    assert result["generation_files"] == backup["generation_files"]
+    assert all(path.exists() for path in paths)
+
+
+@pytest.mark.parametrize("fault", ["missing", "modified", "symlink", "sidecar"])
+def test_missing_or_changed_generation_refuses_restore_before_either_db_moves(
+    pair, monkeypatch, fault
+):
+    paths = register_generations(pair, monkeypatch)
+    backup = take(pair)
+    failed = damaged(pair)
+    path = paths[1]  # Previous generation is required as well as the accepted one.
+    if fault == "missing":
+        path.unlink()
+    elif fault == "modified":
+        path.write_bytes(b"x" * path.stat().st_size)
+    elif fault == "symlink":
+        other = path.with_suffix(".elsewhere")
+        path.rename(other)
+        path.symlink_to(other)
+    else:
+        Path(str(path) + "-wal").write_bytes(b"unexpected mutable WAL")
+    with pytest.raises(RuntimeError):
+        helper.restore(restoring(pair, backup))
+    assert helper.live() == failed
+    assert not Path(restoring(pair, backup)["aside"]).exists()
+
+
+def test_generation_payload_row_binding_is_checked_before_backup(pair, monkeypatch):
+    register_generations(pair, monkeypatch)
+    pair.connections[1].execute("UPDATE source_generation SET artifact_sha256=?", ("f" * 64,))
+    pair.connections[1].commit()
+    with pytest.raises(RuntimeError, match="GENERATION_ROW_BINDING"):
+        helper.backup(pair.binding)
+
+
+def test_partial_or_unknown_generation_schema_requires_separate_review(pair):
+    pair.connections[1].execute("CREATE TABLE source_generation_future(id TEXT)")
+    pair.connections[1].commit()
+    with pytest.raises(RuntimeError, match="GENERATION_SCHEMA_UNREVIEWED"):
+        helper.backup(pair.binding)
 
 
 def test_restore_both_stores_retains_failed_content(pair):
@@ -369,7 +499,9 @@ def test_incomplete_restore_blocks_start_and_reopen_even_in_another_plan(tmp_pat
         key: "c" * 64
         for key in ("backup_receipt_sha256", "rollout_plan_sha256", "maintenance_receipt_sha256")
     }
-    intent.write_text(json.dumps({"backup": {"stores": stores, "lake": {}}, **hashes}))
+    intent.write_text(
+        json.dumps({"backup": {"stores": stores, "lake": {}, "generation_files": {}}, **hashes})
+    )
     with pytest.raises(ValueError, match="REQUIRES_ROLLBACK"):
         recovery.assert_restore_complete(tmp_path, base)
     with pytest.raises(ValueError, match="INPUT_FILE_UNSAFE"):
@@ -380,7 +512,12 @@ def test_incomplete_restore_blocks_start_and_reopen_even_in_another_plan(tmp_pat
         "status": "restored",
         "recovery_mode": "app-catalog",
         "paired_restore_intent_sha256": file_hash(intent),
-        "restored_pair": {"status": "restored", "stores": stores, "lake": {}},
+        "restored_pair": {
+            "status": "restored",
+            "stores": stores,
+            "lake": {},
+            "generation_files": {},
+        },
         **hashes,
     }
     (base / "rollback-restored.json").write_text(json.dumps(receipt))
@@ -410,6 +547,7 @@ def paired_receipt():
         },
         "lake": {"content_sha256": "d" * 64},
         "lake_runtime_sha256": {str(index): "e" * 64 for index in range(4)},
+        "generation_files": {},
     }
     return release, data
 

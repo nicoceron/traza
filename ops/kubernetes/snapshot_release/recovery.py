@@ -129,11 +129,34 @@ def validate_pair(release, receipt):
         len(hashes) == 4 and all(re.fullmatch(r"[a-f0-9]{64}", v) for v in hashes.values()),
         "LAKE_RUNTIME_HASHES",
     )
+    files = receipt["generation_files"]
+    require(isinstance(files, dict) and len(files) <= 1000, "GENERATION_CLOSURE")
+    sizes = {}
+    for key, record in files.items():
+        require(
+            bool(re.fullmatch(r"generation-[a-f0-9]{64}", key))
+            and all(
+                re.fullmatch(r"[a-f0-9]{64}", record[k])
+                for k in ("generation_sha256", "artifact_sha256")
+            )
+            and isinstance(record["artifact_bytes"], int)
+            and 0 < record["artifact_bytes"] <= 100_000_000,
+            "GENERATION_CLOSURE",
+        )
+        digest = record["artifact_sha256"]
+        require(
+            digest not in sizes or sizes[digest] == record["artifact_bytes"], "GENERATION_CLOSURE"
+        )
+        sizes[digest] = record["artifact_bytes"]
+    require(sum(sizes.values()) <= 1_000_000_000, "GENERATION_CLOSURE")
 
 
 def pair_binding(backup, activation):
     return {
-        **{key: backup[key] for key in ("stores", "lake", "lake_runtime_sha256")},
+        **{
+            key: backup[key]
+            for key in ("stores", "lake", "lake_runtime_sha256", "generation_files")
+        },
         "activation_path": activation,
     }
 
@@ -201,6 +224,7 @@ def assert_restore_complete(snapshot, base, *, rollback=False):
         and pair.get("status") == "restored"
         and pair.get("stores") == expected
         and pair.get("lake") == intent["backup"]["lake"]
+        and pair.get("generation_files") == intent["backup"]["generation_files"]
         and receipt.get("backup_receipt_sha256") == intent["backup_receipt_sha256"]
         and receipt.get("rollout_plan_sha256") == intent["rollout_plan_sha256"]
         and receipt.get("maintenance_receipt_sha256") == intent["maintenance_receipt_sha256"],

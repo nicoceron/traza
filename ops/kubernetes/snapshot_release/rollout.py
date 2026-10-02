@@ -1412,6 +1412,7 @@ def rollback(args):
                 for name, record in backup["stores"].items()
             }
             and restored["lake"] == backup["lake"]
+            and restored["generation_files"] == backup["generation_files"]
             if paired
             else restored["migrations"] == release.prior_migrations
         ),

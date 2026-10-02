@@ -56,9 +56,17 @@ P04 owns accepted/previous generation pointers and the authoritative promotion
 receipt in one catalog transaction. P05 audit may be a recoverable projection;
 the two databases are not transactionally atomic together. Immutable generation
 files referenced by either retained database must remain available, including
-prior generations. This mode does not back up those files or allow garbage
-collection. Generation readers/promotion must verify their content hashes and
-reject symlinks and paths outside the configured root. All database, backup,
+prior generations. For the reviewed P04_0003 schema, the helper verifies every
+immutable `source_generation` row, its canonical payload/identity hashes and
+the fixed `company-directory/generations/<artifact_sha256>.sqlite` file's size
+and SHA-256. The closure includes current, previous, staged and historical rows;
+it is bound in the pair receipt and checked before/after backup and restoration,
+before promotion, and again at pretraffic acceptance/reopen. Missing bytes,
+symlinks, mutable WAL sidecars, unknown schemas, more than 1,000 rows or more than
+1 GB of referenced files fail closed. The existing per-file bound is 100 MB.
+This mode does not copy those immutable files or allow garbage collection;
+storage loss requires separate recovery. Generation readers/promotion remain
+responsible for source meaning and serving-contract validation. All database, backup,
 restore and runtime-library paths used by the recovery helper reject symlinks in
 every component. DuckLake likewise separates its metadata catalog from data
 files; see its [backup and recovery guide](https://ducklake.select/docs/stable/duckdb/guides/backups_and_recovery).

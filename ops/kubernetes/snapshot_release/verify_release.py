@@ -514,6 +514,7 @@ def main():
                 "migrations": recovery.paired_migrations(source),
                 "lake": backup["lake"],
                 "lake_runtime_sha256": backup["lake_runtime_sha256"],
+                "generation_files": backup["generation_files"],
                 "require_unchanged_lake": args.phase == "pretraffic",
             }
             # Prior/new startup may write legitimate app/catalog audit state.
@@ -540,6 +541,7 @@ def main():
                     "recovery_mode": "app-catalog",
                     "lake": backup["lake"] if args.phase == "pretraffic" else None,
                     "lake_unchanged_required": args.phase == "pretraffic",
+                    "generation_files": backup["generation_files"],
                 },
                 paired,
             )

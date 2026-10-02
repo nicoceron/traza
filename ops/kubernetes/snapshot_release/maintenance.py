@@ -740,8 +740,10 @@ def _paired_reopen_probe(snapshot, evidence):
         binding["require_unchanged_lake"] is True
         and binding["lake"] == backup["lake"]
         and binding["lake_runtime_sha256"] == backup["lake_runtime_sha256"],
+        # The closure covers accepted, previous and every retained candidate.
         "PAIRED_ACCEPTANCE_BINDING",
     )
+    require(binding["generation_files"] == backup["generation_files"], "PAIRED_GENERATION_BINDING")
     pods = [
         pod
         for pod in _objects("pods").values()
@@ -770,6 +772,7 @@ def _paired_reopen_probe(snapshot, evidence):
             "recovery_mode": "app-catalog",
             "lake": backup["lake"],
             "lake_unchanged_required": True,
+            "generation_files": backup["generation_files"],
         },
         "PAIRED_REOPEN_PROBE",
     )
