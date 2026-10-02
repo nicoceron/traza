@@ -186,7 +186,7 @@ optional extension remains separate from the first contract-renewal slice.
 
 | Concern | Supported design / remaining work |
 | --- | --- |
-| Separate assessment from source facts | Reproducible user planning rule plus fresh exact contract observation; implemented in source, execution acceptance pending. |
+| Separate assessment from source facts | Reproducible user planning rule plus fresh exact contract observation; focused synthetic integration passes on Pegasus, while browser and permitted provider acceptance remain pending. |
 | Documented end/current revision/explicit renewal rule | The unconfirmed renewal-review outcome meets this narrower evidence contract, with exported revision/fetch time; it cannot announce a renewal. |
 | Past date/unknown state never says open | Required across API/UI/work/reports; no open-tender result exists, and unknown required fields yield no positive hypothesis. |
 | Current process actionability | Still unestablished without the provider contract above. Analyst declarations are a separate evidence class. |
@@ -203,23 +203,36 @@ must establish the source/API path. A synthetic date change does not prove an
 actual provider amendment.
 
 The design research used official documentation and bounded metadata reads only.
-Source code and explicitly synthetic fixtures are now written. No real contract
-query, live private record, source execution or deployment occurred in this slice.
+Source code and explicitly synthetic fixtures are now written and the finite
+integration checks below have run on Pegasus. No real contract query, live
+private record or deployment occurred in this slice.
 
 ## Implementation and finite validation scope
 
-The first Pegasus run at `f3d116ff` plus reviewed formatting/OpenAPI changes
-passed 120 Python checks, 97 Vitest checks, 31 Node gateway checks, both
-TypeScript checks, the web build, boundaries, references, lock and formatting.
-Three live tests were deselected by the normal project policy. The 23 Python
-failures comprised 18 fixtures using the wrong opportunity purpose, four API
-checks stopped by missing private cache headers, and one retained-report field
-allowlist omission. Production purpose enforcement stays unchanged; the fixture
-now uses its normal procurement context. Both renewal responses use the existing
-route-owned private JSON response pattern, and the strict report field contracts
-include only the complete renewal group. New contract/client checks reject
-partial outcome-only selection. These corrections and the five remaining long
-Python strings require a Pegasus retry; they are not counted as passed yet.
+Pegasus validation is retained as three bounded runs, with overlapping checks
+reported separately rather than added into a unique-test total:
+
+- R1 at `f3d116ff` plus its preserved generated patch passed 120 Python checks,
+  97 Vitest checks and 31 Node gateway checks. Three live tests were deselected
+  by normal project policy. Its 23 Python failures were corrected: fixture
+  procurement purpose, route-owned private cache headers and the closed report
+  field allowlist. Production purpose enforcement remains unchanged.
+- R2 at `7ed8f668` plus its preserved generated patch passed 59 Python checks,
+  including API and structured report paths, and 40 focused Vitest checks.
+  Its ten remaining failures were test-only exception introspection; the
+  expected refusals had occurred. Assertions now use the existing public error
+  detail accessor without changing their expected codes.
+- R3 at clean `5e0733ba` passed all 18 P05 renewal checks and the relevant lint,
+  format, paired-schema and diff checks, with no generated changes. R2 also
+  passed full Ruff/format, both TypeScript checks, web build, boundaries,
+  references, lock and combined OpenAPI export. Both current OpenAPI files have
+  SHA-256 `744ad024773fad7d065eca6be3dd0b2c90b8f0f75d01cdb0133598a9361805ec`.
+
+The saved logs, exact commands and generated patch hashes are in the ignored
+`artifacts/completion-20261002/renewal-review-pegasus-r1` package. These checks
+establish the finite synthetic source, state, API, client and structured-report
+paths. Browser interaction, a permitted real same-contract provider read,
+native PDF, deployment and customer usefulness remain separate and unproved.
 
 P01 [`renewal_reviews.py`](../../packages/cpdi-contracts/src/cpdi_contracts/renewal_reviews.py)
 owns canonical proof/rule/private result. P09
@@ -244,7 +257,7 @@ review bytes, including whitespace in source literals. They cannot manufacture,
 rewrite or remove server-bound reviews. The saved result is historical; a
 source-impact check neither refreshes it nor certifies the source statement.
 
-Focused execution requested on Pegasus:
+Focused execution coverage on Pegasus:
 
 - P01 `test_contract_renewal_models.py`: shared fixture proof/rule, calendar boundaries,
   required unknowns, literal statuses, nested integrity and absent-field bytes.
