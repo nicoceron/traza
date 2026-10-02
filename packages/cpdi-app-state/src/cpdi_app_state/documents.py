@@ -644,7 +644,9 @@ class DocumentRepository:
             is not None
         )
 
-    def _withdraw(self, tenant, prior: DocumentRevision, actor, reason, requested_by=None):
+    def _withdraw(
+        self, tenant, prior: DocumentRevision, actor, reason, requested_by=None, *, retention=None
+    ):
         """Remove private text now and append a pending receipt; bytes purge next."""
         if prior.quarantine in {"deletion_pending", "deleted"}:
             return prior
@@ -669,6 +671,7 @@ class DocumentRepository:
                 object_sha256=prior.object.sha256,
                 object_size_bytes=prior.object.size_bytes,
                 content_rows_removed=removed,
+                retention=retention,
             ),
         )
         self._schedule(tenant, prior.document_id, "purge")

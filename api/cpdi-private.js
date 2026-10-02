@@ -27,6 +27,11 @@ function privateListPolicy(path, method) {
   return null;
 }
 function policy(path, method) {
+  if (new RegExp(`^/v1/lifecycle/cases/${ID}/documents$`).test(path) && method === "GET") return ["after", "limit"];
+  if (new RegExp(`^/v1/lifecycle/documents/${ID}$`).test(path) && method === "GET") return ["revision"];
+  if (new RegExp(`^/v1/lifecycle/documents/${ID}/retention-plan$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/lifecycle/documents/${ID}/retire$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/lifecycle/document-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (typeof path === "string" && (path.startsWith("/v1/private-list") || /^\/v1\/workflows\/[^/]+\/private-lists$/.test(path))) return privateListPolicy(path, method);
   if (path === "/v1/review-queue" && method === "GET") return ["query", "kind", "assignment", "owner", "review_state", "overdue", "freshness", "acknowledged", "limit", "cursor"];
   if (new RegExp(`^/v1/review-queue/${ID}/acknowledge$`).test(path) && method === "POST") return [];

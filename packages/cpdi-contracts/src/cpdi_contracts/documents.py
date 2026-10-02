@@ -115,6 +115,22 @@ class ExtractionSummary(DocumentModel):
         return self
 
 
+class DocumentRetentionBinding(DocumentModel):
+    """Exact reviewed retention scope, without private text or submission values."""
+
+    plan_sha256: Digest
+    document_revision: Annotated[int, Field(ge=1)]
+    document_sha256: Digest
+    lifecycle_version: Annotated[int, Field(ge=1)]
+    retain_until: AwareDatetime
+    submission_id: Identifier
+    submission_sha256: Digest
+    content_inventory_sha256: Digest
+    linkage_sha256: Digest
+    content_bytes_removed: Annotated[int, Field(ge=0)]
+    extraction_revisions_retained: Annotated[int, Field(ge=0)]
+
+
 class DeletionReceipt(DocumentModel):
     requested_by: Actor
     requested_at: AwareDatetime
@@ -124,6 +140,9 @@ class DeletionReceipt(DocumentModel):
     content_rows_removed: Annotated[int, Field(ge=0)]
     object_deleted: bool = False
     object_deleted_at: AwareDatetime | None = None
+    retention: DocumentRetentionBinding | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def consistent(self) -> Self:

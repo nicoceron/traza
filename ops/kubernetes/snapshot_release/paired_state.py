@@ -182,6 +182,175 @@ def require_retained_purges(required, candidate):
     )
 
 
+def document_purges(path):
+    """Metadata-only submitted-document removal inventory from a healthy DB/candidate.
+
+    This is never called on the failed live database during restore. A candidate's
+    own inventory cannot establish freshness; compare an independently pinned export.
+    """
+    connection = sqlite3.connect(safe(path).as_uri() + "?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("PRAGMA query_only=ON")
+        connection.execute("BEGIN")
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='document_revision'"
+        ).fetchone()
+        if exists is None:
+            require(
+                not connection.execute(
+                    "SELECT 1 FROM schema_migration WHERE migration_id='p05_0020'"
+                ).fetchone(),
+                "DOCUMENT_PURGE_TABLE_MISSING",
+            )
+            return {}
+        result = {}
+        for item in connection.execute(
+            "SELECT tenant_id,document_id,min(revision) AS revision FROM document_revision "
+            "WHERE json_type(payload_json,'$.deletion.retention')='object' "
+            "GROUP BY tenant_id,document_id ORDER BY tenant_id,document_id LIMIT 100001"
+        ):
+            require(len(result) < 100000, "DOCUMENT_PURGE_INVENTORY_LIMIT")
+            args = (item["tenant_id"], item["document_id"])
+
+            def retained(revision, args=args):
+                row = connection.execute(
+                    "SELECT * FROM document_revision WHERE tenant_id=? AND document_id=? "
+                    "AND revision=?",
+                    (*args, revision),
+                ).fetchone()
+                require(row is not None, "DOCUMENT_PURGE_REVISION_MISSING")
+                value = json.loads(row["payload_json"])
+                claimed = value.pop("sha256")
+                require(canonical_hash(value) == claimed == row["sha256"], "DOCUMENT_PURGE_HASH")
+                require(
+                    value["schema_version"] == "tenant-document/1"
+                    and (value["tenant_id"], value["document_id"]) == args
+                    and value["case_id"] == row["case_id"]
+                    and value["revision"] == row["revision"]
+                    and value["quarantine"] == row["quarantine"],
+                    "DOCUMENT_PURGE_BINDING",
+                )
+                previous = connection.execute(
+                    "SELECT sha256 FROM document_revision WHERE tenant_id=? AND document_id=? "
+                    "AND revision=?",
+                    (*args, revision - 1),
+                ).fetchone()
+                require(
+                    previous is not None and value["previous_sha256"] == previous[0],
+                    "DOCUMENT_PURGE_PREVIOUS",
+                )
+                return value, claimed
+
+            admission, admission_hash = retained(item["revision"])
+            deletion = admission["deletion"]
+            binding = deletion["retention"]
+            require(
+                admission["quarantine"] == "deletion_pending"
+                and deletion["object_deleted"] is False
+                and deletion["object_deleted_at"] is None
+                and binding["document_revision"] == item["revision"] - 1
+                and binding["document_sha256"] == admission["previous_sha256"]
+                and deletion["object_sha256"] == admission["object"]["sha256"]
+                and deletion["object_size_bytes"] == admission["object"]["size_bytes"],
+                "DOCUMENT_PURGE_ADMISSION",
+            )
+            command = connection.execute(
+                "SELECT 1 FROM document_operation WHERE tenant_id=? AND resource_id=? "
+                "AND resource_type='document' AND action='document.retention' "
+                "AND revision=? AND actor_id=?",
+                (*args, item["revision"], deletion["requested_by"]),
+            ).fetchone()
+            submission = connection.execute(
+                "SELECT case_id,sha256 FROM kyb_submission WHERE tenant_id=? AND receipt_id=?",
+                (args[0], binding["submission_id"]),
+            ).fetchone()
+            require(
+                command
+                and submission
+                and tuple(submission) == (admission["case_id"], binding["submission_sha256"]),
+                "DOCUMENT_PURGE_SUBMISSION",
+            )
+            require(
+                not connection.execute(
+                    "SELECT 1 FROM document_content WHERE tenant_id=? AND document_id=? LIMIT 1",
+                    args,
+                ).fetchone(),
+                "DOCUMENT_PURGED_CONTENT_RETURNED",
+            )
+            state = connection.execute(
+                "SELECT revision,quarantine FROM document_state "
+                "WHERE tenant_id=? AND document_id=?",
+                args,
+            ).fetchone()
+            require(state and state["revision"] >= item["revision"], "DOCUMENT_PURGE_HEAD")
+            head, head_hash = retained(state["revision"])
+            current = dict(head["deletion"])
+            complete, completed_at = current.pop("object_deleted"), current.pop("object_deleted_at")
+            original = {
+                key: value
+                for key, value in deletion.items()
+                if key not in {"object_deleted", "object_deleted_at"}
+            }
+            require(
+                current == original
+                and head["object"] == admission["object"]
+                and head["case_id"] == admission["case_id"]
+                and head["quarantine"] == state["quarantine"]
+                and (
+                    (complete is True and completed_at and state["quarantine"] == "deleted")
+                    or (
+                        complete is False
+                        and completed_at is None
+                        and state["quarantine"] == "deletion_pending"
+                    )
+                ),
+                "DOCUMENT_PURGE_HEAD",
+            )
+            result[args[0] + "/" + args[1]] = {
+                "admission_revision": item["revision"],
+                "admission_sha256": admission_hash,
+                "completion_sha256": head_hash if complete else None,
+            }
+        return result
+    finally:
+        connection.close()
+
+
+def require_retained_document_purges(required, candidate):
+    require(
+        isinstance(required, dict) and len(required) <= 100000, "DOCUMENT_PURGE_INVENTORY_SCHEMA"
+    )
+    for key, value in required.items():
+        require(
+            isinstance(value, dict)
+            and set(value) == {"admission_revision", "admission_sha256", "completion_sha256"}
+            and isinstance(value["admission_revision"], int)
+            and value["admission_revision"] >= 2
+            and isinstance(value["admission_sha256"], str)
+            and re.fullmatch(r"[a-f0-9]{64}", value["admission_sha256"])
+            and (
+                value["completion_sha256"] is None
+                or (
+                    isinstance(value["completion_sha256"], str)
+                    and re.fullmatch(r"[a-f0-9]{64}", value["completion_sha256"])
+                )
+            ),
+            "DOCUMENT_PURGE_INVENTORY_SCHEMA",
+        )
+        actual = candidate.get(key)
+        require(
+            actual
+            and actual["admission_revision"] == value["admission_revision"]
+            and actual["admission_sha256"] == value["admission_sha256"]
+            and (
+                value["completion_sha256"] is None
+                or actual["completion_sha256"] == value["completion_sha256"]
+            ),
+            "RESTORE_WOULD_FORGET_DOCUMENT_PURGE",
+        )
+
+
 def runtime():
     native = list(RUNTIME.glob(".venv/lib/python3.12/site-packages/_duckdb*.so"))
     require(len(native) == 1, "DUCKDB_NATIVE_LIBRARY")
@@ -489,6 +658,7 @@ def restore(binding):
     # live SQLite files: their journals may be corrupt and must be preserved.
     # The host's permanent post-traffic fence remains the temporal rollback gate.
     private_list_purges(Path(pair["stores"]["app"]["backup_path"]))
+    document_purges(Path(pair["stores"]["app"]["backup_path"]))
     unchanged_lake(pair)  # never restore either DB if the unbacked-up lake changed
     require(
         generation_files(Path(pair["stores"]["catalog"]["backup_path"]))

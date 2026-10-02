@@ -16,6 +16,22 @@ test("unfinished owner reads are private, read-only and narrowly routed", () => 
   assert.equal(handler.policy("/v1/watches/watch-one/occurrences", "GET"), null);
 });
 
+test("submitted-document retention uses private lifecycle metadata and exact methods", () => {
+  for (const [path, query] of [
+    ["/v1/lifecycle/cases/case-test/documents", ["after", "limit"]],
+    ["/v1/lifecycle/documents/doc-test", ["revision"]],
+    ["/v1/lifecycle/documents/doc-test/retention-plan", []],
+    ["/v1/lifecycle/document-operations/operation-test", ["request_sha256"]],
+  ]) {
+    assert.deepEqual(handler.policy(path, "GET"), query);
+    assert.equal(handler.policy(path, "POST"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.deepEqual(handler.policy("/v1/lifecycle/documents/doc-test/retire", "POST"), []);
+  assert.equal(handler.policy("/v1/lifecycle/documents/doc-test/retire", "GET"), null);
+  assert.equal(handler.policy("/v1/lifecycle/documents/doc-test/content", "GET"), null);
+});
+
 test("retained department briefs use private closed POST routes only", () => {
   for (const path of ["/v1/territory-briefs", "/v1/territory-briefs/preview"]) {
     assert.deepEqual(handler.policy(path, "POST"), []);

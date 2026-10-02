@@ -1804,6 +1804,7 @@ class _Audit:
 
 class ApplicationSession:
     def __init__(self, guard: _SessionGuard) -> None:
+        from cpdi_app_state.document_retention import DocumentRetentionRepository
         from cpdi_app_state.documents import DocumentRepository
         from cpdi_app_state.feedback import FeedbackRepository
         from cpdi_app_state.identity import IdentityRepository
@@ -1875,6 +1876,7 @@ class ApplicationSession:
         self.source_generation_audit = SourceGenerationAuditRepository(repository)
         # Customer documents, KYB requests and declared ownership (P05 0020-0022).
         self.documents = DocumentRepository(repository)
+        self.document_retention = DocumentRetentionRepository(repository)
         self.kyb = KybRepository(repository)
         self.ownership = OwnershipRepository(repository)
         self.principals = _Principals(repository)

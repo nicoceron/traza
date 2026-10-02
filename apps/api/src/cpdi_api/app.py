@@ -385,6 +385,10 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.kyb_routes import register_counterparty_routes, register_kyb_routes
 
     register_document_routes(app, services, security)
+
+    from cpdi_api.document_retention_routes import register_document_retention_routes
+
+    register_document_retention_routes(app, services, security)
     register_kyb_routes(app, services, security)
     register_counterparty_routes(app, services)
 

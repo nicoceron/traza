@@ -1345,6 +1345,36 @@
       "method": "GET",
       "path": "/v1/workflows/{case_id}/reports/{report_id}",
       "private": true
+    },
+    {
+      "id": "document_retention.documents",
+      "method": "GET",
+      "path": "/v1/lifecycle/cases/{case_id}/documents",
+      "private": true
+    },
+    {
+      "id": "document_retention.metadata",
+      "method": "GET",
+      "path": "/v1/lifecycle/documents/{document_id}",
+      "private": true
+    },
+    {
+      "id": "document_retention.plan",
+      "method": "GET",
+      "path": "/v1/lifecycle/documents/{document_id}/retention-plan",
+      "private": true
+    },
+    {
+      "id": "document_retention.retire",
+      "method": "POST",
+      "path": "/v1/lifecycle/documents/{document_id}/retire",
+      "private": true
+    },
+    {
+      "id": "document_retention.operation",
+      "method": "GET",
+      "path": "/v1/lifecycle/document-operations/{operation_key}",
+      "private": true
     }
   ]
 }

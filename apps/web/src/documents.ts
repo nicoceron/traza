@@ -18,7 +18,8 @@ export const corroboration = z.enum(["not_corroborated", "corroborated", "contra
 const storedSchema = z.strictObject({ bucket: z.string().min(1).max(128), key: z.string().regex(/^tenant-documents\//), sha256: hash, size_bytes: z.number().int().positive() });
 const scanSchema = z.strictObject({ outcome: z.enum(["clean", "infected", "unavailable"]), engine: z.string().max(200), signature: z.string().max(200), reason_code: code, attempt: z.number().int().nonnegative(), scanned_at: stamp });
 const summarySchema = z.strictObject({ status: z.enum(["not_started", "queued", "running", "completed", "no_text_layer", "failed", "not_applicable", "withdrawn"]), page_count: z.number().int().nonnegative().nullable(), pages_with_text: z.number().int().nonnegative(), truncated_pages: z.array(z.number().int().positive()), reason_code: code, pages_sha256: hash.nullable(), completed_at: stamp.nullable() });
-const deletionSchema = z.strictObject({ requested_by: actor, requested_at: stamp, reason: z.string().min(10).max(2000), object_sha256: hash, object_size_bytes: z.number().int().positive(), content_rows_removed: z.number().int().nonnegative(), object_deleted: z.boolean(), object_deleted_at: stamp.nullable() });
+const retentionBindingSchema = z.strictObject({ plan_sha256: hash, document_revision: z.number().int().positive(), document_sha256: hash, lifecycle_version: z.number().int().positive(), retain_until: stamp, submission_id: id, submission_sha256: hash, content_inventory_sha256: hash, linkage_sha256: hash, content_bytes_removed: z.number().int().nonnegative(), extraction_revisions_retained: z.number().int().nonnegative() });
+const deletionSchema = z.strictObject({ requested_by: actor, requested_at: stamp, reason: z.string().min(10).max(2000), object_sha256: hash, object_size_bytes: z.number().int().positive(), content_rows_removed: z.number().int().nonnegative(), object_deleted: z.boolean(), object_deleted_at: stamp.nullable(), retention: retentionBindingSchema.optional() });
 export const documentRevisionSchema = z.strictObject({ schema_version: z.literal("tenant-document/1"), tenant_id: id, document_id: id, revision: z.number().int().positive(), case_id: id, case_revision: z.number().int().positive(), origin: z.enum(["customer_upload", "counterparty_submission"]), provenance, request_id: id.nullable(), requirement_key: key.nullable(), display_name_sha256: hash, media_type: mediaType, object: storedSchema, uploaded_by: actor, uploaded_at: stamp, quarantine: z.enum(["received", "scanning", "clean", "infected", "scan_unavailable", "deletion_pending", "deleted"]), scan: scanSchema.nullable(), extraction: summarySchema, deletion: deletionSchema.nullable(), updated_by: actor, updated_at: stamp, previous_sha256: hash.nullable(), sha256: hash });
 export const documentViewSchema = z.strictObject({ document: documentRevisionSchema, display_name: z.string().min(1).max(200).nullable(), content_available: z.boolean() });
 const documentPageSchema = z.strictObject({ items: z.array(documentViewSchema).max(50), next_cursor: z.string().nullable() });
@@ -164,7 +165,7 @@ const markerKey = (tenant: string, actor: string) => `cpdi-document-operation:${
 export type DocumentCommand = { action: string; body: unknown };
 export function pendingDocumentOperation(tenant: string, actor: string) { const raw = sessionStorage.getItem(markerKey(tenant, actor)); return raw ? markerSchema.parse(JSON.parse(raw)) : null; }
 export function pendingDocumentEvidence(tenant: string, actor: string) {
-  try { const marker = pendingDocumentOperation(tenant, actor); return Boolean(marker && /^(?:extraction\.|document\.(?:delete|rescan):)/.test(marker.action)); }
+  try { const marker = pendingDocumentOperation(tenant, actor); return Boolean(marker && /^(?:extraction\.|document\.(?:delete|rescan|retention):)/.test(marker.action)); }
   catch { return true; }
 }
 type Marker = z.infer<typeof markerSchema>;
@@ -188,9 +189,10 @@ async function begin(tenant: string, actor: string, command: DocumentCommand, cu
   sessionStorage.setItem(markerKey(tenant, actor), JSON.stringify(marker));
   return marker;
 }
+function operationPath(marker: Marker) { return `/v1/${marker.action.startsWith("document.retention:") ? "lifecycle/" : ""}document-operations/${marker.key}?request_sha256=${marker.digest}`; }
 async function retainedOperation(token: string, tenant: string, marker: Marker, current: DocumentCurrent) {
   assertCurrent(current);
-  const operation = operationSchema.parse(await privateCaseRequest(token, `/v1/document-operations/${marker.key}?request_sha256=${marker.digest}`));
+  const operation = operationSchema.parse(await privateCaseRequest(token, operationPath(marker)));
   assertCurrent(current);
   const [action, target] = marker.action.split(":", 2);
   // IDs themselves may contain colons, so preserve the complete suffix.
@@ -202,7 +204,12 @@ async function retainedOperation(token: string, tenant: string, marker: Marker, 
   const resource = operation.resource_id, revision = operation.revision;
   let result: unknown, record: { sha256: string };
   if (kind === "document") {
-    result = await readDocument(token, tenant, resource, revision); record = (result as DocumentView).document;
+    if (action === "document.retention") {
+      const value = await validateDocument(await privateCaseRequest(token, `/v1/lifecycle/documents/${id.parse(resource)}?revision=${revision}`), tenant);
+      if (value.document.document_id !== resource || value.document.revision !== revision || !value.document.deletion?.retention || value.display_name !== null || value.content_available) throw new Error("DOCUMENT_SCOPE_MISMATCH");
+      result = value;
+    } else result = await readDocument(token, tenant, resource, revision);
+    record = (result as DocumentView).document;
   } else if (kind === "extraction") {
     result = await readExtraction(token, tenant, resource, revision); record = (result as ExtractionView).extraction;
   } else if (kind === "ownership") {
@@ -227,11 +234,11 @@ async function retainedOperation(token: string, tenant: string, marker: Marker, 
 }
 // These pre-admission errors alone prove nothing about an earlier uncertain attempt.
 // Clear only after the original actor can query the exact key and get an actual 404.
-const preAdmission = new Set(["REQUEST_VALIDATION_FAILED", "DOCUMENT_VERSION_CONFLICT", "EXTRACTION_VERSION_CONFLICT", "EXTRACTION_SOURCE_INVALID", "EXTRACTION_UNCHANGED", "EXTRACTION_FIELD_INVALID", "LOCATOR_TEXT_MISMATCH", "PAGE_NOT_FOUND", "PAGE_TEXT_UNAVAILABLE", "DOCUMENT_NOT_RELEASED", "REVIEW_STATE_UNCHANGED", "INDEPENDENT_REVIEW_REQUIRED", "CORROBORATION_LINK_INVALID", "OWNERSHIP_UNCHANGED", "VERSION_CONFLICT", "CASE_DOCUMENT_LIMIT", "UPLOAD_TYPE_NOT_ALLOWED", "UPLOAD_TOO_LARGE", "UPLOAD_EMPTY", "DOCUMENT_HOLD_ACTIVE", "DOCUMENT_SUBMITTED", "SCANNER_NOT_CONFIGURED", "COUNTERPARTY_PORTAL_DISABLED", "KYB_REQUEST_EMPTY", "KYB_TEMPLATE_EXPIRED", "KYB_REQUEST_CLOSED", "KYB_TEMPLATE_VERSION_CONFLICT", "KYB_TEMPLATE_PREVIEW_MISMATCH", "KYB_TEMPLATE_DRAFT_REQUIRED", "KYB_TEMPLATE_SELECTION_MISMATCH", "OWNERSHIP_TOTAL_EXCEEDS_100", "OWNERSHIP_CYCLE", "OWNERSHIP_TARGET_NOT_ENTITY", "OWNERSHIP_HOLDING_DUPLICATE", "OWNERSHIP_PARTY_UNKNOWN", "OWNERSHIP_CITATION_REQUIRED", "OWNERSHIP_VERSION_CONFLICT"]);
+const preAdmission = new Set(["DOCUMENT_RETENTION_CONFIRMATION", "DOCUMENT_RETENTION_PLAN_CHANGED", "DOCUMENT_RETENTION_BLOCKED", "REQUEST_VALIDATION_FAILED", "DOCUMENT_VERSION_CONFLICT", "EXTRACTION_VERSION_CONFLICT", "EXTRACTION_SOURCE_INVALID", "EXTRACTION_UNCHANGED", "EXTRACTION_FIELD_INVALID", "LOCATOR_TEXT_MISMATCH", "PAGE_NOT_FOUND", "PAGE_TEXT_UNAVAILABLE", "DOCUMENT_NOT_RELEASED", "REVIEW_STATE_UNCHANGED", "INDEPENDENT_REVIEW_REQUIRED", "CORROBORATION_LINK_INVALID", "OWNERSHIP_UNCHANGED", "VERSION_CONFLICT", "CASE_DOCUMENT_LIMIT", "UPLOAD_TYPE_NOT_ALLOWED", "UPLOAD_TOO_LARGE", "UPLOAD_EMPTY", "DOCUMENT_HOLD_ACTIVE", "DOCUMENT_SUBMITTED", "SCANNER_NOT_CONFIGURED", "COUNTERPARTY_PORTAL_DISABLED", "KYB_REQUEST_EMPTY", "KYB_TEMPLATE_EXPIRED", "KYB_REQUEST_CLOSED", "KYB_TEMPLATE_VERSION_CONFLICT", "KYB_TEMPLATE_PREVIEW_MISMATCH", "KYB_TEMPLATE_DRAFT_REQUIRED", "KYB_TEMPLATE_SELECTION_MISMATCH", "OWNERSHIP_TOTAL_EXCEEDS_100", "OWNERSHIP_CYCLE", "OWNERSHIP_TARGET_NOT_ENTITY", "OWNERSHIP_HOLDING_DUPLICATE", "OWNERSHIP_PARTY_UNKNOWN", "OWNERSHIP_CITATION_REQUIRED", "OWNERSHIP_VERSION_CONFLICT"]);
 async function refused(token: string, tenant: string, actor: string, marker: Marker, current: DocumentCurrent, failure: unknown) {
   if (!(failure instanceof PrivateRequestError) || !preAdmission.has(failure.message)) return;
   assertCurrent(current);
-  try { await privateCaseRequest(token, `/v1/document-operations/${marker.key}?request_sha256=${marker.digest}`); }
+  try { await privateCaseRequest(token, operationPath(marker)); }
   catch (lookup) {
     assertCurrent(current);
     if (lookup instanceof PrivateRequestError && lookup.status === 404 && lookup.message === "DOCUMENT_OPERATION_NOT_FOUND") forget(tenant, actor, marker, current);
@@ -254,6 +261,7 @@ async function settle<T>(token: string, tenant: string, actor: string, marker: M
   } catch (failure) { await refused(token, tenant, actor, marker, current, failure); throw failure; }
 }
 export function commandPath(action: string) {
+  const retention = /^document\.retention:(.+)$/.exec(action); if (retention) return `/v1/lifecycle/documents/${id.parse(retention[1])}/retire`;
   const document = /^document\.(rescan|delete):(.+)$/.exec(action); if (document) return `/v1/documents/${id.parse(document[2])}/${document[1]}`;
   const ownership = /^ownership\.(revise|review):(.+)$/.exec(action); if (ownership) return `/v1/ownership/${id.parse(ownership[2])}/${ownership[1]}`;
   const extraction = /^extraction\.(review|correct):(.+)$/.exec(action); if (extraction) return `/v1/extractions/${id.parse(extraction[2])}/${extraction[1]}`;
