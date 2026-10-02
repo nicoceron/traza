@@ -333,8 +333,7 @@ class CompanyDirectory:
             generation.contract == directory_generation_contract(),
             "SOURCE_GENERATION_CONTRACT_CHANGED",
         )
-        path = SourceGenerationFiles(self.root / "generations").verify(generation)
-        return CompanyDirectoryStore(path)
+        return SourceGenerationFiles(self.root / "generations").reader(generation)
 
     def discover(self, query: str, limit: int = 20) -> dict:
         parsed = parse_query(query)
@@ -361,9 +360,7 @@ class CompanyDirectory:
                     raise DependencyUnavailable(
                         "Directory request deadline.", code="DIRECTORY_READ_DEADLINE"
                     )
-                bounded = type(store)(
-                    store.path, read_timeout_seconds=min(store.read_timeout_seconds, remaining)
-                )
+                bounded = store.with_read_timeout(min(store.read_timeout_seconds, remaining))
                 result = bounded.discover(parsed, limit)
             except (
                 DependencyUnavailable,

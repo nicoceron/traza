@@ -273,3 +273,49 @@ def test_operator_evidence_reads_the_accepted_generation_not_a_newer_staging_sta
     service.files.verify(generation).unlink()
     gates = index.capability("company_directory")["gates"]
     assert gates[0]["state"] == "failed" and gates[0]["code"] == "SOURCE_GENERATION_UNAVAILABLE"
+
+
+@pytest.mark.parametrize("suffix", ["-wal", "-shm", "-journal"])
+def test_accepted_reader_refuses_unhashed_sidecar_without_fallback(setup, suffix):
+    from pathlib import Path
+
+    service = setup
+    approve(service)
+    generation = service.stage_retained(context("stage-sidecar"))
+    service.promote(command(service, generation), context("promote-sidecar"))
+    directory = CompanyDirectory(service.root, catalog=service.catalog)
+    candidate_id = directory.discover("Alpha")["candidates"][0]["candidate_id"]
+    retained = service.files.verify(generation)
+    original = retained.read_bytes()
+    Path(str(retained) + suffix).write_bytes(b"Unexpected retained sidecar")
+    assert retained.read_bytes() == original
+    with pytest.raises(ContractViolation):
+        directory.discover("Alpha")
+    with pytest.raises(ContractViolation):
+        directory.lookup_candidate(candidate_id)
+    with pytest.raises(ContractViolation):
+        directory.accepted_store().snapshot()
+
+
+def test_stage_replay_after_buffer_refresh_never_recopies_and_rechecks_authority(
+    setup, monkeypatch
+):
+    service = setup
+    first = service.stage_retained(context("stage-retry"))
+    snapshot(service.root / "directory.sqlite", "Isolated Source Beta")
+    restarted = SourceGenerationService(
+        service.application, service.catalog, service.root, service.index, CLOCK
+    )
+
+    def unexpected_copy(*args, **kwargs):
+        raise AssertionError("A committed stage retry must not read the current buffer")
+
+    monkeypatch.setattr(restarted.files, "stage", unexpected_copy)
+    assert restarted.stage_retained(context("stage-retry")) == first
+    second = service.stage_retained(context("stage-new-intent"))
+    assert second.generation_id != first.generation_id
+    assert service.page(context()).head.version == 0
+    with sqlite3.connect(service.application._database.path) as db:
+        db.execute("UPDATE identity_principal SET active=0 WHERE principal_id='operator'")
+    with pytest.raises(ContractViolation):
+        restarted.stage_retained(context("stage-retry"))

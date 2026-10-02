@@ -22,6 +22,7 @@ from cpdi_contracts.source_generations import (
 )
 
 PROJECTION = "supersoc-company-directory/1"
+STAGE_REQUEST = canonical_json_hash({"projection": PROJECTION, "action": "stage_retained"})
 
 
 def _atomic(operation):
@@ -85,6 +86,61 @@ class SourceGenerationRepository:
                 "SELECT * FROM source_generation WHERE generation_id=?", (generation_id,)
             ).fetchone()
         )
+
+    def stage_operation(self, context: MutationContext):
+        if not context.tenant_id:
+            raise ContractViolation(
+                "Source operation requires an organization.", code="TENANT_REQUIRED"
+            )
+        row = self._r._db.execute(
+            "SELECT * FROM source_generation_stage WHERE tenant_id=? AND operation_key_sha256=?",
+            (str(context.tenant_id), canonical_json_hash(context.idempotency_key)),
+        ).fetchone()
+        if row is None:
+            return None
+        value = dict(row)
+        digest = value.pop("sha256")
+        if (
+            canonical_json_hash({"schema_version": "source-stage/1", **value}) != digest
+            or value["projection"] != PROJECTION
+            or value["request_sha256"] != STAGE_REQUEST
+        ):
+            raise IntegrityFailure(
+                "Source staging receipt is invalid.", code="SOURCE_STAGE_INVALID"
+            )
+        if value["actor_id"] != str(context.principal_id):
+            raise Conflict("Source staging actor differs.", code="SOURCE_STAGE_OPERATION_MISMATCH")
+        generation = self.get(value["generation_id"])
+        if generation.sha256 != value["generation_sha256"]:
+            raise IntegrityFailure(
+                "Source staging generation differs.", code="SOURCE_STAGE_INVALID"
+            )
+        return generation
+
+    @_atomic
+    def stage(self, generation: SourceGeneration, context: MutationContext):
+        # The key names the explicit copy intent, not whatever is in the mutable
+        # source buffer on a later retry. Candidate registration and key binding
+        # commit together, including when competing copies finished concurrently.
+        replay = self.stage_operation(context)
+        if replay is not None:
+            return replay
+        generation = self.register(generation)
+        value = dict(
+            tenant_id=str(context.tenant_id),
+            operation_key_sha256=canonical_json_hash(context.idempotency_key),
+            actor_id=str(context.principal_id),
+            projection=PROJECTION,
+            request_sha256=STAGE_REQUEST,
+            generation_id=generation.generation_id,
+            generation_sha256=generation.sha256,
+            recorded_at=utc_text(self._r._guard.now()),
+        )
+        self._r._write().execute(
+            "INSERT INTO source_generation_stage VALUES(?,?,?,?,?,?,?,?,?)",
+            (*value.values(), canonical_json_hash({"schema_version": "source-stage/1", **value})),
+        )
+        return generation
 
     @_atomic
     def register(self, value: SourceGeneration):
