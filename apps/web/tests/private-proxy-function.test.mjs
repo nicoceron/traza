@@ -26,6 +26,25 @@ test("unfinished owner reads are private, read-only and narrowly routed", () => 
   assert.equal(handler.policy("/v1/watches/watch-one/occurrences", "GET"), null);
 });
 
+test("report-family removal uses private exact lifecycle methods and closed receipt reads", () => {
+  const digest = "a".repeat(64);
+  for (const [path, method, query] of [
+    ["/v1/lifecycle/cases/case-test/reports", "GET", ["after", "limit"]],
+    ["/v1/lifecycle/reports/report-test/retention-plan", "GET", []],
+    ["/v1/lifecycle/reports/report-test/retire", "POST", []],
+    ["/v1/lifecycle/report-operations/operation-test", "GET", ["request_sha256"]],
+    [`/v1/lifecycle/report-removals/${digest}`, "GET", []],
+    [`/v1/lifecycle/report-removals/${digest}/resume`, "POST", []],
+  ]) {
+    assert.deepEqual(handler.policy(path, method), query);
+    assert.equal(handler.policy(path, method === "GET" ? "POST" : "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy("/v1/lifecycle/report-removals/not-a-digest", "GET"), null);
+  assert.equal(handler.policy("/v1/lifecycle/reports/report-test/content", "GET"), null);
+  assert.equal(handler.policy(`/v1/lifecycle/report-removals/${digest}/cancel`, "POST"), null);
+});
+
 test("submitted-document retention uses private lifecycle metadata and exact methods", () => {
   for (const [path, query] of [
     ["/v1/lifecycle/cases/case-test/documents", ["after", "limit"]],

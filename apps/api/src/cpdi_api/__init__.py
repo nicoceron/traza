@@ -11,6 +11,7 @@ from cpdi_api.activation import (
 )
 from cpdi_api.app import create_app, create_internal_callback_app, export_openapi
 from cpdi_api.decision_models import DecisionCatalog, DecisionResult
+from cpdi_api.identity_configuration import OIDCConfiguration
 from cpdi_api.models import (
     AgentService,
     ApiServices,
@@ -43,6 +44,7 @@ __all__ = [
     "GeographyProfileService",
     "LakeReader",
     "LakeReaderFactory",
+    "OIDCConfiguration",
     "OrganizationLookup",
     "OrganizationScreening",
     "RepeatedWorkService",

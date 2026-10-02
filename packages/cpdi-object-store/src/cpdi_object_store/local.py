@@ -53,6 +53,14 @@ class LocalFilesystemObjectStore:
         self._bucket_root.mkdir(parents=True, exist_ok=True)
         self._bucket_root = self._bucket_root.resolve(strict=True)
 
+    @property
+    def purgeable_prefixes(self) -> tuple[str, ...]:
+        return self._purgeable_prefixes
+
+    @property
+    def storage_identity(self) -> tuple[str, ...]:
+        return ("local", str(self._bucket_root))
+
     def _path(self, key: ObjectKey) -> Path:
         return safe_local_path(self._bucket_root, key)
 

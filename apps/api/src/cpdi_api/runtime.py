@@ -349,13 +349,27 @@ def _compose_serving_dependencies(
                 ("open_reader",),
                 code="REPORT_OBJECT_STORE_UNAVAILABLE",
             )
-            from cpdi_reports import RetainedReportService
+            from cpdi_reports import (
+                ReportPublication,
+                ReportRetentionService,
+                RetainedReportService,
+            )
 
             candidate = replace(
                 candidate,
                 reports=ReportReadService(report_state, report_store),
                 report_views=RetainedReportService(candidate.application_state, report_store),
             )
+            if dependencies.report_purge_store is not None:
+                candidate = replace(
+                    candidate,
+                    report_retention=ReportRetentionService(
+                        candidate.application_state,
+                        dependencies.report_purge_store,
+                        ReportPublication(candidate.application_state),
+                        report_store,
+                    ),
+                )
             if dependencies.report_workspace is not None and callable(
                 getattr(report_store, "put_file", None)
             ):
@@ -405,6 +419,7 @@ def _compose_serving_dependencies(
                     verifier,
                     clock=clock,
                     workspace=workspace,
+                    publication=ReportPublication(candidate.application_state),
                 )
                 candidate = replace(
                     candidate,

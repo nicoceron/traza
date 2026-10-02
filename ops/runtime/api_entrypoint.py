@@ -52,6 +52,7 @@ from cpdi_object_store import (
     TENANT_DOCUMENT_PREFIX,
     LocalFilesystemObjectStore,
     PyArrowS3ObjectStore,
+    ReportArtifactPurgeStore,
     TenantDocumentStore,
 )
 from cpdi_query import (
@@ -592,10 +593,18 @@ def compose_serving_dependencies(settings: Any, logger: JsonLogger) -> ServingDe
     )
 
     object_store = None
+    report_purge_store = None
     try:
         object_store = PyArrowS3ObjectStore(
             load_storage_settings(),
             production=settings.common.environment == "production",
+        )
+        report_purge_store = ReportArtifactPurgeStore(
+            PyArrowS3ObjectStore(
+                load_storage_settings(),
+                production=settings.common.environment == "production",
+                purgeable_prefixes=("reports/",),
+            )
         )
     except (OSError, ValueError):
         logger.warning(
@@ -651,6 +660,7 @@ def compose_serving_dependencies(settings: Any, logger: JsonLogger) -> ServingDe
         report_templates=default_report_registry() if object_store is not None else None,
         report_workspace=settings.common.work_dir / "reports",
         document_object_store=document_store,
+        report_purge_store=report_purge_store,
     )
 
 

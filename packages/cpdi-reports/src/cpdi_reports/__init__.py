@@ -28,6 +28,7 @@ from cpdi_reports.models import (
 )
 from cpdi_reports.renderer import JinjaReportRenderer, PdfRenderer
 from cpdi_reports.retained import RetainedReportService
+from cpdi_reports.retention import ReportPublication, ReportRetentionService
 from cpdi_reports.service import (
     ClaimVerifier,
     P05ReportStateGateway,
@@ -66,8 +67,10 @@ __all__ = [
     "ReportInputBuilder",
     "ReportJourneyDefinition",
     "ReportParameterSpec",
+    "ReportPublication",
     "ReportQuerySpec",
     "ReportReadService",
+    "ReportRetentionService",
     "ReportTemplateDefinition",
     "ReportTemplateRegistry",
     "RetainedReportService",

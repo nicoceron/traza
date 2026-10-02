@@ -16,6 +16,7 @@ from cpdi_object_store.keys import (
 )
 from cpdi_object_store.local import LocalFilesystemObjectStore
 from cpdi_object_store.protocol import ObjectStore
+from cpdi_object_store.report_artifacts import ReportArtifactPurgeStore, ReportPublicationFence
 from cpdi_object_store.s3 import PyArrowS3ObjectStore
 
 __all__ = [
@@ -23,6 +24,8 @@ __all__ = [
     "LocalFilesystemObjectStore",
     "ObjectStore",
     "PyArrowS3ObjectStore",
+    "ReportArtifactPurgeStore",
+    "ReportPublicationFence",
     "TenantDocumentStore",
     "geoparquet_key",
     "lake_data_prefix",

@@ -1393,6 +1393,42 @@
       "method": "POST",
       "path": "/v1/workflows/{case_id}/scenario",
       "private": true
+    },
+    {
+      "id": "report_retention.reports",
+      "method": "GET",
+      "path": "/v1/lifecycle/cases/{case_id}/reports",
+      "private": true
+    },
+    {
+      "id": "report_retention.plan",
+      "method": "GET",
+      "path": "/v1/lifecycle/reports/{report_id}/retention-plan",
+      "private": true
+    },
+    {
+      "id": "report_retention.retire",
+      "method": "POST",
+      "path": "/v1/lifecycle/reports/{report_id}/retire",
+      "private": true
+    },
+    {
+      "id": "report_retention.operation",
+      "method": "GET",
+      "path": "/v1/lifecycle/report-operations/{operation_key}",
+      "private": true
+    },
+    {
+      "id": "report_retention.status",
+      "method": "GET",
+      "path": "/v1/lifecycle/report-removals/{admission_sha256}",
+      "private": true
+    },
+    {
+      "id": "report_retention.resume",
+      "method": "POST",
+      "path": "/v1/lifecycle/report-removals/{admission_sha256}/resume",
+      "private": true
     }
   ]
 }

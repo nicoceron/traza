@@ -558,13 +558,18 @@ class WorkflowClaimVerifier(ClaimVerifier):
 class CaseReportExecution:
     def __init__(self, state, object_store, workspace: Path, clock):
         from cpdi_reports.retained import DerivativeReportExecution
+        from cpdi_reports.retention import ReportPublication
 
         self.state, self.workspace = state, Path(workspace)
         self.derivatives = DerivativeReportExecution(state, object_store, workspace, clock)
         self.template = workflow_template()
         self.verifier = WorkflowClaimVerifier(state, self.template)
         self.artifacts = ReportArtifactService(
-            object_store, self.verifier, clock=clock, workspace=self.workspace
+            object_store,
+            self.verifier,
+            clock=clock,
+            workspace=self.workspace,
+            publication=ReportPublication(state),
         )
 
     def execute(self, request, context, run_context):

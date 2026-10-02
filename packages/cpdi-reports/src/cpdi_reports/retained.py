@@ -462,12 +462,18 @@ class DerivativeVerifier:
 
 class DerivativeReportExecution:
     def __init__(self, state, object_store, workspace, clock):
+        from cpdi_reports.retention import ReportPublication
+
         self.template = redacted_template()
         self.verifier = DerivativeVerifier(
             RetainedReportService(state, object_store), self.template
         )
         self.artifacts = ReportArtifactService(
-            object_store, self.verifier, clock=clock, workspace=workspace
+            object_store,
+            self.verifier,
+            clock=clock,
+            workspace=workspace,
+            publication=ReportPublication(state),
         )
         self.workspace = Path(workspace)
 

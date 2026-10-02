@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import tempfile
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, BinaryIO, ClassVar
@@ -454,7 +455,9 @@ class ReportArtifactService:
         *,
         clock: Any,
         workspace: Path,
+        publication=None,
     ) -> None:
+        self.publication = publication
         self._store = object_store
         self._verifier = verifier
         self._clock = clock
@@ -498,7 +501,12 @@ class ReportArtifactService:
             )
         return ReportArtifact(kind=kind, object=ref, artifact_hash=HashRef(hex_digest=digest))
 
-    def finalize(
+    def finalize(self, request, report_input, html, pdf, context):
+        boundary = self.publication.publish(request, context) if self.publication else nullcontext()
+        with boundary:
+            return self._finalize(request, report_input, html, pdf, context)
+
+    def _finalize(
         self,
         request: ReportRequest,
         report_input: ReportInput,

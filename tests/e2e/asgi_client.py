@@ -12,8 +12,9 @@ import httpx
 class ASGIClient:
     __test__ = False
 
-    def __init__(self, app):
+    def __init__(self, app, *, base_url="http://testserver"):
         self.app = app
+        self.base_url = base_url
 
     def get(self, path, **kwargs):
         return self.request("GET", path, **kwargs)
@@ -24,7 +25,7 @@ class ASGIClient:
     def request(self, method, path, **kwargs):
         async def request():
             async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=self.app), base_url="http://testserver"
+                transport=httpx.ASGITransport(app=self.app), base_url=self.base_url
             ) as client:
                 return await client.request(method, path, **kwargs)
 

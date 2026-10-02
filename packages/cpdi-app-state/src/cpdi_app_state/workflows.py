@@ -1076,6 +1076,7 @@ class WorkflowRepository:
         self.get(case_id, context)
         rows = self._r._db.execute(
             "SELECT report_id, revision FROM work_report WHERE tenant_id = ? AND case_id = ? "
+            "AND NOT EXISTS (SELECT 1 FROM report_removal_member m WHERE m.report_id=work_report.report_id) "
             "ORDER BY requested_at DESC LIMIT 50",
             (tenant, case_id),
         )
@@ -1087,6 +1088,8 @@ class WorkflowRepository:
     def report_access(
         self, report_id: str, context: ReadContext, *, audit_access: bool = False
     ) -> None:
+        from cpdi_app_state.report_retention import ReportRetentionRepository
+
         tenant = self._r._tenant_context(context)
         row = self._r._db.execute(
             "SELECT case_id, revision FROM work_report WHERE tenant_id = ? AND report_id = ?",
@@ -1094,6 +1097,7 @@ class WorkflowRepository:
         ).fetchone()
         if row is not None:
             self.get(row["case_id"], context, row["revision"])
+            ReportRetentionRepository(self._r).assert_available(report_id)
             if audit_access:
                 self._audit(
                     row["case_id"],

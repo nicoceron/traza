@@ -159,6 +159,7 @@ class ServingDependencies:
     agent: AgentService | None = None
     # P03 TenantDocumentStore composed by P22 with the tenant-document purge prefix.
     document_object_store: Any = None
+    report_purge_store: Any = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.approved_views, tuple):
@@ -206,6 +207,7 @@ class ApiServices:
     source_generations: Any = None
     capability_gate: Any = None
     tenant_documents: Any = None
+    report_retention: Any = None
 
 
 __all__ = [
