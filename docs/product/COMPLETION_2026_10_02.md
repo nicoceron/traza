@@ -38,11 +38,24 @@ signout cleared private evidence. Teardown removed temporary state, credentials,
 servers and tunnel without forced termination; peak memory was 436.3 MiB. The
 receipt is `artifacts/completion-20261002/enut-browser-r1/acceptance.json`.
 
-Escalation browser acceptance, native PDF/derivative restart, report-retention
-browser acceptance, full regression, deployment and genuine customer acceptance
-remain open. The earlier PR9 CI fixture failure was corrected
-through normal retained report ownership; its 11 focused download/callback tests
-pass on Pegasus and the replacement hosted CI run is pending.
+Hosted CI now passes all seven jobs for PR9 (`37062306345`) and PR10
+(`37067397074`, source `54d6cd3`). PR10 passed 3,751 offline tests, 677 operational
+tests, 79 Node tests and 706 Vitest tests in the hosted source closure. The
+hosted native PDF assertion normalizes layout whitespace; it does not replace
+Pegasus native rendering acceptance. Escalation browser acceptance, Pegasus
+native PDF/derivative restart, report-retention browser acceptance, deployment
+and genuine customer acceptance remain open.
+
+The next stacked [published consumer builder](PUBLISHED_CONSUMER_BRIEFS.md)
+uses all 5,386 retained cells across nine reviewed families through one bounded
+selection owner. Its application, retained-source, full web and corrective
+Pegasus checks pass. The finite browser journey retained 20 exact cells across
+all nine families through a deliberately lost save response and fresh sign-in.
+A discovered mobile native-select overflow was fixed and the 375×812 layout and
+keyboard flow rechecked. The detailed receipt preserves the IAB touch limitation.
+Current source has 315 API operations, 296 protected operations and 245 product
+routes; the finite tenant audit explicitly records the three new operations as
+unexercised. No migration or deployment is included.
 
 The sole superseded prerequisite stash was removed after its owner confirmed it
 was unused. Its complete unique Git history, working/index patches and metadata

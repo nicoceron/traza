@@ -6,11 +6,37 @@ Pegasus run passed 75 focused application checks and 85 retained-source checks,
 including all 5,386 rows, exact selections in every family and unchanged legacy
 digital output. Full web passed 80 Node and 727 Vitest tests (one skipped);
 production build, contract TypeScript, boundaries, references and lock checks
-passed. One analyst TypeScript callback guard and six lint findings were fixed
-after that run and await their follow-up checks. Peak memory was 903 MiB under
-the 3 GiB / 2 CPU serial fence. Two native restart/report tests were deselected
-because Pegasus native PDF packages remain unavailable. Browser, native PDF,
-derivative, deployment and genuine customer acceptance remain pending.
+passed. The analyst TypeScript callback guard and six lint findings were fixed;
+the follow-up lint, formatting, report tests, analyst TypeScript, focused client
+tests and build passed at `4e4de3f`. Peak memory was 903 MiB under the 3 GiB /
+2 CPU serial fence. Two native restart/report tests were deselected because
+Pegasus native PDF packages remain unavailable.
+
+The finite real browser journey at `4e4de3f` passed selection across all nine
+families, explicit facets, pagination, no-match search, the 20-cell bound,
+numbered removal/re-add, preview invalidation, and lost-save recovery. Normal
+P05 committed revision 1 before the browser received the deliberate 503. Reload
+and the same actor recovered exactly `case_00000004`, work SHA-256
+`5cc416e4558320aed33551b9ea4cb9777a57b4a0626ca5596d42ca38d3719b35`.
+All 20 cells survived a fresh case sign-in; signout cleared private evidence.
+Final readback found one work revision, zero reports and no producer calls after
+the committed save. The actual retained SurveyReads/API/P05 owners were used;
+unrelated bootstrap adapters are excluded. The fixture peaked at 485.3 MiB,
+used no swap and removed its temporary state and servers on exit.
+
+That journey exposed native-select overflow in the mobile builder. The scoped
+`a67157f` fix bounds controls and exposes complete wrapping selected labels.
+TypeScript, focused client tests and the build passed again. A focused browser
+check verified a true 375×812 viewport, document width 375, full selected-context
+text and keyboard selection/navigation. The earlier saved table also scrolled
+with ArrowRight while the document stayed 375 wide. Real touch remains
+unverified: IAB mouse activation under mobile device emulation did not toggle
+the checkbox, while keyboard and ordinary pointer activation did; the touch
+CDP command was unsupported. Both viewport overrides were reset afterward.
+
+Receipts are `artifacts/completion-20261002/published-consumer-browser-r2/acceptance.json`
+and `published-consumer-browser-r3/acceptance.json`. Native PDF/derivative,
+deployment and genuine customer acceptance remain pending.
 
 The sole registry derives from the existing P12 source-cell replay, never from
 discovery metadata or a text-search match. Its code-owned families are ECC,
