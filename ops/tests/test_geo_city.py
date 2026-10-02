@@ -56,6 +56,7 @@ class FakeArcGis:
         self.queries.append(query)
         if str(request.url).endswith("/0"):
             body = {
+                "id": 0,
                 "fields": FIELDS,
                 "maxRecordCount": 2000,
                 "geometryType": "esriGeometryPolygon",
@@ -83,8 +84,15 @@ class FakeArcGis:
         path = self.tmp / f"spool-{len(self.queries)}"
         path.write_bytes(raw)
         return SimpleNamespace(
-            observation=SimpleNamespace(status_code=200),
+            observation=SimpleNamespace(
+                status_code=200,
+                request_url=str(request.url),
+                final_url=str(request.url),
+                redirect_chain=[],
+                retrieved_at=datetime.now(UTC),
+            ),
             classification="expected_data",
+            warning_codes=[],
             local_spool_path=path,
             size_bytes=len(raw),
             sha256=SimpleNamespace(hex_digest=hashlib.sha256(raw).hexdigest()),
@@ -93,7 +101,9 @@ class FakeArcGis:
 
 def run(tmp_path: Path, fake: FakeArcGis):
     spec = dataclasses.replace(SPEC, source=dataclasses.replace(SPEC.source, page_size=2))
-    acquirer = ArcGisAcquirer(spec, fake, "geo-test-run-0001", time.monotonic() + 60)
+    acquirer = ArcGisAcquirer(
+        spec, fake, "geo-bogota-buildings-123456789abc", time.monotonic() + 60
+    )
     with FeatureStager(spec, tmp_path / "staging.parquet") as stager:
         result = asyncio.run(acquirer.acquire(stager))
     return result, stager

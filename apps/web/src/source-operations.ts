@@ -114,7 +114,7 @@ export async function readCurrentSource<T>(epoch: { current: number }, read: () 
 async function verifyOperationScope(value: CapabilityOperations, expected: string) {
   if (value.binding.capability_id !== expected || value.serving.capability_id !== expected
     || (value.runtime !== null && value.runtime.capability_id !== expected)) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
-  await verifyGeoRefresh(expected, value.runtime?.geo_refresh);
+  await verifyGeoRefresh(expected, value.runtime?.geo_refresh, value.runtime?.sources.map(source => source.source_identity));
 }
 export async function capabilityPage(token: string) {
   const page = pageSchema.parse(await operationsRequest(token, "/v1/source-operations/capabilities"));

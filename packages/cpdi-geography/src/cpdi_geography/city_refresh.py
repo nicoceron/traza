@@ -84,15 +84,18 @@ class CityRefreshJournal:
     def records(self, layer, run):
         base = self._directory(layer, run)
         safe_directory(base)
-        names = {item.name for item in islice(base.iterdir(), 4)}
-        if names - {"admission.json", "candidate.json", "outcome.json"}:
+        names = {item.name for item in islice(base.iterdir(), 5)}
+        if names - {"admission.json", "observation.json", "candidate.json", "outcome.json"} or {
+            "observation.json",
+            "candidate.json",
+        }.issubset(names):
             # A crash during receipt installation is ambiguous and never hidden.
             raise invalid()
         first = self._read(base / "admission.json")
         if first.phase != "admitted" or first.run_id != run or first.layer_id != layer:
             raise invalid()
         result = [first]
-        for name in ("candidate.json", "outcome.json"):
+        for name in ("observation.json", "candidate.json", "outcome.json"):
             if name not in names:
                 continue
             record = self._read(base / name)
@@ -105,10 +108,17 @@ class CityRefreshJournal:
                 )
                 or record.recorded_at < previous.recorded_at
                 or (name == "candidate.json" and record.phase != "prepared")
+                or (name == "observation.json" and record.phase != "observed")
                 or (name == "outcome.json" and record.phase not in {"published", "interrupted"})
                 or (name == "outcome.json" and record.candidate != previous.candidate)
+                or (
+                    name == "outcome.json"
+                    and record.source_observation != previous.source_observation
+                )
             ):
                 raise invalid()
+            if record.source_observation:
+                self._observation_binding(record.source_observation)
             result.append(record)
         return result
 
@@ -153,7 +163,7 @@ class CityRefreshJournal:
     def admit(self, layer, now=None):
         self._writer()
         previous = self.attempts(layer, limit=self.MAX_ATTEMPTS)
-        if any(item.phase in {"admitted", "prepared"} for item in previous):
+        if any(item.phase in {"admitted", "observed", "prepared"} for item in previous):
             raise invalid("GEO_REFRESH_RECONCILE_REQUIRED")
         if len(previous) >= self.MAX_ATTEMPTS:
             raise invalid("GEO_REFRESH_CAPACITY")
@@ -186,16 +196,41 @@ class CityRefreshJournal:
         self.store.verify(manifest, built)
         return self._next(admission, "prepared", candidate=revision_ref(manifest))
 
-    def _next(self, previous, phase, *, candidate=None, code=None):
+    def _observation_binding(self, observation):
+        spec = layer_spec(observation.layer_id)
+        if (observation.spec_sha256, observation.source_url, observation.expected) != (
+            spec.spec_sha256,
+            spec.source.service_url,
+            spec.source_structure(),
+        ):
+            raise invalid("GEO_REFRESH_OBSERVATION_SPEC_BINDING")
+
+    def observe(self, admission, observation):
+        self._writer()
+        current = self.records(admission.layer_id, admission.run_id)[-1]
+        self._observation_binding(observation)
+        if (
+            current != admission
+            or current.phase != "admitted"
+            or self._current(admission.layer_id) != admission.prior
+        ):
+            raise invalid("GEO_REFRESH_OBSERVATION_ADMISSION_BINDING")
+        return self._next(admission, "observed", code=observation.code, observation=observation)
+
+    def _next(self, previous, phase, *, candidate=None, code=None, observation=None):
         body = previous.model_dump(mode="json", exclude={"sha256"})
         body.update(
             phase=phase, previous_sha256=previous.sha256, recorded_at=datetime.now(UTC), code=code
         )
         if candidate is not None:
             body["candidate"] = candidate.model_dump(mode="json")
+        if observation is not None:
+            body["source_observation"] = observation.model_dump(mode="json")
         return self._write(
             GeoRefreshRecord.sign(**body),
-            "candidate.json" if phase == "prepared" else "outcome.json",
+            {"prepared": "candidate.json", "observed": "observation.json"}.get(
+                phase, "outcome.json"
+            ),
         )
 
     def _sync_current(self, layer, reference):
@@ -219,7 +254,9 @@ class CityRefreshJournal:
             self._sync_current(layer, current)
             return self._next(latest, "published", code="GEO_REFRESH_RECONCILED")
         if current == latest.prior:
-            return self._next(latest, "interrupted", code=code)
+            return self._next(
+                latest, "interrupted", code=latest.code if latest.source_observation else code
+            )
         raise invalid("GEO_REFRESH_POINTER_AMBIGUOUS")
 
     def published(self, prepared):
