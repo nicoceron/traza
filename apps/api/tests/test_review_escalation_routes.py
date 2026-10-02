@@ -139,6 +139,15 @@ def test_escalation_exact_actor_tenant_receipt_and_revoked_assignee(api_bundle):
         task_path = endpoint + "/" + task["task_id"]
         assert (
             client.post(
+                task_path,
+                json=command,
+                headers={**foreign, "Idempotency-Key": "foreign-task-command"},
+            ).status_code
+            in {403, 404}
+        )
+        assert client.get(path, headers=owner).json() == work
+        assert (
+            client.post(
                 task_path, json=command, headers={**owner, "Idempotency-Key": "unassigned-resolver"}
             ).status_code
             == 403
