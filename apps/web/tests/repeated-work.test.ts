@@ -63,6 +63,15 @@ it("retains the original recovery marker when the session changes during readbac
   expect(repeatPending(scope)).not.toBeNull();
 });
 
+it("does not clear a recovery marker if its session ends during reconciliation", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Interrupted"); }));
+  await expect(repeatMutation("isolated-token", scope, "/v1/portfolios", body, portfolioSchema)).rejects.toThrow("Interrupted");
+  const original = repeatPending(scope); let active = true;
+  vi.stubGlobal("fetch", vi.fn(async () => { active = false; return response(portfolio); }));
+  await expect(repeatReconcile("isolated-token", scope, () => active)).rejects.toThrow("REPEAT_SCOPE_CHANGED");
+  expect(repeatPending(scope)).toEqual(original);
+});
+
 it("keeps original row correspondence and duplicate identities without parsing formulas", () => {
   expect(batchRows("case-a\n\ncase-b\ncase-a")).toEqual([
     { row_id: "1", case_id: "case-a" },

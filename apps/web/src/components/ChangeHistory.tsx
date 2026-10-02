@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { readChangeHistory, readChangeRevision, type ChangeHistoryEntry, type ChangeRevision } from "../change-inbox";
+import { changeAccessFailure, readChangeHistory, readChangeRevision, type ChangeHistoryEntry, type ChangeRevision } from "../change-inbox";
 import { repeatLabels, type RepeatScope } from "../repeated-work";
 
 const events = { legacy_baseline: "Punto de partida heredado", detected: "Cambio detectado", reviewed: "Revisión o asignación registrada", recurred: "Reaparición automática" };
@@ -12,7 +12,7 @@ export function ChangeHistoryRecord({ value }: { value: ChangeHistoryEntry }) {
   </>;
 }
 /** Parent key includes change version and session; late requests cannot replace a new selection. */
-export function ChangeHistory({ token, scope, changeId, caseId }: { token: string; scope: RepeatScope; changeId: string; caseId: string }) {
+export function ChangeHistory({ token, scope, changeId, caseId, onUnavailable }: { token: string; scope: RepeatScope; changeId: string; caseId: string; onUnavailable?: (error: unknown) => void }) {
   const [items, setItems] = useState<ChangeHistoryEntry[]>([]), [cursor, setCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<ChangeRevision | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const alive = useRef(true), locked = useRef(false);
@@ -22,7 +22,7 @@ export function ChangeHistory({ token, scope, changeId, caseId }: { token: strin
     try {
       const page = await readChangeHistory(token, scope, changeId, caseId, after);
       if (alive.current) { setItems(old => after ? [...old, ...page.items] : page.items); setCursor(page.next_cursor); }
-    } catch { if (alive.current) setError("No se pudo verificar el historial. No se interpreta como ausencia de revisiones."); }
+    } catch (failure) { if (alive.current) { setError("No se pudo verificar el historial. No se interpreta como ausencia de revisiones."); if (changeAccessFailure(failure)) { setItems([]); setSelected(null); onUnavailable?.(failure); } } }
     finally { locked.current = false; if (alive.current) setBusy(false); }
   };
   useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; }; }, []);
@@ -30,7 +30,7 @@ export function ChangeHistory({ token, scope, changeId, caseId }: { token: strin
     if (locked.current) return;
     locked.current = true; setBusy(true); setError(""); setSelected(null);
     try { const result = await readChangeRevision(token, scope, entry); if (alive.current) setSelected(result); }
-    catch { if (alive.current) setError("No se pudo verificar esa versión histórica."); }
+    catch (failure) { if (alive.current) { setError("No se pudo verificar esa versión histórica."); if (changeAccessFailure(failure)) { setItems([]); setSelected(null); onUnavailable?.(failure); } } }
     finally { locked.current = false; if (alive.current) setBusy(false); }
   };
   return <section className="stack min-w-0 [overflow-wrap:anywhere]" aria-label="Historial de revisión del cambio"><h3>Historial de revisión</h3>

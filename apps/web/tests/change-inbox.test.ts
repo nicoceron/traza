@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { canonicalHash } from "../src/opportunities";
-import { changeInboxPath, defaultChangeFilters, readChangeHistory, readChangeRevision, type ChangeHistoryEntry } from "../src/change-inbox";
+import { changeAccessFailure, changeInboxPath, defaultChangeFilters, readChangeDetail, readChangeHistory, readChangeRevision, type ChangeHistoryEntry } from "../src/change-inbox";
 import { ChangeHistoryRecord } from "../src/components/ChangeHistory";
-import { privateCaseRequest } from "../src/private-cases";
+import { privateCaseRequest, PrivateRequestError } from "../src/private-cases";
 
 const scope = { tenant: "tenant-test", principal: "actor-test" }, at = "2026-10-02T12:00:00Z";
 const observation = { case_id: "case-test", case_revision: 1, observed_at: at, policy_version: "test-v1", collections: [], shared_reuse: false, source_calls: 0, source_cost: "0", cost_currency: "USD" as const };
@@ -29,6 +29,27 @@ it("verifies historical entry and exact retained snapshot without local storage"
   expect((await readChangeHistory("isolated-token", scope, change.change_id, change.case_id)).items).toEqual([retained]);
   respond({ entry: retained, value: change });
   expect((await readChangeRevision("isolated-token", scope, retained)).value).toEqual(change);
+});
+
+it("opens one current authorized change and binds it to the exact retained case version", async () => {
+  const retained = await entry(); const fetcher = respond(change);
+  fetcher.mockResolvedValueOnce(Response.json(change)).mockResolvedValueOnce(Response.json({ entry: retained, value: change }));
+  expect(await readChangeDetail("isolated-token", scope, change.change_id)).toEqual(change);
+  expect(fetcher.mock.calls.map(call => new URL(String(call[0]), "https://app.example.test").searchParams.get("path"))).toEqual([`/v1/changes/${change.change_id}`, `/v1/changes/${change.change_id}/history/2`]);
+});
+
+it.each(["tenant", "version", "snapshot", "case"])("rejects a substituted %s in direct-detail readback", async field => {
+  const retained = await entry(field === "tenant" ? { tenant_id: "another-tenant" } : field === "version" ? { version: 3 } : {});
+  const current = field === "case" ? { ...change, before: { ...observation, case_id: "other-case" } } : change;
+  const fetcher = respond(current);
+  fetcher.mockResolvedValueOnce(Response.json(current)).mockResolvedValueOnce(Response.json({ entry: retained, value: field === "snapshot" ? { ...change, removed: ["invented"] } : change }));
+  await expect(readChangeDetail("isolated-token", scope, change.change_id)).rejects.toThrow("CHANGE_HISTORY_INVALID");
+});
+
+it("never treats transport errors or a code string as confirmed missing or revoked access", () => {
+  expect(changeAccessFailure(new Error("REPEAT_NOT_FOUND"))).toBe(false);
+  expect(changeAccessFailure(new PrivateRequestError("TEMPORARY", 503))).toBe(false);
+  for (const status of [401, 403, 404]) expect(changeAccessFailure(new PrivateRequestError("PRIVATE", status))).toBe(true);
 });
 
 it.each(["tenant", "case", "change", "hash", "baseline"])("refuses misbound %s history", async field => {
