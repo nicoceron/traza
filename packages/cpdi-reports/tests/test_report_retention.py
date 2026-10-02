@@ -398,6 +398,7 @@ def test_new_derivative_between_review_and_confirmation_is_not_silently_omitted(
 
 def test_missing_removal_fence_under_current_schema_refuses_reads(reports):
     from cpdi_contracts import IntegrityFailure
+
     with reports.state._database.connection() as db:
         db.execute("DROP TABLE report_removal_member")
     with reports.state.read(read()) as session:
