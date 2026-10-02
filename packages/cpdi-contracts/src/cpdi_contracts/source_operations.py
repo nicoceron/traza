@@ -119,9 +119,14 @@ CAPABILITY_BINDINGS: dict[str, CapabilityBinding] = {
             capability_id="decision_reads",
             label="Recetas territoriales de decisión",
             description="Agregados acotados de EVA, RNT y SECOP II por departamento y año.",
-            operations=["decisions.list", "decisions.read"],
-            evidence_kinds=[],
-            surfaces=["Territorio y mercado"],
+            operations=[
+                "decisions.list",
+                "decisions.read",
+                "territory_briefs.preview",
+                "territory_briefs.save",
+            ],
+            evidence_kinds=["market"],
+            surfaces=["Territorio y mercado", "Casos guardados", "Informes de casos"],
             watches_depend=False,
         ),
         CapabilityBinding(

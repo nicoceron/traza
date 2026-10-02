@@ -1,10 +1,10 @@
 # Exact retained geographic briefs
 
-Status: implemented city adapter, isolated validation. Department recipe capture,
-customer usefulness and deployed acceptance are separate work; a local JSON
-export is not a saved case or report.
+Status: implemented city and department recipe adapters, isolated validation.
+Customer usefulness and deployed acceptance remain separate; a local JSON export
+is not a saved case or report.
 
-This slice addresses the city/location portion of R033/R035/R049/R051/C131 and
+These adapters address bounded portions of R033/R035/R049/R051/C131 and
 S19–S21/S29. The existing `market` WorkRevision and `market` WorkEvidence own the
 saved analysis. It adds no database, migration, general query engine, URL fetch,
 or special authorization path. Existing case history, operation receipts, audit,
@@ -63,6 +63,55 @@ by interior point and retain complete-unit population, not population estimated
 within a circle. Independently pinned sources are not claimed to be an atomic
 multi-source snapshot.
 
+## Exact department recipe results
+
+The individual analysis view can save one department or an explicit pair from
+the same released recipe and year. `POST /v1/territory-briefs/preview` accepts
+only a title, question, period, group filter and exact selections. Each selection
+binds the recipe ID, DIVIPOLA department, year, run ID and original retained
+result-object SHA-256. The additive `retained_result_sha256` on a normal recipe
+response identifies that P03 object; older responses without this binding cannot
+be saved by guessing the current cache head.
+
+The P22 owner reads `results/<sha>.json` through P03 and verifies its canonical
+bytes, fixed recipe, department and run. It then verifies the original source
+bodies, raw manifests and metadata, including the exact code-bound URL/query,
+HTTP status, access classification and source identity, and reproduces the
+source-owned normalization. Every referenced object is checked again after
+interpretation. A missing, corrupt or changed object refuses capture. There is
+no cache-head fallback, dynamic URL execution or provider fetch. Main and source
+objects are bounded to 2 MiB each; each public result record is bounded to
+384 KiB and the complete `department-brief/1` envelope to 768 KiB.
+
+P01 owns the canonical public `DecisionRecord`, excluding delivery state and
+separately loaded DANE context. It owns the one comparison calculation used by
+preview, saved evidence and reports. Both departments must use the same exact
+recipe contract and reference year. The visible period and Unicode casefold
+group filter apply to the original grain. B minus A is shown only for matching,
+non-ambiguous groups with two available values in the same unit; missing groups,
+null keys and unavailable values never become zero. Crop production, tourism
+registrations and contract counts keep their distinct source definitions. No
+sum of groups is presented as a unique territorial total, demand, revenue,
+investment score or causal conclusion.
+
+`POST /v1/territory-briefs` confirms the reviewed envelope hash and creates an
+ordinary market WorkRevision. Current case creation, geography read permission
+and the `decision_reads` serving gate are checked before/after retained object
+I/O and again under the final P05 writer. Operation replay precedes source reads
+and still requires current access to the original case. Retained cases/reports
+remain readable under their ordinary current authorization after a newer cache
+head, source pruning or withdrawal. Their exact-version source-impact annotation
+validates this typed envelope; it does not classify unrelated market evidence.
+
+The recoverable private save panel remains available after reload even when no
+public recipe result is loaded. It reconciles the original operation and exact
+WorkRevision without re-executing a recipe. The typed report appendix retains
+the question, period/filter, source definitions, units, missingness, run/object
+hashes and exact queries; the complete evidence remains an inseparable retained
+group in selected-field extracts. Dynamic DANE context is explicitly excluded
+until it has its own exact retained adapter. This does not implement the broader
+question/required-input answerability builder or all market profile metrics.
+
 ## Saved evidence and reports
 
 The saved case displays the typed snapshot and comparison without any geo
@@ -99,3 +148,16 @@ per-layer source-impact annotation still requires the combined geo-control
 branch; that browser run correctly displayed its unavailable-check state.
 Actual PDF rendering is covered by the Python test, not claimed as a browser
 worker run. None of this is genuine-customer, provider-rights or live acceptance.
+
+Department validation uses real P03 and SQLite/P05 owners with isolated synthetic
+source responses: newer cache heads/restart, pruning, corrupt raw bodies/queries/
+derived rows, compatible/missing/ambiguous groups, final-write withdrawal, exact
+historical source impact and actual P03 HTML/PDF rendering after source removal.
+The actual API/BFF browser receipt is in
+`artifacts/department-brief-20261002/browser/acceptance.json`: filtered pair
+preview, deliberate loss of the accepted save reply, reload/reconnect, exact
+operation/revision recovery with no further recipe read, and saved evidence with
+current source annotation. Desktop was 1488×982; mobile was 375×812 with document
+width 375 and a keyboard-scrollable comparison. Its servers, browser override,
+temporary state and credentials were removed. DANE was intentionally unavailable
+in this isolated fixture and never counted as captured evidence.

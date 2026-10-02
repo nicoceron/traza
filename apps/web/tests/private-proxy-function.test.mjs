@@ -6,6 +6,15 @@ const require = createRequire(import.meta.url);
 const handler = require("../../../api/cpdi-private.js");
 const publicHandler = require("../../../api/cpdi-public.js");
 
+test("retained department briefs use private closed POST routes only", () => {
+  for (const path of ["/v1/territory-briefs", "/v1/territory-briefs/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy("/v1/territory-briefs/arbitrary", "POST"), null);
+});
+
 test("change inbox history is a bounded private read with closed filters", () => {
   assert.deepEqual(handler.policy("/v1/changes", "GET"), ["cursor", "limit", "state", "owner", "case_id"]);
   assert.deepEqual(handler.policy("/v1/changes/change-test/history", "GET"), ["cursor", "limit"]);

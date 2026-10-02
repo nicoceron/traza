@@ -60,6 +60,20 @@ department selection does not establish a company's domicile. Temporal
 comparisons must retain the same grain and report absent groups as absent,
 never invent zeros.
 
+## Private retained department briefs
+
+The additive `retained_result_sha256` identifies the exact original P03 recipe
+result. The private preview/save paths now retain one department or an explicit
+compatible pair in the existing market case and report workflow, binding the
+visible period/filter and rechecking the original source bodies, manifests,
+metadata and source-owned normalization. Saving never executes an upstream
+request or substitutes the current cache head. Separately loaded DANE context
+is excluded; missing groups and ambiguous keys receive no invented delta.
+See [exact retained geographic briefs](product/RETAINED_GEO_BRIEFS.md) for
+bounds, current authorization/source gates, immutable history, lost-response
+recovery and isolated validation. This implementation is separate from the
+historical live acceptance below.
+
 ## Documentation consulted
 
 - Existing `releases/native_stack_r1/SOURCE_INTEGRATION.md`, P07 HTTP/raw services,

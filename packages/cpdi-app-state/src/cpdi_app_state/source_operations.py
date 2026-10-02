@@ -9,6 +9,7 @@ from __future__ import annotations
 from functools import wraps
 from typing import TYPE_CHECKING
 
+from cpdi_app_state.department_source_impact import department_evidence_bound
 from cpdi_app_state.geo_source_impact import geo_evidence_capabilities
 from cpdi_app_state.sqlite import cursor_decode, cursor_encode, utc_deadline_key, utc_text
 from cpdi_app_state.workflows import WorkflowRepository
@@ -556,12 +557,19 @@ class SourceOperationRepository:
             for item in work.evidence
             if item.kind == "market"
         }
+        departments = {
+            item.evidence_id
+            for item in work.evidence
+            if department_evidence_bound(item, work.tenant_id)
+        }
         for capability_id, binding in CAPABILITY_BINDINGS.items():
             evidence_ids = [
                 item.evidence_id
                 for item in work.evidence
                 if (
-                    capability_id in geo.get(item.evidence_id, ())
+                    item.evidence_id in departments
+                    if capability_id == "decision_reads"
+                    else capability_id in geo.get(item.evidence_id, ())
                     if capability_id in GEO_CAPABILITY_IDS
                     else item.kind in binding.evidence_kinds
                 )
@@ -602,6 +610,12 @@ class SourceOperationRepository:
 
     @staticmethod
     def _evidence_filter(kinds, capability_id):
+        if capability_id == "decision_reads":
+            return (
+                "json_extract(e.value,'$.kind')='market' "
+                "AND json_extract(e.value,'$.payload.schema_version')='department-brief/1'",
+                (),
+            )
         if capability_id in GEO_CAPABILITY_IDS:
             layer = capability_id.removeprefix("geo:")
             return (
@@ -683,6 +697,10 @@ class SourceOperationRepository:
                         capability_id in geo_evidence_capabilities(item, tenant)
                         for item in work.evidence
                     ):
+                        continue
+                if capability_id == "decision_reads":
+                    work = WorkflowRepository(self._r).get(row["case_id"], context, row["revision"])
+                    if not any(department_evidence_bound(item, tenant) for item in work.evidence):
                         continue
                 items.append(
                     AffectedWork(

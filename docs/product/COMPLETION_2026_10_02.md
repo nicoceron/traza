@@ -6,6 +6,27 @@ not redefine completion around the fixes below or promote fixture tests into
 customer acceptance. The September 30 integration was the starting point at
 `9192ed9`; the live pilot initially ran `sha-6a7335c5…`.
 
+## Retained department briefs — isolated follow-up
+
+The department adapter now saves one or two exact retained recipe results in
+normal market cases and reports. It uses the original P03 result/source receipt
+chain, current authorization and serving gates, and the existing workflow
+operation owner. The former API-only recipe validator now has one shared P01
+owner, reused for private capture; no parallel persistence or migration was
+added. Missing/ambiguous groups do not become zero or a fabricated delta, and
+dynamic DANE context remains explicitly outside this capture.
+
+The isolated real API/BFF journey passed filtered pair preview, deliberate lost
+accepted-save reply, reload/reconnect and exact operation/revision recovery
+without another recipe read. Saved source annotation, desktop 1488×982 and
+mobile 375×812 with document width 375 passed. Temporary credentials, state,
+servers and browser overrides were removed. The retained receipt is
+`artifacts/department-brief-20261002/browser/acceptance.json`; actual HTML/PDF
+generation after source pruning/withdrawal is covered by P03/P05/P18 tests.
+See [the contract and limits](RETAINED_GEO_BRIEFS.md). This follow-up is not part
+of the frozen R6 release and does not close genuine-customer or broader
+answerability-builder acceptance.
+
 ## Completed operational work
 
 - Rechecked the current checkout, every registered worktree and the live cluster.
