@@ -1471,6 +1471,24 @@
       "method": "POST",
       "path": "/v1/published-consumer-briefs",
       "private": true
+    },
+    {
+      "id": "profile_briefs.catalog",
+      "method": "GET",
+      "path": "/v1/profile-briefs/catalog",
+      "private": true
+    },
+    {
+      "id": "profile_briefs.preview",
+      "method": "POST",
+      "path": "/v1/profile-briefs/preview",
+      "private": true
+    },
+    {
+      "id": "profile_briefs.save",
+      "method": "POST",
+      "path": "/v1/profile-briefs",
+      "private": true
     }
   ]
 }

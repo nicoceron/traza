@@ -187,11 +187,37 @@ class DaneMarketProfileProvider:
         self._validate(payload)
         self._payload = payload
         self.artifact_sha256 = hashlib.sha256(artifact_bytes).hexdigest()
+        # Trusted configured path is canonicalized once at construction. Capture
+        # subsequently refuses descriptor/path changes instead of resolving them.
+        self._artifact_path = candidate.resolve(strict=True)
         self.provider_version = str(payload["provider_version"])
         self.geography_version_id = str(payload["geography_version_id"])
         self.source_revision_ids = tuple(
             sorted(str(source["source_revision_id"]) for source in payload["sources"].values())
         )
+
+    def profile_catalog(self, geography, version, as_of, meanings):
+        from .profile_capture import profile_catalog
+
+        return profile_catalog(self._payload, self._artifact_path, geography, version, as_of, meanings)
+
+    def profile_snapshot(self, geography, version, selector, groups, meanings):
+        from .profile_capture import profile_snapshot
+
+        return profile_snapshot(self._payload, self._artifact_path, geography, version, selector, groups, meanings)
+
+    def profile_proof(self, meanings):
+        from .profile_capture import verified_definitions, verify_artifact
+
+        identity = verify_artifact(self._artifact_path)
+        verified_definitions(self._payload, meanings)
+        return {
+            "provider_version": self.provider_version,
+            "artifact_sha256": self.artifact_sha256,
+            "file_identity": identity,
+            "geography_version_id": self.geography_version_id,
+            "sources": self._payload["sources"],
+        }
 
     @staticmethod
     def _validate(payload: Mapping[str, Any]) -> None:

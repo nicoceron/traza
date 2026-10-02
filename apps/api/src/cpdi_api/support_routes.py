@@ -56,6 +56,7 @@ _SERVICES = {
     "buyer_discovery": "opportunity_reads",
     "decision_reads": "decision_reads",
     "survey_reads": "survey_reads",
+    "dane_profiles": "geometry",
     **dict.fromkeys(GEO_CAPABILITY_IDS, "city_geo"),
 }
 _RECORDED = {429, 500, 502, 503, 504}
@@ -85,7 +86,14 @@ def service_status(services) -> ServiceStatus:
     now = datetime.now(UTC)
     gate = services.capability_gate
     for capability_id, binding in CAPABILITY_BINDINGS.items():
-        if getattr(services, _SERVICES[capability_id]) is None:
+        configured = getattr(services, _SERVICES[capability_id]) is not None
+        if capability_id == "dane_profiles":
+            try:
+                runtime = services.source_operations.capability(capability_id)
+                configured = runtime["configured"] and any(g["gate"] == "schema" and g["state"] == "passed" for g in runtime["gates"])
+            except (AttributeError, ContractViolation):
+                configured = False
+        if not configured:
             status, explanation = "disabled", "No configurado en este despliegue."
         else:
             serving = gate.state(capability_id)

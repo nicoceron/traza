@@ -406,6 +406,10 @@ def workflow_report_input(request, work, template) -> ReportInput:
             }
         )
     for observed in work.evidence:
+        if observed.kind == "market" and observed.payload.get("schema_version") == "dane-profile-brief/1":
+            from cpdi_reports.profile_briefs import profile_brief_section
+
+            sections.append(profile_brief_section(observed.payload))
         if (
             observed.kind == "market"
             and observed.payload.get("schema_version") == "department-brief/1"

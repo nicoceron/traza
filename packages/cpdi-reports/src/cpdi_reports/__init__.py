@@ -26,6 +26,7 @@ from cpdi_reports.models import (
     ReportQuerySpec,
     ReportTemplateDefinition,
 )
+from cpdi_reports.profile_briefs import profile_brief_section
 from cpdi_reports.renderer import JinjaReportRenderer, PdfRenderer
 from cpdi_reports.retained import RetainedReportService
 from cpdi_reports.retention import ReportPublication, ReportRetentionService
@@ -78,4 +79,5 @@ __all__ = [
     "build_production_report_runtime",
     "default_report_registry",
     "report_journey_registry",
+    "profile_brief_section",
 ]

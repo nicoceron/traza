@@ -359,6 +359,10 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.territory_brief_routes import register_territory_brief_routes
 
     register_territory_brief_routes(app, services, security)
+
+    from cpdi_api.profile_brief_routes import register_profile_brief_routes
+
+    register_profile_brief_routes(app, services, security)
     from cpdi_api.private_list_routes import register_private_list_routes
 
     register_private_list_routes(app, services, security)

@@ -28,6 +28,8 @@ function privateListPolicy(path, method) {
 }
 function policy(path, method) {
   if (new RegExp(`^/v1/workflows/${ID}/renewal-review(?:/preview)?$`).test(path) && method === "POST") return [];
+  if (path === "/v1/profile-briefs/catalog" && method === "GET") return ["geography_id", "as_of"];
+  if (["/v1/profile-briefs", "/v1/profile-briefs/preview"].includes(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/review-escalations(?:/${ID})?$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/lifecycle/cases/${ID}/documents$`).test(path) && method === "GET") return ["after", "limit"];
   if (new RegExp(`^/v1/lifecycle/documents/${ID}$`).test(path) && method === "GET") return ["revision"];

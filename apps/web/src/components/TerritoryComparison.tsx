@@ -17,7 +17,7 @@ export function TerritoryComparison({ profile, departments }: { profile: Geograp
   const counterpart = departments.find(item => item.geography_id === other);
   const query = useQuery({ queryKey: ["geography-profile", counterpart?.geography_id], queryFn: () => api.geographyProfile<GeographyProfile>(counterpart!.geography_id, {}, publicReadOptions("public_territory_pilot")), enabled: Boolean(counterpart) });
   const spec = comparisonMetrics.find(item => item.id === metricId) ?? comparisonMetrics[0];
-  const comparison = useMemo(() => query.data ? compareTerritories(profile, query.data, spec) : null, [profile, query.data, spec]);
+  const comparison = useMemo(() => !query.isError && !query.isFetching && query.data ? compareTerritories(profile, query.data, spec) : null, [profile, query.data, query.isError, query.isFetching, spec]);
   const current = comparison?.rows.find(item => item.period === period) ?? comparison?.rows.at(-1);
   const option = useMemo<EChartsOption>(() => ({
     tooltip: { trigger: "axis" }, legend: { top: 0 }, grid: { left: 20, right: 25, top: 45, bottom: 30, containLabel: true },

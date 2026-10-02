@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from cpdi_app_state.department_source_impact import department_evidence_bound
 from cpdi_app_state.geo_source_impact import geo_evidence_capabilities
+from cpdi_app_state.profile_source_impact import profile_evidence_bound
 from cpdi_app_state.sqlite import cursor_decode, cursor_encode, utc_deadline_key, utc_text
 from cpdi_app_state.workflows import WorkflowRepository
 from cpdi_contracts import (
@@ -334,6 +335,11 @@ class SourceOperationRepository:
                     "Restore requires verified retained geo data and its current specification.",
                     code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
                 )
+            if capability_id == "dane_profiles" and not any(
+                gate.gate == "schema" and gate.state == "passed" and gate.code == "DANE_RETAINED_PROFILE_VERIFIED"
+                for gate in gates
+            ):
+                raise ContractViolation("Verified retained DANE projection required.", code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED")
             if any(
                 gate.state == "failed" and gate.gate in {"schema", "semantic"} for gate in gates
             ):
@@ -562,6 +568,7 @@ class SourceOperationRepository:
             for item in work.evidence
             if department_evidence_bound(item, work.tenant_id)
         }
+        profiles = {item.evidence_id for item in work.evidence if profile_evidence_bound(item, work.tenant_id)}
         for capability_id, binding in CAPABILITY_BINDINGS.items():
             evidence_ids = [
                 item.evidence_id
@@ -569,6 +576,8 @@ class SourceOperationRepository:
                 if (
                     item.evidence_id in departments
                     if capability_id == "decision_reads"
+                    else item.evidence_id in profiles
+                    if capability_id == "dane_profiles"
                     else capability_id in geo.get(item.evidence_id, ())
                     if capability_id in GEO_CAPABILITY_IDS
                     else item.kind in binding.evidence_kinds
@@ -610,6 +619,12 @@ class SourceOperationRepository:
 
     @staticmethod
     def _evidence_filter(kinds, capability_id):
+        if capability_id == "dane_profiles":
+            return (
+                "json_extract(e.value,'$.kind')='market' "
+                "AND json_extract(e.value,'$.payload.schema_version')='dane-profile-brief/1'",
+                (),
+            )
         if capability_id == "decision_reads":
             return (
                 "json_extract(e.value,'$.kind')='market' "
@@ -701,6 +716,10 @@ class SourceOperationRepository:
                 if capability_id == "decision_reads":
                     work = WorkflowRepository(self._r).get(row["case_id"], context, row["revision"])
                     if not any(department_evidence_bound(item, tenant) for item in work.evidence):
+                        continue
+                if capability_id == "dane_profiles":
+                    work = WorkflowRepository(self._r).get(row["case_id"], context, row["revision"])
+                    if not any(profile_evidence_bound(item, tenant) for item in work.evidence):
                         continue
                 items.append(
                     AffectedWork(

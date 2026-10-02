@@ -719,10 +719,11 @@ def compose_runtime_services(settings, logger):
         id_factory=RuntimeIds(),
         production=settings.common.environment == "production",
     )
+    dependencies = compose_serving_dependencies(settings, logger)
     services = build_runtime_services(
         settings,
         logger,
-        serving_dependencies=compose_serving_dependencies(settings, logger),
+        serving_dependencies=dependencies,
     )
     if os.environ.get("CPDI_DECISION_READS_ENABLED") == "true":
         from ops.runtime.decision_reads import DecisionReads
@@ -809,6 +810,9 @@ def compose_runtime_services(settings, logger):
         survey_reads=services.survey_reads,
         ontology_coverage=services.ontology_coverage,
         city_geo=services.city_geo,
+        dane_profiles=dependencies.geography_profiles
+        if isinstance(getattr(services.geometry, "provider_artifact_sha256", None), str)
+        else None,
     )
     return replace(
         services,

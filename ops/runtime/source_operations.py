@@ -214,6 +214,7 @@ class SourceOperationsIndex:
         survey_reads=None,
         ontology_coverage=None,
         city_geo=None,
+        dane_profiles=None,
         now=time.time,
     ):
         self._services = {
@@ -225,6 +226,7 @@ class SourceOperationsIndex:
             "survey_reads": survey_reads,
         }
         self._city_geo = city_geo
+        self._dane_profiles = dane_profiles
         self._ontology = ontology_coverage
         self._now = now
         self.directory_schema_probes = directory_schema_probes
@@ -252,6 +254,10 @@ class SourceOperationsIndex:
                 yield kind, entry
 
     def _used(self, capability_id):
+        if capability_id == "dane_profiles":
+            from cpdi_contracts.profile_briefs import PROJECTIONS
+
+            return {f"dane-aggregate:{key}" for key in PROJECTIONS}
         if capability_id in GEO_CAPABILITY_IDS:
             return {capability_id}
         used = set(_PRODUCERS[capability_id]["used"])
@@ -307,6 +313,18 @@ class SourceOperationsIndex:
 
     def ontology_version(self):
         return canonical_json_hash(list(self._entries())) if self._ontology else "0" * 64
+
+    def profile_contracts(self):
+        used = self._used("dane_profiles")
+        values = [entry for kind, entry in self._entries() if kind == "source_extension" and entry["mapping_id"] in used]
+        if len(values) != len(used):
+            raise ContractViolation("DANE meaning contracts unavailable.", code="PROFILE_BRIEF_SOURCE_UNAVAILABLE")
+        return values
+
+    def confirm_profile_restore(self, observed):
+        fresh = self.capability("dane_profiles")
+        if observed is None or fresh["index_sha256"] != observed.index_sha256 or not any(g["gate"] == "schema" and g["state"] == "passed" and g["code"] == "DANE_RETAINED_PROFILE_VERIFIED" for g in fresh["gates"]):
+            raise ContractViolation("Fresh DANE projection proof required.", code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED")
 
     async def probe_directory_schema(self, context):
         if self.directory_schema_probes is None:
@@ -528,6 +546,10 @@ class SourceOperationsIndex:
         return [schema, freshness, budget]
 
     def capability(self, capability_id):
+        if capability_id == "dane_profiles":
+            from ops.runtime.dane_source_operations import dane_runtime
+
+            return dane_runtime(self._dane_profiles, self.profile_contracts())
         if capability_id in GEO_CAPABILITY_IDS:
             return geo_runtime(capability_id, self._city_geo)
         if capability_id not in CAPABILITY_BINDINGS:

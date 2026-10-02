@@ -379,5 +379,30 @@ class GeometryService:
             caveats=sorted(set(caveats)),
         )
 
+    def profile_catalog(self, geography_id, as_of, meanings, context):
+        del context
+        geography = self._references.get_unit_by_id(geography_id, as_of)
+        version = self._references.get_version(geography.geography_version_id)
+        if not hasattr(self._metrics, "profile_catalog"):
+            raise ContractViolation("DANE capture is unavailable.", code="PROFILE_BRIEF_SOURCE_UNAVAILABLE")
+        return self._metrics.profile_catalog(geography, version, as_of, meanings)
+
+    def profile_snapshot(self, selector, groups, meanings, context):
+        del context
+        geography = self._references.get_unit_by_id(selector.geography_id, selector.as_of)
+        version = self._references.get_version(geography.geography_version_id)
+        if not hasattr(self._metrics, "profile_snapshot"):
+            raise ContractViolation("DANE capture is unavailable.", code="PROFILE_BRIEF_SOURCE_UNAVAILABLE")
+        return self._metrics.profile_snapshot(geography, version, selector, groups, meanings)
+
+    def profile_proof(self, meanings):
+        if not hasattr(self._metrics, "profile_proof"):
+            raise ContractViolation("DANE capture is unavailable.", code="PROFILE_BRIEF_SOURCE_UNAVAILABLE")
+        proof = self._metrics.profile_proof(meanings)
+        version = self._references.get_version(proof["geography_version_id"])
+        if version.status != "current":
+            raise ContractViolation("DANE geography binding changed.", code="PROFILE_BRIEF_GEOGRAPHY_INVALID")
+        return {**proof, "geography_version_sha256": canonical_json_hash(version)}
+
 
 __all__ = ["GeometryService"]

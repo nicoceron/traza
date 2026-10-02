@@ -48,6 +48,28 @@ class CapabilityGate:
         await run_in_threadpool(self.require, capability_id)
 
 
+class GatedProfileGeometry:
+    """Gate the shared DANE path, including guided recipe context."""
+
+    def __init__(self, delegate, gate):
+        self._delegate, self._gate = delegate, gate
+
+    def _read(self, method, *args):
+        self._gate.require("dane_profiles")
+        result = getattr(self._delegate, method)(*args)
+        self._gate.require("dane_profiles")
+        return result
+
+    def build_profile(self, geography_id, as_of, context):
+        return self._read("build_profile", geography_id, as_of, context)
+
+    def profile_catalog(self, geography_id, as_of, meanings, context):
+        return self._read("profile_catalog", geography_id, as_of, meanings, context)
+
+    def profile_snapshot(self, selector, groups, meanings, context):
+        return self._read("profile_snapshot", selector, groups, meanings, context)
+
+
 class GatedOrganizationReads:
     def __init__(self, delegate, gate):
         self._delegate, self._gate = delegate, gate
@@ -203,6 +225,7 @@ def apply_capability_gates(services):
         survey_reads=wrap(services.survey_reads, GatedSurveyReads),
         survey_briefs=wrap(services.survey_briefs, GatedSurveyBriefs),
         city_geo=wrap(services.city_geo, GatedCityGeo),
+        geometry=wrap(services.geometry, GatedProfileGeometry),
         repeated_work=repeated_work,
         capability_gate=gate,
     )

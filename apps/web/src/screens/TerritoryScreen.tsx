@@ -9,6 +9,8 @@ import { TerritoryMap } from "../components/TerritoryMap";
 import { TerritoryComparison } from "../components/TerritoryComparison";
 import { SurveyExplorer } from "../components/SurveyExplorer";
 import { PublishedConsumerPanel } from "../components/PublishedConsumerBrief";
+import { loadMunicipalities } from "../territory-data";
+import { ProfileBriefPanel } from "../components/ProfileBriefPanel";
 import { finiteObservation } from "../territory-comparison";
 import { Badge, CoverageNotice, EmptyState, ErrorState, EvidenceList, LoadingState, PageIntro, Panel, Stat } from "../components/ui";
 import type { GeographyProfile, GeographyUnit, MetricResult, Page } from "../models";
@@ -110,27 +112,6 @@ function horizontalBarOption(
   };
 }
 
-async function loadMunicipalities(parentGeographyId: string): Promise<Page<GeographyUnit>> {
-  const items: GeographyUnit[] = [];
-  let cursor: string | null = null;
-  let pages = 0;
-  do {
-    const page: Page<GeographyUnit> = await api.geographyList<Page<GeographyUnit>>(
-      {
-        schemes: ["DIVIPOLA"],
-        levels: ["municipality"],
-        parent_geography_id: parentGeographyId,
-        limit: 100,
-        ...(cursor ? { cursor } : {}),
-      },
-      publicReadOptions("public_territory_pilot"),
-    );
-    items.push(...page.items);
-    cursor = page.next_cursor ?? null;
-    pages += 1;
-  } while (cursor && pages < 20);
-  return { items, next_cursor: cursor };
-}
 
 function MunicipalProfile({ profile }: { profile: GeographyProfile }) {
   const valueAdded = metric(profile, metricIds.municipalValueAdded);
@@ -335,11 +316,12 @@ export function TerritoryScreen() {
       {!geographies.isLoading && !geographies.isError && !selected ? <EmptyState title={departments.length ? "Selecciona el territorio de tu análisis" : "Sin departamentos promovidos"} detail="No se elige automáticamente un departamento. El perfil se consulta solo después de tu selección." /> : null}
       {selected && profile.isLoading ? <LoadingState label={`Construyendo perfil de ${selected.name}…`} /> : null}
       {profile.isError ? <ErrorState error={profile.error} retry={() => void profile.refetch()} /> : null}
-      {profile.data && compare ? <div className="territory-filters"><TerritoryComparison key={profile.data.geography.geography_id} profile={profile.data} departments={departments} /></div> : null}
-      {profile.data ? <TerritoryProfileView profile={profile.data} onSelectCode={selectCode} /> : null}
+      <ProfileBriefPanel selected={selectedMunicipality ?? selected} departments={departments} />
+      {!profile.isError && !profile.isFetching && profile.data && compare ? <div className="territory-filters"><TerritoryComparison key={profile.data.geography.geography_id} profile={profile.data} departments={departments} /></div> : null}
+      {!profile.isError && !profile.isFetching && profile.data ? <TerritoryProfileView profile={profile.data} onSelectCode={selectCode} /> : null}
       {selectedMunicipality && municipalProfile.isLoading ? <LoadingState label={`Cargando municipio ${selectedMunicipality.name}…`} /> : null}
       {municipalProfile.isError ? <ErrorState error={municipalProfile.error} retry={() => void municipalProfile.refetch()} /> : null}
-      {municipalProfile.data ? <MunicipalProfile profile={municipalProfile.data} /> : null}
+      {!municipalProfile.isError && !municipalProfile.isFetching && municipalProfile.data ? <MunicipalProfile profile={municipalProfile.data} /> : null}
     </>
   );
 }
