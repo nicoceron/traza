@@ -1076,7 +1076,8 @@ class WorkflowRepository:
         self.get(case_id, context)
         rows = self._r._db.execute(
             "SELECT report_id, revision FROM work_report WHERE tenant_id = ? AND case_id = ? "
-            "AND NOT EXISTS (SELECT 1 FROM report_removal_member m WHERE m.report_id=work_report.report_id) "
+            "AND NOT EXISTS (SELECT 1 FROM report_removal_member m "
+            "WHERE m.report_id=work_report.report_id) "
             "ORDER BY requested_at DESC LIMIT 50",
             (tenant, case_id),
         )
