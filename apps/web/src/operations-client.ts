@@ -5,6 +5,7 @@ import { safePrivateOrigin } from "./private-cases";
 // gateway re-checks the same paths and query keys before reaching the API.
 const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,159}";
 const routes: [RegExp, string[]][] = [
+  [new RegExp(`^/v1/source-operations/company-directory/schema-probes(?:/${ID}(?:/reconcile)?)?$`), []],
   [/^\/v1\/source-generations$/, ["before", "limit"]],
   [/^\/v1\/source-generations\/(?:stage-retained|promotions)$/, []],
   [/^\/v1\/source-generations\/generation-[a-f0-9]{64}\/preview$/, ["action"]],
@@ -59,6 +60,13 @@ export async function operationsRequest(token: string, path: string, body?: unkn
 }
 
 const messages: Record<string, string> = {
+  SOURCE_PROBE_ACTIVE: "Ya hay una verificación de metadatos en curso; no se admitió otra.",
+  SOURCE_PROBE_COOLDOWN: "Espera al menos 60 segundos desde la última admisión de la plataforma.",
+  SOURCE_PROBE_BUDGET: "La plataforma alcanzó el límite de 20 verificaciones de metadatos por hora.",
+  SOURCE_PROBE_BOUND: "Se alcanzó el límite de recibos retenidos. Un custodio debe revisar su conservación.",
+  SOURCE_MONITOR_UNAVAILABLE: "El monitor del directorio no está configurado o no está disponible.",
+  SOURCE_PROBE_RECONCILE_REQUIRED: "Recupera el recibo pendiente antes de iniciar otra verificación.",
+  SOURCE_PROBE_NOT_FOUND: "Todavía no hay un recibo confirmado para esta operación; conserva el marcador.",
   SOURCE_GENERATION_MEANING_REQUIRED: "Revisa y aprueba el contrato exacto del directorio en Significado antes de publicar.",
   SOURCE_GENERATION_BLOCKED: "El directorio está bloqueado o en cuarentena; resuelve su estado antes de publicar.",
   SOURCE_GENERATION_CONTRACT_CHANGED: "El código o el contrato cambió; prepara y revisa otra copia candidata.",

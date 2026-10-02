@@ -160,7 +160,7 @@ class SourceOperationRepository:
                 decision_revision=decision.revision if decision else None,
                 blocking_contracts=[item.mapping_id for item in blocking],
             )
-        from cpdi_app_state.source_incidents import INCIDENT_MESSAGE, SourceIncidentRepository
+        from cpdi_app_state.source_incidents import INCIDENT_MESSAGES, SourceIncidentRepository
 
         incidents = SourceIncidentRepository(self._r).active(capability_id)
         if incidents:
@@ -168,7 +168,7 @@ class SourceOperationRepository:
                 capability_id=capability_id,
                 state="quarantined",
                 since=min(item.incident.recorded_at for item in incidents),
-                customer_message=INCIDENT_MESSAGE,
+                customer_message=INCIDENT_MESSAGES[capability_id],
                 decision_revision=decision.revision if decision else None,
                 blocking_contracts=[],
             )

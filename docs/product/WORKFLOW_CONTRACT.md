@@ -38,6 +38,30 @@ remain compatible. This is an additive contract, not a new persistence system.
   tenant and actor. Recovery verifies the operation receipt and exact retained
   revision hash before clearing the key. Legacy unscoped keys are not discarded
   or silently attributed: they require successful authorized reconciliation.
+* A rejected retry is not proof that the original command failed. Authentication,
+  permission, rate-limit, transport and server failures retain the pending key.
+  Only the closed set of correctable validation/conflict responses, followed by
+  an authorized `WORK_OPERATION_NOT_FOUND` HTTP 404 for the same key and digest,
+  permits correction. A hidden case, a denied read, a mismatched actor, an existing
+  receipt or an unsuccessful lookup cannot release it. A standalone recovery
+  lookup returning 404 also retains the key: the original command could still be
+  running. Successful recovery verifies the exact accepted revision and hash.
+* Workflow and scenario editors remount when the credential, cookie-session
+  expiry, tenant, actor or known permissions change. In-flight commands check the
+  captured editor lifetime before and after hashing and each awaited recovery or
+  readback. An obsolete editor cannot initiate a save under a replacement cookie
+  or consume its result; already sent commands remain recoverable by the same
+  actor. Clearing always compares the exact retained marker, so a late response
+  cannot erase a newer command. Policy application uses the same guard.
+
+Isolated regression `test_workflow_operation_recovery.py` commits a real P05
+workflow update, discards the API response, downgrades the member through the
+ordinary identity command, verifies old-session revocation and retry refusal,
+then recovers the unchanged actor-bound receipt under current case-read access.
+It confirms no duplicate revision or operation. Browser client tests cover digest
+and response races, exact absence versus hidden/unauthorized recovery, and editor
+session remounts. These are isolated API/client checks; they do not establish
+external identity-provider or deployed customer acceptance.
 
 ## Current source impact on retained revisions
 

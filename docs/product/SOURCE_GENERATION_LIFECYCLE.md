@@ -88,6 +88,12 @@ Before first adoption, the existing mutable directory remains compatible. After
 adoption, every normal runtime read resolves and verifies the catalog-selected
 immutable file; missing bytes, incompatible code or corrupt hashes fail closed.
 There is no fallback to the historical buffer. Existing RUES behavior is separate.
+
+The [explicit directory schema probe](AUTOMATIC_SOURCE_QUARANTINE.md#manual-supersociedades-directory-probe)
+can quarantine this capability after a verified metadata schema mismatch. A
+healthy probe does not publish a generation or reopen serving. The secretless
+refresh worker retains its existing failure-status boundary; it has no P05 or
+callback credentials and does not automatically submit these incidents.
 The operations index then derives the served Supersociedades evidence from that
 accepted generation, not a newer staging job's status file.
 

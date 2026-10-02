@@ -817,6 +817,7 @@ def test_additive_migration_preserves_previous_schema_digests_and_cases(tmp_path
         "p05_0031",
         "p05_0032",
         "p05_0033",
+        "p05_0034",
     ]
     with upgraded._database.connection() as db:
         assert [

@@ -166,6 +166,9 @@ function policy(path, method) {
   if (new RegExp(`^/v1/source-generation-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/source-generation-operations/${ID}/reconcile$`).test(path) && method === "POST") return [];
   if (path === "/v1/source-operations/capabilities" && method === "GET") return [];
+  if (path === "/v1/source-operations/company-directory/schema-probes" && method === "POST") return [];
+  if (/^\/v1\/source-operations\/company-directory\/schema-probes\/[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(path) && method === "GET") return [];
+  if (/^\/v1\/source-operations\/company-directory\/schema-probes\/[A-Za-z0-9][A-Za-z0-9._:-]{0,159}\/reconcile$/.test(path) && method === "POST") return [];
   if (/^\/v1\/source-operations\/capabilities\/[a-z_]{3,40}$/.test(path) && method === "GET") return [];
   if (/^\/v1\/source-operations\/capabilities\/[a-z_]{3,40}\/decisions$/.test(path)) return method === "GET" ? ["before", "limit"] : method === "POST" ? [] : null;
   if (path === "/v1/source-operations/meaning" && method === "GET") return [];

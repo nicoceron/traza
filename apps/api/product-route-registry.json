@@ -951,6 +951,24 @@
       "private": true
     },
     {
+      "id": "source_operations.directory_schema_probe",
+      "method": "POST",
+      "path": "/v1/source-operations/company-directory/schema-probes",
+      "private": true
+    },
+    {
+      "id": "source_operations.directory_schema_probe_receipt",
+      "method": "GET",
+      "path": "/v1/source-operations/company-directory/schema-probes/{key}",
+      "private": true
+    },
+    {
+      "id": "source_operations.directory_schema_probe_reconcile",
+      "method": "POST",
+      "path": "/v1/source-operations/company-directory/schema-probes/{operation_key}/reconcile",
+      "private": true
+    },
+    {
       "id": "source_operations.meaning_contract",
       "method": "GET",
       "path": "/v1/source-operations/meaning/contract",
