@@ -78,7 +78,7 @@ persisted heartbeat and the pilot verification journey.
 ## Bootstrap and verify
 
 API, Dagster and web currently share the coordinated content-snapshot identity
-`sha-6a7335c59b1cba01e30ff57e9090079f938c38f4` (rechecked October 2).
+`sha-72b56e9f23e01984643e9eee62d99138317c3fdc` (verified October 2 at 14:19 UTC).
 This identifies a frozen context archive, not a Git commit. Images target
 `linux/amd64` and use immutable SHA tags with `imagePullPolicy: Never`.
 Exact archive, OCI-manifest, and scan

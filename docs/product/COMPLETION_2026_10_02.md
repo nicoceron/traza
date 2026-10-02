@@ -169,7 +169,8 @@ release and successful publication are recorded below. Acceptance boundaries rem
   exact spreadsheet edition, source/boundary links and cached-formula warning.
   Strict joins and all15legacy layer hashes pass. No household/within-circle
   allocation or municipality-wide total is inferred. The live normal refresh and
-  API totals now pass; mobile overflow and catalog timing remain open.
+  API totals now pass; mobile overflow and catalog timing remained open until
+  the third wave below.
 
 The final integrated Python suite passed 3,623 tests (25 skipped, four deselected),
 operations passed 523 (nine skipped, one deselected), and the web suite passed
@@ -228,7 +229,7 @@ Detailed scope/receipts: [relationship selection](COMPANY_RELATIONSHIP_SELECTION
 [retained reports](RETAINED_REPORT_VIEWS.md), and
 [SDP population](../geo/SDP_UPZ_POPULATION_2026.md).
 
-## Next integration — not yet deployed
+## Third implementation wave deployed to the LAN pilot
 
 [PR#5](https://github.com/nicoceron/col-data-engine/pull/5) adds the
 [directory generation lifecycle](SOURCE_GENERATION_LIFECYCLE.md), immutable
@@ -255,8 +256,9 @@ passes 604 checks with nine optional/retained-data skips and one deselection.
 The final web build/typecheck passes with 67 Node checks and 447 Vitest tests
 (one optional skip). The full Python regression passed 3,677 tests with 25
 declared skips and four deselections; the subsequent prototype removal is
-covered by 30 passing final route/contract/migration checks. Hosted CI is still
-running at this checkpoint.
+covered by 30 passing final route/contract/migration checks. All seven hosted CI
+checks passed at the frozen source base `e1bb45f` and at the subsequent streaming
+backup repair `b807c19`; the later credential operator is separately validated.
 
 Home now lists bounded [persisted investigations and their latest runs](HOME_INVESTIGATIONS.md),
 including current-session isolation and denied-access clearing. Independent review
@@ -274,7 +276,64 @@ navigation pass; receipts and the exact-size screenshot are retained under
 `artifacts/completion-20261002/browser/drawer-compiled-*`. The browser input tool's
 coordinate scaling was independently measured and calibrated; actual received
 pointer coordinates match the link center. This frontend-only preview had no
-API backend and does not count as live verification.
+API backend and does not count as live verification. The deployed acceptance
+below subsequently verified both input paths.
+
+Release `sha-72b56e9f23e01984643e9eee62d99138317c3fdc` uses frozen content based
+on `e1bb45f27ac67445bcbfe1473a54ce9e44855e96`. All three OCI chains, transferred
+hashes, completed import Jobs and running image identities passed. The LAN scan
+policy passed with retained unfixed OS findings; it is not production security
+approval. The quiesced paired backup preserved app.sqlite (1,318,912 bytes,
+31 migrations) and catalog.sqlite (430,776,320 bytes, two migrations). Promotion
+reached 33 app and three catalog migrations with unchanged lake metadata and
+native/extension bytes. Pretraffic acceptance passed at 14:18:33 UTC and
+posttraffic at 14:19:48 UTC on October 2. All five runtimes are Ready. The
+`public-writes-open.json` marker permanently prohibits restoring this backup
+over subsequent writes.
+
+The initial paired backup exhausted its 2 GiB memory limit while joining the
+entire SQL dump. The separately reviewed operator repair streams the exact same
+UTF-8/newline fingerprint one statement at a time. Unicode/BLOB parity and a
+32 MiB regression fixture passed; the explicit `retry1` backup then completed
+under the unchanged limit with integrity and before/after consistency checks.
+The failed Job, source diff and operator hashes remain evidence. No frozen image
+was relabeled. Startup acceptance initially ran before API readiness; that
+failed receipt also remains intact.
+
+The existing 30-day public viewer expired at 13:48 UTC during maintenance.
+Pretraffic correctly refused its 401 response. The new
+[trusted-host rotation operator](../../ops/runtime/PUBLIC_READER_ROTATION.md)
+used the existing P05 administrator and credential engine to issue exactly the
+same viewer role for 30 days, with an atomic audit record. It created no new
+authority and did not extend the old row. Kubernetes' inherited directory
+setgid bit caused a first refusal before any application mutation; an explicit,
+reconciled retry normalized only its newly created private directory. The exact
+Secret update used UID/resource-version and old-value tests, followed by one
+owned web-pod replacement without changing the Deployment spec. The replacement
+returned 200 and the predecessor 401. Both temporary bearer files were removed;
+secret-free receipts remain. The final operations suite passed 619 tests with
+nine declared skips and one deselection, including 12 rotation tests.
+
+The identical 40-request mixed LAN plan, concurrency two and browser closed,
+passed all original thresholds with zero errors: readiness p95 79 ms, catalog
+754 ms, census 4,702 ms, facilities 4,289 ms and population 495 ms. Catalog p95
+was 5,917 ms in the preceding unchanged-plan run. The other timings do not show
+a universal speedup, and this bounded sample is not production capacity proof.
+Receipts are `load-post-r5-plan.json` and `load-post-r5.json`.
+
+Live browser acceptance passed at an actual 375 × 812 viewport and document
+width 375. Drawer pointer/keyboard navigation, wrapped map legend and expanded
+SHA-256 provenance passed with no console errors. Whole urban population remains
+7,902,685; the default 1 km circle selects one whole UPZ with 37,836 residents.
+Under an explicit temporary 1 s test network delay, changing scope immediately
+removed the old total and disabled export until the bound result arrived. All
+browser overrides were removed and the test tab closed. Receipts/screenshots
+are `browser/drawer-live-r5-*` and `browser/population-live-r5-*`.
+
+Manual directory schema probes, meaningful-change webhook delivery binding,
+scheduler interruption recovery and further workflow acceptance are later,
+separate implementation checkpoints. They are not included in this image or
+covered by its live acceptance. The full product goal remains open.
 
 ## Remaining scope
 

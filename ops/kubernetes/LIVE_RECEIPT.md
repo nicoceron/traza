@@ -1,5 +1,19 @@
 # CPDI home K3s live deployment receipt
 
+## 2026-10-02 current coordinated release
+
+The current LAN snapshot is `sha-72b56e9f23e01984643e9eee62d99138317c3fdc`,
+built from frozen content based on `e1bb45f27ac67445bcbfe1473a54ce9e44855e96`.
+All five runtimes passed exact running-image checks, pretraffic acceptance at
+14:18:33 UTC and posttraffic acceptance at 14:19:48 UTC. The paired app/catalog
+backup, migration/runtime checks, separately recorded operator repairs, normal
+public-reader rotation, original-threshold load test and live 375 px acceptance
+are described in the [October 2 completion record](../../docs/product/COMPLETION_2026_10_02.md).
+Machine receipts remain under `artifacts/releases/completion-20261002-r5/snapshot/plan/`
+and `artifacts/completion-20261002/`. Customer identity/TLS, authorized external
+delivery, off-host recovery and human acceptance remain open. Entries below are
+historical evidence, not the current runtime identity.
+
 ## 2026-09-04 decision-workflow web release
 
 The current analyst web/BFF source is

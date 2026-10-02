@@ -51,7 +51,7 @@ No CPU limit or threshold was raised. Pegasus deployment CPU limits total
 not reserved simultaneous capacity. R4 guarded reopen restored the Dagster daemon; enabled sensors follow the
 retained activation receipt. Continuous scheduled-watch and batch crash acceptance
 are separate requirements and are not established by these latency measurements. Deployment and rerunning the exact
-mixed load plan are still required to establish the improvement in the target
+mixed load plan were required to establish the improvement in the target
 runtime. This change alone is not a production performance acceptance claim.
 
 Local validation: the full P05 and API suites passed 632 tests with 10 existing skips;
@@ -59,3 +59,13 @@ Local validation: the full P05 and API suites passed 632 tests with 10 existing 
 Independent security review found no material blocker in the cache, current
 service-account gates, or credential-expiry handling. Ruff, formatting and
 package-boundary checks pass. These are local engineering checks only.
+
+The R5 LAN release passed the identical mixed 40-request plan at concurrency two
+with the browser closed and no changed resource limits or thresholds. Catalog
+p95 was 754 ms versus the preceding 5,917 ms; readiness, census, facilities and
+population also passed their original bounds. Census/facilities were slower
+than that preceding sample, so this does not establish a general speedup.
+The existing public viewer expired during cutover and correctly returned 401;
+normal audited credential rotation restored access without changing verifier or
+authorization behavior. Exact receipts are `load-post-r5.json` and
+`public-reader-r5-secret-cleanup.json` under `artifacts/completion-20261002/`.

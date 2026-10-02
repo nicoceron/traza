@@ -17,8 +17,9 @@ accessibility, CI and security evidence is in the
 **Deployment update (October 2):** see the [current completion record](COMPLETION_2026_10_02.md)
 for the LAN cutovers, their immutable identities, passing regression/CI checks,
 live public search and the published 2026 Bogotá population layer. The latest
-live snapshot is `sha-ef6b7667b0c362199e529b325712c5ee38293808`; its catalog load
-gate and mobile overflow remain open pending the next release. The September 30
+live snapshot is `sha-72b56e9f23e01984643e9eee62d99138317c3fdc`; the identical
+40-request LAN load gate and actual 375 px drawer/geo layout checks now pass.
+The September 30
 integration and first October 2 wave are historical baselines. Rows are not upgraded
 to fully cluster-verified merely because their code is deployed. The original
 status counts below remain the September 30 checkpoint; dated evidence updates
@@ -55,7 +56,7 @@ These gaps come from the dated records. They cap many rows at Partial:
   The OIDC code has only isolated signed-provider tests. September 22 browser
   checks inspected public entry points only. September 30 browser runs used
   local principals against local TLS APIs.
-- **Deployment.** The October 2 LAN pilot runs snapshot `sha-ef6b7667…` with
+- **Deployment.** The October 2 LAN pilot runs snapshot `sha-72b56e9f…` with
   ClamAV, the local document store, sixteen geo layers and the document,
   investigation, draft-expiry and scheduled-watch sensors running. Webhook
   delivery stays stopped until an HTTPS receiver exists, and the counterparty
@@ -88,7 +89,8 @@ These gaps come from the dated records. They cap many rows at Partial:
   record's local run). This means *verified locally*. It does not imply
   deployment, customer-session acceptance, every source, or commercial launch
   approval. A row verified on the LAN cluster would say so in its evidence;
-  none does.
+  none did at the September 30 checkpoint; later bounded LAN checks are dated
+  explicitly and do not close each row's remaining conditions.
 - **Partial**: some relevant implementation/evidence exists, but at least one
   explicit acceptance condition is absent, indirect, historical only, or untested.
 - **Missing**: no executable product workflow satisfying the requirement was
@@ -170,7 +172,7 @@ not be promoted into customer production records or committed datasets.
 | --- | --- | --- | --- |
 | R001 | Partial | C/O deny other-tenant work. WS, PL, IN, DK and OP add cross-tenant denial tests for drafts, lists, investigations, documents/KYB and usage/support. | One all-route isolation audit across two real test tenants, including revoked membership/session, every export and operation ID. |
 | R002 | Partial | K OIDC/invitation/session code with isolated signed-provider tests; Sep 30 runs used local principals. | Configure an actual provider; complete invitation, expiry, sign-in, role assignment, revocation and browser renewal. |
-| R003 | Partial | WS Home has independent attention, task, decision, draft, snapshot-filtered change and recent-case sections; [persisted investigations](HOME_INVESTIGATIONS.md) adds five creation-ordered saved investigations per page with latest run, current-authorized deep links and exact run/plan binding. Actual isolated API/P05/BFF keyboard resume/reload, revocation, second-tenant and 375 px proof. Empty cases no longer hide other work. | Customer-session first-run/returning acceptance; investigations are not a global unfinished-run queue. Mobile drawer navigation tracked separately. |
+| R003 | Partial | WS Home has independent attention, task, decision, draft, snapshot-filtered change and recent-case sections; [persisted investigations](HOME_INVESTIGATIONS.md) adds five creation-ordered saved investigations per page with latest run, current-authorized deep links and exact run/plan binding. Actual isolated API/P05/BFF keyboard resume/reload, revocation, second-tenant and 375 px proof. Empty cases no longer hide other work. R5 live mobile drawer pointer/keyboard navigation passes. | Customer-session first-run/returning acceptance; investigations are not a global unfinished-run queue. |
 | R004 | Partial | WS typed groups (companies, territories, supported questions, cases, sources) with fixed limits, per-group deadlines and honest unavailable states; public route never reads cases; route/web tests and local run. | Live public source groups now verified; customer-session acceptance remains; no cross-group ranking or document-text search. |
 | R005 | Partial | WS server-side drafts (`p05_0025`) with versions, conflict display, restore/discard and no private text in browser storage; IN opaque investigation/run deep links survive reload. | Real customer session expiry/renewal and network-reconnect runs; discovery-screen selections remain page state. |
 | R006 | Partial | Sep 30 screens use Spanish labels and "Sin dato"/"Sin cotización" for missing values; M still exposes technical formula/unit identifiers. | Locale audit across dates/COP/scales/unknowns on every screen. |
@@ -222,7 +224,7 @@ not be promoted into customer production records or committed datasets.
 | R052 | Partial | C/J immutable versions; exact-revision source-impact flags in case/report views; [retained two-report comparison](RETAINED_REPORT_VIEWS.md) reads original artifact bytes and current authorization. | Genuine source-correction/browser acceptance; supersession requires explicit lineage and is never inferred. |
 | R053 | Partial | V exact-version shares; [selected-field derivatives](RETAINED_REPORT_VIEWS.md) render independent JSON/HTML/PDF artifacts, immutable selection/parent receipts and exact derivative-scoped shares. | Configured HTTPS recipient journey and real-customer review of disclosure scope; no downloaded-copy recall. |
 | R054 | Partial | C/D/Y owners, assignments, ranked queue and acknowledgements; WS draft conflicts against newer revisions. | Concurrent reviewer browser acceptance; delivered version-bound notifications. |
-| R055 | Partial | WS complete-library SQL filters (subject, kind, owner, assignee, review, disposition, freshness, dates) before snapshot-bound cursor paging; legacy bookmarks redirect. | Plain cases changed during paging leave the snapshot; no bulk assignment; large-library performance unmeasured. |
+| R055 | Partial | WS complete-library SQL filters (subject, kind, owner, assignee, review, disposition, freshness, dates) before snapshot-bound cursor paging; legacy bookmarks redirect. R4 adds explicit revision-bound bulk owner assignment with atomic preview/receipt and isolated actual API/browser acceptance. | Plain cases changed during paging leave the snapshot; large-library performance and genuine customer bulk acceptance remain unmeasured. |
 | R056 | Partial | A/B/D idempotency; every Sep 30 mutating command uses digest-bound receipts and operation reconciliation. | Integrated network-loss acceptance across commands; deliveries unaccepted. |
 | R057 | Partial | PL safe import; batch preparation now validates bounded files, rejects formula/control inputs, requires explicit mapping and binds admission preview before creation; isolated realHTTP/API/BFF/SQLite browser run. | Genuine customer file and exceptional-state acceptance. |
 | R058 | Partial | L per-item state/leases/cancel. | Real partial failure/restart/cancel run with retained rows and bounded export. |
@@ -301,7 +303,7 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 | --- | --- | --- | --- |
 | S01 | Partial | `/` (R) with supported entrances; WS shows only supported first actions in an empty workspace. | Customer-session entry-to-task acceptance across roles. |
 | S02 | Partial | K CustomerAccess and membership foundations. | Organization/role/purpose setup with actual OIDC and invite expiry/denial. |
-| S03 | Partial | WS Home sections plus `/review-queue` (Y), snapshot-filtered changes and [bounded persisted investigations/latest runs](HOME_INVESTIGATIONS.md), with independent loading/failure/empty states and actual isolated run resumption/readback. | Customer-session returning/empty acceptance; global unfinished-run queue and mobile drawer navigation remain separate. |
+| S03 | Partial | WS Home sections plus `/review-queue` (Y), snapshot-filtered changes and [bounded persisted investigations/latest runs](HOME_INVESTIGATIONS.md), with independent loading/failure/empty states and actual isolated run resumption/readback. R5 live drawer pointer/keyboard navigation passes at 375 px. | Customer-session returning/empty acceptance and global unfinished-run queue remain open. |
 | S04 | Partial | WS `⌘K` palette plus [dedicated `/search` page](DEDICATED_WORKSPACE_SEARCH.md), shared typed groups/deep links, session-scoped result invalidation and isolated keyboard/browser checks. | Configured customer-session and human accessibility acceptance; live public groups, keyboard navigation and actual 375px layout are verified in the October 2 browser receipt. |
 | S05 | Partial | `/screening`, `/suppliers`, E; Z historical live discovery. | Representative name/NIT/ambiguity/failure set under customer auth. |
 | S06 | Partial | `/identity` (X). | Browser role/tenant denial, competing mappings and re-review receipts. |
@@ -348,15 +350,15 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 
 ## Concrete remaining work and external decisions
 
-1. Release the next integrated changes with paired app/catalog backup and
-   pretraffic checks for `p04_0003` and `p05_0032`–`p05_0033`. The current LAN
-   pilot is already verified through `p05_0031`; deploying code does not by
-   itself accept every private workflow. Repeat the unchanged load plan and
-   verify the compiled mobile layout with the live population layer.
+1. The R5 LAN release passed paired recovery preflight, `p04_0003` and
+   `p05_0032`–`p05_0033`, the unchanged load plan and live mobile layout.
+   Subsequent directory probes, meaningful-change webhook binding and scheduler
+   interruption recovery still require their own integrated release and live
+   acceptance. Deploying code does not itself accept every private workflow.
 2. Configure a customer identity provider. Repeat each slice's browser journey
    under customer sessions.
 3. Close the remaining product gaps named in each row. New-source onboarding,
-   broader drift producers, Home investigation runs, physical purge beyond
+   broader drift producers, a global unfinished-run overview, physical purge beyond
    documents and real worker/crash acceptance still need work. Interactive
    screening metering, batch admission, affected status, a dedicated search page,
    retained report views, source quarantine and bulk assignment now have scoped
