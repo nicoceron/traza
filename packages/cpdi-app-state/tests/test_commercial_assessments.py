@@ -463,3 +463,36 @@ def test_interpretation_response_does_not_normalize_literal_quote_boundaries():
     )
     assert item.model_dump(mode="json")["quotes"] == [quote]
     assert canonical_json_hash(item.quotes[0]) == canonical_json_hash(quote)
+
+
+@pytest.mark.parametrize("stage", ["qualified", "pursuing"])
+@pytest.mark.parametrize("conclusion", ["unknown", "contradicted"])
+def test_reassessment_reopens_qualification_with_immutable_replay(tmp_path, stage, conclusion):
+    state = initialized_state(tmp_path)
+    work = opportunity(state)
+    content = work.content.model_copy(deep=True)
+    content.qualification.status = "triage"
+    content.qualification.rationale = "Explicit initial review"
+    work = save(state, work, content, "reassess-triage")
+    work = assess(state, work, fit(work))
+    content = work.content.model_copy(deep=True)
+    content.qualification.status = "qualified"
+    content.qualification.fit_reasons = "Current cited assessment"
+    content.qualification.next_action = "Continue review"
+    work = save(state, work, content, "reassess-qualify")
+    if stage == "pursuing":
+        content = work.content.model_copy(deep=True)
+        content.qualification.status = "pursuing"
+        work = save(state, work, content, "reassess-pursue")
+    request = fit(work).model_copy(update={"conclusion": conclusion})
+    result = assess(state, work, request, "reassess")
+    assert result.content.qualification.status == "needs_information"
+    assert result.content.decision.disposition == "pending"
+    assert result.reopened_reason == "COMMERCIAL_ASSESSMENT_CHANGED"
+    assert assess(state, work, request, "reassess") == result
+    with state.read(read()) as session:
+        assert session.workflows.get(work.case_id, read(), work.revision) == work
+    content = result.content.model_copy(deep=True)
+    content.qualification.status = stage
+    with pytest.raises(ContractViolation, match="citation-bound"):
+        save(state, result, content, "unsupported-requalification")

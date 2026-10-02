@@ -714,6 +714,13 @@ class WorkflowRepository:
                 code="COMMERCIAL_ASSESSMENT_LIMIT",
             )
         content.decision = WorkDecision()
+        if content.qualification and content.qualification.status in {"qualified", "pursuing"}:
+            content.qualification = content.qualification.model_copy(
+                update={
+                    "status": "needs_information",
+                    "rationale": "Cambió la evaluación citada; requiere revisar la calificación.",
+                }
+            )
         return self._append(
             case_id,
             prior.kind,

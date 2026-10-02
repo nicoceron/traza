@@ -41,7 +41,9 @@ checks. Validation/append/audit/operation insertion are atomic. The command rese
 the case decision to pending. Generic work updates cannot inject, remove or alter the
 server-bound assessment list. A transition to qualified/pursuing requires a supported
 fit with currently usable citations and matching scope. Changing the scope of an
-already qualified/pursuing case reopens it as needs_information; unrelated legacy
+already qualified/pursuing case reopens it as needs_information. An explicit
+fit reassessment also reopens that qualification, so replacing its support with
+unknown or contrary evidence cannot leave the current stage qualified. Unrelated legacy
 edits remain possible. This never overwrites the prior stage or review in history.
 
 `GET /v1/workflows/{case_id}/commercial-assessments?revision=N` verifies exact retained
