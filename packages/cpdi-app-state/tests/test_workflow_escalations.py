@@ -413,6 +413,43 @@ def test_note_on_stale_task_preserves_existing_information_decision(escalated):
     assert note.content.tasks == waiting.content.tasks
 
 
+def test_private_list_refresh_reopens_exact_version_bound_review(tmp_path):
+    from test_private_lists import NIT, case_with_list_policy, create_list, edit, run_lists
+
+    state = initialized_state(tmp_path)
+    head = create_list(state)
+    first = edit(state, head, "first-escalated-list-entry", identifier=NIT)
+    baseline = run_lists(
+        state, case_with_list_policy(state, first.list), "first-escalated-list-check"
+    )
+    reviewer = make_reviewer(state)
+    assigned = request(state, baseline, reviewer)
+    done = change(
+        state,
+        assigned,
+        "resolve",
+        actor=reviewer,
+        review="needs_information",
+        receipt="reviewed-private-list-version-one",
+    )
+    prior_ref = next(item for item in baseline.evidence if item.kind == "private_list")
+    assert prior_ref.evidence_id in {
+        item.evidence_id for item in assigned.content.tasks[0].escalation.basis.evidence
+    }
+    edit(state, first.list, "next-escalated-list-version", primary_name="Another isolated entry")
+    updated = run_lists(state, done, "next-escalated-list-check")
+    assert updated.content.tasks[0].status == "open"
+    assert updated.content.tasks[0].escalation.material_changed
+    assert updated.content.tasks[0].escalation.basis == assigned.content.tasks[0].escalation.basis
+    assert (
+        updated.content.tasks[0].escalation.resolution
+        == done.content.tasks[0].escalation.resolution
+    )
+    with state.read(read()) as session:
+        historical = session.workflows.get(baseline.case_id, read(), baseline.revision)
+        assert next(item for item in historical.evidence if item.kind == "private_list") == prior_ref
+
+
 def test_exact_version_actor_tenant_and_atomic_failure(escalated):
     state, baseline, work, reviewer, _ = escalated
     with pytest.raises(Conflict):
