@@ -109,9 +109,7 @@ def test_report_artifact_stream_and_etag(retained_artifact) -> None:
 
 
 @pytest.mark.parametrize("corruption", ["truncated", "same_size"])
-def test_report_artifact_integrity_checked_even_for_matching_etag(
-    retained_artifact, corruption
-):
+def test_report_artifact_integrity_checked_even_for_matching_etag(retained_artifact, corruption):
     env = retained_artifact
     env.store.contents = (
         env.contents[:-1] if corruption == "truncated" else b"x" * len(env.contents)
