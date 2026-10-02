@@ -60,3 +60,30 @@ digital byte/contract compatibility; client stale session/request rejection,
 marker preservation and exact recovered revision. Full tests and actual browser
 acceptance must run only through the coordinated Pegasus test environment.
 No local heavy tests, browser, Docker or live writes are part of implementation.
+
+## Source checkpoint and verification
+
+Checkpoint `f14b949` was exercised in the existing Pegasus validation checkout
+with the shared heavy-work lock, a 3 GiB memory limit and two-CPU quota. The
+focused run passed 23 P01 contract tests, six real retained SurveyReads producer
+tests, six API/P05 tests, 21 client tests (11 consumer, two existing digital,
+eight geographic), 28 private BFF tests, TypeScript checking and package
+boundaries. Peak memory was 779.3 MiB with no swap. The command/result receipt is
+`artifacts/completion-20261002/enut-pegasus-focused-r1.log` in the integration
+checkout. Its overall nonzero result was the initial formatting/lint command;
+the subsequent functional checks passed. The returned Python formatting patch
+has SHA-256 `4cbec11e71d50df7023cb57b62b6d149788fe84d434e3162b84d6071d46c3a2c`.
+
+The real producer run used the retained survey-discovery manifest with SHA-256
+`451aa867adc83f71038a8b68d082d27f1ec3b9dc0ad47f1c7622b773c3e65dfa` alongside the
+verified retained indicator closure. Fixture lineage and the two official
+annex hashes are recorded in `fixtures/surveys/README.md`; fixture source cells
+are unchanged by the formatting and presentation cleanup.
+
+The follow-up expands the client and UI source for readability and renders
+report intervals with Spanish units and the reviewed annex label. Two focused
+appendix tests and exact HTML/PDF text assertions cover that presentation.
+These follow-up checks have not yet been rerun. The one restart/report test
+was explicitly deselected because the remote host still lacks the required
+native Pango libraries. Actual isolated browser acceptance, full PDF/derivative
+restart acceptance, deployment and customer usefulness acceptance remain open.

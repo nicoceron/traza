@@ -20,7 +20,9 @@ from cpdi_contracts.workflows import CreateWorkRequest
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Text = Annotated[str, Field(min_length=1, max_length=2000)]
 Cell = Annotated[str, Field(pattern=r"^[A-Z]{1,3}[1-9][0-9]{0,3}$")]
-Number = Annotated[int, Field(strict=True)] | Annotated[float, Field(strict=True, allow_inf_nan=False)]
+Number = (
+    Annotated[int, Field(strict=True)] | Annotated[float, Field(strict=True, allow_inf_nan=False)]
+)
 Annex = Literal["comparable_previous_waves_2024_2025", "eight_regions_2024_2025"]
 Cohort = Literal["Total", "Hombre", "Mujer"]
 Measure = Literal["percent", "minutes_per_participant_day"]
@@ -61,7 +63,7 @@ ANNEXES = {
     },
 }
 LIMITATIONS = [
-    "Celdas publicadas de ENUT 2024–2025, para personas de 10 años y más. "
+    "Celdas publicadas de ENUT 2024\N{EN DASH}2025, para personas de 10 años y más. "
     "El total nacional pertenece exclusivamente al anexo seleccionado; "
     "no se aplica ningún filtro municipal ni se mezclan los dos anexos.",
     "Participación es un porcentaje de la población indicada. El tiempo diario "
@@ -165,7 +167,9 @@ class PublishedCareCell(Closed):
     source_sha256: Digest
     source_locator: CareLocator
     caveats: Annotated[list[Text], Field(min_length=1, max_length=20)]
-    transformation: Literal[TRANSFORMATION] | None = Field(default=None, exclude_if=lambda v: v is None)
+    transformation: Literal[TRANSFORMATION] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
     @model_validator(mode="after")
     def meaning(self) -> Self:
@@ -176,7 +180,9 @@ class PublishedCareCell(Closed):
         population = f"Población de 10 años y más; {self.cohort.label}; Total nacional"
         denominator_label = population + (f" que participa: {DURATION}" if duration else "")
         identity = [self.study_id, self.source_url, self.source_locator.model_dump(mode="json")]
-        identity_hash = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:24]
+        identity_hash = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[
+            :24
+        ]
         interval = self.confidence_interval
         if (
             self.source_url != expected["url"]
@@ -200,7 +206,11 @@ class PublishedCareCell(Closed):
             if (
                 not isinstance(self.published_value, str)
                 or not re.fullmatch(r"[0-9]{1,2}:[0-5][0-9]", self.published_value)
-                or self.value != sum(int(n) * unit for n, unit in zip(self.published_value.split(":"), (60, 1), strict=True))
+                or self.value
+                != sum(
+                    int(n) * unit
+                    for n, unit in zip(self.published_value.split(":"), (60, 1), strict=True)
+                )
                 or self.denominator.published_value is not None
                 or self.transformation != TRANSFORMATION
             ):
@@ -219,7 +229,9 @@ class PublishedCareCell(Closed):
 class ConsumerCareSnapshot(Closed):
     registry_revision: Digest
     indicator_revision: Digest
-    cells_json: Annotated[list[Annotated[str, Field(max_length=MAX_CELL_BYTES)]], Field(min_length=2, max_length=6)]
+    cells_json: Annotated[
+        list[Annotated[str, Field(max_length=MAX_CELL_BYTES)]], Field(min_length=2, max_length=6)
+    ]
     cells_sha256: Digest
 
     @model_validator(mode="after")
@@ -268,9 +280,13 @@ class ConsumerCarePreview(Closed):
     @classmethod
     def build(cls, request, snapshot, tenant, actor):
         body = dict(
-            schema_version="consumer-care-brief/1", tenant_id=tenant, principal_id=actor,
-            request=request.model_dump(mode="json"), snapshot=snapshot.model_dump(mode="json"),
-            annex_label=ANNEXES[request.annex]["label"], limitations=LIMITATIONS,
+            schema_version="consumer-care-brief/1",
+            tenant_id=tenant,
+            principal_id=actor,
+            request=request.model_dump(mode="json"),
+            snapshot=snapshot.model_dump(mode="json"),
+            annex_label=ANNEXES[request.annex]["label"],
+            limitations=LIMITATIONS,
         )
         return cls(**body, sha256=canonical_json_hash(body))
 
@@ -286,7 +302,9 @@ class CreateConsumerCareWorkRequest(CreateWorkRequest):
             self.title != self.consumer_brief.title
             or self.content.scope.question != self.consumer_brief.question
             or self.content.scope.geography != ANNEXES[self.consumer_brief.annex]["label"]
-            or self.market_query or self.market_family or self.candidate_ids
+            or self.market_query
+            or self.market_family
+            or self.candidate_ids
             or self.opportunity_case_id is not None
         ):
             raise ValueError("CONSUMER_BRIEF_WORK_SCOPE_INVALID")

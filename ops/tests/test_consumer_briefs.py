@@ -34,9 +34,17 @@ def test_real_source_replay_exact_selected_cells_and_legacy_digital_unchanged(re
 
 @pytest.mark.parametrize("mode", ["missing", "duplicate", "denominator", "wrong-source"])
 def test_reader_refuses_incomplete_or_altered_selected_source_rows(reader, monkeypatch, mode):
-    request = ConsumerCareRequest.model_validate(json.loads((ROOT / "fixtures/surveys/enut-care-comparable.json").read_text())["request"])
+    request = ConsumerCareRequest.model_validate(
+        json.loads((ROOT / "fixtures/surveys/enut-care-comparable.json").read_text())["request"]
+    )
     rows = deepcopy(reader.indicator_rows["910"])
-    index = next(i for i, row in enumerate(rows) if row["geographic_scope"] == request.annex and row["source_locator"]["sheet"] == "Cuadro_11" and row["source_locator"]["cell"] == "E13")
+    index = next(
+        i
+        for i, row in enumerate(rows)
+        if row["geographic_scope"] == request.annex
+        and row["source_locator"]["sheet"] == "Cuadro_11"
+        and row["source_locator"]["cell"] == "E13"
+    )
     if mode == "missing":
         rows.pop(index)
     elif mode == "duplicate":

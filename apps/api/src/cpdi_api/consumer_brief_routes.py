@@ -7,11 +7,17 @@ from fastapi import Depends, Request
 
 from cpdi_api.security import require_idempotency
 from cpdi_contracts import (
-    Conflict, ContractViolation, DependencyUnavailable, Principal, ResourceRef,
+    Conflict,
+    ContractViolation,
+    DependencyUnavailable,
+    Principal,
+    ResourceRef,
     canonical_json_hash,
 )
 from cpdi_contracts.consumer_briefs import (
-    ConsumerCarePreview, ConsumerCareRequest, CreateConsumerCareWorkRequest,
+    ConsumerCarePreview,
+    ConsumerCareRequest,
+    CreateConsumerCareWorkRequest,
 )
 from cpdi_contracts.workflows import WorkEvidence, WorkRevision
 
@@ -29,8 +35,11 @@ def register_consumer_brief_routes(app, services, security):
         current = session.principals.get_principal(str(principal.principal_id))
         for permission, resource in (("case:create", "case"), ("entity:read", "entity")):
             session.authorization.require(
-                current, permission,
-                ResourceRef(resource_type=resource, resource_id="collection", tenant_id=principal.tenant_id),
+                current,
+                permission,
+                ResourceRef(
+                    resource_type=resource, resource_id="collection", tenant_id=principal.tenant_id
+                ),
             )
         session.source_operations.require_active("survey_reads")
 
@@ -53,23 +62,32 @@ def register_consumer_brief_routes(app, services, security):
         return result
 
     @app.post(
-        "/v1/consumer-briefs/preview", response_model=ConsumerCarePreview,
+        "/v1/consumer-briefs/preview",
+        response_model=ConsumerCarePreview,
         operation_id="consumer_briefs.preview",
     )
-    def preview(body: ConsumerCareRequest, request: Request, principal: Principal = Depends(creator)):
+    def preview(
+        body: ConsumerCareRequest, request: Request, principal: Principal = Depends(creator)
+    ):
         closed(request)
         return capture(body, principal, security.read_context(request, principal))
 
     @app.post(
-        "/v1/consumer-briefs", response_model=WorkRevision, status_code=201,
+        "/v1/consumer-briefs",
+        response_model=WorkRevision,
+        status_code=201,
         operation_id="consumer_briefs.save",
     )
     def save(
-        body: CreateConsumerCareWorkRequest, request: Request,
-        principal: Principal = Depends(creator), key: str = Depends(require_idempotency),
+        body: CreateConsumerCareWorkRequest,
+        request: Request,
+        principal: Principal = Depends(creator),
+        key: str = Depends(require_idempotency),
     ):
         closed(request)
-        context = security.mutation_context(request, principal, key, purpose_code="private_workflow")
+        context = security.mutation_context(
+            request, principal, key, purpose_code="private_workflow"
+        )
         digest = canonical_json_hash({"action": "create", "body": body.model_dump(mode="json")})
         with services.application_state.read(context) as session:
             replay = session.workflows.operation(key, digest, context)
@@ -77,12 +95,18 @@ def register_consumer_brief_routes(app, services, security):
                 return replay
         result = capture(body.consumer_brief, principal, context)
         if result.sha256 != body.preview_sha256:
-            raise Conflict("Reviewed published brief changed.", code="CONSUMER_BRIEF_PREVIEW_CHANGED")
+            raise Conflict(
+                "Reviewed published brief changed.", code="CONSUMER_BRIEF_PREVIEW_CHANGED"
+            )
         payload = result.model_dump(mode="json")
         evidence = WorkEvidence(
-            evidence_id=f"consumer-brief-{result.sha256}", kind="survey",
-            source_identity="dane:consumer-care-brief/1", source_revision=result.sha256,
-            payload=payload, sha256=canonical_json_hash(payload), complete=True,
+            evidence_id=f"consumer-brief-{result.sha256}",
+            kind="survey",
+            source_identity="dane:consumer-care-brief/1",
+            source_revision=result.sha256,
+            payload=payload,
+            sha256=canonical_json_hash(payload),
+            complete=True,
             observed_at=datetime.now(UTC),
         )
         with services.application_state.write(context) as session:

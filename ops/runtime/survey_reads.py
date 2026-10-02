@@ -482,7 +482,8 @@ class SurveyReads:
         self._study(CARE_STUDY_ID)
         wanted = request.cells()
         selected = [
-            row for row in self.indicator_rows[CARE_STUDY_ID]
+            row
+            for row in self.indicator_rows[CARE_STUDY_ID]
             if row.get("geographic_scope") == request.annex
             and row.get("source_locator", {}).get("sheet") == CARE_SHEET
             and row.get("source_locator", {}).get("cell") in wanted
@@ -498,7 +499,8 @@ class SurveyReads:
             return ConsumerCareSnapshot(
                 registry_revision=self.revision,
                 indicator_revision=self.indicator_revisions["survey-indicators"],
-                cells_json=cells_json, cells_sha256=canonical_json_hash(cells_json),
+                cells_json=cells_json,
+                cells_sha256=canonical_json_hash(cells_json),
             )
         except (ValueError, KeyError):
             raise ContractViolation(
