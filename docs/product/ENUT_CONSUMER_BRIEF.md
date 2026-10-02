@@ -1,0 +1,62 @@
+# Published ENUT care brief
+
+Status: implementation in progress; no deployed or customer acceptance claimed.
+This bounded slice advances R033/R036/R069 and S19/S22. It does not establish
+coverage of every consumer topic or statistical estimation from microdata.
+
+The retained study 910, ENUT 2024–2025, supplies the published Cuadro_11 cells
+for unpaid care of household children under five. The closed brief selects one
+annex, national scope and one or more unchanged publisher cohorts: Total,
+Hombre, Mujer. Each cohort has two cells: participation (%) and daily time per
+participant (original hh:mm and its exact conversion to minutes). There are at
+most six cells, within the product's twenty-cell bound. All are for collection
+September 2024–August 2025 and the survey reference day. Neither municipal
+filters nor a different period can be silently applied.
+
+The comparable-waves and eight-region annexes remain separate domains. Their
+national population denominators differ. Population counts are published in
+thousands of persons aged ten or older; they are not counts of children or
+potential customers. Participant counts for the duration cells are unpublished
+and remain null. Duration is conditional on participation, not an all-population
+mean. The source definition includes playing, reading/telling stories and
+taking household children under five to a park. It does not measure all possible
+childcare activities, demand, willingness to pay or a commercial forecast.
+
+P01 owns one reviewed registry of topic, annex URL/hash, worksheet, exact cell
+identities, cohort and measure/denominator meanings. P22 selects only those
+identities from the normal retained SurveyReads projection, which already
+verifies file hashes, ANDA identity and P12 source-cell replay. No request fetches
+or parses upstream workbooks. Missing, duplicated or inconsistent requested
+cells refuse the brief; metadata never substitutes for a number. Original
+canonical cell JSON, its digest, source and registry revisions, intervals, CVE,
+source locators and caveats survive the immutable snapshot.
+
+Private preview and save use existing entity:read and case:create permissions
+and the survey_reads serving gate. They recheck current authority after reading
+the producer and inside the final P05 write transaction. Save confirms the exact
+reviewed preview hash and creates an ordinary market case with survey evidence.
+The existing actor-scoped workflow receipt owns retries. A committed replay
+returns its original revision before any source read, even when a newer source
+exists or the source is unavailable. Lost replies retain the same operation key;
+only authorized exact receipt/revision/hash reconciliation resolves uncertainty.
+No migration, new data owner, source approval or privileged bypass is added.
+
+The existing digital brief contract and evidence remain unchanged. A dedicated
+ENUT renderer presents participation and participant duration separately, with
+their populations, units, published 95% intervals, domain and caveats. P18 builds
+the same typed appendix from the pinned WorkRevision without fetching sources.
+Current source-impact annotations remain separate from immutable evidence and
+issued reports. Selected-field derivatives retain the complete survey evidence
+group so a denominator or limitation cannot be separated from its value.
+
+## Acceptance plan
+
+Required isolated checks: exact retained source cells and source hashes; mixed
+annex/cohort/period/denominator rejection; original hh:mm/interval consistency;
+missing and duplicate refusal; current authorization and source withdrawal at
+the final save fence; cross-tenant isolation; lost accepted reply and no-fetch
+same-key replay; restart then exact P18 report without any source service; legacy
+digital byte/contract compatibility; client stale session/request rejection,
+marker preservation and exact recovered revision. Full tests and actual browser
+acceptance must run only through the coordinated Pegasus test environment.
+No local heavy tests, browser, Docker or live writes are part of implementation.

@@ -6,6 +6,15 @@ const require = createRequire(import.meta.url);
 const handler = require("../../../api/cpdi-private.js");
 const publicHandler = require("../../../api/cpdi-public.js");
 
+test("ENUT brief commands use private closed POST routes only", () => {
+  for (const path of ["/v1/consumer-briefs", "/v1/consumer-briefs/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+    assert.equal(handler.policy(path + "/extra", "POST"), null);
+  }
+});
+
 test("retained scenario commands use closed private POST routes", () => {
   for (const suffix of ["scenario-preview", "scenario-comparison", "scenario"]) {
     const path = `/v1/workflows/case-one/${suffix}`;

@@ -135,6 +135,12 @@ class GatedSurveyReads:
         self._gate.require("survey_reads")
         return self._delegate.indicators(study_id, offset, limit, query)
 
+    def consumer_snapshot(self, request):
+        self._gate.require("survey_reads")
+        value = self._delegate.consumer_snapshot(request)
+        self._gate.require("survey_reads")
+        return value
+
 
 class GatedSurveyBriefs:
     def __init__(self, delegate, gate):

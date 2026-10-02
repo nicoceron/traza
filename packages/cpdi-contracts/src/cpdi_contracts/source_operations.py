@@ -139,6 +139,8 @@ CAPABILITY_BINDINGS: dict[str, CapabilityBinding] = {
                 "surveys.get",
                 "surveys.indicators",
                 "surveys.brief",
+                "consumer_briefs.preview",
+                "consumer_briefs.save",
                 "workflows.create",
             ],
             evidence_kinds=["survey"],

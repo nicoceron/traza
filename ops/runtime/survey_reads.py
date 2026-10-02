@@ -468,6 +468,44 @@ class SurveyReads:
             "limit": limit,
         }
 
+    def consumer_snapshot(self, request):
+        """Select a closed reviewed topic from the already source-replayed release."""
+        from cpdi_contracts import canonical_json_dumps, canonical_json_hash
+        from cpdi_contracts.consumer_briefs import (
+            CARE_SHEET,
+            CARE_STUDY_ID,
+            ConsumerCareRequest,
+            ConsumerCareSnapshot,
+        )
+
+        request = ConsumerCareRequest.model_validate(request)
+        self._study(CARE_STUDY_ID)
+        wanted = request.cells()
+        selected = [
+            row for row in self.indicator_rows[CARE_STUDY_ID]
+            if row.get("geographic_scope") == request.annex
+            and row.get("source_locator", {}).get("sheet") == CARE_SHEET
+            and row.get("source_locator", {}).get("cell") in wanted
+        ]
+        _require(
+            len(selected) == len(wanted)
+            and len({row["source_locator"]["cell"] for row in selected}) == len(wanted),
+            "CONSUMER_BRIEF_CELLS_UNAVAILABLE",
+        )
+        by_cell = {row["source_locator"]["cell"]: row for row in selected}
+        cells_json = [canonical_json_dumps(by_cell[cell]) for cell in wanted]
+        try:
+            return ConsumerCareSnapshot(
+                registry_revision=self.revision,
+                indicator_revision=self.indicator_revisions["survey-indicators"],
+                cells_json=cells_json, cells_sha256=canonical_json_hash(cells_json),
+            )
+        except (ValueError, KeyError):
+            raise ContractViolation(
+                "Selected published cells failed verification.",
+                code="CONSUMER_BRIEF_CELLS_INVALID",
+            ) from None
+
     def indicators(self, study_id: str, offset: int = 0, limit: int = 100, query: str = ""):
         self._bounds(offset, limit)
         self._study(study_id)

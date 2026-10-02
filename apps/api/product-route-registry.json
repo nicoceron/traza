@@ -1429,6 +1429,18 @@
       "method": "POST",
       "path": "/v1/lifecycle/report-removals/{admission_sha256}/resume",
       "private": true
+    },
+    {
+      "id": "consumer_briefs.preview",
+      "method": "POST",
+      "path": "/v1/consumer-briefs/preview",
+      "private": true
+    },
+    {
+      "id": "consumer_briefs.save",
+      "method": "POST",
+      "path": "/v1/consumer-briefs",
+      "private": true
     }
   ]
 }
