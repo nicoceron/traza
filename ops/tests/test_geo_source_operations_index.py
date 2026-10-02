@@ -94,7 +94,9 @@ def test_retained_proof_binds_manifest_spec_and_real_file_integrity(tmp_path):
     assert checked.gates[0].code == "GEO_RETAINED_REVISION_VERIFIED"
     assert checked.gates[0].state == "passed"
     assert checked.sources[0].version == manifest.revision_id
-    assert checked.runs[0].retained_bytes == manifest.features.bytes + manifest.tiles.bytes
+    assert checked.runs == []
+    assert checked.geo_refresh.accepted.manifest_sha256 == manifest.sha256
+    assert checked.geo_refresh.attempts == []
     assert (
         checked.gates[1].state == "not_evaluated"
     )  # Historical2018 is not stale current population.
@@ -106,3 +108,20 @@ def test_retained_proof_binds_manifest_spec_and_real_file_integrity(tmp_path):
     assert broken.gates[0].state == "failed"
     assert broken.index_sha256 != checked.index_sha256
     assert broken.runs == []
+
+
+def test_misbound_retained_manifest_cannot_emit_passed_gate_or_accepted_revision(tmp_path):
+    manifest, _ = retained(tmp_path)
+    for wrong in [
+        manifest.model_copy(update={"layer_id": "bogota-buildings"}),
+        manifest.model_copy(update={"spec_sha256": "f" * 64}),
+    ]:
+        service = SimpleNamespace(
+            retained_manifest=lambda _, value=wrong: value, refresh_attempts=lambda _: []
+        )
+        result = CapabilityRuntime.model_validate(
+            SourceOperationsIndex(city_geo=service).capability("geo:bogota-census-2018")
+        )
+        assert result.gates[0].state == "failed"
+        assert result.geo_refresh.accepted is None
+        assert result.sources[0].version is None

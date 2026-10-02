@@ -4,6 +4,6 @@ depends_on = ["P01", "P04", "P06", "P13"]
 owner_paths = ["packages/cpdi-geography/**", "sql/geography/**", "fixtures/geography/**"]
 public_modules = ["cpdi_geography"]
 allowed_network = []
-declared_state_writes = ["/srv/cpdi/work/geo retained city layer revisions (written only through CityLayerStore by the operator refresh)"]
+declared_state_writes = ["/srv/cpdi/work/geo retained city layer revisions and bounded refresh journals (written through CityLayerStore/CityRefreshJournal by the operator refresh)"]
 verify_command = "uv run python scripts/verify_package.py P14"
 required_reference_ids = ["geoparquet.spec", "h3.api", "polars.lazy", "polars.streaming", "pyarrow.parquet"]

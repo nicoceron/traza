@@ -299,6 +299,11 @@ class CityGeoService:
             related_revisions=related,
         )
 
+    def refresh_attempts(self, layer_id: str):
+        from cpdi_geography.city_refresh import CityRefreshJournal
+
+        return CityRefreshJournal(self._store.root).attempts(layer_id)
+
     def retained_manifest(self, layer_id: str, revision_id: str | None = None) -> GeoLayerManifest:
         """Return the manifest only after normal spec and retained-file verification."""
         return self._require(layer_id, revision_id)[1]

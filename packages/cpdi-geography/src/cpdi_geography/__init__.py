@@ -26,6 +26,7 @@ from cpdi_geography.city_layers import (
     layer_specs,
 )
 from cpdi_geography.city_population import PopulationJoinStager, reviewed_population_rows
+from cpdi_geography.city_refresh import CityRefreshJournal
 from cpdi_geography.city_service import CityGeoService
 from cpdi_geography.contracts import GEOGRAPHY_APPROVED_VIEWS, GEOGRAPHY_TABLE_CONTRACTS
 from cpdi_geography.crosswalk import GeographyCrosswalkService
@@ -59,6 +60,7 @@ __all__ = [
     "CityGeoService",
     "CityLayerSpec",
     "CityLayerStore",
+    "CityRefreshJournal",
     "CrosswalkEdge",
     "DaneMarketProfileProvider",
     "DivipolaReferenceLoader",

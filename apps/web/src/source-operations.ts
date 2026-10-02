@@ -3,6 +3,7 @@ import { canonicalHash } from "./opportunities";
 import { capabilityIds, capabilitySchema as capability } from "./source-capabilities";
 export { capabilityIds } from "./source-capabilities";
 import { operationsRequest } from "./operations-client";
+import { geoRefreshSchema, verifyGeoRefresh } from "./geo-refresh";
 
 const id = z.string().min(1).max(160).regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -14,7 +15,7 @@ const facet = z.enum(["unit", "grain", "universe", "crosswalk", "partition", "ti
 const gateSchema = z.strictObject({ gate: z.enum(["schema", "semantic", "freshness", "budget"]), state: z.enum(["passed", "attention", "failed", "not_evaluated"]), code, detail: z.string().min(1).max(300) });
 const bindingSchema = z.strictObject({ capability_id: capability, label: z.string(), description: z.string(), operations: z.array(z.string().max(80)).max(12), evidence_kinds: z.array(z.enum(["procurement", "directory", "screening", "survey", "market"])).max(4), surfaces: z.array(z.string()).max(8), watches_depend: z.boolean() });
 const servingSchema = z.strictObject({ capability_id: capability, state: serving, since: datetime.nullable(), customer_message: z.string().nullable(), decision_revision: z.number().int().positive().nullable(), blocking_contracts: z.array(mappingId).max(40) });
-const runtimeSchema = z.strictObject({ capability_id: capability, configured: z.boolean(), sources: z.array(z.strictObject({ source_identity: z.string().min(1).max(500), role: z.string(), version: z.string().max(300).nullable() })).max(20), budgets: z.array(z.strictObject({ name: z.string(), value: z.number().int().nonnegative(), unit: z.enum(["bytes", "rows", "seconds", "attempts_per_day", "items"]) })).max(20), runs: z.array(z.strictObject({ run_id: z.string().min(1).max(200), store: z.string(), started_at: datetime, status: z.enum(["running", "succeeded", "failed"]), code: code.nullable(), retained_bytes: z.number().int().nonnegative().nullable() })).max(20), run_store_shared_with: z.array(capability).max(capabilityIds.length), contracts: z.array(z.strictObject({ mapping_id: mappingId, contract_sha256: hash, kind: z.enum(["projection_mapping", "source_extension", "source_semantic_contract"]), status: z.string(), used: z.boolean() })).max(40), gates: z.array(gateSchema).max(4), observed_at: datetime, index_sha256: hash });
+const runtimeSchema = z.strictObject({ capability_id: capability, configured: z.boolean(), sources: z.array(z.strictObject({ source_identity: z.string().min(1).max(500), role: z.string(), version: z.string().max(300).nullable() })).max(20), budgets: z.array(z.strictObject({ name: z.string(), value: z.number().int().nonnegative(), unit: z.enum(["bytes", "rows", "seconds", "attempts_per_day", "items"]) })).max(20), runs: z.array(z.strictObject({ run_id: z.string().min(1).max(200), store: z.string(), started_at: datetime, status: z.enum(["running", "succeeded", "failed"]), code: code.nullable(), retained_bytes: z.number().int().nonnegative().nullable() })).max(20), run_store_shared_with: z.array(capability).max(capabilityIds.length), contracts: z.array(z.strictObject({ mapping_id: mappingId, contract_sha256: hash, kind: z.enum(["projection_mapping", "source_extension", "source_semantic_contract"]), status: z.string(), used: z.boolean() })).max(40), gates: z.array(gateSchema).max(4), observed_at: datetime, index_sha256: hash, geo_refresh: geoRefreshSchema.optional() });
 export const decisionSchema = z.strictObject({ schema_version: z.literal("capability-decision/1"), capability_id: capability, revision: z.number().int().positive(), action: z.enum(["quarantine", "withdraw", "restore"]), state: z.enum(["active", "quarantined", "withdrawn"]), reason: z.string().min(10).max(2000), customer_message: z.string().min(10).max(300), gate_snapshot: z.array(gateSchema).max(4), index_sha256: hash.nullable(), decided_by: id, decided_by_tenant: id, decided_at: datetime, previous_sha256: hash.nullable(), sha256: hash });
 const operationsSchema = z.strictObject({ binding: bindingSchema, serving: servingSchema, runtime: runtimeSchema.nullable(), runtime_error: code.nullable(), semantic_gate: gateSchema });
 const pageSchema = z.strictObject({ items: z.array(operationsSchema).max(capabilityIds.length), index_available: z.boolean(), generated_at: datetime });
@@ -92,13 +93,39 @@ async function verified<T extends { sha256: string }>(value: T, message: string)
 export const verifyDecision = (raw: unknown) => verified(decisionSchema.parse(raw), "CAPABILITY_DECISION_INTEGRITY_INVALID");
 export const verifyMeaningDecision = (raw: unknown) => verified(meaningDecisionSchema.parse(raw), "MEANING_DECISION_INTEGRITY_INVALID");
 
+/** Revalidation removes prior authority immediately; only the latest read may render. */
+export async function readCurrentSource<T>(epoch: { current: number }, read: () => Promise<T>, view: {
+  pending: () => void; ready: (value: T) => void; failed: (error: unknown) => void;
+}) {
+  const current = ++epoch.current;
+  view.pending();
+  try {
+    const value = await read();
+    if (epoch.current !== current) return false;
+    view.ready(value);
+    return true;
+  } catch (error) {
+    if (epoch.current !== current) return false;
+    view.failed(error);
+    throw error;
+  }
+}
+
+async function verifyOperationScope(value: CapabilityOperations, expected: string) {
+  if (value.binding.capability_id !== expected || value.serving.capability_id !== expected
+    || (value.runtime !== null && value.runtime.capability_id !== expected)) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  await verifyGeoRefresh(expected, value.runtime?.geo_refresh);
+}
 export async function capabilityPage(token: string) {
   const page = pageSchema.parse(await operationsRequest(token, "/v1/source-operations/capabilities"));
   if (page.items.map(item => item.binding.capability_id).join() !== capabilityIds.join()) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  await Promise.all(page.items.map(item => verifyOperationScope(item, item.binding.capability_id)));
   return page;
 }
 export async function capabilityDetail(token: string, capabilityId: string) {
   const value = detailSchema.parse(await operationsRequest(token, `/v1/source-operations/capabilities/${capability.parse(capabilityId)}`));
+  await verifyOperationScope(value, capabilityId);
+  if (value.impact.capability_id !== capabilityId) throw new Error("SOURCE_OPERATIONS_SCOPE_MISMATCH");
   await Promise.all(value.decisions.map(verifyDecision));
   await Promise.all(value.schema_incidents.map(async item => {
     await verified(item.incident, "SOURCE_INCIDENT_INTEGRITY_INVALID");

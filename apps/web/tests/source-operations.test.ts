@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { canonicalHash } from "../src/opportunities";
-import { capabilityDetail, decideCapability, decideMeaning, meaningDetail, pendingSourceOperation, reconcileSourceOperation } from "../src/source-operations";
+import { readCurrentSource, capabilityPage, capabilityDetail, decideCapability, decideMeaning, meaningDetail, pendingSourceOperation, reconcileSourceOperation } from "../src/source-operations";
+
+import { capabilityIds } from "../src/source-capabilities";
 
 class Storage { values = new Map<string, string>(); getItem(key: string) { return this.values.get(key) ?? null; } setItem(key: string, value: string) { this.values.set(key, value); } removeItem(key: string) { this.values.delete(key); } }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -127,4 +129,73 @@ it.each(["layer_id", "revision_id", "spec_sha256", "manifest_sha256", "artifact"
   const changed = await geoIncidentDetail({ evidence: { ...evidence, [field]: wrong } });
   vi.stubGlobal("fetch", vi.fn(async () => json(changed)));
   await expect(capabilityDetail("test-token", "geo:bogota-census-2018")).rejects.toThrow();
+});
+
+
+async function refreshOperations() {
+  const body = { schema_version: "city-geo-refresh/1", run_id: "geo-bogota-buildings-123456789abc", layer_id: "bogota-buildings",
+    spec_sha256: "a".repeat(64), started_at: "2026-10-02T12:00:00Z", recorded_at: "2026-10-02T12:01:00Z", phase: "interrupted",
+    prior: { layer_id: "bogota-buildings", revision_id: "20261001T120000Z-123456789abc", manifest_sha256: "b".repeat(64) },
+    candidate: null, previous_sha256: "c".repeat(64), code: "GEO_SOURCE_HTTP_INVALID" };
+  const attempt = { ...body, sha256: await canonicalHash(body) };
+  const base = await incidentDetail();
+  const items = capabilityIds.map(capability_id => ({
+    binding: { ...base.binding, capability_id }, serving: { ...base.serving, capability_id }, semantic_gate: gate, runtime_error: null,
+    runtime: { capability_id, configured: true, sources: [], budgets: [], runs: [], run_store_shared_with: [], contracts: [], gates: [],
+      observed_at: body.recorded_at, index_sha256: "e".repeat(64), ...(capability_id === "geo:bogota-buildings" ? { geo_refresh: { accepted: attempt.prior, attempts: [attempt] } } : {}) },
+  }));
+  const selected = items.find(item => item.binding.capability_id === "geo:bogota-buildings")!;
+  return { page: { items, index_available: true, generated_at: body.recorded_at },
+    detail: { ...base, ...selected, impact: { ...base.impact, capability_id: selected.binding.capability_id }, schema_incidents: [], schema_incident_snapshot_sha256: null } };
+}
+
+it("verifies refresh receipts through the actual capability list request", async () => {
+  const value = await refreshOperations();
+  vi.stubGlobal("fetch", vi.fn(async () => json(value.page)));
+  await expect(capabilityPage("test-token")).resolves.toEqual(value.page);
+  value.detail.runtime.geo_refresh!.attempts[0].code = "ALTERED_FAILURE";
+  await expect(capabilityPage("test-token")).rejects.toThrow("GEO_REFRESH_RECEIPT_INVALID");
+});
+
+it.each(["runtime", "serving"] as const)("rejects cross-row %s binding in list and detail fetches", async field => {
+  const value = await refreshOperations();
+  value.detail[field].capability_id = "geo:bogota-crashes";
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => json(new URL(url, "https://app.example.test").searchParams.get("path") === "/v1/source-operations/capabilities" ? value.page : value.detail)));
+  await expect(capabilityPage("test-token")).rejects.toThrow("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+  await expect(capabilityDetail("test-token", "geo:bogota-buildings")).rejects.toThrow("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+});
+
+it("rejects a correctly hashed receipt for another layer and a wrong detail URL binding", async () => {
+  const value = await refreshOperations();
+  const attempt = value.detail.runtime.geo_refresh!.attempts[0];
+  const { sha256: _ignored, ...body } = { ...attempt, layer_id: "bogota-crashes", run_id: "geo-bogota-crashes-123456789abc", prior: null };
+  value.detail.runtime.geo_refresh!.attempts = [{ ...body, prior: attempt.prior, sha256: await canonicalHash({ ...body, prior: attempt.prior }) }];
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => json(new URL(url, "https://app.example.test").searchParams.get("path") === "/v1/source-operations/capabilities" ? value.page : value.detail)));
+  await expect(capabilityPage("test-token")).rejects.toThrow("GEO_REFRESH_RECEIPT_INVALID");
+  await expect(capabilityDetail("test-token", "geo:bogota-census-2018")).rejects.toThrow("SOURCE_OPERATIONS_SCOPE_MISMATCH");
+});
+
+
+it("clears successful reads on revalidation denial and ignores late success after retry", async () => {
+  const value = await refreshOperations();
+  const epoch = { current: 0 };
+  let rendered: unknown = null;
+  let failure: unknown = null;
+  const view = { pending: () => { rendered = null; failure = null; }, ready: (page: unknown) => { rendered = page; }, failed: (error: unknown) => { failure = error; } };
+  vi.stubGlobal("fetch", vi.fn(async () => json(value.page)));
+  await readCurrentSource(epoch, () => capabilityPage("test-token"), view);
+  expect(rendered).toEqual(value.page);
+  vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "PERMISSION_DENIED" } }, 403)));
+  await expect(readCurrentSource(epoch, () => capabilityPage("test-token"), view)).rejects.toThrow("PERMISSION_DENIED");
+  expect(rendered).toBeNull(); expect(failure).not.toBeNull();
+  let delayed!: (value: unknown) => void;
+  const late = readCurrentSource(epoch, () => new Promise(resolve => { delayed = resolve; }), view);
+  await readCurrentSource(epoch, async () => "fresh retry", view);
+  delayed(value.page);
+  expect(await late).toBe(false);
+  expect(rendered).toBe("fresh retry"); expect(failure).toBeNull();
+  const abandoned = readCurrentSource(epoch, () => new Promise(resolve => { delayed = resolve; }), view);
+  epoch.current += 1;
+  delayed(value.page);
+  expect(await abandoned).toBe(false); expect(rendered).toBeNull();
 });

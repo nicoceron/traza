@@ -147,9 +147,15 @@ run. The launcher stops promptly on `Failed` or `FailureTarget`; the latter can
 precede pod termination and is never permission to start a replacement. Success
 requires `Complete` and terminated owned pods. Missing or replaced Jobs fail
 closed. This follows Kubernetes' [Job terminal condition contract](https://kubernetes.io/docs/concepts/workloads/controllers/job/#terminal-job-conditions).
-A failed run leaves the published
-revision untouched; abandoned staging from a killed run is removed by the next
-run under the refresh lock. After publishing a census or hazard layer the run
+A failure before publication leaves the accepted revision untouched. The durable
+refresh journal records admission, the exact prepared candidate and publication
+separately from the process exit or later exposure work. An interrupted process
+may already have published; reconcile its exact run before another refresh of
+that layer. Reconciliation checks retained bytes and pointer bindings without
+fetching, publishing or rolling back. Malformed or ambiguous state refuses the
+operation. See [refresh outcomes](product/GEO_REFRESH_OUTCOMES.md) for the command,
+bounds and recovery limitations. Abandoned staging is removed by the next
+admitted run under the root refresh lock. After publishing a census or hazard layer the run
 derives every census/hazard pair of that city whose other side is published and
 lists them under `exposure`; a pair that fails there stays pending without
 touching the published layer, and `python -m ops.runtime.geo_city derive --root
@@ -165,7 +171,7 @@ unavailable (`GEO_REVISION_RETIRED`) and never served until it is rebuilt, so a
 manifest can never describe different code; damaged revisions are listed the
 same way with their integrity code.
 
-Local development: publish layers into any directory with
+Local development: publish layers into a canonical absolute directory with
 `uv run python -m ops.runtime.geo_city refresh --root /abs/path --layer <id>`.
 
 ## Verification
