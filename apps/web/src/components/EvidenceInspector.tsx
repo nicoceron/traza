@@ -3,9 +3,11 @@ import { ExternalLink, FileCheck2 } from "lucide-react";
 import type { EvidenceRef } from "../models";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "./ui/sheet";
 
-type Inspection = { title: string; evidence: EvidenceRef[]; details?: Array<[string, string]> };
-const InspectorContext = createContext<(item: Inspection) => void>(() => {});
-export const useEvidenceInspector = () => useContext(InspectorContext);
+export type Inspection = { title: string; evidence: EvidenceRef[]; details?: Array<[string, string]>; scopeKey?: string };
+type Inspector = { open: (item: Inspection) => void; replace: (scopeKey: string, item: Inspection | null) => void };
+const InspectorContext = createContext<Inspector>({ open: () => {}, replace: () => {} });
+export const useEvidenceInspector = () => useContext(InspectorContext).open;
+export const useEvidenceInspectorControls = () => useContext(InspectorContext);
 
 export function officialUrl(value?: string | null) {
   try { const url = new URL(value ?? ""); return url.protocol === "https:" ? url.href : null; } catch { return null; }
@@ -15,8 +17,12 @@ export function EvidenceInspectorProvider({ children }: { children: ReactNode })
   const [selection, setSelection] = useState<Inspection | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
   const open = useCallback((item: Inspection) => { trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setSelection(item); }, []);
+  // A view can refresh or clear only its own open inspection, never another view's.
+  const replace = useCallback((scopeKey: string, item: Inspection | null) => {
+    setSelection(current => current?.scopeKey !== scopeKey || JSON.stringify(current) === JSON.stringify(item) ? current : item);
+  }, []);
   const unique = [...new Map((selection?.evidence ?? []).map(item => [item.evidence_id, item])).values()];
-  return <InspectorContext.Provider value={open}>
+  return <InspectorContext.Provider value={{ open, replace }}>
     {children}
     <Sheet open={Boolean(selection)} onOpenChange={open => { if (!open) setSelection(null); }}>
       <SheetContent className="evidence-inspector" onCloseAutoFocus={event => { event.preventDefault(); if (trigger.current?.isConnected) trigger.current.focus(); }}>

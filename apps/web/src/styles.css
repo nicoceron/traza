@@ -626,3 +626,14 @@ fieldset { min-width: 0; }
 .portal h3, .stack > section > h3 { margin: 0.75rem 0 0.35rem; }
 .portal-notice { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 12px; border-left: 3px solid #467c68; background: #f4f8f6; border-radius: 4px; }
 @media (max-width: 640px) { .document-dimensions { grid-template-columns: minmax(0, 1fr); } .external-header { padding: 12px 16px; } .ownership-row { padding: 10px; } }
+
+/* A shared, keyboard-operable selection across company relationship views. */
+.network-index button[aria-pressed="true"] { background: #e9f4f1; box-shadow: inset 3px 0 var(--teal); }
+.relationship-timeline { padding-inline-start: 1.5rem; }
+.relationship-timeline li { padding: .6rem 0; }
+.relationship-timeline li span { display: block; font-size: .8rem; color: var(--muted); }
+
+.relationship-toolbar { flex-wrap: wrap; align-items: flex-end; }
+.relationship-toolbar > label { display: grid; flex: 1 1 180px; min-width: 0; gap: .3rem; }
+.relationship-toolbar input, .relationship-toolbar select { width: 100%; min-width: 0; }
+.relationship-toolbar > .badge { white-space: normal; max-width: 100%; }
