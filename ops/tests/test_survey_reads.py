@@ -189,6 +189,7 @@ def test_consumed_metadata_must_be_declared(data, filename):
     assert error.value.to_error_detail().code == "SURVEY_REQUIRED_ARTIFACT_MISSING"
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_binding_hash_is_relationship_not_only_file_digest(real_release):
     data, root = real_release
     _rewrite_json(root, "study-bindings.json", lambda v: v.update(registry_sha256="0" * 64))
@@ -208,6 +209,7 @@ def test_binding_hash_is_relationship_not_only_file_digest(real_release):
         ("metadata_url", "https://example.org"),
     ],
 )
+@pytest.mark.retained_data("survey-discovery")
 def test_exact_binding_fields_fail_even_with_updated_file_hash(real_release, field, value):
     data, root = real_release
     _rewrite_json(root, "study-bindings.json", lambda v: v["bindings"][0].update({field: value}))
@@ -217,6 +219,7 @@ def test_exact_binding_fields_fail_even_with_updated_file_hash(real_release, fie
 
 
 @pytest.mark.parametrize("duplicate", [False, True])
+@pytest.mark.retained_data("survey-discovery")
 def test_binding_set_cannot_omit_or_repeat_studies(real_release, duplicate):
     data, root = real_release
 
@@ -235,6 +238,7 @@ def test_binding_set_cannot_omit_or_repeat_studies(real_release, duplicate):
     }
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_global_rows_reject_before_replay(real_release, monkeypatch):
     data, _ = real_release
     monkeypatch.setattr(survey_reads, "MAX_ROWS", 572)
@@ -259,6 +263,7 @@ def test_global_decoded_bytes_and_line_caps(tmp_path, monkeypatch):
     assert error.value.to_error_detail().code == "SURVEY_LINE_LIMIT"
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_real_source_rows_are_replayed_not_just_hash_checked(real_release):
     data, root = real_release
     path = root / "indicators.jsonl.gz"
@@ -283,6 +288,7 @@ def test_real_source_rows_are_replayed_not_just_hash_checked(real_release):
     ],
 )
 @pytest.mark.parametrize("real_release", ["household-indicators"], indirect=True)
+@pytest.mark.retained_data("survey-discovery")
 def test_publication_identity_is_recomputed(real_release, field, value):
     data, root = real_release
     _rewrite_json(root, "publications.json", lambda v: v["items"][0].update({field: value}))
@@ -292,6 +298,7 @@ def test_publication_identity_is_recomputed(real_release, field, value):
 
 
 @pytest.mark.parametrize("real_release", ["household-indicators"], indirect=True)
+@pytest.mark.retained_data("survey-discovery")
 def test_publication_source_hash_requires_actual_evidence(real_release):
     data, root = real_release
     _rewrite_json(root, "publications.json", lambda v: v["items"][0].update(source_sha256="0" * 64))
@@ -300,6 +307,7 @@ def test_publication_source_hash_requires_actual_evidence(real_release):
     assert error.value.to_error_detail().code == "SURVEY_SOURCE_REPLAY_INVALID"
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_all_source_consumed_files_must_be_declared(real_release):
     data, root = real_release
     manifest_path = root / "manifest.json"
@@ -313,6 +321,7 @@ def test_all_source_consumed_files_must_be_declared(real_release):
         assert error.value.to_error_detail().code == "SURVEY_REQUIRED_ARTIFACT_MISSING"
 
 
+@pytest.mark.retained_data("survey-discovery")
 def test_real_replay_preserves_publication_counts_queries_and_zero():
     service = SurveyReads(REAL_DATA)
     assert service.anda_study_count == 571

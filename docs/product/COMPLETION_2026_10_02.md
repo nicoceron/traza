@@ -64,7 +64,7 @@ Operational receipts are under `artifacts/completion-20261002/`.
 | --- | --- |
 | Exact-revision workflow readiness and recovery | Case checks/rankings must match the displayed revision; uncertain writes retain their key until hash-verified readback; recovery is scoped to tenant and actor. |
 | Customer session lifecycle | Existing OIDC flow, bounded invitation state, HTTPS provider endpoints, expiry/revocation and stale-response handling. A deployed customer provider remains unconfigured. |
-| Geo consistency | One retained revision for map/analytics, immediate invalidation after selection edits, point filters, declared tile zoom, bounded cache/timeout behavior. New crash tile fields require refresh before acceptance. |
+| Geo consistency | One retained revision for map/analytics, immediate invalidation after selection edits, point filters, declared tile zoom, bounded cache/timeout behavior. The refreshed crash revision passed API, tile and browser filter acceptance. |
 | Batch intake | Safe bounded file parsing, explicit case-ID mapping, row errors and duplicate correspondence; preview-bound execution and server usage admission. |
 | Commercial scope | Offering, buyer industry and buyer channel are separate; unsupported channels cannot execute a procurement query as demand evidence. |
 | Repeatable releases | Versioned operators fence traffic, drain launches and stop writers before backup and promotion. Independent safety review, frozen image/scan/OCI checks, a live backup, promotion and pre/post-traffic acceptance passed for the first wave. |
@@ -91,8 +91,28 @@ before the prior-image SQLite backup. Integrity, content fingerprints and all 27
 migration IDs passed; promotion and configuration changes occurred while traffic
 was closed. Pre-traffic acceptance passed at 09:45 UTC and post-traffic acceptance
 at 09:46 UTC on October 2. All five app deployments became ready with the verified
-images. No synthetic product records were created. The Bogotá crash refresh and
-its live filter acceptance remain pending; the full goal is open.
+images. No synthetic product records were created. The Bogotá crash refresh completed with 462,077 retained rows from 232 source
+pages, matching the source count with no exclusions. Revision
+`20261002T095425Z-7f28c269330e` is selectable. A 1 km circle returned 8,344 crashes;
+filtering years 2022–2026, hours 6–9 and class CHOQUE returned 186. Selection,
+hexbins and the browser agree (0 with deaths, 132 with injuries, 54 damage-only).
+The decoded tile contained all four filter properties on all 15,094 features,
+and the old retired revision correctly refused analytics. The browser recorded
+no console errors and visibly blocked the unsupported private-buyer channel.
+The full goal remains open.
+
+The post-release load run made 32 anonymous requests at concurrency 2 with zero
+errors: readiness p95 157 ms, geo catalog 2,874 ms, whole-city census 4,205 ms,
+and 1 km facilities selection 2,178 ms. All declared thresholds passed. These
+results do not show a performance improvement over the baseline. The first
+post-load attempt ran requests but failed to save its evidence because the
+output path was relative; its log remains separate from the successful retry.
+
+CI's new operations step exposed missing retained-data declarations in the
+survey reader and brief tests. Those tests now use the repository's existing
+`retained_data("survey-discovery")` convention: they run against installed real
+evidence and report a named skip on code-only checkouts. Isolated survey tests
+remain enabled everywhere. This does not turn absent data into acceptance.
 Release receipts: `artifacts/releases/completion-20261002-r2/snapshot/plan/`.
 
 An isolated browser journey exercised the actual HTTP API, Node gateway and P05

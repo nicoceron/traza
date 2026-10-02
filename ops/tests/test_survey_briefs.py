@@ -10,6 +10,8 @@ from ops.runtime.survey_reads import SurveyReads
 
 from cpdi_contracts import ContractViolation, canonical_json_hash
 
+pytestmark = pytest.mark.retained_data("survey-discovery")
+
 DATA = Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
 
 
