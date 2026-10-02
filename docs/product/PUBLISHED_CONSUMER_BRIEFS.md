@@ -1,8 +1,16 @@
 # Published consumer questions and retained answers
 
-Implementation in progress; no new test, browser, deployment or customer
-acceptance is claimed. This advances R033/R036/R069 and S19/S22 across the
-already materialized families. It does not claim all survey topics are covered.
+Implemented for the already materialized families, advancing R033/R036/R069
+and S19/S22. This does not claim all survey topics are covered. The first
+Pegasus run passed 75 focused application checks and 85 retained-source checks,
+including all 5,386 rows, exact selections in every family and unchanged legacy
+digital output. Full web passed 80 Node and 727 Vitest tests (one skipped);
+production build, contract TypeScript, boundaries, references and lock checks
+passed. One analyst TypeScript callback guard and six lint findings were fixed
+after that run and await their follow-up checks. Peak memory was 903 MiB under
+the 3 GiB / 2 CPU serial fence. Two native restart/report tests were deselected
+because Pegasus native PDF packages remain unavailable. Browser, native PDF,
+derivative, deployment and genuine customer acceptance remain pending.
 
 The sole registry derives from the existing P12 source-cell replay, never from
 discovery metadata or a text-search match. Its code-owned families are ECC,

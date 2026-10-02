@@ -166,7 +166,11 @@ function Actions({ token, tenant, actor, allowed }: { token: string; tenant: str
         : data.status === "no_matching_estimates" ? <p>No hay estimaciones para esta combinación. Cambia los filtros; no se extrapolan otras poblaciones.</p>
         : <fieldset disabled={busy}><SurveyIndicatorTable rows={data.items.map(publishedRecord)}
           selected={new Set(basket?.cells.map(cell => cell.selection.indicator_id))}
-          onSelect={(_row, index, checked) => select(data.items[index], checked)} /></fieldset>}
+          onSelect={(row, index, checked) => {
+            const cell = data.items[index];
+            if (!cell || cell.selection.indicator_id !== row.indicator_id) return;
+            select(cell, checked);
+          }} /></fieldset>}
       <div className="pagination-controls">
         <button disabled={busy || !query?.offset} onClick={() => filter({ offset: Math.max(0, (query?.offset ?? 0) - 25) })}>Celdas anteriores</button>
         <span>{query ? query.offset + data.items.length : 0} de {data.total}</span>

@@ -19,20 +19,28 @@ from cpdi_contracts.workflows import CreateWorkRequest
 
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Text = Annotated[str, Field(min_length=1, max_length=4000)]
-Family = Literal["ECC", "ENUT", "ENLEC", "ENPH", "ENTIC Hogares", "ECV", "EGIT", "EMICRON", "Multipurpose"]
+Family = Literal[
+    "ECC", "ENUT", "ENLEC", "ENPH", "ENTIC Hogares", "ECV", "EGIT", "EMICRON", "Multipurpose"
+]
 MAX_CELL_BYTES = 32768
 MAX_BRIEF_BYTES = 524288
 VERSION = "published-consumer-brief/1"
 SCOPE_LABEL = "Dominios publicados de cada celda; no se combinan poblaciones"
 FAMILIES = {
-    "ECC": ("691",), "ENUT": ("910",), "ENLEC": ("550",),
-    "ENPH": ("566",), "ENTIC Hogares": ("909",), "ECV": ("905",),
+    "ECC": ("691",),
+    "ENUT": ("910",),
+    "ENLEC": ("550",),
+    "ENPH": ("566",),
+    "ENTIC Hogares": ("909",),
+    "ECV": ("905",),
     "EGIT": ("864", "publication-98cf2f8ab1e3a58eb34e2aaf"),
-    "EMICRON": ("914",), "Multipurpose": ("743",),
+    "EMICRON": ("914",),
+    "Multipurpose": ("743",),
 }
 CULTURAL = frozenset(("ECC", "ENUT", "ENLEC"))
 UNITS = {
-    "percent": "%", "books_per_person": "libros por persona",
+    "percent": "%",
+    "books_per_person": "libros por persona",
     "minutes_per_participant_day": "minutos por participante al día",
     "thousand_COP_per_acquiring_household_month": "miles de COP por hogar adquirente al mes",
     "COP_per_person_day": "COP por persona al día",
@@ -88,7 +96,12 @@ class PublishedCell(Closed):
         model = CulturalIndicator if family in CULTURAL else HouseholdIndicator
         model.model_validate(raw)
         source = urlsplit(raw["source_url"])
-        if source.scheme != "https" or source.netloc != "www.dane.gov.co" or source.query or source.fragment:
+        if (
+            source.scheme != "https"
+            or source.netloc != "www.dane.gov.co"
+            or source.query
+            or source.fragment
+        ):
             raise ValueError("PUBLISHED_SOURCE_INVALID")
         if raw["unit"] not in UNITS:
             raise ValueError("PUBLISHED_UNIT_UNREVIEWED")
@@ -122,16 +135,32 @@ def cohort_value(raw: dict) -> dict:
     # A conditional participant mean is distinct from a population percentage,
     # even where the publisher gives both the same sex label.
     denominator = raw.get("denominator")
-    return {"cohort": raw["cohort"], "population": raw["population"], "denominator": {key: denominator[key] for key in ("kind", "label", "unit")} if denominator else None, "unit": raw["unit"]}
+    return {
+        "cohort": raw["cohort"],
+        "population": raw["population"],
+        "denominator": {key: denominator[key] for key in ("kind", "label", "unit")}
+        if denominator
+        else None,
+        "unit": raw["unit"],
+    }
 
 
 def selection_for(raw: dict, text: str) -> PublishedSelection:
     locator = raw["source_locator"]
-    identity = [raw["family"], raw["source_url"], raw["source_sha256"], locator.get("sheet", locator.get("worksheet")), question_label(raw)]
+    identity = [
+        raw["family"],
+        raw["source_url"],
+        raw["source_sha256"],
+        locator.get("sheet", locator.get("worksheet")),
+        question_label(raw),
+    ]
     return PublishedSelection(
-        indicator_id=raw["indicator_id"], row_sha256=hashlib.sha256(text.encode()).hexdigest(),
-        question_id=canonical_json_hash(identity), period=raw["period"],
-        domain_id=canonical_json_hash(domain_value(raw)), cohort_id=canonical_json_hash(cohort_value(raw)),
+        indicator_id=raw["indicator_id"],
+        row_sha256=hashlib.sha256(text.encode()).hexdigest(),
+        question_id=canonical_json_hash(identity),
+        period=raw["period"],
+        domain_id=canonical_json_hash(domain_value(raw)),
+        cohort_id=canonical_json_hash(cohort_value(raw)),
     )
 
 
@@ -180,7 +209,12 @@ class PublishedCatalog(Closed):
             or (self.status == "published_estimates") != (self.total > 0)
             or [row.family for row in self.families] != list(FAMILIES)
             or any(cell.record()["family"] != self.request.family for cell in self.items)
-            or any(getattr(self.request, field) is not None and getattr(cell.selection, field) != getattr(self.request, field) for cell in self.items for field in ("question_id", "period", "domain_id", "cohort_id"))
+            or any(
+                getattr(self.request, field) is not None
+                and getattr(cell.selection, field) != getattr(self.request, field)
+                for cell in self.items
+                for field in ("question_id", "period", "domain_id", "cohort_id")
+            )
             or canonical_json_hash(self.model_dump(mode="json", exclude={"sha256"})) != self.sha256
         ):
             raise ValueError("PUBLISHED_CATALOG_BINDING_INVALID")
@@ -195,7 +229,11 @@ class PublishedBriefRequest(Closed):
 
     @model_validator(mode="after")
     def unique(self) -> Self:
-        if not self.title.strip() or not self.question.strip() or len({c.indicator_id for c in self.cells}) != len(self.cells):
+        if (
+            not self.title.strip()
+            or not self.question.strip()
+            or len({c.indicator_id for c in self.cells}) != len(self.cells)
+        ):
             raise ValueError("PUBLISHED_SELECTION_INVALID")
         return self
 
@@ -229,7 +267,14 @@ class PublishedBrief(Closed):
 
     @classmethod
     def build(cls, request, snapshot, tenant, actor):
-        body = dict(schema_version=VERSION, tenant_id=tenant, principal_id=actor, request=request.model_dump(mode="json"), snapshot=snapshot.model_dump(mode="json"), limitations=LIMITATIONS)
+        body = dict(
+            schema_version=VERSION,
+            tenant_id=tenant,
+            principal_id=actor,
+            request=request.model_dump(mode="json"),
+            snapshot=snapshot.model_dump(mode="json"),
+            limitations=LIMITATIONS,
+        )
         return cls(**body, sha256=canonical_json_hash(body))
 
 
@@ -244,7 +289,9 @@ class CreatePublishedWorkRequest(CreateWorkRequest):
             self.title != self.published_brief.title
             or self.content.scope.question != self.published_brief.question
             or self.content.scope.geography != SCOPE_LABEL
-            or self.market_query or self.market_family or self.candidate_ids
+            or self.market_query
+            or self.market_family
+            or self.candidate_ids
             or self.opportunity_case_id is not None
         ):
             raise ValueError("PUBLISHED_WORK_SCOPE_INVALID")

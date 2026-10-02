@@ -15,11 +15,11 @@ from cpdi_contracts import (
     canonical_json_hash,
 )
 from cpdi_contracts.published_consumer import (
+    CreatePublishedWorkRequest,
     PublishedBrief,
+    PublishedBriefRequest,
     PublishedCatalog,
     PublishedCatalogQuery,
-    PublishedBriefRequest,
-    CreatePublishedWorkRequest,
 )
 from cpdi_contracts.workflows import WorkEvidence, WorkRevision
 
@@ -68,7 +68,9 @@ def register_published_consumer_routes(app, services, security):
         response_model=PublishedCatalog,
         operation_id="published_consumer.catalog",
     )
-    def catalog(body: PublishedCatalogQuery, request: Request, principal: Principal = Depends(creator)):
+    def catalog(
+        body: PublishedCatalogQuery, request: Request, principal: Principal = Depends(creator)
+    ):
         closed(request)
         context = security.read_context(request, principal)
         if services.survey_reads is None:
@@ -78,7 +80,9 @@ def register_published_consumer_routes(app, services, security):
         try:
             result = services.survey_reads.published_catalog(body)
         except ValueError:
-            raise DependencyUnavailable("Published catalog failed verification.", code="PUBLISHED_CATALOG_INVALID") from None
+            raise DependencyUnavailable(
+                "Published catalog failed verification.", code="PUBLISHED_CATALOG_INVALID"
+            ) from None
         with services.application_state.read(context) as session:
             require_scope(session, principal)
         return result

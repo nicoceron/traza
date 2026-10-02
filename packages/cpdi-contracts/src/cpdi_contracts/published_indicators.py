@@ -117,5 +117,3 @@ class HouseholdIndicator(SurveyIndicatorBase):
     vintage: str
     historical: bool
     limitations: list[str]
-
-
