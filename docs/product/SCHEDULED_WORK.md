@@ -67,7 +67,13 @@ before invoking the existing source refresh service. Source refresh identity and
 captured case revision survive crash replay. Five-minute leases permit recovery;
 Dagster's genuine run status prevents redispatch while a run is still active.
 Each occurrence has at most three Dagster attempts, with two bounded step
-retries per run. Repeated signed delivery returns the original result. An
+retries per run for uncertain callback delivery or pending/running receipts.
+Cancellation, rejected callbacks and failed source outcomes do not use those
+step retries. A 1800-second job runtime limit lets normal Dagster monitoring
+end an orphaned active run after its code server disappears; it does not prove
+the API stopped or override P05 leases and receipts. See the bounded
+[actual-process recovery acceptance](SCHEDULED_WORK_PROCESS_RECOVERY.md).
+Repeated signed delivery returns the original result. An
 operator may pause/edit/resume a failed watch for a new configuration occurrence;
 a watch whose original creator was revoked requires a newly authorized watch.
 

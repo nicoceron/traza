@@ -113,6 +113,16 @@ backup attempt remains evidence; an explicit `--attempt retry1` through `retry9`
 creates a new receipt before any promotion Job exists. Select that exact receipt
 with `--backup-receipt app-state-backup.retry1.json` in later commands.
 
+Prior-image helpers retain the Job UID returned by creation, then poll that exact
+Job with a 300-second observation deadline and bounded reads. `Failed` or
+`FailureTarget` ends polling immediately;
+Job/pod snapshots and bounded pod logs remain beside the requested manifest.
+Diagnostic capture can add up to 30 seconds per command after failure detection.
+Missing/replaced/terminating Jobs cannot count as success. Failure detection does
+not prove the pods stopped: a retry still requires the normal quiescence check,
+a new explicit attempt, and retained evidence. No helper automatically retries,
+cancels or deletes a Job. See [Kubernetes Job conditions](https://kubernetes.io/docs/concepts/workloads/controllers/job/#terminal-job-conditions).
+
 ## Promote, patch at zero and verify before opening
 
 ```bash
