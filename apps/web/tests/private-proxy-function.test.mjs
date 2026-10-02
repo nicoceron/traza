@@ -112,6 +112,39 @@ test("workflow commands and reports remain private with exact method and query p
   assert.deepEqual(handler.policy("/v1/workflows/test-case", "GET"), ["revision"]);
 });
 
+test("source impact is an authenticated read with one exact revision query", async () => {
+  const path = "/v1/workflows/test-case/source-impact";
+  assert.deepEqual(handler.policy(path, "GET"), ["revision"]);
+  assert.equal(handler.policy(path, "POST"), null);
+  assert.equal(publicHandler.routePolicy(path), null);
+  const unauthenticated = res(); await handler(req(path, { token: "" }), unauthenticated);
+  assert.equal(unauthenticated.statusCode, 401);
+  for (const query of ["&revision=1&revision=2", "&revision=1&tenant_id=foreign"]) {
+    const request = req(path); request.url += query;
+    const rejected = res(); await handler(request, rejected);
+    assert.equal(rejected.statusCode, 400);
+  }
+});
+
+test("screening recovery stays private with separate read and reconciliation methods", async () => {
+  const path = "/v1/screening-operations/11111111-1111-4111-8111-111111111111";
+  assert.deepEqual(handler.policy(path, "GET"), ["request_sha256"]);
+  assert.equal(handler.policy(path, "POST"), null);
+  assert.deepEqual(handler.policy(`${path}/reconcile`, "POST"), []);
+  assert.equal(handler.policy(`${path}/reconcile`, "GET"), null);
+  for (const target of [path, `${path}/reconcile`]) assert.equal(publicHandler.routePolicy(target), null);
+  const anonymous = res(); await handler(req(path, { token: "" }), anonymous);
+  assert.equal(anonymous.statusCode, 401);
+  for (const query of ["&request_sha256=a&request_sha256=b", "&tenant_id=foreign"]) {
+    const request = req(path); request.url += query;
+    const rejected = res(); await handler(request, rejected);
+    assert.equal(rejected.statusCode, 400);
+  }
+  const noCsrf = res();
+  await handler(req(`${path}/reconcile`, { method: "POST", token: "", body: { action: "cancel" }, headers: { cookie: "__Host-cpdi-session=isolated_session", origin: "https://localhost:1234" } }), noCsrf);
+  assert.equal(noCsrf.statusCode, 403);
+});
+
 test("private report download preserves bytes and forces sandboxed attachment", async () => {
   const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
   process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";

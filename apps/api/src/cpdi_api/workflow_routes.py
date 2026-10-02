@@ -16,6 +16,7 @@ from cpdi_contracts import (
     canonical_json_hash,
 )
 from cpdi_contracts.policy import ApplyPolicyRequest
+from cpdi_contracts.screening_usage import ReconcileScreening, ScreeningOperation
 from cpdi_contracts.workflow_policy import pinned_policy, policy_gaps
 from cpdi_contracts.workflows import (
     CreateWorkRequest,
@@ -282,7 +283,44 @@ def register_workflow_routes(app, services, security):
         )
         return await ScreeningRefreshService(
             services.application_state, services.organization_reads
-        ).refresh(case_id, body, context)
+        ).interactive(case_id, body, context, services.capability_gate)
+
+    @app.get(
+        "/v1/screening-operations/{operation_key}",
+        response_model=ScreeningOperation,
+        operation_id="workflows.screening.operation",
+    )
+    def screening_operation(
+        operation_key: str,
+        request: Request,
+        request_sha256: str = Query(pattern=r"^[a-f0-9]{64}$"),
+        principal: Principal = Depends(reader),
+    ):
+        context = security.read_context(request, principal)
+        with services.application_state.read(context) as session:
+            result = session.screening_usage.operation(operation_key, request_sha256, context)
+        if result is None:
+            raise NotFound("Screening operation not found.", code="SCREENING_OPERATION_NOT_FOUND")
+        return result
+
+    @app.post(
+        "/v1/screening-operations/{operation_key}/reconcile",
+        response_model=ScreeningOperation,
+        operation_id="workflows.screening.reconcile",
+    )
+    def reconcile_screening(
+        operation_key: str,
+        body: ReconcileScreening,
+        request: Request,
+        principal: Principal = Depends(writer),
+    ):
+        context = security.mutation_context(
+            request, principal, operation_key, purpose_code="screening_reconciliation"
+        )
+        with services.application_state.write(context) as session:
+            return session.screening_usage.reconcile(
+                operation_key, body.request_sha256, context, cancel=body.action == "cancel"
+            )
 
     @app.post(
         "/v1/workflows/{case_id}/reports",

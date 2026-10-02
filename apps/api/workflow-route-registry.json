@@ -57,6 +57,24 @@
       "private": true
     },
     {
+      "id": "workflows.screening.operation",
+      "method": "GET",
+      "path": "/v1/screening-operations/{operation_key}",
+      "private": true
+    },
+    {
+      "id": "workflows.screening.reconcile",
+      "method": "POST",
+      "path": "/v1/screening-operations/{operation_key}/reconcile",
+      "private": true
+    },
+    {
+      "id": "workflows.source_impact",
+      "method": "GET",
+      "path": "/v1/workflows/{case_id}/source-impact",
+      "private": true
+    },
+    {
       "id": "workflows.reports.create",
       "method": "POST",
       "path": "/v1/workflows/{case_id}/reports",

@@ -128,6 +128,13 @@ flowchart LR
    impact. A breaking semantic change quarantines affected capabilities, not
    unrelated products. Preserve earlier reports and explain changed evidence.
 
+Current capability blocks also annotate authorized saved cases, their evidence
+and retained report rows through the exact-revision
+[`source-impact` contract](WORKFLOW_CONTRACT.md#current-source-impact-on-retained-revisions).
+This checks only the existing capability-to-evidence bindings. Unmapped evidence
+is explicitly unassessed. The annotation does not rewrite a report or infer
+source supersession, freshness or clearance from operational availability.
+
 The first useful review unit is an exact projection/question, not every field of
 every source. Continue accounting for all known objects and unresolved fields,
 but do not make universal completion a prerequisite for honest scoped delivery.

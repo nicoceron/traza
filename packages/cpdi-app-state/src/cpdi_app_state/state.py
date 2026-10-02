@@ -1799,6 +1799,7 @@ class ApplicationSession:
         from cpdi_app_state.policies import PolicyRepository
         from cpdi_app_state.repeated_work import RepeatedWorkRepository
         from cpdi_app_state.review_queue import ReviewQueueRepository
+        from cpdi_app_state.screening_usage import ScreeningUsageRepository
         from cpdi_app_state.service_accounts import ServiceAccountRepository
 
         # Usage metering, support and platform source operations (p05_0026-0027).
@@ -1811,6 +1812,7 @@ class ApplicationSession:
 
         repository = ApplicationRepositories(guard)
         self.workflows = WorkflowRepository(repository)
+        self.screening_usage = ScreeningUsageRepository(repository)
         self.identity = IdentityRepository(repository)
         self.lifecycle = LifecycleRepository(repository)
         self.policies = PolicyRepository(repository)

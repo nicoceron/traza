@@ -10,6 +10,7 @@ from functools import wraps
 from typing import TYPE_CHECKING
 
 from cpdi_app_state.sqlite import cursor_decode, cursor_encode, utc_deadline_key, utc_text
+from cpdi_app_state.workflows import WorkflowRepository
 from cpdi_contracts import (
     AuditEventInput,
     Conflict,
@@ -35,6 +36,8 @@ from cpdi_contracts.source_operations import (
     MeaningDecisionCommand,
     MeaningDecisionPage,
     ServingState,
+    WorkflowCapabilityImpact,
+    WorkflowSourceImpact,
 )
 
 if TYPE_CHECKING:
@@ -484,6 +487,44 @@ class SourceOperationRepository:
         return value
 
     # Tenant impact, always inside the caller's tenant and case visibility
+    def workflow_impact(self, case_id, context, *, revision: int) -> WorkflowSourceImpact:
+        """Check only evidence from one authorized, integrity-verified saved revision."""
+
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+            raise ContractViolation("Exact revision required.", code="IMPACT_REVISION_INVALID")
+        work = WorkflowRepository(self._r).get(case_id, context, revision)
+        capabilities, assessed = [], set()
+        for capability_id, binding in CAPABILITY_BINDINGS.items():
+            evidence_ids = [
+                item.evidence_id for item in work.evidence if item.kind in binding.evidence_kinds
+            ]
+            if not evidence_ids:
+                continue
+            state = self.serving_state(capability_id)
+            capabilities.append(
+                WorkflowCapabilityImpact(
+                    capability_id=capability_id,
+                    label=binding.label,
+                    evidence_ids=evidence_ids,
+                    serving_state=state.state,
+                    since=state.since,
+                    customer_message=state.customer_message,
+                    decision_revision=state.decision_revision,
+                )
+            )
+            assessed.update(evidence_ids)
+        return WorkflowSourceImpact(
+            tenant_id=work.tenant_id,
+            case_id=work.case_id,
+            revision=work.revision,
+            work_sha256=work.sha256,
+            checked_at=self._r._guard.now(),
+            capabilities=capabilities,
+            unassessed_evidence_ids=[
+                item.evidence_id for item in work.evidence if item.evidence_id not in assessed
+            ],
+        )
+
     def _visible(self, tenant, case_id) -> bool:
         try:
             self._r._visible_case_row(tenant, case_id)

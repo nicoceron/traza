@@ -150,8 +150,9 @@ def test_migrations_integrity_and_production_synchronous_full(tmp_path: Path) ->
         "p05_0025",
         "p05_0026",
         "p05_0027",
+        "p05_0028",
     ]
-    assert first.current_version == "p05_0027"
+    assert first.current_version == "p05_0028"
     assert first.checksum_verified is True
     assert second.applied == []
     assert state.integrity_check().status == "pass"

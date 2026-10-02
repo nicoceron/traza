@@ -3,14 +3,16 @@ import { listPolicies, readPolicy, type PolicyRevision } from "../policies";
 import { mutateWork, type Work } from "../workflows";
 import { ErrorState } from "./ui";
 
-export function ApplyPolicyPanel({ work, token, tenant, actor, disabled, onApplied }: {
-  work: Work; token: string; tenant: string; actor: string; disabled: boolean; onApplied: (work: Work) => void;
+export function ApplyPolicyPanel({ work, token, tenant, actor, disabled, onApplied, onBusyChange }: {
+  work: Work; token: string; tenant: string; actor: string; disabled: boolean; onApplied: (work: Work) => void; onBusyChange?: (busy: boolean) => void;
 }) {
   const [policies, setPolicies] = useState<PolicyRevision[]>([]); const [cursor, setCursor] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState<Error | null>(null);
   const selected = policies.find(policy => policy.policy_id === selectedId);
   const compatible = selected?.content.subject_type === "legal_entity" && selected.content.jurisdiction === work.content.scope.jurisdiction;
   const generation = useRef(0);
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
+  useEffect(() => () => { onBusyChange?.(false); }, [onBusyChange]);
   useEffect(() => { generation.current += 1; setBusy(false); setError(null); return () => { generation.current += 1; }; }, [work.case_id, work.revision, tenant, token]);
   useEffect(() => {
     let current = true; setSelectedId(""); setPolicies([]); setCursor(null);
@@ -25,9 +27,10 @@ export function ApplyPolicyPanel({ work, token, tenant, actor, disabled, onAppli
     {cursor ? <button className="button button-secondary" disabled={disabled || busy} onClick={() => { const current = generation.current; setBusy(true); void listPolicies(token, tenant, false, cursor).then(page => { if (current === generation.current) { setPolicies(prior => [...prior, ...page.items]); setCursor(page.next_cursor); } }).catch(failure => { if (current === generation.current) setError(failure instanceof Error ? failure : new Error("No se pudo cargar la siguiente página.")); }).finally(() => { if (current === generation.current) setBusy(false); }); }}>Más políticas publicadas</button> : null}
     {selected ? <><p>Propósito: {selected.content.purpose}</p><ul>{selected.content.checks.map(check => <li key={check.check_id}>{check.label} · {check.requirement === "required" ? "Obligatoria" : check.requirement === "optional" ? "Opcional" : "No aplica"} · {check.freshness_hours} horas · {check.collection === "manual_evidence" ? "Evidencia manual; sin consulta automática" : check.collection === "private_list" ? "Lista privada del cliente (registro del cliente)" : check.source_id} · {check.rationale}</li>)}</ul><p>Revisión independiente obligatoria. La falta de evidencia sigue siendo una brecha; la política no acredita acceso a fuentes.</p></> : null}
     <button className="button button-primary" disabled={disabled || busy || !selected || !compatible} onClick={() => {
-      if (!selected || !compatible) return; const current = generation.current; setBusy(true); setError(null);
+      if (disabled || busy || !selected || !compatible) return; const current = generation.current; setBusy(true); setError(null);
       void (async () => {
         const pinned = await readPolicy(token, tenant, selected.policy_id, selected.revision);
+        if (current !== generation.current) return;
         if (pinned.sha256 !== selected.sha256) throw new Error("POLICY_SELECTION_MISMATCH");
         const applied = await mutateWork(token, { tenant, actor }, `policy:${work.case_id}`, `/v1/workflows/${work.case_id}/policy`, { expected_revision: work.revision, policy_id: selected.policy_id, policy_revision: selected.revision, policy_sha256: selected.sha256 });
         if (current === generation.current) onApplied(applied);
