@@ -273,9 +273,18 @@ class MBTilesWriter:
         self.max_bytes = max(self.max_bytes, len(data))
 
     def close(self) -> None:
+        """Commit, then compact into a sibling file and replace the original.
+
+        A plain VACUUM stages a full copy in the system temporary directory; in the
+        refresh Job that is a 64 MiB ephemeral volume, smaller than a city's tiles.
+        VACUUM INTO keeps the copy on the same volume as the layer being built.
+        """
         self._db.commit()
-        self._db.execute("VACUUM")
+        compacted = self._path.with_name(self._path.name + ".compact")
+        compacted.unlink(missing_ok=True)
+        self._db.execute("VACUUM INTO ?", (str(compacted),))
         self._db.close()
+        os.replace(compacted, self._path)
 
 
 def build_revision(

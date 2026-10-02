@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import gzip
 import os
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -513,3 +514,22 @@ def test_exposure_failure_on_one_hazard_layer_does_not_fail_the_census_read(publ
     )
     exposure = next(d for d in result.distributions if d.name == "exposure_bogota-hazard-flood")
     assert result.count == 3 and exposure.items == [] and "No disponible" in exposure.note
+
+
+def test_tile_compaction_stays_beside_the_layer(tmp_path: Path) -> None:
+    """Compaction must not stage a copy in system temp (64 MiB in the refresh Job)."""
+    from cpdi_geography import MBTilesWriter
+
+    spec = layer_spec("bogota-census-2018")
+    path = tmp_path / "tiles.mbtiles"
+    writer = MBTilesWriter(path, spec, spec.city.bounds)
+    writer.add(14, 4823, 7934, b"\x1a\x00", 1)
+    statements: list[str] = []
+    writer._db.set_trace_callback(statements.append)
+    writer.close()
+    assert [s for s in statements if s.lstrip().upper().startswith("VACUUM")] == [
+        f"VACUUM INTO '{path}.compact'"
+    ]
+    assert sorted(item.name for item in tmp_path.iterdir()) == ["tiles.mbtiles"]
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT count(*) FROM tiles").fetchone() == (1,)
