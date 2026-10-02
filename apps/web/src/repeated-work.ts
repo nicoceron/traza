@@ -344,7 +344,8 @@ export async function repeatMutation<T extends RepeatedRecord>(
   clearPending(scope, marker);
   return current;
 }
-export async function repeatReconcile(token: string, scope: RepeatScope) {
+export async function repeatReconcile(token: string, scope: RepeatScope, active: () => boolean = () => true) {
+  if (!active()) throw new Error("REPEAT_SCOPE_CHANGED");
   const marker = repeatPending(scope);
   if (!marker) throw new Error("REPEAT_NO_PENDING_OPERATION");
   const saved = await repeatRead(
@@ -354,6 +355,7 @@ export async function repeatReconcile(token: string, scope: RepeatScope) {
     repeatedRecordSchema,
   );
   const result = await readBack(token, scope, saved);
+  if (!active()) throw new Error("REPEAT_SCOPE_CHANGED");
   clearPending(scope, marker);
   return result;
 }

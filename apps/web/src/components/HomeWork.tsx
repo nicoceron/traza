@@ -1,3 +1,4 @@
+import { changeLink } from "../change-links";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { caseLink, defaultLibraryFilters, readLibrary, type LibraryItem } from "../case-library";
@@ -68,8 +69,8 @@ export function HomeWork() {
     <Section title="Borradores recuperables" subtitle="Cambios sin guardar que se conservan solo para ti durante 7 días." load={drafts} retry={retryDrafts} empty={value => !value.items.length} more={<Link to="/cases">Ver todos los borradores</Link>}>
       {value => <ul className="home-list">{value.items.map(item => <li key={item.draft_id}><Link to="/drafts/$draftId" params={{ draftId: item.draft_id }}>{item.label || draftLabel(item.target)}</Link><small>{draftLabel(item.target)} · guardado {when(item.updated_at)}</small></li>)}</ul>}
     </Section>
-    <Section title="Cambios de evidencia sin reconocer" subtitle="Detectados por vigilancias; una fuente no disponible no se registra como cambio." load={changes} retry={retryChanges} empty={value => !value.items.length} more={<Link to="/work">Abrir trabajo recurrente</Link>}>
-      {value => <><ul className="home-list">{value.items.map(item => <li key={item.change_id}><Link to="/cases/$caseId" params={{ caseId: item.case_id }}>{repeatLabels[item.kind] ?? item.kind}: {item.changed.length + item.added.length + item.removed.length} elementos</Link><small>{when(item.created_at)}{item.unknown.length ? ` · ${item.unknown.length} sin determinar` : ""}</small></li>)}</ul>{value.next_cursor ? <p className="muted">Hay más cambios sin reconocer en Trabajo recurrente.</p> : null}</>}
+    <Section title="Cambios de evidencia sin reconocer" subtitle="Detectados por vigilancias; una fuente no disponible no se registra como cambio." load={changes} retry={retryChanges} empty={value => !value.items.length} more={<Link to="/work" search={{ tab: "changes" }}>Abrir buzón de cambios</Link>}>
+      {value => <><ul className="home-list">{value.items.map(item => <li key={item.change_id}><Link {...changeLink(tenant, item.change_id)}>{repeatLabels[item.kind] ?? item.kind}: {item.changed.length + item.added.length + item.removed.length} elementos</Link><small>{when(item.created_at)}{item.unknown.length ? ` · ${item.unknown.length} sin determinar` : ""}</small></li>)}</ul>{value.next_cursor ? <p className="muted">Hay más cambios sin reconocer en Trabajo recurrente.</p> : null}</>}
     </Section>
     <Section title="Casos recientes" subtitle="Últimos casos actualizados en tu organización." load={recent} retry={retryRecent} empty={value => !value.items.length} more={<Link to="/cases">Abrir biblioteca de casos</Link>}>
       {value => <ul className="home-list">{value.items.map((item: LibraryItem) => <li key={item.case_id}><Link {...caseLink(item)}>{item.title}</Link><small>{item.kind === "case" ? "Caso" : kindLabels[item.kind]} · {labels[item.status] ?? item.status}{item.owner === actor ? " · a tu cargo" : ""} · {when(item.updated_at)}</small></li>)}</ul>}

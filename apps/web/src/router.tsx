@@ -1,3 +1,4 @@
+import { changeRoutePath } from "./change-links";
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
 import { casesSearch, legacyCaseRedirect } from "./case-links";
 import { AppShell } from "./AppShell";
@@ -65,7 +66,8 @@ const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/su
 const casesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases", validateSearch: casesSearch, beforeLoad: legacyCaseRedirect, component: lazyRouteComponent(() => import("./screens/CasesScreen"), "CasesScreen") });
 const scenariosRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scenarios", component: lazyRouteComponent(() => import("./screens/ScenariosScreen"), "ScenariosScreen") });
 const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/team", component: lazyRouteComponent(() => import("./screens/TeamScreen"), "TeamScreen") });
-const repeatedRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work", component: lazyRouteComponent(() => import("./screens/RepeatedWorkScreen"), "RepeatedWorkScreen") });
+const repeatedRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work", validateSearch: (search: Record<string, unknown>): { tab?: "changes" } => search.tab === "changes" ? { tab: "changes" } : {}, component: lazyRouteComponent(() => import("./screens/RepeatedWorkScreen"), "RepeatedWorkScreen") });
+const changeRoute = createRoute({ getParentRoute: () => rootRoute, path: changeRoutePath, component: lazyRouteComponent(() => import("./screens/ChangeDetailScreen"), "ChangeDetailScreen") });
 const policyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/policies", component: lazyRouteComponent(() => import("./screens/PolicyScreen"), "PolicyScreen") });
 const lifecycleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lifecycle", component: lazyRouteComponent(() => import("./screens/LifecycleScreen"), "LifecycleScreen") });
 const sharedReportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/shared", component: lazyRouteComponent(() => import("./screens/SharedReportScreen"), "SharedReportScreen") });
@@ -86,7 +88,7 @@ const meaningReviewRoute = createRoute({ getParentRoute: () => rootRoute, path: 
 // Documents, KYB requests and the external counterparty portal (p05_0020-0022).
 const kybTemplatesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/kyb-templates", component: lazyRouteComponent(() => import("./screens/KybTemplatesScreen"), "KybTemplatesScreen") });
 const counterpartyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/submit", component: lazyRouteComponent(() => import("./screens/CounterpartyPortalScreen"), "CounterpartyPortalScreen") });
-const routeTree = rootRoute.addChildren([homeRoute, searchRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, privateListsRoute, caseRoute, caseOpportunityRoute, caseShortlistRoute, draftRoute, usageRoute, supportRoute, sourceOperationsRoute, meaningReviewRoute, kybTemplatesRoute, counterpartyRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, searchRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, changeRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, privateListsRoute, caseRoute, caseOpportunityRoute, caseShortlistRoute, draftRoute, usageRoute, supportRoute, sourceOperationsRoute, meaningReviewRoute, kybTemplatesRoute, counterpartyRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { canonicalHash } from "./opportunities";
-import { privateCaseRequest } from "./private-cases";
+import { privateCaseRequest, PrivateRequestError } from "./private-cases";
 import { changeSchema, repeatPageSchema, repeatRead, type RepeatScope } from "./repeated-work";
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/), text = z.string();
@@ -46,4 +46,17 @@ export async function readChangeRevision(token: string, scope: RepeatScope, expe
       result.value.change_id !== expected.change_id || result.value.case_id !== expected.case_id ||
       await canonicalHash(result.value) !== expected.change_sha256) throw new Error("CHANGE_HISTORY_INVALID");
   return result;
+}
+
+/** Resolve current authorized state, then verify its exact retained version. */
+export async function readChangeDetail(token: string, scope: RepeatScope, changeId: string) {
+  const value = await repeatRead(token, scope, `/v1/changes/${encodeURIComponent(changeId)}`, changeSchema);
+  if (value.change_id !== changeId || value.before.case_id !== value.case_id || value.after.case_id !== value.case_id) throw new Error("CHANGE_HISTORY_INVALID");
+  const retained = revisionSchema.parse(await privateCaseRequest(token, `/v1/changes/${encodeURIComponent(changeId)}/history/${value.version}`));
+  await verifyEntry(retained.entry, scope, changeId, value.case_id);
+  if (retained.entry.version !== value.version || await canonicalHash(value) !== retained.entry.change_sha256 || await canonicalHash(retained.value) !== retained.entry.change_sha256) throw new Error("CHANGE_HISTORY_INVALID");
+  return value;
+}
+export function changeAccessFailure(error: unknown) {
+  return error instanceof PrivateRequestError && [401, 403, 404].includes(error.status);
 }

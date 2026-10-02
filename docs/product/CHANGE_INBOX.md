@@ -55,3 +55,43 @@ reload/reauthentication. After reusing the existing bounded JSON style, the
 observed mobile viewport and document width were both 375px. No customer or
 production records were used. Secret-free receipts are retained under
 `artifacts/completion-20261002/change-inbox-ui/`.
+
+The dedicated S31 detail address is `/w/{workspace_id}/changes/{change_id}`.
+Home and the change inbox link to this address; `/work?tab=changes` returns
+directly to the inbox. Only opaque identifiers enter the URL. The current session
+must match the URL workspace before any change request. The page resolves current
+authorized state and verifies its exact immutable version and case binding before
+showing evidence. Unknown, foreign and restricted changes share the unavailable
+state; authentication, permission and service/integrity failures are distinct from
+a genuine empty inbox. Revocation discovered during a history read clears current
+and historical content as well as the earlier success notice.
+
+The detail page owns assignment, acknowledgement and reopening; the inbox no
+longer duplicates that editor. It reuses the existing actor-bound command marker
+and operation readback. A lost response survives reload without storing private
+form text. An in-memory same-intent retry remains available until reload; after
+reload the retained operation key supports authorized reconciliation. No new
+command replaces an uncertain command. A session change cannot clear its marker
+or publish a late response. The route focuses its heading region after navigation
+and provides native keyboard links, controls and bounded evidence rendering.
+
+Actual isolated API/P05/gateway acceptance covered direct URL sign-in, lost
+acknowledgement response, reload and recovery, reopening, exact historical
+readback, keyboard inbox/detail navigation, wrong-workspace refusal before any
+change request, genuine missing state, current actor revocation, case restriction
+and signout clearing. The observed mobile viewport and document width were both
+375px. Receipts and screenshots are under
+`artifacts/completion-20261002/change-detail-ui/`; the disposable database,
+credentials, certificates, servers and browser tab were removed after acceptance.
+
+The remaining R061/S31 delivery gap is larger than routing. The current
+[webhook contract](CUSTOMER_WEBHOOKS.md) emits `case.revision.changed`, while a
+meaningful watch change and its immutable review version are separate records.
+A bounded next slice should bind detected/recurred change IDs, versions and
+hashes to the existing P05 outbox in the same transaction, retain unchanged-data
+suppression, and expose exact authorized attempt/delivery receipts in this view.
+It must reuse current subscription, expiry/revocation, signing and retry owners,
+without treating internal acknowledgement or an HTTP 2xx as customer processing.
+Then the [scheduled-work acceptance](SCHEDULED_WORK.md) requires one genuine
+scheduled source change and an authorized receiver's independently persisted
+matching event. An isolated browser fixture does not establish that acceptance.

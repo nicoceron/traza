@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { changeLink } from "../change-links";
 import { z } from "zod";
 import { privateCaseRequest } from "../private-cases";
 import { canonicalJson } from "../opportunities";
@@ -7,7 +9,6 @@ import { usageAdmission } from "../usage";
 import { BatchFileIntake } from "./BatchFileIntake";
 import { BatchAdmission } from "./BatchAdmission";
 import { defaultChangeFilters, readChangeInbox, type ChangeFilters } from "../change-inbox";
-import { ChangeHistory } from "./ChangeHistory";
 import {
   pageSchema as workflowPageSchema,
   type WorkSummary,
@@ -15,7 +16,6 @@ import {
 import {
   batchRows,
   batchSchema,
-  changeSchema,
   portfolioSchema,
   readBatchPreview,
   repeatLabels,
@@ -152,9 +152,7 @@ function ConnectedRepeatedWork({
     [watchPolicy, setWatchPolicy] = useState(""),
     [intervalHours, setIntervalHours] = useState("24"),
     [freshnessHours, setFreshnessHours] = useState("48");
-  const [change, setChange] = useState<Change | null>(null),
-    [changeOwner, setChangeOwner] = useState(scope.principal),
-    [receipt, setReceipt] = useState("");
+  const [change, setChange] = useState<Change | null>(null);
   const [changeFilters, setChangeFilters] = useState<ChangeFilters>(defaultChangeFilters);
   const [draftChangeFilters, setDraftChangeFilters] = useState<ChangeFilters>(defaultChangeFilters);
   const [busy, setBusy] = useState(false),
@@ -296,15 +294,10 @@ function ConnectedRepeatedWork({
     setIntervalHours(String(value?.interval_hours ?? 24));
     setFreshnessHours(String(value?.freshness_hours ?? 48));
   };
-  const chooseChange = (value: Change) => {
-    setChange(value);
-    setChangeOwner(value.owner);
-    setReceipt(value.receipt ?? "");
-  };
   const accept = (value: RepeatedRecord) => {
     if ("change_id" in value) {
       setTab("changes");
-      chooseChange(value);
+      setChange(value);
     } else if ("portfolio_id" in value) {
       setTab("portfolios");
       choosePortfolio(value);
@@ -478,30 +471,6 @@ function ConnectedRepeatedWork({
         enabled: watch.enabled,
       })
     : Boolean(watchTitle || watchCase || watchPolicy);
-  const changeDirty = Boolean(
-    change &&
-    (receipt !== (change.receipt ?? "") || changeOwner !== change.owner),
-  );
-  const saveChange = async (state: "open" | "acknowledged") => {
-    if (!change) return;
-    const current = generation.current;
-    const value = await repeatMutation(
-      token,
-      scope,
-      `/v1/changes/${change.change_id}`,
-      {
-        expected_version: change.version,
-        state,
-        owner: changeOwner,
-        receipt,
-      },
-      changeSchema,
-      () => current === generation.current,
-    );
-    if (current !== generation.current) return;
-    chooseChange(value);
-    await load("changes");
-  };
   const saveWatch = async () => {
     const content = watchContent(watch?.enabled ?? true);
     const value = await repeatMutation(
@@ -1267,7 +1236,7 @@ function ConnectedRepeatedWork({
             subtitle="Las ausencias parciales, fallas de fuente y cambios de alcance no prueban una eliminación."
           >
             <form className="work-form" onSubmit={event => { event.preventDefault(); void action(async () => { await load("changes", undefined, draftChangeFilters); setChange(null); }); }}>
-              <fieldset disabled={busy || changeDirty}>
+              <fieldset disabled={busy}>
                 <label>Estado<select value={draftChangeFilters.state} onChange={event => setDraftChangeFilters(value => ({ ...value, state: event.target.value as ChangeFilters["state"] }))}><option value="open">Sin reconocer</option><option value="acknowledged">Reconocidos</option><option value="all">Todos</option></select></label>
                 <label>Responsable (vacío: todos)<input value={draftChangeFilters.owner} maxLength={160} onChange={event => setDraftChangeFilters(value => ({ ...value, owner: event.target.value.trim() }))} /></label>
                 <label>Identificador de caso (vacío: todos)<input value={draftChangeFilters.case_id} maxLength={160} onChange={event => setDraftChangeFilters(value => ({ ...value, case_id: event.target.value.trim() }))} /></label>
@@ -1278,26 +1247,9 @@ function ConnectedRepeatedWork({
             {changes.length ? (
               <div className="work-list">
                 {changes.map((value) => (
-                  <button
-                    className="work-list-item"
-                    key={value.change_id}
-                    disabled={busy || changeDirty}
-                    onClick={() => void action(async () => {
-                      const current = generation.current;
-                      const fresh = await repeatRead(token, scope, `/v1/changes/${value.change_id}`, changeSchema);
-                      if (current === generation.current) chooseChange(fresh);
-                    })}
-                  >
-                    <span>
-                      <strong>
-                        {repeatLabels[value.kind]} · {value.case_id}
-                      </strong>
-                      <small>
-                        {repeatLabels[value.state]} · {value.owner} ·{" "}
-                        {formatTime(value.created_at)}
-                      </small>
-                    </span>
-                  </button>
+                  <Link className="work-list-item" key={value.change_id} {...changeLink(scope.tenant, value.change_id)}>
+                    <span><strong>{repeatLabels[value.kind]} · {value.case_id}</strong><small>{repeatLabels[value.state]} · {value.owner} · {formatTime(value.created_at)}</small></span>
+                  </Link>
                 ))}
               </div>
             ) : loaded ? (
@@ -1306,106 +1258,7 @@ function ConnectedRepeatedWork({
                 detail="No hay cambios que coincidan con esta consulta. Prueba otros filtros o actualiza el estado para incluir actividad nueva."
               />
             ) : null}
-            {change ? (
-              <>
-                <p>
-                  {viewCase(change.case_id)} · revisiones{" "}
-                  {change.before.case_revision} → {change.after.case_revision}
-                </p>
-                <div className="table-scroll">
-                  <table className="data-table">
-                    <caption>Comparación conservada</caption>
-                    <thead>
-                      <tr>
-                        <th>Tipo</th>
-                        <th>Identidades de registro</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[
-                        ["Agregados", change.added],
-                        ["Modificados", change.changed],
-                        [
-                          "Retirados en cobertura comparable completa",
-                          change.removed,
-                        ],
-                        ["Ausencia o alcance desconocido", change.unknown],
-                      ].map(([label, values]) => (
-                        <tr key={label as string}>
-                          <th>{label}</th>
-                          <td>
-                            {(values as string[]).join(", ") || "Ninguno"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <details>
-                  <summary>
-                    Revisiones de fuente y evidencia de comparación
-                  </summary>
-                  <pre className="work-json">
-                    {JSON.stringify(
-                      { before: change.before, after: change.after },
-                      null,
-                      2,
-                    )}
-                  </pre>
-                </details>
-                <p>
-                  {change.acknowledged_by
-                    ? `Reconocido por ${change.acknowledged_by} · ${formatTime(change.acknowledged_at)}`
-                    : "Pendiente de revisión"}
-                </p>
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void action(() =>
-                      saveChange(
-                        change.state === "open" ? "acknowledged" : "open",
-                      ),
-                    );
-                  }}
-                >
-                  <fieldset className="work-form" disabled={busy || !writable}>
-                    {changeDirty ? (
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        onClick={() => chooseChange(change)}
-                      >
-                        Descartar edición del cambio
-                      </button>
-                    ) : null}
-                    {memberSelector("Asignar a", changeOwner, setChangeOwner)}
-                    <WorkField
-                      label="Constancia de revisión o motivo de reapertura"
-                      value={receipt}
-                      onChange={setReceipt}
-                      multiline
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      disabled={!receipt.trim()}
-                      onClick={() =>
-                        void action(() => saveChange(change.state))
-                      }
-                    >
-                      Guardar asignación y constancia
-                    </button>
-                    <button className="button button-primary">
-                      {change.state === "open"
-                        ? "Reconocer cambio"
-                        : "Reabrir cambio"}
-                    </button>
-                  </fieldset>
-                </form>
-                <ChangeHistory key={`${change.change_id}:${change.version}`} token={token} scope={scope} changeId={change.change_id} caseId={change.case_id} />
-              </>
-            ) : null}
+            {change ? <p role="status">Resultado recuperado: <Link {...changeLink(scope.tenant, change.change_id)}>abrir cambio y verificar su versión actual</Link>.</p> : null}
           </Panel>
         </TabsContent>
         <TabsContent value="usage">
