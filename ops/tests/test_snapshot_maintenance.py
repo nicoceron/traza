@@ -350,6 +350,32 @@ def test_unknown_pvc_controller_and_hpa_refuse_before_mutation(setup):
         m.close(root)
 
 
+@pytest.mark.parametrize("endpoints", [None, []])
+def test_empty_endpoint_slice_allows_quiescence_and_closed_check(setup, endpoints):
+    root, _, cluster = setup
+    for service in ("api", "web", "dagster-web"):
+        value = obj("EndpointSlice", service, {})
+        value["metadata"]["labels"] = {"kubernetes.io/service-name": service}
+        value["endpoints"] = endpoints
+        cluster.values["endpointslices"][service] = value
+    m.close(root)
+    m.quiesce(root)
+    m.assert_closed(root)
+
+
+@pytest.mark.parametrize("endpoints", [False, {}, ""])
+def test_invalid_endpoint_slice_refuses_quiescence_before_mutation(setup, endpoints):
+    root, base, cluster = setup
+    m.close(root)
+    value = obj("EndpointSlice", "web", {})
+    value["metadata"]["labels"] = {"kubernetes.io/service-name": "web"}
+    value["endpoints"] = endpoints
+    cluster.values["endpointslices"]["web"] = value
+    with pytest.raises(RuntimeError, match="ENDPOINTS_INVALID"):
+        m.quiesce(root)
+    assert not (base / "maintenance-quiesce.jsonl").exists()
+
+
 def test_closure_rechecks_endpoints_new_cronjobs_ingresses_and_pod_selectors(setup):
     root, _, cluster = quiesced(setup)
     value = obj("EndpointSlice", "stale", {})

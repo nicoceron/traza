@@ -329,8 +329,10 @@ def _fences(receipt, *, include_api):
         )
     for value in kjson("get", "endpointslices")["items"]:
         if value["metadata"].get("labels", {}).get("kubernetes.io/service-name") in selected:
+            endpoints = value.get("endpoints")
+            require(endpoints is None or isinstance(endpoints, list), "ENDPOINTS_INVALID")
             require(
-                not any(endpoint.get("addresses") for endpoint in value.get("endpoints", [])),
+                not any(endpoint.get("addresses") for endpoint in endpoints or []),
                 "SERVICE_ENDPOINTS_NOT_CLOSED",
             )
     cronjobs = _controllers(deployments, _objects("cronjobs"))
