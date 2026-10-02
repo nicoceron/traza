@@ -530,6 +530,19 @@ def plan_dir(release, name):
     return base
 
 
+def rollback_note(recovery_mode):
+    require(recovery_mode in recovery.MODES, "RECOVERY_MODE")
+    databases = (
+        "app.sqlite and catalog.sqlite as one bound recovery set"
+        if recovery_mode == "app-catalog"
+        else "app.sqlite"
+    )
+    return (
+        "Apply ONLY via the documented rollback procedure, "
+        f"after scaling writers to 0 and restoring {databases}."
+    )
+
+
 def plan(args):
     release = Release(
         args.snapshot,
@@ -657,10 +670,7 @@ def plan(args):
     write_x(base / "kubectl-diff.txt", "\n".join(diff_text))
 
     rollback = {
-        "note": (
-            "Apply ONLY via the documented rollback procedure, "
-            "after scaling writers to 0 and restoring app.sqlite."
-        ),
+        "note": rollback_note(release.recovery_mode),
         "configmap/cpdi-runtime": [
             {"op": "test", "path": "/data/CPDI_RELEASE_ID", "value": release.release},
             *[
