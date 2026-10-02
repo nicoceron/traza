@@ -597,6 +597,8 @@ fieldset { min-width: 0; }
 .button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-dark); color: var(--text); }
 .home-work + .workflow-grid { margin-top: 0.5rem; }
 /* Usage, support and source operations */
+.source-generation-panel { min-width: 0; overflow-wrap: anywhere; }
+.source-generation-panel code { overflow-wrap: anywhere; word-break: break-all; white-space: normal; }
 /* Long identifiers wrap in text; tables keep column widths and scroll horizontally. */
 .ops-panel, .ops-trace { overflow-wrap: break-word; }
 .ops-gates { list-style: none; padding: 0; margin: 0.25rem 0; }

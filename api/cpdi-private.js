@@ -157,6 +157,11 @@ function policy(path, method) {
   if (new RegExp(`^/v1/support/requests/${ID}$`).test(path) && method === "GET") return ["revision"];
   if (new RegExp(`^/v1/support/requests/${ID}/history$`).test(path) && method === "GET") return ["before", "limit"];
   if (new RegExp(`^/v1/support/requests/${ID}/(?:respond|inform)$`).test(path) && method === "POST") return [];
+  if (path === "/v1/source-generations" && method === "GET") return ["before", "limit"];
+  if (["/v1/source-generations/stage-retained", "/v1/source-generations/promotions"].includes(path) && method === "POST") return [];
+  if (/^\/v1\/source-generations\/generation-[a-f0-9]{64}\/preview$/.test(path) && method === "GET") return ["action"];
+  if (new RegExp(`^/v1/source-generation-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (new RegExp(`^/v1/source-generation-operations/${ID}/reconcile$`).test(path) && method === "POST") return [];
   if (path === "/v1/source-operations/capabilities" && method === "GET") return [];
   if (/^\/v1\/source-operations\/capabilities\/[a-z_]{3,40}$/.test(path) && method === "GET") return [];
   if (/^\/v1\/source-operations\/capabilities\/[a-z_]{3,40}\/decisions$/.test(path)) return method === "GET" ? ["before", "limit"] : method === "POST" ? [] : null;

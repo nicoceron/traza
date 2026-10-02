@@ -364,6 +364,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     register_usage_routes(app, services, security)
     register_support_routes(app, services, security)
     register_source_operation_routes(app, services, security)
+    from cpdi_api.source_generation_routes import register_source_generation_routes
+
+    register_source_generation_routes(app, services, security)
     # Customer documents, KYB requests, counterparty portal and declared ownership.
     from cpdi_api.document_routes import register_document_routes
     from cpdi_api.kyb_routes import register_counterparty_routes, register_kyb_routes

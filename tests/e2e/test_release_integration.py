@@ -199,6 +199,7 @@ def test_catalog_and_app_migrations_from_empty_and_previous_state(tmp_path: Path
     assert [item.migration_id for item in catalog.initialize().applied] == [
         "p04_0001",
         "p04_0002",
+        "p04_0003",
     ]
     assert catalog.initialize().applied == []
     assert catalog.integrity_check().status == "pass"
@@ -260,9 +261,11 @@ def test_catalog_and_app_migrations_from_empty_and_previous_state(tmp_path: Path
         "p05_0029",
         "p05_0030",
         "p05_0031",
+        "p05_0032",
+        "p05_0033",
     ]
     assert upgraded.prior_version == "p05_0001"
-    assert upgraded.current_version == "p05_0031"
+    assert upgraded.current_version == "p05_0033"
     assert upgraded.checksum_verified is True
     assert current_app.initialize().applied == []
     assert current_app.integrity_check().status == "pass"
