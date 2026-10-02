@@ -655,11 +655,68 @@ CPDI cache removal is not established; no global prune, reset or unrelated
 resource deletion was performed. The exact image deletion journal is retained
 under `artifacts/completion-20261002/workspace-archive/local-docker-removal-results.jsonl`.
 
+Ten rebuildable Mac dependency directories were subsequently removed: `.venv`
+and `apps/web/node_modules` from the integration checkout, all three agent
+checkouts and the primary native-stack checkout. Each root was an owned,
+non-symlink, ignored directory containing no tracked files; agents and executable
+process checks confirmed they were unused. Exact device/inode checks were repeated
+before removal. Source, lockfiles, retained data and acceptance artifacts remain.
+The per-directory journal is `workspace-archive/mac-dependency-removal-results.jsonl`.
+APFS sharing prevents treating the pre-removal size estimate as physical space
+reclaimed. Dependencies are now provisioned for validation on Pegasus.
+
 Pegasus has SSH access and K3s but initially lacked the Dockerfile build tooling.
 User-owned tool setup is separate from the one-time administrator prerequisite
 for distro `uidmap`, `rootlesskit` and `slirp4netns`. Do not substitute the live
 containerd socket, weaken AppArmor or resume Mac builds when that prerequisite
 is unavailable. No R7 candidate has been deployed at this checkpoint.
+
+## Combined retention, upstream observations and tenant checks
+
+The next source checkpoint combines [report-family artifact retention](REPORT_ARTIFACT_RETENTION.md),
+[typed geographic upstream observations](GEO_UPSTREAM_OBSERVATIONS.md), and
+[real-tenant isolation scenarios](TENANT_ISOLATION_ACCEPTANCE.md). Migration 0038
+adds permanent report-removal membership and immutable receipts. Shared P03
+publication locks prevent an old renderer from recreating removed artifacts;
+the normal API, worker and restore paths honor those markers. This remains a
+bounded artifact-removal feature, not general private-state erasure. No live
+purge has run.
+
+Both current OpenAPI snapshots were exported together on Pegasus and have SHA-256
+`40778e236ee1f67847fc8325ff4a0cd60b9fdaae62c2a760cba2fdd2eaaa778c`.
+The current private-route inventory contains 289 operations, with 157 explicitly
+outside the new isolation scenarios. The frozen R1 files remain unchanged.
+The report-retention client and panel were expanded into readable source without
+changing their emitted runtime AST.
+
+At source `ac50642`, Pegasus passed both TypeScript checks, the production web
+build, 77 Node gateway/server checks and 698 Vitest checks (one optional skip).
+The web job used one worker, peaked at 804.3 MiB and used no swap. The affected
+geographic/runtime group passed all 83 tests after installing the official
+extension for locked DuckDB 1.5.5 and the verified Docker/Compose clients.
+That job peaked at 281.2 MiB and used no swap. Jobs shared the exclusive lock
+and 3 GiB / two-core resource limits in the
+[Pegasus runbook](../PEGASUS_DEVELOPMENT.md).
+The four real migration-preservation tests and three P03 publication-fence tests
+also passed there, including cross-process lock exclusion and the permanent
+removal marker after lifecycle reopening.
+
+The earlier complete operations run had 703 passes, four failures and 27 errors.
+Those failures identified missing host prerequisites: spatial, the Compose
+client and native PDF libraries. The spatial/Compose failures now pass in the
+affected-file rerun; a complete green operations run is still outstanding.
+The strengthened tenant suite passed eight tests, while two report-backed
+fixtures failed with `REPORT_PDF_RENDER_FAILED`. An isolated import probe
+confirmed missing `libpango-1.0-0`. The administrator package step, complete
+report/backend reruns and report-retention browser acceptance remain pending;
+those errors were not converted into skips or acceptance.
+
+PR #8 merged as `8381338` after all seven hosted checks passed. The primary
+checkout is clean at that merged revision and its old merged working branch was
+removed. This newer source checkpoint has not been deployed. R6 remains the
+accepted live release; the never-deployed R7 image tags remain removed from the
+Mac. The Docker client on Pegasus is ready for configuration checks, but a
+rootless daemon and image-build readiness are not yet established.
 
 ## Remaining scope
 

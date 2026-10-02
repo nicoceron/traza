@@ -34,6 +34,8 @@ For this installation, run dependency installation, full tests, image builds and
 container checks on Pegasus over SSH. Keep the memory-constrained Mac for editing
 and lightweight checks; do not start local Docker workloads for CPDI. Run heavy
 jobs serially with resources reserved for the existing cluster services.
+The [Pegasus development runbook](docs/PEGASUS_DEVELOPMENT.md) records the native
+dependencies, shared lock, resource limits and noninteractive tool configuration.
 
 Use Python 3.12, uv and Node 22. Install the frozen dependencies:
 
