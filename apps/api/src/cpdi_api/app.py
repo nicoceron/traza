@@ -361,6 +361,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.workspace_routes import register_workspace_routes
 
     register_workspace_routes(app, services, security)
+    from cpdi_api.unfinished_work_routes import register_unfinished_work_routes
+
+    register_unfinished_work_routes(app, services, security)
     from cpdi_api.case_assignment_routes import register_case_assignment_routes
 
     register_case_assignment_routes(app, services, security)

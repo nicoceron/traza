@@ -1517,6 +1517,37 @@ class RepeatedWorkRepository:
             dispatch_id=row["dispatch_id"], state=row["state"], error_code=row["error_code"]
         )
 
+    def scheduled_occurrence(self, dispatch_id, context, *, watch_id=None):
+        """Read an exact occurrence under current normal watch/case authority."""
+        from cpdi_contracts.unfinished_work import WatchOccurrence
+
+        tenant = self._scope(context)
+        row = self._r._db.execute(
+            "SELECT * FROM repeat_scheduled_dispatch WHERE tenant_id=? AND dispatch_id=?",
+            (tenant, dispatch_id),
+        ).fetchone()
+        if row is None or (watch_id is not None and row["watch_id"] != watch_id):
+            raise NotFound("Watch occurrence not found.", code="SCHEDULED_DISPATCH_NOT_FOUND")
+        watch = self.watch(row["watch_id"], context)
+        current = self._row("repeat_watch", "watch_id", watch.watch_id, context)
+        return WatchOccurrence(
+            tenant_id=tenant,
+            dispatch_id=row["dispatch_id"],
+            watch_id=watch.watch_id,
+            case_id=watch.case_id,
+            title=watch.title,
+            state=row["state"],
+            created_by=row["created_by"],
+            owner_id=row["owner_id"],
+            due_at=row["due_at"],
+            created_at=row["created_at"],
+            completed_at=row["completed_at"],
+            attempt=row["attempt"],
+            lease_until=row["lease_until"],
+            error_code=row["error_code"],
+            configuration_current=row["schedule_generation"] == current["schedule_generation"],
+        )
+
     def _dispatch_cancel(self, row, context, reason):
         self._r._write().execute(
             "UPDATE repeat_scheduled_dispatch SET state='cancelled',error_code=?,lease_until=NULL,"

@@ -1327,6 +1327,24 @@
       "method": "POST",
       "path": "/v1/territory-briefs",
       "private": true
+    },
+    {
+      "id": "workspace.unfinished",
+      "method": "GET",
+      "path": "/v1/unfinished-work",
+      "private": true
+    },
+    {
+      "id": "repeat.watch_occurrence",
+      "method": "GET",
+      "path": "/v1/watches/{watch_id}/occurrences/{dispatch_id}",
+      "private": true
+    },
+    {
+      "id": "workflows.report",
+      "method": "GET",
+      "path": "/v1/workflows/{case_id}/reports/{report_id}",
+      "private": true
     }
   ]
 }

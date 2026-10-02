@@ -1,3 +1,4 @@
+import { workSearch, reportSearch } from "./unfinished-work";
 import { changeRoutePath } from "./change-links";
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
 import { casesSearch, legacyCaseRedirect } from "./case-links";
@@ -66,7 +67,7 @@ const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/su
 const casesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases", validateSearch: casesSearch, beforeLoad: legacyCaseRedirect, component: lazyRouteComponent(() => import("./screens/CasesScreen"), "CasesScreen") });
 const scenariosRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scenarios", component: lazyRouteComponent(() => import("./screens/ScenariosScreen"), "ScenariosScreen") });
 const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/team", component: lazyRouteComponent(() => import("./screens/TeamScreen"), "TeamScreen") });
-const repeatedRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work", validateSearch: (search: Record<string, unknown>): { tab?: "changes" } => search.tab === "changes" ? { tab: "changes" } : {}, component: lazyRouteComponent(() => import("./screens/RepeatedWorkScreen"), "RepeatedWorkScreen") });
+const repeatedRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work", validateSearch: workSearch, component: lazyRouteComponent(() => import("./screens/RepeatedWorkScreen"), "RepeatedWorkScreen") });
 const changeRoute = createRoute({ getParentRoute: () => rootRoute, path: changeRoutePath, component: lazyRouteComponent(() => import("./screens/ChangeDetailScreen"), "ChangeDetailScreen") });
 const policyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/policies", component: lazyRouteComponent(() => import("./screens/PolicyScreen"), "PolicyScreen") });
 const lifecycleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lifecycle", component: lazyRouteComponent(() => import("./screens/LifecycleScreen"), "LifecycleScreen") });
@@ -76,7 +77,7 @@ const integrationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "
 const reviewQueueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/review-queue", component: lazyRouteComponent(() => import("./screens/ReviewQueueScreen"), "ReviewQueueScreen") });
 const privateListsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists", component: lazyRouteComponent(() => import("./screens/PrivateListsScreen"), "PrivateListsScreen") });
 // Workspace productivity: stable case, opportunity, shortlist and draft deep links.
-const caseRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$caseId", component: lazyRouteComponent(() => import("./screens/CaseDetailScreen"), "CaseDetailScreen") });
+const caseRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$caseId", validateSearch: reportSearch, component: lazyRouteComponent(() => import("./screens/CaseDetailScreen"), "CaseDetailScreen") });
 const caseOpportunityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$caseId/opportunity", component: lazyRouteComponent(() => import("./screens/OpportunityScreen"), "OpportunityScreen") });
 const caseShortlistRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$caseId/shortlist", component: lazyRouteComponent(() => import("./screens/ShortlistScreen"), "ShortlistScreen") });
 const draftRoute = createRoute({ getParentRoute: () => rootRoute, path: "/drafts/$draftId", component: lazyRouteComponent(() => import("./screens/DraftScreen"), "DraftScreen") });

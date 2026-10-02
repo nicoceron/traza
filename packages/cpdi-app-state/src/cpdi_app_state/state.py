@@ -1861,6 +1861,9 @@ class ApplicationSession:
 
         self.drafts = DraftRepository(repository)
         self.case_library = CaseLibraryRepository(repository)
+        from cpdi_app_state.unfinished_work import UnfinishedWorkRepository
+
+        self.unfinished_work = UnfinishedWorkRepository(repository)
         from cpdi_app_state.case_assignment import CaseAssignmentRepository
 
         self.case_assignments = CaseAssignmentRepository(repository)

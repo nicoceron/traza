@@ -1084,6 +1084,26 @@ class WorkflowRepository:
                     context,
                 )
 
+    def report(self, case_id, report_id, context):
+        """Exact case/report binding, including requests outside the recent list page."""
+        from cpdi_contracts.unfinished_work import CaseReportRun
+
+        tenant = self._scope(context)
+        row = self._r._db.execute(
+            "SELECT revision FROM work_report WHERE tenant_id=? AND case_id=? AND report_id=?",
+            (tenant, case_id, report_id),
+        ).fetchone()
+        if row is None:
+            raise NotFound("Case report not found.", code="WORK_REPORT_NOT_FOUND")
+        work = self.get(case_id, context, row["revision"])
+        return CaseReportRun(
+            tenant_id=tenant,
+            case_id=case_id,
+            revision=work.revision,
+            work_sha256=work.sha256,
+            state=self._r.get_report(report_id, context),
+        )
+
     def claim_report(self, report_id: str, execution_token: str, context: MutationContext) -> bool:
         db = self._r._write()
         tenant = self._scope(context)

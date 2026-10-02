@@ -81,6 +81,9 @@ function policy(path, method) {
   if (new RegExp(`^/v1/identity/(?:invites/${ID}/revoke|members/${ID})$`).test(path) && method === "POST") return [];
   if (["/v1/geo-briefs", "/v1/geo-briefs/preview", "/v1/territory-briefs", "/v1/territory-briefs/preview"].includes(path) && method === "POST") return [];
   if (["/v1/scenarios", "/v1/scenarios/evaluate"].includes(path) && method === "POST") return [];
+  if (path === "/v1/unfinished-work" && method === "GET") return ["kind", "limit", "cursor"];
+  if (new RegExp(`^/v1/watches/${ID}/occurrences/${ID}$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}$`).test(path) && method === "GET") return [];
   if (path === "/v1/workflows") return method === "GET" ? ["query", "kind", "limit", "cursor"] : method === "POST" ? [] : null;
   if (path === "/v1/workspace/members" && method === "GET") return [];
   if (new RegExp(`^/v1/workflow-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
