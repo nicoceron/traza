@@ -310,7 +310,11 @@ def workflow_report_input(request, work, template) -> ReportInput:
             }
         )
     for observed in work.evidence:
-        if observed.kind == "scenario":
+        if observed.kind == "market" and observed.payload.get("schema_version") == "city-brief/1":
+            from cpdi_reports.geo_briefs import city_brief_report_section
+
+            sections.append(city_brief_report_section(observed.payload))
+        elif observed.kind == "scenario":
             from cpdi_reports.scenarios import scenario_report_section
 
             sections.append(scenario_report_section(observed.payload))

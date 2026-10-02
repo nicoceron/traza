@@ -345,6 +345,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.geo_routes import register_geo_routes
 
     register_geo_routes(app, services, security)
+    from cpdi_api.geo_brief_routes import register_geo_brief_routes
+
+    register_geo_brief_routes(app, services, security)
     from cpdi_api.private_list_routes import register_private_list_routes
 
     register_private_list_routes(app, services, security)

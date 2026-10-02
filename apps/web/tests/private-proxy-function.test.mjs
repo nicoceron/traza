@@ -330,3 +330,12 @@ test("meaningful change deliveries are a closed private read, never a public or 
   assert.equal(handler.policy(path, "POST"), null);
   assert.equal(publicHandler.routePolicy(path), null);
 });
+
+test("retained city briefs have only bounded private preview/save POST routes", () => {
+  for (const path of ["/v1/geo-briefs", "/v1/geo-briefs/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy("/v1/geo-briefs/arbitrary", "POST"), null);
+});

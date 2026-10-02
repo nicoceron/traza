@@ -204,3 +204,12 @@ The October 2 measured API bottleneck also includes per-request Argon2 credentia
 verification under its 750m CPU limit; see the [bounded bearer proof design and
 measurement record](product/BEARER_VERIFICATION_CACHE.md). Local regressions do not
 replace the failed live load receipts or the required post-deployment rerun.
+
+### Saved city cases and exact comparisons
+
+The map now previews and saves one exact retained selection or an explicit
+compatible pair as an ordinary private market case. It retains source/revision,
+filters, circle, method, quality, related hazard revisions and units; the normal
+case/report owners handle later reads. See
+[Retained geographic briefs](product/RETAINED_GEO_BRIEFS.md) for the bounds,
+transactional source gate, recovery and current isolated validation boundary.
