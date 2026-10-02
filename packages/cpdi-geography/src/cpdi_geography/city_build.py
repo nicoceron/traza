@@ -36,6 +36,8 @@ from cpdi_contracts.geo_city import (
     GeoRevisionRef,
     GeoTileDescriptor,
 )
+from cpdi_contracts.geo_integrity import GeoArtifactEvidence, GeoArtifactProof
+from cpdi_geography.city_integrity import RetainedArtifactMismatch, verified_digest
 from cpdi_geography.city_layers import H3_RESOLUTIONS, CityField, CityLayerSpec, layer_specs
 from cpdi_lakehouse import GeoAssignmentPlan, GeoLayerBuildPlan, GeoLayerRuntime
 
@@ -556,21 +558,33 @@ class CityLayerStore:
         return manifest
 
     @staticmethod
-    def verify(manifest: GeoLayerManifest, directory: Path) -> None:
+    def verify(manifest: GeoLayerManifest, directory: Path, *, deadline=None):
+        proofs = []
         for name, expected in (
             ("features.parquet", manifest.features),
             ("tiles.mbtiles", manifest.tiles),
         ):
             path = directory / name
-            if (
-                not path.is_file()
-                or path.stat().st_size != expected.bytes
-                or _sha256(path) != expected.sha256
-            ):
-                raise IntegrityFailure(
-                    "Retained geo layer file differs from its manifest.",
-                    code="GEO_LAYER_INTEGRITY",
+            digest, identity = verified_digest(path, expected.bytes, deadline)
+            if digest != expected.sha256:
+                raise RetainedArtifactMismatch(
+                    GeoArtifactEvidence(
+                        layer_id=manifest.layer_id,
+                        revision_id=manifest.revision_id,
+                        spec_sha256=manifest.spec_sha256,
+                        manifest_sha256=manifest.sha256,
+                        artifact=name,
+                        expected_sha256=expected.sha256,
+                        observed_sha256=digest,
+                        bytes=expected.bytes,
+                    )
                 )
+            proofs.append(
+                GeoArtifactProof(
+                    artifact=name, sha256=digest, bytes=expected.bytes, identity=identity
+                )
+            )
+        return proofs
 
 
 def revision_ref(manifest: GeoLayerManifest) -> GeoRevisionRef:

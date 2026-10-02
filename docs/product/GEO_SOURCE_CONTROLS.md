@@ -70,3 +70,8 @@ operator browser journey. The correction derives the request allowlist from the
 closed capability registry and tests detail, history and decision transport for
 all 22 declared capabilities, plus refusal of unknown IDs and invalid query keys.
 Actual isolated browser acceptance remains separate from these transport tests.
+
+The later [integrity quarantine acceptance](GEO_INTEGRITY_QUARANTINE.md) exercised
+this corrected client in an actual isolated browser, including manual primary
+and hazard decisions, late-result invalidation and exact retained restoration.
+Its disposable fixture and credential teardown are recorded separately.

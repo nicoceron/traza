@@ -5,6 +5,9 @@ from typing import Annotated, Literal, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import canonical_json_hash
+from cpdi_contracts.geo_capabilities import GeoCapabilityId, geo_layer_id
+from cpdi_contracts.geo_city import RevisionId
+from cpdi_contracts.geo_integrity import GeoArtifactEvidence, GeoRevisionIntegrityProof
 from cpdi_contracts.opportunities import SOURCES
 
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -69,8 +72,54 @@ class DirectorySchemaFailure(DirectorySchemaBinding):
         )
 
 
+class GeoIntegrityBinding(IncidentModel):
+    capability_id: GeoCapabilityId
+    source_id: Identifier
+    producer_version: Literal["retained-city-geo/1"] = "retained-city-geo/1"
+    expected_schema_sha256: Digest
+    revision_id: RevisionId
+    manifest_sha256: Digest
+
+    @model_validator(mode="after")
+    def exact_source(self) -> Self:
+        if self.source_id != f"{self.capability_id}:{self.revision_id}":
+            raise ValueError("GEO_INCIDENT_SOURCE_INVALID")
+        return self
+
+
+class GeoIntegrityFailure(GeoIntegrityBinding):
+    category: Literal["retained_artifact_integrity"] = "retained_artifact_integrity"
+    code: Literal["GEO_ARTIFACT_DIGEST_MISMATCH"] = "GEO_ARTIFACT_DIGEST_MISMATCH"
+    observation_id: Identifier
+    observed_at: AwareDatetime
+    evidence: GeoArtifactEvidence
+
+    @model_validator(mode="after")
+    def exact_evidence(self) -> Self:
+        if (
+            self.evidence.layer_id,
+            self.evidence.revision_id,
+            self.evidence.spec_sha256,
+            self.evidence.manifest_sha256,
+        ) != (
+            geo_layer_id(self.capability_id),
+            self.revision_id,
+            self.expected_schema_sha256,
+            self.manifest_sha256,
+        ):
+            raise ValueError("GEO_INCIDENT_EVIDENCE_INVALID")
+        return self
+
+    @property
+    def fingerprint(self) -> str:
+        return canonical_json_hash(
+            self.model_dump(mode="json", exclude={"observation_id", "observed_at"})
+        )
+
+
 SchemaFailure = Annotated[
-    BuyerSchemaFailure | DirectorySchemaFailure, Field(discriminator="capability_id")
+    BuyerSchemaFailure | DirectorySchemaFailure | GeoIntegrityFailure,
+    Field(discriminator="capability_id"),
 ]
 
 
@@ -110,6 +159,27 @@ class BuyerSchemaProof(BuyerSchemaBinding):
 class DirectorySchemaProof(DirectorySchemaBinding):
     response_sha256: Digest
     observed_at: AwareDatetime
+
+
+class GeoIntegrityProof(GeoIntegrityBinding):
+    observed_at: AwareDatetime
+    verified: GeoRevisionIntegrityProof
+
+    @model_validator(mode="after")
+    def exact_proof(self) -> Self:
+        if (
+            self.verified.layer_id,
+            self.verified.revision_id,
+            self.verified.spec_sha256,
+            self.verified.manifest_sha256,
+        ) != (
+            geo_layer_id(self.capability_id),
+            self.revision_id,
+            self.expected_schema_sha256,
+            self.manifest_sha256,
+        ):
+            raise ValueError("GEO_INCIDENT_PROOF_INVALID")
+        return self
 
 
 class DirectoryProbeCommand(IncidentModel):
@@ -211,7 +281,8 @@ class DirectorySchemaProbe(IncidentModel):
 
 
 SchemaProof = Annotated[
-    BuyerSchemaProof | DirectorySchemaProof, Field(discriminator="capability_id")
+    BuyerSchemaProof | DirectorySchemaProof | GeoIntegrityProof,
+    Field(discriminator="capability_id"),
 ]
 
 
@@ -220,7 +291,10 @@ class SchemaRestoreProof(IncidentModel):
     snapshot_sha256: Digest
     started_at: AwareDatetime
     completed_at: AwareDatetime
-    sources: Annotated[list[SchemaProof], Field(min_length=1, max_length=3)]
+    sources: Annotated[list[SchemaProof], Field(min_length=1, max_length=20)]
+    geo_current: GeoRevisionIntegrityProof | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
     @model_validator(mode="after")
     def unique(self) -> Self:
@@ -233,5 +307,22 @@ class SchemaRestoreProof(IncidentModel):
                 for item in self.sources
             )
         ):
+            raise ValueError("SCHEMA_RESTORE_PROOF_INVALID")
+        geo = [item for item in self.sources if isinstance(item, GeoIntegrityProof)]
+        if geo:
+            if (
+                len(geo) != len(self.sources)
+                or self.geo_current is None
+                or self.geo_current.pointer_identity is None
+                or any(
+                    item.verified.layer_id != self.geo_current.layer_id
+                    or item.verified.spec_sha256 != self.geo_current.spec_sha256
+                    for item in geo
+                )
+            ):
+                raise ValueError("GEO_RESTORE_CURRENT_PROOF_INVALID")
+        elif self.geo_current is not None:
+            raise ValueError("GEO_RESTORE_CURRENT_PROOF_INVALID")
+        elif len(self.sources) > 3:
             raise ValueError("SCHEMA_RESTORE_PROOF_INVALID")
         return self

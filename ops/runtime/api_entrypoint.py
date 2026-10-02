@@ -768,12 +768,17 @@ def compose_runtime_services(settings, logger):
         )
     if geo_root := os.environ.get("CPDI_CITY_GEO_ROOT"):
         from cpdi_geography import CityGeoService
+        from ops.runtime.geo_integrity import GeoIntegrityMonitor
+
+        services.application_state.register_internal_service("source-monitor")
 
         # Read-only: the API never refreshes layers; the operator job publishes them.
         services = replace(
             services,
             city_geo=CityGeoService(
-                Path(geo_root), scratch=settings.common.cache_dir / "geo-duckdb"
+                Path(geo_root),
+                scratch=settings.common.cache_dir / "geo-duckdb",
+                integrity_observer=GeoIntegrityMonitor(services.application_state, clock),
             ),
         )
     from ops.runtime.directory_schema_probe import DirectorySchemaProbes

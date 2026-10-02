@@ -316,6 +316,15 @@ class SourceOperationsIndex:
         return await self.directory_schema_probes.execute(context)
 
     async def revalidate_schema(self, capability_id, incidents, context=None):
+        if capability_id in GEO_CAPABILITY_IDS:
+            from ops.runtime.geo_integrity import revalidate_geo_integrity
+
+            return await revalidate_geo_integrity(
+                self._city_geo,
+                capability_id,
+                incidents,
+                lambda: datetime.fromtimestamp(self._now(), UTC),
+            )
         if capability_id == "company_directory" and self.directory_schema_probes is not None:
             return await self.directory_schema_probes.revalidate(context, incidents)
         if capability_id != "buyer_discovery" or self._services[capability_id] is None:
@@ -325,6 +334,11 @@ class SourceOperationsIndex:
         from ops.runtime.source_drift import revalidate_buyer_schema
 
         return await revalidate_buyer_schema(self._services[capability_id], incidents)
+
+    def confirm_geo_restore(self, proof):
+        from ops.runtime.geo_integrity import confirm_geo_integrity
+
+        confirm_geo_integrity(self._city_geo, proof)
 
     # Capabilities
     def _runs(self, capability_id):

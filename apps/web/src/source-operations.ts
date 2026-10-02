@@ -26,7 +26,20 @@ const buyerSchemaFailure = z.strictObject({
   observation_id: z.string().min(1).max(200), observed_schema_sha256: hash, response_sha256: hash, observed_at: datetime,
 });
 const directorySchemaFailure = buyerSchemaFailure.extend({ capability_id: z.literal("company_directory"), source_id: z.literal("www.datos.gov.co:6cat-2gcs"), producer_version: z.literal("supersoc-company-directory/1"), code: z.literal("DIRECTORY_SCHEMA_DRIFT") });
-const schemaFailure = z.discriminatedUnion("capability_id", [buyerSchemaFailure, directorySchemaFailure]);
+const revisionId = z.string().regex(/^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}$/);
+const geoFailure = z.strictObject({
+  capability_id: z.enum(capabilityIds.filter((value): value is Extract<typeof capabilityIds[number], `geo:${string}`> => value.startsWith("geo:"))),
+  source_id: z.string().min(1).max(200), producer_version: z.literal("retained-city-geo/1"),
+  expected_schema_sha256: hash, revision_id: revisionId, manifest_sha256: hash,
+  category: z.literal("retained_artifact_integrity"), code: z.literal("GEO_ARTIFACT_DIGEST_MISMATCH"),
+  observation_id: z.string().min(1).max(200), observed_at: datetime,
+  evidence: z.strictObject({ layer_id: z.string(), revision_id: revisionId, spec_sha256: hash, manifest_sha256: hash,
+    artifact: z.enum(["features.parquet", "tiles.mbtiles"]), expected_sha256: hash, observed_sha256: hash, bytes: z.number().int().nonnegative() }),
+}).refine(value => value.source_id === `${value.capability_id}:${value.revision_id}`
+  && value.evidence.layer_id === value.capability_id.slice(4) && value.evidence.revision_id === value.revision_id
+  && value.evidence.spec_sha256 === value.expected_schema_sha256 && value.evidence.manifest_sha256 === value.manifest_sha256
+  && value.evidence.expected_sha256 !== value.evidence.observed_sha256, "GEO_INCIDENT_EVIDENCE_INVALID");
+const schemaFailure = z.discriminatedUnion("capability_id", [buyerSchemaFailure, directorySchemaFailure, geoFailure]);
 export const schemaIncident = z.strictObject({ incident_id: z.string().min(1).max(200), first_observation: schemaFailure, recorded_at: datetime, sha256: hash });
 const activeIncident = z.strictObject({ incident: schemaIncident, latest_observation: schemaFailure });
 const detailSchema = operationsSchema.extend({ schema_incidents: z.array(activeIncident).max(20).default([]), schema_incident_snapshot_sha256: hash.nullable().default(null), decisions: z.array(decisionSchema).max(10), impact: z.strictObject({ capability_id: capability, surfaces: z.array(z.string()).max(8), evidence_kinds: z.array(z.string()).max(4), watches_depend: z.boolean(), unaffected_capabilities: z.array(capability).max(capabilityIds.length), tenant_work: z.enum(["visible", "requires_case_read"]), tenant_cases: z.number().int().nonnegative().nullable(), tenant_reports: z.number().int().nonnegative().nullable(), tenant_watches: z.number().int().nonnegative().nullable(), tenant_counts_capped: z.boolean(), tenant_sample: z.array(affectedSchema).max(20) }) });
@@ -90,6 +103,10 @@ export async function capabilityDetail(token: string, capabilityId: string) {
   await Promise.all(value.schema_incidents.map(async item => {
     await verified(item.incident, "SOURCE_INCIDENT_INTEGRITY_INVALID");
     const fingerprint = (observation: z.infer<typeof schemaFailure>) => {
+      if (observation.category === "retained_artifact_integrity") {
+        const { observation_id: _id, observed_at: _at, ...binding } = observation;
+        return canonicalHash(binding);
+      }
       const { observation_id: _id, response_sha256: _response, observed_at: _at, ...binding } = observation;
       return canonicalHash(binding);
     };

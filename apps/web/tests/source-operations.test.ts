@@ -89,3 +89,42 @@ it("pins restore intent to reviewed incidents and permits a fresh attempt after 
   await expect(decideCapability("test-token", "steward-test", "buyer_discovery", command)).rejects.toThrow("CAPABILITY_SCHEMA_PROBE_FAILED");
   expect(pendingSourceOperation("steward-test")).toBeNull();
 });
+
+async function geoIncidentDetail(changes: Record<string, unknown> = {}) {
+  const capability = "geo:bogota-census-2018";
+  const revision = "20261002T120000Z-0123456789ab";
+  const previous = await incidentDetail();
+  const observation = {
+    capability_id: capability, source_id: `${capability}:${revision}`, producer_version: "retained-city-geo/1",
+    expected_schema_sha256: "a".repeat(64), manifest_sha256: "b".repeat(64), revision_id: revision,
+    category: "retained_artifact_integrity", code: "GEO_ARTIFACT_DIGEST_MISMATCH",
+    observation_id: "isolated:geo-before", observed_at: "2026-10-02T12:00:00Z",
+    evidence: { layer_id: "bogota-census-2018", revision_id: revision, spec_sha256: "a".repeat(64),
+      manifest_sha256: "b".repeat(64), artifact: "features.parquet", expected_sha256: "c".repeat(64),
+      observed_sha256: "d".repeat(64), bytes: 100 }, ...changes,
+  };
+  const receipt = { incident_id: "source-incident-geo-isolated", first_observation: observation, recorded_at: observation.observed_at };
+  const incidents = [{ incident: { ...receipt, sha256: await canonicalHash(receipt) }, latest_observation: observation }];
+  return { ...previous, binding: { ...previous.binding, capability_id: capability }, serving: { ...previous.serving, capability_id: capability },
+    impact: { ...previous.impact, capability_id: capability }, schema_incidents: incidents,
+    schema_incident_snapshot_sha256: await canonicalHash(incidents) };
+}
+
+it("verifies the closed retained-file mismatch receipt and exact observation snapshot", async () => {
+  const value = await geoIncidentDetail();
+  vi.stubGlobal("fetch", vi.fn(async () => json(value)));
+  await expect(capabilityDetail("test-token", "geo:bogota-census-2018")).resolves.toEqual(value);
+  value.schema_incidents[0].latest_observation = { ...value.schema_incidents[0].latest_observation,
+    evidence: { ...value.schema_incidents[0].latest_observation.evidence, observed_sha256: "e".repeat(64) } };
+  value.schema_incident_snapshot_sha256 = await canonicalHash(value.schema_incidents);
+  await expect(capabilityDetail("test-token", "geo:bogota-census-2018")).rejects.toThrow("SOURCE_INCIDENT_INTEGRITY_INVALID");
+});
+
+it.each(["layer_id", "revision_id", "spec_sha256", "manifest_sha256", "artifact", "observed_sha256"])("rejects misbound or non-mismatch geographic evidence: %s", async field => {
+  const value = await geoIncidentDetail();
+  const evidence = value.schema_incidents[0].incident.first_observation.evidence;
+  const wrong = { layer_id: "bogota-buildings", revision_id: "20261003T120000Z-0123456789ab", spec_sha256: "e".repeat(64), manifest_sha256: "e".repeat(64), artifact: "../arbitrary", observed_sha256: evidence.expected_sha256 }[field];
+  const changed = await geoIncidentDetail({ evidence: { ...evidence, [field]: wrong } });
+  vi.stubGlobal("fetch", vi.fn(async () => json(changed)));
+  await expect(capabilityDetail("test-token", "geo:bogota-census-2018")).rejects.toThrow();
+});
