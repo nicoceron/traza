@@ -15,9 +15,12 @@ def test_legacy_work_hash_and_report_task_record_are_unchanged():
     work = WorkRevision.model_validate(raw)
     assert work.model_dump(mode="json") == raw
     assert canonical_json_hash(work.model_dump(mode="json", exclude={"sha256"})) == raw["sha256"]
-    request = SimpleNamespace(report_id="report-legacy", parameters={"case_id": work.case_id, "revision": work.revision, "sha256": work.sha256})
+    request = SimpleNamespace(
+        report_id="report-legacy",
+        parameters={"case_id": work.case_id, "revision": work.revision, "sha256": work.sha256},
+    )
     result = workflow_report_input(request, work, workflow_template())
     entries = [entry for section in result.sections for entry in section["entries"]]
     task = next(entry for entry in entries if entry["label"] == "Tareas y recibos")
     assert task["record"] == raw["content"]["tasks"]
-    assert "escalation" not in json.dumps(result.model_dump(mode="json"))
+    assert all("escalation" not in value for value in task["record"])

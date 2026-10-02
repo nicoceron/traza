@@ -105,13 +105,10 @@ def guard_managed_tasks(prior, content):
 def guard_generic_update(prior, content):
     managed = guard_managed_tasks(prior, content)
     old = {check.check_id: check for check in prior.content.checks}
-    active = {
+    active = {task.escalation.basis.check_id for task in managed.values() if task.status == "open"}
+    controlled = {
         task.escalation.basis.check_id
         for task in managed.values()
-        if task.status == "open"
-    }
-    controlled = {
-        task.escalation.basis.check_id for task in managed.values()
         if task.status != "cancelled" and task.escalation.superseded_by is None
     }
     for check in content.checks:
@@ -121,11 +118,16 @@ def guard_generic_update(prior, content):
                 "An escalation requires an accountable review task.",
                 code="ESCALATION_COMMAND_REQUIRED",
             )
-        if check.check_id in controlled and previous and (
-            check.review,
-            check.rationale,
-            check.receipt,
-        ) != (previous.review, previous.rationale, previous.receipt):
+        if (
+            check.check_id in controlled
+            and previous
+            and (
+                check.review,
+                check.rationale,
+                check.receipt,
+            )
+            != (previous.review, previous.rationale, previous.receipt)
+        ):
             raise ContractViolation(
                 "The assigned reviewer must resolve the review task.",
                 code="ESCALATION_COMMAND_REQUIRED",
@@ -240,13 +242,19 @@ class WorkflowEscalations:
         check.review = "escalated"
         check.rationale = body.reason
         content.decision = WorkDecision()
-        task_id = "review-" + canonical_json_hash(
-            [context.tenant_id, context.principal_id, context.idempotency_key]
-        )[:32]
+        task_id = (
+            "review-"
+            + canonical_json_hash(
+                [context.tenant_id, context.principal_id, context.idempotency_key]
+            )[:32]
+        )
         for previous in content.tasks:
-            if (previous.escalation and previous.status == "done"
+            if (
+                previous.escalation
+                and previous.status == "done"
                 and previous.escalation.basis.check_id == body.check_id
-                and previous.escalation.superseded_by is None):
+                and previous.escalation.superseded_by is None
+            ):
                 previous.escalation.superseded_by = task_id
         content.tasks.append(
             WorkTask(
@@ -289,13 +297,19 @@ class WorkflowEscalations:
             if check and check.review == "escalated":
                 check.review = "unreviewed"
         elif body.action == "reassign":
-            escalation.assignment_sha256 = self._assignee(body.assignee, prior, escalation.requested_by)
+            escalation.assignment_sha256 = self._assignee(
+                body.assignee, prior, escalation.requested_by
+            )
             task.owner = body.assignee
             task.due_date = body.due_date
         elif body.action == "rebase":
             if not escalation.material_changed:
-                raise Conflict("The review basis is unchanged.", code="ESCALATION_REBASE_NOT_REQUIRED")
-            escalation.assignment_sha256 = self._assignee(task.owner, prior, escalation.requested_by)
+                raise Conflict(
+                    "The review basis is unchanged.", code="ESCALATION_REBASE_NOT_REQUIRED"
+                )
+            escalation.assignment_sha256 = self._assignee(
+                task.owner, prior, escalation.requested_by
+            )
             escalation.basis = basis(prior, anchor.check_id)
             escalation.material_changed = False
             escalation.resolution = None
@@ -305,10 +319,18 @@ class WorkflowEscalations:
         else:
             self._r._require("case:review", "case", case_id, context.tenant_id)
             if context.principal_id != task.owner:
-                raise Forbidden("Only the assigned reviewer may resolve this task.", code="ESCALATION_ASSIGNEE_REQUIRED")
+                raise Forbidden(
+                    "Only the assigned reviewer may resolve this task.",
+                    code="ESCALATION_ASSIGNEE_REQUIRED",
+                )
             self._assignee(task.owner, prior, escalation.requested_by)
-            if escalation.material_changed or material_hash(content, prior.evidence, anchor.check_id) != anchor.material_sha256:
-                raise Conflict("Review the changed scope before resolution.", code="ESCALATION_REBASE_REQUIRED")
+            if (
+                escalation.material_changed
+                or material_hash(content, prior.evidence, anchor.check_id) != anchor.material_sha256
+            ):
+                raise Conflict(
+                    "Review the changed scope before resolution.", code="ESCALATION_REBASE_REQUIRED"
+                )
             escalation.resolution = EscalationResolution(
                 reviewed_revision=prior.revision,
                 reviewed_sha256=prior.sha256,

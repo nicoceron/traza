@@ -26,7 +26,9 @@ def register_review_escalation_routes(app, services, security):
         key: str = Depends(require_idempotency),
     ):
         closed_query(request)
-        context = security.mutation_context(request, principal, key, purpose_code="private_workflow")
+        context = security.mutation_context(
+            request, principal, key, purpose_code="private_workflow"
+        )
         with services.application_state.write(context) as session:
             return private(session.workflows.request_escalation(case_id, body, context))
 
@@ -44,6 +46,8 @@ def register_review_escalation_routes(app, services, security):
         key: str = Depends(require_idempotency),
     ):
         closed_query(request)
-        context = security.mutation_context(request, principal, key, purpose_code="private_workflow")
+        context = security.mutation_context(
+            request, principal, key, purpose_code="private_workflow"
+        )
         with services.application_state.write(context) as session:
             return private(session.workflows.change_escalation(case_id, task_id, body, context))

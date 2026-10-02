@@ -53,7 +53,6 @@ def active_workspace_member(repository, principal_id, tenant):
         ) from None
 
 
-
 class CaseAssignmentRepository:
     def __init__(self, repository):
         self._r = repository

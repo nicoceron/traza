@@ -51,7 +51,9 @@ class WorkTask(WorkModel):
     status: Literal["open", "done", "cancelled"] = "open"
     receipt: Note = ""
     evidence_ids: Annotated[list[Identifier], Field(max_length=20)] = []
-    escalation: ReviewEscalation | None = Field(default=None, exclude_if=lambda value: value is None)
+    escalation: ReviewEscalation | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def completion(self) -> Self:

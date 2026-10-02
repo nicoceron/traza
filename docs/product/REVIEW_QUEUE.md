@@ -4,6 +4,12 @@ Status: implemented as an authorized private workflow queue. Relevant requiremen
 
 `/review-queue` opens a dedicated screen with shared customer login and operator access. The default view is cases owned by the current principal or containing an open task assigned to that principal, excluding attention states they already marked as viewed. Filters cover title, workflow kind, exact case owner, personal assignment, retained business disposition, overdue work, required-evidence freshness, and personal acknowledgements. Every result links to `/cases?case=<case_id>`. Task reassignment remains a saved workflow revision in the existing case workspace.
 
+The additive [accountable escalation contract](REVIEW_ESCALATIONS.md) keeps assigned
+finding reviews in these same workflow tasks and queue projections. Its dedicated
+commands preserve the exact retained basis and current reviewer authority; ordinary
+edits cannot remove or resolve a managed escalation. The source implementation is
+awaiting coordinated isolated validation, and adds no external delivery channel.
+
 ## Priority and freshness
 
 The versioned rule is `mandatory_gaps_then_candidate_findings_then_routine/1`:

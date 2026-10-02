@@ -176,7 +176,10 @@ class WorkflowRepository:
     def _owners(self, content: WorkContent, tenant: str) -> None:
         # Managed escalation commands validate current reviewer credentials and permissions.
         # Historical assignee revocation must not prevent cancellation or reassignment.
-        for owner in {content.owner, *(task.owner for task in content.tasks if task.escalation is None)}:
+        for owner in {
+            content.owner,
+            *(task.owner for task in content.tasks if task.escalation is None),
+        }:
             row = self._r._db.execute(
                 "SELECT active FROM identity_principal WHERE principal_id = ? AND tenant_id = ?",
                 (owner, tenant),

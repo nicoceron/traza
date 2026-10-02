@@ -30,6 +30,11 @@ remain compatible. This is an additive contract, not a new persistence system.
   production data or credentials are checked into Git. Source licensing,
   customer identity-provider setup, recovery and customer acceptance are
   independently verified release dependencies.
+* Accountable review escalation uses the existing work task/revision, queue and
+  operation owner. Its exact policy/evidence binding and dedicated resolve,
+  reassign, cancel and rebase rules are documented in
+  [REVIEW_ESCALATIONS.md](REVIEW_ESCALATIONS.md). This source slice awaits
+  coordinated isolated validation; it does not introduce a supervisor role.
 * Browser readiness must match the exact displayed workflow revision. A newer
   head cannot supply rankings or approval gaps for an older case view; historical
   views retain their evidence and require opening the current revision to check
