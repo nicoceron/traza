@@ -231,7 +231,7 @@ source-impact check neither refreshes it nor certifies the source statement.
 
 Focused execution requested on Pegasus:
 
-- P01 `test_renewal_reviews.py`: shared fixture proof/rule, calendar boundaries,
+- P01 `test_contract_renewal_models.py`: shared fixture proof/rule, calendar boundaries,
   required unknowns, literal statuses, nested integrity and absent-field bytes.
 - P09 `test_contract_revalidation.py` plus existing discovery tests: exact query,
   identity/duplicate/revision/schema refusal and unchanged discovery semantics.
