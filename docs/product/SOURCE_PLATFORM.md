@@ -266,3 +266,13 @@ Backups, governance sign-off and public-domain work remain deferred for the
 existing LAN pilot. Their deferral cannot become approval to host irreplaceable
 customer evidence or claim a production SLA. Commercial release must satisfy the
 applicable gates listed in [delivery](DELIVERY.md).
+
+
+## Implemented directory generation slice
+
+The code-bound Supersociedades directory now has immutable P04 generations, exact
+CAS publication and previous-pointer rollback, current P05 authorization/meaning
+checks, recoverable audit projection and the normal operator UI. See
+[SOURCE_GENERATION_LIFECYCLE.md](SOURCE_GENERATION_LIFECYCLE.md) for ownership,
+read behavior, private routes and paired-release recovery. Other provider lifecycle
+acceptance remains open; this does not create a dynamic source registry.

@@ -278,7 +278,7 @@ class CompanyDirectoryStore:
     source_id = SOURCE_ID
     scope = "supersoc_largest_companies_publication_only"
 
-    def __init__(self, path: Path, *, read_timeout_seconds: float = 5.0):
+    def __init__(self, path: Path, *, read_timeout_seconds: float = 5.0, immutable: bool = False):
         self.path = Path(path).absolute()
         require(not self.path.is_symlink(), "DIRECTORY_PATH_UNSAFE")
         require(
@@ -286,6 +286,13 @@ class CompanyDirectoryStore:
             "DIRECTORY_READ_BOUND_INVALID",
         )
         self.read_timeout_seconds = read_timeout_seconds
+        # Opt in only for retained, independently verified files. Mutable source
+        # buffers must keep SQLite's ordinary journal/locking semantics.
+        require(type(immutable) is bool, "DIRECTORY_READ_BOUND_INVALID")
+        self.immutable = immutable
+
+    def with_read_timeout(self, seconds: float):
+        return type(self)(self.path, read_timeout_seconds=seconds, immutable=self.immutable)
 
     def _reader(self) -> sqlite3.Connection:
         if not self.path.is_file():
@@ -295,7 +302,9 @@ class CompanyDirectoryStore:
         require(not self.path.is_symlink(), "DIRECTORY_PATH_UNSAFE")
         deadline = time.monotonic() + self.read_timeout_seconds
         db = sqlite3.connect(
-            self.path.as_uri() + "?mode=ro", uri=True, timeout=min(1.0, self.read_timeout_seconds)
+            self.path.as_uri() + "?mode=ro" + ("&immutable=1" if self.immutable else ""),
+            uri=True,
+            timeout=min(1.0, self.read_timeout_seconds),
         )
         try:
             db.row_factory = sqlite3.Row
@@ -331,6 +340,7 @@ class CompanyDirectoryStore:
             ) from None
 
     def replace_snapshot(self, observations: Sequence[dict], manifest: dict) -> dict:
+        require(not self.immutable, "DIRECTORY_IMMUTABLE")
         validate_manifest(manifest, observations)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if not self.path.exists():

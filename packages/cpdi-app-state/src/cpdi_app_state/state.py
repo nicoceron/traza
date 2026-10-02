@@ -19,6 +19,7 @@ from typing import Any
 from pwdlib import PasswordHash
 from pydantic import SecretStr
 
+from cpdi_app_state.bearer_proofs import BearerProofCache
 from cpdi_app_state.opportunities import OpportunityCases
 from cpdi_app_state.policy import ROLE_PERMISSIONS, R1AuthorizationService, permissions_for_roles
 from cpdi_app_state.sqlite import (
@@ -104,6 +105,7 @@ class _SessionGuard:
     clock: Any
     id_factory: Any
     password_hash: PasswordHash
+    bearer_proofs: BearerProofCache
     pepper_file: Path
     token_factory: TokenFactory
     production: bool
@@ -266,13 +268,9 @@ class ApplicationRepositories:
         ).fetchone()
         if row is None:
             raise Unauthorized("The bearer token is invalid.")
-        valid = self._guard.password_hash.verify(
-            self._guard.verifier_input(token), row["token_verifier"]
-        )
         now = self._guard.now()
         if (
-            not valid
-            or not row["active"]
+            not row["active"]
             or not row["principal_active"]
             or row["revoked_at"] is not None
             or (
@@ -283,6 +281,23 @@ class ApplicationRepositories:
             raise Unauthorized("The bearer token is invalid or inactive.")
         from cpdi_app_state.service_accounts import ServiceAccountRepository
 
+        ServiceAccountRepository(self).assert_credential_active(client_id)
+        verifier_input = self._guard.verifier_input(token)
+        valid = self._guard.bearer_proofs.verify(
+            client_id,
+            verifier_input,
+            row["token_verifier"],
+            lambda: self._guard.password_hash.verify(verifier_input, row["token_verifier"]),
+        )
+        if not valid:
+            raise Unauthorized("The bearer token is invalid or inactive.")
+        # Cold verification or a concurrent proof can take time. Credential and
+        # managed issuer deadlines still apply when that verification finishes.
+        now = self._guard.now()
+        if row["expires_at"] is not None and utc_deadline_key(
+            row["expires_at"]
+        ) <= utc_deadline_key(now):
+            raise Unauthorized("The bearer token is invalid or inactive.")
         ServiceAccountRepository(self).assert_credential_active(client_id)
         return Principal(
             principal_id=row["api_client_id"],
@@ -1804,6 +1819,7 @@ class ApplicationSession:
         from cpdi_app_state.review_queue import ReviewQueueRepository
         from cpdi_app_state.screening_usage import ScreeningUsageRepository
         from cpdi_app_state.service_accounts import ServiceAccountRepository
+        from cpdi_app_state.source_generation_audit import SourceGenerationAuditRepository
         from cpdi_app_state.source_incidents import SourceIncidentRepository
         from cpdi_app_state.source_operations import SourceOperationRepository
         from cpdi_app_state.support import SupportRepository
@@ -1848,6 +1864,7 @@ class ApplicationSession:
         self.support = SupportRepository(repository)
         self.source_operations = SourceOperationRepository(repository)
         self.source_incidents = SourceIncidentRepository(repository)
+        self.source_generation_audit = SourceGenerationAuditRepository(repository)
         # Customer documents, KYB requests and declared ownership (P05 0020-0022).
         self.documents = DocumentRepository(repository)
         self.kyb = KybRepository(repository)
@@ -1881,6 +1898,7 @@ class SQLiteApplicationState:
         self._pepper_file = Path(pepper_file).resolve(strict=False)
         self._production = production
         self._password_hash = PasswordHash.recommended()
+        self._bearer_proofs = BearerProofCache()
         self._token_factory = token_factory or (lambda: secrets.token_urlsafe(32))
         self._database = ApplicationDatabase(
             db_path,
@@ -1993,6 +2011,7 @@ class SQLiteApplicationState:
             clock=self._clock,
             id_factory=self._id_factory,
             password_hash=self._password_hash,
+            bearer_proofs=self._bearer_proofs,
             pepper_file=self._pepper_file,
             token_factory=self._token_factory,
             production=self._production,

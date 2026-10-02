@@ -6,11 +6,11 @@ They take explicit absolute snapshot paths and retain each release's outputs
 separately. Historical identities and counts below remain the records of their
 original releases, not a current cluster-state assertion.
 
-The latest live baseline verified on October 2 is the first completion-wave
-snapshot `sha-9c3a59a462656c1359bd084001f0a62308f101c9`. See the
+The latest live baseline verified on October 2 is the parser-packaging follow-up
+snapshot `sha-ef6b7667b0c362199e529b325712c5ee38293808`. See the
 [active completion record](product/COMPLETION_2026_10_02.md) for its cutover,
-source refresh, browser/load acceptance and remaining gates. Its prior release
-was the [September30 integration](product/INTEGRATION_2026_09_30.md). Re-read the live ConfigMap and image identities
+source refresh, browser/load findings and remaining gates. Its prior release
+was `sha-023d8fda291dadaffdc604732d61fa513a3d07a7`. Re-read the live ConfigMap and image identities
 before planning a release; a document is not a deployment lock.
 
 Historical September 9 bounded LAN snapshot:
@@ -95,11 +95,15 @@ The preparer emits a non-executable promotion template. The guarded rollout
 operator requires recorded maintenance closure, drained runs, all runtime writers
 stopped, and a verified prior-image app-state backup before creating the promotion
 Job. Promotion initializes application state, so it must follow the backup.
-This tool backs up app.sqlite only. It refuses releases whose frozen catalog or
-DuckLake SQL migration paths/hashes differ from the prior release; it does not
-provide multi-store recovery. Startup implementation and DuckDB/extension changes
-also require compatibility review because initialization opens those stores for
-writing even when their existing migrations are unchanged.
+Its default app-only mode refuses catalog or DuckLake SQL migration changes.
+The optional [paired app/catalog mode](../ops/kubernetes/snapshot_release/PAIRED_RECOVERY.md)
+permits additive catalog migrations with a common quiesced backup interval,
+immutable pair receipt and journaled recovery of both SQLite stores. It still
+refuses DuckLake migration/runtime changes and checks actual native/extension
+bytes and unchanged lake metadata. Neither mode backs up lake data or immutable
+directory generation files; retain those files and verify their hashes separately.
+Initialization opens stores for writing even with existing migrations, so these
+bounded recovery checks must precede promotion and traffic reopening.
 The promotion Job itself remains in the restricted CPDI namespace. It uses the
 new Dagster image, the existing retained PVC and secret mounts, the unchanged
 resource envelope and a ten-minute deadline. The provenance files are available

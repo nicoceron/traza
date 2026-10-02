@@ -20,3 +20,15 @@ test("usage, support and source operations are private, closed and query-bounded
   assert.equal(handler.policy("/internal/health/details", "GET"), null);
   for (const path of ["/v1/usage/summary", "/v1/support/status", "/v1/source-operations/capabilities"]) assert.equal(publicHandler.routePolicy(path), null);
 });
+
+
+test("source generation commands are private, finite and have no URL/path execution inputs", () => {
+  assert.deepEqual(handler.policy("/v1/source-generations", "GET"), ["before", "limit"]);
+  assert.deepEqual(handler.policy("/v1/source-generations/stage-retained", "POST"), []);
+  assert.equal(handler.policy("/v1/source-generations/stage-retained", "GET"), null);
+  assert.deepEqual(handler.policy(`/v1/source-generations/generation-${"a".repeat(64)}/preview`, "GET"), ["action"]);
+  assert.equal(handler.policy("/v1/source-generations/arbitrary/preview", "GET"), null);
+  assert.deepEqual(handler.policy("/v1/source-generation-operations/op-123456/reconcile", "POST"), []);
+  assert.equal(handler.policy("/v1/source-generation-operations/op-123456/reconcile", "GET"), null);
+  assert.equal(publicHandler.routePolicy("/v1/source-generations"), null);
+});

@@ -586,3 +586,57 @@ def test_existing_manifest_serialization_omits_population_join(published):
     payload = manifest.model_dump(mode="json")
     assert "table_join" not in payload
     assert GeoLayerManifest.model_validate(payload).sha256 == manifest.sha256
+
+
+def test_catalog_resolves_each_pointer_once_and_next_read_observes_publication(
+    published, monkeypatch
+):
+    from collections import Counter
+
+    root, original = published
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    actual = service._store.current
+    calls = Counter()
+
+    def current(layer_id):
+        calls[layer_id] += 1
+        return actual(layer_id)
+
+    monkeypatch.setattr(service._store, "current", current)
+    before = service.catalog()
+    assert all(count == 1 for count in calls.values())
+    assert before.layers[0].revision_id == original.revision_id
+    fresh = publish(root, [block(1, -74.08, 4.61, 99)], now=NOW + timedelta(seconds=1))
+    assert service.catalog().layers[0].revision_id == fresh.revision_id
+
+
+def test_warm_file_proof_cannot_validate_a_different_manifest(published):
+    import json
+
+    root, manifest = published
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    assert service.catalog().layers
+    body = manifest.model_dump(mode="json", exclude={"sha256"})
+    body["tiles"]["sha256"] = "f" * 64
+    changed = GeoLayerManifest.sign(body)
+    directory = CityLayerStore(root).revision_dir(manifest.layer_id, manifest.revision_id)
+    (directory / "manifest.json").write_text(changed.model_dump_json())
+    (directory.parent.parent / "current.json").write_text(
+        json.dumps({"revision_id": changed.revision_id, "manifest_sha256": changed.sha256})
+    )
+    catalog = service.catalog()
+    assert catalog.layers == [] and catalog.unavailable[0].code == "GEO_LAYER_INTEGRITY"
+
+
+def test_changed_file_during_hash_verification_does_not_publish_warm_proof(published, monkeypatch):
+    root, _manifest = published
+    service = CityGeoService(root, scratch=root / "serve", memory_limit_mb=256)
+    verify = service._store.verify
+
+    def changed_after_hash(value, directory):
+        verify(value, directory)
+        os.utime(directory / "features.parquet", ns=(1, 1))
+
+    monkeypatch.setattr(service._store, "verify", changed_after_hash)
+    assert service.catalog().unavailable[0].code == "GEO_LAYER_INTEGRITY"
+    assert service._verified == {}

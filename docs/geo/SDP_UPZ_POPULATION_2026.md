@@ -65,9 +65,9 @@ and 18age-band distributions sum only the selected whole zones.
   `upz-ideca-source.html`. The old exact CKAN UPZ slug returned 403 during this
   check; that failure is retained.
 
-Research responses are under `artifacts/completion-20261002/`. A live normal
-refresh and API/client acceptance are required before describing this layer as
-deployed. Local tests alone do not establish deployment or human approval.
+Research responses are under `artifacts/completion-20261002/`. Live publication
+and its acceptance boundaries are recorded below. Local tests do not establish
+human approval.
 
 
 ## Local normal-refresh proof, October 2
@@ -86,3 +86,40 @@ new optional manifest provenance is omitted from existing serialized manifests,
 so this addition does not require refreshing or retiring existing census/other
 layers. The schema keeps the publication date distinct from projection year;
 no day-level content observation date is fabricated.
+
+## Live LAN publication, October 2
+
+The first live attempt failed before acquisition because its API image omitted
+P08. The failed Job and logs are retained. The locked parser closure was added,
+tested inside the actual image without networking, and deployed with a fresh
+quiesced backup and pre/posttraffic verification. That publication release was
+`sha-ef6b7667b0c362199e529b325712c5ee38293808`.
+
+The normal Pegasus refresh published revision `20261002T121829Z-2ddbdbf8da5c`:
+112 source/retained zones, zero geometry exclusions, 159 tiles and 766,508 bytes
+of GeoParquet. Manifest SHA-256 is
+`952dd008d93cfd9e7919da3930fbd0fa451b032bf1460b6134d9648545bd8903`.
+The live API confirms 7,902,685 projected residents and reconciled sex/age sums;
+the 1 km circle at (-74.08, 4.61) selects two whole UPZ totaling 56,829.
+The catalog exposes 16 layers overall and 12 for Bogotá.
+
+The browser displayed the exact revision, original ODS/boundary links, cached
+formula warning and whole-zone selection method. Changing scope cleared old
+totals while loading. At the UI's default center (-74.0817, 4.6097), a 1,050 m
+circle selected one UPZ totaling 37,836. Expanded mobile provenance and the
+legend overflowed a 375 px viewport; a follow-up CSS fix still requires deployed
+acceptance. Two 40-request load runs had zero HTTP errors, but catalog p95
+exceeded its 3 s bound, including a 5.92 s result with browser activity stopped.
+Those failed receipts remain evidence. Publication alone did not establish
+performance or mobile acceptance. Receipts: `sdp-population-live-r4-verification.json`,
+`browser/live-r4-population-receipt.json` and `load-post-r4*.json`.
+
+The forward release `sha-72b56e9f23e01984643e9eee62d99138317c3fdc` subsequently
+passed live 375 × 812 layout checks with document width 375, both the wrapped
+legend and expanded provenance, and no console errors. The retained revision,
+source hash and urban total are unchanged. The default 1 km circle selected one
+whole UPZ totaling 37,836; a delayed-response test verified immediate stale-total
+clearing and disabled export until completion. The identical 40-request load
+plan passed its original bounds: catalog p95 754 ms and population p95 495 ms.
+These are bounded LAN observations, not customer or production acceptance.
+Receipts: `browser/population-live-r5-mobile.json` and `load-post-r5.json`.

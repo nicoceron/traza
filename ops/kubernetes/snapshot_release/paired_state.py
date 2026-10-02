@@ -1,0 +1,573 @@
+"""Standalone stdlib helper embedded in prior/new image Jobs by the operators.
+
+No application imports, DuckDB attachment, network access or configurable live
+database paths. The caller must prove writer absence before backup or restore.
+"""
+
+# ruff: noqa: S603 -- exact frozen promotion command supplied by guarded operator.
+
+from __future__ import annotations
+
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shutil
+import sqlite3
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+STATES = {name: Path(f"/srv/cpdi/state/{name}.sqlite") for name in ("app", "catalog")}
+LAKE = Path("/srv/cpdi/state/ducklake_catalog.sqlite")
+BACKUPS = Path("/srv/cpdi/work/release-backups")
+RUNTIME = Path("/app")
+GENERATIONS = Path("/srv/cpdi/state/company-directory/generations")
+SIDECARS = ("", "-wal", "-shm", "-journal")
+
+
+def require(ok, code):
+    if not ok:
+        raise RuntimeError("PAIRED_STATE_REFUSED:" + code)
+
+
+def safe(path, *, exists=True):
+    path = Path(path)
+    require(path.is_absolute() and path.resolve() == path, "PATH_NOT_CANONICAL")
+    require(not any(p.is_symlink() for p in (path, *path.parents)), "SYMLINK")
+    if exists:
+        require(path.is_file(), "FILE_MISSING:" + path.name)
+    return path
+
+
+def digest(path):
+    with safe(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def durable(*paths):
+    for path in paths:
+        fd = os.open(safe(path, exists=False), os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def write_new(path, value):
+    with safe(path, exists=False).open("x") as stream:
+        json.dump(value, stream, sort_keys=True)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    durable(path.parent)
+
+
+def content(path, *, migrations=True):
+    path = safe(path)
+    for suffix in SIDECARS[1:]:
+        safe(Path(str(path) + suffix), exists=False)
+    connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    try:
+        connection.execute("BEGIN")
+        integrity = connection.execute("PRAGMA integrity_check").fetchall()
+        require(integrity == [("ok",)], "INTEGRITY:" + path.name)
+        require(
+            connection.execute("PRAGMA foreign_key_check").fetchone() is None,
+            "FOREIGN_KEY_INTEGRITY:" + path.name,
+        )
+        # Keep the exact historical newline-joined fingerprint without retaining
+        # the complete SQL dump and its encoded copy in the bounded helper.
+        fingerprint = hashlib.sha256()
+        separator = b""
+        for statement in connection.iterdump():
+            fingerprint.update(separator)
+            fingerprint.update(statement.encode())
+            separator = b"\n"
+        value = {"content_sha256": fingerprint.hexdigest()}
+        if migrations:
+            rows = connection.execute(
+                "SELECT migration_id, sha256 FROM schema_migration ORDER BY migration_id"
+            ).fetchall()
+            require(rows and len(dict(rows)) == len(rows), "MIGRATION_INVENTORY")
+            value["migration_sha256"] = dict(rows)
+        return value
+    finally:
+        connection.close()
+
+
+def runtime():
+    native = list(RUNTIME.glob(".venv/lib/python3.12/site-packages/_duckdb*.so"))
+    require(len(native) == 1, "DUCKDB_NATIVE_LIBRARY")
+    extensions = []
+    # INSTALL/LOAD sqlite is an alias; the official physical extension filename
+    # in the retained linux/amd64 images is sqlite_scanner.duckdb_extension.
+    for name in ("ducklake", "sqlite_scanner", "spatial"):
+        files = list(RUNTIME.glob(f".duckdb/extensions/*/*/{name}.duckdb_extension"))
+        require(len(files) == 1, "DUCKDB_EXTENSION:" + name)
+        extensions.extend(files)
+    return {str(p.relative_to(RUNTIME)): digest(p) for p in sorted(native + extensions)}
+
+
+def live():
+    return {name: content(path) for name, path in STATES.items()}
+
+
+def canonical_hash(value):
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+
+
+def generation_files(catalog):
+    """P04_0003 retained-file closure; no application imports or artifact writes.
+
+    Enumerating every immutable row covers current/previous pointers, promotion
+    history and staged candidates. Unknown future schemas fail closed.
+    """
+    connection = sqlite3.connect(safe(catalog).as_uri() + "?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("BEGIN")
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name LIKE 'source_generation%'"
+            )
+        }
+        if not tables:
+            require(
+                connection.execute(
+                    "SELECT 1 FROM schema_migration WHERE migration_id='p04_0003'"
+                ).fetchone()
+                is None,
+                "GENERATION_SCHEMA_MISSING",
+            )
+            return {}
+        require(
+            tables
+            == {
+                "source_generation",
+                "source_generation_stage",
+                "source_generation_head",
+                "source_generation_promotion",
+            },
+            "GENERATION_SCHEMA_UNREVIEWED",
+        )
+        rows = connection.execute(
+            "SELECT * FROM source_generation ORDER BY generation_id LIMIT 1001"
+        ).fetchall()
+        require(len(rows) <= 1000, "GENERATION_CLOSURE_COUNT_LIMIT")
+        require(
+            connection.execute("PRAGMA foreign_key_check").fetchone() is None,
+            "GENERATION_REFERENCE_INTEGRITY",
+        )
+        result, verified, total = {}, {}, 0
+        for row in rows:
+            payload = json.loads(row["payload_json"])
+            require(
+                payload["schema_version"] == "source-generation/1"
+                and row["projection"]
+                == payload["contract"]["projection"]
+                == "supersoc-company-directory/1",
+                "GENERATION_CONTRACT",
+            )
+            body = {k: v for k, v in payload.items() if k != "sha256"}
+            identity = {
+                k: v
+                for k, v in body.items()
+                if k not in ("generation_id", "staged_at", "staged_by")
+            }
+            require(
+                row["sha256"] == payload["sha256"] == canonical_hash(body)
+                and row["generation_id"]
+                == payload["generation_id"]
+                == "generation-" + canonical_hash(identity)
+                and row["artifact_sha256"] == payload["artifact_sha256"]
+                and row["artifact_bytes"] == payload["artifact_bytes"],
+                "GENERATION_ROW_BINDING",
+            )
+            require(
+                bool(re.fullmatch(r"[a-f0-9]{64}", row["artifact_sha256"]))
+                and 0 < row["artifact_bytes"] <= 100_000_000,
+                "GENERATION_FILE_BINDING",
+            )
+            if row["artifact_sha256"] not in verified:
+                total += row["artifact_bytes"]
+            require(total <= 1_000_000_000, "GENERATION_CLOSURE_BYTES_LIMIT")
+            path = safe(GENERATIONS / (row["artifact_sha256"] + ".sqlite"))
+            require(
+                not any(Path(str(path) + suffix).exists() for suffix in SIDECARS[1:]),
+                "GENERATION_SIDECAR",
+            )
+            cached = verified.get(row["artifact_sha256"])
+            if cached is not None:
+                require(
+                    path.stat() == cached and cached.st_size == row["artifact_bytes"],
+                    "GENERATION_BYTES_CHANGED",
+                )
+            else:
+                with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
+                    before = os.fstat(stream.fileno())
+                    require(
+                        stat.S_ISREG(before.st_mode) and before.st_size == row["artifact_bytes"],
+                        "GENERATION_SIZE",
+                    )
+                    digest, consumed = hashlib.sha256(), 0
+                    while chunk := stream.read(1024 * 1024):
+                        consumed += len(chunk)
+                        require(consumed <= row["artifact_bytes"], "GENERATION_SIZE_CHANGED")
+                        digest.update(chunk)
+
+                    def identity_of(value):
+                        return (
+                            value.st_dev,
+                            value.st_ino,
+                            value.st_size,
+                            value.st_mtime_ns,
+                            value.st_ctime_ns,
+                        )
+
+                    require(
+                        identity_of(before)
+                        == identity_of(os.fstat(stream.fileno()))
+                        == identity_of(path.stat())
+                        and digest.hexdigest() == row["artifact_sha256"],
+                        "GENERATION_BYTES_CHANGED",
+                    )
+                verified[row["artifact_sha256"]] = path.stat()
+            result[row["generation_id"]] = {
+                "generation_sha256": row["sha256"],
+                "artifact_sha256": row["artifact_sha256"],
+                "artifact_bytes": row["artifact_bytes"],
+            }
+        return result
+    finally:
+        connection.close()
+
+
+def validate_copy(record):
+    path = safe(record["backup_path"])
+    require(path.is_relative_to(BACKUPS), "BACKUP_OUTSIDE_ROOT")
+    require(digest(path) == record["backup_sha256"], "BACKUP_HASH")
+    require(path.stat().st_size == record["backup_bytes"], "BACKUP_SIZE")
+    require(
+        content(path) == {k: record[k] for k in ("content_sha256", "migration_sha256")},
+        "BACKUP_CONTENT",
+    )
+    connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    try:
+        require(
+            connection.execute("PRAGMA journal_mode").fetchone() == ("delete",),
+            "BACKUP_NOT_SELF_CONTAINED",
+        )
+    finally:
+        connection.close()
+    require(not any(Path(str(path) + suffix).exists() for suffix in SIDECARS[1:]), "BACKUP_SIDECAR")
+
+
+def unchanged_lake(binding):
+    require(content(LAKE, migrations=False) == binding["lake"], "DUCKLAKE_CHANGED")
+
+
+def backup(binding):
+    directory = safe(binding["directory"], exists=False)
+    require(directory.parent == BACKUPS / binding["release"], "BACKUP_DIRECTORY")
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    directory.mkdir()  # never overwrite an attempt, including an incomplete one
+    durable(directory, directory.parent, BACKUPS)
+    before, lake, engine = live(), content(LAKE, migrations=False), runtime()
+    generations = generation_files(STATES["catalog"])
+    require(
+        {k: v["migration_sha256"] for k, v in before.items()} == binding["migrations"],
+        "PRIOR_MIGRATIONS",
+    )
+    records = {}
+    for name, path in STATES.items():
+        target = directory / (name + ".sqlite")
+        with target.open("xb"):
+            pass
+        source = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+        copy = sqlite3.connect(target)
+        try:
+            source.backup(copy)
+            require(
+                copy.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",),
+                "BACKUP_JOURNAL",
+            )
+        finally:
+            copy.close()
+            source.close()
+        copied = content(target)
+        require(copied == before[name], "COPY_CHANGED:" + name)
+        target.chmod(0o440)
+        durable(target, directory)
+        records[name] = {
+            **copied,
+            "backup_path": str(target),
+            "backup_sha256": digest(target),
+            "backup_bytes": target.stat().st_size,
+        }
+        validate_copy(records[name])
+    require(live() == before and content(LAKE, migrations=False) == lake, "LIVE_CHANGED")
+    require(
+        generation_files(STATES["catalog"])
+        == generations
+        == generation_files(Path(records["catalog"]["backup_path"])),
+        "GENERATION_CLOSURE_CHANGED",
+    )
+    result = {
+        "recovery_mode": "app-catalog",
+        "stores": records,
+        "lake": lake,
+        "lake_runtime_sha256": engine,
+        "generation_files": generations,
+        "integrity": "ok",
+        "live_unchanged_during_backup": True,
+        "prior_activation_sha256": digest(binding["activation_path"]),
+    }
+    write_new(directory / "backup-set.json", result)
+    return result
+
+
+def fingerprint(binding):
+    for record in binding["stores"].values():
+        validate_copy(record)
+    unchanged_lake(binding)
+    require(
+        generation_files(STATES["catalog"]) == binding["generation_files"],
+        "GENERATION_CLOSURE_CHANGED",
+    )
+    require(runtime() == binding["lake_runtime_sha256"], "DUCKLAKE_RUNTIME_CHANGED")
+    return {
+        "stores": live(),
+        "lake": binding["lake"],
+        "lake_runtime_sha256": binding["lake_runtime_sha256"],
+        "generation_files": binding["generation_files"],
+        "backup_sha256": {k: v["backup_sha256"] for k, v in binding["stores"].items()},
+        "activation_sha256": digest(binding["activation_path"]),
+    }
+
+
+def promote(binding, command):
+    # Check the new engine before invoking any new application initialization.
+    require(runtime() == binding["lake_runtime_sha256"], "DUCKLAKE_RUNTIME_CHANGED")
+    unchanged_lake(binding)
+    require(
+        generation_files(STATES["catalog"]) == binding["generation_files"],
+        "GENERATION_CLOSURE_CHANGED",
+    )
+    for record in binding["stores"].values():
+        validate_copy(record)
+    require(
+        live()
+        == {
+            name: {k: record[k] for k in ("content_sha256", "migration_sha256")}
+            for name, record in binding["stores"].items()
+        },
+        "PRE_PROMOTION_CHANGED",
+    )
+    for path, expected in binding["inputs"].items():
+        require(digest(path) == expected, "PROMOTION_INPUT_HASH")
+    subprocess.run(command, check=True)
+    result = fingerprint(binding)
+    require(
+        {k: v["migration_sha256"] for k, v in result["stores"].items()}
+        == binding["expected_migrations"],
+        "PROMOTION_MIGRATIONS",
+    )
+    return result
+
+
+def stage(path, record):
+    # The verified DELETE-mode backup is a closed, self-contained file.
+    with (
+        safe(record["backup_path"]).open("rb") as source,
+        safe(path, exists=False).open("xb") as out,
+    ):
+        shutil.copyfileobj(source, out)
+        out.flush()
+        os.fsync(out.fileno())
+    path.chmod(0o664)
+    durable(path, path.parent)
+    require(digest(path) == record["backup_sha256"], "STAGED_HASH")
+
+
+def restore(binding):
+    pair = binding["backup"]
+    require(set(pair["stores"]) == set(STATES), "PAIR_INCOMPLETE")
+    for record in pair["stores"].values():
+        validate_copy(record)
+    unchanged_lake(pair)  # never restore either DB if the unbacked-up lake changed
+    require(
+        generation_files(Path(pair["stores"]["catalog"]["backup_path"]))
+        == pair["generation_files"],
+        "GENERATION_CLOSURE_CHANGED",
+    )
+    require(runtime() == pair["lake_runtime_sha256"], "DUCKLAKE_RUNTIME_CHANGED")
+    aside = safe(binding["aside"], exists=False)
+    require(aside.parent == BACKUPS / binding["release"], "RESTORE_DIRECTORY")
+    aside.mkdir(exist_ok=True)
+    durable(aside, aside.parent)
+    intent = aside / "intent.json"
+    # Locks supplement, never replace, Kubernetes writer-absence proof.
+    lock = safe(STATES["app"].parent / ".api-runtime.lock", exists=False)
+    with lock.open("a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if intent.exists():
+            require(binding["resume"] is True, "RESTORE_REQUIRES_EXPLICIT_RESUME")
+            saved = json.loads(safe(intent).read_text())
+            require(
+                saved["binding"] == {k: v for k, v in binding.items() if k != "resume"},
+                "RESTORE_BINDING_CHANGED",
+            )
+        else:
+            # The host intent may have been fsynced before this helper ever ran.
+            # Resume can initialize the PVC intent only before ANY staged/moved
+            # evidence exists; otherwise a missing intent is corruption.
+            require(
+                not any(aside.iterdir())
+                and not any(
+                    (p.parent / ("." + p.name + ".paired-restoring")).exists()
+                    for p in STATES.values()
+                ),
+                "RESTORE_INTENT_MISSING_OR_DIRECTORY_DIRTY",
+            )
+            failed = {}
+            for path in STATES.values():
+                require(path.is_file(), "FAILED_STATE_MISSING")
+                for suffix in SIDECARS:
+                    item = safe(Path(str(path) + suffix), exists=False)
+                    if item.exists():
+                        failed[item.name] = digest(item)
+            saved = {
+                "binding": {k: v for k, v in binding.items() if k != "resume"},
+                "failed_files": failed,
+            }
+            write_new(intent, saved)
+        # Stage BOTH stores before moving any failed state. Interrupted staging
+        # is retained under a distinct attempt name before recreating the copy.
+        staged = {}
+        for name, path in STATES.items():
+            target = path.parent / ("." + path.name + ".paired-restoring")
+            staged[name] = target
+            record = pair["stores"][name]
+            installed = (
+                (aside / path.name).exists()
+                and path.exists()
+                and digest(path) == record["backup_sha256"]
+            )
+            if installed:
+                require(not target.exists(), "UNEXPECTED_STAGE_AFTER_INSTALL")
+                continue
+            if target.exists() and digest(target) != record["backup_sha256"]:
+                require(binding["resume"], "PARTIAL_STAGE")
+                index = 0
+                while (aside / f"partial-{name}-{index}").exists():
+                    index += 1
+                os.replace(target, aside / f"partial-{name}-{index}")
+                durable(target.parent, aside)
+            if not target.exists():
+                stage(target, record)
+            require(digest(target) == record["backup_sha256"], "STAGED_HASH")
+        # The immutable intent plus hashes reconcile a crash on either side of
+        # each rename. Unexpected writes are never overwritten during resume.
+        for name, path in STATES.items():
+            for suffix in SIDECARS:
+                item = Path(str(path) + suffix)
+                retained = aside / item.name
+                expected = saved["failed_files"].get(item.name)
+                if expected is None:
+                    require(not item.exists() and not retained.exists(), "UNEXPECTED_SIDECAR")
+                    continue
+                if retained.exists():
+                    require(digest(retained) == expected, "FAILED_EVIDENCE_CHANGED")
+                    if item.exists():
+                        require(
+                            not suffix
+                            and not staged[name].exists()
+                            and digest(item) == pair["stores"][name]["backup_sha256"],
+                            "LIVE_WRITE_DURING_RESTORE",
+                        )
+                    continue
+                require(digest(item) == expected, "FAILED_STATE_CHANGED")
+                os.replace(item, retained)
+                durable(path.parent, aside)
+            if staged[name].exists():
+                require(not path.exists(), "RESTORE_DESTINATION_EXISTS")
+                os.replace(staged[name], path)
+                durable(path, path.parent)
+        require(
+            live()
+            == {
+                name: {k: record[k] for k in ("content_sha256", "migration_sha256")}
+                for name, record in pair["stores"].items()
+            },
+            "RESTORED_PAIR_CHANGED",
+        )
+        unchanged_lake(pair)
+        require(
+            generation_files(STATES["catalog"]) == pair["generation_files"],
+            "GENERATION_CLOSURE_CHANGED",
+        )
+        result = {
+            "status": "restored",
+            "recovery_mode": "app-catalog",
+            "restore_intent_sha256": digest(intent),
+            "stores": live(),
+            "lake": pair["lake"],
+            "generation_files": pair["generation_files"],
+        }
+        done = aside / "restored.json"
+        if done.exists():
+            require(json.loads(safe(done).read_text()) == result, "RESTORE_RESULT_CHANGED")
+        else:
+            write_new(done, result)
+        return result
+
+
+def probe(binding):
+    """Read only at pretraffic; content may have legitimate runtime audit writes."""
+    require(
+        {k: v["migration_sha256"] for k, v in live().items()} == binding["migrations"],
+        "RUNTIME_MIGRATIONS",
+    )
+    frozen = binding.get("require_unchanged_lake", True)
+    generations = generation_files(STATES["catalog"])
+    require(
+        generations == binding["generation_files"]
+        if frozen
+        else all(
+            generations.get(key) == value for key, value in binding["generation_files"].items()
+        ),
+        "GENERATION_CLOSURE_CHANGED",
+    )
+    if frozen:
+        unchanged_lake(binding)
+    require(runtime() == binding["lake_runtime_sha256"], "DUCKLAKE_RUNTIME_CHANGED")
+    return {
+        "status": "pass",
+        "recovery_mode": "app-catalog",
+        "lake": binding["lake"] if frozen else None,
+        "lake_unchanged_required": frozen,
+        "generation_files": binding["generation_files"],
+    }
+
+
+def main():
+    operation, binding = sys.argv[1], json.loads(sys.argv[2])
+    if operation == "promote":
+        result = promote(binding, json.loads(sys.argv[3]))
+        print("CPDI_PROMOTION_STATE_RESULT:" + json.dumps(result), flush=True)
+    else:
+        result = {"backup": backup, "fingerprint": fingerprint, "restore": restore, "probe": probe}[
+            operation
+        ](binding)
+        print(json.dumps(result), flush=True)
+
+
+if __name__ == "__main__":
+    main()

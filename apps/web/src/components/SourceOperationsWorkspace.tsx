@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { actionLabels, budgetLabels, capabilityDetail, evidenceLabels, formatBound, originStatusLabel, capabilityPage, decideCapability, gateLabels, gateStateLabels, pendingSourceOperation, reconcileSourceOperation, servingLabels, type CapabilityCommand, type CapabilityDetail, type CapabilityOperations } from "../source-operations";
+import { SourceGenerationPanel } from "./SourceGenerationPanel";
 import { Badge, CoverageNotice, EmptyState, LoadingState, Panel } from "./ui";
 import { OperationsAccess, OperationsError, formatDate, formatInteger } from "./OperationsCommon";
 
@@ -15,10 +16,10 @@ export function Gates({ item }: { item: Pick<CapabilityOperations, "runtime" | "
 }
 
 export function SourceOperationsWorkspace() {
-  return <OperationsAccess permission="source:operate" title="Operación de fuentes" denial="Esta vista es exclusiva de custodios de fuentes de la plataforma. Un administrador de la organización no opera fuentes compartidas.">{session => <OperationsContent key={session.actor} token={session.token} actor={session.actor} />}</OperationsAccess>;
+  return <OperationsAccess permission="source:operate" title="Operación de fuentes" denial="Esta vista es exclusiva de custodios de fuentes de la plataforma. Un administrador de la organización no opera fuentes compartidas.">{session => <OperationsContent key={`${session.tenant}:${session.actor}:${session.token}`} token={session.token} actor={session.actor} tenant={session.tenant} />}</OperationsAccess>;
 }
 
-function OperationsContent({ token, actor }: { token: string; actor: string }) {
+function OperationsContent({ token, actor, tenant }: { token: string; actor: string; tenant: string }) {
   const [items, setItems] = useState<CapabilityOperations[]>([]), [indexAvailable, setIndexAvailable] = useState(true), [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null), [loading, setLoading] = useState(true);
   const load = useCallback(async () => { setLoading(true); setError(null); try { const page = await capabilityPage(token); setItems(page.items); setIndexAvailable(page.index_available); } catch (failure) { setError(failure); } finally { setLoading(false); } }, [token]);
@@ -30,6 +31,7 @@ function OperationsContent({ token, actor }: { token: string; actor: string }) {
       {loading && !items.length ? <LoadingState label="Leyendo capacidades y decisiones…" /> : null}
       {items.length ? <div className="table-scroll" role="region" aria-label="Capacidades de servicio" tabIndex={0}><table className="decision-table"><thead><tr><th scope="col">Capacidad</th><th scope="col">Servicio</th><th scope="col">Controles</th><th scope="col">Última ejecución</th><th scope="col"><span className="sr-only">Detalle</span></th></tr></thead><tbody>{items.map(item => <tr key={item.binding.capability_id}><th scope="row">{item.binding.label}<br /><small>{item.binding.description}</small></th><td><Badge tone={servingTone[item.serving.state]}>{servingLabels[item.serving.state]}</Badge>{item.runtime && !item.runtime.configured ? <><br /><small>No configurada en este despliegue</small></> : null}</td><td><Gates item={item} /></td><td>{item.runtime?.runs[0] ? `${formatDate(item.runtime.runs[0].started_at)} · ${item.runtime.runs[0].status === "succeeded" ? "aceptada" : item.runtime.runs[0].status === "running" ? "en curso" : `fallida (${item.runtime.runs[0].code})`}` : item.runtime_error ? "Índice no disponible" : "Sin ejecuciones retenidas"}</td><td><button className="button button-secondary" aria-pressed={selected === item.binding.capability_id} onClick={() => setSelected(item.binding.capability_id)}>Revisar</button></td></tr>)}</tbody></table></div> : loading || error ? null : <EmptyState title="Sin capacidades" detail="No se recibió el registro de capacidades." />}
     </Panel>
+    {selected === "company_directory" ? <SourceGenerationPanel key={`${tenant}:${actor}:${token}`} session={{ token, tenant, actor }} /> : null}
     {selected ? <CapabilityPanel key={selected} token={token} actor={actor} capabilityId={selected} labels={labelsById(items)} onChanged={() => void load()} /> : null}
   </div>;
 }

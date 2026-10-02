@@ -146,9 +146,9 @@ def test_migrations_from_empty_are_idempotent_and_integrity_passes(tmp_path: Pat
     second = state.initialize()
 
     assert first.database == "catalog"
-    assert [item.migration_id for item in first.applied] == ["p04_0001", "p04_0002"]
+    assert [item.migration_id for item in first.applied] == ["p04_0001", "p04_0002", "p04_0003"]
     assert second.applied == []
-    assert second.prior_version == "p04_0002"
+    assert second.prior_version == "p04_0003"
     assert state.integrity_check().status == "pass"
 
     with sqlite3.connect(tmp_path / "catalog.sqlite") as connection:

@@ -63,6 +63,8 @@ export function CaseAssignmentPanel({ scope, items, onCommitted }: { scope: Assi
       const marker = action === "confirm" && reviewed ? await prepareAssignment(scope, reviewed) : pending;
       if (!marker || !active()) return;
       setPending(marker);
+      // The retained command owns recovery; a new command requires a fresh preview.
+      setPreview(null);
       const value = action === "reconcile" ? await reconcileAssignment(scope, marker) : await sendAssignment(scope, marker, active);
       if (active()) { setPending(null); setPreview(null); setReceipt(value); onCommitted(); }
     } catch (failure) {

@@ -41,6 +41,16 @@ signed endpoints return `REPEATED_WORK_DISABLED`.
 
 ## Authorization, retries and truthfulness
 
+P20's `RepeatedWorkService` is the execution owner for both the authorized
+`/v1/batches/{id}/execute` endpoint and signed watch dispatches. P21's
+`build_repeated_work_job` only delivers the opaque scheduled ticket through
+`SignedReportStateCallbackClient`; it does not claim or refresh individual rows.
+The old internal `RepeatedWorkExecution`, `RepeatedWorkGateway` and
+`WorkflowRefreshProducer` prototypes were removed after a repository reference
+and package-export audit found only their two synthetic tests. They were not
+declared package exports or frozen interfaces. The actual scheduled job/sensor,
+signed callback transport, execution service and durable P05 contracts remain.
+
 Each tick scans at most ten due watches with a durable pagination cursor. P05
 issues opaque dispatch tickets pinned to watch configuration, due time,
 original creator and current owner. Polling does not fetch sources. The signed

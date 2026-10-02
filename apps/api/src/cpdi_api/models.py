@@ -201,6 +201,7 @@ class ApiServices:
     city_geo: Any = None
     # Source operations: runtime evidence index and the serving capability gate.
     source_operations: Any = None
+    source_generations: Any = None
     capability_gate: Any = None
     tenant_documents: Any = None
 

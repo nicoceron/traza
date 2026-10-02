@@ -89,39 +89,43 @@ class CityGeoService:
         self._verify(manifest)
         return manifest
 
-    def _unservable(self, spec: CityLayerSpec) -> str | None:
-        """Why a layer with a published revision cannot be served, or ``None``."""
-
-        try:
-            manifest = self._store.current(spec.layer_id)
-            if manifest is not None and manifest.spec_sha256 != spec.spec_sha256:
-                return "GEO_REVISION_RETIRED"
-            if manifest is not None:
-                self._verify(manifest)
-        except IntegrityFailure as error:
-            return error.to_error_detail().code
-        return None
-
-    def _verify(self, manifest: GeoLayerManifest) -> None:
-        directory = self._store.revision_dir(manifest.layer_id, manifest.revision_id)
+    @staticmethod
+    def _file_stamp(directory: Path) -> tuple[int, ...]:
         try:
             stats = [(directory / name).stat() for name in ("features.parquet", "tiles.mbtiles")]
         except OSError:
             raise IntegrityFailure(
                 "Retained geo layer file is unavailable.", code="GEO_LAYER_INTEGRITY"
             ) from None
-        stamp = tuple(
+        return tuple(
             value
             for stat in stats
-            for value in (stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+            for value in (
+                stat.st_dev,
+                stat.st_ino,
+                stat.st_size,
+                stat.st_mtime_ns,
+                stat.st_ctime_ns,
+            )
         )
-        key = (manifest.layer_id, manifest.revision_id)
+
+    def _verify(self, manifest: GeoLayerManifest) -> None:
+        directory = self._store.revision_dir(manifest.layer_id, manifest.revision_id)
+        stamp = self._file_stamp(directory)
+        key = (manifest.layer_id, manifest.revision_id, manifest.sha256)
         with self._lock:
             if self._verified.get(key) == stamp:
                 return
         self._store.verify(manifest, directory)
+        if self._file_stamp(directory) != stamp:
+            raise IntegrityFailure(
+                "Retained geo layer changed during verification.", code="GEO_LAYER_INTEGRITY"
+            )
         with self._lock:
             self._verified[key] = stamp
+            # Repeated publications must not grow a process-lifetime proof history.
+            while len(self._verified) > 64:
+                del self._verified[next(iter(self._verified))]
 
     def _require(
         self, layer_id: str, revision_id: str | None = None
@@ -146,8 +150,20 @@ class CityGeoService:
         layers, cities, unavailable = [], {}, []
         for spec in layer_specs():
             # A damaged or retired revision is listed, never silently dropped, and
-            # does not take the other layers down with it.
-            if code := self._unservable(spec):
+            # does not take the other layers down with it. Resolve each pointer
+            # once so the integrity decision and returned summary bind one manifest.
+            code = None
+            try:
+                manifest = self._store.current(spec.layer_id)
+                if manifest is None:
+                    continue
+                if manifest.spec_sha256 != spec.spec_sha256:
+                    code = "GEO_REVISION_RETIRED"
+                else:
+                    self._verify(manifest)
+            except IntegrityFailure as error:
+                code = error.to_error_detail().code
+            if code:
                 cities[spec.city.city_id] = spec.city
                 unavailable.append(
                     GeoUnavailableLayer(
@@ -157,9 +173,6 @@ class CityGeoService:
                         code=code,
                     )
                 )
-                continue
-            manifest = self._published(spec)
-            if manifest is None:
                 continue
             cities[spec.city.city_id] = spec.city
             layers.append(

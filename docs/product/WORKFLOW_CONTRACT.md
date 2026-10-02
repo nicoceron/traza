@@ -242,3 +242,20 @@ Only a narrow definitive precommit validation/conflict response together with
 an authorized `ASSIGNMENT_OPERATION_NOT_FOUND` HTTP 404 releases an uncommitted
 command. Authentication errors, permission errors, timeouts, rate limits,
 server errors, corrupt receipts and mismatched revision hashes retain recovery.
+
+## Change review history
+
+The existing repeat-work change commands append an immutable P05 version for
+each detection, review/assignment, reopen and recurrence. Inbox pagination holds
+an actor/filter-bound event cut while checking current case access on every
+page. Historical acknowledgements never accept a later recurrence. Legacy rows
+are explicitly labelled known-current baselines, with no invented earlier
+history. See [change inbox](CHANGE_INBOX.md) for API, migration and browser bounds.
+
+Change review has one stable workspace-bound address,
+`/w/{workspace_id}/changes/{change_id}`. The session must match the URL workspace
+before any read. Current state is checked against its exact retained version;
+case authorization is rechecked by the existing APIs on every read and command.
+The detail page owns review editing and existing uncertain-command recovery;
+Home and the filtered inbox link to it. A review receipt records an
+internal action and does not establish external notification delivery.

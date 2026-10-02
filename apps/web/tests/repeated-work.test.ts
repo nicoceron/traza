@@ -47,6 +47,31 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("does not submit a review after its initiating session unmounts", async () => {
+  const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+  await expect(repeatMutation("isolated-token", scope, "/v1/portfolios", body, portfolioSchema, () => false)).rejects.toThrow("REPEAT_SCOPE_CHANGED");
+  expect(fetcher).not.toHaveBeenCalled(); expect(repeatPending(scope)).toBeNull();
+});
+
+it("retains the original recovery marker when the session changes during readback", async () => {
+  let active = true;
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+    if (init.method === "GET") active = false;
+    return response(portfolio);
+  }));
+  await expect(repeatMutation("isolated-token", scope, "/v1/portfolios", body, portfolioSchema, () => active)).rejects.toThrow("REPEAT_SCOPE_CHANGED");
+  expect(repeatPending(scope)).not.toBeNull();
+});
+
+it("does not clear a recovery marker if its session ends during reconciliation", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Interrupted"); }));
+  await expect(repeatMutation("isolated-token", scope, "/v1/portfolios", body, portfolioSchema)).rejects.toThrow("Interrupted");
+  const original = repeatPending(scope); let active = true;
+  vi.stubGlobal("fetch", vi.fn(async () => { active = false; return response(portfolio); }));
+  await expect(repeatReconcile("isolated-token", scope, () => active)).rejects.toThrow("REPEAT_SCOPE_CHANGED");
+  expect(repeatPending(scope)).toEqual(original);
+});
+
 it("keeps original row correspondence and duplicate identities without parsing formulas", () => {
   expect(batchRows("case-a\n\ncase-b\ncase-a")).toEqual([
     { row_id: "1", case_id: "case-a" },

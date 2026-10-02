@@ -4,6 +4,8 @@ Integration (constructor does not create files or fetch):
     CompanyDirectory(settings.state_dir / 'company-directory').discover(query, limit)
 Operator CLI: python -m ops.runtime.company_directory refresh --root ABSOLUTE_PATH
 Main may schedule that command daily in the approved API image, same UID/volume.
+After catalog adoption, directory.sqlite is only a staging buffer: the source
+operations studio validates and explicitly publishes an immutable generation.
 Do not schedule inside requests/startup. A nonblocking lock prevents overlap.
 Exit != 0 requires review; the previous committed SQLite snapshot is retained.
 Checkpoints are validation receipts, NOT resumable approvals: a new attempt always
@@ -304,19 +306,45 @@ def _candidate_order(candidate: dict) -> tuple:
 
 
 class CompanyDirectory:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, catalog=None):
+        self.catalog = catalog
         self.root = Path(root).absolute()
         require(not self.root.is_symlink(), "DIRECTORY_PATH_UNSAFE")
         self.store = CompanyDirectoryStore(self.root / "directory.sqlite")
         self.rues_store = RuesDirectoryStore(self.root / "rues.sqlite")
+
+    def accepted_store(self):
+        """Only a never-adopted projection may read the historical mutable file."""
+        if self.catalog is None:
+            return self.store
+        from cpdi_catalog_state import SourceGenerationFiles
+        from cpdi_contracts import ReadContext
+
+        with self.catalog.read(
+            ReadContext(trace_id="directory-generation", purpose_code="public_directory")
+        ) as session:
+            head = session.source_generations.head()
+            if head.current_generation_id is None:
+                return self.store
+            generation = session.source_generations.get(head.current_generation_id)
+        from ops.runtime.source_generations import directory_generation_contract
+
+        require(
+            generation.contract == directory_generation_contract(),
+            "SOURCE_GENERATION_CONTRACT_CHANGED",
+        )
+        return SourceGenerationFiles(self.root / "generations").reader(generation)
 
     def discover(self, query: str, limit: int = 20) -> dict:
         parsed = parse_query(query)
         require(type(limit) is int and 1 <= limit <= 20, "DIRECTORY_LIMIT_INVALID")
         results, states = [], []
         deadline = time.monotonic() + 10
-        for store in (self.store, self.rues_store):
+        for original in (self.store, self.rues_store):
+            store = original
             try:
+                if original is self.store:
+                    store = self.accepted_store()
                 if not store.path.exists():
                     states.append(
                         {
@@ -332,9 +360,7 @@ class CompanyDirectory:
                     raise DependencyUnavailable(
                         "Directory request deadline.", code="DIRECTORY_READ_DEADLINE"
                     )
-                bounded = type(store)(
-                    store.path, read_timeout_seconds=min(store.read_timeout_seconds, remaining)
-                )
+                bounded = store.with_read_timeout(min(store.read_timeout_seconds, remaining))
                 result = bounded.discover(parsed, limit)
             except (
                 DependencyUnavailable,
@@ -454,8 +480,11 @@ class CompanyDirectory:
             "DIRECTORY_CANDIDATE_INVALID",
         )
         failed, present = False, False
-        for store in (self.store, self.rues_store):
+        for original in (self.store, self.rues_store):
+            store = original
             try:
+                if original is self.store:
+                    store = self.accepted_store()
                 if store.path.exists():
                     present = True
                     return store.lookup_candidate(candidate_id)
