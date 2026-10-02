@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { buyerCommercialContextSchema } from "./buyer-intent";
 import { canonicalHash, type OpportunityEvidence } from "./opportunities";
-import { privateCaseRequest, safePrivateOrigin } from "./private-cases";
+import { PrivateRequestError, privateCaseRequest, safePrivateOrigin } from "./private-cases";
 import { privateRequestFetch } from "./customer-auth";
 
 const text = z.string();
@@ -71,41 +71,70 @@ function pendingOperation(scope: WorkActor) {
   // only a successful actor-authorized receipt and readback may clear that marker.
   for (const storageKey of [pendingKey(scope), legacyPendingKey]) {
     const raw = sessionStorage.getItem(storageKey);
-    if (raw) return { storageKey, marker: markerSchema.parse(JSON.parse(raw)) };
+    if (raw) return { storageKey, raw, marker: markerSchema.parse(JSON.parse(raw)) };
   }
   return null;
 }
 export function workPending(scope: WorkActor) { return pendingOperation(scope)?.marker ?? null; }
-export async function mutateWork(token: string, scope: WorkActor, action: string, path: string, input: unknown): Promise<Work> {
+function requireCurrent(current: () => boolean) {
+  if (!current()) throw new Error("WORK_SCOPE_CHANGED");
+}
+function clearOperation(storageKey: string, raw: string) {
+  if (sessionStorage.getItem(storageKey) !== raw) throw new Error("WORK_PENDING_CHANGED");
+  sessionStorage.removeItem(storageKey);
+}
+function operationPath(marker: z.infer<typeof markerSchema>) {
+  return `/v1/workflow-operations/${marker.key}?request_sha256=${marker.digest}`;
+}
+// These rejections permit correction only after an authorized, exact absence
+// lookup. A retry can be rejected even though its earlier reply was lost.
+const correctableRejection = /^(?:VERSION_CONFLICT|DIRECTORY_REFRESH_SCOPE_INVALID|IDENTITY_SOURCE_PROVENANCE_REQUIRED|DIRECTORY_REFRESH_QUERY_INVALID|WORK_OWNER_INVALID|QUALIFICATION_TRANSITION_INVALID|APPROVAL_REQUIRED_GAPS|INDEPENDENT_REVIEW_REQUIRED|QUOTES_NOT_COMPARABLE|VALIDATION_ERROR|REQUEST_VALIDATION_ERROR|REQUEST_VALIDATION_FAILED|WORK_KIND_MISMATCH|SHORTLIST_EVIDENCE_INVALID|WORK_INITIAL_REVIEW_INVALID|WORK_EVIDENCE_SCOPE_INVALID|CHECK_SOURCE_KIND_INVALID|WORK_POLICY_BINDING_INVALID|WORK_POLICY_CHECK_INVALID|WORK_POLICY_SUBJECT_UNSUPPORTED|WORK_POLICY_JURISDICTION_MISMATCH|WORK_POLICY_NO_AUTOMATIC_CHECKS|WORK_POLICY_SOURCE_SCOPE_INVALID|POLICY_NOT_FOUND|POLICY_HASH_MISMATCH|WORK_POLICY_NO_PRIVATE_LISTS|PRIVATE_LIST_SUBJECT_MISMATCH|WORK_SCREENING_SCOPE_INVALID|KYB_TASK_SUBMISSION_RECEIPT_REQUIRED|KYB_TASK_REQUEST_OPEN)$/;
+export async function mutateWork(token: string, scope: WorkActor, action: string, path: string, input: unknown, current: () => boolean = () => true): Promise<Work> {
+  requireCurrent(current);
   const body = trimmed(input), digest = await canonicalHash({ action, body });
+  requireCurrent(current);
+  // Read after hashing, immediately before admission; another view may have
+  // retained a different command while the digest was being calculated.
   const operation = pendingOperation(scope);
   if (operation?.storageKey === legacyPendingKey) throw new Error("WORK_RECONCILE_PENDING_OPERATION");
   const pending = operation?.marker;
   if (pending && pending.digest !== digest) throw new Error("WORK_RECONCILE_PENDING_OPERATION");
   const marker = pending ?? { key: crypto.randomUUID(), digest };
-  const storageKey = pendingKey(scope);
-  sessionStorage.setItem(storageKey, JSON.stringify(marker));
+  const storageKey = pendingKey(scope), raw = operation?.raw ?? JSON.stringify(marker);
+  sessionStorage.setItem(storageKey, raw);
   let saved: Work;
-  try { saved = await validateWork(await privateCaseRequest(token, path, body, marker.key), scope.tenant); }
-  catch (error) {
-    // Explicit validation/conflict responses prove this command did not commit.
-    // Transport failures and 5xx retain their operation marker.
-    if (error instanceof Error && /^(?:VERSION_CONFLICT|DIRECTORY_REFRESH_SCOPE_INVALID|IDENTITY_SOURCE_PROVENANCE_REQUIRED|DIRECTORY_REFRESH_QUERY_INVALID|WORK_OWNER_INVALID|QUALIFICATION_TRANSITION_INVALID|APPROVAL_REQUIRED_GAPS|INDEPENDENT_REVIEW_REQUIRED|QUOTES_NOT_COMPARABLE|VALIDATION_ERROR|REQUEST_VALIDATION_ERROR|REQUEST_VALIDATION_FAILED|WORK_KIND_MISMATCH|SHORTLIST_EVIDENCE_INVALID|WORK_INITIAL_REVIEW_INVALID|WORK_EVIDENCE_SCOPE_INVALID|CHECK_SOURCE_KIND_INVALID|WORK_POLICY_BINDING_INVALID|WORK_POLICY_CHECK_INVALID|WORK_POLICY_SUBJECT_UNSUPPORTED|WORK_POLICY_JURISDICTION_MISMATCH|WORK_POLICY_NO_AUTOMATIC_CHECKS|WORK_POLICY_SOURCE_SCOPE_INVALID|POLICY_NOT_FOUND|POLICY_HASH_MISMATCH|WORK_POLICY_NO_PRIVATE_LISTS|PRIVATE_LIST_SUBJECT_MISMATCH|WORK_SCREENING_SCOPE_INVALID|PERMISSION_DENIED|KYB_TASK_SUBMISSION_RECEIPT_REQUIRED|KYB_TASK_REQUEST_OPEN)$/.test(error.message)) sessionStorage.removeItem(storageKey);
+  try {
+    saved = await validateWork(await privateCaseRequest(token, path, body, marker.key), scope.tenant);
+  } catch (error) {
+    requireCurrent(current);
+    if (error instanceof PrivateRequestError && [400, 409, 422].includes(error.status) && correctableRejection.test(error.message)) {
+      let absent = false;
+      try { await privateCaseRequest(token, operationPath(marker)); }
+      catch (lookup) { absent = lookup instanceof PrivateRequestError && lookup.status === 404 && lookup.message === "WORK_OPERATION_NOT_FOUND"; }
+      requireCurrent(current);
+      if (absent) clearOperation(storageKey, raw);
+    }
     throw error;
   }
+  requireCurrent(current);
   const reopened = await readWork(token, scope.tenant, saved.case_id, saved.revision);
+  requireCurrent(current);
   if (reopened.sha256 !== saved.sha256) throw new Error("WORK_READBACK_MISMATCH");
-  sessionStorage.removeItem(storageKey);
+  clearOperation(storageKey, raw);
   return reopened;
 }
-export async function reconcileWork(token: string, scope: WorkActor) {
+export async function reconcileWork(token: string, scope: WorkActor, current: () => boolean = () => true) {
+  requireCurrent(current);
   const operation = pendingOperation(scope);
   if (!operation) throw new Error("WORK_PENDING_OPERATION_REQUIRED");
-  const { marker, storageKey } = operation;
-  const saved = await validateWork(await privateCaseRequest(token, `/v1/workflow-operations/${marker.key}?request_sha256=${marker.digest}`), scope.tenant);
+  const { marker, storageKey, raw } = operation;
+  const saved = await validateWork(await privateCaseRequest(token, operationPath(marker)), scope.tenant);
+  requireCurrent(current);
   const result = await readWork(token, scope.tenant, saved.case_id, saved.revision);
+  requireCurrent(current);
   if (result.sha256 !== saved.sha256) throw new Error("WORK_READBACK_MISMATCH");
-  sessionStorage.removeItem(storageKey); return result;
+  clearOperation(storageKey, raw);
+  return result;
 }
 export async function downloadWorkReport(token: string, id: string, kind: "html" | "pdf" | "input_json" | "evidence_json", expectedHash: string) {
   if (!safePrivateOrigin(window.location.origin) || !/^[\w.:-]+$/.test(id)) throw new Error("PRIVATE_DOWNLOAD_INVALID");

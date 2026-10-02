@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listPolicies, readPolicy, type PolicyRevision } from "../policies";
 import { mutateWork, type Work } from "../workflows";
 import { ErrorState } from "./ui";
@@ -13,7 +13,7 @@ export function ApplyPolicyPanel({ work, token, tenant, actor, disabled, onAppli
   const generation = useRef(0);
   useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
   useEffect(() => () => { onBusyChange?.(false); }, [onBusyChange]);
-  useEffect(() => { generation.current += 1; setBusy(false); setError(null); return () => { generation.current += 1; }; }, [work.case_id, work.revision, tenant, token]);
+  useLayoutEffect(() => { generation.current += 1; setBusy(false); setError(null); return () => { generation.current += 1; }; }, [work.case_id, work.revision, tenant, actor, token]);
   useEffect(() => {
     let current = true; setSelectedId(""); setPolicies([]); setCursor(null);
     if (work.kind !== "relationship") return;
@@ -32,7 +32,7 @@ export function ApplyPolicyPanel({ work, token, tenant, actor, disabled, onAppli
         const pinned = await readPolicy(token, tenant, selected.policy_id, selected.revision);
         if (current !== generation.current) return;
         if (pinned.sha256 !== selected.sha256) throw new Error("POLICY_SELECTION_MISMATCH");
-        const applied = await mutateWork(token, { tenant, actor }, `policy:${work.case_id}`, `/v1/workflows/${work.case_id}/policy`, { expected_revision: work.revision, policy_id: selected.policy_id, policy_revision: selected.revision, policy_sha256: selected.sha256 });
+        const applied = await mutateWork(token, { tenant, actor }, `policy:${work.case_id}`, `/v1/workflows/${work.case_id}/policy`, { expected_revision: work.revision, policy_id: selected.policy_id, policy_revision: selected.revision, policy_sha256: selected.sha256 }, () => current === generation.current);
         if (current === generation.current) onApplied(applied);
       })().catch(failure => { if (current === generation.current) setError(failure instanceof Error ? failure : new Error("No se pudo aplicar la política.")); }).finally(() => { if (current === generation.current) setBusy(false); });
     }}>Aplicar versión y reiniciar revisión</button>
