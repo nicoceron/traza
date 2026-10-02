@@ -15,8 +15,10 @@ accessibility, CI and security evidence is in the
 [integration record](INTEGRATION_2026_09_30.md). The objective remains the entire plan.
 
 **Deployment update (October 2):** see the [current completion record](COMPLETION_2026_10_02.md)
-for the two LAN cutovers, their immutable identities, passing regression/CI checks,
-live public search and remaining population packaging follow-up. The September 30
+for the LAN cutovers, their immutable identities, passing regression/CI checks,
+live public search and the published 2026 Bogotá population layer. The latest
+live snapshot is `sha-ef6b7667b0c362199e529b325712c5ee38293808`; its catalog load
+gate and mobile overflow remain open pending the next release. The September 30
 integration and first October 2 wave are historical baselines. Rows are not upgraded
 to fully cluster-verified merely because their code is deployed. The original
 status counts below remain the September 30 checkpoint; dated evidence updates
@@ -53,8 +55,8 @@ These gaps come from the dated records. They cap many rows at Partial:
   The OIDC code has only isolated signed-provider tests. September 22 browser
   checks inspected public entry points only. September 30 browser runs used
   local principals against local TLS APIs.
-- **Deployment.** The integration runs on the LAN pilot (`sha-6a7335c5…`) with
-  ClamAV, the local document store, all fifteen geo layers and the document,
+- **Deployment.** The October 2 LAN pilot runs snapshot `sha-ef6b7667…` with
+  ClamAV, the local document store, sixteen geo layers and the document,
   investigation, draft-expiry and scheduled-watch sensors running. Webhook
   delivery stays stopped until an HTTPS receiver exists, and the counterparty
   portal stays unconfigured on the HTTP-only LAN. Pegasus, the single host for
@@ -154,7 +156,7 @@ not be promoted into customer production records or committed datasets.
 | W | [Scheduling contract](SCHEDULED_WORK.md), [policy/lifecycle checkpoint](IMPLEMENTATION_2026_09_22_POLICY_LIFECYCLE.md), `artifacts/workflow-live/policy-scheduled-20260922.json`: one real local sensor evaluation and job; no continuous daemon or cluster activation. |
 | X | [Identity adjudication contract](IDENTITY_ADJUDICATION_CONTRACT.md), [state tests](../../packages/cpdi-app-state/tests/test_identity_mappings.py), [API journeys](../../apps/api/tests/test_identity_mapping_routes.py), [client tests](../../apps/web/tests/identity-mappings.test.ts): versioned accept/reject/dispute mappings, conflicts and re-review in isolation. |
 | Y | [Review and integration checkpoint](IMPLEMENTATION_2026_09_22_REVIEW_INTEGRATIONS.md), [service accounts](SERVICE_ACCOUNTS.md), [customer webhooks](CUSTOMER_WEBHOOKS.md), [feedback](PRODUCT_FEEDBACK.md), [review queue](REVIEW_QUEUE.md), [integrations screen](../../apps/web/src/screens/IntegrationsScreen.tsx), `artifacts/workflow-live/review-integrations-20260922.json`: bounded implementation with local receipts. |
-| Z | [September 9 delivery](../PRODUCT_DELIVERY_2026_09_09.md), release `sha-158052c`. This is **the only cluster evidence**: live public-BFF company discovery, organization-only OFAC/UN checks, twelve ECV/ENTIC brief cells and five decision recipes. Private-case persistence was explicitly not checked. Historical; it predates every row change since September 11. |
+| Z | [September 9 delivery](../PRODUCT_DELIVERY_2026_09_09.md), release `sha-158052c`: historical live public-BFF company discovery, organization-only OFAC/UN checks, twelve ECV/ENTIC brief cells and five decision recipes. Private-case persistence was explicitly not checked. Later cluster checks and their limits are in the [October 2 completion record](COMPLETION_2026_10_02.md). |
 | WS | [Workspace record](IMPLEMENTATION_2026_09_30_WORKSPACE.md): [typed search](../../apps/api/src/cpdi_api/workspace_search.py), [drafts and library](../../packages/cpdi-app-state/src/cpdi_app_state/workspace.py), [library UI](../../apps/web/src/components/CaseLibrary.tsx), [S45](../../apps/web/src/screens/OpportunityScreen.tsx), [S46](../../apps/web/src/screens/ShortlistScreen.tsx); [draft/library tests](../../packages/cpdi-app-state/tests/test_workspace_drafts.py), [route tests](../../apps/api/tests/test_workspace_routes.py), [expiry orchestration tests](../../apps/dagster/tests/test_draft_expiry_orchestration.py), [comparison tests](../../apps/web/tests/shortlist-comparison.test.ts). Local browser run at 1440/375 px with a retained directory case. |
 | OP | [Operations record](IMPLEMENTATION_2026_09_30_OPERATIONS.md): [usage](../../packages/cpdi-app-state/src/cpdi_app_state/usage.py), [source operations index](../../ops/runtime/source_operations.py), [usage screen](../../apps/web/src/components/UsageWorkspace.tsx), [support](../../apps/web/src/components/SupportWorkspace.tsx), [studio](../../apps/web/src/components/SourceOperationsWorkspace.tsx), [meaning review](../../apps/web/src/components/MeaningReviewWorkspace.tsx); [usage tests](../../packages/cpdi-app-state/tests/test_usage.py), [support tests](../../packages/cpdi-app-state/tests/test_support.py), [operations state tests](../../packages/cpdi-app-state/tests/test_source_operations.py), [route tests](../../apps/api/tests/test_operations_routes.py), [index tests](../../ops/tests/test_source_operations_index.py). Local browser run over empty P05 state. |
 | PL | [Private lists record](IMPLEMENTATION_2026_09_30_PRIVATE_LISTS.md): [contracts](../../packages/cpdi-contracts/src/cpdi_contracts/private_lists.py), [repository](../../packages/cpdi-app-state/src/cpdi_app_state/private_lists.py), [screen](../../apps/web/src/screens/PrivateListsScreen.tsx); [state tests](../../packages/cpdi-app-state/tests/test_private_lists.py), [contract tests](../../packages/cpdi-contracts/tests/test_private_list_contract.py), [API tests](../../apps/api/tests/test_private_list_routes.py), [parity tests](../../tests/e2e/test_private_list_parity.py), [client tests](../../apps/web/tests/private-lists.test.ts). Local browser run with isolated test list text. |
@@ -346,18 +348,22 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 
 ## Concrete remaining work and external decisions
 
-1. Deploy the integrated build to the LAN cluster and verify it live with
-   retained receipts: migrations through `p05_0027`, sensor activation decisions,
-   clamd, and the portal origin. Until then, keep every September 11–30 row local.
+1. Release the next integrated changes with paired app/catalog backup and
+   pretraffic checks for `p04_0003` and `p05_0032`–`p05_0033`. The current LAN
+   pilot is already verified through `p05_0031`; deploying code does not by
+   itself accept every private workflow. Repeat the unchanged load plan and
+   verify the compiled mobile layout with the live population layer.
 2. Configure a customer identity provider. Repeat each slice's browser journey
    under customer sessions.
-3. Close the product gaps named above. Batches: admission preview and safe intake
-   (S14). Metering: interactive screening. Flags: affected status inside case and
-   report screens. Sources: auto-quarantine on drift, new-source onboarding,
-   report version viewer and redaction, synchronized company relationships.
-   Delivery: KYB requests and webhooks. Connectors: CRM/ERP. Home: unified runs.
-   Search: a `/search` page. Library: bulk assignment. Deletion: physical purge
-   beyond documents. Watches: list re-checks.
+3. Close the remaining product gaps named in each row. New-source onboarding,
+   broader drift producers, Home investigation runs, physical purge beyond
+   documents and real worker/crash acceptance still need work. Interactive
+   screening metering, batch admission, affected status, a dedicated search page,
+   retained report views, source quarantine and bulk assignment now have scoped
+   implementation and acceptance records; retain the unclosed conditions in
+   their rows. Directory generation promotion/recovery is integrated locally
+   and requires the paired release. Delivery and CRM/ERP need reviewed provider
+   contracts as well as working product code.
 4. External inputs remain gates:
    - genuine quotations, opportunities, counterparty submissions, lists, identity
      decisions and positive screening findings;
