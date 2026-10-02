@@ -12,10 +12,10 @@ The baseline is `883112e7b3f1c7ef67cae83ba6450c79a55c2882`. Its checked-in OpenA
 has 283 operations declaring `BearerAuth` or `CustomerSession`. The original
 OpenAPI SHA-256 is
 `a67751ac18760d019067c671b811fd841760a458fd80bfad04737cfac28cf1b4`.
-The integrated route registry at `3c99272` adds six `report_retention` operations,
-bringing the current inventory to 289. Its original audit provenance remains
-unchanged. Normal OpenAPI export must include those routes before running the
-inventory check on the integrated tree.
+The integrated route registry at `3c99272` adds six `report_retention` operations.
+The consumer-brief and review-escalation follow-up adds two operations each,
+bringing the current inventory to 293. Its original audit provenance remains
+unchanged. The generated OpenAPI and inventory must include all ten additions.
 
 [The inventory](../../apps/api/tests/tenant_isolation_registry.json) lists every
 operation in that finite scope. These are classifications of the new scenario
@@ -27,13 +27,13 @@ assertions, not claims that every existing test for each family was audited:
 | `collection_filtering` | 14 | The owner collection must contain a concrete eligible fixture ID; the other tenant's collection cannot contain that identity or private canaries. |
 | `row_unavailable` | 1 | Batch preview returns `CASE_UNAVAILABLE` for the foreign case instead of revealing case details. |
 | `setup_only` | 5 | Creation constructs owner records. It is not counted as a foreign-resource refusal. |
-| `not_exercised_in_this_slice` | 157 | No new acceptance claim. This includes all six added report-retention operations. Some already have separate family tests; others are shared-source, stateless or privileged-global operations requiring different expected behavior. |
+| `not_exercised_in_this_slice` | 161 | No new acceptance claim. This includes all six report-retention and four consumer-brief/review-escalation operations. Some already have separate family tests; others are shared-source, stateless or privileged-global operations requiring different expected behavior. |
 
 The registry test requires explicit classification when the protected operation
 set changes. It also checks that referenced scenario sources still contain each
 classified operation. That static check is bookkeeping, not authorization proof.
 Cookie logout, counterparty/share capability routes, public BFF routes and signed
-internal callbacks are not counted in the 289-operation denominator.
+internal callbacks are not counted in the 293-operation denominator.
 
 ## Real owners and valid commands
 
@@ -85,15 +85,14 @@ the resource-ID authorization of every backend route.
 
 ## Validation handoff
 
-Nine API scenario functions passed in their focused runs before local execution
-was stopped at the user's Mac-memory correction. Source review then corrected
-the no-mutation snapshot's table prefixes for policy, feedback and service-account
-owners and included their related receipts/projections. Those stronger assertions
-and the new registry check have not yet had a final combined run. Independent
-review then identified a draft-list check after physical discard; the follow-up
-moves it before discard and requires concrete owner identities for all collection
-checks. That correction also awaits execution. Run that
-validation on Pegasus; do not start local Docker or a heavy Mac suite:
+The integrated Pegasus run passed eight tests, including the corrected positive
+collection assertions and registry check. The two report/session scenarios could
+not initialize because native Pango libraries were absent. That run is retained
+as `artifacts/completion-20261002/r8-pegasus-tenant.log`; it is not a complete
+pass. After installing the documented native prerequisites, rerun the suite on
+Pegasus. The four follow-up routes remain explicitly unexercised in this finite
+slice even where their separate family tests contain foreign-tenant refusals.
+Do not start local Docker or a heavy Mac suite:
 
 ```sh
 uv run pytest apps/api/tests/test_tenant_isolation_*.py --basetemp artifacts/tmp-tenant-isolation -q
