@@ -414,11 +414,11 @@ def test_note_on_stale_task_preserves_existing_information_decision(escalated):
 
 
 def test_private_list_refresh_reopens_exact_version_bound_review(tmp_path):
-    from test_private_lists import NIT, case_with_list_policy, create_list, edit, run_lists
+    from test_private_lists import NAME, NIT, case_with_list_policy, create_list, edit, run_lists
 
     state = initialized_state(tmp_path)
     head = create_list(state)
-    first = edit(state, head, "first-escalated-list-entry", identifier=NIT)
+    first = edit(state, head, "first-escalated-list-entry", identifier=NIT, primary_name=NAME)
     baseline = run_lists(
         state, case_with_list_policy(state, first.list), "first-escalated-list-check"
     )
@@ -447,7 +447,9 @@ def test_private_list_refresh_reopens_exact_version_bound_review(tmp_path):
     )
     with state.read(read()) as session:
         historical = session.workflows.get(baseline.case_id, read(), baseline.revision)
-        assert next(item for item in historical.evidence if item.kind == "private_list") == prior_ref
+        assert (
+            next(item for item in historical.evidence if item.kind == "private_list") == prior_ref
+        )
 
 
 def test_exact_version_actor_tenant_and_atomic_failure(escalated):
