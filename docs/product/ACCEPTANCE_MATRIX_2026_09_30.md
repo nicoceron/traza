@@ -14,13 +14,13 @@ slices: [workspace](IMPLEMENTATION_2026_09_30_WORKSPACE.md),
 accessibility, CI and security evidence is in the
 [integration record](INTEGRATION_2026_09_30.md). The objective remains the entire plan.
 
-**Deployment status (October 2):** the integration is deployed on the LAN pilot as
-`sha-6a7335c5…` with release verification passing (see the
-[integration record](INTEGRATION_2026_09_30.md#deployment)); rows below are not
-upgraded to cluster-verified individually. **The statuses below were assessed before deployment**, when the LAN cluster ran
-the September 9 release `sha-158052c` ([delivery record](../PRODUCT_DELIVERY_2026_09_09.md))
-and no September 11–30 behavior counted as cluster-verified. This matrix is a checkpoint, not a
-production release certificate.
+**Deployment update (October 2):** see the [current completion record](COMPLETION_2026_10_02.md)
+for the two LAN cutovers, their immutable identities, passing regression/CI checks,
+live public search and remaining population packaging follow-up. The September 30
+integration and first October 2 wave are historical baselines. Rows are not upgraded
+to fully cluster-verified merely because their code is deployed. The original
+status counts below remain the September 30 checkpoint; dated evidence updates
+within individual rows retain explicit unclosed conditions.
 
 ## Status counts
 
@@ -71,13 +71,13 @@ These gaps come from the dated records. They cap many rows at Partial:
   positive screening findings or feedback. The C136 usefulness study is not
   started.
 - **Cost.** Usage is metered in units only: no price policy and no measured
-  provider/model cost. Interactive single-case screening is not metered.
+  provider/model cost. Interactive single-case screening is now metered; pricing and measured provider cost remain unaccepted.
 - **Delivery channels.** CPDI sends no e-mail. No webhook receiver is configured.
 - **Regression baseline.** Records report three
   `tests/e2e/test_source_foundation_semantic_contracts.py` failures (retained data
   symlinked outside worktrees) and one `ops` oracle-pilot memory failure. All four
   are pre-existing. Commit `288b85c` says hosted CI on `main` has failed since
-  September 22. Its fix is unpushed, so no hosted CI run covers this integration.
+  September 22. Those historical failures were repaired. The October 2 full local and hosted CI runs pass; see the completion record for retained-data boundaries and exact counts.
 
 ## Status meanings
 
@@ -169,7 +169,7 @@ not be promoted into customer production records or committed datasets.
 | R001 | Partial | C/O deny other-tenant work. WS, PL, IN, DK and OP add cross-tenant denial tests for drafts, lists, investigations, documents/KYB and usage/support. | One all-route isolation audit across two real test tenants, including revoked membership/session, every export and operation ID. |
 | R002 | Partial | K OIDC/invitation/session code with isolated signed-provider tests; Sep 30 runs used local principals. | Configure an actual provider; complete invitation, expiry, sign-in, role assignment, revocation and browser renewal. |
 | R003 | Partial | WS home: attention queue, assigned tasks, reviewer decisions, drafts, unacknowledged changes and recent cases, each with its own empty/failure state; local run at 375 px. `RecentWork` removed. | Customer-session first-run/returning acceptance; durable investigation runs are not on home; changes list reads only the first 50 by identifier. |
-| R004 | Partial | WS typed groups (companies, territories, supported questions, cases, sources) with fixed limits, per-group deadlines and honest unavailable states; public route never reads cases; route/web tests and local run. | Source group proven only with isolated catalog readers; customer-session acceptance; no cross-group ranking or document-text search. |
+| R004 | Partial | WS typed groups (companies, territories, supported questions, cases, sources) with fixed limits, per-group deadlines and honest unavailable states; public route never reads cases; route/web tests and local run. | Live public source groups now verified; customer-session acceptance remains; no cross-group ranking or document-text search. |
 | R005 | Partial | WS server-side drafts (`p05_0025`) with versions, conflict display, restore/discard and no private text in browser storage; IN opaque investigation/run deep links survive reload. | Real customer session expiry/renewal and network-reconnect runs; discovery-screen selections remain page state. |
 | R006 | Partial | Sep 30 screens use Spanish labels and "Sin dato"/"Sin cotización" for missing values; M still exposes technical formula/unit identifiers. | Locale audit across dates/COP/scales/unknowns on every screen. |
 | R007 | Verified | B/C prove owned scope/status, atomic save, restart/readback and immutable historical versions. | Re-run migration/restart on the integrated build through `p05_0027`. |
@@ -300,7 +300,7 @@ flow, loading/empty/error/partial/stale/interrupted states and actual evidence.
 | S01 | Partial | `/` (R) with supported entrances; WS shows only supported first actions in an empty workspace. | Customer-session entry-to-task acceptance across roles. |
 | S02 | Partial | K CustomerAccess and membership foundations. | Organization/role/purpose setup with actual OIDC and invite expiry/denial. |
 | S03 | Partial | WS home sections plus `/review-queue` (Y). | Customer-session returning/empty acceptance; runs not in a unified queue. |
-| S04 | Partial | WS `⌘K` palette plus [dedicated `/search` page](DEDICATED_WORKSPACE_SEARCH.md), shared typed groups/deep links, session-scoped result invalidation and isolated keyboard/browser checks. | Configured customer-session and genuine promoted-catalog acceptance; new page375px viewport not verified (observed560px). |
+| S04 | Partial | WS `⌘K` palette plus [dedicated `/search` page](DEDICATED_WORKSPACE_SEARCH.md), shared typed groups/deep links, session-scoped result invalidation and isolated keyboard/browser checks. | Configured customer-session and human accessibility acceptance; live public groups, keyboard navigation and actual 375px layout are verified in the October 2 browser receipt. |
 | S05 | Partial | `/screening`, `/suppliers`, E; Z historical live discovery. | Representative name/NIT/ambiguity/failure set under customer auth. |
 | S06 | Partial | `/identity` (X). | Browser role/tenant denial, competing mappings and re-review receipts. |
 | S07 | Partial | `/screening` profile tabs, E/F. | Directory-only/covered/ambiguous overviews with review reopen. |

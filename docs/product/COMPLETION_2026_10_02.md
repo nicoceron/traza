@@ -71,7 +71,7 @@ Operational receipts are under `artifacts/completion-20261002/`.
 | Coverage counters | Latest scan per source, traceable scanner/version/status/dates, incomplete warnings and explicit unsupported filters. This remains distinct from unique-resource inventory. |
 | Measured pilot load | Explicit anonymous LAN measurement mode; publish actual bounds, unknown costs and failures separately from production acceptance. |
 
-The current product changes pass the full Python suite: 3,492 passed, 25 skipped
+The first-wave product changes passed the full Python suite: 3,492 passed, 25 skipped
 and four deselected. The web suite passes 61 Node checks and 282 Vitest tests
 (one skipped), with TypeScript validation. The frozen operator suite passed 485 tests (nine skipped, one deselected).
 Live cutover exposed three operator assumptions: empty EndpointSlice lists can
@@ -126,14 +126,16 @@ reported a 582 px CSS viewport despite requesting 390 px; only the observed
 are under `artifacts/completion-20261002/browser/`; fixture servers, credentials
 and the temporary database were removed.
 
-## Next implementation wave — local verification in progress
+## Second implementation wave deployed; acceptance follow-ups remain
 
 The first release was merged as PR#3 (`4d34e44`); the clean native-stack checkout
 fast-forwarded to it. The temporary CI repair worktree was archived recoverably.
 Seventeen merged local branch references were removed after ancestry verification;
 names, hashes and restore instructions remain in the cleanup receipt. No remote,
 archive, active or unique-history branch was removed.
-The current working branch retains the next wave, without claiming it is deployed:
+The second wave initially deployed as `sha-023d8fda291dadaffdc604732d61fa513a3d07a7`.
+Its population refresh exposed a packaging omission; the corrected forward
+release and successful publication are recorded below. Acceptance boundaries remain explicit:
 
 - Interactive screening now has durable quota admission, atomic usage/work receipts,
   lease recovery and same-key browser reconciliation. Source-impact flags bind the
@@ -146,8 +148,9 @@ The current working branch retains the next wave, without claiming it is deploye
   selection and filter ownership. Browser checks exercised graph membership,
   refreshed receipts, keyboard selection and scope clearing.
 - Dedicated workspace search reuses the palette's typed request/results and current
-  session boundary. Isolated browser checks passed; the browser's observed560px
-  viewport does not establish375px acceptance.
+  session boundary. Isolated browser checks passed. The live public groups, source results and
+  keyboard navigation subsequently passed at an actual 375 × 812 CSS viewport,
+  with document width 375 and no console errors.
 - Automatic SECOP required-schema drift quarantine has immutable incidents and
   guarded restore proof. This does not implement semantic drift or every producer.
 - Retained report comparison reads two exact original artifact snapshots. Explicit
@@ -158,7 +161,59 @@ The current working branch retains the next wave, without claiming it is deploye
 - SDP2026 urban population locally joins112UPZ zones and7,902,685 residents, with
   exact spreadsheet edition, source/boundary links and cached-formula warning.
   Strict joins and all15legacy layer hashes pass. No household/within-circle
-  allocation or municipality-wide total is inferred. Live deployment is pending.
+  allocation or municipality-wide total is inferred. The live normal refresh and
+  API totals now pass; mobile overflow and catalog timing remain open.
+
+The final integrated Python suite passed 3,623 tests (25 skipped, four deselected),
+operations passed 523 (nine skipped, one deselected), and the web suite passed
+65 Node checks and 392 Vitest tests (one skipped). TypeScript, Ruff, boundaries,
+locked dependencies and reference checks passed. All seven hosted CI checks
+passed at `e589abe` and the packaging follow-up `62e261f`; the code-only runner recorded 3,447 Python and 466 operations
+passes, with named retained-data skips. These differ from the full local run
+because hosted CI does not contain the retained datasets.
+
+Isolated browser acceptance used the real API, BFF and SQLite/object-store paths
+for retained report comparison, selected-field generation, lost-response recovery,
+verified PDF download, bulk assignment and stale-revision refusal. No customer
+records were created in the LAN pilot. Test servers, databases and credentials
+were removed. Receipts remain under `report-ui/`, `bulk-ui/` and `browser/` in the
+October 2 artifacts. Bulk refusal left its old preview visible; a subsequent
+isolated branch fixes that UI limitation.
+
+The second release used a fresh quiesced backup at 11:35 UTC, promoted migrations
+0028–0031 behind closed traffic, and passed pretraffic at 11:40 and posttraffic
+at 11:41 UTC. All three image chains and the documented LAN scan policy passed.
+The original 15 geography layers remain available. The first population Job
+failed before fetching or publishing: its API image lacked `cpdi-parsers`.
+The failed Job/logs are retained. Commit `62e261f` adds the locked P22 parser
+closure and image-build import checks. Its built API image, with networking
+disabled, successfully parsed the exact official ODS: 3,472 validated rows,
+112 selected UPZ and 7,902,685 projected residents. The forward image's runtime
+comparison adds only `cpdi-parsers` and `fastexcel`; DuckDB native and extension
+binaries, all migration inventories and startup implementation are unchanged.
+The corrected release `sha-ef6b7667b0c362199e529b325712c5ee38293808` took a new
+quiesced backup at 12:12 UTC (SHA-256
+`d41b6904d50f66892f58affd07762dd60f6e287c64c7529f115d7dec4995f207`),
+passed pretraffic verification at 12:16 and posttraffic at 12:17 UTC, and reopened
+with exact running-image identities. The data import Job expired before its
+completion could be captured; installed provenance hashes, node image presence
+and the mandatory running-image checks provide separate evidence. Its absence
+was not treated as proof of successful import.
+
+The population refresh then published 112/112 UPZ, zero geometry exclusions,
+159 tiles and 7,902,685 projected residents. Sex/age totals reconcile. The live
+catalog now has 16 layers (12 for Bogotá). Browser checks verify the exact source
+edition/links, revision and whole-zone method. They also found two mobile
+overflow causes: an unwrapped legend and the expanded SHA-256. A scoped CSS
+correction is in progress and is not yet deployed. The first 40-request load run
+failed catalog/census timing bounds despite zero HTTP errors. The exact-plan
+repeat with the browser closed again failed catalog p95 (5,917 ms versus 3,000),
+while readiness, census, facilities and population passed. Both failures remain
+recorded, and catalog performance is under investigation.
+
+PR#4 merged at `ccdd5a5`; the clean main checkout fast-forwarded to it. Subsequent
+history, source lifecycle, paired recovery and acceptance fixes are isolated on
+the next integration branch. The full product goal remains open.
 
 Detailed scope/receipts: [relationship selection](COMPANY_RELATIONSHIP_SELECTION.md),
 [search](DEDICATED_WORKSPACE_SEARCH.md), [source quarantine](AUTOMATIC_SOURCE_QUARANTINE.md),
@@ -171,8 +226,8 @@ Every unclosed condition in the full acceptance matrix remains in scope. Enginee
 work still includes source onboarding/promotion and more drift producers, unified
 runs, deletion beyond documents, integrated recurring/worker/crash acceptance and
 all remaining per-workflow journeys. Delivery and CRM/ERP connectors require their
-reviewed provider contracts as well as working product code. Current local features
-still need the normal integrated checks, versioned release and live acceptance.
+reviewed provider contracts as well as working product code. New follow-up changes still need integrated checks, a versioned release and
+live acceptance; completed second-wave checks above do not close those gaps.
 
 External acceptance still includes customer identity/TLS configuration,
 authorized delivery endpoints and email service, genuine customer input and
