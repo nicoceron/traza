@@ -6,6 +6,35 @@ not redefine completion around the fixes below or promote fixture tests into
 customer acceptance. The September 30 integration was the starting point at
 `9192ed9`; the live pilot initially ran `sha-6a7335c5…`.
 
+## Consumer evidence and assigned review follow-up
+
+The stacked follow-up adds one bounded [ENUT care brief](ENUT_CONSUMER_BRIEF.md)
+and [evidence-bound review tasks](REVIEW_ESCALATIONS.md). Both use existing P05
+revision and operation ownership; neither adds a migration. Shared-route and
+workflow-guard integration received an independent review with no material
+finding. The current inventories contain 312 API operations, 293 protected
+operations and 242 product routes; finite tenant-audit provenance is unchanged.
+
+At source `9cd48fe` plus the generated OpenAPI patch, Pegasus passed 95 focused
+Python tests and six separate producer tests. One native PDF/restart test remains
+deselected pending Pango installation. The full web run passed 79 Node tests and
+715 Vitest tests (one skipped), production build and both TypeScript projects.
+Lint, formatting, boundaries, references and lock checks passed. The first Python
+invocation mixed operation tests with same-named package tests and failed at
+collection; the separate corrected commands passed. Full logs preserve both
+attempts. Peak memory was 775.1 MiB for web and 443.3 MiB for the Python retry,
+with no swap. Both OpenAPI exports have SHA-256
+`fa71f8180b70faed719d974a06e2edd597035f4e3900d390b4a1f9fb156a5d84`.
+
+Browser, native PDF/derivative restart, full regression, deployment and genuine
+customer acceptance remain open. The earlier PR9 CI fixture failure was corrected
+through normal retained report ownership; its 11 focused download/callback tests
+pass on Pegasus and the replacement hosted CI run is pending.
+
+The sole superseded prerequisite stash was removed after its owner confirmed it
+was unused. Its complete unique Git history, working/index patches and metadata
+were verified and retained under `workspace-archive/prerequisite-stash-fc6d24e`.
+
 ## Retained department briefs — isolated follow-up
 
 The department adapter now saves one or two exact retained recipe results in

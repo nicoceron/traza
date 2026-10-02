@@ -83,7 +83,13 @@ are unchanged by the formatting and presentation cleanup.
 The follow-up expands the client and UI source for readability and renders
 report intervals with Spanish units and the reviewed annex label. Two focused
 appendix tests and exact HTML/PDF text assertions cover that presentation.
-These follow-up checks have not yet been rerun. The one restart/report test
-was explicitly deselected because the remote host still lacks the required
-native Pango libraries. Actual isolated browser acceptance, full PDF/derivative
-restart acceptance, deployment and customer usefulness acceptance remain open.
+Checkpoint `5d502f1` passed the follow-up on Pegasus: 25 P01/appendix tests,
+11 consumer client tests, TypeScript, Ruff lint and formatting. Peak memory was
+761.9 MiB with no swap; the receipt is `enut-pegasus-focused-r3.log`. The first
+retry did not start tests because its systemd process lacked the user-tool PATH;
+that failed attempt remains in `enut-pegasus-focused-r2.log`.
+
+The one restart/report test was explicitly deselected because the remote host
+still lacks the required native Pango libraries. Actual isolated browser
+acceptance, full PDF/derivative restart acceptance, deployment and customer
+usefulness acceptance remain open.

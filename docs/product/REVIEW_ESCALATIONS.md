@@ -92,6 +92,23 @@ node --test tests/private-proxy-function.test.mjs
 npm run typecheck
 ```
 
-The new routes need an explicit current OpenAPI export and inventory inclusion
-in the next integration wave. They are outside the earlier finite R001 route
-coverage until their actual two-tenant fixture passes; no all-route claim is made.
+The combined integration includes both routes in the product and protected-route
+inventories. They remain outside the earlier finite R001 acceptance slice even
+though their dedicated API fixture proves foreign-tenant refusals.
+
+## Verification checkpoint
+
+The first Pegasus run passed 52 backend tests, 37 client tests, 28 BFF checks,
+TypeScript and package boundaries. Two test-fixture errors and remaining Ruff
+formatting were corrected without relaxing runtime guards. The next run passed
+54 backend tests, including those corrections and the actual foreign-tenant
+task-change refusal; its newly added private-list fixture lacked a required name.
+After supplying that normal fixture field, checkpoint `0518c59` passed all 20
+escalation-state tests plus lint and formatting. The repeated client and
+TypeScript checks passed. Retained receipts are `escalation-pegasus-focused-r1.log`,
+`r2.log` and `r3.log` under the completion artifacts directory. These are focused
+runs plus corrections, not a clean full regression result.
+
+The final state test covers exact private-list revision/evidence retention across
+a normal refresh. Actual browser interaction and integrated full regression are
+still required. No deployment or genuine customer acceptance is claimed.
