@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Download, Play, X } from "lucide-react";
 import { decisionRead, decisionRows, readTerritoryPair, type DecisionCatalog, type DecisionResult } from "../decision-read";
+import { DepartmentBriefPanel } from "./DepartmentBriefPanel";
 import { DecisionTerritoryComparison } from "./DecisionTerritoryComparison";
 import { downloadJson } from "../workspace-export";
 import { formatNumber } from "../ui-model";
@@ -63,6 +64,7 @@ export function DecisionWorkbench() {
         {result.rows.some(row => row.warnings.length) ? <details><summary>Advertencias de calidad: algunos valores se muestran como «Sin dato»</summary><ul>{[...new Set(result.rows.flatMap(row => row.warnings))].map(warning => <li key={warning}>{warning}</li>)}</ul><p>Las causas pueden ser identificadores duplicados/ausentes o sumas incompletas; no se fabricaron valores.</p></details> : null}
       </Panel>
       {comparisonResult ? <DecisionTerritoryComparison first={result} second={comparisonResult} period={period} /> : null}
+      {!comparisonResult ? <DepartmentBriefPanel results={[result]} period={period} groupFilter={term} /> : null}
       {result.comparisons.length ? <Panel title="Cambios comparables" subtitle="Misma clave, estado, unidad y periodos contiguos. No infiere causalidad ni demanda."><div className="table-scroll"><table className="decision-table"><thead><tr><th>Grupo</th><th>Anterior</th><th>Actual</th><th>Cambio %</th></tr></thead><tbody>{result.comparisons.filter(row => row.change_percent !== null).sort((a, b) => Math.abs(Number(b.change_percent)) - Math.abs(Number(a.change_percent))).slice(0, 10).map((r, i) => <tr key={i}><td>{result.recipe.dimensions.map(d => cell(r[d])).join(" · ")}</td><td>{cell(r.previous)}</td><td>{cell(r.current)}</td><td>{cell(r.change_percent)}</td></tr>)}</tbody></table></div><small>Diez mayores variaciones porcentuales; bases pequeñas pueden exagerar el cambio. Comparaciones completas en la exportación.</small></Panel> : null}
       <Panel title="Contexto DANE conectado" subtitle="Cruce por código DIVIPOLA y años exactos. No se sustituye información departamental por una tasa nacional.">
         {["aligned_context", "partial_context"].includes(result.territory_context?.status ?? "") ? result.territory_context?.metrics?.map(metric => <details key={metric.metric_version_id}><summary>{({ "profile-dane-department-gdp-v2": "PIB departamental", "profile-dane-department-population-v2": "Población proyectada", "profile-dane-department-poverty-v1": "Pobreza departamental" } as Record<string, string>)[metric.metric_version_id]}</summary><div className="table-scroll"><table className="decision-table"><thead><tr>{Object.keys(metric.rows[0] ?? {}).map(k => <th key={k}>{k.replaceAll("_", " ")}</th>)}</tr></thead><tbody>{metric.rows.map((r, i) => <tr key={i}>{Object.keys(metric.rows[0] ?? {}).map(k => <td key={k}>{cell(r[k])}</td>)}</tr>)}</tbody></table></div><p>Revisiones y recibos DANE incluidos en la exportación.</p></details>) : <p>Contexto no disponible o sin periodos compatibles; no se rellenó con ceros.</p>}

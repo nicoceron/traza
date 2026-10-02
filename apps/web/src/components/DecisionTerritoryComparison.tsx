@@ -4,6 +4,7 @@ import { compareDaneContext, compareTerritories, type DecisionResult } from "../
 import { downloadJson } from "../workspace-export";
 import { formatNumber } from "../ui-model";
 import { Badge, CoverageNotice, Panel } from "./ui";
+import { DepartmentBriefPanel } from "./DepartmentBriefPanel";
 import { EChart } from "./EChart";
 
 export function DecisionTerritoryComparison({ first, second, period }: { first: DecisionResult; second: DecisionResult; period: number }) {
@@ -26,5 +27,6 @@ export function DecisionTerritoryComparison({ first, second, period }: { first: 
     <div className="table-scroll"><table className="decision-table"><thead><tr><th>Indicador</th><th>{first.department.name}</th><th>{second.department.name}</th><th>Unidad</th></tr></thead><tbody>{context.map(row => <tr key={row.field}><td>{row.label}</td><td>{cell(row.left)}</td><td>{cell(row.right)}</td><td>{row.unit}</td></tr>)}</tbody></table></div>
     <p>El PIB, la pobreza y la población aportan contexto separado. No convierten producción en demanda, contratos en ventas ni modalidades de compra en irregularidades.</p>
     {[first, second].map(result => <details key={result.department.code}><summary>{result.department.name} · Recibos y cobertura</summary><p>{result.run_id} · {result.cache_status} · capturado {result.created_at}</p><p>Periodos sin datos en la receta: {result.empty_periods.join(", ") || "ninguno"}.</p><p>Periodos DANE faltantes: {Object.entries(result.territory_context?.missing_periods ?? {}).filter(([, years]) => years.length).map(([metric, years]) => `${metric}: ${years.join(", ")}`).join("; ") || (result.territory_context?.status === "aligned_context" ? "ninguno" : "contexto no disponible")}.</p>{result.evidence.map(receipt => <p key={receipt.year}><a href={receipt.source_url} target="_blank" rel="noreferrer">Fuente {receipt.year}</a> · {receipt.retrieved_at}<br /><code>{receipt.body_sha256}</code></p>)}</details>)}
+    <DepartmentBriefPanel results={[first, second]} period={period} groupFilter={term} />
   </Panel>;
 }

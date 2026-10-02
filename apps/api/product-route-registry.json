@@ -1303,6 +1303,18 @@
       "method": "POST",
       "path": "/v1/geo-briefs",
       "private": true
+    },
+    {
+      "id": "territory_briefs.preview",
+      "method": "POST",
+      "path": "/v1/territory-briefs/preview",
+      "private": true
+    },
+    {
+      "id": "territory_briefs.save",
+      "method": "POST",
+      "path": "/v1/territory-briefs",
+      "private": true
     }
   ]
 }
