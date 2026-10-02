@@ -130,7 +130,16 @@ ops/kubernetes/run-geo-refresh.sh bogota-hazard-flood bogota-census-2018 bogota-
 ```
 
 Each run is a bounded Job (`ops/kubernetes/geo-city-refresh.yaml`, 4 GiB / 2 CPU,
-3 h deadline) that prints one JSON receipt. A failed run leaves the published
+3 h deadline) that prints one JSON receipt. The launcher requires Python 3 and
+kubectl, uses a unique Job name, and never deletes an earlier Job. It refuses a
+new run while any earlier Job for that layer is active, terminating, or lacks a
+terminal condition. It saves exact Job UID, pod ownership and logs under
+`artifacts/geo-refresh/` (or an absolute `--evidence-dir`) before starting another
+run. The launcher stops promptly on `Failed` or `FailureTarget`; the latter can
+precede pod termination and is never permission to start a replacement. Success
+requires `Complete` and terminated owned pods. Missing or replaced Jobs fail
+closed. This follows Kubernetes' [Job terminal condition contract](https://kubernetes.io/docs/concepts/workloads/controllers/job/#terminal-job-conditions).
+A failed run leaves the published
 revision untouched; abandoned staging from a killed run is removed by the next
 run under the refresh lock. After publishing a census or hazard layer the run
 derives every census/hazard pair of that city whose other side is published and
