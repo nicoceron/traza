@@ -14,9 +14,9 @@ import re
 import subprocess
 from datetime import UTC, datetime
 
+from ops.kubernetes.snapshot_release import recovery
 from ops.kubernetes.snapshot_release.common import (
     file_hash,
-    write_exclusive,
 )
 
 SCRIPT = r"""
@@ -93,12 +93,14 @@ def main():
     parser.add_argument("--snapshot", required=True)
     parser.add_argument("--prior-identity", required=True)
     parser.add_argument("--plan-dir", default="plan")
+    parser.add_argument("--recovery-mode", choices=recovery.MODES, default="app-only")
     parser.add_argument("--attempt", default="initial", help="initial or retry1 through retry9")
     args = parser.parse_args()
     require(re.fullmatch(r"initial|retry[1-9]", args.attempt), "ATTEMPT")
-    release = Release(args.snapshot, args.prior_identity)
+    release = Release(args.snapshot, args.prior_identity, recovery_mode=args.recovery_mode)
     snapshot, new, prior = release.dir, release.release, release.prior
     base = plan_dir(release, args.plan_dir)
+    recovery.assert_restore_complete(release.dir, base)
     maintenance = assert_quiesced(snapshot, args.plan_dir)
     suffix = "" if args.attempt == "initial" else "." + args.attempt
     receipt_path = snapshot / f"app-state-backup{suffix}.json"
@@ -125,26 +127,41 @@ def main():
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     directory = f"/srv/cpdi/work/release-backups/{new}"
     name = f"app.sqlite.pre-{new}.{stamp}"
+    paired = args.recovery_mode == "app-catalog"
+    if paired:
+        binding = {
+            "directory": directory + f"/pair.{stamp}.{args.attempt}",
+            "release": new,
+            "migrations": recovery.paired_migrations(release.prior_source),
+            "activation_path": release.plan["prior_activation_manifest"],
+        }
     output, helper = run_helper(
         release,
         maintenance,
         base,
         f"cpdi-backup-{new[4:16]}-{args.attempt}",
-        SCRIPT,
-        [directory, name, release.plan["prior_activation_manifest"]],
+        recovery.helper_source() if paired else SCRIPT,
+        ["backup", json.dumps(binding)]
+        if paired
+        else [directory, name, release.plan["prior_activation_manifest"]],
     )
     assert_quiesced(snapshot, args.plan_dir)
-    lines = [
-        line for line in output.splitlines() if line.startswith("CPDI_APP_STATE_BACKUP_RESULT:")
-    ]
+    lines = (
+        [line for line in output.splitlines() if line.startswith("CPDI_APP_STATE_BACKUP_RESULT:")]
+        if not paired
+        else [output]
+    )
     require(len(lines) == 1, "NO_RESULT_LINE")
-    result = json.loads(lines[0].split(":", 1)[1])
+    result = json.loads(lines[0] if paired else lines[0].split(":", 1)[1])
     require(
         result["integrity"] == "ok" and result["live_unchanged_during_backup"] is True,
         "BACKUP_NOT_CONSISTENT",
     )
-    require(result["migrations"] == release.prior_migrations, "PRIOR_MIGRATION_IDS")
-    require(result["backup_path"] == directory + "/" + name, "BACKUP_PATH")
+    if paired:
+        recovery.validate_pair(release, result)
+    else:
+        require(result["migrations"] == release.prior_migrations, "PRIOR_MIGRATION_IDS")
+        require(result["backup_path"] == directory + "/" + name, "BACKUP_PATH")
     receipt = {
         "status": "backed_up",
         "new_release": new,
@@ -156,12 +173,16 @@ def main():
         **helper,
         **result,
     }
-    write_exclusive(receipt_path, receipt)
+    recovery.durable_new(receipt_path, receipt)
     print(
         json.dumps(
             {
                 k: receipt[k]
-                for k in ("status", "backup_path", "backup_sha256", "integrity", "migrations")
+                for k in (
+                    ("status", "recovery_mode", "stores", "integrity")
+                    if paired
+                    else ("status", "backup_path", "backup_sha256", "integrity", "migrations")
+                )
             }
         )
     )

@@ -91,13 +91,20 @@ retry uses a new `--plan-dir plan-retry1`, carried through every subsequent
 command. Any reopen marker in any plan directory permanently prohibits restoring
 this release's old backup.
 
-This recovery path backs up **app.sqlite only**. It does not back up catalog
-state, the DuckLake catalog, or lake data. Every release command refuses missing,
-added, removed or changed catalog/DuckLake SQL migration inventories compared
-with the exact prior frozen source. A release changing either schema needs a
-separately reviewed recovery plan covering those stores. Initialization opens
-both stores for writing even when migrations are already applied; review changes
-to startup code and pinned DuckDB/extensions before using this bounded path.
+The default `--recovery-mode app-only` backs up **app.sqlite only** and refuses
+catalog/DuckLake migration inventory changes. For additive P04 catalog migrations,
+the explicit `--recovery-mode app-catalog` backs up and restores app.sqlite and
+catalog.sqlite as one bound recovery set. Carry that flag through `rollout plan`,
+backup, every rollout command and `verify_release`; maintenance derives the mode
+from the immutable plan. Omission cannot downgrade a paired plan. The historical
+`app-state-backup.json` filename remains; its paired-mode receipt names both files.
+
+Read [paired recovery and its limits](PAIRED_RECOVERY.md) before selecting that
+mode. Both modes refuse DuckLake schema changes. Paired mode also verifies
+unchanged lake runtime source/dependencies, actual native/extension bytes and
+unchanged DuckLake metadata during the closed cutover. Neither mode backs up
+DuckLake data or immutable company-directory generation files. Those files must
+remain retained and hash-verified; this mode authorizes no garbage collection.
 
 The backup runs one bounded stdlib Job using the exact prior API image with only
 data/tmp mounts. It verifies integrity, prior migrations, file SHA-256, canonical
@@ -179,6 +186,16 @@ recorded old or planned new specs, so unrelated drift fails closed. Recovery
 writes `rollback-restored.json` and requires prior-runtime pretraffic acceptance
 before reopening. `restore-job` only emits a non-executable inspection envelope;
 use the guarded `rollback` command for execution.
+
+In paired mode an interrupted restore permanently blocks normal startup and
+normal reopening for that snapshot. After inspecting the retained Job, logs and
+state, and proving its helper is no longer active, repeat `rollback` with the
+same plan, backup receipt and `--stamp`, plus `--resume-restore
+--restore-attempt retry1` (through `retry9`). Each attempt creates a separate
+bounded Job; the durable PVC intent allows only the same backup pair and retains
+the failed main/WAL/SHM/journal files. No operator deletes an earlier Job or its
+evidence. A successful paired restore requires `start --rollback` and fresh prior
+pretraffic acceptance. Never remove a restore intent to unblock traffic.
 
 Do not run prior readers against new state merely because the migration count
 is unchanged: new application payload fields can also break an older reader.
