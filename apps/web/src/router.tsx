@@ -3,6 +3,7 @@ import { workSearch, reportSearch } from "./unfinished-work";
 import { changeRoutePath } from "./change-links";
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
 import { casesSearch, legacyCaseRedirect } from "./case-links";
+import { isPublishedFamily } from "./published-families";
 import { AppShell } from "./AppShell";
 import { HomeScreen } from "./screens/HomeScreen";
 
@@ -38,6 +39,8 @@ const marketsRoute = createRoute({
   validateSearch: (search: Record<string, unknown>) => ({
     department: typeof search.department === "string" ? search.department.slice(0, 300) : undefined,
     municipality: typeof search.municipality === "string" ? search.municipality.slice(0, 300) : undefined,
+    // Answerability routes may preselect one closed survey family; it never starts a save.
+    ...(isPublishedFamily(search.consumer_family) ? { consumer_family: search.consumer_family } : {}),
   }),
   component: lazyRouteComponent(() => import("./screens/TerritoryScreen"), "TerritoryScreen"),
 });
