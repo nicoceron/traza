@@ -21,6 +21,7 @@ from cpdi_catalog_state.company_directory import (
     _name_pool,
     _one_edit,
     json_text,
+    legal_form_tokens,
     name_match,
     rues_keyset_query,
     validate_manifest,
@@ -105,6 +106,48 @@ def test_unit_suggestions_are_anchored_single_edits_not_arbitrary_substrings():
         assert len(ranked) == 1 and ranked[0][2] == "one_edit_suggestion"
         assert scanned <= SEARCH_POOL
         assert not _name_pool(db, "nequi", suggestions=True)[0]
+
+
+def test_unit_legal_form_spellings_collapse_to_one_general_token():
+    assert legal_form_tokens("alpha s a s".split()) == ["alpha", "sas"]
+    assert legal_form_tokens("c i alpha s a".split()) == ["ci", "alpha", "sa"]
+    assert legal_form_tokens("alpha limitada".split()) == legal_form_tokens(["alpha", "ltda"])
+    assert legal_form_tokens("alpha s en c s".split()) == ["alpha", "sencs"]
+    assert legal_form_tokens("alpha e s p".split()) == ["alpha", "esp"]
+    # A single letter alone is not a legal form.
+    assert legal_form_tokens("a alpha s".split()) == ["a", "alpha", "s"]
+
+
+def test_unit_legal_forms_compare_canonically_and_only_rank():
+    assert name_match("alpha sas", "alpha s a s")[1] == "exact_name"
+    assert name_match("alpha ltda", "alpha limitada")[1] == "exact_name"
+    # Another legal form keeps the same name, ranked after an exact form.
+    other = name_match("alpha sa", "alpha s a s")
+    assert other[1] == "exact_tokens" and other[0][:2] == (2, 1)
+    assert name_match("alpha", "alpha s a s")[0][:2] == (2, 0)
+    assert name_match("alp sas", "alpha s a s")[1] == "token_prefix"
+    # Legal forms never satisfy a distinguishing token.
+    assert name_match("beta sas", "alpha s a s") is None
+    assert name_match("sas", "alpha s a s")[1] == "exact_tokens"
+    assert name_match("alpah sas", "alpha s a", suggestion=True)[1] == "one_edit_suggestion"
+
+
+def test_unit_same_name_in_any_legal_form_is_retrieved_with_an_exact_name():
+    names = ["alpha beta s a s", "alpha beta limitada", "alpha beta", "alpha beta gamma s a s"]
+    with _unit_token_index(names) as db:
+        ranked, _, _ = _name_pool(db, "alpha beta sas")
+        assert [(unit, detail) for unit, _, detail in ranked] == [
+            ("unit-0", "exact_name"),
+            ("unit-1", "exact_tokens"),
+            ("unit-2", "exact_tokens"),
+        ]
+        # Without an exact form, superset names are still candidates after the same name.
+        ranked, _, _ = _name_pool(db, "alpha beta s a")
+        assert [unit for unit, _, _ in ranked] == ["unit-0", "unit-1", "unit-2", "unit-3"]
+        # A query without any legal form keeps its exact-name stop.
+        ranked, _, scanned = _name_pool(db, "alpha beta")
+        assert ranked[0][0] == "unit-2" and ranked[0][2] == "exact_name"
+        assert len(ranked) == 3 and scanned == 3
 
 
 def test_actual_suggestion_keeps_source_evidence_separate(retained_directory):

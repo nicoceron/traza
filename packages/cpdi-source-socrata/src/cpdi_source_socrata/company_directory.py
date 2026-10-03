@@ -485,11 +485,20 @@ def check_digit(base: str) -> str:
     return str(remainder if remainder < 2 else 11 - remainder)
 
 
+# An identifier query may carry the "NIT" label and spaces around the DV hyphen,
+# as written on invoices and in the private-list importer; the base is never guessed.
+NIT_QUERY = re.compile(
+    r"(?:N\.?\s*I\.?\s*T\.?\s*[:#.]?\s*)?"
+    r"([89][0-9]{8}|[89][0-9]{2}\.[0-9]{3}\.[0-9]{3})(?:\s*-\s*([0-9]))?",
+    re.IGNORECASE,
+)
+
+
 def parse_query(query: str) -> dict:
     require(isinstance(query, str) and 3 <= len(query.strip()) <= 120, "DIRECTORY_QUERY_INVALID")
     value = query.strip()
-    if not any(c.isalpha() for c in value):
-        match = re.fullmatch(r"([89][0-9]{8}|[89][0-9]{2}\.[0-9]{3}\.[0-9]{3})(?:-([0-9]))?", value)
+    match = NIT_QUERY.fullmatch(value)
+    if match is not None or not any(c.isalpha() for c in value):
         require(match is not None, "DIRECTORY_NIT_INVALID")
         base = match[1].replace(".", "")
         require(match[2] is None or match[2] == check_digit(base), "DIRECTORY_DV_INVALID")

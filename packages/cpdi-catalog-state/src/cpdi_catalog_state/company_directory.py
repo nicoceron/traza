@@ -35,6 +35,26 @@ RUES_PAGE_SIZE = 10_000
 SEARCH_POOL = 200
 SUGGESTION_LIMIT = 5
 SEARCH_POLICY = "bounded-company-name/1"
+# General Colombian legal-form spellings, never brand aliases. Normalization turns
+# "S.A.S." into the tokens "s a s"; a query may type "SAS". Each spelling below
+# is one canonical token for matching. Legal forms never exclude a candidate on
+# their own (companies change form, sources abbreviate); they only rank.
+LEGAL_FORMS = {
+    "sas": (("sas",), ("s", "a", "s")),
+    "sa": (("sa",), ("s", "a")),
+    "ltda": (("ltda",), ("limitada",)),
+    "sca": (("sca",), ("s", "c", "a")),
+    "senc": (("senc",), ("s", "en", "c")),
+    "sencs": (("sencs",), ("s", "en", "c", "s")),
+    "eu": (("eu",), ("e", "u")),
+    "esp": (("esp",), ("e", "s", "p")),
+    "bic": (("bic",), ("b", "i", "c")),
+    "ci": (("ci",), ("c", "i")),
+}
+_LEGAL_SPELLINGS = sorted(
+    ((spelling, canonical) for canonical, forms in LEGAL_FORMS.items() for spelling in forms),
+    key=lambda item: -len(item[0]),
+)
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS directory_snapshot "
     "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), manifest TEXT NOT NULL)",
@@ -74,33 +94,75 @@ def _one_edit(left: str, right: str) -> bool:
     return shorter[first:] == longer[first + 1 :]
 
 
+def legal_form_tokens(tokens: Sequence[str]) -> list[str]:
+    """Collapse each listed legal-form spelling to its canonical token, longest first."""
+    result, index = [], 0
+    while index < len(tokens):
+        for spelling, canonical in _LEGAL_SPELLINGS:
+            if tuple(tokens[index : index + len(spelling)]) == spelling:
+                result.append(canonical)
+                index += len(spelling)
+                break
+        else:
+            result.append(tokens[index])
+            index += 1
+    return result
+
+
+def _query_parts(value: str) -> tuple[list[str], list[str], list[str]]:
+    """Canonical tokens, required core tokens and rank-only legal-form tokens."""
+    tokens = legal_form_tokens(value.split())
+    core = [t for t in tokens if t not in LEGAL_FORMS]
+    # A query of legal forms alone keeps them required rather than matching everything.
+    return (tokens, core, [t for t in tokens if t in LEGAL_FORMS]) if core else (tokens, tokens, [])
+
+
 def name_match(query: str, name: str, *, suggestion: bool = False) -> tuple | None:
     """Rank already-normalized names; never normalize stored source identities anew.
 
-    Match query tokens injectively: repeated tokens cannot reuse one source token.
-    Exact tokens are consumed first, then longer prefixes before shorter prefixes.
+    Legal-form spellings compare canonically. Match core query tokens injectively:
+    repeated tokens cannot reuse one source token. Exact tokens are consumed first,
+    then longer prefixes before shorter prefixes. A legal form absent from the name
+    lowers the rank but never excludes the candidate.
     """
-    wanted, available = Counter(query.split()), Counter(name.split())
-    extra = max(0, sum(available.values()) - sum(wanted.values()))
-    if query == name:
+    asked, core, legal = _query_parts(query)
+    seen = legal_form_tokens(name.split())
+    available = Counter(seen)
+    extra = max(0, len(seen) - len(asked))
+    length = abs(len(" ".join(seen)) - len(" ".join(asked)))
+    if asked == seen:
         return None if suggestion else ((1, 0, extra, 0), "exact_name")
-    remaining = wanted - available
-    unused = available - wanted
-    missing = list(remaining.elements())
+    unused = available - Counter(core)
+    missing = list((Counter(core) - available).elements())
+    legal_misses = sum((Counter(legal) - unused).values())
     if not missing:
-        return None if suggestion else ((2, 0, extra, abs(len(name) - len(query))), "exact_tokens")
+        if suggestion:
+            return None
+        return (2, legal_misses, extra, length), "exact_tokens"
     if suggestion:
         if len(missing) != 1 or len(missing[0]) < 4:
             return None
         if any(len(t) >= 4 and _one_edit(missing[0], t) for t in unused):
-            return (4, 1, extra, abs(len(name) - len(query))), "one_edit_suggestion"
+            return (4, 1, extra, length), "one_edit_suggestion"
         return None
     for token in sorted(missing, key=lambda t: (-len(t), t)):
         choices = sorted(t for t in unused if unused[t] and len(token) >= 3 and t.startswith(token))
         if not choices:
             return None
         unused[choices[0]] -= 1
-    return (3, len(missing), extra, abs(len(name) - len(query))), "token_prefix"
+    return (3, len(missing) + legal_misses, extra, length), "token_prefix"
+
+
+def _fts_term(token: str, *, prefix: bool = False) -> str:
+    """One FTS5 term; a legal form matches any of its listed spellings as a phrase."""
+    if token in LEGAL_FORMS:
+        return "(" + " OR ".join(f'"{" ".join(s)}"' for s in LEGAL_FORMS[token]) + ")"
+    return f'"{token}"' + ("*" if prefix and len(token) >= 3 else "")
+
+
+def _core_key(value: str) -> str:
+    """The distinguishing name: canonical tokens without legal forms, in order."""
+    return " ".join(_query_parts(value)[1])
 
 
 def _name_pool(db: sqlite3.Connection, value: str, *, suggestions: bool = False) -> tuple:
@@ -110,29 +172,41 @@ def _name_pool(db: sqlite3.Connection, value: str, *, suggestions: bool = False)
     https://www.sqlite.org/fts5.html#sorting_by_auxiliary_function_results
     LIMIT bounds allocation, not SQLite work; the read progress deadline remains.
     """
-    tokens = value.split()
+    tokens, core, _legal = _query_parts(value)
     if suggestions:
-        anchors = sorted({t for t in tokens if len(t) >= 3})
+        anchors = sorted({t for t in core if len(t) >= 3 and t not in LEGAL_FORMS})
         # Bounded recall: surviving whole tokens or unchanged first three letters.
-        expressions = [(" OR ".join(f'"{t}" OR "{t[:3]}"*' for t in anchors), False)]
+        expressions = [(" OR ".join(f'"{t}" OR "{t[:3]}"*' for t in anchors), None)]
     else:
-        exact = " AND ".join(f'"{t}"' for t in sorted(set(tokens)))
-        prefix = " AND ".join(f'"{t}"' + ("*" if len(t) >= 3 else "") for t in sorted(set(tokens)))
-        expressions = [(f'"{value}"', True), (exact, False), (prefix, False)]
+        exact = " AND ".join(_fts_term(t) for t in sorted(set(core)))
+        prefix = " AND ".join(_fts_term(t, prefix=True) for t in sorted(set(core)))
+        # Names equal apart from their legal form are always retrieved first; a query
+        # of legal forms alone has no distinguishing name to compare.
+        legal_only = all(t in LEGAL_FORMS for t in tokens)
+        expressions = [
+            (exact, None if legal_only else _core_key(value)),
+            (exact, None),
+            (prefix, None),
+        ]
+        db.create_function("cpdi_core_key", 1, _core_key, deterministic=True)
     pool, capped, scanned = {}, False, 0
-    for expression, exact_name in expressions:
-        if not expression or len(pool) >= SEARCH_POOL:
+    for expression, core_key in expressions:
+        if len(pool) >= SEARCH_POOL:
             break
+        if not expression:
+            continue
         statement = (
             "SELECT candidate_id,name FROM directory_fts WHERE directory_fts MATCH ? "
-            "AND name=? ORDER BY rank LIMIT ?"
-            if exact_name
+            "AND cpdi_core_key(name)=? ORDER BY rank LIMIT ?"
+            if core_key is not None
             else "SELECT candidate_id,name FROM directory_fts WHERE directory_fts MATCH ? "
             "ORDER BY rank LIMIT ?"
         )
         rows = db.execute(
             statement,
-            (expression, value, SEARCH_POOL + 1) if exact_name else (expression, SEARCH_POOL + 1),
+            (expression, core_key, SEARCH_POOL + 1)
+            if core_key is not None
+            else (expression, SEARCH_POOL + 1),
         ).fetchall()
         capped |= len(rows) > SEARCH_POOL
         for row in rows[:SEARCH_POOL]:
@@ -144,8 +218,9 @@ def _name_pool(db: sqlite3.Connection, value: str, *, suggestions: bool = False)
                 capped = True
                 break
             pool[row["candidate_id"]] = (match, row["name"])
-        if exact_name and pool:
-            # An exact legal name must not be crowded out or delayed by prefixes.
+        if core_key is not None and any(found[0][0][0] == 1 for found in pool.values()):
+            # An exact legal name must not be crowded out or delayed by prefixes. The
+            # same name in another legal form is kept beside it, never a superset name.
             break
     ordered = sorted(pool, key=lambda cid: (pool[cid][0][0], pool[cid][1], cid))
     return [(cid, *pool[cid][0]) for cid in ordered], capped, scanned

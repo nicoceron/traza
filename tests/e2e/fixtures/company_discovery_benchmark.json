@@ -1,0 +1,58 @@
+{
+  "version": "company-discovery-benchmark/1",
+  "source_id": "www.datos.gov.co:6cat-2gcs",
+  "revision_id": "a4d5ccb281878a7a7ba7540dd49d6116883c3377d50866868627bb4ddd4cf7bc",
+  "limit": 20,
+  "provenance": "Every expected value is a literal razón social of the accepted Supersociedades 6cat publication at the revision above, matched by exact name in the retained directory. Identifier queries are built at test time from the NIT the directory holds for the subject; no NIT is tracked here.",
+  "nit_formats": {
+    "base": "{base}",
+    "dv": "{base}-{dv}",
+    "dotted_dv": "{dotted}-{dv}",
+    "spaced_dv": "{base} - {dv}",
+    "label_dotted_dv": "NIT {dotted}-{dv}",
+    "label_colon_base": "NIT: {base}"
+  },
+  "cases": [
+    {"class": "exact_nit", "subject": "ALMACENES EXITO S.A.", "expected": ["ALMACENES EXITO S.A."]},
+    {"class": "exact_nit", "subject": "ECOPETROL S.A.", "expected": ["ECOPETROL S.A."]},
+    {"class": "exact_nit", "subject": "GRUPO ARGOS S.A.", "expected": ["GRUPO ARGOS S.A."]},
+    {"class": "exact_nit", "subject": "AVIANCA", "expected": ["AVIANCA", "AEROVIAS DEL CONTINENTE AMERICANO S.A. AVIANCA"]},
+    {"class": "exact_nit", "subject": "SERVICIOS NUTRESA", "expected": ["SERVICIOS NUTRESA", "SERVICIOS NUTRESA S.A.S."]},
+    {"class": "exact_nit", "subject": "ALPLA COLOMBIA LTDA.", "expected": ["ALPLA COLOMBIA LTDA.", "ALPLA COLOMBIA LIMITADA.", "ALPLA COLOMBIA S.A.S."]},
+    {"class": "exact_nit", "subject": "C.I. CARGILL DE COLOMBIA LTDA.", "expected": ["C.I. CARGILL DE COLOMBIA LTDA.", "C.I. CARGILL DE COLOMBIA LIMITADA.", "CI CARGILL DE COLOMBIA LIMITADA."]},
+
+    {"class": "accents", "query": "Organizacion Terpel", "expected": ["ORGANIZACIÓN TERPEL S.A."]},
+    {"class": "accents", "query": "Compania de Galletas Noel", "expected": ["COMPAÑÍA DE GALLETAS NOEL S.A.S."]},
+    {"class": "accents", "query": "Empresas Publicas de Medellin", "expected": ["EMPRESAS PÚBLICAS DE MEDELLÍN E.S.P."]},
+    {"class": "accents", "query": "Almacenes Éxito S.A.", "expected": ["ALMACENES EXITO S.A."]},
+    {"class": "accents", "query": "Cristalería Peldar", "expected": ["CRISTALERIA PELDAR S.A.", "CRISTALERÍA PELDAR S.A."]},
+    {"class": "accents", "query": "Postobón", "expected": ["POSTOBON S.A."]},
+
+    {"class": "legal_form", "query": "Almacenes Exito SA", "expected": ["ALMACENES EXITO S.A."]},
+    {"class": "legal_form", "query": "Rappi SAS", "expected": ["RAPPI S.A.S."]},
+    {"class": "legal_form", "query": "Grupo Argos S.A.S.", "expected": ["GRUPO ARGOS S.A."]},
+    {"class": "legal_form", "query": "Alpla Colombia Ltda", "expected": ["ALPLA COLOMBIA LTDA.", "ALPLA COLOMBIA LIMITADA.", "ALPLA COLOMBIA S.A.S."]},
+    {"class": "legal_form", "query": "C.I. Cargill de Colombia Ltda.", "expected": ["C.I. CARGILL DE COLOMBIA LTDA.", "C.I. CARGILL DE COLOMBIA LIMITADA.", "CI CARGILL DE COLOMBIA LIMITADA."]},
+    {"class": "legal_form", "query": "Distribuidora Colombina Ltda", "expected": ["DISTRIBUIDORA COLOMBINA LIMITADA."]},
+    {"class": "legal_form", "query": "Empresas Publicas de Medellin ESP", "expected": ["EMPRESAS PÚBLICAS DE MEDELLÍN E.S.P."]},
+    {"class": "legal_form", "query": "Bavaria & Compañía SCA", "expected": ["BAVARIA & COMPAÑIA S.C.A"]},
+    {"class": "legal_form", "query": "Servicios Nutresa SAS", "expected": ["SERVICIOS NUTRESA S.A.S.", "SERVICIOS NUTRESA"]},
+
+    {"class": "ambiguity", "query": "Argos", "expected": ["CEMENTOS ARGOS S.A.", "CONCRETOS ARGOS S.A.S.", "GRUPO ARGOS S.A.", "ZONA FRANCA ARGOS S.A.S."]},
+    {"class": "ambiguity", "query": "Terpel", "expected": ["DISTRIBUIDOR TERPEL DEL TOLIMA S.A.S.", "ORGANIZACIÓN TERPEL S.A.", "TERPEL ENERGIA S.A.S. E.S.P", "TERPEL EXPORTACIONES C.I. S.A.S.", "TERPEL EXPORTACIONES CI S.A.S."]},
+    {"class": "ambiguity", "query": "Alpina", "expected": ["ALPINA CAUCA ZONA FRANCA S.A.S.", "ALPINA PRODUCTOS ALIMENTICIOS S.A.", "ALPINA PRODUCTOS ALIMENTICIOS S.A.S. BIC", "GRUPO ALPINA S.A.S."]},
+    {"class": "ambiguity", "query": "Nutresa", "expected": ["COMERCIAL NUTRESA S.A.S.", "GRUPO NUTRESA S.A.", "SERVICIOS NUTRESA", "SERVICIOS NUTRESA S.A.S."]},
+    {"class": "ambiguity", "query": "Trafigura", "expected": ["C.I. TRAFIGURA COAL COLOMBIA S.A.S.", "C I TRAFIGURA COAL COLOMBIA S.A.S.", "C.I. TRAFIGURA PETROLEUM COLOMBIA S.A.S.", "C.I. TRAFIGURA PETROLEUM COLOMBIA S.A.S,", "TRAFIGURA ENERGY COLOMBIA S.A.S.", "TRAFIGURA MARKETING COLOMBIA S.A.S. E.S.P", "TRAFIGURA MARKETING COLOMBIA S.A.S. ESP"]},
+
+    {"class": "typo", "query": "Distracon", "expected": ["DISTRACOM S.A."]},
+    {"class": "typo", "query": "Ecopetrl", "expected": ["ECOPETROL S.A."]},
+    {"class": "typo", "query": "Postbon", "expected": ["POSTOBON S.A."]},
+    {"class": "typo", "query": "Grupo Nutreza", "expected": ["GRUPO NUTRESA S.A."]},
+    {"class": "typo", "query": "Almacenes Exitp", "expected": ["ALMACENES EXITO S.A."]},
+    {"class": "typo", "query": "Cementos Argso", "expected": ["CEMENTOS ARGOS S.A."]},
+
+    {"class": "out_of_scope", "query": "Bancolombia", "expected": []},
+    {"class": "out_of_scope", "query": "Banco de Bogota", "expected": []},
+    {"class": "out_of_scope", "query": "Nequi", "expected": []}
+  ]
+}
