@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from functools import wraps
 from typing import TYPE_CHECKING
@@ -1035,15 +1036,22 @@ class WorkflowRepository:
         query: str = "",
         kind: str = "",
         case_id: str | None = None,
+        candidate_id: str = "",
     ) -> WorkPage:
         tenant = self._scope(context)
         if (
             not 1 <= limit <= 50
             or len(query) > 120
             or kind not in {"", "opportunity", "shortlist", "relationship", "market"}
+            or (
+                candidate_id
+                and re.fullmatch(r"company-candidate-[a-f0-9]{64}", candidate_id) is None
+            )
         ):
             raise ContractViolation("Invalid workflow query.", code="WORK_QUERY_INVALID")
-        scope = f"work:{tenant}:{canonical_json_hash([query, kind, case_id])}"
+        # Existing cursors keep their scope; a candidate filter is its own scope.
+        filters = [query, kind, case_id, *([candidate_id] if candidate_id else [])]
+        scope = f"work:{tenant}:{canonical_json_hash(filters)}"
         anchor = cursor_decode(cursor, scope)
         clauses = [
             "w.tenant_id = ?",
@@ -1071,6 +1079,14 @@ class WorkflowRepository:
         if kind:
             clauses.append("w.kind = ?")
             args.append(kind)
+        if candidate_id:
+            # Exact selected directory observation of the revision; never a name match.
+            clauses.append(
+                "EXISTS (SELECT 1 FROM json_each(w.payload_json, '$.evidence') e "
+                "WHERE json_extract(e.value, '$.kind') = 'directory' "
+                "AND json_extract(e.value, '$.source_identity') = ?)"
+            )
+            args.append(candidate_id)
         if anchor:
             if len(anchor) != 3:
                 raise ContractViolation("Invalid workflow cursor.", code="CURSOR_INVALID")

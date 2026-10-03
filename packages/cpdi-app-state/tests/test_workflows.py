@@ -142,6 +142,41 @@ def test_pagination_and_history(initialized_state):
             session.workflows.list(read(), cursor=page.next_cursor, query="changed")
 
 
+def test_list_filters_by_the_exact_selected_directory_candidate(initialized_state):
+    selected, other = "company-candidate-" + "a" * 64, "company-candidate-" + "b" * 64
+
+    def directory(candidate):
+        payload = {"candidate_id": candidate, "name": "Isolated test company"}
+        return WorkEvidence(
+            evidence_id=f"we-{candidate[-8:]}",
+            kind="directory",
+            source_identity=candidate,
+            source_revision="test-r1",
+            observed_at=datetime(2026, 8, 27, tzinfo=UTC),
+            complete=True,
+            payload=payload,
+            sha256=canonical_json_hash(payload),
+        )
+
+    created = {}
+    for candidate, key in ((selected, "candidate-work-0001"), (other, "candidate-work-0002")):
+        ctx = mutation(key=key)
+        request = body().model_copy(update={"candidate_ids": [candidate]})
+        with initialized_state.write(ctx) as session:
+            created[candidate] = session.workflows.create(request, [directory(candidate)], ctx)
+    with initialized_state.read(read()) as session:
+        page = session.workflows.list(read(), candidate_id=selected, kind="relationship")
+        assert [item.case_id for item in page.items] == [created[selected].case_id]
+        # Title search is never an identity filter: both cases share one title.
+        assert len(session.workflows.list(read(), query="Isolated workflow").items) == 2
+        with pytest.raises(ContractViolation):
+            session.workflows.list(read(), candidate_id="Isolated test company")
+    with initialized_state.read(read("tenant-b", "admin-b")) as session:
+        assert (
+            session.workflows.list(read("tenant-b", "admin-b"), candidate_id=selected).items == []
+        )
+
+
 def test_tasks_require_receipts_and_owner_membership(initialized_state):
     work = create(initialized_state)
     with pytest.raises(ValueError, match="TASK_COMPLETION"):
