@@ -174,7 +174,12 @@ class WorkflowRepository:
         return work
 
     def _owners(self, content: WorkContent, tenant: str) -> None:
-        for owner in {content.owner, *(task.owner for task in content.tasks)}:
+        # Managed escalation commands validate current reviewer credentials and permissions.
+        # Historical assignee revocation must not prevent cancellation or reassignment.
+        for owner in {
+            content.owner,
+            *(task.owner for task in content.tasks if task.escalation is None),
+        }:
             row = self._r._db.execute(
                 "SELECT active FROM identity_principal WHERE principal_id = ? AND tenant_id = ?",
                 (owner, tenant),
@@ -431,6 +436,7 @@ class WorkflowRepository:
                     )
                     or policy_gaps(content, evidence, self._r._guard.now())
                     or self._private_list_gaps(content, evidence, context)
+                    or (prior is not None and self.relationship_gaps(prior, context))
                 ):
                     raise ContractViolation(
                         "Required evidence is missing or outdated.", code="APPROVAL_REQUIRED_GAPS"
@@ -477,10 +483,26 @@ class WorkflowRepository:
         reopened: str | None = None,
         *,
         receipt_key: str | None = None,
+        escalation_command: bool = False,
+        relationship_command: bool = False,
     ) -> WorkRevision:
         self._r._write()
         tenant = self._scope(context, "case:write")
         self._r._visible_case_row(tenant, case_id)
+        from cpdi_app_state.workflow_escalations import guard_managed_tasks, reopen_material_changes
+
+        content = content.model_copy(deep=True)
+        from cpdi_app_state.workflow_relationships import basis_changed, guard_relationships
+
+        if not relationship_command:
+            guard_relationships(prior, content)
+        if basis_changed(prior, content, evidence):
+            content.decision = WorkDecision()
+            reopened = reopened or "RELATIONSHIP_BASIS_CHANGED"
+        if not escalation_command:
+            guard_managed_tasks(prior, content)
+        if reopen_material_changes(prior, content, evidence):
+            reopened = reopened or "ESCALATION_MATERIAL_CHANGED"
         content = self._validate(kind, content, evidence, context, prior)
         raw = dict(
             case_id=case_id,
@@ -572,6 +594,10 @@ class WorkflowRepository:
         if replay is not None:
             return replay
         content = body.content.model_copy(deep=True)
+        if content.renewal_reviews:
+            raise ContractViolation(
+                "Use the source-bound renewal review command.", code="RENEWAL_COMMAND_REQUIRED"
+            )
         if content.commercial_assessments:
             raise ContractViolation(
                 "Use the citation-bound assessment command.", code="COMMERCIAL_COMMAND_REQUIRED"
@@ -651,6 +677,13 @@ class WorkflowRepository:
         prior = self.get(case_id, context)
         ensure_version(prior.revision, body.expected_revision, "Workflow")
         content = body.content.model_copy(deep=True)
+        from cpdi_app_state.workflow_escalations import guard_generic_update
+
+        guard_generic_update(prior, content)
+        if content.renewal_reviews != prior.content.renewal_reviews:
+            raise ContractViolation(
+                "Use the source-bound renewal review command.", code="RENEWAL_COMMAND_REQUIRED"
+            )
         if content.commercial_assessments != prior.content.commercial_assessments:
             raise ContractViolation(
                 "Use the citation-bound assessment command.", code="COMMERCIAL_COMMAND_REQUIRED"
@@ -686,6 +719,24 @@ class WorkflowRepository:
             prior,
             reopened,
             receipt_key=receipt_key,
+        )
+
+    @_atomic
+    def request_escalation(self, case_id, body, context):
+        from cpdi_app_state.workflow_escalations import WorkflowEscalations
+
+        self._scope(context, "case:write")
+        return WorkflowEscalations(self).request(
+            case_id, body, context, _digest(f"escalation.request:{case_id}", body)
+        )
+
+    @_atomic
+    def change_escalation(self, case_id, task_id, body, context):
+        from cpdi_app_state.workflow_escalations import WorkflowEscalations
+
+        self._scope(context, "case:write")
+        return WorkflowEscalations(self).change(
+            case_id, task_id, body, context, _digest(f"escalation.change:{case_id}:{task_id}", body)
         )
 
     def scenario_preview(self, case_id, body, context):
@@ -751,11 +802,54 @@ class WorkflowRepository:
             "COMMERCIAL_ASSESSMENT_CHANGED",
         )
 
+    def record_relationship(self, case_id, body, context):
+        from cpdi_app_state.workflow_relationships import RelationshipRepository
+
+        return RelationshipRepository(self._r).record(case_id, body, context)
+
+    def review_relationship(self, case_id, assertion_id, body, context, *, withdraw=False):
+        from cpdi_app_state.workflow_relationships import RelationshipRepository
+
+        return RelationshipRepository(self._r).review(
+            case_id, assertion_id, body, context, withdraw=withdraw
+        )
+
+    def relationship_assertions(self, case_id, context, revision):
+        from cpdi_app_state.workflow_relationships import RelationshipRepository
+
+        return RelationshipRepository(self._r).view(self.get(case_id, context, revision), context)
+
+    def relationship_gaps(self, work, context):
+        if not work.content.relationship_assertions:
+            return []
+        from cpdi_app_state.workflow_relationships import RelationshipRepository
+
+        return RelationshipRepository(self._r).gaps(work, context)
+
     def commercial_assessments(self, case_id, context, revision):
         from cpdi_app_state.commercial_assessments import CommercialEvidence
 
         work = self.get(case_id, context, revision)
         return CommercialEvidence(self._r).view(work, context)
+
+    def renewal_identity(self, case_id, body, context):
+        from cpdi_app_state.renewal_reviews import RenewalReviews
+
+        return RenewalReviews(self).basis(case_id, body, context)[1]
+
+    def renewal_preview(self, case_id, body, proof, context):
+        from cpdi_app_state.renewal_reviews import RenewalReviews
+
+        return RenewalReviews(self).preview(case_id, body, proof, context)
+
+    @_atomic
+    def review_renewal(self, case_id, body, proof, context):
+        from cpdi_app_state.renewal_reviews import RenewalReviews
+
+        self._scope(context, "case:write")
+        return RenewalReviews(self).save(
+            case_id, body, proof, context, _digest(f"renewal-review:{case_id}", body)
+        )
 
     @_atomic
     def apply_policy(
@@ -1076,6 +1170,8 @@ class WorkflowRepository:
         self.get(case_id, context)
         rows = self._r._db.execute(
             "SELECT report_id, revision FROM work_report WHERE tenant_id = ? AND case_id = ? "
+            "AND NOT EXISTS (SELECT 1 FROM report_removal_member m "
+            "WHERE m.report_id=work_report.report_id) "
             "ORDER BY requested_at DESC LIMIT 50",
             (tenant, case_id),
         )
@@ -1087,6 +1183,8 @@ class WorkflowRepository:
     def report_access(
         self, report_id: str, context: ReadContext, *, audit_access: bool = False
     ) -> None:
+        from cpdi_app_state.report_retention import ReportRetentionRepository
+
         tenant = self._r._tenant_context(context)
         row = self._r._db.execute(
             "SELECT case_id, revision FROM work_report WHERE tenant_id = ? AND report_id = ?",
@@ -1094,6 +1192,7 @@ class WorkflowRepository:
         ).fetchone()
         if row is not None:
             self.get(row["case_id"], context, row["revision"])
+            ReportRetentionRepository(self._r).assert_available(report_id)
             if audit_access:
                 self._audit(
                     row["case_id"],

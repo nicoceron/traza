@@ -5616,12 +5616,16 @@ def _configured_resources(
         build_root=dagster_settings.common.work_dir / "search",
         clock=clock,
     )
+    from cpdi_reports import ReportPublication
+
+    report_publication = ReportPublication(app_state)
     report_runtime = overrides.report_execution
     if report_runtime is None:
         report_runtime = build_production_report_runtime(
             reader_factory=lake.reader_factory,
             object_store=object_store,
             workspace=dagster_settings.common.work_dir / "reports",
+            publication=report_publication,
             audit_path=dagster_settings.common.work_dir / "query-audit" / "events.jsonl",
             clock=clock,
             id_factory=ids,

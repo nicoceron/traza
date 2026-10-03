@@ -369,6 +369,10 @@ def workflow_report_input(request, work, template) -> ReportInput:
                 ],
             }
         )
+    if content.renewal_reviews:
+        from cpdi_reports.renewal_reviews import renewal_report_section
+
+        sections.append(renewal_report_section(content.renewal_reviews))
     if content.commercial_assessments:
         sections.append(
             {
@@ -385,6 +389,22 @@ def workflow_report_input(request, work, template) -> ReportInput:
             }
         )
         sections[-1]["entries"][0]["text"] = _commercial_text(sections[-1]["entries"][0]["record"])
+    if content.relationship_assertions:
+        sections.append(
+            {
+                "title": "Relaciones privadas declaradas",
+                "classification": "private_case_record",
+                "entries": [
+                    entry(
+                        "Revisión humana histórica; no verifica identidad, propiedad, licencia, "
+                        "operación ni aprobación comercial. Los extremos documentales conservan "
+                        "referencias exactas sin copiar valores ni citas; consultar disponibilidad "
+                        "actual en el caso. Fechas declaradas, límites desconocidos explícitos.",
+                        [item.model_dump(mode="json") for item in content.relationship_assertions],
+                    )
+                ],
+            }
+        )
     for observed in work.evidence:
         if (
             observed.kind == "market"
@@ -401,6 +421,20 @@ def workflow_report_input(request, work, template) -> ReportInput:
             from cpdi_reports.scenarios import scenario_report_section
 
             sections.append(scenario_report_section(observed.payload))
+        elif (
+            observed.kind == "survey"
+            and observed.payload.get("schema_version") == "consumer-care-brief/1"
+        ):
+            from cpdi_reports.consumer_briefs import consumer_brief_report_section
+
+            sections.append(consumer_brief_report_section(observed.payload))
+        elif (
+            observed.kind == "survey"
+            and observed.payload.get("schema_version") == "published-consumer-brief/1"
+        ):
+            from cpdi_reports.published_consumer import published_consumer_section
+
+            sections.append(published_consumer_section(observed.payload))
         elif observed.kind == "survey":
             brief = observed.payload
             sections.append(
@@ -558,13 +592,18 @@ class WorkflowClaimVerifier(ClaimVerifier):
 class CaseReportExecution:
     def __init__(self, state, object_store, workspace: Path, clock):
         from cpdi_reports.retained import DerivativeReportExecution
+        from cpdi_reports.retention import ReportPublication
 
         self.state, self.workspace = state, Path(workspace)
         self.derivatives = DerivativeReportExecution(state, object_store, workspace, clock)
         self.template = workflow_template()
         self.verifier = WorkflowClaimVerifier(state, self.template)
         self.artifacts = ReportArtifactService(
-            object_store, self.verifier, clock=clock, workspace=self.workspace
+            object_store,
+            self.verifier,
+            clock=clock,
+            workspace=self.workspace,
+            publication=ReportPublication(state),
         )
 
     def execute(self, request, context, run_context):

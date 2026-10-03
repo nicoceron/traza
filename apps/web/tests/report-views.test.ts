@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import renewalFixture from "../../../fixtures/opportunities/contract-renewal-review.json";
 import { canonicalHash } from "../src/opportunities";
 import { compareRetainedReports, createDerivative, pendingDerivative, previewRedaction, readRetainedReport, recoverDerivative, resendDerivative, type RedactionPreview, type RetainedView } from "../src/report-views";
 
@@ -95,4 +96,66 @@ it("recovery validates receipt and readback but never executes a new command", a
   vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("lost"); })); await expect(createDerivative(token, scope, await preview(), current)).rejects.toThrow();
   const fetcher = vi.fn(async (_url: string, options: RequestInit) => { expect(options.method).toBe("GET"); return json(await receipt()); }); vi.stubGlobal("fetch", fetcher);
   await recoverDerivative(token, scope, current); expect(fetcher).toHaveBeenCalledTimes(2); expect(pendingDerivative(scope)).toBeNull();
+});
+
+it("retains the exact complete private relationship group through the public report field schema", async () => {
+  const before = await view();
+  const { sha256: _, ...body } = before;
+  const group = {
+    field_id: "relationship_assertions", label: "Relaciones privadas declaradas",
+    value: [{ assertion_id: "synthetic-one", relation: "operates_at", review: "proposed" }],
+    context: "Complete historical human declaration with inseparable references and limits.",
+  };
+  const value = await hashed({ ...body, fields: [group] });
+  vi.stubGlobal("fetch", vi.fn(async () => json(value)));
+  expect((await readRetainedReport(token, scope, selected, current)).fields).toEqual([group]);
+  const projected = await hashed({
+    schema_version: "report-redaction-preview/1" as const, parent, fields: [group], omitted_fields: 0,
+    policy_sha256: await canonicalHash({ schema_version: "report-redaction-policy/1", field_ids: [group.field_id] }),
+    mandatory_caveats: [group.context],
+  });
+  vi.stubGlobal("fetch", vi.fn(async () => json(projected)));
+  expect((await previewRedaction(token, scope, value, [group.field_id], current)).fields).toEqual([group]);
+  await expect(previewRedaction(token, scope, value, ["relationship_assertions.review"], current)).rejects.toThrow("SELECTION");
+});
+
+it("retains the complete renewal proof and limitations through report selection and receipt", async () => {
+  const original = await view();
+  const renewal = {
+    field_id: "renewal_reviews",
+    label: "Hipótesis de renovación sin confirmar",
+    value: [renewalFixture.review],
+    context: "Grupo completo: prueba, regla declarada, autor y límites inseparables.",
+  };
+  const { sha256: _originalHash, ...originalBody } = original;
+  const retained = await hashed({ ...originalBody, fields: [renewal, question] });
+  vi.stubGlobal("fetch", vi.fn(async () => json(retained)));
+  const reopened = await readRetainedReport(token, scope, selected, current);
+  expect(reopened.fields[0]!.value).toEqual([renewalFixture.review]);
+  const reviewed = await hashed({
+    schema_version: "report-redaction-preview/1" as const,
+    parent,
+    fields: [renewal],
+    omitted_fields: 1,
+    policy_sha256: await canonicalHash({
+      schema_version: "report-redaction-policy/1",
+      field_ids: [renewal.field_id],
+    }),
+    mandatory_caveats: ["Selected fields only"],
+  });
+  vi.stubGlobal("fetch", vi.fn(async () => json(reviewed)));
+  const verified = await previewRedaction(token, scope, reopened, [renewal.field_id], current);
+  expect(verified.fields[0]!.value).toEqual([renewalFixture.review]);
+  vi.stubGlobal("fetch", vi.fn(async () => json(await receipt())));
+  expect((await createDerivative(token, scope, verified, current)).field_ids)
+    .toEqual(["renewal_reviews"]);
+  expect(pendingDerivative(scope)).toBeNull();
+
+  for (const partial of ["renewal_reviews.outcome", "renewal_reviews:0", "renewal_reviews_fake"]) {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    await expect(previewRedaction(token, scope, reopened, [partial], current))
+      .rejects.toThrow("REPORT_FIELD_SELECTION_INVALID");
+    expect(fetcher).not.toHaveBeenCalled();
+  }
 });

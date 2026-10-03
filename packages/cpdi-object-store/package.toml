@@ -4,6 +4,6 @@ depends_on = ["P01", "P02"]
 owner_paths = ["packages/cpdi-object-store/**"]
 public_modules = ["cpdi_object_store"]
 allowed_network = ["Hetzner Object Storage S3-compatible endpoint"]
-declared_state_writes = ["declared object-store keys/prefixes through ObjectStore"]
+declared_state_writes = ["declared object-store keys/prefixes through ObjectStore", "permanent report publication lock files under the canonical shared path supplied by P05 composition"]
 verify_command = "uv run python scripts/verify_package.py P03"
 required_reference_ids = ["hetzner.object-credentials", "pyarrow.s3"]

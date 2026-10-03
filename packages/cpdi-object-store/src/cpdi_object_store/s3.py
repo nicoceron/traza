@@ -61,6 +61,14 @@ class PyArrowS3ObjectStore:
         self._filesystem_lock = threading.Lock()
         self._write_lock = threading.Lock()
 
+    @property
+    def purgeable_prefixes(self) -> tuple[str, ...]:
+        return self._purgeable_prefixes
+
+    @property
+    def storage_identity(self) -> tuple[str, ...]:
+        return ("s3", str(self._settings.endpoint), self._settings.region, self._settings.bucket)
+
     def _filesystem(self) -> pafs.S3FileSystem:
         with self._filesystem_lock:
             if self._filesystem_instance is None:

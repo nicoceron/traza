@@ -27,11 +27,19 @@ function privateListPolicy(path, method) {
   return null;
 }
 function policy(path, method) {
+  if (new RegExp(`^/v1/workflows/${ID}/renewal-review(?:/preview)?$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/review-escalations(?:/${ID})?$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/lifecycle/cases/${ID}/documents$`).test(path) && method === "GET") return ["after", "limit"];
   if (new RegExp(`^/v1/lifecycle/documents/${ID}$`).test(path) && method === "GET") return ["revision"];
   if (new RegExp(`^/v1/lifecycle/documents/${ID}/retention-plan$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/lifecycle/documents/${ID}/retire$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/lifecycle/document-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (new RegExp(`^/v1/lifecycle/cases/${ID}/reports$`).test(path) && method === "GET") return ["after", "limit"];
+  if (new RegExp(`^/v1/lifecycle/reports/${ID}/retention-plan$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/lifecycle/reports/${ID}/retire$`).test(path) && method === "POST") return [];
+  if (new RegExp(`^/v1/lifecycle/report-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
+  if (/^\/v1\/lifecycle\/report-removals\/[a-f0-9]{64}$/.test(path) && method === "GET") return [];
+  if (/^\/v1\/lifecycle\/report-removals\/[a-f0-9]{64}\/resume$/.test(path) && method === "POST") return [];
   if (typeof path === "string" && (path.startsWith("/v1/private-list") || /^\/v1\/workflows\/[^/]+\/private-lists$/.test(path))) return privateListPolicy(path, method);
   if (path === "/v1/review-queue" && method === "GET") return ["query", "kind", "assignment", "owner", "review_state", "overdue", "freshness", "acknowledged", "limit", "cursor"];
   if (new RegExp(`^/v1/review-queue/${ID}/acknowledge$`).test(path) && method === "POST") return [];
@@ -84,7 +92,7 @@ function policy(path, method) {
   if (["/v1/identity/invites", "/v1/identity/members"].includes(path) && method === "GET") return ["limit", "offset"];
   if (["/v1/identity/invites", "/v1/identity/organizations"].includes(path) && method === "POST") return [];
   if (new RegExp(`^/v1/identity/(?:invites/${ID}/revoke|members/${ID})$`).test(path) && method === "POST") return [];
-  if (["/v1/geo-briefs", "/v1/geo-briefs/preview", "/v1/territory-briefs", "/v1/territory-briefs/preview"].includes(path) && method === "POST") return [];
+  if (["/v1/published-consumer-briefs", "/v1/published-consumer-briefs/catalog", "/v1/published-consumer-briefs/preview", "/v1/consumer-briefs", "/v1/consumer-briefs/preview", "/v1/geo-briefs", "/v1/geo-briefs/preview", "/v1/territory-briefs", "/v1/territory-briefs/preview"].includes(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/(?:scenario|scenario-preview|scenario-comparison)$`).test(path) && method === "POST") return [];
   if (["/v1/scenarios", "/v1/scenarios/evaluate"].includes(path) && method === "POST") return [];
   if (path === "/v1/unfinished-work" && method === "GET") return ["kind", "limit", "cursor"];
@@ -99,6 +107,8 @@ function policy(path, method) {
   if (new RegExp(`^/v1/screening-operations/${UUID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/screening-operations/${UUID}/reconcile$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/readiness$`).test(path) && method === "GET") return [];
+  if (new RegExp(`^/v1/workflows/${ID}/relationships$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;
+  if (new RegExp(`^/v1/workflows/${ID}/relationships/${ID}/(?:review|withdraw)$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/commercial-assessments$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;
   if (new RegExp(`^/v1/workflows/${ID}/source-impact$`).test(path) && method === "GET") return ["revision"];
   if (new RegExp(`^/v1/workflows/${ID}/reports$`).test(path) && ["GET", "POST"].includes(method)) return [];

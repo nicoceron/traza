@@ -20,6 +20,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -37,6 +38,7 @@ from cpdi_contracts import (
     canonical_json_hash,
 )
 from cpdi_contracts.geo_city import GeoAcquisition
+from cpdi_contracts.geo_refresh import GeoMetadataObservation
 from cpdi_geography import (
     CityLayerSpec,
     CityLayerStore,
@@ -53,6 +55,7 @@ from cpdi_ingest import HostPolicyRegistry, ManagedHttpClient
 
 USER_AGENT = "CPDI-GeoAnalytics/2 (+https://github.com/nicoceron/col-data-engine)"
 PAGE_BYTES = 64 * 1024 * 1024
+METADATA_BYTES = 2_000_000
 HOSTS = {
     "geo_dane_geoportal": "geoportal.dane.gov.co",
     "geo_catastro_bogota": "serviciosgis.catastrobogota.gov.co",
@@ -128,6 +131,29 @@ def object_id_field(metadata: dict[str, Any]) -> str:
     return oid[0]
 
 
+class GeoMetadataIncompatible(IntegrityFailure):
+    """Positive structural observation; never built from an error-code substring."""
+
+    def __init__(self, observation: GeoMetadataObservation):
+        super().__init__(
+            "Source metadata differs from the required structure.", code=observation.code
+        )
+        self.observation = observation
+
+
+def _unambiguous_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate metadata key")
+        result[key] = value
+    return result
+
+
+def _invalid_json_constant(value):
+    raise ValueError("non-JSON metadata constant")
+
+
 class ArcGisAcquirer:
     def __init__(self, spec: CityLayerSpec, http: ManagedHttpClient, run_id: str, deadline: float):
         self.spec = spec
@@ -144,8 +170,11 @@ class ArcGisAcquirer:
         self.pages = 0
         self.page_size = spec.source.page_size
         self.page_reductions = 0
+        self.metadata_response = None
 
-    async def _json(self, path: str, query: list[tuple[str, str]]) -> tuple[Any, str]:
+    async def _json(
+        self, path: str, query: list[tuple[str, str]], *, metadata=False
+    ) -> tuple[Any, str]:
         require(time.monotonic() < self.deadline, "GEO_DEADLINE")
         fetched = await self.http.fetch(
             FetchRequest(
@@ -156,6 +185,7 @@ class ArcGisAcquirer:
                 host_policy_id=self.spec.source.host_policy_id,
                 idempotency_key=self.context.idempotency_key,
                 expected_content_types=["application/json"],
+                max_response_bytes=METADATA_BYTES if metadata else PAGE_BYTES,
             ),
             self.context,
         )
@@ -165,8 +195,20 @@ class ArcGisAcquirer:
                 and fetched.classification == "expected_data",
                 "GEO_SOURCE_HTTP_INVALID",
             )
+            if metadata:
+                # P07 receipt URLs deliberately omit query strings. This call's
+                # f=json query is fixed above; compare its exact receipt-safe URL.
+                expected_url = self.spec.source.service_url
+                require(
+                    str(fetched.observation.request_url) == expected_url
+                    and str(fetched.observation.final_url) == expected_url
+                    and not fetched.observation.redirect_chain
+                    and not fetched.warning_codes
+                    and 0 < fetched.size_bytes <= METADATA_BYTES,
+                    "GEO_SOURCE_METADATA_IDENTITY",
+                )
             with fetched.local_spool_path.open("rb") as stream:
-                body = stream.read()
+                body = stream.read((METADATA_BYTES if metadata else PAGE_BYTES) + 1)
             require(
                 len(body) == fetched.size_bytes
                 and hashlib.sha256(body).hexdigest() == fetched.sha256.hex_digest,
@@ -175,13 +217,23 @@ class ArcGisAcquirer:
         finally:
             fetched.local_spool_path.unlink(missing_ok=True)
         try:
-            payload = json.loads(body)
+            payload = (
+                json.loads(
+                    body,
+                    object_pairs_hook=_unambiguous_object,
+                    parse_constant=_invalid_json_constant,
+                )
+                if metadata
+                else json.loads(body)
+            )
         except ValueError:
             raise IntegrityFailure(
                 "Source returned invalid JSON.", code="GEO_SOURCE_JSON"
             ) from None
         # ArcGIS reports many failures as HTTP 200 with an error envelope.
         require(not (isinstance(payload, dict) and "error" in payload), "GEO_SOURCE_ERROR")
+        if metadata:
+            self.metadata_response = (len(body), fetched.observation.retrieved_at)
         return payload, fetched.sha256.hex_digest
 
     def _generalization(self) -> list[tuple[str, str]]:
@@ -193,16 +245,71 @@ class ArcGisAcquirer:
         return [("maxAllowableOffset", f"{offset / METRES_PER_DEGREE:.9f}")]
 
     async def metadata(self) -> tuple[str, str]:
-        payload, _ = await self._json("", [("f", "json")])
+        payload, response_digest = await self._json("", [("f", "json")], metadata=True)
         require(
-            isinstance(payload, dict) and isinstance(payload.get("fields"), list),
+            isinstance(payload, dict)
+            and isinstance(payload.get("fields"), list)
+            and 1 <= len(payload["fields"]) <= 512
+            and type(payload.get("id")) is int
+            and payload["id"] == int(self.spec.source.service_url.rsplit("/", 1)[-1]),
             "GEO_SOURCE_METADATA",
         )
-        names = {item.get("name") for item in payload["fields"]}
-        missing = [name for name in self.spec.source_fields() if name not in names]
-        if missing:
-            raise IntegrityFailure(
-                "Source schema lacks reviewed fields.", code="GEO_SOURCE_SCHEMA_CHANGED"
+        require(
+            all(
+                isinstance(item, dict)
+                and isinstance(item.get("name"), str)
+                and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,127}", item["name"])
+                and isinstance(item.get("type"), str)
+                and re.fullmatch(r"esriFieldType[A-Za-z]{1,60}", item["type"])
+                for item in payload["fields"]
+            ),
+            "GEO_SOURCE_METADATA",
+        )
+        names = {item["name"] for item in payload["fields"]}
+        require(len(names) == len(payload["fields"]), "GEO_SOURCE_METADATA")
+        require(
+            payload.get("geometryType")
+            in {
+                "esriGeometryPoint",
+                "esriGeometryMultipoint",
+                "esriGeometryPolyline",
+                "esriGeometryPolygon",
+                "esriGeometryEnvelope",
+                "esriGeometryMultipatch",
+            },
+            "GEO_SOURCE_METADATA",
+        )
+        oid = object_id_field(payload)
+        require(
+            oid in names
+            and sum(
+                item["type"] == "esriFieldTypeOID" and item["name"] == oid
+                for item in payload["fields"]
+            )
+            == 1,
+            "GEO_SOURCE_OBJECT_ID_UNKNOWN",
+        )
+        expected = self.spec.source_structure()
+        missing = sorted(set(expected.required_fields) - names)
+        if missing or payload["geometryType"] != expected.geometry_type:
+            size, observed_at = self.metadata_response
+            raise GeoMetadataIncompatible(
+                GeoMetadataObservation(
+                    run_id=self.context.pipeline_run_id,
+                    layer_id=self.spec.layer_id,
+                    spec_sha256=self.spec.spec_sha256,
+                    source_url=self.spec.source.service_url,
+                    source_layer_id=payload["id"],
+                    expected=expected,
+                    expected_schema_sha256=canonical_json_hash(expected),
+                    observed_schema_sha256=schema_fingerprint(payload),
+                    observed_geometry=payload["geometryType"],
+                    missing_fields=missing,
+                    response_sha256=response_digest,
+                    response_bytes=size,
+                    observed_at=observed_at,
+                    code="GEO_SOURCE_SCHEMA_CHANGED" if missing else "GEO_SOURCE_GEOMETRY_CHANGED",
+                )
             )
         require(
             int(payload.get("maxRecordCount") or 0) >= self.spec.source.page_size, "GEO_PAGE_SIZE"
@@ -211,11 +318,7 @@ class ArcGisAcquirer:
             bool((payload.get("advancedQueryCapabilities") or {}).get("supportsOrderBy")),
             "GEO_SOURCE_ORDER_UNSUPPORTED",
         )
-        expected = (
-            "esriGeometryPolygon" if self.spec.geometry_kind == "polygon" else "esriGeometryPoint"
-        )
-        require(payload.get("geometryType") == expected, "GEO_SOURCE_GEOMETRY_CHANGED")
-        return schema_fingerprint(payload), object_id_field(payload)
+        return schema_fingerprint(payload), oid
 
     async def count(self) -> int:
         payload, _ = await self._json(
@@ -310,6 +413,8 @@ async def refresh(
         # Settle only a positively verified current/prior binding. If that is
         # uncertain, keep the admission unresolved and preserve the original error.
         try:
+            if isinstance(failure, GeoMetadataIncompatible):
+                journal.observe(admission, failure.observation)
             journal.reconcile(layer_id, admission.run_id, code=code)
         except (ContractViolation, OSError, ValueError):
             pass

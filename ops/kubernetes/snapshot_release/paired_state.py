@@ -368,6 +368,221 @@ def live():
     return {name: content(path) for name, path in STATES.items()}
 
 
+def report_purges(database, *, objects=False):
+    """Validate report-removal evidence in a healthy DB or sealed candidate, never failed live."""
+    connection = sqlite3.connect(safe(database).as_uri() + "?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("PRAGMA query_only=ON")
+        connection.execute("BEGIN")
+        present = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='report_removal_admission'"
+        ).fetchone()
+        if not present:
+            latest = connection.execute(
+                "SELECT max(migration_id) FROM schema_migration"
+            ).fetchone()[0]
+            require(latest is not None and latest < "p05_0038", "REPORT_PURGE_TABLE_MISSING")
+            return ({}, []) if objects else {}
+
+        def signed(raw):
+            require(isinstance(raw, dict), "REPORT_PURGE_RECEIPT_SCHEMA")
+            body = dict(raw)
+            claimed = body.pop("sha256", None)
+            require(
+                isinstance(claimed, str)
+                and re.fullmatch(r"[a-f0-9]{64}", claimed)
+                and canonical_hash(body) == claimed,
+                "REPORT_PURGE_RECEIPT_HASH",
+            )
+            return raw
+
+        result, removed = {}, []
+        for row in connection.execute(
+            "SELECT * FROM report_removal_admission ORDER BY sha256 LIMIT 10001"
+        ):
+            require(len(result) < 10000, "REPORT_PURGE_INVENTORY_LIMIT")
+            admission = signed(json.loads(row["payload_json"]))
+            plan = signed(admission["plan"])
+            require(
+                admission["schema_version"] == "report-removal-admission/1"
+                and plan["schema_version"] == "report-retention-plan/1"
+                and not plan["blockers"]
+                and admission["created_by"] == plan["principal_id"]
+                and (
+                    admission["sha256"],
+                    plan["tenant_id"],
+                    plan["case_id"],
+                    plan["selected_report_id"],
+                    admission["created_by"],
+                    admission["key_sha256"],
+                    admission["request_sha256"],
+                )
+                == (
+                    row["sha256"],
+                    row["tenant_id"],
+                    row["case_id"],
+                    row["selected_report_id"],
+                    row["principal_id"],
+                    row["key_sha256"],
+                    row["request_sha256"],
+                ),
+                "REPORT_PURGE_ADMISSION_BINDING",
+            )
+            family = plan["family"]
+            require(isinstance(family, list) and 1 <= len(family) <= 21, "REPORT_PURGE_FAMILY")
+            ids = [m["report_id"] for m in family]
+            require(
+                all(
+                    isinstance(i, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,159}", i)
+                    for i in ids
+                )
+                and ids == sorted(set(ids))
+                and plan["selected_report_id"] in ids,
+                "REPORT_PURGE_FAMILY",
+            )
+            members = [
+                r[0]
+                for r in connection.execute(
+                    "SELECT report_id FROM report_removal_member WHERE admission_sha256=? "
+                    "ORDER BY report_id",
+                    (admission["sha256"],),
+                )
+            ]
+            require(members == ids, "REPORT_PURGE_MEMBERSHIP")
+            expected = {}
+            for member in family:
+                retained = connection.execute(
+                    "SELECT r.payload_json,r.request_hash,w.revision,w.case_id,w.tenant_id "
+                    "FROM reports_report_request r JOIN work_report w ON r.report_id=w.report_id "
+                    "AND r.tenant_id=w.tenant_id WHERE r.report_id=?",
+                    (member["report_id"],),
+                ).fetchone()
+                require(
+                    retained
+                    and canonical_hash(json.loads(retained["payload_json"]))
+                    == member["report_state_sha256"]
+                    and retained["request_hash"] == member["request_sha256"]
+                    and (retained["revision"], retained["case_id"], retained["tenant_id"])
+                    == (member["case_revision"], plan["case_id"], plan["tenant_id"]),
+                    "REPORT_PURGE_RETAINED_BINDING",
+                )
+                artifacts = member["artifacts"]
+                require(
+                    isinstance(artifacts, list)
+                    and len(artifacts) == 4
+                    and {a["kind"] for a in artifacts}
+                    == {"input_json", "evidence_json", "html", "pdf"},
+                    "REPORT_PURGE_ARTIFACT_SCOPE",
+                )
+                for artifact in artifacts:
+                    digest_value = artifact["artifact_hash"]["hex_digest"]
+                    reference = artifact["object"]
+                    require(
+                        artifact["artifact_hash"] == reference["sha256"]
+                        and artifact["artifact_hash"]["algorithm"] == "sha256"
+                        and re.fullmatch(r"[a-f0-9]{64}", digest_value)
+                        and reference["key"]
+                        == f"reports/{member['report_id']}/{artifact['kind']}/{digest_value}"
+                        and type(reference["size_bytes"]) is int
+                        and 0 <= reference["size_bytes"] <= 100000000,
+                        "REPORT_PURGE_ARTIFACT_SCOPE",
+                    )
+                    expected[(member["report_id"], artifact["kind"])] = artifact
+            require(
+                plan["artifact_count"] == len(expected)
+                and plan["artifact_bytes"]
+                == sum(a["object"]["size_bytes"] for a in expected.values())
+                and plan["artifact_bytes"] <= 100000000,
+                "REPORT_PURGE_ARTIFACT_SCOPE",
+            )
+            last, confirmed = {}, {}
+            for index, outcome_row in enumerate(
+                connection.execute(
+                    "SELECT * FROM report_removal_outcome WHERE admission_sha256=? "
+                    "ORDER BY sequence LIMIT 8401",
+                    (admission["sha256"],),
+                )
+            ):
+                require(index < 8400, "REPORT_PURGE_OUTCOME_LIMIT")
+                outcome = signed(json.loads(outcome_row["payload_json"]))
+                key = (outcome["report_id"], outcome["artifact_kind"])
+                require(
+                    key in expected
+                    and (
+                        outcome["admission_sha256"],
+                        outcome["report_id"],
+                        outcome["artifact_kind"],
+                        outcome["outcome"],
+                        outcome["sha256"],
+                    )
+                    == (
+                        admission["sha256"],
+                        outcome_row["report_id"],
+                        outcome_row["artifact_kind"],
+                        outcome_row["outcome"],
+                        outcome_row["sha256"],
+                    )
+                    and outcome["object_sha256"] == expected[key]["artifact_hash"]["hex_digest"]
+                    and outcome["outcome"] in {"deleted", "already_absent", "failed"}
+                    and (outcome["outcome"] == "failed") == (outcome["safe_code"] is not None)
+                    and (key not in last or last[key] == "failed"),
+                    "REPORT_PURGE_OUTCOME_BINDING",
+                )
+                last[key] = outcome["outcome"]
+                if outcome["outcome"] != "failed":
+                    confirmed[outcome["report_id"] + "/" + outcome["artifact_kind"]] = outcome[
+                        "sha256"
+                    ]
+                    removed.append((outcome["report_id"], expected[key]))
+            result[admission["sha256"]] = {
+                "members_sha256": canonical_hash(members),
+                "confirmed": confirmed,
+            }
+        require(
+            not connection.execute(
+                "SELECT 1 FROM report_removal_member m LEFT JOIN report_removal_admission a "
+                "ON m.admission_sha256=a.sha256 WHERE a.sha256 IS NULL LIMIT 1"
+            ).fetchone(),
+            "REPORT_PURGE_ORPHAN_MEMBER",
+        )
+        return (result, removed) if objects else result
+    finally:
+        connection.close()
+
+
+def require_retained_report_purges(required, candidate):
+    require(isinstance(required, dict) and len(required) <= 10000, "REPORT_PURGE_INVENTORY_SCHEMA")
+    for key, value in required.items():
+        actual = candidate.get(key)
+        require(
+            isinstance(key, str)
+            and re.fullmatch(r"[a-f0-9]{64}", key)
+            and isinstance(value, dict)
+            and set(value) == {"members_sha256", "confirmed"}
+            and isinstance(value["members_sha256"], str)
+            and re.fullmatch(r"[a-f0-9]{64}", value["members_sha256"])
+            and isinstance(value["confirmed"], dict)
+            and len(value["confirmed"]) <= 84
+            and all(
+                isinstance(k, str)
+                and re.fullmatch(
+                    r"[A-Za-z0-9][A-Za-z0-9._:-]{0,159}/(?:pdf|html|input_json|evidence_json)", k
+                )
+                and isinstance(v, str)
+                and re.fullmatch(r"[a-f0-9]{64}", v)
+                for k, v in value["confirmed"].items()
+            ),
+            "REPORT_PURGE_INVENTORY_SCHEMA",
+        )
+        require(
+            actual
+            and actual["members_sha256"] == value["members_sha256"]
+            and all(actual["confirmed"].get(k) == v for k, v in value["confirmed"].items()),
+            "RESTORE_WOULD_FORGET_REPORT_PURGE",
+        )
+
+
 def canonical_hash(value):
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
@@ -659,6 +874,7 @@ def restore(binding):
     # The host's permanent post-traffic fence remains the temporal rollback gate.
     private_list_purges(Path(pair["stores"]["app"]["backup_path"]))
     document_purges(Path(pair["stores"]["app"]["backup_path"]))
+    report_purges(Path(pair["stores"]["app"]["backup_path"]))
     unchanged_lake(pair)  # never restore either DB if the unbacked-up lake changed
     require(
         generation_files(Path(pair["stores"]["catalog"]["backup_path"]))

@@ -606,6 +606,9 @@ class LifecycleRepository:
             raise Unauthorized("Share is invalid or unavailable.", code="SHARE_UNAVAILABLE")
         share = self._share_record(row)
         try:
+            from cpdi_app_state.report_retention import ReportRetentionRepository
+
+            ReportRetentionRepository(self._r).assert_available(share.report_id)
             self.assert_case_access(share.tenant_id, share.case_id)
             self._r._visible_case_row(share.tenant_id, share.case_id)
             grantor = self._r.get_principal(share.created_by)

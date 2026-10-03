@@ -6,6 +6,61 @@ not redefine completion around the fixes below or promote fixture tests into
 customer acceptance. The September 30 integration was the starting point at
 `9192ed9`; the live pilot initially ran `sha-6a7335c5…`.
 
+## Consumer evidence and assigned review follow-up
+
+The stacked follow-up adds one bounded [ENUT care brief](ENUT_CONSUMER_BRIEF.md)
+and [evidence-bound review tasks](REVIEW_ESCALATIONS.md). Both use existing P05
+revision and operation ownership; neither adds a migration. Shared-route and
+workflow-guard integration received an independent review with no material
+finding. The current inventories contain 312 API operations, 293 protected
+operations and 242 product routes; finite tenant-audit provenance is unchanged.
+
+At source `9cd48fe` plus the generated OpenAPI patch, Pegasus passed 95 focused
+Python tests and six separate producer tests. One native PDF/restart test remains
+deselected pending Pango installation. The full web run passed 79 Node tests and
+715 Vitest tests (one skipped), production build and both TypeScript projects.
+Lint, formatting, boundaries, references and lock checks passed. The first Python
+invocation mixed operation tests with same-named package tests and failed at
+collection; the separate corrected commands passed. Full logs preserve both
+attempts. Peak memory was 775.1 MiB for web and 443.3 MiB for the Python retry,
+with no swap. Both OpenAPI exports have SHA-256
+`fa71f8180b70faed719d974a06e2edd597035f4e3900d390b4a1f9fb156a5d84`.
+
+The finite ENUT browser journey passed at `ed33617` using actual retained
+SurveyReads, normal API/P05 owners and the Node BFF. It covered preview, annex
+invalidation, committed 201 deliberately replaced with 503, reload and original
+receipt recovery, and six typed cells surviving case reload. The exact result was
+`case_00000004` revision 1, SHA-256
+`daf7bb3366f5dfbe2ad491e37c3cde5a2942d9ae0c2a8641f0cc22f03354ac35`.
+P05 retained one revision and no reports; three producer calls remained unchanged
+after recovery. Mobile 375×812 had document width 375 and keyboard table scrolling;
+signout cleared private evidence. Teardown removed temporary state, credentials,
+servers and tunnel without forced termination; peak memory was 436.3 MiB. The
+receipt is `artifacts/completion-20261002/enut-browser-r1/acceptance.json`.
+
+Hosted CI now passes all seven jobs for PR9 (`37062306345`) and PR10
+(`37067397074`, source `54d6cd3`). PR10 passed 3,751 offline tests, 677 operational
+tests, 79 Node tests and 706 Vitest tests in the hosted source closure. The
+hosted native PDF assertion normalizes layout whitespace; it does not replace
+Pegasus native rendering acceptance. Escalation browser acceptance, Pegasus
+native PDF/derivative restart, report-retention browser acceptance, deployment
+and genuine customer acceptance remain open.
+
+The next stacked [published consumer builder](PUBLISHED_CONSUMER_BRIEFS.md)
+uses all 5,386 retained cells across nine reviewed families through one bounded
+selection owner. Its application, retained-source, full web and corrective
+Pegasus checks pass. The finite browser journey retained 20 exact cells across
+all nine families through a deliberately lost save response and fresh sign-in.
+A discovered mobile native-select overflow was fixed and the 375×812 layout and
+keyboard flow rechecked. The detailed receipt preserves the IAB touch limitation.
+Current source has 315 API operations, 296 protected operations and 245 product
+routes; the finite tenant audit explicitly records the three new operations as
+unexercised. No migration or deployment is included.
+
+The sole superseded prerequisite stash was removed after its owner confirmed it
+was unused. Its complete unique Git history, working/index patches and metadata
+were verified and retained under `workspace-archive/prerequisite-stash-fc6d24e`.
+
 ## Retained department briefs — isolated follow-up
 
 The department adapter now saves one or two exact retained recipe results in
@@ -624,7 +679,11 @@ deduplication, not private-state backup acceptance or removal of the final copy.
 After R6 acceptance, the eight R4/R5 compressed archives were likewise verified
 against their exact retained copies on Pegasus and Thinker. Removing only the
 redundant local copies reclaimed a further 4,908,439,977 bytes (about 4.6 GiB).
-The live R6 local archives remain. Per-snapshot restore instructions, original
+At that cleanup checkpoint the live R6 local archives remained. Its two Python
+archives were subsequently removed after fresh full-hash verification against
+the retained Pegasus copies, reclaiming 1,899,600,665 bytes. The R6 source context,
+web archive and all recovery identities remain locally; the snapshot's
+`REMOTE_PYTHON_ARCHIVES.md` contains exact recovery commands. Per-snapshot restore instructions, original
 source/OCI/scan/acceptance records, remote full-hash proof and the per-file removal
 journal are retained. No private application state or cluster image was deleted.
 
@@ -635,6 +694,96 @@ reports, source inventory, failure logs and the retained source commit remain;
 its original archive bytes are deliberately no longer retained. The directory
 is marked discarded and cannot be used as a release/recovery target. The R5
 live release, older recovery material and replacement candidate are unaffected.
+
+## Pegasus execution requirement
+
+The owner clarified that the Mac is memory-constrained and CPDI builds and heavy
+test runs must execute on Pegasus. Local image builds were a workflow mistake.
+All 19 remaining CPDI image tags were removed from Docker Desktop after exact
+image identity and unused-container checks. A subsequent inventory found zero
+CPDI-tagged or CPDI-labeled images, containers, networks or volumes. Other
+projects' Docker resources and the live K3s deployment were unchanged.
+
+The documented CPDI-description cache filter reclaimed zero bytes. Docker's
+shared cache inventory still fails on an existing missing snapshot, so complete
+CPDI cache removal is not established; no global prune, reset or unrelated
+resource deletion was performed. The exact image deletion journal is retained
+under `artifacts/completion-20261002/workspace-archive/local-docker-removal-results.jsonl`.
+
+Ten rebuildable Mac dependency directories were subsequently removed: `.venv`
+and `apps/web/node_modules` from the integration checkout, all three agent
+checkouts and the primary native-stack checkout. Each root was an owned,
+non-symlink, ignored directory containing no tracked files; agents and executable
+process checks confirmed they were unused. Exact device/inode checks were repeated
+before removal. Source, lockfiles, retained data and acceptance artifacts remain.
+The per-directory journal is `workspace-archive/mac-dependency-removal-results.jsonl`.
+APFS sharing prevents treating the pre-removal size estimate as physical space
+reclaimed. Dependencies are now provisioned for validation on Pegasus.
+
+Pegasus has SSH access and K3s but initially lacked the Dockerfile build tooling.
+User-owned tool setup is separate from the one-time administrator prerequisite
+for distro `uidmap`, `rootlesskit` and `slirp4netns`. Do not substitute the live
+containerd socket, weaken AppArmor or resume Mac builds when that prerequisite
+is unavailable. No R7 candidate has been deployed at this checkpoint.
+
+## Combined retention, upstream observations and tenant checks
+
+The next source checkpoint combines [report-family artifact retention](REPORT_ARTIFACT_RETENTION.md),
+[typed geographic upstream observations](GEO_UPSTREAM_OBSERVATIONS.md), and
+[real-tenant isolation scenarios](TENANT_ISOLATION_ACCEPTANCE.md). Migration 0038
+adds permanent report-removal membership and immutable receipts. Shared P03
+publication locks prevent an old renderer from recreating removed artifacts;
+the normal API, worker and restore paths honor those markers. This remains a
+bounded artifact-removal feature, not general private-state erasure. No live
+purge has run.
+
+Both current OpenAPI snapshots were exported together on Pegasus and have SHA-256
+`40778e236ee1f67847fc8325ff4a0cd60b9fdaae62c2a760cba2fdd2eaaa778c`.
+The current private-route inventory contains 289 operations, with 157 explicitly
+outside the new isolation scenarios. The frozen R1 files remain unchanged.
+The report-retention client and panel were expanded into readable source without
+changing their emitted runtime AST.
+
+At source `ac50642`, Pegasus passed both TypeScript checks, the production web
+build, 77 Node gateway/server checks and 698 Vitest checks (one optional skip).
+The web job used one worker, peaked at 804.3 MiB and used no swap. The affected
+geographic/runtime group passed all 83 tests after installing the official
+extension for locked DuckDB 1.5.5 and the verified Docker/Compose clients.
+That job peaked at 281.2 MiB and used no swap. Jobs shared the exclusive lock
+and 3 GiB / two-core resource limits in the
+[Pegasus runbook](../PEGASUS_DEVELOPMENT.md).
+The four real migration-preservation tests and three P03 publication-fence tests
+also passed there, including cross-process lock exclusion and the permanent
+removal marker after lifecycle reopening.
+
+The earlier complete operations run had 703 passes, four failures and 27 errors.
+Those failures identified missing host prerequisites: spatial, the Compose
+client and native PDF libraries. The spatial/Compose failures now pass in the
+affected-file rerun; a complete green operations run is still outstanding.
+The strengthened tenant suite passed eight tests, while two report-backed
+fixtures failed with `REPORT_PDF_RENDER_FAILED`. An isolated import probe
+confirmed missing `libpango-1.0-0`. The administrator package step, complete
+report/backend reruns and report-retention browser acceptance remain pending;
+those errors were not converted into skips or acceptance.
+
+PR #8 merged as `8381338` after all seven hosted checks passed. The primary
+checkout is clean at that merged revision and its old merged working branch was
+removed. This newer source checkpoint has not been deployed. R6 remains the
+accepted live release; the never-deployed R7 image tags remain removed from the
+Mac. The Docker client on Pegasus is ready for configuration checks, but a
+rootless daemon and image-build readiness are not yet established.
+
+## Private relationship assertion validation
+
+[Private relationship assertions](PRIVATE_RELATIONSHIP_ASSERTIONS.md) now have bounded
+Pegasus evidence: R1 passed 95 Python checks, 113 focused client checks, 31 BFF checks,
+both TypeScript checks, build and repository static gates, while retaining four fixture
+failures. The corrected `f63c852` R2 passed all 18 affected P05/API checks plus Ruff,
+format and paired schema pins; successful private reads and command/replay responses
+now explicitly prohibit caching. Normal authority and immutable evidence rules were
+not relaxed. Both runs were serialized under 3 GiB/two-core limits with no swap.
+The actual-browser document/independent-review/recovery/375 px journey remains planned,
+not executed. Native report, live customer/source and deployment acceptance remain open.
 
 ## Remaining scope
 

@@ -22,6 +22,7 @@ from pydantic import SecretStr
 from cpdi_app_state.bearer_proofs import BearerProofCache
 from cpdi_app_state.opportunities import OpportunityCases
 from cpdi_app_state.policy import ROLE_PERMISSIONS, R1AuthorizationService, permissions_for_roles
+from cpdi_app_state.report_retention import ReportRetentionRepository
 from cpdi_app_state.sqlite import (
     ApplicationDatabase,
     cursor_decode,
@@ -919,6 +920,7 @@ class ApplicationRepositories:
         if binding is not None:
             self._require("case:read", "case", binding["case_id"], tenant_id)
             self._visible_case_row(tenant_id, binding["case_id"])
+        ReportRetentionRepository(self).assert_available(report_id)
         return _load_report_state(row["payload_json"])
 
     def get_report_state(self, report_id: ReportId, context: ReadContext) -> ReportRequestState:
@@ -940,6 +942,7 @@ class ApplicationRepositories:
             ).fetchone(),
             "Report request",
         )
+        ReportRetentionRepository(self).assert_available(report_id)
         return _load_report_state(row["payload_json"])
 
     def get_report_request(self, report_id: ReportId, context: ReadContext) -> ReportRequest:
@@ -973,6 +976,7 @@ class ApplicationRepositories:
                 ).fetchone(),
                 "Report request",
             )
+        ReportRetentionRepository(self).assert_available(report_id)
         try:
             payload = parse_json(row["payload_json"])
             request_payload = payload.get("_request")
@@ -1103,6 +1107,7 @@ class ApplicationRepositories:
                 "Report request",
             )
         self._require("internal:report_callback", "report", str(report_id), tenant_id)
+        ReportRetentionRepository(self).assert_available(report_id)
         return _load_report_state(row["payload_json"])
 
     def mark_report_running(
@@ -1834,6 +1839,7 @@ class ApplicationSession:
         self.workflows = WorkflowRepository(repository)
         self.screening_usage = ScreeningUsageRepository(repository)
         self.report_views = ReportViewRepository(repository)
+        self.report_retention = ReportRetentionRepository(repository)
         self.identity = IdentityRepository(repository)
         self.lifecycle = LifecycleRepository(repository)
         self.policies = PolicyRepository(repository)
@@ -1916,6 +1922,20 @@ class SQLiteApplicationState:
             production=production,
             busy_timeout_ms=busy_timeout_ms,
         )
+
+    def report_publication_root(self) -> Path:
+        """Canonical shared-volume namespace; no database handle leaves P05."""
+        path = self._database.path
+        if (
+            not path.is_absolute()
+            or path != path.resolve()
+            or not path.is_file()
+            or path.stat().st_nlink != 1
+        ):
+            raise DependencyUnavailable(
+                "Report publication fence is unavailable.", code="REPORT_FENCE_UNAVAILABLE"
+            )
+        return path.parent / ("." + path.name + ".report-publication")
 
     def initialize(self) -> MigrationSummary:
         summary = self._database.initialize(self._clock.now_utc())

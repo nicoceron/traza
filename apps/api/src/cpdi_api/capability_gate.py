@@ -99,6 +99,18 @@ class GatedOpportunityReads:
         self._gate.require("buyer_discovery")
         return value
 
+    async def revalidate_contract(self, identity):
+        await self._gate.require_async("buyer_discovery")
+        value = await self._delegate.revalidate_contract(identity)
+        await self._gate.require_async("buyer_discovery")
+        return value
+
+    def resolve_contract(self, proof_id):
+        self._gate.require("buyer_discovery")
+        value = self._delegate.resolve_contract(proof_id)
+        self._gate.require("buyer_discovery")
+        return value
+
 
 class GatedDecisionReads:
     def __init__(self, delegate, gate):
@@ -134,6 +146,24 @@ class GatedSurveyReads:
     def indicators(self, study_id, offset, limit, query=""):
         self._gate.require("survey_reads")
         return self._delegate.indicators(study_id, offset, limit, query)
+
+    def published_catalog(self, query):
+        self._gate.require("survey_reads")
+        value = self._delegate.published_catalog(query)
+        self._gate.require("survey_reads")
+        return value
+
+    def published_snapshot(self, request):
+        self._gate.require("survey_reads")
+        value = self._delegate.published_snapshot(request)
+        self._gate.require("survey_reads")
+        return value
+
+    def consumer_snapshot(self, request):
+        self._gate.require("survey_reads")
+        value = self._delegate.consumer_snapshot(request)
+        self._gate.require("survey_reads")
+        return value
 
 
 class GatedSurveyBriefs:

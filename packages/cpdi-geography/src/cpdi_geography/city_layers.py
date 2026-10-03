@@ -186,6 +186,16 @@ class CityLayerSpec:
             )
         return tuple(item.source for item in self.fields)
 
+    def source_structure(self):
+        from cpdi_contracts.geo_refresh import GeoRequiredStructure
+
+        return GeoRequiredStructure(
+            required_fields=sorted(set(self.source_fields())),
+            geometry_type="esriGeometryPolygon"
+            if self.geometry_kind == "polygon"
+            else "esriGeometryPoint",
+        )
+
     def source_descriptor(self) -> GeoSourceDescriptor:
         return (
             self.table_projection.descriptor()

@@ -23,39 +23,43 @@ from cpdi_contracts.case_assignment import (
 from cpdi_contracts.workflows import UpdateWorkRequest
 
 
+def active_workspace_member(repository, principal_id, tenant):
+    try:
+        principal = repository.get_principal(principal_id)
+        if principal.tenant_id != tenant or principal.principal_type == "internal_service":
+            raise ValueError("member scope")
+        client = repository._db.execute(
+            "SELECT active,expires_at,revoked_at FROM identity_api_client "
+            "WHERE api_client_id=? AND tenant_id=?",
+            (principal_id, tenant),
+        ).fetchone()
+        if client and (
+            not client["active"]
+            or client["revoked_at"]
+            or (
+                client["expires_at"]
+                and utc_deadline_key(client["expires_at"])
+                <= utc_deadline_key(repository._guard.now())
+            )
+        ):
+            raise ValueError("member expired")
+        binding = principal.model_dump(mode="json", exclude={"authenticated_at"})
+        return principal, canonical_json_hash(
+            {"principal": binding, "credential": dict(client) if client else None}
+        )
+    except (ValueError, Forbidden, Unauthorized, NotFound):
+        raise ContractViolation(
+            "Choose a current workspace member.", code="ASSIGNMENT_MEMBER_UNAVAILABLE"
+        ) from None
+
+
 class CaseAssignmentRepository:
     def __init__(self, repository):
         self._r = repository
         self._work = WorkflowRepository(repository)
 
     def _member(self, principal_id, tenant):
-        try:
-            principal = self._r.get_principal(principal_id)
-            if principal.tenant_id != tenant or principal.principal_type == "internal_service":
-                raise ValueError("member scope")
-            client = self._r._db.execute(
-                "SELECT active,expires_at,revoked_at FROM identity_api_client "
-                "WHERE api_client_id=? AND tenant_id=?",
-                (principal_id, tenant),
-            ).fetchone()
-            if client and (
-                not client["active"]
-                or client["revoked_at"]
-                or (
-                    client["expires_at"]
-                    and utc_deadline_key(client["expires_at"])
-                    <= utc_deadline_key(self._r._guard.now())
-                )
-            ):
-                raise ValueError("member expired")
-            binding = principal.model_dump(mode="json", exclude={"authenticated_at"})
-            return principal, canonical_json_hash(
-                {"principal": binding, "credential": dict(client) if client else None}
-            )
-        except (ValueError, Forbidden, Unauthorized, NotFound):
-            raise ContractViolation(
-                "Choose a current workspace member.", code="ASSIGNMENT_MEMBER_UNAVAILABLE"
-            ) from None
+        return active_workspace_member(self._r, principal_id, tenant)
 
     def _scope(self, context):
         tenant = self._work._scope(context, "case:write")

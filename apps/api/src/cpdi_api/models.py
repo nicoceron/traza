@@ -83,6 +83,10 @@ class OpportunityReadService(Protocol):
 
     def resolve(self, snapshot_id: str) -> dict[str, Any]: ...
 
+    async def revalidate_contract(self, identity: Any) -> dict[str, Any]: ...
+
+    def resolve_contract(self, proof_id: str) -> dict[str, Any]: ...
+
 
 class CompanyDirectoryService(Protocol):
     def discover(self, query: str, limit: int) -> dict[str, Any]: ...
@@ -91,6 +95,12 @@ class CompanyDirectoryService(Protocol):
 
 
 class SurveyReadService(Protocol):
+    def consumer_snapshot(self, request: Any) -> Any: ...
+
+    def published_catalog(self, query: Any) -> Any: ...
+
+    def published_snapshot(self, request: Any) -> Any: ...
+
     def search(self, query: str, family: str, offset: int, limit: int) -> dict[str, Any]: ...
 
     def get(self, study_id: str, query: str, offset: int, limit: int) -> dict[str, Any]: ...
@@ -159,6 +169,7 @@ class ServingDependencies:
     agent: AgentService | None = None
     # P03 TenantDocumentStore composed by P22 with the tenant-document purge prefix.
     document_object_store: Any = None
+    report_purge_store: Any = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.approved_views, tuple):
@@ -206,6 +217,7 @@ class ApiServices:
     source_generations: Any = None
     capability_gate: Any = None
     tenant_documents: Any = None
+    report_retention: Any = None
 
 
 __all__ = [

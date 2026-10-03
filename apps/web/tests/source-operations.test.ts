@@ -159,6 +159,29 @@ it("verifies refresh receipts through the actual capability list request", async
   await expect(capabilityPage("test-token")).rejects.toThrow("GEO_REFRESH_RECEIPT_INVALID");
 });
 
+it("binds upstream observations to the runtime source through list and detail requests", async () => {
+  const value = await refreshOperations();
+  const old = value.detail.runtime.geo_refresh!.attempts[0];
+  const source = "https://source.example.test/FeatureServer/0";
+  const expected = { required_fields: ["COUNT", "ID"], geometry_type: "esriGeometryPolygon" };
+  const observation = { schema_version: "city-geo-source-structure/1", run_id: old.run_id, layer_id: old.layer_id,
+    spec_sha256: old.spec_sha256, source_url: source, source_layer_id: 0, expected,
+    expected_schema_sha256: await canonicalHash(expected), observed_schema_sha256: "d".repeat(64),
+    observed_geometry: "esriGeometryPolygon", missing_fields: ["COUNT"], response_sha256: "e".repeat(64),
+    response_bytes: 100, observed_at: old.started_at, code: "GEO_SOURCE_SCHEMA_CHANGED" };
+  const { sha256: _oldHash, ...body } = { ...old, code: observation.code, source_observation: observation };
+  const detail = { ...value.detail, runtime: { ...value.detail.runtime,
+    sources: [{ source_identity: source, role: "primary", version: null }],
+    geo_refresh: { accepted: old.prior, attempts: [{ ...body, sha256: await canonicalHash(body) }] } } };
+  const page = { ...value.page, items: value.page.items.map(row => row.binding.capability_id === detail.binding.capability_id ? { ...row, runtime: detail.runtime } : row) };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => json(new URL(url, "https://app.example.test").searchParams.get("path") === "/v1/source-operations/capabilities" ? page : detail)));
+  await expect(capabilityPage("token")).resolves.toEqual(page);
+  await expect(capabilityDetail("token", "geo:bogota-buildings")).resolves.toEqual(detail);
+  detail.runtime.sources[0].source_identity = "https://another.example.test/FeatureServer/0";
+  await expect(capabilityPage("token")).rejects.toThrow("GEO_REFRESH_OBSERVATION_INVALID");
+  await expect(capabilityDetail("token", "geo:bogota-buildings")).rejects.toThrow("GEO_REFRESH_OBSERVATION_INVALID");
+});
+
 it.each(["runtime", "serving"] as const)("rejects cross-row %s binding in list and detail fetches", async field => {
   const value = await refreshOperations();
   value.detail[field].capability_id = "geo:bogota-crashes";

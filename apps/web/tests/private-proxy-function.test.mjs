@@ -6,6 +6,43 @@ const require = createRequire(import.meta.url);
 const handler = require("../../../api/cpdi-private.js");
 const publicHandler = require("../../../api/cpdi-public.js");
 
+test("published consumer catalog and commands stay private and exact", () => {
+  for (const suffix of ["", "/catalog", "/preview"]) {
+    const path = "/v1/published-consumer-briefs" + suffix;
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(handler.policy(path + "/extra", "POST"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+});
+
+test("ENUT brief commands use private closed POST routes only", () => {
+  for (const path of ["/v1/consumer-briefs", "/v1/consumer-briefs/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+    assert.equal(handler.policy(path + "/extra", "POST"), null);
+  }
+});
+
+test("contract renewal review commands stay on exact private POST paths", () => {
+  for (const path of ["/v1/workflows/case-one/renewal-review", "/v1/workflows/case-one/renewal-review/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+    assert.equal(handler.policy(path + "/extra", "POST"), null);
+  }
+});
+
+test("review escalation commands are private exact POST routes", () => {
+  for (const path of ["/v1/workflows/case-one/review-escalations", "/v1/workflows/case-one/review-escalations/review-one"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy("/v1/workflows/case-one/review-escalations/review-one/extra", "POST"), null);
+});
+
 test("retained scenario commands use closed private POST routes", () => {
   for (const suffix of ["scenario-preview", "scenario-comparison", "scenario"]) {
     const path = `/v1/workflows/case-one/${suffix}`;
@@ -24,6 +61,25 @@ test("unfinished owner reads are private, read-only and narrowly routed", () => 
     assert.equal(publicHandler.routePolicy(path), null);
   }
   assert.equal(handler.policy("/v1/watches/watch-one/occurrences", "GET"), null);
+});
+
+test("report-family removal uses private exact lifecycle methods and closed receipt reads", () => {
+  const digest = "a".repeat(64);
+  for (const [path, method, query] of [
+    ["/v1/lifecycle/cases/case-test/reports", "GET", ["after", "limit"]],
+    ["/v1/lifecycle/reports/report-test/retention-plan", "GET", []],
+    ["/v1/lifecycle/reports/report-test/retire", "POST", []],
+    ["/v1/lifecycle/report-operations/operation-test", "GET", ["request_sha256"]],
+    [`/v1/lifecycle/report-removals/${digest}`, "GET", []],
+    [`/v1/lifecycle/report-removals/${digest}/resume`, "POST", []],
+  ]) {
+    assert.deepEqual(handler.policy(path, method), query);
+    assert.equal(handler.policy(path, method === "GET" ? "POST" : "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy("/v1/lifecycle/report-removals/not-a-digest", "GET"), null);
+  assert.equal(handler.policy("/v1/lifecycle/reports/report-test/content", "GET"), null);
+  assert.equal(handler.policy(`/v1/lifecycle/report-removals/${digest}/cancel`, "POST"), null);
 });
 
 test("submitted-document retention uses private lifecycle metadata and exact methods", () => {
@@ -400,4 +456,19 @@ test("extraction corrections and retained history stay private with exact verbs"
   assert.equal(handler.policy("/v1/extractions/extraction-test/history", "POST"), null);
   assert.equal(publicHandler.routePolicy("/v1/extractions/extraction-test/history"), null);
   assert.equal(handler.policy("/v1/extractions/extraction-test/export", "GET"), null);
+});
+
+test("private relationship assertions have exact private methods and revision reads", () => {
+  const root = "/v1/workflows/case-test/relationships";
+  assert.deepEqual(handler.policy(root, "GET"), ["revision"]);
+  assert.deepEqual(handler.policy(root, "POST"), []);
+  for (const suffix of ["review", "withdraw"]) {
+    const path = `${root}/assertion-test/${suffix}`;
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(publicHandler.routePolicy(path), null);
+  }
+  assert.equal(handler.policy(root + "/assertion-test", "POST"), null);
+  assert.equal(handler.policy(root + "/assertion-test/delete", "POST"), null);
+  assert.equal(publicHandler.routePolicy(root), null);
 });

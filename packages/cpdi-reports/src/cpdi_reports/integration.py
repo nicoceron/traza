@@ -186,6 +186,7 @@ def build_production_report_runtime(
     audit_path: Path,
     clock: Any,
     id_factory: Any | None = None,
+    publication=None,
 ) -> ProductionReportRuntime:
     """Compose P18 using only P17 approved queries and durable receipts."""
 
@@ -210,6 +211,7 @@ def build_production_report_runtime(
         verifier,
         clock=clock,
         workspace=workspace,
+        publication=publication,
     )
     templates = default_report_registry()
     execution = ReportExecutionService(

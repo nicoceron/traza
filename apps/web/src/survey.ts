@@ -99,7 +99,11 @@ export const surveyIndicatorSchema = z.union([
     reference_period: z.string().min(1).nullable(),
     geographic_scope: z.string().min(1),
     published_value: z.union([z.string(), finite]),
-    denominator: z.object({ kind: z.string().min(1), label: z.string().min(1) }),
+    denominator: z.object({
+      kind: z.string().min(1), label: z.string().min(1),
+      published_value: finite.nullable().optional(), source_cell: z.string().nullable().optional(),
+      unit: z.string().nullable().optional(),
+    }),
     coefficient_of_variation_percent: finite.nonnegative().nullable(),
     caveats: z.array(z.string()),
     transformation: z.string().optional(),

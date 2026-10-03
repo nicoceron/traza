@@ -349,6 +349,13 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
 
     register_geo_brief_routes(app, services, security)
 
+    from cpdi_api.consumer_brief_routes import register_consumer_brief_routes
+
+    register_consumer_brief_routes(app, services, security)
+    from cpdi_api.published_consumer_routes import register_published_consumer_routes
+
+    register_published_consumer_routes(app, services, security)
+
     from cpdi_api.territory_brief_routes import register_territory_brief_routes
 
     register_territory_brief_routes(app, services, security)
@@ -370,6 +377,15 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.commercial_assessment_routes import register_commercial_assessment_routes
 
     register_commercial_assessment_routes(app, services, security)
+    from cpdi_api.relationship_routes import register_relationship_routes
+
+    register_relationship_routes(app, services, security)
+    from cpdi_api.renewal_review_routes import register_renewal_review_routes
+
+    register_renewal_review_routes(app, services, security)
+    from cpdi_api.review_escalation_routes import register_review_escalation_routes
+
+    register_review_escalation_routes(app, services, security)
     from cpdi_api.source_operation_routes import register_source_operation_routes
     from cpdi_api.support_routes import register_support_routes
     from cpdi_api.usage_routes import register_usage_routes
@@ -389,6 +405,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.document_retention_routes import register_document_retention_routes
 
     register_document_retention_routes(app, services, security)
+    from cpdi_api.report_retention_routes import register_report_retention_routes
+
+    register_report_retention_routes(app, services, security)
     register_kyb_routes(app, services, security)
     register_counterparty_routes(app, services)
 
@@ -1077,25 +1096,54 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             purpose_code=context.purpose_code,
             idempotency_key=str(uuid4()),
         )
-        with services.application_state.write(access) as session:
-            session.workflows.report_access(report_id, access, audit_access=True)
         etag = f'"{artifact.artifact_hash.hex_digest}"'
-        if if_none_match == etag:
-            return Response(status_code=304, headers={"ETag": etag})
+        headers = {
+            "ETag": etag,
+            "Cache-Control": "no-store, private",
+            "Content-Disposition": f'attachment; filename="{report_id}-{artifact_kind}"',
+            "X-Content-Type-Options": "nosniff",
+        }
+        limit = 25_000_000 if artifact_kind == "pdf" else 2_000_000
+        if artifact.object.size_bytes > limit:
+            raise DependencyUnavailable(
+                "Report artifact exceeds the supported download bound.",
+                code="REPORT_ARTIFACT_BOUND",
+            )
         reader = services.reports.open_artifact(report_id, artifact_kind, context)
+        try:
+            contents = reader.read(artifact.object.size_bytes + 1)
+        finally:
+            reader.close()
+        if (
+            len(contents) != artifact.object.size_bytes
+            or hashlib.sha256(contents).hexdigest() != artifact.artifact_hash.hex_digest
+        ):
+            raise DependencyUnavailable(
+                "Report artifact failed exact verification.", code="REPORT_ARTIFACT_INTEGRITY"
+            )
+        # Recheck current authorization and the permanent removal fence after P03 I/O.
+        with services.application_state.write(access) as session:
+            current = session.reports.get(report_id, access)
+            retained = (
+                next((a for a in current.result.artifacts if a.kind == artifact_kind), None)
+                if current.result
+                else None
+            )
+            if retained != artifact:
+                raise Conflict("Report artifact changed.", code="REPORT_ARTIFACT_CHANGED")
+            session.workflows.report_access(report_id, access, audit_access=True)
+        if if_none_match == etag:
+            return Response(status_code=304, headers=headers)
         media = {
             "input_json": "application/json",
             "evidence_json": "application/json",
             "html": "text/html; charset=utf-8",
             "pdf": "application/pdf",
         }[artifact_kind]
-        return StreamingResponse(
-            _iter_reader(reader),
+        return Response(
+            contents,
             media_type=media,
-            headers={
-                "ETag": etag,
-                "Content-Disposition": f'attachment; filename="{report_id}-{artifact_kind}"',
-            },
+            headers=headers,
         )
 
     @app.get("/v1/cases", response_model=CursorPage[CaseSummary], operation_id="cases.list")
