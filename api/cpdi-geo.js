@@ -10,7 +10,7 @@ const { resolve } = require("node:path");
 const { createGunzip, gzipSync } = require("node:zlib");
 const { createInterface } = require("node:readline");
 const { createHash } = require("node:crypto");
-const { upstreamBase, readBoundedBody } = require("./cpdi-public.js");
+const { upstreamBase, readBoundedBody, forwardingHeaders, retryAfter } = require("./cpdi-public.js");
 
 const root = resolve(__dirname, "../releases/native_stack_r1/data/geo-analytics");
 const LAYER = /^[a-z][a-z0-9-]{2,63}$/;
@@ -117,7 +117,7 @@ function upstreamPath(view, params) {
   return `/v1/geo/layers/${layer}/${view}?${query}`;
 }
 
-async function upstream(view, params, fetcher = fetch) {
+async function upstream(view, params, fetcher = fetch, forwarding = {}) {
   const base = upstreamBase();
   const token = (process.env.CPDI_PUBLIC_READ_BEARER || "").trim();
   if (!base || !token) throw error("GEO_LAYERS_UNAVAILABLE");
@@ -126,7 +126,7 @@ async function upstream(view, params, fetcher = fetch) {
   try {
     response = await fetcher(url, {
       method: "GET",
-      headers: { Accept: view === "tile" ? "application/vnd.mapbox-vector-tile" : "application/json", Authorization: `Bearer ${token}`, "X-Purpose-Code": "public_geo_analytics" },
+      headers: { Accept: view === "tile" ? "application/vnd.mapbox-vector-tile" : "application/json", Authorization: `Bearer ${token}`, "X-Purpose-Code": "public_geo_analytics", ...forwarding },
       redirect: "error",
       cache: "no-store",
       signal: AbortSignal.timeout(view === "selection" || view === "hexbins" ? ANALYTICS_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS),
@@ -141,9 +141,10 @@ async function upstream(view, params, fetcher = fetch) {
 }
 
 /* Retained bytes do not cache serving permission; every request reaches the API. */
-async function tile(params, fetcher) {
-  const result = await upstream("tile", params, fetcher);
+async function tile(params, fetcher, forwarding) {
+  const result = await upstream("tile", params, fetcher, forwarding);
   if (result.status === 204) return { status: 204, body: Buffer.alloc(0) };
+  if (result.status === 429) throw Object.assign(error("RATE_LIMITED", 429), { retryAfter: retryAfter(result.headers) });
   if (result.status >= 400) {
     let payload;
     try { payload = JSON.parse(result.body.toString("utf8")); } catch { throw error("GEO_RESPONSE_INVALID", 502); }
@@ -179,7 +180,7 @@ async function handler(request, response, fetcher = fetch) {
     const params = new URL(request.url, "http://cpdi.local").searchParams;
     const view = validateParameters(params);
     if (view === "tile") {
-      const result = await tile(params, fetcher);
+      const result = await tile(params, fetcher, forwardingHeaders(request));
       response.statusCode = result.status;
       response.setHeader("Cache-Control", "no-store");
       if (result.status === 200) {
@@ -194,7 +195,8 @@ async function handler(request, response, fetcher = fetch) {
       sendJson(response, 200, view === "manifest" ? await manifest() : await catalogPage(params), "public, max-age=300");
       return;
     }
-    const result = await upstream(view, params, fetcher);
+    const result = await upstream(view, params, fetcher, forwardingHeaders(request));
+    if (result.status === 429 && retryAfter(result.headers)) response.setHeader("Retry-After", retryAfter(result.headers));
     if (!(result.headers.get("content-type") || "").includes("application/json")) throw error("GEO_RESPONSE_INVALID", 502);
     let payload;
     try { payload = JSON.parse(result.body.toString("utf8")); } catch { throw error("GEO_RESPONSE_INVALID", 502); }
@@ -202,7 +204,8 @@ async function handler(request, response, fetcher = fetch) {
     if (result.status >= 400) sendJson(response, result.status, { error: { code: /^[A-Z][A-Z0-9_]{2,80}$/.test(payload?.error?.code || "") ? payload.error.code : "GEO_REQUEST_FAILED" } });
     else sendJson(response, 200, payload);
   } catch (e) {
-    const code = /^(?:GEO_[A-Z_]+|CAPABILITY_(?:QUARANTINED|WITHDRAWN|MEANING_BLOCKED|STATE_UNAVAILABLE))$/.test(e.message) ? e.message : "GEO_LAYERS_UNAVAILABLE";
+    if (e.retryAfter) response.setHeader("Retry-After", e.retryAfter);
+    const code = /^(?:GEO_[A-Z_]+|RATE_LIMITED|CAPABILITY_(?:QUARANTINED|WITHDRAWN|MEANING_BLOCKED|STATE_UNAVAILABLE))$/.test(e.message) ? e.message : "GEO_LAYERS_UNAVAILABLE";
     sendJson(response, e.status || 503, { error: { code } });
   }
 }

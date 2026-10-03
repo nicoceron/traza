@@ -96,7 +96,7 @@ function observations(result: DecisionResult): MissionClaim[] {
     });
 }
 
-const safeErrors = new Set(["DECISION_FILL_BUSY", "DECISION_QUERY_BUDGET", "HTTP_429", "DECISION_RESPONSE_INVALID", "DECISION_SOURCE_UNAVAILABLE"]);
+const safeErrors = new Set(["DECISION_FILL_BUSY", "DECISION_QUERY_BUDGET", "HTTP_429", "RATE_LIMITED", "DECISION_RESPONSE_INVALID", "DECISION_SOURCE_UNAVAILABLE"]);
 function safeCode(error: unknown) {
   const words = error instanceof Error ? error.message.match(/[A-Z][A-Z_0-9]{3,80}/g) ?? [] : [];
   return words.find(code => safeErrors.has(code)) ?? "MISSION_READ_FAILED";
@@ -137,7 +137,7 @@ export async function runDecisionMission(input: unknown, catalog: unknown, signa
       const code = signal.aborted ? "MISSION_CANCELLED" : safeCode(error);
       outcomes.push({ ...read, status: "failed", safe_code: code, result: null });
       // Do not turn back-pressure into retries or a fanout to other cold keys.
-      if (["MISSION_CANCELLED", "DECISION_FILL_BUSY", "DECISION_QUERY_BUDGET", "HTTP_429"].includes(code)) stopCode = code;
+      if (["MISSION_CANCELLED", "DECISION_FILL_BUSY", "DECISION_QUERY_BUDGET", "HTTP_429", "RATE_LIMITED"].includes(code)) stopCode = code;
     }
   }
   onProgress({ completed: outcomes.filter(item => item.status !== "not_attempted").length, total: plan.reads.length, active: null });

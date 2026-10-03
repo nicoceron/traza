@@ -49,6 +49,7 @@ def test_kubernetes_rollout_has_exact_resources_and_processes() -> None:
         "web.yaml",
         "clamd.yaml",
         "dagster.yaml",
+        "visitor-rate-limits.yaml",
         "ingress.yaml",
     ]
     pods = _pods()
@@ -73,7 +74,8 @@ def test_only_api_and_web_http_ports_are_routed_and_none_is_host_published() -> 
     assert all("hostNetwork" not in pod for pod in _pods().values())
     backends = {
         (path["backend"]["service"]["name"], path["backend"]["service"]["port"]["name"])
-        for rule in _documents("ingress.yaml")[0]["spec"]["rules"]
+        for ingress in _documents("ingress.yaml")
+        for rule in ingress["spec"]["rules"]
         for path in rule["http"]["paths"]
     }
     assert backends == {("api", "http"), ("web", "http")}

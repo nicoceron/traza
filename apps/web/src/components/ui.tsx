@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AlertTriangle, ArrowUpRight, Database, FileCheck2 } from "lucide-react";
 import { CpdiApiError, CpdiTransportError } from "../../../web-contract/client/index.js";
 import type { EvidenceRef } from "../models";
+import { RATE_LIMITED, rateLimitDetail } from "../rate-limit";
 import { humanizeStatus, shortId } from "../ui-model";
 import { useEvidenceInspector } from "./EvidenceInspector";
 
@@ -74,7 +75,12 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
   let title = "No fue posible completar la consulta";
   let detail = "El servicio no devolvió una respuesta utilizable.";
   let code = "UNKNOWN";
-  if (error instanceof CpdiApiError) {
+  const limited = rateLimitDetail(error);
+  if (limited) {
+    title = "Demasiadas solicitudes";
+    detail = limited;
+    code = RATE_LIMITED;
+  } else if (error instanceof CpdiApiError) {
     code = error.envelope?.error.code ?? `HTTP_${error.status}`;
     detail = error.envelope?.error.safe_message ?? error.message;
     if ([429, 502, 503, 504].includes(error.status)) title = "La fuente o el servicio está temporalmente degradado";

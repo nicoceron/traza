@@ -1,6 +1,7 @@
 import type { CompanyCandidate } from "./components/CompanyDiscovery";
 import { formatCop, outcomeLabels, type CompanyProcurement } from "./company-procurement";
 import type { Lookup } from "./organization";
+import { RATE_LIMITED, rateLimitDetail } from "./rate-limit";
 import { labels, type WorkSummary } from "./workflows";
 
 /**
@@ -16,7 +17,8 @@ export type NextAction =
   | "open_financials" | "open_procurement" | "choose_directory_observation";
 export type Tone = "neutral" | "warning" | "info" | "danger";
 export type OverviewSection = { id: "identity" | "supersociedades" | "financials" | "procurement" | "lists" | "review"; title: string; status: string; tone: Tone; detail: string; action?: { id: NextAction; label: string } };
-export type ReadState<T> = { status: "idle" } | { status: "loading" } | { status: "error"; code: string } | { status: "ready"; data: T };
+/** `detail` is a ready sentence for failures that have one (a rate limit and its delay). */
+export type ReadState<T> = { status: "idle" } | { status: "loading" } | { status: "error"; code: string; detail?: string } | { status: "ready"; data: T };
 export type ReviewState = { status: "no_session" } | { status: "loading" } | { status: "error"; code: string } | { status: "ready"; items: WorkSummary[] };
 export type CompanyOverview = { state: CompanyOverviewState; headline: string; established: string[]; sections: OverviewSection[] };
 
@@ -35,7 +37,10 @@ const errorCode = (error: unknown) => error instanceof Error && /^[A-Z][A-Z_0-9]
 export function readState<T>(query: QueryView<T>, requested: boolean): ReadState<T> {
   if (!requested) return { status: "idle" };
   if (query.isFetching) return { status: "loading" };
-  if (query.isError) return { status: "error", code: errorCode(query.error) };
+  if (query.isError) {
+    const limited = rateLimitDetail(query.error);
+    return limited ? { status: "error", code: RATE_LIMITED, detail: limited } : { status: "error", code: errorCode(query.error) };
+  }
   return query.data === undefined ? { status: "loading" } : { status: "ready", data: query.data };
 }
 
@@ -82,7 +87,7 @@ export function candidateOverview(input: {
   sections.push(lookup.status === "ready"
     ? { id: "supersociedades", title: "Observaciones Supersociedades", status: lookup.data.observations.length ? count(lookup.data.observations.length, "observación", "observaciones") : "Sin observaciones en la consulta", tone: lookup.data.observations.length ? "info" : "neutral", detail: lookup.data.observations.length ? "Nombre, año, CIIU y domicilio publicados; no incluyen estados financieros." : "La consulta no devolvió filas. No demuestra inexistencia de la empresa." }
     : lookup.status === "error"
-      ? { id: "supersociedades", title: "Observaciones Supersociedades", status: "No disponible en esta consulta", tone: "warning", detail: `La lectura no se validó (${lookup.code}). No equivale a ausencia de registros.`, action: { id: "retry_supersociedades", label: "Reintentar consulta" } }
+      ? { id: "supersociedades", title: "Observaciones Supersociedades", status: "No disponible en esta consulta", tone: "warning", detail: lookup.detail ?? `La lectura no se validó (${lookup.code}). No equivale a ausencia de registros.`, action: { id: "retry_supersociedades", label: "Reintentar consulta" } }
       : { id: "supersociedades", title: "Observaciones Supersociedades", status: lookup.status === "loading" ? "Consultando…" : "No consultada", tone: "neutral", detail: "Consulta la publicación de Supersociedades por el NIT del candidato; no cambia la identidad seleccionada.", ...(lookup.status === "idle" ? { action: { id: "consult_supersociedades" as const, label: "Consultar Supersociedades" } } : {}) });
 
   sections.push({
@@ -111,7 +116,7 @@ export function candidateOverview(input: {
       action: ambiguous ? reviewAction(reviews) : { id: "change_cohort", label: "Consultar otro año" },
     });
   } else if (procurement.status === "error") {
-    sections.push({ id: "procurement", title: "Contratación pública (SECOP II)", status: "No disponible en esta consulta", tone: "warning", detail: `La lectura no se completó o no se verificó (${procurement.code}). Un error no equivale a cero contratos.`, action: { id: "retry_procurement", label: "Reintentar consulta" } });
+    sections.push({ id: "procurement", title: "Contratación pública (SECOP II)", status: "No disponible en esta consulta", tone: "warning", detail: procurement.detail ?? `La lectura no se completó o no se verificó (${procurement.code}). Un error no equivale a cero contratos.`, action: { id: "retry_procurement", label: "Reintentar consulta" } });
   } else {
     sections.push({ id: "procurement", title: "Contratación pública (SECOP II)", status: procurement.status === "loading" ? "Consultando…" : "No consultada", tone: "neutral", detail: "Unión exacta NIT base -> código de proveedor -> contrato, con recibos de partición. Sin consulta no hay conteos.", ...(procurement.status === "idle" ? { action: { id: "consult_procurement" as const, label: `Consultar contratos de ${year}` } } : {}) });
   }

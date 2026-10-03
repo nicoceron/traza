@@ -226,7 +226,8 @@ The exact fields are defined in `PACKAGE_CONTRACTS.md` P02. All models are froze
 | `CommonSettings.litestream_enabled` | `LITESTREAM_ENABLED` | always; must be true in production | no |
 | `EdgeSettings.mode` | `EDGE_MODE` | API/ops | no |
 | `EdgeSettings.public_base_url` | `PUBLIC_BASE_URL` | API/ops | no |
-| `EdgeSettings.trusted_proxy_cidrs` | `TRUSTED_PROXY_CIDRS` | cloudflare mode | no |
+| `EdgeSettings.trusted_proxy_cidrs` | `TRUSTED_PROXY_CIDRS` | cloudflare mode; optional in direct mode (proxies whose forwarding headers set the API rate-limit key) | no |
+| `EdgeSettings.tunnel_connector_hosts` | `TUNNEL_CONNECTOR_HOSTS` | optional; names of the tunnel connectors whose `CF-Connecting-IP` is believed | no |
 | origin certificate | `CLOUDFLARE_ORIGIN_CERT_FILE` | cloudflare mode | file path |
 | origin key | `CLOUDFLARE_ORIGIN_KEY_FILE` | cloudflare mode | secret file |
 | object endpoint | `HETZNER_S3_ENDPOINT` | object clients | no |

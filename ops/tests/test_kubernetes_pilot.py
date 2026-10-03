@@ -295,18 +295,35 @@ def test_pilot_limits_are_explicit_and_keep_job_concurrency_at_one() -> None:
     assert api["livenessProbe"]["failureThreshold"] == 3
 
 
+def _ingress_routes() -> dict[str, list[dict[str, str]]]:
+    return {
+        item["metadata"]["name"]: [
+            {
+                "host": rule.get("host", "*"),
+                "path": path["path"],
+                "service": path["backend"]["service"]["name"],
+            }
+            for rule in item["spec"]["rules"]
+            for path in rule["http"]["paths"]
+        ]
+        for item in _documents("ingress.yaml")
+    }
+
+
 def test_web_and_api_share_ingress_while_dagster_remains_cluster_private() -> None:
-    ingress = _documents("ingress.yaml")
-    assert len(ingress) == 1
-    rules = ingress[0]["spec"]["rules"]
-    assert len(rules) == 2
-    assert rules[0]["host"] == "cpdi.local"
-    assert "host" not in rules[1]
-    for rule in rules:
-        routes = {
-            item["path"]: item["backend"]["service"]["name"] for item in rule["http"]["paths"]
-        }
-        assert routes == {"/health": "api", "/v1": "api", "/": "web"}
+    routes = _ingress_routes()
+    assert set(routes) == {"cpdi-api", "cpdi-public-reads", "cpdi-geo-reads"}
+    for name, expected in {
+        "cpdi-api": {"/health": "api", "/": "web"},
+        "cpdi-public-reads": {"/api/cpdi-public": "web", "/v1": "api"},
+        "cpdi-geo-reads": {"/api/cpdi-geo": "web"},
+    }.items():
+        # cpdi.local and the direct LAN address (no host) reach the same backends.
+        for host in ("cpdi.local", "*"):
+            served = {
+                item["path"]: item["service"] for item in routes[name] if item["host"] == host
+            }
+            assert served == expected, (name, host)
 
     services = [
         item
@@ -321,6 +338,82 @@ def test_web_and_api_share_ingress_while_dagster_remains_cluster_private() -> No
         "dagster-code",
         "dagster-web",
     }
+
+
+# CEN-141: per-visitor limits at the edge; the API applies its own behind them.
+RATE_LIMITS = {
+    "public-read-rate-limit": {"average": 120, "period": "1m", "burst": 60},
+    "geo-read-rate-limit": {"average": 2400, "period": "1m", "burst": 400},
+}
+
+
+def _middlewares() -> dict[str, dict[str, Any]]:
+    return {
+        item["metadata"]["name"]: item
+        for item in _documents("visitor-rate-limits.yaml")
+        if item["kind"] == "Middleware"
+    }
+
+
+def test_public_and_map_reads_carry_a_per_visitor_edge_limit_for_every_lan_host() -> None:
+    ingresses = {item["metadata"]["name"]: item for item in _documents("ingress.yaml")}
+    routes = _ingress_routes()
+    attached = {
+        name: item["metadata"]
+        .get("annotations", {})
+        .get("traefik.ingress.kubernetes.io/router.middlewares")
+        for name, item in ingresses.items()
+    }
+    assert attached == {
+        "cpdi-api": None,
+        "cpdi-public-reads": "cpdi-public-read-rate-limit@kubernetescrd",
+        "cpdi-geo-reads": "cpdi-geo-read-rate-limit@kubernetescrd",
+    }
+    # A limited prefix outranks "/" only for a host its own ingress lists, so every
+    # limited ingress must list every host the unlimited one serves.
+    hosts = {name: {item["host"] for item in paths} for name, paths in routes.items()}
+    assert hosts["cpdi-public-reads"] == hosts["cpdi-geo-reads"] == hosts["cpdi-api"]
+    limited = {item["path"] for name in attached if attached[name] for item in routes[name]}
+    assert {item["path"] for item in routes["cpdi-api"]}.isdisjoint(limited)
+
+
+def test_lan_limits_key_on_the_connection_and_tunnel_limits_on_cf_connecting_ip() -> None:
+    middlewares = _middlewares()
+    assert set(middlewares) == set(RATE_LIMITS) | {f"tunnel-{name}" for name in RATE_LIMITS}
+    for name, values in RATE_LIMITS.items():
+        lan = middlewares[name]["spec"]["rateLimit"]
+        tunnel = middlewares[f"tunnel-{name}"]["spec"]["rateLimit"]
+        assert lan == values
+        assert tunnel == {**values, "sourceCriterion": {"requestHeaderName": "CF-Connecting-IP"}}
+        assert middlewares[name]["metadata"]["namespace"] == "cpdi"
+    readme = (KUBERNETES / "README.md").read_text(encoding="utf-8")
+    for name, values in RATE_LIMITS.items():
+        assert f"`{name}`" in readme and f"`tunnel-{name}`" in readme
+        assert f"{values['average']} requests per minute" in readme
+        assert f"burst {values['burst']}" in readme
+
+
+def test_api_believes_forwarding_headers_only_from_cluster_pods_and_tunnel_connectors() -> None:
+    runtime = next(item for item in _documents("config.yaml") if item["kind"] == "ConfigMap")
+    assert runtime["data"]["EDGE_MODE"] == "direct"
+    assert runtime["data"]["TRUSTED_PROXY_CIDRS"] == "10.42.0.0/16"
+    connector = next(
+        item for item in _documents("visitor-rate-limits.yaml") if item["kind"] == "Service"
+    )
+    name, namespace = connector["metadata"]["name"], connector["metadata"]["namespace"]
+    assert runtime["data"]["TUNNEL_CONNECTOR_HOSTS"] == f"{name}.{namespace}.svc.cluster.local"
+    # Headless: cluster DNS answers with the Ready connector pods themselves.
+    assert connector["spec"]["clusterIP"] == "None"
+    selector = connector["spec"]["selector"]
+    assert selector == {"app.kubernetes.io/component": "tunnel-connector"}
+    tunnel = _documents("cloudflared-quick-tunnel.yaml")[0]["spec"]["template"]["metadata"]
+    assert selector.items() <= tunnel["labels"].items()
+    # No application pod may pose as a connector or be selected by this Service.
+    for manifest in ("api.yaml", "web.yaml", "dagster.yaml", "clamd.yaml"):
+        for item in _documents(manifest):
+            if item["kind"] == "Deployment":
+                labels = item["spec"]["template"]["metadata"]["labels"]
+                assert not selector.items() <= labels.items(), item["metadata"]["name"]
 
 
 def test_web_is_a_read_only_thinker_edge_with_server_only_viewer_secret() -> None:

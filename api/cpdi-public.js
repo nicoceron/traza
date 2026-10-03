@@ -1,6 +1,9 @@
 "use strict";
 
+const { isIP } = require("node:net");
+
 const MAX_RESPONSE_BYTES = 5_000_000;
+const MAX_FORWARDED_FOR = 1_024;
 const MAX_URL_LENGTH = 8_192;
 const UPSTREAM_ATTEMPTS = 2;
 const UPSTREAM_TIMEOUT_MS = 20_000;
@@ -66,6 +69,28 @@ async function readBoundedBody(upstream) {
     clearTimeout(timer);
     reader.releaseLock();
   }
+}
+
+// Whom this gateway forwards for (CEN-141). Like any proxy it appends its socket
+// peer to the X-Forwarded-For chain it received and passes CF-Connecting-IP on.
+// It decides nothing: the API believes these headers only from in-cluster proxies,
+// walks the chain from its own socket inwards and accepts CF-Connecting-IP only
+// when the request entered the cluster through a tunnel connector.
+function forwardingHeaders(request) {
+  const peer = request?.socket?.remoteAddress;
+  if (typeof peer !== "string" || !isIP(peer)) return {};
+  const prior = request.headers?.["x-forwarded-for"];
+  const chain = typeof prior === "string" && prior.trim() ? `${prior.trim()}, ${peer}` : peer;
+  const headers = { "X-Forwarded-For": chain.length <= MAX_FORWARDED_FOR ? chain : peer };
+  const visitor = request.headers?.["cf-connecting-ip"];
+  if (typeof visitor === "string" && isIP(visitor)) headers["CF-Connecting-IP"] = visitor;
+  return headers;
+}
+
+// A rate-limited answer keeps its delay so the browser can say when to retry.
+function retryAfter(headers) {
+  const value = headers?.get?.("retry-after");
+  return typeof value === "string" && /^[0-9]{1,6}$/.test(value) ? value : null;
 }
 
 function routePolicy(rawPath) {
@@ -314,7 +339,7 @@ async function handler(request, response) {
   for (const [key, value] of incoming.searchParams.entries()) {
     upstreamUrl.searchParams.append(key, value);
   }
-  const headers = new Headers({ Accept: "application/json", "X-Purpose-Code": policy.purposeCode });
+  const headers = new Headers({ Accept: "application/json", "X-Purpose-Code": policy.purposeCode, ...forwardingHeaders(request) });
   if (policy.authenticated) headers.set("Authorization", `Bearer ${token}`);
   let upstream;
   try {
@@ -349,6 +374,7 @@ async function handler(request, response) {
     const value = upstream.headers.get(name);
     if (value) response.setHeader(name, value);
   }
+  if (upstream.status === 429 && retryAfter(upstream.headers)) response.setHeader("Retry-After", retryAfter(upstream.headers));
   response.end(body);
 }
 
@@ -357,3 +383,5 @@ module.exports.fetchUpstream = fetchUpstream;
 module.exports.routePolicy = routePolicy;
 module.exports.upstreamBase = upstreamBase;
 module.exports.readBoundedBody = readBoundedBody;
+module.exports.forwardingHeaders = forwardingHeaders;
+module.exports.retryAfter = retryAfter;

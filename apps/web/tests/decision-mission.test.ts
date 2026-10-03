@@ -85,7 +85,7 @@ describe("decision brief execution and evidence", () => {
     expect(result.outcomes[1]).toMatchObject({ status: "failed", result: null, safe_code: "MISSION_READ_FAILED" });
     expect(JSON.stringify(result)).not.toContain("raw-sensitive-untrusted-message");
   });
-  it.each(["DECISION_FILL_BUSY", "DECISION_QUERY_BUDGET", "HTTP_429"])("stops further calls on %s without retries", async code => {
+  it.each(["DECISION_FILL_BUSY", "DECISION_QUERY_BUDGET", "HTTP_429", "RATE_LIMITED"])("stops further calls on %s without retries", async code => {
     const read = vi.fn(async () => { throw new Error(`Safe provider error (${code})`); });
     const result = await runDecisionMission(request, catalog(), signal(), () => {}, read);
     expect(read).toHaveBeenCalledTimes(1); expect(result.status).toBe("unavailable");

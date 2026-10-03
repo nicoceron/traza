@@ -157,6 +157,29 @@ def test_cloudflare_requires_valid_proxy_and_external_key_material(
         )
 
 
+def test_direct_edge_names_in_cluster_proxies_and_tunnel_connectors(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    environment = _base_environment(tmp_path)
+    environment["TRUSTED_PROXY_CIDRS"] = "10.42.0.0/16"
+    environment["TUNNEL_CONNECTOR_HOSTS"] = "tunnel-connector.cpdi.svc.cluster.local"
+    monkeypatch.setattr(loaders, "_snapshot_environment", lambda: environment)
+    edge = load_api_settings().edge
+    assert edge.mode == "direct"
+    assert edge.trusted_proxy_cidrs == ["10.42.0.0/16"]
+    assert edge.tunnel_connector_hosts == ["tunnel-connector.cpdi.svc.cluster.local"]
+
+    base = {"public_base_url": "https://api.example.test", "trusted_proxy_cidrs": ["10.42.0.0/16"]}
+    assert EdgeSettings(**base, tunnel_connector_hosts=["10.42.0.30"]).tunnel_connector_hosts
+    for host in ("bad_host.local", "Tunnel.local", "tunnel..local", "-tunnel.local", "a" * 64):
+        with pytest.raises(ValidationError, match="TUNNEL_CONNECTOR_HOST_INVALID"):
+            EdgeSettings(**base, tunnel_connector_hosts=[host])
+    with pytest.raises(ValidationError, match="TUNNEL_CONNECTOR_REQUIRES_TRUSTED_PROXIES"):
+        EdgeSettings(
+            public_base_url="https://api.example.test", tunnel_connector_hosts=["tunnel.local"]
+        )
+
+
 def test_storage_loader_validates_prefixes_and_secret_references(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

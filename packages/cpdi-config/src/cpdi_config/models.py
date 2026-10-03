@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Literal
@@ -47,10 +48,17 @@ class CommonSettings(FrozenSettings):
     litestream_enabled: bool = False
 
 
+# One DNS label of a host name; a tunnel connector host is a name or an IP literal.
+_HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
 class EdgeSettings(FrozenSettings):
     mode: Literal["direct", "cloudflare"] = "direct"
     public_base_url: AnyHttpUrl
+    # In-cluster proxies whose forwarding headers are believed (CEN-141).
     trusted_proxy_cidrs: list[str] = Field(default_factory=list)
+    # Names resolving to the tunnel connectors whose CF-Connecting-IP is believed.
+    tunnel_connector_hosts: list[str] = Field(default_factory=list)
     cloudflare_origin_cert_file: AbsolutePath | None = None
     cloudflare_origin_key_file: AbsolutePath | None = None
 
@@ -71,7 +79,22 @@ class EdgeSettings(FrozenSettings):
                 ipaddress.ip_network(value, strict=False)
             except ValueError as exc:
                 raise ValueError("TRUSTED_PROXY_CIDR_INVALID") from exc
+        for value in self.tunnel_connector_hosts:
+            if not _is_host(value):
+                raise ValueError("TUNNEL_CONNECTOR_HOST_INVALID")
+        if self.tunnel_connector_hosts and not self.trusted_proxy_cidrs:
+            # A connector is only ever reached through a trusted proxy hop.
+            raise ValueError("TUNNEL_CONNECTOR_REQUIRES_TRUSTED_PROXIES")
         return self
+
+
+def _is_host(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        labels = value.split(".")
+        return len(value) <= 253 and all(_HOST_LABEL.fullmatch(label) for label in labels)
+    return True
 
 
 class ApiSettings(FrozenSettings):

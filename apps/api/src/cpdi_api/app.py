@@ -24,6 +24,7 @@ from cpdi_api.organization_procurement_models import OrganizationProcurement
 from cpdi_api.security import ApiSecurity, CallbackSigner, require_idempotency
 from cpdi_api.survey_brief_models import SurveyBrief
 from cpdi_api.survey_models import SurveyDetail, SurveyIndicators, SurveyPage
+from cpdi_api.visitor import ConnectorAddresses, VisitorResolver
 from cpdi_config import ApiSettings
 from cpdi_contracts import (
     AddCaseNoteRequest,
@@ -268,6 +269,12 @@ def _configure_common(app: FastAPI, settings: ApiSettings, services: ApiServices
         allowed_origins=frozenset(str(item).rstrip("/") for item in settings.cors_allowed_origins),
         multipart_paths=UPLOAD_PATHS,
         max_multipart_bytes=MAX_MULTIPART_BYTES,
+        visitors=VisitorResolver(
+            settings.edge.trusted_proxy_cidrs,
+            ConnectorAddresses(settings.edge.tunnel_connector_hosts)
+            if settings.edge.tunnel_connector_hosts
+            else None,
+        ),
     )
     _install_error_handlers(app, services.logger)
 

@@ -179,6 +179,12 @@
         "api"
       ],
       "secret": false
+    },
+    "TUNNEL_CONNECTOR_HOSTS": {
+      "profiles": [
+        "api"
+      ],
+      "secret": false
     }
   },
   "models": {
@@ -387,6 +393,13 @@
                 "type": "string"
               },
               "title": "Trusted Proxy Cidrs",
+              "type": "array"
+            },
+            "tunnel_connector_hosts": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Tunnel Connector Hosts",
               "type": "array"
             }
           },
@@ -762,6 +775,13 @@
             "type": "string"
           },
           "title": "Trusted Proxy Cidrs",
+          "type": "array"
+        },
+        "tunnel_connector_hosts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tunnel Connector Hosts",
           "type": "array"
         }
       },

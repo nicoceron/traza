@@ -8,4 +8,5 @@ resources:
   - web.yaml
   - clamd.yaml
   - dagster.yaml
+  - visitor-rate-limits.yaml
   - ingress.yaml
