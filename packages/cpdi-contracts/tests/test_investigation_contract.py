@@ -175,7 +175,9 @@ def test_procurement_is_refused_for_household_and_private_channels(channel):
     )
     assert not [step for step in plan.steps if step.capability_id == "procurement_stage_lookup"]
     refused = {
-        item.item_id: item for item in plan.unsupported if item.disposition == "channel_incompatible"
+        item.item_id: item
+        for item in plan.unsupported
+        if item.disposition == "channel_incompatible"
     }
     assert set(refused) == {
         "channel-procurement_stage_lookup",
@@ -217,8 +219,11 @@ def test_declared_industry_selects_only_its_reviewed_pack_and_stays_reviewable()
     )
     assert [step.step_id for step in plan.steps] == ["decision-tourism-register-05"]
     assert plan.steps[0].topic_ids == ["buyer_industry"]
-    assert {"topic_id": "buyer_industry", "label": "Paquete sectorial de la industria declarada",
-            "matched_text": "CIIU 5511"} in [item.model_dump() for item in plan.topics]
+    assert {
+        "topic_id": "buyer_industry",
+        "label": "Paquete sectorial de la industria declarada",
+        "matched_text": "CIIU 5511",
+    } in [item.model_dump() for item in plan.topics]
     industry = plan.answerability.industry
     assert industry.selected_packs == ["tourism-register"]
     assert any(item.target_scheme == "DANE-PIB-ACTIVIDAD" for item in industry.matches)
@@ -236,8 +241,12 @@ def test_declared_industry_selects_only_its_reviewed_pack_and_stays_reviewable()
     ] == "missing_scope"
     # A public buyer channel never turns the industry pack into public purchasing evidence.
     public = plan_investigation(
-        scope(question="Clientes de alojamiento", department="05", buyer_channel=
-              "public_institutions", buyer_industry=HOTELS),
+        scope(
+            question="Clientes de alojamiento",
+            department="05",
+            buyer_channel="public_institutions",
+            buyer_industry=HOTELS,
+        ),
         EVERYTHING,
     )
     assert public.steps == [] and public.answerability.industry.selected_packs == [
@@ -247,16 +256,22 @@ def test_declared_industry_selects_only_its_reviewed_pack_and_stays_reviewable()
 
 def test_population_and_channel_must_agree_and_unknown_industry_selects_nothing():
     with pytest.raises(ValidationError, match="POPULATION_CHANNEL_MISMATCH"):
-        PlanInput.model_validate(scope(population="households", buyer_channel="public_institutions"))
+        PlanInput.model_validate(
+            scope(population="households", buyer_channel="public_institutions")
+        )
     plan = plan_investigation(
-        scope(question="Gasto de los hogares en alimentos", population="persons",
-              buyer_industry={"status": "unknown"}),
+        scope(
+            question="Gasto de los hogares en alimentos",
+            population="persons",
+            buyer_industry={"status": "unknown"},
+        ),
         EVERYTHING,
     )
     assert plan.answerability.buyer_channel == "households"
     assert plan.answerability.verdict == "routed_to_published_consumer"
     assert plan.answerability.industry.status == "unknown"
     assert plan_investigation(plan.input, EVERYTHING) == plan
+
 
 def observation(ordinal, **content):
     raw = {

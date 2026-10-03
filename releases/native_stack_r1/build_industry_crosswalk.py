@@ -97,8 +97,7 @@ PACKS = [
         "scope": "Grupos CIIU 011 (cultivos agrícolas transitorios) y 012 (cultivos agrícolas "
         "permanentes), los ciclos que publica la EVA.",
         "limitations": [
-            "Producción reportada por cultivo, no compras de insumos ni ventas de los "
-            "productores.",
+            "Producción reportada por cultivo, no compras de insumos ni ventas de los productores.",
             "No filtra por la clase declarada; agrupa por cultivo, estado físico y ciclo.",
         ],
         "evidence_ids": ["ciiu-structure", "eva-metadata"],
@@ -293,9 +292,10 @@ def _gdp_groups() -> dict[str, str]:
     groups: dict[str, str] = {}
     for department in backbone["departments"].values():
         for row in department["gdp_by_activity"]:
-            if groups.setdefault(row["activity_code"], row["activity_name"]) != row[
-                "activity_name"
-            ]:
+            if (
+                groups.setdefault(row["activity_code"], row["activity_name"])
+                != row["activity_name"]
+            ):
                 raise ValueError("GDP_ACTIVITY_LABEL_CONFLICT")
     if set(groups) != set(GDP_GROUPS):
         raise ValueError("GDP_ACTIVITY_GROUPS_CHANGED")
@@ -378,10 +378,9 @@ def _evidence() -> list[dict]:
             "sha256": CCE_GUIDE_SHA256,
             "observed_on": REVIEWED_ON,
             "quotes": [
-                "La versión implementada en Colombia es la UNSPSC, V.14.080, traducida al "
-                "español.",
-                "Segmento 86000000 – SERVICIOS EDUCATIVOS Y DE FORMACIÓN",
-                "Segmento 80000000 – SERVICIOS DE GESTIÓN, SERVICIOS PROFESIONALES DE",
+                "La versión implementada en Colombia es la UNSPSC, V.14.080, traducida al español.",
+                "Segmento 86000000 \N{EN DASH} SERVICIOS EDUCATIVOS Y DE FORMACIÓN",
+                "Segmento 80000000 \N{EN DASH} SERVICIOS DE GESTIÓN, SERVICIOS PROFESIONALES DE",
             ],
         },
         {

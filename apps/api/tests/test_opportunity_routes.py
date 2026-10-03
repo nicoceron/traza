@@ -159,6 +159,7 @@ def test_answerability_catalog_is_closed_public_metadata_without_source_reads(ap
             assert rejected.json()["error"]["code"] == "PARAMETERS_INVALID"
     assert reads.calls == 0
 
+
 @pytest.mark.parametrize("corruption", ["scope", "hash", "unknown", "amount", "url", "count"])
 def test_invalid_producer_data_never_becomes_success(api_bundle, corruption):
     class BadReads(Reads):

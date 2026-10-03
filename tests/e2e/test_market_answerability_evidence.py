@@ -63,7 +63,18 @@ def test_crosswalk_targets_and_quotes_reproduce_from_tracked_evidence():
     assert evidence["rnt-metadata"].quotes == BUILDER._rnt_quotes()
     assert evidence["eva-metadata"].quotes == [BUILDER._eva_quote()]
     assert list(BUILDER.GDP_GROUPS) == [
-        "A", "B", "C", "D+E", "F", "G+H+I", "J", "K", "L", "M+N", "O+P+Q", "R+S+T"
+        "A",
+        "B",
+        "C",
+        "D+E",
+        "F",
+        "G+H+I",
+        "J",
+        "K",
+        "L",
+        "M+N",
+        "O+P+Q",
+        "R+S+T",
     ]
 
 

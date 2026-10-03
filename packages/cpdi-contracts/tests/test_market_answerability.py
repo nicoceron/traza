@@ -97,7 +97,12 @@ def test_channel_verdicts_never_present_procurement_as_other_demand():
 @pytest.mark.parametrize(
     ("channel", "index", "update", "code"),
     [
-        (HOUSEHOLDS, 0, {"status": "answerable", "routes": ["customers_procurement"]}, "PROCUREMENT"),
+        (
+            HOUSEHOLDS,
+            0,
+            {"status": "answerable", "routes": ["customers_procurement"]},
+            "PROCUREMENT",
+        ),
         (PRIVATE, 0, {"status": "context_only", "routes": ["company_lookup"]}, "PROCUREMENT"),
         (PUBLIC, 0, {"status": "prohibited", "routes": []}, "PROCUREMENT"),
         (PUBLIC, 3, {"routes": ["customers_procurement"]}, "PROCUREMENT_ROUTE"),
@@ -141,7 +146,9 @@ def test_plan_answerability_binds_cells_and_industry_resolution():
     plan = plan_answerability(
         "registered_companies",
         None,
-        IndustryDeclaration(status="declared", scheme="CIIU", version="Rev. 4 A.C. 2022", code="5511"),
+        IndustryDeclaration(
+            status="declared", scheme="CIIU", version="Rev. 4 A.C. 2022", code="5511"
+        ),
     )
     assert plan.buyer_channel == PRIVATE
     assert plan.verdict == "not_answerable_with_current_sources"

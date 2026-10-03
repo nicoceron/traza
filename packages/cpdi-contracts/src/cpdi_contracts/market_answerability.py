@@ -56,7 +56,11 @@ Verdict = Literal[
     "answerable", "routed_to_published_consumer", "not_answerable_with_current_sources"
 ]
 Population = Literal[
-    "public_entities", "households", "persons", "registered_companies", "micro_businesses",
+    "public_entities",
+    "households",
+    "persons",
+    "registered_companies",
+    "micro_businesses",
     "territory",
 ]
 CHANNELS: tuple[BuyerChannel, ...] = ("public_institutions", "households", "private_businesses")
@@ -197,8 +201,7 @@ EVIDENCE_CLASSES = (
     EvidenceClassDefinition(
         evidence_class="published_procurement",
         label="Compras públicas publicadas",
-        permitted="Planes, procesos o contratos registrados en una cohorte declarada de la "
-        "fuente.",
+        permitted="Planes, procesos o contratos registrados en una cohorte declarada de la fuente.",
         prohibited="Todo el gasto del mercado o una oportunidad abierta actual.",
     ),
     EvidenceClassDefinition(

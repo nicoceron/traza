@@ -175,9 +175,11 @@ class IndustryCrosswalk(CrosswalkModel):
         targets = {(item.scheme, item.code) for item in self.targets}
         if len(evidence) != len(self.evidence) or len(packs) != len(self.packs):
             raise ValueError("CROSSWALK_IDENTITY_DUPLICATE")
-        if not {
-            value for item in (*self.relations, *self.packs) for value in item.evidence_ids
-        } | {self.source.evidence_id} <= evidence:
+        if (
+            not {value for item in (*self.relations, *self.packs) for value in item.evidence_ids}
+            | {self.source.evidence_id}
+            <= evidence
+        ):
             raise ValueError("CROSSWALK_EVIDENCE_UNKNOWN")
         seen: set[str] = set()
         for item in self.relations:

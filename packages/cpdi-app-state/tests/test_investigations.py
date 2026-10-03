@@ -326,7 +326,9 @@ def test_channel_refusals_persist_with_the_plan_and_summary_says_no_capability(t
         "decision-crop-supply-08",
         "comparison-crop-supply",
     ]
-    refused = [item.item_id for item in plan.unsupported if item.disposition == "channel_incompatible"]
+    refused = [
+        item.item_id for item in plan.unsupported if item.disposition == "channel_incompatible"
+    ]
     assert refused == [
         "channel-procurement_stage_lookup",
         "channel-decision-procurement-methods",
@@ -350,6 +352,7 @@ def test_channel_refusals_persist_with_the_plan_and_summary_says_no_capability(t
         summary = session.investigations.summary(run.run_id, read())
     statuses = {item.item_id: item.status for item in summary.unanswered}
     assert {statuses[item] for item in refused} == {"sin_capacidad_aprobada"}
+
 
 def test_attach_is_tenant_scoped_immutable_and_replayable(tmp_path):
     state = initialized_state(tmp_path)

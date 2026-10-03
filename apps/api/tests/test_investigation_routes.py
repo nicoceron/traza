@@ -318,6 +318,7 @@ def test_preview_pins_channel_answerability_and_refuses_procurement_for_househol
         )
         assert mismatch.status_code == 422
 
+
 def test_plan_run_resume_summary_and_attach_through_private_routes(api_bundle):
     services = configured(api_bundle)
     case = make_case(api_bundle.state)
