@@ -810,8 +810,10 @@ def compose_runtime_services(settings, logger):
         survey_reads=services.survey_reads,
         ontology_coverage=services.ontology_coverage,
         city_geo=services.city_geo,
+        # The same composed geometry owner that serves profiles, when it holds DANE data.
         dane_profiles=dependencies.geography_profiles
-        if isinstance(getattr(services.geometry, "provider_artifact_sha256", None), str)
+        if dependencies.geography_profiles is not None
+        and dependencies.geography_profiles.provider_artifact_sha256 is not None
         else None,
     )
     return replace(

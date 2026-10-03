@@ -49,7 +49,11 @@ class CapabilityGate:
 
 
 class GatedProfileGeometry:
-    """Gate the shared DANE path, including guided recipe context."""
+    """The DANE profile reads, including recipe context derived from ``build_profile``.
+
+    Only these three methods are exposed; an unknown geometry method is an error
+    rather than an ungated path to the same retained provider.
+    """
 
     def __init__(self, delegate, gate):
         self._delegate, self._gate = delegate, gate
@@ -57,6 +61,7 @@ class GatedProfileGeometry:
     def _read(self, method, *args):
         self._gate.require("dane_profiles")
         result = getattr(self._delegate, method)(*args)
+        # A decision taken while the artifact was being read still closes serving.
         self._gate.require("dane_profiles")
         return result
 

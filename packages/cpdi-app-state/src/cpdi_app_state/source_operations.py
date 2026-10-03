@@ -336,10 +336,15 @@ class SourceOperationRepository:
                     code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
                 )
             if capability_id == "dane_profiles" and not any(
-                gate.gate == "schema" and gate.state == "passed" and gate.code == "DANE_RETAINED_PROFILE_VERIFIED"
+                gate.gate == "schema"
+                and gate.state == "passed"
+                and gate.code == "DANE_RETAINED_PROFILE_VERIFIED"
                 for gate in gates
             ):
-                raise ContractViolation("Verified retained DANE projection required.", code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED")
+                raise ContractViolation(
+                    "Verified retained DANE projection required.",
+                    code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
+                )
             if any(
                 gate.state == "failed" and gate.gate in {"schema", "semantic"} for gate in gates
             ):
@@ -568,7 +573,11 @@ class SourceOperationRepository:
             for item in work.evidence
             if department_evidence_bound(item, work.tenant_id)
         }
-        profiles = {item.evidence_id for item in work.evidence if profile_evidence_bound(item, work.tenant_id)}
+        profiles = {
+            item.evidence_id
+            for item in work.evidence
+            if profile_evidence_bound(item, work.tenant_id)
+        }
         for capability_id, binding in CAPABILITY_BINDINGS.items():
             evidence_ids = [
                 item.evidence_id

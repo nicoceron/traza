@@ -56,11 +56,23 @@ _SERVICES = {
     "buyer_discovery": "opportunity_reads",
     "decision_reads": "decision_reads",
     "survey_reads": "survey_reads",
-    "dane_profiles": "geometry",
+    "dane_profiles": "source_operations",
     **dict.fromkeys(GEO_CAPABILITY_IDS, "city_geo"),
 }
 _RECORDED = {429, 500, 502, 503, 504}
 _CODE = re.compile(r"^[A-Z][A-Z0-9_]{1,119}$")
+
+
+def _dane_profiles(services) -> tuple[bool, bool]:
+    """Configured means the DANE provider is composed, not merely the geometry service."""
+
+    index = services.source_operations
+    if index is None or not hasattr(index, "profile_contracts"):
+        return False, False
+    runtime = index.capability("dane_profiles")
+    return runtime["configured"], any(
+        gate["gate"] == "schema" and gate["state"] == "passed" for gate in runtime["gates"]
+    )
 
 
 def service_status(services) -> ServiceStatus:
@@ -87,14 +99,16 @@ def service_status(services) -> ServiceStatus:
     gate = services.capability_gate
     for capability_id, binding in CAPABILITY_BINDINGS.items():
         configured = getattr(services, _SERVICES[capability_id]) is not None
+        verified = True
         if capability_id == "dane_profiles":
-            try:
-                runtime = services.source_operations.capability(capability_id)
-                configured = runtime["configured"] and any(g["gate"] == "schema" and g["state"] == "passed" for g in runtime["gates"])
-            except (AttributeError, ContractViolation):
-                configured = False
+            configured, verified = _dane_profiles(services)
         if not configured:
             status, explanation = "disabled", "No configurado en este despliegue."
+        elif not verified:
+            status, explanation = (
+                "unavailable",
+                "La proyección retenida no superó su verificación local.",
+            )
         else:
             serving = gate.state(capability_id)
             if serving.state == "active":
