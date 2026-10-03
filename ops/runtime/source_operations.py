@@ -15,9 +15,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from cpdi_app_state import PublicReadCache
-from cpdi_contracts import ContractViolation, canonical_json_hash
+from cpdi_contracts import ContractViolation, DependencyUnavailable, canonical_json_hash
 from cpdi_contracts.geo_capabilities import GEO_CAPABILITY_IDS, GEO_LAYER_IDS
 from cpdi_contracts.opportunities import SOURCES as BUYER_SOURCES
+from cpdi_contracts.profile_briefs import PROFILE_CAPABILITY, PROJECTIONS
 from cpdi_contracts.source_operations import CAPABILITY_BINDINGS
 from cpdi_source_socrata import (
     BUYER_DISCOVERY_VERSION,
@@ -40,6 +41,7 @@ from ops.runtime import (
     organization_reads as organization_runtime,
     survey_reads as survey_runtime,
 )
+from ops.runtime.dane_source_operations import VERIFIED as DANE_VERIFIED, dane_runtime
 from ops.runtime.geo_source_operations import geo_meaning_contract, geo_runtime
 
 _SAFE_CODE = re.compile(r"^[A-Z][A-Z0-9_]{1,119}$")
@@ -214,6 +216,7 @@ class SourceOperationsIndex:
         survey_reads=None,
         ontology_coverage=None,
         city_geo=None,
+        dane_profiles=None,
         now=time.time,
     ):
         self._services = {
@@ -225,6 +228,7 @@ class SourceOperationsIndex:
             "survey_reads": survey_reads,
         }
         self._city_geo = city_geo
+        self._dane_profiles = dane_profiles
         self._ontology = ontology_coverage
         self._now = now
         self.directory_schema_probes = directory_schema_probes
@@ -252,6 +256,8 @@ class SourceOperationsIndex:
                 yield kind, entry
 
     def _used(self, capability_id):
+        if capability_id == PROFILE_CAPABILITY:
+            return {f"dane-aggregate:{key}" for key in PROJECTIONS}
         if capability_id in GEO_CAPABILITY_IDS:
             return {capability_id}
         used = set(_PRODUCERS[capability_id]["used"])
@@ -307,6 +313,44 @@ class SourceOperationsIndex:
 
     def ontology_version(self):
         return canonical_json_hash(list(self._entries())) if self._ontology else "0" * 64
+
+    def profile_contracts(self):
+        """The exact thirteen reviewed DANE extensions, selected by mapping identity."""
+
+        used = self._used(PROFILE_CAPABILITY)
+        try:
+            values = [
+                entry
+                for kind, entry in self._entries()
+                if kind == "source_extension" and entry["mapping_id"] in used
+            ]
+        except ContractViolation:
+            values = []
+        if len(values) != len(used) or {entry["mapping_id"] for entry in values} != used:
+            raise DependencyUnavailable(
+                "Reviewed DANE meaning contracts are unavailable.",
+                code="PROFILE_BRIEF_SOURCE_UNAVAILABLE",
+            )
+        return values
+
+    def confirm_profile_restore(self, observed):
+        """Inside the decision fence: a fresh positive proof equal to the one reviewed."""
+
+        fresh = self.capability(PROFILE_CAPABILITY)
+        if (
+            observed is None
+            or fresh["index_sha256"] != observed.index_sha256
+            or not any(
+                gate["gate"] == "schema"
+                and gate["state"] == "passed"
+                and gate["code"] == DANE_VERIFIED
+                for gate in fresh["gates"]
+            )
+        ):
+            raise ContractViolation(
+                "A fresh verification of the retained DANE projection is required.",
+                code="CAPABILITY_RESTORE_EVIDENCE_REQUIRED",
+            )
 
     async def probe_directory_schema(self, context):
         if self.directory_schema_probes is None:
@@ -528,6 +572,12 @@ class SourceOperationsIndex:
         return [schema, freshness, budget]
 
     def capability(self, capability_id):
+        if capability_id == PROFILE_CAPABILITY:
+            try:
+                contracts = self.profile_contracts()
+            except DependencyUnavailable:
+                contracts = None
+            return dane_runtime(self._dane_profiles, contracts)
         if capability_id in GEO_CAPABILITY_IDS:
             return geo_runtime(capability_id, self._city_geo)
         if capability_id not in CAPABILITY_BINDINGS:

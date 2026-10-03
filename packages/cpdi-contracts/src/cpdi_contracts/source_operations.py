@@ -38,9 +38,10 @@ PublicCapabilityId = Literal[
     "buyer_discovery",
     "decision_reads",
     "survey_reads",
+    "dane_profiles",
 ]
 CapabilityId = PublicCapabilityId | GeoCapabilityId
-MAX_CAPABILITIES = 6 + len(GEO_CAPABILITY_IDS)
+MAX_CAPABILITIES = 7 + len(GEO_CAPABILITY_IDS)
 EvidenceKind = Literal["procurement", "directory", "screening", "survey", "market"]
 GateName = Literal["schema", "semantic", "freshness", "budget"]
 GateState = Literal["passed", "attention", "failed", "not_evaluated"]
@@ -153,6 +154,25 @@ CAPABILITY_BINDINGS: dict[str, CapabilityBinding] = {
             ],
             evidence_kinds=["survey"],
             surfaces=["Territorio y mercado", "Informes de casos"],
+            watches_depend=False,
+        ),
+        CapabilityBinding(
+            capability_id="dane_profiles",
+            label="Perfiles económicos retenidos del DANE",
+            description="Trece proyecciones agregadas exactas; no verifica la fuente actual.",
+            operations=[
+                "geographies.profile",
+                "profile_briefs.catalog",
+                "profile_briefs.preview",
+                "profile_briefs.save",
+            ],
+            evidence_kinds=["market"],
+            surfaces=[
+                "Territorio y mercado",
+                "Contexto de recetas",
+                "Casos guardados",
+                "Informes de casos",
+            ],
             watches_depend=False,
         ),
     )

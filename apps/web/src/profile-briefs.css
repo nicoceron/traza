@@ -1,0 +1,7 @@
+.profile-brief { min-width: 0; max-width: 100%; }
+.profile-brief > fieldset, .profile-brief fieldset fieldset { min-width: 0; margin: 1rem 0; padding: 1rem; }
+.profile-brief label { display: block; min-width: 0; margin: .5rem 0; overflow-wrap: anywhere; }
+.profile-brief select, .profile-brief input:not([type="checkbox"]), .profile-brief textarea { display: block; width: 100%; min-width: 0; max-width: 100%; }
+.profile-brief input[type="checkbox"] { width: auto; margin-right: .5rem; }
+.profile-brief p, .profile-brief li, .profile-brief h4 { overflow-wrap: anywhere; }
+.profile-brief .geo-brief-table td:last-child { white-space: normal; min-width: 180px; }

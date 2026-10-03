@@ -107,6 +107,40 @@ test("retained department briefs use private closed POST routes only", () => {
   assert.equal(handler.policy("/v1/territory-briefs/arbitrary", "POST"), null);
 });
 
+test("DANE profile catalog and commands stay private, closed and uncached", async () => {
+  const catalog = "/v1/profile-briefs/catalog";
+  assert.deepEqual(handler.policy(catalog, "GET"), ["geography_id", "as_of"]);
+  assert.equal(handler.policy(catalog, "POST"), null);
+  for (const path of ["/v1/profile-briefs", "/v1/profile-briefs/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(handler.policy(path + "/extra", "POST"), null);
+  }
+  for (const path of [catalog, "/v1/profile-briefs", "/v1/profile-briefs/preview"]) assert.equal(publicHandler.routePolicy(path), null);
+  const anonymous = res(); await handler(req(catalog, { token: "" }), anonymous);
+  assert.equal(anonymous.statusCode, 401);
+  for (const query of ["&geography_id=geo-divipola-05&geography_id=geo-divipola-11", "&geography_id=geo-divipola-05&tenant_id=foreign"]) {
+    const request = req(catalog); request.url += query;
+    const rejected = res(); await handler(request, rejected);
+    assert.equal(rejected.statusCode, 400);
+  }
+  const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
+  let calls = 0;
+  globalThis.fetch = async (url, options) => {
+    calls++;
+    assert.equal(String(url), "https://api.example.test/v1/profile-briefs/catalog?geography_id=geo-divipola-05");
+    assert.equal(options.cache, "no-store");
+    return Response.json({ isolated: true });
+  };
+  try {
+    const request = req(catalog); request.url += "&geography_id=geo-divipola-05";
+    const accepted = res(); await handler(request, accepted);
+    assert.equal(accepted.statusCode, 200); assert.equal(calls, 1);
+    assert.match(accepted.headers["Cache-Control"], /no-store/);
+  } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
+});
+
 test("change inbox history is a bounded private read with closed filters", () => {
   assert.deepEqual(handler.policy("/v1/changes", "GET"), ["cursor", "limit", "state", "owner", "case_id"]);
   assert.deepEqual(handler.policy("/v1/changes/change-test/history", "GET"), ["cursor", "limit"]);

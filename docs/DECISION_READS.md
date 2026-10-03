@@ -55,7 +55,10 @@ recipe IDs and department/year parameters; credentials stay server-side.
 3. SECOP II: contracts by contract type/year signed, count versus
    distinct contract IDs and nominal award values; not supplier revenue.
 
-The existing DANE profile remains independently revision-pinned context. A
+The existing DANE profile remains independently revision-pinned context. It follows
+the `dane_profiles` operator decision: while that capability is closed the recipe
+still answers and its context reports `unavailable`. Exact DANE profiles are saved
+through their own [retained profile packs](product/DANE_PROFILE_BRIEFS.md). A
 department selection does not establish a company's domicile. Temporal
 comparisons must retain the same grain and report absent groups as absent,
 never invent zeros.
