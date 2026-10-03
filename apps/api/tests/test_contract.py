@@ -32,7 +32,7 @@ def test_public_routes_exactly_match_frozen_registry(api_bundle) -> None:
         for route in api_bundle.public.routes
     }
     assert actual == expected
-    assert len(actual) == 46 + len(workflow["routes"]) + len(product["routes"])
+    assert len(actual) == 47 + len(workflow["routes"]) + len(product["routes"])
 
 
 def test_private_routes_exactly_match_non_public_registry(api_bundle) -> None:

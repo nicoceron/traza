@@ -1141,7 +1141,9 @@ class WorkflowRepository:
         case_id: str | None = None,
         candidate_id: str = "",
     ) -> WorkPage:
-        works, next_cursor = self._revisions(context, limit, cursor, query, kind, case_id)
+        works, next_cursor = self._revisions(
+            context, limit, cursor, query, kind, case_id, candidate_id=candidate_id
+        )
         return WorkPage(items=[self._summary(work) for work in works], next_cursor=next_cursor)
 
     def history(
@@ -1197,6 +1199,8 @@ class WorkflowRepository:
         query: str,
         kind: str,
         case_id: str | None,
+        *,
+        candidate_id: str = "",
     ) -> tuple[list[WorkRevision], str | None]:
         tenant = self._scope(context)
         if (
