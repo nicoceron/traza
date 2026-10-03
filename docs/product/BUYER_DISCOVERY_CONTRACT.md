@@ -81,6 +81,11 @@ and API both reject the other two channels before source access, with
 `BUYER_CHANNEL_UNSUPPORTED`; an unavailable channel is never converted into a
 public purchasing result. Omitting `buyer_channel` in an older API call retains
 its original public-only meaning. Duplicate channel parameters are rejected.
+Instead of an error alone, the browser shows the channel's answer from
+`GET /v1/market-answerability` ([market answerability](MARKET_QUESTION_ANSWERABILITY.md)).
+Households are routed to the exact published-consumer families. Private
+businesses get an explicit "not answerable with current sources" answer with
+context routes.
 
 Private `commercial_context` uses `buyer-intent/1`. It records `buyer_channel`
 and a separate `buyer_industry`, either `{ "status": "unknown" }` or an explicit
@@ -88,7 +93,10 @@ customer declaration with `status`, `scheme`, `version` and `code`. The supporte
 declaration shapes are CIIU/ISIC, a bounded published-version label and a
 four-digit class code. Shape validation does **not** verify the code exists,
 classify a buyer or prove industry membership. No product-to-industry mapping is
-guessed. SECOP does not filter by this field or select a sector pack; the UI and
+guessed. SECOP does not filter by this field. The browser resolves the
+declaration locally against the reviewed CIIU Rev. 4 A.C. 2022 crosswalk. Only a
+reviewed relation selects a sector pack, as context. UNSPSC segments appear
+only as pending suggestions that are never applied to the query. The UI and
 report state those limits.
 
 Offering kind remains independent. Industry, specification and notes travel
