@@ -27,7 +27,7 @@ the six SECOP II datasets are the first.
 | The six SECOP definitions | `packages/cpdi-source-socrata/src/cpdi_source_socrata/secop_tables.py` |
 | DIVIPOLA reference and aliases | `packages/cpdi-geography/src/cpdi_geography/divipola_names.py` |
 | CLI and Socrata acquisition | `ops/runtime/retained_tables.py` |
-| One-table refresh Job | `ops/kubernetes/retained-tables-refresh.yaml` |
+| Nightly CronJob and one-table Job | `ops/kubernetes/retained-tables-nightly.yaml`, `retained-tables-refresh.yaml` |
 | Recorded 50-row fixtures | `fixtures/sources/socrata/secop/<table_id>/` |
 
 ## The store
@@ -169,11 +169,10 @@ SECOP_BIDS = TableDefinition(
    python -m ops.runtime.retained_tables status --root /abs/scratch/tables --verify
    ```
 
-5. Register the table in `table_definitions()` so `refresh --all` picks it
+5. Register the table in `table_definitions()` so the nightly CronJob picks it
    up, and describe its columns where the API exposes them.
 
 ## Operating
 
-Refresh one table on the pilot with `ops/kubernetes/retained-tables-refresh.yaml`
-(its header shows how to render it), then read the result with
-`python -m ops.runtime.retained_tables status --root /srv/cpdi/work/tables`.
+`ops/kubernetes/README.md` documents the nightly CronJob: running it by hand,
+reading a failed run and rolling a table back to its previous revision.

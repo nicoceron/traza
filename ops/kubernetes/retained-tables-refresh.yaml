@@ -4,7 +4,8 @@
 #   sed -e s/ACCEPTED_API_TAG/sha-.../ -e s/TABLE_ID/secop.bids/ \
 #     -e s/TABLE_JOB/bids-$(date +%Y%m%d%H%M)/ ops/kubernetes/retained-tables-refresh.yaml \
 #     | kubectl create -f -
-# A failure never touches the published revision.
+# The pod is the nightly CronJob's pod with --table instead of --all; a test
+# keeps the two identical. A failure never touches the published revision.
 # Docs: https://kubernetes.io/docs/concepts/workloads/controllers/job/
 apiVersion: batch/v1
 kind: Job
