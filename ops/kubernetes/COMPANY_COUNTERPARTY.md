@@ -115,6 +115,18 @@ ops/kubernetes/reconcile_company_counterparty.py \
   --release-id sha-<deployed-commit>
 ```
 
+From graph model `1.2.0`, the evidence's `graph.procurement_join` section is a
+counts-only join receipt with no NIT, provider code or name. It counts registry
+rows and codes, contract rows and matched rows. It counts unmatched rows by
+reason; a contract signed before its code's first registration is now counted,
+not silently dropped. It also records the maximum rows per code, the matched
+buyers and the verified inclusive request period.
+
+The lane does not select `id_contrato`, so contract uniqueness is reported as
+not checked. Receipts produced before `1.2.0` do not carry this section. The
+directory-bound read with registered-value totals is described in
+[COMPANY_PROCUREMENT_JOIN.md](../../docs/product/COMPANY_PROCUREMENT_JOIN.md).
+
 Company 360 Gold tables use reviewed `merge` contracts so one customer's
 materialization never erases another's. Promotion therefore requires the new
 run's exact source revisions to be a subset of the current cumulative Gold

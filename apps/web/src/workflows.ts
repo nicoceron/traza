@@ -70,6 +70,13 @@ export async function validateWork(payload: unknown, tenant: string): Promise<Wo
   }
   return work;
 }
+/** Relationship reviews whose current revision selected this exact directory observation. */
+export async function readCandidateReviews(token: string, candidateId: string): Promise<WorkSummary[]> {
+  if (!/^company-candidate-[a-f0-9]{64}$/.test(candidateId)) throw new Error("COMPANY_CANDIDATE_ID_INVALID");
+  const page = pageSchema.parse(await privateCaseRequest(token, `/v1/workflows?kind=relationship&candidate_id=${candidateId}&limit=20`));
+  if (page.items.some(item => item.kind !== "relationship")) throw new Error("WORK_SCOPE_MISMATCH");
+  return page.items;
+}
 export async function readWork(token: string, tenant: string, id: string, revision?: number) {
   const work = await validateWork(await privateCaseRequest(token, `/v1/workflows/${encodeURIComponent(id)}${revision ? `?revision=${revision}` : ""}`), tenant);
   if (work.case_id !== id || (revision && work.revision !== revision)) throw new Error("WORK_SCOPE_MISMATCH");

@@ -1,7 +1,7 @@
 // Isolated unit fixtures; never inserted into the live workspace.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { canonicalHash } from "../src/opportunities";
-import { downloadWorkReport, initialContent, mutateWork, readWork, reconcileWork, validateWork, workPending } from "../src/workflows";
+import { downloadWorkReport, initialContent, mutateWork, readCandidateReviews, readWork, reconcileWork, validateWork, workPending } from "../src/workflows";
 
 class Storage {
   values = new Map<string, string>();
@@ -228,4 +228,16 @@ it.each([false, true])("retains the exact marker if the session changes during i
   const result = reconcile ? reconcileWork(token, scope, () => active) : mutateWork(token, scope, "create", "/v1/workflows", {}, () => active);
   await expect(result).rejects.toThrow("WORK_SCOPE_CHANGED");
   expect(fetcher).toHaveBeenCalledTimes(2); expect(workPending(scope)).toEqual(marker);
+});
+it("finds reviews only by the exact selected directory observation", async () => {
+  const candidate = `company-candidate-${"c".repeat(64)}`;
+  const summary = { case_id: "test-case", kind: "relationship", title: "Isolated", revision: 2, owner: "test-actor", status: "pending", updated_at: "2026-09-12T00:00:00Z", updated_by: "test-actor" };
+  const fetcher = vi.fn(async (_url: string) => json({ items: [summary], next_cursor: null }));
+  vi.stubGlobal("fetch", fetcher);
+  await expect(readCandidateReviews(token, candidate)).resolves.toEqual([summary]);
+  const proxied = new URL(String(fetcher.mock.calls[0]![0]), "http://127.0.0.1:18080").searchParams;
+  expect(Object.fromEntries(proxied)).toEqual({ path: "/v1/workflows", kind: "relationship", candidate_id: candidate, limit: "20" });
+  await expect(readCandidateReviews(token, "Isolated company name")).rejects.toThrow("COMPANY_CANDIDATE_ID_INVALID");
+  vi.stubGlobal("fetch", vi.fn(async () => json({ items: [{ ...summary, kind: "shortlist" }], next_cursor: null })));
+  await expect(readCandidateReviews(token, candidate)).rejects.toThrow("WORK_SCOPE_MISMATCH");
 });

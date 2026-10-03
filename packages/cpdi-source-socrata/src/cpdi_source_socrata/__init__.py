@@ -78,6 +78,8 @@ from cpdi_source_socrata.planning import (
     build_snapshot_planner,
 )
 from cpdi_source_socrata.procurement_semantics import (
+    COMPANY_PROCUREMENT_SCHEMA,
+    COMPANY_PROVIDER_BRIDGE_JOIN_ID,
     CONTRACT_DOCUMENT as PROCUREMENT_CONTRACT_DOCUMENT,
     CONTRACTS_SOURCE as PROCUREMENT_CONTRACTS_SOURCE,
     MAX_KEY_GROUPS as PROCUREMENT_MAX_KEY_GROUPS,
@@ -86,9 +88,11 @@ from cpdi_source_socrata.procurement_semantics import (
     SCHEMA_PINS as PROCUREMENT_SCHEMA_PINS,
     VERSION as PROCUREMENT_VERSION,
     canonical_json_bytes as procurement_canonical_json_bytes,
+    export_company_procurement_join_contract,
     export_procurement_contracts,
     export_procurement_mappings,
     schema_fingerprint as procurement_schema_fingerprint,
+    validate_company_procurement_partition,
     validate_contract_count,
     validate_procurement_join,
 )
@@ -120,9 +124,11 @@ __all__ = [
     "BUYER_DISCOVERY_VERSION",
     "COMPANY_LOOKUP_URL",
     "COMPANY_LOOKUP_VERSION",
+    "COMPANY_PROCUREMENT_SCHEMA",
     "COMPANY_PROFILE_DATASET_ID",
     "COMPANY_PROFILE_EXTERNAL_ID",
     "COMPANY_PROFILE_TABLE_NAME",
+    "COMPANY_PROVIDER_BRIDGE_JOIN_ID",
     "DECISION_DEPARTMENTS",
     "DECISION_RECIPES",
     "DECISION_RECIPE_VERSION",
@@ -182,6 +188,7 @@ __all__ = [
     "contract_query",
     "decision_query_parameters",
     "decision_recipe_request",
+    "export_company_procurement_join_contract",
     "export_procurement_contracts",
     "export_procurement_mappings",
     "external_identity",
@@ -204,6 +211,7 @@ __all__ = [
     "validate_buyer_metadata",
     "validate_buyer_schema_metadata",
     "validate_buyer_scope",
+    "validate_company_procurement_partition",
     "validate_contract_count",
     "validate_procurement_join",
 ]

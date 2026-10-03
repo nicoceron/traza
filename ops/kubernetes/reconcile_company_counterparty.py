@@ -401,6 +401,8 @@ def build_evidence(
             "projection_hash": graph_receipt.get("projection_hash"),
             "candidate_result_hash": graph_receipt.get("candidate_result_hash"),
             "receipt_hash": graph_receipt.get("receipt_hash"),
+            # Counts-only join receipt: matched, unmatched-by-reason and cardinality.
+            "procurement_join": graph_receipt.get("procurement_join"),
         },
         "materialization": {
             "materialization_id": materialization_id,

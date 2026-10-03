@@ -103,7 +103,7 @@ function policy(path, method) {
   if (path === "/v1/unfinished-work" && method === "GET") return ["kind", "limit", "cursor"];
   if (new RegExp(`^/v1/watches/${ID}/occurrences/${ID}$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}$`).test(path) && method === "GET") return [];
-  if (path === "/v1/workflows") return method === "GET" ? ["query", "kind", "limit", "cursor"] : method === "POST" ? [] : null;
+  if (path === "/v1/workflows") return method === "GET" ? ["query", "kind", "limit", "cursor", "candidate_id"] : method === "POST" ? [] : null;
   if (path === "/v1/workspace/members" && method === "GET") return [];
   if (new RegExp(`^/v1/workflow-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/workflows/${ID}$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;

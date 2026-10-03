@@ -541,3 +541,7 @@ test("batch result exports are exact private GET attachments with a requested ty
     assert.equal(stale.statusCode, 409); assert.equal(stale.body.error.code, "BATCH_EXPORT_VERSION_CHANGED");
   } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
 });
+
+test("workflow list accepts the exact directory-candidate review filter", () => {
+  assert.deepEqual(handler.policy("/v1/workflows", "GET"), ["query", "kind", "limit", "cursor", "candidate_id"]);
+});

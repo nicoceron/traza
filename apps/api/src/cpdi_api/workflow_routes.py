@@ -62,11 +62,17 @@ def register_workflow_routes(app, services, security):
         cursor: str | None = None,
         query: str = Query("", max_length=120),
         kind: str = "",
+        candidate_id: str = Query("", pattern=r"^(?:company-candidate-[a-f0-9]{64})?$"),
     ):
         context = security.read_context(request, principal)
         with services.application_state.read(context) as session:
             return session.workflows.list(
-                context, limit=limit, cursor=cursor, query=query, kind=kind
+                context,
+                limit=limit,
+                cursor=cursor,
+                query=query,
+                kind=kind,
+                candidate_id=candidate_id,
             )
 
     @app.get("/v1/workspace/members", operation_id="workflows.members")

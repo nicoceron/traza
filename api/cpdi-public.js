@@ -79,6 +79,11 @@ function routePolicy(rawPath) {
     return { path, authenticated: true, purposeCode: "public_organization_observation",
       query: new Set() };
   }
+  // Exact directory-NIT procurement join; one closed signature-year parameter.
+  if (/^\/v1\/organizations\/candidates\/company-candidate-[a-f0-9]{64}\/procurement$/.test(path)) {
+    return { path, authenticated: true, purposeCode: "public_organization_observation",
+      query: new Set(["year"]) };
+  }
   if (path === "/v1/organizations/discover") {
     return { path, authenticated: true, purposeCode: "public_organization_observation",
       query: new Set(["query", "limit"]) };

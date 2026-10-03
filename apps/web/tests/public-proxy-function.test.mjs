@@ -251,3 +251,12 @@ test("server proxy permits only the explicit in-cluster HTTP API", () => {
     else process.env.CPDI_ALLOW_CLUSTER_HTTP_UPSTREAM = priorFlag;
   }
 });
+
+test("company procurement join proxy permits one candidate and one closed year parameter", () => {
+  const path = `/v1/organizations/candidates/company-candidate-${"c".repeat(64)}/procurement`;
+  assert.deepEqual([...handler.routePolicy(path).query], ["year"]);
+  assert.equal(handler.routePolicy(path).authenticated, true);
+  for (const unsafe of [`${path}/refresh`, "/v1/organizations/candidates/company-candidate-short/procurement", path.replace("procurement", "procurement%2F")]) {
+    assert.equal(handler.routePolicy(unsafe), null);
+  }
+});
