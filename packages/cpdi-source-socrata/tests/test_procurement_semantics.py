@@ -20,6 +20,7 @@ def test_adapter_keeps_procurement_behind_its_public_root():
         "cpdi_source_socrata",
         "cpdi_source_socrata.company_directory",
         "cpdi_source_socrata.agricultural_semantics",
+        "cpdi_source_socrata.company_procurement",
     }
     assert "cpdi_source_socrata.procurement_semantics" not in manifest["public_modules"]
     assert "P01" in manifest["depends_on"]

@@ -195,3 +195,33 @@ def test_unexplained_zero_financial_snapshot_is_rejected() -> None:
             query_verification=_queries(),
             checked_at=datetime(2026, 9, 1, tzinfo=UTC),
         )
+
+
+def test_counts_only_procurement_join_receipt_is_carried_into_evidence() -> None:
+    module = _module()
+    receipt = _receipt()
+    join = {
+        "join_id": "secop2-company-provider-bridge/1",
+        "provider_registry_rows": 1,
+        "provider_rows_without_code": 0,
+        "provider_codes": 1,
+        "provider_codes_without_contracts": 1,
+        "provider_code_collisions": "fail_closed",
+        "contract_rows": 0,
+        "matched_contract_rows": 0,
+        "unmatched_contract_rows": {},
+        "max_contract_rows_per_code": 0,
+        "matched_buyers": 0,
+        "contract_identifier_check": "not_selected_by_lane",
+        "period_start": "2024-01-01",
+        "period_end_inclusive": "2024-12-31",
+        "period_verified": True,
+    }
+    receipt["graph_receipt"]["procurement_join"] = join
+    evidence = module.build_evidence(
+        receipt,
+        release_id="sha-" + "5" * 40,
+        query_verification=_queries(),
+        checked_at=datetime(2026, 9, 1, tzinfo=UTC),
+    )
+    assert evidence["graph"]["procurement_join"] == join
