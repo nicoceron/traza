@@ -20,6 +20,7 @@ from cpdi_api.decision_models import DecisionCatalog, DecisionResult
 from cpdi_api.middleware import RequestBoundaryMiddleware
 from cpdi_api.models import ApiServices
 from cpdi_api.organization_models import CaseListQuery, OrganizationLookup, OrganizationScreening
+from cpdi_api.organization_procurement_models import OrganizationProcurement
 from cpdi_api.security import ApiSecurity, CallbackSigner, require_idempotency
 from cpdi_api.survey_brief_models import SurveyBrief
 from cpdi_api.survey_models import SurveyDetail, SurveyIndicators, SurveyPage
@@ -746,6 +747,48 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             raise DependencyUnavailable(
                 "Organization result failed validation.", code="ORGANIZATION_RESPONSE_INVALID"
             ) from None
+
+    @app.get(
+        "/v1/organizations/candidates/{candidate_id}/procurement",
+        operation_id="organizations.candidate.procurement",
+        response_model=OrganizationProcurement,
+    )
+    async def organization_candidate_procurement(
+        request: Request,
+        principal: entity_read,
+        candidate_id: str = ApiPath(pattern=r"^company-candidate-[a-f0-9]{64}$"),
+        year: int = Query(ge=2022, le=2026),
+    ):
+        # Exact directory NIT -> SECOP provider code -> contract join with partition
+        # receipts, bound to the accepted candidate; registered values are not revenue.
+        del principal
+        _closed_parameters(request, {"year"})
+        if services.company_directory is None or services.organization_reads is None:
+            raise DependencyUnavailable(
+                "Organization procurement is not configured.", code="ORGANIZATION_READS_DISABLED"
+            )
+        candidate = services.company_directory.lookup_candidate(candidate_id)
+        if candidate.get("candidate_id") != candidate_id:
+            raise ContractViolation(
+                "Directory returned a different candidate.", code="DIRECTORY_CANDIDATE_MISMATCH"
+            )
+        try:
+            result = OrganizationProcurement.model_validate(
+                await services.organization_reads.procurement(candidate, year)
+            )
+        except ValidationError:
+            raise DependencyUnavailable(
+                "Organization result failed validation.", code="ORGANIZATION_RESPONSE_INVALID"
+            ) from None
+        if (
+            result.directory_identity.candidate_id != candidate_id
+            or result.cohort.start_inclusive.year != year
+        ):
+            raise DependencyUnavailable(
+                "Organization result is bound to another scope.",
+                code="ORGANIZATION_RESPONSE_INVALID",
+            )
+        return result
 
     @app.get(
         "/v1/survey-briefs",

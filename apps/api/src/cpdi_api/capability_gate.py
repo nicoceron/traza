@@ -64,6 +64,13 @@ class GatedOrganizationReads:
         await self._gate.require_async("organization_screening")
         return await self._delegate.screening_sources(name, source_ids)
 
+    async def procurement(self, candidate, year):
+        # SECOP II contracts and provider registry share the buyer source decision.
+        await self._gate.require_async("buyer_discovery")
+        value = await self._delegate.procurement(candidate, year)
+        await self._gate.require_async("buyer_discovery")
+        return value
+
 
 class GatedCompanyDirectory:
     def __init__(self, delegate, gate):

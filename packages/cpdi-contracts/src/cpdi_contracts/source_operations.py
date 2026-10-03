@@ -100,6 +100,7 @@ CAPABILITY_BINDINGS: dict[str, CapabilityBinding] = {
             operations=[
                 "organizations.discover",
                 "organizations.candidate.lookup",
+                "organizations.candidate.procurement",
                 "workflows.create",
                 "workflows.directory",
             ],
@@ -114,11 +115,12 @@ CAPABILITY_BINDINGS: dict[str, CapabilityBinding] = {
             operations=[
                 "buyers.discover",
                 "cases.opportunity.create",
+                "organizations.candidate.procurement",
                 "workflows.renewal_preview",
                 "workflows.review_renewal",
             ],
             evidence_kinds=["procurement"],
-            surfaces=["Encontrar clientes", "Informes de casos"],
+            surfaces=["Encontrar clientes", "Revisar relación", "Informes de casos"],
             watches_depend=False,
         ),
         CapabilityBinding(

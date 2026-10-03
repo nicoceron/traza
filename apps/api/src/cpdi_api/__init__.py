@@ -29,6 +29,7 @@ from cpdi_api.security import CallbackSigner
 from cpdi_api.services import StaticHealthService
 
 from .organization_models import OrganizationLookup, OrganizationScreening, ScreeningSourceCheck
+from .organization_procurement_models import OrganizationProcurement
 
 __all__ = [
     "ACTIVATION_FILE_ENV",
@@ -46,6 +47,7 @@ __all__ = [
     "LakeReaderFactory",
     "OIDCConfiguration",
     "OrganizationLookup",
+    "OrganizationProcurement",
     "OrganizationScreening",
     "RepeatedWorkService",
     "ReportEvidenceResolver",
