@@ -19,10 +19,14 @@ execute a provider, verify a document or satisfy the requirement. Several
 distinct manual requirements may share a source, but connected-reader checks
 cannot be duplicated to create contradictory source requirements.
 
-The priority rule `mandatory_gaps_then_candidate_findings_then_routine/1` orders
-work: required missing/stale evidence first, unresolved candidate findings next,
-then ordinary review. Identity, source outcome, review and business disposition
-remain separate. There is no numerical probability or automatic legal verdict.
+The priority rule is a closed, versioned choice. The default
+`mandatory_gaps_then_candidate_findings_then_routine/1` orders required
+missing/stale evidence first, unresolved candidate findings next, then ordinary
+review; `candidate_findings_then_mandatory_gaps_then_routine/1` swaps the first
+two. The review queue ranks each case by its pinned policy's rule
+([decision lifecycle](DECISION_LIFECYCLE.md)). Identity, source outcome, review
+and business disposition remain separate. There is no numerical probability or
+automatic legal verdict.
 
 ## Persistence and commands
 
