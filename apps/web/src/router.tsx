@@ -3,10 +3,10 @@ import { workSearch, reportSearch } from "./unfinished-work";
 import { changeRoutePath } from "./change-links";
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
 import { casesSearch, legacyCaseRedirect } from "./case-links";
+import { screeningSearch, suppliersSearch } from "./discovery-links";
 import { AppShell } from "./AppShell";
 import { HomeScreen } from "./screens/HomeScreen";
 
-const screeningTabs = ["overview", "financials", "procurement", "network", "screening", "evidence", "dossier"] as const;
 const investigationTabs = ["investigation", "brief", "organization", "cases", "guided", "analysis", "discovery"] as const;
 
 const rootRoute = createRootRoute({ component: AppShell });
@@ -24,12 +24,8 @@ const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", comp
 const screeningRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/screening",
-  validateSearch: (search: Record<string, unknown>) => ({
-    q: typeof search.q === "string" ? search.q.slice(0, 160) : "",
-    ...(typeof search.candidate === "string" && /^company-candidate-[a-f0-9]{64}$/.test(search.candidate) ? { candidate: search.candidate } : {}),
-    entity: typeof search.entity === "string" ? search.entity.slice(0, 300) : undefined,
-    tab: screeningTabs.includes(search.tab as typeof screeningTabs[number]) ? search.tab as typeof screeningTabs[number] : "overview",
-  }),
+  // The selected directory observation lives in the URL, bound to its exact query.
+  validateSearch: screeningSearch,
   component: lazyRouteComponent(() => import("./screens/ScreeningScreen"), "ScreeningScreen"),
 });
 const marketsRoute = createRoute({
@@ -64,7 +60,7 @@ const sourcesRoute = createRoute({
 });
 
 const customersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/customers", component: lazyRouteComponent(() => import("./screens/CustomersScreen"), "CustomersScreen") });
-const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/suppliers", component: lazyRouteComponent(() => import("./screens/SuppliersScreen"), "SuppliersScreen") });
+const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/suppliers", validateSearch: suppliersSearch, component: lazyRouteComponent(() => import("./screens/SuppliersScreen"), "SuppliersScreen") });
 const casesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases", validateSearch: casesSearch, beforeLoad: legacyCaseRedirect, component: lazyRouteComponent(() => import("./screens/CasesScreen"), "CasesScreen") });
 const scenariosRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scenarios", validateSearch: scenarioSearch, component: lazyRouteComponent(() => import("./screens/ScenariosScreen"), "ScenariosScreen") });
 const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/team", component: lazyRouteComponent(() => import("./screens/TeamScreen"), "TeamScreen") });

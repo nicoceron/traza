@@ -2,10 +2,10 @@ import { WorkflowWorkspace } from "../components/WorkflowWorkspace";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { OrganizationWorkbench } from "../components/OrganizationWorkbench";
 import { promotedCompanySearchParameters } from "../components/CompanyDiscoverySearch";
-import { discoverCompanies, type CompanyCandidate } from "../components/CompanyDiscovery";
+import { discoverCompanies } from "../components/CompanyDiscovery";
 import { CompanyDiscoveryProfile } from "../components/CompanyDiscoveryProfile";
 import { CompanyDiscoveryCoverage } from "../components/CompanyDiscoveryCoverage";
-import { supplierForReview } from "../supplier-handoff";
+import { directoryQuery, selectedCandidate, type ScreeningTab } from "../discovery-links";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { Download, FileText, Network, Printer, Search, ShieldAlert } from "lucide-react";
@@ -41,7 +41,6 @@ import {
 const route = getRouteApi("/screening");
 const searchSchema = z.object({ q: z.string().trim().min(3, "Escribe al menos tres caracteres.").max(120, "Usa como máximo 120 caracteres.") });
 type SearchValues = z.infer<typeof searchSchema>;
-type ScreeningTab = "overview" | "financials" | "procurement" | "network" | "screening" | "evidence" | "dossier";
 
 const tabItems: Array<{ id: ScreeningTab; label: string }> = [
   { id: "overview", label: "Resumen" },
@@ -70,17 +69,15 @@ async function loadRelationships(entityId: string): Promise<{ items: Relationshi
   return { items, complete: cursor === null, pages };
 }
 
-function CompanySearch({ entities, pending, onSelectPromoted, children }: { entities: EntitySummary[]; pending: boolean; onSelectPromoted: () => void; children: ReactNode }) {
+function CompanySearch({ entities, pending, children }: { entities: EntitySummary[]; pending: boolean; children: ReactNode }) {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const { register, handleSubmit, formState: { errors } } = useForm<SearchValues>({
     resolver: zodResolver(searchSchema),
     values: { q: search.q },
   });
-  const submit = ({ q }: SearchValues) => {
-    onSelectPromoted();
-    void navigate({ search: { q, entity: undefined, tab: "overview" } });
-  };
+  // A new query drops any carried selection; it is never re-applied by name.
+  const submit = ({ q }: SearchValues) => void navigate({ search: { q, entity: undefined, tab: "overview" } });
   return (
     <Panel title="Buscar organización" subtitle="Una búsqueda por razón social o NIT consulta entidades promovidas y el directorio fuente. Las dos clases de resultado conservan su identidad y cobertura por separado." className="search-panel">
       <form className="search-form" onSubmit={handleSubmit(submit)}>
@@ -100,7 +97,7 @@ function CompanySearch({ entities, pending, onSelectPromoted, children }: { enti
             <button
               key={entity.entity_id}
               className={`entity-result ${search.entity === entity.entity_id ? "entity-result-active" : ""}`}
-              onClick={() => { onSelectPromoted(); void navigate({ search: { ...search, entity: entity.entity_id, tab: "overview" } }); }}
+              onClick={() => void navigate({ search: { q: search.q, entity: entity.entity_id, tab: "overview" } })}
             >
               <span><strong>{entity.preferred_name}</strong><small>{entity.identifiers.map((item) => `${item.scheme} ${item.value_masked}`).join(" · ") || "Sin identificador visible"}</small></span>
               <Badge tone={entity.status === "active" ? "success" : "neutral"}>{humanizeStatus(entity.status)}</Badge>
@@ -268,15 +265,13 @@ const noRelationships: Relationship[] = [];
 export function ScreeningScreen() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
-  const [candidateSelection, setCandidateSelection] = useState<{ query: string; candidate: CompanyCandidate } | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
-  const candidate = !search.entity ? (candidateSelection?.query === search.q ? candidateSelection.candidate : supplierForReview(search.candidate, search.q)) : null;
   const entities = useQuery({
     queryKey: ["entities", search.q],
     queryFn: () => api.entitySearch<Page<EntitySummary>>(promotedCompanySearchParameters(search.q), publicReadOptions("public_company_demo")),
     enabled: search.q.trim().length >= 2,
   });
-  const directoryQueryValid = search.q.trim().length >= 3 && search.q.trim().length <= 120;
+  const directoryQueryValid = directoryQuery(search.q) !== null;
   const directory = useQuery({
     queryKey: ["company-directory", search.q],
     queryFn: ({ signal }) => discoverCompanies(search.q.trim(), AbortSignal.any([signal, AbortSignal.timeout(30_000)])),
@@ -285,6 +280,9 @@ export function ScreeningScreen() {
     refetchOnWindowFocus: false,
     staleTime: 60_000,
   });
+  // The URL carries the selected observation; it resolves only within this query's result.
+  const directoryResult = directory.data && !directory.isFetching && !directory.isError ? directory.data : undefined;
+  const candidate = search.entity ? null : selectedCandidate(directoryResult, search.candidate);
   const selected = candidate || !search.entity ? undefined : entities.data?.items.find((item) => item.entity_id === search.entity);
   const detail = useQuery({
     queryKey: ["entity", selected?.entity_id],
@@ -301,17 +299,17 @@ export function ScreeningScreen() {
   return (
     <>
       <PageIntro eyebrow="Debida diligencia · fuentes públicas" title="Revisar relación · Empresa 360" description="Elige explícitamente una identidad y revisa sus observaciones. Los vacíos no se convierten en un visto bueno; no se presupone capacidad de suministro." />
-      {search.candidate && !candidate ? <CoverageNotice>La selección temporal del proveedor ya no está disponible. Elige de nuevo la observación exacta; no se seleccionará un resultado por nombre automáticamente.</CoverageNotice> : null}
-      <CompanySearch entities={entities.isError ? [] : entities.data?.items ?? []} pending={entities.isFetching} onSelectPromoted={() => setCandidateSelection(null)}>
+      {search.candidate && directoryResult && !candidate ? <CoverageNotice>La observación seleccionada ya no aparece entre los candidatos de esta búsqueda. Elige de nuevo la observación exacta; no se seleccionará un resultado por nombre automáticamente.</CoverageNotice> : null}
+      <CompanySearch entities={entities.isError ? [] : entities.data?.items ?? []} pending={entities.isFetching}>
         <h3>Candidatos del directorio fuente</h3>
         {!directoryQueryValid ? <p>El directorio admite entre 3 y 120 caracteres. Ajusta la búsqueda para consultar esta fuente.</p> : null}
         {directory.isFetching ? <LoadingState label="Consultando directorio compartido…" /> : null}
         {directory.isError ? <ErrorState error={new Error("El directorio no devolvió una lectura validada. Las entidades promovidas se consultan por separado.")} retry={() => void directory.refetch()} /> : null}
         {directory.data && !directory.isFetching && !directory.isError ? <>
           <CompanyDiscoveryCoverage result={directory.data} />
-          {directory.data.suggestions?.length ? <section aria-label="Sugerencias de escritura"><h4>¿Otra escritura del nombre?</h4><p>Coincidencias aproximadas para revisar, no una identidad confirmada. Seleccionar una sugerencia busca de nuevo su nombre publicado.</p><div className="action-row">{directory.data.suggestions.map(item => <button type="button" className="button button-secondary" key={item.candidate_id} onClick={() => { setCandidateSelection(null); void navigate({ search: { q: item.name, entity: undefined, tab: "overview" } }); }}>{item.name}</button>)}</div></section> : null}
+          {directory.data.suggestions?.length ? <section aria-label="Sugerencias de escritura"><h4>¿Otra escritura del nombre?</h4><p>Coincidencias aproximadas para revisar, no una identidad confirmada. Seleccionar una sugerencia busca de nuevo su nombre publicado.</p><div className="action-row">{directory.data.suggestions.map(item => <button type="button" className="button button-secondary" key={item.candidate_id} onClick={() => void navigate({ search: { q: item.name, entity: undefined, tab: "overview" } })}>{item.name}</button>)}</div></section> : null}
           {directory.data.ambiguous ? <CoverageNotice>Hay varias posibilidades o nombres fuente en conflicto. Selecciona y revisa una observación; no se fusionan por nombre ni identificador.</CoverageNotice> : null}
-          {directory.data.candidates.length ? <div className="entity-results" aria-label="Candidatos no canónicos">{directory.data.candidates.map(item => <button type="button" key={item.candidate_id} className={`entity-result ${candidate?.candidate_id === item.candidate_id ? "entity-result-active" : ""}`} aria-pressed={candidate?.candidate_id === item.candidate_id} onClick={() => { setCandidateSelection({ query: search.q, candidate: item }); void navigate({ search: { ...search, entity: undefined, tab: "overview" } }); }}><span><strong>{item.name}</strong><small>{item.identifier_scheme} {item.identifier_masked} · {item.source_years.join(", ") || "Año no declarado"}</small></span><Badge tone="warning">Observación · no promovida</Badge></button>)}</div> : <EmptyState title="Sin candidatos en este directorio" detail="No demuestra inexistencia de la empresa. No incluye todas las sociedades ni alias comerciales inferidos." />}
+          {directory.data.candidates.length ? <div className="entity-results" aria-label="Candidatos no canónicos">{directory.data.candidates.map(item => <button type="button" key={item.candidate_id} className={`entity-result ${candidate?.candidate_id === item.candidate_id ? "entity-result-active" : ""}`} aria-pressed={candidate?.candidate_id === item.candidate_id} onClick={() => void navigate({ search: { q: search.q, candidate: item.candidate_id, entity: undefined, tab: "overview" } })}><span><strong>{item.name}</strong><small>{item.identifier_scheme} {item.identifier_masked} · {item.source_years.join(", ") || "Año no declarado"}</small></span><Badge tone="warning">Observación · no promovida</Badge></button>)}</div> : <EmptyState title="Sin candidatos en este directorio" detail="No demuestra inexistencia de la empresa. No incluye todas las sociedades ni alias comerciales inferidos." />}
         </> : null}
       </CompanySearch>
       {!candidate && search.tab !== "screening" ? <details className="panel" onToggle={event => setManualOpen(event.currentTarget.open)}><summary>Consulta manual independiente · OFAC y ONU · guardar un caso</summary>{manualOpen ? <OrganizationWorkbench /> : null}</details> : null}
@@ -326,7 +324,7 @@ export function ScreeningScreen() {
         <div className="company-workspace">
           <CompanyHeader detail={detail.data} relationships={relationships.data.items} />
           {!relationships.data.complete ? <CoverageNotice>La lectura se detuvo en el límite operativo de {relationships.data.pages} páginas. Los conteos de relaciones son mínimos observados.</CoverageNotice> : null}
-          <Tabs className="workspace-tabs" value={search.tab} onValueChange={tab => void navigate({ search: { ...search, entity: detail.data.entity_id, tab: tab as ScreeningTab } })}>
+          <Tabs className="workspace-tabs" value={search.tab} onValueChange={tab => void navigate({ search: { q: search.q, entity: detail.data.entity_id, tab: tab as ScreeningTab } })}>
             <TabsList className="workspace-tablist" aria-label="Secciones de Empresa 360">{tabItems.map(item => <TabsTrigger key={item.id} value={item.id}>{item.label}</TabsTrigger>)}</TabsList>
             <TabsContent value="overview"><Overview detail={detail.data} relationships={relationships.data.items} /></TabsContent>
             <TabsContent value="financials"><Financials detail={detail.data} /></TabsContent>
