@@ -21,8 +21,28 @@ from cpdi_contracts import canonical_json_dumps, canonical_json_hash
 
 CONTRACTS_SOURCE = "www.datos.gov.co:jbjy-vk9h"
 PROCESSES_SOURCE = "www.datos.gov.co:p6dx-8zbt"
+PROVIDER_REGISTRY_SOURCE = "www.datos.gov.co:qmzu-gj57"
 VERSION = "secop2-procurement-semantics/1"
 MAX_KEY_GROUPS = 1000
+COMPANY_PROVIDER_BRIDGE_JOIN_ID = "secop2-company-provider-bridge/1"
+# Exact metadata dataTypeName pins for every field the company join reads. They
+# bind the used fields only; a whole-view pin would reject unrelated new columns.
+COMPANY_PROCUREMENT_SCHEMA = {
+    PROVIDER_REGISTRY_SOURCE: {
+        "nit": "text",
+        "codigo": "text",
+        "fecha_creacion": "calendar_date",
+    },
+    CONTRACTS_SOURCE: {
+        "id_contrato": "text",
+        "codigo_proveedor": "text",
+        "nit_entidad": "number",
+        "nombre_entidad": "text",
+        "fecha_de_firma": "calendar_date",
+        "valor_del_contrato": "number",
+        "estado_contrato": "text",
+    },
+}
 CONTRACT_DOCUMENT = "https://www.colombiacompra.gov.co/wp-content/uploads/2026/01/Diccionario_de_Datos_RegistrosAdministrativos-1.pdf"
 PROCESS_DOCUMENT = (
     "https://www.datos.gov.co/api/views/s2tk-xck7/files/b208b4ff-27c8-4a17-8caf-8ebf0865f0d7"
@@ -531,6 +551,143 @@ def validate_contract_count(
             "currency": None,
             "period": {"field": period_field, "start_inclusive": start, "end_exclusive": end},
             "amount_aggregation_authorized": False,
+        },
+    )
+
+
+def export_company_procurement_join_contract() -> dict[str, Any]:
+    """The exact directory-NIT -> provider code -> contract join; no fuzzy path.
+
+    This is a runtime partition contract, not whole-resource approval. The
+    supplied partition must pass ``validate_company_procurement_partition``.
+    """
+    return copy.deepcopy(
+        {
+            "id": COMPANY_PROVIDER_BRIDGE_JOIN_ID,
+            "schema_version": VERSION,
+            "status": "executable_partition_guard",
+            "left": {
+                "source_identity": "accepted_company_directory_candidate",
+                "field": "nit_base",
+                "scheme": "NIT_CO_BASE",
+            },
+            "bridge": {
+                "source_identity": PROVIDER_REGISTRY_SOURCE,
+                "key_field": "nit",
+                "value_field": "codigo",
+                "valid_from_field": "fecha_creacion",
+            },
+            "right": {
+                "source_identity": CONTRACTS_SOURCE,
+                "key_field": "codigo_proveedor",
+                "date_field": "fecha_de_firma",
+                "record_id_field": "id_contrato",
+                "measure_field": "valor_del_contrato",
+            },
+            "namespace": "SECOP_II_supplier_platform_code",
+            "source_schema": copy.deepcopy(COMPANY_PROCUREMENT_SCHEMA),
+            "cardinality": {
+                "directory_nit_to_provider_codes": "one_to_many",
+                "provider_code_to_nit": "exactly_one_in_reverse_registry_lookup",
+                "contract_record_to_provider_code": "many_to_one",
+                "contract_record_to_contract_id": "one_to_one_required_for_value_totals",
+            },
+            "normalization": {
+                "nit": "remove '.', '-' and spaces, then exact equality with the directory "
+                "nine-digit base; no check digit is stripped, appended or guessed",
+                "codigo": "exact text equality preserving leading zeros; positive ASCII "
+                "decimal strings only",
+            },
+            "temporal_policy": {
+                "mode": "as_observed_source_snapshot",
+                "cohort": "half-open calendar-year interval on fecha_de_firma",
+                "bridge_validity": "contract signature date on or after the earliest exact "
+                "registry creation date for that provider code",
+                "source_update_skew": "rowsUpdatedAt and used-field schema must be identical "
+                "before and after the partition reads for both sources",
+            },
+            "unmatched_policy": "retain counts by reason: registry rows without a supported "
+            "code, contracts signed before the provider registration, undated contracts "
+            "outside every signature cohort; absence is never an adverse conclusion",
+            "ambiguity_policy": "a provider code also registered to any other or unparseable "
+            "identifier, or without a registration date, stays unresolved with a reason and "
+            "never contributes a matched contract or value",
+            "measure": {
+                "label": "registered_contract_value",
+                "currency": "COP",
+                "scale": 1,
+                "basis": "nominal registered value at signature as published",
+                "aggregation": "sum only for a complete, revision-stable partition where every "
+                "matched record has a value and a distinct contract ID, cross-checked against "
+                "source-native grouped counts and sums",
+                "forbidden_inference": [
+                    "payment",
+                    "revenue or sales",
+                    "executed or invoiced value",
+                    "market share",
+                ],
+            },
+            "forbidden_inference": [
+                "name-only identity",
+                "company identity from provider or buyer names",
+                "contract-to-process edge",
+                "NIT check-digit equivalence",
+                "registry status at signature time",
+            ],
+            "raw_values_retained": False,
+            "whole_resource_semantic_approval": False,
+            "canonical_company_identity": False,
+        }
+    )
+
+
+def validate_company_procurement_partition(evidence: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate the revision-stable, schema-bound partition of both join sources.
+
+    Evidence carries only counts, hashes, revisions and retrieval times; it is
+    rejected unless both sources were read against unchanged pinned fields.
+    """
+    if not isinstance(evidence, Mapping) or not isinstance(evidence.get("sources"), Mapping):
+        return _result(["PARTITION_EVIDENCE_REQUIRED"])
+    issues: list[str] = []
+    if evidence.get("temporal_mode") != "as_observed_source_snapshot":
+        issues.append("TEMPORAL_CONTEXT_UNSUPPORTED")
+    if set(evidence["sources"]) != set(COMPANY_PROCUREMENT_SCHEMA):
+        issues.append("EXACT_SOURCE_PAIR_REQUIRED")
+    revisions: dict[str, int] = {}
+    for source, fields in COMPANY_PROCUREMENT_SCHEMA.items():
+        entry = evidence["sources"].get(source)
+        if not isinstance(entry, Mapping):
+            issues.append("SOURCE_EVIDENCE_REQUIRED")
+            continue
+        if entry.get("schema_sha256") != canonical_json_hash(fields):
+            issues.append("SOURCE_SCHEMA_MISMATCH")
+        before, after = entry.get("rows_updated_before"), entry.get("rows_updated_after")
+        if type(before) is not int or before <= 0 or before != after:
+            issues.append("SOURCE_DATA_REVISION_UNSTABLE_OR_MISSING")
+        else:
+            revisions[source] = before
+        stamps = []
+        for key in ("retrieval_started_at", "retrieval_finished_at"):
+            try:
+                value = datetime.fromisoformat(entry.get(key, ""))
+                if value.utcoffset() is None:
+                    raise ValueError
+                stamps.append(value)
+            except (ValueError, TypeError):
+                issues.append("RETRIEVAL_TIME_REQUIRED")
+        if len(stamps) == 2 and stamps[1] < stamps[0]:
+            issues.append("RETRIEVAL_TIME_REVERSED")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(evidence.get("partition_receipt_sha256", ""))):
+        issues.append("PARTITION_RECEIPT_REQUIRED")
+    return _result(
+        issues,
+        {
+            "kind": "company_provider_bridge_partition",
+            "join_id": COMPANY_PROVIDER_BRIDGE_JOIN_ID,
+            "temporal_mode": "as_observed_source_snapshot",
+            "rows_updated_at": revisions,
+            "partition_receipt_sha256": evidence.get("partition_receipt_sha256"),
         },
     )
 

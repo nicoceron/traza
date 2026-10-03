@@ -57,6 +57,26 @@ test("public buyer rejects mutations, private inputs and duplicate routing/query
   ]) { const out = response(); await publicHandler(request("public", "/v1/buyer-discovery", options), out); assert.ok([400, 403, 405].includes(out.statusCode), `expected rejection, got ${out.statusCode}`); }
   assert.equal(calls, 0);
 }));
+test("answerability is a closed public GET; a private industry never reaches upstream", () => isolated(async () => {
+  assert.deepEqual([...publicHandler.routePolicy("/v1/market-answerability").query], []);
+  assert.equal(publicHandler.routePolicy("/v1/market-answerability/5511"), null);
+  let calls = 0;
+  globalThis.fetch = async (url, init) => {
+    calls++;
+    assert.equal(new URL(url).pathname, "/v1/market-answerability");
+    assert.equal(new URL(url).search, "");
+    assert.equal(init.headers.get("Authorization"), "Bearer fixture.server_only_public_token");
+    return new Response(JSON.stringify({ fixture_only: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  for (const extra of ["&buyer_industry=5511", "&code=5511", "&buyer_channel=households"]) {
+    const out = response(); await publicHandler(request("public", "/v1/market-answerability", { extra }), out);
+    assert.equal(out.statusCode, 400);
+  }
+  assert.equal(calls, 0);
+  const out = response(); await publicHandler(request("public", "/v1/market-answerability"), out);
+  assert.equal(calls, 1);
+  assert.equal(out.statusCode, 200);
+}));
 test("atomic opportunity POST passes caller bearer and key once, not public token", () => isolated(async () => {
   let calls = 0;
   globalThis.fetch = async (url, init) => {

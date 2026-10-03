@@ -1,12 +1,14 @@
 import { scenarioSearch } from "./scenario-comparison";
 import { workSearch, reportSearch } from "./unfinished-work";
 import { changeRoutePath } from "./change-links";
+import { findingRoutePath, findingSearch } from "./finding-links";
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
 import { casesSearch, legacyCaseRedirect } from "./case-links";
+import { isPublishedFamily } from "./published-families";
+import { screeningSearch, suppliersSearch } from "./discovery-links";
 import { AppShell } from "./AppShell";
 import { HomeScreen } from "./screens/HomeScreen";
 
-const screeningTabs = ["overview", "financials", "procurement", "network", "screening", "evidence", "dossier"] as const;
 const investigationTabs = ["investigation", "brief", "organization", "cases", "guided", "analysis", "discovery"] as const;
 
 const rootRoute = createRootRoute({ component: AppShell });
@@ -24,12 +26,8 @@ const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", comp
 const screeningRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/screening",
-  validateSearch: (search: Record<string, unknown>) => ({
-    q: typeof search.q === "string" ? search.q.slice(0, 160) : "",
-    ...(typeof search.candidate === "string" && /^company-candidate-[a-f0-9]{64}$/.test(search.candidate) ? { candidate: search.candidate } : {}),
-    entity: typeof search.entity === "string" ? search.entity.slice(0, 300) : undefined,
-    tab: screeningTabs.includes(search.tab as typeof screeningTabs[number]) ? search.tab as typeof screeningTabs[number] : "overview",
-  }),
+  // The selected directory observation lives in the URL, bound to its exact query.
+  validateSearch: screeningSearch,
   component: lazyRouteComponent(() => import("./screens/ScreeningScreen"), "ScreeningScreen"),
 });
 const marketsRoute = createRoute({
@@ -38,6 +36,8 @@ const marketsRoute = createRoute({
   validateSearch: (search: Record<string, unknown>) => ({
     department: typeof search.department === "string" ? search.department.slice(0, 300) : undefined,
     municipality: typeof search.municipality === "string" ? search.municipality.slice(0, 300) : undefined,
+    // Answerability routes may preselect one closed survey family; it never starts a save.
+    ...(isPublishedFamily(search.consumer_family) ? { consumer_family: search.consumer_family } : {}),
   }),
   component: lazyRouteComponent(() => import("./screens/TerritoryScreen"), "TerritoryScreen"),
 });
@@ -64,7 +64,7 @@ const sourcesRoute = createRoute({
 });
 
 const customersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/customers", component: lazyRouteComponent(() => import("./screens/CustomersScreen"), "CustomersScreen") });
-const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/suppliers", component: lazyRouteComponent(() => import("./screens/SuppliersScreen"), "SuppliersScreen") });
+const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/suppliers", validateSearch: suppliersSearch, component: lazyRouteComponent(() => import("./screens/SuppliersScreen"), "SuppliersScreen") });
 const casesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases", validateSearch: casesSearch, beforeLoad: legacyCaseRedirect, component: lazyRouteComponent(() => import("./screens/CasesScreen"), "CasesScreen") });
 const scenariosRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scenarios", validateSearch: scenarioSearch, component: lazyRouteComponent(() => import("./screens/ScenariosScreen"), "ScenariosScreen") });
 const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/team", component: lazyRouteComponent(() => import("./screens/TeamScreen"), "TeamScreen") });
@@ -76,6 +76,7 @@ const sharedReportRoute = createRoute({ getParentRoute: () => rootRoute, path: "
 const identityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/identity", validateSearch: (search: Record<string, unknown>) => ({ ...(typeof search.case_id === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(search.case_id) ? { case_id: search.case_id } : {}) }), component: lazyRouteComponent(() => import("./screens/IdentityScreen"), "IdentityScreen") });
 const integrationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/integrations", component: lazyRouteComponent(() => import("./screens/IntegrationsScreen"), "IntegrationsScreen") });
 const reviewQueueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/review-queue", component: lazyRouteComponent(() => import("./screens/ReviewQueueScreen"), "ReviewQueueScreen") });
+const findingRoute = createRoute({ getParentRoute: () => rootRoute, path: findingRoutePath, validateSearch: findingSearch, component: lazyRouteComponent(() => import("./screens/FindingScreen"), "FindingScreen") });
 const privateListsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists", component: lazyRouteComponent(() => import("./screens/PrivateListsScreen"), "PrivateListsScreen") });
 // Workspace productivity: stable case, opportunity, shortlist and draft deep links.
 const caseRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cases/$caseId", validateSearch: reportSearch, component: lazyRouteComponent(() => import("./screens/CaseDetailScreen"), "CaseDetailScreen") });
@@ -90,7 +91,7 @@ const meaningReviewRoute = createRoute({ getParentRoute: () => rootRoute, path: 
 // Documents, KYB requests and the external counterparty portal (p05_0020-0022).
 const kybTemplatesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/kyb-templates", component: lazyRouteComponent(() => import("./screens/KybTemplatesScreen"), "KybTemplatesScreen") });
 const counterpartyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/submit", component: lazyRouteComponent(() => import("./screens/CounterpartyPortalScreen"), "CounterpartyPortalScreen") });
-const routeTree = rootRoute.addChildren([homeRoute, searchRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, changeRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, privateListsRoute, caseRoute, caseOpportunityRoute, caseShortlistRoute, draftRoute, usageRoute, supportRoute, sourceOperationsRoute, meaningReviewRoute, kybTemplatesRoute, counterpartyRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, searchRoute, customersRoute, suppliersRoute, casesRoute, screeningRoute, marketsRoute, geoRoute, investigationsRoute, sourcesRoute, scenariosRoute, teamRoute, repeatedRoute, changeRoute, policyRoute, lifecycleRoute, sharedReportRoute, identityRoute, integrationsRoute, reviewQueueRoute, findingRoute, privateListsRoute, caseRoute, caseOpportunityRoute, caseShortlistRoute, draftRoute, usageRoute, supportRoute, sourceOperationsRoute, meaningReviewRoute, kybTemplatesRoute, counterpartyRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 

@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
+from cpdi_contracts import canonical_json_hash
 from cpdi_contracts.investigations import (
     CAPABILITIES,
     MAX_RUN_OBSERVATIONS,
@@ -146,6 +147,130 @@ def test_literal_scope_rejects_urls_wildcards_and_invalid_comparators():
         PlanInput.model_validate(scope(comparator_department="05"))
     with pytest.raises(ValidationError):
         PlanInput.model_validate(scope(department="05", comparator_department="05"))
+
+
+HOTELS = {"status": "declared", "scheme": "CIIU", "version": "Rev. 4 A.C. 2022", "code": "5511"}
+
+
+def test_legacy_scope_keeps_its_exact_plan_and_hash_shape():
+    plan = plan_investigation(scope(), EVERYTHING)
+    dumped = plan.model_dump(mode="json")
+    assert "answerability" not in dumped
+    assert not {"population", "buyer_channel", "buyer_industry"} & set(dumped["input"])
+    body = {key: value for key, value in dumped.items() if key != "preview_sha256"}
+    assert canonical_json_hash(body) == plan.preview_sha256
+
+
+@pytest.mark.parametrize("channel", ["households", "private_businesses"])
+def test_procurement_is_refused_for_household_and_private_channels(channel):
+    plan = plan_investigation(
+        scope(
+            question="¿Qué compras públicas y contratos de aseo registra el Estado en Antioquia?",
+            department="05",
+            procurement_term="aseo",
+            procurement_stages=["contracts"],
+            buyer_channel=channel,
+        ),
+        EVERYTHING,
+    )
+    assert not [step for step in plan.steps if step.capability_id == "procurement_stage_lookup"]
+    refused = {
+        item.item_id: item
+        for item in plan.unsupported
+        if item.disposition == "channel_incompatible"
+    }
+    assert set(refused) == {
+        "channel-procurement_stage_lookup",
+        "channel-decision-procurement-methods",
+        "channel-decision-procurement-sectors",
+    }
+    assert all("SECOP" in item.reason for item in refused.values())
+    assert plan.answerability.buyer_channel == channel
+    assert plan.answerability.cells[0].status == "prohibited"
+    assert not plan.executable
+
+
+def test_public_channel_keeps_procurement_and_refuses_household_survey_context():
+    plan = plan_investigation(
+        scope(
+            question="Compras públicas de software y acceso a internet en Antioquia",
+            department="05",
+            procurement_term="software",
+            procurement_stages=["processes"],
+            population="public_entities",
+        ),
+        EVERYTHING,
+    )
+    assert "procurement-processes" in [step.step_id for step in plan.steps]
+    reasons = {item.item_id: item.disposition for item in plan.unsupported}
+    assert reasons["channel-consumer_survey_brief"] == "channel_incompatible"
+    assert plan.answerability.verdict == "answerable"
+
+
+def test_declared_industry_selects_only_its_reviewed_pack_and_stays_reviewable():
+    plan = plan_investigation(
+        scope(
+            question="¿Cuántos prestadores hay para venderles a empresas de alojamiento?",
+            department="05",
+            population="registered_companies",
+            buyer_industry=HOTELS,
+        ),
+        EVERYTHING,
+    )
+    assert [step.step_id for step in plan.steps] == ["decision-tourism-register-05"]
+    assert plan.steps[0].topic_ids == ["buyer_industry"]
+    assert {
+        "topic_id": "buyer_industry",
+        "label": "Paquete sectorial de la industria declarada",
+        "matched_text": "CIIU 5511",
+    } in [item.model_dump() for item in plan.topics]
+    industry = plan.answerability.industry
+    assert industry.selected_packs == ["tourism-register"]
+    assert any(item.target_scheme == "DANE-PIB-ACTIVIDAD" for item in industry.matches)
+    excluded = plan_investigation(
+        {**plan.input.model_dump(mode="json"), "excluded_steps": ["decision-tourism-register-05"]},
+        EVERYTHING,
+    )
+    assert excluded.steps == []
+    # Without a department the pack is planned but missing explicit scope, never defaulted.
+    unscoped = plan_investigation(
+        scope(question="Clientes de alojamiento", buyer_industry=HOTELS), EVERYTHING
+    )
+    assert {item.item_id: item.disposition for item in unscoped.unsupported}[
+        "scope-decision-tourism-register"
+    ] == "missing_scope"
+    # A public buyer channel never turns the industry pack into public purchasing evidence.
+    public = plan_investigation(
+        scope(
+            question="Clientes de alojamiento",
+            department="05",
+            buyer_channel="public_institutions",
+            buyer_industry=HOTELS,
+        ),
+        EVERYTHING,
+    )
+    assert public.steps == [] and public.answerability.industry.selected_packs == [
+        "tourism-register"
+    ]
+
+
+def test_population_and_channel_must_agree_and_unknown_industry_selects_nothing():
+    with pytest.raises(ValidationError, match="POPULATION_CHANNEL_MISMATCH"):
+        PlanInput.model_validate(
+            scope(population="households", buyer_channel="public_institutions")
+        )
+    plan = plan_investigation(
+        scope(
+            question="Gasto de los hogares en alimentos",
+            population="persons",
+            buyer_industry={"status": "unknown"},
+        ),
+        EVERYTHING,
+    )
+    assert plan.answerability.buyer_channel == "households"
+    assert plan.answerability.verdict == "routed_to_published_consumer"
+    assert plan.answerability.industry.status == "unknown"
+    assert plan_investigation(plan.input, EVERYTHING) == plan
 
 
 def observation(ordinal, **content):

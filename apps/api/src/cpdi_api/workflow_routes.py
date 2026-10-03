@@ -24,6 +24,7 @@ from cpdi_contracts.workflows import (
     RefreshWorkRequest,
     UpdateWorkRequest,
     WorkEvidence,
+    WorkHistoryPage,
     WorkPage,
     WorkRevision,
     approval_gaps,
@@ -61,11 +62,17 @@ def register_workflow_routes(app, services, security):
         cursor: str | None = None,
         query: str = Query("", max_length=120),
         kind: str = "",
+        candidate_id: str = Query("", pattern=r"^(?:company-candidate-[a-f0-9]{64})?$"),
     ):
         context = security.read_context(request, principal)
         with services.application_state.read(context) as session:
             return session.workflows.list(
-                context, limit=limit, cursor=cursor, query=query, kind=kind
+                context,
+                limit=limit,
+                cursor=cursor,
+                query=query,
+                kind=kind,
+                candidate_id=candidate_id,
             )
 
     @app.get("/v1/workspace/members", operation_id="workflows.members")
@@ -186,7 +193,9 @@ def register_workflow_routes(app, services, security):
             return session.workflows.get(case_id, context, revision)
 
     @app.get(
-        "/v1/workflows/{case_id}/history", response_model=WorkPage, operation_id="workflows.history"
+        "/v1/workflows/{case_id}/history",
+        response_model=WorkHistoryPage,
+        operation_id="workflows.history",
     )
     def history(
         case_id: str,
@@ -197,7 +206,7 @@ def register_workflow_routes(app, services, security):
     ):
         context = security.read_context(request, principal)
         with services.application_state.read(context) as session:
-            return session.workflows.list(context, case_id=case_id, limit=limit, cursor=cursor)
+            return session.workflows.history(case_id, context, limit=limit, cursor=cursor)
 
     @app.post(
         "/v1/workflows/{case_id}", response_model=WorkRevision, operation_id="workflows.update"

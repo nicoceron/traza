@@ -28,6 +28,8 @@ function privateListPolicy(path, method) {
 }
 function policy(path, method) {
   if (new RegExp(`^/v1/workflows/${ID}/renewal-review(?:/preview)?$`).test(path) && method === "POST") return [];
+  if (path === "/v1/profile-briefs/catalog" && method === "GET") return ["geography_id", "as_of"];
+  if (["/v1/profile-briefs", "/v1/profile-briefs/preview"].includes(path) && method === "POST") return [];
   if (new RegExp(`^/v1/workflows/${ID}/review-escalations(?:/${ID})?$`).test(path) && method === "POST") return [];
   if (new RegExp(`^/v1/lifecycle/cases/${ID}/documents$`).test(path) && method === "GET") return ["after", "limit"];
   if (new RegExp(`^/v1/lifecycle/documents/${ID}$`).test(path) && method === "GET") return ["revision"];
@@ -85,6 +87,9 @@ function policy(path, method) {
   if (["/v1/portfolios", "/v1/batches", "/v1/batches/preview", "/v1/batches/import/preview", "/v1/watches"].includes(path) && method === "POST") return [];
   if (new RegExp(`^/v1/(?:portfolios|watches|changes)/${ID}$`).test(path) && ["GET", "POST"].includes(method)) return [];
   if (new RegExp(`^/v1/batches/${ID}$`).test(path) && method === "GET") return [];
+  // Audited per-row result export of one exact batch version (CSV or JSON attachment).
+  if (new RegExp(`^/v1/batches/${ID}/export$`).test(path) && method === "GET") return ["version", "format"];
+  if (new RegExp(`^/v1/portfolios/${ID}/watches$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/(?:batches/${ID}/(?:cancel|resume|execute)|watches/${ID}/execute)$`).test(path) && method === "POST") return [];
   if (["/v1/auth/config", "/v1/auth/session"].includes(path) && method === "GET") return [];
   if (path === "/v1/auth/callback" && method === "GET") return ["code", "state", "error", "error_description", "iss"];
@@ -98,7 +103,7 @@ function policy(path, method) {
   if (path === "/v1/unfinished-work" && method === "GET") return ["kind", "limit", "cursor"];
   if (new RegExp(`^/v1/watches/${ID}/occurrences/${ID}$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/workflows/${ID}/reports/${ID}$`).test(path) && method === "GET") return [];
-  if (path === "/v1/workflows") return method === "GET" ? ["query", "kind", "limit", "cursor"] : method === "POST" ? [] : null;
+  if (path === "/v1/workflows") return method === "GET" ? ["query", "kind", "limit", "cursor", "candidate_id"] : method === "POST" ? [] : null;
   if (path === "/v1/workspace/members" && method === "GET") return [];
   if (new RegExp(`^/v1/workflow-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/workflows/${ID}$`).test(path)) return method === "GET" ? ["revision"] : method === "POST" ? [] : null;
@@ -312,6 +317,23 @@ async function handler(request, response) {
       response.setHeader("X-Content-Type-Options", "nosniff");
       response.setHeader("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'");
       response.setHeader("Content-Disposition", `attachment; filename="${path.split("/")[3]}-${kind}.${kind.endsWith("json") ? "json" : kind}"`);
+      if (result.headers.get("etag")) response.setHeader("ETag", result.headers.get("etag"));
+      response.end(bytes); return;
+    }
+    const batchExport = new RegExp(`^/v1/batches/(${ID})/export$`).exec(path);
+    if (result.ok && batchExport) {
+      // The requested format fixes the only acceptable type; names never come from upstream.
+      const format = url.searchParams.get("format"), version = url.searchParams.get("version") || "";
+      const types = { csv: "text/csv", json: "application/json" };
+      const type = (result.headers.get("content-type") || "").split(";", 1)[0].trim();
+      if (!Object.hasOwn(types, format) || type !== types[format] || !/^[1-9][0-9]{0,9}$/.test(version)) return error(response, 502, "PRIVATE_EXPORT_INVALID");
+      const bytes = await boundedBody(result.body, MAX_RESPONSE);
+      response.statusCode = 200;
+      response.setHeader("Cache-Control", "no-store, private");
+      response.setHeader("Content-Type", format === "csv" ? "text/csv; charset=utf-8" : "application/json");
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      response.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
+      response.setHeader("Content-Disposition", `attachment; filename="lote-${batchExport[1].toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 120)}-v${version}.${format}"`);
       if (result.headers.get("etag")) response.setHeader("ETag", result.headers.get("etag"));
       response.end(bytes); return;
     }

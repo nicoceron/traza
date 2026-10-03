@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { canonicalHash } from "./opportunities";
 import { privateCaseRequest } from "./private-cases";
+import { publishedFamilies } from "./published-families";
 import { surveyIndicatorSchema } from "./survey";
 import { initialContent, mutateWork, type WorkActor } from "./workflows";
 
@@ -13,7 +14,7 @@ export const publishedLimitations = [
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const text = z.string().min(1);
-export const publishedFamilies = ["ECC", "ENUT", "ENLEC", "ENPH", "ENTIC Hogares", "ECV", "EGIT", "EMICRON", "Multipurpose"] as const;
+export { publishedFamilies } from "./published-families";
 const family = z.enum(publishedFamilies);
 export const selectionSchema = z.strictObject({
   indicator_id: text.max(200), row_sha256: digest, question_id: digest,

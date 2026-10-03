@@ -29,6 +29,16 @@ suppress their absence as a successful release. Clean-checkout artifact
 provisioning is a separate acceptance item tracked in the self-service
 completion work.
 
+The accepted company directory is shared runtime state (`/srv/cpdi/state/company-directory`
+in a deployment), not part of the data release. Its retained-data tests use the
+`company-directory` dataset, a byte-identical copy of the accepted
+`directory.sqlite` (and its `acceptance.json`) under
+`releases/native_stack_r1/state/company-directory/`. That directory is gitignored
+and outside the content-snapshot build inputs, so installing it for tests never
+adds the directory to an image. The current copy is the accepted 6cat generation
+`a4d5ccb2…cf7bc` (47,349,760 bytes, SHA-256 `ed2aa4e7…cdf0edb`); a different
+generation requires relabeling the discovery benchmark rather than loosening it.
+
 The small household/survey published-estimate outputs are versioned because
 they contain reviewed aggregate measures and their source provenance, not
 respondent records. They do not claim universal DANE or ontology coverage.

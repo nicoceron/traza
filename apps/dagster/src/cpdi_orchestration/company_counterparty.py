@@ -1112,6 +1112,7 @@ def run_company_counterparty(
             identifier_key=identifier_key,
             source_receipts=[item.to_dict() for item in source_receipts],
             allowed_dataset_ids=(SECOP_PROVIDER_REGISTRY_DATASET_ID,),
+            procurement_period=(plan.request.period_start, plan.request.period_end),
         )
     except BaseException as exc:
         failure = exc

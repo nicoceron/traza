@@ -2,6 +2,7 @@
 
 P07 owns network access, P09/P12 validate projections, P03/P05 own storage.
 Only safe projections survive: mixed OFAC/UN raw files are removed with scratch.
+The receipt-backed procurement join is delegated to ``organization_procurement``.
 """
 
 from __future__ import annotations
@@ -14,8 +15,10 @@ import shutil
 import tempfile
 import time
 import uuid
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 from cpdi_app_state import PublicReadCache
@@ -79,6 +82,8 @@ class OrganizationReads:
         self.scratch.mkdir(exist_ok=True)
         self.store = LocalFilesystemObjectStore(self.root / "objects", bucket="organizations")
         self.cache = PublicReadCache(self.root / "cache.sqlite")
+        # Own admission ledger: joins never consume the lookup/screening budget.
+        self.procurement_cache = PublicReadCache(self.root / "procurement-cache.sqlite")
         self.fetcher, self.now = fetcher, now
 
     def _cached(self, key, ttl, url, query, version):
@@ -313,6 +318,12 @@ class OrganizationReads:
             "cache_status": snapshot["cache_status"],
             "scratch_removed": snapshot["scratch_removed"],
         }
+
+    async def procurement(self, candidate: Mapping[str, Any], year: int) -> dict:
+        """Receipt-backed exact join of one accepted directory identity to SECOP II."""
+        from ops.runtime.organization_procurement import OrganizationProcurementReads
+
+        return await OrganizationProcurementReads(self).read(candidate, year)
 
     @staticmethod
     def _unavailable(version, code):

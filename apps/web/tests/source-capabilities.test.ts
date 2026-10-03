@@ -9,7 +9,7 @@ it("keeps the closed browser capability set identical to the P01 serving owner",
   const actual = JSON.parse(execFileSync(`${root}/.venv/bin/python`, ["-c", "import json; from cpdi_contracts.source_operations import CAPABILITY_BINDINGS; print(json.dumps({'ids':list(CAPABILITY_BINDINGS),'labels':{k:v.label for k,v in CAPABILITY_BINDINGS.items()}}))"], { encoding: "utf8" }));
   expect(capabilityIds).toEqual(actual.ids);
   expect(capabilityLabels).toEqual(actual.labels);
-  expect(capabilityIds).toHaveLength(22);
+  expect(capabilityIds).toHaveLength(23);
   expect(() => capabilitySchema.parse("geo:unknown-source")).toThrow();
   expect(capabilitySchema.parse("geo:bogota-population-upz-2026")).toBe("geo:bogota-population-upz-2026");
 });

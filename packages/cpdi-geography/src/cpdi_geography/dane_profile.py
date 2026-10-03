@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,13 @@ _LEGACY_EXPECTED_SOURCES = frozenset(
         "cenu_business_units",
     }
 )
+
+
+@dataclass(frozen=True)
+class RetainedProfile:
+    payload: Mapping[str, Any]
+    path: Path
+    sha256: str
 
 
 def _dynamic_columns(definition: Mapping[str, Any]) -> tuple[ColumnContract, ...]:
@@ -187,11 +195,19 @@ class DaneMarketProfileProvider:
         self._validate(payload)
         self._payload = payload
         self.artifact_sha256 = hashlib.sha256(artifact_bytes).hexdigest()
+        # The configured path is canonicalized once. Exact capture later refuses a
+        # changed path or descriptor instead of resolving it again.
+        self._artifact_path = candidate.resolve(strict=True)
         self.provider_version = str(payload["provider_version"])
         self.geography_version_id = str(payload["geography_version_id"])
         self.source_revision_ids = tuple(
             sorted(str(source["source_revision_id"]) for source in payload["sources"].values())
         )
+
+    def retained(self) -> RetainedProfile:
+        """The parsed payload bound to the digest and file it was parsed from."""
+
+        return RetainedProfile(self._payload, self._artifact_path, self.artifact_sha256)
 
     @staticmethod
     def _validate(payload: Mapping[str, Any]) -> None:

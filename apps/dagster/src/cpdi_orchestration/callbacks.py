@@ -20,6 +20,7 @@ from cpdi_contracts import (
     ReportRunningCallback,
     canonical_json_dumps,
 )
+from cpdi_contracts.decision_expiry import DecisionExpiryRequest, DecisionExpiryResult
 from cpdi_contracts.documents import (
     DocumentWorkPoll,
     DocumentWorkReceipt,
@@ -196,6 +197,20 @@ class SignedReportStateCallbackClient:
     async def draft_purge(self, payload: DraftPurgeRequest, run_id: str) -> DraftPurgeResult:
         return DraftPurgeResult.model_validate(
             await self._request("/internal/v1/drafts:purge", payload, run_id, read_json=True)
+        )
+
+    async def decision_expiry(
+        self, payload: DecisionExpiryRequest, run_id: str
+    ) -> DecisionExpiryResult:
+        # Up to 100 short per-case transactions run inside this one bounded callback.
+        return DecisionExpiryResult.model_validate(
+            await self._request(
+                "/internal/v1/decisions:expire",
+                payload,
+                run_id,
+                read_json=True,
+                timeout_seconds=120.0,
+            )
         )
 
     async def document_due(self, payload: DocumentWorkPoll, run_id: str) -> DocumentWorkTicketPage:

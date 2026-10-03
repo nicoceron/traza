@@ -9,6 +9,7 @@ export const buyerIndustrySchema = z.discriminatedUnion("status", [
 ]);
 export const buyerCommercialContextSchema = z.strictObject({ schema_version: z.literal("buyer-intent/1"), buyer_channel: buyerChannelSchema, buyer_industry: buyerIndustrySchema });
 export type BuyerCommercialContext = z.infer<typeof buyerCommercialContextSchema>;
+/** Execution guard only: other channels get their answer from market-answerability.ts, never a SECOP read. */
 export function requirePublicBuyerChannel(channel: BuyerChannel) {
   if (buyerChannelSchema.parse(channel) !== "public_institutions") throw new Error("BUYER_CHANNEL_UNSUPPORTED");
 }

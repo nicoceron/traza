@@ -3,8 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { api, publicReadOptions } from "../api";
 import type { GeographyUnit, Page } from "../models";
 import { buyerScopeSchema, dateLabels, referenceDateLabels, readBuyers, saveOpportunitySchema, ScopeEpoch, stageLabels, type BuyerObservation, type BuyerResult } from "../opportunities";
-import { buyerChannelLabels, buyerCommercialContextSchema, buyerIndustryLabel, type BuyerCommercialContext } from "../buyer-intent";
+import { buyerChannelLabels, buyerChannelSchema, buyerCommercialContextSchema, buyerIndustryLabel, type BuyerCommercialContext } from "../buyer-intent";
+import { readMarketAnswerability, REVIEWED_CIIU_VERSION, resolveDeclaredIndustry } from "../market-answerability";
 import { BuyerInspectionDrawer, BuyerReceipt } from "../components/BuyerEvidence";
+import { ChannelAnswerability, IndustryResolutionView } from "../components/MarketAnswerability";
 import { OpportunityPrivatePanel } from "../components/OpportunityPrivatePanel";
 import { Badge, CoverageNotice, EmptyState, ErrorState, LoadingState, PageIntro, Panel } from "../components/ui";
 
@@ -33,6 +35,7 @@ export function CustomersScreen() {
   const [channel, setChannel] = useState("");
   const [industryStatus, setIndustryStatus] = useState("");
   const [industryScheme, setIndustryScheme] = useState("");
+  const [versionMode, setVersionMode] = useState("");
   const [industryVersion, setIndustryVersion] = useState("");
   const [industryCode, setIndustryCode] = useState("");
   const [submittedContext, setSubmittedContext] = useState<BuyerCommercialContext | null>(null);
@@ -64,12 +67,17 @@ export function CustomersScreen() {
     queryFn: () => api.geographyList<Page<GeographyUnit>>({ schemes: ["DIVIPOLA"], levels: ["department"], limit: 100 }, publicReadOptions("public_buyer_geography")),
     enabled: location === "department" && stage !== "plans", retry: false,
   });
+  // Reviewed public metadata, read once a channel is chosen; the industry is resolved locally.
+  const answerability = useQuery({ queryKey: ["market-answerability"], queryFn: ({ signal }) => readMarketAnswerability(signal), enabled: Boolean(channel), staleTime: Infinity, retry: false });
+  const declaredVersion = industryScheme === "CIIU" && versionMode === "reviewed" ? REVIEWED_CIIU_VERSION : industryVersion;
+  const context = buyerCommercialContextSchema.safeParse({ schema_version: "buyer-intent/1", buyer_channel: channel, buyer_industry: industryStatus === "unknown" ? { status: "unknown" } : { status: industryStatus, scheme: industryScheme, version: declaredVersion, code: industryCode } });
+  const selectedChannel = buyerChannelSchema.safeParse(channel);
+  const industry = context.success && answerability.data ? resolveDeclaredIndustry(answerability.data, context.data.buyer_industry) : null;
   const run = async () => {
     const ticket = epoch.current.invalidate(); controller.current?.abort();
     setError(""); setResult(null); setSelected([]); setInspected(null); setInvalidated(false);
-    const context = buyerCommercialContextSchema.safeParse({ schema_version: "buyer-intent/1", buyer_channel: channel, buyer_industry: industryStatus === "unknown" ? { status: "unknown" } : { status: industryStatus, scheme: industryScheme, version: industryVersion, code: industryCode } });
     if (!channel || channel !== "public_institutions" || !context.success) {
-      setBusy(false); setError(!channel ? "Selecciona el canal del comprador." : channel !== "public_institutions" ? "Canal no disponible: SECOP no responde por demanda de empresas privadas ni hogares. No se ejecutó una consulta pública." : "Declara la industria con esquema, versión y código de cuatro dígitos, o elige Desconocida explícitamente."); return;
+      setBusy(false); setError(!channel ? "Selecciona el canal del comprador." : channel !== "public_institutions" ? "Este canal no tiene consulta SECOP: las compras públicas no son demanda de empresas privadas ni de hogares. Usa el resumen de respuestas para este canal; no se ejecutó una consulta pública." : "Declara la industria con esquema, versión y código de cuatro dígitos, o elige Desconocida explícitamente."); return;
     }
     const checked = buyerScopeSchema.safeParse({ stage, term, year: year ? Number(year) : 0, department: location === "department" ? department : null, limit: 20 });
     if (!offering || !location || !checked.success) {
@@ -92,21 +100,27 @@ export function CustomersScreen() {
           <label>Tipo de oferta<select value={offering} onChange={event => { invalidate(); setOffering(event.target.value); }}><option value="">Selecciona una opción</option><option value="goods">Bienes</option><option value="service">Servicio</option><option value="mixed">Mixta</option></select></label>
           <label>Canal del comprador<select value={channel} onChange={event => { invalidate(); setChannel(event.target.value); }}><option value="">Selecciona un canal</option>{Object.entries(buyerChannelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>Industria del comprador<select value={industryStatus} onChange={event => { invalidate(); setIndustryStatus(event.target.value); }}><option value="">Declara el estado de la industria</option><option value="unknown">Desconocida explícitamente</option><option value="declared">Tengo una clasificación declarada</option></select></label>
-          {industryStatus === "declared" ? <><label>Esquema de industria<select value={industryScheme} onChange={event => { invalidate(); setIndustryScheme(event.target.value); }}><option value="">Selecciona esquema</option><option value="CIIU">CIIU</option><option value="ISIC">ISIC</option></select></label><label>Versión publicada del esquema<input value={industryVersion} maxLength={80} onChange={event => { invalidate(); setIndustryVersion(event.target.value); }} /></label><label>Código de industria declarado<input value={industryCode} inputMode="numeric" maxLength={4} pattern="[0-9]{4}" onChange={event => { invalidate(); setIndustryCode(event.target.value); }} /></label></> : null}
+          {industryStatus === "declared" ? <><label>Esquema de industria<select value={industryScheme} onChange={event => { invalidate(); setIndustryScheme(event.target.value); setVersionMode(""); }}><option value="">Selecciona esquema</option><option value="CIIU">CIIU</option><option value="ISIC">ISIC</option></select></label>
+            {industryScheme === "CIIU" ? <label>Versión de la CIIU<select value={versionMode} onChange={event => { invalidate(); setVersionMode(event.target.value); }}><option value="">Selecciona versión</option><option value="reviewed">{REVIEWED_CIIU_VERSION} · correspondencia revisada</option><option value="other">Otra versión publicada</option></select></label> : null}
+            {industryScheme && (industryScheme !== "CIIU" || versionMode === "other") ? <label>Versión publicada del esquema<input value={industryVersion} maxLength={80} onChange={event => { invalidate(); setIndustryVersion(event.target.value); }} /></label> : null}
+            <label>Código de industria declarado<input value={industryCode} inputMode="numeric" maxLength={4} pattern="[0-9]{4}" onChange={event => { invalidate(); setIndustryCode(event.target.value); }} /></label></> : null}
           <label>Etapa de la fuente<select value={stage} onChange={event => { invalidate(); setStage(event.target.value); }}><option value="">Selecciona una etapa</option>{Object.entries(stageLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>Año explícito<select value={year} onChange={event => { invalidate(); setYear(event.target.value); }}><option value="">Selecciona un año</option>{[2022, 2023, 2024, 2025, 2026].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
           <label>Ubicación del comprador<select value={location} onChange={event => { invalidate(); setLocation(event.target.value); setDepartment(""); }}><option value="">Selecciona alcance</option><option value="national">Nacional</option><option value="department" disabled={stage === "plans"}>Departamento del registro del comprador</option></select></label>
           {location === "department" ? <label>Departamento DIVIPOLA<select value={department} disabled={stage === "plans" || !geographies.data} onChange={event => { invalidate(); setDepartment(event.target.value); }}><option value="">Selecciona departamento</option>{geographies.data?.items.filter(item => /^\d{2}$/.test(item.code)).map(item => <option key={item.geography_id} value={item.code}>{item.name} · {item.code}</option>)}</select></label> : null}
         </div>
-        <p>La industria describe al comprador, no el producto ofrecido. Se conserva solo como contexto privado: esta fuente no filtra por industria ni aplica una correspondencia sectorial. El código declarado aún requiere verificación.</p>
-        {channel && channel !== "public_institutions" ? <CoverageNotice>Este canal aún no tiene una fuente de demanda admitida. SECOP cubre compras públicas; no se ejecutará ni presentará como búsqueda de empresas privadas u hogares.</CoverageNotice> : null}
+        <p>La industria describe al comprador, no el producto ofrecido, y se conserva como contexto privado: se resuelve en este navegador y nunca entra en la consulta pública. SECOP no filtra por industria; la correspondencia revisada solo selecciona contexto sectorial y sugiere segmentos UNSPSC que no se aplican. La declaración no verifica la industria del comprador.</p>
+        {selectedChannel.success ? answerability.data ? <ChannelAnswerability catalog={answerability.data} channel={selectedChannel.data} />
+          : answerability.isError ? <p role="alert">No fue posible verificar el resumen de respuestas por canal. No se sustituye por otro ni se infiere; {channel === "public_institutions" ? "la consulta pública sigue disponible." : "este canal no ejecuta una consulta pública."}</p>
+          : <p role="status">Verificando qué se puede responder para este canal…</p> : null}
+        {industry && selectedChannel.success ? <section aria-label="Industria declarada del comprador"><h3>Industria declarada del comprador</h3><IndustryResolutionView resolution={industry} packs={answerability.data!.industry.crosswalk.packs} packsApply={selectedChannel.data === "private_businesses"} /></section> : null}
         <label>Frase pública de búsqueda<input minLength={3} maxLength={80} value={term} onChange={event => { invalidate(); setTerm(event.target.value); }} aria-describedby="public-query-help" autoComplete="off" /></label>
         <p id="public-query-help">PUBLICA: esta frase se envía a la fuente pública y puede reutilizarse en el caché compartido. No introduzcas condiciones confidenciales. Coincidencia literal, no búsqueda semántica de productos.</p>
         {stage === "plans" ? <p role="status">Planes: solo nacional. Si habías elegido departamento, cambia explícitamente el alcance; no se ignorará el filtro.</p> : null}
         {geographies.isError && location === "department" ? <ErrorState error={new Error("Referencia departamental no disponible. No se sustituirá por un departamento predeterminado.")} /> : null}
         <button className="button button-primary button-fit" disabled={busy || channel !== "public_institutions"}>Consultar fuente pública · hasta 20 filas</button>
       </form>
-      <p>Canal disponible: instituciones públicas. Demanda privada y de hogares no se infiere de SECOP. No se calculan montos ni aperturas de licitación.</p>
+      <p>Consulta SECOP disponible solo para instituciones públicas. Hogares y empresas privadas reciben su resumen de respuestas, nunca registros de compras públicas como su demanda. No se calculan montos ni aperturas de licitación.</p>
     </Panel>
     {invalidated ? <p role="status">El alcance cambió. Los resultados y la selección anteriores ya no están activos; vuelve a consultar.</p> : null}
     {error ? <p className="form-error" role="alert">{error}</p> : null}

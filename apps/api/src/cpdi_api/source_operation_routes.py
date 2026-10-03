@@ -274,6 +274,8 @@ def register_source_operation_routes(app, services, security):
 
         def commit():
             with services.application_state.write(context) as session:
+                if capability_id == "dane_profiles" and body.action == "restore":
+                    services.source_operations.confirm_profile_restore(value)
                 current = session.source_operations.meaning_decisions(context, "source:operate")
                 gates = [*(value.gates if value else []), semantic_gate(value, current)]
                 if proof is not None:

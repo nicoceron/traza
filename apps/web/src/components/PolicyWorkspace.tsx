@@ -4,6 +4,7 @@ import { listPolicies, mutatePolicy, pendingPolicy, policyContentSchema, policyH
 import { usePrivateWorkspace, PrivateWorkspaceAccess } from "./PrivateWorkspace";
 import { Badge, CoverageNotice, EmptyState, ErrorState, Panel } from "./ui";
 import { listLists, purposes, type PrivateList } from "../private-lists";
+import { priorityRuleLabels } from "../review-queue";
 
 const freshContent = (): PolicyContent => ({ name: "", purpose: "", jurisdiction: "", subject_type: "legal_entity", checks: [], independent_reviewer: true, review_role: "reviewer", priority_rule: "mandatory_gaps_then_candidate_findings_then_routine/1", change_reason: "" });
 const requirementLabels = { required: "Obligatoria", optional: "Opcional", not_applicable: "No aplica; exige justificación" };
@@ -50,7 +51,8 @@ function PolicyStudio({ token, tenant, actor, manager }: { token: string; tenant
           {([["name", "Nombre", 200], ["purpose", "Propósito de la revisión", 1000], ["jurisdiction", "Jurisdicción aplicable", 100], ["change_reason", "Razón de esta versión", 1000]] as const).map(([key, label, max]) => <label className="work-field" key={key}>{label}<input required maxLength={max} value={content[key]} onChange={event => edit(copy => { copy[key] = event.target.value; })} /></label>)}
           <label className="work-field">Tipo de sujeto<select value={content.subject_type} onChange={event => edit(copy => { copy.subject_type = event.target.value as PolicyContent["subject_type"]; })}><option value="legal_entity">Persona jurídica</option><option value="establishment">Establecimiento</option><option value="project">Proyecto</option></select></label>
         </div>
-        <p>Revisor independiente con permiso vigente. Prioridad: información obligatoria pendiente o vencida → hallazgos candidatos → revisión ordinaria. Esta prioridad no mide probabilidad de riesgo ni decide aprobación.</p>
+        <label className="work-field">Regla de prioridad en la cola de revisión<select value={content.priority_rule} onChange={event => edit(copy => { copy.priority_rule = event.target.value as PolicyContent["priority_rule"]; })}>{(Object.keys(priorityRuleLabels) as PolicyContent["priority_rule"][]).map(rule => <option key={rule} value={rule}>{priorityRuleLabels[rule].name}</option>)}</select></label>
+        <p>Revisor independiente con permiso vigente. {priorityRuleLabels[content.priority_rule].explanation} Los casos con esta política fijada se ordenan con esta regla; la prioridad no mide probabilidad de riesgo ni decide aprobación.</p>
         {content.checks.map((check, index) => <fieldset className="panel" key={index}><legend>Verificación {index + 1}</legend><div className="work-form-grid">
           <label className="work-field">Nombre de verificación<input required maxLength={200} value={check.label} onChange={event => edit(copy => { copy.checks[index]!.label = event.target.value; })} /></label>
           <label className="work-field">Obtención de evidencia<select value={check.collection} onChange={event => edit(copy => { const item = copy.checks[index]!; item.collection = event.target.value as typeof item.collection; item.source_id = ""; item.check_id = item.collection === "manual_evidence" ? `manual:${crypto.randomUUID()}` : ""; })}><option value="manual_evidence">Evidencia manual; sin conexión automática</option><option value="existing_reader">Lector existente; disponibilidad se verifica al ejecutar</option><option value="private_list">Lista privada del cliente; se consulta su versión vigente</option></select></label>

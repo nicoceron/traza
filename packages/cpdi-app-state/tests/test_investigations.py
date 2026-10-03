@@ -310,6 +310,50 @@ def test_dependency_failure_skips_derived_step_and_summary_says_unanswered(tmp_p
     assert statuses["step-comparison-crop-supply"] == "sin_respuesta"
 
 
+def test_channel_refusals_persist_with_the_plan_and_summary_says_no_capability(tmp_path):
+    state = initialized_state(tmp_path)
+    scope = {
+        **SCOPE,
+        "question": "Compara la producción agrícola y las compras públicas de Antioquia frente a "
+        "Atlántico",
+        "buyer_channel": "private_businesses",
+    }
+    investigation = approve(state, scope, key="investigation-channel")
+    plan = investigation.plan.plan
+    assert plan.answerability.verdict == "not_answerable_with_current_sources"
+    assert [step.step_id for step in plan.steps] == [
+        "decision-crop-supply-05",
+        "decision-crop-supply-08",
+        "comparison-crop-supply",
+    ]
+    refused = [
+        item.item_id for item in plan.unsupported if item.disposition == "channel_incompatible"
+    ]
+    assert refused == [
+        "channel-procurement_stage_lookup",
+        "channel-decision-procurement-methods",
+        "channel-decision-procurement-sectors",
+    ]
+    with state.read(read()) as session:
+        reopened = session.investigations.get(investigation.investigation_id, read())
+    assert reopened.plan.sha256 == investigation.plan.sha256
+    assert reopened.plan.plan.answerability == plan.answerability
+    run = start(state, investigation, "investigation-channel-start")
+    for _ in range(2):
+        claimed = claim(state, run.run_id, "investigation-channel-execute")
+        complete(
+            state,
+            claimed,
+            StepOutcome(state="failed", error_code="SOURCE_READ_FAILED"),
+            "investigation-channel-execute",
+        )
+    assert claim(state, run.run_id, "investigation-channel-execute") is None
+    with state.read(read()) as session:
+        summary = session.investigations.summary(run.run_id, read())
+    statuses = {item.item_id: item.status for item in summary.unanswered}
+    assert {statuses[item] for item in refused} == {"sin_capacidad_aprobada"}
+
+
 def test_attach_is_tenant_scoped_immutable_and_replayable(tmp_path):
     state = initialized_state(tmp_path)
     case = create_case(state)

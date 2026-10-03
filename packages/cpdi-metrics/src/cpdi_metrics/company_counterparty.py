@@ -21,6 +21,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any, Literal
 
 from cpdi_contracts import ContractViolation, canonical_json_hash
@@ -42,7 +43,7 @@ from .entity_resolution import (
 )
 
 COMPANY_COUNTERPARTY_MODEL_ID = "cpdi.company_counterparty"
-COMPANY_COUNTERPARTY_MODEL_VERSION = "1.1.0"
+COMPANY_COUNTERPARTY_MODEL_VERSION = "1.2.0"
 COMPANY_PROFILE_DATASET_ID = "6cat-2gcs"
 SECOP_PROVIDER_REGISTRY_DATASET_ID = "qmzu-gj57"
 SECOP_CONTRACT_DATASET_ID = "jbjy-vk9h"
@@ -52,6 +53,20 @@ SECOP_PROVIDER_BRIDGE_SOURCE_SCHEME = "NIT_CO"
 SECOP_PROVIDER_BRIDGE_TARGET_SCHEME = "SECOP_PROVIDER_CODE"
 SOURCE_PROCUREMENT_RELATIONSHIP = "SOURCE_PROCUREMENT_COUNTERPARTY"
 REVIEW_REQUIRED = "review_required"
+# The P09 join contract this adapter executes (cpdi_source_socrata semantics).
+COMPANY_PROCUREMENT_JOIN_ID = "secop2-company-provider-bridge/1"
+COMPANY_PROCUREMENT_JOIN_VERSION = "company-procurement-join/1"
+UNMATCHED_BEFORE_REGISTRATION = "contract_signed_before_provider_registration"
+UNMATCHED_UNDATED = "contract_signature_date_missing"
+UNRESOLVED_SHARED_CODE = "provider_code_shared_with_another_identifier"
+UNRESOLVED_REVERSE_INCONSISTENT = "provider_code_reverse_lookup_inconsistent"
+UNRESOLVED_REGISTRATION_DATE = "provider_registration_date_missing"
+UNRESOLVED_TEMPORAL_SPLIT = "temporal_split_requires_complete_rows"
+_UNRESOLVED_CODE_REASONS = (
+    UNRESOLVED_SHARED_CODE,
+    UNRESOLVED_REVERSE_INCONSISTENT,
+    UNRESOLVED_REGISTRATION_DATE,
+)
 
 _RELEASABLE_QUALITY = frozenset({"pass", "warning"})
 _NIT_PATTERN = re.compile(r"^[0-9]+(?:[.-][0-9]+)*$")
@@ -154,6 +169,52 @@ class CompanyCounterpartyPatternSignal:
 
 
 @dataclass(frozen=True, slots=True)
+class ProcurementJoinSummary:
+    """Counts-only receipt of the exact bridge join; no identifier or row value.
+
+    Every procurement row read for a bridged code is either an evidence-backed
+    edge or counted under a closed reason, so absent edges are never silent.
+    """
+
+    provider_registry_rows: int
+    provider_rows_without_code: int
+    provider_codes: int
+    provider_codes_without_contracts: int
+    contract_rows: int
+    matched_contract_rows: int
+    unmatched_contract_rows: tuple[tuple[str, int], ...]
+    max_contract_rows_per_code: int
+    matched_buyers: int
+    period_start: date | None
+    period_end_inclusive: date | None
+    period_verified: bool
+    join_id: str = COMPANY_PROCUREMENT_JOIN_ID
+    provider_code_collisions: Literal["fail_closed"] = "fail_closed"
+    contract_identifier_check: Literal["not_selected_by_lane"] = "not_selected_by_lane"
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "join_id": self.join_id,
+            "provider_registry_rows": self.provider_registry_rows,
+            "provider_rows_without_code": self.provider_rows_without_code,
+            "provider_codes": self.provider_codes,
+            "provider_codes_without_contracts": self.provider_codes_without_contracts,
+            "provider_code_collisions": self.provider_code_collisions,
+            "contract_rows": self.contract_rows,
+            "matched_contract_rows": self.matched_contract_rows,
+            "unmatched_contract_rows": dict(self.unmatched_contract_rows),
+            "max_contract_rows_per_code": self.max_contract_rows_per_code,
+            "matched_buyers": self.matched_buyers,
+            "contract_identifier_check": self.contract_identifier_check,
+            "period_start": self.period_start.isoformat() if self.period_start else None,
+            "period_end_inclusive": (
+                self.period_end_inclusive.isoformat() if self.period_end_inclusive else None
+            ),
+            "period_verified": self.period_verified,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class CompanyCounterpartyGraphReceipt:
     """Stable receipt for the source-to-graph decision boundary."""
 
@@ -172,6 +233,7 @@ class CompanyCounterpartyGraphReceipt:
     candidate_result_hash: str
     projection_hash: str
     signal_ids: tuple[str, ...]
+    procurement_join: ProcurementJoinSummary
     name_only_auto_merge: Literal[False] = False
     candidate_auto_usable: Literal[False] = False
     receipt_hash: str = ""
@@ -179,25 +241,8 @@ class CompanyCounterpartyGraphReceipt:
     def __post_init__(self) -> None:
         if self.receipt_hash:
             return
-        payload = {
-            "receipt_id": self.receipt_id,
-            "model_id": self.model_id,
-            "model_version": self.model_version,
-            "subject_ref": self.subject_ref,
-            "source_revision_ids": list(self.source_revision_ids),
-            "evidence_ids": list(self.evidence_ids),
-            "company_row_count": self.company_row_count,
-            "provider_registry_row_count": self.provider_registry_row_count,
-            "procurement_row_count": self.procurement_row_count,
-            "bridge_count": self.bridge_count,
-            "relationship_count": self.relationship_count,
-            "candidate_count": self.candidate_count,
-            "candidate_result_hash": self.candidate_result_hash,
-            "projection_hash": self.projection_hash,
-            "signal_ids": list(self.signal_ids),
-            "name_only_auto_merge": self.name_only_auto_merge,
-            "candidate_auto_usable": self.candidate_auto_usable,
-        }
+        payload = self.to_dict()
+        payload.pop("receipt_hash")
         object.__setattr__(self, "receipt_hash", canonical_json_hash(payload))
 
     def to_dict(self) -> dict[str, object]:
@@ -217,6 +262,7 @@ class CompanyCounterpartyGraphReceipt:
             "candidate_result_hash": self.candidate_result_hash,
             "projection_hash": self.projection_hash,
             "signal_ids": list(self.signal_ids),
+            "procurement_join": self.procurement_join.to_dict(),
             "name_only_auto_merge": self.name_only_auto_merge,
             "candidate_auto_usable": self.candidate_auto_usable,
             "receipt_hash": self.receipt_hash,
@@ -969,16 +1015,27 @@ def build_company_counterparty_graph(
     source_receipts: Sequence[Mapping[str, Any]] = (),
     allowed_dataset_ids: Sequence[str] = (SECOP_PROVIDER_REGISTRY_DATASET_ID,),
     max_comparisons: int = ENTITY_RESOLUTION_DEFAULT_MAX_COMPARISONS,
+    procurement_period: tuple[date, date] | None = None,
 ) -> CompanyCounterpartyGraph:
     """Build one public organization graph from quality-gated Silver rows.
 
     Names never create edges. The requested NIT is normalized conservatively,
     mapped to a provider code only by the provider registry, and then linked to
-    contracts only when their exact provider code matches that bridge.
+    contracts only when their exact provider code matches that bridge. When the
+    caller supplies its inclusive request period, every contract date must lie
+    inside it; the receipt then records the verified temporal partition.
     """
 
     if len(identifier_key) < 16:
         _fail("COMPANY_COUNTERPARTY_IDENTIFIER_KEY_WEAK", "Identifier key is too short.")
+    if procurement_period is not None and (
+        len(procurement_period) != 2
+        or not all(
+            isinstance(item, date) and not isinstance(item, datetime) for item in procurement_period
+        )
+        or procurement_period[0] > procurement_period[1]
+    ):
+        _fail("COMPANY_COUNTERPARTY_PERIOD_INVALID", "Procurement request period is invalid.")
     requested_nit = normalize_company_nit(company_nit)
     if frozenset(allowed_dataset_ids) != {SECOP_PROVIDER_REGISTRY_DATASET_ID}:
         _fail(
@@ -1062,16 +1119,31 @@ def build_company_counterparty_graph(
             )
         )
 
+    rows_per_code: dict[str, int] = defaultdict(int)
+    unmatched: dict[str, int] = defaultdict(int)
+    matched_buyers: set[str] = set()
     for index, row in enumerate(selected_procurement_rows):
         provider_code = _identifier(row, "counterparty_id", pattern=_PROVIDER_CODE_PATTERN)
         contract_date = _event_date(row.get("event_date"))
+        if procurement_period is not None and not (
+            procurement_period[0] <= contract_date <= procurement_period[1]
+        ):
+            _fail(
+                "COMPANY_COUNTERPARTY_PROCUREMENT_PERIOD_MISMATCH",
+                "A procurement row lies outside the requested period.",
+                field="event_date",
+            )
+        rows_per_code[provider_code] += 1
         valid_bridges = _bridges_valid_at_contract_date(
             bridges,
             provider_code=provider_code,
             contract_date=contract_date,
         )
         if not valid_bridges:
+            # Counted, never silently dropped: no edge exists before registration.
+            unmatched[UNMATCHED_BEFORE_REGISTRATION] += 1
             continue
+        matched_buyers.add(_nit_identifier(row, "organization_id"))
         buyer, relationship = _procurement_assertions(
             valid_bridges[0],
             row,
@@ -1158,6 +1230,22 @@ def build_company_counterparty_graph(
         candidate_result_hash=candidates.result_hash,
         projection_hash=projection.projection_hash,
         signal_ids=tuple(item.signal_id for item in signals),
+        procurement_join=ProcurementJoinSummary(
+            provider_registry_rows=len(selected_provider_rows),
+            provider_rows_without_code=sum(
+                row.get("counterparty_id") is None for row in selected_provider_rows
+            ),
+            provider_codes=len(provider_codes),
+            provider_codes_without_contracts=len(provider_codes - set(rows_per_code)),
+            contract_rows=len(selected_procurement_rows),
+            matched_contract_rows=len(relationships),
+            unmatched_contract_rows=tuple(sorted(unmatched.items())),
+            max_contract_rows_per_code=max(rows_per_code.values(), default=0),
+            matched_buyers=len(matched_buyers),
+            period_start=procurement_period[0] if procurement_period else None,
+            period_end_inclusive=procurement_period[1] if procurement_period else None,
+            period_verified=procurement_period is not None,
+        ),
     )
     return CompanyCounterpartyGraph(
         projection=projection,
@@ -1168,9 +1256,333 @@ def build_company_counterparty_graph(
     )
 
 
+def _join_count(value: object) -> int:
+    if type(value) is not int or value < 0:
+        _fail("COMPANY_PROCUREMENT_JOIN_INPUT_INVALID", "Join count is invalid.")
+    return value
+
+
+def _join_amount(value: object) -> Decimal | None:
+    if value is None:
+        return None
+    if not isinstance(value, Decimal) or not value.is_finite() or value < 0:
+        _fail("COMPANY_PROCUREMENT_JOIN_INPUT_INVALID", "Join amount is invalid.")
+    return value
+
+
+def _amount_text(value: Decimal) -> str:
+    text = format(value, "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def build_company_procurement_join(
+    *,
+    provider_rows: Sequence[Mapping[str, Any]],
+    reverse_rows: Sequence[Mapping[str, Any]],
+    contract_groups: Sequence[Mapping[str, Any]],
+    undated_groups: Sequence[Mapping[str, Any]],
+    contract_rows: Sequence[Mapping[str, Any]],
+    contract_rows_truncated: bool,
+    cohort_start: date,
+    cohort_end: date,
+    max_provider_codes: int,
+) -> dict[str, Any]:
+    """Join one accepted directory NIT to SECOP II contracts with exact receipts.
+
+    Inputs are P09-validated projections of one revision-stable partition: the
+    registry rows of exactly this NIT, every registry row carrying a selected
+    code (reduced to a same-identifier flag), source-native grouped counts and
+    sums for the signature cohort, undated counts, and the cohort's rows. A
+    contract is matched only when its code belongs to this NIT alone and it was
+    signed on or after that code's earliest registration. Every other record is
+    counted under a closed reason. The registered-value total is computed only
+    from a complete, cross-checked row set; it is never revenue or payment.
+    """
+
+    if (
+        not isinstance(cohort_start, date)
+        or not isinstance(cohort_end, date)
+        or not cohort_start < cohort_end
+        or type(contract_rows_truncated) is not bool
+        or type(max_provider_codes) is not int
+        or max_provider_codes < 1
+    ):
+        _fail("COMPANY_PROCUREMENT_JOIN_INPUT_INVALID", "Join partition bounds are invalid.")
+    registrations: dict[str, list[date | None]] = defaultdict(list)
+    rows_without_code = rows_unsupported_code = 0
+    for row in provider_rows:
+        code_status = row.get("code_status")
+        registered = row.get("registered_on")
+        if registered is not None and (
+            not isinstance(registered, date) or isinstance(registered, datetime)
+        ):
+            _fail("COMPANY_PROCUREMENT_JOIN_INPUT_INVALID", "Registration date is invalid.")
+        if code_status == "supported":
+            code = row.get("provider_code")
+            if not isinstance(code, str) or not _PROVIDER_CODE_PATTERN.fullmatch(code):
+                _fail("COMPANY_PROCUREMENT_JOIN_INPUT_INVALID", "Provider code is invalid.")
+            registrations[code].append(registered)
+        elif code_status == "missing":
+            rows_without_code += 1
+        elif code_status == "unsupported":
+            rows_unsupported_code += 1
+        else:
+            _fail("COMPANY_PROCUREMENT_JOIN_INPUT_INVALID", "Registry row status is invalid.")
+    codes = sorted(registrations)
+    account = {code: index + 1 for index, code in enumerate(codes)}
+    registry = {
+        "provider_registry_rows": len(provider_rows),
+        "provider_rows_without_code": rows_without_code,
+        "provider_rows_unsupported_code": rows_unsupported_code,
+        "provider_codes": len(codes),
+    }
+    base: dict[str, Any] = {
+        "join_id": COMPANY_PROCUREMENT_JOIN_ID,
+        "version": COMPANY_PROCUREMENT_JOIN_VERSION,
+        "cohort": {
+            "field": "fecha_de_firma",
+            "basis": "contract_signature_date",
+            "start_inclusive": cohort_start.isoformat(),
+            "end_exclusive": cohort_end.isoformat(),
+            "temporal_mode": "as_observed_source_snapshot",
+        },
+        "name_matching_used": False,
+        "auto_merge": False,
+        "revenue_inference": False,
+    }
+    if not codes or len(codes) > max_provider_codes:
+        return {
+            **base,
+            "outcome": "no_provider_code" if not codes else "provider_code_bound_exceeded",
+            "identity_resolution": "not_observed" if not codes else "unresolved",
+            "provider_accounts": [],
+            # No contract source was read: every contract dimension is unknown.
+            "cardinality": {
+                **registry,
+                "provider_codes_shared": None,
+                "provider_codes_without_contracts_in_cohort": None,
+                "contract_records_in_cohort": None,
+                "contract_rows_returned": None,
+                "max_records_per_provider_code": None,
+                "matched_buyers": None,
+                "rows_complete": None,
+            },
+            "counts": None,
+            "registered_value": {
+                "status": "not_applicable",
+                "amount": None,
+                "currency": "COP",
+                "contracts": None,
+                "withheld_reasons": [],
+            },
+            "contracts": [],
+            "contracts_truncated": False,
+        }
+
+    ownership: dict[str, set[bool]] = defaultdict(set)
+    for row in reverse_rows:
+        code, same = row.get("provider_code"), row.get("same_identifier")
+        if code not in account or type(same) is not bool:
+            _fail("COMPANY_PROCUREMENT_JOIN_INPUT_INVALID", "Reverse registry row is invalid.")
+        ownership[code].add(same)
+    status: dict[str, str] = {}
+    valid_from: dict[str, date] = {}
+    for code in codes:
+        dates = registrations[code]
+        if False in ownership[code]:
+            status[code] = UNRESOLVED_SHARED_CODE
+        elif True not in ownership[code]:
+            # The forward row must reappear in the reverse read of the same snapshot.
+            status[code] = UNRESOLVED_REVERSE_INCONSISTENT
+        elif any(item is None for item in dates):
+            status[code] = UNRESOLVED_REGISTRATION_DATE
+        else:
+            status[code] = "exact"
+            valid_from[code] = min(item for item in dates if item is not None)
+
+    def groups(items: Sequence[Mapping[str, Any]], *, full: bool) -> dict[str, Mapping[str, Any]]:
+        result: dict[str, Mapping[str, Any]] = {}
+        for item in items:
+            code = item.get("provider_code")
+            if code not in account or code in result:
+                _fail("COMPANY_PROCUREMENT_JOIN_INPUT_INVALID", "Grouped count is invalid.")
+            if _join_count(item.get("records")) < 1:
+                _fail("COMPANY_PROCUREMENT_JOIN_INPUT_INVALID", "Grouped count is invalid.")
+            if full:
+                for key in ("contract_ids", "distinct_contract_ids", "value_count"):
+                    _join_count(item.get(key))
+                _join_amount(item.get("value_sum"))
+            result[code] = item
+        return result
+
+    cohort_groups = groups(contract_groups, full=True)
+    undated = groups(undated_groups, full=False)
+    rows_by_code: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for row in contract_rows:
+        code = row.get("provider_code")
+        signed = row.get("signature_date")
+        if (
+            code not in account
+            or not isinstance(signed, date)
+            or isinstance(signed, datetime)
+            or not cohort_start <= signed < cohort_end
+            or row.get("value_status") not in {"present", "missing", "invalid"}
+            or (row.get("value_status") == "present") != (row.get("registered_value") is not None)
+        ):
+            _fail("COMPANY_PROCUREMENT_JOIN_INPUT_INVALID", "Contract row is invalid.")
+        _join_amount(row.get("registered_value"))
+        rows_by_code[code].append(row)
+    records = {
+        code: int(cohort_groups[code]["records"]) if code in cohort_groups else 0 for code in codes
+    }
+    rows_match_groups = all(len(rows_by_code[code]) == records[code] for code in codes)
+    rows_complete = not contract_rows_truncated and rows_match_groups
+
+    def classify(row: Mapping[str, Any]) -> str:
+        code = row["provider_code"]
+        if status[code] != "exact":
+            return status[code]
+        if row["signature_date"] >= valid_from[code]:
+            return "matched"
+        return UNMATCHED_BEFORE_REGISTRATION
+
+    matched_records = before_registration = 0
+    unresolved: dict[str, int] = defaultdict(int)
+    accounts = []
+    for code in codes:
+        count = records[code]
+        if status[code] != "exact":
+            unresolved[status[code]] += count
+        elif valid_from[code] <= cohort_start:
+            matched_records += count
+        elif valid_from[code] >= cohort_end:
+            before_registration += count
+        elif rows_complete:
+            early = sum(row["signature_date"] < valid_from[code] for row in rows_by_code[code])
+            before_registration += early
+            matched_records += count - early
+        else:
+            unresolved[UNRESOLVED_TEMPORAL_SPLIT] += count
+        accounts.append(
+            {
+                "account": account[code],
+                "resolution": status[code],
+                "registered_on": valid_from[code].isoformat() if code in valid_from else None,
+                "records_in_cohort": count,
+                "undated_records": int(undated[code]["records"]) if code in undated else 0,
+            }
+        )
+    shared = sum(
+        status[code] in {UNRESOLVED_SHARED_CODE, UNRESOLVED_REVERSE_INCONSISTENT} for code in codes
+    )
+    if shared == 0:
+        identity = "exact"
+    elif shared == len(codes):
+        identity = "ambiguous"
+    else:
+        identity = "partially_ambiguous"
+    matched_rows = [row for row in contract_rows if classify(row) == "matched"]
+    reasons: list[str] = []
+    if matched_records and not rows_complete:
+        reasons.append(
+            "PARTITION_EXCEEDS_VERIFIABLE_ROWS"
+            if contract_rows_truncated
+            else "AGGREGATE_ROW_COUNT_MISMATCH"
+        )
+    elif matched_records:
+        identifiers = [row.get("contract_id") for row in matched_rows]
+        if any(not isinstance(item, str) or not item for item in identifiers):
+            reasons.append("MISSING_CONTRACT_ID")
+        elif len(set(identifiers)) != len(identifiers):
+            reasons.append("DUPLICATE_CONTRACT_ID")
+        if any(row["value_status"] != "present" for row in matched_rows):
+            reasons.append("INCOMPLETE_REGISTERED_VALUE")
+        for code in codes:
+            if code not in cohort_groups:
+                continue
+            group, code_rows = cohort_groups[code], rows_by_code[code]
+            present = [
+                row["registered_value"] for row in code_rows if row["registered_value"] is not None
+            ]
+            present_count = sum(row["value_status"] == "present" for row in code_rows)
+            code_ids = [row.get("contract_id") for row in code_rows if row.get("contract_id")]
+            if (
+                group["value_count"] != present_count
+                or group["contract_ids"] != len(code_ids)
+                or group["distinct_contract_ids"] != len(set(code_ids))
+                or (group["value_sum"] or Decimal(0)) != sum(present, Decimal(0))
+            ):
+                reasons.append("AGGREGATE_ROW_VALUE_MISMATCH")
+                break
+    if not matched_records:
+        value = {"status": "no_matched_contracts", "amount": None, "contracts": 0}
+    elif reasons:
+        value = {"status": "withheld", "amount": None, "contracts": matched_records}
+    else:
+        total = sum((row["registered_value"] for row in matched_rows), Decimal(0))
+        value = {
+            "status": "computed",
+            "amount": _amount_text(total),
+            "contracts": len(matched_rows),
+        }
+    buyers = {row.get("buyer_identifier") for row in matched_rows if row.get("buyer_identifier")}
+    return {
+        **base,
+        "outcome": "ambiguous_identity"
+        if identity == "ambiguous"
+        else "matched_contracts"
+        if matched_records
+        else "no_matched_contracts_in_cohort",
+        "identity_resolution": identity,
+        "provider_accounts": accounts,
+        "cardinality": {
+            **registry,
+            "provider_codes_shared": shared,
+            "provider_codes_without_contracts_in_cohort": sum(records[c] == 0 for c in codes),
+            "contract_records_in_cohort": sum(records.values()),
+            "contract_rows_returned": len(contract_rows),
+            "max_records_per_provider_code": max(records.values(), default=0),
+            "matched_buyers": len(buyers) if rows_complete else None,
+            "rows_complete": rows_complete,
+        },
+        "counts": {
+            "matched_records": matched_records,
+            "unmatched": {
+                UNMATCHED_BEFORE_REGISTRATION: before_registration,
+                UNMATCHED_UNDATED: sum(int(item["records"]) for item in undated.values()),
+            },
+            "unresolved": {
+                reason: unresolved.get(reason, 0)
+                for reason in (*_UNRESOLVED_CODE_REASONS, UNRESOLVED_TEMPORAL_SPLIT)
+            },
+        },
+        "registered_value": {**value, "currency": "COP", "withheld_reasons": sorted(reasons)},
+        "contracts": [
+            {
+                "source_row_id": row["source_row_id"],
+                "contract_id": row.get("contract_id"),
+                "provider_account": account[row["provider_code"]],
+                "classification": classify(row),
+                "signature_date": row["signature_date"].isoformat(),
+                "buyer_identifier": row.get("buyer_identifier"),
+                "buyer_name": row.get("buyer_name"),
+                "registered_value": _amount_text(row["registered_value"])
+                if row["registered_value"] is not None
+                else None,
+                "value_status": row["value_status"],
+                "source_status": row.get("source_status"),
+            }
+            for row in contract_rows
+        ],
+        "contracts_truncated": contract_rows_truncated,
+    }
+
+
 __all__ = [
     "COMPANY_COUNTERPARTY_MODEL_ID",
     "COMPANY_COUNTERPARTY_MODEL_VERSION",
+    "COMPANY_PROCUREMENT_JOIN_ID",
+    "COMPANY_PROCUREMENT_JOIN_VERSION",
     "COMPANY_PROFILE_DATASET_ID",
     "SECOP_CONTRACT_DATASET_ID",
     "SECOP_PROVIDER_BRIDGE_DATASET_ID",
@@ -1184,7 +1596,9 @@ __all__ = [
     "CompanyCounterpartyGraphReceipt",
     "CompanyCounterpartyPatternSignal",
     "ExactNITProviderBridge",
+    "ProcurementJoinSummary",
     "build_company_counterparty_graph",
+    "build_company_procurement_join",
     "build_exact_nit_provider_bridge",
     "normalize_company_nit",
 ]

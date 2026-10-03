@@ -592,12 +592,23 @@ class ApplicationRepositories:
         patch: UpdateCaseRequest,
         context: MutationContext,
     ) -> CaseDetail:
-        db = self._write()
+        self._write()
         tenant_id = self._tenant_context(context)
         self._require("case:write", "case", case_id, tenant_id)
+        return self._apply_case_update(tenant_id, case_id, patch, context.expected_version)
+
+    def _apply_case_update(
+        self,
+        tenant_id: str,
+        case_id: str,
+        patch: UpdateCaseRequest,
+        expected_version: int | None = None,
+    ) -> CaseDetail:
+        """Persist a case header change the caller has already authorized."""
+        db = self._write()
         row = self._visible_case_row(tenant_id, case_id)
-        if context.expected_version is not None:
-            ensure_version(row["version"], context.expected_version, "Case")
+        if expected_version is not None:
+            ensure_version(row["version"], expected_version, "Case")
         prior = self._case_detail(row)
         changes = patch.model_dump(exclude_none=True)
         changes.update({"version": prior.version + 1, "updated_at": self._guard.now()})

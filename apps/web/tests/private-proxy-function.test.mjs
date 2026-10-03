@@ -107,6 +107,40 @@ test("retained department briefs use private closed POST routes only", () => {
   assert.equal(handler.policy("/v1/territory-briefs/arbitrary", "POST"), null);
 });
 
+test("DANE profile catalog and commands stay private, closed and uncached", async () => {
+  const catalog = "/v1/profile-briefs/catalog";
+  assert.deepEqual(handler.policy(catalog, "GET"), ["geography_id", "as_of"]);
+  assert.equal(handler.policy(catalog, "POST"), null);
+  for (const path of ["/v1/profile-briefs", "/v1/profile-briefs/preview"]) {
+    assert.deepEqual(handler.policy(path, "POST"), []);
+    assert.equal(handler.policy(path, "GET"), null);
+    assert.equal(handler.policy(path + "/extra", "POST"), null);
+  }
+  for (const path of [catalog, "/v1/profile-briefs", "/v1/profile-briefs/preview"]) assert.equal(publicHandler.routePolicy(path), null);
+  const anonymous = res(); await handler(req(catalog, { token: "" }), anonymous);
+  assert.equal(anonymous.statusCode, 401);
+  for (const query of ["&geography_id=geo-divipola-05&geography_id=geo-divipola-11", "&geography_id=geo-divipola-05&tenant_id=foreign"]) {
+    const request = req(catalog); request.url += query;
+    const rejected = res(); await handler(request, rejected);
+    assert.equal(rejected.statusCode, 400);
+  }
+  const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
+  let calls = 0;
+  globalThis.fetch = async (url, options) => {
+    calls++;
+    assert.equal(String(url), "https://api.example.test/v1/profile-briefs/catalog?geography_id=geo-divipola-05");
+    assert.equal(options.cache, "no-store");
+    return Response.json({ isolated: true });
+  };
+  try {
+    const request = req(catalog); request.url += "&geography_id=geo-divipola-05";
+    const accepted = res(); await handler(request, accepted);
+    assert.equal(accepted.statusCode, 200); assert.equal(calls, 1);
+    assert.match(accepted.headers["Cache-Control"], /no-store/);
+  } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
+});
+
 test("change inbox history is a bounded private read with closed filters", () => {
   assert.deepEqual(handler.policy("/v1/changes", "GET"), ["cursor", "limit", "state", "owner", "case_id"]);
   assert.deepEqual(handler.policy("/v1/changes/change-test/history", "GET"), ["cursor", "limit"]);
@@ -471,4 +505,43 @@ test("private relationship assertions have exact private methods and revision re
   assert.equal(handler.policy(root + "/assertion-test", "POST"), null);
   assert.equal(handler.policy(root + "/assertion-test/delete", "POST"), null);
   assert.equal(publicHandler.routePolicy(root), null);
+});
+
+test("batch result exports are exact private GET attachments with a requested type", async () => {
+  const path = "/v1/batches/batch_Test:1/export";
+  assert.deepEqual(handler.policy(path, "GET"), ["version", "format"]);
+  assert.equal(handler.policy(path, "POST"), null);
+  assert.equal(handler.policy(path + "/extra", "GET"), null);
+  assert.deepEqual(handler.policy("/v1/portfolios/portfolio-one/watches", "GET"), []);
+  assert.equal(handler.policy("/v1/portfolios/portfolio-one/watches", "POST"), null);
+  for (const route of [path, "/v1/portfolios/portfolio-one/watches"]) assert.equal(publicHandler.routePolicy(route), null);
+  const priorFetch = globalThis.fetch, priorBase = process.env.CPDI_UPSTREAM_API_BASE_URL;
+  process.env.CPDI_UPSTREAM_API_BASE_URL = "https://api.example.test";
+  const csv = Buffer.from('"lote_id"\r\n"=isolated"\r\n');
+  const requested = [];
+  globalThis.fetch = async (url) => { requested.push(String(url)); return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", ETag: '"isolated-hash"', "Content-Disposition": 'attachment; filename="../upstream.html"' } }); };
+  const download = (query) => { const request = req(path); request.url += query; return request; };
+  try {
+    const response = { ...res(), end(bytes) { this.body = bytes; } };
+    await handler(download("&version=4&format=csv"), response);
+    assert.equal(response.statusCode, 200); assert.deepEqual(response.body, csv);
+    assert.equal(response.headers["Content-Type"], "text/csv; charset=utf-8");
+    assert.equal(response.headers["Content-Disposition"], 'attachment; filename="lote-batch-test-1-v4.csv"');
+    assert.match(response.headers["Cache-Control"], /no-store/);
+    assert.equal(response.headers.ETag, '"isolated-hash"');
+    assert.equal(new URL(requested[0]).searchParams.get("format"), "csv");
+    const mismatch = res(); await handler(download("&version=4&format=json"), mismatch);
+    assert.equal(mismatch.statusCode, 502); assert.equal(mismatch.body.error.code, "PRIVATE_EXPORT_INVALID");
+    for (const query of ["&version=4&format=csv&tenant_id=foreign", "&version=4&version=5&format=csv"]) {
+      const rejected = res(); await handler(download(query), rejected);
+      assert.equal(rejected.statusCode, 400);
+    }
+    globalThis.fetch = async () => Response.json({ error: { code: "BATCH_EXPORT_VERSION_CHANGED" } }, { status: 409 });
+    const stale = res(); await handler(download("&version=4&format=csv"), stale);
+    assert.equal(stale.statusCode, 409); assert.equal(stale.body.error.code, "BATCH_EXPORT_VERSION_CHANGED");
+  } finally { globalThis.fetch = priorFetch; if (priorBase === undefined) delete process.env.CPDI_UPSTREAM_API_BASE_URL; else process.env.CPDI_UPSTREAM_API_BASE_URL = priorBase; }
+});
+
+test("workflow list accepts the exact directory-candidate review filter", () => {
+  assert.deepEqual(handler.policy("/v1/workflows", "GET"), ["query", "kind", "limit", "cursor", "candidate_id"]);
 });

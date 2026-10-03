@@ -29,6 +29,8 @@ releases/native_stack_r1/bundle/
 # Builders and small curated analytical outputs remain versioned separately.
 releases/native_stack_r1/data/source-foundation/
 releases/native_stack_r1/data/survey-discovery/
+# Test copy of accepted shared state (the company directory); never a build input.
+releases/native_stack_r1/state/
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm

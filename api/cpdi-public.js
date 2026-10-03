@@ -79,6 +79,11 @@ function routePolicy(rawPath) {
     return { path, authenticated: true, purposeCode: "public_organization_observation",
       query: new Set() };
   }
+  // Exact directory-NIT procurement join; one closed signature-year parameter.
+  if (/^\/v1\/organizations\/candidates\/company-candidate-[a-f0-9]{64}\/procurement$/.test(path)) {
+    return { path, authenticated: true, purposeCode: "public_organization_observation",
+      query: new Set(["year"]) };
+  }
   if (path === "/v1/organizations/discover") {
     return { path, authenticated: true, purposeCode: "public_organization_observation",
       query: new Set(["query", "limit"]) };
@@ -86,6 +91,10 @@ function routePolicy(rawPath) {
   if (path === "/v1/buyer-discovery") {
     return { path, authenticated: true, purposeCode: "public_procurement_research",
       query: new Set(["stage", "term", "year", "department", "limit", "buyer_channel"]) };
+  }
+  // Reviewed answerability metadata only; private industry declarations never reach it.
+  if (path === "/v1/market-answerability") {
+    return { path, authenticated: true, purposeCode: "public_procurement_research", query: new Set() };
   }
   if (/^\/v1\/surveys(?:\/(?:[0-9]{1,8}|publication-[a-f0-9]{24})(?:\/indicators)?)?$/.test(path)) {
     return { path, authenticated: true, purposeCode: "public_territory_pilot",

@@ -5,6 +5,7 @@ import {
   previewPublishedBrief, readPublishedCatalog, savePublishedBrief, validatePublishedBrief,
   type CatalogQuery, type PublishedBrief, type PublishedCatalog, type PublishedCell,
 } from "../published-consumer";
+import type { PublishedFamily } from "../published-families";
 import { reconcileWork, workPending } from "../workflows";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "./PrivateWorkspace";
 import { SurveyIndicatorTable } from "./SurveyExplorerIndicators";
@@ -42,24 +43,26 @@ export function SavedPublishedBrief({ payload, tenant }: { payload: Record<strin
     : <p role="alert">No fue posible verificar esta selección; no se muestran valores sustitutos.</p>;
 }
 
-export function PublishedConsumerPanel() {
+export function PublishedConsumerPanel({ initialFamily }: { initialFamily?: PublishedFamily }) {
   const { session } = usePrivateWorkspace();
   return <Panel title="Preguntas publicadas sobre consumo y condiciones de vida"
     subtitle="Cultura, lectura, tiempo, gasto, vivienda, acceso digital, turismo y micronegocios; solo celdas materializadas y verificadas.">
     <p>Elige una familia y las observaciones que responden a tu pregunta. Cada celda conserva su propia población, dominio, periodo y denominador. Puedes guardar hasta 20 sin sumarlas ni presentarlas como comparables.</p>
     <PrivateWorkspaceAccess />
-    {session ? <Actions key={JSON.stringify([session.token, session.expiresAt, session.principal])}
-      token={session.token} tenant={session.principal.tenant_id!} actor={session.principal.principal_id}
+    {initialFamily ? <p role="status">Familia preseleccionada desde el resumen de respuestas: {initialFamily}. Revisa cada celda antes de guardarla.</p> : null}
+    {session ? <Actions key={JSON.stringify([session.token, session.expiresAt, session.principal, initialFamily ?? null])}
+      initialFamily={initialFamily} token={session.token} tenant={session.principal.tenant_id!} actor={session.principal.principal_id}
       allowed={["case:create", "entity:read"].every(permission => session.principal.permissions.includes(permission) || session.principal.permissions.includes("*"))} /> : null}
     <details><summary>Consultar el informe digital anterior</summary><SurveyMarketBrief /></details>
   </Panel>;
 }
 
-function Actions({ token, tenant, actor, allowed }: { token: string; tenant: string; actor: string; allowed: boolean }) {
+function Actions({ initialFamily, token, tenant, actor, allowed }: { initialFamily: PublishedFamily | undefined; token: string; tenant: string; actor: string; allowed: boolean }) {
   const filterId = useId();
-  const [family, setFamily] = useState("");
+  const [family, setFamily] = useState<string>(initialFamily ?? "");
   const [draft, setDraft] = useState("");
-  const [query, setQuery] = useState<CatalogQuery | null>(null);
+  // A route-selected family only opens its bounded catalog read; selection and saving stay explicit.
+  const [query, setQuery] = useState<CatalogQuery | null>(() => initialFamily ? catalogQuerySchema.parse({ family: initialFamily }) : null);
   const [catalog, setCatalog] = useState<{ key: string; data: PublishedCatalog } | null>(null);
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);

@@ -302,6 +302,15 @@ qualification to needs-information. See
 [commercial assessments](COMMERCIAL_ASSESSMENTS.md) for supported citations,
 legacy hash preservation, explicit limits and review behavior.
 
+## Decision lifecycle
+
+Decisions record bounded structured alternatives (retained free text stays
+readable and unchanged), owner and assignee changes are audited with before/after
+values and shown in case history, and dated approvals that lapse are recorded as
+expired with an owned follow-up task by the stopped-by-default
+`decision_expiry_sensor` through this writer. Details, the sensor runbook and the
+policy-selected queue priority are in [DECISION_LIFECYCLE.md](DECISION_LIFECYCLE.md).
+
 ## Private relationship assertions
 
 Relationship and shortlist cases have a bounded, dedicated human assertion workflow

@@ -15,7 +15,7 @@ export function privateListSummary(work: Work | null, check: Check) {
   return value.status === "no_match_in_version" ? `Sin coincidencia en la versión ${value.list.version}` : value.status === "unavailable" ? `Lista no disponible: ${reasons[value.reason ?? ""] ?? "sin versión utilizable"}` : `${matchLabels[value.status]} · versión ${value.list.version}`;
 }
 
-function MatchCard({ evidence, use }: { evidence: Evidence; use: ListUse | undefined }) {
+export function MatchCard({ evidence, use }: { evidence: Evidence; use: ListUse | undefined }) {
   const parsed = matchSchema.safeParse(evidence.payload);
   if (!parsed.success) return <p role="alert">La evidencia de lista privada no cumple su contrato y no se muestra.</p>;
   const match = parsed.data;

@@ -1,7 +1,9 @@
 """Isolated contract tests; synthetic records never ship in runtime data."""
 
+import json
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -11,6 +13,10 @@ from fastapi.testclient import TestClient
 from cpdi_api import create_app
 from cpdi_app_state import SQLiteApplicationState
 from cpdi_contracts import CreateApiClientRequest, MutationContext, canonical_json_hash
+from cpdi_contracts.market_answerability import (
+    MarketAnswerabilityCatalog,
+    market_answerability_catalog,
+)
 from cpdi_contracts.opportunities import (
     BuyerScope,
     BuyerSnapshot,
@@ -18,6 +24,8 @@ from cpdi_contracts.opportunities import (
     observation_id,
     snapshot_id,
 )
+
+WEB_FIXTURE = Path(__file__).resolve().parents[2] / "web/tests/market-answerability.fixture.json"
 
 
 def snapshot(scope=None):
@@ -122,6 +130,34 @@ def test_auth_closed_scope_and_unavailable(api_bundle):
             == 400
         )
         assert reads.calls == 1
+
+
+def test_answerability_catalog_is_closed_public_metadata_without_source_reads(api_bundle):
+    reads = Reads()
+    app = create_app(api_bundle.settings, replace(api_bundle.services, opportunity_reads=reads))
+    with TestClient(app) as client:
+        assert client.get("/v1/market-answerability").status_code == 401
+        response = client.get("/v1/market-answerability", headers=api_bundle.auth)
+        assert response.status_code == 200
+        catalog = MarketAnswerabilityCatalog.model_validate(response.json())
+        assert catalog == market_answerability_catalog()
+        # The browser fixture is exactly the served matrix and per-class matches.
+        served = response.json()
+        fixture = json.loads(WEB_FIXTURE.read_text(encoding="utf-8"))
+        assert served["industry"]["classes"] == fixture.pop("classes")
+        assert {key: served[key] for key in fixture} == fixture
+        verdicts = {item.buyer_channel: item.verdict for item in catalog.channels}
+        assert verdicts == {
+            "public_institutions": "answerable",
+            "households": "routed_to_published_consumer",
+            "private_businesses": "not_answerable_with_current_sources",
+        }
+        # A private industry declaration is never accepted as a public query parameter.
+        for suffix in ("?buyer_industry=5511", "?code=5511", "?buyer_channel=households"):
+            rejected = client.get("/v1/market-answerability" + suffix, headers=api_bundle.auth)
+            assert rejected.status_code == 400
+            assert rejected.json()["error"]["code"] == "PARAMETERS_INVALID"
+    assert reads.calls == 0
 
 
 @pytest.mark.parametrize("corruption", ["scope", "hash", "unknown", "amount", "url", "count"])

@@ -20,6 +20,7 @@ from cpdi_api.decision_models import DecisionCatalog, DecisionResult
 from cpdi_api.middleware import RequestBoundaryMiddleware
 from cpdi_api.models import ApiServices
 from cpdi_api.organization_models import CaseListQuery, OrganizationLookup, OrganizationScreening
+from cpdi_api.organization_procurement_models import OrganizationProcurement
 from cpdi_api.security import ApiSecurity, CallbackSigner, require_idempotency
 from cpdi_api.survey_brief_models import SurveyBrief
 from cpdi_api.survey_models import SurveyDetail, SurveyIndicators, SurveyPage
@@ -97,6 +98,10 @@ from cpdi_contracts import (
     StartupResponse,
     TraceId,
     Unauthorized,
+)
+from cpdi_contracts.market_answerability import (
+    MarketAnswerabilityCatalog,
+    market_answerability_catalog,
 )
 from cpdi_contracts.opportunities import (
     BuyerResult,
@@ -359,6 +364,10 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     from cpdi_api.territory_brief_routes import register_territory_brief_routes
 
     register_territory_brief_routes(app, services, security)
+
+    from cpdi_api.profile_brief_routes import register_profile_brief_routes
+
+    register_profile_brief_routes(app, services, security)
     from cpdi_api.private_list_routes import register_private_list_routes
 
     register_private_list_routes(app, services, security)
@@ -748,6 +757,48 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             ) from None
 
     @app.get(
+        "/v1/organizations/candidates/{candidate_id}/procurement",
+        operation_id="organizations.candidate.procurement",
+        response_model=OrganizationProcurement,
+    )
+    async def organization_candidate_procurement(
+        request: Request,
+        principal: entity_read,
+        candidate_id: str = ApiPath(pattern=r"^company-candidate-[a-f0-9]{64}$"),
+        year: int = Query(ge=2022, le=2026),
+    ):
+        # Exact directory NIT -> SECOP provider code -> contract join with partition
+        # receipts, bound to the accepted candidate; registered values are not revenue.
+        del principal
+        _closed_parameters(request, {"year"})
+        if services.company_directory is None or services.organization_reads is None:
+            raise DependencyUnavailable(
+                "Organization procurement is not configured.", code="ORGANIZATION_READS_DISABLED"
+            )
+        candidate = services.company_directory.lookup_candidate(candidate_id)
+        if candidate.get("candidate_id") != candidate_id:
+            raise ContractViolation(
+                "Directory returned a different candidate.", code="DIRECTORY_CANDIDATE_MISMATCH"
+            )
+        try:
+            result = OrganizationProcurement.model_validate(
+                await services.organization_reads.procurement(candidate, year)
+            )
+        except ValidationError:
+            raise DependencyUnavailable(
+                "Organization result failed validation.", code="ORGANIZATION_RESPONSE_INVALID"
+            ) from None
+        if (
+            result.directory_identity.candidate_id != candidate_id
+            or result.cohort.start_inclusive.year != year
+        ):
+            raise DependencyUnavailable(
+                "Organization result is bound to another scope.",
+                code="ORGANIZATION_RESPONSE_INVALID",
+            )
+        return result
+
+    @app.get(
         "/v1/survey-briefs",
         operation_id="surveys.brief",
         response_model=SurveyBrief,
@@ -870,6 +921,20 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             )
         return services.ontology_coverage.resources(query, kind, access_status, offset, limit)
 
+    @app.get(
+        "/v1/market-answerability",
+        operation_id="buyers.answerability",
+        response_model=MarketAnswerabilityCatalog,
+    )
+    def buyers_answerability(
+        request: Request, principal: entity_read
+    ) -> MarketAnswerabilityCatalog:
+        # Reviewed public metadata only: a private industry declaration is resolved by the
+        # caller against this catalog and never travels in a public query.
+        del principal
+        _closed_parameters(request, set())
+        return market_answerability_catalog()
+
     @app.get("/v1/buyer-discovery", operation_id="buyers.discover", response_model=BuyerResult)
     async def buyers_discover(
         request: Request,
@@ -889,7 +954,8 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         )
         if buyer_channel != "public_institutions":
             raise ContractViolation(
-                "SECOP cannot answer private-business or household buyer demand.",
+                "SECOP cannot answer private-business or household buyer demand; "
+                "/v1/market-answerability names the evidence that can.",
                 code="BUYER_CHANNEL_UNSUPPORTED",
             )
         try:
@@ -1411,6 +1477,9 @@ def create_internal_callback_app(settings: ApiSettings, services: ApiServices) -
     from cpdi_api.workspace_routes import register_internal_workspace_routes
 
     register_internal_workspace_routes(app, services, verify_callback)
+    from cpdi_api.decision_expiry_routes import register_internal_decision_expiry_routes
+
+    register_internal_decision_expiry_routes(app, services, verify_callback)
     from cpdi_api.document_routes import register_internal_document_routes
 
     register_internal_document_routes(app, services, verify_callback)
