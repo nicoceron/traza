@@ -68,13 +68,27 @@ def test_private_port_is_cluster_only_and_has_independent_secret_tmpfs():
     assert public["volumeMounts"][-1]["name"] != private["volumeMounts"][-1]["name"]
     assert service["spec"]["type"] == "ClusterIP"
     assert {item["port"] for item in service["spec"]["ports"]} == {8000, 8001}
-    base = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]
-    assert base["api-internal"]["ports"] == []
-    assert base["api-internal"]["network_mode"] == "service:api"
-    assert base["api-internal"]["networks"] == []
-    assert base["api-internal"]["environment"] == base["api"]["environment"]
-    assert base["dagster-daemon"]["depends_on"]["api-internal"]["condition"] == "service_healthy"
-    assert "INTERNAL_CALLBACK_URL=http://api:8001" in (ROOT / "ops/env/production.env").read_text()
+    assert "hostNetwork" not in pod
+    assert private["env"] == public["env"]
+    assert private["envFrom"] == public["envFrom"]
+    assert private["readinessProbe"]["httpGet"] == {
+        "path": "/internal/health/details",
+        "port": "internal",
+    }
+    ingress = yaml.safe_load((ROOT / "ops/kubernetes/ingress.yaml").read_text())
+    backends = [
+        path["backend"]["service"]
+        for rule in ingress["spec"]["rules"]
+        for path in rule["http"]["paths"]
+    ]
+    assert all(backend["port"] == {"name": "http"} for backend in backends)
+    runtime = next(
+        item
+        for item in yaml.safe_load_all((ROOT / "ops/kubernetes/config.yaml").read_text())
+        if item["metadata"]["name"] == "cpdi-runtime"
+    )
+    assert service["metadata"]["name"] == "api"
+    assert runtime["data"]["INTERNAL_CALLBACK_URL"] == "http://api:8001"
 
 
 def test_startup_lock_excludes_an_independent_process(tmp_path, monkeypatch):

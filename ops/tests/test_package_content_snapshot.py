@@ -16,7 +16,7 @@ SPEC.loader.exec_module(MODULE)
 def test_filters_private_and_large_non_code_inputs():
     for name in (
         "apps/web/.env",
-        "ops/env/production.env",
+        "ops/runtime/production.env",
         "data/x.parquet",
         "data/x.xls",
         "data/x.xlsx",

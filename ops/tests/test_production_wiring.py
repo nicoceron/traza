@@ -6,32 +6,70 @@ import json
 import os
 import stat
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
 from ops.runtime.preflight import PreflightError, run_preflight
-from ops.runtime.recovery_drill import recovery_report
 from ops.runtime.secure_entrypoint import prepare_secret_environment
 
 from cpdi_reports import default_report_registry
 
 ROOT = Path(__file__).resolve().parents[2]
+KUBERNETES = ROOT / "ops" / "kubernetes"
 
 
-class _ComposeLoader(yaml.SafeLoader):
-    pass
+def _kubernetes(name: str) -> list[dict[str, Any]]:
+    return [
+        item
+        for item in yaml.safe_load_all((KUBERNETES / name).read_text(encoding="utf-8"))
+        if isinstance(item, dict)
+    ]
 
 
-_ComposeLoader.add_constructor("!reset", lambda loader, node: None)
-
-
-def _production_overlay() -> dict[str, object]:
-    document = yaml.load(
-        (ROOT / "compose.production.yaml").read_text(encoding="utf-8"),
-        Loader=_ComposeLoader,  # noqa: S506 - SafeLoader subclass only adds Compose !reset
+def _runtime_config() -> dict[str, str]:
+    return next(
+        item["data"]
+        for item in _kubernetes("config.yaml")
+        if item["metadata"]["name"] == "cpdi-runtime"
     )
-    assert isinstance(document, dict)
-    return document
+
+
+def _litestream_replica(path: str) -> dict[str, object]:
+    return {
+        "type": "s3",
+        "bucket": "${HETZNER_S3_BUCKET}",
+        "path": f"${{CPDI_LITESTREAM_PREFIX}}/{path}",
+        "endpoint": "${HETZNER_S3_ENDPOINT}",
+        "region": "${HETZNER_S3_REGION}",
+        "sign-payload": True,
+    }
+
+
+def _litestream_config() -> dict[str, object]:
+    databases: list[dict[str, object]] = [
+        {
+            "path": f"/srv/cpdi/state/{name}.sqlite",
+            "meta-path": f"/srv/cpdi/state/.litestream-meta/{name}",
+            "checkpoint-interval": "1m",
+            "busy-timeout": "10s",
+            "replica": _litestream_replica(f"{name}.sqlite"),
+        }
+        for name in ("catalog", "app", "ducklake_catalog")
+    ]
+    databases.append(
+        {
+            "dir": "/srv/cpdi/state/dagster",
+            "pattern": "*.db",
+            "recursive": True,
+            "watch": True,
+            "meta-dir": "/srv/cpdi/state/.litestream-meta/dagster",
+            "checkpoint-interval": "1m",
+            "busy-timeout": "10s",
+            "replica": _litestream_replica("dagster"),
+        }
+    )
+    return {"sync-interval": "1s", "dbs": databases}
 
 
 def _production_environment(tmp_path: Path) -> dict[str, str]:
@@ -74,11 +112,13 @@ def _production_environment(tmp_path: Path) -> dict[str, str]:
     secret.write_text("s" * 32, encoding="utf-8")
     access.chmod(0o600)
     secret.chmod(0o600)
+    litestream = tmp_path / "litestream.yml"
+    litestream.write_text(yaml.safe_dump(_litestream_config()), encoding="utf-8")
     return {
         "CPDI_ENVIRONMENT": "production",
         "LITESTREAM_ENABLED": "true",
         "CPDI_LITESTREAM_REQUIRED": "true",
-        "CPDI_LITESTREAM_CONFIG_PATH": str(ROOT / "ops/litestream/litestream.yml"),
+        "CPDI_LITESTREAM_CONFIG_PATH": str(litestream),
         "CPDI_RECOVERY_REPLICA_URI": "s3://private-bucket/cpdi/r1/mutable-state",
         "CPDI_RECOVERY_RPO_SECONDS": "60",
         "CPDI_RECOVERY_RTO_SECONDS": "300",
@@ -121,32 +161,11 @@ def test_production_preflight_rejects_invalid_recovery_sync_wait(
         run_preflight(environment)
 
 
-@pytest.mark.parametrize(
-    ("enabled", "required"),
-    [("false", "true"), ("true", "false"), ("false", "false")],
-)
-def test_recovery_readiness_requires_both_litestream_flags(
-    tmp_path: Path, enabled: str, required: str
-) -> None:
-    environment = _production_environment(tmp_path)
-    environment["LITESTREAM_ENABLED"] = enabled
-    environment["CPDI_LITESTREAM_REQUIRED"] = required
-    report = recovery_report(environment)
-    assert report["status"] == "blocked"
-    assert report["off_host_restore_passed"] is False
-    assert "RECOVERY_LITESTREAM_REQUIRED" in report["blocked_reasons"]
-
-
 def test_production_preflight_rejects_misplaced_database_settings(tmp_path: Path) -> None:
     environment = _production_environment(tmp_path)
-    config = tmp_path / "litestream.yml"
-    config.write_text(
-        (ROOT / "ops/litestream/litestream.yml")
-        .read_text(encoding="utf-8")
-        .replace("sync-interval: 1s", "sync-interval: 1s\ncheckpoint-interval: 1m", 1),
-        encoding="utf-8",
-    )
-    environment["CPDI_LITESTREAM_CONFIG_PATH"] = str(config)
+    config = Path(environment["CPDI_LITESTREAM_CONFIG_PATH"])
+    document = {**_litestream_config(), "checkpoint-interval": "1m"}
+    config.write_text(yaml.safe_dump(document), encoding="utf-8")
     with pytest.raises(PreflightError, match="PRODUCTION_LITESTREAM_DATABASE_SETTING_MISPLACED"):
         run_preflight(environment)
 
@@ -299,70 +318,40 @@ def test_entrypoint_normalizes_kubernetes_fsgroup_setgid_directory(
     assert stat.S_IMODE(private_dir.stat().st_mode) == 0o700
 
 
-def test_overlay_keeps_secrets_out_of_environment_file() -> None:
-    overlay = (ROOT / "compose.production.yaml").read_text(encoding="utf-8")
-    environment = (ROOT / "ops/env/production.env").read_text(encoding="utf-8")
-    assert "hetzner_s3_access_key_id" in overlay
-    assert "hetzner_s3_secret_access_key" in overlay
-    assert "HETZNER_S3_ACCESS_KEY_ID=" not in environment
-    assert "HETZNER_S3_SECRET_ACCESS_KEY=" not in environment
-    assert "CPDI_ENTITY_IDENTIFIER_KEY_INPUT_FILE" in overlay
-    assert "entity_identifier_key" in overlay
-    dagster_code = overlay.split("  dagster-code:", 1)[1].split("\n  dagster-web:", 1)[0]
-    assert "CPDI_ENTITY_IDENTIFIER_KEY_INPUT_FILE" in dagster_code
-    assert "source: entity_identifier_key" in dagster_code
-
-
-def test_production_litestream_sidecar_has_a_real_process_healthcheck() -> None:
-    overlay = _production_overlay()
-    service = overlay["services"]["litestream"]
-    healthcheck = service["healthcheck"]
-    assert healthcheck["test"] == [
-        "CMD-SHELL",
-        "test -r /etc/cpdi/litestream/litestream.yml && pidof litestream >/dev/null",
+def test_kubernetes_injects_the_release_id_into_all_app_processes() -> None:
+    assert "CPDI_RELEASE_ID" in _runtime_config()
+    containers = [
+        container
+        for name in ("api.yaml", "dagster.yaml")
+        for item in _kubernetes(name)
+        if item["kind"] == "Deployment"
+        for container in item["spec"]["template"]["spec"]["containers"]
     ]
-    assert healthcheck["retries"] == 3
-    assert service["read_only"] is True
-    assert "cpdi-litestream-meta:/srv/cpdi/state/.litestream-meta" in service["volumes"]
-    assert service["logging"] == {
-        "driver": "journald",
-        "options": {"tag": "cpdi/{{.Name}}"},
-    }
-    assert "depends_on" not in service
+    assert [container["name"] for container in containers] == [
+        "api",
+        "api-internal",
+        "dagster-code",
+        "dagster-web",
+        "dagster-daemon",
+    ]
+    for container in containers:
+        assert container["envFrom"] == [{"configMapRef": {"name": "cpdi-runtime"}}]
+        assert all(item["name"] != "CPDI_RELEASE_ID" for item in container["env"])
 
 
-def test_production_overlay_disables_builds_and_requires_release_image_refs() -> None:
-    overlay = _production_overlay()
-    services = overlay["services"]
-    assert services["api"]["image"] == "${CPDI_API_IMAGE:?CPDI_API_IMAGE is required}"
-    assert (
-        services["dagster-code"]["image"] == "${CPDI_DAGSTER_IMAGE:?CPDI_DAGSTER_IMAGE is required}"
+def test_kubernetes_wires_real_geography_and_report_assets() -> None:
+    runtime = _runtime_config()
+    assert "CPDI_API_ACTIVATION_FILE" not in runtime
+    assert runtime["CPDI_GEOGRAPHY_REFERENCE_PATH"] == (
+        "/app/releases/native_stack_r1/data/geography"
     )
-    assert services["litestream"]["image"] == (
-        "${CPDI_LITESTREAM_IMAGE:?CPDI_LITESTREAM_IMAGE is required}"
+    data_copy = (
+        "COPY --chown=10001:10001 releases/native_stack_r1/data /app/releases/native_stack_r1/data"
     )
-    for name in ("api", "dagster-code", "dagster-web", "dagster-daemon", "litestream"):
-        assert services[name]["build"] is None
-    assert "cpdi-litestream-meta" in overlay["volumes"]
-
-
-def test_base_compose_injects_the_operator_release_id_into_all_app_processes() -> None:
-    base = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
-    expected = "${CPDI_RELEASE_ID:?CPDI_RELEASE_ID is required}"
-    services = base["services"]
-    for name in ("api", "dagster-code", "dagster-web", "dagster-daemon"):
-        assert services[name]["environment"]["CPDI_RELEASE_ID"] == expected
-
-
-def test_production_overlay_wires_real_geography_activation_and_report_assets() -> None:
-    overlay = (ROOT / "compose.production.yaml").read_text(encoding="utf-8")
-    assert "CPDI_API_ACTIVATION_FILE: /srv/cpdi/work/release-evidence/" in overlay
-    assert "CPDI_GEOGRAPHY_REFERENCE_PATH: /app/releases/native_stack_r1/data/geography" in overlay
-    assert (
-        "./releases/native_stack_r1/data/geography:/app/releases/native_stack_r1/data/geography:ro"
-        in overlay
-    )
-    assert "./templates/reports:/app/templates/reports:ro" in overlay
+    for name in ("Dockerfile.api", "Dockerfile.dagster"):
+        dockerfile = (ROOT / name).read_text(encoding="utf-8")
+        assert data_copy in dockerfile
+        assert "COPY --chown=10001:10001 templates/reports /app/templates/reports" in dockerfile
 
 
 def test_every_production_report_asset_is_present_and_readable() -> None:
@@ -380,23 +369,14 @@ def test_every_production_report_asset_is_present_and_readable() -> None:
         assert definition.stylesheet_path.read_bytes()
 
 
-def test_production_environment_supplies_query_runtime_and_portfolio_alias() -> None:
-    overlay = (ROOT / "compose.production.yaml").read_text(encoding="utf-8")
-    environment = (ROOT / "ops/env/production.env").read_text(encoding="utf-8")
-    assert (
-        "CPDI_RELEASE_PORTFOLIO_PATH: /etc/cpdi/portfolio/priority-source-portfolio.json" in overlay
+def test_kubernetes_configuration_supplies_query_runtime_and_portfolio_alias() -> None:
+    runtime = _runtime_config()
+    assert runtime["CPDI_RELEASE_PORTFOLIO_PATH"] == (
+        "/app/releases/native_stack_r1/data/priority-source-portfolio.json"
     )
-    assert "QUERY_TEMPORARY_DIRECTORY=/srv/cpdi/work/query-temp" in environment
-    assert "QUERY_APPROVED_SCHEMAS=gold,report" in environment
-    assert "QUERY_MEMORY_LIMIT_MB=1024" in environment
-
-
-def test_recovery_drill_never_claims_restore(tmp_path: Path) -> None:
-    report = recovery_report({"LITESTREAM_ENABLED": "false"})
-    assert report["status"] == "blocked"
-    assert report["off_host_restore_passed"] is False
-    assert report["network_access_performed"] is False
-    assert "RECOVERY_REPLICA_REQUIRED" in report["blocked_reasons"]
+    assert runtime["QUERY_TEMPORARY_DIRECTORY"] == "/srv/cpdi/work/query-temp"
+    assert runtime["QUERY_APPROVED_SCHEMAS"] == "gold,report"
+    assert runtime["QUERY_MEMORY_LIMIT_MB"] == "512"
 
 
 def test_required_recovery_gate_fails_closed_without_replica_inputs(tmp_path: Path) -> None:

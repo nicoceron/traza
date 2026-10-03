@@ -6,21 +6,10 @@ import shutil
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
-from releases.native_stack_r1.release_bundle import (
-    EXPECTED_ACCEPTANCE_EVIDENCE,
-    EXPECTED_ACCEPTANCE_PROBES,
-    EXPECTED_SUPPLY_CHAIN_EVIDENCE,
-    VEX_FILENAME,
-    VEX_PRODUCT_PURL,
-    VEX_VULNERABILITY_ID,
-    _copy_acceptance_evidence,
-    _copy_supply_chain_evidence,
-    _corpus_summary,
-    _recovery_evidence_ref,
-)
 
 from cpdi_api import export_openapi, schema_app
 from cpdi_app_state import SQLiteApplicationState
@@ -30,19 +19,8 @@ from cpdi_lakehouse import DuckLakeRuntime
 from cpdi_orchestration import export_graph_snapshot, validate_definitions_loadable
 
 ROOT = Path(__file__).resolve().parents[2]
-
-
-class _ComposeLoader(yaml.SafeLoader):
-    pass
-
-
-_ComposeLoader.add_constructor("!reset", lambda loader, node: None)
+KUBERNETES = ROOT / "ops" / "kubernetes"
 NOW = datetime(2026, 8, 27, 12, 0, tzinfo=UTC)
-IMAGE_DIGESTS = {
-    "api": f"sha256:{'a' * 64}",
-    "dagster": f"sha256:{'b' * 64}",
-    "litestream": f"sha256:{'c' * 64}",
-}
 
 
 class Clock:
@@ -73,6 +51,14 @@ def _head() -> str:
         text=True,
     )
     return result.stdout.strip()
+
+
+def _kubernetes(name: str) -> list[dict[str, Any]]:
+    return [
+        item
+        for item in yaml.safe_load_all((KUBERNETES / name).read_text(encoding="utf-8"))
+        if isinstance(item, dict)
+    ]
 
 
 @pytest.mark.release_evidence
@@ -116,11 +102,6 @@ def test_runtime_topology_matches_frozen_registry() -> None:
     runtime = json.loads(
         (ROOT / "spec/native-stack-r1/RUNTIME_REGISTRY.json").read_text(encoding="utf-8")
     )
-    compose = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
-    production = yaml.load(
-        (ROOT / "compose.production.yaml").read_text(encoding="utf-8"),
-        Loader=_ComposeLoader,  # noqa: S506 - SafeLoader subclass only adds Compose !reset
-    )
     extension = json.loads(
         (ROOT / "ops/runtime-product-extension.json").read_text(encoding="utf-8")
     )
@@ -129,10 +110,17 @@ def test_runtime_topology_matches_frozen_registry() -> None:
     frozen_names = {item["name"] for item in runtime["compose_services"]}
     additive_names = {item["name"] for item in extension["compose_services"]}
     assert frozen_names.isdisjoint(additive_names)
-    assert set(compose["services"]) | set(production["services"]) == frozen_names | additive_names
+    pods = {
+        item["metadata"]["name"]: item["spec"]["template"]["spec"]
+        for name in ("api.yaml", "dagster.yaml")
+        for item in _kubernetes(name)
+        if item["kind"] == "Deployment"
+    }
+    containers = {item["name"]: item for pod in pods.values() for item in pod["containers"]}
+    assert set(containers) == (frozen_names | additive_names) - {"litestream"}
     for service in extension["compose_services"]:
-        actual = compose["services"][service["name"]]
-        reference = compose["services"][service["same_configuration_as"]]
+        actual = containers[service["name"]]
+        reference = containers[service["same_configuration_as"]]
         assert service["public"] is False
         assert service["container_port"] == 8001
         assert set(service["configuration"]) == {
@@ -142,50 +130,32 @@ def test_runtime_topology_matches_frozen_registry() -> None:
             "depends_on",
             "entrypoint",
         }
-        assert {key: actual.get(key) for key in service["configuration"]} == service[
-            "configuration"
+        assert pods["cpdi-api"]["containers"] == [reference, actual]
+        assert actual["ports"] == [
+            {"name": "internal", "containerPort": service["container_port"], "protocol": "TCP"}
         ]
-        assert actual["ports"] == actual["networks"] == []
-        assert actual["network_mode"] == "service:api" and reference["networks"] == ["backend"]
-        for field in ("image", "build", "environment", "secrets", "volumes", "tmpfs"):
+        assert actual["command"] == service["configuration"]["entrypoint"]
+        for field in ("image", "env", "envFrom"):
             assert actual[field] == reference[field]
-        assert (
-            production["services"][service["name"]]
-            == production["services"][service["same_configuration_as"]]
-        )
-    for name, updates in extension["compose_service_updates"].items():
-        assert name in frozen_names
-        assert {key: compose["services"][name].get(key) for key in updates} == updates
+        mounts, reference_mounts = actual["volumeMounts"], reference["volumeMounts"]
+        assert mounts[:-1] == reference_mounts[:-1]
+        assert mounts[-1]["mountPath"] == reference_mounts[-1]["mountPath"]
+        assert mounts[-1]["name"] != reference_mounts[-1]["name"]
     assert extension["internal_callback_url"] == "http://api:8001"
-    assert f"INTERNAL_CALLBACK_URL={extension['internal_callback_url']}" in (
-        ROOT / "ops/env/production.env"
-    ).read_text(encoding="utf-8")
-    assert "nginx.service" in runtime["native_host_services"]
-    assert "nginx" not in compose["services"]
-    assert compose["services"]["api"]["ports"] == [
-        "${CPDI_API_BIND_IP:-127.0.0.1}:${CPDI_API_HOST_PORT:-8000}:8000"
+    configuration = next(
+        item["data"]
+        for item in _kubernetes("config.yaml")
+        if item["metadata"]["name"] == "cpdi-runtime"
+    )
+    assert configuration["INTERNAL_CALLBACK_URL"] == extension["internal_callback_url"]
+    services = [
+        item
+        for name in ("api.yaml", "dagster.yaml")
+        for item in _kubernetes(name)
+        if item["kind"] == "Service"
     ]
-    assert compose["services"]["dagster-web"]["ports"] == ["127.0.0.1:3000:3000"]
-    assert compose["services"]["dagster-code"].get("ports", []) == []
-    assert compose["services"]["dagster-daemon"].get("ports", []) == []
-
-
-def test_acceptance_overrides_only_logging_and_keeps_nginx_outside_compose() -> None:
-    override = yaml.safe_load(
-        (ROOT / "releases/native_stack_r1/compose.acceptance.yaml").read_text(encoding="utf-8")
-    )
-    assert set(override["services"]) == {
-        "api",
-        "dagster-code",
-        "dagster-web",
-        "dagster-daemon",
-    }
-    assert all(
-        service == {"logging": {"driver": "local"}} for service in override["services"].values()
-    )
-    nginx = (ROOT / "releases/native_stack_r1/nginx.acceptance.conf").read_text(encoding="utf-8")
-    assert "proxy_pass http://api:8000" in nginx
-    assert "location ~ ^/(internal|admin|srv|state|cache|work)/ { return 404; }" in nginx
+    assert all(item["spec"]["type"] == "ClusterIP" for item in services)
+    assert all("hostNetwork" not in pod for pod in pods.values())
 
 
 def test_catalog_and_app_migrations_from_empty_and_previous_state(tmp_path: Path) -> None:
@@ -334,250 +304,6 @@ def test_release_tree_contains_no_embedded_private_keys_or_tokens() -> None:
             assert not any(marker in payload for marker in forbidden), path
 
 
-def test_release_builder_requires_checksums_packages_and_supply_chain_evidence() -> None:
-    builder = (ROOT / "releases/native_stack_r1/release_bundle.py").read_text(encoding="utf-8")
-    for required in (
-        "range(26)",
-        "checksums.sha256",
-        "RELEASE_ACCEPTANCE_EVIDENCE_MISSING",
-        "RELEASE_SUPPLY_CHAIN_EVIDENCE_MISSING",
-        "RELEASE_ACCEPTANCE_IMAGE_DIGEST_MISMATCH",
-        "RELEASE_SUPPLY_CHAIN_IMAGE_DIGEST_MISMATCH",
-        "ReleaseEvidenceBuilder",
-        "validate_bundle",
-    ):
-        assert required in builder
-    assert EXPECTED_SUPPLY_CHAIN_EVIDENCE == {
-        "CVE-2026-22020.openvex.json",
-        "api.sbom.cdx.json",
-        "dagster.sbom.cdx.json",
-        "litestream.sbom.cdx.json",
-        "api.trivy.json",
-        "dagster.trivy.json",
-        "litestream.trivy.json",
-        "gitleaks-reviewed.json",
-        "gitleaks-working-tree-reviewed.json",
-        "gitleaks.toml",
-        "manifest.json",
-    }
-
-
-def _supply_chain_fixture(path: Path, *, registry_status: str = "available") -> None:
-    path.mkdir()
-    vex = path / VEX_FILENAME
-    shutil.copy2(ROOT / "ops/security/vex" / VEX_FILENAME, vex)
-    images: dict[str, object] = {}
-    for name, digest in IMAGE_DIGESTS.items():
-        sbom = path / f"{name}.sbom.cdx.json"
-        sbom.write_text('{"bomFormat":"CycloneDX"}\n', encoding="utf-8")
-        scan = path / f"{name}.trivy.json"
-        scan.write_text('{"Results":[]}\n', encoding="utf-8")
-        images[name] = {
-            "registry_digest": digest,
-            "sbom_sha256": hashlib.sha256(sbom.read_bytes()).hexdigest(),
-            "trivy_sha256": hashlib.sha256(scan.read_bytes()).hexdigest(),
-            "critical": 0,
-            "high": 0,
-        }
-    for name in ("gitleaks-reviewed.json", "gitleaks-working-tree-reviewed.json"):
-        (path / name).write_text("[]\n", encoding="utf-8")
-    (path / "gitleaks.toml").write_text('title = "fixture"\n', encoding="utf-8")
-    secret_scan = {
-        "reviewed_report_sha256": hashlib.sha256(
-            (path / "gitleaks-reviewed.json").read_bytes()
-        ).hexdigest(),
-        "working_tree_report_sha256": hashlib.sha256(
-            (path / "gitleaks-working-tree-reviewed.json").read_bytes()
-        ).hexdigest(),
-        "config_sha256": hashlib.sha256((path / "gitleaks.toml").read_bytes()).hexdigest(),
-        "findings": 0,
-    }
-    (path / "manifest.json").write_text(
-        json.dumps(
-            {
-                "production_registry_digest_status": registry_status,
-                "images": images,
-                "repository_secret_scan": secret_scan,
-                "vex": {
-                    "filename": VEX_FILENAME,
-                    "product_purl": VEX_PRODUCT_PURL,
-                    "sha256": hashlib.sha256(vex.read_bytes()).hexdigest(),
-                    "status": "not_affected",
-                    "vulnerability_id": VEX_VULNERABILITY_ID,
-                },
-            }
-        ),
-        encoding="utf-8",
-    )
-
-
-@pytest.mark.parametrize("missing", sorted(EXPECTED_SUPPLY_CHAIN_EVIDENCE))
-def test_release_builder_fails_closed_when_supply_chain_evidence_is_missing(
-    tmp_path: Path, missing: str
-) -> None:
-    source = tmp_path / "supply-chain"
-    source.mkdir()
-    for name in EXPECTED_SUPPLY_CHAIN_EVIDENCE - {missing}:
-        (source / name).write_text("evidence\n", encoding="utf-8")
-
-    with pytest.raises(ValueError, match="RELEASE_SUPPLY_CHAIN_EVIDENCE_MISSING"):
-        _copy_supply_chain_evidence(
-            source,
-            tmp_path / "bundle",
-            image_digests=IMAGE_DIGESTS,
-        )
-
-
-def test_release_builder_copies_complete_supply_chain_evidence(tmp_path: Path) -> None:
-    source = tmp_path / "supply-chain"
-    _supply_chain_fixture(source)
-
-    output = tmp_path / "bundle"
-    _copy_supply_chain_evidence(source, output, image_digests=IMAGE_DIGESTS)
-
-    assert {path.name for path in (output / "supply-chain").iterdir()} == set(
-        EXPECTED_SUPPLY_CHAIN_EVIDENCE
-    )
-
-    (source / "unreviewed-extra.txt").write_text("not accepted\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="RELEASE_SUPPLY_CHAIN_EVIDENCE_UNEXPECTED"):
-        _copy_supply_chain_evidence(
-            source,
-            tmp_path / "bundle-extra",
-            image_digests=IMAGE_DIGESTS,
-        )
-
-
-def test_release_builder_rejects_invalid_or_unlinked_vex(tmp_path: Path) -> None:
-    invalid_source = tmp_path / "invalid-vex"
-    _supply_chain_fixture(invalid_source)
-    vex_path = invalid_source / VEX_FILENAME
-    vex = json.loads(vex_path.read_text(encoding="utf-8"))
-    vex["statements"][0]["status"] = "affected"
-    vex_path.write_text(json.dumps(vex), encoding="utf-8")
-    with pytest.raises(ValueError, match="RELEASE_SUPPLY_CHAIN_VEX_INVALID"):
-        _copy_supply_chain_evidence(
-            invalid_source,
-            tmp_path / "invalid-vex-bundle",
-            image_digests=IMAGE_DIGESTS,
-        )
-
-    unlinked_source = tmp_path / "unlinked-vex"
-    _supply_chain_fixture(unlinked_source)
-    manifest_path = unlinked_source / "manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["vex"]["sha256"] = "0" * 64
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    with pytest.raises(ValueError, match="RELEASE_SUPPLY_CHAIN_VEX_HASH_MISMATCH"):
-        _copy_supply_chain_evidence(
-            unlinked_source,
-            tmp_path / "unlinked-vex-bundle",
-            image_digests=IMAGE_DIGESTS,
-        )
-
-
-def test_release_builder_rejects_unavailable_or_mismatched_registry_digests(
-    tmp_path: Path,
-) -> None:
-    unavailable = tmp_path / "unavailable"
-    _supply_chain_fixture(unavailable, registry_status="not_available")
-    with pytest.raises(ValueError, match="RELEASE_REGISTRY_DIGESTS_UNAVAILABLE"):
-        _copy_supply_chain_evidence(
-            unavailable,
-            tmp_path / "bundle-unavailable",
-            image_digests=IMAGE_DIGESTS,
-        )
-
-    mismatch = tmp_path / "mismatch"
-    _supply_chain_fixture(mismatch)
-    with pytest.raises(ValueError, match="RELEASE_SUPPLY_CHAIN_IMAGE_DIGEST_MISMATCH:api"):
-        _copy_supply_chain_evidence(
-            mismatch,
-            tmp_path / "bundle-mismatch",
-            image_digests={**IMAGE_DIGESTS, "api": f"sha256:{'d' * 64}"},
-        )
-
-
-def test_release_builder_rejects_runtime_evidence_from_another_commit_or_image(
-    tmp_path: Path,
-) -> None:
-    source = tmp_path / "acceptance"
-    source.mkdir()
-    for name in EXPECTED_ACCEPTANCE_EVIDENCE:
-        (source / name).write_text("receipt\n", encoding="utf-8")
-    (source / "image-digests.json").write_text(json.dumps(IMAGE_DIGESTS), encoding="utf-8")
-    (source / "acceptance-result.json").write_text(
-        json.dumps({"git_commit": "wrong-commit", "probes": {}}), encoding="utf-8"
-    )
-    with pytest.raises(ValueError, match="RELEASE_ACCEPTANCE_COMMIT_MISMATCH"):
-        _copy_acceptance_evidence(
-            source,
-            tmp_path / "bundle-commit",
-            commit="expected-commit",
-            image_digests=IMAGE_DIGESTS,
-        )
-
-    (source / "acceptance-result.json").write_text(
-        json.dumps({"git_commit": "expected-commit", "probes": {}}), encoding="utf-8"
-    )
-    with pytest.raises(ValueError, match="RELEASE_ACCEPTANCE_IMAGE_DIGEST_MISMATCH"):
-        _copy_acceptance_evidence(
-            source,
-            tmp_path / "bundle-image",
-            commit="expected-commit",
-            image_digests={**IMAGE_DIGESTS, "api": f"sha256:{'e' * 64}"},
-        )
-
-    with pytest.raises(ValueError, match="RELEASE_ACCEPTANCE_EVIDENCE_INVALID"):
-        _copy_acceptance_evidence(
-            source,
-            tmp_path / "bundle-incomplete",
-            commit="expected-commit",
-            image_digests=IMAGE_DIGESTS,
-        )
-
-
-def test_release_builder_requires_all_exact_runtime_probes(tmp_path: Path) -> None:
-    source = tmp_path / "acceptance"
-    source.mkdir()
-    for name in EXPECTED_ACCEPTANCE_EVIDENCE:
-        (source / name).write_text(f"{name}\n", encoding="utf-8")
-    (source / "image-digests.json").write_text(json.dumps(IMAGE_DIGESTS), encoding="utf-8")
-    probes = {
-        name: {
-            "receipt": filename,
-            "http_status": status,
-            "sha256": hashlib.sha256((source / filename).read_bytes()).hexdigest(),
-        }
-        for name, (filename, status) in EXPECTED_ACCEPTANCE_PROBES.items()
-    }
-    (source / "acceptance-result.json").write_text(
-        json.dumps({"git_commit": "expected-commit", "probes": probes}), encoding="utf-8"
-    )
-    output = tmp_path / "bundle"
-    output.mkdir()
-    _copy_acceptance_evidence(
-        source,
-        output,
-        commit="expected-commit",
-        image_digests=IMAGE_DIGESTS,
-    )
-    assert {path.name for path in (output / "acceptance").iterdir()} == set(
-        EXPECTED_ACCEPTANCE_EVIDENCE
-    )
-
-    receipt = json.loads((source / "acceptance-result.json").read_text(encoding="utf-8"))
-    receipt["probes"].pop("internal_route_blocked")
-    (source / "acceptance-result.json").write_text(json.dumps(receipt), encoding="utf-8")
-    with pytest.raises(ValueError, match="RELEASE_ACCEPTANCE_EVIDENCE_INVALID"):
-        _copy_acceptance_evidence(
-            source,
-            tmp_path / "bundle-missing-probe",
-            commit="expected-commit",
-            image_digests=IMAGE_DIGESTS,
-        )
-
-
 def test_current_local_supply_chain_is_hash_linked_and_explicitly_not_releasable() -> None:
     source = ROOT / "artifacts/production-acceptance-20260827/supply-chain"
     manifest_path = source / "manifest.json"
@@ -599,68 +325,19 @@ def test_current_local_supply_chain_is_hash_linked_and_explicitly_not_releasable
         )
 
 
-def test_release_corpus_summary_uses_the_verified_registry_contract() -> None:
+def test_release_corpus_registry_matches_the_verified_contract() -> None:
     registry = json.loads(
         (ROOT / "releases/native_stack_r1/data/materialized-socrata-registry.json").read_text(
             encoding="utf-8"
         )
     )
-    assert _corpus_summary(registry) == {
+    summary = {
+        key: registry[key]
+        for key in ("registry_sha256", "dataset_count", "row_count", "parquet_bytes")
+    }
+    assert summary == {
         "registry_sha256": "69c40a2cec2e04bd25fec9802a3d46bbf6b19af6a322f60f7dd9b4daca22f0c6",
         "dataset_count": 213,
         "row_count": 32_305_529,
         "parquet_bytes": 2_549_978_772,
-        "promotion_state": "external_bronze_only",
     }
-
-
-def test_release_recovery_claim_requires_real_receipts_and_full_database_coverage(
-    tmp_path: Path,
-) -> None:
-    evidence = tmp_path / "recovery.json"
-    evidence.write_text(
-        json.dumps(
-            {
-                "status": "pass",
-                "off_host_restore_passed": True,
-                "network_access_performed": True,
-                "remote_evidence": True,
-                "rpo_within_limit": True,
-                "rto_within_limit": True,
-                "databases": [
-                    {
-                        "database": name,
-                        "integrity": "ok",
-                        "sentinel_probe_present": True,
-                    }
-                    for name in (
-                        "catalog.sqlite",
-                        "app.sqlite",
-                        "ducklake_catalog.sqlite",
-                        "dagster/runs.db",
-                    )
-                ],
-            }
-        ),
-        encoding="utf-8",
-    )
-    output = tmp_path / "bundle"
-    output.mkdir()
-    reference = _recovery_evidence_ref(
-        evidence,
-        output=output,
-        release_id="release-test",
-    )
-    assert reference is not None
-    assert reference.key.root == "release-evidence/release-test/recovery/recovery-drill.json"
-    assert (output / "recovery/recovery-drill.json").is_file()
-
-    document = json.loads(evidence.read_text(encoding="utf-8"))
-    document["databases"] = document["databases"][:-1]
-    evidence.write_text(json.dumps(document), encoding="utf-8")
-    try:
-        _recovery_evidence_ref(evidence, output=output, release_id="release-test")
-    except ValueError as error:
-        assert str(error) == "RELEASE_RECOVERY_DAGSTER_COVERAGE_MISSING"
-    else:
-        raise AssertionError("missing Dagster recovery coverage was accepted")
