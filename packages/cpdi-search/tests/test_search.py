@@ -245,6 +245,7 @@ def _corrupt_dataset(cache, version: str) -> None:
         writer.write(b"corruption")
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_corrupt_current_snapshot_falls_back_to_previous_local_version(tmp_path: Path) -> None:
     first = build_environment(tmp_path, version="v1", snapshot_id="snapshot-v1")
     second = build_environment(
@@ -260,6 +261,7 @@ def test_corrupt_current_snapshot_falls_back_to_previous_local_version(tmp_path:
     assert response.warnings == ["STALE_INDEX_FALLBACK:v1"]
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_no_verified_current_or_previous_cache_fails_closed(tmp_path: Path) -> None:
     first = build_environment(tmp_path, version="v1", snapshot_id="snapshot-v1")
     second = build_environment(
@@ -276,6 +278,7 @@ def test_no_verified_current_or_previous_cache_fails_closed(tmp_path: Path) -> N
     assert code(raised.value) == "SEARCH_CACHE_UNAVAILABLE"
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_rollback_atomically_restores_previous_pointer(tmp_path: Path) -> None:
     first = build_environment(tmp_path, version="v1", snapshot_id="snapshot-v1")
     second = build_environment(
@@ -293,6 +296,7 @@ def test_rollback_atomically_restores_previous_pointer(tmp_path: Path) -> None:
     assert service(second).search(request("vivienda"), read_context()).index_version == "v1"
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_promotion_compare_and_swap_rejects_stale_expected_current(tmp_path: Path) -> None:
     env = build_environment(tmp_path, promote=False)
     promoter = SearchIndexPromoter(env.state, env.cache)
@@ -301,6 +305,7 @@ def test_promotion_compare_and_swap_rejects_stale_expected_current(tmp_path: Pat
     assert code(raised.value) == "VERSION_CONFLICT"
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_local_cache_corruption_is_detected_directly(tmp_path: Path) -> None:
     env = build_environment(tmp_path)
     _corrupt_dataset(env.cache, "v1")

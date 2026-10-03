@@ -58,6 +58,7 @@ def hybrid_request(**updates) -> SearchBuildRequest:
     return SearchBuildRequest(**values)
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_build_publishes_exact_archive_and_manifest_and_restores_cache(tmp_path: Path) -> None:
     env = build_environment(tmp_path)
     assert env.manifest.indexed_row_count == len(env.chunks)
@@ -68,6 +69,7 @@ def test_build_publishes_exact_archive_and_manifest_and_restores_cache(tmp_path:
     assert entry.metadata.source_revision_ids_hash
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_embedding_provider_never_receives_prohibited_chunks(tmp_path: Path) -> None:
     env = build_environment(tmp_path)
     sent = "\n".join(text for batch in env.provider.received_batches for text in batch)
@@ -77,6 +79,7 @@ def test_embedding_provider_never_receives_prohibited_chunks(tmp_path: Path) -> 
     assert "demanda de vivienda" in sent.casefold()
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_fts_build_needs_no_embedding_provider(tmp_path: Path) -> None:
     env = build_environment(tmp_path, mode="fts")
     assert env.manifest.vector_column is None
@@ -181,6 +184,7 @@ class WrongCountSource:
         return DocumentChunkSourceSnapshot("snapshot-1", len(chunks) + 1, iter(chunks))
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_build_rejects_source_count_drift(tmp_path: Path) -> None:
     provider = DeterministicFakeEmbeddingProvider(16)
     builder = SearchIndexBuilder(
@@ -196,6 +200,7 @@ def test_build_rejects_source_count_drift(tmp_path: Path) -> None:
     assert code(raised.value) == "SOURCE_ROW_COUNT_MISMATCH"
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_build_rejects_hybrid_when_every_chunk_is_prohibited(tmp_path: Path) -> None:
     chunks = [
         chunk.model_copy(update={"access_class": "confidential"}) for chunk in fixture_chunks()
@@ -207,6 +212,7 @@ def test_build_rejects_hybrid_when_every_chunk_is_prohibited(tmp_path: Path) -> 
     assert provider.received_batches == []
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_build_version_directory_is_immutable_per_run(tmp_path: Path) -> None:
     builder, _provider, _store, _cache = builder_for(tmp_path, fixture_chunks())
     builder.build(hybrid_request(), run_context("v1"))
