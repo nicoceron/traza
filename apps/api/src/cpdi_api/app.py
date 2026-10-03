@@ -1411,6 +1411,9 @@ def create_internal_callback_app(settings: ApiSettings, services: ApiServices) -
     from cpdi_api.workspace_routes import register_internal_workspace_routes
 
     register_internal_workspace_routes(app, services, verify_callback)
+    from cpdi_api.decision_expiry_routes import register_internal_decision_expiry_routes
+
+    register_internal_decision_expiry_routes(app, services, verify_callback)
     from cpdi_api.document_routes import register_internal_document_routes
 
     register_internal_document_routes(app, services, verify_callback)

@@ -45,6 +45,12 @@
       "openapi": false
     },
     {
+      "id": "callbacks.decisions.expire",
+      "method": "POST",
+      "path": "/internal/v1/decisions:expire",
+      "openapi": false
+    },
+    {
       "id": "callbacks.documents.due",
       "method": "POST",
       "path": "/internal/v1/documents:due",
