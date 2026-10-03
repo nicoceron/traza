@@ -98,6 +98,10 @@ from cpdi_contracts import (
     TraceId,
     Unauthorized,
 )
+from cpdi_contracts.market_answerability import (
+    MarketAnswerabilityCatalog,
+    market_answerability_catalog,
+)
 from cpdi_contracts.opportunities import (
     BuyerResult,
     BuyerScope,
@@ -870,6 +874,20 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             )
         return services.ontology_coverage.resources(query, kind, access_status, offset, limit)
 
+    @app.get(
+        "/v1/market-answerability",
+        operation_id="buyers.answerability",
+        response_model=MarketAnswerabilityCatalog,
+    )
+    def buyers_answerability(
+        request: Request, principal: entity_read
+    ) -> MarketAnswerabilityCatalog:
+        # Reviewed public metadata only: a private industry declaration is resolved by the
+        # caller against this catalog and never travels in a public query.
+        del principal
+        _closed_parameters(request, set())
+        return market_answerability_catalog()
+
     @app.get("/v1/buyer-discovery", operation_id="buyers.discover", response_model=BuyerResult)
     async def buyers_discover(
         request: Request,
@@ -889,7 +907,8 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         )
         if buyer_channel != "public_institutions":
             raise ContractViolation(
-                "SECOP cannot answer private-business or household buyer demand.",
+                "SECOP cannot answer private-business or household buyer demand; "
+                "/v1/market-answerability names the evidence that can.",
                 code="BUYER_CHANNEL_UNSUPPORTED",
             )
         try:

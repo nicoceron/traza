@@ -87,6 +87,10 @@ function routePolicy(rawPath) {
     return { path, authenticated: true, purposeCode: "public_procurement_research",
       query: new Set(["stage", "term", "year", "department", "limit", "buyer_channel"]) };
   }
+  // Reviewed answerability metadata only; private industry declarations never reach it.
+  if (path === "/v1/market-answerability") {
+    return { path, authenticated: true, purposeCode: "public_procurement_research", query: new Set() };
+  }
   if (/^\/v1\/surveys(?:\/(?:[0-9]{1,8}|publication-[a-f0-9]{24})(?:\/indicators)?)?$/.test(path)) {
     return { path, authenticated: true, purposeCode: "public_territory_pilot",
       query: new Set(path === "/v1/surveys" ? ["query", "family", "offset", "limit"] :
