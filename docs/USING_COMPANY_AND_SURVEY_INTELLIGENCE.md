@@ -80,5 +80,5 @@ and 1,423,727 candidates. Together the sources expose 1,440,111 candidates;
 this is not the number of unique companies in Colombia. Pegasus completed the
 import with 2 CPUs / 2 GiB; more available machine capacity is authorized when
 needed, as recorded in [the resource policy](PEGASUS_RESOURCE_POLICY.md).
-See [implementation and live receipts](SURVEY_AND_DIRECTORY_IMPLEMENTATION_2026_09_08.md)
+See implementation and live receipts (`SURVEY_AND_DIRECTORY_IMPLEMENTATION_2026_09_08.md`, removed; see git history)
 for the exact release identity and current acceptance boundaries.

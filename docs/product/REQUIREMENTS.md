@@ -158,7 +158,7 @@ separately degraded in the retained C2 receipt.
 
 The implementation should reuse those services and close their integration gaps;
 it should not introduce a second persistence, query or orchestration system to
-make the roadmap look complete. [Baseline evidence](../PRODUCT_DELIVERY_2026_09_09.md).
+make the roadmap look complete. Baseline evidence (`PRODUCT_DELIVERY_2026_09_09.md`, removed; see git history).
 
 ## Domain state model
 

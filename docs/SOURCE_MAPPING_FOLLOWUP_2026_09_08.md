@@ -9,7 +9,7 @@ field meaning, unit or join was marked ready to improve a percentage.
 
 The corrected code/data is now deployed as the coordinated LAN content snapshot
 `sha-9f55d9bb66e5f7cde8e6abd6cd6ae06c440936ff`. See the
-[September 8 acceptance and remaining limitations](LAN_RELEASE_2026_09_08.md).
+September 8 acceptance and remaining limitations (`LAN_RELEASE_2026_09_08.md`, removed; see git history).
 The previous release remains independently recorded and available for rollback.
 
 ## Real errors corrected

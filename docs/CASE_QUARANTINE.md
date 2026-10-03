@@ -158,7 +158,7 @@ tightened from0660 to0600 after exact regular-file/owner validation; bytes were
 not read or exported by that permission repair. Shared-UID processes remain
 inside the existing trust boundary.
 
-See [the deployed release report](LIVE_ONLY_SOURCE_RELEASE_2026_09_08.md) and
+See the deployed release report (`LIVE_ONLY_SOURCE_RELEASE_2026_09_08.md`, removed; see git history) and
 `artifacts/live-only-20260908/quarantine-d433-dry-run-r3.json.applied.json`.
 This cleanup is not a genuine-case persistence test or human customer UAT.
 

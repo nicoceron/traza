@@ -196,7 +196,7 @@ The current report route queues work, the report sensor is stopped by default,
 and the private BFF does not yet expose report operations. The next durable
 report slice must connect those boundaries and prove the artifact after restart;
 flipping a readiness gate is not implementation. The ignored baseline audit
-records exact file pointers; the [delivery report](../PRODUCT_DELIVERY_2026_09_09.md)
+records exact file pointers; the delivery report (`PRODUCT_DELIVERY_2026_09_09.md`, removed; see git history)
 records current live acceptance.
 
 Reuse must bind subject, policy, source scope/revision and freshness. Any allowed

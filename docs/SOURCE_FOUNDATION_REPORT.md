@@ -21,7 +21,7 @@ bounded queries remain unresolved. Original failures remain in their receipts.
 
 Global `first_layer_complete=false` remains the truthful result: four scoped
 executable projection contracts do not approve whole resources or all business
-joins. See [current live acceptance and remaining gaps](LAN_RELEASE_2026_09_07.md).
+joins. See current live acceptance and remaining gaps (`LAN_RELEASE_2026_09_07.md`, removed; see git history).
 The following sections preserve earlier local evidence, including superseded
 count and deployment status; do not read those historical statements as current.
 

@@ -2,8 +2,8 @@
 
 ## Product boundary
 
-The product roadmap and release criteria are maintained in
-[`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md). The guided-brief code on the
+The product plan and release criteria are maintained in
+[`product/FINAL_PRODUCT_PLAN.md`](product/FINAL_PRODUCT_PLAN.md). The guided-brief code on the
 coverage-gap branch is not a claim of a new live deployment.
 
 The analyst interface is organized around decisions, not around the internal data

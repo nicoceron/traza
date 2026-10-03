@@ -9,7 +9,7 @@ implementation readiness and useful questions, not a measured demand score.
 
 The audit scope above describes the matrix's preparation. The subsequent C2
 deployment and real-source acceptance are recorded in
-[current delivery](PRODUCT_DELIVERY_2026_09_09.md); only the explicitly implemented
+current delivery (`PRODUCT_DELIVERY_2026_09_09.md`, removed; see git history); only the explicitly implemented
 digital brief is a newly composed product here. Other proposed panels below
 remain proposals even where their underlying source estimates are readable.
 
