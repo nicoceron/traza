@@ -184,9 +184,10 @@ envelopes, order violations, schema drift, abandoned staging), BFF gateway and a
 browser contract-parity test that parses real service output with the client
 schemas.
 
-Real data (30 Sep 2026, Mac acquisition of every Bogotá layer): see the release
-record in `docs/product/IMPLEMENTATION_2026_09_30_GEO.md` for measured counts,
-timings, memory and tile sizes, and the headless-browser interaction receipts.
+Real data (30 Sep 2026, Mac acquisition of every Bogotá layer): the release
+record `IMPLEMENTATION_2026_09_30_GEO.md` (removed; see git history) holds the
+measured counts, timings, memory and tile sizes, and the headless-browser
+interaction receipts.
 
 ## Not yet incorporated
 

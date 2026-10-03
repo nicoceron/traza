@@ -15,7 +15,7 @@ Queries and results remain in component memory and are not saved in browser stor
 or route parameters. Source links carry the public catalog title and asset ID;
 case links carry only the opaque case ID. The page offers normal private access.
 
-This follows the existing [workspace contract](IMPLEMENTATION_2026_09_30_WORKSPACE.md),
+This follows the existing workspace contract (`IMPLEMENTATION_2026_09_30_WORKSPACE.md`, removed; see git history),
 React's documented [effect cleanup](https://react.dev/reference/react/useEffect), and
 TanStack's [typed navigation](https://tanstack.com/router/latest/docs/framework/react/guide/navigation).
 The isolated client tests verify shared partial/unavailable states and that typed

@@ -8,7 +8,7 @@ All five runtimes passed exact running-image checks, pretraffic acceptance at
 14:18:33 UTC and posttraffic acceptance at 14:19:48 UTC. The paired app/catalog
 backup, migration/runtime checks, separately recorded operator repairs, normal
 public-reader rotation, original-threshold load test and live 375 px acceptance
-are described in the [October 2 completion record](../../docs/product/COMPLETION_2026_10_02.md).
+are described in the October 2 completion record (`COMPLETION_2026_10_02.md`, removed; see git history).
 Machine receipts remain under `artifacts/releases/completion-20261002-r5/snapshot/plan/`
 and `artifacts/completion-20261002/`. Customer identity/TLS, authorized external
 delivery, off-host recovery and human acceptance remain open. Entries below are

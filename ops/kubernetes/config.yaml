@@ -28,7 +28,7 @@ data:
   CPDI_RUN_PRODUCTION_PREFLIGHT: "false"
   EDGE_MODE: direct
   PUBLIC_BASE_URL: http://cpdi.local
-  CORS_ALLOWED_ORIGINS: https://cpdi-analyst.vercel.app,http://cpdi.local,http://192.168.80.178
+  CORS_ALLOWED_ORIGINS: http://cpdi.local,http://192.168.80.178
   API_BIND_HOST: 0.0.0.0
   API_BIND_PORT: "8000"
   API_MAX_REQUEST_BYTES: "5000000"

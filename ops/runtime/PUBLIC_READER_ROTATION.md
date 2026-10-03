@@ -1,7 +1,7 @@
 # Expired public reader rotation
 
 The public BFF requires a server-only API credential with exactly the `viewer`
-role (`ops/vercel/README.md`). The customer service-account UI issues a different,
+role (`ops/kubernetes/README.md`, "Web gateway"). The customer service-account UI issues a different,
 scoped credential type; it does not replace this deployment credential.
 
 `python -m ops.runtime.rotate_public_reader` is an explicit trusted-host operator

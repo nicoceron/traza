@@ -17,7 +17,6 @@ htmlcov/
 artifacts/tmp/
 artifacts/p25-compose/tls/privkey.pem
 node_modules/
-.vercel/
 artifacts/
 output/
 tmp/

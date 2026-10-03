@@ -25,9 +25,7 @@ intended product. This section only sets the order of work.
 ## Start here
 
 - [Product plan](docs/product/FINAL_PRODUCT_PLAN.md): intended workflows and acceptance criteria.
-- [Full acceptance matrix](docs/product/ACCEPTANCE_MATRIX_2026_09_30.md): all 116 requirements and 46 screens; dated evidence and remaining gates.
-- [Current completion work](docs/product/COMPLETION_2026_10_02.md): implementation, cleanup, verification and outstanding work.
-- [Latest integrated release record](docs/product/INTEGRATION_2026_09_30.md): LAN deployment and retained-data evidence.
+- [Full acceptance matrix](docs/product/ACCEPTANCE_MATRIX_2026_09_30.md): all 116 requirements and 46 screens, with the status of each. The dated implementation records it cites were removed from the tree on October 3, 2026 and remain in git history.
 - [Code and retained data](docs/CODE_AND_RETAINED_DATA.md): how to provision the reviewed metadata closure without copying private state or raw downloads into Git.
 
 ## Repository layout
