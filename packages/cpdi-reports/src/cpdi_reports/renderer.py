@@ -173,11 +173,14 @@ class PdfRenderer:
     def __init__(
         self,
         *,
-        timeout_seconds: float = 20.0,
+        timeout_seconds: float = 90.0,
         max_memory_bytes: int = 1_073_741_824,
-        max_cpu_seconds: int = 15,
+        max_cpu_seconds: int = 60,
         max_pdf_bytes: int = 25_000_000,
     ) -> None:
+        # Bounds still stop runaway layouts, but must admit the largest declared report:
+        # a complete DANE profile derivative (386 KB of HTML) used 20.8 CPU seconds and
+        # 564 MB on the Pegasus pilot host, where the API container also runs at 0.75 CPU.
         if timeout_seconds <= 0 or max_memory_bytes < 256_000_000 or max_cpu_seconds < 1:
             raise ValueError("REPORT_PDF_LIMIT_INVALID")
         self._timeout = timeout_seconds
