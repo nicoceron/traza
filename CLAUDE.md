@@ -1,3 +1,12 @@
+## What to work on
+
+The plan lives in Linear, project **traza**, as numbered milestones (`0 · Clean base` to `4 · First paying clients`) plus `Parked`. The project description states the plan and its rules; read it with `get_project` before starting.
+
+- Pick the highest-priority issue that is not blocked, in the lowest-numbered milestone that still has open issues.
+- Do not start anything in `Parked`, and do not add features outside the milestones. If something seems necessary, file it in the right milestone and say why.
+- Issues labelled `Owner action` are for Nicolas. Do not attempt them or work around them; pick another issue.
+- If the user asks for something outside the plan, do it, and say that it is outside the plan.
+
 ## Linear tracking
 
 Work for this repo is tracked in Linear: team **Central**, project **traza** (https://linear.app/central-lab/project/traza-c7b10c86803a). Use the Linear MCP tools.
