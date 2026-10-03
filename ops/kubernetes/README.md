@@ -10,8 +10,7 @@ The secret-free live acceptance evidence is recorded in
 Historical bounded decision-read, Company 360 and DANE acceptance is recorded in
 [`decision-reads-k3s-verification-2026-09-05.json`](../../releases/native_stack_r1/decision-reads-k3s-verification-2026-09-05.json).
 Earlier receipts above are historical evidence, not the current release proof.
-The [September 30 integration](../../docs/product/INTEGRATION_2026_09_30.md)
-records the live baseline rechecked on October 2. Follow the
+Follow the
 [content-snapshot release contract](../../docs/CONTENT_SNAPSHOT_RELEASE.md) and
 [versioned operator commands](snapshot_release/README.md) for coordinated releases.
 The product requirements extracted from
@@ -33,6 +32,28 @@ the local compliance reference are kept separately in
 The static 300 GiB PV uses `persistentVolumeReclaimPolicy: Retain`. Deleting the
 PVC or uninstalling these manifests does not erase `/srv/cpdi`; manual operator
 action is required to reclaim the directory.
+
+## Web gateway
+
+The web pod (`web.yaml`) serves the static build and the four same-origin
+gateways in `api/`. It reaches the API at `CPDI_UPSTREAM_API_BASE_URL` and holds
+one server-only credential, `CPDI_PUBLIC_READ_BEARER`, from the
+`cpdi-public-reader` secret. That credential must have only the `viewer` role
+and is never sent to a browser. It expires; rotate it with
+[`PUBLIC_READER_ROTATION.md`](../runtime/PUBLIC_READER_ROTATION.md).
+
+- `api/cpdi-public.js` accepts only allowlisted read-only GET paths and query
+  parameters, forwards no browser cookie or authorization header, and adds the
+  viewer credential. It makes at most two upstream attempts of 20 seconds each,
+  retrying only a transport error or an upstream 502/503/504/530. Decision,
+  buyer and organization reads get a single attempt (50 seconds; 105 seconds
+  for organization screening).
+- `api/cpdi-private.js` forwards only the caller's own bearer or session, never
+  the viewer credential. Writes require an idempotency key, get one upstream
+  attempt of 20 seconds, and are not retried; an uncertain result is reconciled
+  with its original key. It is not a login provider.
+- `api/cpdi-geo.js` serves map layers and the review catalogue;
+  `api/cpdi-counterparty.js` serves the counterparty submission portal.
 
 ## Pilot resource envelope
 

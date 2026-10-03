@@ -17,7 +17,7 @@ The [global benchmark](GLOBAL_BENCHMARK.md) separates documented vendor behavior
 from recommendations, untested claims and unavailable access. A delivered
 feature must have its own acceptance receipt; inclusion in this plan is not one.
 Current implementation and blockers: [September 30 acceptance matrix](ACCEPTANCE_MATRIX_2026_09_30.md);
-the dated records start with the [September 11 acceptance record](IMPLEMENTATION_2026_09_11.md).
+the dated records start with the September 11 acceptance record (`IMPLEMENTATION_2026_09_11.md`, removed; see git history).
 
 Keep the working name CPDI. TRAZA in the supplied research is a prototype name,
 not an instruction to rename the product. Its simulated companies, commercial

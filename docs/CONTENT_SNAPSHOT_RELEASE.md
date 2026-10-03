@@ -8,7 +8,7 @@ original releases, not a current cluster-state assertion.
 
 The latest live baseline verified on October 2 is the R6 snapshot
 `sha-cce39fa1925dbe90b34f6637df71403c2465974d`. See the
-[active completion record](product/COMPLETION_2026_10_02.md) for its cutover,
+active completion record (`COMPLETION_2026_10_02.md`, removed; see git history) for its cutover,
 source refresh, browser/load findings and remaining gates. Its prior release
 is recorded in its immutable rollout plan. Re-read the live ConfigMap and image identities
 before planning a release; a document is not a deployment lock.
