@@ -9,7 +9,7 @@ import pytest
 from cpdi_search_test_helpers import DeterministicFakeEmbeddingProvider
 
 from cpdi_catalog_state import SQLiteCatalogState
-from cpdi_contracts import RunContext, SearchBuildRequest
+from cpdi_contracts import DependencyUnavailable, RunContext, SearchBuildRequest
 from cpdi_object_store import LocalFilesystemObjectStore, search_snapshot_prefix
 from cpdi_search import (
     DocumentChunkProjector,
@@ -18,6 +18,7 @@ from cpdi_search import (
     SearchIndexPromoter,
     SearchSnapshotCache,
     SourceDocument,
+    require_lance_cpu,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -129,11 +130,27 @@ def build_environment(
     )
 
 
+@pytest.fixture(scope="session")
+def lance_runtime() -> None:
+    """Skip a test that executes Lance where cpdi_search refuses to load it.
+
+    The published Linux x86_64 Lance wheel executes AVX2 instructions on import,
+    so the runtime guard refuses it on CPUs without AVX2 (LANCE_CPU_UNSUPPORTED)
+    instead of letting the process crash. Such tests are skipped there with the
+    guard's code and message; everywhere else they run and must pass.
+    """
+    try:
+        require_lance_cpu()
+    except DependencyUnavailable as error:
+        detail = error.to_error_detail()
+        pytest.skip(f"{detail.code}: {detail.safe_message}")
+
+
 @pytest.fixture(scope="module")
-def hybrid_env(tmp_path_factory):
+def hybrid_env(tmp_path_factory, lance_runtime):
     return build_environment(tmp_path_factory.mktemp("hybrid-search"))
 
 
 @pytest.fixture(scope="module")
-def fts_env(tmp_path_factory):
+def fts_env(tmp_path_factory, lance_runtime):
     return build_environment(tmp_path_factory.mktemp("fts-search"), mode="fts")

@@ -29,6 +29,17 @@ suppress their absence as a successful release. Clean-checkout artifact
 provisioning is a separate acceptance item tracked in the self-service
 completion work.
 
+An artifact that tells its readers where other retained files are must use
+repository-relative locators (`releases/native_stack_r1/data/...`), which name the
+same file in any checkout; an absolute path names a file on the producing machine
+only. The SIEP values producer now records its inputs this way. Its
+`assignment.json` and `manifest.json` in the current data release were written
+earlier and carry the producing Mac's absolute paths, so their readers use only the
+`releases/native_stack_r1/data/...` tail of such a path, resolve it inside the
+checkout under test and verify the recorded SHA-256. Later evidence pins those
+files' bytes, so they are read as they are, not rewritten. Absolute paths that
+other artifacts keep only as provenance are never dereferenced.
+
 The accepted company directory is shared runtime state (`/srv/cpdi/state/company-directory`
 in a deployment), not part of the data release. Its retained-data tests use the
 `company-directory` dataset, a byte-identical copy of the accepted

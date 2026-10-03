@@ -91,9 +91,15 @@ systemd-run --user --wait --pipe --collect \
     export DOCKER_CONFIG=/home/ceron/.local/share/cpdi-docker
     cd /home/ceron/cpdi-local-build/checkouts/r8
     git rev-parse HEAD
-    uv run pytest -q ops/tests --basetemp artifacts/tmp-ops
+    mkdir -p artifacts/tmp
+    uv run pytest -q ops/tests --basetemp artifacts/tmp/ops
   '
 ```
+
+Keep every `--basetemp` inside `artifacts/tmp`, the workspace temp root:
+`tests/foundation/test_dev_tooling.py::test_tmp_path_fixture_is_isolated` fails
+for any other temp root. pytest does not create the parent directory, hence the
+`mkdir`.
 
 Use the same lock for dependency installation, other test suites, fixture servers
 and builds. Retain the exact commit, command, exit status, full output and systemd
@@ -108,3 +114,54 @@ are in a bounded user-service cgroup and use the same serial lock. Installation
 of the client alone is insufficient. Follow the existing
 [snapshot release operators](../ops/kubernetes/snapshot_release/README.md), keeping
 source validation, image verification and live deployment receipts separate.
+
+## Full validation
+
+`/home/ceron/cpdi-local-build/tooling/claude-validate.sh` runs the repository's
+verification commands at one exact commit in the r8 checkout and always hands the
+checkout back clean; the README beside it documents its steps and outputs. Push the commit to
+the checkout over SSH first:
+
+```sh
+git push ssh://pegasus/home/ceron/cpdi-local-build/checkouts/r8 HEAD:refs/heads/validate/NAME
+```
+
+Then start the run on Pegasus as a background unit inside the serial envelope. It
+waits for the shared lock, so it never overlaps another agent's run:
+
+```sh
+systemd-run --user --collect --unit=cpdi-validation-RUN \
+  --property=MemoryMax=3G --property=CPUQuota=200% \
+  /usr/bin/flock /home/ceron/cpdi-local-build/heavy.lock \
+  /home/ceron/cpdi-local-build/tooling/claude-validate.sh \
+  RUN /home/ceron/cpdi-local-build/checkouts/r8 COMMIT static ops web pytest
+```
+
+The unit keeps running after the SSH session ends (the user manager lingers). Follow
+`/home/ceron/cpdi-local-build/runs/RUN/validation.log`; `results.tsv` in the same
+directory gets one line per command with its exit code and duration. On this
+host the `pytest` step takes about 75 minutes and `ops` about 16. For a subset,
+use `pyfocus=path,path` steps instead of `pytest`. `packages/cpdi-search/tests`
+and `apps/api/tests` cannot be collected in one pytest session (their `conftest`
+modules collide), so give each its own `pyfocus=` step.
+
+A clean result:
+
+- Every line of `results.tsv` has exit code 0.
+- Each pytest summary line has no `failed` and no `error`. The `pytest` step
+  deselects 4 tests by marker (live, Hetzner, OpenAI and release-evidence gates).
+- Every skip states its reason; the script runs pytest with `-rs`, which lists
+  them at the end of each step. Pegasus's CPUs (Intel i5-2430M) have no AVX2, so
+  the 32 tests that build or search a Lance index (30 in
+  `packages/cpdi-search/tests`, 2 in `tests/e2e/test_vertical_slices.py`) skip
+  with `LANCE_CPU_UNSUPPORTED: Lance search is unavailable on this CPU; the
+  installed wheel requires AVX2.` They run on any AVX2 host, and their skip here
+  is not search acceptance. The r8 checkout has the retained data installed, so no
+  test skips with `retained data not installed`. The other skips are opt-in or
+  operator-run acceptance checks (real clamd, browser acceptance) and evidence that
+  is not kept in the checkout (approved RUES generations, operator supply-chain
+  receipts, official workbooks); each names what it needs.
+
+There are no known machine-specific failures. Treat any failure, error, retained-data
+skip or new skip reason as a finding. Pegasus's umask is `0002`, so a test that
+depends on a file's mode must set it rather than inherit it.

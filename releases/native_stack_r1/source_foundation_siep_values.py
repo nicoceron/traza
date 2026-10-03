@@ -26,7 +26,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 from urllib.parse import quote
 from xml.etree.ElementTree import ParseError
@@ -98,6 +98,12 @@ ERROR_HISTORY_FILENAME = "error-history.jsonl.gz"
 RESOURCE_LEDGER_FILENAME = "resource-ledger.jsonl.gz"
 REPORT_FILENAME = "REPORT.md"
 MANIFEST_FILENAME = "manifest.json"
+
+# The checkout whose data release holds the retained inputs this module reads.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+_RELEASE_DATA_PARTS = ("releases", "native_stack_r1", "data")
+# Where the frozen inputs are read from, not part of the frozen request contract.
+_INPUT_LOCATOR_KEYS = frozenset({"mapping_path", "codelist_cache_path"})
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]+$")
@@ -239,6 +245,47 @@ def _read_jsonl_gz(path: Path) -> list[dict[str, Any]]:
         return result
 
 
+def input_locator(path: Path, *, root: Path = REPOSITORY_ROOT) -> str:
+    """Record an input file by a locator that names the same file in any checkout.
+
+    A file in the checkout's data release is recorded by its repository-relative
+    POSIX path, as the other source-foundation producers record their inputs.
+    Anything else, such as an isolated test fixture, keeps its absolute path.
+    """
+
+    resolved = path.resolve(strict=False)
+    repository = root.resolve(strict=False)
+    if resolved.is_relative_to(repository.joinpath(*_RELEASE_DATA_PARTS)):
+        return resolved.relative_to(repository).as_posix()
+    return resolved.as_posix()
+
+
+def resolve_input_locator(
+    locator: str, *, base: Path | None = None, root: Path = REPOSITORY_ROOT
+) -> Path:
+    """Return the file a recorded input locator names in this checkout.
+
+    A locator in the data release (``releases/native_stack_r1/data/...``) resolves
+    under ``root``. Assignments and manifests written before locators were
+    repository-relative record the producing machine's absolute path instead;
+    only its tail from ``releases/native_stack_r1/data`` names the retained file,
+    so that tail resolves under ``root`` too, never the foreign directory. Other
+    absolute paths are used as recorded, and other relative ones resolve against
+    ``base`` (the declaring artifact's directory, ``root`` by default). The
+    recorded SHA-256 pins, not the location, bind the content.
+    """
+
+    path = PurePosixPath(locator)
+    width = len(_RELEASE_DATA_PARTS)
+    starts = range(len(path.parts) - width, 0, -1) if path.is_absolute() else (0,)
+    for start in starts:
+        if path.parts[start : start + width] == _RELEASE_DATA_PARTS:
+            return root.joinpath(*path.parts[start:])
+    if path.is_absolute():
+        return Path(locator)
+    return (root if base is None else base) / locator
+
+
 def _input_pin(path: Path, *, output_dir: Path, records: int | None = None) -> dict[str, Any]:
     """Pin a real source artifact without pinning the current component manifest."""
 
@@ -253,7 +300,7 @@ def _input_pin(path: Path, *, output_dir: Path, records: int | None = None) -> d
     try:
         location = str(resolved.relative_to(output_dir.resolve()))
     except ValueError:
-        location = str(resolved)
+        location = input_locator(resolved)
     return {
         "path": location,
         "sha256": digest(resolved),
@@ -265,8 +312,8 @@ def _input_pins(output_dir: Path, assignment: Mapping[str, Any]) -> dict[str, di
     """Return only the frozen assignment and actual cached mapping/dictionary files."""
 
     output = output_dir.resolve(strict=False)
-    cache_path = Path(str(assignment["codelist_cache_path"]))
-    mapping_path = Path(str(assignment["mapping_path"]))
+    cache_path = resolve_input_locator(str(assignment["codelist_cache_path"]))
+    mapping_path = resolve_input_locator(str(assignment["mapping_path"]))
     pins: dict[str, dict[str, Any]] = {
         "assignment": _input_pin(output / ASSIGNMENT_FILENAME, output_dir=output),
         "held_mapping_artifact": _input_pin(
@@ -309,9 +356,7 @@ def _validate_input_pins(
             or not _SHA256_RE.fullmatch(expected)
         ):
             raise ValueError(f"SIEP_VALUES_INPUT_PIN_SHAPE:{name}")
-        path = Path(location)
-        path = path if path.is_absolute() else output / path
-        path = path.resolve(strict=False)
+        path = resolve_input_locator(location, base=output).resolve(strict=False)
         if path.name == MANIFEST_FILENAME or not path.is_file():
             raise ValueError(f"SIEP_VALUES_INPUT_PIN_PATH:{name}")
         if digest(path) != expected:
@@ -320,8 +365,7 @@ def _validate_input_pins(
         if declaration.get("records") != actual_records:
             raise ValueError(f"SIEP_VALUES_INPUT_PIN_RECORDS:{name}")
     assignment_pin = pins["assignment"]
-    assignment_path = Path(str(assignment_pin["path"]))
-    assignment_path = assignment_path if assignment_path.is_absolute() else output / assignment_path
+    assignment_path = resolve_input_locator(str(assignment_pin["path"]), base=output)
     if assignment_path.resolve(strict=False) != (output / ASSIGNMENT_FILENAME).resolve(
         strict=False
     ):
@@ -663,10 +707,10 @@ def freeze_assignment(
         "held_dataflow_count": EXPECTED_HELD_FLOW_COUNT,
         "flow_count": len(selected),
         "dsd_count": len({item["dsd_ref"] for item in selected}),
-        "mapping_path": str(mapping_path),
+        "mapping_path": input_locator(mapping_path),
         "mapping_sha256": digest(mapping_path),
         "mapping_records": len(mapping),
-        "codelist_cache_path": str(cache_path),
+        "codelist_cache_path": input_locator(cache_path),
         "codelist_cache_sha256": cache["sha256"],
         "codelist_count": cache["codelist_count"],
         "dictionary_code_count": cache["code_count"],
@@ -709,11 +753,13 @@ def freeze_assignment(
 def mapping_compatibility(assignment: Mapping[str, Any]) -> dict[str, Any]:
     """Rebind refreshed catalog evidence only if the full frozen request contract is identical."""
     current = freeze_assignment(
-        Path(str(assignment["mapping_path"])),
-        Path(str(assignment["codelist_cache_path"])),
+        resolve_input_locator(str(assignment["mapping_path"])),
+        resolve_input_locator(str(assignment["codelist_cache_path"])),
         None,
     )
-    for key in set(current) | set(assignment):
+    # The inputs' content stays bound by codelist_cache_sha256 and the rebindable
+    # mapping_sha256; their locators only say where this checkout reads them.
+    for key in (set(current) | set(assignment)) - _INPUT_LOCATOR_KEYS:
         if key != "mapping_sha256" and current.get(key) != assignment.get(key):
             raise ValueError(f"SIEP_VALUES_MAPPING_CONTRACT_CHANGED:{key}")
     return {
@@ -2021,7 +2067,7 @@ def _load_assignment_and_dictionary(
     output: Path, cache: Path | None
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     assignment = load_assignment(output / ASSIGNMENT_FILENAME)
-    cache_path = cache or Path(str(assignment["codelist_cache_path"]))
+    cache_path = cache or resolve_input_locator(str(assignment["codelist_cache_path"]))
     dictionaries = load_official_codelist_cache(cache_path)
     if dictionaries["sha256"] != assignment["codelist_cache_sha256"]:
         raise ValueError("SIEP_ASSIGNMENT_CODELIST_CACHE_HASH_MISMATCH")
@@ -2072,7 +2118,7 @@ def run_live(
     retry_failures: bool = False,
 ) -> dict[str, Any]:
     assignment = load_assignment(assignment_path)
-    cache = cache_path or Path(str(assignment["codelist_cache_path"]))
+    cache = cache_path or resolve_input_locator(str(assignment["codelist_cache_path"]))
     dictionaries = load_official_codelist_cache(cache)
     if dictionaries["sha256"] != assignment["codelist_cache_sha256"]:
         raise ValueError("SIEP_ASSIGNMENT_CODELIST_CACHE_HASH_MISMATCH")

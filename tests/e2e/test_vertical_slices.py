@@ -532,6 +532,7 @@ def _search_document(
     )
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_nada_metadata_to_search_preserves_access_policy(tmp_path: Path) -> None:
     catalog_page = json.loads(
         (FIXTURES / "sources/nada/catalog-page.json").read_text(encoding="utf-8")
@@ -698,6 +699,7 @@ def test_arcgis_extraction_reconciliation_to_geography_profile(tmp_path: Path) -
     assert profile.boundary_version.geography_version_id == "divipola-2025"
 
 
+@pytest.mark.usefixtures("lance_runtime")
 def test_dane_web_document_to_lance_evidence(tmp_path: Path) -> None:
     page_path = FIXTURES / "sources/web/publication-page.html"
     html = page_path.read_text(encoding="utf-8")

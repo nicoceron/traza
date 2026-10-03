@@ -16,9 +16,11 @@ from releases.native_stack_r1.source_foundation_siep_values import (
     _request,
     freeze_assignment,
     independent_validate,
+    input_locator,
     load_official_codelist_cache,
     mapping_compatibility,
     parse_observation_body,
+    resolve_input_locator,
 )
 from releases.native_stack_r1.source_foundation_verify import verify_component
 
@@ -39,6 +41,29 @@ def _assignment(tmp_path: Path) -> dict[str, object]:
 def _flow(tmp_path: Path) -> dict[str, object]:
     assignment = _assignment(tmp_path)
     return next(flow for flow in assignment["flows"] if "M_DEUE_EA_CIIU" in flow["source_identity"])
+
+
+def test_input_locators_name_the_same_retained_file_in_any_checkout(tmp_path: Path) -> None:
+    root = tmp_path / "checkout"
+    retained = "releases/native_stack_r1/data/source-foundation/siep-mapping/cache.json"
+    cache = root / retained
+    cache.parent.mkdir(parents=True)
+    cache.write_text("{}", encoding="utf-8")
+
+    assert input_locator(cache, root=root) == retained
+    assert resolve_input_locator(retained, root=root) == cache
+    # Artifacts frozen on another machine carry its checkout path; only the
+    # data-release tail names the file, and it resolves inside this checkout.
+    foreign = f"/elsewhere/other-checkout/{retained}"
+    assert resolve_input_locator(foreign, root=root) == cache
+
+    fixture = tmp_path / "fixture" / "cache.json"
+    assert input_locator(fixture, root=root) == fixture.resolve().as_posix()
+    assert resolve_input_locator(fixture.as_posix(), root=root) == fixture
+    output = root / "releases/native_stack_r1/data/source-foundation/siep-values"
+    assert resolve_input_locator("assignment.json", base=output, root=root) == (
+        output / "assignment.json"
+    )
 
 
 @pytest.mark.retained_data("source-foundation")

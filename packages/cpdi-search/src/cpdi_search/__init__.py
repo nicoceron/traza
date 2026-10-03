@@ -12,6 +12,7 @@ from cpdi_search.archive import (
 )
 from cpdi_search.builder import SearchIndexBuilder
 from cpdi_search.embeddings import CheckedEmbeddingProvider
+from cpdi_search.lance_runtime import require_lance_cpu
 from cpdi_search.models import (
     DocumentChunkSource,
     DocumentChunkSourceSnapshot,
@@ -60,4 +61,5 @@ __all__ = [
     "extract_deterministic_archive",
     "normalize_text",
     "publication_manifest_key",
+    "require_lance_cpu",
 ]
