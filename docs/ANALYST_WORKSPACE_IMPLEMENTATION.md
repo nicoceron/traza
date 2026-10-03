@@ -82,6 +82,6 @@ image identity. This is technical acceptance, not a completed human UAT gate.
 - [Radix Dialog](https://www.radix-ui.com/primitives/docs/components/dialog)
 - [Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs)
 
-The UI component license is retained next to the installed source. The existing
-`INTELLIGENCE_WORKSPACE_DESIGN.md` remains the wider product roadmap; this document
-is the exact implementation boundary for this release.
+The UI component license is retained next to the installed source. The wider
+product plan is `product/FINAL_PRODUCT_PLAN.md`; this document is the exact
+implementation boundary for this release.

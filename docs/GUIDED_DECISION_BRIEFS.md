@@ -99,7 +99,7 @@ Implementation follows the existing decision-read contract and the official
 [Playwright mocking](https://playwright.dev/docs/mock) and
 [download verification](https://playwright.dev/docs/downloads) documentation.
 
-See `PRODUCT_ROADMAP.md` for the full goal. This composition does not activate
+See `product/FINAL_PRODUCT_PLAN.md` for the full goal. This composition does not activate
 sanctions/PEP/judicial/media sources, arbitrary company lookup, buyer-level
 concentration or product-specific demand. Next work must close those source and
 durable-workflow gaps; more dashboard decoration is not a substitute. Promote

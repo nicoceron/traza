@@ -14,7 +14,7 @@ to main or deployed by this slice. The existing live pilot is unchanged.
 The following measurements belong to the first slice. Subsequent guided-brief
 composition and its isolated browser checks are documented separately in
 [`GUIDED_DECISION_BRIEFS.md`](GUIDED_DECISION_BRIEFS.md). The full product delivery
-sequence is in [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md); neither source tests nor
+sequence is in [`product/FINAL_PRODUCT_PLAN.md`](product/FINAL_PRODUCT_PLAN.md); neither source tests nor
 browser replays make those broader workflows complete.
 
 ## What this adds

@@ -5,6 +5,20 @@ suppliers, review relationships, and analyze source-backed market and geographic
 evidence. The application uses React/Vite, FastAPI, SQLite application state,
 Parquet/DuckDB analytical data, and Dagster workers.
 
+## Current focus
+
+Owner decision, October 3, 2026: finish one workflow before widening anything.
+
+- The workflow is **Encontrar clientes** (`/customers`): public-buyer discovery
+  from SECOP plans, processes and contracts.
+- Next gates are customer sign-in over HTTPS on the pilot (CEN-30) and use by
+  real people (CEN-32). Neither is met yet.
+- No new screens, routes or workflows until those gates pass. A source is mapped
+  only when this workflow needs it; cataloguing every source is not a goal.
+
+The [product plan](docs/product/FINAL_PRODUCT_PLAN.md) still describes the whole
+intended product. This section only sets the order of work.
+
 ## Start here
 
 - [Product plan](docs/product/FINAL_PRODUCT_PLAN.md): intended workflows and acceptance criteria.
