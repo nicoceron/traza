@@ -16,7 +16,7 @@ import { Panel } from "./ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { WorkflowEditor } from "./WorkflowEditor";
-import { SavedProfileBrief } from "./ProfileBriefPanel";
+import { SavedProfileBrief } from "./ProfileBriefDetails";
 import { SavedDepartmentBrief } from "./DepartmentBriefPanel";
 import { SavedCityBrief } from "./CityBriefPanel";
 import { SavedConsumerCareBrief } from "./ConsumerCareBrief";

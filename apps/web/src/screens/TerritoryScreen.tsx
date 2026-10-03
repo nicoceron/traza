@@ -316,7 +316,7 @@ export function TerritoryScreen() {
       {!geographies.isLoading && !geographies.isError && !selected ? <EmptyState title={departments.length ? "Selecciona el territorio de tu análisis" : "Sin departamentos promovidos"} detail="No se elige automáticamente un departamento. El perfil se consulta solo después de tu selección." /> : null}
       {selected && profile.isLoading ? <LoadingState label={`Construyendo perfil de ${selected.name}…`} /> : null}
       {profile.isError ? <ErrorState error={profile.error} retry={() => void profile.refetch()} /> : null}
-      <ProfileBriefPanel selected={selectedMunicipality ?? selected} departments={departments} />
+      {selected ? <ProfileBriefPanel territory={selectedMunicipality ?? selected} departments={departments} /> : null}
       {!profile.isError && !profile.isFetching && profile.data && compare ? <div className="territory-filters"><TerritoryComparison key={profile.data.geography.geography_id} profile={profile.data} departments={departments} /></div> : null}
       {!profile.isError && !profile.isFetching && profile.data ? <TerritoryProfileView profile={profile.data} onSelectCode={selectCode} /> : null}
       {selectedMunicipality && municipalProfile.isLoading ? <LoadingState label={`Cargando municipio ${selectedMunicipality.name}…`} /> : null}

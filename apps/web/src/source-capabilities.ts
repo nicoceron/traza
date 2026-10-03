@@ -10,7 +10,7 @@ export const capabilityLabels: Record<string, string> = {
   "company_directory": "Directorio de empresas (Supersociedades y RUES)",
   "buyer_discovery": "Compradores públicos en SECOP II",
   "decision_reads": "Recetas territoriales de decisión",
-  "dane_profiles": "Perfiles económicos DANE retenidos",
+  "dane_profiles": "Perfiles económicos retenidos del DANE",
   "survey_reads": "Encuestas y estimaciones publicadas del DANE",
   "geo:bogota-population-upz-2026": "Bogotá · Población proyectada por UPZ, 2026",
   "geo:bogota-census-2018": "Bogotá · Censo de población y vivienda, 2018",
