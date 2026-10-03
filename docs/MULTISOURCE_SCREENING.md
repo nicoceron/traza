@@ -1,7 +1,7 @@
 # Organization screening: independent OFAC and UN checks
 
 Runtime/API extension, 2026-09-07. This implements only the organization-name
-screening slice of [the completion plan](PRODUCT_COMPLETION_2026_09_07.md), using
+screening slice of the completion plan (`PRODUCT_COMPLETION_2026_09_07.md`, removed; see git history), using
 the boundaries in [the company/case ontology](COMPANY_CASE_ONTOLOGY_SLICE.md).
 Names select source candidates; they never confirm an identity, merge entities,
 create ownership relationships, establish an adverse finding, or grant clearance.

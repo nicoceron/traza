@@ -5,7 +5,7 @@ baseline**, not the current release status. The September 8 R2 LAN release now
 serves the shared 6cat company directory, 571 ANDA studies plus one official
 publication, and 5,386 published survey estimates. The broader RUES directory
 still requires full candidate acceptance. See
-[current implementation and live evidence](SURVEY_AND_DIRECTORY_IMPLEMENTATION_2026_09_08.md)
+current implementation and live evidence (`SURVEY_AND_DIRECTORY_IMPLEMENTATION_2026_09_08.md`, removed; see git history)
 and [how to use the workflows](USING_COMPANY_AND_SURVEY_INTELLIGENCE.md).
 
 Reviewed 2026-09-08. This is an evidence-backed product-gap review, not a deployment,
@@ -77,7 +77,7 @@ Local code/evidence:
 - [Promoted provider and hashes](../releases/native_stack_r1/data/dane-market-profile-evidence.json)
 - [Exact output mappings](../releases/native_stack_r1/data/ontology-mappings.json)
 - [Source-foundation completion definition](SOURCE_FOUNDATION_CONTRACT.md)
-- [Current release evidence](LIVE_ONLY_SOURCE_RELEASE_2026_09_08.md)
+- Current release evidence (`LIVE_ONLY_SOURCE_RELEASE_2026_09_08.md`, removed; see git history)
 - [Earlier all-inventory assessment](USEFUL_DATASETS_2026_09_07.md)
 
 ## 1. Company names and NITs: retain a directory, fetch dossiers on demand

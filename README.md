@@ -13,8 +13,11 @@ Owner decision, October 3, 2026: finish one workflow before widening anything.
   from SECOP plans, processes and contracts.
 - Next gates are customer sign-in over HTTPS on the pilot (CEN-30) and use by
   real people (CEN-32). Neither is met yet.
-- No new screens, routes or workflows until those gates pass. A source is mapped
-  only when this workflow needs it; cataloguing every source is not a goal.
+- No new screens, routes or workflows until those gates pass.
+- Mapping every source is deferred (CEN-27), not dropped. Until the gates pass,
+  a source is mapped only when this workflow needs it. The catalogue, its
+  builders and the source-knowledge docs stay in the repository for that later
+  work.
 
 The [product plan](docs/product/FINAL_PRODUCT_PLAN.md) still describes the whole
 intended product. This section only sets the order of work.
