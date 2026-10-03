@@ -212,12 +212,23 @@ class ReviewCheck(WorkModel):
         return self
 
 
+class DecisionAlternative(WorkModel):
+    """One option the decision maker considered and did not choose."""
+
+    option: Annotated[str, Field(min_length=1, max_length=300)]
+    rationale: Text
+    rejected_reason: Text
+
+
 class WorkDecision(WorkModel):
     disposition: Literal[
         "pending", "needs_information", "conditionally_approved", "approved", "declined", "expired"
     ] = "pending"
     rationale: Note = ""
-    alternatives: Note = ""
+    # Revisions saved before structured alternatives keep their free text verbatim:
+    # their hashes cover that exact value. The workflow writer accepts text only when
+    # it is carried forward unchanged; new and changed decisions record a bounded list.
+    alternatives: Annotated[list[DecisionAlternative], Field(max_length=10)] | Note = []
     conditions: Note = ""
     expires_on: date | None = None
 
@@ -229,7 +240,20 @@ class WorkDecision(WorkModel):
             not self.conditions or not self.expires_on
         ):
             raise ValueError("CONDITIONAL_APPROVAL_EXPIRY_REQUIRED")
+        if isinstance(self.alternatives, list):
+            options = [item.option.casefold() for item in self.alternatives]
+            if len(options) != len(set(options)):
+                raise ValueError("DECISION_ALTERNATIVE_DUPLICATE")
         return self
+
+
+def decision_lapsed(decision: WorkDecision, today: date) -> bool:
+    """An approval with a stated validity lapses on its UTC expiry day."""
+    return (
+        decision.disposition in {"approved", "conditionally_approved"}
+        and decision.expires_on is not None
+        and decision.expires_on <= today
+    )
 
 
 class WorkContent(WorkModel):
@@ -401,6 +425,51 @@ class WorkSummary(WorkModel):
 
 class WorkPage(WorkModel):
     items: list[WorkSummary]
+    next_cursor: str | None
+
+
+class OwnerChange(WorkModel):
+    """Before/after routing between two consecutive retained revisions."""
+
+    scope: Literal["case", "task"]
+    task_id: Identifier | None = None
+    before: Identifier
+    after: Identifier
+
+    @model_validator(mode="after")
+    def target(self) -> Self:
+        if (self.scope == "task") != (self.task_id is not None) or self.before == self.after:
+            raise ValueError("OWNER_CHANGE_INVALID")
+        return self
+
+
+def owner_changes(before: WorkContent | None, after: WorkContent) -> list[OwnerChange]:
+    """Case owner and existing-task assignee changes; a new task is an assignment."""
+    if before is None:
+        return []
+    changes = []
+    if before.owner != after.owner:
+        changes.append(OwnerChange(scope="case", before=before.owner, after=after.owner))
+    prior = {task.task_id: task.owner for task in before.tasks}
+    for task in after.tasks:
+        if task.task_id in prior and prior[task.task_id] != task.owner:
+            changes.append(
+                OwnerChange(
+                    scope="task", task_id=task.task_id, before=prior[task.task_id], after=task.owner
+                )
+            )
+    return changes
+
+
+class WorkHistoryItem(WorkSummary):
+    """A retained revision with its routing diff against the preceding revision."""
+
+    reopened_reason: str | None
+    owner_changes: Annotated[list[OwnerChange], Field(max_length=101)]
+
+
+class WorkHistoryPage(WorkModel):
+    items: list[WorkHistoryItem]
     next_cursor: str | None
 
 

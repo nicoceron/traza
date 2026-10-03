@@ -16,6 +16,7 @@ from cpdi_contracts import (
     canonical_json_dumps,
     canonical_json_hash,
 )
+from cpdi_contracts.policy import DEFAULT_PRIORITY_RULE, PRIORITY_TIERS, priority_category
 from cpdi_contracts.review_queue import (
     AcknowledgeReview,
     QueueBackfillResult,
@@ -27,6 +28,21 @@ from cpdi_contracts.review_queue import (
     project_review,
 )
 from cpdi_contracts.workflows import WorkRevision
+
+_CONDITIONS = {
+    "mandatory_evidence": "missing_required+stale_required>0",
+    "candidate_findings": "candidate_findings>0",
+}
+# Fixed SQL from the closed rule registry: each case's own pinned rule selects its tier.
+_TIER_SQL = (
+    "CASE priority_rule "
+    + " ".join(
+        f"WHEN '{rule}' THEN CASE WHEN {_CONDITIONS[first]} THEN 0 "
+        f"WHEN {_CONDITIONS[second]} THEN 1 ELSE 2 END"
+        for rule, (first, second, _routine) in PRIORITY_TIERS.items()
+    )
+    + " END"
+)
 
 
 def _queue_time(value):
@@ -106,7 +122,15 @@ class ReviewQueueRepository:
         else:
             if current.tenant_id != work.tenant_id:
                 raise Forbidden("Projection belongs to another tenant.")
-            self._r._require("case:write", "case", work.case_id, work.tenant_id)
+            # A tenant-bound internal service writes only through decision expiry.
+            self._r._require(
+                "internal:decision_expiry"
+                if principal.principal_type == "internal_service"
+                else "case:write",
+                "case",
+                work.case_id,
+                work.tenant_id,
+            )
         row = self._r._db.execute(
             "SELECT * FROM work_revision WHERE tenant_id=? AND case_id=? AND revision=?",
             (work.tenant_id, work.case_id, work.revision),
@@ -231,7 +255,8 @@ class ReviewQueueRepository:
             t.due_date<:day) AS overdue_tasks,
             EXISTS(SELECT 1 FROM review_queue_task t WHERE t.sequence=p.sequence AND
             t.owner_id=:actor) AS assigned_to_me,
-            (p.decision_expires_on IS NOT NULL AND p.decision_expires_on<=:day) AS decision_expired
+            (p.decision_expires_on IS NOT NULL AND p.decision_expires_on<=:day) AS decision_expired,
+            COALESCE(json_extract(p.payload_json,'$.priority_rule'),:default_rule) AS priority_rule
           FROM review_queue_projection p
           WHERE p.tenant_id=:tenant AND p.sequence<=:watermark
             AND p.revision=(SELECT MAX(v.revision) FROM review_queue_projection v
@@ -246,8 +271,9 @@ class ReviewQueueRepository:
                    cpdi_utc_deadline(l.retain_until)<=cpdi_utc_deadline(:now)))
         ), ranked AS (
           SELECT a.*,
-            CASE WHEN missing_required+stale_required>0 THEN 0 WHEN candidate_findings>0 THEN 1
-            ELSE 2 END AS priority_rank,
+            """  # noqa: S608 - fixed tier SQL from the closed rule registry; values are bound
+            + _TIER_SQL
+            + """ AS priority_rank,
             EXISTS(SELECT 1 FROM review_queue_acknowledgement k WHERE k.tenant_id=a.tenant_id AND
             k.case_id=a.case_id
               AND k.revision=a.revision AND k.principal_id=:actor AND
@@ -265,6 +291,7 @@ class ReviewQueueRepository:
                 day=as_of.date().isoformat(),
                 watermark=watermark,
                 now=_queue_time(now),
+                default_rule=DEFAULT_PRIORITY_RULE,
             ),
         )
 
@@ -340,7 +367,15 @@ class ReviewQueueRepository:
             ]
             if tasks != actual_tasks:
                 raise ValueError("QUEUE_TASK_MISMATCH")
-        except (ValueError, TypeError):
+            rule = value.priority_rule or DEFAULT_PRIORITY_RULE
+            tier, category = priority_category(
+                rule,
+                mandatory_gaps=row["missing_required"] + row["stale_required"],
+                candidate_findings=value.candidate_findings,
+            )
+            if (row["priority_rule"], row["priority_rank"]) != (rule, tier):
+                raise ValueError("QUEUE_PRIORITY_MISMATCH")
+        except (ValueError, TypeError, KeyError):
             raise IntegrityFailure(
                 "Review projection failed verification.", code="REVIEW_QUEUE_INTEGRITY"
             ) from None
@@ -361,7 +396,9 @@ class ReviewQueueRepository:
             owner=value.owner,
             review_state=value.review_state,
             updated_at=value.updated_at,
-            priority=("mandatory_evidence", "candidate_findings", "routine")[row["priority_rank"]],
+            priority=category,
+            priority_rule=rule,
+            priority_tier=tier,
             missing_required=row["missing_required"],
             stale_required=row["stale_required"],
             candidate_findings=value.candidate_findings,

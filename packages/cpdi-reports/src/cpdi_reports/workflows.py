@@ -86,6 +86,8 @@ _REPORT_LABELS = {
     "disposition": "Resultado",
     "rationale": "Razón",
     "alternatives": "Alternativas",
+    "option": "Opción considerada",
+    "rejected_reason": "Razón para descartarla",
     "conditions": "Condiciones",
     "expires_on": "Válido hasta",
     "owner": "Responsable",

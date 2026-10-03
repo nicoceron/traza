@@ -64,6 +64,16 @@ class PolicyRepository:
 
     def get(self, policy_id, context, revision=None, *, published_only=True):
         tenant = self._scope(context, manage=not published_only)
+        return self._verified(tenant, policy_id, revision, published_only)
+
+    def retained_publication(self, tenant, policy_id, revision, sha256):
+        """Verify a case's pinned snapshot for an authorized code-owned system command."""
+        policy = self._verified(tenant, policy_id, revision, True)
+        if policy.sha256 != sha256:
+            raise Conflict("Published policy changed selection.", code="POLICY_SELECTION_MISMATCH")
+        return policy
+
+    def _verified(self, tenant, policy_id, revision, published_only):
         row = self._r._db.execute(
             "SELECT * FROM review_policy_revision WHERE tenant_id=? AND policy_id=? "
             "AND (? IS NULL OR revision=?) AND (?=0 OR status='published') "
