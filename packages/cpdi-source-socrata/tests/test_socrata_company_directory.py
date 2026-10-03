@@ -144,6 +144,51 @@ def test_actual_retained_projection_is_literal_and_deterministic():
         )
 
 
+def _6cat_row(nit, year):
+    # Public 6cat-2gcs row shapes before and after its 2026-09-16 update
+    # (checked 2026-10-03); the row ID is a UNIT value, not a source row.
+    return {
+        "source_row_id": "row-unit~6cat",
+        "nit": nit,
+        "raz_n_social": "ECOPETROL S.A.",
+        "a_o_de_corte": year,
+    }
+
+
+@pytest.mark.parametrize(("nit", "year"), [("899999068.00", "2025.00"), ("899999068.0", "2025")])
+def test_6cat_decimal_number_serialisation_projects_like_the_integer_form(nit, year):
+    evidence = {"revision_id": "a" * 64, "page_sha256": "b" * 64}
+    before = project_page([_6cat_row("899999068", "2025")], **evidence)
+    after = project_page([_6cat_row(nit, year)], **evidence)
+    # Same candidate identity and observation whichever serialisation was read.
+    assert after == before
+    (observation,) = after["observations"]
+    assert observation["nit_base"] == observation["nit_literal"] == "899999068"
+    assert observation["source_year"] == 2025
+    assert observation["calculated_check_digit"] == check_digit("899999068")
+    # Re-projecting the retained observation (as source generations do) is stable.
+    rebuilt = project_page(
+        [_6cat_row(observation["nit_literal"], str(observation["source_year"]))], **evidence
+    )
+    assert rebuilt["observations"] == [observation]
+
+
+@pytest.mark.parametrize(
+    "nit", ["899999068.50", "899999068.01", "899999068.", "8.99999068E8", "899999068,00"]
+)
+def test_6cat_nit_with_a_fraction_stays_outside_scope(nit):
+    page = project_page([_6cat_row(nit, "2025.00")], revision_id="a" * 64, page_sha256="b" * 64)
+    assert page["observations"] == []
+    assert page["excluded_rows"] == page["exclusions"]["outside_corporate_nit_scope"] == 1
+
+
+@pytest.mark.parametrize("year", ["2025.50", "2025.01", "2025.", "2.025E3", "1999.00"])
+def test_6cat_year_with_a_fraction_fails_closed(year):
+    with pytest.raises(ContractViolation) as error:
+        project_page([_6cat_row("899999068.00", year)], revision_id="a" * 64, page_sha256="b" * 64)
+    assert error.value.to_error_detail().code == "DIRECTORY_YEAR_INVALID"
+
+
 def test_rues_filter_exact_publisher_codes_labels_and_no_private_fields():
     where = rues_filter()
     assert "codigo_categoria_matricula='01'" in where

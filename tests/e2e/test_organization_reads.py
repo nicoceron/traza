@@ -18,6 +18,9 @@ class Fetcher:
         self.calls = []
         self.error = None
         self.alias_error = False
+        self.company_rows = [
+            {"nit": "900123456", "raz_n_social": "Synthetic Corp", "a_o_de_corte": "2024"}
+        ]
 
     async def __call__(self, request, context, work):
         self.calls.append(str(request.url))
@@ -46,9 +49,7 @@ class Fetcher:
                 <UN_LIST_TYPE>SYNTHETIC</UN_LIST_TYPE><LISTED_ON>2026-01-01</LISTED_ON>
               </ENTITY></ENTITIES></CONSOLIDATED_LIST>"""
         else:
-            body = json.dumps(
-                [{"nit": "900123456", "raz_n_social": "Synthetic Corp", "a_o_de_corte": "2024"}]
-            ).encode()
+            body = json.dumps(self.company_rows).encode()
         target.write_bytes(body)
         return FetchedResponse(
             request=request,
@@ -126,3 +127,28 @@ def test_invalid_query_makes_no_network_calls(tmp_path):
     with pytest.raises(ContractViolation):
         asyncio.run(service.lookup("nit", "900123456-1"))
     assert not fetch.calls
+
+
+def test_nit_lookup_accepts_the_source_decimal_serialisation(tmp_path):
+    # Since its 2026-09-16 update 6cat-2gcs returns numbers as "899999068.00"
+    # and "2025.00" (checked 2026-10-03); the scope check compares integer forms.
+    fetch = Fetcher()
+    fetch.company_rows = [
+        {"nit": "899999068.00", "raz_n_social": "ECOPETROL S.A.", "a_o_de_corte": "2025.00"}
+    ]
+    service = OrganizationReads(tmp_path, fetcher=fetch)
+    result = OrganizationLookup.model_validate(asyncio.run(service.lookup("nit", "899999068")))
+    (observation,) = result.observations
+    assert (observation.nit, observation.source_year) == ("899999068", 2025)
+
+
+def test_nit_lookup_rejects_a_source_identifier_with_a_fraction(tmp_path):
+    fetch = Fetcher()
+    fetch.company_rows = [
+        {"nit": "899999068.50", "raz_n_social": "ECOPETROL S.A.", "a_o_de_corte": "2025.00"}
+    ]
+    service = OrganizationReads(tmp_path, fetcher=fetch)
+    with pytest.raises(ContractViolation) as caught:
+        asyncio.run(service.lookup("nit", "899999068"))
+    assert caught.value.to_error_detail().code == "LOOKUP_SOURCE_INVALID"
+    assert not list(service.scratch.iterdir())

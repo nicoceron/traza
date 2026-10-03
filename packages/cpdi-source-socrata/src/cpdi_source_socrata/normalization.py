@@ -31,6 +31,7 @@ from cpdi_contracts import (
 )
 from cpdi_source_socrata.contracts import SOCRATA_SOURCE_SYSTEM_ID, SOCRATA_TABLE_CONTRACTS
 from cpdi_source_socrata.discovery import split_external_identity
+from cpdi_source_socrata.number_literals import integer_literal
 
 SilverTableName = Literal[
     "silver.secop_procurement_demand",
@@ -237,7 +238,9 @@ SOCRATA_SILVER_TABLE_CONTRACTS = (
         columns=[
             _column("source_dataset_id", "string", "Exact Socrata 4x4 source identifier."),
             _column("source_row_id", "string", "Stable Socrata row identity."),
-            _column("company_id", "string", "Source-published NIT literal."),
+            _column(
+                "company_id", "string", "Source-published NIT; a zero decimal fraction is dropped."
+            ),
             _column("company_id_source_literal", "string", "Unreformatted NIT source literal."),
             _column("company_name", "string", "Source-published company name."),
             _column("region", "string", "Source-published region label.", nullable=True),
@@ -741,10 +744,13 @@ def _date(value: Any, *, field: str) -> date:
 
 
 def _year(value: Any, *, field: str) -> tuple[int, str]:
+    """Read a ``number`` year; ``"2025"`` and ``"2025.00"`` are the same year."""
+
     literal = _text(value, field=field, required=True)
-    if literal is None or not re.fullmatch(r"[0-9]{4}", literal.strip()):
+    digits = integer_literal(literal.strip()) if literal is not None else None
+    if digits is None or not re.fullmatch(r"[0-9]{4}", digits):
         raise _error("Source reporting year is invalid.", "SCHEMA_TYPE_MISMATCH", field=field)
-    parsed = int(literal.strip())
+    parsed = int(digits)
     if not 1900 <= parsed <= 2100:
         raise _error(
             "Source reporting year is outside the accepted range.",
@@ -776,6 +782,24 @@ def _profile_identifier(value: Any, *, field: str, required: bool = False) -> st
     if not literal or not re.fullmatch(r"[0-9]+(?:[.-][0-9]+)*", literal):
         raise _error("Source company identifier is invalid.", "SCHEMA_TYPE_MISMATCH", field=field)
     return literal
+
+
+def _profile_number_identifier(value: Any, *, field: str) -> tuple[str, str]:
+    """Read a ``number`` identifier as its exact integer digits plus its source literal.
+
+    ``"899999068"`` and ``"899999068.00"`` both give ``"899999068"``; a non-zero
+    fraction such as ``"899999068.50"`` is not an identifier and fails closed.
+    """
+
+    literal = _profile_identifier(value, field=field, required=True)
+    digits = integer_literal(literal)
+    if literal is None or digits is None:
+        raise _error(
+            "Source company identifier is not an exact integer.",
+            "SCHEMA_TYPE_MISMATCH",
+            field=field,
+        )
+    return digits, literal
 
 
 def _profile_ciiu(value: Any, *, field: str) -> str | None:
@@ -1010,8 +1034,8 @@ class SocrataSilverNormalizer:
                     else None,
                 }
             elif policy.table_name == "silver.supersociedades_company_profiles":
-                company_id = _profile_identifier(
-                    row.get(source_fields["company_id"]), field="company_id", required=True
+                company_id, company_id_literal = _profile_number_identifier(
+                    row.get(source_fields["company_id"]), field="company_id"
                 )
                 company_name = _text(
                     row.get(source_fields["company_name"]), field="company_name", required=True
@@ -1023,7 +1047,7 @@ class SocrataSilverNormalizer:
                     "source_dataset_id": dataset_id,
                     "source_row_id": source_row_id,
                     "company_id": company_id,
-                    "company_id_source_literal": company_id,
+                    "company_id_source_literal": company_id_literal,
                     "company_name": company_name,
                     "region": _profile_geography(row.get(source_fields["region"]), field="region"),
                     "department": _profile_geography(
