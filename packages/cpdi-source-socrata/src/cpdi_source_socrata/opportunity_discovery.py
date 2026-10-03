@@ -8,7 +8,6 @@ https://dev.socrata.com/docs/system-fields.html (:id is not the published ID)
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -27,6 +26,7 @@ from cpdi_contracts.opportunities import (
     snapshot_id,
 )
 from cpdi_source_socrata.decision_reads import DEPARTMENTS
+from cpdi_source_socrata.view_metadata import SocrataMetadataError, parse_view_metadata
 
 VERSION = "buyer-discovery/1"
 HOST = "https://www.datos.gov.co"
@@ -173,28 +173,21 @@ def validate_metadata(scope: BuyerScope, payload: object) -> SourceMetadata:
 
 def validate_schema_metadata(stage: str, payload: object) -> SourceMetadata:
     expected = schema_for_stage(stage)
-    if not isinstance(payload, dict) or payload.get("id") != SOURCES[stage]:
-        raise invalid("BUYER_METADATA_INVALID", stage)
-    revision = payload.get("rowsUpdatedAt")
-    if type(revision) not in (str, int) or not re.fullmatch(r"[0-9]{1,20}", str(revision)):
-        raise invalid("BUYER_REVISION_INVALID", stage)
-    columns = payload.get("columns")
-    if not isinstance(columns, list):
-        raise invalid("BUYER_SCHEMA_CHANGED", stage)
-    actual: dict[str, str] = {}
-    for column in columns:
-        if not isinstance(column, dict):
-            raise invalid("BUYER_SCHEMA_CHANGED", stage)
-        field = column.get("fieldName")
-        if not isinstance(field, str):
-            raise invalid("BUYER_SCHEMA_CHANGED", stage)
-        if field in expected:
-            if field in actual or column.get("dataTypeName") != expected[field]:
-                raise invalid("BUYER_SCHEMA_CHANGED", stage)
-            actual[field] = column["dataTypeName"]
+    try:
+        view = parse_view_metadata(payload, SOURCES[stage])
+    except SocrataMetadataError as error:
+        raise invalid(
+            {
+                "identity": "BUYER_METADATA_INVALID",
+                "revision": "BUYER_REVISION_INVALID",
+                "columns": "BUYER_SCHEMA_CHANGED",
+            }[error.reason],
+            stage,
+        ) from None
+    actual = {field: kind for field, kind in view.columns.items() if field in expected}
     if actual != expected:
         raise invalid("BUYER_SCHEMA_CHANGED", stage)
-    return SourceMetadata(str(revision), canonical_json_hash(actual))
+    return SourceMetadata(view.revision, canonical_json_hash(actual))
 
 
 def _number(value: object, stage: str) -> str:

@@ -1,0 +1,169 @@
+{
+  "columns": [
+    {
+      "dataTypeName": "text",
+      "fieldName": "id",
+      "name": "Id"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "identificador_unico",
+      "name": "Identificador Unico"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "descripcion",
+      "name": "Descripcion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "fecha_esperada_de_inicio",
+      "name": "Fecha Esperada de Inicio"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "fecha_esperada_de_recepcion",
+      "name": "Fecha Esperada de Recepcion de Ofertas"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "duracion_esperada",
+      "name": "Duracion Esperada"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "unidad_de_duracion_esperada",
+      "name": "Unidad de Duracion Esperada"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "origen_recursos",
+      "name": "Origen Recursos"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_total_esperado",
+      "name": "Valor Total Esperado"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_esperado_de_presupuesto",
+      "name": "Valor Esperado de Presupuesto Actual"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "requiere_vigencias_futuras",
+      "name": "Requiere vigencias futuras"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "estado_de_solicitud_de",
+      "name": "Estado de Solicitud de Vigencias Futuras"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_del_contacto",
+      "name": "Nombre del Contacto"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "telefono_del_contacto",
+      "name": "Telefono del Contacto"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "correo_del_contacto",
+      "name": "Correo del Contacto"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "modalidad",
+      "name": "Modalidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "categorias_unspsc",
+      "name": "Categorias UNSPSC"
+    },
+    {
+      "dataTypeName": "checkbox",
+      "fieldName": "seleccion_abreviada_o_acuerdo",
+      "name": "Seleccion Abreviada o Acuerdo Marco"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "id_plan_anual_de_adquisiciones",
+      "name": "Id Plan Anual de Adquisiciones"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "procesos_relacionados",
+      "name": "Procesos Relacionados"
+    },
+    {
+      "dataTypeName": "url",
+      "fieldName": "url_proceso",
+      "name": "URL Proceso"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "codigo_entidad",
+      "name": "Codigo Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_entidad",
+      "name": "Nombre Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nit_entidad",
+      "name": "NIT Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "id_paa_encabezado",
+      "name": "ID PAA Encabezado"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "causal_de_contratacion",
+      "name": "Causal de contratacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "grupo_de_procedimiento",
+      "name": "Grupo de procedimiento"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "annio",
+      "name": "Annio"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipo",
+      "name": "Tipo"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "version_del_paa",
+      "name": "Version del PAA"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "fecha_version",
+      "name": "Fecha version del PAA"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "fecha_de_carga_del_paa",
+      "name": "Fecha de carga del PAA"
+    }
+  ],
+  "id": "9sue-ezhx",
+  "licenseId": "CC_40_BY_SA",
+  "name": "SECOPII - Plan Anual De Adquisiciones Detalle",
+  "rowsUpdatedAt": 1790175319,
+  "viewLastModified": 1779130165
+}

@@ -1,0 +1,304 @@
+{
+  "columns": [
+    {
+      "dataTypeName": "text",
+      "fieldName": "entidad",
+      "name": "Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nit_entidad",
+      "name": "Nit Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "departamento_entidad",
+      "name": "Departamento Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "ciudad_entidad",
+      "name": "Ciudad Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "ordenentidad",
+      "name": "OrdenEntidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "codigo_pci",
+      "name": "Entidad Centralizada"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "id_del_proceso",
+      "name": "ID del Proceso"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "referencia_del_proceso",
+      "name": "Referencia del Proceso"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "ppi",
+      "name": "PCI"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "id_del_portafolio",
+      "name": "ID del Portafolio"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_del_procedimiento",
+      "name": "Nombre del Procedimiento"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "descripci_n_del_procedimiento",
+      "name": "Descripción del Procedimiento"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "fase",
+      "name": "Fase"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_publicacion_del",
+      "name": "Fecha de Publicacion del Proceso"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_ultima_publicaci",
+      "name": "Fecha de Ultima Publicación"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_publicacion_fase",
+      "name": "Fecha de Publicacion (Fase Planeacion Precalificacion)"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_publicacion_fase_1",
+      "name": "Fecha de Publicacion (Fase Seleccion Precalificacion)"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_publicacion",
+      "name": "Fecha de Publicacion (Manifestacion de Interes)"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_publicacion_fase_2",
+      "name": "Fecha de Publicacion (Fase Borrador)"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_publicacion_fase_3",
+      "name": "Fecha de Publicacion (Fase Seleccion)"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "precio_base",
+      "name": "Precio Base"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "modalidad_de_contratacion",
+      "name": "Modalidad de Contratacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "justificaci_n_modalidad_de",
+      "name": "Justificación Modalidad de Contratación"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "duracion",
+      "name": "Duracion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "unidad_de_duracion",
+      "name": "Unidad de Duracion"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_recepcion_de",
+      "name": "Fecha de Recepcion de Respuestas"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_apertura_de_respuesta",
+      "name": "Fecha de Apertura de Respuesta"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_apertura_efectiva",
+      "name": "Fecha de Apertura Efectiva"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "ciudad_de_la_unidad_de",
+      "name": "Ciudad de la Unidad de Contratación"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_de_la_unidad_de",
+      "name": "Nombre de la Unidad de Contratación"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "proveedores_invitados",
+      "name": "Proveedores Invitados"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "proveedores_con_invitacion",
+      "name": "Proveedores con Invitacion Directa"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "visualizaciones_del",
+      "name": "Visualizaciones del Procedimiento"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "proveedores_que_manifestaron",
+      "name": "Proveedores que Manifestaron Interes"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "respuestas_al_procedimiento",
+      "name": "Respuestas al Procedimiento"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "respuestas_externas",
+      "name": "Respuestas Externas"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "conteo_de_respuestas_a_ofertas",
+      "name": "Conteo de Respuestas a Ofertas"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "proveedores_unicos_con",
+      "name": "Proveedores Unicos con Respuestas"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "numero_de_lotes",
+      "name": "Numero de Lotes"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "estado_del_procedimiento",
+      "name": "Estado del Procedimiento"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "id_estado_del_procedimiento",
+      "name": "ID Estado del Procedimiento"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "adjudicado",
+      "name": "Adjudicado"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "id_adjudicacion",
+      "name": "ID Adjudicacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "codigoproveedor",
+      "name": "CodigoProveedor"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "departamento_proveedor",
+      "name": "Departamento Proveedor"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "ciudad_proveedor",
+      "name": "Ciudad Proveedor"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_adjudicacion",
+      "name": "Fecha Adjudicacion"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_total_adjudicacion",
+      "name": "Valor Total Adjudicacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_del_adjudicador",
+      "name": "Nombre del Adjudicador"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_del_proveedor",
+      "name": "Nombre del Proveedor Adjudicado"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nit_del_proveedor_adjudicado",
+      "name": "NIT del Proveedor Adjudicado"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "codigo_principal_de_categoria",
+      "name": "Codigo Principal de Categoria"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "estado_de_apertura_del_proceso",
+      "name": "Estado de Apertura del Proceso"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipo_de_contrato",
+      "name": "Tipo de Contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "subtipo_de_contrato",
+      "name": "Subtipo de Contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "categorias_adicionales",
+      "name": "Categorias Adicionales"
+    },
+    {
+      "dataTypeName": "url",
+      "fieldName": "urlproceso",
+      "name": "URLProceso"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "codigo_entidad",
+      "name": "Codigo Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "estado_resumen",
+      "name": "Estado Resumen"
+    }
+  ],
+  "id": "p6dx-8zbt",
+  "licenseId": "CC_40_BY_SA",
+  "name": "SECOP II - Procesos de Contratación",
+  "rowsUpdatedAt": 1791057468,
+  "viewLastModified": 1779126852
+}

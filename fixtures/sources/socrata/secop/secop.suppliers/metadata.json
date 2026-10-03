@@ -1,0 +1,139 @@
+{
+  "columns": [
+    {
+      "dataTypeName": "text",
+      "fieldName": "codigo",
+      "name": "Codigo"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre",
+      "name": "Nombre"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nit",
+      "name": "NIT"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "es_entidad",
+      "name": "Es Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "es_grupo",
+      "name": "Es grupo"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "esta_activa",
+      "name": "Esta Activa"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_creacion",
+      "name": "Fecha Creación"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "codigo_categoria_principal",
+      "name": "Codigo Categoria Principal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "descripcion_categoria_principal",
+      "name": "Descripcion Categoria Principal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "telefono",
+      "name": "Telefono"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "fax",
+      "name": "Fax"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "correo",
+      "name": "Correo"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "direccion",
+      "name": "Direccion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "pais",
+      "name": "Pais"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "departamento",
+      "name": "Departamento"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "municipio",
+      "name": "Municipio"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "sitio_web",
+      "name": "Sitio web"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipo_empresa",
+      "name": "Tipo Empresa"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_representante_legal",
+      "name": "Nombre representante legal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipo_doc_representante_legal",
+      "name": "Tipo doc representante legal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "n_mero_doc_representante_legal",
+      "name": "Número doc representante legal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "telefono_representante_legal",
+      "name": "Telefono representante legal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "correo_representante_legal",
+      "name": "Correo representante legal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "espyme",
+      "name": "EsPyme"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "ubicacion",
+      "name": "Ubicación"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tama_o_entidad",
+      "name": "Tamaño Entidad"
+    }
+  ],
+  "id": "qmzu-gj57",
+  "licenseId": "CC_40_BY_SA",
+  "name": "SECOP II - Proveedores Registrados",
+  "rowsUpdatedAt": 1791030957,
+  "viewLastModified": 1788412670
+}

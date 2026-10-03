@@ -1,0 +1,54 @@
+{
+  "columns": [
+    {
+      "dataTypeName": "text",
+      "fieldName": "id_procedimiento",
+      "name": "ID Procedimiento"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_publicaci_n",
+      "name": "Fecha Publicación"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_procedimiento",
+      "name": "Nombre Procedimiento"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "nit_entidad",
+      "name": "NIT Entidad"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "codigo_entidad",
+      "name": "Codigo Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "entidad_compradora",
+      "name": "Entidad Compradora"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "proveedor",
+      "name": "Proveedor"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nit_proveedor",
+      "name": "NIT Proveedor"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "codigo_proveedor",
+      "name": "Codigo Proveedor"
+    }
+  ],
+  "id": "hgi6-6wh3",
+  "licenseId": "CC_40_BY_SA",
+  "name": "Proponentes por Proceso SECOP II",
+  "rowsUpdatedAt": 1791008886,
+  "viewLastModified": 1779126760
+}

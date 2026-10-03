@@ -1,0 +1,184 @@
+{
+  "columns": [
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_carga",
+      "name": "Fecha de carga"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "fuente_del_registro",
+      "name": "Fuente del registro"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "identificador",
+      "name": "Identificador"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "direccion_de_la_operacion",
+      "name": "Direccion de la operacion"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_aprobacion",
+      "name": "Fecha de aprobacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "codigo_bpin",
+      "name": "Codigo BPIN"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "a_o_bpin",
+      "name": "Año BPIN"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "marca_de_tiempo_cdc",
+      "name": "Marca de tiempo CDC"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_inicio_contrato",
+      "name": "Fecha inicio contrato"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_fin_contrato",
+      "name": "Fecha fin contrato"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "version_anterior_del_contrato",
+      "name": "Version anterior del contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "archivo_version_anterior",
+      "name": "Archivo version anterior del contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_aplicacion_creacion",
+      "name": "Nombre aplicacion creacion"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "codigo_empresa_creadora",
+      "name": "Codigo empresa creadora"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_creacion",
+      "name": "Fecha creacion"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_inicio_entrega",
+      "name": "Fecha inicio entrega"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_fin_entrega",
+      "name": "Fecha fin entrega"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "descripcion",
+      "name": "Descripcion"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "dias_extendidos",
+      "name": "Dias extendidos"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "liquidacion",
+      "name": "Liquidacion"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_inicio_liquidacion",
+      "name": "Fecha inicio liquidacion"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_fin_liquidacion",
+      "name": "Fecha fin liquidacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "acta_de_liquidacion",
+      "name": "Acta de liquidacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "proposito_modificacion",
+      "name": "Proposito modificacion"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_modificacion",
+      "name": "Valor Modificacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "metodo_pago",
+      "name": "Metodo pago"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "identificador_requerimiento",
+      "name": "Identificador Requerimiento Compra"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "id_contrato",
+      "name": "ID Contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "estado_modificacion",
+      "name": "Estado modificacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "identificador_modificacion",
+      "name": "Identificador modificacion"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "autor_version",
+      "name": "Autor version"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "codigo_empresa_de_version",
+      "name": "Codigo empresa de version"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_version",
+      "name": "Fecha version"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "numero_version",
+      "name": "Numero version"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "sustituto_version",
+      "name": "Sustituto version"
+    }
+  ],
+  "id": "u8cx-r425",
+  "licenseId": "CC_40_BY_SA",
+  "name": "SECOP II - Modificaciones a contratos",
+  "rowsUpdatedAt": 1791045226,
+  "viewLastModified": 1780206506
+}
