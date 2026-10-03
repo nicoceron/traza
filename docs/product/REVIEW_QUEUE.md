@@ -12,13 +12,13 @@ awaiting coordinated isolated validation, and adds no external delivery channel.
 
 ## Priority and freshness
 
-The versioned rule is `mandatory_gaps_then_candidate_findings_then_routine/1`:
+The default versioned rule is `mandatory_gaps_then_candidate_findings_then_routine/1`:
 
 1. Missing or stale mandatory evidence, including a relationship without its required pinned published policy.
 2. Unresolved candidate findings when mandatory current evidence is available.
 3. Routine review.
 
-The server applies this ordering to the full authorized tenant projection **before** selecting a page. Equal priorities use newest retained revision time, then case ID. It never sorts a recent bounded sample and represents that sample as a complete library priority.
+A published policy may instead select `candidate_findings_then_mandatory_gaps_then_routine/1`, which swaps the first two tiers. Each case is ranked by the rule of its own pinned policy revision; see [decision lifecycle](DECISION_LIFECYCLE.md). The server applies this ordering to the full authorized tenant projection **before** selecting a page. Equal tiers use newest retained revision time, then case ID. It never sorts a recent bounded sample and represents that sample as a complete library priority. Each item reports its rule and tier, and the page reports its ordering and the default rule.
 
 Each required check contributes at most one missing or stale count. Missing means the check was not executed successfully, a required source observation is absent/incomplete/future-dated, the outcome is not checked/unavailable, or no supported validity deadline exists. A stored stale outcome with an otherwise complete observation is stale even if its date has not expired. Source policy deadlines use the producer's observation time and the pinned rule's freshness hours. Check `valid_until` dates include that entire UTC day. The earlier supported deadline wins. The maximum representable check date saturates at the end of that date without overflowing. Manual policy requirements remain missing until a supported collection path exists.
 
@@ -30,7 +30,7 @@ P05 owns migration `p05_0019__review_queue_projection.sql`. Immutable derived ro
 
 The first page freezes a projection sequence watermark and precise UTC `as_of`. A cursor is bound to tenant, actor and all filters and expires after 15 minutes. Subsequent pages use historical projections at that watermark, so a concurrent revision does not omit or duplicate a case. Current authentication, tenant active state, quarantine and lifecycle restrictions are rechecked on every request. A restriction can remove a result from an existing snapshot. Evidence timestamps and acknowledgement timestamps are compared with fixed microsecond precision; lifecycle deadlines use P05's precise UTC comparison helper.
 
-`GET /v1/review-queue` requires `case:read`, uses the filters above, and accepts `limit` from 1 through 50 and an optional cursor. It returns a typed page, next cursor, snapshot time, projection watermark and priority rule. The UI requests 20. The result count describes that page, not an organization total. Unknown or repeated query parameters are rejected. Private responses are not cached.
+`GET /v1/review-queue` requires `case:read`, uses the filters above, and accepts `limit` from 1 through 50 and an optional cursor. It returns a typed page, next cursor, snapshot time, projection watermark, ordering and default priority rule; each item carries its own rule and tier. The UI requests 20. The result count describes that page, not an organization total. Unknown or repeated query parameters are rejected. Private responses are not cached.
 
 `POST /v1/review-queue/{case_id}/acknowledge` requires `case:write`, the current revision number, work hash, attention hash, reason and an idempotency key. Cookie requests also follow shared origin/CSRF protection. Acknowledgement records the actor and exact attention state and emits an audit event. It does not approve, change disposition, finish tasks or write a new work revision. A new revision, newly missing/stale evidence, overdue task or expired decision makes attention visible again. A stale acknowledgement is rejected. Replaying a committed key returns its original receipt and cannot silence a later revision.
 

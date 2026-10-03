@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, timedelta
 from functools import wraps
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import ValidationError
 
@@ -46,16 +46,23 @@ from cpdi_contracts.workflows import (
     WorkContent,
     WorkDecision,
     WorkEvidence,
+    WorkHistoryItem,
+    WorkHistoryPage,
     WorkPage,
     WorkRevision,
     WorkSummary,
     WorkTask,
     approval_gaps,
+    decision_lapsed,
+    owner_changes,
     quote_comparison,
 )
 
 if TYPE_CHECKING:
     from cpdi_app_state.state import ApplicationRepositories
+
+# Code-owned system commands that may append a revision under an internal permission.
+Authority = Literal["decision_expiry"]
 
 
 def _digest(action: str, body: object) -> str:
@@ -94,12 +101,19 @@ class WorkflowRepository:
         return tenant
 
     def _audit(
-        self, case_id: str, event: str, metadata: dict, context: ReadContext | MutationContext
+        self,
+        case_id: str,
+        event: str,
+        metadata: dict,
+        context: ReadContext | MutationContext,
+        *,
+        action: str | None = None,
     ) -> None:
         self._r.append_audit(
             AuditEventInput(
                 event_type=event,
-                action="case:read" if event.endswith("report_accessed") else "case:write",
+                action=action
+                or ("case:read" if event.endswith("report_accessed") else "case:write"),
                 resource=ResourceRef(
                     resource_type="case", resource_id=case_id, tenant_id=context.tenant_id
                 ),
@@ -110,8 +124,30 @@ class WorkflowRepository:
             context,
         )
 
+    def _writer(self, context: MutationContext, authority: Authority | None = None) -> str:
+        """Tenant of an authorized workflow writer.
+
+        A code-owned system command holds only its own internal permission. It never
+        receives member case read, write or review authority.
+        """
+        if authority is None:
+            return self._scope(context, "case:write")
+        tenant = self._r._tenant_context(context)
+        if (
+            context != self._r._guard.context
+            or self._r._context_principal().principal_type != "internal_service"
+        ):
+            raise Forbidden(
+                "Only the internal service runs this command.", code="WORK_SYSTEM_ACTOR_REQUIRED"
+            )
+        self._r._require(f"internal:{authority}", "case_collection", tenant, tenant)
+        return tenant
+
     def get(self, case_id: str, context: ReadContext, revision: int | None = None) -> WorkRevision:
-        tenant = self._scope(context)
+        return self._load(self._scope(context), case_id, revision)
+
+    def _load(self, tenant: str, case_id: str, revision: int | None = None) -> WorkRevision:
+        """Verified retained revision; the caller has authorized the tenant scope."""
         self._r._visible_case_row(tenant, case_id)
         if revision is None:
             row = self._r._db.execute(
@@ -196,9 +232,18 @@ class WorkflowRepository:
         evidence: list[WorkEvidence],
         context: MutationContext,
         prior: WorkRevision | None,
+        authority: Authority | None = None,
     ) -> WorkContent:
         content = WorkContent.model_validate_json(content.model_dump_json())
         self._owners(content, context.tenant_id)
+        alternatives = content.decision.alternatives
+        if isinstance(alternatives, str) and (
+            prior is None or alternatives != prior.content.decision.alternatives
+        ):
+            raise ContractViolation(
+                "Record each considered alternative with its rationale and rejection reason.",
+                code="DECISION_ALTERNATIVES_STRUCTURED_REQUIRED",
+            )
         if (kind == "opportunity") != (content.qualification is not None):
             raise ContractViolation(
                 "Qualification belongs to opportunity work.", code="WORK_KIND_MISMATCH"
@@ -237,9 +282,14 @@ class WorkflowRepository:
         if policy is not None:
             from cpdi_app_state.policies import PolicyRepository
 
-            PolicyRepository(self._r).published(
-                policy.policy_id, policy.revision, context, policy.sha256
-            )
+            if authority is None:
+                PolicyRepository(self._r).published(
+                    policy.policy_id, policy.revision, context, policy.sha256
+                )
+            else:
+                PolicyRepository(self._r).retained_publication(
+                    context.tenant_id, policy.policy_id, policy.revision, policy.sha256
+                )
             if (
                 kind != "relationship"
                 or content.scope.policy_name != policy.content.name
@@ -419,7 +469,20 @@ class WorkflowRepository:
                         code="QUALIFICATION_CITED_FIT_REQUIRED",
                     )
         changed_decision = prior is None or content.decision != prior.content.decision
-        if changed_decision and content.decision.disposition not in {
+        if authority == "decision_expiry":
+            # The system records only the lapse of a retained approval; it never reviews.
+            today = self._r._guard.now().astimezone(UTC).date()
+            if (
+                prior is None
+                or not decision_lapsed(prior.content.decision, today)
+                or content.decision.disposition != "expired"
+                or content.decision.expires_on != prior.content.decision.expires_on
+            ):
+                raise Forbidden(
+                    "Only a lapsed approval can be recorded as expired.",
+                    code="DECISION_EXPIRY_TRANSITION_INVALID",
+                )
+        elif changed_decision and content.decision.disposition not in {
             "pending",
             "needs_information",
         }:
@@ -485,9 +548,10 @@ class WorkflowRepository:
         receipt_key: str | None = None,
         escalation_command: bool = False,
         relationship_command: bool = False,
+        authority: Authority | None = None,
     ) -> WorkRevision:
         self._r._write()
-        tenant = self._scope(context, "case:write")
+        tenant = self._writer(context, authority)
         self._r._visible_case_row(tenant, case_id)
         from cpdi_app_state.workflow_escalations import guard_managed_tasks, reopen_material_changes
 
@@ -503,7 +567,7 @@ class WorkflowRepository:
             guard_managed_tasks(prior, content)
         if reopen_material_changes(prior, content, evidence):
             reopened = reopened or "ESCALATION_MATERIAL_CHANGED"
-        content = self._validate(kind, content, evidence, context, prior)
+        content = self._validate(kind, content, evidence, context, prior, authority)
         raw = dict(
             case_id=case_id,
             tenant_id=tenant,
@@ -566,7 +630,11 @@ class WorkflowRepository:
                 work.revision,
             ),
         )
-        self._r.update_case(case_id, UpdateCaseRequest(title=title), context)
+        if authority is None:
+            self._r.update_case(case_id, UpdateCaseRequest(title=title), context)
+        else:
+            self._r._apply_case_update(tenant, case_id, UpdateCaseRequest(title=title))
+        routing = owner_changes(prior.content if prior else None, content)
         self._audit(
             case_id,
             "case.workflow.revised",
@@ -575,8 +643,16 @@ class WorkflowRepository:
                 "sha256": work.sha256,
                 "previous_sha256": work.previous_sha256,
                 "reopened": reopened,
+                # Attributable reassignment: the event principal made exactly this change.
+                **(
+                    {"owner_changes": [item.model_dump(mode="json") for item in routing]}
+                    if routing
+                    else {}
+                ),
             },
             context,
+            # Member commands keep the ordinary case:write audit action.
+            **({"action": f"internal:{authority}"} if authority else {}),
         )
         from cpdi_app_state.webhooks import WebhookRepository
 
@@ -737,6 +813,33 @@ class WorkflowRepository:
         self._scope(context, "case:write")
         return WorkflowEscalations(self).change(
             case_id, task_id, body, context, _digest(f"escalation.change:{case_id}:{task_id}", body)
+        )
+
+    def due_decision_expiries(self, context, *, limit=100, cursor=None):
+        from cpdi_app_state.decision_expiry import DecisionExpiries
+
+        return DecisionExpiries(self).due(context, limit=limit, cursor=cursor)
+
+    def expire_decision(self, ticket, context):
+        from cpdi_app_state.decision_expiry import DecisionExpiries
+
+        return DecisionExpiries(self).expire(ticket, context)
+
+    @_atomic
+    def _append_expiry(self, prior, content, request_hash, context):
+        from cpdi_contracts.decision_expiry import EXPIRY_REASON
+
+        return self._append(
+            prior.case_id,
+            prior.kind,
+            prior.title,
+            content,
+            prior.evidence,
+            request_hash,
+            context,
+            prior,
+            EXPIRY_REASON,
+            authority="decision_expiry",
         )
 
     def scenario_preview(self, case_id, body, context):
@@ -1036,6 +1139,63 @@ class WorkflowRepository:
         kind: str = "",
         case_id: str | None = None,
     ) -> WorkPage:
+        works, next_cursor = self._revisions(context, limit, cursor, query, kind, case_id)
+        return WorkPage(items=[self._summary(work) for work in works], next_cursor=next_cursor)
+
+    def history(
+        self, case_id: str, context: ReadContext, *, limit: int = 20, cursor: str | None = None
+    ) -> WorkHistoryPage:
+        """Descending retained revisions, each with its routing diff to the one before."""
+        works, next_cursor = self._revisions(context, limit, cursor, "", "", case_id)
+        loaded = {work.revision: work for work in works}
+        items = []
+        for work in works:
+            previous = None
+            if work.revision > 1:
+                previous = loaded.get(work.revision - 1) or self._load(
+                    work.tenant_id, case_id, work.revision - 1
+                )
+            items.append(
+                WorkHistoryItem(
+                    **self._summary(work).model_dump(),
+                    reopened_reason=work.reopened_reason,
+                    owner_changes=owner_changes(
+                        previous.content if previous else None, work.content
+                    ),
+                )
+            )
+        return WorkHistoryPage(items=items, next_cursor=next_cursor)
+
+    @staticmethod
+    def _summary(work: WorkRevision) -> WorkSummary:
+        content = work.content
+        status = (
+            content.qualification.status
+            if content.qualification
+            else content.shortlist.status
+            if content.shortlist
+            else content.decision.disposition
+        )
+        return WorkSummary(
+            case_id=work.case_id,
+            kind=work.kind,
+            title=work.title,
+            revision=work.revision,
+            owner=content.owner,
+            status=status,
+            updated_at=work.updated_at,
+            updated_by=work.updated_by,
+        )
+
+    def _revisions(
+        self,
+        context: ReadContext,
+        limit: int,
+        cursor: str | None,
+        query: str,
+        kind: str,
+        case_id: str | None,
+    ) -> tuple[list[WorkRevision], str | None]:
         tenant = self._scope(context)
         if (
             not 1 <= limit <= 50
@@ -1089,30 +1249,9 @@ class WorkflowRepository:
             next_cursor = cursor_encode(
                 scope, [row["updated_at"], row["case_id"], str(row["revision"])]
             )
-        items = []
-        for row in rows[:limit]:
-            work = self.get(row["case_id"], context, row["revision"])
-            content = work.content
-            status = (
-                content.qualification.status
-                if content.qualification
-                else content.shortlist.status
-                if content.shortlist
-                else content.decision.disposition
-            )
-            items.append(
-                WorkSummary(
-                    case_id=work.case_id,
-                    kind=work.kind,
-                    title=work.title,
-                    revision=work.revision,
-                    owner=content.owner,
-                    status=status,
-                    updated_at=work.updated_at,
-                    updated_by=work.updated_by,
-                )
-            )
-        return WorkPage(items=items, next_cursor=next_cursor)
+        return [
+            self.get(row["case_id"], context, row["revision"]) for row in rows[:limit]
+        ], next_cursor
 
     def members(self, context: ReadContext) -> list[dict]:
         tenant = self._scope(context)

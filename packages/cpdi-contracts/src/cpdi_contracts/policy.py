@@ -12,6 +12,51 @@ Identifier = Annotated[
 Text = Annotated[str, Field(min_length=1, max_length=1000)]
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 
+# Versioned work-ordering rules. Each orders the same two attention categories ahead of
+# routine review, so a tier means the same depth under every rule in one shared queue.
+PriorityRule = Literal[
+    "mandatory_gaps_then_candidate_findings_then_routine/1",
+    "candidate_findings_then_mandatory_gaps_then_routine/1",
+]
+DEFAULT_PRIORITY_RULE: PriorityRule = "mandatory_gaps_then_candidate_findings_then_routine/1"
+PRIORITY_TIERS: dict[str, tuple[str, str, str]] = {
+    "mandatory_gaps_then_candidate_findings_then_routine/1": (
+        "mandatory_evidence",
+        "candidate_findings",
+        "routine",
+    ),
+    "candidate_findings_then_mandatory_gaps_then_routine/1": (
+        "candidate_findings",
+        "mandatory_evidence",
+        "routine",
+    ),
+}
+PRIORITY_EXPLANATIONS = {
+    "mandatory_gaps_then_candidate_findings_then_routine/1": (
+        "Primero, información obligatoria faltante o vencida; después, hallazgos candidatos "
+        "pendientes de revisión; en otro caso, revisión ordinaria."
+    ),
+    "candidate_findings_then_mandatory_gaps_then_routine/1": (
+        "Primero, hallazgos candidatos pendientes de revisión; después, información obligatoria "
+        "faltante o vencida; en otro caso, revisión ordinaria."
+    ),
+}
+
+
+def priority_category(
+    rule: str, *, mandatory_gaps: int, candidate_findings: int
+) -> tuple[int, str]:
+    """Tier and category of one case's current attention under its pinned rule."""
+    present = {
+        "mandatory_evidence": mandatory_gaps > 0,
+        "candidate_findings": candidate_findings > 0,
+        "routine": True,
+    }
+    for tier, category in enumerate(PRIORITY_TIERS[rule]):
+        if present[category]:
+            return tier, category
+    raise ValueError("PRIORITY_RULE_INCOMPLETE")
+
 
 class PolicyModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -53,9 +98,7 @@ class PolicyContent(PolicyModel):
     checks: Annotated[list[PolicyCheck], Field(min_length=1, max_length=20)]
     independent_reviewer: Literal[True] = True
     review_role: Literal["reviewer"] = "reviewer"
-    priority_rule: Literal["mandatory_gaps_then_candidate_findings_then_routine/1"] = (
-        "mandatory_gaps_then_candidate_findings_then_routine/1"
-    )
+    priority_rule: PriorityRule = DEFAULT_PRIORITY_RULE
     change_reason: Text
 
     @model_validator(mode="after")
@@ -144,9 +187,8 @@ def preview_policy(content: PolicyContent) -> PolicyPreview:
         ],
         not_applicable=[c.check_id for c in content.checks if c.requirement == "not_applicable"],
         priority_explanation=(
-            "Primero, información obligatoria faltante o vencida; después, hallazgos candidatos "
-            "pendientes de revisión; en otro caso, revisión ordinaria. "
-            "Es orden de trabajo, no probabilidad de riesgo ni decisión empresarial."
+            PRIORITY_EXPLANATIONS[content.priority_rule]
+            + " Es orden de trabajo, no probabilidad de riesgo ni decisión empresarial."
         ),
         limitations=[
             "La prueba verifica la configuración; no ejecuta fuentes ni aprueba sujetos.",

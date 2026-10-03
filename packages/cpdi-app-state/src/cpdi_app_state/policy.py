@@ -107,6 +107,7 @@ _ROLE_PERMISSIONS = {
         "internal:review_queue_backfill",
         "internal:investigation_executor",
         "internal:draft_purge",
+        "internal:decision_expiry",
         "internal:document_processing",
         "query:run",
         "query:execute",

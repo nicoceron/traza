@@ -4,7 +4,7 @@ import { validCaseId } from "../case-links";
 import { privateCaseRequest } from "../private-cases";
 import { readWorkReadiness } from "../workflow-readiness";
 import { attributeAssessments, comparisonColumns, comparisonRows, reasonLabels, relationshipHandoff, type Attribution, type ComparisonColumn, type ComparisonRow, type Readiness } from "../shortlist-comparison";
-import { labels, pageSchema, readWork, type Work } from "../workflows";
+import { historyPageSchema, labels, readWork, type Work } from "../workflows";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "../components/PrivateWorkspace";
 import { CommercialAssessmentPanel } from "../components/CommercialAssessmentPanel";
 import { WorkflowWorkspace } from "../components/WorkflowWorkspace";
@@ -39,7 +39,7 @@ function Comparison({ work, token, tenant, actor, canWrite }: { work: Work; toke
     void readWorkReadiness(token, work).then(result => { if (active) setReadiness(result.quotes); }).catch(() => { if (active) { setReadiness(null); setReadinessError(true); } });
     // Bounded attribution: the latest revisions only, each verified before use.
     void (async () => {
-      const page = pageSchema.parse(await privateCaseRequest(token, `/v1/workflows/${work.case_id}/history?limit=${HISTORY_WINDOW}`));
+      const page = historyPageSchema.parse(await privateCaseRequest(token, `/v1/workflows/${work.case_id}/history?limit=${HISTORY_WINDOW}`));
       const revisions = await Promise.all(page.items.filter(item => item.revision <= work.revision).map(item => item.revision === work.revision ? Promise.resolve(work) : readWork(token, tenant, work.case_id, item.revision)));
       if (active) setReviewers(attributeAssessments(revisions.sort((a, b) => b.revision - a.revision)));
     })().catch(() => { if (active) setReviewersError(true); });

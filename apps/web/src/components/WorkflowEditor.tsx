@@ -1,9 +1,33 @@
 import { buyerChannelLabels, buyerIndustryLabel } from "../buyer-intent";
-import { checkSchema, labels, qualificationSchema, type Work, type WorkContent } from "../workflows";
+import { checkSchema, labels, qualificationSchema, type DecisionAlternative, type Work, type WorkContent } from "../workflows";
 import { TabsContent } from "./ui/tabs";
 import { WorkField as Field, WorkSelect as Select } from "./WorkFields";
 import { PrivateListEvidence, privateListSummary } from "./PrivateListCheck";
 import type { ListUse } from "../private-lists";
+
+type Edit = (change: (next: WorkContent) => void) => void;
+/** Bounded options the decision maker weighed; retained legacy text stays read-only. */
+export function DecisionAlternatives({ alternatives, edit }: { alternatives: WorkContent["decision"]["alternatives"]; edit: Edit }) {
+  const legacy = typeof alternatives === "string" ? alternatives : "";
+  const items = typeof alternatives === "string" ? [] : alternatives;
+  const change = (update: (list: DecisionAlternative[]) => void) => edit(c => {
+    const list = typeof c.decision.alternatives === "string" ? [] : c.decision.alternatives;
+    update(list);
+    c.decision.alternatives = list;
+  });
+  return <fieldset className="work-wide work-alternatives">
+    <legend>Alternativas consideradas · {items.length} de 10</legend>
+    {legacy ? <div className="work-supplier"><p>Texto registrado antes de las alternativas estructuradas. Se conserva sin cambios; si agregas una alternativa, esta revisión la reemplaza y el texto queda en las revisiones anteriores.</p><p className="work-legacy-text">{legacy}</p></div> : null}
+    {!items.length && !legacy ? <p>Sin alternativas registradas. Registra cada opción descartada con su razón.</p> : null}
+    {items.map((item, index) => <div className="work-form-grid work-supplier" key={index}>
+      <Field label={`Opción ${index + 1}`} value={item.option} maxLength={300} required onChange={v => change(list => { list[index]!.option = v; })} />
+      <Field label="Por qué se consideró" value={item.rationale} maxLength={1000} required multiline onChange={v => change(list => { list[index]!.rationale = v; })} />
+      <Field label="Por qué se descartó" value={item.rejected_reason} maxLength={1000} required multiline onChange={v => change(list => { list[index]!.rejected_reason = v; })} />
+      <button type="button" className="button button-secondary" onClick={() => change(list => { list.splice(index, 1); })}>Quitar opción {index + 1}</button>
+    </div>)}
+    <button type="button" className="button button-secondary" disabled={items.length >= 10} onClick={() => change(list => { list.push({ option: "", rationale: "", rejected_reason: "" }); })}>Añadir alternativa descartada</button>
+  </fieldset>;
+}
 
 type Props = { work: Work | null; content: WorkContent; edit: (change: (next: WorkContent) => void) => void; title: string; setTitle: (value: string) => void; members: string[]; canReview: boolean; listUses?: ListUse[] | null };
 export function WorkflowEditor({ work, content, edit, title, setTitle, members, canReview, listUses = null }: Props) {
@@ -63,7 +87,7 @@ export function WorkflowEditor({ work, content, edit, title, setTitle, members, 
       <button type="button" className="button button-secondary" onClick={() => edit(c => { c.checks.push({ check_id: crypto.randomUUID(), label: "Nueva verificación", required: true, execution: "not_requested", identity: "unresolved", outcome: "not_checked", provenance: "customer_record", processing: "analyst_inference", review: "unreviewed", evidence_ids: [], receipt: "", rationale: "", valid_until: null }); })}>Añadir verificación de la política</button>
       <h3 className="work-wide">Decisión del caso</h3><Select label="Resultado" value={content.decision.disposition} options={canReview ? ["pending", "needs_information", "conditionally_approved", "approved", "declined", "expired"] : [...new Set(["pending", "needs_information", content.decision.disposition])]} onChange={v => edit(c => { c.decision.disposition = v as WorkContent["decision"]["disposition"]; })} />
       <Field label="Razón de la decisión" value={content.decision.rationale} onChange={v => edit(c => { c.decision.rationale = v; })} multiline />
-      <Field label="Alternativas consideradas" value={content.decision.alternatives} onChange={v => edit(c => { c.decision.alternatives = v; })} multiline />
+      <DecisionAlternatives alternatives={content.decision.alternatives} edit={edit} />
       <Field label="Condiciones" value={content.decision.conditions} onChange={v => edit(c => { c.decision.conditions = v; })} multiline />
       <Field label="Decisión válida hasta" type="date" value={content.decision.expires_on} onChange={v => edit(c => { c.decision.expires_on = v || null; })} />
     </div></TabsContent>

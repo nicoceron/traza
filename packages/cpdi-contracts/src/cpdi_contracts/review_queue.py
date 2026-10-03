@@ -6,10 +6,13 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import canonical_json_hash
+from cpdi_contracts.policy import DEFAULT_PRIORITY_RULE, PriorityRule
 from cpdi_contracts.workflow_policy import pinned_policy, rule_observation
 from cpdi_contracts.workflows import WorkRevision
 
-PRIORITY_RULE = "mandatory_gaps_then_candidate_findings_then_routine/1"
+# Each case is ranked by the rule of its pinned published policy (the default rule
+# without one) into tiers 0-2; ties use the newest retained revision, then case ID.
+QUEUE_ORDERING = "case_policy_priority_tier_then_newest_revision_then_case_id/1"
 Kind = Literal["opportunity", "shortlist", "relationship", "market"]
 ReviewState = Literal[
     "pending", "needs_information", "conditionally_approved", "approved", "declined", "expired"
@@ -50,6 +53,9 @@ class QueueProjection(QueueModel):
     identity_reviews_pending: int
     windows: list[EvidenceWindow]
     tasks: list[AssignedTask]
+    # Absent means the default rule: every projection retained before selectable
+    # rules keeps its exact hash, and only a pinned non-default rule is recorded.
+    priority_rule: PriorityRule | None = Field(default=None, exclude_if=lambda value: value is None)
     sha256: str
 
     @model_validator(mode="after")
@@ -126,6 +132,7 @@ def project_review(work: WorkRevision) -> QueueProjection:
                 valid_until=min(ends) if ends else None,
             )
         )
+    rule = policy.content.priority_rule if policy else DEFAULT_PRIORITY_RULE
     raw = dict(
         schema_version="review-queue/1",
         tenant_id=work.tenant_id,
@@ -156,6 +163,7 @@ def project_review(work: WorkRevision) -> QueueProjection:
             for task in work.content.tasks
             if task.status == "open"
         ],
+        **({} if rule == DEFAULT_PRIORITY_RULE else {"priority_rule": rule}),
     )
     return QueueProjection(**raw, sha256=canonical_json_hash(raw))
 
@@ -182,6 +190,8 @@ class QueueItem(QueueModel):
     review_state: ReviewState
     updated_at: AwareDatetime
     priority: Literal["mandatory_evidence", "candidate_findings", "routine"]
+    priority_rule: PriorityRule
+    priority_tier: int = Field(ge=0, le=2)
     missing_required: int
     stale_required: int
     candidate_findings: int
@@ -199,7 +209,10 @@ class QueuePage(QueueModel):
     next_cursor: str | None
     as_of: AwareDatetime
     projection_watermark: int
-    priority_rule: Literal["mandatory_gaps_then_candidate_findings_then_routine/1"] = PRIORITY_RULE
+    ordering: Literal["case_policy_priority_tier_then_newest_revision_then_case_id/1"] = (
+        QUEUE_ORDERING
+    )
+    default_priority_rule: PriorityRule = DEFAULT_PRIORITY_RULE
 
 
 class AcknowledgeReview(QueueModel):
