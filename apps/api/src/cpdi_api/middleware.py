@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 import time
-from collections import defaultdict, deque
+from collections import deque
 from collections.abc import Callable
 from uuid import uuid4
 
@@ -14,9 +15,16 @@ from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from cpdi_api.security import safe_identifier
+from cpdi_api.visitor import VisitorResolver
 
 
-def _error(trace_id: str, code: str, message: str, retryable: bool = False) -> bytes:
+def _error(
+    trace_id: str,
+    code: str,
+    message: str,
+    retryable: bool = False,
+    details: dict[str, int] | None = None,
+) -> bytes:
     return json.dumps(
         {
             "contract_version": "1.0",
@@ -26,7 +34,7 @@ def _error(trace_id: str, code: str, message: str, retryable: bool = False) -> b
                 "safe_message": message,
                 "retryable": retryable,
                 "field": None,
-                "details": {},
+                "details": details or {},
             },
         },
         sort_keys=True,
@@ -34,7 +42,13 @@ def _error(trace_id: str, code: str, message: str, retryable: bool = False) -> b
     ).encode()
 
 
-async def _respond(send: Send, status: int, body: bytes, trace_id: str) -> None:
+async def _respond(
+    send: Send,
+    status: int,
+    body: bytes,
+    trace_id: str,
+    extra_headers: tuple[tuple[bytes, bytes], ...] = (),
+) -> None:
     await send(
         {
             "type": "http.response.start",
@@ -44,6 +58,7 @@ async def _respond(send: Send, status: int, body: bytes, trace_id: str) -> None:
                 (b"content-length", str(len(body)).encode()),
                 (b"x-trace-id", trace_id.encode()),
                 (b"cache-control", b"no-store"),
+                *extra_headers,
             ],
         }
     )
@@ -55,27 +70,52 @@ _VECTOR_TILE_PATH = re.compile(
 )
 
 
-class SlidingWindowLimiter:
-    """Process-local admission limiter; Nginx supplies the outer distributed boundary."""
+# Not an IP literal or transport name, so no visitor can own this key.
+_OVERFLOW_KEY = "\x00overflow"
 
-    def __init__(self, limit: int = 120, window_seconds: float = 60.0) -> None:
+
+class SlidingWindowLimiter:
+    """Process-local per-visitor admission; Traefik applies the outer edge limit.
+
+    Keys are visitor addresses (``cpdi_api.visitor``), so they come and go: idle keys
+    are dropped once per window, and past ``max_keys`` new visitors share one
+    overflow bucket instead of growing memory without bound.
+    """
+
+    def __init__(
+        self, limit: int = 120, window_seconds: float = 60.0, max_keys: int = 50_000
+    ) -> None:
         self.limit = limit
         self.window_seconds = window_seconds
-        self._events: dict[str, deque[float]] = defaultdict(deque)
+        self.max_keys = max_keys
+        self._events: dict[str, deque[float]] = {}
+        self._next_sweep: float | None = None
         self._lock = asyncio.Lock()
 
-    async def allow(self, key: str, now: float) -> bool:
+    async def admit(self, key: str, now: float) -> float:
+        """Count one request: 0.0 if admitted, else the seconds until a slot frees."""
+
         async with self._lock:
-            events = self._events[key]
             cutoff = now - self.window_seconds
+            if self._next_sweep is None or now >= self._next_sweep:
+                self._next_sweep = now + self.window_seconds
+                idle = [
+                    k for k, events in self._events.items() if not events or events[-1] <= cutoff
+                ]
+                for stale in idle:
+                    del self._events[stale]
+            if key not in self._events and len(self._events) >= self.max_keys:
+                key = _OVERFLOW_KEY
+            events = self._events.setdefault(key, deque())
             while events and events[0] <= cutoff:
                 events.popleft()
             if len(events) >= self.limit:
-                return False
+                return events[0] + self.window_seconds - now
             events.append(now)
-            if not events:
-                self._events.pop(key, None)
-            return True
+            return 0.0
+
+    async def allow(self, key: str, now: float) -> bool:
+        return await self.admit(key, now) == 0.0
 
 
 class RequestBoundaryMiddleware:
@@ -90,6 +130,7 @@ class RequestBoundaryMiddleware:
         allowed_origins: frozenset[str],
         rate_limiter: SlidingWindowLimiter | None = None,
         tile_rate_limiter: SlidingWindowLimiter | None = None,
+        visitors: VisitorResolver | None = None,
         monotonic: Callable[[], float] = time.monotonic,
         multipart_paths: frozenset[str] = frozenset(),
         max_multipart_bytes: int = 0,
@@ -105,6 +146,8 @@ class RequestBoundaryMiddleware:
         # A map view legitimately requests dozens of immutable vector tiles at once;
         # they get their own explicit bucket instead of exhausting API admission.
         self.tile_rate_limiter = tile_rate_limiter or SlidingWindowLimiter(limit=2_400)
+        # Without configured trust, every socket peer is its own visitor.
+        self.visitors = visitors or VisitorResolver()
         self.monotonic = monotonic
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -180,18 +223,27 @@ class RequestBoundaryMiddleware:
                 return
 
         client = scope.get("client")
-        client_key = "unknown" if client is None else str(client[0])
+        client_key = await self.visitors.key(None if client is None else str(client[0]), headers)
         limiter = (
             self.tile_rate_limiter
             if method == "GET" and _VECTOR_TILE_PATH.fullmatch(scope.get("path", ""))
             else self.rate_limiter
         )
-        if not await limiter.allow(client_key, self.monotonic()):
+        wait = await limiter.admit(client_key, self.monotonic())
+        if wait > 0:
+            seconds = max(1, math.ceil(wait))
             await _respond(
                 send,
                 429,
-                _error(trace_id, "RATE_LIMITED", "The request rate limit was exceeded.", True),
+                _error(
+                    trace_id,
+                    "RATE_LIMITED",
+                    f"Too many requests. Try again in {seconds} seconds.",
+                    True,
+                    {"retry_after_seconds": seconds},
+                ),
                 trace_id,
+                ((b"retry-after", str(seconds).encode()),),
             )
             return
         try:

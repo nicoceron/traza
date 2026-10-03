@@ -1,7 +1,7 @@
 "use strict";
 
 // Closed same-origin gateway for customer sessions and operator bearer access.
-const { upstreamBase } = require("./cpdi-public.js");
+const { upstreamBase, forwardingHeaders, retryAfter } = require("./cpdi-public.js");
 const MAX_BODY = 60_000, MAX_RESPONSE = 2_000_000;
 // Document uploads stream a bounded multipart body to the single declared upload route.
 const MAX_UPLOAD = 10 * 1024 * 1024 + 64 * 1024, UPLOAD_PATH = "/v1/documents";
@@ -250,7 +250,7 @@ async function handler(request, response) {
   if (authorization !== undefined && (typeof authorization !== "string" || !/^Bearer [A-Za-z0-9._~-]{16,4096}$/.test(authorization))) return error(response, 401, "PRIVATE_BEARER_REQUIRED");
   const cookies = String(request.headers.cookie || "").split(";").map(value => value.trim()).filter(value => sharedRoute ? /^__Host-cpdi-share=[A-Za-z0-9_-]{1,128}$/.test(value) : /^__Host-cpdi-session=[A-Za-z0-9_-]{1,128}$/.test(value) || /^__Host-cpdi-oauth=[A-Za-z0-9+/=._~-]{1,4096}$/.test(value)).join("; ");
   if (!authorization && !cookies && !authRoute && !sharedRoute) return error(response, 401, "PRIVATE_BEARER_REQUIRED");
-  const headers = { Accept: "application/json", "X-Purpose-Code": "organization_due_diligence" };
+  const headers = { Accept: "application/json", "X-Purpose-Code": "organization_due_diligence", ...forwardingHeaders(request) };
   if (authorization && !authRoute && !sharedRoute) headers.Authorization = authorization;
   else {
     if (cookies) headers.Cookie = cookies;
@@ -292,6 +292,7 @@ async function handler(request, response) {
   try {
     // Exactly one attempt. An uncertain write must be reconciled with its same key.
     const result = await fetch(upstream, { method, headers, body, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    if (result.status === 429 && retryAfter(result.headers)) response.setHeader("Retry-After", retryAfter(result.headers));
     if (authRoute || sharedRoute) {
       const setCookies = result.headers.getSetCookie().filter(value => sharedRoute ? /^__Host-cpdi-share=/.test(value) : /^__Host-cpdi-(?:session|oauth)=/.test(value));
       if (setCookies.length) response.setHeader("Set-Cookie", setCookies);

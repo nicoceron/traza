@@ -4,6 +4,7 @@ import { destination } from "@turf/destination";
 import { cellToBoundary } from "h3-js";
 import type { FeatureCollection, Polygon } from "geojson";
 import type { FilterSpecification } from "maplibre-gl";
+import { rateLimitedError, rateLimitMessage } from "./rate-limit";
 
 export type Center = [number, number];
 export type Bounds = [number, number, number, number];
@@ -111,6 +112,8 @@ const messages: Record<string, string> = {
 };
 export async function geoRead<T>(params: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/cpdi-geo?${new URLSearchParams({ ...params, ...(["layers", "selection", "hexbins"].includes(params.view ?? "") ? { delivery: "2" } : {}) })}`, { cache: "no-store", ...(signal ? { signal } : {}), credentials: "omit", redirect: "error", headers: { Accept: "application/json" } });
+  const limited = rateLimitedError(response);
+  if (limited) throw new Error(rateLimitMessage(limited.retryAfterSeconds));
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(messages[data?.error?.code] || "No fue posible completar la consulta geográfica. Puedes reintentar.");
   return schema.parse(data);

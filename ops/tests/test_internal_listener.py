@@ -75,9 +75,10 @@ def test_private_port_is_cluster_only_and_has_independent_secret_tmpfs():
         "path": "/internal/health/details",
         "port": "internal",
     }
-    ingress = yaml.safe_load((ROOT / "ops/kubernetes/ingress.yaml").read_text())
+    ingresses = list(yaml.safe_load_all((ROOT / "ops/kubernetes/ingress.yaml").read_text()))
     backends = [
         path["backend"]["service"]
+        for ingress in ingresses
         for rule in ingress["spec"]["rules"]
         for path in rule["http"]["paths"]
     ]

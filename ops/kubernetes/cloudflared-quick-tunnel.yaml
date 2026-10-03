@@ -18,6 +18,8 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: cloudflared-quick-tunnel
+        # Lets the API believe CF-Connecting-IP behind this connector (tunnel-connector Service).
+        app.kubernetes.io/component: tunnel-connector
         app.kubernetes.io/part-of: cpdi
         cpdi.openai.com/profile: temporary-public-acceptance
     spec:

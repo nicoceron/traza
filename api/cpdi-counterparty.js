@@ -3,7 +3,7 @@
 // Minimal same-origin gateway for the external counterparty portal. It forwards only
 // the request-capability cookie to seven exact portal routes. It never forwards a
 // bearer token or customer session, and no workspace route is reachable through it.
-const { upstreamBase } = require("./cpdi-public.js");
+const { upstreamBase, forwardingHeaders, retryAfter } = require("./cpdi-public.js");
 const MAX_JSON = 64_000, MAX_UPLOAD = 10 * 1024 * 1024 + 64 * 1024, MAX_RESPONSE = 1_000_000;
 const DOCUMENT = "document_[A-Za-z0-9-]{1,80}";
 const MULTIPART = /^multipart\/form-data; ?boundary=([0-9A-Za-z'()+_,./:=?-]{1,70})$/;
@@ -51,7 +51,7 @@ async function handler(request, response) {
   if (request.headers.authorization !== undefined) return error(response, 400, "PORTAL_CREDENTIAL_DENIED");
   const cookie = String(request.headers.cookie || "").split(";").map(value => value.trim()).find(value => COOKIE.test(value));
   if (kind !== "exchange" && !cookie) return error(response, 401, "PORTAL_SESSION_REQUIRED");
-  const headers = { Accept: "application/json", "X-Purpose-Code": "kyb_counterparty_capability" };
+  const headers = { Accept: "application/json", "X-Purpose-Code": "kyb_counterparty_capability", ...forwardingHeaders(request) };
   if (cookie && kind !== "exchange") headers.Cookie = cookie;
   let body;
   if (method === "POST") {
@@ -77,6 +77,7 @@ async function handler(request, response) {
   try {
     // Exactly one attempt; the portal reconciles uncertain writes with its same key.
     const result = await fetch(new URL(path, base), { method, headers, body, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(kind === "upload" ? 60_000 : 20_000) });
+    if (result.status === 429 && retryAfter(result.headers)) response.setHeader("Retry-After", retryAfter(result.headers));
     const setCookies = result.headers.getSetCookie().filter(value => /^__Host-cpdi-submit=/.test(value));
     if (setCookies.length) response.setHeader("Set-Cookie", setCookies);
     if (!result.headers.get("content-type")?.includes("application/json")) return error(response, 502, "PORTAL_RESPONSE_INVALID");

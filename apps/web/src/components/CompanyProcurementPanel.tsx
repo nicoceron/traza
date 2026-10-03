@@ -145,7 +145,7 @@ export function CompanyProcurementPanel({ year, onYear, state, onRead, disabled 
     {year === 2026 ? <p>El año en curso puede seguir cambiando; la lectura fija la revisión publicada al consultar.</p> : null}
     {state.status === "idle" ? <EmptyState title="Contratación no consultada" detail="Sin consulta no hay conteos ni valores. Un resultado no consultado no es un resultado vacío." /> : null}
     {state.status === "loading" ? <LoadingState label="Leyendo registro de proveedores y contratos SECOP II…" /> : null}
-    {state.status === "error" ? <ErrorState error={new Error(`${procurementErrorText(state.code)} (${state.code})`)} retry={onRead} /> : null}
+    {state.status === "error" ? <ErrorState error={new Error(`${state.detail ?? procurementErrorText(state.code)} (${state.code})`)} retry={onRead} /> : null}
     {state.status === "ready" ? <CompanyProcurementReceipt result={state.data} /> : null}
   </Panel>;
 }

@@ -159,6 +159,7 @@ def _edge(environment: Mapping[str, str], production: bool) -> EdgeSettings:
         mode=mode,
         public_base_url=_required(environment, "PUBLIC_BASE_URL"),
         trusted_proxy_cidrs=_list(environment, "TRUSTED_PROXY_CIDRS"),
+        tunnel_connector_hosts=_list(environment, "TUNNEL_CONNECTOR_HOSTS"),
         cloudflare_origin_cert_file=cert_path,
         cloudflare_origin_key_file=key_path,
     )

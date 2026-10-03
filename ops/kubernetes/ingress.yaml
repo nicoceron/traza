@@ -1,3 +1,8 @@
+# Three ingresses share the LAN hosts. The public reads (/api/cpdi-public and /v1)
+# and the map reads (/api/cpdi-geo) carry a per-visitor edge rate limit
+# (visitor-rate-limits.yaml); /health and the rest of the web application do not.
+# Their longer path prefixes take precedence over "/" for every host listed here,
+# so each rate-limited ingress must list every host of cpdi-api.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -13,13 +18,6 @@ spec:
       http:
         paths:
           - path: /health
-            pathType: Prefix
-            backend:
-              service:
-                name: api
-                port:
-                  name: http
-          - path: /v1
             pathType: Prefix
             backend:
               service:
@@ -42,6 +40,37 @@ spec:
                 name: api
                 port:
                   name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cpdi-public-reads
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: cpdi-public-reads
+    app.kubernetes.io/part-of: cpdi
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: cpdi-public-read-rate-limit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: cpdi.local
+      http:
+        paths:
+          - path: /api/cpdi-public
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
           - path: /v1
             pathType: Prefix
             backend:
@@ -49,7 +78,49 @@ spec:
                 name: api
                 port:
                   name: http
-          - path: /
+    - http:
+        paths:
+          - path: /api/cpdi-public
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
+          - path: /v1
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cpdi-geo-reads
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: cpdi-geo-reads
+    app.kubernetes.io/part-of: cpdi
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: cpdi-geo-read-rate-limit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: cpdi.local
+      http:
+        paths:
+          - path: /api/cpdi-geo
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
+    - http:
+        paths:
+          - path: /api/cpdi-geo
             pathType: Prefix
             backend:
               service:

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RATE_LIMITED, rateLimitedError, rateLimitMessage } from "./rate-limit";
 
 export const recipeIds = ["crop-supply", "tourism-register", "public-contracts", "procurement-methods", "procurement-sectors"] as const;
 const recipeId = z.enum(recipeIds);
@@ -103,6 +104,8 @@ export function parseDecisionResult(value: unknown): DecisionResult {
 export async function decisionRead<T extends DecisionCatalog | DecisionResult>(path: string, parameters: Record<string, string> = {}, signal?: AbortSignal): Promise<T> {
   const query = new URLSearchParams({ path, ...parameters });
   const response = await fetch(`/api/cpdi-public?${query}`, { ...(signal ? { signal } : {}), credentials: "omit", redirect: "error", headers: { Accept: "application/json" } });
+  const limited = rateLimitedError(response);
+  if (limited) throw new Error(`${rateLimitMessage(limited.retryAfterSeconds)} (${RATE_LIMITED})`);
   let value: unknown;
   try { value = await response.json(); } catch { throw new Error("La fuente no devolvió JSON válido (DECISION_RESPONSE_INVALID)."); }
   if (!response.ok) {

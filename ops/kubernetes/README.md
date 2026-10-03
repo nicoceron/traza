@@ -54,6 +54,73 @@ and is never sent to a browser. It expires; rotate it with
   with its original key. It is not a login provider.
 - `api/cpdi-geo.js` serves map layers and the review catalogue;
   `api/cpdi-counterparty.js` serves the counterparty submission portal.
+- Every gateway appends its socket peer to `X-Forwarded-For` and passes
+  `CF-Connecting-IP` on, so the API can limit each visitor separately (see
+  [Visitor rate limits](#visitor-rate-limits)). A `Retry-After` on an upstream
+  429 is passed back to the browser.
+
+## Visitor rate limits
+
+Public reads are limited per visitor twice: by Traefik at the edge and again by
+the API. Both answer HTTP 429 with `Retry-After` in seconds, and the web
+application tells the visitor how long to wait.
+
+Edge limits are Traefik `Middleware` objects in
+[`visitor-rate-limits.yaml`](visitor-rate-limits.yaml), attached by the
+`cpdi-public-reads` and `cpdi-geo-reads` ingresses in [`ingress.yaml`](ingress.yaml).
+Each is a token bucket: `average` requests per `period`, with up to `burst`
+requests at once.
+
+| Middleware | Routes | Limit per visitor | Visitor key |
+| --- | --- | --- | --- |
+| `public-read-rate-limit` | `/api/cpdi-public`, `/v1` | 120 requests per minute, burst 60 | address Traefik accepted the connection from |
+| `geo-read-rate-limit` | `/api/cpdi-geo` (a map view loads dozens of tiles at once) | 2400 requests per minute, burst 400 | address Traefik accepted the connection from |
+| `tunnel-public-read-rate-limit` | the same routes on the public tunnel hostname | 120 requests per minute, burst 60 | `CF-Connecting-IP` |
+| `tunnel-geo-read-rate-limit` | `/api/cpdi-geo` on the public tunnel hostname | 2400 requests per minute, burst 400 | `CF-Connecting-IP` |
+
+`/health`, static files and the private and portal gateways have no edge limit.
+The API limit is in code (`apps/api/src/cpdi_api/middleware.py`): 120 requests
+per sliding minute per visitor (2,400 for vector tiles), answered with error code
+`RATE_LIMITED` and `details.retry_after_seconds`.
+
+The API finds the visitor with a trusted-proxy chain, configured in
+[`config.yaml`](config.yaml):
+
+1. Traefik trusts no forwarded headers. It drops a client's own
+   `X-Forwarded-For` and `X-Real-Ip` and records the address it accepted the
+   connection from. Keep it so: do not set `forwardedHeaders.trustedIPs` or
+   `forwardedHeaders.insecure` on Traefik's entry points, or LAN clients could
+   name any visitor.
+2. The web gateways append their socket peer to that chain.
+3. The API believes `X-Forwarded-For` only from a peer inside
+   `TRUSTED_PROXY_CIDRS` (`10.42.0.0/16`, the K3s pod network, which holds Traefik
+   and the web pod). Walking the chain from its own socket inwards, the visitor is
+   the first hop outside that range. From any other peer the headers are ignored
+   and the peer itself is the visitor.
+4. When every hop is a pod, the farthest hop is where the request entered the
+   cluster. If it is a tunnel connector, a Ready pod behind the headless
+   `tunnel-connector` Service named by `TUNNEL_CONNECTOR_HOSTS`, the visitor is the
+   `CF-Connecting-IP` that Cloudflare's edge set. From any other hop that header is
+   ignored, so a LAN client cannot pose as a tunnel visitor. IPv6 visitors are
+   limited per /64.
+
+Known limit on the LAN: K3s ServiceLB (klipper-lb) masquerades client addresses,
+so Traefik sees every LAN client as the ServiceLB pod of the node it connected
+to. All LAN clients of one node address therefore share one bucket at the edge
+and in the API. Visitors through the tunnel are limited individually.
+
+For the public tunnel (CEN-147), the named tunnel Deployment must label its pods
+`app.kubernetes.io/component: tunnel-connector`, and the public hostname needs its
+own ingresses for `/api/cpdi-public` and `/v1` and for `/api/cpdi-geo` with
+`cpdi-tunnel-public-read-rate-limit@kubernetescrd` and
+`cpdi-tunnel-geo-read-rate-limit@kubernetescrd`. The quick-tunnel manifest already
+carries the label.
+
+Apply edge changes with
+`kubectl apply -f ops/kubernetes/visitor-rate-limits.yaml -f ops/kubernetes/ingress.yaml`.
+The two ConfigMap keys reach the API with the next release, and the API reads them
+at start. A load test from one address now meets these limits and reports
+`LOAD_RATE_LIMITED`.
 
 ## Pilot resource envelope
 

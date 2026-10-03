@@ -37,6 +37,7 @@ ENVIRONMENT_MAPPING: dict[str, dict[str, Any]] = {
     "EDGE_MODE": {"profiles": ["api"], "secret": False},
     "PUBLIC_BASE_URL": {"profiles": ["api"], "secret": False},
     "TRUSTED_PROXY_CIDRS": {"profiles": ["api"], "secret": False},
+    "TUNNEL_CONNECTOR_HOSTS": {"profiles": ["api"], "secret": False},
     "CLOUDFLARE_ORIGIN_CERT_FILE": {"profiles": ["api"], "secret": False},
     "CLOUDFLARE_ORIGIN_KEY_FILE": {"profiles": ["api"], "secret": True},
     "CORS_ALLOWED_ORIGINS": {"profiles": ["api"], "secret": False},

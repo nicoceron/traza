@@ -9,6 +9,7 @@ import { BuyerInspectionDrawer, BuyerReceipt } from "../components/BuyerEvidence
 import { ChannelAnswerability, IndustryResolutionView } from "../components/MarketAnswerability";
 import { OpportunityPrivatePanel } from "../components/OpportunityPrivatePanel";
 import { Badge, CoverageNotice, EmptyState, ErrorState, LoadingState, PageIntro, Panel } from "../components/ui";
+import { rateLimitDetail } from "../rate-limit";
 
 export function BuyerResults({ result, selected, onSelect, onInspect }: { result: BuyerResult; selected: string[]; onSelect: (id: string) => void; onInspect: (row: BuyerObservation, trigger: HTMLButtonElement) => void }) {
   const snapshot = result.snapshot;
@@ -88,7 +89,7 @@ export function CustomersScreen() {
       const next = await readBuyers(checked.data, AbortSignal.any([controller.current.signal, AbortSignal.timeout(60_000)]), context.data.buyer_channel);
       if (epoch.current.current(ticket)) { setResult(next); setSubmittedContext(context.data); }
     } catch (failure) {
-      if (epoch.current.current(ticket)) setError(failure instanceof Error && /^[A-Z][A-Z_0-9]+$/.test(failure.message) ? failure.message : "La fuente no devolvió una lectura validada. No equivale a cero resultados.");
+      if (epoch.current.current(ticket)) setError(rateLimitDetail(failure) ?? (failure instanceof Error && /^[A-Z][A-Z_0-9]+$/.test(failure.message) ? failure.message : "La fuente no devolvió una lectura validada. No equivale a cero resultados."));
     } finally { if (epoch.current.current(ticket)) setBusy(false); }
   };
   const draft = result && submittedContext ? saveOpportunitySchema.safeParse({ snapshot_id: result.snapshot.snapshot_id, observation_ids: selected, title, offering_kind: offering, commercial_context: submittedContext, specification, note }) : null;

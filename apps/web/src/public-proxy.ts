@@ -1,3 +1,5 @@
+import { edgeLimitAsEnvelope } from "./rate-limit";
+
 const PUBLIC_GET_PATH = /^(?:\/health\/(?:live|startup|ready)|\/v1\/catalog\/(?:assets(?:\/.*)?|coverage)|\/v1\/entities(?:\/[^/]+(?:\/relationships)?)?|\/v1\/geographies(?:\/[^/]+\/profile)?)$/;
 
 export function createPilotFetch(
@@ -16,13 +18,13 @@ export function createPilotFetch(
     const proxy = new URL("/api/cpdi-public", proxyOrigin);
     proxy.searchParams.set("path", target.pathname);
     for (const [key, value] of target.searchParams.entries()) proxy.searchParams.append(key, value);
-    return transport(proxy, {
+    return edgeLimitAsEnvelope(await transport(proxy, {
       method: "GET",
       headers: { Accept: "application/json" },
       credentials: "omit",
       cache: "no-store",
       redirect: "error",
       ...(init?.signal ? { signal: init.signal } : {}),
-    });
+    }));
   }) as typeof fetch;
 }
