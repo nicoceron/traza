@@ -281,9 +281,16 @@ def test_runtime_requires_common_secret_file_safeguards(tmp_path):
             }
         )
     )
+    # The allowlist safeguard is mode-based, so set the mode rather than inherit
+    # the runner's umask (0002 on Ubuntu hosts such as Pegasus makes it 0664).
+    allow.chmod(0o644)
     env = {"CPDI_WEBHOOK_ENDPOINTS_FILE": str(allow), "CPDI_WEBHOOK_VAULT_KEY_FILE": str(path)}
     assert load_webhook_service(object(), {}) is None
     assert load_webhook_service(object(), env).configuration("tenant-b")["endpoints"] == []
+    allow.chmod(0o664)
+    with pytest.raises(ValueError, match="WEBHOOK_ALLOWLIST_FILE_INVALID"):
+        load_webhook_service(object(), env)
+    allow.chmod(0o644)
     path.chmod(0o644)
     with pytest.raises(ValueError):
         load_webhook_service(object(), env)
