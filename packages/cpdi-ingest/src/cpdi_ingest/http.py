@@ -47,6 +47,8 @@ _SELECTED_RESPONSE_HEADERS = {
     "last-modified",
     "content-disposition",
     "retry-after",
+    # Socrata's data revision; a snapshot is consistent only while it stays the same.
+    "x-soda2-truth-last-modified",
 }
 _JSON_CONTENT_TYPE = "application/json"
 _MAX_JSON_BODY_BYTES = 65_536
