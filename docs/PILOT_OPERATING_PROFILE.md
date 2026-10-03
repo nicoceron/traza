@@ -114,13 +114,16 @@ K3s join credential was rotated after local operator-output exposure; Thinker
 and Pegasus restarted with matching normalized credential hashes, while the
 replacement value was not retained in this repository or its evidence receipt.
 
-Cloudflare is not in the active runtime path: the cloudflared Deployment has
-zero desired replicas and the quick-tunnel manifest is excluded from the
-default Kustomize set. The prior Vercel deployment is not the accepted runtime
-target because a hosted service cannot call this private LAN address. Stable
-public access can be designed later without changing the current LAN
-acceptance. Router port forwarding and direct Dagster exposure remain out of
-scope.
+Public access to the API goes through the named Cloudflare tunnel `traza-pilot`
+at `https://api.hyper.exposed` (CEN-147). A `cloudflared` connector on Thinker
+dials out to Cloudflare and forwards that hostname to Traefik, which sends every
+path of it to the API behind a per-visitor rate limit; the web application is not
+published. No inbound port is opened, and the LAN path does not depend on
+Cloudflare. The connector, its token Secret, rotation and checks are described
+in the [public address section](../ops/kubernetes/README.md#public-address) of
+the K3s runbook. The prior Vercel deployment is not the accepted runtime target
+because a hosted service cannot call this private LAN address. Router port
+forwarding and direct Dagster exposure remain out of scope.
 
 ## Upgrade triggers
 

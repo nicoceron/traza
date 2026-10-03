@@ -20,8 +20,10 @@ the local compliance reference are kept separately in
 ## Placement
 
 - `thinker`: K3s control plane, CoreDNS, metrics, local-path provisioner,
-  Traefik, the stateless CPDI analyst web/BFF pod and the private ClamAV
-  document scanner (`clamd.yaml`, reachable only from the API pods).
+  Traefik, the stateless CPDI analyst web/BFF pod, the private ClamAV
+  document scanner (`clamd.yaml`, reachable only from the API pods) and the
+  Cloudflare tunnel connector (`cloudflared-tunnel.yaml`, see
+  [Public address](#public-address)).
 - `pegasus`: CPDI API, Dagster code/web/daemon, and the retained `/srv/cpdi`
   local persistent volume. Pegasus is selected by both a node label and the
   local PV's immutable hostname affinity.
@@ -75,8 +77,8 @@ requests at once.
 | --- | --- | --- | --- |
 | `public-read-rate-limit` | `/api/cpdi-public`, `/v1` | 120 requests per minute, burst 60 | address Traefik accepted the connection from |
 | `geo-read-rate-limit` | `/api/cpdi-geo` (a map view loads dozens of tiles at once) | 2400 requests per minute, burst 400 | address Traefik accepted the connection from |
-| `tunnel-public-read-rate-limit` | the same routes on the public tunnel hostname | 120 requests per minute, burst 60 | `CF-Connecting-IP` |
-| `tunnel-geo-read-rate-limit` | `/api/cpdi-geo` on the public tunnel hostname | 2400 requests per minute, burst 400 | `CF-Connecting-IP` |
+| `tunnel-public-read-rate-limit` | every path on the public tunnel hostname `api.hyper.exposed` (the API) | 120 requests per minute, burst 60 | `CF-Connecting-IP` |
+| `tunnel-geo-read-rate-limit` | none yet; for `/api/cpdi-geo` if the web application is ever published through the tunnel | 2400 requests per minute, burst 400 | `CF-Connecting-IP` |
 
 `/health`, static files and the private and portal gateways have no edge limit.
 The API limit is in code (`apps/api/src/cpdi_api/middleware.py`): 120 requests
@@ -109,18 +111,169 @@ so Traefik sees every LAN client as the ServiceLB pod of the node it connected
 to. All LAN clients of one node address therefore share one bucket at the edge
 and in the API. Visitors through the tunnel are limited individually.
 
-For the public tunnel (CEN-147), the named tunnel Deployment must label its pods
-`app.kubernetes.io/component: tunnel-connector`, and the public hostname needs its
-own ingresses for `/api/cpdi-public` and `/v1` and for `/api/cpdi-geo` with
-`cpdi-tunnel-public-read-rate-limit@kubernetescrd` and
-`cpdi-tunnel-geo-read-rate-limit@kubernetescrd`. The quick-tunnel manifest already
-carries the label.
+The public tunnel hostname (see [Public address](#public-address)) has its own
+ingress, `cpdi-public-api`, with `cpdi-tunnel-public-read-rate-limit@kubernetescrd`,
+and the connector pods carry `app.kubernetes.io/component: tunnel-connector`. The
+LAN middlewares would key on the connector's address there, so every visitor would
+share one bucket.
 
 Apply edge changes with
 `kubectl apply -f ops/kubernetes/visitor-rate-limits.yaml -f ops/kubernetes/ingress.yaml`.
 The two ConfigMap keys reach the API with the next release, and the API reads them
 at start. A load test from one address now meets these limits and reports
 `LOAD_RATE_LIMITED`.
+
+## Public address
+
+`https://api.hyper.exposed` serves the API, `/v1` and `/health`, to the internet
+through the named Cloudflare tunnel `traza-pilot`
+(id `4508cc5b-8795-4dac-a368-c4154e2b521c`). It does not serve the web
+application, which stays on the LAN.
+
+How a request travels:
+
+1. Cloudflare's edge terminates HTTPS for `api.hyper.exposed` with its own
+   certificate and sets `CF-Connecting-IP` to the visitor's address.
+2. It passes the request through the tunnel to a connected `cloudflared` connector.
+   The connector dials out to Cloudflare on port 7844; no inbound port is open on
+   the router or the nodes.
+3. The tunnel's remote configuration, kept in Cloudflare and not in this
+   repository, sends `api.hyper.exposed` to
+   `http://traefik.kube-system.svc.cluster.local:80` with the Host header
+   `api.hyper.exposed`, and answers 404 for any other hostname.
+4. In Traefik, the `cpdi-public-api` ingress in [`ingress.yaml`](ingress.yaml) sends
+   every path of that host to the `api` Service behind
+   `tunnel-public-read-rate-limit` (see [Visitor rate limits](#visitor-rate-limits)).
+   The API serves `/v1` and `/health/{live,startup,ready}` and answers 404 to
+   anything else; it publishes no `/docs` or `/openapi.json` (`create_app` disables
+   both). The ingress has a single `/` path, so no path of this host falls through
+   to the host-less LAN rule and the web application, and each visitor has one
+   bucket for the whole host.
+5. The connector pod carries `app.kubernetes.io/component: tunnel-connector`, so
+   the API believes the `CF-Connecting-IP` that arrives through it.
+
+The connector is [`cloudflared-tunnel.yaml`](cloudflared-tunnel.yaml): one
+`cloudflared tunnel --no-autoupdate run` pod on Thinker, next to Traefik, under
+the restricted Pod Security profile (UID 65532, read-only root filesystem, every
+capability dropped, RuntimeDefault seccomp, no service-account token, no volumes).
+It reads `TUNNEL_TOKEN` from the Secret `cloudflared-tunnel-token` (key `token`) in
+namespace `cpdi`. That Secret was created from the Cloudflare API and is never
+committed; the manifest only references it. Readiness and liveness call `/ready`
+on metrics port 2000, which answers 200 only while the connector holds a
+connection to Cloudflare's edge. A rollout starts the new connector before it
+stops the old one.
+
+Network: the connector needs outbound internet (Cloudflare's edge on port 7844,
+UDP for QUIC or TCP for HTTP/2) and in-cluster access to Traefik. The nodes' UFW
+rules already route pod traffic out (`k3s-pod-routing`). No NetworkPolicy selects
+the connector; the only policy in the namespace, `clamd-api-only`, keeps it away
+from ClamAV like every pod other than the API.
+
+Image: `docker.io/cloudflare/cloudflared:2026.8.2-amd64`, pinned by manifest digest
+`sha256:de55830499e9adb1c580f7b5cbbdef86a3ff1715fb3ae6b3ff242f19de0afde8`.
+Like ClamAV, it is a third-party image that `import-release-images.sh` does not
+carry. The pod uses `imagePullPolicy: IfNotPresent`, and Thinker already holds
+that digest (the retired quick tunnel used it). If Thinker lost it, the kubelet
+would pull exactly that digest from Docker Hub over the same outbound access the
+tunnel needs anyway. Check before a rollout:
+
+```bash
+kubectl get node thinker -o json | jq -r '.status.images[].names[]' \
+  | grep -F sha256:de55830499e9adb1c580f7b5cbbdef86a3ff1715fb3ae6b3ff242f19de0afde8
+```
+
+To upgrade cloudflared, change the tag and digest together (the `-amd64` tag names
+the single-platform manifest that the digest pins) and update this paragraph.
+
+### Apply
+
+The release tooling does not manage the edge. Like the rate limits, the connector
+and the public ingress are applied with `kubectl`, outside a maintenance window:
+maintenance `close` records the ingress inventory and refuses to continue if it
+changes before `reopen`. Apply them once the API that reads `TUNNEL_CONNECTOR_HOSTS`
+(CEN-141) is live, so tunnel visitors are told apart from the first request:
+
+```bash
+kubectl apply -f ops/kubernetes/visitor-rate-limits.yaml -f ops/kubernetes/ingress.yaml
+kubectl apply -f ops/kubernetes/cloudflared-tunnel.yaml
+kubectl -n cpdi rollout status deployment/cloudflared-tunnel --timeout=5m
+```
+
+The retired quick tunnel's stopped Deployment, `cloudflared-quick-tunnel`, is no
+longer in this repository; delete it from the cluster once with
+`kubectl -n cpdi delete deployment cloudflared-quick-tunnel`.
+
+### Check
+
+```bash
+kubectl -n cpdi get pods -l app.kubernetes.io/component=tunnel-connector -o wide
+kubectl -n cpdi logs deployment/cloudflared-tunnel --tail=50
+curl -sS https://api.hyper.exposed/health/ready
+curl -sS -o /dev/null -w '%{http_code}\n' https://api.hyper.exposed/customers
+```
+
+The pod is `1/1 Running` on Thinker and its log shows registered tunnel
+connections. `/health/ready` answers the API's readiness document, and any path
+outside `/v1` and `/health` gets the API's 404, never the web application. In the
+Cloudflare dashboard, Networking > Tunnels shows `traza-pilot` as healthy.
+
+Cloudflare error 1033 on `https://api.hyper.exposed` means Cloudflare found no
+connected connector for the tunnel: the pod is not running or not Ready, cannot
+reach Cloudflare on port 7844, or holds a rotated token. Check the pod and its log
+as above. A 502 from Cloudflare instead means the connector is up but cannot reach
+Traefik.
+
+### Rotate the token
+
+Anyone with the token can run a connector for this tunnel. To rotate it:
+
+1. In the Cloudflare dashboard, open Networking > Tunnels > `traza-pilot` and
+   select **Rotate token**. Connected connectors keep running until they restart;
+   new connections need the new token.
+2. Replace the Secret without printing the token, for example straight from the
+   Cloudflare API with an API token allowed to read the tunnel token:
+
+   ```bash
+   curl -fsS "https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/cfd_tunnel/4508cc5b-8795-4dac-a368-c4154e2b521c/token" \
+       --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+     | jq -j .result \
+     | kubectl -n cpdi create secret generic cloudflared-tunnel-token \
+         --from-file=token=/dev/stdin --dry-run=client -o yaml \
+     | kubectl replace -f -
+   ```
+
+   `kubectl replace`, unlike `kubectl apply`, does not copy the token into a
+   `last-applied-configuration` annotation.
+3. Restart the connector with
+   `kubectl -n cpdi rollout restart deployment/cloudflared-tunnel`. The new pod
+   connects with the new token before the old one stops.
+
+If the token leaked, rotate it, then delete the tunnel's existing connections
+(`DELETE /accounts/${ACCOUNT_ID}/cfd_tunnel/<id>/connections` on the Cloudflare
+API) before restarting the connector.
+
+### Known limits
+
+- The API keeps `CPDI_ENVIRONMENT=development`: production mode refuses to bind
+  the API to `0.0.0.0` (`packages/cpdi-config/src/cpdi_config/models.py`), and the
+  pod must listen on its pod address for the Service to reach it.
+- `PUBLIC_BASE_URL` and `CORS_ALLOWED_ORIGINS` keep their LAN values. The API reads
+  `PUBLIC_BASE_URL` only to require HTTPS in production mode. CORS concerns only
+  browser pages on another origin: server-to-server clients send no `Origin`, and
+  the API refuses a write only when it carries an `Origin` outside the allowlist.
+  When a browser front end calls the API, add its origin to `CORS_ALLOWED_ORIGINS`
+  in a release step of its own: the rollout tooling adds new ConfigMap keys but
+  refuses changed values (`UNEXPECTED_CONFIG_DRIFT`).
+- The host-less LAN rule stays, because an Ingress host cannot be an IP address,
+  so the LAN address answers whatever Host header it receives. Through the
+  tunnel only `api.hyper.exposed` reaches the cluster: Cloudflare routes no other
+  hostname to it.
+- A LAN client can send `Host: api.hyper.exposed` to the LAN address with a
+  `CF-Connecting-IP` of its choice and so pick its edge bucket. The API's own
+  limit still keys that request on the LAN address, because it did not enter
+  through a connector.
+- One connector on Thinker: a Thinker or home-internet outage takes the public
+  address down (error 1033), as it takes down the LAN service.
 
 ## Pilot resource envelope
 
@@ -132,8 +285,10 @@ at start. A load test from one address now meets these limits and reports
 | Dagster web | 0.05 / 0.25 | 128 MiB / 512 MiB |
 | Dagster daemon | 0.10 / 0.50 | 256 MiB / 1 GiB |
 | ClamAV on Thinker | 0.05 / 1.0 | 1280 MiB / 3 GiB |
+| Cloudflare tunnel connector on Thinker | 0.02 / 0.20 | 32 MiB / 256 MiB |
 
-These live requests and limits were rechecked on October 2. Limits can exceed
+These live requests and limits were rechecked on October 2; the tunnel connector
+row comes from its manifest (CEN-147). Limits can exceed
 physical RAM in aggregate; they are not a capacity guarantee. The public and
 internal API containers isolate ingress capabilities while sharing application
 state on Pegasus. Check live manifests before changing the resource envelope.
@@ -239,10 +394,11 @@ curl http://192.168.80.178/health/ready
 kubectl -n cpdi port-forward service/dagster-web 3000:3000
 ```
 
-Do not expose Dagster. Cloudflare is not required for LAN use and its Deployment
-is stopped. `cloudflared-quick-tunnel.yaml` remains a testing-only manifest,
-excluded from the default Kustomize set. If public access is approved later, a
-named tunnel must target Traefik rather than an application pod or database.
+Do not expose Dagster. The LAN does not depend on Cloudflare; the public API
+address is described in [Public address](#public-address). The Kustomize set
+includes the tunnel connector, so the bootstrap applies it too. Without the
+`cloudflared-tunnel-token` Secret its pod waits in `CreateContainerConfigError`
+and the public address answers error 1033, while the LAN keeps working.
 
 The static manifests intentionally start without an activation-file path. The
 live release currently has a reviewed Company 360 promotion, but a clean
@@ -265,6 +421,8 @@ profile. See [`COMPANY_COUNTERPARTY.md`](COMPANY_COUNTERPARTY.md) and
 
 - This is a non-production pilot with no backup or off-host recovery claim.
 - One Pegasus failure stops the application and data plane.
+- The public API address serves a development-mode API from this pilot; see the
+  [known limits](#known-limits) of the public address.
 - The cluster passed the recorded bounded probe soak and live Company 360
   journey, but it has not passed a production-duration soak or production load
   test.

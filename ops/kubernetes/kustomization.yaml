@@ -10,3 +10,4 @@ resources:
   - dagster.yaml
   - visitor-rate-limits.yaml
   - ingress.yaml
+  - cloudflared-tunnel.yaml

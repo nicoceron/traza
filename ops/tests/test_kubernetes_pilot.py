@@ -310,9 +310,13 @@ def _ingress_routes() -> dict[str, list[dict[str, str]]]:
     }
 
 
+LAN_INGRESSES = ("cpdi-api", "cpdi-public-reads", "cpdi-geo-reads")
+TUNNEL_HOST = "api.hyper.exposed"
+
+
 def test_web_and_api_share_ingress_while_dagster_remains_cluster_private() -> None:
     routes = _ingress_routes()
-    assert set(routes) == {"cpdi-api", "cpdi-public-reads", "cpdi-geo-reads"}
+    assert set(routes) == {*LAN_INGRESSES, "cpdi-public-api"}
     for name, expected in {
         "cpdi-api": {"/health": "api", "/": "web"},
         "cpdi-public-reads": {"/api/cpdi-public": "web", "/v1": "api"},
@@ -368,12 +372,13 @@ def test_public_and_map_reads_carry_a_per_visitor_edge_limit_for_every_lan_host(
         "cpdi-api": None,
         "cpdi-public-reads": "cpdi-public-read-rate-limit@kubernetescrd",
         "cpdi-geo-reads": "cpdi-geo-read-rate-limit@kubernetescrd",
+        "cpdi-public-api": "cpdi-tunnel-public-read-rate-limit@kubernetescrd",
     }
     # A limited prefix outranks "/" only for a host its own ingress lists, so every
     # limited ingress must list every host the unlimited one serves.
     hosts = {name: {item["host"] for item in paths} for name, paths in routes.items()}
     assert hosts["cpdi-public-reads"] == hosts["cpdi-geo-reads"] == hosts["cpdi-api"]
-    limited = {item["path"] for name in attached if attached[name] for item in routes[name]}
+    limited = {item["path"] for name in LAN_INGRESSES if attached[name] for item in routes[name]}
     assert {item["path"] for item in routes["cpdi-api"]}.isdisjoint(limited)
 
 
@@ -406,8 +411,10 @@ def test_api_believes_forwarding_headers_only_from_cluster_pods_and_tunnel_conne
     assert connector["spec"]["clusterIP"] == "None"
     selector = connector["spec"]["selector"]
     assert selector == {"app.kubernetes.io/component": "tunnel-connector"}
-    tunnel = _documents("cloudflared-quick-tunnel.yaml")[0]["spec"]["template"]["metadata"]
-    assert selector.items() <= tunnel["labels"].items()
+    tunnel = _tunnel()
+    assert selector.items() <= tunnel["spec"]["template"]["metadata"]["labels"].items()
+    # The API resolves connectors on the port the cloudflared metrics listener uses.
+    assert [item["targetPort"] for item in connector["spec"]["ports"]] == [2000]
     # No application pod may pose as a connector or be selected by this Service.
     for manifest in ("api.yaml", "web.yaml", "dagster.yaml", "clamd.yaml"):
         for item in _documents(manifest):
@@ -434,19 +441,42 @@ def test_web_is_a_read_only_thinker_edge_with_server_only_viewer_secret() -> Non
     }
 
 
-def test_quick_tunnel_is_hardened_thinker_only_and_excluded_from_default_rollout() -> None:
-    deployment = _documents("cloudflared-quick-tunnel.yaml")[0]
+def _tunnel() -> dict[str, Any]:
+    (deployment,) = _documents("cloudflared-tunnel.yaml")
+    return deployment
+
+
+def test_named_tunnel_connector_is_hardened_on_thinker_and_in_the_default_rollout() -> None:
+    deployment = _tunnel()
     assert deployment["kind"] == "Deployment"
-    assert deployment["spec"]["strategy"] == {"type": "Recreate"}
+    assert deployment["metadata"]["namespace"] == "cpdi"
+    assert deployment["spec"]["replicas"] == 1
+    # The replacement connector joins the tunnel before the old one leaves.
+    assert deployment["spec"]["strategy"] == {
+        "type": "RollingUpdate",
+        "rollingUpdate": {"maxSurge": 1, "maxUnavailable": 0},
+    }
+    assert deployment["spec"]["template"]["metadata"]["labels"] == {
+        "app.kubernetes.io/name": "cloudflared-tunnel",
+        "app.kubernetes.io/component": "tunnel-connector",
+        "app.kubernetes.io/part-of": "cpdi",
+    }
+    assert deployment["spec"]["selector"]["matchLabels"] == {
+        "app.kubernetes.io/name": "cloudflared-tunnel"
+    }
     pod = deployment["spec"]["template"]["spec"]
     assert pod["automountServiceAccountToken"] is False
+    assert pod["enableServiceLinks"] is False
     assert pod["nodeSelector"] == {"kubernetes.io/hostname": "thinker"}
-    container = pod["containers"][0]
-    assert container["image"].startswith("docker.io/cloudflare/cloudflared@sha256:")
-    assert container["resources"] == {
-        "requests": {"cpu": "20m", "memory": "32Mi"},
-        "limits": {"cpu": "200m", "memory": "128Mi"},
+    # Pod Security "restricted": the image's numeric nonroot user and no host access.
+    assert pod["securityContext"] == {
+        "runAsNonRoot": True,
+        "runAsUser": 65532,
+        "runAsGroup": 65532,
+        "seccompProfile": {"type": "RuntimeDefault"},
     }
+    assert not {"volumes", "hostNetwork", "hostPID", "hostIPC"} & set(pod)
+    (container,) = pod["containers"]
     assert container["securityContext"] == {
         "allowPrivilegeEscalation": False,
         "capabilities": {"drop": ["ALL"]},
@@ -454,12 +484,104 @@ def test_quick_tunnel_is_hardened_thinker_only_and_excluded_from_default_rollout
         "runAsNonRoot": True,
         "seccompProfile": {"type": "RuntimeDefault"},
     }
-    args = container["args"]
-    assert "http://traefik.kube-system.svc.cluster.local:80" in args
-    assert "cpdi.local" in args
-    assert all("token" not in str(item).casefold() for item in args)
-    kustomization = (KUBERNETES / "kustomization.yaml").read_text(encoding="utf-8")
-    assert "cloudflared-quick-tunnel.yaml" not in kustomization
+    assert container["resources"] == {
+        "requests": {"cpu": "20m", "memory": "32Mi"},
+        "limits": {"cpu": "200m", "memory": "256Mi"},
+    }
+    # A third-party image: pinned by tag and digest, pulled by Thinker only if absent.
+    assert re.fullmatch(
+        r"docker\.io/cloudflare/cloudflared:\d{4}\.\d+\.\d+-amd64@sha256:[0-9a-f]{64}",
+        container["image"],
+    )
+    assert container["imagePullPolicy"] == "IfNotPresent"
+    kustomization = yaml.safe_load((KUBERNETES / "kustomization.yaml").read_text(encoding="utf-8"))
+    assert "cloudflared-tunnel.yaml" in kustomization["resources"]
+    assert not (KUBERNETES / "cloudflared-quick-tunnel.yaml").exists()
+
+
+def test_named_tunnel_runs_from_its_token_secret_and_is_routed_by_cloudflare() -> None:
+    (container,) = _tunnel()["spec"]["template"]["spec"]["containers"]
+    assert container["args"] == [
+        "tunnel",
+        "--no-autoupdate",
+        "--loglevel",
+        "info",
+        "--metrics",
+        "0.0.0.0:2000",
+        "run",
+    ]
+    # Hostname, origin and Host header are the tunnel's remote configuration in
+    # Cloudflare, not flags that could drift from it.
+    assert not {"--url", "--http-host-header", "--hostname", "--token"} & set(container["args"])
+    assert container["env"] == [
+        {
+            "name": "TUNNEL_TOKEN",
+            "valueFrom": {
+                "secretKeyRef": {"name": "cloudflared-tunnel-token", "key": "token"},
+            },
+        }
+    ]
+    source = (KUBERNETES / "cloudflared-tunnel.yaml").read_text(encoding="utf-8")
+    # A tunnel token is base64-encoded JSON ("eyJ..."); none is committed.
+    assert "eyJ" not in source
+    assert "kind: Secret" not in source
+    assert container["ports"] == [{"name": "metrics", "containerPort": 2000, "protocol": "TCP"}]
+    for probe in ("readinessProbe", "livenessProbe"):
+        assert container[probe]["httpGet"] == {"path": "/ready", "port": "metrics"}
+
+
+def test_public_hostname_serves_only_the_api_behind_the_tunnel_visitor_limit() -> None:
+    public = next(
+        item for item in _documents("ingress.yaml") if item["metadata"]["name"] == "cpdi-public-api"
+    )
+    assert public["metadata"]["namespace"] == "cpdi"
+    annotation = "traefik.ingress.kubernetes.io/router.middlewares"
+    assert public["metadata"]["annotations"] == {
+        annotation: "cpdi-tunnel-public-read-rate-limit@kubernetescrd"
+    }
+    # Traefik names a CRD middleware <namespace>-<name>; this one keys on the visitor
+    # address that Cloudflare's edge sets.
+    middleware = _middlewares()["tunnel-public-read-rate-limit"]
+    assert middleware["metadata"]["namespace"] == "cpdi"
+    assert middleware["spec"]["rateLimit"]["sourceCriterion"] == {
+        "requestHeaderName": "CF-Connecting-IP"
+    }
+    # One "/" rule: every path on the hostname reaches the API (which answers 404
+    # outside /v1 and /health), none falls through to the web application, and each
+    # visitor has a single bucket for the hostname.
+    routes = _ingress_routes()
+    assert routes["cpdi-public-api"] == [{"host": TUNNEL_HOST, "path": "/", "service": "api"}]
+    (rule,) = public["spec"]["rules"]
+    (path,) = rule["http"]["paths"]
+    assert path["pathType"] == "Prefix"
+    assert path["backend"]["service"]["port"] == {"name": "http"}
+    # Cloudflare terminates HTTPS; the LAN ingresses never name the public hostname.
+    assert "tls" not in public["spec"]
+    for name in LAN_INGRESSES:
+        assert {item["host"] for item in routes[name]} == {"cpdi.local", "*"}, name
+
+
+def test_traefik_never_trusts_client_forwarded_headers() -> None:
+    # The API's trusted-proxy chain (CEN-141) relies on Traefik dropping the
+    # X-Forwarded-For a client sends, so no manifest or script may configure
+    # forwardedHeaders.trustedIPs or forwardedHeaders.insecure.
+    for path in sorted([*KUBERNETES.glob("*.yaml"), *KUBERNETES.glob("*.sh")]):
+        assert "forwardedheaders" not in path.read_text(encoding="utf-8").casefold(), path.name
+
+
+def test_readme_explains_how_to_run_rotate_and_check_the_tunnel() -> None:
+    readme = (KUBERNETES / "README.md").read_text(encoding="utf-8")
+    (container,) = _tunnel()["spec"]["template"]["spec"]["containers"]
+    for fragment in (
+        TUNNEL_HOST,
+        "cloudflared-tunnel-token",
+        container["image"].split("@", 1)[1],
+        "kubectl -n cpdi rollout restart deployment/cloudflared-tunnel",
+        "Rotate token",
+        "1033",
+        "CPDI_ENVIRONMENT=development",
+    ):
+        assert fragment in readme, fragment
 
 
 def test_dagster_probes_do_not_spawn_slow_cli_processes() -> None:
@@ -482,13 +604,19 @@ def test_verifier_selects_one_ipv4_address_on_dual_stack_nodes() -> None:
     assert "len(addresses) != 1" in verifier
 
 
-def test_verifier_enforces_data_and_optional_edge_placement_separately() -> None:
+def test_verifier_enforces_data_and_edge_placement_separately() -> None:
     verifier = (KUBERNETES / "verify.sh").read_text(encoding="utf-8")
-    assert 'application == "cloudflared-quick-tunnel"' in verifier
-    assert '"cpdi-web"' in verifier
-    assert 'expected_node = "thinker"' in verifier
+    thinker = {
+        item["spec"]["template"]["metadata"]["labels"]["app.kubernetes.io/name"]
+        for name in ("web.yaml", "clamd.yaml", "cloudflared-tunnel.yaml")
+        for item in _documents(name)
+        if item["kind"] == "Deployment"
+    }
+    assert thinker == {"cpdi-web", "clamd", "cloudflared-tunnel"}
+    assert 'thinker_applications = {"cloudflared-tunnel", "cpdi-web", "clamd"}' in verifier
+    assert 'expected_node = "thinker" if application in thinker_applications' in verifier
     assert 'else "pegasus"' in verifier
-    assert "edge_count > 1" in verifier
+    assert "cloudflared-quick-tunnel" not in verifier
     assert "CPDI_POD_PLACEMENT_INVALID" in verifier
 
 
