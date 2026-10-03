@@ -18,6 +18,8 @@ import unicodedata
 
 from cpdi_contracts import ContractViolation
 
+from .number_literals import integer_literal
+
 VERSION = "supersoc-company-directory/1"
 SOURCE_ID = "www.datos.gov.co:6cat-2gcs"
 URL = "https://www.datos.gov.co/resource/6cat-2gcs.json"
@@ -608,13 +610,18 @@ def project_page(payload: object, *, revision_id: str, page_sha256: str) -> dict
         # and use only SQL parameters (https://dev.socrata.com/docs/system-fields.html).
         require(re.fullmatch(r"[!-~]{1,100}", row_id) is not None, "DIRECTORY_ROW_ID_INVALID")
         row_ids.append(row_id)
+        # nit and a_o_de_corte are SCHEMA numbers: "899999068.00" is "899999068".
+        # The integer form is kept so candidate IDs do not change with serialisation.
+        nit = integer_literal(row["nit"])
+        year = integer_literal(row["a_o_de_corte"])
         # Exclude out-of-scope identifiers without retaining their name/identifier.
-        if re.fullmatch(r"[89][0-9]{8}", row["nit"]) is None:
+        if nit is None or re.fullmatch(r"[89][0-9]{8}", nit) is None:
             excluded += 1
             exclusions["outside_corporate_nit_scope"] += 1
             continue
         require(
-            re.fullmatch(r"20[0-9]{2}", row["a_o_de_corte"]) is not None, "DIRECTORY_YEAR_INVALID"
+            year is not None and re.fullmatch(r"20[0-9]{2}", year) is not None,
+            "DIRECTORY_YEAR_INVALID",
         )
         try:
             normalized = normalized_name(row["raz_n_social"])
@@ -624,22 +631,22 @@ def project_page(payload: object, *, revision_id: str, page_sha256: str) -> dict
             excluded += 1
             exclusions["unusable_source_name"] += 1
             continue
-        candidate_id = "company-candidate-" + digest([SOURCE_ID, row["nit"], row["raz_n_social"]])
+        candidate_id = "company-candidate-" + digest([SOURCE_ID, nit, row["raz_n_social"]])
         observations.append(
             {
                 "candidate_id": candidate_id,
                 "name": row["raz_n_social"],
                 "normalized_name": normalized,
-                "nit_base": row["nit"],
-                "nit_literal": row["nit"],
+                "nit_base": nit,
+                "nit_literal": nit,
                 "check_digit": None,
-                "calculated_check_digit": check_digit(row["nit"]),
+                "calculated_check_digit": check_digit(nit),
                 "identifier_scheme": "NIT_CO_BASE",
                 "check_digit_status": "not_declared_by_source",
                 "entity_kind": "legal_entity_candidate",
                 "source_id": SOURCE_ID,
                 "source_row_id": row_id,
-                "source_year": int(row["a_o_de_corte"]),
+                "source_year": int(year),
                 "revision_id": revision_id,
                 "page_sha256": page_sha256,
             }

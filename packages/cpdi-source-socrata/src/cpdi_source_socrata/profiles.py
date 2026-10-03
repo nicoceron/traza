@@ -32,6 +32,7 @@ from cpdi_source_socrata.normalization import (
     SocrataNormalizationContext,
     SocrataNormalizationError,
 )
+from cpdi_source_socrata.number_literals import integer_literal
 
 COMPANY_PROFILE_DATASET_ID = "6cat-2gcs"
 COMPANY_PROFILE_TABLE_NAME = "silver.supersociedades_company_profiles"
@@ -108,7 +109,7 @@ SOCRATA_COMPANY_PROFILE_TABLE_CONTRACT = TableContract(
         _column(
             "company_id",
             "string",
-            "Source-published NIT literal.",
+            "Source-published NIT; a zero decimal fraction is dropped.",
             nullable=False,
             source_field="nit",
         ),
@@ -481,11 +482,13 @@ def _number(value: Any, *, field: str) -> float | None:
 
 
 def _year(value: Any, *, field: str) -> tuple[int, str]:
+    """Read a ``number`` year; ``"2025"`` and ``"2025.00"`` are the same year."""
+
     literal = _text(value, field=field, required=True)
     if literal is None:
         raise _error("Source reporting year is missing.", "MISSING_REQUIRED_VALUE", field=field)
-    candidate = literal.strip()
-    if not re.fullmatch(r"[0-9]{4}", candidate):
+    candidate = integer_literal(literal.strip())
+    if candidate is None or not re.fullmatch(r"[0-9]{4}", candidate):
         raise _error("Source reporting year is invalid.", "SCHEMA_TYPE_MISMATCH", field=field)
     parsed = int(candidate)
     if not 1900 <= parsed <= 2100:
@@ -495,6 +498,24 @@ def _year(value: Any, *, field: str) -> tuple[int, str]:
             field=field,
         )
     return parsed, literal
+
+
+def _number_identifier(value: Any, *, field: str) -> tuple[str, str]:
+    """Read a ``number`` identifier as its exact integer digits plus its source literal.
+
+    ``"899999068"`` and ``"899999068.00"`` both give ``"899999068"``; a non-zero
+    fraction such as ``"899999068.50"`` is not an identifier and fails closed.
+    """
+
+    literal = _text(value, field=field, required=True)
+    digits = integer_literal(literal)
+    if literal is None or digits is None:
+        raise _error(
+            "Source company identifier is not an exact integer.",
+            "SCHEMA_TYPE_MISMATCH",
+            field=field,
+        )
+    return digits, literal
 
 
 def _protected_profile_field(name: str) -> bool:
@@ -601,8 +622,8 @@ class SocrataCompanyProfileNormalizer:
         output: list[dict[str, Any]] = []
         for row in parsed_batch.batch.to_pylist():
             source_row_id = _text(row.get(source_fields["row_id"]), field="row_id", required=True)
-            company_id = _text(
-                row.get(source_fields["company_id"]), field="company_id", required=True
+            company_id, company_id_literal = _number_identifier(
+                row.get(source_fields["company_id"]), field="company_id"
             )
             company_name = _text(
                 row.get(source_fields["company_name"]), field="company_name", required=True
@@ -614,7 +635,7 @@ class SocrataCompanyProfileNormalizer:
                 "source_dataset_id": dataset_id,
                 "source_row_id": source_row_id,
                 "company_id": company_id,
-                "company_id_source_literal": company_id,
+                "company_id_source_literal": company_id_literal,
                 "company_name": company_name,
                 "region": _text(row.get(source_fields["region"]), field="region"),
                 "department": _text(row.get(source_fields["department"]), field="department"),

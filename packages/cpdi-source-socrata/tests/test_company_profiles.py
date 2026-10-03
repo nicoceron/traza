@@ -186,6 +186,53 @@ def test_profile_normalizers_accept_observed_dollar_decimal_without_locale_infer
     assert result.batch.column("operating_revenue_source_literal")[0].as_py() == "$123.45"
 
 
+# 6cat-2gcs returned "899999068"/"2024" until its 2026-09-16 update and
+# "899999068.00"/"2025.00" since (checked 2026-10-03). Both are the same numbers.
+@pytest.mark.parametrize(
+    "normalize",
+    [normalize_socrata_company_profile, normalize_socrata_silver],
+)
+@pytest.mark.parametrize(
+    ("nit", "year"),
+    [("899999068", "2025"), ("899999068.00", "2025.00"), ("899999068.0", "2025.0")],
+)
+def test_profile_normalizers_read_old_and_new_number_serialisation(
+    normalize: Any, nit: str, year: str
+) -> None:
+    result = normalize(_parsed(_values(nit=nit, a_o_de_corte=year)), _context())
+
+    assert result.batch.column("company_id")[0].as_py() == "899999068"
+    assert result.batch.column("company_id_source_literal")[0].as_py() == nit
+    assert result.batch.column("financial_year")[0].as_py() == 2025
+    assert result.batch.column("financial_year_source_literal")[0].as_py() == year
+
+
+@pytest.mark.parametrize(
+    "normalize",
+    [normalize_socrata_company_profile, normalize_socrata_silver],
+)
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("nit", "899999068.50"),
+        ("nit", "899999068.01"),
+        ("nit", "899999068."),
+        ("nit", "8.99999068E8"),
+        ("nit", "899.999.068"),
+        ("a_o_de_corte", "2025.50"),
+        ("a_o_de_corte", "2025.01"),
+        ("a_o_de_corte", "2025."),
+        ("a_o_de_corte", "2.025E3"),
+    ],
+)
+def test_profile_normalizers_still_reject_a_non_zero_fraction(
+    normalize: Any, field: str, value: str
+) -> None:
+    with pytest.raises(SocrataNormalizationError) as caught:
+        normalize(_parsed(_values(**{field: value})), _context())
+    assert caught.value.to_error_detail().code == "SCHEMA_TYPE_MISMATCH"
+
+
 def test_generic_profile_normalizer_preserves_all_null_optional_source_column() -> None:
     result = normalize_socrata_silver(_parsed(_values(ciiu=None)), _context())
 
@@ -269,7 +316,7 @@ def test_supervisor_and_other_role_fields_fail_closed_before_projection() -> Non
 def test_missing_name_invalid_year_and_ambiguous_numeric_format_fail_closed() -> None:
     for values, code in [
         (_values(raz_n_social=""), "MISSING_REQUIRED_VALUE"),
-        (_values(a_o_de_corte="2024.0"), "SCHEMA_TYPE_MISMATCH"),
+        (_values(a_o_de_corte="2024.5"), "SCHEMA_TYPE_MISMATCH"),
         (_values(total_activos="1.234,56"), "SCHEMA_TYPE_MISMATCH"),
     ]:
         with pytest.raises(SocrataNormalizationError) as caught:

@@ -11,6 +11,8 @@ from typing import Literal
 
 from cpdi_contracts import ContractViolation
 
+from .number_literals import integer_literal
+
 DATASET = "6cat-2gcs"
 URL = f"https://www.datos.gov.co/resource/{DATASET}.json"
 VERSION = "supersoc-organization-lookup/1"
@@ -63,19 +65,27 @@ def normalize_lookup(payload: object) -> dict:
             raise ContractViolation(
                 "Company types failed validation.", code="LOOKUP_SOURCE_INVALID"
             )
+        # nit and a_o_de_corte are Socrata numbers: "899999068" and "899999068.00"
+        # are the same value; any other fraction still fails the checks below.
+        nit = integer_literal(row.get("nit"))
         if (
-            not re.fullmatch(r"[1-9][0-9]{8}", row.get("nit", ""))
+            nit is None
+            or not re.fullmatch(r"[1-9][0-9]{8}", nit)
             or not row.get("raz_n_social", "").strip()
         ):
             raise ContractViolation(
                 "Company identifier failed validation.", code="LOOKUP_SOURCE_INVALID"
             )
         year = row.get("a_o_de_corte")
-        if year is not None and not re.fullmatch(r"20[0-9]{2}", year):
-            raise ContractViolation("Company year failed validation.", code="LOOKUP_SOURCE_INVALID")
+        if year is not None:
+            year = integer_literal(year)
+            if year is None or not re.fullmatch(r"20[0-9]{2}", year):
+                raise ContractViolation(
+                    "Company year failed validation.", code="LOOKUP_SOURCE_INVALID"
+                )
         observed.append(
             {
-                "nit": row["nit"],
+                "nit": nit,
                 "name": row["raz_n_social"],
                 "department_label": row.get("departamento_domicilio"),
                 "municipality_label": row.get("ciudad_domicilio"),
