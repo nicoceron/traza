@@ -8,6 +8,7 @@ import pytest
 from test_city_layers import block, publish
 
 from cpdi_geography import CityLayerStore, CityRefreshJournal, city_build, city_durability
+from cpdi_object_store import durable
 
 
 def test_publication_is_durable_and_journaled_before_pruning(tmp_path, monkeypatch):
@@ -21,7 +22,7 @@ def test_publication_is_durable_and_journaled_before_pruning(tmp_path, monkeypat
     )
     events = []
     original_replace = os.replace
-    original_directory = city_durability.sync_directory
+    original_directory = durable.sync_directory
     original_file = city_build.sync_file
     original_prune = CityLayerStore._prune
 
@@ -29,9 +30,9 @@ def test_publication_is_durable_and_journaled_before_pruning(tmp_path, monkeypat
         events.append(("replace", target.name))
         return original_replace(source, target)
 
-    def directory(path):
+    def directory(path, **kwargs):
         events.append(("directory", path.name))
-        return original_directory(path)
+        return original_directory(path, **kwargs)
 
     def file(path):
         events.append(("file", path.name))
@@ -46,7 +47,8 @@ def test_publication_is_durable_and_journaled_before_pruning(tmp_path, monkeypat
     monkeypatch.setattr(os, "replace", replace)
     monkeypatch.setattr(city_build, "sync_file", file)
     monkeypatch.setattr(city_build, "sync_directory", directory)
-    monkeypatch.setattr(city_durability, "sync_directory", directory)
+    # Receipts and the pointer are installed by the shared durable primitives.
+    monkeypatch.setattr(durable, "sync_directory", directory)
     monkeypatch.setattr(CityLayerStore, "_prune", prune)
     with CityRefreshJournal(root).locked() as journal:
         admission = journal.admit(manifest.layer_id)
@@ -67,18 +69,18 @@ def test_publication_is_durable_and_journaled_before_pruning(tmp_path, monkeypat
 def test_receipt_temporary_name_removal_is_flushed(tmp_path, monkeypatch):
     events = []
     original_unlink = Path.unlink
-    original_sync = city_durability.sync_directory
+    original_sync = durable.sync_directory
 
     def unlink(path, **kwargs):
         events.append("unlink")
         return original_unlink(path, **kwargs)
 
-    def sync(path):
+    def sync(path, **kwargs):
         events.append("directory")
-        return original_sync(path)
+        return original_sync(path, **kwargs)
 
     monkeypatch.setattr(Path, "unlink", unlink)
-    monkeypatch.setattr(city_durability, "sync_directory", sync)
+    monkeypatch.setattr(durable, "sync_directory", sync)
     target = tmp_path / "receipt.json"
     city_durability.install_bytes(target, b"{}\n")
     assert target.read_bytes() == b"{}\n"
@@ -90,11 +92,11 @@ def test_cleanup_flush_does_not_replace_original_install_error(tmp_path, monkeyp
     def link(*args, **kwargs):
         raise OSError("original install failure")
 
-    def sync(path):
+    def sync(path, **kwargs):
         raise OSError("cleanup flush failure")
 
     monkeypatch.setattr(os, "link", link)
-    monkeypatch.setattr(city_durability, "sync_directory", sync)
+    monkeypatch.setattr(durable, "sync_directory", sync)
     with pytest.raises(OSError, match="original install failure"):
         city_durability.install_bytes(tmp_path / "receipt.json", b"{}\n")
     assert list(tmp_path.iterdir()) == []

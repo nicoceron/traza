@@ -1,8 +1,8 @@
 name: Python environment
-description: Python 3.12 with the frozen uv default profile and, optionally, the pinned DuckDB spatial extension.
+description: Python 3.12 with the frozen uv default profile and, optionally, the pinned DuckDB extensions.
 inputs:
   spatial:
-    description: Install and load the DuckDB spatial extension used by geo builds and tests.
+    description: Install and load the DuckDB spatial (geo builds) and fts (retained-table search) extensions.
     required: false
     default: "false"
 runs:
@@ -18,7 +18,7 @@ runs:
       shell: bash
       working-directory: ${{ github.workspace }}
       run: uv sync --frozen --no-group ingest-dlt
-    - name: Install pinned DuckDB spatial extension
+    - name: Install pinned DuckDB spatial and fts extensions
       if: inputs.spatial == 'true'
       shell: bash
       working-directory: ${{ github.workspace }}
@@ -27,12 +27,13 @@ runs:
         import duckdb
 
         connection = duckdb.connect()
-        connection.execute("INSTALL spatial FROM core")
-        connection.execute("LOAD spatial")
-        loaded = connection.execute(
-            "SELECT loaded FROM duckdb_extensions() WHERE extension_name = 'spatial'"
-        ).fetchone()
+        for extension in ("spatial", "fts"):
+            connection.execute(f"INSTALL {extension} FROM core")
+            connection.execute(f"LOAD {extension}")
+            loaded = connection.execute(
+                "SELECT loaded FROM duckdb_extensions() WHERE extension_name = ?", [extension]
+            ).fetchone()
+            if loaded != (True,):
+                raise SystemExit(f"DuckDB {extension} extension did not load")
         connection.close()
-        if loaded != (True,):
-            raise SystemExit("DuckDB spatial extension did not load")
         PY

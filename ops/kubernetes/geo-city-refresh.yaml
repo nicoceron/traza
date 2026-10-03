@@ -3,7 +3,9 @@
 # one reviewed layer id. The refresh pages the public source, reconciles counts and
 # schema, builds GeoParquet + vector tiles and publishes the revision atomically
 # under /srv/cpdi/work/geo. A failure never touches the published revision; the
-# CLI's flock rejects a concurrent refresh of the same root.
+# CLI's flock rejects a concurrent refresh of the same root, and the node-wide
+# heavy-job lock (shared with the retained-table refresh) rejects an overlapping
+# heavy build.
 # Docs: https://kubernetes.io/docs/concepts/workloads/controllers/job/
 apiVersion: batch/v1
 kind: Job
@@ -64,6 +66,8 @@ spec:
               value: "1"
             - name: PYTHONUNBUFFERED
               value: "1"
+            - name: CPDI_HEAVY_JOB_LOCK
+              value: /srv/cpdi/work/locks/heavy-jobs.lock
           resources:
             # DuckDB is bounded at 1.5 GiB and spills to the retained volume; GEOS
             # repair of large hazard polygons runs outside that bound. Measured peaks:
@@ -85,6 +89,9 @@ spec:
             - name: geo
               mountPath: /srv/cpdi/work/geo
               subPath: work/geo
+            - name: geo
+              mountPath: /srv/cpdi/work/locks
+              subPath: work/locks
             - name: tmp
               mountPath: /tmp
       volumes:

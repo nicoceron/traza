@@ -1,6 +1,8 @@
 """Immutable object storage for local tests and private Hetzner S3."""
 
+from cpdi_object_store import durable
 from cpdi_object_store.documents import TenantDocumentStore
+from cpdi_object_store.durable import DurableCodes
 from cpdi_object_store.keys import (
     TENANT_DOCUMENT_PREFIX,
     geoparquet_key,
@@ -21,12 +23,14 @@ from cpdi_object_store.s3 import PyArrowS3ObjectStore
 
 __all__ = [
     "TENANT_DOCUMENT_PREFIX",
+    "DurableCodes",
     "LocalFilesystemObjectStore",
     "ObjectStore",
     "PyArrowS3ObjectStore",
     "ReportArtifactPurgeStore",
     "ReportPublicationFence",
     "TenantDocumentStore",
+    "durable",
     "geoparquet_key",
     "lake_data_prefix",
     "raw_body_key",
