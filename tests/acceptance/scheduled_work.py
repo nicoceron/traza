@@ -295,7 +295,12 @@ def acceptance(path, scenario):
     (path / "control.json").write_text(json.dumps({"phase": scenario}))
     home = path / "dagster"
     home.mkdir()
-    config = yaml.safe_load((REPO / "ops/dagster/dagster.yaml").read_text())
+    document = next(
+        item["data"]["dagster.yaml"]
+        for item in yaml.safe_load_all((REPO / "ops/kubernetes/config.yaml").read_text())
+        if item["metadata"]["name"] == "cpdi-dagster"
+    )
+    config = yaml.safe_load(document)
     config["local_artifact_storage"]["config"]["base_dir"] = str(home / "storage")
     config["storage"]["sqlite"]["base_dir"] = str(home / "sqlite")
     (home / "dagster.yaml").write_text(yaml.safe_dump(config))
@@ -335,7 +340,7 @@ def acceptance(path, scenario):
                 "apps/dagster/src/cpdi_orchestration/callbacks.py",
                 "apps/api/src/cpdi_api/internal_repeated_work_routes.py",
                 "ops/runtime/organization_reads.py",
-                "ops/dagster/dagster.yaml",
+                "ops/kubernetes/config.yaml",
                 "uv.lock",
             )
         },

@@ -102,7 +102,8 @@ fences web and Dagster UI Services, suspends PVC CronJobs and stops the Dagster
 daemon. `quiesce` refuses until Dagster queued/active runs and PVC Jobs have
 drained, then closes the API Service and scales all five runtimes to zero. It
 checks pod disappearance, not just requested replicas. It never cancels an
-active run. Reconcile interrupted runs according to the deployment runbook.
+active run. Reconcile interrupted runs according to the deployment runbook
+(`DEPLOYMENT.md`, removed; see git history).
 
 A failure before quiesce mutations can be retried after the existing runs drain.
 A mutation journal without its completed receipt requires explicit live-state
