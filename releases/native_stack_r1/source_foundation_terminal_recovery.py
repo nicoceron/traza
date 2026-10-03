@@ -54,6 +54,7 @@ from releases.native_stack_r1.source_foundation_siep_values import (
     _validate_xml_envelope,
     load_official_codelist_cache,
     parse_observation_body,
+    resolve_input_locator,
 )
 
 VERSION = "1.0.0"
@@ -497,9 +498,7 @@ def build_assignment(root: Path) -> dict[str, Any]:
     if {item["source_dataset_id"] for item in siep_targets} != set(SIEP_TARGET_DATASETS):
         raise TerminalRecoveryError("SIEP_EXACT_TARGET_ASSIGNMENT_MISMATCH")
 
-    cache_path = Path(str(assignment.get("codelist_cache_path", "")))
-    if not cache_path.is_absolute():
-        cache_path = root / cache_path
+    cache_path = resolve_input_locator(str(assignment.get("codelist_cache_path", "")), root=root)
     cache = load_official_codelist_cache(cache_path)
     input_paths = [
         *socrata_checkpoint_paths,
