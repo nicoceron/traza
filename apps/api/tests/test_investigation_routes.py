@@ -284,6 +284,40 @@ SCOPE = {
 }
 
 
+def test_preview_pins_channel_answerability_and_refuses_procurement_for_households(api_bundle):
+    with TestClient(
+        create_app(api_bundle.settings, configured(api_bundle)), base_url="https://api.example.test"
+    ) as client:
+        body = {**SCOPE, "buyer_channel": "households", "excluded_steps": []}
+        response = client.post("/v1/investigations/preview", json=body, headers=api_bundle.auth)
+        assert response.status_code == 200, response.text
+        preview = response.json()
+        assert preview["input"]["buyer_channel"] == "households"
+        assert {step["capability_id"] for step in preview["steps"]} == {
+            "company_directory_lookup",
+            "organization_screening",
+        }
+        dispositions = {item["item_id"]: item["disposition"] for item in preview["unsupported"]}
+        for refused in (
+            "channel-procurement_stage_lookup",
+            "channel-decision-procurement-methods",
+            "channel-decision-crop-supply",
+        ):
+            assert dispositions[refused] == "channel_incompatible"
+        assert preview["answerability"]["verdict"] == "routed_to_published_consumer"
+        assert preview["answerability"]["cells"][0]["status"] == "prohibited"
+        digest = canonical_json_hash({k: v for k, v in preview.items() if k != "preview_sha256"})
+        assert digest == preview["preview_sha256"]
+        legacy = client.post("/v1/investigations/preview", json=SCOPE, headers=api_bundle.auth)
+        assert "answerability" not in legacy.json()
+        assert "buyer_channel" not in legacy.json()["input"]
+        mismatch = client.post(
+            "/v1/investigations/preview",
+            json={**body, "population": "public_entities"},
+            headers=api_bundle.auth,
+        )
+        assert mismatch.status_code == 422
+
 def test_plan_run_resume_summary_and_attach_through_private_routes(api_bundle):
     services = configured(api_bundle)
     case = make_case(api_bundle.state)

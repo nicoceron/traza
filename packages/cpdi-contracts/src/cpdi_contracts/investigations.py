@@ -20,7 +20,18 @@ from urllib.parse import urlsplit
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from cpdi_contracts.buyer_intent import BuyerChannel, BuyerIndustry, IndustryDeclaration
 from cpdi_contracts.canonical import canonical_json_hash
+from cpdi_contracts.industry_crosswalk import load_industry_crosswalk
+from cpdi_contracts.market_answerability import (
+    REFUSED,
+    EvidenceClass,
+    PlanAnswerability,
+    Population,
+    answerability_cell,
+    effective_channel,
+    plan_answerability,
+)
 
 PLANNER_VERSION = "investigation-planner/1"
 CAPABILITY_VERSION = "investigation-capabilities/1"
@@ -67,6 +78,7 @@ Disposition = Literal[
     "capability_not_configured",
     "excluded_by_user",
     "step_budget",
+    "channel_incompatible",
 ]
 ObservationKind = Literal[
     "directory_search",
@@ -414,6 +426,24 @@ _KEY_ORDER: tuple[str, ...] = (
     "consumer_survey_brief",
     "territory_comparison",
 )
+# The evidence class each step produces; identity steps describe no market population.
+CAPABILITY_EVIDENCE: dict[str, EvidenceClass | None] = {
+    "company_directory_lookup": None,
+    "organization_screening": None,
+    "procurement_stage_lookup": "published_procurement",
+    "decision:procurement-methods": "published_procurement",
+    "decision:procurement-sectors": "published_procurement",
+    "decision:public-contracts": "published_procurement",
+    "decision:crop-supply": "sector_activity",
+    "decision:tourism-register": "sector_activity",
+    "consumer_survey_brief": "published_incidence",
+    "territory_comparison": None,
+}
+
+
+def _absent(value: object) -> bool:
+    # Optional scope added after plans were persisted; omitted values keep old hashes.
+    return value is None
 
 
 def fold_text(value: str) -> str:
@@ -436,6 +466,9 @@ class PlanInput(InvestigationModel):
     procurement_stages: Annotated[list[Stage], Field(max_length=3)] = []
     requested_capabilities: Annotated[list[CapabilityKey], Field(max_length=10)] = []
     excluded_steps: Annotated[list[Identifier], Field(max_length=20)] = []
+    population: Population | None = Field(default=None, exclude_if=_absent)
+    buyer_channel: BuyerChannel | None = Field(default=None, exclude_if=_absent)
+    buyer_industry: BuyerIndustry | None = Field(default=None, exclude_if=_absent)
 
     @field_validator("subject_name")
     @classmethod
@@ -456,6 +489,10 @@ class PlanInput(InvestigationModel):
             not self.department or self.comparator_department == self.department
         ):
             raise ValueError("INVESTIGATION_COMPARATOR_INVALID")
+        try:
+            effective_channel(self.population, self.buyer_channel)
+        except ValueError:
+            raise ValueError("INVESTIGATION_POPULATION_CHANNEL_MISMATCH") from None
         for items, code in (
             (self.procurement_stages, "INVESTIGATION_STAGE_DUPLICATE"),
             (self.requested_capabilities, "INVESTIGATION_CAPABILITY_DUPLICATE"),
@@ -524,6 +561,7 @@ class PlanPreview(InvestigationModel):
     unsupported: Annotated[list[UnsupportedSubquestion], Field(max_length=40)]
     budget: RunBudget
     executable: bool
+    answerability: PlanAnswerability | None = Field(default=None, exclude_if=_absent)
     preview_sha256: Digest
 
     @model_validator(mode="after")
@@ -620,6 +658,30 @@ def plan_investigation(raw_input: PlanInput | Mapping, raw_context: PlanContext 
     }:
         # An explicit subject is explicit intent to identify it, never to screen it.
         wanted.setdefault("company_directory_lookup", set()).add("explicit_subject")
+    answerability = (
+        plan_answerability(data.population, data.buyer_channel, data.buyer_industry)
+        if data.population or data.buyer_channel or data.buyer_industry
+        else None
+    )
+    channel = answerability.buyer_channel if answerability else None
+    industry = answerability.industry if answerability else None
+    if (
+        industry is not None
+        and isinstance(data.buyer_industry, IndustryDeclaration)
+        and channel in {None, "private_businesses"}
+        and industry.selected_packs
+    ):
+        # Only a reviewed crosswalk relation selects a sector pack; the step stays reviewable.
+        recipes = {item.code: item.recipe_id for item in load_industry_crosswalk().packs}
+        matches.append(
+            {
+                "topic_id": "buyer_industry",
+                "label": "Paquete sectorial de la industria declarada",
+                "matched_text": f"CIIU {data.buyer_industry.code}",
+            }
+        )
+        for pack in industry.selected_packs:
+            wanted.setdefault(f"decision:{recipes[pack]}", set()).add("buyer_industry")
     if not wanted and not unsupported:
         unsupported.append(
             _unsupported(
@@ -638,6 +700,15 @@ def plan_investigation(raw_input: PlanInput | Mapping, raw_context: PlanContext 
         topics = wanted.get(key)
         if topics is None:
             continue
+        evidence = CAPABILITY_EVIDENCE[key]
+        if channel and evidence:
+            cell = answerability_cell(channel, evidence)
+            if cell.status in REFUSED:
+                # Never presented as another channel's demand: refused with the matrix reason.
+                unsupported.append(
+                    _unsupported("channel", key, topics, "channel_incompatible", cell.statement)
+                )
+                continue
         capability = "decision_recipe_read" if key.startswith("decision:") else key
         if capability not in available:
             unsupported.append(
@@ -846,6 +917,7 @@ def plan_investigation(raw_input: PlanInput | Mapping, raw_context: PlanContext 
         ],
         "budget": RunBudget.model_validate(budget).model_dump(mode="json"),
         "executable": bool(kept),
+        **({"answerability": answerability.model_dump(mode="json")} if answerability else {}),
     }
     return PlanPreview.model_validate({**raw, "preview_sha256": canonical_json_hash(raw)})
 
@@ -1451,10 +1523,11 @@ def build_summary(
         Unanswered(
             item_id=item.item_id,
             subquestion=item.label,
-            # Only a missing or unconfigured capability is "sin capacidad aprobada";
-            # missing scope, exclusions and budget limits are unanswered by choice.
+            # Only a missing, unconfigured or channel-incompatible capability is "sin
+            # capacidad aprobada"; missing scope, exclusions and budget limits are by choice.
             status="sin_capacidad_aprobada"
-            if item.disposition in {"no_approved_capability", "capability_not_configured"}
+            if item.disposition
+            in {"no_approved_capability", "capability_not_configured", "channel_incompatible"}
             else "sin_respuesta",
             reason=item.reason,
         )
