@@ -472,3 +472,7 @@ test("private relationship assertions have exact private methods and revision re
   assert.equal(handler.policy(root + "/assertion-test/delete", "POST"), null);
   assert.equal(publicHandler.routePolicy(root), null);
 });
+
+test("workflow list accepts the exact directory-candidate review filter", () => {
+  assert.deepEqual(handler.policy("/v1/workflows", "GET"), ["query", "kind", "limit", "cursor", "candidate_id"]);
+});
