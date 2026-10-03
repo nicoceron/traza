@@ -78,3 +78,121 @@ def test_csv_preview_requires_auth_and_revalidates_the_explicit_mapping(api_bund
     body["csv_text"] = "case_id\ncase\u202e-a"
     body["case_id_column"] = 0
     assert client.post(path, json=body, headers=api_bundle.auth).status_code == 400
+
+
+def test_batch_export_route_returns_exact_audited_attachments(api_bundle):
+    import csv
+    import hashlib
+    import io
+
+    from tenant_isolation_support import credentials
+    from test_repeated_private_lists import prepare
+
+    _, case, _ = prepare(api_bundle.state)
+    auth = credentials(api_bundle, "tenant-a", "admin-a")
+    client = TestClient(api_bundle.public)
+    rows = {
+        "title": "=HYPERLINK(1) isolated batch",
+        "policy_version": case.content.scope.policy_version,
+        "rows": [
+            {"row_id": "1", "case_id": case.case_id},
+            {"row_id": "2", "case_id": case.case_id},
+        ],
+    }
+    preview = client.post("/v1/batches/preview", json=rows, headers=auth)
+    assert preview.status_code == 200, preview.text
+    created = client.post(
+        "/v1/batches",
+        json={"input": rows, "preview_sha256": preview.json()["preview_sha256"]},
+        headers={**auth, "Idempotency-Key": "export-route-create"},
+    )
+    assert created.status_code == 201, created.text
+    batch = created.json()
+    path = f"/v1/batches/{batch['batch_id']}"
+    cancelled = client.post(
+        path + "/cancel",
+        json={"expected_version": batch["version"]},
+        headers={**auth, "Idempotency-Key": "export-route-cancel"},
+    ).json()
+    query = {"version": cancelled["version"], "format": "csv"}
+    response = client.get(path + "/export", params=query, headers=auth)
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "text/csv; charset=utf-8"
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="lote-{batch["batch_id"].lower().replace("_", "-")}'
+        f'-v{cancelled["version"]}.csv"'
+    )
+    assert response.headers["cache-control"] == "no-store, private"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["etag"] == f'"{hashlib.sha256(response.content).hexdigest()}"'
+    table = list(csv.DictReader(io.StringIO(response.text, newline="")))
+    assert [(row["fila"], row["estado"], row["lote_estado"]) for row in table] == [
+        ("1", "cancelled", "cancelled"),
+        ("2", "duplicate", "cancelled"),
+    ]
+    assert all(row["lote_titulo"].startswith("'=") for row in table)
+    document = client.get(path + "/export", params={**query, "format": "json"}, headers=auth)
+    assert document.status_code == 200 and document.headers["content-type"] == "application/json"
+    assert document.json()["kind"] == "batch.results/1"
+    assert document.json()["state_counts"]["cancelled"] == 1
+    assert [item["state"] for item in document.json()["items"]] == ["cancelled", "duplicate"]
+
+    stale = client.get(
+        path + "/export", params={**query, "version": batch["version"]}, headers=auth
+    )
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "BATCH_EXPORT_VERSION_CHANGED"
+    assert client.get(path + "/export", params=query).status_code == 401
+    for bad in (
+        f"{path}/export?version={cancelled['version']}&format=csv&tenant_id=tenant-b",
+        f"{path}/export?version={cancelled['version']}&version=1&format=csv",
+        f"{path}/export?version={cancelled['version']}&format=xlsx",
+        f"{path}/export?format=csv",
+    ):
+        refused = client.get(bad, headers=auth)
+        assert refused.status_code in {400, 422}, (bad, refused.text)
+        assert refused.headers["content-type"].startswith("application/json")
+
+
+def test_portfolio_watch_coverage_and_watch_creation_from_a_member(api_bundle):
+    from tenant_isolation_support import credentials
+    from test_repeated_private_lists import prepare
+
+    _, case, watch = prepare(api_bundle.state)
+    auth = credentials(api_bundle, "tenant-a", "admin-a")
+    client = TestClient(api_bundle.public)
+    created = client.post(
+        "/v1/portfolios",
+        json={
+            "title": "Isolated counterparties",
+            "owner": "admin-a",
+            "members": [{"case_id": case.case_id, "owner": "admin-a", "relationship": "Supplier"}],
+        },
+        headers={**auth, "Idempotency-Key": "coverage-route-portfolio"},
+    )
+    assert created.status_code == 201, created.text
+    path = f"/v1/portfolios/{created.json()['portfolio_id']}/watches"
+    coverage = client.get(path, headers=auth)
+    assert coverage.status_code == 200, coverage.text
+    assert coverage.headers["cache-control"] == "no-store, private"
+    assert coverage.json()["portfolio_version"] == created.json()["version"]
+    member = coverage.json()["members"][0]
+    assert member["case_id"] == case.case_id
+    assert [item["watch_id"] for item in member["watches"]] == [watch.watch_id]
+    body = {
+        "title": "Monitoreo de Isolated repeat review",
+        "case_id": case.case_id,
+        "owner": "admin-a",
+        "policy_version": case.content.scope.policy_version,
+        "interval_hours": 24,
+        "freshness_hours": 48,
+        "enabled": True,
+    }
+    headers = {**auth, "Idempotency-Key": "coverage-route-watch"}
+    first = client.post("/v1/watches", json=body, headers=headers)
+    assert first.status_code == 201, first.text
+    assert client.post("/v1/watches", json=body, headers=headers).json() == first.json()
+    after = client.get(path, headers=auth).json()["members"][0]["watches"]
+    assert {item["watch_id"] for item in after} == {watch.watch_id, first.json()["watch_id"]}
+    assert client.get(path + "?limit=1", headers=auth).status_code == 400
+    assert client.get(path).status_code == 401

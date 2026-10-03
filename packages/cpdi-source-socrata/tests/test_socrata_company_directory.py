@@ -68,6 +68,28 @@ def test_identifier_parser_does_not_silently_drop_a_digit_or_claim_source_dv():
 
 
 @pytest.mark.parametrize(
+    "template",
+    ["{b}", "{b}-{dv}", "{b} - {dv}", "{d}-{dv}", "NIT {d}-{dv}", "nit: {b}", "N.I.T. {b}-{dv}"],
+)
+def test_identifier_query_accepts_its_label_and_spaced_check_digit(template):
+    # Arithmetic boundary input, not a fabricated product company or acceptance record.
+    base = str(8 * 10**8 + 123)
+    dv = check_digit(base)
+    parsed = parse_query(template.format(b=base, d=f"{base[:3]}.{base[3:6]}.{base[6:]}", dv=dv))
+    assert (parsed["kind"], parsed["value"], parsed["public_query"]) == ("nit", base, "******123")
+    assert parsed["check_digit"] == (dv if "{dv}" in template else None)
+
+
+def test_labelled_identifier_still_verifies_its_digit_and_never_becomes_a_name():
+    base = str(8 * 10**8 + 123)
+    with pytest.raises(ContractViolation):
+        parse_query(f"NIT {base}-{(int(check_digit(base)) + 1) % 10}")
+    # A label without a full identifier remains literal name text, never a guessed NIT.
+    assert parse_query("NIT 800")["kind"] == "name"
+    assert parse_query("Nitrogenados del Norte")["kind"] == "name"
+
+
+@pytest.mark.parametrize(
     "payload",
     [[], [{"count": "0"}], [{"count": "250001"}], [{"count": 1}], [{"count": "1", "extra": "x"}]],
 )

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { publicJsonRead } from "../public-json";
 import { lookupSchema, type Lookup } from "../organization";
+import { discoveryAnswers } from "../discovery-links";
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const count = z.number().int().nonnegative();
@@ -98,6 +99,7 @@ export type CompanyDiscovery = z.infer<typeof companyDiscoverySchema>;
 export async function discoverCompanies(query: string, signal: AbortSignal): Promise<CompanyDiscovery> {
   const result = companyDiscoverySchema.safeParse(await publicJsonRead("/v1/organizations/discover", { query, limit: "20" }, signal));
   if (!result.success || result.data.candidates.length > 20) throw new Error("COMPANY_DISCOVERY_RESPONSE_INVALID");
+  if (!discoveryAnswers(result.data, query)) throw new Error("DIRECTORY_SCOPE_MISMATCH");
   return result.data;
 }
 
