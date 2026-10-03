@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import timedelta
 from functools import wraps
 from typing import TYPE_CHECKING
@@ -16,14 +17,19 @@ from cpdi_contracts import (
     Forbidden,
     MutationContext,
     NotFound,
+    ResourceLimitExceeded,
     ResourceRef,
     Unauthorized,
     canonical_json_dumps,
     canonical_json_hash,
 )
 from cpdi_contracts.repeated_work import (
+    MAX_BATCH_EXPORT_BYTES,
+    MAX_BATCH_EXPORT_ITEMS,
+    MAX_PORTFOLIO_COVERAGE_WATCHES,
     Batch,
     BatchExecution,
+    BatchExportFile,
     BatchInput,
     BatchItem,
     BatchPreview,
@@ -35,6 +41,8 @@ from cpdi_contracts.repeated_work import (
     ExecuteBatch,
     Portfolio,
     PortfolioContent,
+    PortfolioMemberWatches,
+    PortfolioWatchCoverage,
     PreviewRow,
     RefreshResult,
     ScheduledDispatch,
@@ -45,6 +53,9 @@ from cpdi_contracts.repeated_work import (
     UsageEntry,
     Watch,
     WatchContent,
+    batch_export_filename,
+    batch_results_csv,
+    batch_results_document,
     compare_observations,
 )
 
@@ -272,6 +283,33 @@ class RepeatedWorkRepository:
             "next_cursor": rows[limit - 1]["portfolio_id"] if len(rows) > limit else None,
         }
 
+    def portfolio_watches(self, portfolio_id, context) -> PortfolioWatchCoverage:
+        """Current watches for each saved member under normal watch/case authority."""
+        tenant = self._scope(context)
+        value = self.portfolio(portfolio_id, context)
+        cases = [member.case_id for member in value.members]
+        rows = self._r._db.execute(
+            "SELECT watch_id FROM repeat_watch WHERE tenant_id=? AND "
+            "json_extract(payload_json,'$.case_id') IN (SELECT value FROM json_each(?)) "
+            "ORDER BY watch_id LIMIT ?",
+            (tenant, canonical_json_dumps(cases), MAX_PORTFOLIO_COVERAGE_WATCHES + 1),
+        ).fetchall()
+        if len(rows) > MAX_PORTFOLIO_COVERAGE_WATCHES:
+            raise ResourceLimitExceeded(
+                "The portfolio has more watches than one coverage read returns.",
+                code="PORTFOLIO_WATCH_COVERAGE_BOUND",
+            )
+        watches: dict[str, list[Watch]] = {case: [] for case in cases}
+        for row in rows:
+            watch = self.watch(row["watch_id"], context)
+            watches[watch.case_id].append(watch)
+        return PortfolioWatchCoverage(
+            portfolio_id=value.portfolio_id,
+            tenant_id=tenant,
+            portfolio_version=value.version,
+            members=[PortfolioMemberWatches(case_id=case, watches=watches[case]) for case in cases],
+        )
+
     def _portfolio_content(self, content, context):
         self._owner(content.owner, context.tenant_id)
         for member in content.members:
@@ -421,6 +459,67 @@ class RepeatedWorkRepository:
         for item in value.items:
             self._work(item.case_id, context)
         return value
+
+    def export_batch(self, batch_id, version, export_format, context) -> BatchExportFile:
+        """Audited per-row download of one exact batch version; refused, never truncated."""
+        tenant = self._scope(context)
+        value = self.batch(batch_id, context)
+        # Only the current revision is retained, so an older version cannot be rebuilt.
+        if value.version != version:
+            raise Conflict(
+                "The batch changed; reload it before exporting.",
+                code="BATCH_EXPORT_VERSION_CHANGED",
+            )
+        if len(value.items) > MAX_BATCH_EXPORT_ITEMS:
+            raise ResourceLimitExceeded(
+                "The batch exceeds the export bound.", code="BATCH_EXPORT_BOUND"
+            )
+        if export_format == "csv":
+            body, neutralized = batch_results_csv(value)
+            content_type = "text/csv; charset=utf-8"
+        elif export_format == "json":
+            document = batch_results_document(value, self._r._guard.now())
+            body, neutralized = document.model_dump_json(indent=2), 0
+            content_type = "application/json"
+        else:
+            raise ContractViolation("Unsupported export format.", code="BATCH_EXPORT_FORMAT")
+        encoded = body.encode("utf-8")
+        if len(encoded) > MAX_BATCH_EXPORT_BYTES:
+            raise ResourceLimitExceeded(
+                "The batch exceeds the export bound.", code="BATCH_EXPORT_BOUND"
+            )
+        digest = hashlib.sha256(encoded).hexdigest()
+        self._r.append_audit(
+            AuditEventInput(
+                event_type="batch_results_exported",
+                action="case:read",
+                resource=ResourceRef(
+                    resource_type="case_collection", resource_id=batch_id, tenant_id=tenant
+                ),
+                decision="allowed",
+                reason_code="private_repeated_work",
+                metadata={
+                    "version": value.version,
+                    "state": value.state,
+                    "format": export_format,
+                    "rows": len(value.items),
+                    "neutralized_cells": neutralized,
+                    "export_sha256": digest,
+                },
+            ),
+            context,
+        )
+        return BatchExportFile(
+            batch_id=batch_id,
+            version=value.version,
+            format=export_format,
+            filename=batch_export_filename(batch_id, value.version, export_format),
+            content_type=content_type,
+            rows=len(value.items),
+            neutralized_cells=neutralized,
+            sha256=digest,
+            body=body,
+        )
 
     def batches(self, context, *, after="", limit=20):
         self._scope(context)

@@ -11,13 +11,17 @@ import { BatchAdmission } from "./BatchAdmission";
 import { defaultChangeFilters, readChangeInbox, type ChangeFilters } from "../change-inbox";
 import {
   pageSchema as workflowPageSchema,
+  readWork,
   type WorkSummary,
 } from "../workflows";
 import {
   batchRows,
   batchSchema,
+  downloadBatchResults,
+  memberWatchContent,
   portfolioSchema,
   readBatchPreview,
+  readPortfolioWatches,
   repeatLabels,
   repeatMutation,
   repeatPageSchema,
@@ -30,6 +34,7 @@ import {
   type BatchPreview,
   type Change,
   type Portfolio,
+  type PortfolioCoverage,
   type PortfolioMember,
   type RepeatScope,
   type RepeatedRecord,
@@ -65,6 +70,18 @@ const errorMessages: Record<string, string> = {
     "El ejecutor no está disponible. La definición permanece guardada; esto no significa que se haya ejecutado.",
   REPEAT_LEASE_CONFLICT:
     "Otro proceso o una cancelación cambió esta ejecución. Recarga su estado conservado.",
+  BATCH_EXPORT_VERSION_CHANGED:
+    "El lote cambió después de la versión mostrada. Actualiza el estado y exporta de nuevo; no se descargó otra versión.",
+  BATCH_EXPORT_BOUND:
+    "El lote supera el límite de exportación. No se generó un archivo parcial.",
+  BATCH_EXPORT_INTEGRITY_INVALID:
+    "El archivo recibido no superó la verificación de integridad y no se guardó.",
+  BATCH_EXPORT_SCOPE_MISMATCH:
+    "El archivo recibido no corresponde exactamente al lote y la versión mostrados; no se guardó.",
+  PORTFOLIO_WATCH_COVERAGE_BOUND:
+    "El portafolio tiene más monitoreos de los que una consulta muestra completos. Consulta la pestaña Monitoreo.",
+  PORTFOLIO_MEMBER_UNSAVED:
+    "Guarda el portafolio antes de vigilar esta relación.",
 };
 const formatTime = (value: string | null) =>
   value ? new Date(value).toLocaleString("es-CO") : "Sin registro";
@@ -133,6 +150,8 @@ function ConnectedRepeatedWork({
   const [cases, setCases] = useState<WorkSummary[]>([]),
     [caseCursor, setCaseCursor] = useState<string | null>(null);
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null),
+    [coverage, setCoverage] = useState<PortfolioCoverage | null>(null),
+    [coverageError, setCoverageError] = useState(""),
     [portfolioTitle, setPortfolioTitle] = useState(""),
     [portfolioOwner, setPortfolioOwner] = useState(scope.principal),
     [portfolioMembers, setPortfolioMembers] = useState<PortfolioMember[]>([]);
@@ -290,6 +309,66 @@ function ConnectedRepeatedWork({
     setPortfolioTitle(value?.title ?? "");
     setPortfolioOwner(value?.owner ?? scope.principal);
     setPortfolioMembers(structuredClone(value?.members ?? []));
+  };
+  // Watch coverage is read for the exact saved portfolio version, never inferred from a draft.
+  useEffect(() => {
+    setCoverage(null);
+    setCoverageError("");
+    if (!portfolio) return;
+    let active = true;
+    readPortfolioWatches(token, scope, portfolio).then(
+      (value) => { if (active) setCoverage(value); },
+      (failure) => {
+        if (!active) return;
+        const code = failure instanceof Error ? failure.message : "";
+        setCoverageError(errorMessages[code] ?? "No se pudo verificar el monitoreo de este portafolio.");
+      },
+    );
+    return () => { active = false; };
+  }, [portfolio?.portfolio_id, portfolio?.version]);
+  const watchMember = async (caseId: string) => {
+    if (!portfolio || portfolioDirty) throw new Error("PORTFOLIO_MEMBER_UNSAVED");
+    const member = portfolio.members.find((item) => item.case_id === caseId);
+    const current = await readPortfolioWatches(token, scope, portfolio);
+    setCoverage(current);
+    const covered = current.members.find((item) => item.case_id === caseId);
+    if (!member || !covered || current.portfolio_version !== portfolio.version) throw new Error("REPEAT_VERSION_CONFLICT");
+    if (covered.watches.length) {
+      setNotice("Esta relación ya tiene monitoreo. No se creó otro.");
+      return;
+    }
+    const work = await readWork(token, scope.tenant, caseId);
+    const value = await repeatMutation(token, scope, "/v1/watches", memberWatchContent(work, member), watchSchema);
+    if (value.case_id !== caseId) throw new Error("REPEAT_SCOPE_MISMATCH");
+    setCoverage(await readPortfolioWatches(token, scope, portfolio));
+    setNotice(`Monitoreo creado para ${work.title}: frecuencia de 24 horas y vigencia de 48 horas. Puedes ajustarlo en Monitoreo.`);
+  };
+  const openWatch = (value: Watch) => {
+    setTab("watches");
+    setLoaded(false);
+    chooseWatch(value);
+    void action(() => load("watches"));
+  };
+  const memberWatchCell = (caseId: string) => {
+    const saved = portfolio?.members.some((item) => item.case_id === caseId);
+    if (!saved) return <span>Guarda el portafolio para vigilar</span>;
+    if (coverageError) return <span>{coverageError}</span>;
+    if (!coverage) return <span>Consultando monitoreo…</span>;
+    const covered = coverage.members.find((item) => item.case_id === caseId);
+    if (!covered) return <span>Recarga el portafolio para vigilar</span>;
+    if (covered.watches.length)
+      return covered.watches.map((value) => (
+        <button key={value.watch_id} type="button" className="table-action" disabled={busy || watchDirty} onClick={() => openWatch(value)}>
+          Vigilado · {repeatLabels[value.activity]}
+        </button>
+      ));
+    return writable ? (
+      <button type="button" className="table-action" disabled={busy || portfolioDirty} onClick={() => void action(() => watchMember(caseId))}>
+        Vigilar
+      </button>
+    ) : (
+      <span>Sin monitoreo</span>
+    );
   };
   const chooseWatch = (value: Watch | null) => {
     setWatch(value);
@@ -662,6 +741,7 @@ function ConnectedRepeatedWork({
                           <th>Responsable</th>
                           <th>Etiquetas</th>
                           <th>Próxima revisión</th>
+                          <th>Monitoreo</th>
                           <th>Acción</th>
                         </tr>
                       </thead>
@@ -673,6 +753,7 @@ function ConnectedRepeatedWork({
                             <td>{member.owner}</td>
                             <td>{member.tags.join(", ") || "Sin etiquetas"}</td>
                             <td>{formatTime(member.next_review)}</td>
+                            <td>{memberWatchCell(member.case_id)}</td>
                             <td>
                               <button
                                 className="table-action"
@@ -947,6 +1028,29 @@ function ConnectedRepeatedWork({
                   {repeatLabels[batch.state]} · versión {batch.version} ·{" "}
                   {formatTime(batch.updated_at)}
                 </p>
+                <p>
+                  La exportación incluye todas las filas de esta versión:
+                  completadas, fallidas, canceladas, duplicadas y pendientes.
+                  Las celdas que comienzan como fórmula se exportan como texto.
+                </p>
+                <div className="action-row">
+                  {(["csv", "json"] as const).map((format) => (
+                    <button
+                      key={format}
+                      type="button"
+                      className="button button-secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        void action(async () => {
+                          const file = await downloadBatchResults(token, scope, batch, format);
+                          setNotice(`Se exportaron ${file.rows} filas de la versión ${batch.version} (${file.filename}).`);
+                        })
+                      }
+                    >
+                      {format === "csv" ? "Exportar resultados CSV" : "Exportar resultados JSON"}
+                    </button>
+                  ))}
+                </div>
                 <div className="action-row">
                   {writable ? (
                     <>

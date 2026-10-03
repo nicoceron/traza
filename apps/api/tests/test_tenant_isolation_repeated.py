@@ -60,6 +60,8 @@ def test_portfolio_batch_watch_execution_and_scheduled_occurrence(api_bundle):
         portfolio = created.json()
         base = f"/v1/portfolios/{portfolio['portfolio_id']}"
         read_pair(client, "portfolios.get", base, owner, foreign)
+        coverage = read_pair(client, "portfolios.watches", base + "/watches", owner, foreign)
+        assert [w["watch_id"] for w in coverage.json()["members"][0]["watches"]] == [watch.watch_id]
         write_pair(
             client,
             "portfolios.update",
@@ -108,6 +110,15 @@ def test_portfolio_batch_watch_execution_and_scheduled_occurrence(api_bundle):
         assert batch["state"] == "queued"
         base = f"/v1/batches/{batch['batch_id']}"
         read_pair(client, "batches.get", base, owner, foreign)
+        exported = read_pair(
+            client,
+            "batches.export",
+            base + "/export",
+            owner,
+            foreign,
+            params={"version": batch["version"], "format": "json"},
+        )
+        assert exported.json()["batch_id"] == batch["batch_id"]
         collection_pair(
             client,
             "workspace.unfinished",

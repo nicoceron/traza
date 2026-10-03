@@ -1,11 +1,12 @@
 """Private repeated-work commands; external refresh runs outside SQLite transactions."""
 
 # ruff: noqa: B008
+import secrets
 from typing import Literal
 
 from fastapi import Depends, Path, Query, Request
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from cpdi_api.security import require_idempotency
 from cpdi_contracts import ContractViolation, DependencyUnavailable, Principal
@@ -15,6 +16,7 @@ from cpdi_contracts.repeated_work import (
     BatchFilePreview,
     BatchInput,
     BatchPreview,
+    BatchResultsExport,
     Change,
     ChangeCommand,
     ChangeHistoryEntry,
@@ -23,6 +25,7 @@ from cpdi_contracts.repeated_work import (
     ExecuteBatch,
     Portfolio,
     PortfolioContent,
+    PortfolioWatchCoverage,
     RepeatPage,
     UpdatePortfolio,
     UpdateWatch,
@@ -128,6 +131,19 @@ def register_repeated_work_routes(app, services, security):
         with services.application_state.write(context) as session:
             return session.repeated_work.update_portfolio(portfolio_id, body, context)
 
+    @app.get(
+        "/v1/portfolios/{portfolio_id}/watches",
+        response_model=PortfolioWatchCoverage,
+        operation_id="portfolios.watches",
+    )
+    def portfolio_watches(
+        portfolio_id: str, request: Request, principal: Principal = Depends(reader)
+    ):
+        change_query(request)
+        context = read_context(request, principal)
+        with services.application_state.read(context) as session:
+            return private_change(session.repeated_work.portfolio_watches(portfolio_id, context))
+
     @app.post(
         "/v1/batches/import/preview",
         response_model=BatchFilePreview,
@@ -169,6 +185,47 @@ def register_repeated_work_routes(app, services, security):
         context = read_context(request, principal)
         with services.application_state.read(context) as session:
             return session.repeated_work.batch(batch_id, context)
+
+    @app.get(
+        "/v1/batches/{batch_id}/export",
+        response_class=Response,
+        operation_id="batches.export",
+        responses={
+            200: {
+                "model": BatchResultsExport,
+                "description": "Every persisted row of the exact batch version as an attachment.",
+                "content": {"text/csv": {"schema": {"type": "string"}}},
+            }
+        },
+    )
+    def export_batch(
+        batch_id: str,
+        request: Request,
+        version: int = Query(ge=1, le=2_147_483_647),
+        export_format: Literal["csv", "json"] = Query(alias="format"),
+        principal: Principal = Depends(reader),
+    ):
+        change_query(request, {"version", "format"})
+        # A download is a read, but its audit event needs a write transaction. The
+        # middleware adds nosniff and no-referrer to every response.
+        access = security.mutation_context(
+            request,
+            principal,
+            "batch-export-" + secrets.token_urlsafe(18),
+            purpose_code="private_repeated_work",
+        )
+        with services.application_state.write(access) as session:
+            value = session.repeated_work.export_batch(batch_id, version, export_format, access)
+        return Response(
+            value.body.encode("utf-8"),
+            media_type=value.content_type,
+            headers={
+                "Cache-Control": "no-store, private",
+                "Content-Disposition": f'attachment; filename="{value.filename}"',
+                "Content-Security-Policy": "sandbox; default-src 'none'",
+                "ETag": f'"{value.sha256}"',
+            },
+        )
 
     @app.post("/v1/batches/{batch_id}/cancel", response_model=Batch, operation_id="batches.cancel")
     def cancel_batch(

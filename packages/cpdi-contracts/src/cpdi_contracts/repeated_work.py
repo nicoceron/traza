@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+import io
+import re
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -12,6 +16,7 @@ from cpdi_contracts.batch_intake import (
     BatchFilePreview as BatchFilePreview,
     preview_batch_file,
 )
+from cpdi_contracts.tabular_intake import neutralize_cell
 
 
 class RepeatModel(BaseModel):
@@ -125,6 +130,154 @@ class Batch(RepeatModel):
     updated_at: AwareDatetime
 
 
+MAX_BATCH_EXPORT_ITEMS = 100
+MAX_BATCH_EXPORT_BYTES = 2_000_000
+BATCH_ITEM_STATES = ("pending", "running", "succeeded", "failed", "cancelled", "duplicate")
+BATCH_EXPORT_HEADERS = (
+    "lote_id",
+    "lote_version",
+    "lote_estado",
+    "lote_titulo",
+    "politica_version",
+    "lote_actualizado",
+    "fila",
+    "caso_id",
+    "caso_revision",
+    "identidades_fuente",
+    "estado",
+    "duplicado_de",
+    "intentos",
+    "iniciada",
+    "generacion_refresco",
+    "revision_resultado",
+    "codigo_error",
+    "error_vista_previa",
+    "en_ejecucion_hasta",
+)
+
+
+class BatchResultsExport(RepeatModel):
+    """Every persisted row of one exact batch version; never an aggregate success."""
+
+    kind: Literal["batch.results/1"] = "batch.results/1"
+    batch_id: str
+    tenant_id: str
+    title: str
+    policy_version: str
+    version: int = Field(ge=1)
+    state: Literal["queued", "running", "completed", "partial", "cancelled"]
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+    exported_at: AwareDatetime
+    item_count: int = Field(ge=0, le=MAX_BATCH_EXPORT_ITEMS)
+    state_counts: dict[
+        Literal["pending", "running", "succeeded", "failed", "cancelled", "duplicate"], int
+    ]
+    items: list[BatchItem] = Field(max_length=MAX_BATCH_EXPORT_ITEMS)
+
+    @model_validator(mode="after")
+    def complete_rows(self):
+        counts = dict.fromkeys(BATCH_ITEM_STATES, 0)
+        for item in self.items:
+            counts[item.state] += 1
+        if self.item_count != len(self.items) or counts != self.state_counts:
+            raise ValueError("BATCH_EXPORT_COUNTS_INCONSISTENT")
+        return self
+
+
+class BatchExportFile(BaseModel):
+    """An audited download body; the route returns these exact (unstripped) bytes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    batch_id: str
+    version: int = Field(ge=1)
+    format: Literal["csv", "json"]
+    filename: str = Field(pattern=r"^lote-[a-z0-9-]{1,120}-v[1-9][0-9]*\.(?:csv|json)$")
+    content_type: Literal["text/csv; charset=utf-8", "application/json"]
+    rows: int = Field(ge=0, le=MAX_BATCH_EXPORT_ITEMS)
+    neutralized_cells: int = Field(ge=0)
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    body: str
+
+
+def batch_export_filename(batch_id: str, version: int, export_format: str) -> str:
+    safe = re.sub(r"[^a-z0-9-]", "-", batch_id.lower())[:120]
+    return f"lote-{safe}-v{version}.{export_format}"
+
+
+def batch_results_document(batch: Batch, exported_at: datetime) -> BatchResultsExport:
+    """The exact persisted item list; failed, partial, cancelled and duplicate rows stay."""
+    if len(batch.items) > MAX_BATCH_EXPORT_ITEMS:
+        raise ValueError("BATCH_EXPORT_BOUND")
+    counts = dict.fromkeys(BATCH_ITEM_STATES, 0)
+    for item in batch.items:
+        counts[item.state] += 1
+    return BatchResultsExport(
+        batch_id=batch.batch_id,
+        tenant_id=batch.tenant_id,
+        title=batch.title,
+        policy_version=batch.policy_version,
+        version=batch.version,
+        state=batch.state,
+        created_at=batch.created_at,
+        updated_at=batch.updated_at,
+        exported_at=exported_at,
+        item_count=len(batch.items),
+        state_counts=counts,
+        items=batch.items,
+    )
+
+
+def _export_text(value: object) -> str:
+    # Missing values stay empty (unknown), never a zero.
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "si" if value else "no"
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return str(value)
+
+
+def batch_results_csv(batch: Batch) -> tuple[str, int]:
+    """One row per persisted item in original order; every text cell is neutralized."""
+    if len(batch.items) > MAX_BATCH_EXPORT_ITEMS:
+        raise ValueError("BATCH_EXPORT_BOUND")
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer, quoting=csv.QUOTE_ALL, lineterminator="\r\n")
+    writer.writerow(BATCH_EXPORT_HEADERS)
+    neutralized = 0
+    for item in batch.items:
+        row = []
+        for value in (
+            batch.batch_id,
+            batch.version,
+            batch.state,
+            batch.title,
+            batch.policy_version,
+            batch.updated_at,
+            item.row_id,
+            item.case_id,
+            item.case_revision,
+            " | ".join(item.source_identities),
+            item.state,
+            item.duplicate_of,
+            item.attempts,
+            item.ever_started,
+            item.refresh_generation,
+            item.result_revision,
+            item.error_code,
+            item.error,
+            item.lease_until,
+        ):
+            cell, changed = neutralize_cell(_export_text(value))
+            neutralized += changed
+            row.append(cell)
+        writer.writerow(row)
+    return buffer.getvalue(), neutralized
+
+
 class VersionCommand(RepeatModel):
     expected_version: int = Field(ge=1)
 
@@ -219,6 +372,35 @@ class Watch(WatchContent):
 class UpdateWatch(RepeatModel):
     expected_version: int = Field(ge=1)
     content: WatchContent
+
+
+MAX_PORTFOLIO_COVERAGE_WATCHES = 200
+
+
+class PortfolioMemberWatches(RepeatModel):
+    case_id: str
+    watches: list[Watch]
+
+
+class PortfolioWatchCoverage(RepeatModel):
+    """Every current watch of each saved member; refused rather than truncated."""
+
+    portfolio_id: str
+    tenant_id: str
+    portfolio_version: int = Field(ge=1)
+    members: list[PortfolioMemberWatches] = Field(max_length=100)
+
+    @model_validator(mode="after")
+    def bounded_and_subject_bound(self):
+        if sum(len(member.watches) for member in self.members) > MAX_PORTFOLIO_COVERAGE_WATCHES:
+            raise ValueError("PORTFOLIO_WATCH_COVERAGE_BOUND")
+        if len({member.case_id for member in self.members}) != len(self.members) or any(
+            watch.case_id != member.case_id or watch.tenant_id != self.tenant_id
+            for member in self.members
+            for watch in member.watches
+        ):
+            raise ValueError("PORTFOLIO_WATCH_COVERAGE_SCOPE")
+        return self
 
 
 class Change(RepeatModel):

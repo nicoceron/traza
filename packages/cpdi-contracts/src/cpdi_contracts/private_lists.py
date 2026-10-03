@@ -28,7 +28,12 @@ from pydantic import (
 )
 
 from cpdi_contracts import canonical_json_hash
-from cpdi_contracts.tabular_intake import UNSAFE_TEXT, read_delimited_text
+from cpdi_contracts.tabular_intake import (
+    FORMULA_PREFIXES,
+    UNSAFE_TEXT,
+    neutralize_cell,
+    read_delimited_text,
+)
 
 Identifier = Annotated[
     str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
@@ -55,7 +60,6 @@ MAX_ALIASES = 10
 MAX_MATCH_CANDIDATES = 20
 MAX_PREVIEW_ROWS = 250
 NIT_WEIGHTS = (41, 37, 29, 23, 19, 17, 13, 7, 3)
-FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
 def normalized_name(value: str) -> str:
@@ -802,13 +806,6 @@ def normalize_entry(
     if content.primary_name != name or content.aliases != raw["aliases"]:
         notes.append("NAME_WHITESPACE_NORMALIZED")
     return content, [], sorted(set(notes))
-
-
-def neutralize_cell(value: str) -> tuple[str, bool]:
-    """OWASP CSV-injection guard: a leading formula trigger is exported as text."""
-    if value.startswith(FORMULA_PREFIXES):
-        return "'" + value, True
-    return value, False
 
 
 EXPORT_HEADERS = [

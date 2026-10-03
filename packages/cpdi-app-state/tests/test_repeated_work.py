@@ -460,3 +460,171 @@ def test_pause_command_and_replay_return_paused_activity(state):
     assert paused.enabled is False and paused.activity == "paused"
     with state.write(ctx) as session:
         assert session.repeated_work.update_watch(watch.watch_id, request, ctx).activity == "paused"
+
+
+def export(state, value, version, export_format, key="export-batch-0001", tenant="tenant-a"):
+    principal = "admin-a" if tenant == "tenant-a" else "admin-b"
+    ctx = mutation(tenant=tenant, principal=principal, key=key)
+    with state.write(ctx) as session:
+        return session.repeated_work.export_batch(value.batch_id, version, export_format, ctx)
+
+
+def test_export_keeps_failed_cancelled_and_duplicate_rows_of_the_exact_version(state, tmp_path):
+    import csv
+    import hashlib
+    import io
+    import json
+    import sqlite3
+
+    from cpdi_contracts.repeated_work import BATCH_EXPORT_HEADERS, BatchResultsExport
+
+    one, two, three = work(state), work(state, "repeat-case-0002"), work(state, "repeat-case-0003")
+    planned = preview(state, [one, one, two, three]).input.model_copy(
+        update={"title": "=HYPERLINK(1) private batch"}
+    )
+    with state.read(read()) as session:
+        planned = session.repeated_work.preview_batch(planned, read())
+    ctx = mutation(key="create-export-batch")
+    with state.write(ctx) as session:
+        value = session.repeated_work.create_batch(
+            ConfirmBatch(input=planned.input, preview_sha256=planned.preview_sha256), ctx
+        )
+    value = finish(state, claim(state, value), result(state, one))
+    failing = claim(state, value)
+    assert failing.row_id == "3"
+    ctx = mutation(key="fail-export-row")
+    with state.write(ctx) as session:
+        value = session.repeated_work.complete_item(failing, None, "SOURCE_UNAVAILABLE", ctx)
+    ctx = mutation(key="cancel-export-batch")
+    with state.write(ctx) as session:
+        value = session.repeated_work.command_batch(value.batch_id, "cancel", value.version, ctx)
+    assert value.state == "cancelled"
+
+    exported = export(state, value, value.version, "csv")
+    assert (
+        exported.filename == f"lote-{value.batch_id.lower().replace('_', '-')}-v{value.version}.csv"
+    )
+    assert exported.sha256 == hashlib.sha256(exported.body.encode()).hexdigest()
+    rows = list(csv.reader(io.StringIO(exported.body, newline="")))
+    assert tuple(rows[0]) == BATCH_EXPORT_HEADERS and exported.rows == len(rows) - 1 == 4
+    table = [dict(zip(BATCH_EXPORT_HEADERS, row, strict=True)) for row in rows[1:]]
+    assert [(r["fila"], r["estado"]) for r in table] == [
+        ("1", "succeeded"),
+        ("2", "duplicate"),
+        ("3", "failed"),
+        ("4", "cancelled"),
+    ]
+    assert table[2]["codigo_error"] == "SOURCE_UNAVAILABLE" and table[2]["revision_resultado"] == ""
+    assert table[1]["revision_resultado"] == str(one.revision)
+    assert all(r["lote_titulo"] == "'=HYPERLINK(1) private batch" for r in table)
+    assert exported.neutralized_cells == 4
+
+    document = BatchResultsExport.model_validate_json(
+        export(state, value, value.version, "json", "export-batch-0002").body
+    )
+    assert (document.batch_id, document.version, document.state) == (
+        value.batch_id,
+        value.version,
+        "cancelled",
+    )
+    assert document.items == value.items
+    assert document.state_counts["failed"] == document.state_counts["cancelled"] == 1
+
+    with pytest.raises(Conflict) as stale:
+        export(state, value, value.version - 1, "csv", "export-batch-stale")
+    assert stale.value.to_error_detail().code == "BATCH_EXPORT_VERSION_CHANGED"
+    with pytest.raises(NotFound):
+        export(state, value, value.version, "csv", "export-batch-foreign", tenant="tenant-b")
+    with sqlite3.connect(tmp_path / "app.sqlite") as db:
+        events = [
+            json.loads(row[0])["event"]
+            for row in db.execute("SELECT payload_json FROM audit_audit_event ORDER BY sequence")
+        ]
+    events = [event for event in events if event["event_type"] == "batch_results_exported"]
+    assert len(events) == 2 and all(event["action"] == "case:read" for event in events)
+    assert [event["metadata"]["format"] for event in events] == ["csv", "json"]
+    assert events[0]["metadata"]["export_sha256"] == exported.sha256
+    assert events[0]["metadata"]["version"] == value.version
+    assert "HYPERLINK" not in json.dumps(events)
+
+
+def test_export_above_its_bound_is_refused_not_truncated(state, tmp_path, monkeypatch):
+    import sqlite3
+
+    from cpdi_app_state import repeated_work as module
+    from cpdi_contracts import ResourceLimitExceeded, canonical_json_dumps
+
+    case = work(state)
+    value = batch(state, [case])
+    monkeypatch.setattr(module, "MAX_BATCH_EXPORT_BYTES", 64)
+    with pytest.raises(ResourceLimitExceeded) as bound:
+        export(state, value, value.version, "csv", "export-bytes-bound")
+    assert bound.value.to_error_detail().code == "BATCH_EXPORT_BOUND"
+    monkeypatch.undo()
+    oversized = value.model_copy(
+        update={
+            "items": [
+                value.items[0].model_copy(update={"row_id": str(i), "state": "duplicate"})
+                for i in range(101)
+            ]
+        }
+    )
+    with sqlite3.connect(tmp_path / "app.sqlite") as db:
+        db.execute(
+            "UPDATE repeat_batch SET payload_json=? WHERE batch_id=?",
+            (canonical_json_dumps(oversized), value.batch_id),
+        )
+    with pytest.raises(ResourceLimitExceeded) as rows:
+        export(state, value, value.version, "json", "export-rows-bound")
+    assert rows.value.to_error_detail().code == "BATCH_EXPORT_BOUND"
+
+
+def test_portfolio_watch_coverage_is_member_bound_complete_or_refused(state, monkeypatch):
+    from cpdi_app_state import repeated_work as module
+    from cpdi_contracts import ResourceLimitExceeded
+
+    one, two = work(state), work(state, "repeat-case-0002")
+    ctx = mutation(key="create-coverage-portfolio")
+    with state.write(ctx) as session:
+        value = session.repeated_work.create_portfolio(
+            PortfolioContent(
+                title="Watched counterparties",
+                owner="admin-a",
+                members=[
+                    PortfolioMember(case_id=case.case_id, owner="admin-a", relationship="Supplier")
+                    for case in (one, two)
+                ],
+            ),
+            ctx,
+        )
+    first = create_watch(state, one)
+    with state.read(read()) as session:
+        coverage = session.repeated_work.portfolio_watches(value.portfolio_id, read())
+    assert coverage.portfolio_version == value.version
+    assert [(m.case_id, [w.watch_id for w in m.watches]) for m in coverage.members] == [
+        (one.case_id, [first.watch_id]),
+        (two.case_id, []),
+    ]
+    ctx = mutation(key="create-second-coverage-watch")
+    with state.write(ctx) as session:
+        second = session.repeated_work.create_watch(
+            WatchContent(
+                title="Second explicit watch",
+                case_id=two.case_id,
+                owner="admin-a",
+                policy_version="test-v1",
+                interval_hours=24,
+                freshness_hours=48,
+            ),
+            ctx,
+        )
+    with state.read(read()) as session:
+        coverage = session.repeated_work.portfolio_watches(value.portfolio_id, read())
+    assert [w.watch_id for w in coverage.members[1].watches] == [second.watch_id]
+    other = read("tenant-b", "admin-b")
+    with state.read(other) as session, pytest.raises(NotFound):
+        session.repeated_work.portfolio_watches(value.portfolio_id, other)
+    monkeypatch.setattr(module, "MAX_PORTFOLIO_COVERAGE_WATCHES", 1)
+    with state.read(read()) as session, pytest.raises(ResourceLimitExceeded) as bound:
+        session.repeated_work.portfolio_watches(value.portfolio_id, read())
+    assert bound.value.to_error_detail().code == "PORTFOLIO_WATCH_COVERAGE_BOUND"

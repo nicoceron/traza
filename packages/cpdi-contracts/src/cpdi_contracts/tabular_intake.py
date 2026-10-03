@@ -10,6 +10,15 @@ UNSAFE_TEXT = re.compile(
     r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029"
     r"\u202a-\u202e\u2060-\u2069\ufeff\ufffd\ud800-\udfff]"
 )
+# Leading characters a spreadsheet may evaluate as a formula (OWASP CSV injection).
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+
+def neutralize_cell(value: str) -> tuple[str, bool]:
+    """OWASP CSV-injection guard: a leading formula trigger is exported as text."""
+    if value.startswith(FORMULA_PREFIXES):
+        return "'" + value, True
+    return value, False
 
 
 def read_delimited_text(
