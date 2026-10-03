@@ -37,7 +37,7 @@ entity search; add dataset detail, territorial/entity profiles, report
 generation, representative large streaming, and source-job scenarios before
 claiming every P0 performance test in `ACCEPTANCE_TESTS.md`.
 
-After the run, reconcile API/Nginx/Dagster metrics for the same interval and
+After the run, reconcile API/Dagster metrics for the same interval and
 record CPU, memory, disk, object-store operations/bytes, network egress,
 upstream `429`/retry behavior, and actual billed or prorated cost. Aggregate
 HTTP latency alone does not prove source ingestion, report generation, soak,
@@ -86,7 +86,7 @@ inferred from local tests:
 
 - live government-source runs and denominator/error reconciliation;
 - target-host load, cost, soak, and fault behavior;
-- complete Litestream off-host isolated restore with measured RPO/RTO;
+- complete off-host isolated restore with measured RPO/RTO;
 - public DNS/TLS/CORS/port validation;
 - representative-user UAT and manual accessibility review;
 - legal, privacy, source-terms, credential-rotation, and release-owner approval.

@@ -41,8 +41,6 @@ jobs:
             dockerfile: Dockerfile.api
           - image: dagster
             dockerfile: Dockerfile.dagster
-          - image: litestream
-            dockerfile: Dockerfile.litestream
           - image: web
             dockerfile: Dockerfile.web
     steps:

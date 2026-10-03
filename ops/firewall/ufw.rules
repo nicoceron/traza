@@ -1,8 +1,0 @@
-default deny incoming
-default allow outgoing
-allow 80/tcp comment 'HTTP redirect and ACME'
-allow 443/tcp comment 'CPDI public API TLS'
-deny 22/tcp comment 'Public SSH forbidden; administer through Tailscale SSH'
-deny 3000/tcp comment 'Dagster is tailnet-only'
-deny 4000/tcp comment 'Dagster code location is compose-internal'
-deny 8000/tcp comment 'API origin is loopback-only'
