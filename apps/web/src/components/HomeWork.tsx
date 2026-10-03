@@ -62,7 +62,7 @@ export function HomeWork() {
     {firstCaseGuide}
     <HomeUnfinished key={JSON.stringify(principal.permissions)} token={token} scope={{ tenant, actor }} canRead={principal.permissions.some(value => ["*", "case:read", "investigation:read"].includes(value))} />
     <HomeInvestigations token={token} canRead={principal.permissions.includes("*") || principal.permissions.includes("investigation:read")} />
-    <Section title="Requiere tu atención" subtitle="Casos a tu cargo o con tareas tuyas, priorizados por evidencia obligatoria faltante; no es un nivel de riesgo." load={attention} retry={retryAttention} empty={value => !value.items.length} more={<Link to="/review-queue">Abrir la cola de revisión</Link>}>
+    <Section title="Requiere tu atención" subtitle="Casos a tu cargo o con tareas tuyas, priorizados según la regla de la política de cada caso; no es un nivel de riesgo." load={attention} retry={retryAttention} empty={value => !value.items.length} more={<Link to="/review-queue">Abrir la cola de revisión</Link>}>
       {value => <ul className="home-list">{value.items.slice(0, 5).map(item => <li key={item.case_id}><Link {...caseLink(item)}>{item.title}</Link><small>{priorities[item.priority]} · {kindLabels[item.kind]} · revisión {item.revision}{item.overdue_tasks ? ` · ${item.overdue_tasks} tareas vencidas` : ""}</small></li>)}</ul>}
     </Section>
     <Section title="Tareas asignadas a ti" subtitle="Tareas abiertas de la revisión actual de cada caso." load={assigned} retry={retryAssigned} empty={value => !tasks(value.items).length}>

@@ -489,6 +489,14 @@ fieldset { min-width: 0; }
 .work-form-grid input, .work-form-grid select, .work-form-grid textarea, .work-field input, .work-field textarea { width: 100%; box-sizing: border-box; border: 1px solid #cad4d9; border-radius: 7px; padding: 11px 12px; color: #213541; background: #fff; font: inherit; font-weight: 400; }
 .work-form-grid input:focus-visible, .work-form-grid select:focus-visible, .work-form-grid textarea:focus-visible { outline: 3px solid #6da295; outline-offset: 2px; }
 .work-wide { grid-column: 1 / -1; }
+.work-alternatives { border: 0; padding: 0; margin: 0; min-width: 0; }
+.work-alternatives legend { font-weight: 650; padding: 0; }
+.work-legacy-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.work-history-item { display: flex; flex-direction: column; gap: 4px; }
+.work-history-detail { margin: 0 0 8px; padding-left: 20px; overflow-wrap: anywhere; }
+.finding-list, .finding-actions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.finding-actions li, .finding-facts dd { overflow-wrap: anywhere; }
+.finding-list button[aria-pressed="true"] { outline: 2px solid #6da295; outline-offset: 2px; }
 .work-tabs { display: flex; flex-wrap: wrap; height: auto; justify-content: flex-start; gap: 4px; }
 .work-list { display: grid; gap: 8px; padding: 14px 0; }
 .work-list-item { display: flex; width: 100%; text-align: left; align-items: center; justify-content: space-between; gap: 16px; padding: 15px; border: 1px solid #dde4e6; border-radius: 9px; background: #fff; cursor: pointer; font: inherit; color: inherit; }
