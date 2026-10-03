@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,13 @@ _LEGACY_EXPECTED_SOURCES = frozenset(
         "cenu_business_units",
     }
 )
+
+
+@dataclass(frozen=True)
+class RetainedProfile:
+    payload: Mapping[str, Any]
+    path: Path
+    sha256: str
 
 
 def _dynamic_columns(definition: Mapping[str, Any]) -> tuple[ColumnContract, ...]:
@@ -187,8 +195,8 @@ class DaneMarketProfileProvider:
         self._validate(payload)
         self._payload = payload
         self.artifact_sha256 = hashlib.sha256(artifact_bytes).hexdigest()
-        # Trusted configured path is canonicalized once at construction. Capture
-        # subsequently refuses descriptor/path changes instead of resolving them.
+        # The configured path is canonicalized once. Exact capture later refuses a
+        # changed path or descriptor instead of resolving it again.
         self._artifact_path = candidate.resolve(strict=True)
         self.provider_version = str(payload["provider_version"])
         self.geography_version_id = str(payload["geography_version_id"])
@@ -196,28 +204,10 @@ class DaneMarketProfileProvider:
             sorted(str(source["source_revision_id"]) for source in payload["sources"].values())
         )
 
-    def profile_catalog(self, geography, version, as_of, meanings):
-        from .profile_capture import profile_catalog
+    def retained(self) -> RetainedProfile:
+        """The parsed payload bound to the digest and file it was parsed from."""
 
-        return profile_catalog(self._payload, self._artifact_path, geography, version, as_of, meanings)
-
-    def profile_snapshot(self, geography, version, selector, groups, meanings):
-        from .profile_capture import profile_snapshot
-
-        return profile_snapshot(self._payload, self._artifact_path, geography, version, selector, groups, meanings)
-
-    def profile_proof(self, meanings):
-        from .profile_capture import verified_definitions, verify_artifact
-
-        identity = verify_artifact(self._artifact_path)
-        verified_definitions(self._payload, meanings)
-        return {
-            "provider_version": self.provider_version,
-            "artifact_sha256": self.artifact_sha256,
-            "file_identity": identity,
-            "geography_version_id": self.geography_version_id,
-            "sources": self._payload["sources"],
-        }
+        return RetainedProfile(self._payload, self._artifact_path, self.artifact_sha256)
 
     @staticmethod
     def _validate(payload: Mapping[str, Any]) -> None:

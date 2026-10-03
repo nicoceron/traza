@@ -159,10 +159,20 @@ CAPABILITY_BINDINGS: dict[str, CapabilityBinding] = {
         CapabilityBinding(
             capability_id="dane_profiles",
             label="Perfiles económicos retenidos del DANE",
-            description="Trece proyecciones agregadas exactas; no verificación de la fuente actual.",
-            operations=["geographies.profile", "profile_briefs.catalog", "profile_briefs.preview", "profile_briefs.save"],
+            description="Trece proyecciones agregadas exactas; no verifica la fuente actual.",
+            operations=[
+                "geographies.profile",
+                "profile_briefs.catalog",
+                "profile_briefs.preview",
+                "profile_briefs.save",
+            ],
             evidence_kinds=["market"],
-            surfaces=["Territorio y mercado", "Contexto de recetas", "Casos guardados", "Informes de casos"],
+            surfaces=[
+                "Territorio y mercado",
+                "Contexto de recetas",
+                "Casos guardados",
+                "Informes de casos",
+            ],
             watches_depend=False,
         ),
     )

@@ -14,6 +14,7 @@ import pyarrow.parquet as pq
 
 from cpdi_contracts import (
     ContractViolation,
+    DependencyUnavailable,
     EvidenceRef,
     GeographyProfile,
     GeometryValidationRequest,
@@ -27,9 +28,17 @@ from cpdi_contracts import (
     SpatialTransformPlan,
     canonical_json_hash,
 )
+from cpdi_contracts.profile_briefs import (
+    PROFILE_GEOGRAPHY_VERSION,
+    ProfileCatalog,
+    ProfileSelection,
+    ProfileSnapshot,
+)
 from cpdi_lakehouse import SpatialRuntime, SpatialTransformResult
 
+from . import profile_capture
 from .crosswalk import GeographyCrosswalkService
+from .dane_profile import DaneMarketProfileProvider
 from .models import ArtifactPublisher, GeometryRevisionRecord, MetricProfileProvider
 from .repository import GeographyReferenceService
 
@@ -379,29 +388,48 @@ class GeometryService:
             caveats=sorted(set(caveats)),
         )
 
-    def profile_catalog(self, geography_id, as_of, meanings, context):
-        del context
-        geography = self._references.get_unit_by_id(geography_id, as_of)
-        version = self._references.get_version(geography.geography_version_id)
-        if not hasattr(self._metrics, "profile_catalog"):
-            raise ContractViolation("DANE capture is unavailable.", code="PROFILE_BRIEF_SOURCE_UNAVAILABLE")
-        return self._metrics.profile_catalog(geography, version, as_of, meanings)
+    def _profiles(self):
+        """Exact capture exists only for the reviewed DANE provider, never a fallback."""
 
-    def profile_snapshot(self, selector, groups, meanings, context):
-        del context
-        geography = self._references.get_unit_by_id(selector.geography_id, selector.as_of)
-        version = self._references.get_version(geography.geography_version_id)
-        if not hasattr(self._metrics, "profile_snapshot"):
-            raise ContractViolation("DANE capture is unavailable.", code="PROFILE_BRIEF_SOURCE_UNAVAILABLE")
-        return self._metrics.profile_snapshot(geography, version, selector, groups, meanings)
+        if not isinstance(self._metrics, DaneMarketProfileProvider):
+            raise DependencyUnavailable(
+                "Retained DANE profiles are not configured.",
+                code="PROFILE_BRIEF_SOURCE_UNAVAILABLE",
+            )
+        return self._metrics.retained()
 
-    def profile_proof(self, meanings):
-        if not hasattr(self._metrics, "profile_proof"):
-            raise ContractViolation("DANE capture is unavailable.", code="PROFILE_BRIEF_SOURCE_UNAVAILABLE")
-        proof = self._metrics.profile_proof(meanings)
+    def _profile_geography(self, geography_id: str):
+        geography = self._references.get_unit_in_version(PROFILE_GEOGRAPHY_VERSION, geography_id)
+        return geography, self._references.get_version(geography.geography_version_id)
+
+    def profile_catalog(
+        self, geography_id: str, as_of: date | None, meanings, context: ReadContext
+    ) -> ProfileCatalog:
+        del context
+        retained = self._profiles()
+        geography, version = self._profile_geography(geography_id)
+        return profile_capture.profile_catalog(retained, geography, version, as_of, meanings)
+
+    def profile_snapshot(
+        self, selector: ProfileSelection, groups, meanings, context: ReadContext
+    ) -> ProfileSnapshot:
+        del context
+        retained = self._profiles()
+        geography, version = self._profile_geography(selector.geography_id)
+        return profile_capture.profile_snapshot(
+            retained, geography, version, selector, groups, meanings
+        )
+
+    def profile_proof(self, meanings) -> dict:
+        """Operator evidence: the exact file, contracts and a current geography version."""
+
+        proof = profile_capture.profile_proof(self._profiles(), meanings)
         version = self._references.get_version(proof["geography_version_id"])
         if version.status != "current":
-            raise ContractViolation("DANE geography binding changed.", code="PROFILE_BRIEF_GEOGRAPHY_INVALID")
+            raise DependencyUnavailable(
+                "The reviewed DANE geography version is not current.",
+                code="PROFILE_BRIEF_GEOGRAPHY_INVALID",
+            )
         return {**proof, "geography_version_sha256": canonical_json_hash(version)}
 
 
