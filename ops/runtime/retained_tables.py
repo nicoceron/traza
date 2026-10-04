@@ -1,13 +1,27 @@
-"""Retained source tables: the reviewed definitions against the live sources.
+"""Operator refresh of retained source tables into the data node's store.
 
     python -m ops.runtime.retained_tables tables
     python -m ops.runtime.retained_tables check-schema (--all | --table TABLE_ID ...)
+    python -m ops.runtime.retained_tables refresh --root ROOT (--all | --table ID ...) [--full]
+    python -m ops.runtime.retained_tables status --root ROOT [--verify]
+    python -m ops.runtime.retained_tables reconcile --root ROOT --table TABLE_ID --run-id RUN_ID
+    python -m ops.runtime.retained_tables rollback --root ROOT --table TABLE_ID --revision REVISION
     python -m ops.runtime.retained_tables record-fixture --table TABLE_ID --rows 50 --out DIR
 
-``check-schema`` binds every definition to the live Socrata view metadata with
-light metadata requests only and exits 0 when every table binds. ``record-fixture``
-records a small live sample through the definition's own explicit ``$select``,
-so excluded personal fields are never requested.
+A refresh binds the reviewed definition to the live Socrata metadata, counts
+the source rows per calendar-year window with one grouped query, pages every
+in-scope row by ``:id`` as CSV with an explicit ``$select`` (excluded personal
+fields are never requested), builds the revision in DuckDB and publishes it
+atomically. ``X-SODA2-Truth-Last-Modified`` must be identical on every count
+and page response; if the source changes during a snapshot the snapshot is
+retried once, otherwise the previous revision keeps serving. Incremental tables
+merge rows changed since the last revision and reconcile fully every few days;
+a merge that does not match the source count falls back to a full fetch.
+
+Tables run one at a time under the store lock and the node-wide heavy-job lock.
+This path deliberately bypasses SnapshotRunner, RawPreservationService, the
+DuckLake runtime and catalogue commits, the dlt bridge, Dagster and the public
+read cache (docs/RETAINED_TABLES.md).
 """
 
 from __future__ import annotations
@@ -21,6 +35,7 @@ import shutil
 import sys
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -33,8 +48,25 @@ from cpdi_contracts import (
     RateLimited,
     RunContext,
 )
+from cpdi_contracts.retained_tables import RetainedTableManifest
+from cpdi_geography import load_divipola_reference
 from cpdi_ingest import HostPolicyRegistry, ManagedHttpClient
-from cpdi_lakehouse import TableDefinition
+from cpdi_lakehouse import (
+    DivipolaReference,
+    Incremental,
+    RetainedTableJournal,
+    RetainedTableStore,
+    TableBuilder,
+    TableBuildPlan,
+    TableBuildResult,
+    TableBuildRuntime,
+    TableDefinition,
+    TableStager,
+    build_manifest,
+    revision_ref,
+    servable,
+    write_manifest,
+)
 from cpdi_source_socrata import (
     SchemaBinding,
     SocrataSource,
@@ -42,10 +74,13 @@ from cpdi_source_socrata import (
     parse_table_window_counts,
     table_definition,
     table_definitions,
+    table_header,
     table_page_query,
     table_scope,
+    table_updated_since,
     table_window_count_query,
 )
+from ops.runtime.heavy_lock import configured_lock, configured_wait, heavy_job_lock
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 POLICY_ID = "retained-tables-socrata"
@@ -256,8 +291,38 @@ class SocrataTableAcquirer:
         self.pages += 1
         return fetched
 
+    async def stage(self, stager: TableStager, where: str | None, limit: int) -> int:
+        """Page every row of ``where`` in ``:id`` order into the stager."""
 
-# --- commands ---------------------------------------------------------------------
+        after = None
+        while True:
+            fetched = await self.page(where, after, limit)
+            try:
+                staged = stager.add_csv(fetched.local_spool_path)
+            finally:
+                fetched.local_spool_path.unlink(missing_ok=True)
+            if staged.rows == 0:
+                return stager.rows
+            require(staged.rows <= limit, "TABLE_SOURCE_PAGE_OVERSIZED")
+            after = staged.last_row_id
+            if staged.rows < limit:
+                return stager.rows
+
+
+# --- one table ---------------------------------------------------------------------
+
+
+@dataclass
+class RefreshOptions:
+    deadline: float
+    memory_mb: int = 1_536
+    threads: int = 2
+    full: bool = False
+    token: str | None = None
+    page_rows: int | None = None
+    divipola: DivipolaReference | None = None
+    http_factory: Callable[[Path], Any] | None = None
+    now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
 
 
 def _http(spool: Path) -> ManagedHttpClient:
@@ -272,6 +337,277 @@ def _code(failure: BaseException) -> str:
     if isinstance(failure, asyncio.CancelledError | KeyboardInterrupt):
         return "TABLE_REFRESH_INTERRUPTED"
     return "TABLE_REFRESH_UNEXPECTED"
+
+
+def _detail(failure: BaseException) -> dict[str, Any]:
+    if not isinstance(failure, ContractViolation):
+        return {}
+    detail = failure.to_error_detail().details
+    return {
+        key: value
+        for key, value in list(detail.items())[:8]
+        if isinstance(value, int) or (isinstance(value, str) and len(value) <= 200)
+    }
+
+
+def _parse_time(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+async def refresh_table(
+    journal: RetainedTableJournal, definition: TableDefinition, options: RefreshOptions
+) -> dict[str, Any]:
+    """Refresh one table; on failure the previous revision keeps serving and the reason is kept."""
+
+    store = journal.store
+    divipola = options.divipola or load_divipola_reference(REPOSITORY_ROOT)
+    journal.clear_scratch()
+    admission = journal.admit(definition.table_id, definition.definition_sha256)
+    run_id = admission.run_id
+    staging = store.staging_dir() / run_id
+    spool = store.spool_dir() / run_id
+    try:
+        http = (options.http_factory or _http)(spool)
+        try:
+            return await _refresh(journal, definition, options, divipola, admission, http, staging)
+        finally:
+            await http.close()
+    except BaseException as failure:
+        # Settle the attempt only when the published pointer is still the prior one.
+        try:
+            journal.fail(admission, _code(failure), _detail(failure))
+        except (ContractViolation, OSError, ValueError):
+            pass
+        raise
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+        shutil.rmtree(spool, ignore_errors=True)
+
+
+async def _refresh(journal, definition, options, divipola, admission, http, staging):
+    store = journal.store
+    table_id = definition.table_id
+    acquirer = SocrataTableAcquirer(
+        definition, http, admission.run_id, options.deadline, token=options.token
+    )
+    binding, _ = await acquirer.metadata()
+    if binding.status == "broken":
+        raise IntegrityFailure(
+            "Source schema no longer binds.", code=binding.code or "TABLE_SOURCE_SCHEMA_CHANGED"
+        )
+    current = store.current(table_id)
+    usable = servable(current, definition, divipola)
+    if usable:
+        try:
+            store.identity(current, store.revision_dir(table_id, current.revision_id))
+        except IntegrityFailure:
+            usable = False
+    now = options.now()
+    refresh = definition.refresh
+    reconcile_due = isinstance(refresh, Incremental) and (
+        not usable
+        or current.acquisition.last_full_at + timedelta(days=refresh.reconcile_days) <= now
+    )
+    skip = getattr(refresh, "skip_if_unchanged", True)
+    if (
+        usable
+        and skip
+        and not options.full
+        and not reconcile_due
+        and binding.rows_updated_at == current.source.rows_updated_at
+    ):
+        record = journal.unchanged(
+            admission,
+            {"revision_id": current.revision_id, "rows_updated_at": binding.rows_updated_at},
+        )
+        return {
+            "status": "unchanged",
+            "table_id": table_id,
+            "run_id": record.run_id,
+            "revision_id": current.revision_id,
+            "rows_updated_at": binding.rows_updated_at,
+        }
+    incremental = (
+        isinstance(refresh, Incremental)
+        and usable
+        and not reconcile_due
+        and not options.full
+        and current.acquisition.high_water_mark is not None
+    )
+    mode = "incremental" if incremental else "full"
+    built = await _acquire_and_build(
+        store, definition, options, divipola, acquirer, binding, current, mode, staging
+    )
+    result, acquisition, final_binding = built
+    manifest = _manifest(
+        definition, divipola, result, acquisition, final_binding, acquirer, current, options.now()
+    )
+    work = staging / "revision"
+    write_manifest(manifest, work)
+    prepared = journal.prepare(admission, manifest, work)
+    store.publish(manifest, work, on_published=lambda: journal.published(prepared))
+    return {
+        "status": "published",
+        "table_id": table_id,
+        "run_id": admission.run_id,
+        "revision_id": manifest.revision_id,
+        "mode": manifest.acquisition.mode,
+        "source_rows": manifest.quality.source_rows,
+        "rows": manifest.quality.rows,
+        "superseded": manifest.quality.superseded,
+        "rejected": manifest.quality.rejected,
+        "pages": manifest.acquisition.pages,
+        "changes": manifest.changes.model_dump(mode="json"),
+        "bytes": {name: item.bytes for name, item in manifest.files.items()},
+        "seconds": round((manifest.built_at - manifest.acquisition.retrieved_from).total_seconds()),
+    }
+
+
+async def _acquire_and_build(
+    store, definition, options, divipola, acquirer, binding, current, mode, staging
+):
+    previous_rows = merge_base = None
+    if current is not None:
+        directory = store.revision_dir(current.table_id, current.revision_id)
+        previous_rows, merge_base = directory / "rows.parquet", directory / "raw.parquet"
+    limit = options.page_rows or definition.source.page_rows
+    attempt = 0
+    while True:
+        attempt += 1
+        root = staging / f"attempt-{attempt}"
+        runtime = TableBuildRuntime(
+            root / "duckdb", memory_limit_mb=options.memory_mb, threads=options.threads
+        )
+        header = table_header(definition)
+        stager = TableStager(runtime, root / "parts", header)
+        acquirer.reset()
+        retrieved_from = options.now()
+        current_year = retrieved_from.astimezone(BOGOTA).year
+        try:
+            counts = await acquirer.window_counts(current_year)
+            if mode == "incremental":
+                since = current.acquisition.high_water_mark - timedelta(
+                    minutes=definition.refresh.overlap_minutes
+                )
+                where = table_updated_since(since)
+            else:
+                since = None
+                where = table_scope(definition)
+            await acquirer.stage(stager, where, limit)
+            final, _ = await acquirer.metadata()
+            require(
+                final.status != "broken" and final.schema_sha256 == binding.schema_sha256,
+                "TABLE_SOURCE_SCHEMA_CHANGED",
+            )
+            retrieved_to = options.now()
+            require(acquirer.monotonic() < options.deadline, "TABLE_REFRESH_DEADLINE")
+            work = staging / "revision"
+            shutil.rmtree(work, ignore_errors=True)
+            plan = TableBuildPlan(
+                definition=definition,
+                header=header,
+                parts=tuple(stager.parts),
+                source_windows=counts,
+                current_year=current_year,
+                divipola=divipola,
+                work=work,
+                previous_rows=previous_rows,
+                merge_into=merge_base if mode == "incremental" else None,
+            )
+            result = TableBuilder(runtime, plan).build()
+        except SourceChanged:
+            if attempt >= 2:
+                raise
+            shutil.rmtree(root, ignore_errors=True)
+            continue
+        except IntegrityFailure as error:
+            if (
+                mode != "incremental"
+                or attempt >= 2
+                or error.to_error_detail().code != "TABLE_ROWS_UNRECONCILED"
+            ):
+                raise
+            # Rows were deleted or re-identified at the source: reconcile fully now.
+            mode = "full"
+            shutil.rmtree(root, ignore_errors=True)
+            continue
+        shutil.rmtree(root / "parts", ignore_errors=True)
+        last_full = retrieved_from if mode == "full" else current.acquisition.last_full_at
+        acquisition = {
+            "mode": mode,
+            "scope": table_scope(definition),
+            "updated_since": since,
+            "pages": acquirer.pages,
+            "rows_fetched": result.fetched_rows,
+            "page_receipts_sha256": acquirer.receipts.hexdigest(),
+            "high_water_mark": _parse_time(result.high_water_mark),
+            "last_full_at": last_full,
+            "retrieved_from": retrieved_from,
+            "retrieved_to": retrieved_to,
+            "attempts": attempt,
+        }
+        return result, acquisition, final
+
+
+def _manifest(
+    definition: TableDefinition,
+    divipola: DivipolaReference,
+    result: TableBuildResult,
+    acquisition: dict[str, Any],
+    binding: SchemaBinding,
+    acquirer: SocrataTableAcquirer,
+    previous: RetainedTableManifest | None,
+    built_at: datetime,
+) -> RetainedTableManifest:
+    source = definition.source
+    assert isinstance(source, SocrataSource)  # noqa: S101 - checked by the acquirer
+    return build_manifest(
+        definition,
+        result,
+        source={
+            "kind": "socrata",
+            "dataset_id": source.dataset_id,
+            "host": source.host,
+            "title": source.title,
+            "publisher": source.publisher,
+            "licence": source.licence,
+            "licence_id": source.licence_id,
+            "landing_page": source.landing_page,
+            "rows_updated_at": binding.rows_updated_at,
+            "view_last_modified": binding.view_last_modified,
+            "truth_last_modified": acquirer.truth,
+            "schema_sha256": binding.schema_sha256,
+            "unclassified_fields": list(binding.unclassified),
+        },
+        acquisition=acquisition,
+        divipola=divipola,
+        previous_revision_id=None if previous is None else previous.revision_id,
+        built_at=built_at,
+    )
+
+
+# --- commands ---------------------------------------------------------------------
+
+
+async def refresh(
+    root: Path, table_ids: Sequence[str], options: RefreshOptions
+) -> list[dict[str, Any]]:
+    """Refresh tables one at a time; a failed table never stops the next one."""
+
+    receipts = []
+    with RetainedTableJournal(root).locked() as journal:
+        for table_id in table_ids:
+            definition = table_definition(table_id)
+            try:
+                receipt = await refresh_table(journal, definition, options)
+            except Exception as error:
+                receipt = {"status": "failed", "table_id": table_id, "code": _code(error)}
+            print(json.dumps(receipt, sort_keys=True, default=str), flush=True)
+            receipts.append(receipt)
+    return receipts
 
 
 async def check_schema(
@@ -299,6 +635,57 @@ async def check_schema(
         await client.close()
         shutil.rmtree(spool, ignore_errors=True)
     return receipts
+
+
+def status(root: Path, *, verify: bool = False) -> dict[str, Any]:
+    store = RetainedTableStore(root)
+    journal = RetainedTableJournal(root)
+    divipola = load_divipola_reference(REPOSITORY_ROOT)
+    tables = {}
+    for definition in table_definitions():
+        table_id = definition.table_id
+        entry: dict[str, Any] = {"revisions": [], "current": None}
+        try:
+            manifest = store.current(table_id)
+            entry["revisions"] = store.revisions(table_id)
+            if manifest is not None:
+                directory = store.revision_dir(table_id, manifest.revision_id)
+                store.identity(manifest, directory)
+                entry["current"] = {
+                    "revision_id": manifest.revision_id,
+                    "servable": servable(manifest, definition, divipola),
+                    "rows": manifest.quality.rows,
+                    "source_rows": manifest.quality.source_rows,
+                    "rows_updated_at": manifest.source.rows_updated_at,
+                    "retrieved_to": manifest.acquisition.retrieved_to.isoformat(),
+                    "built_at": manifest.built_at.isoformat(),
+                    "bytes": sum(item.bytes for item in manifest.files.values()),
+                }
+                if verify:
+                    store.verify(manifest, directory)
+                    entry["current"]["verified"] = True
+            attempts = journal.attempts(table_id, limit=60)
+        except ContractViolation as error:
+            entry["integrity_error"] = _code(error)
+            attempts = []
+        if attempts:
+            latest = attempts[0]
+            entry["last_attempt"] = {
+                "run_id": latest.run_id,
+                "phase": latest.phase,
+                "code": latest.code,
+                "started_at": latest.started_at.isoformat(),
+                "recorded_at": latest.recorded_at.isoformat(),
+            }
+            failures = []
+            for attempt in attempts:
+                if attempt.phase != "failed":
+                    break
+                failures.append(attempt)
+            entry["stale_since"] = failures[-1].started_at.isoformat() if failures else None
+            entry["stale_reason"] = failures[0].code if failures else None
+        tables[table_id] = entry
+    return {"root": str(root), "tables": tables}
 
 
 async def record_fixture(table_id: str, rows: int, out: Path, *, year: int | None = None) -> dict:
@@ -369,6 +756,24 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check-schema")
     check.add_argument("--all", action="store_true")
     check.add_argument("--table", action="append", default=[])
+    run = commands.add_parser("refresh")
+    run.add_argument("--root", type=Path, required=True)
+    run.add_argument("--all", action="store_true")
+    run.add_argument("--table", action="append", default=[])
+    run.add_argument("--full", action="store_true", help="ignore incremental state and skips")
+    run.add_argument("--deadline-seconds", type=int, default=4 * 3600 - 600)
+    run.add_argument("--memory-mb", type=int, default=1536)
+    show = commands.add_parser("status")
+    show.add_argument("--root", type=Path, required=True)
+    show.add_argument("--verify", action="store_true", help="re-hash every current file")
+    settle = commands.add_parser("reconcile")
+    settle.add_argument("--root", type=Path, required=True)
+    settle.add_argument("--table", required=True)
+    settle.add_argument("--run-id", required=True)
+    back = commands.add_parser("rollback")
+    back.add_argument("--root", type=Path, required=True)
+    back.add_argument("--table", required=True)
+    back.add_argument("--revision", required=True)
     fixture = commands.add_parser("record-fixture")
     fixture.add_argument("--table", required=True)
     fixture.add_argument("--rows", type=int, default=50)
@@ -383,11 +788,59 @@ def main(argv: list[str] | None = None) -> int:
         receipts = asyncio.run(check_schema(_tables(arguments, parser), token=app_token()))
         print(json.dumps({"tables": receipts}, sort_keys=True))
         return 0 if all(item["status"] == "bound" for item in receipts) else 1
-    if not 1 <= arguments.rows <= 1000:
-        parser.error("--rows must be between 1 and 1000")
-    receipt = asyncio.run(
-        record_fixture(arguments.table, arguments.rows, arguments.out, year=arguments.year)
-    )
+    if arguments.command == "record-fixture":
+        if not 1 <= arguments.rows <= 1000:
+            parser.error("--rows must be between 1 and 1000")
+        receipt = asyncio.run(
+            record_fixture(arguments.table, arguments.rows, arguments.out, year=arguments.year)
+        )
+        print(json.dumps(receipt, sort_keys=True))
+        return 0
+    root = arguments.root
+    if not root.is_absolute():
+        parser.error("--root must be absolute")
+    if arguments.command == "status":
+        print(json.dumps(status(root, verify=arguments.verify), sort_keys=True))
+        return 0
+    try:
+        if arguments.command == "refresh":
+            selected = _tables(arguments, parser)
+            if (
+                not 600 <= arguments.deadline_seconds <= 6 * 3600
+                or not 256 <= arguments.memory_mb <= 4096
+            ):
+                parser.error("deadline or memory outside the reviewed bounds")
+            options = RefreshOptions(
+                deadline=time.monotonic() + arguments.deadline_seconds,
+                memory_mb=arguments.memory_mb,
+                full=arguments.full,
+                token=app_token(),
+                divipola=load_divipola_reference(REPOSITORY_ROOT),
+            )
+            with heavy_job_lock(configured_lock(), wait_seconds=configured_wait(3600)):
+                receipts = asyncio.run(refresh(root, selected, options))
+            print(json.dumps({"status": "done", "tables": receipts}, sort_keys=True, default=str))
+            return 0 if all(item["status"] != "failed" for item in receipts) else 1
+        with RetainedTableJournal(root).locked() as journal:
+            table_definition(arguments.table)
+            if arguments.command == "reconcile":
+                receipt = journal.reconcile(arguments.table, arguments.run_id).model_dump(
+                    mode="json"
+                )
+            else:
+                manifest = journal.store.rollback(arguments.table, arguments.revision)
+                receipt = {
+                    "status": "rolled_back",
+                    **revision_ref(manifest).model_dump(mode="json"),
+                }
+    except ContractViolation as error:
+        code = _code(error)
+        busy = code in {"TABLE_REFRESH_RUNNING", "HEAVY_JOB_BUSY"}
+        print(json.dumps({"status": "rejected" if busy else "failed", "code": code}), flush=True)
+        return 2 if busy else 1
+    except Exception:
+        print(json.dumps({"status": "failed", "code": "TABLE_REFRESH_UNEXPECTED"}), flush=True)
+        raise
     print(json.dumps(receipt, sort_keys=True))
     return 0
 
