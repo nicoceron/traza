@@ -417,6 +417,93 @@ preserves the first workflow's domains and promotes only the exact tracked DANE
 profile. See [`COMPANY_COUNTERPARTY.md`](COMPANY_COUNTERPARTY.md) and
 [`DANE_MARKET_PROFILE.md`](DANE_MARKET_PROFILE.md).
 
+## Retained tables (SECOP) refresh
+
+The six SECOP II tables are copied into the store at `/srv/cpdi/work/tables` by
+`python -m ops.runtime.retained_tables` (format and store layout:
+[`docs/RETAINED_TABLES.md`](../../docs/RETAINED_TABLES.md)). Two
+CronJobs run it on Pegasus with the API image, 3 GiB / 2 CPU,
+`concurrencyPolicy: Forbid` and the node lock
+`/srv/cpdi/work/locks/heavy-jobs.lock` shared with the geographic refresh, so
+heavy builds never overlap:
+
+| CronJob | America/Bogota | Tables | Deadline |
+| --- | --- | --- | --- |
+| `retained-tables-nightly.yaml` | 04:30 | bids, suppliers, processes, contracts | 4 h |
+| `retained-tables-evening.yaml` | 21:00 | plans, contract changes | 5 h 50 min |
+
+Each refreshes its tables one at a time. Processes and contracts change every
+night and are reloaded in full, which takes most of the nightly window; plans
+reload only when the source changed, and contract changes (29.4M rows) fetch
+only changed rows except for their weekly full reconcile, which alone takes
+hours. That is why plans and contract changes have their own evening window.
+An optional Socrata app token is read from the secret `cpdi-socrata-app-token`
+(key `app_token`) when it exists.
+
+Both CronJobs ship suspended and outside `kustomization.yaml`. Load each table
+once with the one-table Job below, then activate them per release with the
+accepted API tag:
+
+```bash
+for name in nightly evening; do
+  sed s/ACCEPTED_API_TAG/sha-.../ ops/kubernetes/retained-tables-$name.yaml | kubectl apply -f -
+done
+kubectl -n cpdi create job retained-tables-manual-$(date +%Y%m%d%H%M) \
+  --from=cronjob/retained-tables-nightly
+kubectl -n cpdi logs -f job/retained-tables-manual-...   # one JSON receipt per table
+kubectl -n cpdi patch cronjob retained-tables-nightly -p '{"spec":{"suspend":false}}'
+kubectl -n cpdi patch cronjob retained-tables-evening -p '{"spec":{"suspend":false}}'
+```
+
+Unsuspend only after the manual run's final line reads `"status": "done"` with
+no table `failed`.
+
+**Run one table by hand** (a first load, or a rerun after a fix):
+
+```bash
+sed -e s/ACCEPTED_API_TAG/sha-.../ -e s/TABLE_ID/secop.contracts/ \
+  -e s/TABLE_JOB/contracts-$(date +%Y%m%d%H%M)/ \
+  ops/kubernetes/retained-tables-refresh.yaml | kubectl create -f -
+```
+
+Run one table at a time: a second Job waits up to an hour for the node lock and
+then fails with `HEAVY_JOB_BUSY`. Add `--full` to the arguments to ignore the
+unchanged-source skip and the incremental state.
+
+**Read a failed run.** Every table prints one JSON receipt; a failed table has
+`"status": "failed"` and a `code`, and keeps serving its previous revision. The
+store keeps the same evidence after the pod is gone:
+
+```bash
+kubectl -n cpdi exec deploy/cpdi-api -c api -- \
+  python -m ops.runtime.retained_tables status --root /srv/cpdi/work/tables
+```
+
+`status` shows, per table, the served revision, whether it still matches the
+code (`servable`), the last attempt's phase and code, and `stale_since` /
+`stale_reason` while attempts keep failing. Common codes:
+`TABLE_SOURCE_SCHEMA_CHANGED` (a reviewed field was removed or retyped: update
+the definition), `TABLE_SOURCE_CHANGED_DURING_SNAPSHOT` (SECOP was reloading
+twice in a row; the next run retries), `TABLE_ROWS_UNRECONCILED` (fetched rows
+differ from the source count in a year window), `TABLE_SOURCE_COUNT_INVALID` or
+`FETCH_RETRIES_EXHAUSTED` (datos.gov.co timed out), `TABLE_REFRESH_DEADLINE`
+(the run's time ran out before this table finished; the next run retries),
+`HEAVY_JOB_BUSY` (another heavy job held the node lock for over an hour) and
+`TABLE_REFRESH_INTERRUPTED` (the previous run was killed; settled automatically).
+Add `--verify` to re-hash every served file.
+
+**Roll a table back** to the other retained revision (`status` lists both):
+
+```bash
+kubectl -n cpdi exec deploy/cpdi-api -c api -- python -m ops.runtime.retained_tables \
+  rollback --root /srv/cpdi/work/tables --table secop.contracts --revision 20261003T093000Z-...
+```
+
+Rollback re-hashes the revision before pointing `current.json` at it. The next
+successful refresh publishes a new revision and the older one is pruned. To keep
+a rolled-back table from being replaced, first suspend the CronJob that
+refreshes it.
+
 ## Truthful limitations
 
 - This is a non-production pilot with no backup or off-host recovery claim.

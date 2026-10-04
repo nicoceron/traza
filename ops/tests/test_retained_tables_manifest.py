@@ -1,13 +1,18 @@
-"""Static resource and security contract of the one-table refresh Job.
+"""Static scheduling, resource and security contract of the retained-table refresh.
 
 This is not live refresh or deployment acceptance.
 """
 
+import copy
 from pathlib import Path
 
 import yaml
 
+from cpdi_source_socrata import table_definitions
+
 ROOT = Path(__file__).resolve().parents[2]
+NIGHTLY = ROOT / "ops/kubernetes/retained-tables-nightly.yaml"
+EVENING = ROOT / "ops/kubernetes/retained-tables-evening.yaml"
 JOB = ROOT / "ops/kubernetes/retained-tables-refresh.yaml"
 GEO = ROOT / "ops/kubernetes/geo-city-refresh.yaml"
 LOCK = "/srv/cpdi/work/locks/heavy-jobs.lock"
@@ -19,30 +24,76 @@ def document(path: Path) -> dict:
     return documents[0]
 
 
-def job_pod() -> dict:
-    return document(JOB)["spec"]["template"]["spec"]
+def cron_pod(path: Path = NIGHTLY) -> dict:
+    return document(path)["spec"]["jobTemplate"]["spec"]["template"]["spec"]
 
 
-def test_job_refreshes_one_table_in_the_accepted_api_image_outside_rollout():
-    job = document(JOB)
-    assert (job["apiVersion"], job["kind"]) == ("batch/v1", "Job")
-    assert job["metadata"]["namespace"] == "cpdi"
-    assert job["spec"]["backoffLimit"] == 0
-    assert job["spec"]["activeDeadlineSeconds"] == 4 * 3600
-    container = job_pod()["containers"][0]
-    assert container["image"] == "ghcr.io/nicoceron/col-data-engine/api:ACCEPTED_API_TAG"
-    assert container["imagePullPolicy"] == "Never"
-    assert container["command"] == ["python", "-m", "ops.runtime.retained_tables"]
-    args = container["args"]
-    assert args[:5] == ["refresh", "--root", "/srv/cpdi/work/tables", "--table", "TABLE_ID"]
-    assert int(args[args.index("--deadline-seconds") + 1]) < job["spec"]["activeDeadlineSeconds"]
-    assert args[args.index("--memory-mb") + 1] == "1536"
+def arguments(pod: dict) -> list[str]:
+    return pod["containers"][0]["args"]
+
+
+def tables(args: list[str]) -> list[str]:
+    return [args[index + 1] for index, item in enumerate(args) if item == "--table"]
+
+
+def deadline(args: list[str]) -> int:
+    return int(args[args.index("--deadline-seconds") + 1])
+
+
+def test_cronjobs_run_at_quiet_bogota_hours_forbid_and_suspended_outside_rollout():
     kustomization = yaml.safe_load((ROOT / "ops/kubernetes/kustomization.yaml").read_text())
+    for path, schedule, hours in ((NIGHTLY, "30 4 * * *", 4), (EVENING, "0 21 * * *", 6)):
+        cron = document(path)
+        assert (cron["apiVersion"], cron["kind"]) == ("batch/v1", "CronJob")
+        assert cron["metadata"]["namespace"] == "cpdi"
+        spec = cron["spec"]
+        assert spec["schedule"] == schedule
+        assert spec["timeZone"] == "America/Bogota"
+        assert spec["suspend"] is True
+        assert spec["concurrencyPolicy"] == "Forbid"
+        assert spec["startingDeadlineSeconds"] == 1800
+        job = spec["jobTemplate"]["spec"]
+        assert job["parallelism"] == job["completions"] == 1
+        assert job["backoffLimit"] == 0
+        assert job["activeDeadlineSeconds"] <= hours * 3600
+        assert path.name not in kustomization["resources"]
     assert JOB.name not in kustomization["resources"]
+    # The evening run, started late by up to 30 minutes and killed at its
+    # deadline, still ends before the nightly run starts at 04:30.
+    evening = document(EVENING)["spec"]
+    latest_end = 21 * 3600 + 1800 + evening["jobTemplate"]["spec"]["activeDeadlineSeconds"]
+    assert latest_end <= (24 + 4) * 3600 + 1800
+
+
+def test_every_table_is_scheduled_exactly_once():
+    scheduled = tables(arguments(cron_pod(NIGHTLY))) + tables(arguments(cron_pod(EVENING)))
+    assert sorted(scheduled) == sorted(item.table_id for item in table_definitions())
+    assert tables(arguments(cron_pod(NIGHTLY))) == [
+        "secop.bids",
+        "secop.suppliers",
+        "secop.processes",
+        "secop.contracts",
+    ]
+    assert tables(arguments(cron_pod(EVENING))) == ["secop.plans", "secop.contract_changes"]
+
+
+def test_refresh_runs_in_the_accepted_api_image_within_each_job_deadline():
+    for path in (NIGHTLY, EVENING):
+        container = cron_pod(path)["containers"][0]
+        assert container["image"] == "ghcr.io/nicoceron/col-data-engine/api:ACCEPTED_API_TAG"
+        assert container["imagePullPolicy"] == "Never"
+        assert container["command"] == ["python", "-m", "ops.runtime.retained_tables"]
+        args = container["args"]
+        assert args[:3] == ["refresh", "--root", "/srv/cpdi/work/tables"]
+        assert "--all" not in args and "--full" not in args
+        # The CLI stops starting requests before Kubernetes kills the pod.
+        limit = document(path)["spec"]["jobTemplate"]["spec"]["activeDeadlineSeconds"]
+        assert deadline(args) <= limit - 600
+        assert args[args.index("--memory-mb") + 1] == "1536"
 
 
 def test_limits_lock_and_volumes_are_bounded_and_shared_with_the_geo_refresh():
-    pod = job_pod()
+    pod = cron_pod()
     container = pod["containers"][0]
     assert container["resources"]["limits"] == {
         "cpu": "2",
@@ -69,7 +120,7 @@ def test_limits_lock_and_volumes_are_bounded_and_shared_with_the_geo_refresh():
 
 
 def test_pod_is_secretless_by_default_nonroot_and_pinned_to_the_data_node():
-    pod = job_pod()
+    pod = cron_pod()
     assert pod["automountServiceAccountToken"] is False
     assert pod["enableServiceLinks"] is False
     assert pod["restartPolicy"] == "Never"
@@ -93,3 +144,31 @@ def test_pod_is_secretless_by_default_nonroot_and_pinned_to_the_data_node():
     }
     assert "envFrom" not in container
     assert not any(key in pod for key in ("hostNetwork", "hostPID", "hostIPC", "initContainers"))
+
+
+def without_tables(pod: dict) -> tuple[dict, list[str]]:
+    """The pod with its args removed, and the args without the table selection."""
+
+    pod = copy.deepcopy(pod)
+    args = pod["containers"][0].pop("args")
+    kept = [
+        item
+        for index, item in enumerate(args)
+        if item != "--table" and (index == 0 or args[index - 1] != "--table")
+    ]
+    kept[kept.index("--deadline-seconds") + 1] = "DEADLINE"
+    return pod, kept
+
+
+def test_both_cronjobs_and_the_one_table_job_run_the_same_pod():
+    job = document(JOB)
+    assert (job["kind"], job["metadata"]["name"]) == ("Job", "retained-tables-TABLE_JOB")
+    single = job["spec"]["template"]["spec"]
+    assert tables(arguments(single)) == ["TABLE_ID"]
+    reference = without_tables(cron_pod(NIGHTLY))
+    assert without_tables(cron_pod(EVENING)) == reference
+    assert without_tables(single) == reference
+    # A first full load of the largest table has the evening run's time.
+    evening = document(EVENING)["spec"]["jobTemplate"]["spec"]
+    assert job["spec"]["activeDeadlineSeconds"] == evening["activeDeadlineSeconds"]
+    assert deadline(arguments(single)) == deadline(arguments(cron_pod(EVENING)))

@@ -7,12 +7,12 @@ the six SECOP II datasets are the first.
 
 | Table | Dataset | Refresh | Row key |
 | --- | --- | --- | --- |
-| `secop.processes` | `p6dx-8zbt` | full snapshot, skipped when unchanged | content hash (repeats get `-2`, `-3`…) |
-| `secop.contracts` | `jbjy-vk9h` | full snapshot | `contract_id`, newest `updated_on` wins |
-| `secop.plans` | `9sue-ezhx` | full snapshot of `annio >= 2022` | content hash |
-| `secop.contract_changes` | `u8cx-r425` | incremental by `:updated_at`, weekly full | content hash |
-| `secop.bids` | `hgi6-6wh3` | incremental, weekly full | content hash |
-| `secop.suppliers` | `qmzu-gj57` | incremental, weekly full | `supplier_code` |
+| `secop.processes` | `p6dx-8zbt` | full snapshot, skipped when unchanged; nightly | content hash (repeats get `-2`, `-3`…) |
+| `secop.contracts` | `jbjy-vk9h` | full snapshot; nightly | `contract_id`, newest `updated_on` wins |
+| `secop.plans` | `9sue-ezhx` | full snapshot of `annio >= 2022`; evening | content hash |
+| `secop.contract_changes` | `u8cx-r425` | incremental by `:updated_at`, weekly full; evening | content hash |
+| `secop.bids` | `hgi6-6wh3` | incremental, weekly full; nightly | content hash |
+| `secop.suppliers` | `qmzu-gj57` | incremental, weekly full; nightly | `supplier_code` |
 
 ## Where things are
 
@@ -27,7 +27,7 @@ the six SECOP II datasets are the first.
 | The six SECOP definitions | `packages/cpdi-source-socrata/src/cpdi_source_socrata/secop_tables.py` |
 | DIVIPOLA reference and aliases | `packages/cpdi-geography/src/cpdi_geography/divipola_names.py` |
 | CLI and Socrata acquisition | `ops/runtime/retained_tables.py` |
-| One-table refresh Job | `ops/kubernetes/retained-tables-refresh.yaml` |
+| CronJobs and one-table Job | `ops/kubernetes/retained-tables-{nightly,evening,refresh}.yaml` |
 | Recorded 50-row fixtures | `fixtures/sources/socrata/secop/<table_id>/` |
 
 ## The store
@@ -63,6 +63,13 @@ The API pod mounts the data volume at `/srv/cpdi`; the store root is
   every year window, and `rows + superseded + rejected = raw_rows`.
 * The geographic refresh and this refresh share the node lock
   `/srv/cpdi/work/locks/heavy-jobs.lock`; tables run one at a time.
+* Builds stream from one Parquet file to the next inside a 1.5 GiB DuckDB
+  limit; only the sorts, the change join and the full-text index spill to
+  the data volume. A key that needs a reference table (DIVIPOLA) is
+  resolved once per distinct label and joined: a per-row correlated
+  subquery makes DuckDB buffer every column of every row first (55 GB of
+  temporary files in 17 minutes on the processes table), and a test fails
+  if a per-row expression holds one.
 
 This path deliberately bypasses `SnapshotRunner`, `RawPreservationService`, the
 DuckLake runtime, `LakeWriter` and `TableContract` commits, the dlt bridge,
@@ -169,11 +176,12 @@ SECOP_BIDS = TableDefinition(
    python -m ops.runtime.retained_tables status --root /abs/scratch/tables --verify
    ```
 
-5. Register the table in `table_definitions()` so `refresh --all` picks it
-   up, and describe its columns where the API exposes them.
+5. Register the table in `table_definitions()` and add it to the nightly or
+   the evening CronJob (a test fails until every table is scheduled once),
+   choosing by its measured time; describe its columns where the API exposes
+   them.
 
 ## Operating
 
-Refresh one table on the pilot with `ops/kubernetes/retained-tables-refresh.yaml`
-(its header shows how to render it), then read the result with
-`python -m ops.runtime.retained_tables status --root /srv/cpdi/work/tables`.
+`ops/kubernetes/README.md` documents the two CronJobs: running them by hand,
+reading a failed run and rolling a table back to its previous revision.
