@@ -14,9 +14,16 @@ fetched value as text. ``TableBuilder`` then writes one revision directory:
   previous revision.
 
 DuckDB runs within a memory limit and spills to a temporary directory on the
-data volume; every large intermediate is a Parquet file or a disk-backed
-table. Identifiers come from a reviewed definition and are validated; the only
-SQL text a definition contributes is a serving copy's reviewed predicate.
+data volume. Rows stream from one Parquet file to the next; only the sorts,
+the change join and the full-text index spill.
+Two things keep it that way on wide tables (the processes table is 9.3M rows
+of about 1 KB): codes that need a lookup are resolved once per distinct label
+and joined, never through a per-row correlated subquery, which DuckDB
+evaluates by first buffering every column of every row; and Parquet row
+groups match DuckDB's own (122,880 rows), so loading a file into
+``serving.duckdb`` writes whole row groups straight to the database.
+Identifiers come from a reviewed definition and are validated; the only SQL
+text a definition contributes is a serving copy's reviewed predicate.
 """
 
 # Identifiers come from reviewed definitions and are validated; values are bound
@@ -28,7 +35,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -66,7 +73,9 @@ from cpdi_lakehouse.table_keys import (
 # Source row identifier and update time, as published by Socrata (":id", ":updated_at").
 SYSTEM_COLUMNS = {":id": "source_row_id", ":updated_at": "source_updated_at"}
 FILES = ("raw.parquet", "rows.parquet", "serving.duckdb", "changes.parquet")
-ROW_GROUP_SIZE = 100_000
+# DuckDB's row-group size: a table loaded from these files in order takes each
+# Parquet row group as one whole row group instead of merging partial ones.
+ROW_GROUP_SIZE = 122_880
 _IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]{0,127}$")
 _ROW_ID = r"^row-[a-z0-9._~-]{1,60}$"
 _DATE_FIELDS = frozenset({"calendar_date", "floating_timestamp", "fixed_timestamp"})
@@ -153,7 +162,12 @@ class TableBuildRuntime:
         self.threads = threads
 
     @contextmanager
-    def connection(self, database: Path | None = None) -> Iterator[duckdb.DuckDBPyConnection]:
+    def connection(
+        self, database: Path | None = None, *, ordered: bool = True
+    ) -> Iterator[duckdb.DuckDBPyConnection]:
+        """A bounded connection; ``ordered=False`` lets statements without an
+        ``ORDER BY`` run in parallel and in any order."""
+
         self.temporary_directory.mkdir(parents=True, exist_ok=True)
         connection = duckdb.connect(
             str(database) if database is not None else ":memory:",
@@ -161,7 +175,7 @@ class TableBuildRuntime:
                 "memory_limit": f"{self.memory_limit_mb}MB",
                 "threads": self.threads,
                 "temp_directory": str(self.temporary_directory / "spill"),
-                "preserve_insertion_order": True,
+                "preserve_insertion_order": ordered,
                 "autoinstall_known_extensions": False,
                 "autoload_known_extensions": False,
             },
@@ -333,6 +347,22 @@ class _Check:
     sql: str
 
 
+@dataclass(frozen=True, slots=True)
+class _Lookup:
+    """Codes resolved once per distinct combination of source labels, then joined.
+
+    A DIVIPOLA code is a scalar subquery over the reference tables. Evaluated
+    per row, DuckDB decorrelates it into a delim join that first buffers every
+    column of every row: 55 GB spilled in 17 minutes on the processes table
+    before the build was stopped. Over the few thousand distinct labels it is
+    cheap, and the rows then take the codes through a hash join on the labels.
+    """
+
+    table: str
+    keys: tuple[tuple[str, str], ...]
+    values: tuple[tuple[str, str], ...]
+
+
 def _typed_function(use: Mapped) -> str | None:
     return {
         "integer": "cpdi_integer",
@@ -364,15 +394,51 @@ class _Compiler:
     def _of_output(self, name: str) -> str:
         return self.cleaned(self.by_output[name].source)
 
-    def compile(self) -> tuple[list[_Output], list[_Check], list[str]]:
+    def compile(self) -> tuple[list[_Output], list[_Check], list[str], list[_Lookup]]:
         outputs: list[_Output] = []
         checks: list[_Check] = []
         required: list[str] = []
+        lookups: dict[tuple[str, tuple[str, ...]], _Lookup] = {}
         municipality_of = {
             item.use.key.department: name
             for name, item in self.by_output.items()
             if isinstance(item.use.key, MunicipalityKey)
         }
+
+        def lookup(
+            kind: str, labels: tuple[str, ...], values: Callable[[list[str]], list[str]]
+        ) -> list[str]:
+            """Code columns of the lookup resolving ``labels``; ``values`` gives their SQL."""
+
+            if (kind, labels) not in lookups:
+                prefix = f"place_{len(lookups)}"
+                keys = tuple((f"{prefix}_label_{index}", sql) for index, sql in enumerate(labels))
+                expressions = values([_quote(name) for name, _ in keys])
+                lookups[kind, labels] = _Lookup(
+                    f"cpdi_{prefix}",
+                    keys,
+                    tuple((f"{prefix}_code_{index}", sql) for index, sql in enumerate(expressions)),
+                )
+            return [_quote(name) for name, _ in lookups[kind, labels].values]
+
+        def place(department: str, municipality: str | None) -> list[str]:
+            """Department code, then municipality code when there is one, for a label pair."""
+
+            if municipality is None:
+                return lookup(
+                    "place",
+                    (self._of_output(department),),
+                    lambda labels: [department_code_sql(labels[0], None)],
+                )
+            return lookup(
+                "place",
+                (self._of_output(department), self._of_output(municipality)),
+                lambda labels: [
+                    department_code_sql(labels[0], labels[1]),
+                    municipality_code_sql(labels[0], labels[1]),
+                ],
+            )
+
         for name, item in self.by_output.items():
             use, value, key = item.use, self.cleaned(item.source), item.use.key
             checks.append(_Check("missing", name, f"{value} IS NULL"))
@@ -405,21 +471,22 @@ class _Compiler:
                 )
             elif isinstance(key, DepartmentKey | MunicipalityKey):
                 if isinstance(key, DepartmentKey):
-                    dependent = municipality_of.get(name)
-                    code = department_code_sql(
-                        value, self._of_output(dependent) if dependent else None
-                    )
+                    code = place(name, municipality_of.get(name))[0]
                 else:
-                    code = municipality_code_sql(self._of_output(key.department), value)
+                    code = place(key.department, name)[1]
                 outputs += [_Output(name, value), _Output(f"{name}_code", code)]
                 checks.append(
                     _Check("unmatched", name, f"{value} IS NOT NULL AND ({code}) IS NULL")
                 )
             elif isinstance(key, MunicipalityCodeKey):
-                code = (
-                    "(SELECT code FROM cpdi_divipola_code "
-                    f"WHERE code = cpdi_municipality_code({value}))"
-                )
+                code = lookup(
+                    "code",
+                    (value,),
+                    lambda labels: [
+                        "(SELECT code FROM cpdi_divipola_code "
+                        f"WHERE code = cpdi_municipality_code({labels[0]}))"
+                    ],
+                )[0]
                 outputs.append(_Output(name, code))
                 checks.append(
                     _Check("unmatched", name, f"{value} IS NOT NULL AND ({code}) IS NULL")
@@ -439,7 +506,7 @@ class _Compiler:
         if self.definition.search is not None:
             text = ", ".join(self._of_output(name) for name in self.definition.search.columns)
             outputs.append(_Output("search_text", f"cpdi_search_text(concat_ws(' ', {text}))"))
-        return outputs, checks, required
+        return outputs, checks, required, list(lookups.values())
 
 
 def row_hash_sql(definition: TableDefinition) -> str:
@@ -461,6 +528,7 @@ class TableBuilder:
         self.definition = plan.definition
         self.work = Path(plan.work)
         self.scratch = runtime.temporary_directory / "scratch.duckdb"
+        self.typed = runtime.temporary_directory / "typed.parquet"
         incremental = ":updated_at" in plan.header
         if tuple(plan.header) != build_header(self.definition, with_updated_at=incremental):
             raise ContractViolation("Build header is invalid.", code="TABLE_STAGING_INVALID")
@@ -471,7 +539,8 @@ class TableBuilder:
         self.work.mkdir(parents=True, exist_ok=True)
         self.scratch.unlink(missing_ok=True)
         try:
-            with self.runtime.connection(self.scratch) as connection:
+            # Every ordered output below has an explicit ORDER BY.
+            with self.runtime.connection(self.scratch, ordered=False) as connection:
                 install_divipola(connection, self.plan.divipola)
                 fetched = self._source(connection)
                 raw_rows, windows, high_water = self._raw(connection)
@@ -482,6 +551,7 @@ class TableBuilder:
         finally:
             self.scratch.unlink(missing_ok=True)
             Path(f"{self.scratch}.wal").unlink(missing_ok=True)
+            self.typed.unlink(missing_ok=True)
         files = {
             name: BuiltFile(
                 bytes=(self.work / name).stat().st_size,
@@ -612,9 +682,22 @@ class TableBuilder:
     # -- typed rows --
 
     def _typed(self, connection: duckdb.DuckDBPyConnection) -> dict[str, Any]:
-        outputs, checks, required = _Compiler(self.definition).compile()
+        outputs, checks, required, lookups = _Compiler(self.definition).compile()
         self.outputs = [output.name for output in outputs]
         raw = self.work / "raw.parquet"
+        joins = ""
+        for lookup in lookups:
+            labels = ", ".join(f"{sql} AS {_quote(name)}" for name, sql in lookup.keys)
+            names = ", ".join(_quote(name) for name, _ in lookup.keys)
+            values = ", ".join(f"{sql} AS {_quote(name)}" for name, sql in lookup.values)
+            connection.execute(
+                f"CREATE TEMP TABLE {_quote(lookup.table)} AS SELECT {names}, {values} "
+                f"FROM (SELECT DISTINCT {labels} FROM read_parquet({_path(raw)}))"
+            )
+            on = " AND ".join(
+                f"{_quote(name)} IS NOT DISTINCT FROM {sql}" for name, sql in lookup.keys
+            )
+            joins += f" LEFT JOIN {_quote(lookup.table)} ON {on}"
         inner = [
             "source_row_id",
             "row_key",
@@ -624,8 +707,15 @@ class TableBuilder:
         ]
         rejected = " OR ".join(f"{_quote(name)} IS NULL" for name in required) or "false"
         connection.execute(
-            f"CREATE TABLE typed AS SELECT *, ({rejected}) AS rejected FROM "
-            f"(SELECT {', '.join(inner)} FROM read_parquet({_path(raw)}))"
+            f"COPY (SELECT *, ({rejected}) AS rejected FROM "
+            f"(SELECT {', '.join(inner)} FROM read_parquet({_path(raw)}){joins})) "
+            f"TO {_path(self.typed)} (FORMAT parquet, COMPRESSION zstd, "
+            f"ROW_GROUP_SIZE {ROW_GROUP_SIZE})"
+        )
+        for lookup in lookups:
+            connection.execute(f"DROP TABLE {_quote(lookup.table)}")
+        connection.execute(
+            f"CREATE TEMP VIEW typed AS SELECT * FROM read_parquet({_path(self.typed)})"
         )
         aggregates = ["count(*)", "count(*) FILTER (rejected)"]
         aggregates += [f"count(*) FILTER ({_quote(name)} IS NULL)" for name in required]
@@ -699,8 +789,9 @@ class TableBuilder:
         ).fetchone()
         if repeated:
             raise IntegrityFailure("Row keys repeat.", code="TABLE_ROW_KEY_REPEATED")
-        connection.execute("DROP TABLE typed")
+        connection.execute("DROP VIEW typed")
         connection.execute("DROP TABLE IF EXISTS winners")
+        self.typed.unlink(missing_ok=True)
         return int(count)
 
     def _changes(self, connection: duckdb.DuckDBPyConnection) -> dict[str, int]:

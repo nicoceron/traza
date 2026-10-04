@@ -19,6 +19,7 @@ from cpdi_lakehouse import (
     EntityKey,
     FullSnapshot,
     Incremental,
+    MunicipalityCodeKey,
     MunicipalityKey,
     NitKey,
     Search,
@@ -37,6 +38,7 @@ from cpdi_lakehouse import (
     window_ids,
     window_of,
 )
+from cpdi_lakehouse.table_build import _Compiler
 
 DIVIPOLA = DivipolaReference(
     version="test",
@@ -123,8 +125,10 @@ def counts(table: TableDefinition, rows, year=2026) -> dict[str, int]:
     return result
 
 
-def build(tmp_path, table, pages, *, name="build", previous=None, merge=None, windows=None):
-    runtime = TableBuildRuntime(tmp_path / name / "duckdb", memory_limit_mb=256, threads=1)
+def build(
+    tmp_path, table, pages, *, name="build", previous=None, merge=None, windows=None, threads=1
+):
+    runtime = TableBuildRuntime(tmp_path / name / "duckdb", memory_limit_mb=256, threads=threads)
     header = build_header(table, with_updated_at=isinstance(table.refresh, Incremental))
     stager = TableStager(runtime, tmp_path / name / "parts", header)
     every = []
@@ -371,6 +375,50 @@ def test_serving_database_has_sorted_copies_and_accent_insensitive_search(tmp_pa
             assert found == [("P1",), ("P2",)]
         ordered = connection.execute("SELECT unspsc FROM processes_by_unspsc").fetchall()
         assert ordered == sorted(ordered)
+
+
+def test_parallel_build_keeps_the_sorted_order_and_leaves_no_scratch(tmp_path):
+    # Two pages and two threads: intermediate files are written in any order,
+    # the outputs only through an explicit ORDER BY.
+    pages = [
+        [
+            row(
+                f"{page}-{index:06d}",
+                process=f"P{index % 5000}",
+                nit=str(899999001 + (index * 7919) % 997),
+                fecha=f"202{4 + index % 2}-0{1 + index % 9}-1{index % 9}T00:00:00.000",
+                valor=str(index),
+            )
+            for index in range(65_000)
+        ]
+        for page in range(2)
+    ]
+    result, work = build(tmp_path, definition(), pages, threads=2)
+    assert result.rows == 130_000
+    rows = pq.read_table(work / "rows.parquet", columns=["row_key", "buyer_nit", "published_on"])
+    keys = list(zip(*(rows.column(name).to_pylist() for name in rows.column_names), strict=True))
+    assert keys == sorted(keys, key=lambda item: (item[1], item[2], item[0]))
+    groups = pq.ParquetFile(work / "rows.parquet").metadata
+    sizes = [groups.row_group(index).num_rows for index in range(groups.num_row_groups)]
+    assert max(sizes) == 122_880 and sum(sizes) == 130_000
+    with duckdb.connect(str(work / "serving.duckdb"), read_only=True) as connection:
+        served = [key for (key,) in connection.execute("SELECT row_key FROM processes").fetchall()]
+    assert served == [key for key, _, _ in keys]
+    leftovers = {path.name for path in (tmp_path / "build" / "duckdb").iterdir()}
+    assert not leftovers & {"typed.parquet", "scratch.duckdb", "scratch.duckdb.wal"}
+
+
+def test_per_row_expressions_never_hold_a_subquery():
+    # DuckDB evaluates a per-row correlated subquery by first buffering every
+    # column of every row; place codes come from lookups over distinct labels.
+    city_code = col(
+        "cod_ciudad", "text", "city_code", "text", "City code", key=MunicipalityCodeKey()
+    )
+    table = definition(fields=(*FIELDS[:-1], city_code, FIELDS[-1]))
+    outputs, checks, _, lookups = _Compiler(table).compile()
+    assert len(lookups) == 2
+    assert not any("select" in item.sql.lower() for item in (*outputs, *checks))
+    assert {item.name for item in outputs} >= {"department_code", "municipality_code", "city_code"}
 
 
 def test_runtime_bounds_are_reviewed():
