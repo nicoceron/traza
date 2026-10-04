@@ -51,6 +51,7 @@ def test_kubernetes_rollout_has_exact_resources_and_processes() -> None:
         "dagster.yaml",
         "visitor-rate-limits.yaml",
         "ingress.yaml",
+        "cloudflared-tunnel.yaml",
     ]
     pods = _pods()
     processes = {name: [item["name"] for item in pod["containers"]] for name, pod in pods.items()}

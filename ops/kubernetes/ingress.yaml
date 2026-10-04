@@ -2,7 +2,9 @@
 # and the map reads (/api/cpdi-geo) carry a per-visitor edge rate limit
 # (visitor-rate-limits.yaml); /health and the rest of the web application do not.
 # Their longer path prefixes take precedence over "/" for every host listed here,
-# so each rate-limited ingress must list every host of cpdi-api.
+# so each rate-limited ingress must list every host of cpdi-api. The rule without
+# a host serves the direct LAN address (an Ingress host cannot be an IP address).
+# A fourth ingress, cpdi-public-api, serves the public tunnel hostname.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -125,5 +127,38 @@ spec:
             backend:
               service:
                 name: web
+                port:
+                  name: http
+---
+# The public tunnel hostname (CEN-147) serves the API only, never the web
+# application. Cloudflare terminates HTTPS for api.hyper.exposed and the
+# cloudflared-tunnel connector forwards every request to Traefik with that Host.
+# One "/" path sends the whole hostname to the API, which serves /v1 and /health
+# and answers 404 to anything else (it publishes no docs or OpenAPI route). A
+# narrower path list would let other paths fall through to the host-less LAN rule
+# above and reach the web application. One path is also one Traefik router, so
+# each visitor has one rate-limit bucket for the whole hostname, keyed on
+# CF-Connecting-IP.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cpdi-public-api
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: cpdi-public-api
+    app.kubernetes.io/part-of: cpdi
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: cpdi-tunnel-public-read-rate-limit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: api.hyper.exposed
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api
                 port:
                   name: http

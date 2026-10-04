@@ -16,20 +16,18 @@ import json
 import sys
 
 pods = json.load(sys.stdin).get("items", [])
-edge_count = 0
 invalid = []
+# The stateless edge (web, tunnel connector) and the document scanner run on
+# Thinker; everything that touches /srv/cpdi runs on Pegasus.
+thinker_applications = {"cloudflared-tunnel", "cpdi-web", "clamd"}
 for pod in pods:
     metadata = pod.get("metadata", {})
     labels = metadata.get("labels", {})
     application = labels.get("app.kubernetes.io/name")
-    edge_applications = {"cloudflared-quick-tunnel", "cpdi-web"}
-    expected_node = "thinker" if application in edge_applications else "pegasus"
-    edge_count += int(application == "cloudflared-quick-tunnel")
+    expected_node = "thinker" if application in thinker_applications else "pegasus"
     observed_node = pod.get("spec", {}).get("nodeName")
     if observed_node != expected_node:
         invalid.append(f"{metadata.get('"'"'name'"'"')}:{observed_node}:{expected_node}")
-if edge_count > 1:
-    invalid.append(f"cloudflared-quick-tunnel-count:{edge_count}:0-or-1")
 if invalid:
     raise SystemExit("CPDI_POD_PLACEMENT_INVALID:" + ",".join(invalid))
 '

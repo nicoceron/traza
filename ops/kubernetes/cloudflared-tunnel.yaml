@@ -1,0 +1,107 @@
+# Connector for the named Cloudflare tunnel "traza-pilot" (CEN-147), which serves
+# https://api.hyper.exposed. The tunnel is remotely managed: its routing lives in
+# Cloudflare (api.hyper.exposed -> http://traefik.kube-system.svc.cluster.local:80
+# with Host api.hyper.exposed, anything else -> 404), so this pod needs only the
+# tunnel token. The token is the Secret cloudflared-tunnel-token (key "token"),
+# created out of band and never committed. See README "Public address".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared-tunnel
+  namespace: cpdi
+  labels:
+    app.kubernetes.io/name: cloudflared-tunnel
+    app.kubernetes.io/component: tunnel-connector
+    app.kubernetes.io/part-of: cpdi
+spec:
+  replicas: 1
+  # The replacement connector joins the tunnel before the old one leaves.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloudflared-tunnel
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cloudflared-tunnel
+        # Lets the API believe CF-Connecting-IP behind this connector (the headless
+        # tunnel-connector Service in visitor-rate-limits.yaml selects on it).
+        app.kubernetes.io/component: tunnel-connector
+        app.kubernetes.io/part-of: cpdi
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Thinker runs Traefik and already holds this exact image.
+      nodeSelector:
+        kubernetes.io/hostname: thinker
+      securityContext:
+        runAsNonRoot: true
+        # The image's nonroot user and group.
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: cloudflared
+          # cloudflared 2026.8.2 official linux/amd64 image, pinned by tag and
+          # manifest digest. Third-party images are pulled by the node, not imported
+          # with the release; see README "Public address".
+          image: docker.io/cloudflare/cloudflared:2026.8.2-amd64@sha256:de55830499e9adb1c580f7b5cbbdef86a3ff1715fb3ae6b3ff242f19de0afde8
+          imagePullPolicy: IfNotPresent
+          args:
+            - tunnel
+            - --no-autoupdate
+            - --loglevel
+            - info
+            - --metrics
+            - 0.0.0.0:2000
+            - run
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cloudflared-tunnel-token
+                  key: token
+          ports:
+            - name: metrics
+              containerPort: 2000
+              protocol: TCP
+          # /ready answers 200 only while the connector holds a connection to
+          # Cloudflare's edge.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /ready
+              port: metrics
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
