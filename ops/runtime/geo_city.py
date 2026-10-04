@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import hashlib
 import json
 import re
@@ -52,6 +53,7 @@ from cpdi_geography import (
     layer_specs,
 )
 from cpdi_ingest import HostPolicyRegistry, ManagedHttpClient
+from ops.runtime.heavy_lock import configured_lock, configured_wait, heavy_job_lock
 
 USER_AGENT = "CPDI-GeoAnalytics/2 (+https://github.com/nicoceron/col-data-engine)"
 PAGE_BYTES = 64 * 1024 * 1024
@@ -623,7 +625,13 @@ def main(argv: list[str] | None = None) -> int:
         if not 60 <= deadline <= 6 * 3600 or not 256 <= arguments.memory_mb <= 4096:
             parser.error("deadline or memory outside the reviewed bounds")
     try:
-        with CityRefreshJournal(root).locked() as journal:
+        # Builds share the node-wide heavy-job lock with the retained-table refresh.
+        heavy = (
+            heavy_job_lock(configured_lock(), wait_seconds=configured_wait(0))
+            if arguments.command in {"refresh", "derive"}
+            else contextlib.nullcontext()
+        )
+        with heavy, CityRefreshJournal(root).locked() as journal:
             if arguments.command == "reconcile":
                 receipt = journal.reconcile(arguments.layer, arguments.run_id).model_dump(
                     mode="json"
@@ -650,7 +658,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
     except ContractViolation as error:
         code = error.to_error_detail().code
-        locked = code == "GEO_REFRESH_RUNNING"
+        locked = code in {"GEO_REFRESH_RUNNING", "HEAVY_JOB_BUSY"}
         print(json.dumps({"status": "rejected" if locked else "failed", "code": code}))
         return 2 if locked else 1
     except Exception:

@@ -146,6 +146,10 @@ def test_images_are_digest_pinned_frozen_and_non_root() -> None:
                 "uv sync --locked --no-dev --no-editable --inexact --package cpdi-parsers"
                 in content
             )
+            # Retained tables: the refresh CLI imports and the fts extension loads offline.
+            assert "INSTALL fts FROM core" in content
+            assert "import ops.runtime.retained_tables" in content
+            assert "LOAD fts" in content
         assert "import ops.runtime.geo_population" in content
         assert "--no-install-workspace" in content
         assert "uv sync --locked --no-dev --no-editable --package" in content

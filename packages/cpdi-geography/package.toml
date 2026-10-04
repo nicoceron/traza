@@ -1,6 +1,6 @@
 id = "P14"
 name = "cpdi-geography"
-depends_on = ["P01", "P04", "P06", "P13"]
+depends_on = ["P01", "P03", "P04", "P06", "P13"]
 owner_paths = ["packages/cpdi-geography/**", "sql/geography/**", "fixtures/geography/**"]
 public_modules = ["cpdi_geography"]
 allowed_network = []

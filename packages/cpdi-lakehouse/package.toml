@@ -4,6 +4,6 @@ depends_on = ["P01", "P02", "P03"]
 owner_paths = ["packages/cpdi-lakehouse/**", "migrations/ducklake/**", "sql/bootstrap/**"]
 public_modules = ["cpdi_lakehouse"]
 allowed_network = []
-declared_state_writes = ["/srv/cpdi/state/ducklake_catalog.sqlite", "object-store lake/ prefix"]
+declared_state_writes = ["/srv/cpdi/state/ducklake_catalog.sqlite", "object-store lake/ prefix", "/srv/cpdi/work/tables retained table revisions and bounded refresh journals (written through RetainedTableStore/RetainedTableJournal by the operator refresh)"]
 verify_command = "uv run python scripts/verify_package.py P06"
 required_reference_ids = ["dagster.concurrency", "duckdb.security", "duckdb.workload-tuning", "ducklake.connecting", "ducklake.maintenance", "ducklake.sqlite-catalog", "geoparquet.spec", "pyarrow.parquet", "pyarrow.s3", "pytest.tmp-path", "sqlite.pragma"]
