@@ -235,7 +235,7 @@ Anyone with the token can run a connector for this tunnel. To rotate it:
 
    ```bash
    curl -fsS "https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/cfd_tunnel/4508cc5b-8795-4dac-a368-c4154e2b521c/token" \
-       --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+       --oauth2-bearer "${CLOUDFLARE_API_TOKEN}" \
      | jq -j .result \
      | kubectl -n cpdi create secret generic cloudflared-tunnel-token \
          --from-file=token=/dev/stdin --dry-run=client -o yaml \
