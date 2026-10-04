@@ -31,6 +31,14 @@ from cpdi_geography.city_service import CityGeoService
 from cpdi_geography.contracts import GEOGRAPHY_APPROVED_VIEWS, GEOGRAPHY_TABLE_CONTRACTS
 from cpdi_geography.crosswalk import GeographyCrosswalkService
 from cpdi_geography.dane_profile import DaneMarketProfileProvider
+from cpdi_geography.divipola_names import (
+    DEPARTMENT_ALIASES,
+    DIVIPOLA_RELATIVE_PATH,
+    DIVIPOLA_SHA256,
+    DIVIPOLA_VERSION,
+    MUNICIPALITY_ALIASES,
+    load_divipola_reference,
+)
 from cpdi_geography.geometry import GeometryService
 from cpdi_geography.loader import DivipolaReferenceLoader, GeographyReferenceBundle
 from cpdi_geography.models import (
@@ -46,9 +54,14 @@ from cpdi_geography.resolver import GeographyResolver
 
 __all__ = [
     "CITIES",
+    "DEPARTMENT_ALIASES",
+    "DIVIPOLA_RELATIVE_PATH",
+    "DIVIPOLA_SHA256",
+    "DIVIPOLA_VERSION",
     "GEOGRAPHY_APPROVED_VIEWS",
     "GEOGRAPHY_TABLE_CONTRACTS",
     "H3_RESOLUTIONS",
+    "MUNICIPALITY_ALIASES",
     "PROFILES",
     "ArcGisSource",
     "ArtifactPublisher",
@@ -82,6 +95,7 @@ __all__ = [
     "exposure_pairs",
     "layer_spec",
     "layer_specs",
+    "load_divipola_reference",
     "normalize_geography_text",
     "reviewed_population_rows",
 ]

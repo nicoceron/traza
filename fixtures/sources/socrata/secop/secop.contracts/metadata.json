@@ -1,0 +1,484 @@
+{
+  "columns": [
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_entidad",
+      "name": "Nombre Entidad"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "nit_entidad",
+      "name": "Nit Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "departamento",
+      "name": "Departamento"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "ciudad",
+      "name": "Ciudad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "localizaci_n",
+      "name": "Localización"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "orden",
+      "name": "Orden"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "sector",
+      "name": "Sector"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "rama",
+      "name": "Rama"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "entidad_centralizada",
+      "name": "Entidad Centralizada"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "proceso_de_compra",
+      "name": "Proceso de Compra"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "id_contrato",
+      "name": "ID Contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "referencia_del_contrato",
+      "name": "Referencia del Contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "estado_contrato",
+      "name": "Estado Contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "codigo_de_categoria_principal",
+      "name": "Codigo de Categoria Principal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "descripcion_del_proceso",
+      "name": "Descripcion del Proceso"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipo_de_contrato",
+      "name": "Tipo de Contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "modalidad_de_contratacion",
+      "name": "Modalidad de Contratacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "justificacion_modalidad_de",
+      "name": "Justificacion Modalidad de Contratacion"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_firma",
+      "name": "Fecha de Firma"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_inicio_del_contrato",
+      "name": "Fecha de Inicio del Contrato"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_fin_del_contrato",
+      "name": "Fecha de Fin del Contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "condiciones_de_entrega",
+      "name": "Condiciones de Entrega"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipodocproveedor",
+      "name": "TipoDocProveedor"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "documento_proveedor",
+      "name": "Documento Proveedor"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "proveedor_adjudicado",
+      "name": "Proveedor Adjudicado"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "es_grupo",
+      "name": "Es Grupo"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "es_pyme",
+      "name": "Es Pyme"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "habilita_pago_adelantado",
+      "name": "Habilita Pago Adelantado"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "liquidaci_n",
+      "name": "Liquidación"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "obligaci_n_ambiental",
+      "name": "Obligación Ambiental"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "obligaciones_postconsumo",
+      "name": "Obligaciones Postconsumo"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "reversion",
+      "name": "Reversion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "origen_de_los_recursos",
+      "name": "Origen de los Recursos"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "destino_gasto",
+      "name": "Destino Gasto"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_del_contrato",
+      "name": "Valor del Contrato"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_de_pago_adelantado",
+      "name": "Valor de pago adelantado"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_facturado",
+      "name": "Valor Facturado"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_pendiente_de_pago",
+      "name": "Valor Pendiente de Pago"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_pagado",
+      "name": "Valor Pagado"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_amortizado",
+      "name": "Valor Amortizado"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_pendiente_de",
+      "name": "Valor Pendiente de Amortizacion"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "valor_pendiente_de_ejecucion",
+      "name": "Valor Pendiente de Ejecucion"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "saldo_cdp",
+      "name": "Saldo CDP"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "saldo_vigencia",
+      "name": "Saldo Vigencia"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "espostconflicto",
+      "name": "EsPostConflicto"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "dias_adicionados",
+      "name": "Dias adicionados"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "puntos_del_acuerdo",
+      "name": "Puntos del Acuerdo"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "pilares_del_acuerdo",
+      "name": "Pilares del Acuerdo"
+    },
+    {
+      "dataTypeName": "url",
+      "fieldName": "urlproceso",
+      "name": "URLProceso"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_representante_legal",
+      "name": "Nombre Representante Legal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nacionalidad_representante_legal",
+      "name": "Nacionalidad Representante Legal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "domicilio_representante_legal",
+      "name": "Domicilio Representante Legal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipo_de_identificaci_n_representante_legal",
+      "name": "Tipo de Identificación Representante Legal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "identificaci_n_representante_legal",
+      "name": "Identificación Representante Legal"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "g_nero_representante_legal",
+      "name": "Género Representante Legal"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "presupuesto_general_de_la_nacion_pgn",
+      "name": "Presupuesto General de la Nacion – PGN"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "sistema_general_de_participaciones",
+      "name": "Sistema General de Participaciones"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "sistema_general_de_regal_as",
+      "name": "Sistema General de Regalías"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "recursos_propios_alcald_as_gobernaciones_y_resguardos_ind_genas_",
+      "name": "Recursos Propios (Alcaldías y Gobernaciones)"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "recursos_de_credito",
+      "name": "Recursos de Credito"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "recursos_propios",
+      "name": "Otros Recursos (Especie, Privados, Cooperación, Propios Entidades Autónomas)"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "ultima_actualizacion",
+      "name": "Ultima Actualizacion"
+    },
+    {
+      "dataTypeName": "number",
+      "fieldName": "codigo_entidad",
+      "name": "Codigo Entidad"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "codigo_proveedor",
+      "name": "Codigo Proveedor"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_inicio_liquidacion",
+      "name": "Fecha Inicio Liquidacion"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_fin_liquidacion",
+      "name": "Fecha Fin Liquidacion"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "objeto_del_contrato",
+      "name": "Objeto del Contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "duraci_n_del_contrato",
+      "name": "Duración del contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_del_banco",
+      "name": "Nombre del banco"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipo_de_cuenta",
+      "name": "Tipo de cuenta"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "n_mero_de_cuenta",
+      "name": "Número de cuenta"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "el_contrato_puede_ser_prorrogado",
+      "name": "El contrato puede ser prorrogado"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_de_notificaci_n_de_prorrogaci_n",
+      "name": "Fecha de notificación de prorrogación"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_ordenador_del_gasto",
+      "name": "Nombre ordenador del gasto"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipo_de_documento_ordenador_del_gasto",
+      "name": "Tipo de documento Ordenador del gasto"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "n_mero_de_documento_ordenador_del_gasto",
+      "name": "Número de documento Ordenador del gasto"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_supervisor",
+      "name": "Nombre supervisor"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipo_de_documento_supervisor",
+      "name": "Tipo de documento supervisor"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "n_mero_de_documento_supervisor",
+      "name": "Número de documento supervisor"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "nombre_ordenador_de_pago",
+      "name": "Nombre Ordenador de Pago"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "tipo_de_documento_ordenador_de_pago",
+      "name": "Tipo de documento Ordenador de Pago"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "n_mero_de_documento_ordenador_de_pago",
+      "name": "Número de documento Ordenador de Pago"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "documentos_tipo",
+      "name": "Documentos Tipo"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "descripcion_documentos_tipo",
+      "name": "Descripcion Documentos Tipo"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "direcci_n_de_ejecuci_n_del_contrato",
+      "name": "Dirección de ejecución del contrato"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "criterios_de_sostenibilidad_ambiental",
+      "name": "Criterios de sostenibilidad ambiental"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "requisitos_ambientales_en_las_especificaciones_t_cnicas",
+      "name": "Requisitos ambientales en las especificaciones técnicas"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "criterios_ambientales_en_la_evaluaci_n_de_las_ofertas",
+      "name": "Criterios ambientales en la evaluación de las ofertas"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "obligaciones_contractuales_o_poscontractuales_a_nivel_ambiental",
+      "name": "Obligaciones contractuales o poscontractuales a nivel ambiental"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "uso_de_etiquetado_ecol_gico",
+      "name": "Uso de etiquetado ecológico"
+    },
+    {
+      "dataTypeName": "text",
+      "fieldName": "obligaciones_posconsumo",
+      "name": "Obligaciones posconsumo"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_inicio_obligaciones_posconsumo",
+      "name": "Fecha inicio obligaciones posconsumo"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_fin_obligaciones_posconsumo",
+      "name": "Fecha fin obligaciones posconsumo"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_inicio_reversi_n",
+      "name": "Fecha inicio reversión"
+    },
+    {
+      "dataTypeName": "calendar_date",
+      "fieldName": "fecha_fin_reversi_n",
+      "name": "Fecha fin reversión"
+    }
+  ],
+  "id": "jbjy-vk9h",
+  "licenseId": "CC_40_BY_SA",
+  "name": "SECOP II - Contratos Electrónicos",
+  "rowsUpdatedAt": 1791013645,
+  "viewLastModified": 1790495311
+}
