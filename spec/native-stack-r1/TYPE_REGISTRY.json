@@ -110,7 +110,7 @@
       "kind": "protocol",
       "owner": "P19",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1330,
+      "line": 1331,
       "definition_sha256": "ed4c06ca089f3b261bf03a00531d92e2a5d8a01713d01af56096fcbf03b4e89d",
       "methods": [
         "start",
@@ -192,7 +192,7 @@
       "kind": "protocol",
       "owner": "P19",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1309,
+      "line": 1310,
       "definition_sha256": "983732d039ad15474fa18d5d50fed587982dc22b97bb0b7e4904ce4d473c0a4f",
       "methods": [
         "preflight",
@@ -233,7 +233,7 @@
       "kind": "protocol",
       "owner": "P05",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 631,
+      "line": 632,
       "definition_sha256": "32f5c974dca1fb6065036699351c83b26f37f29856f6a59631463c265189ecfa",
       "methods": [
         "create",
@@ -315,7 +315,7 @@
       "kind": "protocol",
       "owner": "P19",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1321,
+      "line": 1322,
       "definition_sha256": "5d7ab70eb6dd81b1024014e4f10d1ce097793f78df3ee7b3e93a99bc6758b54f",
       "methods": [
         "run"
@@ -349,7 +349,7 @@
       "kind": "protocol",
       "owner": "P19",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1298,
+      "line": 1299,
       "definition_sha256": "bf173ec08d9f8bb4437b582ec96545502e8954046a9dbe89fc400f9ebdfffe15",
       "methods": [
         "names",
@@ -486,7 +486,7 @@
       "kind": "protocol",
       "owner": "P05",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 643,
+      "line": 644,
       "definition_sha256": "fe97e7dac68608eb0bdb4df9d88aea5923a3d16cd018ac7b7c8583627b05f05b",
       "methods": [
         "append",
@@ -501,7 +501,7 @@
       "kind": "protocol",
       "owner": "P05",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 563,
+      "line": 564,
       "definition_sha256": "6d9f6dc0eb676638dbe95873d70d686f011dec189cbfc1a3374b4f1f99881e71",
       "methods": [],
       "fields": [
@@ -519,7 +519,7 @@
       "kind": "protocol",
       "owner": "P05",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 557,
+      "line": 558,
       "definition_sha256": "2e64962c8d614dd43101aed341d1b85626e538db2966f49791b7526c83eacd0a",
       "methods": [
         "initialize",
@@ -535,7 +535,7 @@
       "kind": "protocol",
       "owner": "P05",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 571,
+      "line": 572,
       "definition_sha256": "60efeef542aa7cad2fed31337e51084e45471ebf9a3547b1a3ff0ec5522b8a0f",
       "methods": [],
       "fields": [],
@@ -546,7 +546,7 @@
       "kind": "protocol",
       "owner": "P17",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1212,
+      "line": 1213,
       "definition_sha256": "b577782bd2703b4f966de12341ce78972172b76b9f6c8c1552e107d074be960b",
       "methods": [
         "execute_by_id"
@@ -578,7 +578,7 @@
       "kind": "protocol",
       "owner": "P06",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 716,
+      "line": 717,
       "definition_sha256": "ec1884911f4d64b2c3519aa533fa8545242b52cfe2a0682ffa3cb61826a990d4",
       "methods": [
         "get",
@@ -611,7 +611,7 @@
       "kind": "protocol",
       "owner": "P06",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 695,
+      "line": 696,
       "definition_sha256": "e262e1456a1b910c4d96809307f7eaff653a8685e33b96b026567a74105b7a44",
       "methods": [
         "register_table",
@@ -625,7 +625,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 390,
+      "line": 391,
       "definition_sha256": "90a7f63ad05ae12e98200f0b6416629bd84e0de6b8da6e3cafbdb23cd59d4952",
       "methods": [
         "list_for_asset"
@@ -638,7 +638,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 393,
+      "line": 394,
       "definition_sha256": "723d3523b40103bdfc9b2cb0d32ab32fc2c826fbfaddffb351fbd8ea5dd322bc",
       "methods": [
         "append",
@@ -652,7 +652,7 @@
       "kind": "protocol",
       "owner": "P13",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 935,
+      "line": 936,
       "definition_sha256": "da0ac62af0f666e24b2ce1a8b5730e876dbfe2170570a0429d2527cd4a95980d",
       "methods": [
         "append_source_assertions",
@@ -737,7 +737,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 354,
+      "line": 355,
       "definition_sha256": "4adc78a32042c565f08d143d151e41aa25c0f9ff984a62017cb57ebebdb88fc3",
       "methods": [
         "get",
@@ -769,7 +769,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 360,
+      "line": 361,
       "definition_sha256": "72fd406752b7d3739de24a5fba36b56671cd1a4a150d50c5b23063df77348b84",
       "methods": [
         "upsert_discovered",
@@ -856,7 +856,7 @@
       "kind": "protocol",
       "owner": "P05",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 586,
+      "line": 587,
       "definition_sha256": "1b83bb61a161d479f455f21aa8f7a95d2dcfbcd732225603265e21b3f5ee38ae",
       "methods": [
         "authorize",
@@ -943,7 +943,7 @@
       "kind": "protocol",
       "owner": "P05",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 596,
+      "line": 597,
       "definition_sha256": "b12d3a68f1c29fb46d6d2d217ac7812db056d37bf1f450878731330dde6e8b8e",
       "methods": [
         "create",
@@ -1038,7 +1038,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 420,
+      "line": 421,
       "definition_sha256": "ff23099454abd252df92b964d16b1643fe3ba223eff633d1543649cfe70ee13e",
       "methods": [
         "list_for_object"
@@ -1051,7 +1051,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 423,
+      "line": 424,
       "definition_sha256": "992b3421c9342b070f0f06306f3a90a523156c29332a02cddad0b8730aee6b66",
       "methods": [
         "append"
@@ -1064,7 +1064,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 334,
+      "line": 335,
       "definition_sha256": "85913ee8af6526cf4515d37876f0cf52990b9c9bc19ad5620b9d2c6ebb24208f",
       "methods": [
         "search_assets",
@@ -1080,7 +1080,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 430,
+      "line": 431,
       "definition_sha256": "14aaf8b464931ea2ccbcb1cb4be163f38c5b713d6b0e3bc365d343198d888b08",
       "methods": [],
       "fields": [
@@ -1182,7 +1182,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 322,
+      "line": 323,
       "definition_sha256": "047a445e8f0273043718a1834a714e0db84d09ad42c5e64c24e67e749f01f6eb",
       "methods": [
         "initialize",
@@ -1198,7 +1198,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 446,
+      "line": 447,
       "definition_sha256": "9ec417dcad4daba64e4d65f17c7375c865470708ddd6a2fcc450c4ae5c3aca72",
       "methods": [],
       "fields": [
@@ -1235,7 +1235,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 384,
+      "line": 385,
       "definition_sha256": "b22cb5b39d2a3875d6fc52518608d08aced00dfffcf93da58197f558eb2e9d22",
       "methods": [
         "get"
@@ -1268,7 +1268,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 387,
+      "line": 388,
       "definition_sha256": "ee55c66b6cc5a9ea4502d339e9f947d81480b0933b52d76c446e8f82b413239d",
       "methods": [
         "compare_and_set"
@@ -1297,7 +1297,7 @@
       "kind": "protocol",
       "owner": "P19",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1314,
+      "line": 1315,
       "definition_sha256": "374888ebf05313abd766bc5e254f8e4f5da5b0abd64f402f7e3344ffc3256518",
       "methods": [
         "verify"
@@ -1342,7 +1342,7 @@
       "kind": "protocol",
       "owner": "P18",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1235,
+      "line": 1236,
       "definition_sha256": "40dc5f507253361f587754cf83a1455e8dd46bee94a19c83ea96a6ea584975d8",
       "methods": [
         "verify"
@@ -1587,7 +1587,7 @@
       "kind": "protocol",
       "owner": "P15",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1122,
+      "line": 1123,
       "definition_sha256": "99c50a250b469194fd0b0eaa2b859d2039751e81f0ee4938c6e4e201e8aaff97",
       "methods": [
         "build"
@@ -1604,7 +1604,7 @@
       "kind": "protocol",
       "owner": "P15",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1128,
+      "line": 1129,
       "definition_sha256": "87032b0be2ba410fff3898a78be35221246c4825b3092ee39e01a37f32d589ef",
       "methods": [
         "get",
@@ -1817,7 +1817,7 @@
       "kind": "protocol",
       "owner": "P07",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 766,
+      "line": 767,
       "definition_sha256": "94f939c731755ee90b51e928988b6483049f0a59a3e0f5b954f561dc04dc6e39",
       "methods": [
         "run"
@@ -1849,7 +1849,7 @@
       "kind": "protocol",
       "owner": "P07",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 811,
+      "line": 812,
       "definition_sha256": "2878f03956eb7d100bac9a9089d53eaca8fd859fc14caeaa1b4560cb1c944c1c",
       "methods": [
         "is_enabled_for",
@@ -1925,7 +1925,7 @@
       "kind": "protocol",
       "owner": "P16",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1177,
+      "line": 1178,
       "definition_sha256": "de32d96edca00275801e1240214848b234ac10bc412013b28986651099042891",
       "methods": [
         "search"
@@ -1955,7 +1955,7 @@
       "kind": "protocol",
       "owner": "P16",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1144,
+      "line": 1145,
       "definition_sha256": "a758d30a06efbb4cae5362404c9d888ca64b2c9af3d405b846269399c5da91a3",
       "methods": [
         "embed"
@@ -1972,7 +1972,7 @@
       "kind": "protocol",
       "owner": "P15",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1082,
+      "line": 1083,
       "definition_sha256": "0e5465a2c721088147b29933405e710f5763abf83e3eec3655d626d40331e160",
       "methods": [
         "resolve"
@@ -2036,7 +2036,7 @@
       "kind": "dto",
       "owner": "P15",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1054,
+      "line": 1055,
       "definition_sha256": "55073025371abd0b96f96aa68cde3988fe49c3a734099ee410734cd3e11a94d4",
       "methods": [],
       "fields": [
@@ -2066,7 +2066,7 @@
       "kind": "dto",
       "owner": "P15",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1074,
+      "line": 1075,
       "definition_sha256": "54926b2a3559703bf476d2cd38f674550ef137bc8d10e83cb2823b6671d30a12",
       "methods": [],
       "fields": [
@@ -2084,7 +2084,7 @@
       "kind": "protocol",
       "owner": "P15",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1020,
+      "line": 1021,
       "definition_sha256": "d9bcc52d5e8dfca6d2d9d9fed7b3e8ff4d019a1cce3a592b47fde99df038bcbb",
       "methods": [
         "search",
@@ -2137,7 +2137,7 @@
       "kind": "dto",
       "owner": "P15",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1046,
+      "line": 1047,
       "definition_sha256": "0c19e2ccec6b5c18f9098257febc4acf11eb429d30290bc6c3c1d5d72e0c9dbe",
       "methods": [],
       "fields": [
@@ -2155,7 +2155,7 @@
       "kind": "dto",
       "owner": "P15",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1031,
+      "line": 1032,
       "definition_sha256": "b8fa844eff46239f112d7c1bf55902a65e71c5bb40ef94c6b0ab1dbc19d6c5e6",
       "methods": [],
       "fields": [
@@ -2278,7 +2278,7 @@
       "kind": "protocol",
       "owner": "P07",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 801,
+      "line": 802,
       "definition_sha256": "8a9a7de3d44da901ffacba969158a7a44ed1cf83a6e440057b22a6d58468a446",
       "methods": [
         "find_orphans",
@@ -2374,7 +2374,7 @@
       "kind": "protocol",
       "owner": "P14",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1007,
+      "line": 1008,
       "definition_sha256": "d28181a5617af1a4471d6c9f00a86e1d62905a8ce7a49e0050cc7e6e8be6d14b",
       "methods": [
         "map"
@@ -2405,7 +2405,7 @@
       "kind": "protocol",
       "owner": "P14",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 987,
+      "line": 988,
       "definition_sha256": "f4a2bf11465f539ec1eb38d464390c6124121ab1079e0d75b73673055bfa92e1",
       "methods": [
         "search",
@@ -2456,7 +2456,7 @@
       "kind": "protocol",
       "owner": "P14",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 997,
+      "line": 998,
       "definition_sha256": "dbb778600c2ab9264d9c124cb45a13e259ef4ef1dafe0ca03406a0ef529463be",
       "methods": [
         "resolve",
@@ -2543,7 +2543,7 @@
       "kind": "protocol",
       "owner": "P14",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1010,
+      "line": 1011,
       "definition_sha256": "aed1daa029da5a46a09540a5101fd61a408bbcbe20fdae43d987248afe0e8e3b",
       "methods": [
         "validate_revision",
@@ -2698,7 +2698,7 @@
       "kind": "protocol",
       "owner": "P07",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 741,
+      "line": 742,
       "definition_sha256": "4108e88bec658e824896c22b1111aef421abeba6117e35b4e65e6635722f6b93",
       "methods": [
         "get_for_url",
@@ -2798,7 +2798,7 @@
       "kind": "protocol",
       "owner": "P18",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1244,
+      "line": 1245,
       "definition_sha256": "9e655e78f45e540a609526d5cf4a91d886c6bf0c41b1813d817c3441af2f872c",
       "methods": [
         "render"
@@ -2885,7 +2885,7 @@
       "kind": "protocol",
       "owner": "P06",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 681,
+      "line": 682,
       "definition_sha256": "2d39ff15d88c0fbdc03fc40dc45239b4d22d8f22a944d4de6def218ba13ed13a",
       "methods": [
         "commit"
@@ -2930,7 +2930,7 @@
       "kind": "protocol",
       "owner": "P06",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 684,
+      "line": 685,
       "definition_sha256": "2a90666670102dd7b5b545270a80cd114b2f3f948c93ccfa0176fe8f9818770d",
       "methods": [
         "plan",
@@ -2945,7 +2945,7 @@
       "kind": "protocol",
       "owner": "P06",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 666,
+      "line": 667,
       "definition_sha256": "d86b5341126e6b0ed482aa9e2bb230d237b24a25fa65884d54552bb06d2e91b9",
       "methods": [
         "execute_arrow",
@@ -2960,7 +2960,7 @@
       "kind": "protocol",
       "owner": "P06",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 654,
+      "line": 655,
       "definition_sha256": "ee238e537a6cab7093700142f73b69eb89c3f9a5a991a28b693d7b7e40759a8a",
       "methods": [
         "open"
@@ -2990,7 +2990,7 @@
       "kind": "protocol",
       "owner": "P06",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 677,
+      "line": 678,
       "definition_sha256": "83e4d4d6dcc2852cb898700c63a504175423e9404757cb009c5b74dd8db744fd",
       "methods": [
         "commit_batches",
@@ -3004,7 +3004,7 @@
       "kind": "protocol",
       "owner": "P06",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 657,
+      "line": 658,
       "definition_sha256": "9809cf313338ae14fbc0f73bad475def8bc53476d41842fa9a8676a8e242c55d",
       "methods": [
         "open"
@@ -3017,7 +3017,7 @@
       "kind": "protocol",
       "owner": "P16",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1169,
+      "line": 1170,
       "definition_sha256": "e02c21917b7f06e3a4a11ef1199f3a1fb239a846f5bb8e02b3cf5583847a9e15",
       "methods": [
         "search",
@@ -3066,7 +3066,7 @@
       "kind": "protocol",
       "owner": "P07",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 729,
+      "line": 730,
       "definition_sha256": "0700db7bbc9a5411509fbe6aaaf4c0b35b373b35bb14f1752b450c753359fe11",
       "methods": [
         "fetch",
@@ -3098,7 +3098,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 404,
+      "line": 405,
       "definition_sha256": "3a0582ba9080b2f967ec1f58e4a3a9521e5dfce23cb4fb41cfa7c5c4754a6744",
       "methods": [
         "current"
@@ -3136,7 +3136,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 407,
+      "line": 408,
       "definition_sha256": "b46a6e01b02cc7aadfbb287dd7da1fb8321b37332e51dcfd5eecbddad78ef1b5",
       "methods": [
         "begin",
@@ -3206,7 +3206,7 @@
       "kind": "protocol",
       "owner": "P15",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1102,
+      "line": 1103,
       "definition_sha256": "8e55beda0a021507f2b06aa534acc6164f9de4d3937c52ad3b43b6121f79c17f",
       "methods": [
         "get_definition",
@@ -3270,7 +3270,7 @@
       "kind": "protocol",
       "owner": "P15",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1112,
+      "line": 1113,
       "definition_sha256": "94ddbba2b4523495df2d20c155333f0ffdf665aaa34bff545148562b0f09a283",
       "methods": [
         "plan",
@@ -3445,7 +3445,7 @@
       "kind": "protocol",
       "owner": "P03",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 264,
+      "line": 265,
       "definition_sha256": "85bdde34b1c05510746288634e1b75931bc60bbaebc50620170fb0453616748b",
       "methods": [
         "put_file",
@@ -3569,7 +3569,7 @@
       "kind": "protocol",
       "owner": "P08",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 835,
+      "line": 836,
       "definition_sha256": "52fca1c23fa0e2d53672c497a08aaf72343d29f79d4d759e5b87dea73179bfae",
       "methods": [
         "prepare",
@@ -3662,7 +3662,7 @@
       "kind": "protocol",
       "owner": "P08",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 823,
+      "line": 824,
       "definition_sha256": "ebee24be6af5f6f9741b05d77c0e5f63ce42855a6cbf2c464b938ddbad588a55",
       "methods": [
         "register",
@@ -3693,7 +3693,7 @@
       "kind": "protocol",
       "owner": "P18",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1247,
+      "line": 1248,
       "definition_sha256": "7cff68116dac761f47803c01a115265de79e0767d293107af63adc56af3899bb",
       "methods": [
         "render"
@@ -3706,7 +3706,7 @@
       "kind": "protocol",
       "owner": "P05",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 610,
+      "line": 611,
       "definition_sha256": "dc30f5a43a70757cda7a7122fe4e0ddca969c232ce50e9fe03ef3124678000c7",
       "methods": [
         "list_pending"
@@ -3766,7 +3766,7 @@
       "kind": "protocol",
       "owner": "P13",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 944,
+      "line": 945,
       "definition_sha256": "9f1e1a3a0d635e2208153a293c349375ac89528edb744656aa6a8a4187bb3cf5",
       "methods": [
         "select"
@@ -3814,7 +3814,7 @@
       "kind": "protocol",
       "owner": "P05",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 580,
+      "line": 581,
       "definition_sha256": "db9de65fa3b459365ea274853a0a3f9ac29bcf6184e6ea1ee083ea0e1f12e441",
       "methods": [
         "resolve_bearer",
@@ -3846,7 +3846,7 @@
       "kind": "protocol",
       "owner": "P13",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 976,
+      "line": 977,
       "definition_sha256": "c70a711f7b50d858e0e1045fe8135a572ec68e7a08ae56d8fc81c2ce51bf0a7c",
       "methods": [
         "evaluate"
@@ -3893,7 +3893,7 @@
       "kind": "protocol",
       "owner": "P24",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1683,
+      "line": 1684,
       "definition_sha256": "7642d9591d3584e3e9c065b80e8ae95eb400b0c8f62a572b2f5f997dfc599d22",
       "methods": [],
       "fields": [],
@@ -3962,7 +3962,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 397,
+      "line": 398,
       "definition_sha256": "5d24c3e14bbea20e8f0ed4e8cd02ffb335c0dd13db7cd52dc502a0a7e68f1ba0",
       "methods": [
         "list_for_target",
@@ -3976,7 +3976,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 401,
+      "line": 402,
       "definition_sha256": "2d7a34b31892d8c5c3dd6580b882caec38c405eb9809fa0671f7e110bb47cc18",
       "methods": [
         "record_result"
@@ -4024,7 +4024,7 @@
       "kind": "protocol",
       "owner": "P13",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 968,
+      "line": 969,
       "definition_sha256": "d57e69b3e0bc9cae705fae0a994dc933fe336a926542128a0cf455b42f9fdf8e",
       "methods": [
         "list_anomalies",
@@ -4038,7 +4038,7 @@
       "kind": "protocol",
       "owner": "P13",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 953,
+      "line": 954,
       "definition_sha256": "dfc1909cb52a1f0141731c8afeed73836f140743604a8f3292dd94f459cac492",
       "methods": [
         "evaluate"
@@ -4053,7 +4053,7 @@
       "kind": "protocol",
       "owner": "P13",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 957,
+      "line": 958,
       "definition_sha256": "b5e885458da5781c22cc8f195d88bc9f04e691c117c2d04df712cbe08c905ce5",
       "methods": [
         "get",
@@ -4121,7 +4121,7 @@
       "kind": "protocol",
       "owner": "P13",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 961,
+      "line": 962,
       "definition_sha256": "ce6f7a3979c5bfe202f057db16850f2f7b51b13c275a9fbc733c9b6fb441782f",
       "methods": [
         "run"
@@ -4176,7 +4176,7 @@
       "kind": "protocol",
       "owner": "P17",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1221,
+      "line": 1222,
       "definition_sha256": "946bcda26b4150ba60093a433d756f4448ca07ffa8e48081cb1be21a40eb9f4e",
       "methods": [
         "hash"
@@ -4189,7 +4189,7 @@
       "kind": "protocol",
       "owner": "P17",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1209,
+      "line": 1210,
       "definition_sha256": "6ce89d515bc0976d48d5d023feeb772670969230390bc098b15b47aae1405abf",
       "methods": [
         "execute"
@@ -4250,7 +4250,7 @@
       "kind": "protocol",
       "owner": "P07",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 751,
+      "line": 752,
       "definition_sha256": "1e4af696332080395229da6077d920ecabaa40299829fa0fe1112bc3a36e9e9a",
       "methods": [
         "preserve"
@@ -4352,7 +4352,7 @@
       "kind": "protocol",
       "owner": "P23",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1654,
+      "line": 1655,
       "definition_sha256": "80fc7170b363cd122763a09bcc575a839c369f24b1cb7c529bc4a4708738713d",
       "methods": [
         "build"
@@ -4499,7 +4499,7 @@
       "kind": "protocol",
       "owner": "P18",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1264,
+      "line": 1265,
       "definition_sha256": "58f7f6e71dbae339ed92f6459b0f383615e7e4990f396ea257ed50f8e698df99",
       "methods": [
         "finalize"
@@ -4581,7 +4581,7 @@
       "kind": "protocol",
       "owner": "P18",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1250,
+      "line": 1251,
       "definition_sha256": "2176bb1561f3fa96e9e4bb61128ff99b6070765b6689af72294cbb8a7d75ca36",
       "methods": [
         "prepare"
@@ -4647,7 +4647,7 @@
       "kind": "protocol",
       "owner": "P18",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1232,
+      "line": 1233,
       "definition_sha256": "28022ebda86c0cfb0dd3b37663dad921b0fed42de7b38d982462da67182fbe42",
       "methods": [
         "build"
@@ -4660,7 +4660,7 @@
       "kind": "protocol",
       "owner": "P18",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1253,
+      "line": 1254,
       "definition_sha256": "eec4e3bd38ffc9ef372460b501d84e52efec5f62669c638fa94dc01a35b47996",
       "methods": [
         "get",
@@ -4695,7 +4695,7 @@
       "kind": "protocol",
       "owner": "P05",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 617,
+      "line": 618,
       "definition_sha256": "f5248c4031d8d7e03b94f9fb68e0c1a29b0ab5306f7219eb26e69d7bdba669a2",
       "methods": [
         "create",
@@ -4772,7 +4772,7 @@
       "kind": "protocol",
       "owner": "P21",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1510,
+      "line": 1511,
       "definition_sha256": "90c4911481d10d881c8c70527b5d798a6b1cbb231e0738b6bb90e8340ced590d",
       "methods": [
         "mark_running",
@@ -4864,7 +4864,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 375,
+      "line": 376,
       "definition_sha256": "d1b57ec6a21b64674bb767153e4b1259995269872e110fc72e9737b133f9c000",
       "methods": [
         "get",
@@ -4878,7 +4878,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 379,
+      "line": 380,
       "definition_sha256": "163aae8a230528c771626d22938ac27cfeb79884cd25206ccf392800fc1f3787",
       "methods": [
         "register_raw_revision",
@@ -4933,7 +4933,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 365,
+      "line": 366,
       "definition_sha256": "f49580f4eadb288496af724512629ab7788d5ce8350599a186ec1167a1918218",
       "methods": [
         "get_scan",
@@ -4947,7 +4947,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 369,
+      "line": 370,
       "definition_sha256": "feb18ca09b3dc1c6df2193f067333eb4402ac964f33e560bdf0ba44a80dc34ec",
       "methods": [
         "begin_scan",
@@ -5033,7 +5033,7 @@
       "kind": "protocol",
       "owner": "P16",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1156,
+      "line": 1157,
       "definition_sha256": "0c6f34798aea76ae22f8d598f0d53624242ad456d48111bb4333ded2cce281d9",
       "methods": [
         "build"
@@ -5070,7 +5070,7 @@
       "kind": "protocol",
       "owner": "P16",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1159,
+      "line": 1160,
       "definition_sha256": "bd52d9c69571483a58cc43d631e0c470061877980fa6023a7758ac5f354b1037",
       "methods": [
         "promote",
@@ -5084,7 +5084,7 @@
       "kind": "protocol",
       "owner": "P16",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1174,
+      "line": 1175,
       "definition_sha256": "704189a019d599160e3973f42d8a6bca590ecaa998826bec02818402766f6e98",
       "methods": [
         "open_current"
@@ -5097,7 +5097,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 412,
+      "line": 413,
       "definition_sha256": "d17244574ad954a89cf552a3901ee5449e09c7979a5a8811944a9e3f3bdee89c",
       "methods": [
         "current",
@@ -5129,7 +5129,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 416,
+      "line": 417,
       "definition_sha256": "a9becedbeee7ad48fcfe2e380f3fe96939e5b65359dcd0994810cf55409f20bc",
       "methods": [
         "register_build",
@@ -5258,7 +5258,7 @@
       "kind": "protocol",
       "owner": "P07",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 780,
+      "line": 781,
       "definition_sha256": "7b3979cf252a932b9692df624feb0038337a02aebd1d26c426fde25d7caba22d",
       "methods": [
         "run"
@@ -5418,7 +5418,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 346,
+      "line": 347,
       "definition_sha256": "51c974793536384089f61360b9481ec78b18344df89e151aefb68b90334dffcf",
       "methods": [
         "get",
@@ -5432,7 +5432,7 @@
       "kind": "protocol",
       "owner": "P04",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 350,
+      "line": 351,
       "definition_sha256": "6a11a8eb0f6f27670acf3fea3ffc7a1d926d99f5d5d2cf9fea097541b9476103",
       "methods": [
         "upsert_descriptor",
@@ -5466,7 +5466,7 @@
       "kind": "protocol",
       "owner": "P06",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 705,
+      "line": 706,
       "definition_sha256": "dde939dacd350394b1648bd29326a012a480c934d35cf945e463db0446494238",
       "methods": [
         "inspect",
@@ -5517,7 +5517,7 @@
       "kind": "protocol",
       "owner": "P17",
       "source": "PUBLIC_INTERFACES.md",
-      "line": 1188,
+      "line": 1189,
       "definition_sha256": "88f115ed13271fbb816ea78ae1ff87a80e5fd75473279b88dfd7cb7bc8b13f57",
       "methods": [
         "evaluate"
