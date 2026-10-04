@@ -1,13 +1,18 @@
-# Nightly refresh of the retained SECOP tables; deliberately absent from
-# kustomization.yaml and shipped suspended. Main replaces ACCEPTED_API_TAG with
-# the exact accepted sha-<40 hex> API tag, applies this file, runs one manual
-# Job from it (kubectl create job --from=cronjob/retained-tables-nightly ...),
-# and only after that run succeeds unsuspends it. See ops/kubernetes/README.md.
-# 04:30 Bogotá runs after SECOP's nightly replace (contracts about 02:15).
+# Nightly refresh of the four retained SECOP tables that change every night;
+# plans and contract changes run in retained-tables-evening.yaml. Processes
+# alone took 1 h 40 min on Pegasus (43 min to fetch, 56 min to build).
+# Deliberately absent from kustomization.yaml
+# and shipped suspended. Main replaces ACCEPTED_API_TAG with the exact accepted
+# sha-<40 hex> API tag, applies this file, runs one manual Job from it
+# (kubectl create job --from=cronjob/retained-tables-nightly ...), and only
+# after that run succeeds unsuspends it. See ops/kubernetes/README.md.
+# 04:30 Bogotá runs after SECOP's overnight loads and before the morning ones
+# (source update times observed 2026-10-03: bids 01:28, contracts 02:47,
+# suppliers 07:35, processes 14:57), and bids and suppliers go first.
 # Tables run one at a time under the store lock and the node-wide heavy-job
 # lock shared with the geographic refresh; a failed table keeps serving its
-# previous revision and records why. Forbid covers this CronJob only; the CLI
-# locks also reject a manual overlap.
+# previous revision and records why. Forbid covers this CronJob only; the
+# CLI locks also reject a manual or evening overlap.
 # Docs: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
 apiVersion: batch/v1
 kind: CronJob
@@ -70,7 +75,14 @@ spec:
                 - refresh
                 - --root
                 - /srv/cpdi/work/tables
-                - --all
+                - --table
+                - secop.bids
+                - --table
+                - secop.suppliers
+                - --table
+                - secop.processes
+                - --table
+                - secop.contracts
                 - --deadline-seconds
                 - "13800"
                 - --memory-mb

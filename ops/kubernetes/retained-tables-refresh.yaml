@@ -4,8 +4,9 @@
 #   sed -e s/ACCEPTED_API_TAG/sha-.../ -e s/TABLE_ID/secop.bids/ \
 #     -e s/TABLE_JOB/bids-$(date +%Y%m%d%H%M)/ ops/kubernetes/retained-tables-refresh.yaml \
 #     | kubectl create -f -
-# The pod is the nightly CronJob's pod with --table instead of --all; a test
-# keeps the two identical. A failure never touches the published revision.
+# The pod is the CronJobs' pod with one table and the evening deadline, long
+# enough for a first full load of contract changes; a test keeps them
+# identical. A failure never touches the published revision.
 # Docs: https://kubernetes.io/docs/concepts/workloads/controllers/job/
 apiVersion: batch/v1
 kind: Job
@@ -20,7 +21,7 @@ spec:
   parallelism: 1
   completions: 1
   backoffLimit: 0
-  activeDeadlineSeconds: 14400
+  activeDeadlineSeconds: 21000
   ttlSecondsAfterFinished: 259200
   template:
     metadata:
@@ -61,7 +62,7 @@ spec:
             - --table
             - TABLE_ID
             - --deadline-seconds
-            - "13800"
+            - "20400"
             - --memory-mb
             - "1536"
           env:
