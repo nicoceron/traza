@@ -27,11 +27,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def serve(workspace: Path, port: int) -> None:
     import uvicorn
-    from ops.runtime.api_entrypoint import JsonLogger
     from ops.runtime.company_directory import CompanyDirectory
 
     from cpdi_api import build_runtime_services, create_app
     from cpdi_config import ApiSettings
+    from cpdi_observability import CanonicalStructuredLogger
 
     os.environ["CPDI_BOOTSTRAP_API_TOKEN_FILE"] = str(workspace / "bootstrap-token")
     os.environ["CPDI_MATERIALIZED_REGISTRY_PATH"] = str(
@@ -55,7 +55,7 @@ def serve(workspace: Path, port: int) -> None:
             "app_token_pepper_file": str(workspace / "pepper"),
         }
     )
-    services = build_runtime_services(settings, JsonLogger())
+    services = build_runtime_services(settings, CanonicalStructuredLogger(service="api", component="runtime", package_id="P22"))
     services = replace(services, company_directory=CompanyDirectory(workspace / "directory"))
     uvicorn.run(create_app(settings, services), host="127.0.0.1", port=port, access_log=False)
 
@@ -112,7 +112,9 @@ def run(output: Path) -> None:
             )
             try:
                 base = f"http://127.0.0.1:{port}"
-                client = httpx.Client(base_url=base, timeout=20, follow_redirects=False, trust_env=False)
+                client = httpx.Client(
+                    base_url=base, timeout=20, follow_redirects=False, trust_env=False
+                )
                 deadline = time.monotonic() + 180
                 while time.monotonic() < deadline:
                     assert process.poll() is None, "API startup failed; inspect private server log"
@@ -132,7 +134,9 @@ def run(output: Path) -> None:
                     if extra:
                         params["unknown"] = 1
                     headers = {"Authorization": "Bearer " + token} if authenticated else {}
-                    response = client.get("/v1/organizations/discover", params=params, headers=headers)
+                    response = client.get(
+                        "/v1/organizations/discover", params=params, headers=headers
+                    )
                     assert response.status_code == status, (
                         f"Discovery returned HTTP {response.status_code}, expected {status}"
                     )
