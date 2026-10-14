@@ -13,8 +13,8 @@ marker always run.
 
 from __future__ import annotations
 
-from pathlib import Path
 import os
+from pathlib import Path
 
 import pytest
 
@@ -26,8 +26,9 @@ RETAINED_STATE = ROOT / "releases/native_stack_r1/state"
 RETAINED_DATASETS = {
     "source-foundation": RETAINED_DATA / "source-foundation",
     "survey-discovery": RETAINED_DATA / "survey-discovery",
-    "company-directory": Path(os.environ.get("CPDI_COMPANY_DIRECTORY_TEST_ROOT") or
-                              RETAINED_STATE / "company-directory").resolve(),
+    "company-directory": Path(
+        os.environ.get("CPDI_COMPANY_DIRECTORY_TEST_ROOT") or RETAINED_STATE / "company-directory"
+    ).resolve(),
 }
 
 
@@ -47,9 +48,11 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
                     f"{sorted(RETAINED_DATASETS)}, got {marker.args!r} {marker.kwargs!r}"
                 )
             missing = [
-                (RETAINED_DATASETS[name].relative_to(ROOT).as_posix()
-                 if RETAINED_DATASETS[name].is_relative_to(ROOT)
-                 else RETAINED_DATASETS[name].as_posix())
+                (
+                    RETAINED_DATASETS[name].relative_to(ROOT).as_posix()
+                    if RETAINED_DATASETS[name].is_relative_to(ROOT)
+                    else RETAINED_DATASETS[name].as_posix()
+                )
                 for name in marker.args
                 if not RETAINED_DATASETS[name].is_dir()
             ]
