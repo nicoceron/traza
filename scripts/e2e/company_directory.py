@@ -55,7 +55,9 @@ def serve(workspace: Path, port: int) -> None:
             "app_token_pepper_file": str(workspace / "pepper"),
         }
     )
-    services = build_runtime_services(settings, CanonicalStructuredLogger(service="api", component="runtime", package_id="P22"))
+    services = build_runtime_services(
+        settings, CanonicalStructuredLogger(service="api", component="runtime", package_id="P22")
+    )
     services = replace(services, company_directory=CompanyDirectory(workspace / "directory"))
     uvicorn.run(create_app(settings, services), host="127.0.0.1", port=port, access_log=False)
 
@@ -143,7 +145,7 @@ def run(output: Path) -> None:
                     return response.json()
 
                 request("Ecopetrol", 401, authenticated=False)
-                request("Ecopetrol", 422, extra="&unknown=1")
+                request("Ecopetrol", 400, extra="&unknown=1")
                 labels = json.loads(
                     (ROOT / "tests/e2e/fixtures/company_discovery_benchmark.json").read_text()
                 )
