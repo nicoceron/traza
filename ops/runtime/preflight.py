@@ -1,4 +1,4 @@
-"""Strict production configuration checks for the P22 Compose overlay.
+"""Strict production configuration checks for the P22 runtime.
 
 This module only inspects process environment and read-only configuration files.
 It deliberately does not open a network client or an object-store connection;

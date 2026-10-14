@@ -17,9 +17,9 @@ through [the retained-data procedure](CODE_AND_RETAINED_DATA.md).
 
 The user-owned tools are under `/home/ceron/.local/bin`: Python 3.12 through uv,
 Node 22, and the Docker client. Set this PATH explicitly in noninteractive jobs.
-The Compose client plugin uses
-`DOCKER_CONFIG=/home/ceron/.local/share/cpdi-docker`. It can validate configuration
-without a daemon; this does not establish image-build readiness. Tool versions,
+The Docker client uses
+`DOCKER_CONFIG=/home/ceron/.local/share/cpdi-docker`. Client installation
+does not establish daemon or image-build readiness. Tool versions,
 upstream checksums and installation receipts are retained on Pegasus under
 `cpdi-local-build/tooling` and `.local/share/cpdi-tooling`.
 

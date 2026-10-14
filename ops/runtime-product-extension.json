@@ -4,21 +4,21 @@
   "extends": "spec/native-stack-r1/RUNTIME_REGISTRY.json",
   "source_of_truth": "docs/product/SCHEDULED_WORK.md#runtime-boundary",
   "compatibility": "Additive API listener process; frozen R1 registry and state ownership remain unchanged. Dagster remains the sole scheduler and P05 remains the application-state writer.",
-  "compose_services": [
+  "internal_callback_url": "http://api:8001",
+  "state_ownership_change": false,
+  "scheduler_change": false,
+  "runtime_listeners": [
     {
       "name": "api-internal",
       "role": "Signed FastAPI callbacks using the existing API image and application services",
       "public": false,
       "container_port": 8001,
-      "listener_scope": "API network namespace on backend network only; no host publication or public proxy route",
+      "listener_scope": "Second container in the API Kubernetes pod; port 8001 exposed through ClusterIP only, with no public proxy route",
       "same_configuration_as": "api",
       "configuration": {
-        "ports": [],
-        "networks": [],
-        "network_mode": "service:api",
-        "depends_on": {
-          "api": {"condition": "service_healthy"}
-        },
+        "container": "api-internal",
+        "deployment": "api",
+        "secret_storage": "separate memory-backed private directory",
         "entrypoint": [
           "python",
           "/app/ops/runtime/secure_entrypoint.py",
@@ -33,15 +33,10 @@
       }
     }
   ],
-  "compose_service_updates": {
-    "dagster-daemon": {
-      "depends_on": {
-        "api-internal": {"condition": "service_healthy"},
-        "dagster-code": {"condition": "service_healthy"}
-      }
-    }
-  },
-  "internal_callback_url": "http://api:8001",
-  "state_ownership_change": false,
-  "scheduler_change": false
+  "kubernetes_service": {
+    "namespace": "cpdi",
+    "name": "api",
+    "port": 8001,
+    "visibility": "ClusterIP only"
+  }
 }

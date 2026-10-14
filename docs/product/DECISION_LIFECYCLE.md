@@ -93,13 +93,6 @@ has completed trusted startup (which grants the new internal permission), start
 only this sensor from the existing Dagster workspace:
 
 ```sh
-docker compose exec dagster-daemon dagster sensor start \
-  --workspace /etc/cpdi/dagster/workspace.yaml decision_expiry_sensor
-```
-
-Kubernetes equivalent:
-
-```sh
 kubectl -n cpdi exec deployment/dagster-daemon -- dagster sensor start \
   --workspace /etc/cpdi/dagster/workspace.yaml decision_expiry_sensor
 ```

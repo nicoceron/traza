@@ -22,8 +22,7 @@ adapter. Startup composition is serialized with a local filesystem lock;
 normal application writes use existing SQLite transactions. Private listener
 startup is idempotent and preserves the bootstrap credential.
 
-Compose runs `api-internal` in API's network namespace with no host port. The
-Kubernetes API pod runs it as a second container with a separate secret tmpfs;
+The Kubernetes API pod runs `api-internal` as a second container with a separate secret tmpfs;
 `api:8001` is exposed only through its ClusterIP service. The public app and
 edge proxy never expose `/internal/` routes. `INTERNAL_CALLBACK_URL` is
 `http://api:8001`; the existing mounted callback secret must match in API and
@@ -96,13 +95,6 @@ one source refresh may download multiple files or retry.
    the expected original creator remains active. Keep other watches paused for a
    single-watch acceptance run.
 3. Start only this sensor using the existing Dagster workspace:
-
-   ```sh
-   docker compose exec dagster-daemon dagster sensor start \
-     --workspace /etc/cpdi/dagster/workspace.yaml scheduled_watch_sensor
-   ```
-
-   Kubernetes equivalent:
 
    ```sh
    kubectl -n cpdi exec deployment/dagster-daemon -- dagster sensor start \
