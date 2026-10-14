@@ -176,7 +176,9 @@ def run(output: Path) -> None:
                         )
                         returned = {candidate["candidate_id"] for candidate in candidates}
                         if not expected:
-                            assert not returned, "Out-of-scope names must not produce a company match"
+                            assert not returned, (
+                                "Out-of-scope names must not produce a company match"
+                            )
                         assert expected <= returned, (
                             f"Discovery omitted a labeled {case['class']} candidate"
                         )
