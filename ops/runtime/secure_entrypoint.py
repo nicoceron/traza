@@ -1,4 +1,4 @@
-"""Copy Compose-mounted secret inputs into process-private tmpfs and exec the service."""
+"""Copy mounted secret inputs into process-private tmpfs and exec the service."""
 
 from __future__ import annotations
 
@@ -155,7 +155,7 @@ def main() -> int:
         command = command[1:]
     if not command:
         raise RuntimeError("SERVICE_COMMAND_MISSING")
-    os.execvpe(command[0], command, os.environ)  # noqa: S606 - no shell; fixed Compose command
+    os.execvpe(command[0], command, os.environ)  # noqa: S606 - no shell; fixed service command
     return 1
 
 

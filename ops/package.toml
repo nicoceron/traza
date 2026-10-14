@@ -6,4 +6,4 @@ public_modules = []
 allowed_network = []
 declared_state_writes = ["host/runtime configuration and declared persistent directories"]
 verify_command = "uv run python scripts/verify_package.py P22"
-required_reference_ids = ["cloudflare.full-strict", "cloudflare.origin-security", "dagster.compose", "dagster.deployment-architecture", "dagster.instance", "dagster.run-coordinators", "dagster.run-executors", "dagster.run-launchers", "dagster.run-monitoring", "dagster.workspace", "docker.compose-health", "hetzner.object-credentials", "nginx.proxy", "owasp.http-headers", "python.getpass", "python.ipaddress", "systemd.service", "tailscale.grants", "tailscale.ssh", "trivy.vex", "uv.dependency-groups", "uv.docker", "uv.project-locking", "weasyprint.security"]
+required_reference_ids = ["cloudflare.full-strict", "cloudflare.origin-security", "dagster.deployment-architecture", "dagster.instance", "dagster.run-coordinators", "dagster.run-executors", "dagster.run-launchers", "dagster.run-monitoring", "dagster.workspace", "owasp.http-headers", "python.getpass", "python.ipaddress", "trivy.vex", "uv.dependency-groups", "uv.docker", "uv.project-locking", "weasyprint.security"]

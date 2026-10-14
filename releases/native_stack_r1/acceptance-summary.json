@@ -15,7 +15,7 @@
     {
       "gate": "G1",
       "status": "blocked",
-      "summary": "Fresh linux/amd64 API, Dagster, and Litestream images have hash-verified CycloneDX SBOMs, zero critical/high Trivy findings, and a zero-finding reviewed repository secret scan. Production remains blocked until those exact images are pushed to the selected registry and deployment references use registry-issued immutable digests."
+      "summary": "The historical bundle retains image/supply-chain receipts for its pinned release. The retired VPS/Litestream profile is not the current runtime. Current K3s release acceptance requires release-bound API, Dagster and web digests with matching verification receipts; historical evidence does not approve the current pilot."
     },
     {
       "gate": "G2",
@@ -55,7 +55,7 @@
     {
       "gate": "G9",
       "status": "blocked",
-      "summary": "The bounded load harness, Litestream replication, isolated restore drill, production Compose render, and eight-test Litestream container smoke pass locally. Production load, cost, live-source concurrency, off-host RPO/RTO, and alert acceptance still require the target host and object store."
+      "summary": "Historical local load and recovery receipts belong to their pinned release and do not qualify the current K3s pilot. Current load, cost, source concurrency, off-host backup/restore RPO/RTO and alert acceptance require current target-host and storage evidence through the snapshot-release operators."
     },
     {
       "gate": "G10",
