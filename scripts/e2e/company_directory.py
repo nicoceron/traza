@@ -17,11 +17,10 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from dataclasses import replace
 from pathlib import Path
+
+import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -70,15 +69,20 @@ def digest(path: Path) -> str:
 
 
 def run(output: Path) -> None:
-    source = Path(
-        os.environ.get("CPDI_COMPANY_DIRECTORY_TEST_ROOT")
-        or ROOT / "releases/native_stack_r1/state/company-directory"
-    ).resolve() / "directory.sqlite"
+    source = (
+        Path(
+            os.environ.get("CPDI_COMPANY_DIRECTORY_TEST_ROOT")
+            or ROOT / "releases/native_stack_r1/state/company-directory"
+        ).resolve()
+        / "directory.sqlite"
+    )
     assert source.is_file(), "Accepted retained company directory is required"
     before = digest(source)
     output.mkdir(parents=True, exist_ok=False)
     (ROOT / "artifacts/tmp").mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="company-e2e-", dir=ROOT / "artifacts/tmp") as temporary:
+    with tempfile.TemporaryDirectory(
+        prefix="company-e2e-", dir=ROOT / "artifacts/tmp"
+    ) as temporary:
         workspace = Path(temporary).resolve()
         (workspace / "directory").mkdir()
         for name in ("pepper", "callback"):
@@ -93,71 +97,101 @@ def run(output: Path) -> None:
             port = listener.getsockname()[1]
         with (output / "server.log").open("wb") as log:
             process = subprocess.Popen(
-                [sys.executable, "-m", "scripts.e2e.company_directory", "--serve", str(workspace), "--port", str(port)],
+                [
+                    sys.executable,
+                    "-m",
+                    "scripts.e2e.company_directory",
+                    "--serve",
+                    str(workspace),
+                    "--port",
+                    str(port),
+                ],
                 cwd=ROOT,
                 stdout=log,
                 stderr=log,
             )
             try:
                 base = f"http://127.0.0.1:{port}"
+                client = httpx.Client(base_url=base, timeout=20, follow_redirects=False, trust_env=False)
                 deadline = time.monotonic() + 180
                 while time.monotonic() < deadline:
                     assert process.poll() is None, "API startup failed; inspect private server log"
                     try:
-                        with urllib.request.urlopen(base + "/health/live", timeout=5) as response:
-                            if response.status == 200:
-                                break
-                    except (urllib.error.URLError, TimeoutError):
+                        if client.get("/health/live").status_code == 200:
+                            break
+                    except httpx.HTTPError:
                         time.sleep(0.2)
                 else:
                     raise AssertionError("API startup deadline exceeded")
                 token = (workspace / "bootstrap-token").read_text().strip()
 
-                def request(query: str, status: int = 200, authenticated: bool = True, extra: str = ""):
-                    url = base + "/v1/organizations/discover?" + urllib.parse.urlencode(
-                        {"query": query, "limit": 20}
-                    ) + extra
+                def request(
+                    query: str, status: int = 200, authenticated: bool = True, extra: str = ""
+                ):
+                    params = {"query": query, "limit": 20}
+                    if extra:
+                        params["unknown"] = 1
                     headers = {"Authorization": "Bearer " + token} if authenticated else {}
-                    try:
-                        response = urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20)
-                    except urllib.error.HTTPError as error:
-                        response = error
-                    with response:
-                        assert response.status == status, f"Discovery returned HTTP {response.status}, expected {status}"
-                        return json.load(response)
+                    response = client.get("/v1/organizations/discover", params=params, headers=headers)
+                    assert response.status_code == status, (
+                        f"Discovery returned HTTP {response.status_code}, expected {status}"
+                    )
+                    return response.json()
 
                 request("Ecopetrol", 401, authenticated=False)
                 request("Ecopetrol", 422, extra="&unknown=1")
-                labels = json.loads((ROOT / "tests/e2e/fixtures/company_discovery_benchmark.json").read_text())
+                labels = json.loads(
+                    (ROOT / "tests/e2e/fixtures/company_discovery_benchmark.json").read_text()
+                )
                 counts = {}
                 with sqlite3.connect(source.as_uri() + "?mode=ro", uri=True) as db:
                     for case in labels["cases"]:
                         expected = set()
                         for name in case["expected"]:
-                            rows = db.execute("SELECT candidate_id FROM directory_candidate WHERE name=?", (name,)).fetchall()
+                            rows = db.execute(
+                                "SELECT candidate_id FROM directory_candidate WHERE name=?", (name,)
+                            ).fetchall()
                             assert rows, "Labels must belong to the accepted retained revision"
                             expected.update(row[0] for row in rows)
                         identifier = None
                         if case["class"] == "exact_nit":
-                            rows = db.execute("SELECT DISTINCT nit_base FROM directory_candidate WHERE name=?", (case["subject"],)).fetchall()
+                            rows = db.execute(
+                                "SELECT DISTINCT nit_base FROM directory_candidate WHERE name=?",
+                                (case["subject"],),
+                            ).fetchall()
                             assert len(rows) == 1
                             identifier = rows[0][0]
                         result = request(identifier or case["query"])
                         assert result["freshness"]["revision_id"] == labels["revision_id"]
-                        candidates = result["suggestions"] if case["class"] == "typo" else result["candidates"]
+                        candidates = (
+                            result["suggestions"]
+                            if case["class"] == "typo"
+                            else result["candidates"]
+                        )
                         returned = {candidate["candidate_id"] for candidate in candidates}
-                        assert expected <= returned, f"Discovery omitted a labeled {case['class']} candidate"
+                        assert expected <= returned, (
+                            f"Discovery omitted a labeled {case['class']} candidate"
+                        )
                         assert len(result["candidates"]) <= 20
                         if identifier:
                             assert returned == expected
-                            assert identifier not in json.dumps(result), "Public API echoed a company identifier"
+                            assert identifier not in json.dumps(result), (
+                                "Public API echoed a company identifier"
+                            )
                         counts[case["class"]] = counts.get(case["class"], 0) + 1
                 assert digest(source) == before, "Accepted source bytes must remain unchanged"
-                receipt = {"passed": True, "scope": "real API process, authentication, accepted SQLite directory, HTTP",
-                           "queries": counts, "authentication_rejection": True, "unknown_parameter_rejection": True,
-                           "source_sha256": before, "source_unchanged": True}
+                receipt = {
+                    "passed": True,
+                    "scope": "real API process, authentication, accepted SQLite directory, HTTP",
+                    "queries": counts,
+                    "authentication_rejection": True,
+                    "unknown_parameter_rejection": True,
+                    "source_sha256": before,
+                    "source_unchanged": True,
+                }
                 (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
                 print(json.dumps(receipt))
+                client.close()
             finally:
                 process.terminate()
                 try:
