@@ -1,5 +1,12 @@
 # Code versus retained data
 
+Catalog company-directory checks use the installed `company-directory` dataset
+and the root pytest collection gate. `CPDI_COMPANY_DIRECTORY_TEST_ROOT` may point
+both the gate and fixture at an operator-selected retained generation. Tests
+copy its SQLite database read-only before exercising mutations; no synthetic
+directory is substituted. A missing directory is an explicit retained-data
+skip, while an installed but invalid database fails the test.
+
 The September 8 checkpoint versions code, tests, contracts, documentation and
 small reviewed aggregate outputs. It does not upload the full company directory,
 source-foundation inventory, survey search database, raw source downloads or

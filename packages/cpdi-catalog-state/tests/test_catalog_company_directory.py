@@ -150,6 +150,7 @@ def test_unit_same_name_in_any_legal_form_is_retrieved_with_an_exact_name():
         assert len(ranked) == 3 and scanned == 3
 
 
+@pytest.mark.retained_data("company-directory")
 def test_actual_suggestion_keeps_source_evidence_separate(retained_directory):
     result = retained_directory.discover(
         {"kind": "name", "value": "distracon", "public_query": "DISTRACON"}
@@ -167,11 +168,8 @@ def test_actual_suggestion_keeps_source_evidence_separate(retained_directory):
 
 
 @pytest.fixture
-def retained_directory(tmp_path):
-    root = os.environ.get("CPDI_COMPANY_DIRECTORY_TEST_ROOT")
-    if not root:
-        pytest.skip("Requires actual retained directory; no fabricated company fixtures")
-    source = Path(root) / "directory.sqlite"
+def retained_directory(tmp_path, retained_company_directory):
+    source = retained_company_directory / "directory.sqlite"
     destination = tmp_path / "directory.sqlite"
     with sqlite3.connect(source.as_uri() + "?mode=ro", uri=True) as original:
         with sqlite3.connect(destination) as copied:
@@ -193,6 +191,7 @@ def test_partial_snapshot_cannot_initialize_or_replace(tmp_path):
     assert not path.exists()
 
 
+@pytest.mark.retained_data("company-directory")
 def test_actual_sqlite_fts_and_identifier_lookup_survive_restart(retained_directory):
     store = retained_directory
     with sqlite3.connect(store.path.as_uri() + "?mode=ro", uri=True) as db:
@@ -213,6 +212,7 @@ def test_actual_sqlite_fts_and_identifier_lookup_survive_restart(retained_direct
     )
 
 
+@pytest.mark.retained_data("company-directory")
 def test_no_interior_substring_match_and_stale_is_visible(retained_directory):
     store = retained_directory
     result = store.discover({"kind": "name", "value": "nequi", "public_query": "NEQUI"})
@@ -228,6 +228,7 @@ def test_no_interior_substring_match_and_stale_is_visible(retained_directory):
     assert stale["freshness"]["status"] == "stale"
 
 
+@pytest.mark.retained_data("company-directory")
 def test_real_rows_bad_page_count_revision_and_checkpoint_keep_last_good(retained_directory):
     store = retained_directory
     manifest = store.snapshot()
@@ -255,6 +256,7 @@ def test_real_rows_bad_page_count_revision_and_checkpoint_keep_last_good(retaine
     assert store.snapshot() == manifest
 
 
+@pytest.mark.retained_data("company-directory")
 def test_real_literal_conflicts_are_not_canonical_merges(retained_directory):
     store = retained_directory
     with sqlite3.connect(store.path.as_uri() + "?mode=ro", uri=True) as db:
@@ -271,6 +273,7 @@ def test_real_literal_conflicts_are_not_canonical_merges(retained_directory):
     )
 
 
+@pytest.mark.retained_data("company-directory")
 def test_transaction_rolls_back_after_delete_on_corrupt_real_projection(retained_directory):
     store = retained_directory
     manifest = store.snapshot()
@@ -311,6 +314,7 @@ def test_rues_staging_rejects_wrong_source_or_unfiltered_count_before_io(tmp_pat
         assert not list(tmp_path.iterdir())
 
 
+@pytest.mark.retained_data("company-directory")
 def test_rues_empty_staging_never_promotes_and_preserves_actual_6cat(retained_directory):
     import hashlib
 
@@ -350,11 +354,13 @@ def test_rues_empty_staging_never_promotes_and_preserves_actual_6cat(retained_di
     assert not list(source.parent.glob("rues-stage-*"))
 
 
+@pytest.mark.retained_data("company-directory")
 def test_rues_reader_cannot_silently_relabel_6cat(retained_directory):
     with pytest.raises(ContractViolation):
         RuesDirectoryStore(retained_directory.path).snapshot()
 
 
+@pytest.mark.retained_data("company-directory")
 def test_actual_fts_read_deadline_is_safe_and_does_not_change_generation(retained_directory):
     before = retained_directory.snapshot()
     bounded = CompanyDirectoryStore(retained_directory.path, read_timeout_seconds=0.000001)
@@ -366,6 +372,7 @@ def test_actual_fts_read_deadline_is_safe_and_does_not_change_generation(retaine
     assert retained_directory.snapshot() == before
 
 
+@pytest.mark.retained_data("company-directory")
 def test_read_deadline_covers_fetch_and_closes_connection(retained_directory):
     bounded = CompanyDirectoryStore(retained_directory.path, read_timeout_seconds=0.001)
     with pytest.raises(DependencyUnavailable) as error:
