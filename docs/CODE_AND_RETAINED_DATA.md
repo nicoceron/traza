@@ -1,5 +1,15 @@
 # Code versus retained data
 
+Company-directory acceptance now uses the end-to-end HTTP journey
+`uv run python -m scripts.e2e.company_directory --output artifacts/company-directory-e2e`.
+Run it on Pegasus inside the serial resource envelope. It starts the real API,
+bootstraps isolated authentication/state, reads a private copy of the accepted
+retained directory, checks the labeled discovery queries and confirms that the
+source bytes remain unchanged. A missing or invalid retained generation fails.
+`CPDI_COMPANY_DIRECTORY_TEST_ROOT` may select another accepted generation with
+matching labels. The obsolete catalog unit/integration suite was removed under
+the owner's end-to-end-only validation policy.
+
 The September 8 checkpoint versions code, tests, contracts, documentation and
 small reviewed aggregate outputs. It does not upload the full company directory,
 source-foundation inventory, survey search database, raw source downloads or
