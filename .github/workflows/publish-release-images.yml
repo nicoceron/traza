@@ -27,6 +27,8 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
+  # The K3s manifests pin this path, and it outlives the repo's rename to traza.
+  IMAGE_REPOSITORY: nicoceron/col-data-engine
 
 jobs:
   publish:
@@ -65,7 +67,7 @@ jobs:
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
           push: true
-          tags: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.image }}:sha-${{ github.sha }}
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_REPOSITORY }}/${{ matrix.image }}:sha-${{ github.sha }}
           build-args: |
             CPDI_RELEASE_ID=sha-${{ github.sha }}
           labels: |
@@ -78,9 +80,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          registry_ref="${REGISTRY}/${GITHUB_REPOSITORY}/${{ matrix.image }}:sha-${GITHUB_SHA}"
+          registry_ref="${REGISTRY}/${IMAGE_REPOSITORY}/${{ matrix.image }}:sha-${GITHUB_SHA}"
           registry_digest="${{ steps.build.outputs.digest }}"
-          immutable_ref="${REGISTRY}/${GITHUB_REPOSITORY}/${{ matrix.image }}@${registry_digest}"
+          immutable_ref="${REGISTRY}/${IMAGE_REPOSITORY}/${{ matrix.image }}@${registry_digest}"
           mkdir -p export
           docker pull --platform linux/amd64 "${immutable_ref}"
           docker image inspect "${immutable_ref}" > "export/${{ matrix.image }}.inspect.json"
