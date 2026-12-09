@@ -766,16 +766,22 @@ def compose_runtime_services(settings, logger):
         from ops.runtime.survey_briefs import SurveyBriefReads
         from ops.runtime.survey_reads import SurveyReads
 
-        survey_reads = SurveyReads(
-            Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
-        )
+        data_dir = Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
+        survey_reads = None
+        survey_briefs = None
+        if (data_dir / "survey-discovery" / "manifest.json").is_file():
+            survey_reads = SurveyReads(data_dir)
+            survey_briefs = SurveyBriefReads(survey_reads)
+        else:
+            logger.warning(
+                "api_survey_reads_not_composed",
+                safe_code="SURVEY_DISCOVERY_NOT_INSTALLED",
+            )
         services = replace(
             services,
-            ontology_coverage=OntologyCoverage(
-                Path(__file__).resolve().parents[2] / "releases/native_stack_r1/data"
-            ),
+            ontology_coverage=OntologyCoverage(data_dir),
             survey_reads=survey_reads,
-            survey_briefs=SurveyBriefReads(survey_reads),
+            survey_briefs=survey_briefs,
         )
     if geo_root := os.environ.get("CPDI_CITY_GEO_ROOT"):
         from cpdi_geography import CityGeoService

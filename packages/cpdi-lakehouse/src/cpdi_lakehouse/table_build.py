@@ -161,9 +161,20 @@ class TableBuildRuntime:
         self.memory_limit_mb = memory_limit_mb
         self.threads = threads
 
+    @property
+    def row_group_bytes_mb(self) -> int:
+        """Uncompressed row-group byte cap for wide Parquet writes."""
+
+        return max(64, min(96, self.memory_limit_mb // 12))
+
     @contextmanager
     def connection(
-        self, database: Path | None = None, *, ordered: bool = True
+        self,
+        database: Path | None = None,
+        *,
+        ordered: bool = True,
+        normalisers: bool = True,
+        threads: int | None = None,
     ) -> Iterator[duckdb.DuckDBPyConnection]:
         """A bounded connection; ``ordered=False`` lets statements without an
         ``ORDER BY`` run in parallel and in any order."""
@@ -173,7 +184,7 @@ class TableBuildRuntime:
             str(database) if database is not None else ":memory:",
             config={
                 "memory_limit": f"{self.memory_limit_mb}MB",
-                "threads": self.threads,
+                "threads": self.threads if threads is None else threads,
                 "temp_directory": str(self.temporary_directory / "spill"),
                 "preserve_insertion_order": ordered,
                 "autoinstall_known_extensions": False,
@@ -181,11 +192,14 @@ class TableBuildRuntime:
             },
         )
         try:
-            install_normalisers(connection)
+            if normalisers:
+                install_normalisers(connection)
             yield connection
-        except duckdb.OutOfMemoryException:
+        except duckdb.OutOfMemoryException as error:
             raise ResourceLimitExceeded(
-                "The table build exceeded its memory budget.", code="TABLE_BUILD_RESOURCE_LIMIT"
+                "The table build exceeded its memory budget.",
+                code="TABLE_BUILD_RESOURCE_LIMIT",
+                details={"duckdb": str(error)[:200]},
             ) from None
         finally:
             connection.close()
@@ -231,13 +245,13 @@ class TableStager:
         part = self.directory / f"part-{len(self.parts):05d}.parquet"
         columns = "{" + ", ".join(f"{_literal(name)}: 'VARCHAR'" for name in self.columns) + "}"
         try:
-            with self._runtime.connection() as connection:
+            with self._runtime.connection(normalisers=False) as connection:
                 connection.execute(
                     f"COPY (SELECT * FROM read_csv({_path(path)}, header = true, delim = ',', "
                     f"quote = '\"', escape = '\"', auto_detect = false, columns = {columns}, "
                     # The default 2 MB line bound; its read buffer is 16 lines.
                     "strict_mode = true, null_padding = false, parallel = false)) "
-                    f"TO {_path(part)} (FORMAT parquet, COMPRESSION zstd)"
+                    f"TO {_path(part)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 32768)"
                 )
                 rows, invalid, last = connection.execute(
                     "SELECT count(*), count(*) FILTER (source_row_id IS NULL OR NOT "
@@ -529,29 +543,51 @@ class TableBuilder:
         self.work = Path(plan.work)
         self.scratch = runtime.temporary_directory / "scratch.duckdb"
         self.typed = runtime.temporary_directory / "typed.parquet"
+        self.kept = runtime.temporary_directory / "kept.parquet"
         incremental = ":updated_at" in plan.header
         if tuple(plan.header) != build_header(self.definition, with_updated_at=incremental):
             raise ContractViolation("Build header is invalid.", code="TABLE_STAGING_INVALID")
         self.columns = [raw_name(name) for name in plan.header]
         self.outputs: list[str] = []
 
+    def _parquet_options(self) -> str:
+        return (
+            f"FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE {ROW_GROUP_SIZE}, "
+            f"ROW_GROUP_SIZE_BYTES '{self.runtime.row_group_bytes_mb}MB'"
+        )
+
     def build(self) -> TableBuildResult:
         self.work.mkdir(parents=True, exist_ok=True)
         self.scratch.unlink(missing_ok=True)
+        phase = "source"
         try:
             # Every ordered output below has an explicit ORDER BY.
             with self.runtime.connection(self.scratch, ordered=False) as connection:
                 install_divipola(connection, self.plan.divipola)
                 fetched = self._source(connection)
+                phase = "raw"
                 raw_rows, windows, high_water = self._raw(connection)
+                phase = "typed"
                 quality = self._typed(connection)
+                phase = "rows"
                 rows = self._rows(connection)
+                phase = "changes"
                 changes = self._changes(connection)
+            phase = "serving"
             serving, full_text = self._serving()
+        except ResourceLimitExceeded as error:
+            # Name the step that ran out of memory; the receipt and journal keep it.
+            detail = error.to_error_detail()
+            raise ResourceLimitExceeded(
+                "The table build exceeded its memory budget.",
+                code=detail.code,
+                details={**detail.details, "phase": phase},
+            ) from None
         finally:
             self.scratch.unlink(missing_ok=True)
             Path(f"{self.scratch}.wal").unlink(missing_ok=True)
             self.typed.unlink(missing_ok=True)
+            self.kept.unlink(missing_ok=True)
         files = {
             name: BuiltFile(
                 bytes=(self.work / name).stat().st_size,
@@ -639,22 +675,21 @@ class TableBuilder:
         window = window_sql(definition, self.plan.current_year)
         connection.execute(
             f"COPY (SELECT {columns}, {row_hash} AS row_hash, {key} AS row_key, "
-            f"{window} AS window_id FROM source {join}) TO {_path(raw)} "
-            f"(FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE {ROW_GROUP_SIZE})"
+            f"{window} AS window_id FROM source {join}) TO {_path(raw)} ({self._parquet_options()})"
         )
         connection.execute("DROP TABLE IF EXISTS repeats")
-        statistics = {
-            window: (rows, digest)
-            for window, rows, digest in connection.execute(
-                "SELECT window_id, count(*), sha256(string_agg(row_hash, ',' ORDER BY row_hash)) "
-                f"FROM read_parquet({_path(raw)}) GROUP BY window_id"
+        connection.execute("CHECKPOINT")
+        counts = {
+            window_id: int(row_count)
+            for window_id, row_count in connection.execute(
+                f"SELECT window_id, count(*) FROM read_parquet({_path(raw)}) GROUP BY window_id"
             ).fetchall()
         }
-        expected = {window: int(rows) for window, rows in self.plan.source_windows.items()}
+        expected = {window_id: int(rows) for window_id, rows in self.plan.source_windows.items()}
         mismatched = sorted(
-            window
-            for window in set(statistics) | set(expected)
-            if statistics.get(window, (0, ""))[0] != expected.get(window, 0)
+            window_id
+            for window_id in set(counts) | set(expected)
+            if counts.get(window_id, 0) != expected.get(window_id, 0)
         )
         if mismatched:
             raise IntegrityFailure(
@@ -663,21 +698,40 @@ class TableBuilder:
                 details={"windows": ",".join(mismatched[:20])},
             )
         empty = hashlib.sha256(b"").hexdigest()
+        digests: dict[str, str] = {}
+        for window_id, row_count in counts.items():
+            if row_count == 0:
+                digests[window_id] = empty
+                continue
+            digest = hashlib.sha256()
+            cursor = connection.execute(
+                f"SELECT row_hash FROM read_parquet({_path(raw)}) "
+                "WHERE window_id = ? ORDER BY row_hash",
+                [window_id],
+            )
+            first = True
+            while batch := cursor.fetchmany(50_000):
+                for (value,) in batch:
+                    if not first:
+                        digest.update(b",")
+                    digest.update(value.encode("ascii"))
+                    first = False
+            digests[window_id] = digest.hexdigest()
         windows = tuple(
             BuiltWindow(
-                window,
+                window_id,
                 rows,
-                statistics.get(window, (0, empty))[0],
-                statistics.get(window, (0, empty))[1],
+                counts.get(window_id, 0),
+                digests.get(window_id, empty),
             )
-            for window, rows in expected.items()
+            for window_id, rows in expected.items()
         )
         high_water = None
         if "source_updated_at" in self.columns:
             high_water = connection.execute(
                 f"SELECT max(source_updated_at) FROM read_parquet({_path(raw)})"
             ).fetchone()[0]
-        return sum(rows for rows, _ in statistics.values()), windows, high_water
+        return sum(counts.values()), windows, high_water
 
     # -- typed rows --
 
@@ -709,8 +763,7 @@ class TableBuilder:
         connection.execute(
             f"COPY (SELECT *, ({rejected}) AS rejected FROM "
             f"(SELECT {', '.join(inner)} FROM read_parquet({_path(raw)}){joins})) "
-            f"TO {_path(self.typed)} (FORMAT parquet, COMPRESSION zstd, "
-            f"ROW_GROUP_SIZE {ROW_GROUP_SIZE})"
+            f"TO {_path(self.typed)} ({self._parquet_options()})"
         )
         for lookup in lookups:
             connection.execute(f"DROP TABLE {_quote(lookup.table)}")
@@ -758,6 +811,7 @@ class TableBuilder:
                 "source_row_id DESC) AS n FROM typed WHERE NOT rejected) WHERE n = 1"
             )
             kept = connection.execute("SELECT count(*) FROM winners").fetchone()[0]
+            connection.execute("CHECKPOINT")
         else:
             kept = total - rejected_rows
         return {
@@ -775,23 +829,43 @@ class TableBuilder:
         order = ", ".join(
             f"{_quote(name)} NULLS LAST" for name in (*self.definition.sort_by, "row_key")
         )
-        if isinstance(self.definition.row_key, EntityKey):
-            kept = "source_row_id IN (SELECT source_row_id FROM winners)"
-        else:
-            kept = "NOT rejected"
         rows = self.work / "rows.parquet"
-        connection.execute(
-            f"COPY (SELECT {columns} FROM typed WHERE {kept} ORDER BY {order}) TO {_path(rows)} "
-            f"(FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE {ROW_GROUP_SIZE})"
-        )
+        if isinstance(self.definition.row_key, EntityKey):
+            # Filter winners before sorting so the semi-join hash table never shares
+            # the memory budget with the wide external ORDER BY sort.
+            connection.execute(
+                f"COPY (SELECT {columns} FROM typed SEMI JOIN winners USING (source_row_id)) "
+                f"TO {_path(self.kept)} ({self._parquet_options()})"
+            )
+            connection.execute("DROP VIEW typed")
+            connection.execute("DROP TABLE IF EXISTS winners")
+            connection.execute("CHECKPOINT")
+            self.typed.unlink(missing_ok=True)
+            sort_source = f"read_parquet({_path(self.kept)})"
+        else:
+            sort_source = "typed WHERE NOT rejected"
+        # Wide external ORDER BY + Parquet writes double per-thread working buffers;
+        # run the final sort single-threaded so it spills cleanly inside tight budgets.
+        if self.runtime.threads > 1:
+            connection.execute("SET threads = 1")
+        try:
+            connection.execute(
+                f"COPY (SELECT {columns} FROM {sort_source} ORDER BY {order}) "
+                f"TO {_path(rows)} ({self._parquet_options()})"
+            )
+        finally:
+            if self.runtime.threads > 1:
+                connection.execute(f"SET threads = {self.runtime.threads}")
+        if isinstance(self.definition.row_key, EntityKey):
+            self.kept.unlink(missing_ok=True)
+        else:
+            connection.execute("DROP VIEW typed")
+            self.typed.unlink(missing_ok=True)
         count, repeated = connection.execute(
             f"SELECT count(*), count(*) - count(DISTINCT row_key) FROM read_parquet({_path(rows)})"
         ).fetchone()
         if repeated:
             raise IntegrityFailure("Row keys repeat.", code="TABLE_ROW_KEY_REPEATED")
-        connection.execute("DROP VIEW typed")
-        connection.execute("DROP TABLE IF EXISTS winners")
-        self.typed.unlink(missing_ok=True)
         return int(count)
 
     def _changes(self, connection: duckdb.DuckDBPyConnection) -> dict[str, int]:
@@ -828,23 +902,31 @@ class TableBuilder:
         main = definition.table_id.split(".", 1)[1]
         rows = _path(self.work / "rows.parquet")
         tables: dict[str, int] = {}
-        with self.runtime.connection(serving) as connection:
+        # Load the main table preserving rows.parquet order, then flush so later
+        # sorted copies and FTS index builds each start with a clean buffer pool.
+        with self.runtime.connection(serving, ordered=True, normalisers=False) as connection:
             connection.execute(f"CREATE TABLE {_quote(main)} AS SELECT * FROM read_parquet({rows})")
-            for copy in definition.serving:
-                order = ", ".join(
-                    f"{_quote(name)} NULLS LAST" for name in (*copy.sort_by, "row_key")
-                )
-                where = f" WHERE {copy.where}" if copy.where else ""
+            tables[main] = int(
+                connection.execute(f"SELECT count(*) FROM {_quote(main)}").fetchone()[0]
+            )
+            connection.execute("CHECKPOINT")
+        for copy in definition.serving:
+            order = ", ".join(f"{_quote(name)} NULLS LAST" for name in (*copy.sort_by, "row_key"))
+            where = f" WHERE {copy.where}" if copy.where else ""
+            with self.runtime.connection(
+                serving, ordered=False, normalisers=False, threads=1
+            ) as connection:
                 connection.execute(
                     f"CREATE TABLE {_quote(copy.name)} AS SELECT * FROM read_parquet({rows})"
                     f"{where} ORDER BY {order}"
                 )
-            for name in (main, *(copy.name for copy in definition.serving)):
-                tables[name] = int(
-                    connection.execute(f"SELECT count(*) FROM {_quote(name)}").fetchone()[0]
+                tables[copy.name] = int(
+                    connection.execute(f"SELECT count(*) FROM {_quote(copy.name)}").fetchone()[0]
                 )
-            full_text = definition.search is not None
-            if full_text:
+                connection.execute("CHECKPOINT")
+        full_text = definition.search is not None
+        if full_text:
+            with self.runtime.connection(serving, ordered=False, normalisers=False) as connection:
                 try:
                     connection.execute("LOAD fts")
                 except duckdb.Error:
@@ -861,5 +943,5 @@ class TableBuilder:
                     "stemmer = 'spanish', stopwords = 'fts_stopwords', "
                     "ignore = '(\\.|[^a-z0-9])+', strip_accents = 1, lower = 1, overwrite = 1)"
                 )
-            connection.execute("CHECKPOINT")
+                connection.execute("CHECKPOINT")
         return tables, full_text

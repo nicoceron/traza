@@ -55,7 +55,7 @@ from cpdi_geography import (
 from cpdi_ingest import HostPolicyRegistry, ManagedHttpClient
 from ops.runtime.heavy_lock import configured_lock, configured_wait, heavy_job_lock
 
-USER_AGENT = "CPDI-GeoAnalytics/2 (+https://github.com/nicoceron/col-data-engine)"
+USER_AGENT = "Traza-GeoAnalytics/2 (+https://github.com/nicoceron/traza)"
 PAGE_BYTES = 64 * 1024 * 1024
 METADATA_BYTES = 2_000_000
 HOSTS = {

@@ -94,8 +94,8 @@ NORMALISER_MACROS: tuple[str, ...] = (
     "CREATE OR REPLACE TEMP MACRO cpdi_nit_compact(v) AS regexp_replace("
     "regexp_replace(upper(cpdi_trim(v)), '\\.0{1,2}$', ''), '[\\s.,' || chr(160) || ']', '', 'g')",
     f"CREATE OR REPLACE TEMP MACRO cpdi_nit_check_digit(b) AS (CASE WHEN "
-    f"regexp_full_match(b, '[89][0-9]{{8}}') THEN CAST(CASE WHEN ({_NIT_SUM}) % 11 < 2 "
-    f"THEN ({_NIT_SUM}) % 11 ELSE 11 - ({_NIT_SUM}) % 11 END AS VARCHAR) END)",
+    f"regexp_full_match(b, '[89][0-9]{{8}}') THEN "
+    f"['0', '1', '9', '8', '7', '6', '5', '4', '3', '2', '1'][({_NIT_SUM}) % 11 + 1] END)",
     "CREATE OR REPLACE TEMP MACRO cpdi_natural_person(kind) AS "
     f"coalesce(list_contains({_sql_list(NATURAL_PERSON_KINDS)}, cpdi_norm_name(kind)), false)",
     "CREATE OR REPLACE TEMP MACRO cpdi_nit_form(v, kind) AS (CASE "
@@ -112,8 +112,9 @@ NORMALISER_MACROS: tuple[str, ...] = (
     "ELSE 'other_id' END)",
     "CREATE OR REPLACE TEMP MACRO cpdi_nit_base(v, kind) AS (CASE WHEN "
     "cpdi_nit_form(v, kind) IN ('nit', 'nit_dv') THEN left(cpdi_nit_compact(v), 9) END)",
-    "CREATE OR REPLACE TEMP MACRO cpdi_nit_dv(v, kind) AS "
-    "cpdi_nit_check_digit(cpdi_nit_base(v, kind))",
+    "CREATE OR REPLACE TEMP MACRO cpdi_nit_dv(v, kind) AS (CASE WHEN "
+    "cpdi_nit_form(v, kind) IN ('nit', 'nit_dv') THEN "
+    "cpdi_nit_check_digit(left(cpdi_nit_compact(v), 9)) END)",
     # --- UNSPSC --------------------------------------------------------------
     "CREATE OR REPLACE TEMP MACRO cpdi_unspsc(v) AS (CASE WHEN "
     "regexp_full_match(upper(cpdi_trim(v)), '(V1\\.?)?[1-9][0-9]{7}') "
@@ -374,14 +375,25 @@ class KeyNormaliser:
     def nit(self, values: Sequence[str | None], kinds: Sequence[str | None] | None = None):
         kinds = list(kinds) if kinds is not None else [None] * len(values)
         values = list(values)
-        bases = self.apply("cpdi_nit_base", values, kinds)
-        dvs = self.apply("cpdi_nit_dv", values, kinds)
-        forms = self.apply("cpdi_nit_form", values, kinds)
-        digits = self.apply("cpdi_digits", values)
-        return [
-            NitValue(base, dv, form, digit)
-            for base, dv, form, digit in zip(bases, dvs, forms, digits, strict=True)
-        ]
+        size = len(values)
+        if size > self.MAX_ROWS or len(kinds) != size:
+            raise ContractViolation(
+                "Normaliser batch is invalid.", code="TABLE_NORMALISER_BATCH_INVALID"
+            )
+        table = pa.table(
+            {
+                "i": pa.array(range(size), pa.int64()),
+                "v": pa.array(values, pa.string()),
+                "k": pa.array(kinds, pa.string()),
+            }
+        )
+        with self._connection() as connection:
+            connection.register("cpdi_input", table)
+            rows = connection.execute(
+                "SELECT cpdi_nit_base(v, k), cpdi_nit_dv(v, k), "
+                "cpdi_nit_form(v, k), cpdi_digits(v) FROM cpdi_input ORDER BY i"
+            ).fetchall()
+        return [NitValue(*row) for row in rows]
 
     def places(
         self,

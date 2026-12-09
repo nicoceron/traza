@@ -85,7 +85,7 @@ from ops.runtime.heavy_lock import configured_lock, configured_wait, heavy_job_l
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 POLICY_ID = "retained-tables-socrata"
 SOURCE_SYSTEM_ID = "socrata-retained-tables"
-USER_AGENT = "CPDI-RetainedTables/1 (+https://github.com/nicoceron/col-data-engine)"
+USER_AGENT = "Traza-RetainedTables/1 (+https://github.com/nicoceron/traza)"
 PAGE_BYTES = 768 * 1024 * 1024
 METADATA_BYTES = 4 * 1024 * 1024
 COUNT_BYTES = 1024 * 1024
@@ -605,6 +605,8 @@ async def refresh(
                 receipt = await refresh_table(journal, definition, options)
             except Exception as error:
                 receipt = {"status": "failed", "table_id": table_id, "code": _code(error)}
+                if detail := _detail(error):
+                    receipt["detail"] = detail
             print(json.dumps(receipt, sort_keys=True, default=str), flush=True)
             receipts.append(receipt)
     return receipts

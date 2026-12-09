@@ -108,7 +108,7 @@ def test_runtime_topology_matches_frozen_registry() -> None:
     assert extension["extends"] == "spec/native-stack-r1/RUNTIME_REGISTRY.json"
     assert extension["state_ownership_change"] is extension["scheduler_change"] is False
     frozen_names = {item["name"] for item in runtime["compose_services"]}
-    additive_names = {item["name"] for item in extension["compose_services"]}
+    additive_names = {item["name"] for item in extension["runtime_listeners"]}
     assert frozen_names.isdisjoint(additive_names)
     pods = {
         item["metadata"]["name"]: item["spec"]["template"]["spec"]
@@ -118,23 +118,24 @@ def test_runtime_topology_matches_frozen_registry() -> None:
     }
     containers = {item["name"]: item for pod in pods.values() for item in pod["containers"]}
     assert set(containers) == (frozen_names | additive_names) - {"litestream"}
-    for service in extension["compose_services"]:
-        actual = containers[service["name"]]
-        reference = containers[service["same_configuration_as"]]
-        assert service["public"] is False
-        assert service["container_port"] == 8001
-        assert set(service["configuration"]) == {
-            "ports",
-            "networks",
-            "network_mode",
-            "depends_on",
+    for listener in extension["runtime_listeners"]:
+        actual = containers[listener["name"]]
+        reference = containers[listener["same_configuration_as"]]
+        assert listener["public"] is False
+        assert listener["container_port"] == 8001
+        assert set(listener["configuration"]) == {
+            "container",
+            "deployment",
+            "secret_storage",
             "entrypoint",
         }
+        assert listener["configuration"]["container"] == listener["name"]
+        assert listener["configuration"]["deployment"] == listener["same_configuration_as"]
         assert pods["cpdi-api"]["containers"] == [reference, actual]
         assert actual["ports"] == [
-            {"name": "internal", "containerPort": service["container_port"], "protocol": "TCP"}
+            {"name": "internal", "containerPort": listener["container_port"], "protocol": "TCP"}
         ]
-        assert actual["command"] == service["configuration"]["entrypoint"]
+        assert actual["command"] == listener["configuration"]["entrypoint"]
         for field in ("image", "env", "envFrom"):
             assert actual[field] == reference[field]
         mounts, reference_mounts = actual["volumeMounts"], reference["volumeMounts"]
@@ -155,6 +156,15 @@ def test_runtime_topology_matches_frozen_registry() -> None:
         if item["kind"] == "Service"
     ]
     assert all(item["spec"]["type"] == "ClusterIP" for item in services)
+    k8s_service = extension["kubernetes_service"]
+    api_service = next(
+        item
+        for item in services
+        if item["metadata"]["namespace"] == k8s_service["namespace"]
+        and item["metadata"]["name"] == k8s_service["name"]
+    )
+    assert api_service["spec"]["type"] == "ClusterIP"
+    assert any(port["port"] == k8s_service["port"] for port in api_service["spec"]["ports"])
     assert all("hostNetwork" not in pod for pod in pods.values())
 
 

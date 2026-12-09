@@ -262,8 +262,14 @@ function upstreamBase() {
     parsed.protocol === "http:" &&
     parsed.hostname === "api.cpdi.svc.cluster.local" &&
     parsed.port === "8000";
+  const localLoopbackHttp =
+    process.env.CPDI_ALLOW_LOCAL_HTTP_UPSTREAM === "true" &&
+    parsed.protocol === "http:" &&
+    (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+    /^[1-9][0-9]{0,4}$/.test(parsed.port) &&
+    Number(parsed.port) <= 65535;
   if (
-    (parsed.protocol !== "https:" && !privateClusterHttp) ||
+    (parsed.protocol !== "https:" && !privateClusterHttp && !localLoopbackHttp) ||
     parsed.username ||
     parsed.password ||
     parsed.pathname !== "/" ||
