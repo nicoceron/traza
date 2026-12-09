@@ -55,6 +55,8 @@ def test_cloudflare_wrangler_config_binds_single_container_and_r2_state() -> Non
     assert bindings == [{"class_name": "TrazaContainer", "name": "TRAZA_CONTAINER"}]
     worker_ts = (CLOUDFLARE / "src" / "index.ts").read_text(encoding="utf-8")
     assert "export { ContainerProxy }" in worker_ts
+    assert "TrazaContainer.outboundByHost =" in worker_ts
+    assert "static override outboundByHost" not in worker_ts
     assert '"traza-r2.internal"' in worker_ts
     assert "ALLOWED_R2_KEY" in worker_ts
     assert "CPDI_OIDC_ISSUER" in worker_ts

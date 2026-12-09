@@ -54,46 +54,6 @@ export class TrazaContainer extends Container<Env> {
   sleepAfter = "10m";
   enableInternet = true;
 
-  static override outboundByHost = {
-    "traza-r2.internal": async (request: Request, env: Env): Promise<Response> => {
-      const url = new URL(request.url);
-      const key = url.pathname.replace(/^\/+/, "");
-      if (!ALLOWED_R2_KEY.test(key)) {
-        return new Response("Forbidden key", { status: 403 });
-      }
-      if (request.method === "GET") {
-        const object = await env.TRAZA_STATE.get(key);
-        if (!object) {
-          return new Response("Not found", { status: 404 });
-        }
-        return new Response(object.body, {
-          status: 200,
-          headers: {
-            "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
-            "Cache-Control": "no-store",
-            ETag: object.httpEtag,
-          },
-        });
-      }
-      if (request.method === "PUT") {
-        const body = await request.arrayBuffer();
-        const stored = await env.TRAZA_STATE.put(key, body, {
-          httpMetadata: {
-            contentType: request.headers.get("Content-Type") ?? "application/octet-stream",
-          },
-        });
-        return new Response(
-          JSON.stringify({ ok: true, key, size: body.byteLength, etag: stored?.httpEtag ?? "" }),
-          {
-            status: 200,
-            headers: { "Content-Type": "application/json; charset=utf-8" },
-          },
-        );
-      }
-      return new Response("Method not allowed", { status: 405 });
-    },
-  };
-
   constructor(ctx: ConstructorParameters<typeof Container<Env>>[0], env: Env) {
     super(ctx, env);
     this.envVars = buildContainerEnv(env);
@@ -102,7 +62,7 @@ export class TrazaContainer extends Container<Env> {
   override async fetch(request: Request): Promise<Response> {
     try {
       const state = await this.getState();
-      if (state.status !== "healthy") {
+      if (!this.ctx.container?.running || state.status !== "healthy") {
         await this.startAndWaitForPorts(3000, {
           abort: request.signal,
           portReadyTimeoutMS: 60_000,
@@ -132,6 +92,48 @@ export class TrazaContainer extends Container<Env> {
     }
   }
 }
+
+// Assign via property [[Set]] rather than an ES2022 static class field so
+// Container's `static set outboundByHost` registers the handler in ContainerProxy.
+TrazaContainer.outboundByHost = {
+  "traza-r2.internal": async (request: Request, env: Env): Promise<Response> => {
+    const url = new URL(request.url);
+    const key = url.pathname.replace(/^\/+/, "");
+    if (!ALLOWED_R2_KEY.test(key)) {
+      return new Response("Forbidden key", { status: 403 });
+    }
+    if (request.method === "GET") {
+      const object = await env.TRAZA_STATE.get(key);
+      if (!object) {
+        return new Response("Not found", { status: 404 });
+      }
+      return new Response(object.body, {
+        status: 200,
+        headers: {
+          "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
+          "Cache-Control": "no-store",
+          ETag: object.httpEtag,
+        },
+      });
+    }
+    if (request.method === "PUT") {
+      const body = await request.arrayBuffer();
+      const stored = await env.TRAZA_STATE.put(key, body, {
+        httpMetadata: {
+          contentType: request.headers.get("Content-Type") ?? "application/octet-stream",
+        },
+      });
+      return new Response(
+        JSON.stringify({ ok: true, key, size: body.byteLength, etag: stored?.httpEtag ?? "" }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+        },
+      );
+    }
+    return new Response("Method not allowed", { status: 405 });
+  },
+};
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
