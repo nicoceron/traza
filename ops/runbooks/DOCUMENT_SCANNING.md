@@ -39,13 +39,11 @@ ReadTimeout 60
 Foreground yes             # under systemd/containers
 ```
 
-On the home K3s pilot, `ops/kubernetes/clamd.yaml` runs the official ClamAV
-image (pinned by digest) on Thinker as its unprivileged `clamav` user under the
-namespace's restricted Pod Security profile, with only `clamd.conf` and
-`freshclam.conf` mounted (the image's `/etc/clamav/certs` verifies databases).
-A NetworkPolicy admits only the API pods on port 3310. The local EICAR/clean-PDF
-acceptance test above passed against that exact image and configuration with
-all capabilities dropped.
+Run the official ClamAV image as an unprivileged `clamav` user with only
+`clamd.conf` and `freshclam.conf` mounted (the image's `/etc/clamav/certs`
+verifies databases) and network access restricted so only the API process can
+reach port 3310. The local EICAR/clean-PDF acceptance test above passed against
+that image and configuration with all capabilities dropped.
 
 Keep signatures current with `freshclam` (its own schedule and outbound access
 to the ClamAV mirrors). A stale database is an operational risk the scanner

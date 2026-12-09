@@ -77,8 +77,7 @@ The accepted 6cat directory occupies 47,349,760 bytes. The accepted RUES SQLite
 file occupies 1,997,611,008 bytes (about 1.86 GiB), including search and provenance
 indexes. Its approved 2,037,536-row source scan retained 1,423,728 observations
 and 1,423,727 candidates. Together the sources expose 1,440,111 candidates;
-this is not the number of unique companies in Colombia. Pegasus completed the
-import with 2 CPUs / 2 GiB; more available machine capacity is authorized when
-needed, as recorded in [the resource policy](PEGASUS_RESOURCE_POLICY.md).
+this is not the number of unique companies in Colombia. The reference import ran
+with 2 CPUs / 2 GiB RAM.
 See implementation and live receipts (`SURVEY_AND_DIRECTORY_IMPLEMENTATION_2026_09_08.md`, removed; see git history)
 for the exact release identity and current acceptance boundaries.

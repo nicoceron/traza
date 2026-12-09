@@ -4,14 +4,14 @@ import { readFile, readdir } from "node:fs/promises";
 import { createCpdiWebServer, normalizeDaneDepartmentBoundaries, staticFileForRequest } from "../server.mjs";
 
 test("release packaging retains every gateway the server loads and the P22 OFAC adapter", async () => {
-  const dockerWeb = await readFile(new URL("../../../Dockerfile.web", import.meta.url), "utf8");
-  const dockerApi = await readFile(new URL("../../../Dockerfile.api", import.meta.url), "utf8");
+  const dockerfile = await readFile(new URL("../../../deploy/cloudflare/Dockerfile", import.meta.url), "utf8");
   const server = await readFile(new URL("../server.mjs", import.meta.url), "utf8");
   // Derived from the server itself: a gateway added there but not packaged fails startup.
   const gateways = [...server.matchAll(/require\("\.\.\/\.\.\/api\/([a-z-]+\.js)"\)/g)].map(match => match[1]);
   assert.deepEqual(gateways.slice().sort(), ["cpdi-counterparty.js", "cpdi-geo.js", "cpdi-private.js", "cpdi-public.js"]);
-  for (const name of gateways) assert(dockerWeb.includes(`COPY --chown=node:node api/${name} api/${name}`));
-  assert(dockerApi.includes("uv sync --locked --no-dev --no-editable --inexact --package cpdi-source-web"));
+  for (const name of gateways) assert(dockerfile.includes(`COPY --chown=10001:10001 api/${name} /app/api/${name}`));
+  assert(dockerfile.includes("uv sync --locked --no-dev --no-editable --inexact --package cpdi-source-web"));
+  assert(dockerfile.includes("uv sync --locked --no-dev --no-editable --inexact --package cpdi-parsers"));
 });
 
 test("private GET and POST reach the authenticated handler, never static fallback", async () => {

@@ -65,12 +65,11 @@ the browser does not ingest the complete public-data corpus.
 
 ## Acceptance gates
 
-Before a LAN release is accepted:
+Before a preview or production release is accepted:
 
-1. strict TypeScript, frontend unit tests and the production Vite build pass;
+1. strict TypeScript, frontend unit tests, Cloudflare Worker typecheck, and the production Vite build pass;
 2. repository format, lint, package-boundary, registry and offline tests pass;
-3. immutable images are built from a reviewed Git SHA;
-4. Kubernetes reaches a stable rollout with all declared resource limits;
-5. every route is exercised against the live BFF and API;
-6. company and territory pages show real evidence, and incomplete source
+3. the Cloudflare Container image builds cleanly with `prewarm` and zero embedded secrets;
+4. end-to-end local and container runtime tests exercise the live BFF and API;
+5. company and territory pages show real evidence, and incomplete source
    coverage remains explicit.

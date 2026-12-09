@@ -34,8 +34,17 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DATA_ROOT = REPOSITORY_ROOT / "releases" / "native_stack_r1" / "data"
 WEB_ROOT = REPOSITORY_ROOT / "apps" / "web"
 
-RUNTIME_ROOT = Path(os.environ.get("TRAZA_RUNTIME_ROOT", "/app/runtime"))
-RELEASE_ID = os.environ.get("TRAZA_RELEASE_ID", "traza-cloudflare-worker")
+CLOUDFLARE_TRUSTED_PROXY_CIDRS = (
+    "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10"
+)
+
+
+def _runtime_root() -> Path:
+    return Path(os.environ.get("TRAZA_RUNTIME_ROOT", "/app/runtime"))
+
+
+def _release_id() -> str:
+    return os.environ.get("TRAZA_RELEASE_ID", "traza-cloudflare-worker")
 
 
 def _ensure_repo_on_path() -> None:
@@ -101,7 +110,7 @@ def _checkpoint_sqlite(db_path: Path) -> None:
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
 
-def prewarm() -> int:
+def prewarm(*, catalog_mode: str = "full") -> int:
     """Build secret-free public demo artifacts at container image build time."""
     _ensure_repo_on_path()
     from scripts.run_local_demo import (
@@ -115,22 +124,25 @@ def prewarm() -> int:
         RuntimeIds,
         _reconcile_legacy_socrata_catalog_aliases,
         _seed_external_metadata_manifest,
+        _seed_materialized_registry,
         _seed_socrata_public_metadata_registry,
     )
     from cpdi_app_state import SQLiteApplicationState
     from cpdi_catalog_state import SQLiteCatalogState
 
-    state = RUNTIME_ROOT / "state"
-    work = RUNTIME_ROOT / "work"
-    cache = RUNTIME_ROOT / "cache"
+    runtime_root = _runtime_root()
+    release_id = _release_id()
+    state = runtime_root / "state"
+    work = runtime_root / "work"
+    cache = runtime_root / "cache"
     for directory in (state, work, cache, work / "query-temp", work / "object-store"):
         directory.mkdir(parents=True, exist_ok=True)
 
     summary = build_secop_fixture_tables(work / "tables")
-    activation_path = ensure_dane_activation(RUNTIME_ROOT, release_id=RELEASE_ID)
-    ensure_ducklake_initialized(RUNTIME_ROOT)
+    activation_path = ensure_dane_activation(runtime_root, release_id=release_id)
+    ensure_ducklake_initialized(runtime_root)
 
-    # Pre-apply the 38 empty app.sqlite schema migrations using a throwaway pepper
+    # Pre-apply the empty app.sqlite schema migrations using a throwaway pepper
     # (no tenants, no API clients, and no secrets are written to app.sqlite).
     app_db = state / "app.sqlite"
     clock = RuntimeClock()
@@ -148,8 +160,8 @@ def prewarm() -> int:
         app_state.initialize()
     _checkpoint_sqlite(app_db)
 
-    # Pre-seed all 22,120 public catalog metadata records (Socrata + ICDE/external)
-    # directly into RUNTIME_ROOT/state/catalog.sqlite so boot does zero copying or JSONL seeding.
+    # Pre-seed public catalog metadata records directly into runtime_root/state/catalog.sqlite
+    # so container wake-up does zero copying or JSONL seeding.
     catalog_db = state / "catalog.sqlite"
     catalog_state = SQLiteCatalogState(
         catalog_db,
@@ -158,23 +170,34 @@ def prewarm() -> int:
         production=False,
     )
     catalog_state.initialize()
-    socrata_seeded = _seed_socrata_public_metadata_registry(
-        catalog_state,
-        DATA_ROOT / "socrata-public-metadata-manifest.json",
-        clock=clock,
-    )
-    _reconcile_legacy_socrata_catalog_aliases(catalog_state)
-    external_seeded = _seed_external_metadata_manifest(
-        catalog_state,
-        DATA_ROOT / "external-metadata-manifest.json",
-        clock=clock,
-    )
+    if catalog_mode == "full":
+        socrata_seeded = _seed_socrata_public_metadata_registry(
+            catalog_state,
+            DATA_ROOT / "socrata-public-metadata-manifest.json",
+            clock=clock,
+        )
+        _reconcile_legacy_socrata_catalog_aliases(catalog_state)
+        external_seeded = _seed_external_metadata_manifest(
+            catalog_state,
+            DATA_ROOT / "external-metadata-manifest.json",
+            clock=clock,
+        )
+        external_count = sum(external_seeded.values())
+    elif catalog_mode == "materialized":
+        socrata_seeded = _seed_materialized_registry(
+            catalog_state,
+            DATA_ROOT / "materialized-socrata-registry.json",
+            clock=clock,
+        )
+        external_count = 0
+    else:
+        raise ValueError(f"Unsupported catalog_mode: {catalog_mode}")
     _checkpoint_sqlite(catalog_db)
 
     total_rows = sum(item["rows"] for item in summary.values())
     print(
         f"TRAZA_PREWARM_OK tables={len(summary)} rows={total_rows} "
-        f"catalog_socrata={socrata_seeded} catalog_external={sum(external_seeded.values())} "
+        f"catalog_socrata={socrata_seeded} catalog_external={external_count} "
         f"activation={activation_path}",
         flush=True,
     )
@@ -182,14 +205,15 @@ def prewarm() -> int:
 
 
 def mint_viewer() -> int:
-    """Mint an ephemeral viewer-only bearer token into RUNTIME_ROOT/secrets."""
+    """Mint an ephemeral viewer-only bearer token into runtime_root/secrets."""
     _ensure_repo_on_path()
     from scripts.run_local_demo import ensure_viewer_token
 
+    runtime_root = _runtime_root()
     token = ensure_viewer_token(
-        RUNTIME_ROOT / "state" / "app.sqlite",
-        RUNTIME_ROOT / "secrets" / "pepper",
-        RUNTIME_ROOT / "secrets" / "public-reader-token",
+        runtime_root / "state" / "app.sqlite",
+        runtime_root / "secrets" / "pepper",
+        runtime_root / "secrets" / "public-reader-token",
     )
     sys.stdout.write(token)
     return 0
@@ -202,12 +226,14 @@ def serve() -> int:
     public_base_url = os.environ.get(
         "TRAZA_PUBLIC_BASE_URL", "https://traza.nicocerond.workers.dev"
     )
+    runtime_root = _runtime_root()
+    release_id = _release_id()
 
-    state = RUNTIME_ROOT / "state"
-    work = RUNTIME_ROOT / "work"
-    cache = RUNTIME_ROOT / "cache"
-    secrets_dir = RUNTIME_ROOT / "secrets"
-    logs_dir = RUNTIME_ROOT / "logs"
+    state = runtime_root / "state"
+    work = runtime_root / "work"
+    cache = runtime_root / "cache"
+    secrets_dir = runtime_root / "secrets"
+    logs_dir = runtime_root / "logs"
     for directory in (state, work, cache, logs_dir, work / "query-temp", work / "object-store"):
         directory.mkdir(parents=True, exist_ok=True)
     secrets_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -223,7 +249,7 @@ def serve() -> int:
     api_env.update(
         {
             "CPDI_ENVIRONMENT": "development",
-            "CPDI_RELEASE_ID": RELEASE_ID,
+            "CPDI_RELEASE_ID": release_id,
             "CPDI_API_ACTIVATION_FILE": str(state / "release-activation.json"),
             "CPDI_STATE_DIR": str(state),
             "CPDI_WORK_DIR": str(work),
@@ -233,7 +259,7 @@ def serve() -> int:
             "CPDI_LITESTREAM_REQUIRED": "false",
             "CPDI_RUN_PRODUCTION_PREFLIGHT": "false",
             "EDGE_MODE": "direct",
-            "TRUSTED_PROXY_CIDRS": "127.0.0.1/32,::1/128",
+            "TRUSTED_PROXY_CIDRS": CLOUDFLARE_TRUSTED_PROXY_CIDRS,
             "PUBLIC_BASE_URL": public_base_url,
             "CORS_ALLOWED_ORIGINS": public_base_url,
             "API_BIND_HOST": "127.0.0.1",
@@ -316,9 +342,12 @@ def serve() -> int:
                 log_path=api_log_path,
             )
 
+            mint_env = dict(os.environ)
+            mint_env["TRAZA_RUNTIME_ROOT"] = str(runtime_root)
             viewer_token = subprocess.check_output(  # noqa: S603
                 [sys.executable, str(Path(__file__).resolve()), "mint-viewer"],
                 cwd=REPOSITORY_ROOT,
+                env=mint_env,
                 text=True,
             ).strip()
 
@@ -346,6 +375,13 @@ def serve() -> int:
                 label="Traza Web/BFF",
                 log_path=web_log_path,
             )
+            _wait_for_http(
+                f"http://127.0.0.1:{web_port}/api/cpdi-public?path=%2Fhealth%2Fready",
+                web_proc,
+                timeout_seconds=30.0,
+                label="Traza BFF->API proxy",
+                log_path=web_log_path,
+            )
             print(f"TRAZA_CLOUDFLARE_CONTAINER_READY port={web_port}", flush=True)
 
             while not stop_requested:
@@ -366,7 +402,15 @@ def main(argv: list[str] | None = None) -> int:
     args = argv if argv is not None else sys.argv[1:]
     command = args[0] if args else "serve"
     if command == "prewarm":
-        return prewarm()
+        catalog_mode = "full"
+        if len(args) == 3 and args[1] == "--catalog":
+            catalog_mode = args[2]
+        elif len(args) != 1:
+            print(
+                "Usage: container_runtime.py prewarm [--catalog full|materialized]", file=sys.stderr
+            )
+            return 2
+        return prewarm(catalog_mode=catalog_mode)
     if command == "mint-viewer":
         return mint_viewer()
     if command == "serve":

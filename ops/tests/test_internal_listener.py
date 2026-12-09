@@ -3,14 +3,10 @@
 import socket
 import threading
 import time
-from pathlib import Path
 
 import httpx
 import uvicorn
-import yaml
 from test_runtime_composition import _entrypoint
-
-ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_actual_internal_listener_serves_health_and_rejects_public_routes(tmp_path, monkeypatch):
@@ -56,40 +52,6 @@ def test_actual_internal_listener_serves_health_and_rejects_public_routes(tmp_pa
         thread.join(timeout=10)
         sock.close()
     assert not thread.is_alive()
-
-
-def test_private_port_is_cluster_only_and_has_independent_secret_tmpfs():
-    deployment, service = list(yaml.safe_load_all((ROOT / "ops/kubernetes/api.yaml").read_text()))
-    pod = deployment["spec"]["template"]["spec"]
-    public, private = pod["containers"]
-    assert public["image"] == private["image"]
-    assert private["command"][4] == "ops.runtime.api_entrypoint:internal_app"
-    assert private["ports"] == [{"name": "internal", "containerPort": 8001, "protocol": "TCP"}]
-    assert public["volumeMounts"][-1]["name"] != private["volumeMounts"][-1]["name"]
-    assert service["spec"]["type"] == "ClusterIP"
-    assert {item["port"] for item in service["spec"]["ports"]} == {8000, 8001}
-    assert "hostNetwork" not in pod
-    assert private["env"] == public["env"]
-    assert private["envFrom"] == public["envFrom"]
-    assert private["readinessProbe"]["httpGet"] == {
-        "path": "/internal/health/details",
-        "port": "internal",
-    }
-    ingresses = list(yaml.safe_load_all((ROOT / "ops/kubernetes/ingress.yaml").read_text()))
-    backends = [
-        path["backend"]["service"]
-        for ingress in ingresses
-        for rule in ingress["spec"]["rules"]
-        for path in rule["http"]["paths"]
-    ]
-    assert all(backend["port"] == {"name": "http"} for backend in backends)
-    runtime = next(
-        item
-        for item in yaml.safe_load_all((ROOT / "ops/kubernetes/config.yaml").read_text())
-        if item["metadata"]["name"] == "cpdi-runtime"
-    )
-    assert service["metadata"]["name"] == "api"
-    assert runtime["data"]["INTERNAL_CALLBACK_URL"] == "http://api:8001"
 
 
 def test_startup_lock_excludes_an_independent_process(tmp_path, monkeypatch):

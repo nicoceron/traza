@@ -82,7 +82,7 @@ export function AppShell() {
 }
 
 function ExternalShell() {
-  return <div className="external-shell"><header className="external-header"><div className="brand-mark" aria-hidden="true">C</div><strong>CPDI · Solicitud privada</strong></header><main id="main-content" className="page" tabIndex={-1}><Outlet /></main></div>;
+  return <div className="external-shell"><header className="external-header"><div className="brand-mark" aria-hidden="true">T</div><strong>Traza · Solicitud privada</strong></header><main id="main-content" className="page" tabIndex={-1}><Outlet /></main></div>;
 }
 
 function WorkspaceShell() {
@@ -101,9 +101,9 @@ function WorkspaceShell() {
   }, []);
   const sidebarContent = <>
         <div className="brand-block">
-          <div className="brand-mark" aria-hidden="true">C</div>
+          <div className="brand-mark" aria-hidden="true">T</div>
           <div>
-            <strong>CPDI</strong>
+            <strong>Traza</strong>
             <span>Inteligencia pública colombiana</span>
           </div>
           <button className="icon-button sidebar-close" onClick={() => setMobileOpen(false)} aria-label="Cerrar navegación">
@@ -135,7 +135,7 @@ function WorkspaceShell() {
             <span className={`status-dot ${health.data?.ready ? "status-ready" : health.isError ? "status-error" : ""}`} />
             <strong>{health.data?.ready ? "Datos disponibles" : health.isError ? "Servicio no disponible" : "Verificando conexión"}</strong>
           </div>
-          <span>Espacio local · fuentes públicas</span>
+          <span>Traza · fuentes públicas</span>
         </div>
 </>;
   return (
@@ -143,11 +143,11 @@ function WorkspaceShell() {
       <a className="skip-link" href="#main-content">Saltar al contenido</a>
       <aside className="sidebar">{sidebarContent}</aside>
       <div className="app-main">
-        <header className="workspace-header"><span className="workspace-breadcrumb">CPDI <span>/</span> Decisiones con evidencia</span><WorkspaceCommand /><Badge tone="info">Consultas públicas · casos con credencial</Badge></header>
+        <header className="workspace-header"><span className="workspace-breadcrumb">Traza <span>/</span> Decisiones con evidencia</span><WorkspaceCommand /><Badge tone="info">Consultas públicas · casos con credencial</Badge></header>
         <header className="mobile-header">
           <SheetTrigger asChild><button className="icon-button" aria-label="Abrir navegación"><Menu size={20} /></button></SheetTrigger>
-          <div className="mobile-brand">CPDI</div>
-          <Badge tone={health.data?.ready ? "success" : "warning"}>{health.data?.ready ? "Listo" : "Local"}</Badge>
+          <div className="mobile-brand">Traza</div>
+          <Badge tone={health.data?.ready ? "success" : "warning"}>{health.data?.ready ? "Listo" : "Iniciando"}</Badge>
         </header>
         <main id="main-content" className="page" tabIndex={-1}>
           <Outlet />

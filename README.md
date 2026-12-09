@@ -86,8 +86,9 @@ under `releases/native_stack_r1/data/` and `fixtures/sources/socrata/secop/`:
 | `migrations` | Checksummed additive SQLite & DuckLake migrations |
 | `releases/native_stack_r1/data` | Hash-verified public catalogs, DIVIPOLA, DANE profiles, ontology mappings, and geo review catalog |
 | `fixtures` | Recorded 50-row SECOP II fixtures, contract vectors, and SQL guard fixtures |
+| `deploy/cloudflare` | Cloudflare Worker + Container deployment (`Dockerfile`, `container_runtime.py`, `wrangler.jsonc`) |
 | `scripts` | Local demo launcher (`run_local_demo.py`), boundary/lock/reference verifiers, and E2E scripts |
-| `ops` | Runtime entrypoints, retained-table & geo CLIs, and historical K3s reference manifests |
+| `ops` | Runtime entrypoints, retained-table & geo CLIs, and operational contract tests |
 | `spec/native-stack-r1` | Frozen R1 architectural baseline contracts |
 | `tests` | End-to-end integration and foundation verification suites |
 | `artifacts` | Git-ignored local demo state, temp directories, and build receipts |
@@ -108,21 +109,46 @@ uv run pytest -q ops/tests --basetemp=artifacts/tmp-ops
 npm --prefix apps/web-contract run typecheck
 npm --prefix apps/web run typecheck
 npm --prefix apps/web test
+npm --prefix deploy/cloudflare run typecheck
 ```
 
 Tests marked `@pytest.mark.retained_data(...)` require optional git-ignored derived
 indexes documented in [docs/CODE_AND_RETAINED_DATA.md](docs/CODE_AND_RETAINED_DATA.md)
 and are reported as skipped in a code-only checkout.
 
+## Cloudflare live preview deployment
+
+[`deploy/cloudflare/`](deploy/cloudflare/) packages the built React analyst console,
+same-origin Node BFF gateways, FastAPI service, pre-seeded catalog (22,120 public assets),
+DANE market profile activation, and all 6 SECOP II fixture tables into a single non-root
+Cloudflare Container fronted by a Cloudflare Worker (`TrazaContainer`).
+
+```sh
+npm --prefix deploy/cloudflare ci
+npm --prefix deploy/cloudflare run typecheck
+npm --prefix deploy/cloudflare run deploy
+```
+
+At image build time, `container_runtime.py prewarm` materializes only secret-free public
+artifacts (`app.sqlite` has zero tenants or API clients). On container start, `serve`
+generates ephemeral container-local secrets, starts FastAPI on loopback (`127.0.0.1`),
+mints a least-privilege `viewer` bearer token for the BFF, verifies `/api/cpdi-public`
+end-to-end readiness, and serves the app on port `3000`. The Worker strips client-supplied
+`X-Forwarded-For` headers and stamps `CF-Connecting-IP` so per-visitor rate limits remain
+isolated behind the container bridge.
+
 ## Deployment profiles & honest scope
 
-The primary way to run and evaluate Traza today is the **local standalone loopback
-profile** (`scripts/run_local_demo.py`). Historical reference manifests from an earlier
-two-node home K3s pilot (`thinker` / `pegasus`) remain preserved and contract-tested in
-[`ops/kubernetes/README.md`](ops/kubernetes/README.md) and
-[`docs/PILOT_OPERATING_PROFILE.md`](docs/PILOT_OPERATING_PROFILE.md); that pilot cluster
-and its former public tunnel hostname are not assumed live.
+The two active execution profiles are:
 
-Production hosting, external OIDC identity, off-host backups/recovery, source-terms
-review for non-CC datasets, and real-customer accessibility review remain explicit
-release gates before any public production launch.
+1. **Local standalone loopback profile** (`scripts/run_local_demo.py`) for development,
+   full E2E evaluation, and offline testing.
+2. **Cloudflare Worker + Container preview** (`deploy/cloudflare/`) for live public
+   evaluation of Traza over HTTPS (ephemeral container filesystem; sleeps after 10 minutes
+   of inactivity and ships the recorded 50-row SECOP II fixtures rather than continuous
+   live ingestion).
+
+Production hosting with durable off-host persistence/backups, external OIDC identity,
+continuous background workers, email/webhook delivery, source-terms review for non-CC
+datasets, and real-customer accessibility review remain explicit release gates before any
+public production launch.

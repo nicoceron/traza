@@ -6,10 +6,8 @@ import shutil
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 import pytest
-import yaml
 
 from cpdi_api import export_openapi, schema_app
 from cpdi_app_state import SQLiteApplicationState
@@ -19,7 +17,6 @@ from cpdi_lakehouse import DuckLakeRuntime
 from cpdi_orchestration import export_graph_snapshot, validate_definitions_loadable
 
 ROOT = Path(__file__).resolve().parents[2]
-KUBERNETES = ROOT / "ops" / "kubernetes"
 NOW = datetime(2026, 8, 27, 12, 0, tzinfo=UTC)
 
 
@@ -51,14 +48,6 @@ def _head() -> str:
         text=True,
     )
     return result.stdout.strip()
-
-
-def _kubernetes(name: str) -> list[dict[str, Any]]:
-    return [
-        item
-        for item in yaml.safe_load_all((KUBERNETES / name).read_text(encoding="utf-8"))
-        if isinstance(item, dict)
-    ]
 
 
 @pytest.mark.release_evidence
@@ -110,17 +99,7 @@ def test_runtime_topology_matches_frozen_registry() -> None:
     frozen_names = {item["name"] for item in runtime["compose_services"]}
     additive_names = {item["name"] for item in extension["runtime_listeners"]}
     assert frozen_names.isdisjoint(additive_names)
-    pods = {
-        item["metadata"]["name"]: item["spec"]["template"]["spec"]
-        for name in ("api.yaml", "dagster.yaml")
-        for item in _kubernetes(name)
-        if item["kind"] == "Deployment"
-    }
-    containers = {item["name"]: item for pod in pods.values() for item in pod["containers"]}
-    assert set(containers) == (frozen_names | additive_names) - {"litestream"}
     for listener in extension["runtime_listeners"]:
-        actual = containers[listener["name"]]
-        reference = containers[listener["same_configuration_as"]]
         assert listener["public"] is False
         assert listener["container_port"] == 8001
         assert set(listener["configuration"]) == {
@@ -131,41 +110,13 @@ def test_runtime_topology_matches_frozen_registry() -> None:
         }
         assert listener["configuration"]["container"] == listener["name"]
         assert listener["configuration"]["deployment"] == listener["same_configuration_as"]
-        assert pods["cpdi-api"]["containers"] == [reference, actual]
-        assert actual["ports"] == [
-            {"name": "internal", "containerPort": listener["container_port"], "protocol": "TCP"}
-        ]
-        assert actual["command"] == listener["configuration"]["entrypoint"]
-        for field in ("image", "env", "envFrom"):
-            assert actual[field] == reference[field]
-        mounts, reference_mounts = actual["volumeMounts"], reference["volumeMounts"]
-        assert mounts[:-1] == reference_mounts[:-1]
-        assert mounts[-1]["mountPath"] == reference_mounts[-1]["mountPath"]
-        assert mounts[-1]["name"] != reference_mounts[-1]["name"]
-    assert extension["internal_callback_url"] == "http://api:8001"
-    configuration = next(
-        item["data"]
-        for item in _kubernetes("config.yaml")
-        if item["metadata"]["name"] == "cpdi-runtime"
+        assert "ops.runtime.api_entrypoint:internal_app" in listener["configuration"]["entrypoint"]
+    assert extension["internal_callback_url"] == "http://127.0.0.1:8001"
+    container_runtime = (ROOT / "deploy/cloudflare/container_runtime.py").read_text(
+        encoding="utf-8"
     )
-    assert configuration["INTERNAL_CALLBACK_URL"] == extension["internal_callback_url"]
-    services = [
-        item
-        for name in ("api.yaml", "dagster.yaml")
-        for item in _kubernetes(name)
-        if item["kind"] == "Service"
-    ]
-    assert all(item["spec"]["type"] == "ClusterIP" for item in services)
-    k8s_service = extension["kubernetes_service"]
-    api_service = next(
-        item
-        for item in services
-        if item["metadata"]["namespace"] == k8s_service["namespace"]
-        and item["metadata"]["name"] == k8s_service["name"]
-    )
-    assert api_service["spec"]["type"] == "ClusterIP"
-    assert any(port["port"] == k8s_service["port"] for port in api_service["spec"]["ports"])
-    assert all("hostNetwork" not in pod for pod in pods.values())
+    assert '"API_BIND_HOST": "127.0.0.1"' in container_runtime
+    assert "internal_app" not in container_runtime
 
 
 def test_catalog_and_app_migrations_from_empty_and_previous_state(tmp_path: Path) -> None:
@@ -299,7 +250,7 @@ def test_release_tree_contains_no_embedded_private_keys_or_tokens() -> None:
         b"Authorization: Bearer ",
         b"AKIA",
     )
-    roots = [ROOT / "releases", ROOT / "ops", ROOT / "apps", ROOT / "packages"]
+    roots = [ROOT / "releases", ROOT / "ops", ROOT / "apps", ROOT / "packages", ROOT / "deploy"]
     generated_or_vendor_parts = {"__pycache__", "dist", "node_modules"}
     for base in roots:
         for path in base.rglob("*"):

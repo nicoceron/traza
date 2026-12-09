@@ -126,27 +126,17 @@ map view. Building floor filters apply to both the map and analytical results.
 
 ## Operations
 
-Refresh one or more layers on Pegasus with the running API image:
+Refresh one or more layers directly with the bounded CLI:
 
 ```bash
-ops/kubernetes/run-geo-refresh.sh bogota-hazard-flood bogota-census-2018 bogota-crashes
+uv run python -m ops.runtime.geo_city refresh --root /path/to/geo --layer bogota-hazard-flood
 ```
 
-That image includes P22's locked acquisition and parser dependencies as well as
+The runtime image includes P22's locked acquisition and parser dependencies as well as
 the API dependency closure. Population refresh uses P08 to read the reviewed
-SDP spreadsheet; both runtime images import that composition during their build.
+SDP spreadsheet; the Cloudflare Container image verifies those imports during its build.
 Workspace tests alone cannot establish an image's non-development dependencies.
 
-Each run is a bounded Job (`ops/kubernetes/geo-city-refresh.yaml`, 4 GiB / 2 CPU,
-3 h deadline) that prints one JSON receipt. The launcher requires Python 3 and
-kubectl, uses a unique Job name, and never deletes an earlier Job. It refuses a
-new run while any earlier Job for that layer is active, terminating, or lacks a
-terminal condition. It saves exact Job UID, pod ownership and logs under
-`artifacts/geo-refresh/` (or an absolute `--evidence-dir`) before starting another
-run. The launcher stops promptly on `Failed` or `FailureTarget`; the latter can
-precede pod termination and is never permission to start a replacement. Success
-requires `Complete` and terminated owned pods. Missing or replaced Jobs fail
-closed. This follows Kubernetes' [Job terminal condition contract](https://kubernetes.io/docs/concepts/workloads/controllers/job/#terminal-job-conditions).
 A failure before publication leaves the accepted revision untouched. The durable
 refresh journal records admission, the exact prepared candidate and publication
 separately from the process exit or later exposure work. An interrupted process

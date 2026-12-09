@@ -6,7 +6,6 @@ import json
 import os
 import stat
 from pathlib import Path
-from typing import Any
 
 import pytest
 import yaml
@@ -16,23 +15,7 @@ from ops.runtime.secure_entrypoint import prepare_secret_environment
 from cpdi_reports import default_report_registry
 
 ROOT = Path(__file__).resolve().parents[2]
-KUBERNETES = ROOT / "ops" / "kubernetes"
-
-
-def _kubernetes(name: str) -> list[dict[str, Any]]:
-    return [
-        item
-        for item in yaml.safe_load_all((KUBERNETES / name).read_text(encoding="utf-8"))
-        if isinstance(item, dict)
-    ]
-
-
-def _runtime_config() -> dict[str, str]:
-    return next(
-        item["data"]
-        for item in _kubernetes("config.yaml")
-        if item["metadata"]["name"] == "cpdi-runtime"
-    )
+CLOUDFLARE = ROOT / "deploy" / "cloudflare"
 
 
 def _litestream_replica(path: str) -> dict[str, object]:
@@ -318,40 +301,18 @@ def test_entrypoint_normalizes_kubernetes_fsgroup_setgid_directory(
     assert stat.S_IMODE(private_dir.stat().st_mode) == 0o700
 
 
-def test_kubernetes_injects_the_release_id_into_all_app_processes() -> None:
-    assert "CPDI_RELEASE_ID" in _runtime_config()
-    containers = [
-        container
-        for name in ("api.yaml", "dagster.yaml")
-        for item in _kubernetes(name)
-        if item["kind"] == "Deployment"
-        for container in item["spec"]["template"]["spec"]["containers"]
-    ]
-    assert [container["name"] for container in containers] == [
-        "api",
-        "api-internal",
-        "dagster-code",
-        "dagster-web",
-        "dagster-daemon",
-    ]
-    for container in containers:
-        assert container["envFrom"] == [{"configMapRef": {"name": "cpdi-runtime"}}]
-        assert all(item["name"] != "CPDI_RELEASE_ID" for item in container["env"])
-
-
-def test_kubernetes_wires_real_geography_and_report_assets() -> None:
-    runtime = _runtime_config()
-    assert "CPDI_API_ACTIVATION_FILE" not in runtime
-    assert runtime["CPDI_GEOGRAPHY_REFERENCE_PATH"] == (
-        "/app/releases/native_stack_r1/data/geography"
-    )
-    data_copy = (
+def test_cloudflare_container_wires_release_id_and_real_assets() -> None:
+    dockerfile = (CLOUDFLARE / "Dockerfile").read_text(encoding="utf-8")
+    runtime_py = (CLOUDFLARE / "container_runtime.py").read_text(encoding="utf-8")
+    assert "ENV NEXT_PUBLIC_CPDI_RELEASE_ID=traza-cloudflare-worker" in dockerfile
+    assert '"CPDI_RELEASE_ID": release_id' in runtime_py
+    assert (
         "COPY --chown=10001:10001 releases/native_stack_r1/data /app/releases/native_stack_r1/data"
+        in dockerfile
     )
-    for name in ("Dockerfile.api", "Dockerfile.dagster"):
-        dockerfile = (ROOT / name).read_text(encoding="utf-8")
-        assert data_copy in dockerfile
-        assert "COPY --chown=10001:10001 templates/reports /app/templates/reports" in dockerfile
+    assert "COPY --chown=10001:10001 templates/reports /app/templates/reports" in dockerfile
+    assert "CPDI_REPORT_TEMPLATE_DIR=/app/templates/reports" in dockerfile
+    assert '"CPDI_GEOGRAPHY_REFERENCE_PATH": str(DATA_ROOT / "geography")' in runtime_py
 
 
 def test_every_production_report_asset_is_present_and_readable() -> None:
@@ -369,14 +330,15 @@ def test_every_production_report_asset_is_present_and_readable() -> None:
         assert definition.stylesheet_path.read_bytes()
 
 
-def test_kubernetes_configuration_supplies_query_runtime_and_portfolio_alias() -> None:
-    runtime = _runtime_config()
-    assert runtime["CPDI_RELEASE_PORTFOLIO_PATH"] == (
-        "/app/releases/native_stack_r1/data/priority-source-portfolio.json"
+def test_cloudflare_container_supplies_bounded_query_runtime_and_portfolio() -> None:
+    runtime_py = (CLOUDFLARE / "container_runtime.py").read_text(encoding="utf-8")
+    assert '"CPDI_RELEASE_PORTFOLIO_PATH": str(DATA_ROOT / "priority-source-portfolio.json")' in (
+        runtime_py
     )
-    assert runtime["QUERY_TEMPORARY_DIRECTORY"] == "/srv/cpdi/work/query-temp"
-    assert runtime["QUERY_APPROVED_SCHEMAS"] == "gold,report"
-    assert runtime["QUERY_MEMORY_LIMIT_MB"] == "512"
+    assert '"QUERY_APPROVED_SCHEMAS": "gold,report"' in runtime_py
+    assert '"QUERY_MEMORY_LIMIT_MB": "512"' in runtime_py
+    assert '"QUERY_MAX_THREADS": "1"' in runtime_py
+    assert '"AGENT_ENABLED": "false"' in runtime_py
 
 
 def test_required_recovery_gate_fails_closed_without_replica_inputs(tmp_path: Path) -> None:

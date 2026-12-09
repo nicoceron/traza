@@ -295,14 +295,25 @@ def acceptance(path, scenario):
     (path / "control.json").write_text(json.dumps({"phase": scenario}))
     home = path / "dagster"
     home.mkdir()
-    document = next(
-        item["data"]["dagster.yaml"]
-        for item in yaml.safe_load_all((REPO / "ops/kubernetes/config.yaml").read_text())
-        if item["metadata"]["name"] == "cpdi-dagster"
-    )
-    config = yaml.safe_load(document)
-    config["local_artifact_storage"]["config"]["base_dir"] = str(home / "storage")
-    config["storage"]["sqlite"]["base_dir"] = str(home / "sqlite")
+    config = {
+        "local_artifact_storage": {
+            "module": "dagster._core.storage.root",
+            "class": "LocalArtifactStorage",
+            "config": {"base_dir": str(home / "storage")},
+        },
+        "storage": {"sqlite": {"base_dir": str(home / "sqlite")}},
+        "run_launcher": {"module": "dagster._core.launcher", "class": "DefaultRunLauncher"},
+        "run_coordinator": {
+            "module": "dagster._core.run_coordinator",
+            "class": "QueuedRunCoordinator",
+        },
+        "run_monitoring": {"enabled": True, "free_slots_after_run_end_seconds": 300},
+        "concurrency": {
+            "runs": {"max_concurrent_runs": 1},
+            "pools": {"granularity": "op", "default_limit": 1},
+        },
+        "telemetry": {"enabled": False},
+    }
     (home / "dagster.yaml").write_text(yaml.safe_dump(config))
     stack.workspace.write_text(
         yaml.safe_dump(
@@ -340,7 +351,6 @@ def acceptance(path, scenario):
                 "apps/dagster/src/cpdi_orchestration/callbacks.py",
                 "apps/api/src/cpdi_api/internal_repeated_work_routes.py",
                 "ops/runtime/organization_reads.py",
-                "ops/kubernetes/config.yaml",
                 "uv.lock",
             )
         },

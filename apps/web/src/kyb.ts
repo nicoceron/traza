@@ -4,7 +4,7 @@ import { canonicalHash } from "./opportunities";
 import { privateCaseRequest } from "./private-cases";
 
 // Versioned KYB templates, frozen requests and attested submissions. A request link is
-// shown once to the issuer; CPDI does not send e-mail and never reports a delivery.
+// shown once to the issuer; Traza does not send e-mail and never reports a delivery.
 const label = z.string().trim().min(1).max(200);
 export const conditionSchema = z.strictObject({ field: z.enum(["relationship", "jurisdiction", "activity"]), operator: z.enum(["equals", "in"]), values: z.array(z.string().trim().min(1).max(300)).min(1).max(20) });
 export const fieldKind = z.enum(["text", "long_text", "date", "number", "choice", "identifier"]);

@@ -274,3 +274,22 @@ def test_limiter_drops_idle_visitors_and_bounds_tracked_keys() -> None:
     assert admitted == [0.0, 0.0]
     assert overflow[0] == 0.0 and overflow[1] == pytest.approx(60.0)
     assert later == 0.0 and keys == ["e"]
+
+
+def test_cloudflare_worker_container_chain_isolates_visitors() -> None:
+    resolver = VisitorResolver(
+        [
+            "127.0.0.1/32",
+            "::1/128",
+            "10.0.0.0/8",
+            "172.16.0.0/12",
+            "192.168.0.0/16",
+            "100.64.0.0/10",
+        ]
+    )
+    # Worker stamps CF-Connecting-IP as X-Forwarded-For; Node BFF appends its container bridge hop.
+    visitor_a = _key(resolver, "127.0.0.1", x_forwarded_for="198.51.100.10, 10.0.0.2")
+    visitor_b = _key(resolver, "127.0.0.1", x_forwarded_for="203.0.113.20, 10.0.0.2")
+    assert visitor_a == "198.51.100.10"
+    assert visitor_b == "203.0.113.20"
+    assert visitor_a != visitor_b

@@ -45,6 +45,27 @@ jobs:
       - name: Build and verify charts, map worker, and API contracts
         run: npm test
 
+  cloudflare:
+    name: cloudflare worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: deploy/cloudflare
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: deploy/cloudflare/package-lock.json
+      - name: Install locked Cloudflare Worker dependencies
+        run: npm ci
+      - name: Typecheck Cloudflare Worker entrypoint
+        run: npm run typecheck
+
   sync:
     name: sync
     runs-on: ubuntu-latest

@@ -133,11 +133,12 @@ pointer swaps. See [`RETAINED_TABLES.md`](RETAINED_TABLES.md) for the complete f
   profile. Initializes SQLite state, DuckLake migrations, DANE profile activation, the 6
   SECOP II fixture retained tables, the FastAPI backend, and the Node web/BFF console in a
   single command under `artifacts/local-demo/`.
-- **Historical K3s pilot** ([`ops/kubernetes/README.md`](../ops/kubernetes/README.md),
-  [`PILOT_OPERATING_PROFILE.md`](PILOT_OPERATING_PROFILE.md)):
-  reference manifests and verification contracts from an earlier two-node home-LAN pilot
-  (`thinker` / `pegasus`). Preserved and contract-tested in `ops/tests/`, not required to
-  run or evaluate Traza locally.
-- **Separate production gates**: hosting, off-host backups, production identity/OIDC,
+- **Cloudflare Worker + Container preview** (`deploy/cloudflare/`): single non-root
+  container image prewarmed with secret-free public artifacts (22,120 catalog assets,
+  DANE market profile activation, and 6 SECOP II fixture tables), fronted by a Cloudflare
+  Worker that stamps `CF-Connecting-IP` for per-visitor rate-limit isolation and handles
+  cold-start wake-up cleanly. Ephemeral container storage (not durable customer state).
+- **Separate production gates**: durable off-host hosting and backups, production
+  identity/OIDC, continuous background workers and notification delivery,
   legal/source-rights sign-off for non-CC datasets, and real-customer accessibility
-  acceptance remain explicit release gates rather than claims of a local checkout.
+  acceptance remain explicit release gates rather than claims of a local or preview run.

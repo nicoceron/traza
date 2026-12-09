@@ -27,13 +27,13 @@ the six SECOP II datasets are the first.
 | The six SECOP definitions | `packages/cpdi-source-socrata/src/cpdi_source_socrata/secop_tables.py` |
 | DIVIPOLA reference and aliases | `packages/cpdi-geography/src/cpdi_geography/divipola_names.py` |
 | CLI and Socrata acquisition | `ops/runtime/retained_tables.py` |
-| CronJobs and one-table Job | `ops/kubernetes/retained-tables-{nightly,evening,refresh}.yaml` |
 | Recorded 50-row fixtures | `fixtures/sources/socrata/secop/<table_id>/` |
 
 ## The store
 
-The API pod mounts the data volume at `/srv/cpdi`; the store root is
-`/srv/cpdi/work/tables` (`CPDI_RETAINED_TABLES_ROOT` for readers):
+The store root is configured through `CPDI_RETAINED_TABLES_ROOT` (for example
+`artifacts/local-demo/work/tables` in the local demo or `/app/runtime/work/tables`
+in the Cloudflare Container preview):
 
 ```
 <table_id>/current.json                      {"revision_id", "manifest_sha256"}
@@ -176,12 +176,11 @@ SECOP_BIDS = TableDefinition(
    python -m ops.runtime.retained_tables status --root /abs/scratch/tables --verify
    ```
 
-5. Register the table in `table_definitions()` and add it to the nightly or
-   the evening CronJob (a test fails until every table is scheduled once),
-   choosing by its measured time; describe its columns where the API exposes
+5. Register the table in `table_definitions()`, and describe its columns where the API exposes
    them.
 
 ## Operating
 
-`ops/kubernetes/README.md` documents the two CronJobs: running them by hand,
-reading a failed run and rolling a table back to its previous revision.
+Use `python -m ops.runtime.retained_tables` (`refresh`, `status --verify`, `rollback`)
+against `--root <tables_root>` to refresh tables, inspect failure receipts, and roll
+back to a previously retained revision.

@@ -85,8 +85,8 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
     detail = error.envelope?.error.safe_message ?? error.message;
     if ([429, 502, 503, 504].includes(error.status)) title = "La fuente o el servicio está temporalmente degradado";
   } else if (error instanceof CpdiTransportError) {
-    title = "No hay conexión con el servicio local";
-    detail = "El navegador no pudo alcanzar el API de CPDI.";
+    title = "No hay conexión con el servicio";
+    detail = "El navegador no pudo alcanzar el API de Traza.";
     code = error.code;
   } else if (error instanceof Error) {
     detail = error.message;

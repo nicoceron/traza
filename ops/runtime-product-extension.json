@@ -4,21 +4,21 @@
   "extends": "spec/native-stack-r1/RUNTIME_REGISTRY.json",
   "source_of_truth": "docs/product/SCHEDULED_WORK.md#runtime-boundary",
   "compatibility": "Additive API listener process; frozen R1 registry and state ownership remain unchanged. Dagster remains the sole scheduler and P05 remains the application-state writer.",
-  "internal_callback_url": "http://api:8001",
+  "internal_callback_url": "http://127.0.0.1:8001",
   "state_ownership_change": false,
   "scheduler_change": false,
   "runtime_listeners": [
     {
       "name": "api-internal",
-      "role": "Signed FastAPI callbacks using the existing API image and application services",
+      "role": "Signed FastAPI callbacks using the existing API runtime and application services",
       "public": false,
       "container_port": 8001,
-      "listener_scope": "Second container in the API Kubernetes pod; port 8001 exposed through ClusterIP only, with no public proxy route",
+      "listener_scope": "Separate internal loopback/private listener on port 8001, never mounted on the public API app or proxied by the web BFF",
       "same_configuration_as": "api",
       "configuration": {
         "container": "api-internal",
         "deployment": "api",
-        "secret_storage": "separate memory-backed private directory",
+        "secret_storage": "separate private mode-0600 secret directory",
         "entrypoint": [
           "python",
           "/app/ops/runtime/secure_entrypoint.py",
@@ -26,17 +26,11 @@
           "uvicorn",
           "ops.runtime.api_entrypoint:internal_app",
           "--host",
-          "0.0.0.0",
+          "127.0.0.1",
           "--port",
           "8001"
         ]
       }
     }
-  ],
-  "kubernetes_service": {
-    "namespace": "cpdi",
-    "name": "api",
-    "port": 8001,
-    "visibility": "ClusterIP only"
-  }
+  ]
 }

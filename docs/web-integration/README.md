@@ -16,4 +16,4 @@ The private gateway supports two explicit access modes. Operator bearer credenti
 
 Pagination uses opaque `next_cursor` values. Errors render only `safe_message`, `code`, and `trace_id`. Evidence links retain evidence/source revision identifiers. Report downloads validate HTTP status and return blob plus content headers. The OpenAPI contract has no SSE endpoint, so `agentStream` truthfully implements abortable, state-deduplicated polling of the frozen agent-status route instead of inventing an API.
 
-Production Vercel origins may call only the production API allowlist. Approved previews call a preview/non-production API and never receive production mutation credentials. CORS credentials are disabled and the preflight allowlist is the exact P20 header/method set.
+Production web origins may call only the production API allowlist. Approved previews call a preview/non-production API and never receive production mutation credentials. CORS credentials are disabled and the preflight allowlist is the exact P20 header/method set.
