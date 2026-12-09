@@ -15,3 +15,5 @@ tmp
 **/*.py[cod]
 apps/web/dist
 apps/web/node_modules
+deploy/cloudflare/node_modules
+deploy/cloudflare/.wrangler

@@ -16,6 +16,7 @@ htmlcov/
 .uv-cache/
 artifacts/tmp/
 node_modules/
+.wrangler/
 artifacts/
 output/
 tmp/
