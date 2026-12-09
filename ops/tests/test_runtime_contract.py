@@ -34,17 +34,18 @@ def test_cloudflare_dockerfile_is_frozen_non_root_and_prewarmed() -> None:
     assert "uv pip install" not in content
     assert "pip install" not in content
     assert "USER 10001:10001" in content
-    assert "container_runtime.py prewarm" in content
+    assert "container_runtime.py prewarm --with-company-directory" in content
     assert 'ENTRYPOINT ["python", "/app/deploy/cloudflare/container_runtime.py", "serve"]' in (
         content
     )
     assert "--mount=type=cache" in content
 
 
-def test_cloudflare_wrangler_config_binds_single_container_durable_object() -> None:
+def test_cloudflare_wrangler_config_binds_single_container_and_r2_state() -> None:
     config = json.loads((CLOUDFLARE / "wrangler.jsonc").read_text(encoding="utf-8"))
     assert config["name"] == "traza"
     assert config["main"] == "src/index.ts"
+    assert config["r2_buckets"] == [{"binding": "TRAZA_STATE", "bucket_name": "traza-state"}]
     containers = config["containers"]
     assert len(containers) == 1
     assert containers[0]["class_name"] == "TrazaContainer"
@@ -52,6 +53,11 @@ def test_cloudflare_wrangler_config_binds_single_container_durable_object() -> N
     assert containers[0]["image_build_context"] == "../.."
     bindings = config["durable_objects"]["bindings"]
     assert bindings == [{"class_name": "TrazaContainer", "name": "TRAZA_CONTAINER"}]
+    worker_ts = (CLOUDFLARE / "src" / "index.ts").read_text(encoding="utf-8")
+    assert "export { ContainerProxy }" in worker_ts
+    assert '"traza-r2.internal"' in worker_ts
+    assert "ALLOWED_R2_KEY" in worker_ts
+    assert "CPDI_OIDC_ISSUER" in worker_ts
 
 
 def test_cloudflare_runtime_keeps_api_on_loopback_and_secrets_private() -> None:

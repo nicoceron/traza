@@ -1,8 +1,10 @@
 import { createServer } from "node:http";
+import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
 
 const require = createRequire(import.meta.url);
 const proxyHandler = require("../../api/cpdi-public.js");
@@ -11,6 +13,8 @@ const counterpartyHandler = require("../../api/cpdi-counterparty.js");
 const geoHandler = require("../../api/cpdi-geo.js");
 const moduleDirectory = dirname(fileURLToPath(import.meta.url));
 const distributionRoot = resolve(moduleDirectory, "dist");
+const BUNDLED_BOUNDARIES_DIR = resolve(moduleDirectory, "../../releases/native_stack_r1/data/geography");
+const BUNDLED_BOUNDARIES_MANIFEST = resolve(BUNDLED_BOUNDARIES_DIR, "colombia-departments-igac-2024.manifest.json");
 const DANE_DEPARTMENT_BOUNDARIES_URL = "https://geoportal.dane.gov.co/mparcgis/rest/services/Divipola/Serv_DIVIPOLA_MGN_2025/FeatureServer/319/query?where=1%3D1&outFields=DPTO_CCDGO%2CDPTO_CNMBRE&returnGeometry=true&f=geojson&outSR=4326&geometryPrecision=3&maxAllowableOffset=0.005";
 const DANE_BOUNDARY_CACHE_MS = 6 * 60 * 60 * 1000;
 const DANE_BOUNDARY_MAX_BYTES = 2_000_000;
@@ -128,10 +132,38 @@ export function normalizeDaneDepartmentBoundaries(payload) {
   };
 }
 
+export async function loadBundledDepartmentBoundaries() {
+  const manifest = JSON.parse(await readFile(BUNDLED_BOUNDARIES_MANIFEST, "utf8"));
+  const gzBytes = await readFile(resolve(BUNDLED_BOUNDARIES_DIR, manifest.artifact));
+  const gzHash = createHash("sha256").update(gzBytes).digest("hex");
+  if (gzHash !== manifest.compressed_sha256) {
+    throw new Error("BUNDLED_BOUNDARY_HASH_MISMATCH");
+  }
+  const rawBytes = gunzipSync(gzBytes);
+  const rawHash = createHash("sha256").update(rawBytes).digest("hex");
+  if (rawHash !== manifest.uncompressed_sha256) {
+    throw new Error("BUNDLED_BOUNDARY_PAYLOAD_HASH_MISMATCH");
+  }
+  const payload = JSON.parse(rawBytes.toString("utf8"));
+  if (!payload || payload.type !== "FeatureCollection" || !Array.isArray(payload.features) || payload.features.length !== 33) {
+    throw new Error("BUNDLED_BOUNDARY_COVERAGE_INVALID");
+  }
+  return payload;
+}
+
 async function loadDaneDepartmentBoundaries() {
   const now = Date.now();
   if (daneBoundaryCache && now - daneBoundaryCache.loadedAt < DANE_BOUNDARY_CACHE_MS) {
     return daneBoundaryCache.payload;
+  }
+  // Prefer the hash-verified bundled IGAC/DIVIPOLA 33-department GeoJSON so the map
+  // renders reliably without blocking on flaky government ArcGIS endpoints.
+  try {
+    const payload = await loadBundledDepartmentBoundaries();
+    daneBoundaryCache = { loadedAt: now, payload };
+    return payload;
+  } catch {
+    // Fall back to live DANE MGN only if the bundled artifact is absent.
   }
   const upstream = await fetch(DANE_DEPARTMENT_BOUNDARIES_URL, {
     method: "GET",

@@ -6,6 +6,15 @@
   "observability": {
     "enabled": true
   },
+  "vars": {
+    "TRAZA_PUBLIC_BASE_URL": "https://traza.nicocerond.workers.dev"
+  },
+  "r2_buckets": [
+    {
+      "binding": "TRAZA_STATE",
+      "bucket_name": "traza-state"
+    }
+  ],
   "containers": [
     {
       "class_name": "TrazaContainer",

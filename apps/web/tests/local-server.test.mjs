@@ -95,3 +95,22 @@ test("accepts only the exact 33-feature DANE department boundary contract", () =
     /DANE_BOUNDARY_COVERAGE_INVALID/,
   );
 });
+
+test("serves the hash-verified bundled 33-department Colombia GeoJSON offline", async () => {
+  const server = createCpdiWebServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/dane-department-boundaries`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /geo\+json/);
+    const payload = await response.json();
+    assert.equal(payload.type, "FeatureCollection");
+    assert.equal(payload.features.length, 33);
+    const codes = new Set(payload.features.map((f) => f.properties.code));
+    assert.equal(codes.size, 33);
+    assert(codes.has("05") && codes.has("11") && codes.has("88"));
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

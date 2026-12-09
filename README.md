@@ -120,8 +120,10 @@ and are reported as skipped in a code-only checkout.
 
 [`deploy/cloudflare/`](deploy/cloudflare/) packages the built React analyst console,
 same-origin Node BFF gateways, FastAPI service, pre-seeded catalog (22,120 public assets),
-DANE market profile activation, and all 6 SECOP II fixture tables into a single non-root
-Cloudflare Container fronted by a Cloudflare Worker (`TrazaContainer`).
+DANE market profile activation, hash-verified 33-department IGAC/DIVIPOLA map boundaries,
+the Supersociedades `6cat-2gcs` company directory (~19,393 Colombian companies), and all 6
+SECOP II fixture tables into a single non-root Cloudflare Container fronted by a Cloudflare
+Worker (`TrazaContainer`) with durable Cloudflare R2 state persistence (`traza-state`).
 
 ```sh
 npm --prefix deploy/cloudflare ci
@@ -129,13 +131,33 @@ npm --prefix deploy/cloudflare run typecheck
 npm --prefix deploy/cloudflare run deploy
 ```
 
-At image build time, `container_runtime.py prewarm` materializes only secret-free public
-artifacts (`app.sqlite` has zero tenants or API clients). On container start, `serve`
-generates ephemeral container-local secrets, starts FastAPI on loopback (`127.0.0.1`),
-mints a least-privilege `viewer` bearer token for the BFF, verifies `/api/cpdi-public`
-end-to-end readiness, and serves the app on port `3000`. The Worker strips client-supplied
-`X-Forwarded-For` headers and stamps `CF-Connecting-IP` so per-visitor rate limits remain
-isolated behind the container bridge.
+At image build time, `container_runtime.py prewarm --with-company-directory` materializes
+only secret-free public artifacts (`app.sqlite` has zero tenants or API clients). On
+container start, `serve` restores durable `app.sqlite`, runtime secrets, and saved
+reports/documents from the private `traza-state` R2 bucket (via the Worker's allowlisted
+`ContainerProxy` outbound bridge), starts FastAPI on loopback (`127.0.0.1`), mints a
+least-privilege `viewer` bearer token for the BFF, verifies `/api/cpdi-public` end-to-end
+readiness, and syncs state back to R2 periodically and on `SIGTERM` before container sleep.
+The Worker strips client-supplied `X-Forwarded-For` headers and stamps `CF-Connecting-IP`
+so per-visitor rate limits remain isolated behind the container bridge.
+
+### Enabling OIDC login on Cloudflare
+
+OIDC login (Google OAuth 2.0, Auth0, Clerk, Microsoft Entra, etc.) is pre-wired and stays
+fail-closed until configured. Register `https://<your-origin>/v1/auth/callback` at your
+OIDC provider, then set the issuer/client ID in `deploy/cloudflare/wrangler.jsonc` (or as
+Wrangler secrets) and push the client secret:
+
+```sh
+npx --prefix deploy/cloudflare wrangler secret put CPDI_OIDC_ISSUER
+npx --prefix deploy/cloudflare wrangler secret put CPDI_OIDC_CLIENT_ID
+npx --prefix deploy/cloudflare wrangler secret put CPDI_OIDC_CLIENT_SECRET
+npm --prefix deploy/cloudflare run deploy
+```
+
+The cookie signing secret (`oidc-cookie-secret`) is generated automatically and persisted
+in the private `traza-state` R2 bucket across restarts (or may be overridden via
+`wrangler secret put CPDI_OIDC_COOKIE_SECRET`).
 
 ## Deployment profiles & honest scope
 
@@ -143,12 +165,12 @@ The two active execution profiles are:
 
 1. **Local standalone loopback profile** (`scripts/run_local_demo.py`) for development,
    full E2E evaluation, and offline testing.
-2. **Cloudflare Worker + Container preview** (`deploy/cloudflare/`) for live public
-   evaluation of Traza over HTTPS (ephemeral container filesystem; sleeps after 10 minutes
-   of inactivity and ships the recorded 50-row SECOP II fixtures rather than continuous
-   live ingestion).
+2. **Cloudflare Worker + Container deployment** (`deploy/cloudflare/`) over HTTPS with
+   durable Cloudflare R2 persistence (`traza-state`), bundled 33-department boundaries,
+   live Supersociedades company discovery, live SECOP II buyer discovery, live OFAC/UN
+   screening, and zero-code-change OIDC activation.
 
-Production hosting with durable off-host persistence/backups, external OIDC identity,
-continuous background workers, email/webhook delivery, source-terms review for non-CC
-datasets, and real-customer accessibility review remain explicit release gates before any
-public production launch.
+Production off-host backup/restore drills, continuous background workers (Dagster daemon),
+outbound email/webhook delivery, ClamAV scanning, source-terms review for non-CC datasets,
+and real-customer accessibility review remain explicit release gates before any paid
+production launch.

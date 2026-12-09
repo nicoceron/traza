@@ -69,7 +69,7 @@ export function TerritoryMap({ selectedCode, onSelect }: { selectedCode: string;
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
       map.addControl(new maplibregl.AttributionControl({
         compact: true,
-        customAttribution: "Límites: DANE · DIVIPOLA MGN 2025",
+        customAttribution: "Límites: IGAC / DANE DIVIPOLA (CC BY 4.0)",
       }));
       map.on("mouseenter", "departments-fill", () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", "departments-fill", () => { map.getCanvas().style.cursor = ""; });

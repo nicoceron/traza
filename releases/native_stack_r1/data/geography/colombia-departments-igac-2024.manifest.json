@@ -1,0 +1,15 @@
+{
+  "artifact": "colombia-departments-igac-2024.geojson.gz",
+  "compressed_bytes": 61411,
+  "compressed_sha256": "f3072f34afda919e3f53df1adbdf7ce4381a9bba46da2bf8da7315a21a00d043",
+  "feature_count": 33,
+  "schema_version": "1.0",
+  "source": {
+    "license": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+    "product": "Colombia 33 departments (IGAC 2024 via geoBoundaries CC BY 4.0, aligned to DIVIPOLA)",
+    "publisher": "IGAC / DANE DIVIPOLA",
+    "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/COL/ADM1/geoBoundaries-COL-ADM1_simplified.geojson"
+  },
+  "uncompressed_bytes": 208835,
+  "uncompressed_sha256": "75176070786e43590b28663ca557ef531fbeef81945c2da68ebb38cc10b4acf8"
+}

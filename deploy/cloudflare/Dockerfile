@@ -70,7 +70,7 @@ USER 10001:10001
 
 RUN python -c "import ops.runtime.organization_reads; import ops.runtime.ontology_coverage; import ops.runtime.company_directory; import ops.runtime.survey_reads; import ops.runtime.geo_population; import ops.runtime.retained_tables; import duckdb; duckdb.connect().execute('LOAD fts')" \
     && node --version \
-    && python /app/deploy/cloudflare/container_runtime.py prewarm
+    && python /app/deploy/cloudflare/container_runtime.py prewarm --with-company-directory
 
 EXPOSE 3000
 ENTRYPOINT ["python", "/app/deploy/cloudflare/container_runtime.py", "serve"]
