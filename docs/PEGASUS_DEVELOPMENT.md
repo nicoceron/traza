@@ -1,5 +1,10 @@
 # Development and validation on Pegasus
 
+> **Historical note:** This runbook documents an earlier two-node home-lab setup where
+> heavy jobs ran over SSH on `pegasus`. It is retained for historical reference; local
+> development, full test suites, and the interactive demo run directly on macOS or Linux
+> as documented in [`README.md`](../README.md).
+
 The Mac is the editing and orchestration host. Run dependency installation,
 complete test suites, fixtures, image builds and scans on Pegasus. Use one heavy
 job at a time, with a 3 GiB memory limit and two CPU cores, reserving capacity for

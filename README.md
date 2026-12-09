@@ -1,90 +1,128 @@
-# CPDI
+# Traza
 
-Colombian commercial and counterparty intelligence: find customers, compare
-suppliers, review relationships, and analyze source-backed market and geographic
-evidence. The application uses React/Vite, FastAPI, SQLite application state,
-Parquet/DuckDB analytical data, and Dagster workers.
+**Evidence-first Colombian public-data intelligence** (internally packaged under `cpdi`,
+successor to `co/acc`).
 
-## Current focus
+Traza turns Colombia's fragmented public procurement records, official statistics,
+territorial divisions, corporate registries, and compliance lists into auditable,
+source-backed decision workflows: **find public buyers**, **compare suppliers**,
+**review counterparty relationships**, and **analyze territorial markets**. Every view
+preserves its exact upstream source, revision digest, scope, and coverage gaps—missing
+data is never turned into a clearance or an invented national total.
 
-Owner decision, October 3, 2026: finish one workflow before widening anything.
+Built as a resource-bounded modular monolith with React 19 / Vite, TanStack, ECharts,
+MapLibre GL, same-origin Node BFF gateways, FastAPI, SQLite (checksummed additive
+migrations), zstd Parquet + DuckDB/DuckLake (with accent-insensitive Spanish full-text
+search), and Dagster workers.
 
-- The workflow is **Encontrar clientes** (`/customers`): public-buyer discovery
-  from SECOP plans, processes and contracts, for companies that sell to the
-  State.
-- The order of work is the numbered milestones in the Linear project
-  [traza](https://linear.app/central-lab/project/traza-c7b10c86803a): clean
-  base, search worth paying for, reach and sign-in, alerts, first paying
-  clients. Anything in its `Parked` milestone waits.
-- Mapping every source is deferred (CEN-27), not dropped. A source is mapped
-  only when this workflow needs it. The catalogue, its builders and the
-  source-knowledge docs stay in the repository for that later work.
+## Quickstart (local demo)
 
-The [product plan](docs/product/FINAL_PRODUCT_PLAN.md) still describes the whole
-intended product. The milestones decide the order of work.
+Requirements: **Python 3.12**, **[uv](https://docs.astral.sh/uv/)**, and **Node.js 22**.
+No Docker, Kubernetes cluster, or external credentials are needed.
 
-## Start here
+```sh
+# 1. Install locked Python and web dependencies
+uv sync --frozen --no-group ingest-dlt
+npm --prefix apps/web ci
+npm --prefix apps/web-contract ci
 
-- [Product plan](docs/product/FINAL_PRODUCT_PLAN.md): intended workflows and acceptance criteria.
-- [Full acceptance matrix](docs/product/ACCEPTANCE_MATRIX_2026_09_30.md): all 116 requirements and 46 screens, with the status of each. The dated implementation records it cites were removed from the tree on October 3, 2026 and remain in git history.
-- [Code and retained data](docs/CODE_AND_RETAINED_DATA.md): how to provision the reviewed metadata closure without copying private state or raw downloads into Git.
+# 2. Install the DuckDB spatial extension matching the locked DuckDB version
+uv run python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL spatial FROM core'); c.close()"
+
+# 3. Launch the full local demo (API + analyst web console + real Colombian public data)
+uv run python scripts/run_local_demo.py
+```
+
+Once `TRAZA_LOCAL_DEMO_READY` appears (~10 seconds on first run), open:
+
+- **Analyst console**: `http://127.0.0.1:3000/`
+- **Territory & market intelligence** (all 33 departments, DANE GDP/population/GEIH/SIPSA/poverty/IPC): `http://127.0.0.1:3000/markets`
+- **Public data catalog & ontology coverage** (22,120 reconciled Colombian public sources): `http://127.0.0.1:3000/sources`
+- **Public buyer discovery** (SECOP II plans, processes, contracts): `http://127.0.0.1:3000/customers`
+- **Geo Analytics review catalog** (121,714 cataloged identities / 40,042 geo candidates): `http://127.0.0.1:3000/geo?tab=review`
+
+Pass `--catalog full` to also seed all 8,390 Datos Abiertos (`datos.gov.co`) and 13,730
+ICDE/external metadata records into the local SQLite catalog (persisted under
+`artifacts/local-demo/`, ~40 seconds on first seed and instant on restart). The launcher
+also materializes all 6 SECOP II retained-table pipelines from their checked-in recorded
+fixtures under `artifacts/local-demo/work/tables/`, verified with signed manifests and
+Spanish full-text search indexes.
+
+## Colombian public-data coverage
+
+All counts below come directly from hash-verified manifests checked into this repository
+under `releases/native_stack_r1/data/` and `fixtures/sources/socrata/secop/`:
+
+| Domain | Verified scope in repository | Primary sources |
+| --- | --- | --- |
+| Public-data catalog | **8,390** Socrata datasets (**3.258B** source-reported rows, 0 count gaps) + **13,730** external/geospatial records (**22,120** ontology-tracked resources) | Datos Abiertos Colombia (`datos.gov.co`), ICDE GeoNetwork, ICDE WMS/WFS/WMTS, 72 institutional source frontiers (DANE, DIAN, BanRep, SECOP, Supersociedades, INVIMA, IDEAM, IGAC, Contraloría, Rama Judicial) |
+| Territory & market profiles | **9,316** DIVIPOLA units (33 departments, municipalities, populated centers) + **11** department & national DANE metrics pinned to **10** source revisions | DANE DIVIPOLA, National Accounts GDP, Population Projections, CENU, Monetary Poverty, IPC, GEIH, SIPSA |
+| Public procurement (SECOP II) | **6** retained-table definitions (`secop.processes`, `secop.contracts`, `secop.plans`, `secop.contract_changes`, `secop.bids`, `secop.suppliers`) with DIAN mod-11 NIT validation, UNSPSC normalization, DIVIPOLA lookups, PII exclusion at `$select`, and Spanish FTS | Agencia Nacional de Contratación Pública – Colombia Compra Eficiente (CC BY-SA 4.0) |
+| Geospatial analytics | **121,714** cataloged source-foundation identities (**40,042** geospatial candidates) + city-layer builder (Hilbert GeoParquet, Mapbox Vector Tiles, H3 hexbins) | DANE MGN/Census, Catastro Bogotá, SIMUR, IDIGER, SDP Open Data |
+| Counterparty & compliance | Bounded read-through lookups, Supersociedades / RUES directory pipeline, OFAC SDN & UN Consolidated screening, versioned cases & KYB portal | Supersociedades, RUES, OFAC, UN Security Council |
+
+## Architecture & documentation
+
+- **[Architecture overview](docs/ARCHITECTURE.md)**: system diagram, design principles,
+  the `P00`–`P25` enforced package graph, credential boundaries, and data pipelines.
+- **[Retained tables (SECOP II)](docs/RETAINED_TABLES.md)**: streaming Parquet/DuckDB
+  table builds, key normalizers, atomic revisions, and schema-drift controls.
+- **[Geo Analytics](docs/GEO_ANALYTICS.md)**: city-layer pipelines, MVT tiles, H3
+  hexbins, and the geospatial review catalog.
+- **[Product plan](docs/product/FINAL_PRODUCT_PLAN.md)** & **[Analyst UI](docs/ANALYST_PRODUCT_UI.md)**:
+  decision workflows, scope invalidation, and acceptance criteria.
+- **[Code versus retained data](docs/CODE_AND_RETAINED_DATA.md)**: how optional large
+  derived metadata indexes (`source-foundation`, `survey-discovery`) and runtime state
+  stay out of Git while remaining hash-verifiable.
 
 ## Repository layout
 
 | Directory | Ownership |
 | --- | --- |
-| `apps/web` and `api` | Analyst application and its allowlisted server gateways |
-| `apps/api` | Typed HTTP routes, authorization and orchestration boundaries |
-| `apps/dagster` | Durable jobs and sensors |
-| `packages` | Contracts, state, source adapters, analytical runtimes and reports |
-| `migrations` | Additive, checksummed state migrations |
-| `releases/native_stack_r1/data` | Small reviewed outputs and separately provisioned retained metadata |
-| `ops` | Runtime configuration, deployment, recovery and operational acceptance |
-| `docs/product` | Product contracts and dated acceptance records |
-| `spec/native-stack-r1` | Frozen R1 baseline; current extensions live beside their producers |
-| `artifacts` | Ignored local receipts and generated output; no production data in Git |
+| `apps/web` and `api` | React/Vite analyst console and four allowlisted same-origin Node BFF gateways |
+| `apps/api` and `apps/web-contract` | Typed FastAPI routes, OpenAPI schema snapshots, and generated TypeScript client |
+| `apps/dagster` | Durable background jobs and sensors |
+| `packages` | 20 domain packages (`cpdi-contracts`, `cpdi-lakehouse`, `cpdi-geography`, `cpdi-source-*`, etc.) |
+| `migrations` | Checksummed additive SQLite & DuckLake migrations |
+| `releases/native_stack_r1/data` | Hash-verified public catalogs, DIVIPOLA, DANE profiles, ontology mappings, and geo review catalog |
+| `fixtures` | Recorded 50-row SECOP II fixtures, contract vectors, and SQL guard fixtures |
+| `scripts` | Local demo launcher (`run_local_demo.py`), boundary/lock/reference verifiers, and E2E scripts |
+| `ops` | Runtime entrypoints, retained-table & geo CLIs, and historical K3s reference manifests |
+| `spec/native-stack-r1` | Frozen R1 architectural baseline contracts |
+| `tests` | End-to-end integration and foundation verification suites |
+| `artifacts` | Git-ignored local demo state, temp directories, and build receipts |
 
 ## Verify a checkout
 
-For this installation, run dependency installation, full tests, image builds and
-container checks on Pegasus over SSH. Keep the memory-constrained Mac for editing
-and lightweight checks; do not start local Docker workloads for CPDI. Run heavy
-jobs serially with resources reserved for the existing cluster services.
-The [Pegasus development runbook](docs/PEGASUS_DEVELOPMENT.md) records the native
-dependencies, shared lock, resource limits and noninteractive tool configuration.
-
-Use Python 3.12, uv and Node 22. Install the frozen dependencies:
-
-```sh
-uv sync --frozen --no-group ingest-dlt
-npm --prefix apps/web ci
-npm --prefix apps/web-contract ci
-```
-
-Follow the retained-data document above before running data-dependent checks or
-building a release. CI reports those tests as skipped in a code-only checkout;
-a skip does not establish data acceptance.
+Run the full local quality, contract, web, and offline test suites:
 
 ```sh
 uv run ruff format --check .
 uv run ruff check .
 uv run python scripts/check_boundaries.py
 uv run python scripts/check_lock.py
+uv run python scripts/check_references.py --all
+uv run python scripts/export_lock_report.py --check
 uv run pytest -q
-uv run pytest -q ops/tests --basetemp artifacts/tmp-ops
+uv run pytest -q ops/tests --basetemp=artifacts/tmp-ops
+npm --prefix apps/web-contract run typecheck
 npm --prefix apps/web run typecheck
 npm --prefix apps/web test
 ```
 
-Spatial tests use the locked DuckDB version and its official `spatial` extension;
-the [CI setup](.github/actions/python-env/action.yml) documents installation.
-The current API snapshot has a [side-effect-free exporter](docs/web-integration/README.md).
+Tests marked `@pytest.mark.retained_data(...)` require optional git-ignored derived
+indexes documented in [docs/CODE_AND_RETAINED_DATA.md](docs/CODE_AND_RETAINED_DATA.md)
+and are reported as skipped in a code-only checkout.
 
-## Operate
+## Deployment profiles & honest scope
 
-The current installation is a bounded LAN pilot: Thinker serves the web layer
-and Pegasus owns the data plane. Use the [K3s runbook](ops/kubernetes/README.md)
-and [content-snapshot release procedure](docs/CONTENT_SNAPSHOT_RELEASE.md).
-Production identity, source rights, real-customer acceptance, human accessibility
-review and off-host recovery are separate release gates. Tests and a healthy
-LAN deployment do not establish those gates.
+The primary way to run and evaluate Traza today is the **local standalone loopback
+profile** (`scripts/run_local_demo.py`). Historical reference manifests from an earlier
+two-node home K3s pilot (`thinker` / `pegasus`) remain preserved and contract-tested in
+[`ops/kubernetes/README.md`](ops/kubernetes/README.md) and
+[`docs/PILOT_OPERATING_PROFILE.md`](docs/PILOT_OPERATING_PROFILE.md); that pilot cluster
+and its former public tunnel hostname are not assumed live.
+
+Production hosting, external OIDC identity, off-host backups/recovery, source-terms
+review for non-CC datasets, and real-customer accessibility review remain explicit
+release gates before any public production launch.

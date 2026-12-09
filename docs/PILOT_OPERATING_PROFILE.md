@@ -1,6 +1,10 @@
 # CPDI home K3s pilot operating profile
 
-Status: active from 2026-08-30 until an upgrade trigger is met
+Status: **historical reference profile** (active pilot from 2026-08-30; archived for reference).
+The home two-node K3s cluster (`thinker` / `pegasus`) and the former Cloudflare tunnel at
+`api.hyper.exposed` are not assumed live. For local development and evaluation, use the
+standalone loopback launcher (`uv run python scripts/run_local_demo.py`) documented in
+[`README.md`](../README.md).
 
 ## Decision
 

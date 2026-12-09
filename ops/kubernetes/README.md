@@ -1,5 +1,11 @@
 # CPDI home K3s pilot
 
+> **Historical reference deployment:** These manifests and runbooks document the earlier
+> two-node home K3s LAN pilot (`thinker` / `pegasus`) and its former Cloudflare tunnel
+> (`api.hyper.exposed`). They remain preserved and contract-tested under `ops/tests/`,
+> but the pilot cluster and tunnel are not assumed live. To run Traza locally without
+> Kubernetes, follow the quickstart in [`README.md`](../../README.md).
+
 This profile deploys the current embedded CPDI modular monolith onto the two-node
 home K3s cluster without pretending that its SQLite and DuckLake files are a
 distributed database.
