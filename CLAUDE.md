@@ -9,7 +9,7 @@ The plan lives in Linear, project **traza**, as numbered milestones (`0 · Clean
 
 ## Linear tracking
 
-Work for this repo is tracked in Linear: team **Central**, project **traza** (https://linear.app/central-lab/project/traza-c7b10c86803a). Use the Linear MCP tools.
+Work for this repo is tracked in Linear (project **traza**). Use the Linear MCP tools.
 
 - Before non-trivial work, find the matching issue (`list_issues` with `project: "traza"`) or create one in that project. Move it to In Progress.
 - Name the branch with the issue's `gitBranchName` (e.g. `nicocerond/cen-12-...`) or put the ID (`CEN-12`) in the PR title, so GitHub links the PR and merging closes the issue.
