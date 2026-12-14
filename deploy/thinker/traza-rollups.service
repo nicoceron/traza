@@ -1,0 +1,10 @@
+[Unit]
+Description=Publish selective Traza SECOP II Parquet rollups to R2
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/traza
+ExecCondition=/usr/bin/test -f .active
+ExecCondition=/bin/sh -c '/usr/bin/docker compose ps --status running --services | /usr/bin/grep -qx api'
+ExecStart=/usr/bin/docker compose exec -T api python -m ops.runtime.selective_rollups publish --recipe all --root /app/runtime/state/rollups
+TimeoutStartSec=10min

@@ -98,6 +98,7 @@ from cpdi_source_socrata.company_directory import (
     rues_seek_query,
     rues_traversal_contract,
 )
+from ops.runtime.socrata_auth import socrata_request_headers
 
 PAGE_BYTES = 5_000_000
 RUES_PAGE_BYTES = 10_000_000
@@ -633,6 +634,9 @@ class CompanyDirectory:
                                 asset_id="c82u-588k",
                                 url=url,
                                 query=query,
+                                headers=socrata_request_headers(
+                                    url, error_code="DIRECTORY_APP_TOKEN_INVALID"
+                                ),
                                 host_policy_id=policy.host_policy_id,
                                 idempotency_key=run_id,
                                 expected_content_types=["application/json"],
@@ -915,6 +919,9 @@ class CompanyDirectory:
                             asset_id="6cat-2gcs",
                             url=url,
                             query=query,
+                            headers=socrata_request_headers(
+                                url, error_code="DIRECTORY_APP_TOKEN_INVALID"
+                            ),
                             host_policy_id=policy.host_policy_id,
                             idempotency_key=run_id,
                             expected_content_types=["application/json"],

@@ -1,6 +1,7 @@
 import { assess, control, originFor, pulse, route } from "./continuity";
 import { receive } from "./receiver";
 import { maintainFiles, privateFile } from "./private-files";
+import { isPublicEvidenceKey, publicEvidence } from "./public-evidence";
 export interface Env {
   ASSETS: Fetcher;
   TRAZA_STATE: R2Bucket;
@@ -89,9 +90,10 @@ function isAllowlistedPublicApi(request: Request, url: URL): boolean {
     // A partial screening is a valid HTTP 200. Only the origin can tell when
     // a verified list snapshot is reusable and when to retry a failed source.
     // Paging and saving require the exact snapshot retained by the active API.
-    // A cached first page can outlive that host after a failover or restart.
+    // Evidence-bearing decision recipe responses also own their freshness and
+    // explicit stale-if-error semantics at the origin.
     return Boolean(rawPath) && rawPath !== "/v1/buyer-discovery" && !rawPath.startsWith("/health/") &&
-      !rawPath.startsWith("/v1/organizations/");
+      !rawPath.startsWith("/v1/organizations/") && !rawPath.startsWith("/v1/decisions/");
   }
   if (url.pathname === "/api/cpdi-geo") {
     const view = url.searchParams.get("view") ?? "catalog";
@@ -352,7 +354,9 @@ export default {
         ));
       }
       if (result) return withNoStoreSecurityHeaders(result);
-      return key === CHECKPOINT ? checkpoint(request, env) : privateFile(env.TRAZA_STATE, request, key);
+      if (key === CHECKPOINT) return checkpoint(request, env);
+      if (isPublicEvidenceKey(key)) return publicEvidence(env.TRAZA_STATE, request, key);
+      return privateFile(env.TRAZA_STATE, request, key);
     }
     const allowlistedPublic = isAllowlistedPublicApi(request, url);
     const originUrl = new URL(url.toString());

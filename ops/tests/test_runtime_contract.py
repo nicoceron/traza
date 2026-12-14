@@ -34,32 +34,39 @@ def test_cloudflare_dockerfile_is_frozen_non_root_and_prewarmed() -> None:
     assert "uv pip install" not in content
     assert "pip install" not in content
     assert "USER 10001:10001" in content
-    assert "container_runtime.py prewarm --with-company-directory" in content
+    assert "container_runtime.py prewarm --skip-secop-fixtures" in content
+    assert "ops.runtime.company_directory refresh" in content
     assert 'ENTRYPOINT ["python", "/app/deploy/cloudflare/container_runtime.py", "serve"]' in (
         content
     )
     assert "--mount=type=cache" in content
 
 
-def test_cloudflare_wrangler_config_binds_single_container_and_r2_state() -> None:
+def test_cloudflare_wrangler_config_binds_vpc_origins_assets_and_r2_state() -> None:
     config = json.loads((CLOUDFLARE / "wrangler.jsonc").read_text(encoding="utf-8"))
     assert config["name"] == "traza"
     assert config["main"] == "src/index.ts"
     assert config["r2_buckets"] == [{"binding": "TRAZA_STATE", "bucket_name": "traza-state"}]
-    containers = config["containers"]
-    assert len(containers) == 1
-    assert containers[0]["class_name"] == "TrazaContainer"
-    assert containers[0]["image"] == "./Dockerfile"
-    assert containers[0]["image_build_context"] == "../.."
-    bindings = config["durable_objects"]["bindings"]
-    assert bindings == [{"class_name": "TrazaContainer", "name": "TRAZA_CONTAINER"}]
+    assert config["assets"]["binding"] == "ASSETS"
+    vpc_bindings = {item["binding"] for item in config["vpc_services"]}
+    assert vpc_bindings == {"TRAZA_ORIGIN", "TRAZA_STANDBY"}
+
     worker_ts = (CLOUDFLARE / "src" / "index.ts").read_text(encoding="utf-8")
-    assert "export { ContainerProxy }" in worker_ts
-    assert "TrazaContainer.outboundByHost =" in worker_ts
-    assert "static override outboundByHost" not in worker_ts
-    assert '"traza-r2.internal"' in worker_ts
-    assert "ALLOWED_R2_KEY" in worker_ts
+    assert "isPublicEvidenceKey" in worker_ts
+    assert "publicEvidence" in worker_ts
+    assert '!rawPath.startsWith("/v1/decisions/")' in worker_ts
     assert "CPDI_OIDC_ISSUER" in worker_ts
+
+    evidence_ts = (CLOUDFLARE / "src" / "public-evidence.ts").read_text(encoding="utf-8")
+    assert "evidence\\/v1\\/(?:buyer|contract|decision|procurement)\\/blob" in evidence_ts
+    assert "cache\\/v1\\/(?:buyer|decision|procurement)\\/head" in evidence_ts
+    assert "release\\/v1\\/6cat" in evidence_ts
+    assert "rollup\\/v1\\/" in evidence_ts
+    # Raw-NIT organization lookup projections must never be allowlisted in shared R2.
+    assert "organization-lookup" not in evidence_ts
+
+    continuity_ts = (CLOUDFLARE / "src" / "continuity.ts").read_text(encoding="utf-8")
+    assert "isStandbyReadableKey" in continuity_ts
 
 
 def test_cloudflare_runtime_keeps_api_on_loopback_and_secrets_private() -> None:
@@ -67,8 +74,19 @@ def test_cloudflare_runtime_keeps_api_on_loopback_and_secrets_private() -> None:
     assert '"API_BIND_HOST": "127.0.0.1"' in runtime
     assert "0o600" in runtime
     assert "0o700" in runtime
-    assert "ops.runtime.api_entrypoint:app" in runtime
-    assert "internal_app" not in runtime
+    assert "deploy.cloudflare.container_runtime:public_app" in runtime
+    assert "TRAZA_EVIDENCE_TOKEN_FILE" in runtime
+    assert "CPDI_SOCRATA_APP_TOKEN_FILE" in runtime
+    assert "_hydrate_r2_releases" in runtime
+
+
+def test_public_and_private_gateways_enforce_cache_and_timeout_contracts() -> None:
+    public_js = (ROOT / "api" / "cpdi-public.js").read_text(encoding="utf-8")
+    assert '!path.startsWith("/v1/decisions/")' in public_js
+    private_js = (ROOT / "api" / "cpdi-private.js").read_text(encoding="utf-8")
+    assert "upstreamTimeoutMs" in private_js
+    assert "105_000" in private_js
+    assert "55_000" in private_js
 
 
 def test_runtime_apps_select_polars_legacy_cpu_compatibility() -> None:

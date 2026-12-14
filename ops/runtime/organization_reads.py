@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import httpx
+
 from cpdi_app_state import PublicReadCache
 from cpdi_contracts import (
     ContractViolation,
@@ -55,6 +57,7 @@ from cpdi_source_web import (
     normalized_name,
     screen_name,
 )
+from ops.runtime.socrata_auth import socrata_request_headers
 
 STORAGE_BUDGET = 512 * 1024 * 1024
 MAX_BYTES = 16 * 1024 * 1024
@@ -76,7 +79,7 @@ class Clock:
 
 
 class OrganizationReads:
-    def __init__(self, root: Path, *, fetcher=None, now=time.time):
+    def __init__(self, root: Path, *, fetcher=None, now=time.time, remote_store=None):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
         self.scratch = self.root / "scratch"
@@ -86,6 +89,22 @@ class OrganizationReads:
         # Own admission ledger: joins never consume the lookup/screening budget.
         self.procurement_cache = PublicReadCache(self.root / "procurement-cache.sqlite")
         self.fetcher, self.now = fetcher, now
+        # Shared only by redacted procurement joins; raw-NIT lookups stay strictly local.
+        self.remote_store = remote_store
+        self._procurement_inflight: dict[str, asyncio.Task] = {}
+        self._procurement_pool: httpx.AsyncClient | None = None
+        self._procurement_http: ManagedHttpClient | None = None
+
+    async def close(self) -> None:
+        tasks = list(self._procurement_inflight.values())
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        if self._procurement_pool is not None:
+            await self._procurement_pool.aclose()
+            self._procurement_pool = None
+            self._procurement_http = None
 
     def _cached(self, key, ttl, url, query, version):
         row = self.cache.lookup(key)
@@ -207,6 +226,7 @@ class OrganizationReads:
             asset_id="organization-publication",
             url=url,
             query=query,
+            headers=socrata_request_headers(url, error_code="ORGANIZATION_APP_TOKEN_INVALID"),
             host_policy_id=policy.host_policy_id,
             idempotency_key=run_id,
             expected_content_types=["application/json"]
@@ -356,7 +376,9 @@ class OrganizationReads:
                     parser,
                     version=version,
                     ttl=SCREENING_TTL_SECONDS,
-                    timeout_seconds=SDN_TRANSFER_SECONDS if url == SDN_URL else SCREENING_SOURCE_SECONDS,
+                    timeout_seconds=SDN_TRANSFER_SECONDS
+                    if url == SDN_URL
+                    else SCREENING_SOURCE_SECONDS,
                 )
         except ContractViolation:
             raise

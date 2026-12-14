@@ -12,6 +12,21 @@ const UUID = "[a-f0-9-]{36}";
 const LIST = "plist_[A-Za-z0-9._:-]{1,120}";
 const LIST_IMPORT_BODY = 1_200_000;
 function bodyLimit(path) { if (["/v1/batches", "/v1/batches/preview", "/v1/batches/import/preview"].includes(path)) return 350_000; return new RegExp(`^/v1/private-lists/${LIST}/imports(?:/preview)?$`).test(path) ? LIST_IMPORT_BODY : MAX_BODY; }
+function upstreamTimeoutMs(path) {
+  if (
+    new RegExp(`^/v1/workflows/${ID}/screening$`).test(path) ||
+    new RegExp(`^/v1/(?:batches|watches)/${ID}/execute$`).test(path)
+  ) {
+    return 105_000;
+  }
+  if (
+    new RegExp(`^/v1/workflows/${ID}/renewal-review(?:/preview)?$`).test(path) ||
+    /^\/v1\/(?:territory-briefs|geo-briefs|consumer-briefs|published-consumer-briefs|profile-briefs)(?:\/preview)?$/.test(path)
+  ) {
+    return 55_000;
+  }
+  return 20_000;
+}
 function privateListPolicy(path, method) {
   if (new RegExp(`^/v1/private-list-purge-operations/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   if (new RegExp(`^/v1/private-lists/${LIST}/retention/(?:plan|receipt)$`).test(path) && method === "GET") return [];
@@ -299,7 +314,7 @@ async function handler(request, response) {
   for (const [key, value] of url.searchParams) if (key !== "path") upstream.searchParams.append(key, value);
   try {
     // Exactly one attempt. An uncertain write must be reconciled with its same key.
-    const result = await fetch(upstream, { method, headers, body, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    const result = await fetch(upstream, { method, headers, body, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(upstreamTimeoutMs(path)) });
     if ((method === "POST" && path !== "/v1/auth/login" && result.ok) || (callback && result.status === 303)) await require("./checkpoint.js")();
     if (result.status === 429 && retryAfter(result.headers)) response.setHeader("Retry-After", retryAfter(result.headers));
     if (authRoute || sharedRoute) {
@@ -370,6 +385,7 @@ async function handler(request, response) {
 }
 module.exports = handler;
 module.exports.policy = policy;
+module.exports.upstreamTimeoutMs = upstreamTimeoutMs;
 
 // Polar signs the raw bytes. Keep this path independent of browser credentials.
 module.exports.polarWebhook = async function polarWebhook(request, response) {

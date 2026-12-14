@@ -545,3 +545,13 @@ test("batch result exports are exact private GET attachments with a requested ty
 test("workflow list accepts the exact directory-candidate review filter", () => {
   assert.deepEqual(handler.policy("/v1/workflows", "GET"), ["query", "kind", "limit", "cursor", "candidate_id"]);
 });
+
+test("private proxy applies route-specific timeout budgets for slow evidence workflows", () => {
+  assert.equal(handler.upstreamTimeoutMs("/v1/workflows/case-1/renewal-review/preview"), 55_000);
+  assert.equal(handler.upstreamTimeoutMs("/v1/workflows/case-1/renewal-review"), 55_000);
+  assert.equal(handler.upstreamTimeoutMs("/v1/territory-briefs/preview"), 55_000);
+  assert.equal(handler.upstreamTimeoutMs("/v1/workflows/case-1/screening"), 105_000);
+  assert.equal(handler.upstreamTimeoutMs("/v1/watches/watch-1/execute"), 105_000);
+  assert.equal(handler.upstreamTimeoutMs("/v1/batches/batch-1/execute"), 105_000);
+  assert.equal(handler.upstreamTimeoutMs("/v1/cases"), 20_000);
+});

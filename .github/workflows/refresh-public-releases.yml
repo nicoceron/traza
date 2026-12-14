@@ -1,0 +1,98 @@
+name: Refresh Public R2 Releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to refresh and publish to R2
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - directory
+          - rollups
+  schedule:
+    # Weekly Sunday 06:00 UTC fallback (skips cleanly if R2 origin secrets are unset).
+    - cron: "0 6 * * 0"
+
+concurrency:
+  group: traza-refresh-public-releases
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || vars.TRAZA_GHA_REFRESH_ENABLED == 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python dependencies
+        run: uv sync --frozen --no-dev --package cpdi-api
+
+      - name: Prepare private runtime scratch and optional tokens
+        env:
+          TRAZA_CHECKPOINT_TOKEN: ${{ secrets.TRAZA_CHECKPOINT_TOKEN }}
+          CPDI_SOCRATA_APP_TOKEN: ${{ secrets.CPDI_SOCRATA_APP_TOKEN }}
+        run: |
+          mkdir -m 0700 -p "${RUNNER_TEMP}/traza-secrets" "${RUNNER_TEMP}/traza-state"
+          if [ -n "${TRAZA_CHECKPOINT_TOKEN}" ]; then
+            printf '%s' "${TRAZA_CHECKPOINT_TOKEN}" > "${RUNNER_TEMP}/traza-secrets/evidence-token"
+            chmod 0600 "${RUNNER_TEMP}/traza-secrets/evidence-token"
+            echo "TRAZA_EVIDENCE_TOKEN_FILE=${RUNNER_TEMP}/traza-secrets/evidence-token" >> "$GITHUB_ENV"
+          fi
+          if [ -n "${CPDI_SOCRATA_APP_TOKEN}" ]; then
+            printf '%s' "${CPDI_SOCRATA_APP_TOKEN}" > "${RUNNER_TEMP}/traza-secrets/socrata-app-token"
+            chmod 0600 "${RUNNER_TEMP}/traza-secrets/socrata-app-token"
+            echo "CPDI_SOCRATA_APP_TOKEN_FILE=${RUNNER_TEMP}/traza-secrets/socrata-app-token" >> "$GITHUB_ENV"
+          fi
+
+      - name: Query active origin role and publish releases
+        env:
+          TARGET: ${{ inputs.target || 'all' }}
+          TRAZA_R2_BRIDGE_URL: https://traza.nicocerond.workers.dev/api/origin
+        run: |
+          if [ -z "${TRAZA_EVIDENCE_TOKEN_FILE:-}" ]; then
+            echo "TRAZA_CHECKPOINT_TOKEN secret not configured; skipping R2 publish."
+            exit 0
+          fi
+          uv run python - <<'PY'
+          import json, os, subprocess, sys, urllib.request
+          from pathlib import Path
+
+          token = Path(os.environ["TRAZA_EVIDENCE_TOKEN_FILE"]).read_text("utf-8").strip()
+          req = urllib.request.Request(
+              os.environ["TRAZA_R2_BRIDGE_URL"] + "/role",
+              method="GET",
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "User-Agent": "TrazaEvidence/1.0 (+https://traza.nicocerond.workers.dev)",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=15) as resp:
+              role = json.loads(resp.read())
+          env = dict(os.environ)
+          env["TRAZA_NODE"] = role["active"]
+          env["TRAZA_GENERATION"] = role["generation"]
+          target = os.environ.get("TARGET", "all")
+          state = Path(os.environ["RUNNER_TEMP"]) / "traza-state"
+          if target in ("all", "directory"):
+              subprocess.run(
+                  [sys.executable, "-m", "ops.runtime.directory_release", "publish", "--root", str(state / "company-directory")],
+                  check=True,
+                  env=env,
+              )
+          if target in ("all", "rollups"):
+              subprocess.run(
+                  [sys.executable, "-m", "ops.runtime.selective_rollups", "publish", "--recipe", "all", "--root", str(state / "rollups")],
+                  check=True,
+                  env=env,
+              )
+          PY

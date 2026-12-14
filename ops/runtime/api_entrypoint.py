@@ -731,11 +731,18 @@ def compose_runtime_services(settings, logger):
         serving_dependencies=dependencies,
         defer_bootstrap=os.getenv("TRAZA_PREPARE") == "1",
     )
+    from ops.runtime.r2_evidence_store import RemoteEvidenceStore
+
+    remote_evidence = RemoteEvidenceStore.from_env()
     if os.environ.get("CPDI_DECISION_READS_ENABLED") == "true":
         from ops.runtime.decision_reads import DecisionReads
 
         services = replace(
-            services, decision_reads=DecisionReads(settings.common.state_dir / "decisions")
+            services,
+            decision_reads=DecisionReads(
+                settings.common.state_dir / "decisions",
+                remote_store=remote_evidence,
+            ),
         )
     if os.environ.get("CPDI_BUYER_DISCOVERY_ENABLED") == "true":
         from ops.runtime.opportunity_reads import OpportunityReads
@@ -749,13 +756,17 @@ def compose_runtime_services(settings, logger):
                 settings.common.state_dir / "buyer-discovery",
                 scratch_root=settings.common.state_dir / "buyer-discovery-scratch",
                 schema_monitor=BuyerSchemaMonitor(services.application_state),
+                remote_store=remote_evidence,
             ),
         )
     if os.environ.get("CPDI_ORGANIZATION_READS_ENABLED") == "true":
         from ops.runtime.company_directory import CompanyDirectory
         from ops.runtime.organization_reads import OrganizationReads
 
-        organization_reads = OrganizationReads(settings.common.state_dir / "organizations")
+        organization_reads = OrganizationReads(
+            settings.common.state_dir / "organizations",
+            remote_store=remote_evidence,
+        )
         directory = CompanyDirectory(
             settings.common.state_dir / "company-directory", catalog=catalog
         )

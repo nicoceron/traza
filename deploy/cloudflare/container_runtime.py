@@ -755,6 +755,39 @@ def public_app():
     return app
 
 
+def _hydrate_r2_releases(runtime_root: Path, bridge: _R2Bridge) -> None:
+    """Best-effort startup hydration of versioned 6cat directory and Parquet rollups."""
+    if not bridge.base_url or not bridge._bridge_token:
+        return
+    try:
+        _ensure_repo_on_path()
+        from ops.runtime.directory_release import hydrate_directory_release
+        from ops.runtime.r2_evidence_store import R2HttpTransport
+        from ops.runtime.selective_rollups import hydrate_all_rollups
+
+        transport = R2HttpTransport(
+            bridge.base_url,
+            token=bridge._bridge_token,
+            node=bridge.node,
+            generation=bridge.generation,
+            timeout_seconds=20.0,
+        )
+        dir_status = hydrate_directory_release(
+            runtime_root / "state" / "company-directory", transport
+        )
+        if dir_status.get("status") == "hydrated":
+            print(
+                f"TRAZA_R2_DIRECTORY_HYDRATED candidates={dir_status.get('candidate_count', 0)}",
+                flush=True,
+            )
+        rollup_statuses = hydrate_all_rollups(runtime_root / "state" / "rollups", transport)
+        hydrated = [rid for rid, st in rollup_statuses.items() if st.get("status") == "hydrated"]
+        if hydrated:
+            print(f"TRAZA_R2_ROLLUPS_HYDRATED recipes={','.join(hydrated)}", flush=True)
+    except Exception:
+        print("TRAZA_R2_RELEASE_HYDRATE_WARN", file=sys.stderr, flush=True)
+
+
 def serve() -> int:
     """Restore R2 state if configured, boot FastAPI + Node BFF, and sync on exit."""
     os.umask(0o077)
@@ -792,6 +825,7 @@ def serve() -> int:
         raise RuntimeError("TRAZA_STANDBY_NEEDS_R2")
     if r2_bridge is not None:
         r2_bridge.restore(runtime_root)
+        _hydrate_r2_releases(runtime_root, r2_bridge)
     elif offline := os.environ.get("TRAZA_OFFLINE_CHECKPOINT"):
         if (
             public_base_url != "https://localhost:9443"
@@ -815,8 +849,19 @@ def serve() -> int:
         _write_private_secret(path, secrets.token_hex(32).encode("ascii"))
 
     receiver = os.environ.pop("TRAZA_RECEIVER_KEY", "").encode()
+    socrata_app_token = os.environ.pop("CPDI_SOCRATA_APP_TOKEN", "").strip()
     api_env = dict(os.environ)
     api_env.pop("TRAZA_MANAGED_CHECKPOINT", None)
+    if socrata_app_token:
+        socrata_token_file = secrets_dir / "socrata-app-token"
+        _write_private_secret(socrata_token_file, socrata_app_token.encode("utf-8"), overwrite=True)
+        api_env["CPDI_SOCRATA_APP_TOKEN_FILE"] = str(socrata_token_file)
+    if r2_bridge is not None and r2_bridge._bridge_token:
+        evidence_token_file = secrets_dir / "evidence-bridge-token"
+        _write_private_secret(
+            evidence_token_file, r2_bridge._bridge_token.encode("utf-8"), overwrite=True
+        )
+        api_env["TRAZA_EVIDENCE_TOKEN_FILE"] = str(evidence_token_file)
     if receiver:
         if len(receiver) != 64 or not r2_bridge or os.getenv("TRAZA_JOBS_ENABLED") != "1":
             raise RuntimeError("TRAZA_RECEIVER_CONFIGURATION_INVALID")
@@ -901,6 +946,13 @@ def serve() -> int:
     )
 
     web_env = dict(os.environ)
+    for private_key in (
+        "TRAZA_CHECKPOINT_TOKEN",
+        "TRAZA_EVIDENCE_TOKEN_FILE",
+        "CPDI_SOCRATA_APP_TOKEN",
+        "CPDI_SOCRATA_APP_TOKEN_FILE",
+    ):
+        web_env.pop(private_key, None)
     oidc_enabled = _configure_oidc(
         api_env,
         web_env,

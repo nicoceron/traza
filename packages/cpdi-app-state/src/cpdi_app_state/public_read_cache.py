@@ -103,6 +103,14 @@ class PublicReadCache:
             )
             db.execute("UPDATE attempts SET status='succeeded' WHERE id=?", (run_id,))
 
+    def hydrate(self, key: str, created: float, reference: ObjectRef) -> None:
+        """Record a verified remote object reference with its original cache timestamp."""
+        with closing(self._connect()) as db, db:
+            db.execute(
+                "INSERT OR REPLACE INTO cache VALUES(?,?,?)",
+                (key, created, reference.model_dump_json()),
+            )
+
     def complete_validation(self, run_id: str) -> None:
         """Finish a metered metadata probe without publishing any serving cache entry."""
         with closing(self._connect()) as db, db:

@@ -1,4 +1,5 @@
 import type { Env } from "./index";
+import { isStandbyReadableKey } from "./public-evidence";
 
 type Host = "thinker" | "pegasus";
 type Role = {
@@ -79,8 +80,9 @@ export async function control(env: Env, request: Request, key: string, state: Cu
     return new Response(null, {status: 204});
   }
   if (host === peer(state.role.active) && generation === state.role.generation &&
-      request.method === "GET" && request.headers.get("X-Traza-Prepare") === "1" &&
-      (key === "state/checkpoint-v2.zip" || key.startsWith("private/v3/"))) {
+      (request.method === "GET" || request.method === "HEAD") &&
+      request.headers.get("X-Traza-Prepare") === "1" &&
+      (key === "state/checkpoint-v2.zip" || key.startsWith("private/v3/") || isStandbyReadableKey(key))) {
     // The underlying GET handlers still enforce the exact key and never list.
     return null;
   }

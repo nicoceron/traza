@@ -56,23 +56,26 @@ class ContractRevalidationReads:
         retained = self._put(
             work, "contract.json", proof, lambda _data: f"contract-proofs/{proof.proof_id}.json"
         )
-        # Full metadata may contain contacts: retain only the approved schema and
-        # exported revision. Exact original metadata response hashes stay in proof.
-        metadata = {
-            "id": proof.dataset_id,
-            "rowsUpdatedAt": proof.source_revision,
-            "columns": [
-                {"fieldName": field, "dataTypeName": kind}
-                for field, kind in buyer_schema_for_stage("contracts").items()
-            ],
-        }
+        # Full metadata may contain contacts: retain only the approved license, schema
+        # and exported revision. Exact original metadata response hashes stay in proof.
+        def selected_metadata(payload):
+            return {
+                "id": proof.dataset_id,
+                "licenseId": payload["licenseId"],
+                "rowsUpdatedAt": proof.source_revision,
+                "columns": [
+                    {"fieldName": field, "dataTypeName": kind}
+                    for field, kind in buyer_schema_for_stage("contracts").items()
+                ],
+            }
+
         bundle = {
             "version": "contract-provenance/1",
             "proof_ref": retained.model_dump(mode="json"),
             "projection_ref": projection.model_dump(mode="json"),
             "query": contract_query(proof.identity),
-            "metadata_before": metadata,
-            "metadata_after": metadata,
+            "metadata_before": selected_metadata(payloads[0]),
+            "metadata_after": selected_metadata(payloads[2]),
             "metadata_bodies_retained": False,
         }
         provenance = self._put(
@@ -84,7 +87,11 @@ class ContractRevalidationReads:
             ),
         )
         self._verify(proof, retained)
-        return retained, sum(item.size_bytes for item in (retained, projection, provenance))
+        return (
+            retained,
+            [retained, projection, provenance],
+            sum(item.size_bytes for item in (retained, projection, provenance)),
+        )
 
     def _verify(self, proof, proof_ref):
         prefix = f"contract-provenance/{proof.proof_id}/"
@@ -144,9 +151,23 @@ class ContractRevalidationReads:
         try:
             stat = self.store.stat(ObjectKey(f"contract-proofs/{proof_id}.json"))
         except NotFound:
-            raise NotFound(
-                "Contract proof is unavailable.", code="BUYER_CONTRACT_PROOF_NOT_FOUND"
-            ) from None
+            if getattr(self.owner, "remote_store", None) is not None:
+                hydrated = self.owner.remote_store.hydrate_by_id(
+                    "contract", proof_id, self.store, scratch_dir=self.owner.scratch
+                )
+                if hydrated is not None:
+                    try:
+                        stat = self.store.stat(ObjectKey(f"contract-proofs/{proof_id}.json"))
+                    except NotFound:
+                        stat = None
+                else:
+                    stat = None
+            else:
+                stat = None
+            if stat is None:
+                raise NotFound(
+                    "Contract proof is unavailable.", code="BUYER_CONTRACT_PROOF_NOT_FOUND"
+                ) from None
         try:
             ref = ObjectRef(
                 bucket=BUCKET,
@@ -200,12 +221,25 @@ class ContractRevalidationReads:
                             proof = normalize_contract(
                                 identity, payloads[1], payloads[0], payloads[2], responses
                             )
-                            reference, retained = self._retain(
+                            reference, retained_refs, retained = self._retain(
                                 proof, payloads, responses, projection_path, work
                             )
                             verified = self.resolve(proof.proof_id)
-                        self.owner.cache.commit(key, run_id, self.owner.now(), reference)
+                        cached_at = self.owner.now()
+                        self.owner.cache.commit(key, run_id, cached_at, reference)
                         self.owner.cache.account(run_id, acquired + retained)
+                        if getattr(self.owner, "remote_store", None) is not None:
+                            await asyncio.to_thread(
+                                self.owner.remote_store.publish_bundle,
+                                "contract",
+                                local_store=self.store,
+                                root_ref=reference,
+                                refs=retained_refs,
+                                cache_key=None,
+                                id_key=proof.proof_id,
+                                cached_at=cached_at,
+                                observed_at=verified.get("observed_at"),
+                            )
                         return verified
                     except BaseException as error:
                         details = safe_cause(error, "contracts")

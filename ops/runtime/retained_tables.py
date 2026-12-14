@@ -81,6 +81,7 @@ from cpdi_source_socrata import (
     table_window_count_query,
 )
 from ops.runtime.heavy_lock import configured_lock, configured_wait, heavy_job_lock
+from ops.runtime.socrata_auth import load_socrata_app_token
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 POLICY_ID = "retained-tables-socrata"
@@ -129,16 +130,7 @@ def host_policy(host: str = "www.datos.gov.co") -> HostPolicy:
 def app_token() -> str | None:
     """The optional Socrata app token, read from a mounted secret file (never logged)."""
 
-    path = os.environ.get(APP_TOKEN_FILE)
-    if not path:
-        return None
-    try:
-        value = Path(path).read_text(encoding="utf-8").strip()
-    except FileNotFoundError:
-        return None
-    if not value or len(value) > 200 or not value.isascii() or any(c.isspace() for c in value):
-        raise ContractViolation("Socrata app token is malformed.", code="TABLE_APP_TOKEN_INVALID")
-    return value
+    return load_socrata_app_token(error_code="TABLE_APP_TOKEN_INVALID")
 
 
 def require(condition: bool, code: str, message: str = "Retained table refresh failed.") -> None:

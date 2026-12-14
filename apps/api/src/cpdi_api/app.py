@@ -316,8 +316,14 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             with suppress(asyncio.CancelledError):
                 await refresh
             app.state.started = False
-            if services.opportunity_reads is not None:
-                await services.opportunity_reads.close()
+            for reader in (
+                services.opportunity_reads,
+                services.decision_reads,
+                services.organization_reads,
+            ):
+                close_fn = getattr(reader, "close", None)
+                if callable(close_fn):
+                    await close_fn()
             services.logger.info("api_stopped", release_id=settings.common.release_id)
 
     app = FastAPI(

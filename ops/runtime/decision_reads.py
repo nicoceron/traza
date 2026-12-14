@@ -18,6 +18,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from cpdi_app_state import PublicReadCache
 from cpdi_contracts import (
     ContractViolation,
@@ -49,6 +51,8 @@ from cpdi_source_socrata import (
     decision_recipe_request as recipe_request,
     normalize_decision_rows as normalize_rows,
 )
+from ops.runtime.opportunity_reads import _anonymous_request
+from ops.runtime.socrata_auth import socrata_request_headers
 
 TTL = 6 * 3600
 STALE_LIMIT = 48 * 3600
@@ -63,7 +67,14 @@ class Clock:
 
 
 class DecisionReads:
-    def __init__(self, root: Path, *, fetcher: Any = None, now: Any = time.time) -> None:
+    def __init__(
+        self,
+        root: Path,
+        *,
+        fetcher: Any = None,
+        now: Any = time.time,
+        remote_store: Any = None,
+    ) -> None:
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
         self.scratch = self.root / "scratch"
@@ -72,6 +83,57 @@ class DecisionReads:
         self.cache = PublicReadCache(self.root / "cache.sqlite")
         self.fetcher = fetcher
         self.now = now
+        self.remote_store = remote_store
+        self._inflight: dict[str, asyncio.Task] = {}
+        self._pool: httpx.AsyncClient | None = None
+        self._http: ManagedHttpClient | None = None
+
+    @staticmethod
+    def _policy() -> HostPolicy:
+        return HostPolicy(
+            host_policy_id="decision-socrata",
+            allowed_schemes={"https"},
+            allowed_hosts={"www.datos.gov.co"},
+            allowed_redirect_hosts=set(),
+            allowed_methods={"GET"},
+            max_concurrency=2,
+            requests_per_second=2,
+            burst=1,
+            connect_timeout_seconds=5,
+            read_timeout_seconds=18,
+            max_response_bytes=MAX_BYTES,
+            retryable_status_codes={429, 500, 502, 503, 504},
+            max_attempts=2,
+            user_agent="CPDI-bounded-public-decisions/1",
+        )
+
+    def _transport(self) -> ManagedHttpClient:
+        if self._http is None:
+            policy = self._policy()
+            self._pool = httpx.AsyncClient(
+                follow_redirects=False,
+                limits=httpx.Limits(max_connections=policy.max_concurrency, keepalive_expiry=30),
+                event_hooks={"request": [_anonymous_request]},
+            )
+            self._http = ManagedHttpClient(
+                HostPolicyRegistry([policy]),
+                self.scratch,
+                clock=Clock(),
+                client=self._pool,
+                max_redirects=0,
+            )
+        return self._http
+
+    async def close(self) -> None:
+        tasks = list(self._inflight.values())
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        if self._pool is not None:
+            await self._pool.aclose()
+            self._pool = None
+            self._http = None
 
     def catalog(self) -> dict[str, Any]:
         return {
@@ -94,7 +156,29 @@ class DecisionReads:
     def _cached(self, key: str) -> tuple[float, dict[str, Any]] | None:
         row = self.cache.lookup(key)
         if row is None:
-            return None
+            if self.remote_store is None:
+                return None
+            hydrated = self.remote_store.hydrate_by_cache_key(
+                "decision",
+                key,
+                self.store,
+                scratch_dir=self.scratch,
+                max_age_seconds=STALE_LIMIT,
+                now=self.now(),
+            )
+            if hydrated is None:
+                return None
+            try:
+                with self.store.open_reader(hydrated.root_ref) as reader:
+                    payload = json.load(reader)
+                for receipt in payload["evidence"]:
+                    for field in ("body_ref", "manifest_ref"):
+                        with self.store.open_reader(ObjectRef.model_validate(receipt[field])):
+                            pass
+            except (ContractViolation, KeyError, TypeError, ValueError, OSError):
+                return None
+            self.cache.hydrate(key, hydrated.cached_at, hydrated.root_ref)
+            return hydrated.cached_at, payload
         with self.store.open_reader(ObjectRef.model_validate_json(row[1])) as reader:
             payload = json.load(reader)
         # Verify retained evidence, not just the derived JSON or an HTTP success.
@@ -125,9 +209,26 @@ class DecisionReads:
         try:
             stat = self.store.stat(key)
         except NotFound:
-            raise NotFound(
-                "Retained decision result is unavailable.", code="DECISION_RESULT_UNAVAILABLE"
-            ) from None
+            if self.remote_store is not None:
+                hydrated = self.remote_store.hydrate_by_id(
+                    "decision",
+                    selector.retained_result_sha256,
+                    self.store,
+                    scratch_dir=self.scratch,
+                )
+                if hydrated is not None:
+                    try:
+                        stat = self.store.stat(key)
+                    except NotFound:
+                        stat = None
+                else:
+                    stat = None
+            else:
+                stat = None
+            if stat is None:
+                raise NotFound(
+                    "Retained decision result is unavailable.", code="DECISION_RESULT_UNAVAILABLE"
+                ) from None
         if (
             stat.sha256 is None
             or stat.sha256.hex_digest != selector.retained_result_sha256
@@ -245,6 +346,27 @@ class DecisionReads:
                 }
             ).encode()
         ).hexdigest()
+        pending = self._inflight.get(key)
+        if pending is not None and not pending.done():
+            result = await asyncio.shield(pending)
+            if result.get("cache_status") == "fetched":
+                return {**result, "cache_status": "reused"}
+            return dict(result)
+        task = asyncio.create_task(self._read_uncached(recipe, department, year, key))
+        self._inflight[key] = task
+
+        def _retire(done: asyncio.Task) -> None:
+            if self._inflight.get(key) is done:
+                del self._inflight[key]
+            if not done.cancelled():
+                done.exception()
+
+        task.add_done_callback(_retire)
+        return await asyncio.shield(task)
+
+    async def _read_uncached(
+        self, recipe: Any, department: str, year: int, key: str
+    ) -> dict[str, Any]:
         cached = self._cached(key)
         if cached and 0 <= self.now() - cached[0] < TTL:
             return self._response(cached[1], "reused", self.now())
@@ -272,9 +394,24 @@ class DecisionReads:
             self.cache.reserve(key, run_id, self.now(), FILL_RESERVATION, STORAGE_BUDGET)
             try:
                 async with asyncio.timeout(45):
-                    payload, reference = await self._fill(recipe, department, year, run_id)
-                self.cache.commit(key, run_id, self.now(), reference)
-                return self._response(payload, "fetched", self.now())
+                    payload, reference, evidence_refs = await self._fill(
+                        recipe, department, year, run_id
+                    )
+                cached_at = self.now()
+                self.cache.commit(key, run_id, cached_at, reference)
+                if self.remote_store is not None:
+                    await asyncio.to_thread(
+                        self.remote_store.publish_bundle,
+                        "decision",
+                        local_store=self.store,
+                        root_ref=reference,
+                        refs=[reference, *evidence_refs],
+                        cache_key=key,
+                        id_key=reference.sha256.hex_digest,
+                        cached_at=cached_at,
+                        observed_at=payload.get("created_at"),
+                    )
+                return self._response(payload, "fetched", cached_at)
             except BaseException as error:
                 code = (
                     error.to_error_detail().code
@@ -282,13 +419,14 @@ class DecisionReads:
                     else type(error).__name__
                 )
                 self.cache.fail(run_id, code)
-                # Only transport failure may reuse evidence with an explicit stale label.
-                transport = isinstance(error, TimeoutError) or code in {
+                # Only transport/rate-limit failure may reuse evidence with an explicit stale label.
+                transport = isinstance(error, (TimeoutError, RateLimited)) or code in {
                     "HTTP_429",
                     "HTTP_500",
                     "HTTP_502",
                     "HTTP_503",
                     "HTTP_504",
+                    "RATE_LIMITED",
                     "FETCH_RETRIES_EXHAUSTED",
                 }
                 if transport and cached and 0 <= self.now() - cached[0] <= STALE_LIMIT:
@@ -305,7 +443,7 @@ class DecisionReads:
                 self.cache.account(run_id, max(0, after_bytes - before_bytes))
 
     async def _fill(self, recipe: Any, department: str, year: int, run_id: str):
-        rows, evidence = [], []
+        rows, evidence, evidence_refs = [], [], []
         context = RunContext(
             trace_id=run_id,
             pipeline_run_id=run_id,
@@ -315,127 +453,110 @@ class DecisionReads:
         )
         with tempfile.TemporaryDirectory(prefix="run-", dir=self.scratch) as temporary:
             work = Path(temporary)
-            policy = HostPolicy(
-                host_policy_id="decision-socrata",
-                allowed_schemes={"https"},
-                allowed_hosts={"www.datos.gov.co"},
-                allowed_redirect_hosts=set(),
-                allowed_methods={"GET"},
-                max_concurrency=1,
-                requests_per_second=1,
-                burst=1,
-                connect_timeout_seconds=5,
-                read_timeout_seconds=12,
-                max_response_bytes=MAX_BYTES,
-                retryable_status_codes={429, 500, 502, 503, 504},
-                max_attempts=2,
-                user_agent="CPDI-bounded-public-decisions/1",
-            )
-            http = (
-                None
-                if self.fetcher
-                else ManagedHttpClient(HostPolicyRegistry([policy]), work, clock=Clock())
-            )
-            try:
-                for period in (year - 1, year):
-                    query = query_parameters(recipe, department, period)
-                    asset_id = f"decision-{recipe.dataset_id}-{department}-{period}"
-                    request = FetchRequest(
-                        source_system_id="socrata-www-datos-gov-co",
-                        asset_id=asset_id,
-                        url=f"https://www.datos.gov.co/resource/{recipe.dataset_id}.json",
-                        query=query,
-                        host_policy_id=policy.host_policy_id,
-                        expected_content_types=["application/json"],
-                        max_response_bytes=MAX_BYTES,
-                        idempotency_key=f"{run_id}:{period}",
-                    )
-                    fetched = await (
-                        self.fetcher(request, context, work)
-                        if self.fetcher
-                        else http.fetch(request, context)
-                    )
-                    if fetched.observation.status_code != 200:
-                        raise DependencyUnavailable(
-                            "La fuente rechazó la consulta.",
-                            code=f"HTTP_{fetched.observation.status_code}",
-                        )
-                    payload = json.loads(fetched.local_spool_path.read_bytes())
-                    normalized = normalize_rows(recipe, payload, period)
-                    asset = SourceAsset(
-                        asset_id=asset_id,
-                        source_system_id=request.source_system_id,
-                        external_id=recipe.dataset_id,
-                        canonical_url=recipe.source_url,
-                        resource_kind="bounded_aggregate_projection",
-                        title=recipe.title,
-                        access_class="PUBLIC_AGGREGATE",
-                        materialization_tier=1,
-                        source_metadata={},
-                    )
-                    raw = RawPreservationService(
-                        self.store,
-                        lambda _id, asset=asset: asset,
-                        work,
-                        software={"decision-recipes": VERSION},
-                    )
-                    preserved = raw.preserve(
-                        request,
-                        fetched,
-                        canonical_json_dumps(
-                            {
-                                "recipe_version": VERSION,
-                                "query": query,
-                                "department": department,
-                                "year": period,
-                            }
-                        ).encode(),
-                        context,
-                    )
-                    rows.extend(normalized)
-                    evidence.append(
-                        {
-                            "dataset_id": recipe.dataset_id,
-                            "source_url": recipe.source_url,
-                            "query": query,
-                            "year": period,
-                            "group_count": len(normalized),
-                            "retrieved_at": fetched.observation.retrieved_at.isoformat(),
-                            "body_sha256": fetched.sha256.hex_digest,
-                            "size_bytes": fetched.size_bytes,
-                            "revision_id": str(preserved.manifest.revision_id),
-                            "manifest_sha256": preserved.manifest_ref.sha256.hex_digest,
-                            "body_ref": preserved.body.model_dump(mode="json"),
-                            "manifest_ref": preserved.manifest_ref.model_dump(mode="json"),
-                        }
-                    )
-                result = {
-                    "schema_version": VERSION,
-                    "run_id": run_id,
-                    "recipe": recipe.public(),
-                    "department": {"code": department, "name": DEPARTMENTS[department]},
-                    "year": year,
-                    "rows": rows,
-                    "comparisons": compare_periods(recipe, rows, year),
-                    "evidence": evidence,
-                    "coverage": "bounded_source_aggregate_not_universal",
-                    "empty_periods": [
-                        p for p in (year - 1, year) if not any(r["year"] == p for r in rows)
-                    ],
-                    "scratch_removed": True,
-                    "created_at": datetime.fromtimestamp(self.now(), UTC).isoformat(),
-                }
-                data = canonical_json_dumps(result).encode()
-                digest = hashlib.sha256(data).hexdigest()
-                target = work / "result.json"
-                target.write_bytes(data)
-                ref = self.store.put_file(
-                    target,
-                    ObjectKey(f"results/{digest}.json"),
-                    ObjectMetadata(content_type="application/json"),
+            policy = self._policy()
+            http = None if self.fetcher else self._transport()
+            for period in (year - 1, year):
+                query = query_parameters(recipe, department, period)
+                asset_id = f"decision-{recipe.dataset_id}-{department}-{period}"
+                url = f"https://www.datos.gov.co/resource/{recipe.dataset_id}.json"
+                request = FetchRequest(
+                    source_system_id="socrata-www-datos-gov-co",
+                    asset_id=asset_id,
+                    url=url,
+                    query=query,
+                    headers=socrata_request_headers(url, error_code="DECISION_APP_TOKEN_INVALID"),
+                    host_policy_id=policy.host_policy_id,
+                    expected_content_types=["application/json"],
+                    max_response_bytes=MAX_BYTES,
+                    idempotency_key=f"{run_id}:{period}",
                 )
-            finally:
-                if http is not None:
-                    await http.close()
+                fetched = await (
+                    self.fetcher(request, context, work)
+                    if self.fetcher
+                    else http.fetch(request, context, spool_dir=work)
+                )
+                if fetched.observation.status_code != 200:
+                    raise DependencyUnavailable(
+                        "La fuente rechazó la consulta.",
+                        code=f"HTTP_{fetched.observation.status_code}",
+                    )
+                payload = json.loads(fetched.local_spool_path.read_bytes())
+                normalized = normalize_rows(recipe, payload, period)
+                asset = SourceAsset(
+                    asset_id=asset_id,
+                    source_system_id=request.source_system_id,
+                    external_id=recipe.dataset_id,
+                    canonical_url=recipe.source_url,
+                    resource_kind="bounded_aggregate_projection",
+                    title=recipe.title,
+                    access_class="PUBLIC_AGGREGATE",
+                    materialization_tier=1,
+                    source_metadata={},
+                )
+                raw = RawPreservationService(
+                    self.store,
+                    lambda _id, asset=asset: asset,
+                    work,
+                    software={"decision-recipes": VERSION},
+                )
+                preserved = raw.preserve(
+                    request,
+                    fetched,
+                    canonical_json_dumps(
+                        {
+                            "recipe_version": VERSION,
+                            "query": query,
+                            "department": department,
+                            "year": period,
+                        }
+                    ).encode(),
+                    context,
+                )
+                evidence_refs.append(preserved.body)
+                evidence_refs.append(preserved.manifest_ref)
+                if preserved.manifest.source_metadata is not None:
+                    evidence_refs.append(preserved.manifest.source_metadata)
+                rows.extend(normalized)
+                evidence.append(
+                    {
+                        "dataset_id": recipe.dataset_id,
+                        "source_url": recipe.source_url,
+                        "query": query,
+                        "year": period,
+                        "group_count": len(normalized),
+                        "retrieved_at": fetched.observation.retrieved_at.isoformat(),
+                        "body_sha256": fetched.sha256.hex_digest,
+                        "size_bytes": fetched.size_bytes,
+                        "revision_id": str(preserved.manifest.revision_id),
+                        "manifest_sha256": preserved.manifest_ref.sha256.hex_digest,
+                        "body_ref": preserved.body.model_dump(mode="json"),
+                        "manifest_ref": preserved.manifest_ref.model_dump(mode="json"),
+                    }
+                )
+            result = {
+                "schema_version": VERSION,
+                "run_id": run_id,
+                "recipe": recipe.public(),
+                "department": {"code": department, "name": DEPARTMENTS[department]},
+                "year": year,
+                "rows": rows,
+                "comparisons": compare_periods(recipe, rows, year),
+                "evidence": evidence,
+                "coverage": "bounded_source_aggregate_not_universal",
+                "empty_periods": [
+                    p for p in (year - 1, year) if not any(r["year"] == p for r in rows)
+                ],
+                "scratch_removed": True,
+                "created_at": datetime.fromtimestamp(self.now(), UTC).isoformat(),
+            }
+            data = canonical_json_dumps(result).encode()
+            digest = hashlib.sha256(data).hexdigest()
+            target = work / "result.json"
+            target.write_bytes(data)
+            ref = self.store.put_file(
+                target,
+                ObjectKey(f"results/{digest}.json"),
+                ObjectMetadata(content_type="application/json"),
+            )
         # The caller receives success only after TemporaryDirectory cleanup exits.
-        return result, ref
+        return result, ref, evidence_refs

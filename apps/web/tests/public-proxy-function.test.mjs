@@ -260,3 +260,12 @@ test("company procurement join proxy permits one candidate and one closed year p
     assert.equal(handler.routePolicy(unsafe), null);
   }
 });
+
+test("evidence-bearing decision recipe responses are excluded from generic CDN caching", () => {
+  assert.equal(handler.isCacheablePublicPath("/v1/decisions/public-contracts"), false);
+  assert.equal(handler.isCacheablePublicPath("/v1/decisions/crop-supply"), false);
+  assert.equal(handler.isCacheablePublicPath("/v1/buyer-discovery"), false);
+  assert.equal(handler.isCacheablePublicPath("/v1/organizations/screening"), false);
+  assert.equal(handler.isCacheablePublicPath("/v1/decisions"), true);
+  assert.equal(handler.isCacheablePublicPath("/v1/geographies"), true);
+});

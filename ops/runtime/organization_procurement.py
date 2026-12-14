@@ -23,6 +23,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from cpdi_contracts import (
     ContractViolation,
     DependencyUnavailable,
@@ -65,8 +67,9 @@ from cpdi_source_socrata.company_procurement import (
     undated_groups_query,
     validate_procurement_metadata,
 )
-from ops.runtime.opportunity_reads import _json
+from ops.runtime.opportunity_reads import _anonymous_request, _json
 from ops.runtime.organization_reads import STORAGE_BUDGET, Clock
+from ops.runtime.socrata_auth import socrata_request_headers
 
 PROCUREMENT_TTL_SECONDS = 6 * 3600
 # One deadline covers lock wait, every bounded request and retention; it stays
@@ -159,6 +162,26 @@ class OrganizationProcurementReads:
         self.owner = owner
         self.cache = owner.procurement_cache
 
+    def _transport(self) -> ManagedHttpClient:
+        http = getattr(self.owner, "_procurement_http", None)
+        if http is None:
+            policy = _procurement_policy()
+            pool = httpx.AsyncClient(
+                follow_redirects=False,
+                limits=httpx.Limits(max_connections=policy.max_concurrency, keepalive_expiry=30),
+                event_hooks={"request": [_anonymous_request]},
+            )
+            http = ManagedHttpClient(
+                HostPolicyRegistry([policy]),
+                self.owner.scratch,
+                clock=Clock(),
+                client=pool,
+                max_redirects=0,
+            )
+            self.owner._procurement_pool = pool
+            self.owner._procurement_http = http
+        return http
+
     @asynccontextmanager
     async def _lock(self):
         # Separate from the single-source fill lock: a nine-request join must not
@@ -182,7 +205,35 @@ class OrganizationProcurementReads:
 
     def _cached(self, key, binding):
         row = self.cache.lookup(key)
-        if row is None or not 0 <= self.owner.now() - row[0] < PROCUREMENT_TTL_SECONDS:
+        if row is None:
+            remote = getattr(self.owner, "remote_store", None)
+            if remote is None:
+                return None
+            hydrated = remote.hydrate_by_cache_key(
+                "procurement",
+                key,
+                self.owner.store,
+                scratch_dir=self.owner.scratch,
+                max_age_seconds=PROCUREMENT_TTL_SECONDS,
+                now=self.owner.now(),
+            )
+            if hydrated is None:
+                return None
+            try:
+                if hydrated.root_ref.size_bytes > PROCUREMENT_MAX_BYTES:
+                    return None
+                with self.owner.store.open_reader(hydrated.root_ref) as reader:
+                    retained = _json(reader.read(PROCUREMENT_MAX_BYTES + 1))
+                if (
+                    retained["binding"] != binding
+                    or canonical_json_hash(retained["result"]) != retained["result_sha256"]
+                ):
+                    return None
+            except (ContractViolation, KeyError, TypeError, ValueError, OSError):
+                return None
+            self.cache.hydrate(key, hydrated.cached_at, hydrated.root_ref)
+            return {**retained["result"], "cache_status": "reused"}
+        if not 0 <= self.owner.now() - row[0] < PROCUREMENT_TTL_SECONDS:
             return None
         try:
             reference = ObjectRef.model_validate_json(row[1])
@@ -214,6 +265,33 @@ class OrganizationProcurementReads:
         }
         # The key binds the internal NIT through a one-way hash only.
         key = canonical_json_hash({**binding, "nit_base": nit_base})
+        inflight = getattr(self.owner, "_procurement_inflight", None)
+        if inflight is not None:
+            pending = inflight.get(key)
+            if pending is not None and not pending.done():
+                result = await asyncio.shield(pending)
+                return {**result, "cache_status": "reused"}
+            task = asyncio.create_task(self._read_uncached(identity, nit_base, year, binding, key))
+            inflight[key] = task
+
+            def _retire(done: asyncio.Task) -> None:
+                if inflight.get(key) is done:
+                    del inflight[key]
+                if not done.cancelled():
+                    done.exception()
+
+            task.add_done_callback(_retire)
+            return await asyncio.shield(task)
+        return await self._read_uncached(identity, nit_base, year, binding, key)
+
+    async def _read_uncached(
+        self,
+        identity: dict[str, Any],
+        nit_base: str,
+        year: int,
+        binding: dict[str, Any],
+        key: str,
+    ) -> dict:
         try:
             async with asyncio.timeout(PROCUREMENT_FILL_SECONDS):
                 cached = self._cached(key, binding)
@@ -236,7 +314,21 @@ class OrganizationProcurementReads:
                             identity, nit_base, year, binding, run_id
                         )
                         retained = reference.size_bytes
-                        self.cache.commit(key, run_id, self.owner.now(), reference)
+                        cached_at = self.owner.now()
+                        self.cache.commit(key, run_id, cached_at, reference)
+                        remote = getattr(self.owner, "remote_store", None)
+                        if remote is not None:
+                            await asyncio.to_thread(
+                                remote.publish_bundle,
+                                "procurement",
+                                local_store=self.owner.store,
+                                root_ref=reference,
+                                refs=[reference],
+                                cache_key=key,
+                                id_key=None,
+                                cached_at=cached_at,
+                                observed_at=result.get("checked_at"),
+                            )
                         return {**result, "cache_status": "fetched"}
                     except BaseException as error:
                         code = (
@@ -278,6 +370,9 @@ class OrganizationProcurementReads:
             asset_id="organization-procurement",
             url=url,
             query=query,
+            headers=socrata_request_headers(
+                url, error_code="COMPANY_PROCUREMENT_APP_TOKEN_INVALID"
+            ),
             host_policy_id="organization-procurement",
             expected_content_types=["application/json"],
             max_response_bytes=PROCUREMENT_MAX_BYTES,
@@ -293,7 +388,7 @@ class OrganizationProcurementReads:
         fetched = await (
             self.owner.fetcher(request, context, work)
             if self.owner.fetcher
-            else http.fetch(request, context)
+            else http.fetch(request, context, spool_dir=work)
         )
         if fetched.observation.status_code != 200:
             raise DependencyUnavailable(
@@ -340,70 +435,53 @@ class OrganizationProcurementReads:
             prefix="procurement-run-", dir=self.owner.scratch
         ) as temporary:
             work = Path(temporary)
-            http = (
-                None
-                if self.owner.fetcher
-                else ManagedHttpClient(
-                    HostPolicyRegistry([_procurement_policy()]),
-                    work,
-                    clock=Clock(),
-                    max_redirects=0,
-                )
-            )
+            http = None if self.owner.fetcher else self._transport()
 
             async def get(role, url, query=()):
                 return await self._get(http, work, run_id, receipts, role, url, list(query))
 
-            try:
-                registry_before = validate_procurement_metadata(
-                    PROVIDER_REGISTRY_SOURCE,
-                    await get("registry_metadata_before", REGISTRY_METADATA_URL),
-                )
-                contracts_before = validate_procurement_metadata(
-                    CONTRACTS_SOURCE, await get("contracts_metadata_before", CONTRACTS_METADATA_URL)
-                )
-                provider_rows = normalize_registry_rows(
-                    await get("provider_registry", REGISTRY_URL, registry_query(nit_base)),
+            registry_before = validate_procurement_metadata(
+                PROVIDER_REGISTRY_SOURCE,
+                await get("registry_metadata_before", REGISTRY_METADATA_URL),
+            )
+            contracts_before = validate_procurement_metadata(
+                CONTRACTS_SOURCE, await get("contracts_metadata_before", CONTRACTS_METADATA_URL)
+            )
+            provider_rows = normalize_registry_rows(
+                await get("provider_registry", REGISTRY_URL, registry_query(nit_base)),
+                nit_base,
+            )
+            codes = sorted({row["provider_code"] for row in provider_rows if row["provider_code"]})
+            reverse, groups, undated, rows, truncated = [], [], [], [], False
+            if 1 <= len(codes) <= MAX_PROVIDER_CODES:
+                reverse = normalize_reverse_rows(
+                    await get("provider_reverse", REGISTRY_URL, reverse_query(codes)),
+                    codes,
                     nit_base,
                 )
-                codes = sorted(
-                    {row["provider_code"] for row in provider_rows if row["provider_code"]}
+                groups = normalize_contract_groups(
+                    await get("contract_groups", CONTRACTS_URL, contract_groups_query(codes, year)),
+                    codes,
                 )
-                reverse, groups, undated, rows, truncated = [], [], [], [], False
-                if 1 <= len(codes) <= MAX_PROVIDER_CODES:
-                    reverse = normalize_reverse_rows(
-                        await get("provider_reverse", REGISTRY_URL, reverse_query(codes)),
-                        codes,
-                        nit_base,
-                    )
-                    groups = normalize_contract_groups(
-                        await get(
-                            "contract_groups", CONTRACTS_URL, contract_groups_query(codes, year)
-                        ),
-                        codes,
-                    )
-                    undated = normalize_contract_groups(
-                        await get(
-                            "undated_contract_groups", CONTRACTS_URL, undated_groups_query(codes)
-                        ),
-                        codes,
-                        undated=True,
-                    )
-                    rows, truncated = normalize_contract_rows(
-                        await get("contract_rows", CONTRACTS_URL, contract_rows_query(codes, year)),
-                        codes,
-                        year,
-                    )
-                registry_after = validate_procurement_metadata(
-                    PROVIDER_REGISTRY_SOURCE,
-                    await get("registry_metadata_after", REGISTRY_METADATA_URL),
+                undated = normalize_contract_groups(
+                    await get(
+                        "undated_contract_groups", CONTRACTS_URL, undated_groups_query(codes)
+                    ),
+                    codes,
+                    undated=True,
                 )
-                contracts_after = validate_procurement_metadata(
-                    CONTRACTS_SOURCE, await get("contracts_metadata_after", CONTRACTS_METADATA_URL)
+                rows, truncated = normalize_contract_rows(
+                    await get("contract_rows", CONTRACTS_URL, contract_rows_query(codes, year)),
+                    codes,
+                    year,
                 )
-            finally:
-                if http:
-                    await http.close()
+            registry_after = validate_procurement_metadata(
+                PROVIDER_REGISTRY_SOURCE,
+                await get("registry_metadata_after", REGISTRY_METADATA_URL),
+            )
+            contracts_after = validate_procurement_metadata(
+                CONTRACTS_SOURCE, await get("contracts_metadata_after", CONTRACTS_METADATA_URL)
+            )
         partition = validate_company_procurement_partition(
             {
                 "temporal_mode": "as_observed_source_snapshot",

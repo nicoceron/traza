@@ -55,6 +55,7 @@ from cpdi_source_socrata import (
     validate_buyer_metadata as validate_metadata,
     validate_buyer_scope as validate_scope,
 )
+from ops.runtime.socrata_auth import socrata_request_headers
 
 TTL = 6 * 3600
 MAX_BYTES = 2 * 1024 * 1024
@@ -166,6 +167,7 @@ class OpportunityReads:
         scratch_root: Path,
         now: Callable[[], float] = time.time,
         schema_monitor=None,
+        remote_store=None,
     ) -> None:
         if not isinstance(root, Path) or not isinstance(scratch_root, Path):
             raise TypeError("Buyer reader root and scratch_root must be Path values.")
@@ -178,6 +180,7 @@ class OpportunityReads:
         self.cache = PublicReadCache(self.root / "cache.sqlite", rolling_day=True)
         self.now = now
         self.schema_monitor = schema_monitor
+        self.remote_store = remote_store
         self._inflight: dict[str, asyncio.Task] = {}
         self._slots = asyncio.BoundedSemaphore(MAX_FILLS)
         self._owner: TextIO | None = None
@@ -339,9 +342,23 @@ class OpportunityReads:
         try:
             stat = self.store.stat(key)
         except NotFound:
-            raise NotFound(
-                "No se encontró la evidencia solicitada.", code="BUYER_SNAPSHOT_NOT_FOUND"
-            ) from None
+            if self.remote_store is not None:
+                hydrated = self.remote_store.hydrate_by_id(
+                    "buyer", snapshot_id, self.store, scratch_dir=self.scratch
+                )
+                if hydrated is not None:
+                    try:
+                        stat = self.store.stat(key)
+                    except NotFound:
+                        stat = None
+                else:
+                    stat = None
+            else:
+                stat = None
+            if stat is None:
+                raise NotFound(
+                    "No se encontró la evidencia solicitada.", code="BUYER_SNAPSHOT_NOT_FOUND"
+                ) from None
         ref = ObjectRef(
             bucket=BUCKET,
             key=key,
@@ -353,9 +370,36 @@ class OpportunityReads:
         return self._load(ref, snapshot_id)
 
     def _cached(self, scope: BuyerScope) -> dict[str, Any] | None:
-        entry = self.cache.lookup(self.cache_key(scope))
+        key = self.cache_key(scope)
+        entry = self.cache.lookup(key)
         if entry is None:
-            return None
+            if self.remote_store is None:
+                return None
+            hydrated = self.remote_store.hydrate_by_cache_key(
+                "buyer",
+                key,
+                self.store,
+                scratch_dir=self.scratch,
+                max_age_seconds=TTL,
+                now=self.now(),
+            )
+            if hydrated is None:
+                return None
+            match = re.fullmatch(r"snapshots/(bd-[a-f0-9]{64})\.json", hydrated.root_ref.key.root)
+            if match is None:
+                return None
+            try:
+                snapshot = self._load(hydrated.root_ref, match[1])
+                if snapshot["scope"] != scope.model_dump(mode="json"):
+                    return None
+                observed = datetime.fromisoformat(snapshot["observed_at"]).timestamp()
+                ages = (self.now() - hydrated.cached_at, self.now() - observed)
+            except (ContractViolation, ValidationError, ValueError, TypeError):
+                return None
+            if not all(0 <= age < TTL for age in ages):
+                return None
+            self.cache.hydrate(key, hydrated.cached_at, hydrated.root_ref)
+            return snapshot
         try:
             ref = ObjectRef.model_validate_json(entry[1])
             match = re.fullmatch(r"snapshots/(bd-[a-f0-9]{64})\.json", ref.key.root)
@@ -498,11 +542,24 @@ class OpportunityReads:
             key, run_id = self.cache_key(scope), f"buyer-{uuid.uuid4().hex}"
             self._reserve(key, run_id)
             try:
-                snapshot, reference, acquired = await self._fill(scope, run_id)
+                snapshot, reference, retained_refs, acquired = await self._fill(scope, run_id)
                 # Reopen and verify all three retained objects before publishing.
                 verified = self._load(reference, snapshot["snapshot_id"])
-                self.cache.commit(key, run_id, self.now(), reference)
+                cached_at = self.now()
+                self.cache.commit(key, run_id, cached_at, reference)
                 self.cache.account(run_id, acquired)
+                if self.remote_store is not None:
+                    await asyncio.to_thread(
+                        self.remote_store.publish_bundle,
+                        "buyer",
+                        local_store=self.store,
+                        root_ref=reference,
+                        refs=retained_refs,
+                        cache_key=key,
+                        id_key=snapshot["snapshot_id"],
+                        cached_at=cached_at,
+                        observed_at=snapshot["observed_at"],
+                    )
                 return BuyerResult(snapshot=verified, cache_state="fetched").model_dump(mode="json")
             except BaseException as error:
                 details = safe_cause(error, scope.stage)
@@ -541,7 +598,7 @@ class OpportunityReads:
         metadata_before: dict,
         metadata_after: dict,
         responses: list[dict],
-    ) -> tuple[ObjectRef, int]:
+    ) -> tuple[ObjectRef, list[ObjectRef], int]:
         original = projection_path.read_bytes()
         if len(original) > MAX_BYTES:
             raise ResourceLimitExceeded("Proyección excesiva.", code="BUYER_SOURCE_TOO_LARGE")
@@ -609,7 +666,11 @@ class OpportunityReads:
             ObjectKey(f"provenance/{snapshot.snapshot_id}/{hashlib.sha256(body).hexdigest()}.json"),
             ObjectMetadata(content_type="application/json"),
         )
-        return snapshot_ref, sum(r.size_bytes for r in (snapshot_ref, projection_ref, bundle_ref))
+        return (
+            snapshot_ref,
+            [snapshot_ref, projection_ref, bundle_ref],
+            sum(r.size_bytes for r in (snapshot_ref, projection_ref, bundle_ref)),
+        )
 
     async def _acquire(self, stage, query, run_id, work, *, revision=None):
         """One bounded P07 acquisition shared by discovery and exact-row reads."""
@@ -633,6 +694,7 @@ class OpportunityReads:
                 asset_id=f"buyer-{dataset}",
                 url=url,
                 query=query if index == 1 else [],
+                headers=socrata_request_headers(url, error_code="BUYER_APP_TOKEN_INVALID"),
                 host_policy_id=policy.host_policy_id,
                 expected_content_types=["application/json"],
                 max_response_bytes=MAX_BYTES,
@@ -705,7 +767,9 @@ class OpportunityReads:
             raise IntegrityFailure("Proyección ausente.", code="BUYER_FETCH_INTEGRITY")
         return payloads, responses, projection_path, acquired
 
-    async def _fill(self, scope: BuyerScope, run_id: str) -> tuple[dict, ObjectRef, int]:
+    async def _fill(
+        self, scope: BuyerScope, run_id: str
+    ) -> tuple[dict, ObjectRef, list[ObjectRef], int]:
         with tempfile.TemporaryDirectory(prefix="run-", dir=self.scratch) as temporary:
             work = Path(temporary)
             payloads, responses, projection_path, acquired = await self._acquire(
@@ -718,7 +782,7 @@ class OpportunityReads:
                 payloads[2],
                 observed_at=datetime.fromtimestamp(self.now(), UTC).isoformat(),
             )
-            reference, retained_bytes = self._retain(
+            reference, retained_refs, retained_bytes = self._retain(
                 snapshot,
                 work,
                 projection_path=projection_path,
@@ -726,7 +790,7 @@ class OpportunityReads:
                 metadata_after=payloads[2],
                 responses=responses,
             )
-        return snapshot.model_dump(mode="json"), reference, acquired + retained_bytes
+        return snapshot.model_dump(mode="json"), reference, retained_refs, acquired + retained_bytes
 
     async def revalidate_contract(self, identity):
         from ops.runtime.contract_reads import ContractRevalidationReads

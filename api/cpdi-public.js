@@ -30,7 +30,13 @@ function encodeBody(request, raw) {
 }
 
 function isCacheablePublicPath(path) {
-  return typeof path === "string" && path !== "/v1/buyer-discovery" && !path.startsWith("/v1/organizations/") && !path.startsWith("/health/");
+  return (
+    typeof path === "string" &&
+    path !== "/v1/buyer-discovery" &&
+    !path.startsWith("/v1/organizations/") &&
+    !path.startsWith("/v1/decisions/") &&
+    !path.startsWith("/health/")
+  );
 }
 const MAX_FORWARDED_FOR = 1_024;
 const MAX_URL_LENGTH = 8_192;
