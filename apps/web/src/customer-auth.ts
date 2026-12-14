@@ -51,8 +51,8 @@ export async function privateRequestFetch(token: string, path: string, options: 
 }
 
 export async function customerRequest(path: string, options: { body?: unknown; key?: string; page?: { limit: number; offset: number } } = {}): Promise<unknown> {
-  if (!/^\/v1\/(?:auth\/(?:config|login|session|logout)|identity\/(?:invites(?:\/[A-Za-z0-9._:-]+\/revoke)?|members(?:\/[A-Za-z0-9._:-]+)?|organizations))$/.test(path)) throw new Error("CUSTOMER_ROUTE_INVALID");
-  if (path !== "/v1/auth/config" && window.location.protocol !== "https:") throw new Error("CUSTOMER_HTTPS_REQUIRED");
+  if (!/^\/v1\/(?:billing\/(?:status|checkout|portal)|auth\/(?:config|plan|login|session|logout)|identity\/(?:invites(?:\/[A-Za-z0-9._:-]+\/revoke)?|members(?:\/[A-Za-z0-9._:-]+)?|organizations))$/.test(path)) throw new Error("CUSTOMER_ROUTE_INVALID");
+  if (!["/v1/auth/config","/v1/auth/plan"].includes(path) && window.location.protocol !== "https:") throw new Error("CUSTOMER_HTTPS_REQUIRED");
   const parameters = new URLSearchParams({ path });
   if (options.page) {
     const { limit, offset } = options.page;
@@ -96,9 +96,9 @@ export async function customerLoginEnabled(): Promise<boolean> {
   return z.object({ enabled: z.boolean() }).strict().parse(await customerRequest("/v1/auth/config")).enabled;
 }
 
-export async function startCustomerLogin(options: { inviteToken?: string; tenantId?: string } = {}) {
+export async function startCustomerLogin(options: { inviteToken?: string; tenantId?: string; signup?: boolean } = {}) {
   const payload = z.object({ authorization_url: z.string().url() }).strict().parse(await customerRequest("/v1/auth/login", {
-    body: { invite_token: options.inviteToken || null, tenant_id: options.tenantId || null },
+    body: { signup: !!options.signup, invite_token: options.inviteToken || null, tenant_id: options.tenantId || null },
   }));
   const target = new URL(payload.authorization_url);
   if (target.protocol !== "https:" || target.username || target.password) throw new Error("LOGIN_REDIRECT_INVALID");

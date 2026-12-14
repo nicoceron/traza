@@ -6,7 +6,7 @@ tenant case, not the shared query, source request or public cache.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
@@ -31,9 +31,21 @@ class ClosedModel(BaseModel):
 class BuyerScope(ClosedModel):
     stage: Stage
     term: Annotated[str, Field(min_length=3, max_length=80)]
-    year: Annotated[int, Field(ge=2022, le=2026)]
+    year: Annotated[int, Field(ge=2022, le=9998)]
     department: Annotated[str, Field(pattern=r"^[0-9]{2}$")] | None = None
     limit: Annotated[int, Field(ge=1, le=50)] = 20
+
+    # Omit absent extensions so saved /1 evidence and hashes stay byte-compatible.
+    order: Literal["recent", "upcoming"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    window_start: str | None = Field(
+        default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", exclude_if=lambda v: v is None
+    )
+    page: int | None = Field(default=None, ge=2, le=10, exclude_if=lambda v: v is None)
+    revision: str | None = Field(
+        default=None, pattern=r"^[0-9]{1,20}$", exclude_if=lambda v: v is None
+    )
 
     @field_validator("term")
     @classmethod
@@ -53,7 +65,22 @@ class BuyerScope(ClosedModel):
     def stage_scope(self) -> Self:
         if self.stage == "plans" and self.department is not None:
             raise ValueError("BUYER_PLANS_GEOGRAPHY_UNSUPPORTED")
+        if self.stage == "plans" and self.order:
+            raise ValueError("BUYER_PLANS_ORDER_UNSUPPORTED")
+        if (self.page is None) != (self.revision is None):
+            raise ValueError("BUYER_PAGE_REVISION_REQUIRED")
+        if (self.order == "upcoming") != (self.window_start is not None):
+            raise ValueError("BUYER_WINDOW_REQUIRED")
+        if self.window_start:
+            start = date.fromisoformat(self.window_start)
+            if not self.year <= start.year <= 9998:
+                raise ValueError("BUYER_WINDOW_INVALID")
         return self
+
+    def window_end(self) -> str:
+        if not self.window_start:
+            raise ValueError("BUYER_WINDOW_REQUIRED")
+        return (date.fromisoformat(self.window_start) + timedelta(days=90)).isoformat()
 
 
 class BuyerObservation(ClosedModel):
@@ -118,6 +145,8 @@ class BuyerSnapshot(ClosedModel):
             or self.source_url != f"https://www.datos.gov.co/d/{self.dataset_id}"
         ):
             raise ValueError("BUYER_SOURCE_MISMATCH")
+        if self.scope.revision and self.scope.revision != self.source_revision:
+            raise ValueError("BUYER_SOURCE_CHANGED")
         if self.date_basis != DATE_BASES[self.scope.stage] or self.geography_basis != (
             "national_only" if self.scope.stage == "plans" else "buyer_registration"
         ):

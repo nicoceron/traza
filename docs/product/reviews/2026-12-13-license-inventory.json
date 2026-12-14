@@ -1,0 +1,94 @@
+{
+  "checked_at": "2026-12-14T02:01:09.389842+00:00",
+  "registry": {
+    "socrata-public": {
+      "total": 8390,
+      "systems": {
+        "source-socrata-materialized": 8390
+      },
+      "license_ids": {
+        "CC_40_BY_SA": 8314,
+        "CC_40_BY": 18,
+        "unspecified": 23,
+        "OGL-PEI": 1,
+        "CC_40_BY_ND": 19,
+        "PUBLIC_DOMAIN": 8,
+        "CC0_10": 6,
+        "CC_30_BY_NC_SA": 1
+      },
+      "auto_queryable_or_unknown": 0,
+      "raw_rows_retained_or_unknown": 0,
+      "sha256": "72ee42ef73b8085b37382cc19ccb9771d5f33741e47bae6d66273056a5ce60df"
+    },
+    "external": {
+      "total": 13730,
+      "systems": {
+        "icde-geonetwork": 10003,
+        "icde-geoservices": 3655,
+        "priority-public-source-seeds": 72
+      },
+      "license_ids": {},
+      "auto_queryable_or_unknown": 0,
+      "raw_rows_retained_or_unknown": 0,
+      "sha256": "f57c1e3b4141913526e48bafd0e3ded47ddbbe775e2fe1f91af907d4c5324601"
+    }
+  },
+  "publisher_views": {
+    "9sue-ezhx": {
+      "url": "https://www.datos.gov.co/api/views/9sue-ezhx",
+      "name": "SECOPII - Plan Anual De Adquisiciones Detalle",
+      "publisher": "Agencia Nacional de Contratación Pública - Colombia Compra Eficiente, Bogotá D.C.",
+      "license_id": "CC_40_BY_SA",
+      "terms": "http://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "sha256": "c0a6b9d3db51f4fba1b5b8b0af5c93ad2232b64e1779ea9ae24b41987f6e22c5"
+    },
+    "p6dx-8zbt": {
+      "url": "https://www.datos.gov.co/api/views/p6dx-8zbt",
+      "name": "SECOP II - Procesos de Contratación",
+      "publisher": "Agencia Nacional de Contratación Pública - Colombia Compra Eficiente, Bogotá D.C.",
+      "license_id": "CC_40_BY_SA",
+      "terms": "http://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "sha256": "4f7ecc356eab9a4cd37a907516cbbc5befa8b0d4d1bb010c55258f8c72aa1fcc"
+    },
+    "jbjy-vk9h": {
+      "url": "https://www.datos.gov.co/api/views/jbjy-vk9h",
+      "name": "SECOP II - Contratos Electrónicos",
+      "publisher": "Agencia Nacional de Contratación Pública - Colombia Compra Eficiente, Bogotá D.C.",
+      "license_id": "CC_40_BY_SA",
+      "terms": "http://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "sha256": "64a65302df1a70be7df81977cde9c7a4dd8a7b2ee9b4a93417f16d9b8c9e11cd"
+    },
+    "qmzu-gj57": {
+      "url": "https://www.datos.gov.co/api/views/qmzu-gj57",
+      "name": "SECOP II - Proveedores Registrados",
+      "publisher": "Agencia Nacional de Contratación Pública - Colombia Compra Eficiente, Bogotá D.C.",
+      "license_id": "CC_40_BY_SA",
+      "terms": "http://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "sha256": "b33ad36fde38d29324816dd78809abafcc51e14070ce615019bdd3e56c0c53ed"
+    },
+    "6cat-2gcs": {
+      "url": "https://www.datos.gov.co/api/views/6cat-2gcs",
+      "name": "10.000 Empresas mas Grandes del País",
+      "publisher": "Superintendencia de Sociedades SuperSociedades, Bogotá D.C.",
+      "license_id": "CC_40_BY_SA",
+      "terms": "http://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "sha256": "a87847fa4a635051a8ceb192a256e6a298f15576851876c12c90ba317f41da60"
+    },
+    "uejq-wxrr": {
+      "url": "https://www.datos.gov.co/api/views/uejq-wxrr",
+      "name": "Evaluaciones Agropecuarias Municipales – EVA. 2019 - 2025. Base Agrícola",
+      "publisher": "Unidad de Planificación de Tierras Rurales, Adecuación de Tierras y Usos Agropecuarios - UPRA, Bogotá D.C.",
+      "license_id": "CC_40_BY_SA",
+      "terms": "http://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "sha256": "94fbf9a522704f09d1d6cdbe7cf8aab3411118e3979afae28dda3d1d8c9134fc"
+    },
+    "thwd-ivmp": {
+      "url": "https://www.datos.gov.co/api/views/thwd-ivmp",
+      "name": "Registro Nacional de Turismo - RNT",
+      "publisher": "Ministerio de Comercio, Industria y Turismo - MinCIT, Bogotá D.C.",
+      "license_id": "CC_40_BY_SA",
+      "terms": "http://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "sha256": "34f3ebf44086c9b611e03dc429a593ea6ae59a2cf21818c2bdbc215166ffdf02"
+    }
+  }
+}

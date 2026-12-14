@@ -120,6 +120,9 @@ class GatedOpportunityReads:
     def __init__(self, delegate, gate):
         self._delegate, self._gate = delegate, gate
 
+    async def close(self):
+        await self._delegate.close()
+
     async def read(self, scope):
         await self._gate.require_async("buyer_discovery")
         value = await self._delegate.read(scope)

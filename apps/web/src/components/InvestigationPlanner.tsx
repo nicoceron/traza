@@ -8,7 +8,7 @@ import { Badge, CoverageNotice, EmptyState, ErrorState, Panel } from "./ui";
 
 const stageLabels = { plans: "Planes anuales (PAA)", processes: "Procesos publicados", contracts: "Contratos registrados" } as const;
 const keyLabels: Record<typeof capabilityKeys[number], string> = {
-  company_directory_lookup: "Buscar la organización en el directorio", organization_screening: "Verificar OFAC SDN y ONU por nombre",
+  company_directory_lookup: "Buscar la organización en el directorio", organization_screening: "Verificar OFAC SDN por nombre",
   procurement_stage_lookup: "Buscar la frase en SECOP", "decision:procurement-methods": "Modalidades de contratación pública",
   "decision:procurement-sectors": "Sectores compradores públicos", "decision:public-contracts": "Tipos de contrato público",
   "decision:crop-supply": "Producción agrícola reportada", "decision:tourism-register": "Registros turísticos", consumer_survey_brief: "Acceso digital y uso de IA (DANE)",

@@ -579,22 +579,6 @@ def test_storage_budget_blocks_network_for_every_check(tmp_path, monkeypatch):
     assert not fetch.calls
 
 
-def test_persisted_daily_fill_cap_blocks_network_after_restart(tmp_path):
-    fetch = SourceFetcher()
-    service = runtime.OrganizationReads(tmp_path, fetcher=fetch)
-    for index in range(100):
-        service.cache.reserve(
-            f"synthetic-quota-{index}",
-            f"synthetic-run-{index}",
-            service.now(),
-            0,
-            runtime.STORAGE_BUDGET,
-        )
-    result = screen(runtime.OrganizationReads(tmp_path, fetcher=fetch))
-    assert [check.errors for check in result.checks] == [["DECISION_QUERY_BUDGET"]] * 2
-    assert not fetch.calls
-
-
 @pytest.mark.parametrize("name", ["12345", "A-!", "a" * 161, "", None])
 def test_invalid_name_is_rejected_before_any_network_or_reservation(tmp_path, name):
     fetch = SourceFetcher()

@@ -1,0 +1,36 @@
+# Isolated stack, separate volumes, no tunnel, production account or payment credentials.
+name: traza-acceptance
+services:
+  tunnel:
+    image: traza:fresh-3
+    entrypoint: ["sleep", "infinity"]
+    ports:
+      - "127.0.0.1:31742:3000"
+  api:
+    image: traza:fresh-3
+    network_mode: service:tunnel
+    init: true
+    volumes:
+      - recovery:/app/runtime/secrets
+    env_file:
+      - path: ${HOME}/.config/agent-secrets/traza-receiver-qa.env
+        format: raw
+        required: false
+    stop_grace_period: 60s
+    environment:
+      TRAZA_NODE: qa
+      TRAZA_GENERATION: acceptance
+      TRAZA_PUBLIC_BASE_URL: https://localhost:9443
+      TRAZA_OFFLINE_CHECKPOINT: /app/runtime/secrets/acceptance.zip
+      MALLOC_ARENA_MAX: "2"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/healthz', timeout=5).close()"]
+      start_period: 90s
+      interval: 10s
+      timeout: 6s
+      retries: 3
+    mem_limit: 3g
+volumes:
+  recovery:

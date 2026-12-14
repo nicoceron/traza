@@ -319,6 +319,12 @@ class ApplicationRepositories:
         tenant_id = self._tenant_context(context, request.tenant_id)
         self._require("api_client:create", "tenant", tenant_id, tenant_id)
         roles = sorted(set(request.roles))
+        if "organization_provisioner" in roles and (
+            roles != ["organization_provisioner"]
+            or "platform_admin" not in self._context_principal().roles
+            or request.expires_at is None
+        ):
+            raise Forbidden("Provisioning requires a dedicated operator.", code="ROLE_NOT_ALLOWED")
         if "platform_admin" in roles or "internal_service" in roles:
             raise Forbidden(
                 "Privileged service roles cannot be issued through this method.",
@@ -2095,6 +2101,9 @@ class SQLiteApplicationState:
 
     def integrity_check(self) -> IntegrityCheckResult:
         return self._database.integrity_check(self._clock.now_utc())
+
+    def quick_integrity_check(self) -> IntegrityCheckResult:
+        return self._database.integrity_check(self._clock.now_utc(), quick=True)
 
 
 class SQLitePendingReportRequestService:

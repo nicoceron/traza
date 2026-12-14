@@ -1,0 +1,54 @@
+name: traza
+services:
+  tunnel:
+    image: cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    user: "1000:1000"
+    command: tunnel --no-autoupdate --protocol auto run --token-file /run/secrets/tunnel
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    volumes:
+      - ${HOME}/.config/agent-secrets/traza-${TRAZA_PROFILE:-thinker}-tunnel:/run/secrets/tunnel:ro
+    sysctls:
+      - net.ipv4.tcp_slow_start_after_idle=0
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    pids_limit: 128
+    logging:
+      options: {max-size: "5m", max-file: "3"}
+  api:
+    image: traza:fresh-3
+    network_mode: service:tunnel
+    restart: "no"
+    init: true
+    stop_grace_period: 60s
+    environment:
+      TRAZA_PREPARE: ${TRAZA_PREPARE:-0}
+      TRAZA_GENERATION: ${TRAZA_GENERATION:?use role.py}
+      TRAZA_NODE: ${TRAZA_NODE:?use role.py}
+      TRAZA_LOOPBACK_ONLY: "true"
+      TRAZA_PUBLIC_BASE_URL: https://traza.nicocerond.workers.dev
+      TRAZA_R2_BRIDGE_URL: https://traza.nicocerond.workers.dev/api/origin
+      TRAZA_R2_SYNC_INTERVAL_SECONDS: "30"
+      MALLOC_ARENA_MAX: "2"
+      NODE_OPTIONS: "--max-old-space-size=256"
+    env_file:
+      - path: ${HOME}/.config/agent-secrets/traza-${TRAZA_PROFILE:-thinker}.env
+        format: raw
+      - path: ${HOME}/.config/agent-secrets/traza-receiver.env
+        format: raw
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 3g
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "python", "-c", "import time, pathlib, urllib.request; p=pathlib.Path('/app/runtime/secrets/prepared'); (p.is_file() and time.time()-p.stat().st_mtime<30) or urllib.request.urlopen('http://127.0.0.1:3000/healthz', timeout=5).close()"]
+      start_period: 120s
+      start_interval: 4s
+      interval: 60s
+      timeout: 8s
+      retries: 3
+    logging:
+      options: {max-size: "5m", max-file: "3"}

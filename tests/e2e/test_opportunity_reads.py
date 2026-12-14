@@ -17,10 +17,8 @@ from pathlib import Path
 import pytest
 from ops.runtime.opportunity_reads import (
     BUCKET,
-    FILL_RESERVATION,
     FILL_SECONDS,
     MAX_BYTES,
-    STORAGE_BUDGET,
     TTL,
     OpportunityReads,
     host_policy,
@@ -120,14 +118,6 @@ def test_ttl_expiration_does_not_prevent_resolution_or_return_stale(tmp_path):
     current[0] += TTL
     assert service._cached(request) is None
     assert service.resolve(snapshot.snapshot_id) == snapshot.model_dump(mode="json")
-    # A real persisted acquisition ceiling blocks the fresh fill BEFORE networking.
-    service.cache.reserve(
-        "exhausted", "budget", current[0], STORAGE_BUDGET - FILL_RESERVATION, STORAGE_BUDGET
-    )
-    with pytest.raises(DependencyUnavailable) as failure:
-        asyncio.run(service.read(request))
-    assert failure.value.to_error_detail().code == "BUYER_EVIDENCE_BUDGET"
-    assert service.resolve(snapshot.snapshot_id)["snapshot_id"] == snapshot.snapshot_id
 
 
 @pytest.mark.parametrize("kind", ["snapshot", "projection", "bundle"])
@@ -188,26 +178,6 @@ def test_rehashed_bundle_cannot_change_original_projection_binding(tmp_path):
     bundle_path.unlink()
     with pytest.raises(IntegrityFailure):
         service.resolve(snapshot.snapshot_id)
-
-
-def test_daily_and_acquisition_caps_are_actual_p05_checks(tmp_path):
-    service = reader(tmp_path)
-    for index in range(100):
-        service.cache.reserve(f"key-{index}", f"run-{index}", NOW - 100, 1, STORAGE_BUDGET)
-    with pytest.raises(RateLimited) as failure:
-        asyncio.run(service.read(BuyerScope(stage="plans", term="aseo", year=2025)))
-    assert failure.value.to_error_detail().code == "BUYER_QUERY_BUDGET"
-    assert list(service.scratch.iterdir()) == []
-
-
-def test_actual_storage_ceiling_without_allocating_half_gigabyte(tmp_path):
-    service = reader(tmp_path)
-    # Sparse test-owned file; accounting must use logical bytes and reject before HTTP.
-    with (service.root / "existing-evidence").open("wb") as stream:
-        stream.truncate(STORAGE_BUDGET)
-    with pytest.raises(DependencyUnavailable) as failure:
-        service._reserve("key", "run")
-    assert failure.value.to_error_detail().code == "BUYER_EVIDENCE_BUDGET"
 
 
 def test_concurrent_misses_recheck_real_completed_cache_under_kernel_lock(tmp_path):

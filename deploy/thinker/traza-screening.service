@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the public OFAC organization and alias projections for Traza
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/traza
+ExecCondition=/usr/bin/test -f .active
+ExecCondition=/bin/sh -c '/usr/bin/docker compose ps --status running --services | /usr/bin/grep -qx api'
+StandardInput=file:/srv/traza/refresh_screening.py
+ExecStart=/usr/bin/docker compose exec -T api python -
+TimeoutStartSec=7min

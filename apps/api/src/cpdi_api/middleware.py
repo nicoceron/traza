@@ -141,8 +141,16 @@ class RequestBoundaryMiddleware:
         self.multipart_paths = multipart_paths
         self.max_multipart_bytes = max_multipart_bytes
         self._semaphore = asyncio.Semaphore(max_concurrent_requests)
+        # Leave part of the configured concurrency for other routes when an
+        # upstream takes a long time to answer a burst of public searches.
+        self._buyer_slots = asyncio.Semaphore(max(1, max_concurrent_requests * 3 // 4))
+        self._buyer_waiting = 0
+        self._buyer_queue_limit = min(64, max_concurrent_requests * 3)
         self.allowed_origins = allowed_origins
         self.rate_limiter = rate_limiter or SlidingWindowLimiter()
+        # Session and offer refreshes share an office IP with normal navigation.
+        # Reserve capacity for these reads independently of searches and writes.
+        self.bootstrap_reads = SlidingWindowLimiter()
         # A map view legitimately requests dozens of immutable vector tiles at once;
         # they get their own explicit bucket instead of exhausting API admission.
         self.tile_rate_limiter = tile_rate_limiter or SlidingWindowLimiter(limit=2_400)
@@ -229,6 +237,18 @@ class RequestBoundaryMiddleware:
             if method == "GET" and _VECTOR_TILE_PATH.fullmatch(scope.get("path", ""))
             else self.rate_limiter
         )
+        if method == "GET" and scope.get("path") in {
+            "/health/ready",
+            "/v1/auth/plan",
+            "/v1/auth/config",
+            "/v1/auth/session",
+            "/v1/billing/status",
+        }:
+            limiter = self.bootstrap_reads
+            # A tab requests three different reads on entry, then polls the
+            # public plan. A plan refresh must not cost a coworker a session.
+            # Only these fixed paths can create keys in this bounded limiter.
+            client_key = f"{client_key}|{scope['path']}"
         wait = await limiter.admit(client_key, self.monotonic())
         if wait > 0:
             seconds = max(1, math.ceil(wait))
@@ -246,9 +266,31 @@ class RequestBoundaryMiddleware:
                 ((b"retry-after", str(seconds).encode()),),
             )
             return
+        buyer = method == "GET" and scope.get("path") == "/v1/buyer-discovery"
+        reserved = False
         try:
-            await asyncio.wait_for(self._semaphore.acquire(), timeout=0.01)
+            if buyer:
+                if self._buyer_waiting >= self._buyer_queue_limit:
+                    raise TimeoutError
+                self._buyer_waiting += 1
+                try:
+                    # The gateway allows 50 seconds including the 45-second source deadline.
+                    async with asyncio.timeout(4):
+                        await self._buyer_slots.acquire()
+                        reserved = True
+                        await self._semaphore.acquire()
+                finally:
+                    self._buyer_waiting -= 1
+            else:
+                async with asyncio.timeout(0.5 if method == "GET" else 0.01):
+                    await self._semaphore.acquire()
+        except asyncio.CancelledError:
+            if reserved:
+                self._buyer_slots.release()
+            raise
         except TimeoutError:
+            if reserved:
+                self._buyer_slots.release()
             await _respond(
                 send,
                 503,
@@ -311,6 +353,8 @@ class RequestBoundaryMiddleware:
             await self.app(scope, bounded_receive, decorated_send)
         finally:
             self._semaphore.release()
+            if reserved:
+                self._buyer_slots.release()
 
 
 __all__ = ["RequestBoundaryMiddleware", "SlidingWindowLimiter"]

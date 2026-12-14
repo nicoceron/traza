@@ -1,3 +1,4 @@
+import { SavedBuyerSearch } from "./SavedBuyerSearch";
 import { buyerChannelLabels, buyerIndustryLabel } from "../buyer-intent";
 import { useState } from "react";
 import { dateLabels, referenceDateLabels, endDateLabels, stageLabels, opportunityEvidencePacket, type BuyerObservation, type BuyerSnapshot, type OpportunityEvidence } from "../opportunities";
@@ -21,7 +22,8 @@ export function BuyerReceipt({ snapshot }: { snapshot: BuyerSnapshot }) {
   return <details className="buyer-receipt"><summary>Alcance, hashes y límites de la captura</summary>
     <p>{stageLabels[snapshot.scope.stage]} · {snapshot.scope.year} · {dateLabels[snapshot.date_basis]}. {snapshot.geography_basis === "national_only" ? "Solo alcance nacional." : "Geografía del registro del comprador; no del lugar de entrega."}</p>
     <p>Término público literal: {snapshot.scope.term} · Departamento: {snapshot.scope.department ?? "Nacional"} · Límite solicitado: {snapshot.scope.limit}.</p>
-    <p>{snapshot.returned_count} filas devueltas · {snapshot.truncated ? "Resultado truncado; acota la búsqueda." : "Sin señal de truncación en esta consulta."} No es un total nacional ni un conteo de compradores únicos.</p>
+    <p>Página {snapshot.scope.page ?? 1} · {snapshot.scope.order === "upcoming" ? `90 días desde ${snapshot.scope.window_start}, por fecha de recepción o fin` : snapshot.scope.order === "recent" ? "Más recientes primero" : "Orden por identificador de fila"}.</p>
+    <p>{snapshot.returned_count} filas devueltas · {snapshot.truncated ? "Hay más coincidencias fuera de esta página." : "Sin señal de truncación en esta consulta."} No es un total nacional ni un conteo de compradores únicos.</p>
     <p>Capturada: {snapshot.observed_at} · Fuente: <a href={snapshot.source_url} target="_blank" rel="noreferrer">{snapshot.dataset_id}</a> · Revisión: {snapshot.source_revision}</p>
     <dl><dt>Captura</dt><dd><code>{snapshot.snapshot_id}</code></dd><dt>Consulta SHA-256</dt><dd><code>{snapshot.query_sha256}</code></dd><dt>Esquema SHA-256</dt><dd><code>{snapshot.schema_sha256}</code></dd><dt>Proyección SHA-256</dt><dd><code>{snapshot.projection_sha256}</code></dd></dl>
     <p>Hashes declarados por el servicio; no prueban por sí solos autenticidad del productor. La verificación criptográfica local requiere HTTPS o localhost.</p>
@@ -53,6 +55,7 @@ export function OpportunityEvidenceView({ evidence }: { evidence: OpportunityEvi
   const chosen = evidence.snapshot.rows.filter(row => evidence.intent.observation_ids.includes(row.observation_id));
   return <Panel title={evidence.intent.title} subtitle="Evidencia privada reabierta y vinculación exacta verificada.">
     <Badge tone="info">Lectura posterior verificada · no decisión de cumplimiento</Badge>
+    <SavedBuyerSearch key={evidence.evidence_sha256} original={evidence.snapshot} />
     <p>Caso {evidence.case_id} · versión {evidence.case_version} · guardado {evidence.saved_at}</p>
     <p>Oferta declarada: {({ goods: "Bienes", service: "Servicio", mixed: "Mixta" })[evidence.intent.offering_kind]}</p>
     {evidence.intent.commercial_context ? <p>Canal: {buyerChannelLabels[evidence.intent.commercial_context.buyer_channel]} · Industria: {buyerIndustryLabel(evidence.intent.commercial_context.buyer_industry)}. El código no acredita una clasificación fuente ni activa un cruce sectorial.</p> : <p>Captura anterior: el canal de esta fuente es público; no se registró una declaración separada de industria.</p>}

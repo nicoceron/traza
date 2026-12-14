@@ -14,6 +14,7 @@ Kubernetes cluster, external credentials, or mocked services are required.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import csv
 import hashlib
 import json
@@ -26,7 +27,7 @@ import sys
 import tempfile
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -273,6 +274,44 @@ def ensure_viewer_token(app_db_path: Path, pepper_file: Path, token_path: Path) 
         token = issued.bearer_token.get_secret_value()
     _write_private_secret(token_path, (token + "\n").encode("utf-8"))
     return token
+
+
+def prepare_provisioner(workspace: Path) -> None:
+    """Opt-in local operator. Never use this credential for the public web gateway."""
+    path = workspace / "secrets" / "organization-provisioner"
+    state = SQLiteApplicationState(
+        workspace / "state" / "app.sqlite",
+        clock=_Clock(),
+        id_factory=_Ids(),
+        pepper_file=workspace / "secrets" / "pepper",
+        production=False,
+    )
+    if path.exists():
+        if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
+            raise RuntimeError("Invalid provisioner file permissions")
+        with state.read(ReadContext(trace_id="local-provisioner-check")) as session:
+            current = session.principals.resolve_bearer(SecretStr(path.read_text().strip()))
+        if current.roles != ["organization_provisioner"] or current.tenant_id != "cpdi-default":
+            raise RuntimeError("Invalid local provisioner")
+        return
+    context = MutationContext(
+        trace_id="local-provisioner",
+        principal_id="bootstrap-admin",
+        tenant_id="cpdi-default",
+        purpose_code="local_workspace_setup",
+        idempotency_key=f"provisioner-{uuid.uuid4()}",
+    )
+    with state.write(context) as session:
+        issued = session.principals.create_api_client(
+            CreateApiClientRequest(
+                tenant_id="cpdi-default",
+                display_name="Traza local organization setup",
+                roles=["organization_provisioner"],
+                expires_at=datetime.now(UTC) + timedelta(days=7),
+            ),
+            context,
+        )
+        _write_private_secret(path, issued.bearer_token.get_secret_value().encode())
 
 
 def ensure_ducklake_initialized(workspace: Path) -> None:
@@ -523,6 +562,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--with-provisioner",
+        action="store_true",
+        help="Prepare a separate seven-day organization setup operator for local onboarding.",
+    )
+    parser.add_argument(
+        "--with-company-directory",
+        action="store_true",
+        help="Prepare the reviewed Supersociedades directory if missing or stale before launch.",
+    )
+    parser.add_argument(
         "--skip-secop-fixtures",
         action="store_true",
         help="Skip building the 6 recorded SECOP II retained-table fixture revisions.",
@@ -551,6 +600,26 @@ def main(argv: list[str] | None = None) -> int:
     if args.reset and workspace.exists():
         shutil.rmtree(workspace)
     workspace.mkdir(parents=True, exist_ok=True)
+
+    directory_root = workspace / "state" / "company-directory"
+    if args.with_company_directory:
+        from ops.runtime.company_directory import CompanyDirectory
+
+        directory = CompanyDirectory(directory_root)
+        snapshot = directory.store.snapshot() if directory.store.path.is_file() else None
+        age = (
+            (datetime.now(UTC) - datetime.fromisoformat(snapshot["observed_at"])).total_seconds()
+            if snapshot
+            else None
+        )
+        if age is None or not 0 <= age <= 7 * 86400:
+            print("Refreshing the Supersociedades company directory...", flush=True)
+            result = asyncio.run(directory.refresh())
+            print(f"Companies prepared: {result['candidate_count']}", flush=True)
+        else:
+            print("Reusing the current Supersociedades company directory.", flush=True)
+    elif not (directory_root / "directory.sqlite").is_file():
+        print("Supplier directory absent. Use --with-company-directory to prepare it.", flush=True)
 
     secop_summary: dict[str, dict[str, Any]] = {}
     if not args.skip_secop_fixtures:
@@ -590,6 +659,7 @@ def main(argv: list[str] | None = None) -> int:
                     "-m",
                     "uvicorn",
                     "ops.runtime.api_entrypoint:app",
+                    "--no-access-log",
                     "--host",
                     "127.0.0.1",
                     "--port",
@@ -615,10 +685,13 @@ def main(argv: list[str] | None = None) -> int:
                 workspace / "secrets" / "public-reader-token",
             )
 
+            if args.with_provisioner:
+                prepare_provisioner(workspace)
             web_env = dict(os.environ)
             web_env.update(
                 {
                     "PORT": str(args.web_port),
+                    "TRAZA_LOOPBACK_ONLY": "true",
                     "CPDI_UPSTREAM_API_BASE_URL": f"http://127.0.0.1:{args.api_port}",
                     "CPDI_ALLOW_LOCAL_HTTP_UPSTREAM": "true",
                     "CPDI_PUBLIC_READ_BEARER": viewer_token,

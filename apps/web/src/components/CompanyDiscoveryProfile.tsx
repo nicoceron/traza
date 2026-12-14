@@ -93,7 +93,7 @@ export function CompanyDiscoveryProfile({ candidate }: { candidate: CompanyCandi
     <Tabs className="workspace-tabs" value={tab} onValueChange={next => setTab(next as CandidateTab)}>
       <TabsList className="workspace-tablist" aria-label="Secciones de la empresa">{tabItems.map(item => <TabsTrigger key={item.id} value={item.id}>{item.label}</TabsTrigger>)}</TabsList>
       <TabsContent value="overview"><CompanyOverviewPanel overview={overview} onAction={act} /></TabsContent>
-      <TabsContent value="procurement"><CompanyProcurementPanel year={year} onYear={setYear} state={procurementState} onRead={readProcurement} disabled={procurement.isFetching} /></TabsContent>
+      <TabsContent value="procurement"><CompanyProcurementPanel year={year} onYear={value => { setYear(value); setProcurementYear(null); }} state={procurementState} onRead={readProcurement} disabled={procurement.isFetching} /></TabsContent>
       <TabsContent value="supersociedades">
         <Panel title="Observaciones de Supersociedades" subtitle="Consulta por el NIT validado internamente por el servidor. Los nombres fuente se conservan por separado y no se promueve una identidad canónica." action={<button type="button" className="button button-primary" disabled={lookup.isFetching} onClick={readLookup}>Consultar observaciones del candidato</button>}>
           <p>{candidate.observation_count} observaciones del directorio · años fuente: {candidate.source_years.join(", ") || "No declarados"}. {candidate.literal_name_conflict ? "La fuente registra varios nombres para este identificador; requiere revisión." : "No se infieren alias comerciales."}</p>

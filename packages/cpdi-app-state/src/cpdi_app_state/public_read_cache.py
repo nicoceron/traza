@@ -14,15 +14,13 @@ from cpdi_contracts import ContractViolation, DependencyUnavailable, ObjectRef, 
 
 # Shared per-file admission bounds for public source fills.
 KEY_COOLDOWN_SECONDS = 60
-DAILY_ATTEMPT_CEILING = 100
 
 
 class PublicReadCache:
-    DAILY_ATTEMPT_CEILING = DAILY_ATTEMPT_CEILING
-
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, rolling_day: bool = False) -> None:
+        self.rolling_day = rolling_day
         self.path = path
-        with closing(sqlite3.connect(path)) as db, db:
+        with closing(self._connect()) as db, db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version not in {0, 1}:
                 raise ContractViolation(
@@ -35,30 +33,60 @@ class PublicReadCache:
                     id TEXT PRIMARY KEY, key TEXT NOT NULL, started REAL NOT NULL,
                     status TEXT NOT NULL, reserved INTEGER NOT NULL);
                 CREATE INDEX IF NOT EXISTS attempts_key ON attempts(key, started);
+                CREATE INDEX IF NOT EXISTS attempts_started ON attempts(started);
                 PRAGMA user_version=1;
             """)
 
+    def _connect(self, *, readonly: bool = False) -> sqlite3.Connection:
+        if readonly:
+            db = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, timeout=5)
+        else:
+            db = sqlite3.connect(self.path, timeout=5)
+            db.execute("PRAGMA journal_mode = WAL")
+            db.execute("PRAGMA synchronous = NORMAL")
+        db.execute("PRAGMA busy_timeout = 5000")
+        db.execute("PRAGMA cache_size = -32000")
+        db.execute("PRAGMA mmap_size = 67108864")
+        db.execute("PRAGMA temp_store = MEMORY")
+        return db
+
     def lookup(self, key: str) -> tuple[float, str] | None:
-        with closing(sqlite3.connect(self.path, timeout=2)) as db:
+        with closing(self._connect()) as db:
             return db.execute("SELECT created, ref FROM cache WHERE key=?", (key,)).fetchone()
 
-    def reserve(self, key: str, run_id: str, now: float, reservation: int, ceiling: int) -> None:
-        with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
+    def expire(self, key: str) -> None:
+        """Remove a superseded lookup only. Immutable evidence remains resolvable."""
+        with closing(self._connect()) as db, db:
+            db.execute("DELETE FROM cache WHERE key=?", (key,))
+
+    def _reserved_bytes(self, db: sqlite3.Connection, now: float) -> int:
+        return db.execute(
+            "SELECT coalesce(sum(reserved),0) FROM attempts WHERE started>?"
+            if self.rolling_day
+            else "SELECT coalesce(sum(reserved),0) FROM attempts",
+            (now - 86400,) if self.rolling_day else (),
+        ).fetchone()[0]
+
+    def reserve(
+        self,
+        key: str,
+        run_id: str,
+        now: float,
+        reservation: int,
+        ceiling: int | None,
+    ) -> None:
+        with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             recent = db.execute("SELECT max(started) FROM attempts WHERE key=?", (key,)).fetchone()[
                 0
             ]
-            today = db.execute(
-                "SELECT count(*) FROM attempts WHERE started>?", (now - 86400,)
-            ).fetchone()[0]
-            reserved = db.execute("SELECT coalesce(sum(reserved),0) FROM attempts").fetchone()[0]
-            if (
-                recent is not None and now - recent < KEY_COOLDOWN_SECONDS
-            ) or today >= DAILY_ATTEMPT_CEILING:
+            if self.rolling_day:
+                db.execute("DELETE FROM attempts WHERE started <= ?", (now - 86400,))
+            if recent is not None and now - recent < KEY_COOLDOWN_SECONDS:
                 raise RateLimited(
-                    "Presupuesto temporal de consultas alcanzado.", code="DECISION_QUERY_BUDGET"
+                    "Espera un minuto antes de repetir esta consulta.", code="DECISION_QUERY_BUDGET"
                 )
-            if reserved + reservation > ceiling:
+            if ceiling is not None and self._reserved_bytes(db, now) + reservation > ceiling:
                 raise DependencyUnavailable(
                     "Se requiere revisar el almacenamiento de evidencia.",
                     code="DECISION_EVIDENCE_BUDGET",
@@ -68,7 +96,7 @@ class PublicReadCache:
             )
 
     def commit(self, key: str, run_id: str, now: float, reference: ObjectRef) -> None:
-        with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
+        with closing(self._connect()) as db, db:
             db.execute(
                 "INSERT OR REPLACE INTO cache VALUES(?,?,?)",
                 (key, now, reference.model_dump_json()),
@@ -77,20 +105,20 @@ class PublicReadCache:
 
     def complete_validation(self, run_id: str) -> None:
         """Finish a metered metadata probe without publishing any serving cache entry."""
-        with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
+        with closing(self._connect()) as db, db:
             db.execute("UPDATE attempts SET status='schema_validated' WHERE id=?", (run_id,))
 
     def fail(self, run_id: str, code: str) -> None:
-        with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
+        with closing(self._connect()) as db, db:
             db.execute("UPDATE attempts SET status=? WHERE id=?", (code, run_id))
 
     def account(self, run_id: str, actual_bytes: int) -> None:
-        with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
+        with closing(self._connect()) as db, db:
             db.execute("UPDATE attempts SET reserved=? WHERE id=?", (actual_bytes, run_id))
 
     def operations_snapshot(self, now: float, limit: int = 20) -> dict:
         """Recent fills for operators, read-only; hashed request keys are never returned."""
-        with closing(sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, timeout=2)) as db:
+        with closing(self._connect(readonly=True)) as db:
             recent = db.execute(
                 "SELECT id, started, status, reserved FROM attempts "
                 "ORDER BY started DESC, id DESC LIMIT ?",
@@ -99,13 +127,12 @@ class PublicReadCache:
             day = db.execute(
                 "SELECT count(*) FROM attempts WHERE started>?", (now - 86400,)
             ).fetchone()[0]
-            reserved = db.execute("SELECT coalesce(sum(reserved),0) FROM attempts").fetchone()[0]
+            reserved = self._reserved_bytes(db, now)
         return {
             "recent": [
                 {"run_id": row[0], "started": row[1], "status": row[2], "bytes": row[3]}
                 for row in recent
             ],
             "attempts_last_day": day,
-            "daily_attempt_ceiling": DAILY_ATTEMPT_CEILING,
             "reserved_bytes": reserved,
         }

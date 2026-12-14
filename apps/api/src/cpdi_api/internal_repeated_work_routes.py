@@ -78,6 +78,11 @@ def register_internal_repeated_work_routes(app, services, verify_callback):
         try:
             # Only P05 can return this owner/tenant binding. No source call is
             # made while the scheduler's SQLite transaction remains open.
+            from cpdi_api.commerce import require_workspace_subscription
+
+            await run_in_threadpool(
+                require_workspace_subscription, request, services.application_state, owner_context
+            )
             await service.execute_watch(watch_id, owner_context)
         except Exception:
             error = "SCHEDULED_EXECUTION_FAILED"

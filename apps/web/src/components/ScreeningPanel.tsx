@@ -1,3 +1,4 @@
+import { ManualUN } from "./SourceCredits";
 import { useEffect, useRef, useState } from "react";
 import { executeScreening, pendingScreening, prepareScreening, reconcileScreening, type ScreeningPreview, type ScreeningResult } from "../screening";
 import { outcomeLabels } from "../usage";
@@ -69,6 +70,7 @@ export function ScreeningPanel({ work, token, tenant, actor, disabled, onApplied
   }
   return <section className="panel stack" aria-label="Verificación individual y consumo">
     <h3>Verificar las fuentes de esta revisión</h3>
+    <ManualUN />
     <p>Una verificación completa y aceptada consume como máximo una unidad lógica. La reutilización, el resultado parcial, el fallo, la cancelación, la interrupción y el rechazo consumen cero unidades. Los intentos iniciados tienen una cuota independiente.</p>
     <p>Una consulta sin coincidencias no acredita identidad, ausencia de riesgo ni aprobación de la relación.</p>
     {pending ? <div role="status"><p>Hay una verificación pendiente de confirmar. La clave se conserva; recuperar o reenviar usa la misma operación.</p>

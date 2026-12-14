@@ -4,7 +4,34 @@ The `/integrations` workspace manages case-scoped subscriptions, once-only signi
 
 ## Runtime gate and operator configuration
 
-No receiver is configured by this implementation. No live external receiver delivery has been claimed. Automated tests use HTTPX MockTransport and isolated application state; Dagster tests load real definitions and execute the real job with signed-client substitutes.
+Traza hosts a private receipt service at `https://traza.nicocerond.workers.dev/api/delivery/inbox`.
+Production starts the Dagster delivery sensor. No case is enrolled by default.
+A workspace administrator opens a saved workflow, chooses **Configurar entregas de este caso**,
+names the subscription, selects saved revisions or significant watch changes, and explicitly
+authorizes delivery. Revocation requires a reason and stops future attempts.
+An in-flight request may finish. There is no history replay or delivery to an arbitrary URL.
+
+The supervisor reads `TRAZA_RECEIVER_KEY` from the private host environment and derives the
+vault key and per-subscription signing keys using distinct HMAC contexts. Keep the master
+key identical on both hosts and the Worker. Back it up securely and migrate existing sealed
+subscriptions before changing it. The API checks current workspace access, the subscription
+and case scope, and checkpoints the claim before sending. The receiving Worker checks the
+Standard Webhooks signature, timestamp, channel proof and elected writer. It conditionally
+creates `delivery/receipts/<event-id>.json` with event ID, digest and time. Duplicate IDs
+require identical bytes. An HTTP 200 confirms this receipt. It does not imply delivery to
+another system. Acknowledged deliveries and attempts appear in **Integraciones y API**.
+
+For a disposable acceptance run, issue an independent QA key as `TRAZA_RECEIVER_QA_KEY`
+in the Worker and `TRAZA_RECEIVER_KEY` in the QA-only env file. Use an isolated
+workspace admin and the real HTTPS browser flow in [delivery.mjs](../../scripts/e2e/delivery.mjs).
+Pin the localhost certificate with `TRAZA_QA_SPKI`. Compare the event ID and payload digest
+against the private `delivery/qa/` receipt. Remove the temporary Worker key after the run.
+The separate QA namespace cannot acknowledge a production event.
+
+### Additional operator-managed receivers
+
+The generic runtime supports separately authorized destinations. Production exposes
+only the Traza receiver. For other deployments, apply the following file contract.
 
 P20 must receive both environment variables:
 

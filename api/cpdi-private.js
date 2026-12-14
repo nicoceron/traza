@@ -1,7 +1,7 @@
 "use strict";
 
 // Closed same-origin gateway for customer sessions and operator bearer access.
-const { upstreamBase, forwardingHeaders, retryAfter } = require("./cpdi-public.js");
+const { upstreamBase, forwardingHeaders, retryAfter, encodeBody } = require("./cpdi-public.js");
 const MAX_BODY = 60_000, MAX_RESPONSE = 2_000_000;
 // Document uploads stream a bounded multipart body to the single declared upload route.
 const MAX_UPLOAD = 10 * 1024 * 1024 + 64 * 1024, UPLOAD_PATH = "/v1/documents";
@@ -91,8 +91,10 @@ function policy(path, method) {
   if (new RegExp(`^/v1/batches/${ID}/export$`).test(path) && method === "GET") return ["version", "format"];
   if (new RegExp(`^/v1/portfolios/${ID}/watches$`).test(path) && method === "GET") return [];
   if (new RegExp(`^/v1/(?:batches/${ID}/(?:cancel|resume|execute)|watches/${ID}/execute)$`).test(path) && method === "POST") return [];
-  if (["/v1/auth/config", "/v1/auth/session"].includes(path) && method === "GET") return [];
-  if (path === "/v1/auth/callback" && method === "GET") return ["code", "state", "error", "error_description", "iss"];
+  if (path === "/v1/billing/status" && method === "GET") return [];
+  if (["/v1/billing/checkout", "/v1/billing/portal"].includes(path) && method === "POST") return [];
+  if (["/v1/auth/plan", "/v1/auth/config", "/v1/auth/session"].includes(path) && method === "GET") return [];
+  if (path === "/v1/auth/callback" && method === "GET") return ["code", "state", "error", "error_description", "iss", "scope", "authuser", "prompt", "hd"];
   if (["/v1/auth/login", "/v1/auth/logout"].includes(path) && method === "POST") return [];
   if (["/v1/identity/invites", "/v1/identity/members"].includes(path) && method === "GET") return ["limit", "offset"];
   if (["/v1/identity/invites", "/v1/identity/organizations"].includes(path) && method === "POST") return [];
@@ -208,12 +210,18 @@ function policy(path, method) {
   if (new RegExp(`^/v1/source-operation-receipts/${ID}$`).test(path) && method === "GET") return ["request_sha256"];
   return null;
 }
-function send(response, status, data) {
+function send(response, status, data, request = null) {
   response.statusCode = status;
   response.setHeader("Cache-Control", "no-store, private");
   response.setHeader("Content-Type", "application/json; charset=utf-8");
   response.setHeader("X-Content-Type-Options", "nosniff");
-  response.end(JSON.stringify(data));
+  const encoded = encodeBody(request, Buffer.from(JSON.stringify(data)));
+  if (encoded.encoding) {
+    response.setHeader("Content-Encoding", encoded.encoding);
+    response.setHeader("Vary", "Accept-Encoding");
+  }
+  response.setHeader("Content-Length", encoded.body.byteLength);
+  response.end(encoded.body);
 }
 function error(response, status, code) { send(response, status, { error: { code, safe_message: code } }); }
 async function boundedBody(stream, limit) {
@@ -292,6 +300,7 @@ async function handler(request, response) {
   try {
     // Exactly one attempt. An uncertain write must be reconciled with its same key.
     const result = await fetch(upstream, { method, headers, body, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    if ((method === "POST" && path !== "/v1/auth/login" && result.ok) || (callback && result.status === 303)) await require("./checkpoint.js")();
     if (result.status === 429 && retryAfter(result.headers)) response.setHeader("Retry-After", retryAfter(result.headers));
     if (authRoute || sharedRoute) {
       const setCookies = result.headers.getSetCookie().filter(value => sharedRoute ? /^__Host-cpdi-share=/.test(value) : /^__Host-cpdi-(?:session|oauth)=/.test(value));
@@ -300,7 +309,7 @@ async function handler(request, response) {
     if (callback && result.status === 303) {
       const publicOrigin = process.env.CPDI_CUSTOMER_PUBLIC_ORIGIN;
       const location = result.headers.get("location");
-      if (!publicOrigin || ![`${publicOrigin}/cases`, `${publicOrigin}/cases?login=failed`].includes(location)) return error(response, 502, "PRIVATE_AUTH_REDIRECT_INVALID");
+      if (!publicOrigin || ![`${publicOrigin}/suscripcion`, `${publicOrigin}/cases`, `${publicOrigin}/cases?login=failed`].includes(location)) return error(response, 502, "PRIVATE_AUTH_REDIRECT_INVALID");
       response.statusCode = 303;
       response.setHeader("Cache-Control", "no-store, private");
       response.setHeader("Location", location.slice(publicOrigin.length));
@@ -356,8 +365,27 @@ async function handler(request, response) {
     }
     if (!result.headers.get("content-type")?.includes("application/json")) return error(response, 502, "PRIVATE_RESPONSE_INVALID");
     const payload = JSON.parse((await boundedBody(result.body, MAX_RESPONSE)).toString("utf8"));
-    send(response, result.status, payload);
+    send(response, result.status, payload, request);
   } catch { error(response, 503, method === "POST" ? "PRIVATE_WRITE_OUTCOME_UNKNOWN" : "PRIVATE_UPSTREAM_UNAVAILABLE"); }
 }
 module.exports = handler;
 module.exports.policy = policy;
+
+// Polar signs the raw bytes. Keep this path independent of browser credentials.
+module.exports.polarWebhook = async function polarWebhook(request, response) {
+  if (request.method !== "POST") return error(response, 405, "POST_REQUIRED");
+  const base = upstreamBase();
+  if (!base) return error(response, 503, "PRIVATE_UPSTREAM_UNCONFIGURED");
+  const headers = { "Content-Type": "application/json" };
+  for (const name of ["webhook-id", "webhook-signature", "webhook-timestamp", "webhook-api-version"]) {
+    const value = request.headers[name];
+    if (typeof value !== "string" || value.length > 1024) return error(response, 400, "POLAR_HEADER_REQUIRED");
+    headers[name] = value;
+  }
+  try {
+    const body = await boundedBody(request, 1_000_000);
+    const result = await fetch(new URL("/v1/billing/webhook", base), {method:"POST", headers, body, redirect:"error", signal:AbortSignal.timeout(10_000)});
+    await result.body?.cancel();
+    send(response, result.status, { received: result.ok });
+  } catch (failure) { error(response, failure.message === "BODY_BOUND" ? 413 : 503, "POLAR_DELIVERY_FAILED"); }
+};

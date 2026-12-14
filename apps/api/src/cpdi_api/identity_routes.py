@@ -176,11 +176,14 @@ def register_identity_routes(app, services, security, configuration: OIDCConfigu
                 "Customer login is not configured.", code="CUSTOMER_LOGIN_DISABLED"
             )
         require_same_origin(request, configuration)
+        if body.signup and (body.invite_token or body.tenant_id or not request.app.state.commerce):
+            raise Forbidden("Subscription registration unavailable.", code="SIGNUP_UNAVAILABLE")
         # A fresh browser flow prevents an attacker-supplied session being adopted.
         request.session.clear()
         metadata = await provider.load_server_metadata()
         validate_provider_metadata(metadata, configuration)
         request.session["cpdi_login"] = {
+            "signup": body.signup,
             "tenant_id": body.tenant_id,
             "invite_token": body.invite_token.get_secret_value() if body.invite_token else None,
         }
@@ -235,15 +238,24 @@ def register_identity_routes(app, services, security, configuration: OIDCConfigu
             with services.application_state.read(
                 ReadContext(trace_id=request.state.trace_id)
             ) as session:
-                target = session.identity.login_target(claims, **flow)
+                signup = flow.pop("signup", False)
+                if signup and not request.app.state.commerce:
+                    raise Forbidden("Subscription registration unavailable.")
+                if signup:
+                    target = session.identity.signup_target(claims)
+                    flow["tenant_id"] = target.tenant_id
+                else:
+                    target = session.identity.login_target(claims, **flow)
             context = MutationContext(
                 trace_id=request.state.trace_id,
                 principal_id=target.principal_id,
                 tenant_id=target.tenant_id,
-                purpose_code="customer_authentication",
+                purpose_code="customer_signup" if signup else "customer_authentication",
                 idempotency_key="oidc-" + secrets.token_urlsafe(24),
             )
             with services.application_state.write(context) as session:
+                if signup and session.identity.billing(context) is None:
+                    session.identity.create_workspace(claims, context)
                 created = session.identity.complete_login(
                     claims,
                     context,
@@ -261,7 +273,7 @@ def register_identity_routes(app, services, security, configuration: OIDCConfigu
             )
         request.session.clear()
         response = RedirectResponse(
-            configuration.public_origin + "/cases",
+            configuration.public_origin + ("/suscripcion" if signup else "/cases"),
             status_code=303,
             headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
         )

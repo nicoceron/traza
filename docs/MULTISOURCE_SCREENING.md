@@ -146,7 +146,7 @@ this work does not add a private-case cache or persist screening queries.
 - One-hour TTL; **no stale-list fallback**. Existing company lookup keeps its
   six-hour TTL and 35-second deadline.
 - Projection cap is twice the body bound; retained-store budget is 512 MiB,
-  with P05 reservations, at most 100 fills/day, and 60-second per-key cooldown.
+  with P05 reservations and a 60-second per-key cooldown.
   Cooldown and storage accounting survive process restart.
 - Temporary mixed-person source files are deleted on success, failure,
   timeout and caller cancellation. Only organization projections survive.
