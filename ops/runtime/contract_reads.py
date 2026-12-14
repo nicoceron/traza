@@ -56,6 +56,7 @@ class ContractRevalidationReads:
         retained = self._put(
             work, "contract.json", proof, lambda _data: f"contract-proofs/{proof.proof_id}.json"
         )
+
         # Full metadata may contain contacts: retain only the approved license, schema
         # and exported revision. Exact original metadata response hashes stay in proof.
         def selected_metadata(payload):
@@ -70,7 +71,7 @@ class ContractRevalidationReads:
             }
 
         bundle = {
-            "version": "contract-provenance/1",
+            "version": "contract-provenance/2",
             "proof_ref": retained.model_dump(mode="json"),
             "projection_ref": projection.model_dump(mode="json"),
             "query": contract_query(proof.identity),
@@ -121,12 +122,24 @@ class ContractRevalidationReads:
                 "metadata_after",
                 "metadata_bodies_retained",
             }
-            or bundle["version"] != "contract-provenance/1"
+            or bundle["version"] not in {"contract-provenance/1", "contract-provenance/2"}
             or bundle["proof_ref"] != proof_ref.model_dump(mode="json")
             or bundle["query"] != [list(pair) for pair in contract_query(proof.identity)]
             or bundle["metadata_bodies_retained"] is not False
         ):
             raise ValueError("provenance identity")
+        if bundle["version"] == "contract-provenance/1" and (
+            not isinstance(bundle["metadata_before"], dict)
+            or not isinstance(bundle["metadata_after"], dict)
+            or "licenseId" not in bundle["metadata_before"]
+            or "licenseId" not in bundle["metadata_after"]
+        ):
+            # Legacy v1 provenance predates licenseId retention; never invent
+            # missing license metadata—require explicit revalidation instead.
+            raise IntegrityFailure(
+                "Legacy contract proof requires revalidation under current license rules.",
+                code="BUYER_CONTRACT_PROOF_LEGACY_UNLICENSED",
+            )
         projection = ObjectRef.model_validate(bundle["projection_ref"])
         response = proof.responses[1]
         if (
@@ -168,12 +181,13 @@ class ContractRevalidationReads:
                 raise NotFound(
                     "Contract proof is unavailable.", code="BUYER_CONTRACT_PROOF_NOT_FOUND"
                 ) from None
-        try:
+
+        def _load_and_verify(target_stat):
             ref = ObjectRef(
                 bucket=BUCKET,
-                key=stat.key,
-                sha256=stat.sha256,
-                size_bytes=stat.size_bytes,
+                key=target_stat.key,
+                sha256=target_stat.sha256,
+                size_bytes=target_stat.size_bytes,
                 content_type="application/json",
             )
             proof = ContractRevalidation.model_validate_json(self.owner._object_bytes(ref))
@@ -181,7 +195,52 @@ class ContractRevalidationReads:
                 raise ValueError("proof identity")
             self._verify(proof, ref)
             return proof.model_dump(mode="json")
+
+        try:
+            return _load_and_verify(stat)
+        except IntegrityFailure as exc:
+            if exc.to_error_detail().code == "BUYER_CONTRACT_PROOF_LEGACY_UNLICENSED":
+                raise
+            remote = getattr(self.owner, "remote_store", None)
+            if remote is not None:
+                hydrated = remote.hydrate_by_id(
+                    "contract", proof_id, self.store, scratch_dir=self.owner.scratch
+                )
+                if hydrated is not None:
+                    try:
+                        return _load_and_verify(
+                            self.store.stat(ObjectKey(f"contract-proofs/{proof_id}.json"))
+                        )
+                    except IntegrityFailure as retry_exc:
+                        if (
+                            retry_exc.to_error_detail().code
+                            == "BUYER_CONTRACT_PROOF_LEGACY_UNLICENSED"
+                        ):
+                            raise
+                    except (ContractViolation, ValueError, TypeError, KeyError, OSError):
+                        pass
+            raise IntegrityFailure(
+                "Contract proof failed verification.", code="BUYER_CONTRACT_PROOF_INTEGRITY"
+            ) from None
         except (ContractViolation, ValueError, TypeError, KeyError, OSError):
+            remote = getattr(self.owner, "remote_store", None)
+            if remote is not None:
+                hydrated = remote.hydrate_by_id(
+                    "contract", proof_id, self.store, scratch_dir=self.owner.scratch
+                )
+                if hydrated is not None:
+                    try:
+                        return _load_and_verify(
+                            self.store.stat(ObjectKey(f"contract-proofs/{proof_id}.json"))
+                        )
+                    except IntegrityFailure as retry_exc:
+                        if (
+                            retry_exc.to_error_detail().code
+                            == "BUYER_CONTRACT_PROOF_LEGACY_UNLICENSED"
+                        ):
+                            raise
+                    except (ContractViolation, ValueError, TypeError, KeyError, OSError):
+                        pass
             raise IntegrityFailure(
                 "Contract proof failed verification.", code="BUYER_CONTRACT_PROOF_INTEGRITY"
             ) from None

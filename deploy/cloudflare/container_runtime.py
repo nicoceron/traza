@@ -743,6 +743,9 @@ def public_app():
             raise RuntimeError("TRAZA_ACTIVATION_MISSING")
         os.environ["TRAZA_GENERATION"] = generation
         os.environ.pop("TRAZA_PREPARE", None)
+        _write_private_secret(
+            root / "secrets/active-generation", generation.encode("ascii"), overwrite=True
+        )
         with runtime_startup_lock(settings.common.state_dir):
             state = services.application_state
             state.initialize()
@@ -770,6 +773,7 @@ def _hydrate_r2_releases(runtime_root: Path, bridge: _R2Bridge) -> None:
             token=bridge._bridge_token,
             node=bridge.node,
             generation=bridge.generation,
+            preparing=bridge.preparing,
             timeout_seconds=20.0,
         )
         dir_status = hydrate_directory_release(
@@ -862,6 +866,14 @@ def serve() -> int:
             evidence_token_file, r2_bridge._bridge_token.encode("utf-8"), overwrite=True
         )
         api_env["TRAZA_EVIDENCE_TOKEN_FILE"] = str(evidence_token_file)
+        active_gen_file = secrets_dir / "active-generation"
+        if preparing:
+            active_gen_file.unlink(missing_ok=True)
+        elif r2_bridge.generation:
+            _write_private_secret(
+                active_gen_file, r2_bridge.generation.encode("ascii"), overwrite=True
+            )
+        api_env["TRAZA_ACTIVE_GENERATION_FILE"] = str(active_gen_file)
     if receiver:
         if len(receiver) != 64 or not r2_bridge or os.getenv("TRAZA_JOBS_ENABLED") != "1":
             raise RuntimeError("TRAZA_RECEIVER_CONFIGURATION_INVALID")
@@ -949,6 +961,7 @@ def serve() -> int:
     for private_key in (
         "TRAZA_CHECKPOINT_TOKEN",
         "TRAZA_EVIDENCE_TOKEN_FILE",
+        "TRAZA_ACTIVE_GENERATION_FILE",
         "CPDI_SOCRATA_APP_TOKEN",
         "CPDI_SOCRATA_APP_TOKEN_FILE",
     ):
@@ -1060,6 +1073,11 @@ def serve() -> int:
                 api_env["TRAZA_GENERATION"] = r2_bridge.generation
                 web_env["TRAZA_GENERATION"] = r2_bridge.generation
                 api_env.pop("TRAZA_PREPARE", None)
+                _write_private_secret(
+                    secrets_dir / "active-generation",
+                    r2_bridge.generation.encode("ascii"),
+                    overwrite=True,
+                )
                 api_proc.stdin.write((r2_bridge.generation + "\n").encode("ascii"))
                 api_proc.stdin.close()
                 print("TRAZA_STANDBY_ACTIVATED", flush=True)

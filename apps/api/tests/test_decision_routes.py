@@ -116,3 +116,30 @@ def test_invalid_producer_results_fail_closed_without_leaking_values(api_bundle,
         assert response.status_code == 503
         assert response.json()["error"]["code"] == "DECISION_RESPONSE_INVALID"
         assert "private-synthetic-value" not in response.text
+
+
+def test_gated_decision_and_organization_wrappers_forward_close():
+    import asyncio
+
+    from cpdi_api.capability_gate import GatedDecisionReads, GatedOrganizationReads
+
+    closed = {"org": False, "dec": False}
+
+    class FakeOrg:
+        async def close(self):
+            closed["org"] = True
+
+    class FakeDec:
+        async def close(self):
+            closed["dec"] = True
+
+    class DummyGate:
+        def require(self, _cap):
+            pass
+
+    async def _run():
+        await GatedOrganizationReads(FakeOrg(), DummyGate()).close()
+        await GatedDecisionReads(FakeDec(), DummyGate()).close()
+
+    asyncio.run(_run())
+    assert closed == {"org": True, "dec": True}

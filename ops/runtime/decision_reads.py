@@ -74,6 +74,7 @@ class DecisionReads:
         fetcher: Any = None,
         now: Any = time.time,
         remote_store: Any = None,
+        rollup_reader: Any = None,
     ) -> None:
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
@@ -84,6 +85,7 @@ class DecisionReads:
         self.fetcher = fetcher
         self.now = now
         self.remote_store = remote_store
+        self.rollup_reader = rollup_reader
         self._inflight: dict[str, asyncio.Task] = {}
         self._pool: httpx.AsyncClient | None = None
         self._http: ManagedHttpClient | None = None
@@ -153,32 +155,34 @@ class DecisionReads:
             ],
         }
 
+    def rollup_status(self) -> dict[str, Any]:
+        if self.rollup_reader is None:
+            return {}
+        return self.rollup_reader.status()
+
+    def read_rollup(
+        self,
+        recipe_id: str,
+        *,
+        year: int | None = None,
+        dimension_label: str | None = None,
+        department_name: str | None = None,
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        if self.rollup_reader is None:
+            raise DependencyUnavailable("Rollup reader not configured.", code="ROLLUP_UNAVAILABLE")
+        return self.rollup_reader.read(
+            recipe_id,
+            year=year,
+            dimension_label=dimension_label,
+            department_name=department_name,
+            limit=limit,
+        )
+
     def _cached(self, key: str) -> tuple[float, dict[str, Any]] | None:
         row = self.cache.lookup(key)
         if row is None:
-            if self.remote_store is None:
-                return None
-            hydrated = self.remote_store.hydrate_by_cache_key(
-                "decision",
-                key,
-                self.store,
-                scratch_dir=self.scratch,
-                max_age_seconds=STALE_LIMIT,
-                now=self.now(),
-            )
-            if hydrated is None:
-                return None
-            try:
-                with self.store.open_reader(hydrated.root_ref) as reader:
-                    payload = json.load(reader)
-                for receipt in payload["evidence"]:
-                    for field in ("body_ref", "manifest_ref"):
-                        with self.store.open_reader(ObjectRef.model_validate(receipt[field])):
-                            pass
-            except (ContractViolation, KeyError, TypeError, ValueError, OSError):
-                return None
-            self.cache.hydrate(key, hydrated.cached_at, hydrated.root_ref)
-            return hydrated.cached_at, payload
+            return None
         with self.store.open_reader(ObjectRef.model_validate_json(row[1])) as reader:
             payload = json.load(reader)
         # Verify retained evidence, not just the derived JSON or an HTTP success.
@@ -187,6 +191,32 @@ class DecisionReads:
                 with self.store.open_reader(ObjectRef.model_validate(receipt[field])):
                     pass
         return row[0], payload
+
+    async def _cached_async(self, key: str) -> tuple[float, dict[str, Any]] | None:
+        local = self._cached(key)
+        if local is not None or self.remote_store is None:
+            return local
+        hydrated = await self.remote_store.hydrate_by_cache_key_async(
+            "decision",
+            key,
+            self.store,
+            scratch_dir=self.scratch,
+            max_age_seconds=STALE_LIMIT,
+            now=self.now(),
+        )
+        if hydrated is None:
+            return None
+        try:
+            with self.store.open_reader(hydrated.root_ref) as reader:
+                payload = json.load(reader)
+            for receipt in payload["evidence"]:
+                for field in ("body_ref", "manifest_ref"):
+                    with self.store.open_reader(ObjectRef.model_validate(receipt[field])):
+                        pass
+        except (ContractViolation, KeyError, TypeError, ValueError, OSError):
+            return None
+        self.cache.hydrate(key, hydrated.cached_at, hydrated.root_ref)
+        return hydrated.cached_at, payload
 
     @staticmethod
     def _response(payload: dict[str, Any], status: str, now: float, *, error: str | None = None):
@@ -202,33 +232,9 @@ class DecisionReads:
         result["retained_result_sha256"] = canonical_json_hash(payload)
         return result
 
-    def retained_snapshot(self, selector: DepartmentBriefSelection) -> DepartmentBriefSnapshot:
-        """Prove one exact immutable result and its source recipe; never fill the cache."""
-        selector = DepartmentBriefSelection.model_validate(selector)
-        key = ObjectKey(f"results/{selector.retained_result_sha256}.json")
-        try:
-            stat = self.store.stat(key)
-        except NotFound:
-            if self.remote_store is not None:
-                hydrated = self.remote_store.hydrate_by_id(
-                    "decision",
-                    selector.retained_result_sha256,
-                    self.store,
-                    scratch_dir=self.scratch,
-                )
-                if hydrated is not None:
-                    try:
-                        stat = self.store.stat(key)
-                    except NotFound:
-                        stat = None
-                else:
-                    stat = None
-            else:
-                stat = None
-            if stat is None:
-                raise NotFound(
-                    "Retained decision result is unavailable.", code="DECISION_RESULT_UNAVAILABLE"
-                ) from None
+    def _verify_retained(
+        self, selector: DepartmentBriefSelection, key: ObjectKey, stat: Any
+    ) -> DepartmentBriefSnapshot:
         if (
             stat.sha256 is None
             or stat.sha256.hex_digest != selector.retained_result_sha256
@@ -334,6 +340,48 @@ class DecisionReads:
                 "Retained decision evidence failed validation.", code="DECISION_RETAINED_INTEGRITY"
             ) from None
 
+    def retained_snapshot(self, selector: DepartmentBriefSelection) -> DepartmentBriefSnapshot:
+        """Prove one exact immutable result and its source recipe; never fill the cache."""
+        selector = DepartmentBriefSelection.model_validate(selector)
+        key = ObjectKey(f"results/{selector.retained_result_sha256}.json")
+        try:
+            stat = self.store.stat(key)
+        except NotFound:
+            if self.remote_store is not None:
+                hydrated = self.remote_store.hydrate_by_id(
+                    "decision",
+                    selector.retained_result_sha256,
+                    self.store,
+                    scratch_dir=self.scratch,
+                )
+                if hydrated is not None:
+                    try:
+                        stat = self.store.stat(key)
+                    except NotFound:
+                        stat = None
+                else:
+                    stat = None
+            else:
+                stat = None
+            if stat is None:
+                raise NotFound(
+                    "Retained decision result is unavailable.", code="DECISION_RESULT_UNAVAILABLE"
+                ) from None
+        try:
+            return self._verify_retained(selector, key, stat)
+        except (NotFound, IntegrityFailure):
+            if self.remote_store is None:
+                raise
+            hydrated = self.remote_store.hydrate_by_id(
+                "decision",
+                selector.retained_result_sha256,
+                self.store,
+                scratch_dir=self.scratch,
+            )
+            if hydrated is None:
+                raise
+            return self._verify_retained(selector, key, self.store.stat(key))
+
     async def read(self, recipe_id: str, department: str, year: int) -> dict[str, Any]:
         recipe = recipe_request(recipe_id, department, year)
         key = hashlib.sha256(
@@ -367,7 +415,7 @@ class DecisionReads:
     async def _read_uncached(
         self, recipe: Any, department: str, year: int, key: str
     ) -> dict[str, Any]:
-        cached = self._cached(key)
+        cached = await self._cached_async(key)
         if cached and 0 <= self.now() - cached[0] < TTL:
             return self._response(cached[1], "reused", self.now())
         # Kernel-backed lock also covers multiple API workers and restarts.
@@ -384,7 +432,7 @@ class DecisionReads:
             for orphan in self.scratch.glob("run-*"):
                 if orphan.is_dir() and not orphan.is_symlink():
                     shutil.rmtree(orphan)
-            cached = self._cached(key)
+            cached = await self._cached_async(key)
             if cached and 0 <= self.now() - cached[0] < TTL:
                 return self._response(cached[1], "reused", self.now())
             run_id = f"decision-{uuid.uuid4().hex}"

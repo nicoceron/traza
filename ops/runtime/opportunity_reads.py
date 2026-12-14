@@ -367,39 +367,31 @@ class OpportunityReads:
             content_type="application/json",
         )
         # The ID binds the entire normalized document independently of stat/ref.
-        return self._load(ref, snapshot_id)
+        try:
+            return self._load(ref, snapshot_id)
+        except IntegrityFailure:
+            if self.remote_store is None:
+                raise
+            hydrated = self.remote_store.hydrate_by_id(
+                "buyer", snapshot_id, self.store, scratch_dir=self.scratch
+            )
+            if hydrated is None:
+                raise
+            stat = self.store.stat(key)
+            ref = ObjectRef(
+                bucket=BUCKET,
+                key=key,
+                sha256=stat.sha256,
+                size_bytes=stat.size_bytes,
+                content_type="application/json",
+            )
+            return self._load(ref, snapshot_id)
 
     def _cached(self, scope: BuyerScope) -> dict[str, Any] | None:
         key = self.cache_key(scope)
         entry = self.cache.lookup(key)
         if entry is None:
-            if self.remote_store is None:
-                return None
-            hydrated = self.remote_store.hydrate_by_cache_key(
-                "buyer",
-                key,
-                self.store,
-                scratch_dir=self.scratch,
-                max_age_seconds=TTL,
-                now=self.now(),
-            )
-            if hydrated is None:
-                return None
-            match = re.fullmatch(r"snapshots/(bd-[a-f0-9]{64})\.json", hydrated.root_ref.key.root)
-            if match is None:
-                return None
-            try:
-                snapshot = self._load(hydrated.root_ref, match[1])
-                if snapshot["scope"] != scope.model_dump(mode="json"):
-                    return None
-                observed = datetime.fromisoformat(snapshot["observed_at"]).timestamp()
-                ages = (self.now() - hydrated.cached_at, self.now() - observed)
-            except (ContractViolation, ValidationError, ValueError, TypeError):
-                return None
-            if not all(0 <= age < TTL for age in ages):
-                return None
-            self.cache.hydrate(key, hydrated.cached_at, hydrated.root_ref)
-            return snapshot
+            return None
         try:
             ref = ObjectRef.model_validate_json(entry[1])
             match = re.fullmatch(r"snapshots/(bd-[a-f0-9]{64})\.json", ref.key.root)
@@ -417,6 +409,37 @@ class OpportunityReads:
             ) from None
         # No stale-success fallback, even for a rate limit or transport failure.
         return snapshot if all(0 <= age < TTL for age in ages) else None
+
+    async def _cached_async(self, scope: BuyerScope) -> dict[str, Any] | None:
+        local = self._cached(scope)
+        if local is not None or self.remote_store is None:
+            return local
+        key = self.cache_key(scope)
+        hydrated = await self.remote_store.hydrate_by_cache_key_async(
+            "buyer",
+            key,
+            self.store,
+            scratch_dir=self.scratch,
+            max_age_seconds=TTL,
+            now=self.now(),
+        )
+        if hydrated is None:
+            return None
+        match = re.fullmatch(r"snapshots/(bd-[a-f0-9]{64})\.json", hydrated.root_ref.key.root)
+        if match is None:
+            return None
+        try:
+            snapshot = self._load(hydrated.root_ref, match[1])
+            if snapshot["scope"] != scope.model_dump(mode="json"):
+                return None
+            observed = datetime.fromisoformat(snapshot["observed_at"]).timestamp()
+            ages = (self.now() - hydrated.cached_at, self.now() - observed)
+        except (ContractViolation, ValidationError, ValueError, TypeError):
+            return None
+        if not all(0 <= age < TTL for age in ages):
+            return None
+        self.cache.hydrate(key, hydrated.cached_at, hydrated.root_ref)
+        return snapshot
 
     @asynccontextmanager
     async def _fill_lock(self) -> AsyncIterator[None]:
@@ -528,15 +551,28 @@ class OpportunityReads:
                 raise ContractViolation("Reinicia la consulta.", code="BUYER_SOURCE_CHANGED")
         return first
 
+    async def _check_revision_async(self, scope: BuyerScope) -> BuyerScope:
+        # A follow-up must match a verified first page for this exact public query.
+        first = scope.model_copy(update={"page": None, "revision": None})
+        if scope.page:
+            initial = await self._cached_async(first)
+            if (
+                not initial
+                or not initial["truncated"]
+                or initial["source_revision"] != scope.revision
+            ):
+                raise ContractViolation("Reinicia la consulta.", code="BUYER_SOURCE_CHANGED")
+        return first
+
     async def _read(self, scope: BuyerScope) -> dict[str, Any]:
-        self._check_revision(scope)
-        cached = self._cached(scope)
+        await self._check_revision_async(scope)
+        cached = await self._cached_async(scope)
         if cached is not None:
             return BuyerResult(snapshot=cached, cache_state="reused").model_dump(mode="json")
         async with self._fill_lock():
             self._cleanup()
-            first = self._check_revision(scope)
-            cached = self._cached(scope)
+            first = await self._check_revision_async(scope)
+            cached = await self._cached_async(scope)
             if cached is not None:
                 return BuyerResult(snapshot=cached, cache_state="reused").model_dump(mode="json")
             key, run_id = self.cache_key(scope), f"buyer-{uuid.uuid4().hex}"
@@ -559,6 +595,7 @@ class OpportunityReads:
                         id_key=snapshot["snapshot_id"],
                         cached_at=cached_at,
                         observed_at=snapshot["observed_at"],
+                        source_revision=snapshot["source_revision"],
                     )
                 return BuyerResult(snapshot=verified, cache_state="fetched").model_dump(mode="json")
             except BaseException as error:
@@ -567,6 +604,14 @@ class OpportunityReads:
                 self.cache.fail(run_id, code)
                 if scope.page and code == "BUYER_SOURCE_CHANGED":
                     self.cache.expire(self.cache_key(first))
+                    if self.remote_store is not None and scope.revision is not None:
+                        await asyncio.to_thread(
+                            self.remote_store.invalidate_cache_head,
+                            "buyer",
+                            self.cache_key(first),
+                            invalidated_revision=scope.revision,
+                            invalidated_at=self.now(),
+                        )
                 if isinstance(error, (asyncio.CancelledError, KeyboardInterrupt, SystemExit)):
                     raise
                 if isinstance(error, ContractViolation) and code.startswith("BUYER_"):

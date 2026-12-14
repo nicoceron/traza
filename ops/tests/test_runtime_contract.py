@@ -76,8 +76,19 @@ def test_cloudflare_runtime_keeps_api_on_loopback_and_secrets_private() -> None:
     assert "0o700" in runtime
     assert "deploy.cloudflare.container_runtime:public_app" in runtime
     assert "TRAZA_EVIDENCE_TOKEN_FILE" in runtime
+    assert "TRAZA_ACTIVE_GENERATION_FILE" in runtime
     assert "CPDI_SOCRATA_APP_TOKEN_FILE" in runtime
     assert "_hydrate_r2_releases" in runtime
+
+    thinker_dir_unit = (ROOT / "deploy/thinker/traza-directory.service").read_text(encoding="utf-8")
+    thinker_rollup_unit = (ROOT / "deploy/thinker/traza-rollups.service").read_text(
+        encoding="utf-8"
+    )
+    pegasus_dir_unit = (ROOT / "deploy/pegasus/traza-directory.service").read_text(encoding="utf-8")
+    assert "role.py run-job directory-publish" in thinker_dir_unit
+    assert "role.py run-job rollups-publish" in thinker_rollup_unit
+    assert "WorkingDirectory=%h/apps/traza-standby" in pegasus_dir_unit
+    assert "role.py run-job directory-hydrate" in pegasus_dir_unit
 
 
 def test_public_and_private_gateways_enforce_cache_and_timeout_contracts() -> None:

@@ -12,8 +12,13 @@ on:
           - all
           - directory
           - rollups
+      force:
+        description: Publish even when an active host published within the last 36 hours
+        required: false
+        default: false
+        type: boolean
   schedule:
-    # Weekly Sunday 06:00 UTC fallback (skips cleanly if R2 origin secrets are unset).
+    # Weekly Sunday 06:00 UTC fallback: skips any artifact refreshed within 36h by host timers.
     - cron: "0 6 * * 0"
 
 concurrency:
@@ -54,9 +59,10 @@ jobs:
             echo "CPDI_SOCRATA_APP_TOKEN_FILE=${RUNNER_TEMP}/traza-secrets/socrata-app-token" >> "$GITHUB_ENV"
           fi
 
-      - name: Query active origin role and publish releases
+      - name: Query active origin role and publish stale fallback releases
         env:
           TARGET: ${{ inputs.target || 'all' }}
+          FORCE_PUBLISH: ${{ inputs.force || 'false' }}
           TRAZA_R2_BRIDGE_URL: https://traza.nicocerond.workers.dev/api/origin
         run: |
           if [ -z "${TRAZA_EVIDENCE_TOKEN_FILE:-}" ]; then
@@ -64,35 +70,81 @@ jobs:
             exit 0
           fi
           uv run python - <<'PY'
-          import json, os, subprocess, sys, urllib.request
+          import json, os, subprocess, sys, urllib.error, urllib.request
+          from datetime import UTC, datetime, timedelta
           from pathlib import Path
 
+          FALLBACK_STALE_HOURS = 36
+          base = os.environ["TRAZA_R2_BRIDGE_URL"].rstrip("/")
           token = Path(os.environ["TRAZA_EVIDENCE_TOKEN_FILE"]).read_text("utf-8").strip()
-          req = urllib.request.Request(
-              os.environ["TRAZA_R2_BRIDGE_URL"] + "/role",
-              method="GET",
-              headers={
+          force = os.environ.get("FORCE_PUBLISH", "false").lower() == "true"
+
+          def origin_get(path, extra_headers=None):
+              headers = {
                   "Authorization": f"Bearer {token}",
                   "User-Agent": "TrazaEvidence/1.0 (+https://traza.nicocerond.workers.dev)",
-              },
-          )
-          with urllib.request.urlopen(req, timeout=15) as resp:
-              role = json.loads(resp.read())
+                  **(extra_headers or {}),
+              }
+              req = urllib.request.Request(f"{base}/{path.lstrip('/')}", method="GET", headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      return json.loads(resp.read())
+              except urllib.error.HTTPError as exc:
+                  if exc.code == 404:
+                      return None
+                  raise
+
+          role = origin_get("role")
+          role_headers = {
+              "X-Traza-Node": role["active"],
+              "X-Traza-Generation": role["generation"],
+          }
+
+          def is_fresh(pointer_key):
+              if force:
+                  return False
+              payload = origin_get(pointer_key, role_headers)
+              if not isinstance(payload, dict) or not isinstance(payload.get("published_at"), str):
+                  return False
+              try:
+                  published = datetime.fromisoformat(payload["published_at"])
+                  if published.tzinfo is None:
+                      published = published.replace(tzinfo=UTC)
+              except ValueError:
+                  return False
+              return (datetime.now(UTC) - published) < timedelta(hours=FALLBACK_STALE_HOURS)
+
           env = dict(os.environ)
           env["TRAZA_NODE"] = role["active"]
           env["TRAZA_GENERATION"] = role["generation"]
+          env["TRAZA_PREPARE"] = "0"
           target = os.environ.get("TARGET", "all")
           state = Path(os.environ["RUNNER_TEMP"]) / "traza-state"
+
           if target in ("all", "directory"):
-              subprocess.run(
-                  [sys.executable, "-m", "ops.runtime.directory_release", "publish", "--root", str(state / "company-directory")],
-                  check=True,
-                  env=env,
-              )
+              if is_fresh("release/v1/6cat/current.json"):
+                  print("Skipping directory fallback: active host published within 36h.")
+              else:
+                  subprocess.run(
+                      [sys.executable, "-m", "ops.runtime.directory_release", "publish", "--root", str(state / "company-directory")],
+                      check=True,
+                      env=env,
+                  )
+
           if target in ("all", "rollups"):
-              subprocess.run(
-                  [sys.executable, "-m", "ops.runtime.selective_rollups", "publish", "--recipe", "all", "--root", str(state / "rollups")],
-                  check=True,
-                  env=env,
-              )
+              from ops.runtime.selective_rollups import ROLLUP_RECIPES
+
+              stale_recipes = [
+                  rid for rid in ROLLUP_RECIPES
+                  if not is_fresh(f"rollup/v1/{rid}/current.json")
+              ]
+              if not stale_recipes:
+                  print("Skipping rollups fallback: active host published all recipes within 36h.")
+              else:
+                  for rid in stale_recipes:
+                      subprocess.run(
+                          [sys.executable, "-m", "ops.runtime.selective_rollups", "publish", "--recipe", rid, "--root", str(state / "rollups")],
+                          check=True,
+                          env=env,
+                      )
           PY

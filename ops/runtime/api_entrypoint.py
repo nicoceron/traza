@@ -736,12 +736,14 @@ def compose_runtime_services(settings, logger):
     remote_evidence = RemoteEvidenceStore.from_env()
     if os.environ.get("CPDI_DECISION_READS_ENABLED") == "true":
         from ops.runtime.decision_reads import DecisionReads
+        from ops.runtime.selective_rollups import SelectiveRollupReader
 
         services = replace(
             services,
             decision_reads=DecisionReads(
                 settings.common.state_dir / "decisions",
                 remote_store=remote_evidence,
+                rollup_reader=SelectiveRollupReader(settings.common.state_dir / "rollups"),
             ),
         )
     if os.environ.get("CPDI_BUYER_DISCOVERY_ENABLED") == "true":

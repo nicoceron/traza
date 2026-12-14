@@ -2,21 +2,33 @@
 
 Provides bounded, content-addressed publication and lazy verified hydration over
 the authenticated Cloudflare Worker `/api/origin/*` R2 bridge without exposing
-bucket listing, deletion, or raw-NIT organization lookups.
+bucket listing or deletion.
+
+Data classification & retention boundary:
+  - Approved public-source projections (SECOP II public entities/contracts/plans,
+    decision aggregates, and Supersociedades 6cat-2gcs public registry) are stored
+    exclusively under private supervisor-authenticated R2 prefixes with no public URLs.
+  - Redacted procurement joins (`cache/v1/procurement/head/{hmac}`) mask NITs
+    (`******068`) and wrap query keys with private HMAC-SHA256.
+  - Private user lookup inputs and raw-NIT organization lookup projections
+    (`OrganizationReads.lookup`) are strictly excluded from shared R2.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
 import os
 import re
+import sqlite3
 import sys
 import tempfile
 import time
 import urllib.error
 import urllib.request
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -35,6 +47,8 @@ MAX_EVIDENCE_OBJECT_BYTES = 2 * 1024 * 1024
 MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 MAX_RELEASE_OBJECT_BYTES = 24 * 1024 * 1024
 MAX_BUNDLE_OBJECTS = 16
+INTERACTIVE_HTTP_TIMEOUT_SECONDS = 4.0
+HYDRATE_DEADLINE_SECONDS = 6.0
 
 VALID_EVIDENCE_NAMESPACES = frozenset({"buyer", "contract", "decision", "procurement"})
 VALID_ID_NAMESPACES = frozenset({"buyer", "contract", "decision"})
@@ -133,6 +147,81 @@ def _validate_relative_object_key(key: str) -> None:
         raise ValueError("Unsafe relative object key segment")
 
 
+class PublishOutbox:
+    """Durable local ledger of evidence bundles awaiting confirmed R2 publication."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(self._connect()) as db, db:
+            db.execute(
+                """
+                CREATE TABLE IF NOT EXISTS pending_publications (
+                    bundle_id TEXT PRIMARY KEY,
+                    namespace TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 1,
+                    last_error TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self.path, timeout=5)
+        db.execute("PRAGMA journal_mode = WAL")
+        db.execute("PRAGMA busy_timeout = 5000")
+        return db
+
+    def enqueue(self, bundle_id: str, namespace: str, payload: dict[str, Any], error: str) -> None:
+        with closing(self._connect()) as db, db:
+            db.execute(
+                """
+                INSERT INTO pending_publications
+                    (bundle_id, namespace, payload_json, created_at, attempts, last_error)
+                VALUES (?, ?, ?, ?, 1, ?)
+                ON CONFLICT(bundle_id) DO UPDATE SET
+                    attempts = pending_publications.attempts + 1,
+                    last_error = excluded.last_error
+                """,
+                (bundle_id, namespace, json.dumps(payload, sort_keys=True), time.time(), error),
+            )
+
+    def remove(self, bundle_id: str) -> None:
+        with closing(self._connect()) as db, db:
+            db.execute("DELETE FROM pending_publications WHERE bundle_id = ?", (bundle_id,))
+
+    def list_pending(self, namespace: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+        with closing(self._connect()) as db:
+            if namespace is None:
+                rows = db.execute(
+                    "SELECT bundle_id, namespace, payload_json, attempts "
+                    "FROM pending_publications ORDER BY created_at ASC LIMIT ?",
+                    (limit,),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT bundle_id, namespace, payload_json, attempts "
+                    "FROM pending_publications WHERE namespace = ? "
+                    "ORDER BY created_at ASC LIMIT ?",
+                    (namespace, limit),
+                ).fetchall()
+        return [
+            {
+                "bundle_id": row[0],
+                "namespace": row[1],
+                "payload": json.loads(row[2]),
+                "attempts": int(row[3]),
+            }
+            for row in rows
+        ]
+
+    def count(self) -> int:
+        with closing(self._connect()) as db:
+            row = db.execute("SELECT count(*) FROM pending_publications").fetchone()
+            return int(row[0]) if row else 0
+
+
 class R2HttpTransport:
     """Authenticated HTTP transport talking to Worker `/api/origin/*` without redirects."""
 
@@ -144,7 +233,8 @@ class R2HttpTransport:
         token_file: Path | None = None,
         node: str | None = None,
         generation: str | None = None,
-        timeout_seconds: float = 15.0,
+        preparing: bool | None = None,
+        timeout_seconds: float = INTERACTIVE_HTTP_TIMEOUT_SECONDS,
     ) -> None:
         normalized = base_url.rstrip("/")
         if not _is_allowed_bridge_url(normalized):
@@ -154,6 +244,7 @@ class R2HttpTransport:
         self._token_file = token_file
         self._static_node = node
         self._static_generation = generation
+        self._static_preparing = preparing
         self.timeout_seconds = timeout_seconds
 
     def _token(self) -> str:
@@ -165,6 +256,16 @@ class R2HttpTransport:
                 return loaded
         return os.environ.get("TRAZA_CHECKPOINT_TOKEN", "").strip()
 
+    def _resolved_generation(self) -> str:
+        if self._static_generation:
+            return self._static_generation
+        gen_file = os.environ.get("TRAZA_ACTIVE_GENERATION_FILE", "").strip()
+        if gen_file:
+            loaded = _read_private_token_file(gen_file)
+            if loaded:
+                return loaded
+        return os.environ.get("TRAZA_GENERATION", "offline")
+
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         headers = {"User-Agent": USER_AGENT}
         if extra:
@@ -173,10 +274,14 @@ class R2HttpTransport:
         if token:
             headers["Authorization"] = f"Bearer {token}"
         node = self._static_node or os.environ.get("TRAZA_NODE", "local")
-        generation = self._static_generation or os.environ.get("TRAZA_GENERATION", "offline")
         headers["X-Traza-Node"] = node
-        headers["X-Traza-Generation"] = generation
-        if os.environ.get("TRAZA_PREPARE") == "1":
+        headers["X-Traza-Generation"] = self._resolved_generation()
+        is_preparing = (
+            self._static_preparing
+            if self._static_preparing is not None
+            else os.environ.get("TRAZA_PREPARE") == "1"
+        )
+        if is_preparing:
             headers["X-Traza-Prepare"] = "1"
         return headers
 
@@ -333,11 +438,18 @@ class LocalR2Transport:
 class RemoteEvidenceStore:
     """Per-object immutable public evidence & release store backed by R2."""
 
-    def __init__(self, transport: R2Transport, *, hmac_key: bytes) -> None:
+    def __init__(
+        self,
+        transport: R2Transport,
+        *,
+        hmac_key: bytes,
+        outbox_path: Path | None = None,
+    ) -> None:
         if len(hmac_key) < 16:
             raise ValueError("TRAZA_EVIDENCE_HMAC_KEY_TOO_SHORT")
         self.transport = transport
         self._hmac_key = hmac_key
+        self.outbox = PublishOutbox(outbox_path) if outbox_path is not None else None
 
     @classmethod
     def from_env(cls) -> RemoteEvidenceStore | None:
@@ -356,7 +468,9 @@ class RemoteEvidenceStore:
             transport = R2HttpTransport(bridge_url, token=token, token_file=token_file)
         except ValueError:
             return None
-        return cls(transport, hmac_key=hmac_key)
+        state_dir = os.environ.get("CPDI_STATE_DIR", "").strip()
+        outbox_path = Path(state_dir) / "r2-publish-outbox.sqlite" if state_dir else None
+        return cls(transport, hmac_key=hmac_key, outbox_path=outbox_path)
 
     def head_key(self, namespace: str, cache_key: str) -> str:
         if namespace not in VALID_HEAD_NAMESPACES:
@@ -384,6 +498,70 @@ class RemoteEvidenceStore:
             raise ValueError("Invalid evidence ID key")
         return f"evidence/v1/{namespace}/id/{id_key}.json"
 
+    def _advance_head_monotonic(
+        self,
+        hkey: str,
+        head_obj: dict[str, Any],
+        stamp: float,
+    ) -> bool:
+        """Conditionally advance a cache head only when newer than the remote head."""
+        head_payload = canonical_json_dumps(head_obj).encode("utf-8")
+        for _ in range(2):
+            existing = self.transport.get(hkey, max_bytes=256 * 1024)
+            etag = existing.etag if existing is not None else None
+            if existing is not None:
+                try:
+                    prev = json.loads(existing.data.decode("utf-8"))
+                    prev_ts = prev.get("cached_at")
+                    prev_inv = prev.get("invalidated_revision")
+                    incoming_rev = head_obj.get("source_revision")
+                    if (
+                        isinstance(prev_inv, str)
+                        and isinstance(incoming_rev, str)
+                        and prev_inv == incoming_rev
+                    ):
+                        return True
+                    if isinstance(prev_ts, (int, float)) and float(prev_ts) >= stamp:
+                        return True
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                    pass
+            saved = self.transport.put_conditional(hkey, head_payload, etag=etag)
+            if saved is not None:
+                return True
+        return False
+
+    def invalidate_cache_head(
+        self,
+        namespace: str,
+        cache_key: str,
+        *,
+        invalidated_revision: str,
+        invalidated_at: float | None = None,
+    ) -> bool:
+        """Persist revision-aware invalidation so obsolete remote pages cannot resurrect."""
+        if namespace not in VALID_HEAD_NAMESPACES:
+            return False
+        stamp = float(time.time() if invalidated_at is None else invalidated_at)
+        try:
+            hkey = self.head_key(namespace, cache_key)
+            return self._advance_head_monotonic(
+                hkey,
+                {
+                    "version": "r2-cache-head/1",
+                    "namespace": namespace,
+                    "invalidated_revision": invalidated_revision,
+                    "cached_at": stamp,
+                },
+                stamp,
+            )
+        except Exception:
+            print(
+                f"TRAZA_EVIDENCE_INVALIDATE_WARN namespace={namespace}",
+                file=sys.stderr,
+                flush=True,
+            )
+            return False
+
     def publish_bundle(
         self,
         namespace: str,
@@ -395,7 +573,9 @@ class RemoteEvidenceStore:
         id_key: str | None = None,
         cached_at: float | None = None,
         observed_at: str | None = None,
+        source_revision: str | None = None,
         extra: dict[str, Any] | None = None,
+        _from_outbox: bool = False,
     ) -> bool:
         """Publish immutable blobs first, manifest second, ID/head pointers last."""
         if namespace not in VALID_EVIDENCE_NAMESPACES:
@@ -407,6 +587,35 @@ class RemoteEvidenceStore:
                 seen_keys.add(ref.key.root)
                 deduped.append(ref)
         if not deduped or len(deduped) > MAX_BUNDLE_OBJECTS:
+            return False
+
+        stamp = float(time.time() if cached_at is None else cached_at)
+        bundle_id = hashlib.sha256(
+            f"{namespace}:{root_ref.key.root}:{root_ref.sha256.hex_digest}".encode()
+        ).hexdigest()
+
+        def _record_failure(reason: str) -> bool:
+            if self.outbox is not None and not _from_outbox:
+                self.outbox.enqueue(
+                    bundle_id,
+                    namespace,
+                    {
+                        "root_ref": root_ref.model_dump(mode="json"),
+                        "refs": [r.model_dump(mode="json") for r in deduped],
+                        "cache_key": cache_key,
+                        "id_key": id_key,
+                        "cached_at": stamp,
+                        "observed_at": observed_at,
+                        "source_revision": source_revision,
+                        "extra": extra or {},
+                    },
+                    reason,
+                )
+            print(
+                f"TRAZA_EVIDENCE_PUBLISH_WARN namespace={namespace} reason={reason}",
+                file=sys.stderr,
+                flush=True,
+            )
             return False
 
         manifest_objects: list[dict[str, Any]] = []
@@ -426,7 +635,7 @@ class RemoteEvidenceStore:
                 if not self.transport.put_immutable(
                     blob_key, raw, content_type=ref.content_type or "application/octet-stream"
                 ):
-                    return False
+                    return _record_failure("blob_put_failed")
                 manifest_objects.append(
                     {
                         "key": ref.key.root,
@@ -437,7 +646,6 @@ class RemoteEvidenceStore:
                     }
                 )
 
-            stamp = float(time.time() if cached_at is None else cached_at)
             manifest_payload = {
                 "version": "r2-evidence-manifest/1",
                 "namespace": namespace,
@@ -445,6 +653,7 @@ class RemoteEvidenceStore:
                 "objects": manifest_objects,
                 "cached_at": stamp,
                 "observed_at": observed_at,
+                "source_revision": source_revision,
                 "extra": extra or {},
             }
             manifest_bytes = canonical_json_dumps(manifest_payload).encode("utf-8")
@@ -456,7 +665,7 @@ class RemoteEvidenceStore:
                 manifest_bytes,
                 content_type="application/json; charset=utf-8",
             ):
-                return False
+                return _record_failure("manifest_put_failed")
 
             if id_key is not None:
                 id_payload = canonical_json_dumps(
@@ -473,39 +682,62 @@ class RemoteEvidenceStore:
                     id_payload,
                     content_type="application/json; charset=utf-8",
                 ):
-                    return False
+                    return _record_failure("id_put_failed")
 
             if cache_key is not None:
                 hkey = self.head_key(namespace, cache_key)
-                head_payload = canonical_json_dumps(
-                    {
-                        "version": "r2-cache-head/1",
-                        "namespace": namespace,
-                        "manifest_sha256": manifest_sha,
-                        "cached_at": stamp,
-                        "observed_at": observed_at,
-                    }
-                ).encode("utf-8")
-                existing = self.transport.get(hkey, max_bytes=256 * 1024)
-                etag = existing.etag if existing is not None else None
-                saved = self.transport.put_conditional(hkey, head_payload, etag=etag)
-                if saved is None:
-                    # One conditional retry if another request advanced the head.
-                    refreshed = self.transport.get(hkey, max_bytes=256 * 1024)
-                    if refreshed is not None and refreshed.etag != etag:
-                        saved = self.transport.put_conditional(
-                            hkey, head_payload, etag=refreshed.etag
-                        )
-                if saved is None:
-                    return False
+                head_obj: dict[str, Any] = {
+                    "version": "r2-cache-head/1",
+                    "namespace": namespace,
+                    "manifest_sha256": manifest_sha,
+                    "cached_at": stamp,
+                    "observed_at": observed_at,
+                }
+                if source_revision is not None:
+                    head_obj["source_revision"] = source_revision
+                if not self._advance_head_monotonic(hkey, head_obj, stamp):
+                    return _record_failure("head_put_failed")
+
+            if self.outbox is not None:
+                self.outbox.remove(bundle_id)
+                if not _from_outbox:
+                    self.drain_outbox(namespace, local_store, limit=5)
             return True
         except Exception:
-            print(
-                f"TRAZA_EVIDENCE_PUBLISH_WARN namespace={namespace}",
-                file=sys.stderr,
-                flush=True,
+            return _record_failure("transport_exception")
+
+    def pending_publication_count(self) -> int:
+        return self.outbox.count() if self.outbox is not None else 0
+
+    def drain_outbox(self, namespace: str, local_store: Any, *, limit: int = 10) -> int:
+        """Retry previously failed publications for one namespace."""
+        if self.outbox is None:
+            return 0
+        flushed = 0
+        for item in self.outbox.list_pending(namespace=namespace, limit=limit):
+            payload = item["payload"]
+            try:
+                root_ref = ObjectRef.model_validate(payload["root_ref"])
+                refs = [ObjectRef.model_validate(r) for r in payload["refs"]]
+            except Exception:
+                self.outbox.remove(item["bundle_id"])
+                continue
+            ok = self.publish_bundle(
+                namespace,
+                local_store=local_store,
+                root_ref=root_ref,
+                refs=refs,
+                cache_key=payload.get("cache_key"),
+                id_key=payload.get("id_key"),
+                cached_at=payload.get("cached_at"),
+                observed_at=payload.get("observed_at"),
+                source_revision=payload.get("source_revision"),
+                extra=payload.get("extra"),
+                _from_outbox=True,
             )
-            return False
+            if ok:
+                flushed += 1
+        return flushed
 
     def _hydrate_manifest(
         self,
@@ -538,8 +770,12 @@ class RemoteEvidenceStore:
         root_ref = ObjectRef.model_validate(parsed["root_ref"])
         scratch_dir.mkdir(parents=True, exist_ok=True)
 
+        # Stage and verify EVERY missing blob before installing ANY object, and
+        # install the root object LAST so an interrupted hydration never leaves
+        # a dangling root that blocks later ID repair.
         with tempfile.TemporaryDirectory(prefix="r2-hydrate-", dir=scratch_dir) as tmpdir:
             work = Path(tmpdir)
+            staged_entries: list[tuple[bool, ObjectKey, Path, str]] = []
             for idx, entry in enumerate(objects):
                 if not isinstance(entry, dict):
                     return None
@@ -580,10 +816,16 @@ class RemoteEvidenceStore:
                     return None
                 staged = work / f"obj-{idx}.bin"
                 staged.write_bytes(blob.data)
+                is_root = rel_key == root_ref.key.root
+                staged_entries.append((is_root, obj_key, staged, str(content_type)))
+
+            # Install companion objects first, root object last.
+            staged_entries.sort(key=lambda item: item[0])
+            for _is_root, obj_key, staged, content_type in staged_entries:
                 local_store.put_file(
                     staged,
                     obj_key,
-                    ObjectMetadata(content_type=str(content_type)),
+                    ObjectMetadata(content_type=content_type),
                 )
 
         cached_at = float(parsed["cached_at"] if cached_at_override is None else cached_at_override)
@@ -620,6 +862,9 @@ class RemoteEvidenceStore:
                 or head.get("namespace") != namespace
             ):
                 return None
+            # An explicitly invalidated cache head must never resurrect obsolete data.
+            if head.get("invalidated_revision") is not None:
+                return None
             manifest_sha = head.get("manifest_sha256")
             cached_at = head.get("cached_at")
             if not isinstance(manifest_sha, str) or not isinstance(cached_at, (int, float)):
@@ -639,6 +884,37 @@ class RemoteEvidenceStore:
         except Exception:
             print(
                 f"TRAZA_EVIDENCE_HYDRATE_WARN namespace={namespace}",
+                file=sys.stderr,
+                flush=True,
+            )
+            return None
+
+    async def hydrate_by_cache_key_async(
+        self,
+        namespace: str,
+        cache_key: str,
+        local_store: Any,
+        *,
+        scratch_dir: Path,
+        max_age_seconds: float | None = None,
+        now: float | None = None,
+        timeout_seconds: float = HYDRATE_DEADLINE_SECONDS,
+    ) -> HydratedEvidence | None:
+        """Non-blocking bounded wrapper so R2 hydration never starves the asyncio loop."""
+        try:
+            async with asyncio.timeout(timeout_seconds):
+                return await asyncio.to_thread(
+                    self.hydrate_by_cache_key,
+                    namespace,
+                    cache_key,
+                    local_store,
+                    scratch_dir=scratch_dir,
+                    max_age_seconds=max_age_seconds,
+                    now=now,
+                )
+        except TimeoutError:
+            print(
+                f"TRAZA_EVIDENCE_HYDRATE_TIMEOUT namespace={namespace}",
                 file=sys.stderr,
                 flush=True,
             )

@@ -57,72 +57,112 @@ class RollupRecipe:
     recipe_id: str
     dataset_id: str
     title: str
+    dimension_kind: str
     source_url: str
+    years: tuple[int, ...]
     select_clause: str
-    where_clause: str
+    where_template: str
     group_clause: str
     order_clause: str
     limit: int
     limitations: tuple[str, ...]
 
-    def query_parameters(self) -> list[tuple[str, str]]:
+    def query_parameters_for_year(self, year: int) -> list[tuple[str, str]]:
+        where = self.where_template.format(year=year, next_year=year + 1)
         return [
             ("$select", self.select_clause),
-            ("$where", self.where_clause),
+            ("$where", where),
             ("$group", self.group_clause),
             ("$order", self.order_clause),
             ("$limit", str(self.limit)),
         ]
 
+    def query_parameters(self) -> list[list[tuple[str, str]]]:
+        return [self.query_parameters_for_year(year) for year in self.years]
+
 
 ROLLUP_RECIPES: dict[str, RollupRecipe] = {
-    "secop2-plans-by-dept-year": RollupRecipe(
-        recipe_id="secop2-plans-by-dept-year",
+    "secop2-plans-by-modality-year": RollupRecipe(
+        recipe_id="secop2-plans-by-modality-year",
         dataset_id="9sue-ezhx",
-        title="Planes Anuales de Adquisiciones · SECOP II (agregado departamento/año)",
+        title="Planes Anuales de Adquisiciones · SECOP II (agregado modalidad/año)",
+        dimension_kind="modality",
         source_url="https://www.datos.gov.co/d/9sue-ezhx",
+        years=(2024, 2025, 2026),
         select_clause=(
-            "anno AS year_raw, "
-            "upper(trim(departamento_entidad)) AS department_name, "
+            "annio AS year_raw, "
+            "modalidad AS dimension_label, "
             "count(*) AS record_count, "
-            "count(distinct nit_entidad) AS buyer_count, "
-            "sum(valor_total_paa) AS total_value_cop"
+            "sum(valor_total_esperado) AS total_value_cop"
         ),
-        where_clause="anno IS NOT NULL AND departamento_entidad IS NOT NULL",
-        group_clause="anno, upper(trim(departamento_entidad))",
-        order_clause="anno DESC, count(*) DESC",
+        where_template="annio = {year}",
+        group_clause="annio, modalidad",
+        order_clause="count(*) DESC",
         limit=2000,
         limitations=(
-            "Agregado acotado de planes anuales publicados en SECOP II (9sue-ezhx); "
-            "un plan publicado no equivale a proceso adjudicado ni a pago ejecutado.",
-            "Los valores están expresados en COP nominales declarados por la entidad.",
+            "Agregado acotado nacional (2024-2026) de planes anuales publicados en SECOP II "
+            "(9sue-ezhx); el conjunto fuente no publica columna de departamento.",
+            "Un plan publicado no equivale a proceso adjudicado ni a pago ejecutado; "
+            "valores en COP nominales esperados.",
         ),
     ),
     "secop2-contracts-by-dept-year": RollupRecipe(
         recipe_id="secop2-contracts-by-dept-year",
         dataset_id="jbjy-vk9h",
         title="Contratos Electrónicos · SECOP II (agregado departamento/año/modalidad)",
+        dimension_kind="department",
         source_url="https://www.datos.gov.co/d/jbjy-vk9h",
+        years=(2024, 2025, 2026),
         select_clause=(
             "date_extract_y(fecha_de_firma) AS year_raw, "
-            "upper(trim(departamento)) AS department_name, "
-            "upper(trim(modalidad_de_contratacion)) AS modality, "
+            "departamento AS dimension_label, "
+            "modalidad_de_contratacion AS sub_dimension, "
             "count(*) AS record_count, "
-            "count(distinct nit_entidad) AS buyer_count, "
             "sum(valor_del_contrato) AS total_value_cop"
         ),
-        where_clause="fecha_de_firma IS NOT NULL AND departamento IS NOT NULL",
-        group_clause=(
-            "date_extract_y(fecha_de_firma), "
-            "upper(trim(departamento)), "
-            "upper(trim(modalidad_de_contratacion))"
+        where_template=(
+            "fecha_de_firma >= '{year}-01-01T00:00:00' "
+            "AND fecha_de_firma < '{next_year}-01-01T00:00:00' "
+            "AND departamento IS NOT NULL"
         ),
-        order_clause="date_extract_y(fecha_de_firma) DESC, count(*) DESC",
+        group_clause="date_extract_y(fecha_de_firma), departamento, modalidad_de_contratacion",
+        order_clause="count(*) DESC",
         limit=5000,
         limitations=(
-            "Agregado acotado por fecha de firma en SECOP II (jbjy-vk9h); "
+            "Agregado acotado por fecha de firma (2024-2026) en SECOP II (jbjy-vk9h); "
             "valor registrado del contrato en COP nominales, no pagos ni ejecución presupuestal.",
             "Cobertura limitada a contratos con fecha de firma y departamento declarados.",
+        ),
+    ),
+    "secop2-processes-by-dept-year": RollupRecipe(
+        recipe_id="secop2-processes-by-dept-year",
+        dataset_id="p6dx-8zbt",
+        title="Procesos de Contratación · SECOP II (agregado departamento/año/modalidad)",
+        dimension_kind="department",
+        source_url="https://www.datos.gov.co/d/p6dx-8zbt",
+        years=(2024, 2025, 2026),
+        select_clause=(
+            "date_extract_y(fecha_de_publicacion_del) AS year_raw, "
+            "departamento_entidad AS dimension_label, "
+            "modalidad_de_contratacion AS sub_dimension, "
+            "count(*) AS record_count, "
+            "sum(precio_base) AS total_value_cop"
+        ),
+        where_template=(
+            "fecha_de_publicacion_del >= '{year}-01-01T00:00:00' "
+            "AND fecha_de_publicacion_del < '{next_year}-01-01T00:00:00' "
+            "AND departamento_entidad IS NOT NULL"
+        ),
+        group_clause=(
+            "date_extract_y(fecha_de_publicacion_del), "
+            "departamento_entidad, modalidad_de_contratacion"
+        ),
+        order_clause="count(*) DESC",
+        limit=5000,
+        limitations=(
+            "Agregado acotado por fecha de publicación (2024-2026) en SECOP II (p6dx-8zbt); "
+            "precio base publicado en COP nominales, no adjudicación ni pago ejecutado.",
+            "Cobertura limitada a procesos con fecha de publicación y departamento declarados.",
         ),
     ),
 }
@@ -187,24 +227,32 @@ def _parse_float(value: Any, *, default: float = 0.0) -> float:
 
 
 def normalize_rollup_rows(recipe: RollupRecipe, raw_rows: Sequence[dict[str, Any]]) -> list[dict]:
-    normalized: list[dict[str, Any]] = []
+    merged: dict[tuple[int, str, str], dict[str, Any]] = {}
+    fallback_label = "SIN_MODALIDAD" if recipe.dimension_kind == "modality" else ""
     for row in raw_rows:
         if not isinstance(row, dict):
             continue
         year = _parse_int(row.get("year_raw"), default=0)
-        dept = str(row.get("department_name") or "").strip().upper()
-        if not (2015 <= year <= 2035) or not dept:
+        label = str(row.get("dimension_label") or fallback_label).strip().upper()[:160]
+        if not (2015 <= year <= 2035) or not label:
             continue
-        item: dict[str, Any] = {
-            "year": year,
-            "department_name": dept[:120],
-            "modality": str(row.get("modality") or "ALL").strip().upper()[:160],
-            "record_count": max(0, _parse_int(row.get("record_count"), default=0)),
-            "buyer_count": max(0, _parse_int(row.get("buyer_count"), default=0)),
-            "total_value_cop": max(0.0, _parse_float(row.get("total_value_cop"), default=0.0)),
-        }
-        normalized.append(item)
-    normalized.sort(key=lambda r: (-r["year"], r["department_name"], r["modality"]))
+        sub = str(row.get("sub_dimension") or "ALL").strip().upper()[:160]
+        key = (year, label, sub)
+        count_val = max(0, _parse_int(row.get("record_count"), default=0))
+        value_cop = max(0.0, _parse_float(row.get("total_value_cop"), default=0.0))
+        if key in merged:
+            merged[key]["record_count"] += count_val
+            merged[key]["total_value_cop"] += value_cop
+        else:
+            merged[key] = {
+                "year": year,
+                "dimension_label": label,
+                "sub_dimension": sub,
+                "record_count": count_val,
+                "total_value_cop": value_cop,
+            }
+    normalized = list(merged.values())
+    normalized.sort(key=lambda r: (-r["year"], r["dimension_label"], r["sub_dimension"]))
     return normalized
 
 
@@ -215,10 +263,9 @@ def write_parquet_zstd(rows: Sequence[dict[str, Any]], output_path: Path) -> tup
     table = pa.Table.from_pydict(
         {
             "year": pa.array([r["year"] for r in rows], type=pa.int32()),
-            "department_name": pa.array([r["department_name"] for r in rows], type=pa.string()),
-            "modality": pa.array([r["modality"] for r in rows], type=pa.string()),
+            "dimension_label": pa.array([r["dimension_label"] for r in rows], type=pa.string()),
+            "sub_dimension": pa.array([r["sub_dimension"] for r in rows], type=pa.string()),
             "record_count": pa.array([r["record_count"] for r in rows], type=pa.int64()),
-            "buyer_count": pa.array([r["buyer_count"] for r in rows], type=pa.int64()),
             "total_value_cop": pa.array([r["total_value_cop"] for r in rows], type=pa.float64()),
         }
     )
@@ -235,6 +282,10 @@ def write_parquet_zstd(rows: Sequence[dict[str, Any]], output_path: Path) -> tup
 def _extract_revision(metadata: Any) -> str:
     if not isinstance(metadata, dict):
         raise ContractViolation("Invalid Socrata metadata payload.", code="ROLLUP_METADATA_INVALID")
+    if metadata.get("licenseId") != "CC_40_BY_SA":
+        raise ContractViolation(
+            "Socrata dataset license does not match CC_40_BY_SA.", code="ROLLUP_LICENSE_INVALID"
+        )
     updated = metadata.get("rowsUpdatedAt")
     if not isinstance(updated, int) or updated <= 0:
         raise ContractViolation(
@@ -324,8 +375,17 @@ async def build_and_publish_rollup(
                     "recipe_id": recipe_id,
                     "source_revision": rev_before,
                 }
-            raw_rows = await _get_json(rows_url, recipe.query_parameters(), 1)
-            meta_after = await _get_json(metadata_url, [], 2)
+            raw_rows: list[dict[str, Any]] = []
+            seq = 1
+            for year in recipe.years:
+                batch = await _get_json(rows_url, recipe.query_parameters_for_year(year), seq)
+                seq += 1
+                if not isinstance(batch, list):
+                    raise ContractViolation(
+                        "Expected JSON array from Socrata.", code="ROLLUP_ROWS_INVALID"
+                    )
+                raw_rows.extend(batch)
+            meta_after = await _get_json(metadata_url, [], seq)
             rev_after = _extract_revision(meta_after)
             if rev_before != rev_after:
                 raise DependencyUnavailable(
@@ -336,8 +396,6 @@ async def build_and_publish_rollup(
             if http is not None:
                 await http.close()
 
-        if not isinstance(raw_rows, list):
-            raise ContractViolation("Expected JSON array from Socrata.", code="ROLLUP_ROWS_INVALID")
         rows = normalize_rollup_rows(recipe, raw_rows)
         if not rows:
             raise DependencyUnavailable("Rollup produced zero valid rows.", code="ROLLUP_EMPTY")
@@ -354,9 +412,10 @@ async def build_and_publish_rollup(
         raise OSError("Failed to upload rollup parquet to R2")
 
     manifest = {
-        "schema_version": "selective-rollup/1",
+        "schema_version": "selective-rollup/2",
         "recipe_id": recipe_id,
         "dataset_id": recipe.dataset_id,
+        "dimension_kind": recipe.dimension_kind,
         "title": recipe.title,
         "source_url": recipe.source_url,
         "source_revision": rev_before,
@@ -364,7 +423,7 @@ async def build_and_publish_rollup(
         "parquet_sha256": parquet_sha,
         "parquet_bytes": len(parquet_bytes),
         "row_count": len(rows),
-        "query": [list(pair) for pair in recipe.query_parameters()],
+        "queries": [[list(pair) for pair in query] for query in recipe.query_parameters()],
         "limitations": list(recipe.limitations),
         "observed_at": published_at,
         "published_at": published_at,
@@ -448,7 +507,7 @@ def hydrate_rollup(recipe_id: str, rollups_root: Path, transport: R2Transport) -
     manifest = json.loads(manifest_obj.data.decode("utf-8"))
     if (
         not isinstance(manifest, dict)
-        or manifest.get("schema_version") != "selective-rollup/1"
+        or manifest.get("schema_version") != "selective-rollup/2"
         or manifest.get("recipe_id") != recipe_id
         or manifest.get("source_revision") != revision
         or manifest.get("parquet_sha256") != parquet_sha
@@ -486,11 +545,43 @@ class SelectiveRollupReader:
     def __init__(self, rollups_root: Path) -> None:
         self.root = Path(rollups_root)
 
+    def status(self) -> dict[str, dict[str, Any]]:
+        summary: dict[str, dict[str, Any]] = {}
+        for recipe_id, recipe in ROLLUP_RECIPES.items():
+            recipe_dir = self.root / recipe_id
+            manifest_path = recipe_dir / "manifest.json"
+            parquet_path = recipe_dir / "partition.parquet"
+            if not manifest_path.is_file() or not parquet_path.is_file():
+                summary[recipe_id] = {
+                    "status": "not_hydrated",
+                    "dataset_id": recipe.dataset_id,
+                    "dimension_kind": recipe.dimension_kind,
+                }
+                continue
+            try:
+                manifest = json.loads(manifest_path.read_text("utf-8"))
+                summary[recipe_id] = {
+                    "status": "available",
+                    "dataset_id": manifest.get("dataset_id", recipe.dataset_id),
+                    "dimension_kind": manifest.get("dimension_kind", recipe.dimension_kind),
+                    "source_revision": manifest.get("source_revision"),
+                    "observed_at": manifest.get("observed_at"),
+                    "row_count": manifest.get("row_count", 0),
+                }
+            except (OSError, json.JSONDecodeError, ValueError):
+                summary[recipe_id] = {
+                    "status": "corrupt",
+                    "dataset_id": recipe.dataset_id,
+                    "dimension_kind": recipe.dimension_kind,
+                }
+        return summary
+
     def read(
         self,
         recipe_id: str,
         *,
         year: int | None = None,
+        dimension_label: str | None = None,
         department_name: str | None = None,
         limit: int = 200,
     ) -> dict[str, Any]:
@@ -512,25 +603,28 @@ class SelectiveRollupReader:
         filters: list[tuple[str, str, Any]] = []
         if year is not None:
             filters.append(("year", "=", int(year)))
-        if department_name is not None:
-            filters.append(("department_name", "=", department_name.strip().upper()))
+        selected_label = dimension_label if dimension_label is not None else department_name
+        if selected_label is not None:
+            filters.append(("dimension_label", "=", selected_label.strip().upper()))
         table = pq.read_table(parquet_path, filters=filters or None)
         bounded_limit = max(1, min(int(limit), 1000))
         rows = [
             {
                 "year": int(r["year"]),
-                "department_name": str(r["department_name"]),
-                "modality": str(r["modality"]),
+                "dimension_label": str(r["dimension_label"]),
+                "sub_dimension": str(r["sub_dimension"]),
                 "record_count": int(r["record_count"]),
-                "buyer_count": int(r["buyer_count"]),
                 "total_value_cop": float(r["total_value_cop"]),
             }
             for r in table.to_pylist()
         ]
-        rows.sort(key=lambda r: (-r["year"], -r["record_count"], r["department_name"]))
+        rows.sort(key=lambda r: (-r["year"], -r["record_count"], r["dimension_label"]))
         return {
             "recipe_id": recipe_id,
             "dataset_id": manifest["dataset_id"],
+            "dimension_kind": manifest.get(
+                "dimension_kind", ROLLUP_RECIPES[recipe_id].dimension_kind
+            ),
             "source_revision": manifest["source_revision"],
             "observed_at": manifest["observed_at"],
             "limitations": manifest["limitations"],
@@ -580,14 +674,26 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"status": "r2_unconfigured"}, sort_keys=True), flush=True)
         return 0
     recipe_ids = list(ROLLUP_RECIPES) if recipe_arg == "all" else [recipe_arg]
-    results = {}
+    results: dict[str, Any] = {}
+    had_failure = False
     for rid in recipe_ids:
-        if action == "publish":
-            results[rid] = asyncio.run(build_and_publish_rollup(rid, transport, local_root=root))
-        else:
-            results[rid] = hydrate_rollup(rid, root, transport)
+        try:
+            if action == "publish":
+                results[rid] = asyncio.run(
+                    build_and_publish_rollup(rid, transport, local_root=root)
+                )
+            else:
+                results[rid] = hydrate_rollup(rid, root, transport)
+        except Exception as exc:
+            had_failure = True
+            code = (
+                exc.to_error_detail().code
+                if isinstance(exc, ContractViolation)
+                else type(exc).__name__
+            )
+            results[rid] = {"status": "failed", "recipe_id": rid, "error_code": code}
     print(json.dumps(results, sort_keys=True), flush=True)
-    return 0
+    return 1 if had_failure else 0
 
 
 if __name__ == "__main__":

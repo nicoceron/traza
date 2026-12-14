@@ -104,10 +104,14 @@ class PublicReadCache:
             db.execute("UPDATE attempts SET status='succeeded' WHERE id=?", (run_id,))
 
     def hydrate(self, key: str, created: float, reference: ObjectRef) -> None:
-        """Record a verified remote object reference with its original cache timestamp."""
+        """Record a verified remote reference monotonically (never moving freshness backwards)."""
         with closing(self._connect()) as db, db:
             db.execute(
-                "INSERT OR REPLACE INTO cache VALUES(?,?,?)",
+                """
+                INSERT INTO cache (key, created, ref) VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET created = excluded.created, ref = excluded.ref
+                WHERE excluded.created > cache.created
+                """,
                 (key, created, reference.model_dump_json()),
             )
 

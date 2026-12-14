@@ -206,33 +206,7 @@ class OrganizationProcurementReads:
     def _cached(self, key, binding):
         row = self.cache.lookup(key)
         if row is None:
-            remote = getattr(self.owner, "remote_store", None)
-            if remote is None:
-                return None
-            hydrated = remote.hydrate_by_cache_key(
-                "procurement",
-                key,
-                self.owner.store,
-                scratch_dir=self.owner.scratch,
-                max_age_seconds=PROCUREMENT_TTL_SECONDS,
-                now=self.owner.now(),
-            )
-            if hydrated is None:
-                return None
-            try:
-                if hydrated.root_ref.size_bytes > PROCUREMENT_MAX_BYTES:
-                    return None
-                with self.owner.store.open_reader(hydrated.root_ref) as reader:
-                    retained = _json(reader.read(PROCUREMENT_MAX_BYTES + 1))
-                if (
-                    retained["binding"] != binding
-                    or canonical_json_hash(retained["result"]) != retained["result_sha256"]
-                ):
-                    return None
-            except (ContractViolation, KeyError, TypeError, ValueError, OSError):
-                return None
-            self.cache.hydrate(key, hydrated.cached_at, hydrated.root_ref)
-            return {**retained["result"], "cache_status": "reused"}
+            return None
         if not 0 <= self.owner.now() - row[0] < PROCUREMENT_TTL_SECONDS:
             return None
         try:
@@ -250,6 +224,38 @@ class OrganizationProcurementReads:
             raise IntegrityFailure(
                 "Retained procurement join is invalid.", code="COMPANY_PROCUREMENT_CACHE_INVALID"
             ) from None
+        return {**retained["result"], "cache_status": "reused"}
+
+    async def _cached_async(self, key, binding):
+        local = self._cached(key, binding)
+        if local is not None:
+            return local
+        remote = getattr(self.owner, "remote_store", None)
+        if remote is None:
+            return None
+        hydrated = await remote.hydrate_by_cache_key_async(
+            "procurement",
+            key,
+            self.owner.store,
+            scratch_dir=self.owner.scratch,
+            max_age_seconds=PROCUREMENT_TTL_SECONDS,
+            now=self.owner.now(),
+        )
+        if hydrated is None:
+            return None
+        try:
+            if hydrated.root_ref.size_bytes > PROCUREMENT_MAX_BYTES:
+                return None
+            with self.owner.store.open_reader(hydrated.root_ref) as reader:
+                retained = _json(reader.read(PROCUREMENT_MAX_BYTES + 1))
+            if (
+                retained["binding"] != binding
+                or canonical_json_hash(retained["result"]) != retained["result_sha256"]
+            ):
+                return None
+        except (ContractViolation, KeyError, TypeError, ValueError, OSError):
+            return None
+        self.cache.hydrate(key, hydrated.cached_at, hydrated.root_ref)
         return {**retained["result"], "cache_status": "reused"}
 
     async def read(self, candidate: Mapping[str, Any], year: int) -> dict:
@@ -294,14 +300,14 @@ class OrganizationProcurementReads:
     ) -> dict:
         try:
             async with asyncio.timeout(PROCUREMENT_FILL_SECONDS):
-                cached = self._cached(key, binding)
+                cached = await self._cached_async(key, binding)
                 if cached:
                     return cached
                 async with self._lock():
                     for orphan in self.owner.scratch.glob("procurement-run-*"):
                         if orphan.is_dir() and not orphan.is_symlink():
                             shutil.rmtree(orphan)
-                    cached = self._cached(key, binding)
+                    cached = await self._cached_async(key, binding)
                     if cached:
                         return cached
                     run_id = f"organization-procurement-{uuid.uuid4().hex}"

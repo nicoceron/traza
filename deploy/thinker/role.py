@@ -124,6 +124,86 @@ def reconcile(role):
             warmed.write_text(generation)
 
 
+def run_job(role, job_name):
+    """Execute a scheduled container job with the live elected role and generation."""
+    jobs = {
+        "directory-publish": (
+            True,
+            [
+                "python",
+                "-m",
+                "ops.runtime.directory_release",
+                "publish",
+                "--root",
+                "/app/runtime/state/company-directory",
+            ],
+        ),
+        "directory-hydrate": (
+            False,
+            [
+                "python",
+                "-m",
+                "ops.runtime.directory_release",
+                "hydrate",
+                "--root",
+                "/app/runtime/state/company-directory",
+            ],
+        ),
+        "rollups-publish": (
+            True,
+            [
+                "python",
+                "-m",
+                "ops.runtime.selective_rollups",
+                "publish",
+                "--recipe",
+                "all",
+                "--root",
+                "/app/runtime/state/rollups",
+            ],
+        ),
+        "rollups-hydrate": (
+            False,
+            [
+                "python",
+                "-m",
+                "ops.runtime.selective_rollups",
+                "hydrate",
+                "--recipe",
+                "all",
+                "--root",
+                "/app/runtime/state/rollups",
+            ],
+        ),
+    }
+    if job_name not in jobs:
+        raise SystemExit(f"Unknown job: {job_name}")
+    requires_active, command = jobs[job_name]
+    is_active = role["active"] == node
+    if requires_active and not is_active:
+        return
+    env_flags = [
+        "-e",
+        f"TRAZA_NODE={node}",
+        "-e",
+        f"TRAZA_GENERATION={role['generation']}",
+        "-e",
+        f"TRAZA_PREPARE={0 if is_active else 1}",
+        "-e",
+        "TRAZA_ACTIVE_GENERATION_FILE=",
+        "-e",
+        "TRAZA_EVIDENCE_TOKEN_FILE=/app/runtime/secrets/evidence-bridge-token",
+        "-e",
+        "CPDI_SOCRATA_APP_TOKEN_FILE=/app/runtime/secrets/socrata-app-token",
+    ]
+    docker_bin = shutil.which("docker") or "/usr/bin/docker"
+    subprocess.run(  # noqa: S603
+        [docker_bin, "compose", "exec", "-T", *env_flags, "api", *command],
+        check=True,
+        timeout=900,
+    )
+
+
 if __name__ == "__main__":
     os.umask(0o077)
     current = request("role")
@@ -131,7 +211,11 @@ if __name__ == "__main__":
         print(json.dumps(current))
     elif sys.argv[1:] == ["promote", current["active"], current["generation"]]:
         print(json.dumps(request("promote", current["generation"], current["active"])))
+    elif len(sys.argv) == 3 and sys.argv[1] == "run-job":
+        run_job(current, sys.argv[2])
     elif not sys.argv[1:]:
         reconcile(current)
     else:
-        raise SystemExit("Expected status or promote CURRENT_HOST CURRENT_GENERATION")
+        raise SystemExit(
+            "Expected status, run-job <job>, or promote CURRENT_HOST CURRENT_GENERATION"
+        )

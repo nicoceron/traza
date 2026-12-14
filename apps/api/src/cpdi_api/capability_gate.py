@@ -79,6 +79,11 @@ class GatedOrganizationReads:
     def __init__(self, delegate, gate):
         self._delegate, self._gate = delegate, gate
 
+    async def close(self):
+        close_fn = getattr(self._delegate, "close", None)
+        if callable(close_fn):
+            await close_fn()
+
     async def lookup(self, kind, value):
         await self._gate.require_async("organization_lookup")
         return await self._delegate.lookup(kind, value)
@@ -121,7 +126,9 @@ class GatedOpportunityReads:
         self._delegate, self._gate = delegate, gate
 
     async def close(self):
-        await self._delegate.close()
+        close_fn = getattr(self._delegate, "close", None)
+        if callable(close_fn):
+            await close_fn()
 
     async def read(self, scope):
         await self._gate.require_async("buyer_discovery")
@@ -153,6 +160,11 @@ class GatedDecisionReads:
     def __init__(self, delegate, gate):
         self._delegate, self._gate = delegate, gate
 
+    async def close(self):
+        close_fn = getattr(self._delegate, "close", None)
+        if callable(close_fn):
+            await close_fn()
+
     def catalog(self):
         self._gate.require("decision_reads")
         return self._delegate.catalog()
@@ -166,6 +178,15 @@ class GatedDecisionReads:
         value = self._delegate.retained_snapshot(selector)
         self._gate.require("decision_reads")
         return value
+
+    def rollup_status(self):
+        self._gate.require("decision_reads")
+        fn = getattr(self._delegate, "rollup_status", None)
+        return fn() if callable(fn) else {}
+
+    def read_rollup(self, recipe_id, **kwargs):
+        self._gate.require("decision_reads")
+        return self._delegate.read_rollup(recipe_id, **kwargs)
 
 
 class GatedSurveyReads:

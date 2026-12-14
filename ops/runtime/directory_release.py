@@ -5,14 +5,26 @@ Publishes verified, gzip-compressed standalone SQLite snapshots under:
   release/v1/6cat/{compressed_sha256}/manifest.json
   release/v1/6cat/current.json
 
-Respects operator catalog adoption (`source_generations.py`): hydrating updates
-only `directory.sqlite` (the candidate baseline), never bypassing or overwriting
-an operator-promoted catalog generation head under `generations/`.
+Data classification & retention:
+  - Contains ONLY the approved public Supersociedades 6cat-2gcs corporate registry
+    projection (CC_40_BY_SA), stored exclusively in private supervisor-authenticated R2.
+  - Private user lookup queries and OrganizationReads.lookup outputs never enter this
+    release or shared R2 prefixes.
+
+Coordination & governance:
+  - Serializes refresh and installation with `CompanyDirectory.refresh()` via
+    `directory_root/refresh.lock`.
+  - Reuses `SourceGenerationFiles.inspect()` (full integrity, foreign keys, manifest,
+    candidate/FTS parity, CC_40_BY_SA rights, and serving lookup) before publish and install.
+  - Refuses to downgrade a newer local `directory.sqlite` unless explicitly allowed.
+  - Updates only `directory.sqlite` (the candidate baseline), never bypassing or
+    overwriting an operator-promoted catalog generation head under `generations/`.
 """
 
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import gzip
 import hashlib
 import io
@@ -23,12 +35,13 @@ import secrets
 import sqlite3
 import sys
 import tempfile
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from cpdi_contracts import canonical_json_dumps
+from cpdi_catalog_state import SourceGenerationFiles
+from cpdi_contracts import RateLimited, canonical_json_dumps
 from ops.runtime.r2_evidence_store import (
     MAX_MANIFEST_BYTES,
     MAX_RELEASE_OBJECT_BYTES,
@@ -57,37 +70,68 @@ def _write_private_file(path: Path, data: bytes) -> None:
         raise
 
 
+@contextmanager
+def _directory_refresh_lock(directory_root: Path):
+    """Serialize directory refresh and R2 installation against CompanyDirectory.refresh()."""
+    directory_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    directory_root.chmod(0o700)
+    fd = os.open(directory_root / "refresh.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RateLimited(
+                "Company directory refresh or installation is running.",
+                code="DIRECTORY_REFRESH_BUSY",
+            ) from None
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def _parse_observed_at(manifest: dict[str, Any]) -> datetime | None:
+    raw = manifest.get("observed_at")
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw)
+        return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
+def _local_observed_at(db_path: Path) -> datetime | None:
+    if not db_path.is_file():
+        return None
+    try:
+        with closing(sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True)) as conn:
+            row = conn.execute(
+                "SELECT manifest FROM directory_snapshot WHERE singleton=1"
+            ).fetchone()
+        if row is None or not isinstance(row[0], str):
+            return None
+        return _parse_observed_at(json.loads(row[0]))
+    except (sqlite3.Error, json.JSONDecodeError, ValueError, OSError):
+        return None
+
+
 def _backup_and_inspect_directory(db_path: Path) -> tuple[bytes, dict[str, Any]]:
     if not db_path.is_file():
         raise FileNotFoundError(f"Directory database missing: {db_path}")
-    with tempfile.NamedTemporaryFile(prefix="traza-6cat-", suffix=".sqlite", delete=False) as tmp:
-        snap_path = Path(tmp.name)
-    try:
+    with tempfile.TemporaryDirectory(prefix="traza-6cat-") as tmpdir:
+        snap_path = Path(tmpdir) / "directory.sqlite"
         with closing(sqlite3.connect(db_path)) as src, closing(sqlite3.connect(snap_path)) as dst:
             src.backup(dst)
             dst.execute("PRAGMA journal_mode=DELETE")
-            check = dst.execute("PRAGMA quick_check").fetchone()
-            if check != ("ok",):
-                raise ValueError(f"Directory quick_check failed: {check}")
-            row = dst.execute(
-                "SELECT manifest FROM directory_snapshot WHERE singleton=1"
-            ).fetchone()
-            if row is None or not isinstance(row[0], str):
-                raise ValueError("Directory snapshot manifest missing")
-            snapshot_manifest = json.loads(row[0])
-            count_row = dst.execute("SELECT count(*) FROM directory_candidate").fetchone()
-            candidate_count = int(count_row[0]) if count_row else 0
-            if candidate_count <= 0:
-                raise ValueError("Directory contains zero candidates")
+        snapshot_manifest = SourceGenerationFiles.inspect(snap_path)
         raw_bytes = snap_path.read_bytes()
         if len(raw_bytes) > MAX_UNCOMPRESSED_BYTES:
             raise ValueError("Directory exceeds uncompressed size bound")
         return raw_bytes, {
-            "candidate_count": candidate_count,
+            "candidate_count": int(snapshot_manifest["candidate_count"]),
             "snapshot_manifest": snapshot_manifest,
         }
-    finally:
-        snap_path.unlink(missing_ok=True)
 
 
 def _gzip_deterministic(raw_bytes: bytes) -> bytes:
@@ -125,111 +169,132 @@ def publish_directory_release(
 ) -> dict[str, Any]:
     """Refresh (optional), verify, compress, and publish a versioned 6cat release to R2."""
     directory_root = Path(directory_root)
-    directory_root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    directory_root.chmod(0o700)
+    with _directory_refresh_lock(directory_root):
+        if refresh:
+            from ops.runtime.company_directory import CompanyDirectory
 
-    if refresh:
-        from ops.runtime.company_directory import CompanyDirectory
+            with tempfile.TemporaryDirectory(prefix="stage-6cat-", dir=directory_root) as stage_dir:
+                stage_root = Path(stage_dir)
+                stage_root.chmod(0o700)
+                asyncio.run(CompanyDirectory(stage_root).refresh())
+                raw_bytes, info = _backup_and_inspect_directory(stage_root / "directory.sqlite")
+        else:
+            raw_bytes, info = _backup_and_inspect_directory(directory_root / "directory.sqlite")
 
-        with tempfile.TemporaryDirectory(prefix="stage-6cat-", dir=directory_root) as stage_dir:
-            stage_root = Path(stage_dir)
-            stage_root.chmod(0o700)
-            asyncio.run(CompanyDirectory(stage_root).refresh())
-            raw_bytes, info = _backup_and_inspect_directory(stage_root / "directory.sqlite")
-    else:
-        raw_bytes, info = _backup_and_inspect_directory(directory_root / "directory.sqlite")
+        gz_bytes = _gzip_deterministic(raw_bytes)
+        if len(gz_bytes) > MAX_RELEASE_OBJECT_BYTES:
+            raise ValueError("Compressed directory exceeds R2 object bound")
 
-    gz_bytes = _gzip_deterministic(raw_bytes)
-    if len(gz_bytes) > MAX_RELEASE_OBJECT_BYTES:
-        raise ValueError("Compressed directory exceeds R2 object bound")
+        compressed_sha = hashlib.sha256(gz_bytes).hexdigest()
+        uncompressed_sha = hashlib.sha256(raw_bytes).hexdigest()
 
-    compressed_sha = hashlib.sha256(gz_bytes).hexdigest()
-    uncompressed_sha = hashlib.sha256(raw_bytes).hexdigest()
+        existing = transport.get(CURRENT_KEY, max_bytes=256 * 1024)
+        previous_sha: str | None = None
+        existing_etag: str | None = None
+        if existing is not None:
+            existing_etag = existing.etag
+            try:
+                prev_payload = json.loads(existing.data.decode("utf-8"))
+                prev_gen = prev_payload.get("generation_sha256")
+                if isinstance(prev_gen, str) and _SHA256_RE.fullmatch(prev_gen):
+                    previous_sha = prev_gen
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                previous_sha = None
 
-    existing = transport.get(CURRENT_KEY, max_bytes=256 * 1024)
-    previous_sha: str | None = None
-    existing_etag: str | None = None
-    if existing is not None:
-        existing_etag = existing.etag
-        try:
-            prev_payload = json.loads(existing.data.decode("utf-8"))
-            prev_gen = prev_payload.get("generation_sha256")
-            if isinstance(prev_gen, str) and _SHA256_RE.fullmatch(prev_gen):
-                previous_sha = prev_gen
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            previous_sha = None
+        archive_key = f"{RELEASE_PREFIX}/{compressed_sha}/directory.sqlite.gz"
+        manifest_key = f"{RELEASE_PREFIX}/{compressed_sha}/manifest.json"
+        if not transport.put_immutable(archive_key, gz_bytes, content_type="application/gzip"):
+            raise OSError("Failed to publish directory release archive")
 
-    archive_key = f"{RELEASE_PREFIX}/{compressed_sha}/directory.sqlite.gz"
-    manifest_key = f"{RELEASE_PREFIX}/{compressed_sha}/manifest.json"
-    if not transport.put_immutable(archive_key, gz_bytes, content_type="application/gzip"):
-        raise OSError("Failed to publish directory release archive")
+        snapshot_manifest = info["snapshot_manifest"]
+        published_at = datetime.now(UTC).isoformat()
+        manifest = {
+            "schema_version": "directory-release/1",
+            "source_id": "www.datos.gov.co:6cat-2gcs",
+            "generation_sha256": compressed_sha,
+            "compressed_sha256": compressed_sha,
+            "uncompressed_sha256": uncompressed_sha,
+            "compressed_bytes": len(gz_bytes),
+            "uncompressed_bytes": len(raw_bytes),
+            "candidate_count": info["candidate_count"],
+            "revision_id": snapshot_manifest.get("revision_id"),
+            "observed_at": snapshot_manifest.get("observed_at"),
+            "published_at": published_at,
+            "previous_generation_sha256": (
+                previous_sha if previous_sha != compressed_sha else None
+            ),
+        }
+        manifest_bytes = canonical_json_dumps(manifest).encode("utf-8")
+        if not transport.put_immutable(
+            manifest_key, manifest_bytes, content_type="application/json; charset=utf-8"
+        ):
+            raise OSError("Failed to publish directory release manifest")
 
-    snapshot_manifest = info["snapshot_manifest"]
-    published_at = datetime.now(UTC).isoformat()
-    manifest = {
-        "schema_version": "directory-release/1",
-        "source_id": "www.datos.gov.co:6cat-2gcs",
-        "generation_sha256": compressed_sha,
-        "compressed_sha256": compressed_sha,
-        "uncompressed_sha256": uncompressed_sha,
-        "compressed_bytes": len(gz_bytes),
-        "uncompressed_bytes": len(raw_bytes),
-        "candidate_count": info["candidate_count"],
-        "revision_id": snapshot_manifest.get("revision_id"),
-        "observed_at": snapshot_manifest.get("observed_at"),
-        "published_at": published_at,
-        "previous_generation_sha256": (previous_sha if previous_sha != compressed_sha else None),
-    }
-    manifest_bytes = canonical_json_dumps(manifest).encode("utf-8")
-    if not transport.put_immutable(
-        manifest_key, manifest_bytes, content_type="application/json; charset=utf-8"
-    ):
-        raise OSError("Failed to publish directory release manifest")
+        if previous_sha != compressed_sha:
+            pointer_bytes = canonical_json_dumps(
+                {
+                    "schema_version": "directory-release-current/1",
+                    "generation_sha256": compressed_sha,
+                    "previous_generation_sha256": previous_sha,
+                    "manifest_key": manifest_key,
+                    "archive_key": archive_key,
+                    "candidate_count": info["candidate_count"],
+                    "observed_at": snapshot_manifest.get("observed_at"),
+                    "published_at": published_at,
+                }
+            ).encode("utf-8")
+            saved_etag = transport.put_conditional(CURRENT_KEY, pointer_bytes, etag=existing_etag)
+            if saved_etag is None:
+                raise OSError("Failed conditional update of directory release pointer")
 
-    if previous_sha != compressed_sha:
-        pointer_bytes = canonical_json_dumps(
-            {
-                "schema_version": "directory-release-current/1",
-                "generation_sha256": compressed_sha,
-                "previous_generation_sha256": previous_sha,
-                "manifest_key": manifest_key,
-                "archive_key": archive_key,
-                "candidate_count": info["candidate_count"],
-                "published_at": published_at,
-            }
-        ).encode("utf-8")
-        saved_etag = transport.put_conditional(CURRENT_KEY, pointer_bytes, etag=existing_etag)
-        if saved_etag is None:
-            raise OSError("Failed conditional update of directory release pointer")
-
-    if refresh:
-        _install_verified_directory(directory_root, raw_bytes, compressed_sha)
-    return manifest
+        if refresh:
+            _install_verified_directory_locked(
+                directory_root, raw_bytes, compressed_sha, allow_downgrade=False
+            )
+        return manifest
 
 
-def _install_verified_directory(
-    directory_root: Path, raw_bytes: bytes, generation_sha: str
-) -> None:
-    directory_root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    directory_root.chmod(0o700)
+def _install_verified_directory_locked(
+    directory_root: Path,
+    raw_bytes: bytes,
+    generation_sha: str,
+    *,
+    allow_downgrade: bool = False,
+) -> bool:
+    """Validate and swap `directory.sqlite` while caller holds `refresh.lock`."""
     target = directory_root / "directory.sqlite"
     staged = directory_root / f".directory.hydrate.{secrets.token_hex(6)}.sqlite"
     try:
         _write_private_file(staged, raw_bytes)
-        with closing(sqlite3.connect(staged)) as conn:
-            if conn.execute("PRAGMA quick_check").fetchone() != ("ok",):
-                raise ValueError("Hydrated directory quick_check failed")
-            count_row = conn.execute("SELECT count(*) FROM directory_candidate").fetchone()
-            if not count_row or int(count_row[0]) <= 0:
-                raise ValueError("Hydrated directory contains zero candidates")
-        for sidecar in ("-wal", "-shm"):
+        incoming_manifest = SourceGenerationFiles.inspect(staged)
+        if not allow_downgrade:
+            local_ts = _local_observed_at(target)
+            incoming_ts = _parse_observed_at(incoming_manifest)
+            if local_ts is not None and incoming_ts is not None and incoming_ts < local_ts:
+                staged.unlink(missing_ok=True)
+                return False
+        for sidecar in ("-wal", "-shm", "-journal"):
             Path(f"{target}{sidecar}").unlink(missing_ok=True)
         os.replace(staged, target)
         target.chmod(0o600)
         _write_private_file(directory_root / ".release-sha256", generation_sha.encode("ascii"))
+        return True
     except BaseException:
         staged.unlink(missing_ok=True)
         raise
+
+
+def _install_verified_directory(
+    directory_root: Path,
+    raw_bytes: bytes,
+    generation_sha: str,
+    *,
+    allow_downgrade: bool = False,
+) -> bool:
+    with _directory_refresh_lock(directory_root):
+        return _install_verified_directory_locked(
+            directory_root, raw_bytes, generation_sha, allow_downgrade=allow_downgrade
+        )
 
 
 def hydrate_directory_release(
@@ -293,7 +358,14 @@ def hydrate_directory_release(
     ):
         raise ValueError("Decompressed directory hash mismatch")
 
-    _install_verified_directory(directory_root, raw_bytes, generation_sha)
+    installed = _install_verified_directory(
+        directory_root, raw_bytes, generation_sha, allow_downgrade=False
+    )
+    if not installed:
+        return {
+            "status": "local_newer",
+            "generation_sha256": generation_sha,
+        }
     return {
         "status": "hydrated",
         "generation_sha256": generation_sha,
