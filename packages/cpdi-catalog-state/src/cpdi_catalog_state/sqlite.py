@@ -85,6 +85,9 @@ class CatalogDatabase:
         connection.execute(f"PRAGMA busy_timeout = {self.busy_timeout_ms}")
         connection.execute("PRAGMA journal_mode = WAL")
         connection.execute(f"PRAGMA synchronous = {'FULL' if self.production else 'NORMAL'}")
+        connection.execute("PRAGMA cache_size = -32000")
+        connection.execute("PRAGMA mmap_size = 268435456")
+        connection.execute("PRAGMA temp_store = MEMORY")
         return connection
 
     @staticmethod
@@ -173,19 +176,22 @@ class CatalogDatabase:
         finally:
             connection.close()
 
-    def integrity_check(self, now: datetime) -> IntegrityCheckResult:
+    def integrity_check(self, now: datetime, *, quick: bool = False) -> IntegrityCheckResult:
         checks: dict[str, str] = {}
         safe_codes: list[str] = []
+        pragma = "PRAGMA quick_check" if quick else "PRAGMA integrity_check"
         try:
             with self.connection() as connection:
-                integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
+                integrity = connection.execute(pragma).fetchone()[0]
                 checks["sqlite_integrity"] = "pass" if integrity == "ok" else "fail"
-                foreign_keys = connection.execute("PRAGMA foreign_key_check").fetchall()
-                checks["foreign_keys"] = "pass" if not foreign_keys else "fail"
+                if not quick:
+                    foreign_keys = connection.execute("PRAGMA foreign_key_check").fetchall()
+                    checks["foreign_keys"] = "pass" if not foreign_keys else "fail"
                 enabled = connection.execute("PRAGMA foreign_keys").fetchone()[0]
                 checks["foreign_keys_enabled"] = "pass" if enabled == 1 else "fail"
-                self.initialize(now)
-                checks["migration_checksums"] = "pass"
+                if not quick:
+                    self.initialize(now)
+                    checks["migration_checksums"] = "pass"
         except IntegrityFailure as exc:
             checks.setdefault("migration_checksums", "fail")
             safe_codes.append(exc.to_error_detail().code)

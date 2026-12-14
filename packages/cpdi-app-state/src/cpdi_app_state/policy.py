@@ -8,6 +8,7 @@ from cpdi_contracts import AuthorizationDecision, Forbidden, Principal, Resource
 
 _ROLE_PERMISSIONS = {
     "platform_admin": {"*"},
+    "organization_provisioner": {"organization:create"},
     "data_steward": {
         "audit:read",
         "catalog:read",

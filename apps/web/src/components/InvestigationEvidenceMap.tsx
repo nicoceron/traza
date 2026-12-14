@@ -1,3 +1,4 @@
+import { boundariesCredit } from "./SourceCredits";
 import { useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -9,7 +10,7 @@ const paint = (codes: string[], selected: string | null) => ({
   opacity: ["case", ["in", ["get", "code"], ["literal", codes]], 0.9, 0.45],
 });
 
-/** Official DANE department geometry; only observations with an exact DIVIPOLA code appear. */
+/** IGAC geometry via geoBoundaries; only observations with an exact DIVIPOLA code appear. */
 export function InvestigationEvidenceMap({ departments, selectedCode, onSelect }: { departments: Department[]; selectedCode: string | null; onSelect: (code: string) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -30,7 +31,7 @@ export function InvestigationEvidenceMap({ departments, selectedCode, onSelect }
       maplibregl.setWorkerUrl(workerUrl);
       const map = new maplibregl.Map({
         container: host.current, center: [-73.5, 4.4], zoom: 3.9, minZoom: 3, maxZoom: 8, attributionControl: false,
-        style: { version: 8, sources: { departments: { type: "geojson", data: "/api/dane-department-boundaries" } }, layers: [
+        style: { version: 8, sources: { departments: { type: "geojson", data: "/data/colombia-departments-igac-2024.geojson" } }, layers: [
           { id: "background", type: "background", paint: { "background-color": "#09111d" } },
           { id: "investigation-departments", type: "fill", source: "departments", paint: { "fill-color": "#1c2c47", "fill-opacity": 0.45 } },
           { id: "investigation-outline", type: "line", source: "departments", paint: { "line-color": "#7890b7", "line-width": 0.8 } },
@@ -41,7 +42,7 @@ export function InvestigationEvidenceMap({ departments, selectedCode, onSelect }
       map.on("error", () => { if (!disposed) setState("error"); });
       map.on("load", () => { if (!disposed) { apply(); setState("ready"); } });
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-      map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Límites: DANE · DIVIPOLA MGN 2025" }));
+      map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: boundariesCredit }));
       map.on("click", "investigation-departments", (event: MapLayerMouseEvent) => {
         const code = event.features?.[0]?.properties?.code;
         if (typeof code === "string" && latest.current.departments.some(item => item.code === code)) latest.current.onSelect(code);

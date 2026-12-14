@@ -121,7 +121,7 @@ export function candidateOverview(input: {
     sections.push({ id: "procurement", title: "Contratación pública (SECOP II)", status: procurement.status === "loading" ? "Consultando…" : "No consultada", tone: "neutral", detail: "Unión exacta NIT base -> código de proveedor -> contrato, con recibos de partición. Sin consulta no hay conteos.", ...(procurement.status === "idle" ? { action: { id: "consult_procurement" as const, label: `Consultar contratos de ${year}` } } : {}) });
   }
 
-  sections.push({ id: "lists", title: "Listas OFAC y ONU", status: "No consultadas en este resumen", tone: "neutral", detail: "La verificación de nombres es independiente y no produce una autorización general. PEP, procesos judiciales, disciplinarios y fiscales no están conectados.", action: { id: "screen_lists", label: "Verificar listas" } });
+  sections.push({ id: "lists", title: "Listas OFAC y revisión manual de la ONU", status: "No consultadas en este resumen", tone: "neutral", detail: "La verificación de nombres es independiente y no produce una autorización general. PEP, procesos judiciales, disciplinarios y fiscales no están conectados.", action: { id: "screen_lists", label: "Verificar listas" } });
 
   sections.push(reviews.status === "ready"
     ? reviews.items.length
@@ -160,7 +160,7 @@ export function promotedOverview(input: { verifiedIdentifier: boolean; financial
     relationships
       ? { id: "procurement", title: "Contratación pública (SECOP II)", status: count(relationships, "relación promovida", "relaciones promovidas"), tone: "info", detail: "Aristas del grafo promovido por NIT exacto y código de proveedor. El valor registrado y los recibos de no vinculados se consultan en la observación del directorio.", action: { id: "open_procurement", label: "Ver contratación" } }
       : { id: "procurement", title: "Contratación pública (SECOP II)", status: "No observada en la ventana promovida", tone: "neutral", detail: "La ausencia en la ventana materializada no prueba ausencia de contratación. Consulta la unión con recibos desde la observación del directorio.", action: { id: "choose_directory_observation", label: "Elegir observación del directorio" } },
-    { id: "lists", title: "Listas OFAC y ONU", status: "No consultadas en este resumen", tone: "neutral", detail: "La verificación de nombres es independiente y no produce una autorización general.", action: { id: "screen_lists", label: "Verificar listas" } },
+    { id: "lists", title: "Listas OFAC y revisión manual de la ONU", status: "No consultadas en este resumen", tone: "neutral", detail: "La verificación de nombres es independiente y no produce una autorización general.", action: { id: "screen_lists", label: "Verificar listas" } },
     { id: "review", title: "Revisión de relación", status: "Requiere la observación del directorio", tone: "neutral", detail: "Una revisión se guarda sobre una observación exacta del directorio para poder reabrirla y solicitar documentos.", action: { id: "choose_directory_observation", label: "Iniciar o reabrir desde el directorio" } },
   ];
   const headline = state === "ambiguous_identity"

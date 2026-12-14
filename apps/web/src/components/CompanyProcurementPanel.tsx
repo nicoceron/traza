@@ -30,6 +30,7 @@ const roleLabels: Record<CompanyProcurement["responses"][number]["role"], string
   contracts_metadata_after: "Metadatos de contratos (después)",
 };
 const errorLabels: Record<string, string> = {
+  COMPANY_PROCUREMENT_LICENSE_CHANGED: "La licencia de la fuente requiere revisión. La consulta se ha pausado.",
   COMPANY_PROCUREMENT_PARTITION_UNVERIFIED: "Una fuente cambió o no pudo vincularse durante la lectura. No se muestra un resultado parcial.",
   COMPANY_PROCUREMENT_TIMEOUT: "Las fuentes SECOP II no respondieron dentro del tiempo permitido.",
   ORGANIZATION_FILL_BUSY: "Otra lectura de contratación está en curso. Espera unos segundos.",

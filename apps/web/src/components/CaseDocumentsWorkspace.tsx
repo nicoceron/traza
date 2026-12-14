@@ -15,7 +15,7 @@ const errors: Record<string, string> = {
   DOCUMENT_NOT_RELEASED: "Solo un documento limpio según el antivirus puede abrirse, extraerse o revisarse.",
   DOCUMENT_VERSION_CONFLICT: "El documento cambió. Actualiza los estados y revisa antes de repetir.",
   DOCUMENT_STORAGE_NOT_CONFIGURED: "El almacenamiento privado de documentos no está configurado en este entorno.",
-  DOCUMENT_STORAGE_FAILED: "No se pudo guardar el archivo y no quedó registrado. Intenta de nuevo.",
+  DOCUMENT_STORAGE_FAILED: "No se guardó el archivo. Conserva el original. Si el problema continúa, pide a soporte que revise la capacidad de almacenamiento.",
   CASE_DOCUMENT_LIMIT: "Este caso alcanzó el límite de 200 documentos.",
   UPLOAD_TYPE_NOT_ALLOWED: "Solo se aceptan PDF, PNG o JPEG cuyo nombre y tipo coincidan con el contenido.",
   UPLOAD_TOO_LARGE: "El archivo supera el límite de 10 MB.", UPLOAD_EMPTY: "El archivo está vacío.",
@@ -40,6 +40,7 @@ const errors: Record<string, string> = {
   OWNERSHIP_TARGET_NOT_ENTITY: "Solo una entidad puede recibir participaciones.", OWNERSHIP_HOLDING_DUPLICATE: "Hay participaciones repetidas con la misma base.",
   OWNERSHIP_PARTY_UNKNOWN: "Una participación menciona una parte inexistente.", OWNERSHIP_CITATION_REQUIRED: "Una referencia a un registro oficial requiere la cita exacta.",
   OWNERSHIP_UNCHANGED: "No hay cambios en la declaración.",
+  PRIVATE_STORAGE_FULL: "No hay espacio suficiente para guardar el documento. Contacta a soporte.",
   PERMISSION_DENIED: "Tu rol no permite esta acción.",
 };
 function message(failure: unknown) { const code = failure instanceof Error ? failure.message : ""; return errors[code] ?? (/^[A-Z_0-9]+$/.test(code) ? `No se completó la operación (${code}).` : "No se completó la operación. Revisa los datos e intenta de nuevo."); }
@@ -116,6 +117,33 @@ export function DocumentsTab({ work, token, tenant, principal, permissions, disa
   };
   const current = documents.find(d => d.document.document_id === selected) ?? null;
   const doc = current?.document ?? null;
+  useEffect(() => {
+    if (doc?.quarantine === "clean") setNotice("El antivirus verificó el archivo. Ya puedes descargarlo.");
+    if (doc?.quarantine === "infected") setNotice("El antivirus bloqueó el archivo.");
+  }, [doc?.quarantine, setNotice]);
+  const processing = !!doc && (["received", "scanning", "deletion_pending"].includes(doc.quarantine) ||
+    ["queued", "running"].includes(doc.extraction.status));
+  useEffect(() => {
+    if (!processing || !selected || busy || disabled) return;
+    let stopped = false;
+    let timer: number;
+    async function update() {
+      try {
+        if (document.hidden) return;
+        const view = await readDocument(token, tenant, selected);
+        if (stopped || view.document.case_id !== work.case_id) return;
+        setDocuments(items => items.map(item =>
+          item.document.document_id === selected && item.document.revision < view.document.revision ? view : item));
+      } catch {
+        if (!stopped) setNotice("No se pudo actualizar el documento. Usa Actualizar estados para volver a consultar.");
+        stopped = true;
+      } finally {
+        if (!stopped) timer = window.setTimeout(update, 8000);
+      }
+    }
+    timer = window.setTimeout(update, 8000);
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [processing, selected, busy, disabled, tenant, token, work.case_id, setNotice]);
   const pages = doc?.extraction.page_count ?? 0;
   const openPage = async (number: number) => { if (!doc) return; setPage(number); setText(await readPage(token, doc, number)); };
   const replace = (view: DocumentView) => setDocuments(prior => [view, ...prior.filter(item => item.document.document_id !== view.document.document_id)].sort((a, b) => a.document.document_id.localeCompare(b.document.document_id)));
@@ -126,13 +154,14 @@ export function DocumentsTab({ work, token, tenant, principal, permissions, disa
     <CoverageNotice>Los documentos son registros del cliente o declaraciones de la contraparte, nunca registros oficiales. Permanecen en cuarentena hasta que un antivirus configurado los declare limpios; solo entonces pueden abrirse, extraerse o revisarse.</CoverageNotice>
     {config && !config.storage_configured ? <p className="work-message work-error" role="status">El almacenamiento privado de documentos no está configurado en este entorno; la carga está deshabilitada.</p> : null}
     {config && config.storage_configured && !config.scanner_configured ? <p className="work-message" role="status">El antivirus no está configurado. Los archivos cargados quedan en cuarentena con análisis no disponible y no pueden abrirse, extraerse ni revisarse.</p> : null}
-    {canWrite && config?.storage_configured ? <Panel title="Cargar documento" subtitle="PDF, PNG o JPEG · máximo 10 MB · almacenamiento privado del espacio">
-      <form className="work-form-grid" onSubmit={e => { e.preventDefault(); if (!file) return; void run(async current => { const view = await uploadDocument(token, tenant, principal, work.case_id, origin, file, current); replace(view); setSelected(view.document.document_id); setFile(null); setNotice(`Archivo recibido y en cuarentena: ${quarantineLabels[view.document.quarantine]}.`); (e.target as HTMLFormElement).reset(); }); }}>
+    {canWrite && config?.storage_configured ? <Panel title="Cargar documento" subtitle="PDF, PNG o JPEG · máximo 10 MB por archivo · acceso privado">
+      <form className="work-form-grid" onSubmit={e => { e.preventDefault(); if (!file) return; void run(async current => { const view = await uploadDocument(token, tenant, principal, work.case_id, origin, file, current); replace(view); setSelected(view.document.document_id); setFile(null); setNotice("Archivo recibido y en cuarentena. Consulta el estado actual debajo."); (e.target as HTMLFormElement).reset(); }); }}>
         <label>Archivo<input type="file" required accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" disabled={disabled || busy} onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
         <label>Origen declarado<select value={origin} onChange={e => setOrigin(e.target.value as typeof origin)} disabled={disabled || busy}><option value="customer_record">Registro de mi organización</option><option value="counterparty_declaration">Entregado por la contraparte (declaración)</option></select></label>
         <div className="work-wide action-row"><button className="button button-primary" disabled={disabled || busy || !file}>Cargar a cuarentena</button></div>
       </form>
     </Panel> : null}
+    {processing ? <p role="status">Traza actualizará el estado del archivo automáticamente mientras esta página esté visible.</p> : null}
     <Panel title="Documentos del caso" subtitle={loaded ? `${documents.length} documento(s)` : "Cargando…"} action={<button type="button" className="button button-secondary" disabled={busy} onClick={() => void run(async current => { await load(); setText(null); setNotice("Estados de cuarentena y extracción actualizados."); })}>Actualizar estados</button>}>
       {loaded && !documents.length ? <EmptyState title="Sin documentos" detail="Carga un archivo o emite una solicitud a la contraparte desde Solicitudes." /> : null}
       <div className="work-list">{documents.map(item => <button type="button" className="work-list-item" key={item.document.document_id} aria-pressed={item.document.document_id === selected} disabled={busy} onClick={() => void run(async current => { setSelected(item.document.document_id); setText(null); setPage(1); })}>

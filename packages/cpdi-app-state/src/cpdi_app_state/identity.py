@@ -134,6 +134,29 @@ class IdentityRepository:
         self._r._require("organization:create", "workspace", request.tenant_id, context.tenant_id)
         if request.administrator.role != "workspace_admin":
             raise Conflict("The first member must be a workspace administrator.")
+        if request.replace_pending:
+            # Recovery only before the first login, by the original operator for
+            # the same recipient. Never let this path change an existing team.
+            pending = self._r._db.execute(
+                "SELECT i.invite_id FROM identity_invite i "
+                "JOIN identity_tenant t ON t.tenant_id=i.tenant_id "
+                "WHERE i.tenant_id=? AND t.status='active' AND i.created_by=? AND i.email=? "
+                "AND i.role='workspace_admin' AND i.accepted_at IS NULL AND i.revoked_at IS NULL "
+                "AND NOT EXISTS (SELECT 1 FROM identity_membership m "
+                "WHERE m.tenant_id=i.tenant_id)",
+                (request.tenant_id, context.principal_id, request.administrator.email),
+            ).fetchall()
+            if len(pending) != 1:
+                raise Conflict("No matching first invitation.", code="ONBOARDING_NOT_PENDING")
+            invite_id = pending[0]["invite_id"]
+            self._r._write().execute(
+                "UPDATE identity_invite SET revoked_at=? WHERE invite_id=?",
+                (utc_text(self._r._guard.now()), invite_id),
+            )
+            self._audit(
+                invite_id, "identity_invite_revoked", context, invited_tenant=request.tenant_id
+            )
+            return self._create_invite(request.tenant_id, request.administrator, context)
         if self._r._db.execute(
             "SELECT 1 FROM identity_tenant WHERE tenant_id=?", (request.tenant_id,)
         ).fetchone():
@@ -173,6 +196,94 @@ class IdentityRepository:
             self._r._db.execute(
                 "SELECT * FROM identity_invite WHERE invite_id=?", (invite_id,)
             ).fetchone()
+        )
+
+    def signup_target(self, claims: VerifiedIdentity) -> LoginTarget:
+        # One independently owned workspace per provider subject. Never infer
+        # authority in an existing workspace from a matching email or domain.
+        row = self._r._db.execute(
+            "SELECT m.tenant_id,m.principal_id FROM identity_membership m "
+            "JOIN billing_workspace b ON b.owner_id=m.principal_id "
+            "WHERE m.issuer=? AND m.subject=?",
+            (claims.issuer, claims.subject),
+        ).fetchone()
+        if row:
+            return self.login_target(claims, tenant_id=row["tenant_id"])
+        return LoginTarget(
+            tenant_id="traza-" + secrets.token_hex(10), principal_id=self._r._guard.new_id("member")
+        )
+
+    def create_workspace(self, claims: VerifiedIdentity, context) -> None:
+        tenant = self._r._tenant_context(context)
+        db = self._r._write()
+        if not tenant.startswith("traza-") or context.purpose_code != "customer_signup":
+            raise Forbidden("Invalid enrollment.")
+        if db.execute(
+            "SELECT 1 FROM billing_workspace b JOIN identity_membership m "
+            "ON m.principal_id=b.owner_id WHERE m.issuer=? AND m.subject=?",
+            (claims.issuer, claims.subject),
+        ).fetchone():
+            raise Conflict("This account already has a workspace.")
+        now = utc_text(self._r._guard.now())
+        db.execute("INSERT INTO identity_tenant VALUES (?, 'active', ?)", (tenant, now))
+        self._add_member(claims, context.principal_id, tenant, "workspace_admin", now)
+        db.execute(
+            "INSERT INTO billing_workspace (tenant_id,owner_id,external_id,created_at)"
+            " VALUES (?,?,?,?)",
+            (tenant, context.principal_id, "traza_" + secrets.token_hex(16), now),
+        )
+        self._audit(tenant, "workspace_registered", context)
+
+    def billing(self, context) -> dict | None:
+        tenant = self._r._tenant_context(context)
+        record = self._r._db.execute(
+            "SELECT b.*,m.email FROM billing_workspace b JOIN identity_membership m "
+            "ON m.principal_id=b.owner_id AND m.tenant_id=b.tenant_id WHERE b.tenant_id=?",
+            (tenant,),
+        ).fetchone()
+        return dict(record) if record else None
+
+    def checkout(self, context, checkout_id: str | None) -> None:
+        tenant = self._scope(context)
+        db = self._r._write()
+        now = self._r._guard.now()
+        if checkout_id:
+            updated = db.execute(
+                "UPDATE billing_workspace SET checkout_id=? WHERE tenant_id=? AND owner_id=?",
+                (checkout_id, tenant, context.principal_id),
+            )
+        else:
+            updated = db.execute(
+                "UPDATE billing_workspace SET attempt_at=? WHERE tenant_id=? AND owner_id=? "
+                "AND (attempt_at IS NULL OR attempt_at<?)",
+                (utc_text(now), tenant, context.principal_id, utc_text(now - timedelta(minutes=2))),
+            )
+        if not updated.rowcount:
+            raise Conflict("A checkout is pending.", code="CHECKOUT_PENDING")
+
+    def _add_member(self, claims, principal_id, tenant_id, role, stamp):
+        db = self._r._write()
+        db.execute(
+            "INSERT INTO identity_principal VALUES (?, 'user', ?, ?, ?, 1, ?)",
+            (
+                principal_id,
+                tenant_id,
+                canonical_json_dumps([role]),
+                canonical_json_dumps(permissions_for_roles([role])),
+                stamp,
+            ),
+        )
+        db.execute(
+            "INSERT INTO identity_membership VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+            (
+                principal_id,
+                tenant_id,
+                claims.issuer,
+                claims.subject,
+                claims.email.casefold(),
+                role,
+                stamp,
+            ),
         )
 
     def login_target(
@@ -249,28 +360,7 @@ class IdentityRepository:
                 "SELECT * FROM identity_invite WHERE invite_id=?", (target.invite_id,)
             ).fetchone()
             role = invite["role"]
-            self._r._write().execute(
-                "INSERT INTO identity_principal VALUES (?, 'user', ?, ?, ?, 1, ?)",
-                (
-                    target.principal_id,
-                    target.tenant_id,
-                    canonical_json_dumps([role]),
-                    canonical_json_dumps(permissions_for_roles([role])),
-                    utc_text(now),
-                ),
-            )
-            self._r._write().execute(
-                "INSERT INTO identity_membership VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
-                (
-                    target.principal_id,
-                    target.tenant_id,
-                    claims.issuer,
-                    claims.subject,
-                    claims.email.casefold(),
-                    role,
-                    utc_text(now),
-                ),
-            )
+            self._add_member(claims, target.principal_id, target.tenant_id, role, utc_text(now))
             self._r._write().execute(
                 "UPDATE identity_invite SET accepted_at=? WHERE invite_id=?",
                 (utc_text(now), target.invite_id),
@@ -374,6 +464,13 @@ class IdentityRepository:
             and row["active"]
             and (request.role != "workspace_admin" or not request.active)
         ):
+            if self._r._db.execute(
+                "SELECT 1 FROM billing_workspace WHERE owner_id=?", (principal_id,)
+            ).fetchone():
+                raise Conflict(
+                    "The subscription owner must remain an administrator.",
+                    code="BILLING_OWNER_REQUIRED",
+                )
             count = self._r._db.execute(
                 "SELECT count(*) FROM identity_membership m JOIN identity_principal p "
                 "ON p.principal_id=m.principal_id WHERE m.tenant_id=? "

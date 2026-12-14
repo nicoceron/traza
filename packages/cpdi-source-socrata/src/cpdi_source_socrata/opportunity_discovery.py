@@ -152,11 +152,24 @@ def query_parameters(scope: BuyerScope) -> list[tuple[str, str]]:
             clauses.append(f"upper({field})='{label.upper()}'")
         else:
             clauses.append(f"{field}='{label}'")
+    order = ":id ASC"
+    if scope.order == "recent":
+        order = f"{date} DESC,:id ASC"
+    elif scope.order == "upcoming":
+        end = names["end_date"]
+        clauses.extend(
+            (
+                f"{end} >= '{scope.window_start}T00:00:00'",
+                f"{end} < '{scope.window_end()}T00:00:00'",
+            )
+        )
+        order = f"{end} ASC,:id ASC"
     return [
         ("$select", ":id AS source_row_id," + ",".join(used_schema(scope))),
         ("$where", " AND ".join(clauses)),
-        ("$order", ":id ASC"),
+        ("$order", order),
         ("$limit", str(scope.limit + 1)),
+        *([("$offset", str((scope.page - 1) * scope.limit))] if scope.page else []),
     ]
 
 
@@ -184,6 +197,8 @@ def validate_schema_metadata(stage: str, payload: object) -> SourceMetadata:
             }[error.reason],
             stage,
         ) from None
+    if view.licence_id != "CC_40_BY_SA":
+        raise invalid("BUYER_LICENSE_CHANGED", stage)
     actual = {field: kind for field, kind in view.columns.items() if field in expected}
     if actual != expected:
         raise invalid("BUYER_SCHEMA_CHANGED", stage)
@@ -277,7 +292,7 @@ def normalize_snapshot(
     scope = validate_scope(scope)
     before = validate_metadata(scope, metadata_before)
     after = validate_metadata(scope, metadata_after)
-    if before != after:
+    if before != after or (scope.revision and scope.revision != before.revision):
         raise invalid("BUYER_SOURCE_CHANGED", scope.stage)
     if not isinstance(payload, list) or len(payload) > scope.limit + 1:
         raise invalid("BUYER_ROW_BOUND_EXCEEDED", scope.stage)
@@ -298,6 +313,23 @@ def normalize_snapshot(
         elif row["reference_date"] is not None:
             if datetime.fromisoformat(row["reference_date"]).year != scope.year:
                 raise invalid("BUYER_SCOPE_MISMATCH", scope.stage)
+        elif scope.order:
+            raise invalid("BUYER_SCOPE_MISMATCH", scope.stage)
+        if scope.window_start:
+            end = row["end_date"]
+            if (
+                not end
+                or not scope.window_start
+                <= datetime.fromisoformat(end).date().isoformat()
+                < scope.window_end()
+            ):
+                raise invalid("BUYER_SCOPE_MISMATCH", scope.stage)
+        if scope.order and rows:
+            key = "end_date" if scope.window_start else "reference_date"
+            previous = datetime.fromisoformat(rows[-1][key])
+            current = datetime.fromisoformat(row[key])
+            if current < previous if scope.window_start else current > previous:
+                raise invalid("BUYER_ORDER_MISMATCH", scope.stage)
         label = department_label(scope)
         if label is not None:
             actual = row["buyer_department"]
@@ -329,6 +361,11 @@ def normalize_snapshot(
             limitations.append(
                 "Cohorte por firma; un contrato registrado no es una nueva licitación."
             )
+    if scope.window_start:
+        limitations.append(
+            f"Fechas publicadas desde {scope.window_start} hasta antes de {scope.window_end()}. "
+            "No confirman apertura ni renovación."
+        )
     if unsafe_url:
         limitations.append("Enlace fuente inseguro o inválido omitido; no se ejecutó ni se abrió.")
     if truncated:

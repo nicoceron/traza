@@ -165,6 +165,8 @@ def validate_procurement_metadata(source_identity: str, payload: object) -> dict
     dataset = source_identity.rsplit(":", 1)[-1]
     if expected is None or not isinstance(payload, dict) or payload.get("id") != dataset:
         raise invalid("COMPANY_PROCUREMENT_METADATA_INVALID")
+    if payload.get("licenseId") != "CC_40_BY_SA":
+        raise invalid("COMPANY_PROCUREMENT_LICENSE_CHANGED")
     revision = payload.get("rowsUpdatedAt")
     if type(revision) not in (str, int) or not re.fullmatch(r"[1-9][0-9]{0,19}", str(revision)):
         raise invalid("COMPANY_PROCUREMENT_REVISION_INVALID")

@@ -479,9 +479,15 @@ class IntegrityContributor:
         self._clock = clock
         self.critical_for_startup = True
         self.critical_for_readiness = True
+        self._full_check_done = False
 
     def check(self) -> DependencyCheck:
-        result = self._state.integrity_check()
+        quick_fn = getattr(self._state, "quick_integrity_check", None)
+        if self._full_check_done and callable(quick_fn):
+            result = quick_fn()
+        else:
+            result = self._state.integrity_check()
+            self._full_check_done = True
         return DependencyCheck(
             name=self.name,
             status="ok" if result.status == "pass" else "unavailable",
@@ -1389,11 +1395,27 @@ def _seed_external_metadata_manifest(
     return expected
 
 
+def bootstrap_runtime_database(
+    application_state: SQLiteApplicationState, settings: Any, logger: Any, clock: RuntimeClock
+) -> None:
+    """Create process-local credentials and run startup work on the serving snapshot."""
+    token_path = Path(
+        os.environ.get(
+            "CPDI_BOOTSTRAP_API_TOKEN_FILE",
+            str(settings.common.state_dir / "bootstrap-api-token"),
+        )
+    ).resolve(strict=False)
+    _bootstrap_application_state(application_state, clock=clock, token_path=token_path)
+    _backfill_review_queue(application_state, logger)
+    _purge_expired_drafts(application_state, logger)
+
+
 def build_runtime_services(
     settings: Any,
     logger: Any,
     *,
     serving_dependencies: ServingDependencies | None = None,
+    defer_bootstrap: bool = False,
 ) -> ApiServices:
     """Compose API fields and optionally bind P22-supplied producer services."""
 
@@ -1407,15 +1429,8 @@ def build_runtime_services(
         production=settings.common.environment == "production",
     )
     application_state.initialize()
-    token_path = Path(
-        os.environ.get(
-            "CPDI_BOOTSTRAP_API_TOKEN_FILE",
-            str(settings.common.state_dir / "bootstrap-api-token"),
-        )
-    ).resolve(strict=False)
-    _bootstrap_application_state(application_state, clock=clock, token_path=token_path)
-    _backfill_review_queue(application_state, logger)
-    _purge_expired_drafts(application_state, logger)
+    if not defer_bootstrap:
+        bootstrap_runtime_database(application_state, settings, logger, clock)
 
     catalog_state = SQLiteCatalogState(
         settings.catalog_db_path,
@@ -1562,19 +1577,29 @@ def build_runtime_services(
         if active.intersection({"analytical_query", "geography_profiles", "metric_execution"}):
             expensive_contributors.append(
                 RefreshingContributor(
-                    LakeReadContributor(serving_dependencies.lake_reader_factory, clock)
+                    LakeReadContributor(serving_dependencies.lake_reader_factory, clock),
+                    refresh_interval_seconds=300.0,
+                    max_staleness_seconds=600.0,
                 ).prime()
             )
         expensive_contributors.append(
             RefreshingContributor(
-                Company360Contributor(serving_dependencies.lake_reader_factory, clock)
+                Company360Contributor(serving_dependencies.lake_reader_factory, clock),
+                refresh_interval_seconds=300.0,
+                max_staleness_seconds=600.0,
             ).prime()
         )
     contributors = (
         RefreshingContributor(
-            IntegrityContributor("application_state", application_state, clock)
+            IntegrityContributor("application_state", application_state, clock),
+            refresh_interval_seconds=300.0,
+            max_staleness_seconds=600.0,
         ).prime(),
-        RefreshingContributor(IntegrityContributor("catalog_state", catalog_state, clock)).prime(),
+        RefreshingContributor(
+            IntegrityContributor("catalog_state", catalog_state, clock),
+            refresh_interval_seconds=300.0,
+            max_staleness_seconds=600.0,
+        ).prime(),
         *expensive_contributors,
         *(
             (ActivatedContributor("entities", clock),)

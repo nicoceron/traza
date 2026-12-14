@@ -1,0 +1,151 @@
+{
+  "start_utc": "2026-12-14T05:08:25.158Z",
+  "finish_utc": "2026-12-14T05:57:02.864Z",
+  "elapsed_seconds": 2917.706,
+  "searches_per_minute": 12.34,
+  "attempts": 624,
+  "first_attempt_success": 576,
+  "failures": {
+    "BUYER_SOURCE_TIMEOUT": 24
+  },
+  "failed_attempts_by_stage": {
+    "plans": 13,
+    "contracts": 7,
+    "processes": 4
+  },
+  "success_by_attempt": {
+    "1": 576,
+    "2": 24
+  },
+  "cache": {
+    "fetched": 600
+  },
+  "source_responses": 1800,
+  "source_bytes": 38570496,
+  "distinct_nonempty_projections": 520,
+  "all": {
+    "browser_median_ms": 3318.5,
+    "browser_p95_ms": 21029,
+    "count": 600,
+    "with_rows": 520,
+    "empty": 80,
+    "rows": 10104,
+    "median_ms": 3185.0,
+    "p95_ms": 17441,
+    "max_ms": 43277
+  },
+  "by_stage": {
+    "processes": {
+      "browser_median_ms": 2984.0,
+      "browser_p95_ms": 18789,
+      "count": 200,
+      "with_rows": 200,
+      "empty": 0,
+      "rows": 3946,
+      "median_ms": 2827.5,
+      "p95_ms": 12838,
+      "max_ms": 43277
+    },
+    "contracts": {
+      "browser_median_ms": 3174.0,
+      "browser_p95_ms": 24811,
+      "count": 200,
+      "with_rows": 200,
+      "empty": 0,
+      "rows": 3802,
+      "median_ms": 3033.5,
+      "p95_ms": 17441,
+      "max_ms": 38181
+    },
+    "plans": {
+      "browser_median_ms": 3826.0,
+      "browser_p95_ms": 19697,
+      "count": 200,
+      "with_rows": 120,
+      "empty": 80,
+      "rows": 2356,
+      "median_ms": 3726.0,
+      "p95_ms": 18445,
+      "max_ms": 28459
+    }
+  },
+  "all_attempts_p95_ms": 29768,
+  "first_pass_p95_ms": 32322,
+  "by_browser_group": {
+    "mac-chrome-2": {
+      "browser_median_ms": 3650.5,
+      "browser_p95_ms": 28164,
+      "count": 272,
+      "with_rows": 240,
+      "empty": 32,
+      "rows": 4658,
+      "median_ms": 3488.0,
+      "p95_ms": 19579,
+      "max_ms": 43277
+    },
+    "mac-chrome-4": {
+      "browser_median_ms": 9250,
+      "browser_p95_ms": 37930,
+      "count": 29,
+      "with_rows": 29,
+      "empty": 0,
+      "rows": 562,
+      "median_ms": 9123,
+      "p95_ms": 37826,
+      "max_ms": 39761
+    },
+    "thinker-chromium-1": {
+      "browser_median_ms": 6299,
+      "browser_p95_ms": 6299,
+      "count": 1,
+      "with_rows": 1,
+      "empty": 0,
+      "rows": 13,
+      "median_ms": 6148,
+      "p95_ms": 6148,
+      "max_ms": 6148
+    },
+    "thinker-chromium-2": {
+      "browser_median_ms": 3104.0,
+      "browser_p95_ms": 11772,
+      "count": 298,
+      "with_rows": 250,
+      "empty": 48,
+      "rows": 4871,
+      "median_ms": 2926.5,
+      "p95_ms": 11676,
+      "max_ms": 25141
+    }
+  },
+  "excluded_partial_searches": [
+    {
+      "term": "infraestructura vial",
+      "stage": "contracts",
+      "observed": "2026-12-14T05:25:12.995910+00:00",
+      "reason": "browser interrupted",
+      "replacement": "mantenimiento vial"
+    },
+    {
+      "term": "pavimentación",
+      "stage": "plans",
+      "observed": "2026-12-14T05:25:18.907230+00:00",
+      "reason": "browser interrupted",
+      "replacement": "obras hidráulicas"
+    },
+    {
+      "term": "redes eléctricas",
+      "stage": "processes",
+      "observed": "2026-12-14T05:43:00.472548+00:00",
+      "reason": "browser click timeout",
+      "replacement": "energía renovable"
+    },
+    {
+      "term": "transformadores",
+      "stage": "contracts",
+      "observed": "2026-12-14T05:43:01.134005+00:00",
+      "reason": "browser click timeout",
+      "replacement": "tableros eléctricos"
+    }
+  ],
+  "csv_sha256": "f945c1f2c57d97f2a0c732ad3d7c0e56996d8eea2fe016a4c623f49b6ec7d5ce"
+}

@@ -241,9 +241,8 @@ reuses the exact existing row normalizer while excluding discovery phrase/year
 filters. P22 [`contract_reads.py`](../../ops/runtime/contract_reads.py) calls the
 same P07 acquisition path as discovery, retains and replays P03 raw projection
 bytes, and uses the existing public cache accounting owner. Fresh checks bypass
-lookup reuse but retain the 60-second same-contract cooldown, 100 daily shared
-attempt ceiling, 2 MiB response cap, 45-second deadline, fill lock and 512 MiB
-storage ceiling. These are operational limits, not prices or freshness promises.
+lookup reuse but retain the 60-second same-contract cooldown, 2 MiB response cap,
+45-second deadline, fill lock and 2 GiB free-space reserve. These are operational limits, not prices or freshness promises.
 Successful accounting uses acquired plus retained bytes; failure conservatively
 keeps its bounded reservation. Scratch is scoped to that reader's locked
 `run-*` namespace. Content-addressed proofs remain retained; no implicit garbage

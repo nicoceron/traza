@@ -77,6 +77,7 @@ async function handler(request, response) {
   try {
     // Exactly one attempt; the portal reconciles uncertain writes with its same key.
     const result = await fetch(new URL(path, base), { method, headers, body, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(kind === "upload" ? 60_000 : 20_000) });
+    if (method === "POST" && result.ok) await require("./checkpoint.js")();
     if (result.status === 429 && retryAfter(result.headers)) response.setHeader("Retry-After", retryAfter(result.headers));
     const setCookies = result.headers.getSetCookie().filter(value => /^__Host-cpdi-submit=/.test(value));
     if (setCookies.length) response.setHeader("Set-Cookie", setCookies);

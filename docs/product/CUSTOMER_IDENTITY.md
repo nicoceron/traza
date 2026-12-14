@@ -40,10 +40,46 @@ configuration, `/v1/auth/config` returns `enabled: false`, and login is explicit
 unavailable. Partial configuration fails startup. This does not silently fall
 back to an administrator account or a simulated provider.
 
+## Self-service subscription
+
+At `/suscripcion` the customer accepts the terms and starts a Google login.
+The server chooses a new tenant and administrator on the first verified login,
+or selects the workspace already owned by that issuer and subject. An invitation
+and a signup request are mutually exclusive. An email or shared domain never
+confers administrator privileges. Existing provisioned tenants stay managed.
+
+The tenant has a random external customer reference, stable across sign-ins.
+The billing owner is immutable through member administration. Only that owner
+can start the hosted checkout or portal. The server confirms both checkout and
+renewal capabilities with Polar before offering a sale. Checkout creation
+validates the product, amount (9,900 USD cents), account and external reference
+before returning the provider URL. An open checkout is reused on retry. An
+ambiguous create is held for two minutes before allowing a new attempt.
+
+Payment redirects are advisory. Only an active, unexpired subscription to the
+configured monthly product grants write access. Customer state is read from
+Polar and cached for at most 60 seconds, bounded by the subscription end.
+A signed event invalidates this cache, so delayed or duplicate deliveries cannot
+re-grant access. The owner can request cancellation and invoices through the
+customer portal. Ending renewal preserves access through the paid period.
+Without an active plan the workspace remains readable. Session termination and
+member administration remain available. Workspace creation is separate from
+paying for a subscription.
+
 ## Membership lifecycle
 
 A platform operator with `organization:create` creates a workspace and its
 first `workspace_admin` invitation through `POST /v1/identity/organizations`.
+The Team screen exposes the same operation to an authenticated operator. Only
+a platform administrator may issue the dedicated, expiring
+`organization_provisioner` role. It cannot be combined with other roles.
+The local demo can create a seven-day credential with `--with-provisioner`.
+Outside loopback the setup form requires HTTPS and enabled customer login.
+If the initial link is lost, the same operator can explicitly replace the single
+outstanding first invitation for that workspace and email with
+`replace_pending=true`. Revocation and reissue commit together and the operation
+is unavailable once any membership exists. Recover invitations before retiring
+the original operator credential.
 The invitation administrator then signs in with their own provider account.
 Workspace administrators manage invitations and memberships in the customer UI.
 The four customer roles are workspace administrator, analyst, reviewer and

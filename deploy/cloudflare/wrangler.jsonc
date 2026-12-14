@@ -2,40 +2,51 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "traza",
   "main": "src/index.ts",
+  "build": {
+    "command": "NEXT_PUBLIC_CPDI_API_BASE_URL=https://api.cpdi.internal NEXT_PUBLIC_CPDI_RELEASE_ID=traza-cloudflare-worker npm --prefix ../../apps/web run build"
+  },
+  "assets": {
+    "directory": "../../apps/web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/v1/*", "/healthz", "/suscripcion"]
+  },
   "compatibility_date": "2026-04-01",
+  "triggers": { "crons": ["* * * * *"] },
   "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
+  "cache": {
     "enabled": true
   },
   "vars": {
     "TRAZA_PUBLIC_BASE_URL": "https://traza.nicocerond.workers.dev"
   },
+  "vpc_services": [
+    {
+      "binding": "TRAZA_STANDBY",
+      "service_id": "01a27288-ca78-7150-9f3b-b49160933f1d"
+    },
+    {
+      "binding": "TRAZA_ORIGIN",
+      "service_id": "01a26c31-6aed-76c3-b8f0-0133634b3f71"
+    }
+  ],
   "r2_buckets": [
     {
       "binding": "TRAZA_STATE",
       "bucket_name": "traza-state"
     }
   ],
-  "containers": [
-    {
-      "class_name": "TrazaContainer",
-      "image": "./Dockerfile",
-      "image_build_context": "../..",
-      "instance_type": "standard-1",
-      "max_instances": 2
-    }
-  ],
-  "durable_objects": {
-    "bindings": [
-      {
-        "class_name": "TrazaContainer",
-        "name": "TRAZA_CONTAINER"
-      }
-    ]
-  },
   "migrations": [
     {
       "new_sqlite_classes": ["TrazaContainer"],
       "tag": "v1"
+    },
+    {
+      "tag": "v2",
+      "deleted_classes": ["TrazaContainer"]
     }
   ]
 }

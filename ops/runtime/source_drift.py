@@ -86,7 +86,7 @@ def validate_metadata_with_incident(
 
 async def revalidate_buyer_schema(reader, incidents):
     """Revalidate only incident-bound metadata; no publication/index is replaced."""
-    from ops.runtime.opportunity_reads import MAX_BYTES, STORAGE_BUDGET, Clock, _json, host_policy
+    from ops.runtime.opportunity_reads import MAX_BYTES, Clock, _json, host_policy
 
     fingerprint = incident_snapshot(incidents)
     bindings = {}
@@ -112,9 +112,7 @@ async def revalidate_buyer_schema(reader, incidents):
     key = canonical_json_hash(["buyer-schema-probe/1", sorted(bindings)])
     async with asyncio.timeout(45), reader._fill_lock():
         # Same cache budget/cooldown as normal source reads, no probe bypass.
-        reader.cache.reserve(
-            key, run_id, reader.now(), len(bindings) * 2 * MAX_BYTES, STORAGE_BUDGET
-        )
+        reader._reserve(key, run_id)
         acquired = 0
         try:
             with tempfile.TemporaryDirectory(prefix="run-", dir=reader.scratch) as temporary:

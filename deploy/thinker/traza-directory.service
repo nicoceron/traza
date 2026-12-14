@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the verified Traza Supersociedades directory
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/traza
+ExecCondition=/usr/bin/test -f .active
+ExecCondition=/bin/sh -c '/usr/bin/docker compose ps --status running --services | /usr/bin/grep -qx api'
+ExecStart=/usr/bin/docker compose exec -T api python -m ops.runtime.company_directory refresh --root /app/runtime/state/company-directory
+TimeoutStartSec=15min
