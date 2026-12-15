@@ -49,6 +49,27 @@ function buildContainerEnv(env: Env): Record<string, string> {
   return vars;
 }
 
+function unavailableResponse(code: string, safeMessage: string): Response {
+  return new Response(
+    JSON.stringify({
+      contract_version: "1.0",
+      error: {
+        code,
+        safe_message: safeMessage,
+        retryable: true,
+      },
+    }),
+    {
+      status: 503,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Retry-After": "5",
+      },
+    },
+  );
+}
+
 export class TrazaContainer extends Container<Env> {
   defaultPort = 3000;
   sleepAfter = "10m";
@@ -70,24 +91,13 @@ export class TrazaContainer extends Container<Env> {
         });
       }
       return await super.fetch(withEdgeVisitorHeaders(request));
-    } catch {
-      return new Response(
-        JSON.stringify({
-          contract_version: "1.0",
-          error: {
-            code: "PREVIEW_CONTAINER_STARTING",
-            safe_message: "Traza is waking up its preview container. Retry in a few seconds.",
-            retryable: true,
-          },
-        }),
-        {
-          status: 503,
-          headers: {
-            "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": "no-store",
-            "Retry-After": "5",
-          },
-        },
+    } catch (err) {
+      console.error("traza_container_fetch_error", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+      return unavailableResponse(
+        "PREVIEW_CONTAINER_STARTING",
+        "Traza is waking up its preview container. Retry in a few seconds.",
       );
     }
   }
@@ -97,47 +107,68 @@ export class TrazaContainer extends Container<Env> {
 // Container's `static set outboundByHost` registers the handler in ContainerProxy.
 TrazaContainer.outboundByHost = {
   "traza-r2.internal": async (request: Request, env: Env): Promise<Response> => {
-    const url = new URL(request.url);
-    const key = url.pathname.replace(/^\/+/, "");
-    if (!ALLOWED_R2_KEY.test(key)) {
-      return new Response("Forbidden key", { status: 403 });
-    }
-    if (request.method === "GET") {
-      const object = await env.TRAZA_STATE.get(key);
-      if (!object) {
-        return new Response("Not found", { status: 404 });
+    try {
+      const url = new URL(request.url);
+      const key = url.pathname.replace(/^\/+/, "");
+      if (!ALLOWED_R2_KEY.test(key)) {
+        return new Response("Forbidden key", { status: 403 });
       }
-      return new Response(object.body, {
-        status: 200,
-        headers: {
-          "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
-          "Cache-Control": "no-store",
-          ETag: object.httpEtag,
-        },
-      });
-    }
-    if (request.method === "PUT") {
-      const body = await request.arrayBuffer();
-      const stored = await env.TRAZA_STATE.put(key, body, {
-        httpMetadata: {
-          contentType: request.headers.get("Content-Type") ?? "application/octet-stream",
-        },
-      });
-      return new Response(
-        JSON.stringify({ ok: true, key, size: body.byteLength, etag: stored?.httpEtag ?? "" }),
-        {
+      if (request.method === "GET") {
+        const object = await env.TRAZA_STATE.get(key);
+        if (!object) {
+          return new Response("Not found", { status: 404 });
+        }
+        return new Response(object.body, {
           status: 200,
-          headers: { "Content-Type": "application/json; charset=utf-8" },
-        },
+          headers: {
+            "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
+            "Cache-Control": "no-store",
+            ETag: object.httpEtag,
+          },
+        });
+      }
+      if (request.method === "PUT") {
+        const body = await request.arrayBuffer();
+        const stored = await env.TRAZA_STATE.put(key, body, {
+          httpMetadata: {
+            contentType: request.headers.get("Content-Type") ?? "application/octet-stream",
+          },
+        });
+        return new Response(
+          JSON.stringify({ ok: true, key, size: body.byteLength, etag: stored?.httpEtag ?? "" }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+          },
+        );
+      }
+      return new Response("Method not allowed", { status: 405 });
+    } catch (err) {
+      console.error("traza_r2_bridge_error", {
+        method: request.method,
+        message: err instanceof Error ? err.message : String(err),
+      });
+      return unavailableResponse(
+        "R2_BRIDGE_UNAVAILABLE",
+        "Persistent storage is temporarily unavailable.",
       );
     }
-    return new Response("Method not allowed", { status: 405 });
   },
 };
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const container = getContainer(env.TRAZA_CONTAINER, "demo-v1");
-    return container.fetch(request);
+    try {
+      const container = getContainer(env.TRAZA_CONTAINER, "demo-v1");
+      return await container.fetch(request);
+    } catch (err) {
+      console.error("traza_worker_fetch_error", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+      return unavailableResponse(
+        "PREVIEW_CONTAINER_STARTING",
+        "Traza is waking up its preview container. Retry in a few seconds.",
+      );
+    }
   },
 };

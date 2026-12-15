@@ -212,28 +212,44 @@ class _R2Bridge:
     def __init__(self, base_url: str) -> None:
         self.base_url = base_url.rstrip("/")
         self._secrets_synced = False
+        self._blocked_sync_keys: set[str] = set()
         self._last_app_fp: tuple[tuple[str, int, int], ...] = ()
         self._last_obj_fp: tuple[tuple[str, int, int], ...] = ()
         self._last_doc_fp: tuple[tuple[str, int, int], ...] = ()
 
-    def _get(self, key: str) -> bytes | None:
+    def _block_sync(self, key: str, reason: str) -> None:
+        if key not in self._blocked_sync_keys:
+            self._blocked_sync_keys.add(key)
+            print(
+                f"TRAZA_R2_SYNC_BLOCKED key={key} reason={reason}",
+                file=sys.stderr,
+                flush=True,
+            )
+
+    def _get(self, key: str) -> tuple[str, bytes | None]:
+        """Fetch an object from the R2 bridge, distinguishing 404 absence from read failures."""
         url = f"{self.base_url}/{key}"
         req = urllib.request.Request(url, method="GET")  # noqa: S310
         try:
             with urllib.request.urlopen(req, timeout=15.0) as resp:  # noqa: S310
                 if resp.status == 200:
-                    return resp.read()
-                return None
+                    return ("ok", resp.read())
+                print(
+                    f"TRAZA_R2_GET_WARN key={key} status={resp.status}", file=sys.stderr, flush=True
+                )
+                return ("error", None)
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
-                return None
+                return ("missing", None)
             print(f"TRAZA_R2_GET_WARN key={key} status={exc.code}", file=sys.stderr, flush=True)
-            return None
+            return ("error", None)
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             print(f"TRAZA_R2_GET_WARN key={key} err={exc}", file=sys.stderr, flush=True)
-            return None
+            return ("error", None)
 
     def _put(self, key: str, payload: bytes, content_type: str) -> bool:
+        if key in self._blocked_sync_keys:
+            return False
         url = f"{self.base_url}/{key}"
         req = urllib.request.Request(  # noqa: S310
             url,
@@ -255,30 +271,42 @@ class _R2Bridge:
         secrets_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         secrets_dir.chmod(0o700)
 
-        raw_secrets = self._get("state/runtime-secrets.json")
-        if raw_secrets:
+        secrets_key = "state/runtime-secrets.json"
+        secrets_status, raw_secrets = self._get(secrets_key)
+        if secrets_status == "error":
+            self._block_sync(secrets_key, "restore_read_failed")
+        elif secrets_status == "ok":
             try:
-                parsed = json.loads(raw_secrets.decode("utf-8"))
-                if isinstance(parsed, dict):
-                    restored_any = False
-                    for name in _PERSISTED_SECRET_NAMES:
-                        value = parsed.get(name)
-                        if isinstance(value, str) and len(value) >= 32:
-                            _write_private_secret(
-                                secrets_dir / name, value.encode("ascii"), overwrite=True
-                            )
-                            restored_any = True
-                    if restored_any:
-                        self._secrets_synced = True
-                        print("TRAZA_R2_RESTORE_SECRETS_OK", flush=True)
+                parsed = json.loads((raw_secrets or b"").decode("utf-8"))
+                if not isinstance(parsed, dict):
+                    raise ValueError("runtime-secrets payload is not a JSON object")
+                restored_any = False
+                for name in _PERSISTED_SECRET_NAMES:
+                    value = parsed.get(name)
+                    if isinstance(value, str) and len(value) >= 32:
+                        _write_private_secret(
+                            secrets_dir / name, value.encode("ascii"), overwrite=True
+                        )
+                        restored_any = True
+                if restored_any:
+                    self._secrets_synced = True
+                    print("TRAZA_R2_RESTORE_SECRETS_OK", flush=True)
+                else:
+                    self._block_sync(secrets_key, "restore_empty_payload")
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                self._block_sync(secrets_key, "restore_corrupt")
                 print(f"TRAZA_R2_RESTORE_SECRETS_WARN err={exc}", file=sys.stderr, flush=True)
 
-        raw_db = self._get("state/app.sqlite")
-        if raw_db:
+        db_key = "state/app.sqlite"
+        db_status, raw_db = self._get(db_key)
+        if db_status == "error":
+            self._block_sync(db_key, "restore_read_failed")
+        elif db_status == "ok":
             app_db = state_dir / "app.sqlite"
             tmp_db = state_dir / f".app.restore.{secrets.token_hex(4)}.sqlite"
             try:
+                if not raw_db:
+                    raise ValueError("empty SQLite payload")
                 tmp_db.write_bytes(raw_db)
                 with sqlite3.connect(tmp_db) as conn:
                     check = conn.execute("PRAGMA quick_check").fetchone()
@@ -291,18 +319,24 @@ class _R2Bridge:
                 print(f"TRAZA_R2_RESTORE_DB_OK bytes={len(raw_db)}", flush=True)
             except (sqlite3.Error, ValueError, OSError) as exc:
                 tmp_db.unlink(missing_ok=True)
+                self._block_sync(db_key, "restore_corrupt")
                 print(f"TRAZA_R2_RESTORE_DB_WARN err={exc}", file=sys.stderr, flush=True)
 
         for key, subdir in (
             ("work/object-store.tar.gz", work_dir / "object-store"),
             ("work/tenant-documents.tar.gz", work_dir / "tenant-documents"),
         ):
-            archive_bytes = self._get(key)
-            if archive_bytes:
+            dir_status, archive_bytes = self._get(key)
+            if dir_status == "error":
+                self._block_sync(key, "restore_read_failed")
+            elif dir_status == "ok":
                 try:
+                    if not archive_bytes:
+                        raise ValueError("empty archive payload")
                     _safe_extract_tar_gz(archive_bytes, subdir)
                     print(f"TRAZA_R2_RESTORE_DIR_OK key={key}", flush=True)
                 except (tarfile.TarError, ValueError, OSError) as exc:
+                    self._block_sync(key, "restore_corrupt")
                     print(
                         f"TRAZA_R2_RESTORE_DIR_WARN key={key} err={exc}",
                         file=sys.stderr,
@@ -316,7 +350,8 @@ class _R2Bridge:
         state_dir = runtime_root / "state"
         work_dir = runtime_root / "work"
 
-        if force or not self._secrets_synced:
+        secrets_key = "state/runtime-secrets.json"
+        if secrets_key not in self._blocked_sync_keys and (force or not self._secrets_synced):
             bundle: dict[str, str] = {}
             for name in _PERSISTED_SECRET_NAMES:
                 path = secrets_dir / name
@@ -324,32 +359,43 @@ class _R2Bridge:
                     bundle[name] = path.read_text("ascii").strip()
             if bundle:
                 payload = json.dumps(bundle, sort_keys=True).encode("utf-8")
-                if self._put("state/runtime-secrets.json", payload, "application/json"):
+                if self._put(secrets_key, payload, "application/json"):
                     self._secrets_synced = True
 
+        db_key = "state/app.sqlite"
         app_db = state_dir / "app.sqlite"
-        if app_db.is_file():
+        if db_key not in self._blocked_sync_keys and app_db.is_file():
             app_fp = _sqlite_fingerprint(app_db)
             if force or app_fp != self._last_app_fp:
                 try:
                     snap = _sqlite_backup_bytes(app_db)
-                    if self._put("state/app.sqlite", snap, "application/vnd.sqlite3"):
+                    if self._put(db_key, snap, "application/vnd.sqlite3"):
                         self._last_app_fp = app_fp
                 except (sqlite3.Error, OSError) as exc:
                     print(f"TRAZA_R2_SYNC_DB_WARN err={exc}", file=sys.stderr, flush=True)
 
+        obj_key = "work/object-store.tar.gz"
         obj_dir = work_dir / "object-store"
         obj_fp = _dir_fingerprint(obj_dir)
-        if obj_fp and (force or obj_fp != self._last_obj_fp):
+        if (
+            obj_key not in self._blocked_sync_keys
+            and obj_fp
+            and (force or obj_fp != self._last_obj_fp)
+        ):
             packed = _pack_dir_tar_gz(obj_dir)
-            if packed and self._put("work/object-store.tar.gz", packed, "application/gzip"):
+            if packed and self._put(obj_key, packed, "application/gzip"):
                 self._last_obj_fp = obj_fp
 
+        doc_key = "work/tenant-documents.tar.gz"
         doc_dir = work_dir / "tenant-documents"
         doc_fp = _dir_fingerprint(doc_dir)
-        if doc_fp and (force or doc_fp != self._last_doc_fp):
+        if (
+            doc_key not in self._blocked_sync_keys
+            and doc_fp
+            and (force or doc_fp != self._last_doc_fp)
+        ):
             packed = _pack_dir_tar_gz(doc_dir)
-            if packed and self._put("work/tenant-documents.tar.gz", packed, "application/gzip"):
+            if packed and self._put(doc_key, packed, "application/gzip"):
                 self._last_doc_fp = doc_fp
 
 
