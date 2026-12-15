@@ -5108,7 +5108,11 @@ def _geography_references(path: Path | None) -> Any:
     paths = (
         (path,)
         if path.is_file()
-        else tuple(item for item in sorted(path.glob("*.json")) if item.name != "manifest.json")
+        else tuple(
+            item
+            for item in sorted(path.glob("*.json"))
+            if item.name != "manifest.json" and not item.name.endswith(".manifest.json")
+        )
     )
     if not paths:
         raise RuntimeConfigurationError(
