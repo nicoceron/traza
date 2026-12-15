@@ -234,7 +234,9 @@ class _R2Bridge:
             with urllib.request.urlopen(req, timeout=15.0) as resp:  # noqa: S310
                 if resp.status == 200:
                     return ("ok", resp.read())
-                print(f"TRAZA_R2_GET_WARN key={key} status={resp.status}", file=sys.stderr, flush=True)
+                print(
+                    f"TRAZA_R2_GET_WARN key={key} status={resp.status}", file=sys.stderr, flush=True
+                )
                 return ("error", None)
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
@@ -375,7 +377,11 @@ class _R2Bridge:
         obj_key = "work/object-store.tar.gz"
         obj_dir = work_dir / "object-store"
         obj_fp = _dir_fingerprint(obj_dir)
-        if obj_key not in self._blocked_sync_keys and obj_fp and (force or obj_fp != self._last_obj_fp):
+        if (
+            obj_key not in self._blocked_sync_keys
+            and obj_fp
+            and (force or obj_fp != self._last_obj_fp)
+        ):
             packed = _pack_dir_tar_gz(obj_dir)
             if packed and self._put(obj_key, packed, "application/gzip"):
                 self._last_obj_fp = obj_fp
@@ -383,7 +389,11 @@ class _R2Bridge:
         doc_key = "work/tenant-documents.tar.gz"
         doc_dir = work_dir / "tenant-documents"
         doc_fp = _dir_fingerprint(doc_dir)
-        if doc_key not in self._blocked_sync_keys and doc_fp and (force or doc_fp != self._last_doc_fp):
+        if (
+            doc_key not in self._blocked_sync_keys
+            and doc_fp
+            and (force or doc_fp != self._last_doc_fp)
+        ):
             packed = _pack_dir_tar_gz(doc_dir)
             if packed and self._put(doc_key, packed, "application/gzip"):
                 self._last_doc_fp = doc_fp
