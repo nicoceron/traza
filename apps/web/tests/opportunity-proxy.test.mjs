@@ -25,7 +25,7 @@ async function isolated(work) {
   }
 }
 test("buyer public policy is exact; all opportunity/private routes stay nonpublic", () => {
-  assert.deepEqual([...publicHandler.routePolicy("/v1/buyer-discovery").query], ["stage", "term", "year", "department", "limit", "buyer_channel"]);
+  assert.deepEqual([...publicHandler.routePolicy("/v1/buyer-discovery").query], ["stage", "term", "year", "department", "limit", "buyer_channel", "order", "window_start", "page", "revision"]);
   for (const path of ["/v1/cases", "/v1/cases/from-opportunity", "/v1/cases/fixture/opportunity", `/v1/case-operations/${operation}`, "/v1/buyer-discovery/refresh"]) assert.equal(publicHandler.routePolicy(path), null);
   assert.deepEqual(privateHandler.policy("/v1/cases/from-opportunity", "POST"), []);
   assert.deepEqual(privateHandler.policy("/v1/cases/fixture/opportunity", "GET"), []);

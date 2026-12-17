@@ -82,7 +82,7 @@ CAPABILITY_BINDINGS: dict[str, CapabilityBinding] = {
         ),
         CapabilityBinding(
             capability_id="organization_screening",
-            label="Verificación en listas OFAC y ONU",
+            label="Verificación en listas OFAC y revisión manual de la ONU",
             description="Coincidencias de nombre por fuente; nunca una autorización general.",
             operations=[
                 "organizations.screening",

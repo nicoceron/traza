@@ -1,3 +1,4 @@
+import { ManualUN } from "./SourceCredits";
 import { useEffect, useRef, useState } from "react";
 import { lookupOrganization, organizationCaseDraft, screenOrganization, type Lookup, type Screening } from "../organization";
 import { downloadJson } from "../workspace-export";
@@ -49,16 +50,17 @@ export function OrganizationWorkbench({ initialName = "" }: { initialName?: stri
         <details><summary>Evidencia de búsqueda · {lookup.cache_status === "reused" ? "reutilizada" : "consultada"}</summary><p>{lookup.evidence.retrieved_at}</p><code>{lookup.evidence.source_body_sha256}</code><p>La exportación conserva la consulta exacta, versión del mapeo y hash de la proyección.</p></details>
       </> : null}
     </Panel>
-    <Panel title="Verificar organizaciones en listas oficiales" subtitle="OFAC y ONU se consultan y reportan de forma independiente. Se reutiliza cada publicación compartida, no se descarga por cliente.">
+    <Panel title="Verificar organizaciones en listas oficiales" subtitle="Traza compara el nombre con la lista SDN de OFAC. La fecha de la consulta aparece en el recibo.">
       <CoverageNotice>No se confirma identidad ni se emite un visto bueno. Un nombre similar o igual puede pertenecer a otra organización. No incluye PEP, judiciales, medios, otras listas ni reglas de propiedad.</CoverageNotice>
       <form className="case-search" onSubmit={event => { event.preventDefault(); void run("screening"); }}>
         {names.length ? <label>Elegir una observación fuente<select aria-label="Seleccionar nombre publicado" value={names.includes(name) ? name : ""} disabled={busy} onChange={event => { setName(event.target.value); setScreening(null); }}><option value="">Seleccionar un nombre publicado…</option>{names.map(item => <option key={item} value={item}>{item}</option>)}</select></label> : null}
         <label>Nombre de organización para revisar<input aria-label="Nombre de organización para revisar" list="organization-names" required minLength={3} maxLength={160} value={name} disabled={busy} onChange={event => { setName(event.target.value); setScreening(null); }} /></label>
         <datalist id="organization-names">{names.map(item => <option key={item} value={item} />)}</datalist>
-        <button className="button button-secondary" disabled={busy}>Consultar OFAC y ONU</button>
+        <button className="button button-secondary" disabled={busy}>Consultar OFAC</button>
       </form>
+      <ManualUN />
       {screening ? <>
-        {screening.checks.map(check => <section key={check.source_id} aria-label={sourceLabels[check.source_id]}>
+        {screening.checks.filter(check => !check.errors.includes("UN_MANUAL_REVIEW_REQUIRED")).map(check => <section key={check.source_id} aria-label={sourceLabels[check.source_id]}>
           <h3>{sourceLabels[check.source_id]}</h3><Badge tone={check.status === "no_name_candidate" ? "info" : "warning"}>{status[check.status]}</Badge>
           <p>{check.primary_organizations_checked} nombres principales y {check.strong_aliases_checked} alias fuertes revisados. {check.aliases_complete ? "Alias del alcance recibido." : "Alias incompletos o no disponibles."} {check.cache_status === "reused" ? "Publicación reutilizada." : ""}</p>
           {check.candidates.map((item, index) => <p key={index}>{item.name} · {item.programs} · nombre encontrado: {item.matched_name} · clave fuente {item.source_key ?? item.listing_id}. Requiere confirmar identidad.</p>)}

@@ -60,6 +60,7 @@ class ContractRevalidationReads:
         # exported revision. Exact original metadata response hashes stay in proof.
         metadata = {
             "id": proof.dataset_id,
+            "licenseId": payloads[0]["licenseId"],
             "rowsUpdatedAt": proof.source_revision,
             "columns": [
                 {"fieldName": field, "dataTypeName": kind}

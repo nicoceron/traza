@@ -1,3 +1,4 @@
+import { useSubscription } from "./Subscription";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { caseLink, defaultLibraryFilters, dispositions, libraryFiltersSchema, readLibrary, type LibraryFilters, type LibraryItem, type LibraryPage } from "../case-library";
@@ -24,7 +25,7 @@ export function CaseLibrary() {
   return <CaseLibraryContent key={JSON.stringify([session.principal.tenant_id, session.principal.principal_id, session.token, session.expiresAt])} />;
 }
 function CaseLibraryContent() {
-  const { session } = usePrivateWorkspace();
+  const { session, canEdit } = useSubscription();
   const navigate = useNavigate();
   const principal = session?.principal.principal_id ?? "", tenant = session?.principal.tenant_id ?? "";
   const [filters, setFilters] = useState<LibraryFilters>({ ...defaultLibraryFilters });
@@ -78,10 +79,10 @@ function CaseLibraryContent() {
     {error ? <p role="alert" className="work-message work-error">{error}</p> : null}
     {page && !dirty ? page.items.length ? <>
       <p>Casos en esta página: {page.items.length} · corte {when(page.as_of)} · el recuento de la página no es un total de la organización.</p>
-      <LibraryTable items={page.items} principal={principal} selected={selected} disabled={busy} toggle={id => setSelected(prior => prior.includes(id) ? prior.filter(value => value !== id) : [...prior, id])} />
+      <LibraryTable items={page.items} principal={principal} selected={selected} disabled={busy || !canEdit} toggle={id => setSelected(prior => prior.includes(id) ? prior.filter(value => value !== id) : [...prior, id])} />
       <div className="action-row"><button type="button" className="button button-secondary" disabled={busy || cursors.length < 2} onClick={() => void load(applied, cursors.slice(0, -1))}>Página anterior</button><button type="button" className="button button-secondary" disabled={busy || !page.next_cursor} onClick={() => void load(applied, [...cursors, page.next_cursor])}>Página siguiente</button></div>
     </> : unfiltered ? <EmptyState title="Tu espacio aún no tiene casos" detail="Crea el primero desde Encontrar clientes, Buscar proveedores o Revisar relación. No se agregan ejemplos." /> : <EmptyState title="Ningún caso coincide con estos filtros" detail="Amplía el rango o limpia los filtros; la consulta cubre toda la biblioteca autorizada." /> : null}
-    <CaseAssignmentPanel scope={{ tenant, actor: principal, token: session.token, session: session.expiresAt }} items={!dirty && !busy ? (page?.items ?? []).filter(item => selected.includes(item.case_id) && item.revision !== null && item.work_sha256 !== null).map(item => ({ case_id: item.case_id, revision: item.revision!, sha256: item.work_sha256! })).sort((a, b) => a.case_id < b.case_id ? -1 : a.case_id > b.case_id ? 1 : 0) : []} onCommitted={() => void load(applied, [null])} />
+    {canEdit && (session.principal.permissions.includes("*") || session.principal.permissions.includes("case:write")) ? <CaseAssignmentPanel scope={{ tenant, actor: principal, token: session.token, session: session.expiresAt }} items={!dirty && !busy ? (page?.items ?? []).filter(item => selected.includes(item.case_id) && item.revision !== null && item.work_sha256 !== null).map(item => ({ case_id: item.case_id, revision: item.revision!, sha256: item.work_sha256! })).sort((a, b) => a.case_id < b.case_id ? -1 : a.case_id > b.case_id ? 1 : 0) : []} onCommitted={() => void load(applied, [null])} /> : null}
     <form className="case-search" onSubmit={event => { event.preventDefault(); const value = openId.trim(); if (caseIdPattern.test(value)) void navigate({ to: "/cases/$caseId", params: { caseId: value } }); else setError("El identificador del caso no es válido."); }}><label>Abrir caso por identificador<input value={openId} maxLength={160} onChange={event => setOpenId(event.target.value)} /></label><button className="button button-secondary">Abrir</button></form>
   </Panel>;
 }
@@ -106,7 +107,7 @@ function LibraryTable({ items, principal, selected, disabled, toggle }: { items:
 
 /** The actor's own recoverable drafts; discarding is explicit and version-bound. */
 export function DraftList({ limit = 20, compact = false }: { limit?: number; compact?: boolean }) {
-  const { session } = usePrivateWorkspace();
+  const { session, canEdit } = useSubscription();
   const [items, setItems] = useState<DraftSummary[] | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false), [attempt, setAttempt] = useState(0);
   const actor = session?.principal.principal_id ?? "", tenant = session?.principal.tenant_id ?? "";
   useEffect(() => {
@@ -128,7 +129,7 @@ export function DraftList({ limit = 20, compact = false }: { limit?: number; com
     {items?.length ? <ul className="draft-list">{items.map(item => <li key={item.draft_id}>
       <Link to="/drafts/$draftId" params={{ draftId: item.draft_id }}><strong>{item.label || draftLabel(item.target)}</strong></Link>
       <small>{draftLabel(item.target)} · guardado {when(item.updated_at)} · vence {when(item.expires_at)}</small>
-      {!compact ? <button type="button" className="button button-secondary" disabled={busy} onClick={() => void discard(item)}>Descartar</button> : null}
+      {!compact && canEdit ? <button type="button" className="button button-secondary" disabled={busy} onClick={() => void discard(item)}>Descartar</button> : null}
     </li>)}</ul> : null}
   </section>;
 }

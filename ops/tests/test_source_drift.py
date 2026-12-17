@@ -38,6 +38,7 @@ class FakeHttp:
         stage = next(key for key, value in SOURCES.items() if value == source)
         payload = {
             "id": source,
+            "licenseId": "CC_40_BY_SA",
             "rowsUpdatedAt": 123,
             "columns": [
                 {"fieldName": key, "dataTypeName": kind}

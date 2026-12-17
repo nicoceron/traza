@@ -1,8 +1,37 @@
 "use strict";
 
 const { isIP } = require("node:net");
+const { brotliCompressSync, constants: zlibConstants, gzipSync } = require("node:zlib");
 
 const MAX_RESPONSE_BYTES = 5_000_000;
+const COMPRESS_MIN_BYTES = 512;
+const PUBLIC_CACHE_CONTROL = "public, max-age=60, s-maxage=1800, stale-while-revalidate=86400, stale-if-error=86400";
+const PUBLIC_CDN_CACHE_CONTROL = "public, max-age=1800, stale-while-revalidate=86400, stale-if-error=86400";
+
+function encodeBody(request, raw) {
+  const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+  if (buf.byteLength < COMPRESS_MIN_BYTES) return { body: buf, encoding: null };
+  const accept = String(request?.headers?.["accept-encoding"] || "").toLowerCase();
+  if (!accept) return { body: buf, encoding: null };
+  if (/\bbr\b/.test(accept)) {
+    const compressed = brotliCompressSync(buf, {
+      params: {
+        [zlibConstants.BROTLI_PARAM_MODE]: zlibConstants.BROTLI_MODE_TEXT,
+        [zlibConstants.BROTLI_PARAM_QUALITY]: 4,
+      },
+    });
+    if (compressed.byteLength < buf.byteLength) return { body: compressed, encoding: "br" };
+  }
+  if (/\bgzip\b/.test(accept)) {
+    const compressed = gzipSync(buf, { level: 5 });
+    if (compressed.byteLength < buf.byteLength) return { body: compressed, encoding: "gzip" };
+  }
+  return { body: buf, encoding: null };
+}
+
+function isCacheablePublicPath(path) {
+  return typeof path === "string" && path !== "/v1/buyer-discovery" && !path.startsWith("/v1/organizations/") && !path.startsWith("/health/");
+}
 const MAX_FORWARDED_FOR = 1_024;
 const MAX_URL_LENGTH = 8_192;
 const UPSTREAM_ATTEMPTS = 2;
@@ -29,7 +58,8 @@ function safeEnvelope(code, message, retryable) {
 function sendJson(response, status, payload) {
   const body = JSON.stringify(payload);
   response.statusCode = status;
-  response.setHeader("Cache-Control", "no-store");
+  response.setHeader("Cache-Control", "private, no-store");
+  response.setHeader("CDN-Cache-Control", "no-store");
   response.setHeader("Content-Type", "application/json; charset=utf-8");
   response.setHeader("Content-Length", Buffer.byteLength(body));
   response.setHeader("X-Content-Type-Options", "nosniff");
@@ -115,7 +145,7 @@ function routePolicy(rawPath) {
   }
   if (path === "/v1/buyer-discovery") {
     return { path, authenticated: true, purposeCode: "public_procurement_research",
-      query: new Set(["stage", "term", "year", "department", "limit", "buyer_channel"]) };
+      query: new Set(["stage", "term", "year", "department", "limit", "buyer_channel", "order", "window_start", "page", "revision"]) };
   }
   // Reviewed answerability metadata only; private industry declarations never reach it.
   if (path === "/v1/market-answerability") {
@@ -372,16 +402,21 @@ async function handler(request, response) {
     return;
   }
   response.statusCode = upstream.status;
-  response.setHeader("Cache-Control", "no-store");
+  const cacheable = upstream.status === 200 && isCacheablePublicPath(policy.path);
+  response.setHeader("Cache-Control", cacheable ? PUBLIC_CACHE_CONTROL : "private, no-store");
+  response.setHeader("CDN-Cache-Control", cacheable ? PUBLIC_CDN_CACHE_CONTROL : "no-store");
   response.setHeader("Content-Type", contentType);
-  response.setHeader("Content-Length", body.byteLength);
   response.setHeader("X-Content-Type-Options", "nosniff");
+  response.setHeader("Vary", "Accept-Encoding");
   for (const name of ["etag", "x-request-id", "x-trace-id"]) {
     const value = upstream.headers.get(name);
     if (value) response.setHeader(name, value);
   }
   if (upstream.status === 429 && retryAfter(upstream.headers)) response.setHeader("Retry-After", retryAfter(upstream.headers));
-  response.end(body);
+  const encoded = encodeBody(request, body);
+  if (encoded.encoding) response.setHeader("Content-Encoding", encoded.encoding);
+  response.setHeader("Content-Length", encoded.body.byteLength);
+  response.end(encoded.body);
 }
 
 module.exports = handler;
@@ -391,3 +426,6 @@ module.exports.upstreamBase = upstreamBase;
 module.exports.readBoundedBody = readBoundedBody;
 module.exports.forwardingHeaders = forwardingHeaders;
 module.exports.retryAfter = retryAfter;
+module.exports.encodeBody = encodeBody;
+module.exports.isCacheablePublicPath = isCacheablePublicPath;
+module.exports.PUBLIC_CACHE_CONTROL = PUBLIC_CACHE_CONTROL;

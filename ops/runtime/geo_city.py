@@ -425,6 +425,7 @@ async def refresh(
 
 async def _refresh(root, layer_id, deadline_seconds, memory_mb, journal, admission) -> dict:
     spec = layer_spec(layer_id)
+    require(bool(spec.source.terms_url), "GEO_REUSE_TERMS_UNCONFIRMED")
     store = CityLayerStore(root)
     run_id = admission.run_id
     deadline = time.monotonic() + deadline_seconds

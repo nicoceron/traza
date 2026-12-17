@@ -219,7 +219,12 @@ class OntologyCoverage:
             ) from None
 
     def summary(self):
-        return {**self.manifest, "ontology": self.mappings, "source_foundation": self.foundation}
+        return {
+            **self.manifest,
+            "ontology": self.mappings,
+            "source_foundation": self.foundation,
+            "resource_index_available": self.resource_index is not None,
+        }
 
     def datasets(self, query: str, status: str, offset: int, limit: int):
         if (

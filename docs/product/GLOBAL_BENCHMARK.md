@@ -132,3 +132,30 @@ No source establishes universal Colombian company, ownership, retail or customs
 coverage. Commercial reuse, retention and display permissions are not inferred
 from readable documentation. No competitor performance, price or accuracy claim
 is treated as a benchmark result. No inaccessible endpoint was bypassed.
+
+## International workflow and data delivery review, 11 December 2026
+
+This follow-up is limited to international products and publishers. A feature
+description establishes what a user can do. It cannot tell us whether the
+vendor privately downloads an entire dataset.
+
+| Reference | What the documentation establishes | Traza decision |
+| --- | --- | --- |
+| [Stotles saved views](https://help.stotles.com/filtering-and-saving-views-in-your-notice-feed) and [expiring contracts](https://help.stotles.com/how-to-use-expiring-contracts) | Reusable filters and end dates help sales teams plan approaches to public buyers. | Keep the buyer query with the opportunity. Re-run on demand, show the observed date, distinguish response deadlines from contract ends and preserve the original evidence. |
+| [GovSpend exports](https://support.govspend.com/how-to-export-search-results) and [saved searches](https://support.govspend.com/july-2026-release-notes) | Analysts export results and return to prior criteria. | Export the public page or its selection. Keep private notes in the separate evidence packet. |
+| [OpenCorporates](https://api.opencorporates.com/documentation/API-Reference) | Company queries and structured jurisdiction and identifier lookups serve different purposes. | Keep a bounded company discovery index and show the source of a candidate. Never join counterparties on name alone. |
+| [EU TED search](https://docs.ted.europa.eu/ODS/latest/reuse/search-api.html) | The caller chooses fields, criteria and pagination or iteration. | Push a bounded projection and order to SECOP's publisher. Pin later pages to the first revision. A new revision requires starting over. |
+| [UK Contracts Finder and Find a Tender](https://www.gov.uk/government/publications/open-contracting) | Publishers expose filtered releases, individual records and daily CSV files. | Where a publisher supplies updates, ingest by release ID with an overlap window, deduplicate, and periodically reconcile corrections. SECOP search currently uses bounded reads and a six-hour cache. |
+
+The application asks for a single page plus one row to detect more results. The
+buyer case stores a snapshot, the selected observations and the original scope.
+A repeat read compares **only the same page**, including its fixed date window.
+Rows may move and a cached answer can be identical. The comparison cannot prove
+a removal or cover changes outside that page. The customer runs it explicitly.
+There is no automatic notification promise.
+
+Directory search and published screening lists have different access patterns.
+A small searchable snapshot can avoid expensive per-keystroke source requests.
+When the publisher distributes only snapshots, fetching one verified file may
+be necessary. Retain its date, provenance and coverage limits. Catalog metadata
+counts must never be presented as counts of indexed businesses or transactions.

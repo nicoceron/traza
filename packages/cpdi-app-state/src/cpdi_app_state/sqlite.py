@@ -138,6 +138,9 @@ class ApplicationDatabase:
         connection.execute(f"PRAGMA busy_timeout = {self.busy_timeout_ms}")
         connection.execute("PRAGMA journal_mode = WAL")
         connection.execute(f"PRAGMA synchronous = {'FULL' if self.production else 'NORMAL'}")
+        connection.execute("PRAGMA cache_size = -32000")
+        connection.execute("PRAGMA mmap_size = 67108864")
+        connection.execute("PRAGMA temp_store = MEMORY")
         return connection
 
     @staticmethod
@@ -226,21 +229,21 @@ class ApplicationDatabase:
             checksum_verified=True,
         )
 
-    def integrity_check(self, now: datetime) -> IntegrityCheckResult:
+    def integrity_check(self, now: datetime, *, quick: bool = False) -> IntegrityCheckResult:
         checks: dict[str, str] = {}
         safe_codes: list[str] = []
+        pragma = "PRAGMA quick_check" if quick else "PRAGMA integrity_check"
         try:
             with self.connection() as connection:
                 checks["sqlite_integrity"] = (
-                    "pass"
-                    if connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-                    else "fail"
+                    "pass" if connection.execute(pragma).fetchone()[0] == "ok" else "fail"
                 )
-                checks["foreign_keys"] = (
-                    "pass"
-                    if not connection.execute("PRAGMA foreign_key_check").fetchall()
-                    else "fail"
-                )
+                if not quick:
+                    checks["foreign_keys"] = (
+                        "pass"
+                        if not connection.execute("PRAGMA foreign_key_check").fetchall()
+                        else "fail"
+                    )
                 checks["foreign_keys_enabled"] = (
                     "pass"
                     if connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
@@ -252,28 +255,32 @@ class ApplicationDatabase:
                     if connection.execute("PRAGMA synchronous").fetchone()[0] == expected_sync
                     else "fail"
                 )
-                # Health inspection never applies DDL. Migrations belong to
-                # trusted startup, before the new application serves requests.
-                connection.execute("PRAGMA query_only = ON")
-                expected = {
-                    path.name.split("__", 1)[0]: hashlib.sha256(path.read_bytes()).hexdigest()
-                    for path in sorted(self.migrations_dir.glob("p05_*.sql"))
-                }
-                if not expected:
-                    raise IntegrityFailure("Migrations unavailable.", code="MIGRATIONS_UNAVAILABLE")
-                actual = dict(
-                    connection.execute("SELECT migration_id,sha256 FROM schema_migration")
-                )
-                if expected.keys() != actual.keys():
-                    raise IntegrityFailure(
-                        "Application migrations require trusted startup.", code="MIGRATION_PENDING"
+                if not quick:
+                    # Health inspection never applies DDL. Migrations belong to
+                    # trusted startup, before the new application serves requests.
+                    connection.execute("PRAGMA query_only = ON")
+                    expected = {
+                        path.name.split("__", 1)[0]: hashlib.sha256(path.read_bytes()).hexdigest()
+                        for path in sorted(self.migrations_dir.glob("p05_*.sql"))
+                    }
+                    if not expected:
+                        raise IntegrityFailure(
+                            "Migrations unavailable.", code="MIGRATIONS_UNAVAILABLE"
+                        )
+                    actual = dict(
+                        connection.execute("SELECT migration_id,sha256 FROM schema_migration")
                     )
-                if expected != actual:
-                    raise IntegrityFailure(
-                        "An applied application migration checksum changed.",
-                        code="MIGRATION_CHECKSUM_DRIFT",
-                    )
-                checks["migration_checksums"] = "pass"
+                    if expected.keys() != actual.keys():
+                        raise IntegrityFailure(
+                            "Application migrations require trusted startup.",
+                            code="MIGRATION_PENDING",
+                        )
+                    if expected != actual:
+                        raise IntegrityFailure(
+                            "An applied application migration checksum changed.",
+                            code="MIGRATION_CHECKSUM_DRIFT",
+                        )
+                    checks["migration_checksums"] = "pass"
         except IntegrityFailure as exc:
             checks.setdefault("migration_checksums", "fail")
             safe_codes.append(exc.to_error_detail().code)

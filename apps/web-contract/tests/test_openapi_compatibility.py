@@ -116,10 +116,13 @@ def test_current_snapshot_adds_exactly_the_declared_secured_decision_routes() ->
     for path in added_paths:
         for operation in current["paths"][path].values():
             if path.startswith("/v1/auth/") or path in {
+                "/v1/billing/webhook",
                 "/v1/shared/exchange",
                 "/v1/submissions/exchange",
             }:
                 assert "security" not in operation
+            elif path.startswith("/v1/billing/"):
+                assert operation["security"] == [{"CustomerSession": []}]
             elif path.startswith("/v1/shared/"):
                 assert operation["security"] == [{"ReportShareSession": []}]
             elif path.startswith("/v1/submissions/"):

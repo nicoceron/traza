@@ -6,10 +6,12 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from apps.api.tests.test_policy_routes import policy_body
 
 from cpdi_api.repeated_work_execution import RepeatedWorkService
 from cpdi_app_state import SQLiteApplicationState
 from cpdi_contracts import Conflict, MutationContext, canonical_json_hash
+from cpdi_contracts.policy import ApplyPolicyRequest, PolicyContent, PublishPolicy
 from cpdi_contracts.repeated_work import (
     Batch,
     BatchInput,
@@ -31,6 +33,23 @@ def context(key):
 
 
 def queued(state, count=4):
+    body = policy_body()
+    body["checks"][0].update(
+        source_id="OFAC_SDN", check_id="source-OFAC_SDN", requirement="required"
+    )
+    policy_ctx = context("concurrency-create-policy")
+    with state.write(policy_ctx) as session:
+        draft = session.policies.create(PolicyContent.model_validate(body), policy_ctx)
+    publish_ctx = context("concurrency-publish-policy")
+    with state.write(publish_ctx) as session:
+        policy = session.policies.publish(
+            draft.policy_id,
+            PublishPolicy(
+                expected_revision=draft.revision,
+                content_sha256=canonical_json_hash(draft.content),
+            ),
+            publish_ctx,
+        )
     cases = {}
     for index in range(count):
         ctx = context(f"concurrency-case-{index}")
@@ -62,13 +81,26 @@ def queued(state, count=4):
         )
         with state.write(ctx) as session:
             case = session.workflows.create(request, [evidence], ctx)
+        apply_ctx = context(f"concurrency-apply-policy-{index}")
+        with state.write(apply_ctx) as session:
+            case = session.workflows.apply_policy(
+                case.case_id,
+                ApplyPolicyRequest(
+                    expected_revision=case.revision,
+                    policy_id=policy.policy_id,
+                    policy_revision=policy.revision,
+                    policy_sha256=policy.sha256,
+                ),
+                apply_ctx,
+            )
             cases[case.case_id] = case
+    policy_version = next(iter(cases.values())).content.scope.policy_version
     ctx = context("concurrency-create-batch")
     with state.write(ctx) as session:
         preview = session.repeated_work.preview_batch(
             BatchInput(
                 title="Isolated queue",
-                policy_version="test-v1",
+                policy_version=policy_version,
                 rows=[
                     BatchRow(row_id=str(index), case_id=identity)
                     for index, identity in enumerate(cases)

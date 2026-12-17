@@ -22,7 +22,13 @@ from cryptography.fernet import Fernet, InvalidToken
 from starlette.concurrency import run_in_threadpool
 
 from cpdi_config import read_secret_file, register_secret
-from cpdi_contracts import ContractViolation, Forbidden, NotFound, Unauthorized
+from cpdi_contracts import (
+    ContractViolation,
+    DependencyUnavailable,
+    Forbidden,
+    NotFound,
+    Unauthorized,
+)
 from cpdi_contracts.webhooks import HookClaim, HookOutcome, WebhookSecretOnce
 
 
@@ -97,11 +103,28 @@ def standard_headers(secret, event_id, timestamp, body):
     }
 
 
+HOSTED = "https://traza.nicocerond.workers.dev/api/delivery/inbox"
+
+
+async def checkpoint():
+    path = os.getenv("TRAZA_CHECKPOINT_SOCKET")
+    if path:
+        async with asyncio.timeout(12):
+            reader, writer = await asyncio.open_unix_connection(path)
+            try:
+                if await reader.read(5) != b"OK":
+                    raise OSError("WEBHOOK_CHECKPOINT_FAILED")
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+
 class WebhookSender:
-    def __init__(self, *, resolver=resolve_addresses, transport=None, now=time.time):
+    def __init__(self, *, resolver=resolve_addresses, transport=None, now=time.time, receiver=None):
+        self.receiver = receiver
         self.resolver, self.transport, self.now = resolver, transport, now
 
-    async def send(self, claim, secret, authorize):
+    async def send(self, claim, secret, authorize, channel=None):
         body = claim.payload.encode()
         if len(body) > 16_384:
             return HookOutcome(accepted=False, retryable=False, error_code="WEBHOOK_PAYLOAD_BOUND")
@@ -119,6 +142,31 @@ class WebhookSender:
                     "User-Agent": "CPDI-Webhook/1",
                     "Accept": "application/json",
                 }
+                if claim.endpoint_url == HOSTED:
+                    if not self.receiver or not channel:
+                        raise ValueError("WEBHOOK_RECEIVER_UNCONFIGURED")
+                    node = os.environ["TRAZA_NODE"]
+                    generation = os.environ["TRAZA_GENERATION"]
+                    message = ".".join(
+                        (
+                            node,
+                            generation,
+                            channel,
+                            claim.event_id,
+                            headers["webhook-timestamp"],
+                            headers["webhook-signature"],
+                        )
+                    )
+                    headers.update(
+                        {
+                            "X-Traza-Node": node,
+                            "X-Traza-Generation": generation,
+                            "X-Traza-Channel": channel,
+                            "X-Traza-Proof": hmac.digest(
+                                self.receiver, message.encode(), "sha256"
+                            ).hex(),
+                        }
+                    )
                 async with httpx.AsyncClient(
                     verify=True,
                     trust_env=False,
@@ -172,28 +220,50 @@ class WebhookSender:
             return HookOutcome(
                 accepted=False, retryable=False, error_code="WEBHOOK_ENDPOINT_REJECTED"
             )
-        except (TimeoutError, OSError, httpx.HTTPError):
+        except (TimeoutError, OSError, httpx.HTTPError, DependencyUnavailable):
             return HookOutcome(
                 accepted=False, retryable=True, error_code="WEBHOOK_TRANSPORT_UNKNOWN"
             )
 
 
 class WebhookService:
-    def __init__(self, application_state, endpoints, vault, *, sender=None):
+    def __init__(self, application_state, endpoints, vault, *, sender=None, receiver=None):
+        self.receiver = receiver
+        self.polar = None
         self.state, self.endpoints, self.vault = application_state, endpoints, vault
-        self.sender = sender or WebhookSender()
+        self.sender = sender or WebhookSender(receiver=receiver)
+
+    def _approved(self, tenant):
+        approved = self.endpoints.get(tenant, {})
+        return {**approved, "traza": HOSTED} if self.receiver else approved
+
+    def _entitlement(self, context, tenant):
+        if tenant == "cpdi-default":
+            return
+        scoped = context.model_copy(update={"tenant_id": tenant})
+        with self.state.read(scoped) as session:
+            account = session.identity.billing(scoped)
+        if account:
+            from cpdi_api.commerce import Polar
+
+            if not os.getenv("TRAZA_POLAR_ENVIRONMENT"):
+                raise OSError("WEBHOOK_BILLING_UNAVAILABLE")
+            if self.polar is None:
+                self.polar = Polar(os.environ["PUBLIC_BASE_URL"])
+            if not self.polar.status(account)["access"]:
+                raise Forbidden("Subscription required.", code="SUBSCRIPTION_REQUIRED")
 
     def configuration(self, tenant):
         return {
             "configured": True,
             "endpoints": [
                 {"key": key, "host": endpoint_parts(url).hostname}
-                for key, url in sorted(self.endpoints.get(tenant, {}).items())
+                for key, url in sorted(self._approved(tenant).items())
             ],
         }
 
     def _url(self, tenant, key):
-        url = self.endpoints.get(tenant, {}).get(key)
+        url = self._approved(tenant).get(key)
         if url is None:
             raise ContractViolation(
                 "Endpoint is not approved for this organization.",
@@ -204,11 +274,23 @@ class WebhookService:
 
     def create(self, body, context):
         url = self._url(context.tenant_id, body.endpoint_key)
-        secret = "whsec_" + base64.b64encode(secrets.token_bytes(32)).decode()
+        channel = None
+        key = secrets.token_bytes(32)
+        if url == HOSTED:
+            if not self.receiver:
+                raise ValueError("WEBHOOK_RECEIVER_UNCONFIGURED")
+            channel = secrets.token_hex(32)
+            key = hmac.digest(self.receiver, b"traza-sign:" + channel.encode(), "sha256")
+        secret = "whsec_" + base64.b64encode(key).decode()
         register_secret(secret)
         sealed = self.vault.encrypt(
             json.dumps(
-                {"tenant_id": context.tenant_id, "endpoint_url": url, "secret": secret},
+                {
+                    "tenant_id": context.tenant_id,
+                    "endpoint_url": url,
+                    "secret": secret,
+                    "channel": channel,
+                },
                 separators=(",", ":"),
             ).encode()
         ).decode()
@@ -234,14 +316,20 @@ class WebhookService:
             register_secret(value["secret"])
 
             async def authorize():
-                return await run_in_threadpool(self._transaction, context, "authorize_claim", claim)
+                await run_in_threadpool(self._entitlement, context, claim.tenant_id)
+                await run_in_threadpool(self._transaction, context, "authorize_claim", claim)
+                await checkpoint()
 
-            outcome = await self.sender.send(claim, value["secret"], authorize)
+            outcome = await self.sender.send(
+                claim, value["secret"], authorize, value.get("channel")
+            )
         except (InvalidToken, ValueError, KeyError, ContractViolation):
             outcome = HookOutcome(
                 accepted=False, retryable=False, error_code="WEBHOOK_CONFIGURATION_UNAVAILABLE"
             )
-        return await run_in_threadpool(self._transaction, context, "complete", claim, outcome)
+        receipt = await run_in_threadpool(self._transaction, context, "complete", claim, outcome)
+        await checkpoint()
+        return receipt
 
 
 def load_webhook_service(application_state, environment=None):
@@ -275,4 +363,6 @@ def load_webhook_service(application_state, environment=None):
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", key):
                 raise ValueError("WEBHOOK_ALLOWLIST_INVALID")
             endpoint_parts(url)
-    return WebhookService(application_state, data["tenants"], vault)
+    file = env.get("TRAZA_RECEIVER_FILE")
+    receiver = read_secret_file(file, production=True).get_secret_value().encode() if file else None
+    return WebhookService(application_state, data["tenants"], vault, receiver=receiver)

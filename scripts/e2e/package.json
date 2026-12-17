@@ -1,0 +1,11 @@
+{
+  "name": "traza-browser-journeys",
+  "private": true,
+  "scripts": {
+    "test": "node client-journey.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "playwright": "1.66.0"
+  }
+}

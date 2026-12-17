@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { customerLoginEnabled, startCustomerLogin } from "../customer-auth";
 
@@ -28,6 +29,7 @@ export function CustomerAccess() {
       <label>Organización (si perteneces a varias)<input value={tenant} onChange={event => setTenant(event.target.value)} autoComplete="organization" maxLength={128} /></label>
       <details open={Boolean(invite)}><summary>Tengo una invitación</summary><label>Código de invitación<input type="password" value={invite} onChange={event => setInvite(event.target.value)} autoComplete="off" maxLength={128} /></label></details>
       <button className="button button-primary" disabled={busy}>Continuar con mi cuenta</button>
+      {!invite ? <Link to="/suscripcion">Crear una organización</Link> : null}
     </form> : !error ? <p role="status">Comprobando acceso…</p> : null}
     {error ? <p role="alert">{error}</p> : null}
   </section>;

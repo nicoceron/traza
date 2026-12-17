@@ -1,3 +1,5 @@
+import { useSubscription } from "./Subscription";
+import { Link } from "@tanstack/react-router";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "./PrivateWorkspace";
 import { opportunityInitialContent } from "../workflows";
 import { WorkflowWorkspace } from "./WorkflowWorkspace";
@@ -20,7 +22,8 @@ export function OpportunityPrivatePanel({ draft, initialCaseId = "" }: { draft?:
   const token = useRef(workspace.session?.token ?? "");
   const tenant = workspace.session?.principal.tenant_id ?? "";
   const permissions = workspace.session?.principal.permissions ?? [];
-  const canWrite = permissions.includes("*") || ["case:create", "case:write"].every(permission => permissions.includes(permission));
+  const { canEdit } = useSubscription();
+  const canWrite = canEdit && (permissions.includes("*") || ["case:create", "case:write"].every(permission => permissions.includes(permission)));
   const [marker, setMarker] = useState<OperationMarker | null>(null);
   const [storageError, setStorageError] = useState("");
   const [caseId, setCaseId] = useState(initialCaseId);
@@ -38,7 +41,7 @@ export function OpportunityPrivatePanel({ draft, initialCaseId = "" }: { draft?:
   useEffect(() => { refreshMarker(); return () => { epoch.current++; token.current = ""; }; }, []);
   useEffect(() => {
     epoch.current++; token.current = workspace.session?.token ?? "";
-    lock.current = false; setBusy(false); setEvidence(null); setError("");
+    lock.current = false; setBusy(false); setEvidence(null); setCaseId(initialCaseId); setError("");
     if (!workspace.session) pendingOpportunity().forgetPrivateText();
   }, [workspace.session]);
   const operate = async (work: (session: number) => Promise<void>) => {
@@ -76,6 +79,10 @@ export function OpportunityPrivatePanel({ draft, initialCaseId = "" }: { draft?:
           {canWrite && (draft || marker) ? <button className="button button-primary" disabled={busy || alreadySaved || Boolean(storageError) || (!draft && !pendingOpportunity().hasRequest(tenant))} onClick={() => void save()}>{alreadySaved ? "Selección guardada y verificada" : marker ? "Reintentar exactamente con la misma clave" : "Guardar selección y verificar persistencia"}</button> : null}
         </div>
         {marker ? <p>Si se perdió el texto al recargar, reconstruye exactamente la misma selección, título, oferta y texto privado: un digest distinto bloqueará el reintento. También puedes reconciliar sin reconstruir el formulario.</p> : !draft ? <p>Para crear, completa el formulario y selecciona entre 1 y 10 observaciones en Encontrar clientes.</p> : null}
+        {evidence ? <div className="action-row">
+          <Link className="button button-primary" to="/cases/$caseId" params={{caseId: evidence.case_id}}>Abrir caso y asignar seguimiento</Link>
+          <Link className="button button-secondary" to="/cases">Biblioteca de casos</Link>
+        </div> : null}
         <form className="case-search" onSubmit={event => { event.preventDefault(); void open(); }}><label>ID del caso para reabrir evidencia<input value={caseId} maxLength={300} required onChange={event => { setCaseId(event.target.value); setEvidence(null); }} disabled={busy} /></label><button className="button button-secondary" disabled={busy}>Reabrir evidencia de oportunidad</button></form>
       </> : null}
       {busy ? <p role="status">Verificando operación privada… No inicies otro guardado.</p> : null}

@@ -1,13 +1,15 @@
 """R1 FastAPI composition root and its separate private callback listener."""
 
+import asyncio
 import hashlib
 import json
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager
-from datetime import date
+from contextlib import asynccontextmanager, suppress
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Header, Path as ApiPath, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -15,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
+from starlette.middleware.gzip import GZipMiddleware
 
 from cpdi_api.decision_models import DecisionCatalog, DecisionResult
 from cpdi_api.middleware import RequestBoundaryMiddleware
@@ -242,6 +245,7 @@ def _principal_dependency(security: ApiSecurity, action: str, resource: str):
 
 
 def _configure_common(app: FastAPI, settings: ApiSettings, services: ApiServices) -> None:
+    app.add_middleware(GZipMiddleware, minimum_size=512, compresslevel=5)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[str(item).rstrip("/") for item in settings.cors_allowed_origins],
@@ -296,10 +300,25 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.started = True
         services.logger.info("api_started", release_id=settings.common.release_id)
+
+        # RefreshingContributor only schedules its bounded refresh when checked.
+        # Keep it active between visits, including when no load balancer polls us.
+        async def maintain_readiness() -> None:
+            while True:
+                await asyncio.sleep(15)
+                await run_in_threadpool(services.health.readiness)
+
+        refresh = asyncio.create_task(maintain_readiness())
         try:
             yield
         finally:
+            refresh.cancel()
+            with suppress(asyncio.CancelledError):
+                await refresh
             app.state.started = False
+            close_reads = getattr(services.opportunity_reads, "close", None)
+            if callable(close_reads):
+                await close_reads()
             services.logger.info("api_stopped", release_id=settings.common.release_id)
 
     app = FastAPI(
@@ -327,6 +346,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
 
     register_report_view_routes(app, services, security)
     register_scenario_routes(app, services, security)
+    from cpdi_api.commerce import register_commerce
+
+    register_commerce(app, services, security)
     register_identity_routes(app, services, security, services.customer_identity)
     from cpdi_api.repeated_work_routes import register_repeated_work_routes
 
@@ -948,16 +970,54 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         principal: entity_read,
         stage: str = Query(pattern="^(plans|processes|contracts)$"),
         term: str = Query(min_length=3, max_length=80),
-        year: int = Query(ge=2022, le=2026),
+        year: int = Query(
+            ge=2022,
+            description="Plan, first publication or signature year through the current "
+            "Colombian year.",
+        ),
         department: str | None = Query(None, pattern="^[0-9]{2}$"),
         limit: int = Query(20, ge=1, le=50),
+        order: str | None = Query(
+            None,
+            pattern="^(recent|upcoming)$",
+            description="Processes and contracts only. Recent first, or ascending response/end "
+            "dates in a 90-day window.",
+        ),
+        window_start: str | None = Query(
+            None,
+            pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            description="Inclusive calendar date for upcoming only. The year filter still applies.",
+        ),
+        page: int | None = Query(
+            None,
+            ge=2,
+            le=10,
+            description="Omit for the first page. Keep the filters and page size unchanged.",
+        ),
+        revision: str | None = Query(
+            None,
+            pattern="^[0-9]{1,20}$",
+            description="First page source_revision required for subsequent pages.",
+        ),
         buyer_channel: str = Query(
             "public_institutions", pattern="^(public_institutions|private_businesses|households)$"
         ),
     ) -> BuyerResult:
         del principal
         _closed_parameters(
-            request, {"stage", "term", "year", "department", "limit", "buyer_channel"}
+            request,
+            {
+                "stage",
+                "term",
+                "year",
+                "department",
+                "limit",
+                "buyer_channel",
+                "order",
+                "window_start",
+                "page",
+                "revision",
+            },
         )
         if buyer_channel != "public_institutions":
             raise ContractViolation(
@@ -965,9 +1025,19 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
                 "/v1/market-answerability names the evidence that can.",
                 code="BUYER_CHANNEL_UNSUPPORTED",
             )
+        if year > datetime.now(ZoneInfo("America/Bogota")).year:
+            raise ContractViolation("Future cohort.", code="BUYER_SCOPE_INVALID")
         try:
             scope = BuyerScope(
-                stage=stage, term=term, year=year, department=department, limit=limit
+                stage=stage,
+                term=term,
+                year=year,
+                department=department,
+                limit=limit,
+                order=order,
+                window_start=window_start,
+                page=page,
+                revision=revision,
             )
         except ValidationError:
             raise ContractViolation(

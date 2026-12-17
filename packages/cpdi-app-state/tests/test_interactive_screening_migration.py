@@ -447,7 +447,7 @@ def test_populated_interactive_schema_upgrades_to_current_without_rewriting_rece
     migrated._id_factory = original._id_factory
     result = migrated.initialize()
     assert result.prior_version == "p05_0028"
-    assert result.current_version == "p05_0038"
+    assert result.current_version == "p05_0039"
     assert [item.migration_id for item in result.applied] == [
         "p05_0029",
         "p05_0030",
@@ -459,6 +459,7 @@ def test_populated_interactive_schema_upgrades_to_current_without_rewriting_rece
         "p05_0036",
         "p05_0037",
         "p05_0038",
+        "p05_0039",
     ]
     after = retained_snapshot(migrated)
     for table, expected in before.items():

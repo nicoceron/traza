@@ -1801,6 +1801,9 @@ class SQLiteCatalogState:
     def integrity_check(self) -> IntegrityCheckResult:
         return self._database.integrity_check(self._clock.now_utc())
 
+    def quick_integrity_check(self) -> IntegrityCheckResult:
+        return self._database.integrity_check(self._clock.now_utc(), quick=True)
+
 
 class SQLiteCatalogQueryService:
     """Read-only catalog facade composed solely from P04 repositories."""

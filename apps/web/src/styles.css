@@ -665,3 +665,97 @@ fieldset { min-width: 0; }
 .search-page-results span { color: var(--muted); font-size: .78rem; }
 .search-page-access { margin-top: 1rem; }
 .search-page-access > summary { cursor: pointer; padding: .75rem 0; }
+
+/* SECOP discovery */
+.buyer-query, .buyer-output, .buyer-results { display: grid; min-width: 0; gap: 1rem; }
+.buyer-query > label > input { margin: 0; font-size: .95rem; padding: .85rem; }
+.buyer-query > label { font-weight: 600; gap: .5rem; }
+.buyer-query #public-query-help { margin-top: -.55rem; }
+.buyer-form-grid input[type=date] { margin: 0; min-height: 2.65rem; }
+.buyer-query details, .buyer-output, .buyer-receipt { font-size: .85rem; overflow-wrap: anywhere; }
+.buyer-output { scroll-margin-block-start: 5rem; outline: none; }
+.buyer-submit, .buyer-toolbar, .buyer-row-actions, .buyer-paging { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.buyer-submit { border-top: 1px solid var(--border-soft); padding-top: 1rem; }
+.buyer-submit .buyer-help { flex: 1 1 16rem; }
+.buyer-help, .buyer-dates { font-size: .8rem; color: var(--muted); line-height: 1.55; }
+.buyer-results .panel-heading { margin: 0; flex-wrap: wrap; }
+.buyer-toolbar { justify-content: space-between; }
+.buyer-list { list-style: none; margin: 0; padding: 0; }
+.buyer-list li { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(11rem,22%); gap: .85rem; padding: 1.1rem .7rem; border-block-start: 1px solid var(--border-soft); }
+.buyer-list input { width: 1.15rem; height: 1.15rem; accent-color: var(--teal); }
+.buyer-choice { background: var(--surface-2); box-shadow: inset 3px 0 var(--teal); }
+.buyer-list h3 { font-size: .92rem; margin-bottom: .3rem; }
+.buyer-description { margin-block: .65rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.55; }
+.buyer-dates { display: flex; flex-direction: column; gap: .35rem; }
+.buyer-dates strong { color: var(--text); }
+.buyer-row-actions a { display: inline-flex; align-items: center; gap: .3rem; }
+.buyer-paging { justify-content: flex-end; font-size: .8rem; }
+.buyer-paging .button, .buyer-row-actions .button { min-height: 2rem; padding: .5rem .7rem; }
+@media (max-width: 720px) {
+  .buyer-list li { grid-template-columns: auto minmax(0,1fr); padding-inline: .25rem; gap: .5rem; }
+  .buyer-dates { grid-column: 2; }
+  .buyer-paging { gap: .35rem; justify-content: start; }
+  .buyer-query .buyer-form-grid { grid-template-columns: minmax(0,1fr); }
+  .buyer-submit .button { width: 100%; }
+}
+
+.entity-results, .entity-result, .search-panel details, .panel code { min-width: 0; overflow-wrap: anywhere; }
+.search-panel .search-form { margin-bottom: 1rem; }
+@media (max-width: 620px) {
+  .entity-result { flex-wrap: wrap; }
+  .entity-result strong, .entity-result .badge { white-space: normal; }
+  .entity-result > span { max-width: 100%; }
+}
+
+.workspace-account { display: flex; gap: .75rem; align-items: center; position: relative; }
+.workspace-account > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 10rem; color: var(--muted); font-size: .8rem; }
+.workspace-account [role=alert] { position: absolute; right: 0; top: 100%; width: 14rem; padding: .75rem; background: var(--surface); border: 1px solid var(--border); z-index: 40; }
+.workspace-account .button { white-space: nowrap; }
+@media (max-width: 820px) {
+  .workspace-header > .workspace-account, .workspace-header > .button, .mobile-header .workspace-account > span:first-child { display: none; }
+}
+
+.plan-columns { display:grid;grid-template-columns:1.1fr 1fr;align-items:start;gap:1.5rem; }
+.plan-columns > * {min-width:0;overflow-wrap:anywhere;}
+.plan-offer {padding:clamp(1.4rem,3vw,2.6rem);background:#0a2830;color:#f8ffff;border-radius:1rem;}
+.plan-offer h2 {margin-top:0;font-size:1.1rem;color:#a0e4d4;}
+.plan-offer strong {font-size:2.4rem;letter-spacing:-.04em;margin-right:.35rem;}
+.plan-offer ul {padding:1rem 0;list-style:none;border-block:1px solid #31545a;}
+.plan-offer li,.plan-offer a,.plan-consent {display:flex;align-items:flex-start;gap:.65rem;line-height:1.55;margin:.8rem 0;font-size:.93rem;}
+.plan-offer li svg,.plan-offer a svg {flex:none;color:#6bddc1;margin-top:3px;}
+.plan-offer a {color:#92edd3;font-weight:650;margin-bottom:0;}
+.plan-offer p,.plan-actions p,.plan-fine p,.legal-copy {line-height:1.65;font-size:.92rem;}
+.plan-consent input {width:1.15rem;height:1.15rem;flex:none;accent-color:var(--teal);}
+.plan-actions .button {height:auto;white-space:normal;min-height:2.8rem;}
+.plan-notice {background:#fff5d9;padding:1rem;display:flex;flex-wrap:wrap;gap:.75rem;color:#714500;}
+.plan-fine {max-width:76ch;color:var(--muted);font-size:.9rem;}
+.plan-fine h2,.legal-copy h2 {font-size:1.12rem;color:var(--text);}
+.legal-copy {max-width:78ch;margin:auto;overflow-wrap:anywhere;}
+.legal-copy h2 {margin-top:1.7rem;}
+@media(max-width:1024px){.plan-columns{grid-template-columns:1fr;}}
+
+.plan-fine { overflow-wrap: anywhere; }
+footer.plan-fine > a { display: inline-flex; align-items: center; min-height: 36px; }
+.legal-text { max-width: 74ch; line-height: 1.65; }
+.legal-text h2:not(:first-child) { margin-top: 1.6em; }
+.saved-buyers { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border, #c1d5ce); border-radius: 12px; overflow-wrap: anywhere; }
+.saved-buyers details { padding-block: .6rem; }
+.saved-buyers button { white-space: normal; max-width: 100%; }
+
+.source-coverage details > summary {
+  min-block-size: 44px;
+  padding: .75rem .375rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.source-coverage details + details { border-block-start: 1px solid var(--border-soft); }
+.source-coverage summary:focus-visible, .table-scroll[tabindex]:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.report-selectors > label { display: grid; gap: .4rem; min-width: 0; max-width: 100%; }
+.report-selectors select { box-sizing: border-box; min-width: 0; width: 100%; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .report-selectors > label { flex-basis: 100%; }
+}

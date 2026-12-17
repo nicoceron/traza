@@ -158,7 +158,7 @@ def test_budget_refusal_precedes_http_and_scratch_is_scoped(environment, monkeyp
     orphan = service.scratch / "run-interrupted"
     orphan.mkdir()
     (orphan / "partial").write_bytes(b"isolated scratch")
-    monkeypatch.setattr(opportunity_reads, "STORAGE_BUDGET", 1)
+    monkeypatch.setattr(opportunity_reads, "MIN_FREE_BYTES", service.free_bytes())
     with pytest.raises(DependencyUnavailable):
         asyncio.run(
             service.revalidate_contract(ContractIdentity.model_validate(raw["proof"]["identity"]))

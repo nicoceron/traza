@@ -202,7 +202,7 @@ describe("commercial display boundaries (SSR unit fixtures, not browser acceptan
     expect(dateLabels.plan_year).toBe("Año del plan");
   });
   it("requires private auth and never renders success from pending/404 state", () => {
-    const html = renderToStaticMarkup(createElement(PrivateWorkspaceProvider, { children: createElement(OpportunityPrivatePanel) }));
+    const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(PrivateWorkspaceProvider, { children: createElement(OpportunityPrivatePanel) })));
     expect(html).toContain('type="password"'); expect(html).not.toContain("Lectura posterior verificada");
     expect(privateOperationError(new Error("NOT_FOUND"))).toContain("POST demorado"); expect(privateOperationError(new Error("FORBIDDEN"))).toContain("no autorizada");
     const saved = renderToStaticMarkup(createElement(OpportunityEvidenceView, { evidence: evidence() })); expect(saved).toContain("no decisión de cumplimiento"); expect(saved).toContain("se gestionan en el flujo privado del caso");

@@ -9,7 +9,8 @@ import math
 import mimetypes
 import os
 import socket
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -191,16 +192,34 @@ class _RateLimiter:
         self.clock = clock
         self.sleep = sleep
         self.lock = asyncio.Lock()
+        self.deferred_until = 0.0
+
+    def defer(self, seconds: float) -> None:
+        # A Retry-After is a host instruction, including for waiting siblings.
+        self.deferred_until = max(self.deferred_until, self.clock() + seconds)
+
+    @asynccontextmanager
+    async def slot(self, semaphore: asyncio.Semaphore) -> AsyncIterator[None]:
+        # Pace starts, including retries, only after a connection slot opens.
+        async with semaphore:
+            await self.acquire()
+            yield
 
     async def acquire(self) -> None:
         async with self.lock:
             now = self.clock()
+            while now < self.deferred_until:
+                await self.sleep(self.deferred_until - now)
+                now = self.clock()
             self.tokens = min(self.capacity, self.tokens + (now - self.updated) * self.rate)
             self.updated = now
             if self.tokens < 1:
                 delay = (1 - self.tokens) / self.rate
                 await self.sleep(delay)
                 now = self.clock()
+                while now < self.deferred_until:
+                    await self.sleep(self.deferred_until - now)
+                    now = self.clock()
                 self.tokens = min(self.capacity, self.tokens + (now - self.updated) * self.rate)
                 self.updated = now
             self.tokens = max(0, self.tokens - 1)
@@ -398,7 +417,13 @@ class ManagedHttpClient:
             return "unsupported", warnings
         return "expected_data", warnings
 
-    async def fetch(self, request: FetchRequest, context: RunContext) -> FetchedResponse:
+    async def fetch(
+        self, request: FetchRequest, context: RunContext, *, spool_dir: Path | None = None
+    ) -> FetchedResponse:
+        # A shared transport can isolate each run in a separate existing directory.
+        destination = self._spool_dir if spool_dir is None else spool_dir.resolve(strict=True)
+        if not destination.is_relative_to(self._spool_dir):
+            raise ValueError("Spool directory must be inside this client's root")
         if context.dry_run:
             raise ContractViolation(
                 "A dry-run context cannot execute HTTP.", code="DRY_RUN_NETWORK"
@@ -427,7 +452,7 @@ class ManagedHttpClient:
             spool_name = hashlib.sha256(
                 f"{context.pipeline_run_id}:{request.idempotency_key}:{request_fingerprint}:{attempt}".encode()
             ).hexdigest()[:24]
-            path = self._spool_dir / f"fetch-{spool_name}.part"
+            path = destination / f"fetch-{spool_name}.part"
             path.unlink(missing_ok=True)
             try:
                 current_url = original_url
@@ -437,7 +462,6 @@ class ManagedHttpClient:
                 while True:
                     await self._validate_dns(urlsplit(current_url).hostname or "")
                     semaphore, limiter = self._controls(active_policy)
-                    await limiter.acquire()
                     timeout = httpx.Timeout(
                         connect=active_policy.connect_timeout_seconds,
                         read=active_policy.read_timeout_seconds,
@@ -446,7 +470,7 @@ class ManagedHttpClient:
                     )
                     headers = self._headers(request, active_policy)
                     async with (
-                        semaphore,
+                        limiter.slot(semaphore),
                         self._client.stream(
                             request.method,
                             current_url,
@@ -489,6 +513,8 @@ class ManagedHttpClient:
                             continue
                         if response.status_code in active_policy.retryable_status_codes:
                             delay = self._backoff(attempt, response, now=self._wall_clock.now_utc())
+                            if response.status_code == 429 or response.headers.get("retry-after"):
+                                limiter.defer(delay)
                             # Do not block a bounded job indefinitely, or retry
                             # earlier than a long Retry-After permits. Callers
                             # can checkpoint this safe structured deferral.

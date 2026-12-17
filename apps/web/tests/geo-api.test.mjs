@@ -99,7 +99,7 @@ test("previous nonempty and empty tile responses cannot bypass later withdrawal"
     assert.equal(first.response.statusCode, firstStatus);
     assert.equal(second.response.statusCode, 503);
     assert.deepEqual(JSON.parse(second.body), { error: { code: "CAPABILITY_WITHDRAWN" } });
-    assert.equal(second.headers["cache-control"], "no-store");
+    assert.equal(second.headers["cache-control"], "private, no-store");
     assert.equal(calls, 2);
   });
 });

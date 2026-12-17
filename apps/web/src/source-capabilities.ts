@@ -6,7 +6,7 @@ export const capabilitySchema = z.enum(capabilityIds);
 
 export const capabilityLabels: Record<string, string> = {
   "organization_lookup": "Consulta de sociedades por NIT o nombre",
-  "organization_screening": "Verificación en listas OFAC y ONU",
+  "organization_screening": "Verificación en listas OFAC y revisión manual de la ONU",
   "company_directory": "Directorio de empresas (Supersociedades y RUES)",
   "buyer_discovery": "Compradores públicos en SECOP II",
   "decision_reads": "Recetas territoriales de decisión",
