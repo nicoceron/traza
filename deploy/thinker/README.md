@@ -93,8 +93,8 @@ pass. Reconcile the three source receipts per snapshot before changing
 origins. The public cache and its raw provenance are host-local.
 
 Health, public plan, sign-in configuration, session and billing status
-GETs each have separate per-visitor rate accounting. The normal 120-per-minute
-visitor limit still applies to the rest of the public API. A failed query
+GETs each have separate per-visitor rate accounting. The preview has its own 1,200-per-minute visitor budget. The usual
+120-per-minute visitor limit applies to live searches after admission. A failed query
 can have a separate one-minute source cooldown. Check both the public
 response code and the source attempt ledger before attributing a 429 to
 capacity. Avoid publishing customer queries or user identifiers.
@@ -294,3 +294,65 @@ are eligible in the UI. Alias entries are bound to a digest of the primary
 projection. The scheduled refresh uses separate scratch space. It removes
 only its own disposable cache objects after two hours. Failure is visible
 through systemd and the Mac monitor. The UN link remains a manual check.
+
+
+## Synchronized national searches
+
+Use an isolated acceptance environment with real SECOP access. Bind the QA
+tunnel to loopback port 31742. Use a separate Compose project and volume on
+31743 for the indexed exercise. Keep the production tunnel and credentials
+out of both. Prepare the recovery volume with UID/GID 10001 and mode 0700.
+Build and mount the indexes as described below. With sufficient browser RAM,
+run the commands from the repo root on a workstation with the two local
+forwards. The full live exercise makes at least 1,800 government requests
+and can take tens of minutes. Never run this on production to clear a cache.
+
+```sh
+mkdir -p artifacts/burst
+TRAZA_JOURNAL=artifacts/burst/live.jsonl node scripts/e2e/simultaneous-searches.mjs
+TRAZA_INDEXED=1 TRAZA_JOURNAL=artifacts/burst/indexed.jsonl node scripts/e2e/simultaneous-searches.mjs
+node scripts/e2e/queued-search.mjs
+node scripts/e2e/quick-search.mjs
+```
+
+The barrier launches 600 public forms with one tab per search and one
+Chromium context per 50 tabs. Set `TRAZA_ISOLATED=1` for a new browser
+context per user. This requires substantially more RAM and processes.
+`TRAZA_QA_PORTS=31744,31745,31746,31747,31748` spreads isolated Mac
+index sessions across five independent SSH loopback forwards to the same
+31743 listener on Thinker. This avoids dropping local connections at the
+workstation's listen backlog. The server sees the same visitor identity
+and rate limits. Set up each forward before starting the client. To split a run, set `TRAZA_VISITORS` and
+`TRAZA_OFFSET` for disjoint ranges, a separate `TRAZA_JOURNAL` per runner
+and a new `TRAZA_BARRIER_FILE` on each. Once both report ready, publish the
+same future Unix millisecond value atomically to the two barrier files.
+Use synchronized clocks and leave enough time to arm every tab.
+`TRAZA_QA_CONTAINER=1` selects port 3000 inside the QA network. Check all
+600 start times against the first final response and reconcile live query
+and snapshot digests with retained receipts before retiring QA. The
+`quick-search.mjs --live-public` smoke journey checks the customer link,
+both years, mobile width, the live result and a real CSV download.
+
+## Preview refresh and standby replication
+
+The two-year SECOP index is a disposable public projection kept outside
+customer checkpoints. Create `~/traza-buyer-index` mode 0755 on each host.
+The API mounts this directory read-only. Install `refresh-index.sh` in
+`/srv/traza` on Thinker, and the two `traza-buyer-index` systemd units under
+`~/.config/systemd/user`. Run `systemctl --user daemon-reload`, enable
+`traza-buyer-index.timer` with `--now` and start the service once for first
+build. Thinker alone runs the daily check at 10:30 UTC with up to five
+minutes of jitter. It runs independently of the elected application writer.
+The builder uses the deployed image without account files, one CPU and
+1,500 MiB memory. It checks the publisher first, replaces complete files
+atomically, and keeps the last verified copy on failure. Inspect
+`journalctl --user -u traza-buyer-index.service` for individual stages.
+
+Run `deploy/pegasus/install-index-sync.sh` on the Mac. The hourly agent
+streams changed public files through the awake Mac to Pegasus, checks
+SHA-256 before replacement and leaves the previous file intact if interrupted.
+Inspect the agent exit status and `~/.local/share/traza-ops/index-sync.errors`.
+The Mac monitor checks all six sync receipts and warns after 36 hours.
+If Thinker or the relay stays offline, expired indexes fail closed after 48 hours. Live
+search remains available. Retire older out-of-window files after confirming
+the new annual generation on both hosts.

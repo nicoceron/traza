@@ -17,7 +17,13 @@ try {
   assert.equal(api.status(), 200);
   assert((await api.json()).ready);
   console.log("Ready from navigation", elapsed(), "ms");
-  assert.equal((await plan).status(), 200);
+  const offer = await plan;
+  assert.equal(offer.status(), 200);
+  const {enabled,payments,sandbox,price,currency,interval} = await offer.json();
+  assert.deepEqual({enabled,payments,sandbox,price,currency,interval},
+    {enabled:true,payments:true,sandbox:false,price:9900,currency:"usd",interval:"month"});
+  await page.getByText("US$99",{exact:true}).first().waitFor();
+  console.log("Production plan enabled at US$99 per organization monthly");
   const login = page.getByRole("button", { name: "Ya tengo una cuenta" });
   await login.waitFor();
   console.log("Sign-in available", elapsed(), "ms");

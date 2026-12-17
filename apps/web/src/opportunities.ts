@@ -85,17 +85,22 @@ export async function canonicalHash(value: unknown): Promise<string> {
 export async function verifySnapshotHashes(snapshot: BuyerSnapshot) {
   const { snapshot_id, ...payload } = snapshot;
   if (snapshot.projection_sha256 !== await canonicalHash(snapshot.rows) || snapshot_id !== `bd-${await canonicalHash(payload)}`) throw new Error("BUYER_SNAPSHOT_HASH_MISMATCH");
-  for (const row of snapshot.rows) if (row.observation_id !== `bo-${await canonicalHash({ dataset_id: snapshot.dataset_id, source_row_id: row.source_row_id })}`) throw new Error("BUYER_OBSERVATION_ID_MISMATCH");
+  await Promise.all(snapshot.rows.map(async row => {
+    if (row.observation_id !== `bo-${await canonicalHash({ dataset_id: snapshot.dataset_id, source_row_id: row.source_row_id })}`) throw new Error("BUYER_OBSERVATION_ID_MISMATCH");
+  }));
 }
-export async function readBuyers(scope: BuyerScope, signal: AbortSignal, channel: BuyerChannel = "public_institutions"): Promise<BuyerResult> {
+export async function readBuyers(scope: BuyerScope, signal: AbortSignal, channel: BuyerChannel = "public_institutions", progress?: (message: string) => void): Promise<BuyerResult> {
   requirePublicBuyerChannel(channel);
   const checked = buyerScopeSchema.parse(scope);
-  const result = buyerResultSchema.safeParse(await publicJsonRead("/v1/buyer-discovery", {
+  return validateBuyerResult(await publicJsonRead("/v1/buyer-discovery", {
     ...(checked.order ? {order: checked.order} : {}),
     ...(checked.window_start ? {window_start: checked.window_start} : {}),
     ...(checked.page && checked.revision ? {page: String(checked.page), revision: checked.revision} : {}),
     buyer_channel: channel, stage: checked.stage, term: checked.term, year: String(checked.year), limit: String(checked.limit), ...(checked.department ? { department: checked.department } : {}),
-  }, signal));
+  }, signal, progress), checked);
+}
+export async function validateBuyerResult(data: unknown, checked: BuyerScope): Promise<BuyerResult> {
+  const result = buyerResultSchema.safeParse(data);
   if (!result.success) throw new Error("BUYER_RESPONSE_INVALID");
   if (canonicalJson(result.data.snapshot.scope) !== canonicalJson(checked)) throw new Error("BUYER_RESPONSE_SCOPE_MISMATCH");
   // Public LAN reads remain available. Private save/readback always requires WebCrypto.

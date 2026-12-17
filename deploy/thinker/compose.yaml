@@ -19,7 +19,7 @@ services:
     logging:
       options: {max-size: "5m", max-file: "3"}
   api:
-    image: traza:fresh-3
+    image: traza:burst-2
     network_mode: service:tunnel
     restart: "no"
     init: true
@@ -32,8 +32,11 @@ services:
       TRAZA_PUBLIC_BASE_URL: https://traza.nicocerond.workers.dev
       TRAZA_R2_BRIDGE_URL: https://traza.nicocerond.workers.dev/api/origin
       TRAZA_R2_SYNC_INTERVAL_SECONDS: "30"
+      TRAZA_BUYER_INDEX: /app/buyer-index
       MALLOC_ARENA_MAX: "2"
       NODE_OPTIONS: "--max-old-space-size=256"
+    volumes:
+      - ${HOME}/traza-buyer-index:/app/buyer-index:ro
     env_file:
       - path: ${HOME}/.config/agent-secrets/traza-${TRAZA_PROFILE:-thinker}.env
         format: raw

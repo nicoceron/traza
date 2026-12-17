@@ -24,6 +24,7 @@ await build({
   },
   build: {
     outDir: dist,
+    rollupOptions: { input: [join(root, "index.html"), join(root, "consulta.html")] },
     emptyOutDir: true,
     sourcemap: false,
     target: "es2022",

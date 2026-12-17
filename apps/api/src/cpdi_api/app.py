@@ -316,9 +316,9 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             with suppress(asyncio.CancelledError):
                 await refresh
             app.state.started = False
-            close_reads = getattr(services.opportunity_reads, "close", None)
-            if callable(close_reads):
-                await close_reads()
+            closer = getattr(services.opportunity_reads, "close", None)
+            if closer is not None:
+                await closer()
             services.logger.info("api_stopped", release_id=settings.common.release_id)
 
     app = FastAPI(
@@ -963,6 +963,24 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         del principal
         _closed_parameters(request, set())
         return market_answerability_catalog()
+
+    @app.get("/v1/buyer-preview", operation_id="buyers.preview")
+    async def buyer_preview(
+        request: Request,
+        principal: entity_read,
+        stage: str = Query(pattern="^(plans|processes|contracts)$"),
+        term: str = Query(min_length=3, max_length=80),
+        year: int = Query(ge=2022, le=9998),
+    ) -> dict[str, Any]:
+        del principal
+        _closed_parameters(request, {"stage", "term", "year"})
+        if services.opportunity_reads is None:
+            raise DependencyUnavailable("Índice no disponible.", code="BUYER_INDEX_UNAVAILABLE")
+        try:
+            scope = BuyerScope(stage=stage, term=term, year=year, department=None, limit=10)
+        except ValidationError:
+            raise ContractViolation("Consulta no válida.", code="BUYER_SCOPE_INVALID") from None
+        return await run_in_threadpool(services.opportunity_reads.preview, scope)
 
     @app.get("/v1/buyer-discovery", operation_id="buyers.discover", response_model=BuyerResult)
     async def buyers_discover(

@@ -95,13 +95,24 @@ class PublicReadCache:
                 "INSERT INTO attempts VALUES(?,?,?,?,?)", (run_id, key, now, "running", reservation)
             )
 
-    def commit(self, key: str, run_id: str, now: float, reference: ObjectRef) -> None:
+    def commit(
+        self,
+        key: str,
+        run_id: str,
+        now: float,
+        reference: ObjectRef,
+        *,
+        actual_bytes: int | None = None,
+    ) -> None:
         with closing(self._connect()) as db, db:
             db.execute(
                 "INSERT OR REPLACE INTO cache VALUES(?,?,?)",
                 (key, now, reference.model_dump_json()),
             )
-            db.execute("UPDATE attempts SET status='succeeded' WHERE id=?", (run_id,))
+            db.execute(
+                "UPDATE attempts SET status='succeeded', reserved=coalesce(?,reserved) WHERE id=?",
+                (actual_bytes, run_id),
+            )
 
     def complete_validation(self, run_id: str) -> None:
         """Finish a metered metadata probe without publishing any serving cache entry."""
