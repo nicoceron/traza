@@ -116,7 +116,7 @@ def test_runtime_topology_matches_frozen_registry() -> None:
         encoding="utf-8"
     )
     assert '"API_BIND_HOST": "127.0.0.1"' in container_runtime
-    assert "internal_app" not in container_runtime
+    assert '"--host",\n                            "127.0.0.1",' in container_runtime
 
 
 def test_catalog_and_app_migrations_from_empty_and_previous_state(tmp_path: Path) -> None:

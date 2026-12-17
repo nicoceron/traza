@@ -1,11 +1,20 @@
-import { Container, ContainerProxy, getContainer } from "@cloudflare/containers";
-
-export { ContainerProxy };
-
+import { assess, control, originFor, pulse, route } from "./continuity";
+import { receive } from "./receiver";
+import { maintainFiles, privateFile } from "./private-files";
 export interface Env {
-  TRAZA_CONTAINER: DurableObjectNamespace<TrazaContainer>;
+  ASSETS: Fetcher;
   TRAZA_STATE: R2Bucket;
+  TRAZA_ORIGIN: Fetcher;
+  TRAZA_STANDBY: Fetcher;
+  TRAZA_RECEIVER_KEY?: string;
+  TRAZA_RECEIVER_QA_KEY?: string;
+  TRAZA_CHECKPOINT_TOKEN?: string;
   TRAZA_PUBLIC_BASE_URL?: string;
+  TRAZA_POLAR_ENVIRONMENT?: string;
+  TRAZA_POLAR_ORGANIZATION?: string;
+  TRAZA_POLAR_TOKEN?: string;
+  TRAZA_POLAR_PRODUCT?: string;
+  TRAZA_POLAR_WEBHOOK?: string;
   CPDI_OIDC_ISSUER?: string;
   CPDI_OIDC_CLIENT_ID?: string;
   CPDI_OIDC_CLIENT_SECRET?: string;
@@ -13,8 +22,106 @@ export interface Env {
   CPDI_CUSTOMER_PUBLIC_ORIGIN?: string;
 }
 
-const ALLOWED_R2_KEY =
-  /^(state\/(?:app\.sqlite|runtime-secrets\.json)|work\/(?:object-store|tenant-documents)\.tar\.gz)$/;
+const CHECKPOINT = "state/checkpoint-v2.zip";
+const HSTS_HEADER = "max-age=63072000; includeSubDomains; preload";
+const DEFAULT_CSP =
+  "default-src 'self'; connect-src 'self' https://tile.openstreetmap.org; " +
+  "img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; " +
+  "script-src 'self'; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; " +
+  "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const PUBLIC_EDGE_CACHE_CONTROL =
+  "public, max-age=60, s-maxage=1800, stale-while-revalidate=86400, stale-if-error=86400";
+const PUBLIC_CDN_CACHE_CONTROL =
+  "public, max-age=1800, stale-while-revalidate=86400, stale-if-error=86400";
+const BOUNDARIES_CACHE_CONTROL =
+  "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800, stale-if-error=604800";
+const BOUNDARIES_CDN_CACHE_CONTROL =
+  "public, max-age=86400, stale-while-revalidate=604800, stale-if-error=604800";
+
+function withSecurityHeaders(response: Response, extra?: Record<string, string>): Response {
+  const headers = new Headers(response.headers);
+  const isVectorTile = (headers.get("Content-Type") ?? "").startsWith(
+    "application/vnd.mapbox-vector-tile",
+  );
+  if (!isVectorTile) {
+    // Worker fetch() decodes origin Content-Encoding on read; let the edge re-encode cleanly.
+    headers.delete("Content-Encoding");
+    headers.delete("Content-Length");
+  }
+  headers.set("Strict-Transport-Security", HSTS_HEADER);
+  const existingCsp = headers.get("Content-Security-Policy");
+  if (!existingCsp) {
+    headers.set("Content-Security-Policy", DEFAULT_CSP);
+  } else if (existingCsp.includes("https://api.cpdi.internal")) {
+    headers.set(
+      "Content-Security-Policy",
+      existingCsp.replace(/\s*https:\/\/api\.cpdi\.internal\b/g, ""),
+    );
+  }
+  if (!headers.has("X-Content-Type-Options")) headers.set("X-Content-Type-Options", "nosniff");
+  if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "DENY");
+  if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "no-referrer");
+  if (!headers.has("Permissions-Policy")) {
+    headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  }
+  if (extra) {
+    for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function withNoStoreSecurityHeaders(response: Response, extra?: Record<string, string>): Response {
+  return withSecurityHeaders(response, {
+    "Cache-Control": "private, no-store",
+    "CDN-Cache-Control": "no-store",
+    ...extra,
+  });
+}
+
+function isAllowlistedPublicApi(request: Request, url: URL): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  if (url.pathname === "/api/cpdi-public") {
+    const rawPath = url.searchParams.get("path") ?? "";
+    // A partial screening is a valid HTTP 200. Only the origin can tell when
+    // a verified list snapshot is reusable and when to retry a failed source.
+    // Paging and saving require the exact snapshot retained by the active API.
+    // A cached first page can outlive that host after a failover or restart.
+    return Boolean(rawPath) && rawPath !== "/v1/buyer-discovery" && !rawPath.startsWith("/health/") &&
+      !rawPath.startsWith("/v1/organizations/");
+  }
+  if (url.pathname === "/api/cpdi-geo") {
+    const view = url.searchParams.get("view") ?? "catalog";
+    return view === "catalog" || view === "manifest";
+  }
+  return false;
+}
+
+function hasDirective(header: string | null, directive: string): boolean {
+  if (!header) return false;
+  return header
+    .toLowerCase()
+    .split(",")
+    .some((part) => part.trim().split("=")[0].trim() === directive);
+}
+
+function isCacheablePublicUpstream(upstream: Response): boolean {
+  if (upstream.status !== 200 || upstream.headers.has("Set-Cookie")) return false;
+  const cc = upstream.headers.get("Cache-Control");
+  const cdnCc = upstream.headers.get("CDN-Cache-Control");
+  if (
+    hasDirective(cc, "no-store") ||
+    hasDirective(cc, "private") ||
+    hasDirective(cdnCc, "no-store") ||
+    hasDirective(cdnCc, "private")
+  ) {
+    return false;
+  }
+  return hasDirective(cc, "public");
+}
 
 function withEdgeVisitorHeaders(request: Request): Request {
   const headers = new Headers(request.headers);
@@ -28,146 +135,281 @@ function withEdgeVisitorHeaders(request: Request): Request {
   return new Request(request, { headers });
 }
 
-function buildContainerEnv(env: Env): Record<string, string> {
-  const vars: Record<string, string> = {
-    TRAZA_PUBLIC_BASE_URL: env.TRAZA_PUBLIC_BASE_URL ?? "https://traza.nicocerond.workers.dev",
-    TRAZA_R2_BRIDGE_URL: "http://traza-r2.internal",
-  };
-  const optionalKeys = [
-    "CPDI_OIDC_ISSUER",
-    "CPDI_OIDC_CLIENT_ID",
-    "CPDI_OIDC_CLIENT_SECRET",
-    "CPDI_OIDC_COOKIE_SECRET",
-    "CPDI_CUSTOMER_PUBLIC_ORIGIN",
-  ] as const;
-  for (const key of optionalKeys) {
-    const value = env[key];
-    if (typeof value === "string" && value.trim()) {
-      vars[key] = value.trim();
+async function checkpoint(request: Request, env: Env): Promise<Response> {
+  const key = CHECKPOINT;
+  if (request.method === "GET") {
+    const object = await env.TRAZA_STATE.get(key);
+    if (!object) {
+      return new Response("Not found", { status: 404 });
     }
-  }
-  return vars;
-}
-
-function unavailableResponse(code: string, safeMessage: string): Response {
-  return new Response(
-    JSON.stringify({
-      contract_version: "1.0",
-      error: {
-        code,
-        safe_message: safeMessage,
-        retryable: true,
-      },
-    }),
-    {
-      status: 503,
+    return new Response(object.body, {
+      status: 200,
       headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-store",
-        "Retry-After": "5",
+        "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        ETag: object.httpEtag,
       },
-    },
+    });
+  }
+  if (request.method === "PUT") {
+    if (!request.body) return new Response("Missing checkpoint", { status: 400 });
+    const match = request.headers.get("if-match")?.replace(/^"|"$/g, "");
+    if (!match && request.headers.get("if-none-match") !== "*") {
+      return new Response("Missing checkpoint precondition", { status: 428 });
+    }
+    const stored = await env.TRAZA_STATE.put(key, request.body, {
+      onlyIf: match ? { etagMatches: match } : { etagDoesNotMatch: "*" },
+      httpMetadata: {
+        contentType: request.headers.get("Content-Type") ?? "application/octet-stream",
+      },
+    });
+    if (!stored) return new Response("State changed", { status: 412 });
+    return new Response("OK", {
+      headers: {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        ETag: stored.httpEtag,
+      },
+    });
+  }
+  return new Response("Method not allowed", { status: 405 });
+}
+
+// The supervisor can publish immutable files and conditionally replace the live index.
+// Daily recovery copies have no origin-facing route.
+function authorizedSupervisor(request: Request, env: Env): boolean {
+  const token = env.TRAZA_CHECKPOINT_TOKEN;
+  if (!token || token.length < 64) return false;
+  const encoder = new TextEncoder();
+  const expected = encoder.encode(`Bearer ${token}`);
+  const actual = encoder.encode(request.headers.get("Authorization") ?? "");
+  return actual.byteLength === expected.byteLength && crypto.subtle.timingSafeEqual(actual, expected);
+}
+
+// A missed 07:15 UTC tick is retried on the next run. Never overwrite a
+// verified daily archive twice or publish the origin-facing checkpoint key.
+async function rotateCheckpoint(env: Env, time: number): Promise<string> {
+  const day = new Date(time - (7 * 60 + 15) * 60_000);
+  const date = day.toISOString().slice(0, 10);
+  const key = `recovery/day-${day.getUTCDay()}.zip`;
+  const existing = await env.TRAZA_STATE.head(key);
+  if (existing?.customMetadata?.date === date && existing.size > 0
+      && existing.etag === existing.customMetadata.sourceETag) return key;
+  const source = await env.TRAZA_STATE.get(CHECKPOINT);
+  if (!source?.size) throw new Error("TRAZA_CHECKPOINT_MISSING");
+  const backup = await env.TRAZA_STATE.put(key, source.body, {
+    onlyIf: existing ? { etagMatches: existing.etag } : { etagDoesNotMatch: "*" },
+    httpMetadata: { contentType: "application/zip" },
+    customMetadata: { date, sourceETag: source.etag, checkpointTime: source.uploaded.toISOString() },
+  });
+  if (!backup || backup.size !== source.size || backup.etag !== source.etag) {
+    throw new Error("TRAZA_RECOVERY_COPY_FAILED");
+  }
+  return key;
+}
+
+async function checkOrigin(origin: Fetcher, timeout = 15000): Promise<void> {
+  const response = await origin.fetch(
+    "http://traza.nicocerond.workers.dev/api/cpdi-public?path=%2Fhealth%2Fready",
+    { redirect: "manual", signal: AbortSignal.timeout(timeout) },
   );
-}
-
-export class TrazaContainer extends Container<Env> {
-  defaultPort = 3000;
-  sleepAfter = "10m";
-  enableInternet = true;
-
-  constructor(ctx: ConstructorParameters<typeof Container<Env>>[0], env: Env) {
-    super(ctx, env);
-    this.envVars = buildContainerEnv(env);
+  // Throttling a probe proves reachability but says nothing about readiness.
+  // Preserve the monitor error without promoting on a quota response.
+  if (timeout < 15000 && response.status === 429) {
+    await response.body?.cancel();
+    return;
   }
-
-  override async fetch(request: Request): Promise<Response> {
-    try {
-      const state = await this.getState();
-      if (!this.ctx.container?.running || state.status !== "healthy") {
-        await this.startAndWaitForPorts(3000, {
-          abort: request.signal,
-          portReadyTimeoutMS: 60_000,
-          instanceGetTimeoutMS: 30_000,
-        });
-      }
-      return await super.fetch(withEdgeVisitorHeaders(request));
-    } catch (err) {
-      console.error("traza_container_fetch_error", {
-        message: err instanceof Error ? err.message : String(err),
-      });
-      return unavailableResponse(
-        "PREVIEW_CONTAINER_STARTING",
-        "Traza is waking up its preview container. Retry in a few seconds.",
-      );
-    }
+  if (!response.ok || (await response.json<{ ready?: boolean }>()).ready !== true) {
+    throw new Error("TRAZA_ORIGIN_UNAVAILABLE");
   }
 }
 
-// Assign via property [[Set]] rather than an ES2022 static class field so
-// Container's `static set outboundByHost` registers the handler in ContainerProxy.
-TrazaContainer.outboundByHost = {
-  "traza-r2.internal": async (request: Request, env: Env): Promise<Response> => {
-    try {
-      const url = new URL(request.url);
-      const key = url.pathname.replace(/^\/+/, "");
-      if (!ALLOWED_R2_KEY.test(key)) {
-        return new Response("Forbidden key", { status: 403 });
-      }
-      if (request.method === "GET") {
-        const object = await env.TRAZA_STATE.get(key);
-        if (!object) {
-          return new Response("Not found", { status: 404 });
-        }
-        return new Response(object.body, {
-          status: 200,
-          headers: {
-            "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
-            "Cache-Control": "no-store",
-            ETag: object.httpEtag,
-          },
-        });
-      }
-      if (request.method === "PUT") {
-        const body = await request.arrayBuffer();
-        const stored = await env.TRAZA_STATE.put(key, body, {
-          httpMetadata: {
-            contentType: request.headers.get("Content-Type") ?? "application/octet-stream",
-          },
-        });
-        return new Response(
-          JSON.stringify({ ok: true, key, size: body.byteLength, etag: stored?.httpEtag ?? "" }),
-          {
-            status: 200,
-            headers: { "Content-Type": "application/json; charset=utf-8" },
-          },
-        );
-      }
-      return new Response("Method not allowed", { status: 405 });
-    } catch (err) {
-      console.error("traza_r2_bridge_error", {
-        method: request.method,
-        message: err instanceof Error ? err.message : String(err),
-      });
-      return unavailableResponse(
-        "R2_BRIDGE_UNAVAILABLE",
-        "Persistent storage is temporarily unavailable.",
-      );
-    }
-  },
-};
+// During a switch only these read-only bootstrap operations can safely wait
+// and try again. Never replay checkout, login, callback or mutation traffic.
+async function forward(env: Env, request: Request, url: URL): Promise<Response> {
+  const {role} = await route(env);
+  const path = url.searchParams.get("path");
+  const bootstrap = request.method === "GET" && (
+    url.pathname === "/healthz" ||
+    (url.pathname === "/api/cpdi-public" && path === "/health/ready") ||
+    (url.pathname === "/api/cpdi-private" &&
+      ["/v1/auth/config", "/v1/auth/plan", "/v1/auth/session"].includes(path ?? ""))
+  );
+  if (!bootstrap) return originFor(env, role.active).fetch(request, {redirect: "manual"});
+
+  // Include the elected origin's final restore and database initialization.
+  // Space attempts out so a burst of open tabs doesn't saturate the tunnel.
+  const deadline = Date.now() + 32000;
+  let target = role;
+  for (let attempt = 0; attempt < 18; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const response = await originFor(env, target.active).fetch(new Request(request), {
+      redirect: "manual", signal: AbortSignal.timeout(Math.min(3000, remaining)),
+    }).catch(() => null);
+    if (response && ![502,503,504,521,522,523,524,530].includes(response.status)) return response;
+    await response?.body?.cancel();
+    if (request.signal.aborted) break;
+    const delay = Math.min(2000, 500 * (attempt + 1), deadline - Date.now());
+    if (delay <= 0 || attempt === 17) break;
+    await new Promise(resolve => setTimeout(resolve, delay));
+    target = (await route(env)).role;
+  }
+  throw new Error("TRAZA_BOOTSTRAP_UNAVAILABLE");
+}
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async scheduled(event: ScheduledController, env: Env) {
+    const state = await route(env);
+    const [origin, backup] = await Promise.allSettled([
+      checkOrigin(originFor(env, state.role.active)), rotateCheckpoint(env, event.scheduledTime),
+    ]);
+    const status = await assess(env, state, origin.status === "fulfilled", event.scheduledTime);
+    const failures = [];
+    if (!status.peerReady && event.scheduledTime - state.role.since > 300000) {
+      failures.push("standby");
+    }
+    if (origin.status === "rejected") failures.push("origin");
+    if (backup.status === "rejected") failures.push("backup");
+    const time = event.scheduledTime;
+    if (backup.status === "fulfilled") {
+      try {
+        const last = await env.TRAZA_STATE.head("ops/files.json");
+        if (!last || time - last.uploaded.getTime() >= 23 * 3600000) {
+          await maintainFiles(env.TRAZA_STATE, CHECKPOINT, time);
+        }
+      } catch {
+        failures.push("files");
+      }
+    }
+    // Private operational state only. Keep the last failure even after recovery.
+    const report = JSON.stringify({
+      checkedAt: event.scheduledTime, failures, ...status,
+      archive: backup.status === "fulfilled" ? backup.value : null,
+    });
+    await env.TRAZA_STATE.put("ops/latest.json", report);
+    if (failures.length) {
+      await env.TRAZA_STATE.put("ops/last-failure.json", report);
+      throw new Error("TRAZA_CHECK_FAILED " + failures.join(","));
+    }
+  },
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    if (
+      url.pathname === "/api/dane-department-boundaries" &&
+      (request.method === "GET" || request.method === "HEAD")
+    ) {
+      // Serve pre-built hash-verified 33-department GeoJSON straight from Cloudflare ASSETS.
+      const assetUrl = new URL("/data/colombia-departments-igac-2024.geojson", url.origin);
+      const asset = await env.ASSETS.fetch(new Request(assetUrl, { method: request.method }));
+      if (asset.ok) {
+        return withSecurityHeaders(asset, {
+          "Content-Type": "application/geo+json; charset=utf-8",
+          "Cache-Control": BOUNDARIES_CACHE_CONTROL,
+          "CDN-Cache-Control": BOUNDARIES_CDN_CACHE_CONTROL,
+        });
+      }
+    }
+    if (url.pathname === "/suscripcion") {
+      // Polar appends a portal credential. Traza uses its own session and
+      // checks entitlements with Polar, so drop it before loading any assets.
+      if (url.searchParams.has("customer_session_token")) {
+        const status = url.searchParams.get("retorno") === "1" ? "?retorno=1" : "";
+        return withNoStoreSecurityHeaders(
+          new Response(null, {
+            status: 303,
+            headers: {
+              Location: "/suscripcion" + status,
+            },
+          }),
+        );
+      }
+      return withNoStoreSecurityHeaders(await env.ASSETS.fetch(request));
+    }
+    if (url.pathname === "/api/delivery/inbox") {
+      return withNoStoreSecurityHeaders(await receive(env, request));
+    }
+    if (url.pathname.startsWith("/api/origin/")) {
+      if (!authorizedSupervisor(request, env)) {
+        return new Response(null, {
+          status: 404,
+          headers: { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store" },
+        });
+      }
+      try {
+        const key = url.pathname.slice("/api/origin/".length);
+        const state = await route(env);
+        if (key === "pulse") {
+          return withNoStoreSecurityHeaders(
+            await pulse(env, request, state, (origin) => checkOrigin(origin, 2500)),
+          );
+        }
+        const result = await control(env, request, key, state);
+        if (key === "ready" && result?.status === 204) {
+          // The edge checks the origin itself. A delayed cron update must not disable recovery.
+          const started = Date.now();
+          ctx.waitUntil(
+            checkOrigin(originFor(env, state.role.active)).then(
+              () => assess(env, state, true, started),
+              () => assess(env, state, false, started),
+            ),
+          );
+        }
+        if (result) return withNoStoreSecurityHeaders(result);
+        return await (key === CHECKPOINT
+          ? checkpoint(request, env)
+          : privateFile(env.TRAZA_STATE, request, key));
+      } catch (err) {
+        console.error("traza_r2_bridge_error", {
+          method: request.method,
+          message: err instanceof Error ? err.message : String(err),
+        });
+        return withNoStoreSecurityHeaders(
+          Response.json(
+            {
+              contract_version: "1.0",
+              error: {
+                code: "R2_BRIDGE_UNAVAILABLE",
+                safe_message: "Persistent storage is temporarily unavailable.",
+                retryable: true,
+              },
+            },
+            { status: 503, headers: { "Retry-After": "5" } },
+          ),
+        );
+      }
+    }
+    const allowlistedPublic = isAllowlistedPublicApi(request, url);
+    const originUrl = new URL(url.toString());
+    originUrl.protocol = "http:"; // encrypted tunnel terminates beside the loopback listener
+    // Only the elected origin receives traffic.
+    const origin = withEdgeVisitorHeaders(new Request(originUrl, request));
     try {
-      const container = getContainer(env.TRAZA_CONTAINER, "demo-v1");
-      return await container.fetch(request);
+      const upstream = await forward(env, origin, url);
+      if (allowlistedPublic && isCacheablePublicUpstream(upstream)) {
+        return withSecurityHeaders(upstream, {
+          "Cache-Control": PUBLIC_EDGE_CACHE_CONTROL,
+          "CDN-Cache-Control": PUBLIC_CDN_CACHE_CONTROL,
+        });
+      }
+      return withNoStoreSecurityHeaders(upstream);
     } catch (err) {
       console.error("traza_worker_fetch_error", {
         message: err instanceof Error ? err.message : String(err),
       });
-      return unavailableResponse(
-        "PREVIEW_CONTAINER_STARTING",
-        "Traza is waking up its preview container. Retry in a few seconds.",
+      return withNoStoreSecurityHeaders(
+        Response.json(
+          {
+            contract_version: "1.0",
+            error: {
+              code: "TRAZA_ORIGIN_UNAVAILABLE",
+              safe_message: "Traza no está disponible. Vuelve a intentarlo en unos segundos.",
+              retryable: true,
+            },
+          },
+          { status: 503, headers: { "Retry-After": "5" } },
+        ),
       );
     }
   },

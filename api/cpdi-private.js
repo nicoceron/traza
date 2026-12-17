@@ -300,6 +300,7 @@ async function handler(request, response) {
   try {
     // Exactly one attempt. An uncertain write must be reconciled with its same key.
     const result = await fetch(upstream, { method, headers, body, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    if ((method === "POST" && path !== "/v1/auth/login" && result.ok) || (callback && result.status === 303)) await require("./checkpoint.js")();
     if (result.status === 429 && retryAfter(result.headers)) response.setHeader("Retry-After", retryAfter(result.headers));
     if (authRoute || sharedRoute) {
       const setCookies = result.headers.getSetCookie().filter(value => sharedRoute ? /^__Host-cpdi-share=/.test(value) : /^__Host-cpdi-(?:session|oauth)=/.test(value));
