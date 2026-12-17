@@ -1,3 +1,4 @@
+import { boundariesCredit } from "./SourceCredits";
 import { useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -32,7 +33,7 @@ export function TerritoryMap({ selectedCode, onSelect }: { selectedCode: string;
           sources: {
             departments: {
               type: "geojson",
-              data: "/api/dane-department-boundaries",
+              data: "/data/colombia-departments-igac-2024.geojson",
             },
           },
           layers: [
@@ -69,7 +70,7 @@ export function TerritoryMap({ selectedCode, onSelect }: { selectedCode: string;
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
       map.addControl(new maplibregl.AttributionControl({
         compact: true,
-        customAttribution: "Límites: IGAC / DANE DIVIPOLA (CC BY 4.0)",
+        customAttribution: boundariesCredit,
       }));
       map.on("mouseenter", "departments-fill", () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", "departments-fill", () => { map.getCanvas().style.cursor = ""; });
@@ -97,7 +98,7 @@ export function TerritoryMap({ selectedCode, onSelect }: { selectedCode: string;
   }, [selectedCode]);
 
   return <div className="territory-map-container">
-    <div ref={host} className="territory-map" role="region" aria-label={`Mapa oficial DANE con departamento ${selectedCode} seleccionado`} data-map-state={error ? "error" : ready ? "ready" : "loading"} />
+    <div ref={host} className="territory-map" role="region" aria-label={`Mapa departamental con departamento ${selectedCode} seleccionado`} data-map-state={error ? "error" : ready ? "ready" : "loading"} />
     {error ? <p className="map-status" role="alert">No se pudo dibujar el mapa. Puedes seguir consultando los indicadores con el selector de departamento.</p> : !ready ? <p className="map-status" role="status">Cargando límites departamentales…</p> : null}
   </div>;
 }

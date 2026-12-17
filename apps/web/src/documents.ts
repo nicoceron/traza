@@ -253,7 +253,27 @@ async function settle<T>(token: string, tenant: string, actor: string, marker: M
     const retained = await retainedOperation(token, tenant, marker, current);
     const raw = posted as Record<string, unknown>;
     const record = raw[retained.operation.resource_type === "kyb_request" ? "request" : retained.operation.resource_type] ?? raw;
-    if (await canonicalHash(record) !== await canonicalHash(retained.record)) throw new Error("DOCUMENT_INTEGRITY_INVALID");
+    if (await canonicalHash(record) !== await canonicalHash(retained.record)) {
+      // The operation receipt pins the withdrawal. A synchronous purge can
+      // already have committed the next revision when the POST returns.
+      if (!marker.action.startsWith("document.delete:")) throw new Error("DOCUMENT_INTEGRITY_INVALID");
+      const pending = (retained.result as DocumentView).document;
+      const final = (await validateDocument(posted, tenant)).document;
+      if (pending.quarantine !== "deletion_pending" || final.quarantine !== "deleted" ||
+          final.document_id !== pending.document_id || final.case_id !== pending.case_id ||
+          final.revision !== pending.revision + 1 || final.previous_sha256 !== pending.sha256 ||
+          !final.deletion?.object_deleted || final.object.sha256 !== pending.object.sha256) {
+        throw new Error("DOCUMENT_INTEGRITY_INVALID");
+      }
+      assertCurrent(current);
+      const confirmed = await readDocument(token, tenant, final.document_id, final.revision);
+      if (confirmed.document.sha256 !== final.sha256 || confirmed.content_available || confirmed.display_name !== null) {
+        throw new Error("DOCUMENT_INTEGRITY_INVALID");
+      }
+      assertCurrent(current);
+      forget(tenant, actor, marker, current);
+      return confirmed as T;
+    }
     assertCurrent(current);
     forget(tenant, actor, marker, current);
     // The issuer's one-time link is intentionally never retained/reconstructed.

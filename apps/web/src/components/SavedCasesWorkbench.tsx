@@ -1,3 +1,4 @@
+import { useSubscription } from "./Subscription";
 import { PrivateWorkspaceAccess, usePrivateWorkspace } from "./PrivateWorkspace";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -15,7 +16,8 @@ export function SavedCasesWorkbench({ draft }: { draft?: CaseDraft | undefined }
   const token = useRef(workspace.session?.token ?? "");
   const tenant = workspace.session?.principal.tenant_id ?? "", actor = workspace.session?.principal.principal_id ?? "";
   const permissions = workspace.session?.principal.permissions ?? [];
-  const canWrite = permissions.includes("*") || ["case:create", "case:write"].every(permission => permissions.includes(permission));
+  const { canEdit } = useSubscription();
+  const canWrite = canEdit && (permissions.includes("*") || ["case:create", "case:write"].every(permission => permissions.includes(permission)));
   const [current, setCurrent] = useState<SavedCase | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");

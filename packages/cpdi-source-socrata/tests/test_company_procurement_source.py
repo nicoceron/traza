@@ -25,6 +25,7 @@ def _metadata(source_identity: str, revision: object = 1790000000, **changes: st
     fields = {**semantics.COMPANY_PROCUREMENT_SCHEMA[source_identity], **changes}
     return {
         "id": source_identity.rsplit(":", 1)[1],
+        "licenseId": "CC_40_BY_SA",
         "rowsUpdatedAt": revision,
         "columns": [
             {"fieldName": ":id", "dataTypeName": "meta_data"},

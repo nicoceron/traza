@@ -845,3 +845,4 @@ with runtime_startup_lock(settings.common.state_dir):
 # creating both objects does not expose either one's routes on the other port.
 app = create_app(settings, services)
 internal_app = create_internal_callback_app(settings, services)
+internal_app.state.commerce = app.state.commerce

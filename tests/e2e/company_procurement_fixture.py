@@ -102,6 +102,7 @@ class ProcurementSource:
         seen = sum(1 for url, _ in self.calls if url.endswith(f"/api/views/{dataset}.json"))
         return {
             "id": dataset,
+            "licenseId": "CC_40_BY_SA",
             "rowsUpdatedAt": self.revisions[dataset][min(seen - 1, 1)],
             "columns": [
                 {"fieldName": "unrelated_column", "dataTypeName": "text"},

@@ -28,9 +28,9 @@ def test_repeated_refresh_counts_only_selected_sources_after_policy_narrowing(ap
     assert response.status_code == 200, response.text
     initial = WorkRevision.model_validate(response.json())
     broad_policy = pinned_policy(initial.evidence)
-    assert len(fetch.calls) == 3
+    assert len(fetch.calls) == 2
     body = policy_body()
-    body["checks"][0].update(source_id="UN_SECURITY_COUNCIL", check_id="source-UN_SECURITY_COUNCIL")
+    body["checks"][0].update(source_id="OFAC_SDN", check_id="source-OFAC_SDN")
     ctx = context("narrow-policy-draft")
     with api_bundle.state.write(ctx) as session:
         draft = session.policies.create(PolicyContent.model_validate(body), ctx)
@@ -75,8 +75,8 @@ def test_repeated_refresh_counts_only_selected_sources_after_policy_narrowing(ap
     with api_bundle.state.read(request) as session:
         attempt = session.usage.attempts(request).items[0]
         assert attempt.source_calls == 0 and attempt.outcome == "reused"
-        assert attempt.sources == ["isolated-test-company:UN_SECURITY_COUNCIL"]
-    assert len(fetch.calls) == 3
+        assert attempt.sources == ["isolated-test-company:OFAC_SDN"]
+    assert len(fetch.calls) == 2
     ctx = context("restore-broad-policy")
     with api_bundle.state.write(ctx) as session:
         refreshed = session.workflows.get(initial.case_id, ctx)
@@ -99,4 +99,4 @@ def test_repeated_refresh_counts_only_selected_sources_after_policy_narrowing(ap
 
     service.gate = ClosedGate()
     assert asyncio.run(service.execute_batch(batch.batch_id, request, max_items=1)) == result
-    assert len(fetch.calls) == 3
+    assert len(fetch.calls) == 2

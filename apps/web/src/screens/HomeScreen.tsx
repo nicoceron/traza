@@ -42,7 +42,7 @@ export function HomeScreen() {
         eyebrow="Centro de decisiones"
         title="¿Qué necesitas resolver?"
         description={session ? "Tu trabajo asignado, lo que requiere atención y los casos recientes de tu organización. Solo se muestra trabajo guardado real." : "Encuentra clientes, busca proveedores o revisa una relación. Cada resultado conserva fuente y alcance; inicia sesión para continuar tu trabajo privado."}
-        actions={<Link className="button button-secondary" to="/cases"><DatabaseZap size={16} /> Biblioteca de casos</Link>}
+        actions={session ? <Link className="button button-secondary" to="/cases"><DatabaseZap size={16} /> Biblioteca de casos</Link> : <Link className="button button-primary" to="/suscripcion">Ver plan para equipos <ArrowRight size={16}/></Link>}
       />
       {/* Returning users see actual work first; decision templates follow. */}
       {session?.principal.tenant_id ? <HomeWork key={JSON.stringify([session.principal.tenant_id, session.principal.principal_id, session.token, session.expiresAt])} /> : null}

@@ -1,7 +1,7 @@
 """P22 bounded source snapshots for public organization evidence.
 
 P07 owns network access, P09/P12 validate projections, P03/P05 own storage.
-Only safe projections survive: mixed OFAC/UN raw files are removed with scratch.
+Only safe projections survive. Raw OFAC files are removed with scratch.
 The receipt-backed procurement join is delegated to ``organization_procurement``.
 """
 
@@ -52,15 +52,16 @@ from cpdi_source_web import (
     UN_REDIRECT_HOSTS,
     normalize_aliases,
     normalize_sdn,
-    normalize_un_entities,
     normalized_name,
     screen_name,
-    screen_un_name,
 )
 
 STORAGE_BUDGET = 512 * 1024 * 1024
 MAX_BYTES = 16 * 1024 * 1024
 SCREENING_SOURCE_SECONDS = 30
+# A cold SDN transfer can take over 45 seconds. Keep the shared deadline
+# below the 105-second web gateway limit and reserve time for the alias file.
+SDN_TRANSFER_SECONDS = 70
 SCREENING_BUDGET_SECONDS = 95
 LOOKUP_TTL_SECONDS = 6 * 3600
 LOOKUP_MAX_BYTES = 512_000
@@ -108,7 +109,7 @@ class OrganizationReads:
     async def _snapshot(
         self, url, query, parser, *, version, ttl, max_bytes=MAX_BYTES, timeout_seconds=35
     ):
-        if url not in {COMPANY_URL, SDN_URL, ALT_URL, UN_CONSOLIDATED_URL}:
+        if url not in {COMPANY_URL, SDN_URL, ALT_URL}:
             raise ContractViolation(
                 "Source is not allowlisted.", code="ORGANIZATION_SOURCE_INVALID"
             )
@@ -186,8 +187,8 @@ class OrganizationReads:
             connect_timeout_seconds=5,
             read_timeout_seconds=15,
             max_response_bytes=max_bytes,
-            max_attempts=1,
-            retryable_status_codes=set(),
+            max_attempts=2 if url in {SDN_URL, ALT_URL} else 1,
+            retryable_status_codes={502, 503, 504} if url in {SDN_URL, ALT_URL} else set(),
             user_agent="CPDI-organization-evidence/1",
         )
         context = RunContext(
@@ -355,7 +356,9 @@ class OrganizationReads:
                     parser,
                     version=version,
                     ttl=SCREENING_TTL_SECONDS,
-                    timeout_seconds=SCREENING_SOURCE_SECONDS,
+                    timeout_seconds=SDN_TRANSFER_SECONDS
+                    if url == SDN_URL
+                    else SCREENING_SOURCE_SECONDS,
                 )
         except ContractViolation:
             raise
@@ -397,21 +400,9 @@ class OrganizationReads:
         }, snapshots
 
     async def _screen_un(self, name, deadline):
-        def normalize_scoped(body):
-            return {**normalize_un_entities(body), "screening_policy": UN_SCREENING_POLICY}
-
-        try:
-            snapshot = await self._screening_snapshot(
-                UN_CONSOLIDATED_URL, normalize_scoped, UN_SCREENING_VERSION, deadline
-            )
-            result = screen_un_name(name, snapshot["projection"], strong_aliases_only=True)
-            return {
-                **result,
-                "version": UN_SCREENING_VERSION,
-                "evidence": [snapshot["evidence"]],
-            }, [snapshot]
-        except ContractViolation as error:
-            return self._unavailable(UN_SCREENING_VERSION, error.to_error_detail().code), []
+        # Preserve the independent receipt for policies that require the UN list.
+        # Never treat missing commercial permission as a negative search result.
+        return self._unavailable(UN_SCREENING_VERSION, "UN_MANUAL_REVIEW_REQUIRED"), []
 
     def _source_check(self, source_id, result, snapshots):
         evidence = result["evidence"]

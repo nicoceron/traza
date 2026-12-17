@@ -21,8 +21,9 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
+import httpx
 from pydantic import ValidationError
 
 from cpdi_app_state import PublicReadCache
@@ -55,15 +56,18 @@ from cpdi_source_socrata import (
     validate_buyer_scope as validate_scope,
 )
 
+_REAL_MANAGED_HTTP = ManagedHttpClient
+
 TTL = 6 * 3600
 MAX_BYTES = 2 * 1024 * 1024
-STORAGE_BUDGET = 512 * 1024 * 1024
+MIN_FREE_BYTES = 2 * 1024**3
 # Three requests, <=2 P07 attempts each, plus normalized output and P03 staging.
 # Failed/cancelled fills keep this conservative acquisition charge. Successful
 # fills account actual acquired + retained bytes; retained evidence is never evicted.
 FILL_RESERVATION = 8 * MAX_BYTES
 FILL_SECONDS = 45
-LOCK_WAIT_SECONDS = 5
+LOCK_WAIT_SECONDS = 22
+MAX_FILLS = 4
 BUCKET = "buyer-discovery"
 
 
@@ -132,11 +136,13 @@ def host_policy() -> HostPolicy:
         allowed_hosts={"www.datos.gov.co"},
         allowed_redirect_hosts=set(),
         allowed_methods={"GET"},
-        max_concurrency=1,
-        requests_per_second=1,
+        max_concurrency=2,
+        requests_per_second=2,
         burst=1,
         connect_timeout_seconds=5,
-        read_timeout_seconds=12,
+        # Rare phrases can require a full year scan. Avoid restarting a healthy
+        # projection at 12s. The outer deadline still covers every request and retry.
+        read_timeout_seconds=32,
         max_response_bytes=MAX_BYTES,
         retryable_status_codes={429, 500, 502, 503, 504},
         max_attempts=2,
@@ -147,6 +153,11 @@ def host_policy() -> HostPolicy:
 class Clock:
     def now_utc(self) -> datetime:
         return datetime.now(UTC)
+
+
+async def _anonymous_request(request: httpx.Request) -> None:
+    # Connection reuse must not pass publisher cookies between public queries.
+    request.headers.pop("cookie", None)
 
 
 class OpportunityReads:
@@ -166,9 +177,44 @@ class OpportunityReads:
         self.scratch = scratch_root.resolve() / f"buyer-{namespace}"
         self.scratch.mkdir(parents=True, exist_ok=True)
         self.store = LocalFilesystemObjectStore(self.root / "objects", bucket=BUCKET)
-        self.cache = PublicReadCache(self.root / "cache.sqlite")
+        self.cache = PublicReadCache(self.root / "cache.sqlite", rolling_day=True)
         self.now = now
         self.schema_monitor = schema_monitor
+        self._inflight: dict[str, asyncio.Task] = {}
+        self._slots = asyncio.BoundedSemaphore(MAX_FILLS)
+        self._owner: TextIO | None = None
+        self._active = 0
+        self._pool: httpx.AsyncClient | None = None
+        self._http: ManagedHttpClient | None = None
+
+    def _transport(self) -> ManagedHttpClient:
+        if self._http is None:
+            policy = host_policy()
+            self._pool = httpx.AsyncClient(
+                follow_redirects=False,
+                limits=httpx.Limits(max_connections=policy.max_concurrency, keepalive_expiry=30),
+                event_hooks={"request": [_anonymous_request]},
+            )
+            self._http = ManagedHttpClient(
+                HostPolicyRegistry([policy]),
+                self.scratch,
+                clock=Clock(),
+                client=self._pool,
+                max_redirects=0,
+            )
+        return self._http
+
+    async def close(self) -> None:
+        # A disconnected visitor can leave a shielded fill finishing in the background.
+        tasks = list(self._inflight.values())
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        if self._pool is not None:
+            await self._pool.aclose()
+            self._pool = None
+            self._http = None
 
     @staticmethod
     def cache_key(scope: BuyerScope) -> str:
@@ -332,63 +378,89 @@ class OpportunityReads:
 
     @asynccontextmanager
     async def _fill_lock(self) -> AsyncIterator[None]:
-        # Nonblocking flock + async waits coalesce misses across workers without
-        # blocking the event loop or trusting a process-local lock dictionary.
-        with (self.root / "fill.lock").open("a") as lock:
-            deadline = time.monotonic() + LOCK_WAIT_SECONDS
-            while True:
+        # One process owns the root, including its shared upstream pacing.
+        # Only its event loop can admit overlapping, independently staged runs.
+        try:
+            async with asyncio.timeout(LOCK_WAIT_SECONDS):
+                await self._slots.acquire()
                 try:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if time.monotonic() >= deadline:
-                        raise RateLimited(
-                            "Otra consulta está cargando evidencia. Reintenta más tarde.",
-                            code="BUYER_FILL_BUSY",
-                        ) from None
-                    await asyncio.sleep(0.05)
-            try:
-                yield
-            finally:
-                fcntl.flock(lock, fcntl.LOCK_UN)
+                    while self._owner is None:
+                        lock = (self.root / "fill.lock").open("a")
+                        try:
+                            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            lock.close()
+                            await asyncio.sleep(0.05)
+                        except BaseException:
+                            lock.close()
+                            raise
+                        else:
+                            self._owner = lock
+                except BaseException:
+                    self._slots.release()
+                    raise
+        except TimeoutError:
+            raise RateLimited(
+                "Otra consulta está cargando evidencia. Reintenta más tarde.",
+                code="BUYER_FILL_BUSY",
+            ) from None
+        self._active += 1
+        try:
+            yield
+        finally:
+            self._active -= 1
+            self._slots.release()
+            if not self._active:
+                owner, self._owner = self._owner, None
+                if owner is not None:
+                    owner.close()
 
     def _cleanup(self) -> None:
-        # Only this root's private temporary namespace, under its fill lock.
+        # The first entrant sweeps crashed runs before creating any workspace.
+        if self._active != 1:
+            return
         for orphan in self.scratch.glob("run-*"):
             if orphan.is_dir() and not orphan.is_symlink():
                 shutil.rmtree(orphan)
 
-    def _disk_bytes(self) -> int:
-        paths = [self.root]
-        if not self.scratch.is_relative_to(self.root):
-            paths.append(self.scratch)
-        total = 0
-        for directory in paths:
-            for item in directory.rglob("*"):
-                if item.is_symlink():
-                    raise IntegrityFailure("Ruta insegura.", code="BUYER_STORAGE_UNSAFE")
-                if item.is_file():
-                    total += item.stat().st_size
-        return total
+    def free_bytes(self) -> int:
+        return min(shutil.disk_usage(path).free for path in (self.root, self.scratch))
 
     def _reserve(self, key: str, run_id: str) -> None:
-        if self._disk_bytes() + FILL_RESERVATION > STORAGE_BUDGET:
+        # All current fills may still consume their full reservation.
+        if self.free_bytes() < MIN_FREE_BYTES + max(1, self._active) * FILL_RESERVATION:
             raise DependencyUnavailable(
-                "Presupuesto de evidencia alcanzado.", code="BUYER_EVIDENCE_BUDGET"
+                "Espacio insuficiente para guardar evidencia.", code="BUYER_EVIDENCE_BUDGET"
             )
         try:
-            self.cache.reserve(key, run_id, self.now(), FILL_RESERVATION, STORAGE_BUDGET)
+            self.cache.reserve(key, run_id, self.now(), FILL_RESERVATION, None)
         except RateLimited:
             raise RateLimited(
-                "Presupuesto temporal de consultas alcanzado.", code="BUYER_QUERY_BUDGET"
-            ) from None
-        except DependencyUnavailable:
-            raise DependencyUnavailable(
-                "Presupuesto de evidencia alcanzado.", code="BUYER_EVIDENCE_BUDGET"
+                "Espera un minuto antes de repetir esta consulta.", code="BUYER_QUERY_BUDGET"
             ) from None
 
     async def read(self, scope: BuyerScope) -> dict[str, Any]:
         scope = validate_scope(scope)
+        # Share only identical public work within this event loop. Each HTTP
+        # caller still passes its own policy, validation and admission checks.
+        key = self.cache_key(scope)
+        pending = self._inflight.get(key)
+        if pending is not None and not pending.done():
+            result = await asyncio.shield(pending)
+            return {**result, "cache_state": "reused"}
+        task = asyncio.create_task(self._bounded_read(scope))
+        self._inflight[key] = task
+
+        def retire(done):
+            if self._inflight.get(key) is done:
+                del self._inflight[key]
+            if not done.cancelled():
+                done.exception()  # All visitors may have disconnected.
+
+        task.add_done_callback(retire)
+        return await asyncio.shield(task)
+
+    async def _bounded_read(self, scope: BuyerScope) -> dict[str, Any]:
         # One deadline includes lock contention, cache checks and the source fill.
         # It stays below the BFF's 50-second timeout; no timeout restarts the query.
         try:
@@ -401,12 +473,27 @@ class OpportunityReads:
                 details={"stage": scope.stage},
             ) from None
 
+    def _check_revision(self, scope: BuyerScope) -> BuyerScope:
+        # A follow-up must match a verified first page for this exact public query.
+        first = scope.model_copy(update={"page": None, "revision": None})
+        if scope.page:
+            initial = self._cached(first)
+            if (
+                not initial
+                or not initial["truncated"]
+                or initial["source_revision"] != scope.revision
+            ):
+                raise ContractViolation("Reinicia la consulta.", code="BUYER_SOURCE_CHANGED")
+        return first
+
     async def _read(self, scope: BuyerScope) -> dict[str, Any]:
+        self._check_revision(scope)
         cached = self._cached(scope)
         if cached is not None:
             return BuyerResult(snapshot=cached, cache_state="reused").model_dump(mode="json")
         async with self._fill_lock():
             self._cleanup()
+            first = self._check_revision(scope)
             cached = self._cached(scope)
             if cached is not None:
                 return BuyerResult(snapshot=cached, cache_state="reused").model_dump(mode="json")
@@ -414,15 +501,17 @@ class OpportunityReads:
             self._reserve(key, run_id)
             try:
                 snapshot, reference, acquired = await self._fill(scope, run_id)
+                # Reopen and verify all three retained objects before publishing.
+                verified = self._load(reference, snapshot["snapshot_id"])
                 self.cache.commit(key, run_id, self.now(), reference)
                 self.cache.account(run_id, acquired)
-                # Reopen and verify the actual retained bytes before success.
-                verified = self._load(reference, snapshot["snapshot_id"])
                 return BuyerResult(snapshot=verified, cache_state="fetched").model_dump(mode="json")
             except BaseException as error:
                 details = safe_cause(error, scope.stage)
                 code = details["cause_code"]
                 self.cache.fail(run_id, code)
+                if scope.page and code == "BUYER_SOURCE_CHANGED":
+                    self.cache.expire(self.cache_key(first))
                 if isinstance(error, (asyncio.CancelledError, KeyboardInterrupt, SystemExit)):
                     raise
                 if isinstance(error, ContractViolation) and code.startswith("BUYER_"):
@@ -492,6 +581,7 @@ class OpportunityReads:
             validated = validate_metadata(snapshot.scope, payload)
             return {
                 "id": snapshot.dataset_id,
+                "licenseId": payload["licenseId"],
                 "rowsUpdatedAt": validated.revision,
                 "columns": [
                     {"fieldName": name, "dataTypeName": kind}
@@ -521,17 +611,9 @@ class OpportunityReads:
             ObjectKey(f"provenance/{snapshot.snapshot_id}/{hashlib.sha256(body).hexdigest()}.json"),
             ObjectMetadata(content_type="application/json"),
         )
-        try:
-            self._verify_bundle(snapshot, snapshot_ref)
-        except (ContractViolation, ValueError, TypeError, KeyError, OSError):
-            raise IntegrityFailure(
-                "El recibo de adquisición no supera la verificación.",
-                code="BUYER_PROVENANCE_INTEGRITY",
-                details={"stage": snapshot.scope.stage, "cause_code": "BUNDLE_VALIDATION_FAILED"},
-            ) from None
         return snapshot_ref, sum(r.size_bytes for r in (snapshot_ref, projection_ref, bundle_ref))
 
-    async def _acquire(self, stage, query, run_id, work):
+    async def _acquire(self, stage, query, run_id, work, *, revision=None):
         """One bounded P07 acquisition shared by discovery and exact-row reads."""
         dataset = SOURCES[stage]
         metadata_url = f"{HOST}/api/views/{dataset}.json"
@@ -544,7 +626,12 @@ class OpportunityReads:
             requested_by="public-buyer-discovery",
         )
         policy = host_policy()
-        http = ManagedHttpClient(HostPolicyRegistry([policy]), work, clock=Clock(), max_redirects=0)
+        pooled = ManagedHttpClient is _REAL_MANAGED_HTTP
+        http = (
+            self._transport()
+            if pooled
+            else ManagedHttpClient(HostPolicyRegistry([policy]), work, clock=Clock())
+        )
         payloads, responses, acquired = [], [], 0
         projection_path = None
         try:
@@ -559,7 +646,11 @@ class OpportunityReads:
                     max_response_bytes=MAX_BYTES,
                     idempotency_key=f"{run_id}:{index}",
                 )
-                fetched = await http.fetch(request, context)
+                fetched = await (
+                    http.fetch(request, context, spool_dir=work)
+                    if pooled
+                    else http.fetch(request, context)
+                )
                 if fetched.observation.status_code != 200:
                     raise DependencyUnavailable(
                         "La fuente rechazó la consulta de esta etapa.",
@@ -608,7 +699,7 @@ class OpportunityReads:
                 if index != 1:
                     from ops.runtime.source_drift import validate_metadata_with_incident
 
-                    validate_metadata_with_incident(
+                    metadata = validate_metadata_with_incident(
                         stage,
                         payload,
                         monitor=self.schema_monitor,
@@ -617,11 +708,16 @@ class OpportunityReads:
                         phase="metadata_before" if index == 0 else "metadata_after",
                         observed_at=datetime.fromtimestamp(self.now(), UTC),
                     )
+                    if revision and metadata.revision != revision:
+                        raise ContractViolation(
+                            "Reinicia la consulta.", code="BUYER_SOURCE_CHANGED"
+                        )
                 else:
                     projection_path = fetched.local_spool_path
                 payloads.append(payload)
         finally:
-            await http.close()
+            if not pooled:
+                await http.close()
         if projection_path is None:
             raise IntegrityFailure("Proyección ausente.", code="BUYER_FETCH_INTEGRITY")
         return payloads, responses, projection_path, acquired
@@ -630,7 +726,7 @@ class OpportunityReads:
         with tempfile.TemporaryDirectory(prefix="run-", dir=self.scratch) as temporary:
             work = Path(temporary)
             payloads, responses, projection_path, acquired = await self._acquire(
-                scope.stage, query_parameters(scope), run_id, work
+                scope.stage, query_parameters(scope), run_id, work, revision=scope.revision
             )
             snapshot = normalize_snapshot(
                 scope,

@@ -128,7 +128,7 @@ export function companyCoverageCards(
       title: "Sanciones y listas oficiales",
       status: "Consulta independiente",
       tone: "warning",
-      description: "La pestaña Verificar listas consulta OFAC y ONU con recibos independientes. No se ejecuta automáticamente ni se vincula una coincidencia de nombre a esta entidad. Las demás listas siguen fuera del alcance.",
+      description: "La pestaña Verificar listas consulta OFAC y enlaza a la consulta manual de la ONU. No se ejecuta automáticamente ni se vincula una coincidencia de nombre a esta entidad. Las demás listas siguen fuera del alcance.",
     },
   ];
 }

@@ -7,7 +7,7 @@ not the whole roadmap. DTOs: `cpdi_contracts.opportunities`. R1 remains frozen.
 
 | Route | Input | Output / permissions |
 | --- | --- | --- |
-| GET /v1/buyer-discovery | stage, literal term (3–80), year 2022–2026, optional reviewed department, limit 1–50, buyer channel | BuyerResult; entity:read; allowlisted public BFF; only `public_institutions` is answerable |
+| GET /v1/buyer-discovery | stage, literal term (3–80), year 2022 through current Bogotá year, optional reviewed department, limit 1–50, buyer channel, order, window_start, page and revision | BuyerResult; entity:read; allowlisted public BFF; only `public_institutions` is answerable |
 | POST /v1/cases/from-opportunity | Server snapshot ID, 1–10 observation IDs, title, offering kind, private commercial context/specification/note; Idempotency-Key | OpportunityCaseEvidence; tenant case:create, case:read and case:write; caller credential only |
 | GET /v1/cases/{case_id}/opportunity | Case ID | Original immutable source snapshot and intent; case:read; respects quarantine |
 | GET /v1/case-operations/{operation_key}?request_sha256=… | Original key and canonical request hash | Private reconciliation after uncertain write; matching tenant/request, no fresh source request |
@@ -41,19 +41,49 @@ independently verified. It is displayed as a source observation, escaped, with
 purpose/rights controls still applicable. It never becomes a personal dossier.
 
 Use one chosen stage and explicit submit, at most 50 results plus one overflow
-sentinel, 2 MiB per response, bounded retries/deadline and one shared fill lock.
+sentinel and 2 MiB per response. A single process holds the shared fill lock
+while up to four independent searches use separate work directories. Identical
+in-flight searches share a task. The buyer reader shares a connection pool and
+limits each source host to two concurrent HTTP requests and two starts per
+second, with burst size one. The 45-second search deadline includes admission
+to the fill lock (up to 22 seconds), source reads (up to 32 seconds each),
+retries and evidence checks. Every fresh search still fetches its own metadata
+before and after its own projection.
 Returned count is not a population count. A literal hit is not product equivalence,
 a plan is not a purchase, and a process/contract is not necessarily actionable.
 Unknowns stay unknown; no amount or open-tender metric is derived by this slice.
+
+## Date filters, continuation and export
+
+With no order specified the legacy source row order is preserved. Processes and
+contracts accept `order=recent` for descending first publication or signature
+date and `order=upcoming` with an explicit `window_start=YYYY-MM-DD`. That second
+mode sorts by response or end date ascending, from midnight on the selected day
+through the next 89 calendar days. The year still applies to the original
+publication or signature. A deadline earlier today can appear. Plans only
+have source text for expected months. They use the original order.
+
+Every sort ends in `:id ASC`. Omit page and revision for page one. Subsequent
+pages 2–10 require its `source_revision`, identical filters and page size and
+a valid first page with overflow. A source change requires a fresh search.
+Each page has its own evidence hash. The UI requests 20 rows and an overflow
+indicator, preserves per-page choices in memory and allows 1–10 selections from
+one page per case. CSV export verifies the retained hashes and includes public
+observations from that page, its source, time, revision and attribution. An
+empty selection exports the current page. Optional extension fields are omitted
+when absent to preserve historical hashes.
 
 ## Retention and reproducibility
 
 P07 owns HTTP policy, P03 owns public evidence objects, P05 owns disposable cache
 accounting and private case state. Public lookup has six-hour reuse, no stale
-fallback, 100 fills/day and a 512 MiB retained acquisition budget. Temporary
-working directories are deleted; admitted immutable public snapshots remain
-resolvable independently of cache TTL. Reaching a budget defers acquisition,
-not evidence verification. Shared state runs on Pegasus when deployed.
+fallback and no shared daily request quota. A failed lookup has a 60-second
+same-key cooldown. Each new fill requires its 16 MiB reservation plus 2 GiB
+free on the evidence and scratch filesystems. A rolling 24-hour ledger records
+attempts for operations. Neither successful nor failed reads reduce a daily
+allowance. Temporary working directories are deleted. Public snapshots remain
+resolvable independently of cache TTL on the current host. Host replacement
+discards this cache. Saved cases retain their own evidence.
 
 The snapshot hashes normalized projected rows, scope, source revision, used
 schema, query and observation time. Hashes detect alteration; they do not certify

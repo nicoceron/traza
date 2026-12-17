@@ -70,6 +70,9 @@ class ApiSecurity:
                     principal = session.principals.resolve_bearer(
                         SecretStr(credentials.credentials)
                     )
+            from cpdi_api.commerce import require_subscription
+
+            require_subscription(request, self._state, self.read_context(request, principal))
             # Kept on the request only to attribute bounded support failure receipts.
             request.state.cpdi_principal = principal
             return principal

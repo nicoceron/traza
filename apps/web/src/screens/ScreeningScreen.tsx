@@ -28,7 +28,7 @@ import {
   Panel,
   Stat,
 } from "../components/ui";
-import type { EntityDetail, EntitySummary, EvidenceRef, Page, Relationship } from "../models";
+import type { EntityDetail, EntitySummary, EvidenceRef, HealthReady, Page, Relationship } from "../models";
 import {
   FINANCIAL_METRICS,
   companyCoverageCards,
@@ -80,7 +80,7 @@ function CompanySearch({ entities, pending, children }: { entities: EntitySummar
   // A new query drops any carried selection; it is never re-applied by name.
   const submit = ({ q }: SearchValues) => void navigate({ search: { q, entity: undefined, tab: "overview" } });
   return (
-    <Panel title="Buscar organización" subtitle="Una búsqueda por razón social o NIT consulta entidades promovidas y el directorio fuente. Las dos clases de resultado conservan su identidad y cobertura por separado." className="search-panel">
+    <Panel title="Buscar organización" subtitle="Busca por razón social o NIT. El directorio y las identidades verificadas se muestran por separado según la cobertura disponible." className="search-panel">
       <form className="search-form" onSubmit={handleSubmit(submit)}>
         <label>
           <span className="sr-only">Empresa o NIT</span>
@@ -167,7 +167,7 @@ function Overview({ detail, relationships, onAction }: { detail: EntityDetail; r
         <div className="finding-grid">
           <article><span className="finding-index">01</span><div><strong>Identidad promovida</strong><p>{detail.identifiers.some((item) => item.verified) ? "Existe al menos un identificador verificado en el índice; esto no valida automáticamente un enlace entre fuentes." : "No se recibió un identificador verificado; no se debe unir por nombre automáticamente."}</p></div></article>
           <article><span className="finding-index">02</span><div><strong>Actividad contractual observada</strong><p>{relationships.length ? `La ventana promovida contiene ${formatNumber(relationships.length)} relaciones con ${formatNumber(summary.uniqueCounterparties)} contrapartes.` : "No se observaron relaciones en la ventana materializada. Esto no prueba ausencia de contratación."}</p></div></article>
-          <article><span className="finding-index">03</span><div><strong>Verificación independiente</strong><p>«Verificar listas» consulta nombres de organizaciones en OFAC y ONU. Este resumen no contiene ese resultado. PEP, procesos judiciales, disciplinarios y fiscales siguen fuera del alcance.</p></div></article>
+          <article><span className="finding-index">03</span><div><strong>Verificación independiente</strong><p>«Verificar listas» consulta nombres de organizaciones en OFAC y revisión manual de la ONU. Este resumen no contiene ese resultado. PEP, procesos judiciales, disciplinarios y fiscales siguen fuera del alcance.</p></div></article>
         </div>
       </Panel>
     </div>
@@ -283,10 +283,18 @@ export function ScreeningScreen() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const [manualOpen, setManualOpen] = useState(false);
+  const health = useQuery({
+    queryKey: ["health", "ready"],
+    queryFn: () => api.healthReady<HealthReady>(publicReadOptions("public_health")),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const indexDisabled = health.data?.degraded_features.includes("entities");
   const entities = useQuery({
     queryKey: ["entities", search.q],
     queryFn: () => api.entitySearch<Page<EntitySummary>>(promotedCompanySearchParameters(search.q), publicReadOptions("public_company_demo")),
-    enabled: search.q.trim().length >= 2,
+    enabled: search.q.trim().length >= 2 && !health.isPending && !indexDisabled,
+    retry: false,
   });
   const directoryQueryValid = directoryQuery(search.q) !== null;
   const directory = useQuery({
@@ -340,9 +348,10 @@ export function ScreeningScreen() {
           {directory.data.candidates.length ? <div className="entity-results" aria-label="Candidatos no canónicos">{directory.data.candidates.map(item => <button type="button" key={item.candidate_id} className={`entity-result ${candidate?.candidate_id === item.candidate_id ? "entity-result-active" : ""}`} aria-pressed={candidate?.candidate_id === item.candidate_id} onClick={() => void navigate({ search: { q: search.q, candidate: item.candidate_id, entity: undefined, tab: "overview" } })}><span><strong>{item.name}</strong><small>{item.identifier_scheme} {item.identifier_masked} · {item.source_years.join(", ") || "Año no declarado"}</small></span><Badge tone="warning">Observación · no promovida</Badge></button>)}</div> : <EmptyState title="Sin candidatos en este directorio" detail="No demuestra inexistencia de la empresa. No incluye todas las sociedades ni alias comerciales inferidos." />}
         </> : null}
       </CompanySearch>
-      {!candidate && search.tab !== "screening" ? <details className="panel" onToggle={event => setManualOpen(event.currentTarget.open)}><summary>Consulta manual independiente · OFAC y ONU · guardar un caso</summary>{manualOpen ? <OrganizationWorkbench /> : null}</details> : null}
+      {!candidate && search.tab !== "screening" ? <details className="panel" onToggle={event => setManualOpen(event.currentTarget.open)}><summary>Consulta manual independiente · OFAC y revisión manual de la ONU · guardar un caso</summary>{manualOpen ? <OrganizationWorkbench /> : null}</details> : null}
       {entities.isError ? <ErrorState error={entities.error} retry={() => void entities.refetch()} /> : null}
-      {!entities.isLoading && !entities.isError && !entities.data?.items.length ? <EmptyState title="Sin organizaciones promovidas" detail="No encontramos una entidad en el índice público acotado. Revisa también los candidatos del directorio; no necesitan una identidad promovida." /> : null}
+      {indexDisabled && search.q ? <CoverageNotice>El índice de identidades verificadas no está habilitado. Puedes revisar las empresas del directorio directamente.</CoverageNotice> : null}
+      {entities.isSuccess && !entities.data.items.length ? <EmptyState title="Sin organizaciones promovidas" detail="No encontramos una entidad en el índice público acotado. Revisa también los candidatos del directorio; no necesitan una identidad promovida." /> : null}
       {entities.data?.next_cursor ? <CoverageNotice>La búsqueda promovida muestra una página acotada. Precisa el nombre o NIT para localizar otros resultados.</CoverageNotice> : null}
       {candidate ? <CompanyDiscoveryProfile key={candidate.candidate_id} candidate={candidate} /> : null}
       {selected && (detail.isLoading || relationships.isLoading) ? <LoadingState label="Armando identidad, finanzas, contratación y evidencia…" /> : null}

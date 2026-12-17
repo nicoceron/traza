@@ -1501,6 +1501,36 @@
       "method": "POST",
       "path": "/v1/profile-briefs",
       "private": true
+    },
+    {
+      "id": "billing.plan",
+      "method": "GET",
+      "path": "/v1/auth/plan",
+      "private": false
+    },
+    {
+      "id": "billing.status",
+      "method": "GET",
+      "path": "/v1/billing/status",
+      "private": true
+    },
+    {
+      "id": "billing.checkout",
+      "method": "POST",
+      "path": "/v1/billing/checkout",
+      "private": true
+    },
+    {
+      "id": "billing.portal",
+      "method": "POST",
+      "path": "/v1/billing/portal",
+      "private": true
+    },
+    {
+      "id": "billing.webhook",
+      "method": "POST",
+      "path": "/v1/billing/webhook",
+      "private": false
     }
   ]
 }

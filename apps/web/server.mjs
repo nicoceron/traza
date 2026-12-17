@@ -21,13 +21,17 @@ const DANE_BOUNDARY_MAX_BYTES = 2_000_000;
 let daneBoundaryCache = null;
 const contentTypes = new Map([
   [".css", "text/css; charset=utf-8"],
+  [".geojson", "application/geo+json; charset=utf-8"],
   [".html", "text/html; charset=utf-8"],
   [".js", "text/javascript; charset=utf-8"],
   [".json", "application/json; charset=utf-8"],
   [".map", "application/json; charset=utf-8"],
   [".svg", "image/svg+xml"],
+  [".txt", "text/plain; charset=utf-8"],
   [".woff2", "font/woff2"],
 ]);
+const COMPRESSIBLE_EXTENSIONS = new Set([".css", ".geojson", ".html", ".js", ".json", ".map", ".svg", ".txt"]);
+const DEFAULT_CSP = "default-src 'self'; connect-src 'self' https://tile.openstreetmap.org; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 export function staticFileForRequest(rawUrl) {
   const rawPath = String(rawUrl || "/").split(/[?#]/, 1)[0] || "/";
@@ -49,6 +53,8 @@ export function staticFileForRequest(rawUrl) {
 }
 
 function setSecurityHeaders(response) {
+  response.setHeader("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+  response.setHeader("Content-Security-Policy", DEFAULT_CSP);
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("X-Frame-Options", "DENY");
   response.setHeader("Referrer-Policy", "no-referrer");
@@ -80,13 +86,28 @@ async function serveStatic(request, response) {
       metadata = await stat(resolvedCandidate);
     }
     if (!metadata.isFile()) throw new Error("NOT_A_FILE");
-    const body = await readFile(resolvedCandidate);
+    const rawBody = await readFile(resolvedCandidate);
+    const ext = extname(resolvedCandidate);
+    const encoded = COMPRESSIBLE_EXTENSIONS.has(ext)
+      ? proxyHandler.encodeBody(request, rawBody)
+      : { body: rawBody, encoding: null };
     setSecurityHeaders(response);
     response.statusCode = 200;
-    response.setHeader("Content-Type", contentTypes.get(extname(resolvedCandidate)) || "application/octet-stream");
-    response.setHeader("Content-Length", body.byteLength);
-    response.setHeader("Cache-Control", resolvedCandidate.endsWith("index.html") ? "no-store" : "public, max-age=300");
-    response.end(request.method === "HEAD" ? undefined : body);
+    response.setHeader("Content-Type", contentTypes.get(ext) || "application/octet-stream");
+    if (encoded.encoding) {
+      response.setHeader("Content-Encoding", encoded.encoding);
+      response.setHeader("Vary", "Accept-Encoding");
+    }
+    response.setHeader("Content-Length", encoded.body.byteLength);
+    response.setHeader(
+      "Cache-Control",
+      resolvedCandidate.endsWith("index.html")
+        ? "no-store"
+        : ext === ".geojson"
+          ? "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800"
+          : "public, max-age=300",
+    );
+    response.end(request.method === "HEAD" ? undefined : encoded.body);
   } catch {
     response.statusCode = 404;
     response.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -154,14 +175,14 @@ export async function loadBundledDepartmentBoundaries() {
 async function loadDaneDepartmentBoundaries() {
   const now = Date.now();
   if (daneBoundaryCache && now - daneBoundaryCache.loadedAt < DANE_BOUNDARY_CACHE_MS) {
-    return daneBoundaryCache.payload;
+    return daneBoundaryCache;
   }
   // Prefer the hash-verified bundled IGAC/DIVIPOLA 33-department GeoJSON so the map
   // renders reliably without blocking on flaky government ArcGIS endpoints.
   try {
     const payload = await loadBundledDepartmentBoundaries();
-    daneBoundaryCache = { loadedAt: now, payload };
-    return payload;
+    daneBoundaryCache = { loadedAt: now, payload, buffer: Buffer.from(JSON.stringify(payload)) };
+    return daneBoundaryCache;
   } catch {
     // Fall back to live DANE MGN only if the bundled artifact is absent.
   }
@@ -176,8 +197,8 @@ async function loadDaneDepartmentBoundaries() {
   const body = Buffer.from(await upstream.arrayBuffer());
   if (body.byteLength > DANE_BOUNDARY_MAX_BYTES) throw new Error("DANE_BOUNDARY_RESPONSE_TOO_LARGE");
   const payload = normalizeDaneDepartmentBoundaries(JSON.parse(body.toString("utf8")));
-  daneBoundaryCache = { loadedAt: now, payload };
-  return payload;
+  daneBoundaryCache = { loadedAt: now, payload, buffer: Buffer.from(JSON.stringify(payload)) };
+  return daneBoundaryCache;
 }
 
 async function serveDaneBoundaries(request, response) {
@@ -188,12 +209,15 @@ async function serveDaneBoundaries(request, response) {
     return;
   }
   try {
-    const payload = JSON.stringify(await loadDaneDepartmentBoundaries());
+    const { buffer } = await loadDaneDepartmentBoundaries();
+    const encoded = proxyHandler.encodeBody(request, buffer);
     response.statusCode = 200;
     response.setHeader("Content-Type", "application/geo+json; charset=utf-8");
-    response.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=21600");
-    response.setHeader("Content-Length", Buffer.byteLength(payload));
-    response.end(request.method === "HEAD" ? undefined : payload);
+    response.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800");
+    response.setHeader("Vary", "Accept-Encoding");
+    if (encoded.encoding) response.setHeader("Content-Encoding", encoded.encoding);
+    response.setHeader("Content-Length", encoded.body.byteLength);
+    response.end(request.method === "HEAD" ? undefined : encoded.body);
   } catch {
     const payload = JSON.stringify({
       code: "DANE_BOUNDARY_UPSTREAM_UNAVAILABLE",
@@ -209,6 +233,22 @@ async function serveDaneBoundaries(request, response) {
 export function createCpdiWebServer() {
   return createServer(async (request, response) => {
     setSecurityHeaders(response);
+    if (request.url?.startsWith("/suscripcion?")) {
+      const query = new URLSearchParams(request.url.slice(request.url.indexOf("?") + 1));
+      if (query.has("customer_session_token")) {
+        response.writeHead(303, {
+          Location: query.get("retorno") === "1" ? "/suscripcion?retorno=1" : "/suscripcion",
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer",
+        });
+        response.end();
+        return;
+      }
+    }
+    if (request.url === "/api/polar/webhook") {
+      await privateProxyHandler.polarWebhook(request, response);
+      return;
+    }
     if (request.url?.split("?", 1)[0] === "/api/cpdi-geo") {
       await geoHandler(request, response);
       return;
@@ -252,7 +292,8 @@ if (import.meta.url === invokedPath) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("CPDI_WEB_PORT_INVALID");
   }
-  createCpdiWebServer().listen(port, "0.0.0.0", () => {
+  const host = process.env.TRAZA_LOOPBACK_ONLY === "true" ? "127.0.0.1" : "0.0.0.0";
+  createCpdiWebServer().listen(port, host, () => {
     process.stdout.write("CPDI_WEB_READY:" + port + "\n");
   });
 }

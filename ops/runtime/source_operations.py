@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from cpdi_app_state import PublicReadCache
 from cpdi_contracts import ContractViolation, DependencyUnavailable, canonical_json_hash
 from cpdi_contracts.geo_capabilities import GEO_CAPABILITY_IDS, GEO_LAYER_IDS
 from cpdi_contracts.opportunities import SOURCES as BUYER_SOURCES
@@ -80,10 +80,7 @@ def _bounds(*items):
     return [{"name": name, "value": int(value), "unit": unit} for name, value, unit in items]
 
 
-_ORGANIZATION_BOUNDS = (
-    ("storage_budget", organization_runtime.STORAGE_BUDGET, "bytes"),
-    ("daily_attempt_ceiling", PublicReadCache.DAILY_ATTEMPT_CEILING, "attempts_per_day"),
-)
+_ORGANIZATION_BOUNDS = (("storage_budget", organization_runtime.STORAGE_BUDGET, "bytes"),)
 _PRODUCERS = {
     "organization_lookup": {
         "used": (COMPANY_LOOKUP_VERSION,),
@@ -162,8 +159,7 @@ _PRODUCERS = {
             ("max_response_bytes", buyer_runtime.MAX_BYTES, "bytes"),
             ("fill_timeout", buyer_runtime.FILL_SECONDS, "seconds"),
             ("retention_seconds", buyer_runtime.TTL, "seconds"),
-            ("storage_budget", buyer_runtime.STORAGE_BUDGET, "bytes"),
-            ("daily_attempt_ceiling", PublicReadCache.DAILY_ATTEMPT_CEILING, "attempts_per_day"),
+            ("minimum_free_bytes", buyer_runtime.MIN_FREE_BYTES, "bytes"),
         ),
         "store": "buyer-discovery",
         "ttl": buyer_runtime.TTL,
@@ -183,7 +179,6 @@ _PRODUCERS = {
             ("retention_seconds", decision_runtime.TTL, "seconds"),
             ("stale_transport_fallback", decision_runtime.STALE_LIMIT, "seconds"),
             ("storage_budget", decision_runtime.STORAGE_BUDGET, "bytes"),
-            ("daily_attempt_ceiling", PublicReadCache.DAILY_ATTEMPT_CEILING, "attempts_per_day"),
         ),
         "store": "decisions",
         "ttl": decision_runtime.TTL,
@@ -393,6 +388,12 @@ class SourceOperationsIndex:
         if producer["store"] == "company-directory":
             return self._directory_runs(service), None
         snapshot = service.cache.operations_snapshot(self._now())
+        if producer["store"] == "buyer-discovery":
+            free_bytes = getattr(service, "free_bytes", None)
+            if callable(free_bytes):
+                snapshot["free_bytes"] = free_bytes()
+            elif hasattr(service.cache, "path"):
+                snapshot["free_bytes"] = shutil.disk_usage(service.cache.path.parent).free
         runs = [
             {
                 "run_id": item["run_id"][:200],
@@ -553,21 +554,26 @@ class SourceOperationsIndex:
                 "Límites fijos por ejecución; sin contador diario.",
             )
         else:
-            storage = dict((name, value) for name, value, _unit in producer["bounds"])[
-                "storage_budget"
-            ]
-            used, ceiling = snapshot["attempts_last_day"], snapshot["daily_attempt_ceiling"]
-            if used >= ceiling or snapshot["reserved_bytes"] >= storage:
+            used = snapshot["attempts_last_day"]
+            if "free_bytes" in snapshot:
+                remaining = snapshot["free_bytes"] - buyer_runtime.MIN_FREE_BYTES
+                exhausted = remaining < buyer_runtime.FILL_RESERVATION
+                near = remaining < 10 * buyer_runtime.FILL_RESERVATION
+            else:
+                storage = {name: value for name, value, _ in producer["bounds"]}["storage_budget"]
+                exhausted = snapshot["reserved_bytes"] >= storage
+                near = snapshot["reserved_bytes"] >= 0.9 * storage
+            if exhausted:
                 budget = _gate(
-                    "budget", "failed", "SOURCE_BUDGET_REACHED", "Nuevas lecturas rechazadas."
+                    "budget", "failed", "SOURCE_BUDGET_REACHED", "Sin espacio para nuevas lecturas."
                 )
-            elif used >= 0.8 * ceiling or snapshot["reserved_bytes"] >= 0.9 * storage:
+            elif near:
                 budget = _gate(
-                    "budget", "attention", "SOURCE_BUDGET_NEAR", f"{used} de {ceiling} lecturas."
+                    "budget", "attention", "SOURCE_BUDGET_NEAR", "Poco espacio para evidencia."
                 )
             else:
                 budget = _gate(
-                    "budget", "passed", "WITHIN_BUDGET", f"{used} de {ceiling} lecturas en 24 h."
+                    "budget", "passed", "WITHIN_BUDGET", f"{used} intentos de lectura en 24 h."
                 )
         return [schema, freshness, budget]
 

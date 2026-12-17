@@ -26,6 +26,7 @@ def scope(stage="plans", **changes):
 def metadata(request):
     return {
         "id": SOURCES[request.stage],
+        "licenseId": "CC_40_BY_SA",
         "rowsUpdatedAt": 1789100000,
         "columns": [
             {"fieldName": name, "dataTypeName": kind} for name, kind in used_schema(request).items()

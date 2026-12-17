@@ -85,11 +85,11 @@ def test_lookup_screening_cache_restart_and_projection_only_retention(tmp_path):
         asyncio.run(service.screening("Synthetic Alias"))
     )
     assert screening.status == "candidates_require_review" and screening.aliases_complete
-    assert len(fetch.calls) == 4
+    assert len(fetch.calls) == 3
     restarted = OrganizationReads(tmp_path, fetcher=fetch)
     assert asyncio.run(restarted.lookup("nit", "900123456"))["cache_status"] == "reused"
     asyncio.run(restarted.screening("Unrelated company"))
-    assert len(fetch.calls) == 4
+    assert len(fetch.calls) == 3
     assert not list(service.scratch.iterdir())
     for path in (tmp_path / "objects").rglob("*"):
         if path.is_file():

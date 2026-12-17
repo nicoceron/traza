@@ -65,9 +65,11 @@ class UpdateMember(IdentityModel):
 class OnboardOrganization(IdentityModel):
     tenant_id: str = Field(pattern=r"^[a-z][a-z0-9-]{2,62}$")
     administrator: InviteMember
+    replace_pending: bool = Field(default=False, strict=True)
 
 
 class StartLogin(IdentityModel):
+    signup: bool = Field(default=False, strict=True)
     invite_token: SecretStr | None = Field(default=None, min_length=40, max_length=128)
     tenant_id: str | None = Field(default=None, max_length=128)
 

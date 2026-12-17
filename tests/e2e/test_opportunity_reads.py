@@ -17,10 +17,8 @@ from pathlib import Path
 import pytest
 from ops.runtime.opportunity_reads import (
     BUCKET,
-    FILL_RESERVATION,
     FILL_SECONDS,
     MAX_BYTES,
-    STORAGE_BUDGET,
     TTL,
     OpportunityReads,
     host_policy,
@@ -56,6 +54,7 @@ def seed(service, request=None):
     request = request or BuyerScope(stage="plans", term="aseo", year=2025, limit=2)
     meta = {
         "id": SOURCES[request.stage],
+        "licenseId": "CC_40_BY_SA",
         "rowsUpdatedAt": 1789100000,
         "owner": {"displayName": "synthetic-metadata-owner-MUST-NOT-RETAIN"},
         "columns": [
@@ -120,14 +119,6 @@ def test_ttl_expiration_does_not_prevent_resolution_or_return_stale(tmp_path):
     current[0] += TTL
     assert service._cached(request) is None
     assert service.resolve(snapshot.snapshot_id) == snapshot.model_dump(mode="json")
-    # A real persisted acquisition ceiling blocks the fresh fill BEFORE networking.
-    service.cache.reserve(
-        "exhausted", "budget", current[0], STORAGE_BUDGET - FILL_RESERVATION, STORAGE_BUDGET
-    )
-    with pytest.raises(DependencyUnavailable) as failure:
-        asyncio.run(service.read(request))
-    assert failure.value.to_error_detail().code == "BUYER_EVIDENCE_BUDGET"
-    assert service.resolve(snapshot.snapshot_id)["snapshot_id"] == snapshot.snapshot_id
 
 
 @pytest.mark.parametrize("kind", ["snapshot", "projection", "bundle"])
@@ -190,36 +181,17 @@ def test_rehashed_bundle_cannot_change_original_projection_binding(tmp_path):
         service.resolve(snapshot.snapshot_id)
 
 
-def test_daily_and_acquisition_caps_are_actual_p05_checks(tmp_path):
-    service = reader(tmp_path)
-    for index in range(100):
-        service.cache.reserve(f"key-{index}", f"run-{index}", NOW - 100, 1, STORAGE_BUDGET)
-    with pytest.raises(RateLimited) as failure:
-        asyncio.run(service.read(BuyerScope(stage="plans", term="aseo", year=2025)))
-    assert failure.value.to_error_detail().code == "BUYER_QUERY_BUDGET"
-    assert list(service.scratch.iterdir()) == []
-
-
-def test_actual_storage_ceiling_without_allocating_half_gigabyte(tmp_path):
-    service = reader(tmp_path)
-    # Sparse test-owned file; accounting must use logical bytes and reject before HTTP.
-    with (service.root / "existing-evidence").open("wb") as stream:
-        stream.truncate(STORAGE_BUDGET)
-    with pytest.raises(DependencyUnavailable) as failure:
-        service._reserve("key", "run")
-    assert failure.value.to_error_detail().code == "BUYER_EVIDENCE_BUDGET"
-
-
 def test_concurrent_misses_recheck_real_completed_cache_under_kernel_lock(tmp_path):
     service = reader(tmp_path)
+    other = reader(tmp_path)
     request = BuyerScope(stage="plans", term="aseo", year=2025, limit=2)
 
     async def run():
-        async with service._fill_lock():
+        async with other._fill_lock():
             tasks = [asyncio.create_task(service.read(request)) for _ in range(4)]
             await asyncio.sleep(0.1)
             assert not any(task.done() for task in tasks)
-            seed(service, request)
+            seed(other, request)
         return await asyncio.gather(*tasks)
 
     results = asyncio.run(run())
@@ -230,6 +202,7 @@ def test_concurrent_misses_recheck_real_completed_cache_under_kernel_lock(tmp_pa
 
 def test_waiting_cancellation_releases_resources_and_orphan_cleanup_is_scoped(tmp_path):
     service = reader(tmp_path)
+    other = reader(tmp_path)
     request = BuyerScope(stage="plans", term="aseo", year=2025)
     orphan = service.scratch / "run-interrupted"
     orphan.mkdir()
@@ -238,16 +211,15 @@ def test_waiting_cancellation_releases_resources_and_orphan_cleanup_is_scoped(tm
     unrelated.mkdir()
 
     async def run():
-        async with service._fill_lock():
+        async with other._fill_lock():
             pending = asyncio.create_task(service.read(request))
             await asyncio.sleep(0.05)
             pending.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await pending
             assert orphan.exists()  # A waiter cannot sweep another process's scratch.
-            service._cleanup()
         async with service._fill_lock():
-            pass
+            service._cleanup()
 
     asyncio.run(run())
     assert not orphan.exists() and unrelated.exists()
@@ -287,10 +259,11 @@ def test_safe_failure_details_preserve_codes_not_exception_text_or_source_values
 
 def test_real_lock_contention_returns_busy_inside_total_deadline(tmp_path):
     service = reader(tmp_path)
+    other = reader(tmp_path)
     request = BuyerScope(stage="plans", term="aseo", year=2025)
 
     async def run():
-        async with service._fill_lock():
+        async with other._fill_lock():
             started = time.monotonic()
             with pytest.raises(RateLimited) as failure:
                 await service.read(request)

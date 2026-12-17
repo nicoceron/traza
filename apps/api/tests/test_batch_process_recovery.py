@@ -74,7 +74,7 @@ class ObservedReads(OrganizationReads):
                 stream.write(json.dumps({"mode": mode, "url": str(request.url)}) + "\n")
                 stream.flush()
                 os.fsync(stream.fileno())
-            if mode == "interrupt" and counter == 4:
+            if mode == "interrupt" and counter == 3:
                 spool = work / "download.part"
                 spool.write_bytes(b"ISOLATED_INTERRUPTED_RAW_SOURCE")
                 blocked.send(str(spool))
@@ -85,12 +85,19 @@ class ObservedReads(OrganizationReads):
             root / "sources", fetcher=fetch, now=lambda: float(self.source_clock.read_text())
         )
 
-    async def screening(self, name):
+    def _advance_if_second(self):
         self.subjects += 1
         if self.subjects == 2:
             epoch = float(self.source_clock.read_text()) + SCREENING_TTL_SECONDS + 1
             self.source_clock.write_text(str(epoch))
+
+    async def screening(self, name):
+        self._advance_if_second()
         return await super().screening(name)
+
+    async def screening_sources(self, name, source_ids):
+        self._advance_if_second()
+        return await super().screening_sources(name, source_ids)
 
 
 def serve(root, settings, sock, ready, blocked, mode):
@@ -207,7 +214,7 @@ def test_sigkill_recovery_never_rebills_completed_or_expands_confirmed_work(
             with pytest.raises(httpx.TransportError):
                 pending.result(5)
     calls = fetches(tmp_path)
-    assert len(calls) == 4 and orphan.is_file()
+    assert len(calls) == 3 and orphan.is_file()
     with worker(api_bundle, tmp_path, "resume") as (_process, client, _blocked):
         principal = client.get("/v1/me").json()["principal_id"]
         replay = execute(client, batch.batch_id, original, key)
@@ -282,7 +289,7 @@ def test_sigkill_recovery_never_rebills_completed_or_expands_confirmed_work(
             0,
         ]
         assert value["items"][0] == interrupted["items"][0]
-        assert len(fetches(tmp_path)) == 7
+        assert len(fetches(tmp_path)) == 5
         assert not orphan.exists(), "next exclusive source fill must clean killed-process scratch"
         final_calls = fetches(tmp_path)
         retained = execute(
@@ -302,7 +309,7 @@ def test_sigkill_recovery_never_rebills_completed_or_expands_confirmed_work(
         outcome = "interrupted" if recovery == "lease_expiry" else "cancelled"
         abandoned = [row for row in entries if row.outcome == outcome]
         assert len(entries) == 3
-        assert all(row.source_calls == 2 for row in entries if row.outcome == "completed")
+        assert all(row.source_calls == 1 for row in entries if row.outcome == "completed")
         assert len(abandoned) == 1 and abandoned[0].source_calls is None and abandoned[0].units == 0
         old_context = MutationContext(
             trace_id="stale-completion",

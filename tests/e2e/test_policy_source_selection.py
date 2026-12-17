@@ -114,14 +114,14 @@ def refresh_request(bundle, reads, work, key):
 
 
 @pytest.mark.parametrize(
-    "source_id,urls",
+    "source_id,urls,expected_execution",
     [
-        ("OFAC_SDN", [runtime.SDN_URL, runtime.ALT_URL]),
-        ("UN_SECURITY_COUNCIL", [runtime.UN_CONSOLIDATED_URL]),
+        ("OFAC_SDN", [runtime.SDN_URL, runtime.ALT_URL], "succeeded"),
+        ("UN_SECURITY_COUNCIL", [], "failed"),
     ],
 )
 def test_policy_executes_and_retains_only_its_selected_reader(
-    api_bundle, tmp_path, source_id, urls
+    api_bundle, tmp_path, source_id, urls, expected_execution
 ):
     fetch = SourceFetcher()
     runtime_reads = runtime.OrganizationReads(tmp_path / "selected-runtime", fetcher=fetch)
@@ -133,7 +133,7 @@ def test_policy_executes_and_retains_only_its_selected_reader(
     assert [
         item.payload["check"]["source_id"] for item in result.evidence if item.kind == "screening"
     ] == [source_id]
-    assert result.content.checks[0].execution == "succeeded"
+    assert result.content.checks[0].execution == expected_execution
     assert not list(runtime_reads.scratch.iterdir())
 
 

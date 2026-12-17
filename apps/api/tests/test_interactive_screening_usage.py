@@ -336,7 +336,7 @@ def test_partial_scope_records_zero_units_with_only_fetched_check_count(api_bund
     ledger = attempts(api_bundle.state)
     assert len(ledger) == 1
     assert (ledger[0].outcome, ledger[0].units, ledger[0].source_calls) == ("partial", 0, 1)
-    assert len(fetch.calls) == 3
+    assert len(fetch.calls) == 2
 
 
 def test_old_accepted_unmetered_operation_replays_without_new_usage(api_bundle, tmp_path):

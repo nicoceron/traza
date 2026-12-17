@@ -14,10 +14,17 @@ export const dateLabels = { plan_year: "Año del plan", first_publication: "Prim
 export const referenceDateLabels = { plans: "Inicio esperado · texto fuente", processes: "Primera publicación", contracts: "Firma del contrato" } as const;
 export const endDateLabels = { plans: "Recepción esperada · texto fuente", processes: "Recepción de respuestas · no acredita cierre vigente", contracts: "Fin contractual publicado" } as const;
 const publicTerm = z.string().min(3).max(80).refine(value => value === value.split(/\s+/u).filter(Boolean).join(" ") && !/[\x00-\x1f%_\\;<>=?&]/u.test(value) && !value.includes("://"), "Usa una frase literal de 3–80 caracteres, sin URL, comodines ni operadores.");
+export function colombianToday() {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
 export const buyerScopeSchema = z.strictObject({
-  stage: stageSchema, term: publicTerm, year: z.number().int().min(2022).max(2026),
+  stage: stageSchema, term: publicTerm, year: z.number().int().min(2022).max(9998),
+  order: z.enum(["recent", "upcoming"]).optional(), window_start: z.iso.date().optional(),
+  page: z.number().int().min(2).max(10).optional(), revision: z.string().regex(/^[0-9]{1,20}$/).optional(),
   department: z.string().regex(/^\d{2}$/).nullable().default(null), limit: z.number().int().min(1).max(50).default(20),
-}).refine(scope => scope.stage !== "plans" || scope.department === null, "Los planes solo admiten alcance nacional; no se aplica filtro departamental.");
+}).refine(scope => Boolean(scope.page) === Boolean(scope.revision), "Reinicia la búsqueda para consultar otra página.")
+  .refine(scope => (scope.order === "upcoming") === Boolean(scope.window_start) && (!scope.window_start || Number(scope.window_start.slice(0, 4)) >= scope.year), "El inicio debe ser del año elegido o posterior.")
+  .refine(scope => scope.stage !== "plans" || (!scope.order && scope.department === null), "Los planes solo admiten alcance nacional; no se aplica filtro departamental.");
 export type BuyerScope = z.infer<typeof buyerScopeSchema>;
 export function officialBuyerUrl(value: string): boolean {
   try {
@@ -42,6 +49,7 @@ export const buyerSnapshotSchema = z.strictObject({
 }).superRefine((snapshot, context) => {
   const problem = (message: string) => context.addIssue({ code: "custom", message });
   if (snapshot.dataset_id !== sources[snapshot.scope.stage] || snapshot.source_url !== `https://www.datos.gov.co/d/${snapshot.dataset_id}`) problem("BUYER_SOURCE_MISMATCH");
+  if (snapshot.scope.revision && snapshot.scope.revision !== snapshot.source_revision) problem("BUYER_SOURCE_CHANGED");
   if (snapshot.date_basis !== dates[snapshot.scope.stage] || snapshot.geography_basis !== (snapshot.scope.stage === "plans" ? "national_only" : "buyer_registration")) problem("BUYER_SCOPE_MISMATCH");
   if (snapshot.returned_count !== snapshot.rows.length || snapshot.rows.length > snapshot.scope.limit || (snapshot.truncated && snapshot.rows.length !== snapshot.scope.limit)) problem("BUYER_COUNT_MISMATCH");
   if (new Set(snapshot.rows.map(row => row.source_row_id)).size !== snapshot.rows.length || new Set(snapshot.rows.map(row => row.observation_id)).size !== snapshot.rows.length) problem("BUYER_DUPLICATE_ROWS");
@@ -83,6 +91,9 @@ export async function readBuyers(scope: BuyerScope, signal: AbortSignal, channel
   requirePublicBuyerChannel(channel);
   const checked = buyerScopeSchema.parse(scope);
   const result = buyerResultSchema.safeParse(await publicJsonRead("/v1/buyer-discovery", {
+    ...(checked.order ? {order: checked.order} : {}),
+    ...(checked.window_start ? {window_start: checked.window_start} : {}),
+    ...(checked.page && checked.revision ? {page: String(checked.page), revision: checked.revision} : {}),
     buyer_channel: channel, stage: checked.stage, term: checked.term, year: String(checked.year), limit: String(checked.limit), ...(checked.department ? { department: checked.department } : {}),
   }, signal));
   if (!result.success) throw new Error("BUYER_RESPONSE_INVALID");
