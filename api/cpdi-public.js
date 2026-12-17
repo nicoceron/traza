@@ -30,7 +30,7 @@ function encodeBody(request, raw) {
 }
 
 function isCacheablePublicPath(path) {
-  return typeof path === "string" && path !== "/v1/buyer-discovery" && !path.startsWith("/v1/organizations/") && !path.startsWith("/health/");
+  return typeof path === "string" && path !== "/v1/buyer-preview" && path !== "/v1/buyer-discovery" && !path.startsWith("/v1/organizations/") && !path.startsWith("/health/");
 }
 const MAX_FORWARDED_FOR = 1_024;
 const MAX_URL_LENGTH = 8_192;
@@ -142,6 +142,10 @@ function routePolicy(rawPath) {
   if (path === "/v1/organizations/discover") {
     return { path, authenticated: true, purposeCode: "public_organization_observation",
       query: new Set(["query", "limit"]) };
+  }
+  if (path === "/v1/buyer-preview") {
+    return { path, authenticated: true, purposeCode: "public_procurement_research",
+      query: new Set(["stage", "term", "year"]) };
   }
   if (path === "/v1/buyer-discovery") {
     return { path, authenticated: true, purposeCode: "public_procurement_research",
@@ -337,6 +341,111 @@ async function fetchUpstream(upstreamUrl, headers) {
   throw lastError || new Error("PUBLIC_READ_UPSTREAM_UNAVAILABLE");
 }
 
+// Admit public searches before starting their upstream deadline. Tickets are
+// single-use, short-lived and bound to the exact public scope. No private
+// request, credential, result or live socket is kept while waiting in line.
+const { randomUUID } = require("node:crypto");
+const buyerQueue = new Map();
+const MAX_QUEUED_SEARCHES = 768;
+const SEARCH_SLOTS = 2;
+const LEASE_MS = 150_000;
+let activeSearches = 0;
+
+function expireBuyers(now) {
+  for (const [key, item] of buyerQueue) {
+    if (item.expires <= now || item.deadline <= now) buyerQueue.delete(key);
+  }
+}
+setInterval(() => expireBuyers(Date.now()), 30_000).unref();
+
+async function admitBuyer(request, response, url) {
+  const now = Date.now();
+  expireBuyers(now);
+  const key = request.headers["x-traza-queue"];
+  const scope = url.search;
+  let item = key === undefined ? null : buyerQueue.get(key);
+  if (key !== undefined && (!item || item.scope !== scope)) {
+    sendJson(response, 410, safeEnvelope("BUYER_QUEUE_EXPIRED", "La consulta venció.", true));
+    return false;
+  }
+  if (request.headers["x-traza-cancel"] === "1") {
+    if (item) buyerQueue.delete(key);
+    sendJson(response, 200, { cancelled: true });
+    return false;
+  }
+  if (!item && buyerQueue.size >= MAX_QUEUED_SEARCHES) {
+    response.setHeader("Retry-After", "60");
+    sendJson(response, 429, safeEnvelope("BUYER_QUEUE_FULL", "La cola está llena.", true));
+    return false;
+  }
+  if (!item) {
+    item = { ticket: randomUUID(), scope, deadline: now + 75 * 60_000 };
+    buyerQueue.set(item.ticket, item);
+  }
+  item.expires = now + LEASE_MS;
+  let ahead = 0;
+  for (const other of buyerQueue.values()) {
+    if (other === item) break;
+    ahead++;
+  }
+  // At the head of the line, wake a waiting browser as soon as a
+  // slot opens. Farther back, return a ticket without holding a connection.
+  if (key && ahead < 6 && ahead + activeSearches >= SEARCH_SLOTS && !item.wake) {
+    await new Promise(resolve => {
+      const wake = () => {
+        clearTimeout(timer);
+        response.off("close", wake);
+        delete item.wake;
+        resolve();
+      };
+      const timer = setTimeout(wake, 10_000);
+      item.wake = wake;
+      response.once("close", wake);
+    });
+    if (response.destroyed) return false;
+    if (!buyerQueue.has(key)) {
+      sendJson(response, 410, safeEnvelope("BUYER_QUEUE_EXPIRED", "La consulta venció.", true));
+      return false;
+    }
+    ahead = 0;
+    for (const other of buyerQueue.values()) {
+      if (other === item) break;
+      ahead++;
+    }
+  }
+  if (ahead + activeSearches < SEARCH_SLOTS) {
+    buyerQueue.delete(item.ticket);
+    activeSearches++;
+    return true;
+  }
+  const delay = Math.min(45, Math.max(1, Math.floor(ahead * 0.8)));
+  response.setHeader("Retry-After", String(delay));
+  sendJson(response, 202, {
+    ticket: item.ticket, ahead: ahead + activeSearches, retrySeconds: delay,
+  });
+  return false;
+}
+
+// The local preview has its own small pool. Its work never waits behind SECOP.
+let activePreviews = 0;
+const previewQueue = [];
+async function deliverPreview(request, response, upstreamUrl, headers, policy) {
+  if (activePreviews >= 8) {
+    if (previewQueue.length >= 768) {
+      response.setHeader("Retry-After", "10");
+      return sendJson(response, 429, safeEnvelope("INDEX_BUSY", "Intenta de nuevo.", true));
+    }
+    await new Promise(resolve => previewQueue.push(resolve));
+  } else activePreviews++;
+  try {
+    if (!response.destroyed) await deliver(request, response, upstreamUrl, headers, policy);
+  } finally {
+    const next = previewQueue.shift();
+    if (next) next();
+    else activePreviews--;
+  }
+}
+
 async function handler(request, response) {
   if (request.method !== "GET") {
     response.setHeader("Allow", "GET");
@@ -360,7 +469,7 @@ async function handler(request, response) {
     return;
   }
   for (const key of incoming.searchParams.keys()) {
-    if (!policy.query.has(key) || (policy.path === "/v1/buyer-discovery" && incoming.searchParams.getAll(key).length !== 1)) {
+    if (!policy.query.has(key) || (policy.path.startsWith("/v1/buyer-") && incoming.searchParams.getAll(key).length !== 1)) {
       sendJson(response, 400, safeEnvelope("QUERY_PARAMETER_NOT_ALLOWED", "A query parameter is not allowed.", false));
       return;
     }
@@ -377,6 +486,25 @@ async function handler(request, response) {
   }
   const headers = new Headers({ Accept: "application/json", "X-Purpose-Code": policy.purposeCode, ...forwardingHeaders(request) });
   if (policy.authenticated) headers.set("Authorization", `Bearer ${token}`);
+  if (policy.path === "/v1/buyer-preview") {
+    return deliverPreview(request, response, upstreamUrl, headers, policy);
+  }
+  const queued = policy.path === "/v1/buyer-discovery" &&
+    (request.headers?.prefer === "respond-async" || request.headers?.["x-traza-queue"] !== undefined);
+  if (queued && !(await admitBuyer(request, response, upstreamUrl))) return;
+  try {
+    await deliver(request, response, upstreamUrl, headers, policy);
+  } finally {
+    if (queued) {
+      activeSearches--;
+      for (const item of buyerQueue.values()) {
+        if (item.wake) { item.wake(); break; }
+      }
+    }
+  }
+}
+
+async function deliver(request, response, upstreamUrl, headers, policy) {
   let upstream;
   try {
     upstream = await fetchUpstream(upstreamUrl, headers);

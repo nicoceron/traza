@@ -7,6 +7,7 @@ from cpdi_app_state.state import (
     SQLiteApplicationState,
     SQLitePendingReportRequestService,
     TokenFactory,
+    preview_reads,
 )
 
 __all__ = [
@@ -17,4 +18,5 @@ __all__ = [
     "SQLiteApplicationState",
     "SQLitePendingReportRequestService",
     "TokenFactory",
+    "preview_reads",
 ]

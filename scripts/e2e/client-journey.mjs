@@ -41,7 +41,8 @@ async function connect(file = tokenFile) {
 }
 async function lookup(target = /^Consultar fuente pública/) {
   const start = Date.now();
-  const wait = page.waitForResponse(r => new URL(r.url()).searchParams.get("path") === "/v1/buyer-discovery", {timeout:65000});
+  const wait = page.waitForResponse(r => r.status() !== 202 &&
+    new URL(r.url()).searchParams.get("path") === "/v1/buyer-discovery", {timeout:180000});
   await button(target).click();
   const response = await wait;
   const {snapshot,cache_state,error} = await response.json();

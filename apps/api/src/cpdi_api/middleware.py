@@ -16,6 +16,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from cpdi_api.security import safe_identifier
 from cpdi_api.visitor import VisitorResolver
+from cpdi_app_state import preview_reads
 
 
 def _error(
@@ -151,6 +152,8 @@ class RequestBoundaryMiddleware:
         # Session and offer refreshes share an office IP with normal navigation.
         # Reserve capacity for these reads independently of searches and writes.
         self.bootstrap_reads = SlidingWindowLimiter()
+        # Independent public index lookups never consume live source capacity.
+        self.preview_reads = SlidingWindowLimiter(limit=1200)
         # A map view legitimately requests dozens of immutable vector tiles at once;
         # they get their own explicit bucket instead of exhausting API admission.
         self.tile_rate_limiter = tile_rate_limiter or SlidingWindowLimiter(limit=2_400)
@@ -249,6 +252,8 @@ class RequestBoundaryMiddleware:
             # public plan. A plan refresh must not cost a coworker a session.
             # Only these fixed paths can create keys in this bounded limiter.
             client_key = f"{client_key}|{scope['path']}"
+        if method == "GET" and scope.get("path") == "/v1/buyer-preview":
+            limiter = self.preview_reads
         wait = await limiter.admit(client_key, self.monotonic())
         if wait > 0:
             seconds = max(1, math.ceil(wait))
@@ -350,7 +355,11 @@ class RequestBoundaryMiddleware:
             await send(message)
 
         try:
-            await self.app(scope, bounded_receive, decorated_send)
+            if limiter is self.preview_reads:
+                with preview_reads():
+                    await self.app(scope, bounded_receive, decorated_send)
+            else:
+                await self.app(scope, bounded_receive, decorated_send)
         finally:
             self._semaphore.release()
             if reserved:

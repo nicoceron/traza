@@ -15,6 +15,7 @@ import zipfile
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 if not (Path(__file__).parent / "private_files.py").exists():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloudflare"))
@@ -220,6 +221,18 @@ def run() -> None:
         failures.extend(check_processing(state.get("worker", {}).get("active", "thinker")))
     except (OSError, ValueError, subprocess.SubprocessError):
         failures.append("cannot verify active jobs or public sources")
+    # A successful relay records the original publication mtime, so an
+    # hourly sync of an old generation cannot make it look fresh.
+    year = now.astimezone(ZoneInfo("America/Bogota")).year
+    for y in (year - 1, year):
+        for stage in ("contracts", "plans", "processes"):
+            receipt = ROOT / "public-index" / f"{stage}-{y}.sqlite.sent"
+            try:
+                issued, size = map(int, receipt.read_text().strip().split(":"))
+                if not 0 < size or not -60 <= now.timestamp() - issued < 36 * 3600:
+                    failures.append(f"index refresh overdue {stage} {y}")
+            except (OSError, ValueError):
+                failures.append(f"index sync unverified {stage} {y}")
     state["failures"] = failures
     # Record the transition first. A stalled macOS notification must never
     # make an earlier successful check appear current or trigger a retry storm.

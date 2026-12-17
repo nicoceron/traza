@@ -1,0 +1,8 @@
+[Unit]
+Description=Check and rebuild the two most recent calendar years of public SECOP previews
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/traza
+ExecStart=/bin/bash /srv/traza/refresh-index.sh
+TimeoutStartSec=6h

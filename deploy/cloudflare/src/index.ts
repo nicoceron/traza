@@ -90,7 +90,7 @@ function isAllowlistedPublicApi(request: Request, url: URL): boolean {
     // a verified list snapshot is reusable and when to retry a failed source.
     // Paging and saving require the exact snapshot retained by the active API.
     // A cached first page can outlive that host after a failover or restart.
-    return Boolean(rawPath) && rawPath !== "/v1/buyer-discovery" && !rawPath.startsWith("/health/") &&
+    return Boolean(rawPath) && rawPath !== "/v1/buyer-discovery" && rawPath !== "/v1/buyer-preview" && !rawPath.startsWith("/health/") &&
       !rawPath.startsWith("/v1/organizations/");
   }
   if (url.pathname === "/api/cpdi-geo") {

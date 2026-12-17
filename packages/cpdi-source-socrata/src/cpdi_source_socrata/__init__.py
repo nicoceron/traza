@@ -62,7 +62,9 @@ from cpdi_source_socrata.normalization import (
     normalize_socrata_silver,
 )
 from cpdi_source_socrata.opportunity_discovery import (
+    DATE_FIELDS as BUYER_DATE_FIELDS,
     HOST as BUYER_DISCOVERY_HOST,
+    PROJECTIONS as BUYER_PROJECTIONS,
     VERSION as BUYER_DISCOVERY_VERSION,
     normalize_snapshot as normalize_buyer_snapshot,
     query_parameters as buyer_query_parameters,
@@ -149,8 +151,10 @@ from .company_lookup import (
 )
 
 __all__ = [
+    "BUYER_DATE_FIELDS",
     "BUYER_DISCOVERY_HOST",
     "BUYER_DISCOVERY_VERSION",
+    "BUYER_PROJECTIONS",
     "COMPANY_LOOKUP_URL",
     "COMPANY_LOOKUP_VERSION",
     "COMPANY_PROCUREMENT_SCHEMA",

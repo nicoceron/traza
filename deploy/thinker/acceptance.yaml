@@ -2,16 +2,17 @@
 name: traza-acceptance
 services:
   tunnel:
-    image: traza:fresh-3
+    image: traza:burst-2
     entrypoint: ["sleep", "infinity"]
     ports:
       - "127.0.0.1:31742:3000"
   api:
-    image: traza:fresh-3
+    image: traza:burst-2
     network_mode: service:tunnel
     init: true
     volumes:
       - recovery:/app/runtime/secrets
+      - ${HOME}/traza-buyer-index:/app/buyer-index:ro
     env_file:
       - path: ${HOME}/.config/agent-secrets/traza-receiver-qa.env
         format: raw
@@ -22,6 +23,7 @@ services:
       TRAZA_GENERATION: acceptance
       TRAZA_PUBLIC_BASE_URL: https://localhost:9443
       TRAZA_OFFLINE_CHECKPOINT: /app/runtime/secrets/acceptance.zip
+      TRAZA_BUYER_INDEX: /app/buyer-index
       MALLOC_ARENA_MAX: "2"
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

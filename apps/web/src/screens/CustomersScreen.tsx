@@ -81,6 +81,7 @@ export function BuyerResults({ result, selected, onSelect, onInspect, onPage, bu
 
 function searchError(failure: unknown) {
   const code = failure instanceof Error ? failure.message : "";
+  if (code === "BUYER_QUEUE_EXPIRED") return "Tu turno venció. Vuelve a consultar para iniciar una búsqueda nueva.";
   if (code === "BUYER_SOURCE_CHANGED") return "La publicación cambió o la búsqueda venció. Vuelve a consultar desde la primera página.";
   if (code === "BUYER_QUERY_BUDGET") return "Espera un minuto antes de repetir la misma consulta. Puedes buscar otra frase mientras tanto.";
   if (code === "BUYER_EVIDENCE_BUDGET") return "Falta espacio para guardar la evidencia. Contacta a soporte.";
@@ -121,6 +122,7 @@ export function CustomersScreen() {
   const [selected, setSelected] = useState<string[]>([]);
   const [inspected, setInspected] = useState<BuyerObservation | null>(null);
   const inspectionTrigger = useRef<HTMLButtonElement | null>(null);
+  const [progress, setProgress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [invalidated, setInvalidated] = useState(false);
@@ -173,13 +175,16 @@ export function CustomersScreen() {
     if (!checked.success) {
       setError(checked.error.issues[0]?.path[0] === "term" ? "Escribe una frase de 3 a 80 caracteres sin enlaces ni comodines." : "Revisa la fecha inicial y los filtros seleccionados."); return;
     }
+    setProgress("Consultando SECOP…");
     setBusy(true); controller.current = new AbortController();
     try {
       const first = pages.current.get(1);
       if (paging && first && Date.now() - Date.parse(first.snapshot.observed_at) >= 6 * 3_600_000) {
         throw new Error("BUYER_SOURCE_CHANGED");
       }
-      const next = pages.current.get(page) ?? await readBuyers(checked.data, AbortSignal.any([controller.current.signal, AbortSignal.timeout(60_000)]), context.data.buyer_channel);
+      const next = pages.current.get(page) ?? await readBuyers(checked.data, AbortSignal.any([controller.current.signal, AbortSignal.timeout(76 * 60_000)]), context.data.buyer_channel, message => {
+        if (epoch.current.current(ticket)) setProgress(message);
+      });
       if (!epoch.current.current(ticket)) return;
       if (page > 1) {
         const priorIds = new Set([...pages.current.entries()].filter(([index]) => index < page).flatMap(([, entry]) => entry.snapshot.rows.map(row => row.source_row_id)));
@@ -202,6 +207,7 @@ export function CustomersScreen() {
   const draft = !busy && result && submittedContext ? saveOpportunitySchema.safeParse({ snapshot_id: result.snapshot.snapshot_id, observation_ids: selected, title, offering_kind: offering, commercial_context: submittedContext, specification, note }) : null;
   return <>
     <PageIntro eyebrow="Desarrollo comercial · SECOP II" title="Encontrar clientes" description="Identifica quién compra lo que ofreces. Revisa planes, procesos y contratos publicados por entidades públicas de Colombia." />
+    <a href="/consulta.html">Buscar en el índice nacional de SECOP II →</a>
     <Panel title="Definir la consulta" className="buyer-search">
       <form className="case-editor buyer-query" noValidate onSubmit={event => { event.preventDefault(); void run(); }}>
         <label>Frase pública de búsqueda<input placeholder="Ej. computadores, mantenimiento de ascensores" minLength={3} maxLength={80} value={term} onChange={event => { invalidate(); setTerm(event.target.value); }} aria-describedby="public-query-help" autoComplete="off" /></label>
@@ -241,7 +247,7 @@ export function CustomersScreen() {
     <div ref={resultsStart} tabIndex={-1} className="buyer-output">
     {invalidated ? <p role="status">El alcance cambió. Los resultados y la selección anteriores ya no están activos; vuelve a consultar.</p> : null}
     {error ? <p className="form-error" role="alert">{error}</p> : null}
-    {busy ? <LoadingState label="Consultando la etapa seleccionada · hasta 60 segundos…" /> : null}
+    {busy ? <div role="status"><LoadingState label={progress} /><button className="button button-secondary" type="button" onClick={invalidate}>Cancelar búsqueda</button></div> : null}
     {!result && !busy && !error && !invalidated ? <EmptyState title="Define tu primera búsqueda" detail="No se ejecuta una consulta al abrir esta pantalla ni al escribir." /> : null}
     {result && submittedContext ? <p>Canal consultado: {buyerChannelLabels[submittedContext.buyer_channel]}. Industria declarada para la calificación privada: {buyerIndustryLabel(submittedContext.buyer_industry)}.</p> : null}
     {result ? <BuyerResults key={result.snapshot.snapshot_id} result={result} busy={busy} onPage={page => void run(page, true)} selected={selected} onSelect={id => setSelected(current => current.includes(id) ? current.filter(item => item !== id) : current.length < 10 ? [...current, id] : current)} onInspect={(row, trigger) => { inspectionTrigger.current = trigger; setInspected(row); }} /> : null}

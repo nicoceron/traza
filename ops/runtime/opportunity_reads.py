@@ -12,13 +12,15 @@ import asyncio
 import fcntl
 import hashlib
 import json
+import os
 import re
 import shutil
+import sqlite3
 import tempfile
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TextIO
@@ -142,7 +144,7 @@ def host_policy() -> HostPolicy:
         connect_timeout_seconds=5,
         # Rare phrases can require a full year scan. Avoid restarting a healthy
         # projection at 12s. The outer deadline still covers every request and retry.
-        read_timeout_seconds=32,
+        read_timeout_seconds=41,
         max_response_bytes=MAX_BYTES,
         retryable_status_codes={429, 500, 502, 503, 504},
         max_attempts=2,
@@ -439,6 +441,70 @@ class OpportunityReads:
                 "Espera un minuto antes de repetir esta consulta.", code="BUYER_QUERY_BUDGET"
             ) from None
 
+    def preview(self, scope: BuyerScope) -> dict[str, Any]:
+        """A separate, dated index. No proof ID or live result-cache entry."""
+        scope = validate_scope(scope)
+        root = os.environ.get("TRAZA_BUYER_INDEX")
+        if not root:
+            raise DependencyUnavailable("Índice no disponible.", code="BUYER_INDEX_UNAVAILABLE")
+        path = Path(root) / f"{scope.stage}-{scope.year}.sqlite"
+        term = scope.term.upper()
+        # FTS5 detail=none stores membership only. Look up literal trigrams,
+        # then check the entire substring to reject out-of-order candidates.
+        pieces = dict.fromkeys(term[i : i + 3] for i in range(len(term) - 2))
+        match = " AND ".join('"' + part.replace('"', '""') + '"' for part in pieces)
+        rows = []
+        try:
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+                deadline = time.monotonic() + 3
+                db.set_progress_handler(lambda: int(time.monotonic() > deadline), 5000)
+                db.execute("PRAGMA query_only=ON")
+                db.execute("PRAGMA mmap_size=268435456")
+                ((stage, year, dataset, revision, observed, entries, receipts, truth),) = (
+                    db.execute("SELECT * FROM meta LIMIT 2")
+                )
+                if (
+                    (stage, year, dataset) != (scope.stage, scope.year, SOURCES[scope.stage])
+                    or not 0 <= self.now() - observed <= 48 * 3600
+                    or not truth
+                    or not re.fullmatch("[0-9a-f]{64}", receipts)
+                    or not entries
+                ):
+                    raise ValueError("source identity")
+                cursor = db.execute(
+                    "SELECT source,buyer,record,description,published FROM grams "
+                    "JOIN item ON item.rowid=grams.rowid WHERE grams MATCH ? LIMIT 4096",
+                    (match,),
+                )
+                for source, buyer, record, description, published in cursor:
+                    if term not in description[:12000].upper() or not buyer or not record:
+                        continue
+                    rows.append(
+                        {
+                            "source_row": source,
+                            "buyer": buyer[:500],
+                            "record": record[:300],
+                            "description": description[:12000],
+                            "published": published[:500],
+                        }
+                    )
+                    if len(rows) == 10:
+                        break
+        except (ValueError, TypeError, sqlite3.Error, OSError):
+            raise DependencyUnavailable(
+                "Índice no disponible.", code="BUYER_INDEX_UNAVAILABLE"
+            ) from None
+        return {
+            "version": "buyer-preview/1",
+            "stage": stage,
+            "year": year,
+            "term": scope.term,
+            "dataset": dataset,
+            "revision": revision,
+            "indexed_at": datetime.fromtimestamp(observed, UTC).isoformat(),
+            "rows": rows,
+        }
+
     async def read(self, scope: BuyerScope) -> dict[str, Any]:
         scope = validate_scope(scope)
         # Share only identical public work within this event loop. Each HTTP
@@ -502,9 +568,8 @@ class OpportunityReads:
             try:
                 snapshot, reference, acquired = await self._fill(scope, run_id)
                 # Reopen and verify all three retained objects before publishing.
-                verified = self._load(reference, snapshot["snapshot_id"])
-                self.cache.commit(key, run_id, self.now(), reference)
-                self.cache.account(run_id, acquired)
+                verified = await asyncio.to_thread(self._load, reference, snapshot["snapshot_id"])
+                self.cache.commit(key, run_id, self.now(), reference, actual_bytes=acquired)
                 return BuyerResult(snapshot=verified, cache_state="fetched").model_dump(mode="json")
             except BaseException as error:
                 details = safe_cause(error, scope.stage)
@@ -630,7 +695,9 @@ class OpportunityReads:
         http = (
             self._transport()
             if pooled
-            else ManagedHttpClient(HostPolicyRegistry([policy]), work, clock=Clock())
+            else ManagedHttpClient(
+                HostPolicyRegistry([policy]), work, clock=Clock(), max_redirects=0
+            )
         )
         payloads, responses, acquired = [], [], 0
         projection_path = None
@@ -646,10 +713,10 @@ class OpportunityReads:
                     max_response_bytes=MAX_BYTES,
                     idempotency_key=f"{run_id}:{index}",
                 )
-                fetched = await (
-                    http.fetch(request, context, spool_dir=work)
+                fetched = (
+                    await http.fetch(request, context, spool_dir=work)
                     if pooled
-                    else http.fetch(request, context)
+                    else await http.fetch(request, context)
                 )
                 if fetched.observation.status_code != 200:
                     raise DependencyUnavailable(
@@ -735,14 +802,24 @@ class OpportunityReads:
                 payloads[2],
                 observed_at=datetime.fromtimestamp(self.now(), UTC).isoformat(),
             )
-            reference, retained_bytes = self._retain(
-                snapshot,
-                work,
-                projection_path=projection_path,
-                metadata_before=payloads[0],
-                metadata_after=payloads[2],
-                responses=responses,
+            # Keep durable writes and their fsyncs off the HTTP event loop.
+            # A cancelled waiter must not delete scratch files under a writer.
+            retain = asyncio.create_task(
+                asyncio.to_thread(
+                    self._retain,
+                    snapshot,
+                    work,
+                    projection_path=projection_path,
+                    metadata_before=payloads[0],
+                    metadata_after=payloads[2],
+                    responses=responses,
+                )
             )
+            try:
+                reference, retained_bytes = await asyncio.shield(retain)
+            except asyncio.CancelledError:
+                await asyncio.gather(retain, return_exceptions=True)
+                raise
         return snapshot.model_dump(mode="json"), reference, acquired + retained_bytes
 
     async def revalidate_contract(self, identity):

@@ -9,8 +9,11 @@ import re
 import secrets
 import sqlite3
 import stat
+import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -1911,8 +1914,21 @@ class ApplicationSession:
         self.audit = _Audit(repository)
 
 
+_preview = ContextVar("public_preview", default=False)
+
+
+@contextmanager
+def preview_reads():
+    """Enable worker-local statement reuse for read-only public preview calls."""
+    token = _preview.set(True)
+    try:
+        yield
+    finally:
+        _preview.reset(token)
+
+
 class SQLiteApplicationState:
-    """P05 state owner; no SQLite connection leaves a session."""
+    """P05 state owner. Callers receive guarded sessions, never a database handle."""
 
     def __init__(
         self,
@@ -1931,6 +1947,7 @@ class SQLiteApplicationState:
         self._pepper_file = Path(pepper_file).resolve(strict=False)
         self._production = production
         self._password_hash = PasswordHash.recommended()
+        self._preview_reader = threading.local()
         self._bearer_proofs = BearerProofCache()
         self._token_factory = token_factory or (lambda: secrets.token_urlsafe(32))
         self._database = ApplicationDatabase(
@@ -2065,18 +2082,50 @@ class SQLiteApplicationState:
         )
 
     @contextmanager
-    def read(self, context: ReadContext) -> Iterator[ApplicationSession]:
-        connection = self._database.connect()
-        guard = self._guard(connection, False, context)
+    def _read_connection(self):
+        if not _preview.get():
+            with self._database.connection() as connection:
+                yield connection
+            return
+        # SQLite connections stay on their creating worker. Take the handle
+        # out while leased, so even a nested read cannot share a transaction.
+        worker = self._preview_reader
+        path = self._database.path
+        info = path.stat()
+        identity = (info.st_dev, info.st_ino)
+        cached = getattr(worker, "idle", None)
+        worker.idle = None
+        if cached and (cached[0] != identity or time.monotonic() >= cached[1]):
+            cached[2].close()
+            cached = None
+        if cached is None:
+            connection = self._database.connect()
+            connection.execute("PRAGMA cache_size=-2048")
+            cached = identity, time.monotonic() + 60, connection
         try:
-            connection.execute("PRAGMA query_only = ON")
-            connection.execute("BEGIN")
-            yield ApplicationSession(guard)
-        finally:
-            guard.active = False
-            if connection.in_transaction:
-                connection.execute("ROLLBACK")
-            connection.close()
+            yield cached[2]
+        except BaseException:
+            cached[2].close()
+            raise
+        if worker.idle is None and not cached[2].in_transaction:
+            worker.idle = cached
+        else:
+            cached[2].close()
+
+    @contextmanager
+    def read(self, context: ReadContext) -> Iterator[ApplicationSession]:
+        # Every read, including the second capability check, gets a new
+        # transaction. Decisions, principals and result data are never pooled.
+        with self._read_connection() as connection:
+            guard = self._guard(connection, False, context)
+            try:
+                connection.execute("PRAGMA query_only = ON")
+                connection.execute("BEGIN")
+                yield ApplicationSession(guard)
+            finally:
+                guard.active = False
+                if connection.in_transaction:
+                    connection.execute("ROLLBACK")
 
     @contextmanager
     def write(self, context: MutationContext) -> Iterator[ApplicationSession]:

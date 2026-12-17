@@ -2,7 +2,8 @@
   "version": "buyer-discovery/1",
   "compatibility": "Additive typed public-buyer, answerability and private-case routes. Frozen R1 unchanged.",
   "routes": [
-    {"id": "buyers.discover", "method": "GET", "path": "/v1/buyer-discovery", "permission": "entity:read", "parameters": ["stage", "term", "year", "department", "limit", "buyer_channel"]},
+    {"id": "buyers.discover", "method": "GET", "path": "/v1/buyer-discovery", "permission": "entity:read", "parameters": ["stage", "term", "year", "department", "limit", "buyer_channel", "order", "window_start", "page", "revision"]},
+    {"id": "buyers.preview", "method": "GET", "path": "/v1/buyer-preview", "permission": "entity:read", "parameters": ["stage", "term", "year"]},
     {"id": "buyers.answerability", "method": "GET", "path": "/v1/market-answerability", "permission": "entity:read", "parameters": []},
     {"id": "cases.opportunity.create", "method": "POST", "path": "/v1/cases/from-opportunity", "permission": "case:create and case:write", "private": true},
     {"id": "cases.opportunity.get", "method": "GET", "path": "/v1/cases/{case_id}/opportunity", "permission": "case:read", "private": true},

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'"
+    />
+    <title>Consulta rápida de SECOP II · Traza</title>
+    <meta name="robots" content="noindex" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f4f6f5;
+        color: #142e30;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 880px;
+        margin: auto;
+        padding: 24px;
+      }
+      nav,
+      .controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      nav strong {
+        font-size: 24px;
+        letter-spacing: -0.05em;
+      }
+      a {
+        color: #00685e;
+      }
+      h1 {
+        font-size: clamp(26px, 5vw, 38px);
+        letter-spacing: -0.04em;
+        margin: 40px 0 6px;
+      }
+      p {
+        margin: 6px 0 16px;
+      }
+      form,
+      li {
+        background: white;
+        border: 1px solid #ccd9d6;
+        border-radius: 12px;
+        padding: 20px;
+      }
+      label {
+        font-weight: 600;
+        display: block;
+      }
+      input,
+      button,
+      select {
+        border-radius: 7px;
+        padding: 10px;
+        font: inherit;
+        min-height: 46px;
+      }
+      input:not([type="checkbox"]),
+      select {
+        width: 100%;
+        margin: 6px 0 14px;
+        color: inherit;
+        border: 1px solid #9eb6b0;
+        background: white;
+      }
+      button {
+        cursor: pointer;
+        background: #00685e;
+        color: white;
+        border: 0;
+        font-weight: 600;
+        padding-inline: 16px;
+      }
+      button:disabled {
+        opacity: 0.55;
+      }
+      #live {
+        background: white;
+        color: #00685e;
+        border: 1px solid currentColor;
+      }
+      #stop {
+        background: #34494a;
+      }
+      small,
+      footer {
+        color: #465e60;
+        font-size: 14px;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 12px;
+      }
+      ol {
+        list-style: none;
+        padding: 0;
+      }
+      li {
+        margin: 12px 0;
+        overflow-wrap: anywhere;
+      }
+      li label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      li input {
+        accent-color: #00685e;
+        width: 20px;
+        flex-shrink: 0;
+      }
+      #progress {
+        padding: 12px 0;
+      }
+      #problem {
+        color: #9e3525;
+      }
+      footer {
+        margin-top: 32px;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #ce8b19;
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav><strong>Traza</strong><a href="/customers">Abrir espacio de análisis →</a></nav>
+      <h1>Consulta rápida de SECOP II</h1>
+      <p>
+        Busca compras de entidades públicas en Colombia. Explora hasta 10 coincidencias en el índice o
+        consulta hasta 20 registros en la fuente.
+      </p>
+      <form class="buyer-query">
+        <label
+          >Frase pública de búsqueda<input
+            id="term"
+            required
+            minlength="3"
+            maxlength="80"
+            placeholder="Ej. mantenimiento de ascensores"
+            autocomplete="off"
+        /></label>
+        <div class="fields">
+          <label
+            >Etapa de la fuente<select id="stage">
+              <option value="processes">Procesos</option>
+              <option value="contracts">Contratos</option>
+              <option value="plans">Planes</option>
+            </select></label
+          >
+          <label>Año explícito<select id="year"></select></label>
+        </div>
+        <p>
+          <small
+            >El índice busca frases literales en una copia de los dos últimos años calendario, incluido
+            el actual. La fecha aparece en los resultados. La consulta en vivo envía la frase a Datos
+            Abiertos y puede reutilizar resultados durante seis horas. Usa solo texto público.</small
+          >
+        </p>
+        <div class="controls buyer-submit">
+          <button type="submit" id="indexed">Buscar en el índice</button
+          ><button type="submit" id="live">Consultar fuente pública</button
+          ><button type="button" id="stop" hidden>Cancelar búsqueda</button>
+        </div>
+      </form>
+      <div id="progress" role="status"></div>
+      <button id="while-queued" type="button" hidden>Ver el índice sin perder mi turno</button>
+      <p id="problem" role="alert"></p>
+      <section id="results"></section>
+      <footer>
+        SECOP II · Colombia Compra Eficiente · Selección y normalización por Traza ·
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+        <p><a href="/privacidad">Privacidad</a> · <a href="/terminos">Términos y fuentes</a></p>
+      </footer>
+    </main>
+    <script type="module" src="/src/quick-search.ts"></script>
+  </body>
+</html>

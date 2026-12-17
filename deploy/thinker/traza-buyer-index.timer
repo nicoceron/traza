@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the public SECOP preview index daily on Thinker
+
+[Timer]
+OnCalendar=*-*-* 10:30:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
