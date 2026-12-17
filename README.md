@@ -29,11 +29,12 @@ npm --prefix apps/web-contract ci
 # 2. Install the DuckDB spatial extension matching the locked DuckDB version
 uv run python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL spatial FROM core'); c.close()"
 
-# 3. Launch the full local demo (API + analyst web console + real Colombian public data)
-uv run python scripts/run_local_demo.py
+# 3. Launch the client demonstration with live SECOP reads and a local company index
+.venv/bin/python scripts/run_local_demo.py --catalog full --skip-secop-fixtures \
+  --with-company-directory --with-provisioner
 ```
 
-Once `TRAZA_LOCAL_DEMO_READY` appears (~10 seconds on first run), open:
+The initial seed uses the network and can take several minutes. Once `TRAZA_LOCAL_DEMO_READY` appears, open the following pages.
 
 - **Analyst console**: `http://127.0.0.1:3000/`
 - **Territory & market intelligence** (all 33 departments, DANE GDP/population/GEIH/SIPSA/poverty/IPC): `http://127.0.0.1:3000/markets`
@@ -41,12 +42,14 @@ Once `TRAZA_LOCAL_DEMO_READY` appears (~10 seconds on first run), open:
 - **Public buyer discovery** (SECOP II plans, processes, contracts): `http://127.0.0.1:3000/customers`
 - **Geo Analytics review catalog** (121,714 cataloged identities / 40,042 geo candidates): `http://127.0.0.1:3000/geo?tab=review`
 
-Pass `--catalog full` to also seed all 8,390 Datos Abiertos (`datos.gov.co`) and 13,730
-ICDE/external metadata records into the local SQLite catalog (persisted under
-`artifacts/local-demo/`, ~40 seconds on first seed and instant on restart). The launcher
-also materializes all 6 SECOP II retained-table pipelines from their checked-in recorded
-fixtures under `artifacts/local-demo/work/tables/`, verified with signed manifests and
-Spanish full-text search indexes.
+The full catalog contains metadata. Buyer search queries only the selected SECOP
+fields and rows. The local supplier directory uses a separate bounded Supersociedades
+publication. Omitting `--skip-secop-fixtures` also builds six recorded retained tables
+for offline development. Those tables are independent of buyer search.
+
+See [the customer guide](docs/product/CLIENT_PILOT.md) for a repeatable demonstration,
+end-to-end checks, operator credentials, coverage limits and paid release gates.
+Omit `--with-provisioner` unless you need to demonstrate client setup.
 
 ## Colombian public-data coverage
 
@@ -86,7 +89,7 @@ under `releases/native_stack_r1/data/` and `fixtures/sources/socrata/secop/`:
 | `migrations` | Checksummed additive SQLite & DuckLake migrations |
 | `releases/native_stack_r1/data` | Hash-verified public catalogs, DIVIPOLA, DANE profiles, ontology mappings, and geo review catalog |
 | `fixtures` | Recorded 50-row SECOP II fixtures, contract vectors, and SQL guard fixtures |
-| `deploy/cloudflare` | Cloudflare Worker + Container deployment (`Dockerfile`, `container_runtime.py`, `wrangler.jsonc`) |
+| `deploy/cloudflare` | Cloudflare Worker and Thinker origin image |
 | `scripts` | Local demo launcher (`run_local_demo.py`), boundary/lock/reference verifiers, and E2E scripts |
 | `ops` | Runtime entrypoints, retained-table & geo CLIs, and operational contract tests |
 | `spec/native-stack-r1` | Frozen R1 architectural baseline contracts |
@@ -116,48 +119,47 @@ Tests marked `@pytest.mark.retained_data(...)` require optional git-ignored deri
 indexes documented in [docs/CODE_AND_RETAINED_DATA.md](docs/CODE_AND_RETAINED_DATA.md)
 and are reported as skipped in a code-only checkout.
 
-## Cloudflare live preview deployment
+## Cloudflare and Thinker deployment
 
 [`deploy/cloudflare/`](deploy/cloudflare/) packages the built React analyst console,
 same-origin Node BFF gateways, FastAPI service, pre-seeded catalog (22,120 public assets),
 DANE market profile activation, hash-verified 33-department IGAC/DIVIPOLA map boundaries,
-the Supersociedades `6cat-2gcs` company directory (~19,393 Colombian companies), and all 6
-SECOP II fixture tables into a single non-root Cloudflare Container fronted by a Cloudflare
-Worker (`TrazaContainer`) with durable Cloudflare R2 state persistence (`traza-state`).
+and the Supersociedades `6cat-2gcs` company directory (~19,393 candidates)
+into a non-root container on [Thinker](deploy/thinker/README.md).
+The Cloudflare Worker serves the web assets directly and reaches the API over a
+private VPC service and Cloudflare Tunnel. Deploy the matching origin image
+and web assets together. Keep Thinker as the only writer.
 
-```sh
-npm --prefix deploy/cloudflare ci
-npm --prefix deploy/cloudflare run typecheck
-npm --prefix deploy/cloudflare run deploy
-```
-
-At image build time, `container_runtime.py prewarm --with-company-directory` materializes
-only secret-free public artifacts (`app.sqlite` has zero tenants or API clients). On
+At image build time, `container_runtime.py prewarm --skip-secop-fixtures` materializes
+only secret-free public artifacts (`app.sqlite` has zero tenants or API clients). A separate build stage refreshes or verifies the public company index. On
 container start, `serve` restores durable `app.sqlite`, runtime secrets, and saved
-reports/documents from the private `traza-state` R2 bucket (via the Worker's allowlisted
-`ContainerProxy` outbound bridge), starts FastAPI on loopback (`127.0.0.1`), mints a
+reports/documents from the private `traza-state` R2 bucket (via the Worker's authenticated
+checkpoint and immutable file routes), starts FastAPI on loopback (`127.0.0.1`), mints a
 least-privilege `viewer` bearer token for the BFF, verifies `/api/cpdi-public` end-to-end
-readiness, and syncs state back to R2 periodically and on `SIGTERM` before container sleep.
+readiness, and waits for R2 before confirming private saves. A 30-second background
+checkpoint covers other changes. Shutdown also checkpoints on `SIGTERM`.
+The [recovery index](deploy/cloudflare/RECOVERY.md) and each referenced object must exist.
+A Worker checks the API every five minutes and maintains seven daily restore points. The [operations runbook](deploy/thinker/README.md) covers independent backups, local notifications and directory refreshes.
+Cloudflare serves the production SPA and hashed assets at the edge. API requests,
+the OAuth callback and the readiness endpoint continue to the container.
 The Worker strips client-supplied `X-Forwarded-For` headers and stamps `CF-Connecting-IP`
 so per-visitor rate limits remain isolated behind the container bridge.
 
-### Enabling OIDC login on Cloudflare
+### Customer access and billing
 
-OIDC login (Google OAuth 2.0, Auth0, Clerk, Microsoft Entra, etc.) is pre-wired and stays
-fail-closed until configured. Register `https://<your-origin>/v1/auth/callback` at your
-OIDC provider, then set the issuer/client ID in `deploy/cloudflare/wrangler.jsonc` (or as
-Wrangler secrets) and push the client secret:
+[Traza subscriptions](https://traza.nicocerond.workers.dev/suscripcion) offers the
+US$99 monthly organization plan. [Customer identity](docs/product/CUSTOMER_IDENTITY.md)
+describes registration, administrator onboarding and payment access. Register the
+exact callback `https://traza.nicocerond.workers.dev/v1/auth/callback` with the
+dedicated Google project. Polar sends signed notifications to
+`https://traza.nicocerond.workers.dev/api/polar/webhook` using version 2026-10.
+Polar approved Traza on 13 December 2026. The site checks payment and renewal
+capabilities before offering checkout. See the [production checks](docs/product/CLIENT_PILOT.md).
 
-```sh
-npx --prefix deploy/cloudflare wrangler secret put CPDI_OIDC_ISSUER
-npx --prefix deploy/cloudflare wrangler secret put CPDI_OIDC_CLIENT_ID
-npx --prefix deploy/cloudflare wrangler secret put CPDI_OIDC_CLIENT_SECRET
-npm --prefix deploy/cloudflare run deploy
-```
-
-The cookie signing secret (`oidc-cookie-secret`) is generated automatically and persisted
-in the private `traza-state` R2 bucket across restarts (or may be overridden via
-`wrangler secret put CPDI_OIDC_COOKIE_SECRET`).
+For first deployment or rotation, follow the [origin runbook](deploy/thinker/README.md).
+Store the Google and Polar configuration on Thinker. The supervisor writes
+credentials to private files for the API. The cookie signing key persists
+in the R2 checkpoint. Verify the login flow and a backup before releasing.
 
 ## Deployment profiles & honest scope
 
@@ -165,12 +167,15 @@ The two active execution profiles are:
 
 1. **Local standalone loopback profile** (`scripts/run_local_demo.py`) for development,
    full E2E evaluation, and offline testing.
-2. **Cloudflare Worker + Container deployment** (`deploy/cloudflare/`) over HTTPS with
-   durable Cloudflare R2 persistence (`traza-state`), bundled 33-department boundaries,
-   live Supersociedades company discovery, live SECOP II buyer discovery, live OFAC/UN
-   screening, and zero-code-change OIDC activation.
+2. **Cloudflare Worker and Thinker origin** (`deploy/cloudflare/`) over HTTPS with
+   periodic Cloudflare R2 checkpoints (`traza-state`), bundled 33-department boundaries,
+   indexed Supersociedades company discovery, live SECOP II buyer discovery, OFAC name comparisons and a manual UN
+   reference, and zero-code-change OIDC activation.
 
-Production off-host backup/restore drills, continuous background workers (Dagster daemon),
-outbound email/webhook delivery, ClamAV scanning, source-terms review for non-CC datasets,
-and real-customer accessibility review remain explicit release gates before any paid
-production launch.
+The [production record](docs/product/reviews/2026-12-13-production.md)
+covers the current release, signed-in document recovery and service limits.
+Thinker runs private report generation, document quarantine, ClamAV, text
+extraction and scheduled workflows. Keep customer delivery manual. Review the
+[source-use decisions](docs/product/reviews/2026-12-13-data-use.md) and
+[acceptance requirements](ops/runbooks/PRODUCTION_ACCEPTANCE.md) before
+committing to specific coverage, data volumes or availability.

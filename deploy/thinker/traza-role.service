@@ -1,0 +1,9 @@
+[Unit]
+Description=Reconcile the Traza writer and prepared standby
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/traza
+ExecStart=/usr/bin/python3 role.py
+TimeoutStartSec=4min
+UMask=0077

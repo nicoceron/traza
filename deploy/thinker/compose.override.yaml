@@ -1,0 +1,89 @@
+# Always deploy with compose.yaml. Only the tunnel's loopback can reach the scanner.
+services:
+  scanner:
+    image: &clamav clamav/clamav@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    network_mode: service:tunnel
+    entrypoint: ["/usr/sbin/clamd"]
+    user: "100:101"
+    init: true
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp:size=384m,noexec,nosuid
+    volumes:
+      - signatures:/var/lib/clamav:ro
+      - ./clamd.conf:/etc/clamav/clamd.conf:ro
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 3584m
+    pids_limit: 96
+    healthcheck:
+      test: ["CMD", "clamdscan", "--ping", "3"]
+      start_period: 120s
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    logging: &log
+      options: {max-size: "5m", max-file: "3"}
+  definitions:
+    image: *clamav
+    entrypoint: ["/usr/bin/freshclam", "--daemon", "--foreground"]
+    user: "100:101"
+    init: true
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,noexec,nosuid
+    volumes:
+      - signatures:/var/lib/clamav
+      - ./freshclam.conf:/etc/clamav/freshclam.conf:ro
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD-SHELL", "find /var/lib/clamav -name 'daily.c?d' -mtime -4 | grep -q daily"]
+      interval: 15m
+      start_period: 3m
+      timeout: 10s
+      retries: 2
+    mem_limit: 2g
+    pids_limit: 64
+    logging: *log
+  api:
+    volumes:
+      - callback:/run/traza-jobs
+      - reports:/app/runtime/work/object-store
+      - documents:/app/runtime/work/tenant-documents
+    environment:
+      TRAZA_JOBS_ENABLED: "1"
+      CPDI_CLAMD_HOST: 127.0.0.1
+      CPDI_CLAMD_PORT: "3310"
+  jobs:
+    image: traza-jobs:ha1
+    network_mode: service:tunnel
+    depends_on:
+      api: {condition: service_healthy}
+    init: true
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,nosuid
+    volumes:
+      - callback:/run/traza-jobs:ro
+      - history:/app/history
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "dagster-daemon", "liveness-check"]
+      start_period: 150s
+      interval: 180s
+      timeout: 45s
+      retries: 2
+    mem_limit: 2304m
+    pids_limit: 256
+    logging: *log
+volumes:
+  callback:
+  signatures:
+  reports:
+  documents:
+  history:

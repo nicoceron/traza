@@ -12,7 +12,13 @@ prefix is `tenant-documents/`. Keys are server-generated
 `tenant-documents/<tenant>/<document>/<sha256>.bin`; client file names never
 reach object keys, URLs or public paths.
 
-- Production: the same private Hetzner S3 settings as report artifacts
+- Thinker production uses the [managed checkpoint profile](../../deploy/thinker/README.md).
+  The supervisor enables this profile only with durable recovery and scanner
+  configuration. Quarantined files and completed reports live in separate immutable
+  R2 objects. Their manifest is committed with the database. Keep the respective
+  owner-only directories separate. The scanner reads only private local files through the API.
+  Keep at least 2 GiB of host space free. Do not configure a development store as a fallback.
+- The separate S3 profile uses the same private Hetzner S3 settings as report artifacts
   (`HETZNER_S3_*`, `OBJECT_STORE_LOCAL_SPOOL_DIR`). Grant the API credential
   `DeleteObject` on `tenant-documents/*` only; the deletion workflow needs it.
 - Development/acceptance only: `CPDI_DOCUMENT_STORE_LOCAL_ROOT=<owner-only dir>`.

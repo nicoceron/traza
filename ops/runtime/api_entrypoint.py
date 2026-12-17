@@ -592,27 +592,32 @@ def compose_serving_dependencies(settings: Any, logger: JsonLogger) -> ServingDe
         SearchSnapshotCache(settings.common.cache_dir / "search"),
     )
 
-    object_store = None
-    report_purge_store = None
-    try:
-        object_store = PyArrowS3ObjectStore(
-            load_storage_settings(),
-            production=settings.common.environment == "production",
-        )
-        report_purge_store = ReportArtifactPurgeStore(
-            PyArrowS3ObjectStore(
+    if os.getenv("TRAZA_MANAGED_CHECKPOINT") == "1":
+        from ops.runtime.checkpoint_store import stores
+
+        object_store, report_purge_store, document_store = stores(settings.common.work_dir)
+    else:
+        object_store = None
+        report_purge_store = None
+        try:
+            object_store = PyArrowS3ObjectStore(
                 load_storage_settings(),
                 production=settings.common.environment == "production",
-                purgeable_prefixes=("reports/",),
             )
-        )
-    except (OSError, ValueError):
-        logger.warning(
-            "api_serving_object_store_not_composed",
-            safe_code="OBJECT_STORE_NOT_CONFIGURED",
-        )
+            report_purge_store = ReportArtifactPurgeStore(
+                PyArrowS3ObjectStore(
+                    load_storage_settings(),
+                    production=settings.common.environment == "production",
+                    purgeable_prefixes=("reports/",),
+                )
+            )
+        except (OSError, ValueError):
+            logger.warning(
+                "api_serving_object_store_not_composed",
+                safe_code="OBJECT_STORE_NOT_CONFIGURED",
+            )
 
-    document_store = compose_document_store(settings, logger)
+        document_store = compose_document_store(settings, logger)
 
     # P15's lake service is exposed only after runtime evidence proves that the
     # current gold snapshots, source lineage, and identifier key are usable.
@@ -724,6 +729,7 @@ def compose_runtime_services(settings, logger):
         settings,
         logger,
         serving_dependencies=dependencies,
+        defer_bootstrap=os.getenv("TRAZA_PREPARE") == "1",
     )
     if os.environ.get("CPDI_DECISION_READS_ENABLED") == "true":
         from ops.runtime.decision_reads import DecisionReads
