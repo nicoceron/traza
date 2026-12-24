@@ -11,7 +11,7 @@ pub mod time;
 
 pub use canon::{canonical, digest, sha256};
 pub use error::{Error, Kind, Result, Rule};
-pub use page::{Page, cursor_decode, cursor_encode};
+pub use page::{Limit, Page, cursor_decode, cursor_encode};
 pub use rusqlite;
 pub use text::{CheckRef, Digest, Identifier, List, Note, Str, Text};
 pub use time::At;

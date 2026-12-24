@@ -15,6 +15,7 @@ traza-db = { path = "crates/db" }
 traza-net = { path = "crates/net" }
 traza-atlas = { path = "crates/atlas" }
 traza-web = { path = "crates/web" }
+traza-cases = { path = "crates/cases" }
 
 argon2 = "0.6"
 axum = { version = "0.8", features = ["multipart", "macros"] }

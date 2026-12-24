@@ -2114,6 +2114,23 @@ name = "traza-atlas"
 version = "2.0.0"
 
 [[package]]
+name = "traza-cases"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "futures",
+ "http",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tracing",
+ "traza-db",
+ "traza-kit",
+ "traza-web",
+ "url",
+]
+
+[[package]]
 name = "traza-db"
 version = "2.0.0"
 dependencies = [

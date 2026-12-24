@@ -85,8 +85,7 @@ impl<T: DeserializeOwned + Check, S: Send + Sync> FromRequest<S> for Body<T> {
 
     async fn from_request(request: Request, state: &S) -> std::result::Result<Self, Fault> {
         if media_type(request.headers()) != "application/json" {
-            return Err(Error::new(
-                traza_kit::Kind::Invalid,
+            return Err(Error::media_type(
                 "JSON_CONTENT_TYPE_REQUIRED",
                 "La solicitud debe enviarse como JSON.",
             )

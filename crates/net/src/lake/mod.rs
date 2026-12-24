@@ -196,7 +196,9 @@ impl Lake {
         Ok(LiveSchema {
             dataset: dataset.into(),
             name: view.name,
-            updated_at: view.rows_updated_at.and_then(|at| chrono::DateTime::from_timestamp(at, 0).map(At::new)),
+            updated_at: view
+                .rows_updated_at
+                .and_then(|at| chrono::DateTime::from_timestamp(at, 0).map(At::new)),
             columns: view
                 .columns
                 .into_iter()

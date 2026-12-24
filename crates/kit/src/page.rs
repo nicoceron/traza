@@ -31,6 +31,35 @@ impl<T> Page<T> {
     }
 }
 
+/// Page size a caller may choose, from 1 to `MAX`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct Limit<const DEFAULT: usize, const MAX: usize>(usize);
+
+impl<const DEFAULT: usize, const MAX: usize> Default for Limit<DEFAULT, MAX> {
+    fn default() -> Self {
+        Self(DEFAULT)
+    }
+}
+
+impl<const DEFAULT: usize, const MAX: usize> std::ops::Deref for Limit<DEFAULT, MAX> {
+    type Target = usize;
+    fn deref(&self) -> &usize {
+        &self.0
+    }
+}
+
+impl<'de, const DEFAULT: usize, const MAX: usize> Deserialize<'de> for Limit<DEFAULT, MAX> {
+    fn deserialize<D: serde::Deserializer<'de>>(source: D) -> Result<Self, D::Error> {
+        let value = usize::deserialize(source)?;
+        if (1..=MAX).contains(&value) {
+            Ok(Self(value))
+        } else {
+            Err(serde::de::Error::custom("LIMIT_INVALID"))
+        }
+    }
+}
+
 pub fn cursor_encode(scope: &str, values: &[String]) -> String {
     URL_SAFE_NO_PAD.encode(canonical(&json!({"kind": scope, "values": values})))
 }

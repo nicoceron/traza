@@ -4,7 +4,8 @@ use std::{
 };
 
 use chrono::{
-    DateTime, Datelike, FixedOffset, NaiveDate, SecondsFormat, SubsecRound, TimeDelta, Timelike, Utc,
+    DateTime, Datelike, FixedOffset, NaiveDate, SecondsFormat, SubsecRound, TimeDelta, Timelike,
+    Utc,
 };
 use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -150,7 +151,9 @@ pub fn relative(value: At, now: At) -> String {
     let seconds = (value - now).num_seconds();
     let magnitude = seconds.unsigned_abs();
     let (count, one, many) = match magnitude {
-        0..60 => return if seconds > 0 { "en un momento".into() } else { "hace un momento".into() },
+        0..60 => {
+            return if seconds > 0 { "en un momento".into() } else { "hace un momento".into() };
+        }
         60..3600 => (magnitude / 60, "minuto", "minutos"),
         3600..86_400 => (magnitude / 3600, "hora", "horas"),
         86_400..2_592_000 => (magnitude / 86_400, "día", "días"),

@@ -68,7 +68,6 @@ impl<'c> Tx<'c> {
         self.now
     }
 
-
     /// New identifier such as `case_5f0c…`.
     pub fn id(&self, prefix: &str) -> String {
         format!("{prefix}_{}", uuid::Uuid::new_v4())

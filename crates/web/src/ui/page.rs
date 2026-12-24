@@ -424,7 +424,7 @@ pub fn fault_page(error: &Error, trace: &str) -> Response {
         Kind::Conflict => {
             ("Esto cambió mientras lo veías", "Vuelve atrás y abre la versión actual.")
         }
-        Kind::Validation | Kind::Invalid | Kind::Policy | Kind::TooLarge => {
+        Kind::Validation | Kind::Invalid | Kind::Policy | Kind::TooLarge | Kind::MediaType => {
             ("Falta corregir algo", "Vuelve atrás. Lo que escribiste sigue en el formulario.")
         }
         Kind::Internal | Kind::Integrity => {

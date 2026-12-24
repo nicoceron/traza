@@ -73,7 +73,7 @@ impl Event {
                 resource_id: resource_id.into(),
                 tenant_id: None,
             },
-            decision: "allow".into(),
+            decision: "allowed".into(),
             reason_code: None,
             metadata: Map::new(),
         })
@@ -93,14 +93,14 @@ impl Event {
 
     #[must_use]
     pub fn denied(mut self) -> Self {
-        self.0.decision = "deny".into();
+        self.0.decision = "denied".into();
         self
     }
 }
 
 impl Tx<'_> {
-    /// Appends an event to the history of the current workspace.
-    pub fn audit(&self, event: Event) -> Result<()> {
+    /// Appends an event to the history of the current workspace and returns its identifier.
+    pub fn audit(&self, event: Event) -> Result<String> {
         let mut input = event.0;
         let principal = self.principal_id()?.to_owned();
         let tenant = self.actor().tenant.clone();
@@ -129,7 +129,7 @@ impl Tx<'_> {
                 resource_type, resource_id, prior_event_hash, event_hash, created_at, payload_json)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                id,
+                &id,
                 scope,
                 tenant,
                 principal,
@@ -141,7 +141,7 @@ impl Tx<'_> {
                 sealed.to_string(),
             ),
         )?;
-        Ok(())
+        Ok(id)
     }
 
     /// History of one record, newest first.
