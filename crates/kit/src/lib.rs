@@ -14,7 +14,7 @@ pub use error::{Error, Kind, Result, Rule};
 pub use page::{Page, cursor_decode, cursor_encode};
 pub use rusqlite;
 pub use text::{CheckRef, Digest, Identifier, List, Note, Str, Text};
-pub use time::{now, stamp};
+pub use time::At;
 
 /// Semantic rules that serde cannot express. Requests are checked right after parsing.
 pub trait Check {

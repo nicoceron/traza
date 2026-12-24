@@ -6,12 +6,11 @@ use std::{
     sync::Arc,
 };
 
-use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
 use rusqlite::{Connection, OpenFlags, functions::FunctionFlags, types::ValueRef};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use traza_kit::{Error, Result, now, sha256};
+use traza_kit::{At, Error, Result, sha256};
 
 use super::{Evidence, Rec, Rows, Select, query::quote};
 use crate::http::Via;
@@ -47,9 +46,9 @@ pub struct Manifest {
     pub dataset: String,
     pub name: String,
     pub generation: String,
-    pub started_at: DateTime<Utc>,
-    pub finished_at: Option<DateTime<Utc>>,
-    pub source_updated_at: Option<DateTime<Utc>>,
+    pub started_at: At,
+    pub finished_at: Option<At>,
+    pub source_updated_at: Option<At>,
     /// Name and type of each stored column.
     pub columns: Vec<(String, Kind)>,
     /// Columns left out, usually personal data.
@@ -267,7 +266,7 @@ impl Loader {
     }
 
     pub(super) fn publish(mut self) -> Result<String> {
-        self.manifest.finished_at = Some(now());
+        self.manifest.finished_at = Some(At::now());
         self.connection
             .execute("INSERT INTO about VALUES (?)", [serde_json::to_string(&self.manifest)?])?;
         self.connection.execute_batch("PRAGMA optimize; PRAGMA synchronous = FULL;")?;

@@ -108,7 +108,7 @@ impl Tx<'_> {
         let (scope, person) = self.operation_scope();
         self.run(
             "INSERT INTO app_operation VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (scope, person, digest(&key.0), action, request_hash, canonical(answer), self.stamp()),
+            (scope, person, digest(&key.0), action, request_hash, canonical(answer), self.now()),
         )?;
         Ok(())
     }

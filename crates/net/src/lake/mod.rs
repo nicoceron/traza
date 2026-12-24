@@ -9,10 +9,9 @@ mod record;
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use traza_kit::{Error, Result, sha256};
+use traza_kit::{At, Error, Result, sha256};
 use url::Url;
 
 pub use local::{Kind, Loader, LocalTable, Manifest};
@@ -35,7 +34,7 @@ pub struct Evidence {
     pub query: String,
     /// Address that repeats the question at the source.
     pub url: String,
-    pub fetched_at: DateTime<Utc>,
+    pub fetched_at: At,
     /// Digest of the exact answer.
     pub sha256: String,
     pub rows: usize,
@@ -72,10 +71,10 @@ impl<'a> IntoIterator for &'a Rows {
 pub struct LiveSchema {
     pub dataset: String,
     pub name: String,
-    pub updated_at: Option<DateTime<Utc>>,
+    pub updated_at: Option<At>,
     /// Column field names and types, in order.
     pub columns: Vec<(String, String)>,
-    pub fetched_at: DateTime<Utc>,
+    pub fetched_at: At,
     pub sha256: String,
 }
 
@@ -197,7 +196,7 @@ impl Lake {
         Ok(LiveSchema {
             dataset: dataset.into(),
             name: view.name,
-            updated_at: view.rows_updated_at.and_then(|at| DateTime::from_timestamp(at, 0)),
+            updated_at: view.rows_updated_at.and_then(|at| chrono::DateTime::from_timestamp(at, 0).map(At::new)),
             columns: view
                 .columns
                 .into_iter()

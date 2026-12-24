@@ -1,28 +1,130 @@
-use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, SecondsFormat, SubsecRound, Utc};
+use std::{
+    fmt,
+    ops::{Add, Deref, Sub},
+};
 
-/// Current instant at microsecond precision, the precision that is stored.
-pub fn now() -> DateTime<Utc> {
-    Utc::now().trunc_subsecs(6)
+use chrono::{
+    DateTime, Datelike, FixedOffset, NaiveDate, SecondsFormat, SubsecRound, TimeDelta, Timelike, Utc,
+};
+use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+/// An instant at microsecond precision. In JSON it reads `2026-12-24T17:03:00Z`, with six
+/// decimals when it has a fraction, which is how sealed records have always been written.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct At(DateTime<Utc>);
+
+impl At {
+    pub fn now() -> Self {
+        Self(Utc::now().trunc_subsecs(6))
+    }
+
+    pub fn new(value: DateTime<Utc>) -> Self {
+        Self(value.trunc_subsecs(6))
+    }
+
+    /// Reads any RFC 3339 text.
+    pub fn parse(value: &str) -> Option<Self> {
+        DateTime::parse_from_rfc3339(value).ok().map(|value| Self::new(value.with_timezone(&Utc)))
+    }
+
+    /// Text for database columns. Always six decimals, so text order is time order.
+    pub fn stamp(self) -> String {
+        self.0.to_rfc3339_opts(SecondsFormat::Micros, true)
+    }
+
+    /// Colombia keeps UTC-5 all year.
+    pub fn local(self) -> DateTime<FixedOffset> {
+        self.0.with_timezone(&FixedOffset::west_opt(5 * 3600).expect("valid offset"))
+    }
+
+    /// Calendar date in Colombia.
+    pub fn local_date(self) -> NaiveDate {
+        self.local().date_naive()
+    }
+
+    /// Calendar date in UTC, used by rules that were defined that way.
+    pub fn date(self) -> NaiveDate {
+        self.0.date_naive()
+    }
 }
 
-/// Storage format. Always six decimals so text order is time order.
-pub fn stamp(value: DateTime<Utc>) -> String {
-    value.to_rfc3339_opts(SecondsFormat::Micros, true)
+impl Deref for At {
+    type Target = DateTime<Utc>;
+    fn deref(&self) -> &DateTime<Utc> {
+        &self.0
+    }
 }
 
-/// Reads any stored timestamp, with or without decimals.
-pub fn parse(value: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(value).ok().map(|value| value.with_timezone(&Utc))
+impl From<DateTime<Utc>> for At {
+    fn from(value: DateTime<Utc>) -> Self {
+        Self::new(value)
+    }
 }
 
-/// Colombia keeps UTC-5 all year.
-pub fn bogota(value: DateTime<Utc>) -> DateTime<FixedOffset> {
-    value.with_timezone(&FixedOffset::west_opt(5 * 3600).expect("valid offset"))
+impl Add<TimeDelta> for At {
+    type Output = Self;
+    fn add(self, delta: TimeDelta) -> Self {
+        Self(self.0 + delta)
+    }
 }
 
-/// Calendar date in Colombia.
+impl Sub<TimeDelta> for At {
+    type Output = Self;
+    fn sub(self, delta: TimeDelta) -> Self {
+        Self(self.0 - delta)
+    }
+}
+
+impl Sub for At {
+    type Output = TimeDelta;
+    fn sub(self, other: Self) -> TimeDelta {
+        self.0 - other.0
+    }
+}
+
+impl fmt::Display for At {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let precision =
+            if self.0.nanosecond() == 0 { SecondsFormat::Secs } else { SecondsFormat::Micros };
+        f.write_str(&self.0.to_rfc3339_opts(precision, true))
+    }
+}
+
+impl fmt::Debug for At {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+impl Serialize for At {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for At {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| serde::de::Error::custom("TIMESTAMP_INVALID"))
+    }
+}
+
+impl ToSql for At {
+    fn to_sql(&self, slot: Assign) -> rusqlite::Result<()> {
+        self.stamp().to_sql(slot)
+    }
+}
+
+impl FromSql for At {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        Self::parse(value.as_str()?).ok_or(FromSqlError::InvalidType)
+    }
+}
+
+/// Today in Colombia.
 pub fn today() -> NaiveDate {
-    bogota(Utc::now()).date_naive()
+    At::now().local_date()
 }
 
 const MONTHS: [&str; 12] =
@@ -33,20 +135,22 @@ pub fn date(value: NaiveDate) -> String {
     format!("{} {} {}", value.day(), MONTHS[value.month0() as usize], value.year())
 }
 
-/// `24 dic 2026, 17:13` in Colombian time.
-pub fn moment(value: DateTime<Utc>) -> String {
-    let local = bogota(value);
-    format!("{}, {}", date(local.date_naive()), local.format("%H:%M"))
+/// `dic 2026`
+pub fn month(value: NaiveDate) -> String {
+    format!("{} {}", MONTHS[value.month0() as usize], value.year())
 }
 
-/// Distance from now in words: `hace 3 horas`, `en 2 días`.
-pub fn relative(value: DateTime<Utc>, now: DateTime<Utc>) -> String {
+/// `24 dic 2026, 17:13` in Colombian time.
+pub fn moment(value: At) -> String {
+    format!("{}, {}", date(value.local_date()), value.local().format("%H:%M"))
+}
+
+/// Distance in words: `hace 3 horas`, `en 2 días`.
+pub fn relative(value: At, now: At) -> String {
     let seconds = (value - now).num_seconds();
     let magnitude = seconds.unsigned_abs();
     let (count, one, many) = match magnitude {
-        0..60 => {
-            return if seconds > 0 { "en un momento".into() } else { "hace un momento".into() };
-        }
+        0..60 => return if seconds > 0 { "en un momento".into() } else { "hace un momento".into() },
         60..3600 => (magnitude / 60, "minuto", "minutos"),
         3600..86_400 => (magnitude / 3600, "hora", "horas"),
         86_400..2_592_000 => (magnitude / 86_400, "día", "días"),
@@ -55,4 +159,15 @@ pub fn relative(value: DateTime<Utc>, now: DateTime<Utc>) -> String {
     };
     let unit = if count == 1 { one } else { many };
     if seconds > 0 { format!("en {count} {unit}") } else { format!("hace {count} {unit}") }
+}
+
+/// Days left until a date, in words: `vence hoy`, `vence en 3 días`, `venció hace 2 días`.
+pub fn due(value: NaiveDate, today: NaiveDate) -> String {
+    match (value - today).num_days() {
+        0 => "vence hoy".into(),
+        1 => "vence mañana".into(),
+        days if days > 1 => format!("vence en {days} días"),
+        -1 => "venció ayer".into(),
+        days => format!("venció hace {} días", -days),
+    }
 }

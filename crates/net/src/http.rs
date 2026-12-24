@@ -11,11 +11,10 @@ use std::{
 };
 
 use bytes::{Bytes, BytesMut};
-use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
-use traza_kit::{Error, Result, now, sha256};
+use traza_kit::{At, Error, Result, sha256};
 use url::Url;
 
 /// What the installation may ask public sources.
@@ -128,7 +127,7 @@ pub struct Reply {
     pub bytes: Bytes,
     pub media_type: String,
     pub sha256: String,
-    pub fetched_at: DateTime<Utc>,
+    pub fetched_at: At,
     pub via: Via,
 }
 
@@ -149,7 +148,7 @@ struct Stored {
     url: String,
     media_type: String,
     sha256: String,
-    fetched_at: DateTime<Utc>,
+    fetched_at: At,
 }
 
 struct Host {
@@ -218,7 +217,7 @@ impl Net {
         ));
         let stored = if fetch.bulk { None } else { self.stored(&key, &fetch.url) };
         if let Some(reply) = &stored
-            && (now() - reply.fetched_at).to_std().unwrap_or_default() < fetch.fresh
+            && (At::now() - reply.fetched_at).to_std().unwrap_or_default() < fetch.fresh
         {
             return Ok(reply.clone());
         }
@@ -400,7 +399,7 @@ async fn collect(mut answer: reqwest::Response, fetch: &Fetch) -> Result<Reply> 
         sha256: sha256(&bytes),
         bytes,
         media_type,
-        fetched_at: now(),
+        fetched_at: At::now(),
         via: Via::Live,
     })
 }

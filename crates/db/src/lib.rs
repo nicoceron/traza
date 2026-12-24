@@ -14,7 +14,7 @@ use std::{path::Path, sync::Arc, time::Duration};
 
 use parking_lot::{Condvar, Mutex};
 use rusqlite::{Connection, OpenFlags, functions::FunctionFlags};
-use traza_kit::{Error, Result, now, sha256, stamp};
+use traza_kit::{At, Error, Result, sha256};
 
 pub use actor::{Actor, Principal, ROLES, Role, permissions_for};
 pub use audit::{AuditEvent, AuditInput, ChainCheck, Event, HashRef, ResourceRef, sealed};
@@ -187,7 +187,7 @@ fn connect(path: &Path, durable: bool, read_only: bool) -> Result<Connection> {
     connection.create_scalar_function("cpdi_utc_deadline", 1, pure, |context| {
         Ok(context
             .get::<Option<String>>(0)?
-            .map(|value| traza_kit::time::parse(&value).map(stamp).unwrap_or_default()))
+            .map(|value| At::parse(&value).map(At::stamp).unwrap_or_default()))
     })?;
     // Accent-insensitive comparison for names typed by people.
     connection.create_scalar_function("fold", 1, pure, |context| {
@@ -227,7 +227,7 @@ fn migrate(connection: &mut Connection) -> Result<()> {
         tx.execute_batch(sql)?;
         tx.execute(
             "INSERT INTO schema_migration VALUES (?, ?, ?)",
-            params![id, digest, stamp(now())],
+            params![id, digest, At::now()],
         )?;
         tx.commit()?;
         tracing::info!(migration = id, "migration applied");

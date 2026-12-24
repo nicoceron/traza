@@ -1,7 +1,6 @@
-use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension, Params, Row};
 use serde::{Serialize, de::DeserializeOwned};
-use traza_kit::{Error, Result, canonical, now, stamp};
+use traza_kit::{At, Error, Result, canonical};
 
 use crate::{Actor, Principal, permissions_for};
 
@@ -10,13 +9,13 @@ pub struct Tx<'c> {
     conn: &'c Connection,
     actor: Actor,
     principal: Option<Principal>,
-    now: DateTime<Utc>,
+    now: At,
     writable: bool,
 }
 
 impl<'c> Tx<'c> {
     pub(crate) fn new(conn: &'c Connection, actor: &Actor, writable: bool) -> Result<Self> {
-        let mut tx = Self { conn, actor: actor.clone(), principal: None, now: now(), writable };
+        let mut tx = Self { conn, actor: actor.clone(), principal: None, now: At::now(), writable };
         tx.principal = tx.load_principal()?;
         Ok(tx)
     }
@@ -65,14 +64,10 @@ impl<'c> Tx<'c> {
     }
 
     /// Instant of this transaction. Use it for every timestamp written here.
-    pub fn now(&self) -> DateTime<Utc> {
+    pub fn now(&self) -> At {
         self.now
     }
 
-    /// The same instant in storage format.
-    pub fn stamp(&self) -> String {
-        stamp(self.now)
-    }
 
     /// New identifier such as `case_5f0c…`.
     pub fn id(&self, prefix: &str) -> String {
@@ -203,7 +198,7 @@ impl<'c> Tx<'c> {
         self.run(
             "INSERT INTO app_setting VALUES (?1, ?2, ?3)
              ON CONFLICT(name) DO UPDATE SET value_json = ?2, updated_at = ?3",
-            (name, canonical(value), self.stamp()),
+            (name, canonical(value), self.now),
         )?;
         Ok(())
     }

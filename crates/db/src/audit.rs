@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use traza_kit::{Error, Page, Result, canon, canonical, cursor_decode, sha256};
+use traza_kit::{At, Error, Page, Result, canon, canonical, cursor_decode, sha256};
 
 use crate::{Tx, tx::parse};
 
@@ -47,7 +47,7 @@ pub struct AuditEvent {
     pub event: AuditInput,
     pub prior_event_hash: Option<HashRef>,
     pub event_hash: HashRef,
-    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub created_at: At,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,7 +137,7 @@ impl Tx<'_> {
                 input.resource.resource_id,
                 prior,
                 hash,
-                self.stamp(),
+                self.now(),
                 sealed.to_string(),
             ),
         )?;

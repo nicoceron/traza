@@ -1,6 +1,5 @@
-use chrono::{DateTime, Utc};
 use maud::{Html, ToHtml, html};
-use traza_kit::time;
+use traza_kit::{At, time};
 
 use super::state::Tone;
 use crate::Req;
@@ -203,13 +202,13 @@ pub fn steps(stages: &[&str], current: usize) -> Html {
 }
 
 /// What happened, newest first. Each entry has a moment, a sentence and optional detail.
-pub fn history(entries: &[(DateTime<Utc>, Html, Option<Html>)]) -> Html {
+pub fn history(entries: &[(At, Html, Option<Html>)]) -> Html {
     html! {
         ol.history {
             @for (at, title, detail) in entries {
                 li {
                     div { (title) }
-                    time datetime=(traza_kit::stamp(*at)) { (time::moment(*at)) }
+                    time datetime=(at) { (time::moment(*at)) }
                     @if let Some(detail) = detail { div.muted { (detail) } }
                 }
             }

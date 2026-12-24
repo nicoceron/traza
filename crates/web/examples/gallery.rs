@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use traza_db::{Db, Pepper};
-use traza_kit::now;
+use traza_kit::At;
 use traza_web::{
     App, Config, Gate, Mode, Page, Routes, Via, Viewer, html, serve,
     ui::{self, Column, Item, Line, Mark, Origin, Section, Tab, Tone, cell, chart},
@@ -55,7 +55,7 @@ async fn gallery() -> Page {
             (ui::main_btn("/cases", "Abrir caso")) (ui::btn("#", "Vigilar cambios"))
             (ui::button_dialog("dialogo", "Compartir", "")) (ui::link_btn("#", "Ver en SECOP II"))
         })
-        .origin(Origin::new("SECOP II, contratos electrónicos").href("https://www.datos.gov.co").at(now()))
+        .origin(Origin::new("SECOP II, contratos electrónicos").href("https://www.datos.gov.co").at(At::now()))
         .origin(Origin::new("DIVIPOLA").note("Vigente desde enero de 2026"))
         .body(html! {
             (ui::tabs("Partes", &[
@@ -111,7 +111,7 @@ async fn gallery() -> Page {
                     section { h2 { "Entidad" }
                         (ui::facts_lines([("NIT", html! { "899.999.318-6" }), ("Orden", html! { "Territorial" }), ("Municipio", html! { "Zipaquirá, Cundinamarca" })])) }
                     section { h2 { "Lo que pasó" }
-                        (ui::history(&[(now(), html! { "Andrés aprobó la decisión" }, None), (now(), html! { "Laura abrió el caso" }, Some(html! { "Desde la búsqueda de compradores" }))])) }
+                        (ui::history(&[(At::now(), html! { "Andrés aprobó la decisión" }, None), (At::now(), html! { "Laura abrió el caso" }, Some(html! { "Desde la búsqueda de compradores" }))])) }
                 }
             }
             section {

@@ -1,8 +1,7 @@
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, Utc};
 use http::StatusCode;
 use maud::{DOCTYPE, Html, ToHtml, html};
-use traza_kit::{Error, Kind, time};
+use traza_kit::{At, Error, Kind, time};
 
 use crate::{Req, assets};
 
@@ -71,7 +70,7 @@ const FOLLOW: &[Entry] = &[
 pub struct Origin {
     pub name: String,
     pub href: Option<String>,
-    pub at: Option<DateTime<Utc>>,
+    pub at: Option<At>,
     pub note: Option<String>,
 }
 
@@ -86,7 +85,7 @@ impl Origin {
     }
     /// When Traza read the source.
     #[must_use]
-    pub fn at(mut self, at: DateTime<Utc>) -> Self {
+    pub fn at(mut self, at: At) -> Self {
         self.at = Some(at);
         self
     }
