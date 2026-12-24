@@ -1,0 +1,299 @@
+//! Downloaded tables. Each one is its own SQLite file, replaced as a whole.
+
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+use chrono::{DateTime, Utc};
+use parking_lot::Mutex;
+use rusqlite::{Connection, OpenFlags, functions::FunctionFlags, types::ValueRef};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use traza_kit::{Error, Result, now, sha256};
+
+use super::{Evidence, Rec, Rows, Select, query::quote};
+use crate::http::Via;
+
+/// How a column is stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Text,
+    Number,
+    Date,
+    Flag,
+    /// Geometry and other objects, as JSON.
+    Json,
+}
+
+impl Kind {
+    /// From the portal's type name.
+    pub fn of(name: &str) -> Self {
+        match name.to_ascii_lowercase().as_str() {
+            "number" | "money" | "percent" => Self::Number,
+            "calendar date" | "calendar_date" | "date" | "fixed_timestamp" => Self::Date,
+            "checkbox" => Self::Flag,
+            "text" | "url" | "email" | "phone" => Self::Text,
+            _ => Self::Json,
+        }
+    }
+}
+
+/// What a downloaded table is and how it was obtained.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Manifest {
+    pub dataset: String,
+    pub name: String,
+    pub generation: String,
+    pub started_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+    pub source_updated_at: Option<DateTime<Utc>>,
+    /// Name and type of each stored column.
+    pub columns: Vec<(String, Kind)>,
+    /// Columns left out, usually personal data.
+    pub excluded: Vec<String>,
+    pub rows: u64,
+    /// Rows the source reported when the download started.
+    pub expected: Option<u64>,
+    /// Digest that covers every page in order.
+    pub sha256: String,
+    /// Example data that must never be mistaken for a real reading.
+    pub sample: bool,
+}
+
+pub struct LocalTable {
+    pub manifest: Manifest,
+    connection: Mutex<Connection>,
+}
+
+impl LocalTable {
+    fn open(path: &Path) -> Result<Self> {
+        let connection = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        connection.execute_batch("PRAGMA mmap_size = 1073741824; PRAGMA cache_size = -64000;")?;
+        connection.create_scalar_function(
+            "fold",
+            1,
+            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+            |context| {
+                Ok(context.get::<Option<String>>(0)?.map(|text| traza_kit::text::fold(&text)))
+            },
+        )?;
+        let manifest: String =
+            connection.query_row("SELECT manifest FROM about", [], |row| row.get(0))?;
+        Ok(Self { manifest: serde_json::from_str(&manifest)?, connection: Mutex::new(connection) })
+    }
+
+    pub fn select(&self, select: &Select) -> Result<Rows> {
+        let (sql, values) = select.sql();
+        let connection = self.connection.lock();
+        let mut statement = connection.prepare_cached(&sql).map_err(|error| {
+            tracing::error!(dataset = self.manifest.dataset, %error, sql, "local query refused");
+            Error::unavailable(
+                "COLUMN_MISSING",
+                "La tabla descargada no tiene una columna necesaria.",
+            )
+        })?;
+        let names: Vec<String> = statement.column_names().map(str::to_owned).collect();
+        let rows = statement
+            .query_map(rusqlite::params_from_iter(values), |row| {
+                let mut out = Map::new();
+                for (index, name) in names.iter().enumerate() {
+                    if let Some(value) = json(row.get_ref(index)?) {
+                        out.insert(name.clone(), value);
+                    }
+                }
+                Ok(Rec::new(out))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let query = select.text();
+        Ok(Rows {
+            evidence: Evidence {
+                dataset: self.manifest.dataset.clone(),
+                url: format!("https://{}/d/{}", super::PORTAL, self.manifest.dataset),
+                fetched_at: self.manifest.finished_at.unwrap_or(self.manifest.started_at),
+                sha256: sha256(format!("{}|{query}", self.manifest.sha256)),
+                query,
+                rows: rows.len(),
+                via: Via::Local,
+                complete: rows.len() < select.limit as usize,
+            },
+            rows,
+        })
+    }
+}
+
+/// Numbers travel as text, exactly as the portal sends them.
+fn json(value: ValueRef<'_>) -> Option<Value> {
+    match value {
+        ValueRef::Null => None,
+        ValueRef::Integer(number) => Some(Value::String(number.to_string())),
+        ValueRef::Real(number) => Some(Value::String(number.to_string())),
+        ValueRef::Text(text) => Some(Value::String(String::from_utf8_lossy(text).into_owned())),
+        ValueRef::Blob(_) => None,
+    }
+}
+
+/// Downloaded tables that are open.
+pub(super) struct Shelf {
+    root: PathBuf,
+    open: Mutex<HashMap<String, Option<Arc<LocalTable>>>>,
+}
+
+impl Shelf {
+    pub(super) fn new(root: PathBuf) -> Self {
+        Self { root, open: Mutex::default() }
+    }
+
+    pub(super) fn get(&self, dataset: &str) -> Result<Option<Arc<LocalTable>>> {
+        let mut open = self.open.lock();
+        if let Some(table) = open.get(dataset) {
+            return Ok(table.clone());
+        }
+        let path = file(&self.root, dataset)?;
+        let table = if path.exists() { Some(Arc::new(LocalTable::open(&path)?)) } else { None };
+        open.insert(dataset.into(), table.clone());
+        Ok(table)
+    }
+
+    pub(super) fn forget(&self, dataset: &str) {
+        self.open.lock().remove(dataset);
+    }
+
+    pub(super) fn all(&self) -> Result<Vec<Arc<LocalTable>>> {
+        let Ok(entries) = std::fs::read_dir(&self.root) else { return Ok(Vec::new()) };
+        let mut names: Vec<String> = entries
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .filter_map(|name| name.strip_suffix(".sqlite").map(str::to_owned))
+            .collect();
+        names.sort();
+        names.iter().filter_map(|name| self.get(name).transpose()).collect::<Result<_>>()
+    }
+}
+
+fn file(root: &Path, dataset: &str) -> Result<PathBuf> {
+    let valid = !dataset.is_empty()
+        && dataset.len() <= 80
+        && dataset.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
+    if !valid {
+        return Err(Error::invalid("DATASET_INVALID", "La fuente no existe."));
+    }
+    Ok(root.join(format!("{dataset}.sqlite")))
+}
+
+pub(super) fn remove(root: &Path, dataset: &str) -> Result<()> {
+    match std::fs::remove_file(file(root, dataset)?) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
+}
+
+/// Writes a new copy of a table beside the current one.
+pub struct Loader {
+    manifest: Manifest,
+    connection: Connection,
+    partial: PathBuf,
+    target: PathBuf,
+}
+
+impl Loader {
+    pub(super) fn create(root: &Path, manifest: Manifest) -> Result<Self> {
+        std::fs::create_dir_all(root)?;
+        let target = file(root, &manifest.dataset)?;
+        let partial = target.with_extension(format!("{}.part", manifest.generation));
+        let _ = std::fs::remove_file(&partial);
+        let connection = Connection::open(&partial)?;
+        connection.execute_batch(
+            "PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA page_size = 8192;",
+        )?;
+        let columns: Vec<String> = manifest
+            .columns
+            .iter()
+            .map(|(name, kind)| {
+                let affinity = if *kind == Kind::Number { "NUMERIC" } else { "TEXT" };
+                format!("{} {affinity}", quote(name))
+            })
+            .collect();
+        connection.execute_batch(&format!(
+            "CREATE TABLE data ({}); CREATE TABLE about (manifest TEXT NOT NULL);",
+            columns.join(", ")
+        ))?;
+        Ok(Self { manifest, connection, partial, target })
+    }
+
+    pub fn manifest(&self) -> &Manifest {
+        &self.manifest
+    }
+
+    /// Adds one page. `digest` identifies its exact bytes.
+    pub fn append(&mut self, rows: &[Map<String, Value>], digest: &str) -> Result<()> {
+        let names: Vec<String> =
+            self.manifest.columns.iter().map(|(name, _)| quote(name)).collect();
+        let slots = vec!["?"; names.len()].join(",");
+        let tx = self.connection.transaction()?;
+        {
+            let mut insert = tx.prepare_cached(&format!(
+                "INSERT INTO data ({}) VALUES ({slots})",
+                names.join(",")
+            ))?;
+            for row in rows {
+                let values = self.manifest.columns.iter().map(|(name, _)| stored(row.get(name)));
+                insert.execute(rusqlite::params_from_iter(values))?;
+            }
+        }
+        tx.commit()?;
+        self.manifest.rows += rows.len() as u64;
+        self.manifest.sha256 = sha256(format!("{}{digest}", self.manifest.sha256));
+        Ok(())
+    }
+
+    /// Speeds up the questions the application asks about a table.
+    pub fn index<S: AsRef<str>>(&self, columns: impl IntoIterator<Item = S>) -> Result<()> {
+        for column in columns {
+            let column = column.as_ref();
+            if self.manifest.columns.iter().any(|(name, _)| name == column) {
+                self.connection.execute_batch(&format!(
+                    "CREATE INDEX IF NOT EXISTS {} ON data ({})",
+                    quote(&format!("by_{column}")),
+                    quote(column)
+                ))?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn publish(mut self) -> Result<String> {
+        self.manifest.finished_at = Some(now());
+        self.connection
+            .execute("INSERT INTO about VALUES (?)", [serde_json::to_string(&self.manifest)?])?;
+        self.connection.execute_batch("PRAGMA optimize; PRAGMA synchronous = FULL;")?;
+        let dataset = self.manifest.dataset.clone();
+        self.connection.close().map_err(|(_, error)| error)?;
+        std::fs::rename(&self.partial, &self.target)?;
+        Ok(dataset)
+    }
+
+    /// Throws the unfinished copy away.
+    pub fn discard(self) {
+        let _ = self.connection.close();
+        let _ = std::fs::remove_file(&self.partial);
+    }
+}
+
+fn stored(value: Option<&Value>) -> rusqlite::types::Value {
+    use rusqlite::types::Value as Sql;
+    match value {
+        None | Some(Value::Null) => Sql::Null,
+        Some(Value::String(text)) => Sql::Text(text.clone()),
+        Some(Value::Bool(flag)) => Sql::Text(flag.to_string()),
+        Some(Value::Number(number)) => Sql::Text(number.to_string()),
+        Some(object) => match object.get("url").and_then(Value::as_str) {
+            Some(url) => Sql::Text(url.to_owned()),
+            None => Sql::Text(object.to_string()),
+        },
+    }
+}

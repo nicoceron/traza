@@ -1,0 +1,343 @@
+//! Everything that happens to a request before and after its handler.
+
+use std::{
+    net::{IpAddr, SocketAddr},
+    panic::AssertUnwindSafe,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use axum::{
+    Router,
+    extract::{ConnectInfo, DefaultBodyLimit, Request, State},
+    middleware::{Next, from_fn_with_state},
+    response::{IntoResponse, Response},
+    routing::get,
+};
+use futures::FutureExt;
+use http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts};
+use tokio::{net::TcpListener, sync::Semaphore};
+use traza_kit::{Error, Identifier, Kind, Result};
+
+use crate::{Fault, Flash, Req, Routes, Shared, assets, flash, limits::SlidingWindow, ui};
+
+/// Largest JSON or form body. Upload routes set their own.
+const BODY_LIMIT: usize = 1_100_000;
+
+const CONTENT_SECURITY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
+style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; \
+worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; \
+form-action 'self' https://accounts.google.com https://polar.sh https://*.polar.sh";
+
+/// Admission limits of a hosted installation.
+struct Admission {
+    requests: SlidingWindow,
+    /// Small reads that every open tab repeats.
+    bootstrap: SlidingWindow,
+    /// Answers from the local index, which never reach a public source.
+    index: SlidingWindow,
+    tiles: SlidingWindow,
+    slots: Semaphore,
+}
+
+#[derive(Clone)]
+struct Edge {
+    app: Shared,
+    admission: Arc<Admission>,
+}
+
+/// Answers requests until `stop` resolves.
+pub async fn serve(
+    app: Shared,
+    routes: Routes,
+    listener: TcpListener,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> Result<()> {
+    let edge = Edge {
+        app: app.clone(),
+        admission: Arc::new(Admission {
+            requests: SlidingWindow::per_minute(240),
+            bootstrap: SlidingWindow::per_minute(240),
+            index: SlidingWindow::per_minute(1200),
+            tiles: SlidingWindow::per_minute(2400),
+            slots: Semaphore::new(64),
+        }),
+    };
+    let (router, _) = routes.into_parts();
+    let router: Router = router
+        .route("/a/{hash}/{*name}", get(assets::serve))
+        .fallback(async || {
+            Fault(Error::missing("NOT_FOUND", "Esa página no existe o cambió de dirección."))
+        })
+        .method_not_allowed_fallback(async || {
+            Fault(Error::missing("NOT_FOUND", "Esa acción no existe en esta dirección."))
+        })
+        .layer(DefaultBodyLimit::max(BODY_LIMIT))
+        .with_state(app)
+        .layer(from_fn_with_state(edge, boundary))
+        .layer(tower_http::compression::CompressionLayer::new());
+    axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
+        .with_graceful_shutdown(stop)
+        .await?;
+    Ok(())
+}
+
+async fn boundary(
+    State(edge): State<Edge>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let started = Instant::now();
+    let (parts, body) = request.into_parts();
+    let trace = trace(&parts.headers);
+    let path = parts.uri.path().to_owned();
+    let method = parts.method.clone();
+    let asset = path.starts_with("/a/");
+    let form = parts.headers.contains_key("x-traza");
+
+    let mut context = Req {
+        app: edge.app.clone(),
+        trace: trace.clone(),
+        method: method.clone(),
+        path: path.clone(),
+        query: parts.uri.query().unwrap_or_default().to_owned(),
+        viewer: None,
+        flash: None,
+    };
+    let admitted =
+        if asset { Ok(None) } else { admit(&edge, &parts, peer.ip(), &mut context).await };
+    let context = Arc::new(context);
+    let had_flash = context.flash.is_some();
+
+    let mut response = context
+        .clone()
+        .scope(async {
+            let response = match admitted {
+                Err(error) => Fault(error).into_response(),
+                Ok(_slot) => {
+                    let request = Request::from_parts(parts, body);
+                    AssertUnwindSafe(next.run(request)).catch_unwind().await.unwrap_or_else(|_| {
+                        Fault(Error::internal("handler panicked")).into_response()
+                    })
+                }
+            };
+            render_fault(response, &context, form)
+        })
+        .await;
+
+    // Forms sent by script receive the destination instead of a redirect they cannot read.
+    if form && response.status().is_redirection() {
+        if let Some(location) = response.headers_mut().remove(header::LOCATION) {
+            response.headers_mut().insert("x-location", location);
+        }
+        *response.status_mut() = StatusCode::NO_CONTENT;
+    } else if had_flash && method == Method::GET && is_page(&response) {
+        response.headers_mut().append(
+            header::SET_COOKIE,
+            HeaderValue::from_static("traza-flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"),
+        );
+    }
+    protect(&mut response, &edge.app, &trace);
+    if !asset {
+        tracing::info!(
+            %method,
+            path,
+            status = response.status().as_u16(),
+            millis = started.elapsed().as_millis() as u64,
+            trace,
+            "request"
+        );
+    }
+    response
+}
+
+/// Origin, rate, identity and subscription checks, in that order.
+async fn admit<'a>(
+    edge: &'a Edge,
+    parts: &Parts,
+    peer: IpAddr,
+    context: &mut Req,
+) -> Result<Option<tokio::sync::SemaphorePermit<'a>>> {
+    let app = &edge.app;
+    same_site(app, parts)?;
+    let mut slot = None;
+    if !app.cfg.local() {
+        rate(&edge.admission, parts, &visitor(peer, &parts.headers))?;
+        let wait = Duration::from_millis(if parts.method == Method::GET { 4000 } else { 500 });
+        let permit = tokio::time::timeout(wait, edge.admission.slots.acquire()).await;
+        slot = Some(permit.ok().and_then(std::result::Result::ok).ok_or_else(|| {
+            Error::unavailable("CONCURRENCY_LIMITED", "Hay muchas solicitudes. Intenta de nuevo.")
+        })?);
+    }
+    context.flash = Flash::read(&parts.headers);
+    context.viewer = app.identify(parts, &context.trace)?;
+    if !parts.method.is_safe()
+        && let Some(viewer) = &context.viewer
+    {
+        app.admits(viewer, &context.path)?;
+    }
+    Ok(slot)
+}
+
+/// Refuses changes started by another site and names that do not belong to this server.
+fn same_site(app: &Shared, parts: &Parts) -> Result<()> {
+    let text = |name: header::HeaderName| parts.headers.get(name).and_then(|v| v.to_str().ok());
+    let host = text(header::HOST).or_else(|| parts.uri.authority().map(|host| host.as_str()));
+    let name = host.map(host_name).unwrap_or_default();
+    let known = if app.cfg.local() {
+        matches!(name, "localhost" | "127.0.0.1" | "[::1]")
+    } else {
+        app.cfg.origin.host_str() == Some(name) || parts.uri.path().starts_with("/health/")
+    };
+    if !known {
+        return Err(Error::forbidden("HOST_NOT_ALLOWED", "Abre Traza desde su propia dirección."));
+    }
+    if parts.method.is_safe() {
+        return Ok(());
+    }
+    let site = parts.headers.get("sec-fetch-site").and_then(|value| value.to_str().ok());
+    let allowed = match (site, text(header::ORIGIN)) {
+        (Some(site), _) => matches!(site, "same-origin" | "none"),
+        (None, Some(origin)) => url::Url::parse(origin).is_ok_and(|origin| {
+            origin.host_str() == Some(name.trim_start_matches('[').trim_end_matches(']'))
+                || origin.origin() == app.cfg.origin.origin()
+        }),
+        // Not a browser: a command line client or a provider's webhook.
+        (None, None) => flash::cookie(&parts.headers, "__Host-cpdi-session").is_none(),
+    };
+    if allowed {
+        return Ok(());
+    }
+    Err(Error::forbidden("ORIGIN_NOT_ALLOWED", "Esta acción solo se puede hacer desde Traza."))
+}
+
+fn host_name(host: &str) -> &str {
+    if host.starts_with('[') {
+        host.split_inclusive(']').next().unwrap_or(host)
+    } else {
+        host.split(':').next().unwrap_or(host)
+    }
+}
+
+fn rate(admission: &Admission, parts: &Parts, visitor: &str) -> Result<()> {
+    let path = parts.uri.path();
+    let get = parts.method == Method::GET;
+    let bootstrap = matches!(
+        path,
+        "/health/ready"
+            | "/v1/auth/plan"
+            | "/v1/auth/config"
+            | "/v1/auth/session"
+            | "/v1/billing/status"
+    );
+    let outcome = if get && bootstrap {
+        admission.bootstrap.admit(&format!("{visitor}|{path}"))
+    } else if get && path.contains("/tiles/") {
+        admission.tiles.admit(visitor)
+    } else if get && matches!(path, "/v1/buyer-preview" | "/sugerencias") {
+        admission.index.admit(visitor)
+    } else {
+        admission.requests.admit(visitor)
+    };
+    outcome.map_err(|wait| {
+        let seconds = wait.as_secs().max(1);
+        Error::rate_limited(
+            "RATE_LIMITED",
+            format!("Hiciste muchas solicitudes. Intenta de nuevo en {seconds} segundos."),
+        )
+        .with("retry_after_seconds", seconds)
+    })
+}
+
+/// Address that counts for limits. Only a private peer, our own proxy, may name another one.
+fn visitor(peer: IpAddr, headers: &HeaderMap) -> String {
+    let peer = peer.to_canonical();
+    let trusted = match peer {
+        IpAddr::V4(ip) => ip.is_loopback() || ip.is_private() || ip.octets()[0] == 100,
+        IpAddr::V6(ip) => ip.is_loopback() || ip.is_unique_local(),
+    };
+    let named = |name: &str| {
+        let value = headers.get(name)?.to_str().ok()?;
+        value.rsplit(',').next()?.trim().parse::<IpAddr>().ok()
+    };
+    let address = if trusted {
+        named("cf-connecting-ip").or_else(|| named("x-forwarded-for")).unwrap_or(peer)
+    } else {
+        peer
+    };
+    match address.to_canonical() {
+        IpAddr::V4(ip) => ip.to_string(),
+        // One person usually holds a whole /64.
+        IpAddr::V6(ip) => ip.segments()[..4].iter().map(|part| format!("{part:x}:")).collect(),
+    }
+}
+
+fn trace(headers: &HeaderMap) -> String {
+    headers
+        .get("x-trace-id")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| Identifier::new(value).ok())
+        .map_or_else(|| format!("trace-{}", uuid::Uuid::new_v4()), Identifier::into_string)
+}
+
+/// Gives a failed response its body: JSON for programs, a page for people.
+fn render_fault(response: Response, req: &Req, form: bool) -> Response {
+    let Some(Fault(error)) = response.extensions().get::<Fault>().cloned() else { return response };
+    if error.kind() == Kind::Internal {
+        tracing::error!(trace = req.trace, path = req.path, %error, "internal error");
+    } else {
+        tracing::debug!(trace = req.trace, path = req.path, %error, "refused");
+    }
+    let status = response.status();
+    let mut rendered = if form || Req::is_api(&req.path) {
+        (status, axum::Json(error.envelope(&req.trace))).into_response()
+    } else if error.kind() == Kind::Unauthorized && req.viewer.is_none() {
+        let back = if req.query.is_empty() {
+            req.path.clone()
+        } else {
+            format!("{}?{}", req.path, req.query)
+        };
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("volver", &back)
+            .finish();
+        crate::redirect(format!("/entrar?{query}"))
+    } else {
+        (status, ui::fault_page(&error, &req.trace)).into_response()
+    };
+    if let Some(seconds) = error.detail("retry_after_seconds").and_then(serde_json::Value::as_u64) {
+        rendered.headers_mut().insert(header::RETRY_AFTER, seconds.into());
+    }
+    rendered.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    rendered
+}
+
+fn is_page(response: &Response) -> bool {
+    response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|value| value.as_bytes().starts_with(b"text/html"))
+}
+
+fn protect(response: &mut Response, app: &Shared, trace: &str) {
+    let page = is_page(response);
+    let headers = response.headers_mut();
+    let mut set = |name: &'static str, value: &'static str| {
+        headers.entry(name).or_insert(HeaderValue::from_static(value));
+    };
+    set("x-content-type-options", "nosniff");
+    set("referrer-policy", "same-origin");
+    set("permissions-policy", "geolocation=(), microphone=(), camera=()");
+    set("cross-origin-opener-policy", "same-origin");
+    set("cache-control", "no-store, private");
+    if page {
+        set("content-security-policy", CONTENT_SECURITY);
+        set("x-frame-options", "DENY");
+    }
+    if app.cfg.origin.scheme() == "https" {
+        set("strict-transport-security", "max-age=31536000");
+    }
+    if let Ok(value) = HeaderValue::from_str(trace) {
+        headers.insert("x-trace-id", value);
+    }
+}

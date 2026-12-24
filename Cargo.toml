@@ -1,0 +1,70 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.96"
+license = "Apache-2.0"
+repository = "https://github.com/nicoceron/traza"
+
+[workspace.dependencies]
+traza-kit = { path = "crates/kit" }
+traza-db = { path = "crates/db" }
+traza-net = { path = "crates/net" }
+traza-atlas = { path = "crates/atlas" }
+traza-web = { path = "crates/web" }
+
+argon2 = "0.6"
+axum = { version = "0.8", features = ["multipart", "macros"] }
+base64 = "0.23"
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+clap = { version = "4", features = ["derive", "env"] }
+csv = "1"
+flate2 = "1"
+futures = "0.3"
+hex = "0.4"
+hmac = "0.13"
+http = "1"
+http-body-util = "0.1"
+maud = { version = "0.28", features = ["axum"] }
+parking_lot = "0.13"
+rand = "0.10"
+rayon = "1"
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "gzip", "stream", "form", "query"] }
+rusqlite = { version = "0.44", features = ["bundled", "functions", "backup"] }
+rust_decimal = { version = "1", features = ["serde-with-str"] }
+serde = { version = "1", features = ["derive"] }
+serde_html_form = "0.4"
+serde_path_to_error = "0.1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.11"
+subtle = "2"
+tokio = { version = "1", features = ["full"] }
+toml = "0.9"
+tower = { version = "0.5", features = ["util", "limit"] }
+tower-http = { version = "0.7", features = ["compression-gzip", "compression-br", "catch-panic", "set-header"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+unicode-normalization = "0.1"
+url = { version = "2", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+zstd = "0.14"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "symbols"

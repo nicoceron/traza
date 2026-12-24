@@ -1,0 +1,234 @@
+use chrono::{DateTime, Utc};
+use maud::{Html, ToHtml, html};
+use traza_kit::time;
+
+use super::state::Tone;
+use crate::Req;
+
+/// Link that looks like a button.
+pub fn btn(href: &str, text: &str) -> Html {
+    html! { a.btn href=(href) { (text) } }
+}
+
+/// The one action a page is about.
+pub fn main_btn(href: &str, text: &str) -> Html {
+    html! { a.btn.main href=(href) { (text) } }
+}
+
+pub fn small_btn(href: &str, text: &str) -> Html {
+    html! { a.btn.small href=(href) { (text) } }
+}
+
+pub fn link_btn(href: &str, text: &str) -> Html {
+    html! { a.btn.quiet href=(href) { (text) } }
+}
+
+pub fn copy(value: &str, text: &str) -> Html {
+    html! { button.btn.small type="button" data-copy=(value) { (text) } }
+}
+
+/// A message that stays on the page.
+pub fn note(tone: Tone, title: &str, body: impl ToHtml) -> Html {
+    html! {
+        div class=(tone.class()) role=[(tone == Tone::Bad).then_some("alert")] {
+            @if !title.is_empty() { h3 { (title) } }
+            div { (body) }
+        }
+    }
+}
+
+/// What to do when there is nothing yet.
+pub fn empty(title: &str, body: impl ToHtml, actions: impl ToHtml) -> Html {
+    let actions = actions.to_html().into_string();
+    html! {
+        div.empty {
+            h2 { (title) }
+            p { (body) }
+            @if !actions.is_empty() { div.row { (Html::from_already_escaped(actions)) } }
+        }
+    }
+}
+
+pub struct Tab {
+    pub href: String,
+    pub label: String,
+    pub count: Option<i64>,
+}
+
+impl Tab {
+    pub fn new(href: impl Into<String>, label: impl Into<String>) -> Self {
+        Self { href: href.into(), label: label.into(), count: None }
+    }
+
+    #[must_use]
+    pub fn count(mut self, count: i64) -> Self {
+        self.count = (count > 0).then_some(count);
+        self
+    }
+}
+
+/// Parts of one record. The current one is found by address.
+pub fn tabs(label: &str, tabs: &[Tab]) -> Html {
+    let here = Req::current().map(|req| {
+        if req.query.is_empty() { req.path.clone() } else { format!("{}?{}", req.path, req.query) }
+    });
+    let here = here.unwrap_or_default();
+    // The longest matching address wins, so `/casos/1` stays quiet on `/casos/1/tareas`.
+    let current = tabs
+        .iter()
+        .enumerate()
+        .filter(|(_, tab)| here == tab.href || here.split('?').next() == Some(tab.href.as_str()))
+        .max_by_key(|(_, tab)| (here == tab.href, tab.href.len()))
+        .map(|(index, _)| index);
+    html! {
+        nav.tabs aria-label=(label) {
+            @for (index, tab) in tabs.iter().enumerate() {
+                a href=(tab.href) aria-current=[(current == Some(index)).then_some("page")] {
+                    (tab.label)
+                    @if let Some(count) = tab.count { span.n { (traza_kit::fmt::int(count)) } }
+                }
+            }
+        }
+    }
+}
+
+/// Quick filters that are links. `options` holds value, label and optional count.
+pub fn chips(name: &str, current: Option<&str>, options: &[(Option<&str>, String)]) -> Html {
+    let Some(req) = Req::current() else { return html! {} };
+    html! {
+        ul.chips {
+            @for (value, label) in options {
+                li {
+                    a.chip href=(req.with_param(name, *value))
+                        aria-current=[(*value == current).then_some("true")] { (label) }
+                }
+            }
+        }
+    }
+}
+
+/// One entry of a list of records.
+pub struct Item {
+    pub href: String,
+    pub title: String,
+    pub body: Option<Html>,
+    pub meta: Vec<Html>,
+    pub aside: Option<Html>,
+}
+
+impl Item {
+    pub fn new(href: impl Into<String>, title: impl Into<String>) -> Self {
+        Self { href: href.into(), title: title.into(), body: None, meta: Vec::new(), aside: None }
+    }
+    #[must_use]
+    pub fn body(mut self, body: impl ToHtml) -> Self {
+        self.body = Some(body.to_html());
+        self
+    }
+    #[must_use]
+    pub fn meta(mut self, meta: impl ToHtml) -> Self {
+        self.meta.push(meta.to_html());
+        self
+    }
+    #[must_use]
+    pub fn aside(mut self, aside: impl ToHtml) -> Self {
+        self.aside = Some(aside.to_html());
+        self
+    }
+}
+
+pub fn items(items: impl IntoIterator<Item = Item>) -> Html {
+    html! {
+        ul.items {
+            @for item in items {
+                li {
+                    div {
+                        h3 { a href=(item.href) { (item.title) } }
+                        @if let Some(body) = item.body { p { (body) } }
+                        @if !item.meta.is_empty() {
+                            div.meta { @for meta in item.meta { span { (meta) } } }
+                        }
+                    }
+                    @if let Some(aside) = item.aside { div.aside { (aside) } }
+                }
+            }
+        }
+    }
+}
+
+/// Folded detail for people who want it.
+pub fn more(title: &str, body: impl ToHtml) -> Html {
+    html! { details.more { summary { (title) } div { (body) } } }
+}
+
+/// A native dialog. Open it with [`button_dialog`].
+pub fn dialog(id: &str, title: &str, body: impl ToHtml) -> Html {
+    let heading = format!("{id}-title");
+    html! {
+        dialog id=(id) aria-labelledby=(heading) {
+            header {
+                h2 id=(heading) { (title) }
+                button.close type="button" commandfor=(id) command="close" aria-label="Cerrar" {
+                    svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor"
+                        stroke-width="2" aria-hidden="true" { path d="m1 1 12 12M13 1 1 13" {} }
+                }
+            }
+            (body)
+        }
+    }
+}
+
+/// `class` accepts `main`, `small`, `quiet` and `danger`.
+pub fn button_dialog(id: &str, text: &str, class: &str) -> Html {
+    html! {
+        button class={ "btn " (class) } type="button" commandfor=(id) command="show-modal" { (text) }
+    }
+}
+
+pub fn menu(label: &str, body: impl ToHtml) -> Html {
+    html! { details.menu { summary.btn.small { (label) } div { (body) } } }
+}
+
+/// Real stages of a process. `current` is the stage in progress.
+pub fn steps(stages: &[&str], current: usize) -> Html {
+    html! {
+        ol.steps {
+            @for (index, stage) in stages.iter().enumerate() {
+                li data-done[index < current] aria-current=[(index == current).then_some("step")] {
+                    (stage)
+                }
+            }
+        }
+    }
+}
+
+/// What happened, newest first. Each entry has a moment, a sentence and optional detail.
+pub fn history(entries: &[(DateTime<Utc>, Html, Option<Html>)]) -> Html {
+    html! {
+        ol.history {
+            @for (at, title, detail) in entries {
+                li {
+                    div { (title) }
+                    time datetime=(traza_kit::stamp(*at)) { (time::moment(*at)) }
+                    @if let Some(detail) = detail { div.muted { (detail) } }
+                }
+            }
+        }
+    }
+}
+
+/// Values with a proportional bar: name, link, share of the longest (0 to 100) and value.
+pub fn figure_list(rows: &[(String, Option<String>, f64, String)]) -> Html {
+    html! {
+        div.rows {
+            @for (name, href, share, value) in rows {
+                @let inside = html! {
+                    span.name { (name) }
+                    span.track { i style=(format!("--v:{share:.2}")) {} }
+                    span.num { (value) }
+                };
+                @if let Some(href) = href { a href=(href) { (inside) } } @else { div { (inside) } }
+            }
+        }
+    }
+}

@@ -1,0 +1,22 @@
+//! The web platform every slice builds on: application handle, request extractors, faults,
+//! route registration, request boundary and the design system.
+
+mod app;
+pub mod assets;
+mod boundary;
+mod extract;
+mod fault;
+mod flash;
+pub mod limits;
+mod routes;
+pub mod ui;
+
+pub use app::{App, Config, Gate, Mode, Req, Shared, Via, Viewer, viewer};
+pub use axum::{self, extract::Path, response::Response};
+pub use boundary::serve;
+pub use extract::{Body, Caller, Form, Json, Key, Query, Upload, UploadField};
+pub use fault::{Fault, Out};
+pub use flash::{Flash, redirect, redirect_with};
+pub use maud::{Html, ToHtml, html};
+pub use routes::{Operation, Routes};
+pub use ui::Page;

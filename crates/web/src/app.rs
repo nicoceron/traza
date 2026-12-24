@@ -1,0 +1,192 @@
+use std::{
+    any::{Any, TypeId},
+    collections::HashMap,
+    net::SocketAddr,
+    path::PathBuf,
+    sync::Arc,
+};
+
+use http::request::Parts;
+use serde::Serialize;
+use traza_db::{Actor, Db, Pepper};
+use traza_kit::Result;
+use url::Url;
+
+use crate::Flash;
+
+/// Where Traza is running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mode {
+    /// One person on their own computer. No sign-in: only this computer can connect.
+    Local,
+    /// A shared installation behind a public address. Everyone signs in.
+    Hosted,
+}
+
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub mode: Mode,
+    /// Folder that holds everything Traza writes.
+    pub data: PathBuf,
+    pub bind: SocketAddr,
+    /// Public address without a trailing slash, such as `https://traza.example`.
+    pub origin: Url,
+    pub release: &'static str,
+}
+
+impl Config {
+    pub fn local(&self) -> bool {
+        self.mode == Mode::Local
+    }
+
+    /// Absolute address of a path in this installation.
+    pub fn link(&self, path: &str) -> String {
+        format!("{}{path}", self.origin.as_str().trim_end_matches('/'))
+    }
+}
+
+/// How the caller proved who they are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Via {
+    Local,
+    Session,
+    Bearer,
+}
+
+/// The person or client behind a request.
+#[derive(Debug, Clone, Serialize)]
+pub struct Viewer {
+    pub principal: String,
+    pub tenant: Option<String>,
+    pub name: String,
+    pub email: Option<String>,
+    pub workspace: String,
+    pub roles: Vec<String>,
+    pub permissions: Vec<String>,
+    pub via: Via,
+    /// Token that JSON clients of the browser session send back.
+    pub csrf: Option<String>,
+    /// Set when the workspace must renew its subscription before changing anything.
+    pub suspended: bool,
+}
+
+impl Viewer {
+    pub fn can(&self, permission: &str) -> bool {
+        self.permissions.iter().any(|held| held == "*" || held == permission)
+    }
+}
+
+/// Decides who is calling and whether the workspace may make changes.
+pub trait Gate: Send + Sync {
+    /// `Ok(None)` means nobody signed in. An error means the credential was wrong.
+    fn identify(&self, app: &App, request: &Parts, trace: &str) -> Result<Option<Viewer>>;
+    /// Refuses a change when the workspace is not allowed to make it.
+    fn admits(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()>;
+}
+
+/// Everything a handler can reach. Built once at startup.
+pub struct App {
+    pub db: Db,
+    pub cfg: Config,
+    pub pepper: Pepper,
+    services: HashMap<TypeId, Box<dyn Any + Send + Sync>>,
+    gate: Option<Box<dyn Gate>>,
+}
+
+pub type Shared = Arc<App>;
+
+impl App {
+    pub fn new(cfg: Config, db: Db, pepper: Pepper) -> Self {
+        Self { db, cfg, pepper, services: HashMap::new(), gate: None }
+    }
+
+    #[must_use]
+    pub fn gate(mut self, gate: impl Gate + 'static) -> Self {
+        self.gate = Some(Box::new(gate));
+        self
+    }
+
+    /// Registers a service of one slice. Others reach it by type.
+    #[must_use]
+    pub fn with<T: Send + Sync + 'static>(mut self, service: T) -> Self {
+        self.services.insert(TypeId::of::<T>(), Box::new(service));
+        self
+    }
+
+    /// A service registered at startup.
+    ///
+    /// # Panics
+    /// When the binary was assembled without it, which the first request would reveal.
+    pub fn get<T: Send + Sync + 'static>(&self) -> &T {
+        self.find().unwrap_or_else(|| panic!("service {} missing", std::any::type_name::<T>()))
+    }
+
+    pub fn find<T: Send + Sync + 'static>(&self) -> Option<&T> {
+        self.services.get(&TypeId::of::<T>()).and_then(|service| service.downcast_ref())
+    }
+
+    pub(crate) fn identify(&self, request: &Parts, trace: &str) -> Result<Option<Viewer>> {
+        self.gate.as_ref().map_or(Ok(None), |gate| gate.identify(self, request, trace))
+    }
+
+    pub(crate) fn admits(&self, viewer: &Viewer, path: &str) -> Result<()> {
+        self.gate.as_ref().map_or(Ok(()), |gate| gate.admits(self, viewer, path))
+    }
+}
+
+/// Facts about the current request, readable anywhere while it is being answered.
+pub struct Req {
+    pub app: Shared,
+    pub trace: String,
+    pub method: http::Method,
+    pub path: String,
+    pub query: String,
+    pub viewer: Option<Viewer>,
+    pub flash: Option<Flash>,
+}
+
+tokio::task_local! { static CURRENT: Arc<Req>; }
+
+impl Req {
+    /// The request being answered, or `None` in background work.
+    pub fn current() -> Option<Arc<Self>> {
+        CURRENT.try_with(Arc::clone).ok()
+    }
+
+    pub(crate) async fn scope<F: Future>(self: Arc<Self>, work: F) -> F::Output {
+        CURRENT.scope(self, work).await
+    }
+
+    pub fn is_api(path: &str) -> bool {
+        path.starts_with("/v1/") || path.starts_with("/health/")
+    }
+
+    pub fn actor(&self) -> Actor {
+        self.viewer.as_ref().map_or_else(
+            || Actor::public(&self.trace),
+            |viewer| Actor::person(&viewer.principal, viewer.tenant.as_deref(), &self.trace),
+        )
+    }
+
+    /// The current address with one query parameter replaced or removed.
+    pub fn with_param(&self, name: &str, value: Option<&str>) -> String {
+        let mut query = url::form_urlencoded::Serializer::new(String::new());
+        for (key, old) in url::form_urlencoded::parse(self.query.as_bytes()) {
+            if key != name && key != "cursor" {
+                query.append_pair(&key, &old);
+            }
+        }
+        if let Some(value) = value {
+            query.append_pair(name, value);
+        }
+        let query = query.finish();
+        if query.is_empty() { self.path.clone() } else { format!("{}?{query}", self.path) }
+    }
+}
+
+/// The signed-in viewer of the current request, for templates.
+pub fn viewer() -> Option<Viewer> {
+    Req::current().and_then(|req| req.viewer.clone())
+}
