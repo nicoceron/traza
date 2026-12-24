@@ -12,6 +12,7 @@ pub mod citation;
 pub mod escalation;
 pub mod expiry;
 pub mod folder;
+pub mod lifecycle;
 pub mod opportunity;
 pub mod policy;
 pub mod queue;

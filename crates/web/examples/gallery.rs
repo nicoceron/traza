@@ -145,6 +145,8 @@ async fn main() {
         bind: ([127, 0, 0, 1], 3900).into(),
         origin: "http://localhost:3900".parse().unwrap(),
         release: "gallery",
+        jobs: false,
+        pace: None,
         data: data.clone(),
     };
     let app = App::new(

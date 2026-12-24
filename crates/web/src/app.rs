@@ -7,15 +7,17 @@ use std::{
         Arc,
         atomic::{AtomicU32, Ordering},
     },
+    time::Duration,
 };
 
+use futures::future::BoxFuture;
 use http::request::Parts;
 use serde::Serialize;
 use traza_db::{Actor, Db, Pepper};
 use traza_kit::Result;
 use url::Url;
 
-use crate::Flash;
+use crate::{Caller, Flash};
 
 /// Where Traza is running.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -36,6 +38,10 @@ pub struct Config {
     /// Public address without a trailing slash, such as `https://traza.example`.
     pub origin: Url,
     pub release: &'static str,
+    /// Whether this process does the repeated work. A standby only answers.
+    pub jobs: bool,
+    /// Runs every job at this pace instead of its own, to try them out.
+    pub pace: Option<Duration>,
 }
 
 impl Config {
@@ -89,6 +95,33 @@ pub trait Gate: Send + Sync {
     fn admits(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()>;
 }
 
+/// Something the search box can open.
+#[derive(Debug, Clone, Serialize)]
+pub struct Hit {
+    /// Heading the result is listed under, such as `Empresas`.
+    pub group: &'static str,
+    pub title: String,
+    /// One short line that tells this result from a similar one.
+    pub detail: String,
+    pub href: String,
+}
+
+/// Answers the search box with what one slice knows.
+pub trait Finder: Send + Sync {
+    /// At most `limit` results, best first. It runs on every keystroke, so it only reads what
+    /// this installation stores.
+    fn find(&self, caller: &Caller, query: &str, limit: usize) -> Result<Vec<Hit>>;
+}
+
+type Work = Box<dyn Fn(Shared) -> BoxFuture<'static, Result<()>> + Send + Sync>;
+
+/// Work that repeats while Traza runs. It finishes quickly when there is nothing to do.
+pub struct Job {
+    pub name: &'static str,
+    pub every: Duration,
+    pub run: Work,
+}
+
 /// Everything a handler can reach. Built once at startup.
 pub struct App {
     pub db: Db,
@@ -96,13 +129,23 @@ pub struct App {
     pub pepper: Pepper,
     services: HashMap<TypeId, Box<dyn Any + Send + Sync>>,
     gate: Option<Box<dyn Gate>>,
+    finders: Vec<Box<dyn Finder>>,
+    jobs: Vec<Job>,
 }
 
 pub type Shared = Arc<App>;
 
 impl App {
     pub fn new(cfg: Config, db: Db, pepper: Pepper) -> Self {
-        Self { db, cfg, pepper, services: HashMap::new(), gate: None }
+        Self {
+            db,
+            cfg,
+            pepper,
+            services: HashMap::new(),
+            gate: None,
+            finders: Vec::new(),
+            jobs: Vec::new(),
+        }
     }
 
     #[must_use]
@@ -116,6 +159,41 @@ impl App {
     pub fn with<T: Send + Sync + 'static>(mut self, service: T) -> Self {
         self.services.insert(TypeId::of::<T>(), Box::new(service));
         self
+    }
+
+    /// Adds results to the search box.
+    #[must_use]
+    pub fn finder(mut self, finder: impl Finder + 'static) -> Self {
+        self.finders.push(Box::new(finder));
+        self
+    }
+
+    /// Adds work that repeats while Traza runs.
+    #[must_use]
+    pub fn job<F>(
+        mut self,
+        name: &'static str,
+        every: Duration,
+        run: impl Fn(Shared) -> F + Send + Sync + 'static,
+    ) -> Self
+    where
+        F: Future<Output = Result<()>> + Send + 'static,
+    {
+        self.jobs.push(Job { name, every, run: Box::new(move |app| Box::pin(run(app))) });
+        self
+    }
+
+    pub fn jobs(&self) -> &[Job] {
+        &self.jobs
+    }
+
+    /// What every slice finds for a text, in the order they were registered.
+    pub fn find_all(&self, caller: &Caller, query: &str, each: usize) -> Result<Vec<Hit>> {
+        let mut hits = Vec::new();
+        for finder in &self.finders {
+            hits.extend(finder.find(caller, query, each)?);
+        }
+        Ok(hits)
     }
 
     /// A service registered at startup.

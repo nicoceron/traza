@@ -16,7 +16,16 @@ traza-net = { path = "crates/net" }
 traza-atlas = { path = "crates/atlas" }
 traza-web = { path = "crates/web" }
 traza-access = { path = "crates/access" }
+traza-source = { path = "crates/source" }
 traza-cases = { path = "crates/cases" }
+traza-market = { path = "crates/market" }
+traza-territory = { path = "crates/territory" }
+traza-geo = { path = "crates/geo" }
+traza-records = { path = "crates/records" }
+traza-work = { path = "crates/work" }
+traza-reports = { path = "crates/reports" }
+traza-research = { path = "crates/research" }
+traza-admin = { path = "crates/admin" }
 
 argon2 = "0.6"
 axum = { version = "0.8", features = ["multipart", "macros"] }

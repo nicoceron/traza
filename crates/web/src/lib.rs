@@ -7,12 +7,13 @@ mod boundary;
 mod extract;
 mod fault;
 mod flash;
+mod jobs;
 pub mod limits;
 mod reply;
 mod routes;
 pub mod ui;
 
-pub use app::{App, Config, Gate, Mode, Req, Shared, Via, Viewer, viewer};
+pub use app::{App, Config, Finder, Gate, Hit, Job, Mode, Req, Shared, Via, Viewer, viewer};
 pub use axum::{self, extract::Path, response::Response};
 pub use boundary::serve;
 pub use extract::{Body, Caller, Form, Json, Key, Query, Upload, UploadField};

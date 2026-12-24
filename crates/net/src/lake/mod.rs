@@ -6,6 +6,7 @@
 mod local;
 mod query;
 mod record;
+mod sample;
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 

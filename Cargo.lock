@@ -2234,6 +2234,30 @@ dependencies = [
  "tracing-subscriber",
  "traza-db",
  "traza-kit",
+ "traza-net",
+ "traza-web",
+ "url",
+]
+
+[[package]]
+name = "traza-admin"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "futures",
+ "http",
+ "maud",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "traza-access",
+ "traza-cases",
+ "traza-db",
+ "traza-kit",
+ "traza-net",
+ "traza-source",
  "traza-web",
  "url",
 ]
@@ -2283,6 +2307,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "traza-geo"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "futures",
+ "http",
+ "maud",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "traza-access",
+ "traza-cases",
+ "traza-db",
+ "traza-kit",
+ "traza-net",
+ "traza-source",
+ "traza-web",
+ "url",
+]
+
+[[package]]
 name = "traza-kit"
 version = "2.0.0"
 dependencies = [
@@ -2297,6 +2344,29 @@ dependencies = [
  "sha2",
  "unicode-normalization",
  "uuid",
+]
+
+[[package]]
+name = "traza-market"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "futures",
+ "http",
+ "maud",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "traza-access",
+ "traza-cases",
+ "traza-db",
+ "traza-kit",
+ "traza-net",
+ "traza-source",
+ "traza-web",
+ "url",
 ]
 
 [[package]]
@@ -2326,6 +2396,119 @@ dependencies = [
 ]
 
 [[package]]
+name = "traza-records"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "futures",
+ "http",
+ "maud",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "traza-access",
+ "traza-cases",
+ "traza-db",
+ "traza-kit",
+ "traza-web",
+ "url",
+]
+
+[[package]]
+name = "traza-reports"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "futures",
+ "http",
+ "maud",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "traza-access",
+ "traza-cases",
+ "traza-db",
+ "traza-kit",
+ "traza-records",
+ "traza-source",
+ "traza-web",
+ "url",
+]
+
+[[package]]
+name = "traza-research"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "futures",
+ "http",
+ "maud",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "traza-access",
+ "traza-cases",
+ "traza-db",
+ "traza-kit",
+ "traza-market",
+ "traza-net",
+ "traza-source",
+ "traza-territory",
+ "traza-web",
+ "url",
+]
+
+[[package]]
+name = "traza-source"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "futures",
+ "http",
+ "maud",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "traza-access",
+ "traza-db",
+ "traza-kit",
+ "traza-net",
+ "traza-web",
+ "url",
+]
+
+[[package]]
+name = "traza-territory"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "futures",
+ "http",
+ "maud",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "traza-access",
+ "traza-cases",
+ "traza-db",
+ "traza-kit",
+ "traza-net",
+ "traza-source",
+ "traza-web",
+ "url",
+]
+
+[[package]]
 name = "traza-web"
 version = "2.0.0"
 dependencies = [
@@ -2352,6 +2535,30 @@ dependencies = [
  "traza-kit",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "traza-work"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "futures",
+ "http",
+ "maud",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "traza-access",
+ "traza-cases",
+ "traza-db",
+ "traza-kit",
+ "traza-market",
+ "traza-net",
+ "traza-source",
+ "traza-web",
+ "url",
 ]
 
 [[package]]

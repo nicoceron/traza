@@ -19,7 +19,7 @@ use http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts};
 use tokio::{net::TcpListener, sync::Semaphore};
 use traza_kit::{Error, Identifier, Kind, Result};
 
-use crate::{Fault, Flash, Req, Routes, Shared, assets, flash, limits::SlidingWindow, ui};
+use crate::{Fault, Flash, Req, Routes, Shared, assets, flash, jobs, limits::SlidingWindow, ui};
 
 /// Largest JSON or form body. Upload routes set their own.
 const BODY_LIMIT: usize = 1_100_000;
@@ -63,6 +63,7 @@ pub async fn serve(
             slots: Semaphore::new(64),
         }),
     };
+    let _jobs = jobs::start(&app);
     let (router, _) = routes.into_parts();
     let router: Router = router
         .route("/a/{hash}/{*name}", get(assets::serve))

@@ -163,7 +163,7 @@ async fn main() -> Result<()> {
         );
     }
     let routes = traza_cases::routes().form("/cases/{case}/listas", lists);
-    traza_access::dev::serve(3910, routes, |app| {
+    traza_access::dev::serve(3910, &[], routes, |app| {
         purchase(&app.db).expect("the sample purchase is valid");
         app.with(Cases::new().hook(Sample))
     })
