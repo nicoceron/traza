@@ -95,11 +95,21 @@ impl Error {
         integrity => Integrity,
     }
 
-    /// The request did not match its contract.
+    /// The request did not match its contract. The message comes from `messages/*.tsv`.
     pub fn validation(field: Option<String>, code: impl Into<Cow<'static, str>>) -> Self {
-        let mut error =
-            Self::new(Kind::Validation, code, "La solicitud no cumple el formato esperado.");
+        let code = code.into();
+        let message = explain(&code).unwrap_or("Revisa los datos y vuelve a intentarlo.");
+        let mut error = Self::new(Kind::Validation, code, message);
         error.0.field = field;
+        error
+    }
+
+    /// A field that did not parse, with the code of the type that refused it.
+    pub fn refused(field: Option<String>, code: &'static str, reason: &str) -> Self {
+        let mut error = Self::validation(field, code).with("reason", reason);
+        if let Some(message) = explain(reason) {
+            error.0.message = message.into();
+        }
         error
     }
 
@@ -194,6 +204,13 @@ impl From<std::io::Error> for Error {
     fn from(error: std::io::Error) -> Self {
         Self::internal(error)
     }
+}
+
+include!(concat!(env!("OUT_DIR"), "/messages.rs"));
+
+/// What a rule code means, for people.
+pub fn explain(code: &str) -> Option<&'static str> {
+    MESSAGES.binary_search_by_key(&code, |(known, _)| known).ok().map(|index| MESSAGES[index].1)
 }
 
 /// A broken rule inside an otherwise well-formed value.

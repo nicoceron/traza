@@ -11,7 +11,7 @@ use traza_kit::{
 
 use crate::{
     Cases, folder,
-    policy::{self, Attention, Priority, Requirement},
+    policy::{self, Attention, Collection, Priority, Requirement},
     work::{Disposition, EvidenceKind, Execution, Identity, Kind, Outcome, Revision},
 };
 
@@ -91,6 +91,9 @@ fn windows(work: &Revision) -> Result<(Vec<Window>, Priority)> {
             .filter_map(|id| work.evidence(id))
             .filter(|item| rule.is_none_or(|rule| policy::satisfies(rule, item)))
             .collect();
+        // A person's check rests on their signed review. Approving looks for its file again.
+        let manual = rule.is_some_and(|rule| rule.collection == Collection::Manual);
+        let signed = manual && check.is_some_and(|c| c.review.settled() && !c.receipt.is_empty());
         let unanswered = check.is_none_or(|check| {
             check.execution != Execution::Succeeded
                 || matches!(check.outcome, Outcome::NotChecked | Outcome::Unavailable)
@@ -116,7 +119,7 @@ fn windows(work: &Revision) -> Result<(Vec<Window>, Priority)> {
                 .filter_map(|item| At::parse(item.text("valid_until")?)),
         );
         let missing = unanswered
-            || found.is_empty()
+            || (found.is_empty() && !signed)
             || ends.is_empty()
             || found.iter().any(|item| !item.complete);
         windows.push(Window {

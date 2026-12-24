@@ -66,6 +66,8 @@ pub async fn serve(
     let (router, _) = routes.into_parts();
     let router: Router = router
         .route("/a/{hash}/{*name}", get(assets::serve))
+        .route("/icono.svg", get(async || assets::fixed("icon.svg")))
+        .route("/site.webmanifest", get(async || assets::fixed("site.webmanifest")))
         .fallback(async || {
             Fault(Error::missing("NOT_FOUND", "Esa página no existe o cambió de dirección."))
         })
@@ -104,6 +106,7 @@ async fn boundary(
         query: parts.uri.query().unwrap_or_default().to_owned(),
         viewer: None,
         flash: None,
+        fields: Default::default(),
     };
     let admitted =
         if asset { Ok(None) } else { admit(&edge, &parts, peer.ip(), &mut context).await };

@@ -1,5 +1,7 @@
 //! Who works in a workspace, with names people recognise.
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 use traza_kit::{At, Error, Result, digest};
 
@@ -18,6 +20,20 @@ pub struct Person {
 impl Person {
     pub fn can(&self, permission: &str) -> bool {
         self.permissions.iter().any(|held| held == "*" || held == permission)
+    }
+}
+
+/// Names of everyone who ever acted in a workspace, by principal.
+#[derive(Debug, Clone, Default)]
+pub struct Names(HashMap<String, String>);
+
+impl Names {
+    /// The person's name, or their identifier when nobody recorded a name.
+    pub fn of<'a>(&'a self, principal: &'a str) -> &'a str {
+        if principal == crate::Actor::SYSTEM {
+            return "Traza";
+        }
+        self.0.get(principal).map_or(principal, String::as_str)
     }
 }
 
@@ -48,6 +64,18 @@ impl Tx<'_> {
                 })
             },
         )
+    }
+
+    /// Names to show on a page, including people who left.
+    pub fn names(&self) -> Result<Names> {
+        let rows = self.all(
+            &format!(
+                "SELECT p.principal_id, {NAME} FROM identity_principal p WHERE p.tenant_id = ?"
+            ),
+            [self.tenant()?],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        Ok(Names(rows.into_iter().collect()))
     }
 
     /// Name to show for anyone who ever acted here, even if they left.

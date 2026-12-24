@@ -609,10 +609,14 @@ impl Cases {
             .shortlist
             .as_ref()
             .map(|list| compare_quotes(list, work.content.scope.as_of));
+        let mut private_lists = Vec::new();
+        for hook in &self.hooks {
+            private_lists.extend(hook.readiness(tx, &work)?);
+        }
         Ok(Readiness {
             revision: work.revision,
             approval_gaps: self.open_gaps(tx, &work, today)?,
-            private_lists: Vec::new(),
+            private_lists,
             quotes,
         })
     }
@@ -625,7 +629,9 @@ impl Cases {
         if work.kind == Kind::Relationship && policy.is_none() {
             gaps.push("PUBLISHED_POLICY_REQUIRED".into());
         }
-        gaps.extend(policy::gaps(policy.as_ref(), content, &work.evidence, tx.now()));
+        gaps.extend(policy::gaps(policy.as_ref(), content, &work.evidence, tx.now(), |rule| {
+            self.proof(tx, &work.case_id, rule)
+        })?);
         gaps.extend(self.relationship_gaps(tx, work)?);
         for hook in &self.hooks {
             gaps.extend(hook.gaps(tx, content, &work.evidence)?);

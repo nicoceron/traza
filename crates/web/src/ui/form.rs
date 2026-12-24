@@ -2,6 +2,8 @@
 
 use maud::{Html, ToHtml, html};
 
+use crate::Req;
+
 /// Destination, hidden idempotency key and fields of a change.
 pub fn form(action: &str, body: impl ToHtml) -> Html {
     html! {
@@ -236,8 +238,9 @@ impl Field {
                         { (self.value) }
                 }
                 Kind::Select(choices) => {
+                    @let only = self.required && choices.len() == 1;
                     select id=(id) name=(self.name) required[self.required] aria-describedby=[hint] {
-                        @if !self.required || self.value.is_empty() {
+                        @if !self.required || self.value.is_empty() && !only {
                             option value="" { (self.placeholder.as_deref().unwrap_or("Elige una opción")) }
                         }
                         @for choice in choices {
@@ -256,7 +259,7 @@ impl Field {
 
 impl ToHtml for Field {
     fn append_html_to(&self, out: &mut maud::Output) {
-        let id = format!("f-{}", self.name);
+        let id = Req::field_id();
         let hint = self.hint.as_ref().map(|_| format!("{id}-hint"));
         out.push(html! {
             div.field {

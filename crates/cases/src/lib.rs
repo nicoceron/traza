@@ -29,11 +29,11 @@ use futures::future::BoxFuture;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use traza_db::{Principal, Tx};
-use traza_kit::{Digest, Error, Identifier, Result, Text, canon, digest};
-use traza_web::App;
+use traza_kit::{At, Digest, Error, Identifier, Result, Text, canon, digest};
+use traza_web::{App, Html};
 
 use citation::{Citation, DocumentText, Resolved};
-use policy::PolicyContent;
+use policy::{PolicyCheck, PolicyContent};
 use renewal::{ContractIdentity, Revalidation};
 use work::{Content, Evidence, Kind, Revision};
 
@@ -60,6 +60,26 @@ pub trait Hook: Send + Sync {
     }
     /// Finds a quote in an uploaded document. `None` when documents are not its business.
     fn document(&self, _: &Tx, _: &Revision, _: &DocumentText) -> Option<Result<Resolved>> {
+        None
+    }
+    /// When the file behind a check that a person does was accepted, if the case has one.
+    fn proof(&self, _: &Tx, _case: &str, _: &PolicyCheck) -> Result<Option<At>> {
+        Ok(None)
+    }
+    /// Values read from the documents of a case, ready to be cited, with their text.
+    fn quotes(&self, _: &Tx, _: &Revision) -> Result<Vec<(DocumentText, String)>> {
+        Ok(Vec::new())
+    }
+    /// Facts to add to what is missing before an approval.
+    fn readiness(&self, _: &Tx, _: &Revision) -> Result<Vec<Value>> {
+        Ok(Vec::new())
+    }
+    /// Plain words for a gap code that this slice reports.
+    fn explain(&self, _code: &str) -> Option<String> {
+        None
+    }
+    /// Draws evidence whose content this slice wrote.
+    fn show(&self, _: &Evidence) -> Option<Html> {
         None
     }
     /// Checks references a policy makes before it is saved.
@@ -107,6 +127,34 @@ impl Cases {
             blocked.extend(hook.blocked(tx, work)?);
         }
         Ok(blocked)
+    }
+
+    /// When the file behind a person's check was accepted.
+    pub(crate) fn proof(&self, tx: &Tx, case: &str, rule: &PolicyCheck) -> Result<Option<At>> {
+        let mut found = None;
+        for hook in &self.hooks {
+            found = found.max(hook.proof(tx, case, rule)?);
+        }
+        Ok(found)
+    }
+
+    /// Everything the documents of a case offer to cite.
+    pub fn quotes(&self, tx: &Tx, work: &Revision) -> Result<Vec<(DocumentText, String)>> {
+        let mut quotes = Vec::new();
+        for hook in &self.hooks {
+            quotes.extend(hook.quotes(tx, work)?);
+        }
+        Ok(quotes)
+    }
+
+    /// Plain words for a gap code reported by another slice.
+    pub fn explain(&self, code: &str) -> Option<String> {
+        self.hooks.iter().find_map(|hook| hook.explain(code))
+    }
+
+    /// The drawing of evidence whose content another slice wrote.
+    pub fn show(&self, item: &Evidence) -> Option<Html> {
+        self.hooks.iter().find_map(|hook| hook.show(item))
     }
 
     pub async fn companies(&self, app: &App, ids: &[Identifier]) -> Result<Vec<Evidence>> {

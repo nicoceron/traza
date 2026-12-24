@@ -19,36 +19,66 @@ addEventListener("click", (event) => {
 
 /* Forms ------------------------------------------------------------------ */
 
-const reasons = {
-  FIELD_REQUIRED: "Completa este campo.",
-  TEXT_REQUIRED: "Completa este campo.",
-  TEXT_TOO_LONG: "El texto es más largo de lo permitido.",
-  LIST_TOO_LONG: "Hay más elementos de los permitidos.",
-  FILE_REQUIRED: "Elige un archivo.",
-};
+const alertBox = (text) =>
+  Object.assign(document.createElement("p"), { className: "error", role: "alert", textContent: text });
+
+function mark(control, text) {
+  const place = control.closest(".field, fieldset") ?? control.parentElement;
+  $(".error", place)?.remove();
+  const box = alertBox(text);
+  box.id = `${control.id || control.name}-error`;
+  place.append(box);
+  control.setAttribute("aria-describedby", box.id);
+  control.setAttribute("aria-invalid", "true");
+}
 
 function showError(form, error) {
   $$(".error", form).forEach((node) => node.remove());
   const name = error.field?.split(".")[0];
   const input = name && form.elements.namedItem(name);
   const control = input instanceof RadioNodeList ? input[0] : input;
-  const box = document.createElement("p");
-  box.className = "error";
-  box.setAttribute("role", "alert");
-  const reason = reasons[error.details?.reason] ?? reasons[error.code];
   if (control && control.type !== "hidden") {
-    box.textContent = reason ?? error.safe_message;
-    box.id = `${control.id || name}-error`;
-    (control.closest(".field, fieldset") ?? control.parentElement).append(box);
-    control.setAttribute("aria-describedby", box.id);
-    control.setAttribute("aria-invalid", "true");
-    control.focus();
-  } else {
-    box.textContent = error.field && reason ? `${error.field}. ${reason}` : error.safe_message;
-    form.prepend(box);
-    box.scrollIntoView({ block: "nearest" });
+    mark(control, error.safe_message);
+    return control.focus();
   }
+  const box = alertBox(error.safe_message);
+  form.prepend(box);
+  box.scrollIntoView({ block: "nearest" });
 }
+
+// The bubbles of the browser follow its language. These follow the page.
+function problem({ validity: is, type, tagName, min, max }) {
+  const day = (value) => value.split("-").reverse().join("/");
+  const limit = (value) => (type === "date" ? day(value) : value);
+  if (is.valueMissing && type === "file") return "Elige un archivo.";
+  if (is.valueMissing && (type === "radio" || tagName === "SELECT")) return "Elige una opción.";
+  if (is.valueMissing) return "Completa este campo.";
+  if (is.typeMismatch && type === "email") return "Escribe el correo completo, como nombre@empresa.com.";
+  if (is.typeMismatch) return "Escribe la dirección completa, empezando por https://.";
+  if (is.badInput) return type === "date" ? "Escribe la fecha completa." : "Escribe un número.";
+  if (is.rangeUnderflow) return `Lo mínimo es ${limit(min)}.`;
+  if (is.rangeOverflow) return `Lo máximo es ${limit(max)}.`;
+  return "Revisa el formato de este campo.";
+}
+let firstProblem;
+addEventListener(
+  "invalid",
+  (event) => {
+    event.preventDefault();
+    mark(event.target, problem(event.target));
+    if (firstProblem) return;
+    firstProblem = event.target;
+    for (let fold = firstProblem.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+    firstProblem.focus();
+    setTimeout(() => (firstProblem = null));
+  },
+  true,
+);
+
+// Read as attributes: a field named "action" would hide the property of the form.
+const address = (form, submitter) =>
+  submitter?.getAttribute("formaction") || form.getAttribute("action") || location.href;
+const posts = (form) => form.getAttribute("method")?.toLowerCase() === "post";
 
 const offline = { safe_message: "No hay conexión con Traza. Tus datos siguen aquí, intenta de nuevo." };
 
@@ -59,13 +89,14 @@ async function send(form, submitter) {
   button?.setAttribute("aria-busy", "true");
   busy(true);
   try {
-    const reply = await fetch(submitter?.formAction || form.action, {
+    const reply = await fetch(address(form, submitter), {
       method: "POST",
       headers: { "x-traza": "form", accept: "application/json" },
       body: files ? data : new URLSearchParams(data),
     });
     const target = reply.headers.get("x-location");
     if (target) return go(target);
+    if (reply.ok && reply.headers.get("content-type")?.startsWith("text/html")) return show(await reply.text());
     if (reply.ok) return location.reload();
     const { error } = await reply.json().catch(() => ({ error: offline }));
     showError(form, error);
@@ -74,6 +105,19 @@ async function send(form, submitter) {
   }
   button?.removeAttribute("aria-busy");
   busy(false);
+}
+
+// A preview answers the form with a page. Leaving or reloading it goes back to the form.
+function show(html) {
+  const page = new DOMParser().parseFromString(html, "text/html");
+  const fresh = document.adoptNode($("main", page));
+  $("main").replaceWith(fresh);
+  document.title = page.title;
+  busy(false);
+  scrollTo(0, 0);
+  start(fresh);
+  $("h2, h1", fresh)?.setAttribute("tabindex", "-1");
+  $("h2, h1", fresh)?.focus({ preventScroll: true });
 }
 
 function go(target) {
@@ -86,11 +130,11 @@ function go(target) {
 addEventListener("submit", (event) => {
   const form = event.target;
   if (event.defaultPrevented || form.hasAttribute("data-native")) return;
-  if (form.method === "post") {
+  if (posts(form)) {
     if ($("[aria-busy=true]", form)) return event.preventDefault();
     event.preventDefault();
     send(form, event.submitter);
-  } else if (form.method === "get") {
+  } else if (!form.hasAttribute("method") || form.getAttribute("method") === "get") {
     event.preventDefault();
     const query = new URLSearchParams([...new FormData(form)].filter(([, value]) => value !== ""));
     const target = `${form.getAttribute("action") || location.pathname}${query.size ? `?${query}` : ""}`;

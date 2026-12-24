@@ -227,11 +227,12 @@ impl<S: Send + Sync> FromRequest<S> for Upload {
     }
 }
 
-/// Decodes fields after dropping the empty ones, which browsers always send.
+/// Decodes fields after dropping the empty ones, which browsers always send. Names that end in
+/// `[]` belong to repeated rows and keep their empty values, so the rows stay aligned.
 fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T> {
     let mut filled = url::form_urlencoded::Serializer::new(String::new());
     for (name, value) in url::form_urlencoded::parse(bytes) {
-        if !value.trim().is_empty() && !name.starts_with('_') {
+        if (!value.trim().is_empty() || name.ends_with("[]")) && !name.starts_with('_') {
             filled.append_pair(&name, &value);
         }
     }
@@ -256,8 +257,7 @@ fn invalid(message: String, path: Option<String>) -> Error {
     let reason = message.split(" at line").next().unwrap_or_default().to_owned();
     let own_code = !reason.is_empty()
         && reason.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_');
-    let error = Error::validation(field, code);
-    if own_code { error.with("reason", reason) } else { error }
+    if own_code { Error::refused(field, code, &reason) } else { Error::validation(field, code) }
 }
 
 fn join(path: Option<String>, name: Option<String>) -> Option<String> {

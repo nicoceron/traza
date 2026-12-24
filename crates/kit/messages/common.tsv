@@ -1,0 +1,13 @@
+AMOUNT_INVALID	Escribe un valor válido, sin letras.
+DATE_INVALID	Escribe una fecha válida.
+FIELD_REQUIRED	Completa este campo.
+FILE_REQUIRED	Elige un archivo.
+LIMIT_INVALID	Pide una cantidad dentro del límite.
+LIST_TOO_LONG	Hay más elementos de los permitidos.
+NAME_INVALID	Escribe un nombre de hasta 120 caracteres.
+PARAMETERS_INVALID	La dirección trae un dato que esta página no conoce.
+REQUEST_VALIDATION_FAILED	Revisa este dato.
+TEXT_CONTROL_CHARACTER	El texto tiene caracteres que no se pueden guardar.
+TEXT_REQUIRED	Completa este campo.
+TEXT_TOO_LONG	El texto es más largo de lo permitido.
+TIMESTAMP_INVALID	Escribe una fecha y hora válidas.

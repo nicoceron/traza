@@ -17,7 +17,7 @@ pub use axum::{self, extract::Path, response::Response};
 pub use boundary::serve;
 pub use extract::{Body, Caller, Form, Json, Key, Query, Upload, UploadField};
 pub use fault::{Fault, Out};
-pub use flash::{Flash, redirect, redirect_with};
+pub use flash::{Flash, cookie, redirect, redirect_with};
 pub use maud::{Html, ToHtml, html};
 pub use reply::{Accepted, Created};
 pub use routes::{Operation, Routes};

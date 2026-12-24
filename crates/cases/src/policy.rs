@@ -301,7 +301,8 @@ pub fn pinned(evidence: &[Evidence]) -> Result<Option<Policy>> {
         })
 }
 
-/// Only the source a rule names can satisfy it.
+/// Only the source a rule names can satisfy it. A person's check rests on a kept file instead,
+/// see [`Hook::proof`](crate::Hook::proof).
 pub(crate) fn satisfies(rule: &PolicyCheck, item: &Evidence) -> bool {
     let named = |outer: &str, inner: &str| {
         item.payload.get(outer).and_then(|v| v.get(inner)).and_then(|v| v.as_str())
@@ -317,15 +318,24 @@ pub(crate) fn satisfies(rule: &PolicyCheck, item: &Evidence) -> bool {
 }
 
 /// Mandatory checks without current evidence. Age counts from when the source was read.
+/// `proof` tells when the file behind a person's check was accepted.
 pub fn gaps(
     policy: Option<&Policy>,
     content: &Content,
     evidence: &[Evidence],
     now: At,
-) -> Vec<String> {
-    let Some(policy) = policy else { return Vec::new() };
+    proof: impl Fn(&PolicyCheck) -> Result<Option<At>>,
+) -> Result<Vec<String>> {
+    let Some(policy) = policy else { return Ok(Vec::new()) };
     let mut gaps = Vec::new();
     for rule in policy.content.checks.iter().filter(|r| r.requirement == Requirement::Required) {
+        let lasts = |from: At| from <= now && from + TimeDelta::hours(rule.freshness_hours) > now;
+        if rule.collection == Collection::Manual {
+            if !proof(rule)?.is_some_and(lasts) {
+                gaps.push(format!("POLICY_EVIDENCE_REQUIRED:{}", rule.check_id));
+            }
+            continue;
+        }
         let found: Vec<_> = content
             .find_check(&rule.check_id)
             .into_iter()
@@ -333,16 +343,12 @@ pub fn gaps(
             .filter_map(|id| evidence.iter().find(|item| item.evidence_id == *id))
             .filter(|item| satisfies(rule, item))
             .collect();
-        let fresh = |item: &&Evidence| {
-            item.complete
-                && item.observed_at <= now
-                && item.observed_at + TimeDelta::hours(rule.freshness_hours) > now
-        };
+        let fresh = |item: &&Evidence| item.complete && lasts(item.observed_at);
         if found.is_empty() || !found.iter().all(fresh) {
             gaps.push(format!("POLICY_EVIDENCE_REQUIRED:{}", rule.check_id));
         }
     }
-    gaps
+    Ok(gaps)
 }
 
 fn read(row: &traza_db::Row<'_>) -> traza_db::rusqlite::Result<(String, String)> {

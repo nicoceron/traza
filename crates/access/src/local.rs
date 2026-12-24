@@ -1,0 +1,85 @@
+//! Traza on one person's computer. Only this computer can connect, so nobody signs in.
+//!
+//! Some decisions need a second person. The owner can add people who share the computer and
+//! switch between them; every action is recorded under the person chosen.
+
+use http::request::Parts;
+use traza_db::{Actor, Db, Tx, permissions_for};
+use traza_kit::{Error, Result, canonical};
+use traza_web::{App, Gate, Via, Viewer, cookie};
+
+/// The workspace of a local installation. Hosted installations use it as the first tenant.
+pub const TENANT: &str = "cpdi-default";
+pub const OWNER: &str = "usr_local";
+/// Cookie with the person using the computer now. It is a choice, not a credential.
+pub const PERSONA: &str = "traza-persona";
+
+/// Identity rules of a local installation.
+pub struct LocalGate;
+
+impl Gate for LocalGate {
+    fn identify(&self, app: &App, request: &Parts, trace: &str) -> Result<Option<Viewer>> {
+        let chosen = cookie(&request.headers, PERSONA).unwrap_or(OWNER);
+        let actor = Actor::person(OWNER, Some(TENANT), trace);
+        app.db.read(&actor, |tx| viewer(tx, chosen).or_else(|_| viewer(tx, OWNER))).map(Some)
+    }
+
+    fn admits(&self, _: &App, _: &Viewer, _: &str) -> Result<()> {
+        Ok(())
+    }
+}
+
+fn viewer(tx: &Tx, principal: &str) -> Result<Viewer> {
+    let (person, _) = tx.member(principal)?;
+    Ok(Viewer {
+        name: tx.name_of(principal)?,
+        principal: person.principal_id,
+        tenant: person.tenant_id,
+        email: None,
+        workspace: "Este computador".into(),
+        roles: person.roles,
+        permissions: person.permissions,
+        via: Via::Local,
+        csrf: None,
+        suspended: false,
+    })
+}
+
+/// Creates the workspace and its owner the first time Traza opens.
+pub fn prepare(db: &Db) -> Result<()> {
+    db.write(&Actor::system("setup"), |tx| {
+        tx.run(
+            "INSERT OR IGNORE INTO identity_tenant(tenant_id, status, created_at)
+             VALUES (?, 'active', ?)",
+            (TENANT, tx.now()),
+        )?;
+        if !tx.exists("SELECT 1 FROM identity_principal WHERE principal_id = ?", [OWNER])? {
+            add_person(tx, OWNER, &system_name(), "platform_admin")?;
+        }
+        Ok(())
+    })
+}
+
+/// Adds someone who shares this computer.
+pub fn add_person(tx: &Tx, id: &str, name: &str, role: &str) -> Result<()> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 120 {
+        return Err(Error::validation(Some("name".into()), "NAME_INVALID"));
+    }
+    tx.run(
+        "INSERT INTO identity_principal
+         (principal_id, principal_type, tenant_id, roles_json, permissions_json, active, created_at)
+         VALUES (?, 'user', ?, ?, ?, 1, ?)",
+        (id, TENANT, canonical(&[role]), canonical(&permissions_for(&[role])?), tx.now()),
+    )?;
+    tx.rename_person(id, name)
+}
+
+fn system_name() -> String {
+    let user = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default();
+    let mut letters = user.trim().chars();
+    match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).take(120).collect(),
+        None => "Tú".into(),
+    }
+}

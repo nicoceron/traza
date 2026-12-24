@@ -20,7 +20,7 @@ use traza_kit::{At, Error, Result, sha256};
 pub use actor::{Actor, Principal, ROLES, Role, permissions_for};
 pub use audit::{AuditEvent, AuditInput, ChainCheck, Event, HashRef, ResourceRef, sealed};
 pub use once::Key;
-pub use people::Person;
+pub use people::{Names, Person};
 pub use rusqlite::{self, Row, named_params, params, params_from_iter};
 pub use secret::{Pepper, write_private};
 pub use tx::Tx;

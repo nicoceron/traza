@@ -173,7 +173,9 @@ impl Cases {
         if draft.kind == Kind::Relationship && policy.is_none() {
             gaps.push("PUBLISHED_POLICY_REQUIRED".into());
         }
-        gaps.extend(policy::gaps(policy, content, &draft.evidence, tx.now()));
+        gaps.extend(policy::gaps(policy, content, &draft.evidence, tx.now(), |rule| {
+            prior.map_or(Ok(None), |prior| self.proof(tx, &prior.case_id, rule))
+        })?);
         for hook in &self.hooks {
             gaps.extend(hook.gaps(tx, content, &draft.evidence)?);
         }

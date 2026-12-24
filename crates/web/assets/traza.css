@@ -200,6 +200,9 @@
   .prefix { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
   .prefix > span { display: grid; place-items: center; padding-inline: .75rem; border: 1px solid var(--edge); border-right: 0; border-radius: 3px 0 0 3px; background: var(--mist); color: var(--ink-2); }
   .prefix > input { border-radius: 0 3px 3px 0; }
+  [role="search"] .optional { display: none; }
+  legend + * { margin-top: .5rem; }
+  [data-item] ~ [data-item] { border-top: 1px solid var(--rule); padding-top: 1.25rem; }
   .error { color: var(--alarm); font-size: .9375rem; font-weight: 600; }
   .field:has(.error) :is(input, select, textarea) { border-color: var(--alarm); }
 
@@ -337,7 +340,7 @@
 
   details.more { border-block: 1px solid var(--rule); }
   details.more + details.more { border-top: 0; }
-  details.more > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; font-weight: 600; list-style: none; }
+  details.more > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; padding-block: .625rem; font-weight: 600; list-style: none; }
   details.more > summary::-webkit-details-marker { display: none; }
   details.more > summary::after { content: ""; width: .5rem; height: .5rem; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform var(--quick); }
   details.more[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }

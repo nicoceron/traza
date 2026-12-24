@@ -3,7 +3,10 @@ use std::{
     collections::HashMap,
     net::SocketAddr,
     path::PathBuf,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
 use http::request::Parts;
@@ -145,6 +148,7 @@ pub struct Req {
     pub query: String,
     pub viewer: Option<Viewer>,
     pub flash: Option<Flash>,
+    pub(crate) fields: AtomicU32,
 }
 
 tokio::task_local! { static CURRENT: Arc<Req>; }
@@ -157,6 +161,12 @@ impl Req {
 
     pub(crate) async fn scope<F: Future>(self: Arc<Self>, work: F) -> F::Output {
         CURRENT.scope(self, work).await
+    }
+
+    /// An element identifier that no other field of the page has.
+    pub(crate) fn field_id() -> String {
+        let number = Self::current().map_or(0, |req| req.fields.fetch_add(1, Ordering::Relaxed));
+        format!("f{number}")
     }
 
     pub fn is_api(path: &str) -> bool {

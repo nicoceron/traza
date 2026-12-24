@@ -1,0 +1,80 @@
+ASSIGNMENT_SELECTION_REQUIRED	Elige al menos un caso.
+ASSIGNMENT_SORTED_UNIQUE_REQUIRED	Cada caso se puede elegir una sola vez y en orden.
+BUYER_CHANNEL_UNSUPPORTED	Esta búsqueda solo cubre compras de entidades públicas.
+BUYER_DEPARTMENT_INVALID	Elige un departamento de la lista.
+BUYER_LIMIT_INVALID	Pide entre 1 y 50 registros.
+BUYER_PAGE_INVALID	Esa página no existe en esta búsqueda.
+BUYER_PAGE_REVISION_REQUIRED	Vuelve a la primera página. La búsqueda cambió.
+BUYER_PLANS_GEOGRAPHY_UNSUPPORTED	Los planes de compra no indican el departamento de la entidad.
+BUYER_PLANS_ORDER_UNSUPPORTED	Los planes de compra no se pueden ordenar por fecha de cierre.
+BUYER_SELECTION_DUPLICATE	Elegiste el mismo registro dos veces.
+BUYER_SELECTION_REQUIRED	Elige al menos un registro.
+BUYER_TERM_INVALID	Usa palabras sencillas, sin símbolos.
+BUYER_WINDOW_INVALID	Elige una fecha dentro del año de la búsqueda.
+BUYER_WINDOW_REQUIRED	Indica desde qué fecha buscar cierres.
+BUYER_YEAR_INVALID	Elige un año desde 2022.
+CANDIDATES_NOT_APPLICABLE	Este tipo de caso no empieza desde empresas.
+CANDIDATE_INVALID	Esa empresa ya no está en el directorio. Búscala de nuevo.
+CANDIDATE_SELECTION_DUPLICATE	Elegiste la misma empresa dos veces.
+CAPABILITY_RECEIPT_REQUIRED	Escribe qué demuestra esa capacidad.
+CERTIFICATE_CANDIDATE_REQUIRED	Elige de qué proveedor es el certificado.
+CERTIFICATE_CITATION_INDEX_INVALID	Una parte del certificado apunta a una cita que no existe.
+CERTIFICATE_DATES_INVALID	El certificado no puede vencer antes de empezar.
+CERTIFICATE_DIMENSION_CITATION_REQUIRED	Cada parte del certificado necesita lo que dice y dónde lo dice.
+CERTIFICATE_DOCUMENT_REQUIRED	Un certificado se cita desde un documento del caso.
+CERTIFICATE_SCOPE_INCOMPLETE	Para decir que cubre lo pedido, el titular, la actividad, la sede, el producto y las fechas deben coincidir.
+CERTIFICATE_SCOPE_RECEIPT_REQUIRED	Completa el titular, el vencimiento y el soporte del certificado.
+CHECK_REVIEW_RECEIPT_REQUIRED	Para cerrar la revisión escribe tu razón y qué la demuestra.
+COMMERCIAL_CITATION_DUPLICATE	Citaste lo mismo dos veces.
+COMMERCIAL_CITATION_FIELD_INVALID	Solo se puede citar la descripción publicada.
+COMMERCIAL_CITATION_SPAN_INVALID	Copia un fragmento de hasta 2.000 caracteres.
+COMMERCIAL_KIND_SCOPE_INVALID	Los datos del certificado solo van en una evaluación de certificado.
+COMMERCIAL_SUPPORT_REQUIRED	Agrega al menos una cita que lo respalde.
+CONDITIONAL_APPROVAL_EXPIRY_REQUIRED	Una aprobación con condiciones necesita las condiciones y una fecha de vencimiento.
+CUSTOMER_WIN_RECEIPT_REQUIRED	Escribe qué demuestra que ganaste.
+DECISION_ALTERNATIVE_DUPLICATE	Escribiste la misma alternativa dos veces.
+DECISION_RATIONALE_REQUIRED	Explica por qué tomas esta decisión.
+ESCALATION_ASSIGNMENT_NOT_APPLICABLE	Solo indica persona y fecha cuando pasas la revisión a alguien más.
+ESCALATION_ASSIGNMENT_REQUIRED	Elige a quién se la pasas y para cuándo.
+ESCALATION_REVIEW_NOT_APPLICABLE	El resultado solo se escribe al resolver la revisión.
+ESCALATION_REVIEW_REQUIRED	Escribe tu conclusión y qué la demuestra.
+EXPLICIT_CANDIDATE_REQUIRED	Elige al menos una empresa.
+IDENTITY_CORROBORATION_RECEIPT_REQUIRED	Escribe con qué confirmaste la identidad.
+LOCATOR_SPAN_INCONSISTENT	La ubicación de la cita está incompleta.
+LOCATOR_SPAN_INVALID	Cita un fragmento de hasta 2.000 caracteres.
+NO_MATCH_REQUIRES_SUCCESSFUL_EVIDENCE	Solo puedes decir que no hubo coincidencias si la consulta terminó y su evidencia está en el caso.
+OFFICIAL_PROVENANCE_REQUIRES_SOURCE_EVIDENCE	Una publicación oficial necesita su evidencia en el caso.
+OPPORTUNITY_CASE_REQUIRED	Una oportunidad empieza desde compras públicas guardadas.
+POLICY_CHECK_REQUIRED	Agrega al menos una verificación.
+POLICY_DUPLICATE_CHECK	Hay dos verificaciones iguales.
+POLICY_DUPLICATE_SOURCE	La misma fuente aparece dos veces.
+POLICY_FRESHNESS_INVALID	Elige una vigencia entre 1 hora y 365 días.
+POLICY_INDEPENDENCE_REQUIRED	Toda política pide que otra persona apruebe.
+POLICY_MANUAL_CHECK_ID_RESERVED	Ese identificador está reservado para fuentes automáticas.
+POLICY_PRIVATE_LIST_CHECK_ID_MISMATCH	Elige la lista propia desde el formulario.
+POLICY_ROLE_INVALID	La revisión la hace una persona con rol de revisión.
+POLICY_SOURCE_CHECK_ID_MISMATCH	Elige la fuente desde el formulario.
+POLICY_SOURCE_READER_UNSUPPORTED	Traza no consulta esa fuente por su cuenta. Márcala como evidencia manual.
+QUALIFICATION_FIT_AND_ACTION_REQUIRED	Para avanzar escribe por qué encaja y qué sigue.
+QUALIFICATION_RATIONALE_REQUIRED	Explica por qué cambias la etapa.
+QUOTE_CURRENCY_INVALID	Usa el código de la moneda, como COP o USD.
+QUOTE_ORIGIN_INVALID	Las cotizaciones las registra tu equipo.
+QUOTE_QUANTITY_INVALID	La cantidad debe ser mayor que cero.
+QUOTE_TOTAL_INVALID	El total no puede ser negativo.
+QUOTE_VALIDITY_INVALID	La cotización no puede vencer antes de su fecha.
+RELATIONSHIP_CITATION_DUPLICATE	Citaste lo mismo dos veces.
+RELATIONSHIP_DATES_INVALID	La relación no puede terminar antes de empezar.
+RELATIONSHIP_DOCUMENT_SUPPORT_REQUIRED	Cita al menos un documento del caso.
+RELATIONSHIP_ENDPOINT_BINDING_INVALID	Elige un dato leído de un documento del caso.
+RELATIONSHIP_ENDPOINT_TYPES_INVALID	Esa relación no une ese tipo de cosas.
+RELATIONSHIP_REVIEW_INVALID	Elige si la aceptas, la rechazas o queda en disputa.
+RELATIONSHIP_SELF_REFERENCE	Los dos lados de la relación son iguales.
+RENEWAL_RULE_INPUT_INVALID	Elige un plazo entre 1 y 3.660 días.
+SHORTLIST_CLOSURE_REASON_REQUIRED	Explica por qué cierras la comparación.
+SHORTLIST_DUPLICATE	Ese proveedor ya está en la comparación.
+SHORTLIST_SELECTION_INVALID	Elige un proveedor de la comparación.
+SHORTLIST_SELECTION_REASON_REQUIRED	Elige el proveedor y explica por qué.
+SINGLE_RELATIONSHIP_SUBJECT_REQUIRED	Una verificación es sobre una sola empresa.
+TASK_COMPLETION_RECEIPT_REQUIRED	Escribe qué demuestra que la tarea terminó.
+TASK_DATE_PAST	Elige una fecha desde hoy.
+WORK_ITEM_DUPLICATE	Hay dos elementos iguales en el caso.
