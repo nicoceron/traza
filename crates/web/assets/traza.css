@@ -187,7 +187,7 @@
   form.fields, .fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; max-width: 40rem; }
   .field { display: grid; gap: .375rem; min-width: 0; align-content: start; }
   .field > label, .field > .name, fieldset > legend { font-weight: 600; }
-  .field .hint, fieldset .hint { font-size: .9375rem; color: var(--ink-2); }
+  .field .hint, fieldset .hint, .option .hint { font-size: .9375rem; color: var(--ink-2); }
   .field .optional { font-weight: 400; color: var(--ink-3); }
   input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"]), select, textarea {
     width: 100%; min-height: 2.75rem; padding: .5rem .75rem; background: var(--paper); border: 1px solid var(--edge); border-radius: 3px;

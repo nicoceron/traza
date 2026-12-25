@@ -57,6 +57,12 @@ pub enum Command {
         #[arg(value_name = "TABLAS")]
         tables: Vec<String>,
     },
+    /// Manda un correo de prueba, para saber si Traza puede enviar correos
+    #[command(name = "correo", help_template = HELP, override_usage = "traza correo <DIRECCIÓN>")]
+    Mail {
+        #[arg(value_name = "DIRECCIÓN")]
+        to: String,
+    },
     /// Guarda una copia completa en un archivo
     #[command(name = "copia", help_template = HELP, override_usage = "traza copia [ARCHIVO]")]
     Copy {

@@ -274,6 +274,8 @@ impl App {
 pub struct Req {
     pub app: Shared,
     pub trace: String,
+    /// Where it comes from, as far as limits need to know.
+    pub visitor: String,
     pub method: http::Method,
     pub path: String,
     pub query: String,

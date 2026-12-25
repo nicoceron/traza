@@ -2,7 +2,7 @@
 //! numbers live in `plans.toml`, or in the file that `TRAZA_PLANS` names.
 
 mod compared;
-mod meter;
+pub(crate) mod meter;
 mod parts;
 pub(crate) mod term;
 

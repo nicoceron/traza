@@ -107,6 +107,7 @@ async fn boundary(
     let mut context = Req {
         app: edge.app.clone(),
         trace: trace.clone(),
+        visitor: visitor(peer.ip(), &parts.headers),
         method: method.clone(),
         path: path.clone(),
         query: parts.uri.query().unwrap_or_default().to_owned(),
@@ -114,8 +115,7 @@ async fn boundary(
         flash: None,
         fields: Default::default(),
     };
-    let admitted =
-        if asset { Ok(None) } else { admit(&edge, &parts, peer.ip(), &mut context).await };
+    let admitted = if asset { Ok(None) } else { admit(&edge, &parts, &mut context).await };
     let context = Arc::new(context);
     let had_flash = context.flash.is_some();
 
@@ -166,14 +166,13 @@ async fn boundary(
 async fn admit<'a>(
     edge: &'a Edge,
     parts: &Parts,
-    peer: IpAddr,
     context: &mut Req,
 ) -> Result<Option<tokio::sync::SemaphorePermit<'a>>> {
     let app = &edge.app;
     same_site(app, parts)?;
     let mut slot = None;
     if !app.cfg.local() {
-        rate(&edge.admission, parts, &visitor(peer, &parts.headers))?;
+        rate(&edge.admission, parts, &context.visitor)?;
         let wait = Duration::from_millis(if parts.method == Method::GET { 4000 } else { 500 });
         let permit = tokio::time::timeout(wait, edge.admission.slots.acquire()).await;
         slot = Some(permit.ok().and_then(std::result::Result::ok).ok_or_else(|| {

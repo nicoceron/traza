@@ -165,7 +165,7 @@ fn purposes() -> Html {
     html! {
         section {
             h2 { "Datos y finalidades" }
-            p { "Santiago Nicolás Cerón Dimaté es responsable del tratamiento de los datos de tu cuenta. Usamos el identificador, el nombre y el correo verificado de Google para iniciar sesión, mostrar quién hizo cada cosa y asignar permisos. Guardamos la organización, las invitaciones, los registros de actividad y el trabajo que tu equipo incorpora para prestar el servicio, investigar incidentes y atender solicitudes." }
+            p { "Santiago Nicolás Cerón Dimaté es responsable del tratamiento de los datos de tu cuenta. Usamos tu nombre, el correo que confirmas con Google o con un enlace y el identificador de tu cuenta de Google para iniciar sesión, mostrar quién hizo cada cosa, asignar permisos y mandarte los avisos que pidas. Guardamos la organización, las invitaciones, los registros de actividad y el trabajo que tu equipo incorpora para prestar el servicio, investigar incidentes y atender solicitudes." }
             p { "Las búsquedas de contratación y empresas pueden enviar filtros a Datos Abiertos Colombia. No incluyas información privada en los filtros públicos. Los registros publicados pueden contener nombres o identificadores. Úsalos únicamente para una finalidad legítima y verifica cualquier coincidencia. Puedes solicitar la revisión de un registro en Traza y la rectificación del original ante la entidad que lo publicó." }
         }
     }
@@ -175,7 +175,7 @@ fn providers() -> Html {
     html! {
         section {
             h2 { "Acceso y proveedores" }
-            p { "Los integrantes autorizados de tu organización pueden consultar el trabajo compartido según su rol. La aplicación procesa los datos en un servidor administrado por Traza. Cloudflare entrega el sitio, conecta las solicitudes al servidor, guarda copias de respaldo y procesa datos técnicos como la dirección IP. También mantenemos una copia de recuperación fuera de Cloudflare. Usamos cookies de sesión necesarias para el acceso. Google gestiona la autenticación. Polar recibe el correo y una referencia de la organización para gestionar la compra y nos comunica su estado. Traza no almacena el número de tu tarjeta." }
+            p { "Los integrantes autorizados de tu organización pueden consultar el trabajo compartido según su rol. La aplicación procesa los datos en un servidor administrado por Traza. Cloudflare entrega el sitio, conecta las solicitudes al servidor, guarda copias de respaldo y procesa datos técnicos como la dirección IP. También mantenemos una copia de recuperación fuera de Cloudflare. Usamos cookies de sesión necesarias para el acceso. Google confirma quién eres si entras con tu cuenta. Cloudflare entrega los correos que Traza envía, como el enlace para entrar, una invitación o un aviso, y esos correos no llevan imágenes ni otra forma de saber si los abriste. Polar recibe el correo y una referencia de la organización para gestionar la compra y nos comunica su estado. Traza no almacena el número de tu tarjeta." }
             p { "El asistente funciona solo cuando quien administra la instalación lo enciende. Al hacerle una pregunta, Anthropic recibe esa pregunta y los registros que hacen falta para responderla, y puede conservarlos hasta 30 días. Si nadie le pregunta, no recibe nada." }
             p {
                 "Estos proveedores pueden procesar información fuera de Colombia. Consulta las políticas de "

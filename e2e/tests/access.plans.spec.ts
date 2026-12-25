@@ -2,7 +2,7 @@
 import { expect, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { Claude, answers } from "../support/claude.js";
-import { email, hosting, invite, lapse, mate, openSpace, pay, test, traza } from "./access.hosting.js";
+import { email, hosting, lapse, mail, mate, openSpace, pay, send, test, traza } from "./access.hosting.js";
 import { button, createKey, heading, look, note, unique } from "./access.steps.js";
 import { openCounterparty } from "./cases.js";
 import { pdf } from "./records.files.js";
@@ -12,6 +12,7 @@ import { follow } from "./work.js";
 
 const claude = new Claude();
 const settings: Record<string, string> = {
+  TRAZA_PACE: "2",
   TRAZA_PLANS: fileURLToPath(new URL("access.plans.toml", import.meta.url)),
   TRAZA_CLAUDE_KEY: claude.key,
 };
@@ -19,7 +20,7 @@ test.beforeAll(async () => {
   await claude.open();
   settings.TRAZA_REROUTE = claude.reroute;
 });
-hosting({ settings, samples: true });
+hosting({ settings, samples: true, mail: true });
 test.afterAll(() => claude.close());
 
 const problem = (page: Page) => page.getByRole("alert").first();
@@ -58,14 +59,14 @@ async function notice(page: Page) {
 
 test("cada límite dice cuánto incluye el plan y qué se puede hacer", async ({ visitor, playwright }) => {
   const [ana, luis] = [await visitor(), await visitor()];
-  await openSpace(ana);
+  const { account } = await openSpace(ana);
   const cases: string[] = [];
   for (const name of ["Papeles del Llano", "Oficina Clara", "Construcciones Río Claro"]) cases.push(await openCounterparty(ana, `Comprarle a ${name}`, name));
 
-  await mate(ana, luis, "Luis Páez", "Análisis");
+  const analyst = await mate(ana, luis, "Luis Páez", "Análisis");
   await ana.goto("/team/invitar");
   await ana.getByLabel("Correo").fill(email("rosa"));
-  await button(ana, "Crear la invitación").click();
+  await button(ana, "Mandar la invitación").click();
   await expect(ana.getByText("El plan Equipo es para 2 personas. Cambia de plan para sumar a alguien más.")).toBeVisible();
 
   // The company that is followed is one of the two that can be compared each month.
@@ -106,7 +107,17 @@ test("cada límite dice cuánto incluye el plan y qué se puede hacer", async ({
 
   const key = await createKey(ana, "Contabilidad", ["Leer los casos"]);
   const program = await playwright.request.newContext({ baseURL: traza.origin, extraHTTPHeaders: { authorization: `Bearer ${key}` } });
-  for (const _ of [1, 2, 3]) expect((await program.get("/v1/workflows")).status()).toBe(200);
+  const calls = async (times: number) => {
+    for (let call = 0; call < times; call++) expect((await program.get("/v1/workflows")).status()).toBe(200);
+  };
+  // Whoever administers knows before a program stops in the middle of its work, and once it did.
+  await calls(4);
+  const near = await mail.read(account, "Van 4 de 5 respuestas a otros programas este mes");
+  expect(near.text).toContain("Cuando se acabe el cupo de respuestas a otros programas se detiene solo ese uso.");
+  await calls(1);
+  const over = await mail.read(account, "Se acabó el cupo de respuestas a otros programas este mes");
+  expect(over.text).toContain("El plan Equipo incluye 5 respuestas a otros programas.");
+  expect(over.headers.has("list-unsubscribe")).toBe(true);
   const refused = await program.get("/v1/workflows");
   expect([refused.status(), (await refused.json()).error]).toEqual([403, expect.objectContaining({ code: "PLAN_LIMIT_REACHED" })]);
   // Asking whose the key is never costs anything.
@@ -119,7 +130,7 @@ test("cada límite dice cuánto incluye el plan y qué se puede hacer", async ({
 
   // A larger plan opens all of it on the spot, and everything done until now is still there.
   await pay(ana, "Integración");
-  await invite(ana, email("rosa"), "Lectura");
+  await send(ana, email("rosa"), "Lectura");
   await check(ana, cases[2]!);
   await told(ana, "Listas consultadas");
   await ana.goto(`${cases[1]}/verificaciones`);
@@ -131,8 +142,11 @@ test("cada límite dice cuánto incluye el plan y qué se puede hacer", async ({
   await expect(ana.locator("#respuesta")).toContainText("Sin respuesta en los registros", { timeout: 30_000 });
   await notice(ana);
   await expect(heading(ana, "Aviso para Contabilidad")).toBeVisible();
-  expect((await program.get("/v1/workflows")).status()).toBe(200);
+  await calls(1);
   await program.dispose();
+  for (const about of ["Se acabó el cupo de respuestas", "Van 4 de 5 respuestas"]) expect(mail.sent(account, about)).toHaveLength(1);
+  // Somebody who does not administer only got the invitation.
+  expect(mail.sent(analyst)).toHaveLength(1);
 });
 
 test("sin un plan se lee todo y se bajan archivos pequeños", async ({ visitor }) => {

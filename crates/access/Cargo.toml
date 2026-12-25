@@ -23,6 +23,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 traza-db.workspace = true
 traza-kit.workspace = true
+traza-mail.workspace = true
 traza-net.workspace = true
 traza-web.workspace = true
 url.workspace = true

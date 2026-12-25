@@ -37,7 +37,7 @@ async fn show(State(app): State<Shared>, Query(asked): Query<Asked>) -> Out<Resp
     let begin = |plan: &'static Plan| {
         let label = format!("Probar {days} días");
         if plan.id == trial.id {
-            enter(&label, "main")
+            ui::main_btn("/entrar?crear=1", &label)
         } else {
             html! {}
         }
@@ -61,16 +61,6 @@ async fn show(State(app): State<Shared>, Query(asked): Query<Asked>) -> Out<Resp
             section { h2 { "Antes de pagar" } (conditions()) }
         });
     Ok(to_provider(&app, page.into_response()))
-}
-
-/// Takes someone to sign in and opens a workspace for them.
-pub(super) fn enter(text: &str, class: &str) -> Html {
-    html! {
-        form method="post" action="/entrar" {
-            (ui::hidden("crear", true))
-            button class={ "btn " (class) } type="submit" { (text) }
-        }
-    }
 }
 
 /// Chooses between paying by the month and by the year.

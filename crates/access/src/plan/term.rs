@@ -201,8 +201,19 @@ pub(crate) fn close(tx: &Tx, tenant: &str, basis: Basis) -> Result<()> {
 
 /// Whether someone can still try the service.
 pub(crate) fn untried(tx: &Tx, identity: &Identity) -> Result<bool> {
-    let sql = "SELECT 1 FROM billing_trial WHERE issuer = ? AND subject = ?";
-    Ok(!tx.exists(sql, (&identity.issuer, &identity.subject))?)
+    let sql = "SELECT 1 FROM billing_trial WHERE issuer = ? AND subject = ? OR mailbox = ?";
+    Ok(!tx.exists(sql, (&identity.issuer, &identity.subject, mailbox(&identity.email)))?)
+}
+
+/// The mailbox behind an address. What follows a plus sign, and the dots of a Gmail address, only
+/// give the same mailbox more names.
+fn mailbox(email: &str) -> String {
+    let (name, domain) = email.split_once('@').unwrap_or((email, ""));
+    let name = name.split('+').next().unwrap_or(name);
+    match domain {
+        "gmail.com" | "googlemail.com" => format!("{}@gmail.com", name.replace('.', "")),
+        _ => format!("{name}@{domain}"),
+    }
 }
 
 pub(crate) fn used() -> Error {
@@ -215,8 +226,9 @@ pub(crate) fn begin_trial(tx: &Tx, tenant: &str, identity: &Identity) -> Result<
         return Err(used());
     }
     tx.run(
-        "INSERT INTO billing_trial VALUES (?, ?, ?, ?)",
-        (&identity.issuer, &identity.subject, tenant, tx.now()),
+        "INSERT INTO billing_trial (issuer, subject, tenant_id, started_at, mailbox)
+         VALUES (?, ?, ?, ?, ?)",
+        (&identity.issuer, &identity.subject, tenant, tx.now(), mailbox(&identity.email)),
     )?;
     let (plan, days) = plans().trial();
     let term = Term {

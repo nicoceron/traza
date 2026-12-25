@@ -103,7 +103,18 @@ struct Claims {
     nonce: Option<String>,
     email: Option<String>,
     email_verified: Option<Value>,
+    /// Organization that manages the account, when it is a Google one.
+    hd: Option<String>,
     name: Option<String>,
+}
+
+impl Claims {
+    /// Google answers for the mailboxes that it hosts. For the rest, a confirmed address only
+    /// says that somebody read it once.
+    fn hosts(&self, email: &str) -> bool {
+        let own = email.ends_with("@gmail.com") || email.ends_with("@googlemail.com");
+        self.iss == "https://accounts.google.com" && (own || self.hd.is_some())
+    }
 }
 
 #[derive(Deserialize)]
@@ -263,24 +274,27 @@ impl Provider {
         {
             return Err(refused("outside its term"));
         }
-        let sent = claims.nonce.unwrap_or_default();
+        let sent = claims.nonce.as_deref().unwrap_or_default();
         if !bool::from(sent.as_bytes().ct_eq(nonce.as_bytes())) {
             return Err(refused("answer to another attempt"));
         }
         if claims.sub.is_empty() || claims.sub.len() > 255 {
             return Err(refused("no subject"));
         }
-        let email = claims.email.filter(|_| claims.email_verified == Some(Value::Bool(true)));
-        let email = email.and_then(|email| crate::members::Email::new(&email).ok());
+        let confirmed = claims.email_verified == Some(Value::Bool(true));
+        let email = claims.email.as_deref().filter(|_| confirmed);
+        let email = email.and_then(|email| crate::members::Email::new(email).ok());
         let email = email.ok_or_else(|| {
             Error::unauthorized("OIDC_EMAIL_UNVERIFIED", "Tu correo no está confirmado.")
         })?;
+        let mailbox = claims.hosts(email.as_str());
         let name = claims.name.map(Str::<1, 120>::clip).filter(|name| !name.is_empty());
         Ok(Identity {
             issuer: claims.iss,
             subject: claims.sub,
             email: email.to_string(),
             name: name.map(Str::into_string),
+            mailbox,
         })
     }
 

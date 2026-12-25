@@ -51,6 +51,7 @@ const GROUPS: &[(&str, &[Entry])] = &[
                 "Cuánto ha consumido tu equipo y cuánto le queda.",
                 "usage:read",
             ),
+            entry("/ajustes/correos", "Correos", "Qué te escribe Traza, a qué hora y a dónde."),
             sold(guarded(
                 "/ajustes/clientes",
                 "Clientes",

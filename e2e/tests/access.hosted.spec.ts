@@ -24,7 +24,10 @@ test("alguien prueba Traza, la paga y cancela sin dejar de consultar", async ({ 
   await expect(heading(ana, "Un precio por empresa")).toBeVisible();
   await expect(ana.getByText("US$ 99")).toBeVisible();
   await look(ana);
-  await button(ana, "Probar 14 días").click();
+  await ana.getByRole("link", { name: "Probar 14 días" }).click();
+  await expect(heading(ana, "Prueba Traza 14 días")).toBeVisible();
+  await look(ana);
+  await button(ana, "Crear un espacio con Prueba").click();
   await expect(heading(ana, "Tu cuenta de prueba")).toBeVisible();
   await confirm(ana, email("ana"), "Ana Gómez");
   await expect(heading(ana, "Ponle nombre a tu espacio")).toBeVisible();
@@ -355,6 +358,7 @@ test("una invitación sirve una sola vez y solo para su correo", async ({ visito
 
   await eva.goto(link);
   await expect(eva.getByText("La invitación venció, ya se usó o la retiraron.")).toBeVisible();
+  await eva.getByText("Tengo el enlace de una invitación").click();
   await eva.getByLabel("Enlace de tu invitación").fill("mi invitación");
   await button(eva, "Ver la invitación").click();
   await expect(eva.getByText("Eso no es un enlace de Traza.")).toBeVisible();

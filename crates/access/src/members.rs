@@ -1,6 +1,6 @@
 //! Who belongs to a workspace and what each person may do in it.
 
-use std::fmt;
+use std::{collections::HashSet, fmt};
 
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use traza_db::{Row, Tx, permissions_for, rusqlite};
@@ -80,21 +80,49 @@ pub(crate) struct Identity {
     pub subject: String,
     pub email: String,
     pub name: Option<String>,
+    /// Whoever confirmed the identity also answers for the mailbox. Then it opens every
+    /// workspace that knows that address, whatever account it was with.
+    #[serde(default)]
+    pub mailbox: bool,
 }
 
 impl Identity {
-    /// Who a member is for the sign-in provider.
+    /// Someone who opened a link that was only sent to their mailbox.
+    pub fn mailed(email: &str, name: Option<String>) -> Self {
+        let email = email.to_owned();
+        Self { issuer: MAILBOX.into(), subject: email.clone(), email, name, mailbox: true }
+    }
+
+    /// Who a member is for whoever confirmed it when they joined.
     pub fn of(tx: &Tx, principal: &str) -> Result<Option<Self>> {
         tx.one(
             "SELECT issuer, subject, email FROM identity_membership WHERE principal_id = ?",
             [principal],
             |row| {
-                let (issuer, subject) = (row.get(0)?, row.get(1)?);
-                Ok(Self { issuer, subject, email: row.get(2)?, name: None })
+                let (issuer, subject): (String, _) = (row.get(0)?, row.get(1)?);
+                let mailbox = issuer == MAILBOX;
+                Ok(Self { issuer, subject, email: row.get(2)?, name: None, mailbox })
             },
         )
     }
+
+    /// The address that opens workspaces by itself, when it is proven.
+    fn proven(&self) -> Option<&str> {
+        self.mailbox.then_some(&self.email)
+    }
+
+    /// The three values that [`THEIRS`] needs.
+    pub fn key(&self) -> (&str, &str, Option<&str>) {
+        (&self.issuer, &self.subject, self.proven())
+    }
 }
+
+/// How the identities that a mailbox proves name who confirmed them.
+const MAILBOX: &str = "email";
+
+/// Whether the membership `m` is of an identity, given its [`Identity::key`] as the first three
+/// parameters.
+pub(crate) const THEIRS: &str = "(m.issuer = ?1 AND m.subject = ?2 OR m.email = ?3)";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Member {
@@ -159,18 +187,32 @@ pub(crate) fn find(tx: &Tx, tenant: &str, principal: &str) -> Result<Option<Memb
 
 /// The membership of a confirmed identity in one workspace, active or not.
 pub(crate) fn of(tx: &Tx, tenant: &str, identity: &Identity) -> Result<Option<Member>> {
-    let sql = format!("{MEMBER} WHERE m.tenant_id = ? AND m.issuer = ? AND m.subject = ?");
-    tx.one(&sql, (tenant, &identity.issuer, &identity.subject), Member::read)
+    let (issuer, subject, email) = identity.key();
+    let sql = format!(
+        "{MEMBER} WHERE {THEIRS} AND m.tenant_id = ?4 ORDER BY m.subject = ?2 DESC, m.joined_at"
+    );
+    tx.one(&sql, (issuer, subject, email, tenant), Member::read)
+}
+
+/// Whether somebody in a workspace already goes by an address.
+pub(crate) fn known(tx: &Tx, tenant: &str, email: &str) -> Result<bool> {
+    let sql = "SELECT 1 FROM identity_membership WHERE tenant_id = ? AND email = ?";
+    tx.exists(sql, (tenant, email))
 }
 
 /// Every workspace that lets this identity in today, by name.
 pub(crate) fn everywhere(tx: &Tx, identity: &Identity) -> Result<Vec<Member>> {
     let sql = format!(
         "{MEMBER} JOIN identity_tenant t ON t.tenant_id = m.tenant_id
-         WHERE m.issuer = ? AND m.subject = ? AND p.active = 1 AND t.status = 'active'
-         ORDER BY m.joined_at, m.principal_id LIMIT 100"
+         WHERE {THEIRS} AND p.active = 1 AND t.status = 'active'
+         ORDER BY m.subject = ?2 DESC, m.joined_at, m.principal_id LIMIT 100"
     );
-    tx.all(&sql, (&identity.issuer, &identity.subject), Member::read)
+    let mut places = tx.all(&sql, identity.key(), Member::read)?;
+    // One person can be twice in the same workspace, with an account and with their mailbox.
+    let mut seen = HashSet::new();
+    places.retain(|place| seen.insert(place.tenant_id.clone()));
+    places.sort_by_key(|place| place.joined_at);
+    Ok(places)
 }
 
 /// Adds a confirmed identity to a workspace for the first time.

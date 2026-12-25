@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use traza_access::{link as entry, local};
 use traza_db::{Actor, Db};
 use traza_kit::{Error, Result, fmt, time};
+use traza_mail::Letter;
 
 use crate::{
     bring,
@@ -73,6 +74,26 @@ pub fn data(options: &Options, wanted: Option<Supply>, tables: &[String]) -> Res
         );
     }
     Ok(())
+}
+
+/// Sends a letter with the configuration of this terminal and says what came of it.
+pub async fn mail(options: &Options, to: &str) -> Result<()> {
+    let origin = options.origin.clone().map_or_else(|| start::here(start::PORT), Ok)?;
+    let settings = traza_mail::settings(&origin)?.ok_or_else(|| {
+        Error::missing(
+            "MAIL_CONFIGURATION_MISSING",
+            "Esta terminal no tiene los datos del servicio de correo. Son TRAZA_SMTP, TRAZA_SMTP_USER, TRAZA_SMTP_PASSWORD y TRAZA_MAIL_FROM.",
+        )
+    })?;
+    let mailer = traza_mail::alone(settings, &start::data(options)?)?;
+    let to = to.trim();
+    match mailer.try_out(to, &Letter::sample()).await {
+        Ok(()) => {
+            println!("El correo salió para {to} desde {}. Mira que haya llegado.", mailer.from());
+            Ok(())
+        }
+        Err(trouble) => Err(Error::unavailable("MAIL_NOT_SENT", trouble.label())),
+    }
 }
 
 pub fn copy(options: &Options, file: Option<PathBuf>) -> Result<()> {

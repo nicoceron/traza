@@ -8,13 +8,16 @@ use traza_web::{
     ui::{self, Choice, Mark, Tone},
 };
 
-use super::{Entrance, invites::waiting, settings};
+use super::{
+    Entrance,
+    invites::{self, waiting},
+    settings,
+};
 use crate::{
     api::arrive,
     local::{OWNER, PERSONA},
     login,
     members::{Member, Role},
-    oidc::Provider,
     session::Jar,
     team::{self, Mate},
     workspace::{self, Rename},
@@ -33,7 +36,7 @@ async fn list(caller: Caller) -> Out<Page> {
     let manages = caller.can("membership:manage");
     let (mates, pending, places) = caller.read(|tx| {
         let pending = if manages && entrance == Entrance::Account {
-            crate::invites::pending(tx)?
+            invites::pending(tx)?
         } else {
             Vec::new()
         };
@@ -167,7 +170,7 @@ fn about(caller: &Caller, manages: bool, places: &[(Member, String)]) -> Html {
                 p { a href="/integrations" { "Ver las claves de acceso" } }
             }
         }
-        @if caller.can("organization:create") && caller.find::<Provider>().is_some() {
+        @if caller.can("organization:create") && login::accounts(caller) {
             section {
                 h2 { "Otras organizaciones" }
                 p { "Prepara un espacio aparte e invita a quien lo va a administrar." }

@@ -1,16 +1,17 @@
-//! From wanting to enter to an open session. The provider says who someone is. Memberships and
-//! invitations, which only live here, say where they may enter.
+//! From wanting to enter to an open session. The provider or a mailbox says who someone is.
+//! Memberships and invitations, which only live here, say where they may enter.
 
 use http::{HeaderMap, HeaderValue};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use traza_db::{Actor, Pepper, Tx};
 use traza_kit::{Error, Kind, Result, canonical, choice, sha256};
+use traza_mail::mailer;
 use traza_web::{App, Req};
 use url::Url;
 
 use crate::{
     billing::Billing,
-    invites,
+    invites, letters,
     members::{self, Identity, Member},
     oidc::{self, Provider, Return},
     plan::term,
@@ -37,11 +38,26 @@ pub(crate) struct Start {
 
 /// The same while they are away. The invitation is kept as its digest.
 #[derive(Serialize, Deserialize)]
-struct Wish {
-    invite: Option<String>,
+pub(crate) struct Wish {
+    pub invite: Option<String>,
     tenant: Option<String>,
     signup: bool,
     back: Option<String>,
+}
+
+impl Start {
+    /// Only the hosted service lets people open workspaces.
+    pub fn wish(self, app: &App) -> Result<Wish> {
+        let mixed = self.invite.is_some() || self.tenant.is_some();
+        if self.signup && (mixed || app.find::<Billing>().is_none()) {
+            return Err(Error::forbidden(
+                "SIGNUP_UNAVAILABLE",
+                "Aquí se entra por invitación. Pídela a quien administra tu espacio.",
+            ));
+        }
+        let Self { invite, tenant, signup, back } = self;
+        Ok(Wish { invite: invite.map(sha256), tenant, signup, back })
+    }
 }
 
 /// Someone confirmed who still has to choose or name a workspace.
@@ -70,6 +86,8 @@ choice! {
         Unverified = "correo" => "Tu cuenta tiene un correo sin confirmar. Confírmalo con el proveedor y vuelve.",
         Invite = "invitacion" => "La invitación venció, ya se usó o la retiraron. Pide otra a quien te invitó.",
         OtherEmail = "otro-correo" => "La invitación es para otro correo. Abre de nuevo su enlace y entra con esa cuenta, o pide que inviten a esta.",
+        SameEmail = "mismo-correo" => "Ese correo ya está en el equipo con otra cuenta. Escríbelo abajo y entra con el enlace que te mandamos.",
+        Mailed = "correo-vencido" => "El enlace venció o ya se usó. Escribe tu correo y te mandamos otro.",
         Link = "enlace" => "El enlace venció o ya se usó. Pide otro a quien administra esta instalación.",
         Unreadable = "ilegible" => "Eso no es un enlace de Traza. Cópialo completo y pégalo otra vez.",
         Away = "proveedor" => "El servicio que confirma quién eres no respondió. Intenta en unos minutos.",
@@ -86,12 +104,24 @@ impl Motive {
             "OIDC_EMAIL_UNVERIFIED" => Self::Unverified,
             "INVITATION_INVALID" => Self::Invite,
             "INVITATION_OTHER_EMAIL" => Self::OtherEmail,
+            "INVITATION_SAME_EMAIL" => Self::SameEmail,
+            "MAILED_LINK_INVALID" => Self::Mailed,
             "LINK_INVALID" => Self::Link,
             "LINK_UNREADABLE" => Self::Unreadable,
             _ if error.kind() == Kind::Unavailable => Self::Away,
             _ => Self::Failed,
         }
     }
+}
+
+/// Whether people enter with an account of their own, which a provider or their mailbox proves.
+pub(crate) fn accounts(app: &App) -> bool {
+    app.find::<Provider>().is_some() || mailer(app).is_some()
+}
+
+/// Refuses what only makes sense where people have their own account.
+pub(crate) fn with_accounts(app: &App) -> Result<()> {
+    if accounts(app) { Ok(()) } else { provider(app).map(|_| ()) }
 }
 
 pub(crate) fn provider(app: &App) -> Result<&Provider> {
@@ -111,21 +141,9 @@ fn landing(app: &App) -> String {
 /// Starts an attempt: the provider's address and the cookie that ties it to this browser.
 pub(crate) async fn start(app: &App, start: Start, trace: &str) -> Result<(Url, HeaderValue)> {
     let provider = provider(app)?;
-    let mixed = start.invite.is_some() || start.tenant.is_some();
-    if start.signup && (mixed || app.find::<Billing>().is_none()) {
-        return Err(Error::forbidden(
-            "SIGNUP_UNAVAILABLE",
-            "Aquí se entra por invitación. Pídela a quien administra tu espacio.",
-        ));
-    }
+    let wish = start.wish(app)?;
     let secret = Pepper::token();
     let address = provider.departure(&secret, &landing(app)).await?;
-    let wish = Wish {
-        invite: start.invite.map(sha256),
-        tenant: start.tenant,
-        signup: start.signup,
-        back: start.back,
-    };
     app.db.write(&Actor::public(trace), |tx| save(tx, &secret, "started", &wish, ATTEMPT))?;
     Ok((address, Jar::SignIn.keep(&app.cfg.origin, &secret, ATTEMPT * 60)))
 }
@@ -165,18 +183,27 @@ pub(crate) async fn finish(
     let answer = Return { code: &code, issuer: answer.issuer.as_deref() };
     let identity = provider.confirm(&secret, &landing(app), answer).await?;
     let earlier = Jar::Session.read(&app.cfg.origin, headers);
-    app.db.write(&nobody, |tx| {
-        let place = match &wish.invite {
-            Some(digest) => Some(invites::accept(tx, digest, &identity)?),
-            None => place(tx, &identity, &wish)?,
-        };
-        let Some((principal, tenant)) = place else {
-            let secret = Pepper::token();
-            save(tx, &secret, "verified", &Confirmed { identity, back: wish.back }, CHOOSING)?;
-            return Ok(Arrival::Choosing(secret));
-        };
-        inside(tx, &identity, (&principal, &tenant), wish.back, earlier.as_deref())
-    })
+    app.db.write(&nobody, |tx| settle(tx, identity, wish, earlier.as_deref()))
+}
+
+/// Lets in someone whose identity was just confirmed: where they were invited, in the only
+/// workspace that they can mean, or in front of a choice.
+pub(crate) fn settle(
+    tx: &Tx,
+    identity: Identity,
+    wish: Wish,
+    earlier: Option<&str>,
+) -> Result<Arrival> {
+    let place = match &wish.invite {
+        Some(digest) => Some(invites::accept(tx, digest, &identity)?),
+        None => place(tx, &identity, &wish)?,
+    };
+    let Some((principal, tenant)) = place else {
+        let secret = Pepper::token();
+        save(tx, &secret, "verified", &Confirmed { identity, back: wish.back }, CHOOSING)?;
+        return Ok(Arrival::Choosing(secret));
+    };
+    inside(tx, &identity, (&principal, &tenant), wish.back, earlier)
 }
 
 /// The only workspace this person can mean, if there is one.
@@ -192,7 +219,7 @@ fn place(tx: &Tx, identity: &Identity, wish: &Wish) -> Result<Option<(String, St
     })
 }
 
-fn inside(
+pub(crate) fn inside(
     tx: &Tx,
     identity: &Identity,
     who: (&str, &str),
@@ -259,25 +286,9 @@ fn enter(
     inside(tx, identity, (&place.principal_id, &place.tenant_id), back, earlier)
 }
 
-/// The identity that the provider confirmed for the current person, if it was one.
-fn own_identity(tx: &Tx) -> Result<Option<Identity>> {
-    tx.one(
-        "SELECT issuer, subject, email FROM identity_membership WHERE principal_id = ?",
-        [tx.principal_id()?],
-        |row| {
-            Ok(Identity {
-                issuer: row.get(0)?,
-                subject: row.get(1)?,
-                email: row.get(2)?,
-                name: None,
-            })
-        },
-    )
-}
-
 /// The other workspaces that let the current person in, with their names.
 pub(crate) fn other_places(tx: &Tx) -> Result<Vec<(Member, String)>> {
-    let Some(identity) = own_identity(tx)? else { return Ok(Vec::new()) };
+    let Some(identity) = Identity::of(tx, tx.principal_id()?)? else { return Ok(Vec::new()) };
     let here = tx.tenant()?;
     let places = members::everywhere(tx, &identity)?;
     let mut named = Vec::new();
@@ -293,7 +304,7 @@ pub(crate) fn other_places(tx: &Tx) -> Result<Vec<(Member, String)>> {
 pub(crate) fn switch(tx: &Tx, token: Option<&str>, tenant: &str) -> Result<Arrival> {
     let session = token.map(|token| session::find(tx, token)).transpose()?.flatten();
     let proven = session.is_some_and(|session| session.door == Door::Provider);
-    let identity = own_identity(tx)?.filter(|_| proven).ok_or_else(|| {
+    let identity = Identity::of(tx, tx.principal_id()?)?.filter(|_| proven).ok_or_else(|| {
         Error::unauthorized("SESSION_INVALID", "Entra con tu cuenta para pasar a otro espacio.")
     })?;
     enter(tx, &identity, tenant, None, token)
@@ -333,11 +344,16 @@ fn take<T: DeserializeOwned>(tx: &Tx, secret: &str, stage: &str) -> Result<Optio
 
 /// Deletes the attempts nobody finished.
 pub(crate) fn sweep(tx: &Tx) -> Result<()> {
-    tx.run(
-        "DELETE FROM identity_sign_in WHERE cpdi_utc_deadline(expires_at) <= cpdi_utc_deadline(?)",
-        [tx.now()],
-    )?;
-    Ok(())
+    for table in ["identity_sign_in", "identity_mailed_link"] {
+        tx.run(
+            &format!(
+                "DELETE FROM {table}
+                 WHERE cpdi_utc_deadline(expires_at) <= cpdi_utc_deadline(?)"
+            ),
+            [tx.now()],
+        )?;
+    }
+    letters::sweep(tx)
 }
 
 /// A page of this installation to open after signing in. Whatever could lead to another site,

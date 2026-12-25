@@ -91,17 +91,18 @@ impl Settings {
     }
 }
 
-/// Reads and checks the configuration of an installation that people open at `origin`.
-pub fn settings(origin: &Url) -> Result<Settings> {
+/// Reads and checks the configuration of an installation that people open at `origin`. With
+/// `mail` they can also enter with a link to their mailbox.
+pub fn settings(origin: &Url, mail: bool) -> Result<Settings> {
     if let Some(path) = text("TRAZA_PLANS") {
         plan::from_file(Path::new(&path))?;
     }
     let sign_in = sign_in(origin)?;
     let polar = polar()?;
-    if polar.is_some() && sign_in.is_none() {
+    if polar.is_some() && sign_in.is_none() && !mail {
         return Err(wrong(
             "BILLING_CONFIG_INVALID",
-            "Los pagos necesitan que la gente inicie sesión. Configura TRAZA_OIDC_ISSUER.",
+            "Los pagos necesitan que la gente inicie sesión. Configura TRAZA_OIDC_ISSUER o TRAZA_SMTP.",
         ));
     }
     Ok(Settings { sign_in, polar })

@@ -13,9 +13,11 @@ pub mod dev;
 mod health;
 mod hosted;
 mod invites;
+pub mod letters;
 pub mod link;
 pub mod local;
 mod login;
+mod mailed;
 mod members;
 mod oidc;
 pub mod plan;
@@ -40,16 +42,15 @@ pub fn sells(app: &App) -> bool {
     app.find::<billing::Billing>().is_some()
 }
 
-/// Adds the services of this crate. The [`Settings`] of the installation, when it has any, are
-/// already registered in `app`.
+/// Adds the services of this crate. The [`Settings`] of the installation and its mail service,
+/// when it has them, are already registered in `app`.
 ///
 /// # Panics
 /// At startup, when the system cannot open encrypted connections.
 pub fn install(app: App) -> App {
     let Settings { sign_in, polar } = app.find::<Settings>().cloned().unwrap_or_default();
     let alone = app.cfg.local() && app.cfg.bind.ip().is_loopback();
-    let provider = sign_in.is_some();
-    let mut app = app.with(health::Health::default()).job(
+    let mut app = app.with(health::Health::default()).with(mailed::Limits::default()).job(
         "sign-ins",
         Duration::from_secs(600),
         |app| async move { app.db.write(&Actor::system("sign-ins"), login::sweep) },
@@ -64,8 +65,9 @@ pub fn install(app: App) -> App {
             Duration::from_secs(900),
             billing::renew,
         );
+        app = app.job("account-letters", Duration::from_secs(3600), letters::account::run);
     }
-    match (alone, provider) {
+    match (alone, login::accounts(&app)) {
         (true, _) => app.gate(LocalGate),
         (false, true) => app.gate(HostedGate),
         (false, false) => app.gate(LinkGate),

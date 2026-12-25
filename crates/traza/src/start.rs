@@ -32,7 +32,7 @@ use crate::{
 };
 
 /// The usual port. The next ones are tried when another program has it.
-const PORT: u16 = 3000;
+pub const PORT: u16 = 3000;
 const PORTS: u16 = 10;
 /// How long an answer that already started may take once someone stops Traza.
 const LAST: Duration = Duration::from_secs(10);
@@ -61,9 +61,7 @@ pub async fn run(options: &Options, demo: bool) -> Result<()> {
     let address = listener.local_addr()?;
     let origin = match &options.origin {
         Some(origin) => origin.clone(),
-        None => {
-            Url::parse(&format!("http://localhost:{}", address.port())).map_err(Error::internal)?
-        }
+        None => here(address.port())?,
     };
     let cfg = Config {
         mode,
@@ -72,7 +70,7 @@ pub async fn run(options: &Options, demo: bool) -> Result<()> {
         release: RELEASE,
         data: folder.path.clone(),
         jobs: !options.standby,
-        pace: None,
+        pace: pace()?,
     };
     let app = Arc::new(assemble(cfg, demo)?);
     Supplier::apply(&app)?;
@@ -86,6 +84,11 @@ pub async fn run(options: &Options, demo: bool) -> Result<()> {
         open(&home);
     }
     answer(app, listener).await
+}
+
+/// Where whoever sits at this computer opens Traza.
+pub fn here(port: u16) -> Result<Url> {
+    Url::parse(&format!("http://localhost:{port}")).map_err(Error::internal)
 }
 
 /// Someone wrote `traza` while it was open, which means they want to see it.
@@ -156,7 +159,8 @@ async fn taken(port: u16) -> bool {
 fn assemble(cfg: Config, demo: bool) -> Result<App> {
     let data = cfg.data.clone();
     let db = Db::open(&data.join(folder::DATABASE), !cfg.local())?;
-    let settings = settings(&cfg.origin)?;
+    let mail = traza_mail::settings(&cfg.origin)?;
+    let settings = settings(&cfg.origin, mail.is_some())?;
     settings.agree(&db)?;
     local::prepare(&db)?;
     let net = Arc::new(Net::new(NetConfig {
@@ -177,7 +181,7 @@ fn assemble(cfg: Config, demo: bool) -> Result<App> {
         .with(Arc::new(bringer))
         .with(Stop(watch::channel(false).0))
         .with(LiveStatus(Box::new(move || status.now().status())));
-    let app = pages::install(slices::install(app));
+    let app = pages::install(slices::install(traza_mail::install(app, mail)?));
     // The demonstration has nothing that anyone would miss.
     Ok(if demo { app } else { app.job("copies", Duration::from_secs(3600), keep) })
 }
@@ -205,6 +209,19 @@ pub fn calendar() -> Result<()> {
     })?;
     time::go_back(days);
     Ok(())
+}
+
+/// Tests do not wait an hour for the work that repeats. They make all of it repeat after a few
+/// seconds.
+fn pace() -> Result<Option<Duration>> {
+    let Some(seconds) = written("TRAZA_PACE") else { return Ok(None) };
+    let seconds = seconds.parse().ok().filter(|_| written("TRAZA_REROUTE").is_some());
+    seconds.map(|seconds| Some(Duration::from_secs(seconds))).ok_or_else(|| {
+        Error::invalid(
+            "PACE_INVALID",
+            "TRAZA_PACE es un número de segundos y solo sirve en pruebas, junto con TRAZA_REROUTE.",
+        )
+    })
 }
 
 /// Recorded sources that stand in for the real ones, as `host=http://127.0.0.1:port` or `*=` for

@@ -8,7 +8,7 @@ use traza_kit::{Check, Error, Result, Rule, Str, rule, sha256, unchecked};
 use crate::{
     invites::{self, InviteMember, Invited},
     local::TENANT,
-    members::{self, Identity, Role},
+    members::{self, Identity, Role, THEIRS},
     plan::term,
     session::event,
     team,
@@ -66,15 +66,14 @@ impl Check for Open {
 
 /// The workspace this identity opened and pays for. Each one can open only one.
 pub(crate) fn owned(tx: &Tx, identity: &Identity) -> Result<Option<(String, String)>> {
-    tx.one(
+    let sql = format!(
         "SELECT m.principal_id, m.tenant_id FROM identity_membership m
          JOIN billing_workspace b ON b.owner_id = m.principal_id
          JOIN identity_principal p ON p.principal_id = m.principal_id AND p.active = 1
          JOIN identity_tenant t ON t.tenant_id = m.tenant_id AND t.status = 'active'
-         WHERE m.issuer = ? AND m.subject = ?",
-        (&identity.issuer, &identity.subject),
-        |row| Ok((row.get(0)?, row.get(1)?)),
-    )
+         WHERE {THEIRS} ORDER BY m.joined_at"
+    );
+    tx.one(&sql, identity.key(), |row| Ok((row.get(0)?, row.get(1)?)))
 }
 
 /// Opens a workspace for a confirmed identity, who becomes its administrator and its payer.

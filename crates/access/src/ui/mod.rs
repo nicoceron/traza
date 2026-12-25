@@ -5,6 +5,8 @@ mod enter;
 mod invites;
 mod keys;
 mod legal;
+mod letters;
+mod mailed;
 mod person;
 mod plans;
 mod start;
@@ -17,7 +19,7 @@ use traza_web::{
     ui::{self, Section},
 };
 
-use crate::oidc::Provider;
+use crate::{login, oidc::Provider, sells};
 
 pub use keys::integration_tabs;
 pub use uses::plan_uses;
@@ -25,6 +27,7 @@ pub use uses::plan_uses;
 pub(crate) fn routes() -> Routes {
     Routes::new()
         .merge(enter::routes())
+        .merge(mailed::routes())
         .merge(start::routes())
         .merge(team::routes())
         .merge(person::routes())
@@ -33,6 +36,7 @@ pub(crate) fn routes() -> Routes {
         .merge(plans::routes())
         .merge(subscription::routes())
         .merge(clients::routes())
+        .merge(letters::routes())
         .merge(legal::routes())
 }
 
@@ -57,7 +61,7 @@ enum Entrance {
     Computer,
     /// With one-time links.
     Link,
-    /// With their own account of the sign-in provider.
+    /// With their own account of the sign-in provider or with their mailbox.
     Account,
 }
 
@@ -65,7 +69,7 @@ impl Entrance {
     fn of(caller: &Caller) -> Self {
         if caller.viewer.via == Via::Local {
             Self::Computer
-        } else if caller.find::<Provider>().is_some() {
+        } else if login::accounts(caller) {
             Self::Account
         } else {
             Self::Link

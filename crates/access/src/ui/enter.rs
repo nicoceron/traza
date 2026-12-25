@@ -1,9 +1,11 @@
-//! The door of Traza: with an account of the provider, an invitation or a one-time link.
+//! The door of Traza: with an account of the provider, a link that arrives by email, an
+//! invitation or a one-time link.
 
 use http::{HeaderMap, HeaderValue, header};
 use serde::Deserialize;
 use traza_db::Actor;
 use traza_kit::{Check, Error, Kind, Result, Rule, rule, time, unchecked};
+use traza_mail::mailer;
 use traza_web::{
     Caller, Form, Html, Out, Page, Query, Response, Routes, Shared, Via, Viewer,
     axum::{extract::State, response::IntoResponse},
@@ -12,10 +14,13 @@ use traza_web::{
     viewer,
 };
 
-use super::{is_token, token_in};
+use super::{
+    is_token,
+    mailed::{self, Purpose},
+    sells, token_in,
+};
 use crate::{
     api::{arrive, leave, trace},
-    billing::Billing,
     invites, link,
     login::{self, Arrival, Motive, Start, safe_back},
     oidc::Provider,
@@ -41,28 +46,40 @@ struct Asked {
     motivo: Option<String>,
     invitacion: Option<String>,
     enlace: Option<String>,
+    /// A link that arrived by email.
+    correo: Option<String>,
+    /// Whoever comes to open a workspace.
+    crear: Option<String>,
 }
 unchecked!(Asked);
+
+impl Asked {
+    /// Whether it carries a link that someone may use although they are already in.
+    fn link(&self) -> bool {
+        self.invitacion.is_some() || self.enlace.is_some() || self.correo.is_some()
+    }
+}
 
 async fn door(State(app): State<Shared>, Query(asked): Query<Asked>) -> Out<Response> {
     let back = asked.volver.as_deref().and_then(|text| safe_back(&app.cfg.origin, text));
     let inside = viewer();
     let here = inside.as_ref().is_some_and(|viewer| viewer.via == Via::Local);
     let motive = asked.motivo.as_deref().and_then(Motive::parse);
-    if here
-        || inside.is_some()
-            && motive.is_none()
-            && asked.invitacion.is_none()
-            && asked.enlace.is_none()
-    {
+    if here || inside.is_some() && motive.is_none() && !asked.link() {
         return Ok(redirect(back.unwrap_or_else(|| "/".into())));
     }
     let back = back.as_deref();
     let provider = app.find::<Provider>();
-    let page = match (&asked.enlace, &asked.invitacion, provider) {
-        (Some(text), ..) => entry(&app, token_in(text), back, inside.as_ref()),
-        (_, Some(text), Some(provider)) => invitation(&app, provider, token_in(text), back),
-        _ => Ok(front(&app, motive, back)),
+    let page = if let Some(text) = &asked.enlace {
+        entry(&app, token_in(text), back, inside.as_ref())
+    } else if let Some(text) = &asked.correo {
+        mailed::opening(&app, token_in(text), inside.as_ref())
+    } else if let Some(text) = asked.invitacion.as_ref().filter(|_| login::accounts(&app)) {
+        invitation(&app, token_in(text), back)
+    } else if asked.crear.is_some() && motive.is_none() && sells(&app) {
+        Ok(sign_up(&app))
+    } else {
+        Ok(front(&app, motive, back))
     };
     let page = match page {
         Err(error) if error.kind() == Kind::Unauthorized => {
@@ -83,12 +100,18 @@ fn plain(title: impl Into<String>) -> Page {
 
 fn front(app: &Shared, motive: Option<Motive>, back: Option<&str>) -> Page {
     let provider = app.find::<Provider>();
-    let lead = match provider {
-        Some(provider) => format!(
+    let mails = mailer(app).is_some();
+    let lead = match (provider, mails) {
+        (Some(provider), true) => format!(
+            "Usa tu cuenta de {} o pide un enlace a tu correo. Traza no te pide contraseña.",
+            provider.name()
+        ),
+        (Some(provider), false) => format!(
             "Usa tu cuenta de {}. Traza recibe tu nombre y tu correo, nunca tu contraseña.",
             provider.name()
         ),
-        None => "Aquí se entra con un enlace personal que sirve una sola vez.".into(),
+        (None, true) => "Pide un enlace a tu correo. Traza no usa contraseñas.".into(),
+        (None, false) => "Aquí se entra con un enlace personal que sirve una sola vez.".into(),
     };
     plain("Entrar a Traza")
         .lead(lead)
@@ -96,22 +119,19 @@ fn front(app: &Shared, motive: Option<Motive>, back: Option<&str>) -> Page {
         .body(html! {
             div.stack.narrow {
                 @if let Some(motive) = motive { (ui::note(Tone::Warn, "", motive.label())) }
-                @match provider {
-                    Some(provider) => {
-                        (go(provider, None, back, &format!("Entrar con {}", provider.name())))
-                        section {
-                            h2 { "Si te invitaron" }
-                            (paste("invitacion", "Enlace de tu invitación", back, html! {
-                                div.row { button.btn type="submit" { "Ver la invitación" } }
-                            }))
-                        }
-                        @if app.find::<Billing>().is_some() { (sign_up()) }
-                    }
-                    None => {
-                        (paste("enlace", "Tu enlace", back, ui::submit("Continuar")))
-                        p.muted {
-                            "Si no tienes uno, pídelo a quien administra esta instalación. Lo crea en la página Equipo o en el computador donde corre Traza."
-                        }
+                @if let Some(provider) = provider {
+                    (go(provider, None, back, &format!("Entrar con {}", provider.name())))
+                }
+                @if mails { (mailed::field("Tu correo", provider.is_none(), Purpose { back, ..Purpose::default() })) }
+                @if provider.is_some() || mails {
+                    @if sells(app) { (newcomers()) }
+                    (ui::more("Tengo el enlace de una invitación", paste("invitacion", "Enlace de tu invitación", back, html! {
+                        div.row { button.btn type="submit" { "Ver la invitación" } }
+                    })))
+                } @else {
+                    (paste("enlace", "Tu enlace", back, ui::submit("Continuar")))
+                    p.muted {
+                        "Si no tienes uno, pídelo a quien administra esta instalación. Lo crea en la página Equipo o en el computador donde corre Traza."
                     }
                 }
             }
@@ -132,21 +152,48 @@ fn go(provider: &Provider, invite: Option<&str>, back: Option<&str>, text: &str)
     }
 }
 
-fn sign_up() -> Html {
+fn newcomers() -> Html {
     let (trial, days) = plans().trial();
     html! {
         section {
             h2 { "Si tu equipo todavía no usa Traza" }
             p { "Pruebas el plan " (trial.name) " " (days) " días sin dar una tarjeta. Después eliges un plan, o sigues leyendo lo que guardaste." }
-            (ui::form("/entrar", html! {
-                (ui::hidden("crear", true))
-                div.row {
-                    button.btn type="submit" { "Crear un espacio" }
-                    (ui::link_btn("/planes", "Ver los planes"))
-                }
-            }))
+            div.row {
+                (ui::btn("/entrar?crear=1", "Crear un espacio"))
+                (ui::link_btn("/planes", "Ver los planes"))
+            }
         }
     }
+}
+
+/// Where someone who does not use Traza yet begins.
+fn sign_up(app: &Shared) -> Page {
+    let (trial, days) = plans().trial();
+    let provider = app.find::<Provider>();
+    let purpose = Purpose { signup: true, ..Purpose::default() };
+    plain(format!("Prueba Traza {days} días"))
+        .lead(format!(
+            "Tienes el plan {} completo y no pedimos tarjeta. Al terminar eliges un plan, o sigues leyendo lo que guardaste.",
+            trial.name
+        ))
+        .description(format!("Prueba Traza {days} días con el plan {}, sin tarjeta.", trial.name))
+        .body(html! {
+            div.stack.narrow {
+                @if let Some(provider) = provider {
+                    (ui::form("/entrar", html! {
+                        (ui::hidden("crear", true))
+                        (ui::submit(&format!("Crear un espacio con {}", provider.name())))
+                    }))
+                }
+                @if mailer(app).is_some() {
+                    (mailed::field("Tu correo de trabajo", provider.is_none(), purpose))
+                }
+                div.row {
+                    (ui::link_btn("/entrar", "Ya tengo un espacio"))
+                    (ui::link_btn("/planes", "Ver los planes"))
+                }
+            }
+        })
 }
 
 /// Reads a link that did not open by itself. It only looks: opening is the next step.
@@ -195,12 +242,7 @@ fn entry(
         }))
 }
 
-fn invitation(
-    app: &Shared,
-    provider: &Provider,
-    token: Option<&str>,
-    back: Option<&str>,
-) -> Result<Page> {
+fn invitation(app: &Shared, token: Option<&str>, back: Option<&str>) -> Result<Page> {
     let token = token.ok_or_else(unreadable)?;
     let seen = app.db.read(&Actor::public(&trace()), |tx| invites::preview(tx, token))?;
     let invite = &seen.invite;
@@ -213,10 +255,44 @@ fn invitation(
                     ("Rol", html! { (invite.role.label()) small { (invite.role.explain()) } }),
                     ("Vence", html! { (time::moment(invite.expires_at)) }),
                 ]))
-                (go(provider, Some(token), back, &format!("Aceptar con {}", provider.name())))
-                p.muted { "Entra con la cuenta de " (invite.email) ". Con otra cuenta la invitación no funciona." }
+                // Nobody but the owner of the mailbox has seen a link that only travelled by email.
+                @if invite.mailed {
+                    (ui::form("/entrar/aceptar", html! {
+                        (ui::hidden("invitacion", token))
+                        (mailed::name())
+                        (ui::submit("Aceptar y entrar"))
+                    }))
+                } @else {
+                    (proofs(app, invite, token, back))
+                }
+                @if sells(app) {
+                    p.muted {
+                        "Al entrar aceptas los " a href="/terminos" { "términos" } " y la "
+                        a href="/privacidad" { "política de privacidad" } "."
+                    }
+                }
             }
         }))
+}
+
+/// Ways to show that the mailbox of an invitation is one's own.
+fn proofs(app: &Shared, invite: &invites::Invite, token: &str, back: Option<&str>) -> Html {
+    let provider = app.find::<Provider>();
+    html! {
+        @if let Some(provider) = provider {
+            (go(provider, Some(token), back, &format!("Aceptar con {}", provider.name())))
+            p.muted { "Entra con la cuenta de " (invite.email) ". Con otra cuenta la invitación no funciona." }
+        }
+        @if mailer(app).is_some() {
+            div.stack.tight {
+                p {
+                    @if let Some(provider) = provider { "Si ese correo no es de " (provider.name()) ", te" } @else { "Te" }
+                    " mandamos un enlace a " (invite.email) " para confirmar que es tuyo."
+                }
+                (mailed::button("Mandarme el enlace", None, Purpose { back, invite: Some(token), signup: false }))
+            }
+        }
+    }
 }
 
 #[derive(Deserialize)]

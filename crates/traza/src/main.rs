@@ -43,6 +43,7 @@ async fn run() -> ExitCode {
         Some(Command::Demo) => start::run(options, true).await,
         Some(Command::Link { person }) => commands::link(options, &person),
         Some(Command::Data { supply, tables }) => commands::data(options, supply, &tables),
+        Some(Command::Mail { to }) => commands::mail(options, &to).await,
         Some(Command::Copy { file }) => commands::copy(options, file),
         Some(Command::Restore { file }) => commands::restore(options, &file),
         Some(Command::Check) => commands::check(options),

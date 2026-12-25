@@ -13,6 +13,7 @@ repository = "https://github.com/nicoceron/traza"
 traza-kit = { path = "crates/kit" }
 traza-db = { path = "crates/db" }
 traza-net = { path = "crates/net" }
+traza-mail = { path = "crates/mail" }
 traza-atlas = { path = "crates/atlas" }
 traza-web = { path = "crates/web" }
 traza-access = { path = "crates/access" }
@@ -49,6 +50,7 @@ hmac = "0.13"
 http = "1"
 http-body-util = "0.1"
 i_overlay = "9.5"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "aws-lc-rs", "rustls-platform-verifier"] }
 maud = { version = "0.28", features = ["axum"] }
 nix = { version = "0.32", default-features = false, features = ["resource"] }
 parking_lot = "0.13"
