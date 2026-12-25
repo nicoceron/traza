@@ -13,6 +13,7 @@ use crate::{
     places::{self, Search, Unit},
     profile::{self, Profile},
     recipes::{self, Answer},
+    scenario,
     surveys::{self, Figures, StudyDetail, StudyPage, Within},
 };
 
@@ -27,6 +28,7 @@ pub fn routes() -> Routes {
         .api(get(), "/v1/surveys/{study_id}", "surveys.get", open_survey)
         .api(get(), "/v1/surveys/{study_id}/indicators", "surveys.indicators", survey_figures)
         .merge(brief::api::routes())
+        .merge(scenario::api::routes())
 }
 
 /// Query parameters that answer with the code of their operation when one is unknown or

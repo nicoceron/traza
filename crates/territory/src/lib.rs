@@ -9,6 +9,7 @@ mod labels;
 pub mod places;
 pub mod profile;
 mod recipes;
+mod scenario;
 mod surveys;
 
 use traza_cases::Hook;
@@ -23,6 +24,12 @@ pub fn routes() -> Routes {
 
 pub fn install(app: App) -> App {
     app
+}
+
+/// An address with its parameters written safely.
+pub(crate) fn address(path: &str, pairs: &[(&str, &str)]) -> String {
+    let query = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(pairs).finish();
+    if query.is_empty() { path.to_owned() } else { format!("{path}?{query}") }
 }
 
 /// What statistics add to a case.
