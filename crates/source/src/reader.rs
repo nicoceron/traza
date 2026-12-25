@@ -7,7 +7,7 @@ use traza_kit::digest;
 use traza_net::lake::{Kind, PORTAL};
 
 use crate::{
-    capability::{BUYERS, DECISIONS, DIRECTORY, LOOKUP, PROFILES, SCREENING, SURVEYS},
+    capability::{BUYERS, DECISIONS, DIRECTORY, LOOKUP, PROFILES, SCREENING, SPENDING, SURVEYS},
     catalog, contract,
 };
 
@@ -193,6 +193,66 @@ const PURCHASES: Table = Table {
     needs: 7,
 };
 
+const SPENT: Table = Table {
+    dataset: "4f7r-epif",
+    role: "Ejecución de gastos, Contraloría",
+    version: "public-spending/1",
+    columns: &[
+        ("codigo_entidad", "text"),
+        ("nombre_entidad", "text"),
+        ("periodo", "text"),
+        ("cuenta", "text"),
+        ("nombre_cuenta", "text"),
+        ("cod_vigencia_del_gasto", "text"),
+        ("nom_vigencia_del_gasto", "text"),
+        ("nom_seccion_presupuestal", "text"),
+        ("cod_programatico_mga", "text"),
+        ("nom_programatico_mga", "text"),
+        ("nom_fuentes_financiacion", "text"),
+        ("bpin", "text"),
+        ("compromisos", "number"),
+        ("obligaciones", "number"),
+        ("pagos", "number"),
+    ],
+    needs: 15,
+};
+
+const PROJECTS: Table = Table {
+    dataset: "uwns-mbwd",
+    role: "Contratos de los proyectos de inversión, DNP",
+    version: "public-spending/1",
+    columns: &[
+        ("bpin", "text"),
+        ("nombreproyecto", "text"),
+        ("estadoproyecto", "text"),
+        ("horizonte", "text"),
+        ("referenciacontrato", "text"),
+        ("documentoproveedor", "text"),
+        ("proveedor", "text"),
+        ("valorcontrato", "text"),
+        ("vigenciacontrato", "text"),
+        ("estadocontrato", "text"),
+        ("objetodelcontrato", "text"),
+        ("urlproceso", "text"),
+    ],
+    needs: 12,
+};
+
+const BODIES: Table = Table {
+    dataset: "5c7g-ptic",
+    role: "Entidades públicas, Contaduría",
+    version: "public-spending/1",
+    columns: &[
+        ("id_entidad", "number"),
+        ("razon_social", "text"),
+        ("nit", "text"),
+        ("ciudad", "text"),
+        ("departamento", "text"),
+        ("a_o", "number"),
+    ],
+    needs: 6,
+};
+
 /// Official lists whose meaning somebody reviews, by the address they are read from.
 const LISTS: [(&str, &str, &str); 3] = [
     (
@@ -289,6 +349,7 @@ pub fn tables(capability: &str) -> &'static [Table] {
         DIRECTORY => &[COMPANIES, REGISTRY],
         BUYERS => &[PLANS, PROCESSES, CONTRACTS],
         DECISIONS => &[CROPS, TOURISM, PURCHASES],
+        SPENDING => &[SPENT, PROJECTS, BODIES],
         _ => &[],
     }
 }
@@ -344,7 +405,7 @@ pub fn users(mapping: &str) -> Vec<String> {
     if catalog::layer_of(mapping).is_some() {
         return vec![mapping.into()];
     }
-    let read = [LOOKUP, DIRECTORY, BUYERS, DECISIONS]
+    let read = [LOOKUP, DIRECTORY, BUYERS, DECISIONS, SPENDING]
         .into_iter()
         .filter(|id| tables(id).iter().any(|table| table.version == mapping));
     let listed =

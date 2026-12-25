@@ -111,7 +111,7 @@ test("a company known by its name is chosen among the ones found, and every plan
   await expect(title(page)).toHaveText("Cambiar el plan");
   await expect(page.getByLabel(/^NIT de la empresa/)).toHaveValue("999.000.101-0");
   await approve(page);
-  await expect(main(page)).toContainText(/3 contratos.*\$ 99\.500\.000/);
+  await expect(main(page)).toContainText(/3 contratos.*\$\s99\.500\.000/);
 
   // The same plan can be asked again, and nothing of what was asked before goes away.
   await press(page, "Consultar de nuevo");

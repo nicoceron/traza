@@ -45,7 +45,7 @@ export async function said(page: Page, text: string) {
 
 /** Pesos written in full, or `null` where the source gives no value. */
 function pesos(text: string): number | null {
-  const found = /\$ ([\d.]+)/.exec(text);
+  const found = /\$\s([\d.]+)/.exec(text);
   return found ? Number(found[1]!.replaceAll(".", "")) : null;
 }
 

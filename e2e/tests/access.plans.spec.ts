@@ -167,8 +167,28 @@ test("sin un plan se lee todo y se bajan archivos pequeños", async ({ visitor }
   await expect(note(ana, "Lo que pasó después de la firma viene con un plan")).toBeVisible();
   await expect(ana.locator("#historia, #pagos, #garantias")).toHaveCount(0);
   await look(ana);
+  // A municipality shows its newest totals, whatever year the address asks for.
+  await ana.goto("/markets/05001/dinero?anio=2022&corte=12&sector=22");
+  await expect(note(ana, "En qué gasta y con quién contrata vienen con un plan")).toBeVisible();
+  await expect(ana.locator("main .lead")).toContainText("entre enero y septiembre de 2026");
+  await expect(ana.locator("main").getByRole("region")).toHaveCount(0);
+  await look(ana);
+  await ana.goto("/markets/05001/dinero/2025050010005");
+  await expect(note(ana, "Los proyectos y sus contratos vienen con un plan")).toBeVisible();
+  await expect(ana.locator("main")).not.toContainText("CO1.PCCNTR");
+  await ana.goto("/markets/dinero?q=sonson");
+  await expect(note(ana, "La comparación entre municipios viene con un plan")).toBeVisible();
+  await ana.getByRole("link", { name: "Sonsón" }).click();
+  await expect(heading(ana, "En qué gasta Sonsón")).toBeVisible();
   // The files obey the same rule, whoever writes their address by hand.
-  for (const file of ["/customers/pagos/archivo", "/customers/709000201/pagos/archivo"]) {
+  for (const file of [
+    "/customers/pagos/archivo",
+    "/customers/709000201/pagos/archivo",
+    "/markets/dinero/archivo",
+    "/markets/05001/dinero/archivo",
+    "/markets/05001/dinero/2025050010005/archivo",
+    "/markets/dinero/entidades/923272402/archivo",
+  ]) {
     expect((await ana.request.get(file)).status(), file).toBe(403);
   }
 

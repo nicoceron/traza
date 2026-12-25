@@ -134,6 +134,7 @@ pub const GROUPS: &[Group] = &[
             table("it5q-hg94", &["id_contrato", "id_proceso"], &[]),
             table("4n4q-k399", &["documento_contratista", "nit_entidad"], &["nombre_contratista"]),
             table("4f7r-epif", &["codigo_entidad", "periodo", "bpin"], &["nombre_entidad"]),
+            table("5c7g-ptic", &["id_entidad", "nit"], &["razon_social", "ciudad"]),
             table(
                 "uwns-mbwd",
                 &["bpin", "documentoproveedor", "referenciacontrato"],

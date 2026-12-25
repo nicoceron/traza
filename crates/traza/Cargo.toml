@@ -33,6 +33,7 @@ traza-records.workspace = true
 traza-reports.workspace = true
 traza-research.workspace = true
 traza-source.workspace = true
+traza-spending.workspace = true
 traza-territory.workspace = true
 traza-web.workspace = true
 traza-work.workspace = true

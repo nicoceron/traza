@@ -538,6 +538,11 @@
   .way b { width: .875rem; height: .875rem; translate: -50% -50%; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); }
   .way b.far { width: .5rem; height: .5rem; border-width: 2px; }
 
+  /* What was committed, and inside it what was paid */
+  .spent { display: grid; min-width: 9rem; height: 1.125rem; }
+  .spent > * { grid-area: 1 / 1; width: max(2px, calc(var(--v) * 1%)); border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--s1) 32%, var(--paper)); }
+  .spent b { background: var(--s1); }
+
   .meter { height: .5rem; background: var(--mist-2); border-radius: 4px; overflow: hidden; }
   .meter i { display: block; height: 100%; width: calc(var(--v) * 1%); background: var(--c, var(--s1)); }
 
@@ -613,7 +618,7 @@
     *, ::before, ::after { animation: none !important; transition: none !important; }
   }
   @media (forced-colors: active) {
-    .rows .track i, .meter i, .scale span { forced-color-adjust: none; }
+    .rows .track i, .meter i, .spent > *, .scale span { forced-color-adjust: none; }
     .line svg { color: CanvasText !important; }
   }
   @media print {

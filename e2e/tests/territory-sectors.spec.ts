@@ -94,7 +94,7 @@ test("las compras públicas se cuentan por la sede de la entidad y dicen lo que 
     const cells = row(page.getByRole("region", { name: "Grupos de Antioquia" }), group).getByRole("cell");
     // A number of contracts, never a name or a price that someone is asking for today.
     await expect(cells.nth(1)).toHaveText(/^[\d.]+$/);
-    await expect(cells.last()).toHaveText(/^(\$ .+|Sin dato)$/);
+    await expect(cells.last()).toHaveText(/^(\$\s.+|Sin dato)$/);
     await expect(main(page)).toContainText("Cuenta dónde está la entidad, no dónde se hace el trabajo");
     await expect(main(page)).toContainText("Cuánto se compra de un producto o servicio");
     await expect(main(page)).toContainText("Lo que se compra por fuera de SECOP II");

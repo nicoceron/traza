@@ -17,6 +17,7 @@ pub const BUYERS: &str = "buyer_discovery";
 pub const DECISIONS: &str = "decision_reads";
 pub const SURVEYS: &str = "survey_reads";
 pub const PROFILES: &str = "dane_profiles";
+pub const SPENDING: &str = "public_spending";
 
 /// City layers are capabilities named `geo:` and the layer identifier.
 pub fn geo(layer: &str) -> String {

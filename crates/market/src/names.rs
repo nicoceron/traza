@@ -4,7 +4,10 @@
 
 use std::collections::BTreeMap;
 
-use traza_kit::text::{capital, words};
+use traza_kit::{
+    spelling::accented,
+    text::{capital, words},
+};
 
 /// Legal forms in the ways sources write them: canonical word, spellings and usual label.
 /// They only rank a search, because companies change form and sources abbreviate.
@@ -424,18 +427,18 @@ fn capitals(text: &str, known: impl Fn(&str) -> Option<&'static str>) -> String 
     text.split_whitespace().enumerate().map(word).collect::<Vec<_>>().join(" ")
 }
 
-/// Words in capitals written as a sentence: `SOCIEDAD ANONIMA` becomes `Sociedad anonima`.
+/// Words in capitals written as a sentence: `SOCIEDAD ANONIMA` becomes `Sociedad anónima`.
 /// Abbreviated legal forms keep their usual label, and texts that mix capitals stay as they are.
 pub fn sentence(text: &str) -> String {
     if text.chars().any(char::is_lowercase) {
         return text.to_owned();
     }
     let word = |(index, word): (usize, &str)| {
-        let lower = word.to_lowercase();
-        if let Some(label) = label(&lower) {
+        if let Some(label) = label(&word.to_lowercase()) {
             return label.to_owned();
         }
-        if index == 0 { capital(&lower) } else { lower }
+        let right = accented(word);
+        if index == 0 { capital(&right) } else { right }
     };
     text.split_whitespace().enumerate().map(word).collect::<Vec<_>>().join(" ")
 }

@@ -316,14 +316,22 @@ impl Req {
 
     /// The current address with one query parameter replaced or removed, back on the first page.
     pub fn with_param(&self, name: &str, value: Option<&str>) -> String {
+        self.with_params(&[(name, value)])
+    }
+
+    /// The same with several of them.
+    pub fn with_params(&self, changes: &[(&str, Option<&str>)]) -> String {
         let mut query = url::form_urlencoded::Serializer::new(String::new());
         for (key, old) in url::form_urlencoded::parse(self.query.as_bytes()) {
-            if key != name && key != "cursor" && key != "pagina" {
+            let changed = changes.iter().any(|(name, _)| *name == key);
+            if !changed && key != "cursor" && key != "pagina" {
                 query.append_pair(&key, &old);
             }
         }
-        if let Some(value) = value {
-            query.append_pair(name, value);
+        for (name, value) in changes {
+            if let Some(value) = value {
+                query.append_pair(name, value);
+            }
         }
         let query = query.finish();
         if query.is_empty() { self.path.clone() } else { format!("{}?{query}", self.path) }

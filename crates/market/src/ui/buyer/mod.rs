@@ -114,7 +114,7 @@ async fn page(
     }
     let title = format!("{} para {name}", capital(&topic(&search)));
     let habits = html! {
-        (habits::payments(&caller.app, &key, &found.payments))
+        (habits::payments(&caller.app, &key, newest.buyer.nit.as_deref(), &found.payments))
         div.cols {
             (habits::offers(&found.offers))
             (habits::after(&found.after, contracts, &search))

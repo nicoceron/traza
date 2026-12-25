@@ -46,6 +46,7 @@ async fn place(caller: Caller, headers: HeaderMap, Path(code): Path<String>) -> 
     };
     let keeps = open && (caller.can("case:create") || caller.can("case:write"));
     let page = page.actions(html! {
+        (ui::btn(&spending(place), "En qué gasta su dinero"))
         (ui::btn(&address("/markets/comparar", &[("lugar", place.code)]), "Comparar con otro lugar"))
         @if keeps {
             (ui::btn(&address("/markets/guardar", &[("lugar", place.code)]), "Guardar en un caso"))
@@ -63,6 +64,7 @@ fn without_figures(place: &'static Place, why: &Html) -> Page {
         Level::Department => page,
         _ => page.crumb(department.href(), department.name.as_str()),
     };
+    let page = page.actions(ui::btn(&spending(place), "En qué gasta su dinero"));
     page.origin(ui::Origin::new(map::CREDIT)).body(html! {
         div.split {
             div.stack { (why) }
@@ -489,6 +491,11 @@ fn largest(rows: &[Ranked]) -> Html {
             div style="--col:7rem" { (ui::figure_list(&bars)) }
         }
     }
+}
+
+/// The accounts of its government, which are another part of Traza.
+fn spending(place: &Place) -> String {
+    format!("{}/dinero", place.href())
 }
 
 fn next(place: &Place) -> Html {

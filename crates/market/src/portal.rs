@@ -24,6 +24,12 @@ pub const PAYMENTS: &str = "uymx-8p3j";
 pub const PAUSES: &str = "u99c-7mfm";
 pub const GUARANTEES: &str = "gjp9-cutm";
 pub const PROGRESS: &str = "mfmm-jqmq";
+/// What each public body committed, owed and paid, account by account.
+pub const SPENDING: &str = "4f7r-epif";
+/// Contracts that carry out each public project.
+pub const PROJECTS: &str = "uwns-mbwd";
+/// Public bodies with the code under which they report their accounts.
+pub const BODIES: &str = "5c7g-ptic";
 
 /// Licence these tables were reviewed under. Another one stops new readings until somebody
 /// looks at it again.
@@ -49,6 +55,9 @@ pub fn name(dataset: &str) -> &'static str {
         PAUSES => "SECOP II, suspensiones de contratos",
         GUARANTEES => "SECOP II, garantías",
         PROGRESS => "SECOP II, ejecución de contratos",
+        SPENDING => "Contraloría, ejecución de gastos",
+        PROJECTS => "DNP, contratos de los proyectos",
+        BODIES => "Contaduría, entidades públicas",
         crate::lists::SECOP2 => "SECOP II, multas y sanciones",
         _ => "Portal de datos abiertos",
     }
@@ -59,6 +68,9 @@ pub fn publisher(dataset: &str) -> &'static str {
     match dataset {
         LARGE => "Supersociedades",
         REGISTRY | SHOPS => "el registro mercantil",
+        SPENDING => "la Contraloría",
+        PROJECTS => "el DNP",
+        BODIES => "la Contaduría",
         _ => "SECOP II",
     }
 }
@@ -69,6 +81,7 @@ fn group(dataset: &str) -> &'static str {
         CONTRACTS | PROCESSES | PLANS | PROVIDERS | CHANGES | BIDS | GROUPS | PAYMENTS | PAUSES
         | GUARANTEES | PROGRESS => capability::BUYERS,
         LARGE | REGISTRY | SHOPS => capability::DIRECTORY,
+        SPENDING | PROJECTS | BODIES => capability::SPENDING,
         _ => capability::SCREENING,
     }
 }

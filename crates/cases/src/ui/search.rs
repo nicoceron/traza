@@ -66,7 +66,7 @@ const fn place(
     Place { title, detail, href, permission, words, asks: None }
 }
 
-const PLACES: [Place; 21] = [
+const PLACES: [Place; 22] = [
     place(
         "Compradores",
         "Entidades públicas que compran lo que vendes",
@@ -113,6 +113,14 @@ const PLACES: [Place; 21] = [
         "/markets",
         "geography:read",
         "departamentos municipios poblacion economia mercados empleo dane hogares consumo encuestas",
+    )
+    .asking("q"),
+    place(
+        "Dinero público",
+        "En qué gastan los municipios y los departamentos, y con quién contratan",
+        "/markets/dinero",
+        "geography:read",
+        "presupuesto gasto gastos inversion alcaldia alcaldias gobernacion contraloria cuipo proyectos pagos recursos",
     )
     .asking("q"),
     place(

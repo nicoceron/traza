@@ -26,7 +26,7 @@ use crate::{
 const LICENCE: &str = "CC BY-SA 4.0";
 
 /// Ways of taking the list in view away, with everything that its address asks for.
-fn downloads() -> Html {
+pub fn downloads() -> Html {
     let Some(req) = Req::current() else { return html! {} };
     let href = |format: &Format| {
         let here = req.with_param("formato", Some(format.as_str()));

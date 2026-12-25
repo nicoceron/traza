@@ -20,6 +20,7 @@ traza-source = { path = "crates/source" }
 traza-cases = { path = "crates/cases" }
 traza-market = { path = "crates/market" }
 traza-territory = { path = "crates/territory" }
+traza-spending = { path = "crates/spending" }
 traza-geo = { path = "crates/geo" }
 traza-records = { path = "crates/records" }
 traza-work = { path = "crates/work" }

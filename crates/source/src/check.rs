@@ -15,7 +15,7 @@ use traza_web::{App, Shared};
 
 use crate::{
     adoption,
-    capability::{self, BUYERS, DECISIONS, DIRECTORY, LOOKUP},
+    capability::{self, BUYERS, DECISIONS, DIRECTORY, LOOKUP, SPENDING},
     catalog, contract,
     incident::{self, Active, Failure, Proof, SourceProof},
     layer::{self, Edition},
@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// Groups that read tables of the national portal.
-pub const GROUPS: [&str; 4] = [LOOKUP, DIRECTORY, BUYERS, DECISIONS];
+pub const GROUPS: [&str; 5] = [LOOKUP, DIRECTORY, BUYERS, DECISIONS, SPENDING];
 /// How often a stored file is read whole, and how often the portal is asked without a person.
 const DAILY: TimeDelta = TimeDelta::hours(24);
 const LAYERS: &str = "retained-city-geo/1";

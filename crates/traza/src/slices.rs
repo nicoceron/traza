@@ -4,8 +4,13 @@ use traza_cases::Cases;
 use traza_web::{App, Routes};
 
 /// Made-up rows of every table that a slice reads.
-pub const SAMPLES: &[&[&str]] =
-    &[traza_atlas::SAMPLES, traza_geo::SAMPLES, traza_market::SAMPLES, traza_territory::SAMPLES];
+pub const SAMPLES: &[&[&str]] = &[
+    traza_atlas::SAMPLES,
+    traza_geo::SAMPLES,
+    traza_market::SAMPLES,
+    traza_spending::SAMPLES,
+    traza_territory::SAMPLES,
+];
 
 /// Every address that Traza may read. Nothing else is reachable, not even by mistake.
 pub const HOSTS: &[&[&str]] =
@@ -23,6 +28,7 @@ pub fn routes() -> Routes {
         .merge(traza_reports::routes())
         .merge(traza_research::routes())
         .merge(traza_source::routes())
+        .merge(traza_spending::routes())
         .merge(traza_territory::routes())
         .merge(traza_work::routes())
 }
@@ -48,6 +54,7 @@ pub fn install(app: App) -> App {
     let app = traza_work::install(app);
     let app = traza_research::install(app);
     let app = traza_territory::install(app);
+    let app = traza_spending::install(app);
     let app = traza_geo::install(app);
     let app = traza_atlas::install(app);
     traza_admin::install(app)

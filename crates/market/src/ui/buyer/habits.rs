@@ -17,7 +17,7 @@ use crate::{
     ui::{address::since, parts::unread_part, payments},
 };
 
-pub fn payments(app: &App, key: &str, found: &Result<Invoices>) -> Html {
+pub fn payments(app: &App, key: &str, nit: Option<&str>, found: &Result<Invoices>) -> Html {
     let found = match found {
         Ok(found) => found,
         Err(error) => {
@@ -39,8 +39,13 @@ pub fn payments(app: &App, key: &str, found: &Result<Invoices>) -> Html {
             @if let Some(standing) = payments::standing(app, key) {
                 p { (standing) " " a href="/customers/pagos" { "Compararla con las demás" } }
             }
-            @if !found.items.is_empty() {
-                div.row { (ui::small_btn(&payments::href(key), "Ver sus pagos uno por uno")) }
+            div.row {
+                @if !found.items.is_empty() {
+                    (ui::small_btn(&payments::href(key), "Ver sus pagos uno por uno"))
+                }
+                @if let Some(nit) = nit {
+                    (ui::small_btn(&format!("/markets/dinero/entidades?nit={nit}"), "En qué gasta su dinero"))
+                }
             }
         }
     }

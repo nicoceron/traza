@@ -7,6 +7,7 @@ pub mod fmt;
 mod month;
 pub mod nit;
 pub mod page;
+pub mod spelling;
 mod sql;
 pub mod text;
 pub mod time;

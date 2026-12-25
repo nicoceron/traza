@@ -23,7 +23,7 @@ test("from the body to what was added to each of its contracts", async ({ page }
   const contracts = page.locator("#contratos");
   const kinds = [
     { name: "Más plazo", heading: "Contratos con más plazo", count: 1, says: /con (\d+ días más|\d+ días más y)/ },
-    { name: "Más dinero", heading: "Contratos con más dinero", count: 3, says: /\$ [\d.]+ adicionales/ },
+    { name: "Más dinero", heading: "Contratos con más dinero", count: 3, says: /\$\s[\d.]+ adicionales/ },
     { name: "Suspendidos", heading: "Contratos que se suspendieron", count: 1, says: /Estuvo suspendido del/ },
   ];
   for (const { name, heading, count, says } of kinds) {
@@ -48,11 +48,11 @@ test("from the body to what was added to each of its contracts", async ({ page }
   const told = await story(page).allInnerTexts();
   const wanted = [
     /Se firmó/,
-    /Presentó garantías por \$ 54\.500\.000/,
+    /Presentó garantías por \$\s54\.500\.000/,
     /Empezó/,
     /Se suspendió\s+Suspensión por lluvias/,
     /Se reanudó, 28 días después/,
-    /90 días más y \$ 32\.000\.000 adicionales/,
+    /90 días más y \$\s32\.000\.000 adicionales/,
     /30 días más/,
     /Llegó su fecha de fin/,
   ];

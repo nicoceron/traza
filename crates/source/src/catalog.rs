@@ -5,7 +5,9 @@ use std::sync::LazyLock;
 use serde::Serialize;
 use traza_cases::work::EvidenceKind;
 
-use crate::capability::{BUYERS, DECISIONS, DIRECTORY, LOOKUP, PROFILES, SCREENING, SURVEYS, geo};
+use crate::capability::{
+    BUYERS, DECISIONS, DIRECTORY, LOOKUP, PROFILES, SCREENING, SPENDING, SURVEYS, geo,
+};
 
 /// Sources that open and close together.
 #[derive(Debug, Clone, Serialize)]
@@ -74,7 +76,7 @@ fn layer((id, label): (&str, &'static str)) -> Binding {
     }
 }
 
-fn national() -> [Binding; 7] {
+fn national() -> [Binding; 8] {
     [
         Binding {
             capability_id: LOOKUP.into(),
@@ -129,6 +131,16 @@ fn national() -> [Binding; 7] {
             ],
             evidence_kinds: &[EvidenceKind::Procurement],
             surfaces: &["Compradores", "Proveedores", "Casos", "Informes de casos"],
+            watches_depend: false,
+        },
+        Binding {
+            capability_id: SPENDING.into(),
+            label: "Dinero público de municipios y departamentos",
+            description: "Lo que cada uno comprometió y pagó según la Contraloría, con los \
+                          contratos de sus proyectos.",
+            operations: &[],
+            evidence_kinds: &[],
+            surfaces: &["Territorio", "Compradores"],
             watches_depend: false,
         },
         Binding {

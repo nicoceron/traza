@@ -152,7 +152,10 @@ impl Page {
     /// One sentence that says what this page is for or what it found.
     #[must_use]
     pub fn lead(mut self, lead: impl ToHtml) -> Self {
-        self.lead = Some(lead.to_html());
+        // An amount never parts from its sign at the end of a line.
+        let lead = lead.to_html().into_string();
+        let lead = lead.replace("$ ", "$\u{a0}").replace(" %", "\u{a0}%");
+        self.lead = Some(Html::from_already_escaped(lead));
         self
     }
     /// A parent page.

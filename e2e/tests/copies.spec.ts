@@ -12,7 +12,7 @@ const OPEN = {
   pagos: [PAYMENTS],
   contratos: ["jbjy-vk9h", "qmzu-gj57", "u8cx-r425", "u99c-7mfm", "gjp9-cutm", "mfmm-jqmq"],
   compras: ["p6dx-8zbt", "wi7w-2nvm", "b28v-edj8", "9sue-ezhx", "rgxm-mmea", "3hdv-smhz"],
-  gasto: ["it5q-hg94", "4n4q-k399", "4f7r-epif", "uwns-mbwd"],
+  gasto: ["it5q-hg94", "4n4q-k399", "4f7r-epif", "uwns-mbwd", "5c7g-ptic"],
 };
 /** The ways in which the State writes the number of a company, all of them invented. */
 const COMPANIES = ["999000101", "9990001028", "999000103-7", "999.000.104", "999.000.105-1"];

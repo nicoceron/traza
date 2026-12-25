@@ -46,7 +46,7 @@ export async function both(page: Page): Promise<File> {
   expect(book.rows).toEqual(file.rows);
   expect(file.name).toMatch(new RegExp(`^traza-[a-z0-9_-]+-${day()}\\.csv$`));
   // Nobody can take the made-up rows for real ones, not even after copying only a few.
-  for (const row of file.rows) expect(row.Fuente).toMatch(/^SECOP II, .*datos de ejemplo inventados|^Registro.*datos de ejemplo inventados/);
+  for (const row of file.rows) expect(row.Fuente).toMatch(/^(SECOP II|Registro|Contraloría|DNP|Contaduría).*datos de ejemplo inventados/);
   return file;
 }
 

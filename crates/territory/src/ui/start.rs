@@ -85,6 +85,11 @@ fn questions(caller: &Caller) -> Vec<Item> {
     let ask = |href: &str, title: &str, body: &str| Item::new(href, title).body(body);
     let mut questions = vec![
         ask(
+            "/markets/dinero",
+            "¿En qué gasta un municipio su dinero?",
+            "Lo que comprometió y pagó cada alcaldía y cada gobernación, con sus contratos.",
+        ),
+        ask(
             "/markets/comparar",
             "¿En qué se diferencian estos lugares?",
             "Pon de dos a cuatro departamentos o municipios lado a lado.",

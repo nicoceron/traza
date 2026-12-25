@@ -123,6 +123,7 @@ fn pause(error: &Error) -> String {
         Some(capability::BUYERS) => "Las compras públicas de SECOP II",
         Some(capability::DIRECTORY) => "El registro mercantil y las empresas de Supersociedades",
         Some(capability::SCREENING) => "Las listas oficiales",
+        Some(capability::SPENDING) => "Las cuentas de municipios y departamentos",
         _ => "Estas fuentes",
     };
     let how =

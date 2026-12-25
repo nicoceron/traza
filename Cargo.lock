@@ -4600,6 +4600,7 @@ dependencies = [
  "traza-reports",
  "traza-research",
  "traza-source",
+ "traza-spending",
  "traza-territory",
  "traza-web",
  "traza-work",
@@ -4938,6 +4939,26 @@ dependencies = [
  "traza-net",
  "traza-web",
  "url",
+]
+
+[[package]]
+name = "traza-spending"
+version = "2.0.0"
+dependencies = [
+ "futures",
+ "maud",
+ "rust_decimal",
+ "serde",
+ "tokio",
+ "traza-access",
+ "traza-cases",
+ "traza-db",
+ "traza-kit",
+ "traza-market",
+ "traza-net",
+ "traza-reports",
+ "traza-territory",
+ "traza-web",
 ]
 
 [[package]]
