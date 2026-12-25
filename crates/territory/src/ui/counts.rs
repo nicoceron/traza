@@ -181,7 +181,8 @@ fn before(comparison: Option<&Comparison>) -> [Cell; 2] {
         @match change {
             _ if broken => span.muted { "No se compara, cambió la forma de medir" },
             Some(change) => { (float(change, 1)) " %" },
-            None => span.muted { "Sin con qué comparar" },
+            None if previous == Some(0.0) => span.muted { "Antes era cero" },
+            None => span.muted { "Falta un dato" },
         }
     });
     [ui::num(previous.map(|value| float(value, 1))), change]

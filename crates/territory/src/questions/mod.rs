@@ -3,6 +3,7 @@
 //! Two populations, two annexes or two periods never share a table.
 
 mod names;
+mod search;
 mod table;
 
 use std::sync::LazyLock;
@@ -13,6 +14,7 @@ use crate::{
 };
 
 pub use names::place;
+pub use search::{about, stems};
 pub use table::group;
 
 /// A question, with every table that answers it.
@@ -67,24 +69,13 @@ impl<'a> Question<'a> {
         Self { key, family, text, tables, folded }
     }
 
-    /// The words that its own text does not have.
-    fn missing<'w>(&self, stems: &'w [String]) -> Vec<&'w str> {
-        let own = |stem: &str| self.folded.contains(&format!(" {stem}"));
-        stems.iter().map(String::as_str).filter(|stem| !own(stem)).collect()
-    }
-
-    /// How many words one of its figures is about, and how many of them are in its text.
-    fn mentions(&self, stems: &[String]) -> (usize, usize) {
-        let missing = self.missing(stems);
-        let own = stems.len() - missing.len();
-        let more = |row: &Estimate| missing.iter().filter(|stem| row.mentions(stem)).count();
-        let figures =
-            if missing.is_empty() { 0 } else { self.figures().map(more).max().unwrap_or(0) };
-        (own + figures, own)
-    }
-
     pub fn figures(&self) -> impl Iterator<Item = &'a Estimate<'a>> + '_ {
         self.tables.iter().flat_map(Table::figures)
+    }
+
+    /// The annex its first table comes from.
+    pub fn annex(&self) -> Option<Annex> {
+        self.tables.first()?.annex
     }
 
     /// The sheet of the annex with most of its figures. Activities that are part of a larger
@@ -121,78 +112,4 @@ pub fn all() -> &'static [Question<'static>] {
 
 pub fn get(key: &str) -> Option<&'static Question<'static>> {
     all().iter().find(|question| question.key == key)
-}
-
-/// Questions that have figures about some words.
-pub struct Found {
-    /// The ones that say more of the words in their own text go first.
-    pub questions: Vec<&'static Question<'static>>,
-    /// Whether they are about everything someone typed. Otherwise they are about the largest
-    /// part of it that any question has.
-    pub whole: bool,
-    stems: Vec<String>,
-}
-
-/// Words that join others and say nothing about what someone looks for.
-const JOINERS: [&str; 24] = [
-    "a", "al", "con", "cual", "cuanta", "cuantas", "cuanto", "cuantos", "de", "del", "e", "el",
-    "en", "la", "las", "los", "o", "para", "por", "que", "se", "un", "una", "y",
-];
-
-/// The beginning of each word to look for, so that `hoteles` finds `hotel`.
-pub fn stems(typed: &[String]) -> Vec<String> {
-    let stem = |word: &String| {
-        let singular = word.strip_suffix("es").or_else(|| word.strip_suffix('s'));
-        singular.filter(|stem| stem.len() >= 4).unwrap_or(word).to_owned()
-    };
-    let looked_for = typed.iter().filter(|word| !JOINERS.contains(&word.as_str()));
-    let mut stems: Vec<String> = looked_for.map(stem).collect();
-    if stems.is_empty() {
-        // Someone may still be typing: `la` is also the beginning of `lavar`.
-        stems = typed.to_vec();
-    }
-    stems.sort_unstable();
-    stems.dedup();
-    stems
-}
-
-/// Questions of one survey, or of all of them, about what someone typed.
-pub fn about(typed: &[String], family: Option<&str>) -> Found {
-    let stems = stems(typed);
-    let asked = all().iter().filter(|question| family.is_none_or(|name| question.family == name));
-    let mut found: Vec<_> = asked.map(|question| (question.mentions(&stems), question)).collect();
-    let most = found.iter().map(|((all, _), _)| *all).max().unwrap_or_default();
-    found.retain(|((all, _), _)| *all == most && *all > 0);
-    found.sort_by_key(|((_, own), _)| std::cmp::Reverse(*own));
-    Found {
-        questions: found.into_iter().map(|(_, question)| question).collect(),
-        whole: most == stems.len() && most > 0,
-        stems,
-    }
-}
-
-impl Found {
-    /// The figures a case starts with: complete rows of one table for each of the first
-    /// questions. Rows that count what someone typed go before the ones that only answer a
-    /// question about it.
-    pub fn figures(&self, questions: usize, most: usize) -> Vec<&'static Estimate<'static>> {
-        let asked = &self.questions[..self.questions.len().min(questions)];
-        let each = most / asked.len().max(1);
-        let mut kept: Vec<&Estimate> = Vec::new();
-        for question in asked {
-            let exact =
-                |line: &Line| line.cells.iter().flatten().any(|row| row.counts(&self.stems));
-            let own = question.tables.iter().find(|table| table.rows.iter().any(exact));
-            let Some(table) = own.or(question.tables.first()) else { continue };
-            let before = kept.len();
-            for line in table.rows.iter().filter(|line| own.is_none() || exact(line)) {
-                let cells: Vec<&Estimate> = line.cells.iter().flatten().copied().collect();
-                let own = kept.len() - before;
-                if kept.len() + cells.len() <= most && (own == 0 || own + cells.len() <= each) {
-                    kept.extend(cells);
-                }
-            }
-        }
-        kept
-    }
 }

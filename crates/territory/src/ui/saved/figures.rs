@@ -40,7 +40,7 @@ pub fn draw(rows: &[Estimate]) -> Html {
                     }
                     @if questions::get(&question.key).is_some() {
                         p {
-                            a href={ "/markets/consumo/" (question.key) } {
+                            a href=(consumer::opened(question, question.annex())) {
                                 "Ver todo lo publicado sobre esta pregunta"
                             }
                         }

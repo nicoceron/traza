@@ -8,6 +8,7 @@ use traza_web::{
 };
 
 use crate::{
+    brief::care::Annex,
     estimates::{Estimate, Range},
     measures::{estimate, estimate_unit, survey_period},
     questions::{Split, Table},
@@ -129,6 +130,11 @@ fn meaning(table: &Table) -> String {
     }
     if let Some(note) = &table.note {
         text.push_str(&format!(" {note}."));
+    }
+    if table.annex.is_some_and(|annex| annex != Annex::COMPLETE) {
+        text.push_str(
+            " Deja por fuera la Orinoquía y la Amazonía, para poder comparar con encuestas anteriores.",
+        );
     }
     text
 }

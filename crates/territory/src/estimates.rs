@@ -203,20 +203,14 @@ pub fn folded(texts: &[&str]) -> String {
 }
 
 impl Estimate<'_> {
-    /// Whether some word of the figure, its population, its place or its topic starts like this.
-    pub fn mentions(&self, start: &str) -> bool {
-        self.folded[..self.own].contains(&format!(" {start}"))
+    /// The words of the figure, its population, its place and its topic.
+    pub fn words(&self) -> &str {
+        &self.folded[..self.own]
     }
 
     /// Whether every word typed starts some word of the figure or of its question.
     pub fn matches(&self, typed: &[String]) -> bool {
         typed.iter().all(|word| self.folded.contains(&format!(" {word}")))
-    }
-
-    /// Whether what it counts is about every word, whatever its question and its topic say.
-    pub fn counts(&self, starts: &[String]) -> bool {
-        let own = folded(&[&self.label, &self.population, &self.geography.label]);
-        starts.iter().all(|start| own.contains(&format!(" {start}")))
     }
 
     fn two_part(&self) -> bool {

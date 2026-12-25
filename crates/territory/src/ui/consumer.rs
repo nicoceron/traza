@@ -193,6 +193,12 @@ pub fn href(question: &Question) -> String {
     format!("/markets/consumo/{}", question.key)
 }
 
+/// The page of a question, open on one of its annexes.
+pub fn opened(question: &Question, annex: Option<Annex>) -> String {
+    let asked = annex.map(|annex| ("anexo", annex.as_str()));
+    address(&href(question), asked.as_slice())
+}
+
 /// The survey a question comes from and its periods.
 pub fn origin(question: &Question<'static>) -> String {
     let survey = Family::parse(question.family).map_or(question.family, survey);
@@ -217,7 +223,7 @@ async fn question(caller: Caller, Path(key): Path<String>, Query(q): Query<Shown
     let family = Family::parse(question.family).unwrap_or(Family::Culture);
     // The two annexes of the time use survey measure the same thing in two ways.
     let annexes = question.tables.iter().any(|table| table.annex.is_some());
-    let annex = annexes.then(|| q.anexo.unwrap_or(Annex::EightRegions));
+    let annex = annexes.then(|| q.anexo.unwrap_or(Annex::COMPLETE));
     let tables: Vec<_> =
         question.tables.iter().filter(|table| annex.is_none() || table.annex == annex).collect();
     let keeps = keep::allowed(&caller);
@@ -233,6 +239,7 @@ async fn question(caller: Caller, Path(key): Path<String>, Query(q): Query<Shown
     });
     let body = html! {
         (ui::hidden("pregunta", &question.key))
+        @if let Some(annex) = annex { (ui::hidden("anexo", annex.as_str())) }
         div.stack style="gap:2.5rem" {
             @for figures in &open {
                 section { h2 { (title(figures)) } (table(figures, keeps)) }
@@ -311,7 +318,9 @@ struct Picked {
     /// Figures of each chosen row, separated by commas.
     #[serde(default)]
     cifra: Vec<String>,
+    /// The page they were chosen on.
     pregunta: Option<String>,
+    anexo: Option<Annex>,
 }
 unchecked!(Picked);
 
@@ -330,8 +339,10 @@ async fn review(caller: Caller, Query(q): Query<Picked>) -> Out<Page> {
             rows.push(row);
         }
     }
-    let from = q.pregunta.as_deref().and_then(questions::get);
-    let back = from.map_or_else(|| "/markets/consumo".into(), |question| href(question));
+    let chosen = questions::group(rows.iter().copied());
+    let from = chosen.first().or_else(|| questions::get(q.pregunta.as_deref()?));
+    let annex = q.anexo.or_else(|| chosen.first()?.annex());
+    let back = from.map_or_else(|| "/markets/consumo".into(), |one| opened(one, annex));
     let page = page("Guardar en un caso").crumb("/markets/consumo", "Consumo");
     let page = match from {
         Some(question) => page.crumb(&back, question.text.as_str()),
@@ -353,7 +364,7 @@ async fn review(caller: Caller, Query(q): Query<Picked>) -> Out<Page> {
     }
     let asked = rows.chunks(CELLS).map(asked).collect::<Result<Vec<_>>>()?;
     let shown = keep::read(&caller, &asked)?;
-    let name = questions::group(rows.iter().copied()).first().map(|q| q.text.clone());
+    let name = from.map(|question| question.text.clone());
     let lead = html! {
         "El caso guarda estas cifras con su margen, su población y su periodo."
         (keep::way_down())
