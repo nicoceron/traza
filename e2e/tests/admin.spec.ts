@@ -3,10 +3,10 @@ import { expect, test, type APIRequestContext, type Browser, type Locator, type 
 import {
   account,
   capability,
+  colleague,
   key,
   layer,
   look,
-  marta,
   newCase,
   press,
   refusal,
@@ -92,8 +92,8 @@ test("a person asks for help from a case and follows the answer until it is solv
   await person.goto("/support/solicitudes");
   await expect(person.getByRole("link", { name: summary })).toHaveCount(1);
 
-  // Two people who run Traza have the request open at the same time.
-  const other = await marta(browser);
+  // Whoever runs Traza has the request open in two windows at the same time.
+  const other = await colleague(browser);
   await other.goto(address);
   await page.goto("/support/solicitudes");
   await (await reach(page, summary)).click();

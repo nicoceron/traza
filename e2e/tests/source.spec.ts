@@ -3,10 +3,10 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import {
   account,
   capability,
+  colleague,
   key,
   layer,
   look,
-  marta,
   newCase,
   press,
   refusal,
@@ -60,8 +60,8 @@ test("a paused source refuses the next read with the words that its users will s
   expect(before.status, before.text).toBe(200);
   const me = await (async () => (await page.goto("/source-operations"), account(page)))();
   try {
-    // Two people decide about the same source at the same time.
-    const other = await marta(browser);
+    // The same source is open in two windows, each about to decide.
+    const other = await colleague(browser);
     await other.goto(`${href(source!)}/pausar`);
 
     await page.goto(href(source!));
@@ -90,7 +90,7 @@ test("a paused source refuses the next read with the words that its users will s
     await page.goto("/source-operations");
     await expect(section(page, "Necesita atención").getByRole("listitem").filter({ hasText: label })).toContainText(reason);
 
-    // The second person was looking at the source as it was before.
+    // The other window still shows the source as it was before.
     await other.getByRole("textbox", { name: "Por qué" }).fill("También la quería cerrar.");
     await press(other, "Poner en pausa para todos");
     await expect(alert(other)).toContainText("Alguien cambió el estado de esta fuente");
@@ -103,7 +103,7 @@ test("a paused source refuses the next read with the words that its users will s
     await said(other, "La fuente está en servicio de nuevo");
     expect((await read(request, source!)).status).toBe(200);
     const told = section(other, "Historia").getByRole("listitem");
-    await expect(told.nth(0)).toContainText("Marta Ríos la volvió a abrir");
+    await expect(told.nth(0)).toContainText(`${await account(other)} la volvió a abrir`);
     await expect(told.nth(1)).toContainText(`${me} la puso en pausa`);
   } finally {
     await reopen(request, id);
@@ -337,8 +337,8 @@ test("a monthly limit says what is left, changes with a reason and can be taken 
     const address = page.url();
     await look(page);
 
-    // The other person still has the old number on screen.
-    const other = await marta(browser);
+    // Another window still has the old number on screen.
+    const other = await colleague(browser);
     await other.goto(address);
     const change = async (who: Page, amount: string) => {
       await who.getByLabel("Intentos por mes").fill(amount);

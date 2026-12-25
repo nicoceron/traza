@@ -36,11 +36,13 @@ async function as(browser: Browser, id: string, name: string): Promise<Page | nu
   return null;
 }
 
-/** The other person who runs the installation. Every local installation of the specs has her. */
-export async function marta(browser: Browser): Promise<Page> {
-  const page = await as(browser, "usr_marta", "Marta Ríos");
-  if (!page) throw new Error("Marta Ríos is part of every local installation");
-  return page;
+/**
+ * Someone else who runs the installation. On a computer only its owner does, so there it is the
+ * same person in another window.
+ */
+export async function colleague(browser: Browser): Promise<Page> {
+  const known = await as(browser, "usr_marta", "Marta Ríos");
+  return known ?? (await browser.newContext()).newPage();
 }
 
 /** Someone who has not signed in. `null` when this server lets everybody in. */
