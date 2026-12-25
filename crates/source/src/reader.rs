@@ -190,7 +190,7 @@ const PURCHASES: Table = Table {
     needs: 7,
 };
 
-/// Lists of organizations, by the address they are read from.
+/// Official lists whose meaning somebody reviews, by the address they are read from.
 const LISTS: [(&str, &str, &str); 3] = [
     (
         "sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV",
@@ -207,6 +207,24 @@ const LISTS: [(&str, &str, &str); 3] = [
         "Lista de sanciones de la ONU",
         "unsc-organization-names/3:primary-strong/1",
     ),
+];
+
+/// The rest of the lists that are asked together with them.
+const OTHER_LISTS: [(&str, &str); 8] = [
+    (
+        "webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content",
+        "Sanciones financieras de la Unión Europea",
+    ),
+    (
+        "apigwext.worldbank.org/dvsvc/v1.0/json/APPLICATION/ADOBE_EXPRNCE_MGR/FIRM/SANCTIONED_FIRM",
+        "Inhabilitados por el Banco Mundial",
+    ),
+    ("www.datos.gov.co:jr8e-e8tu", "Responsables fiscales, Contraloría"),
+    ("www.datos.gov.co:iaeu-rcn6", "Sanciones disciplinarias, Procuraduría"),
+    ("www.datos.gov.co:it5q-hg94", "Multas y sanciones en SECOP II"),
+    ("www.datos.gov.co:4n4q-k399", "Multas y sanciones en SECOP I"),
+    ("www.datos.gov.co:73dx-n59j", "Multas de protección al consumidor, SIC"),
+    ("www.datos.gov.co:rq4n-pzga", "Sanciones sanitarias, INVIMA"),
 ];
 
 impl Table {
@@ -282,18 +300,22 @@ pub struct Source {
 /// Every place a group reads from. City layers and the series of DANE come from their
 /// descriptions, because the installation stores the data itself.
 pub fn sources(capability: &str) -> Vec<Source> {
-    let source = |identity: &str, role: &str, version: &str| Source {
+    let source = |identity: &str, role: &str, version: Option<&str>| Source {
         source_identity: identity.into(),
         role: role.into(),
-        version: Some(version.into()),
+        version: version.map(Into::into),
     };
     match capability {
-        SCREENING => LISTS.iter().map(|(url, role, version)| source(url, role, version)).collect(),
-        SURVEYS => vec![Source {
-            source_identity: "dane:survey-discovery".into(),
-            role: "Encuestas y resultados que publica el DANE".into(),
-            version: None,
-        }],
+        SCREENING => {
+            let reviewed =
+                LISTS.iter().map(|(url, role, version)| source(url, role, Some(version)));
+            let others = OTHER_LISTS.iter().map(|(url, role)| source(url, role, None));
+            reviewed.chain(others).collect()
+        }
+        SURVEYS => {
+            let role = "Encuestas y resultados que publica el DANE";
+            vec![source("dane:survey-discovery", role, None)]
+        }
         id if id == PROFILES || catalog::layer_of(id).is_some() => contract::all()
             .iter()
             .filter(|contract| contract.used_by.iter().any(|user| user == id))
@@ -305,7 +327,7 @@ pub fn sources(capability: &str) -> Vec<Source> {
             .collect(),
         id => tables(id)
             .iter()
-            .map(|table| source(&table.identity(), table.role, table.version))
+            .map(|table| source(&table.identity(), table.role, Some(table.version)))
             .collect(),
     }
 }

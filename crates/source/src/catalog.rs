@@ -16,6 +16,7 @@ pub struct Binding {
     pub operations: &'static [&'static str],
     /// Kinds of evidence a case can hold from it.
     pub evidence_kinds: &'static [EvidenceKind],
+    /// Where people meet it, with the names of the menu.
     pub surfaces: &'static [&'static str],
     /// Whether watched cases ask it again on their own.
     pub watches_depend: bool,
@@ -68,7 +69,7 @@ fn layer((id, label): (&str, &'static str)) -> Binding {
             "geo_briefs.save",
         ],
         evidence_kinds: &[EvidenceKind::Market],
-        surfaces: &["Mapa de ciudades", "Territorio", "Informes de casos"],
+        surfaces: &["Mapa", "Casos", "Informes de casos"],
         watches_depend: false,
     }
 }
@@ -81,13 +82,13 @@ fn national() -> [Binding; 7] {
             description: "Lo que publica el registro de sociedades de Supersociedades.",
             operations: &["organizations.lookup", "organizations.candidate.lookup"],
             evidence_kinds: &[],
-            surfaces: &["Perfil de empresa"],
+            surfaces: &["Integraciones"],
             watches_depend: false,
         },
         Binding {
             capability_id: SCREENING.into(),
-            label: "Listas de sanciones de la OFAC y la ONU",
-            description: "Coincidencias de nombre en cada lista. Una ausencia nunca es una \
+            label: "Listas oficiales de sanciones y multas",
+            description: "Coincidencias de una empresa en cada lista. Una ausencia nunca es una \
                           autorización.",
             operations: &[
                 "organizations.screening",
@@ -96,7 +97,7 @@ fn national() -> [Binding; 7] {
                 "watches.execute",
             ],
             evidence_kinds: &[EvidenceKind::Screening],
-            surfaces: &["Casos", "Lotes y seguimientos", "Informes de casos"],
+            surfaces: &["Verificar", "Casos", "Trabajo recurrente", "Informes de casos"],
             watches_depend: true,
         },
         Binding {
@@ -112,7 +113,7 @@ fn national() -> [Binding; 7] {
                 "workflows.directory",
             ],
             evidence_kinds: &[EvidenceKind::Directory],
-            surfaces: &["Empresas", "Casos", "Informes de casos"],
+            surfaces: &["Proveedores", "Verificar", "Casos", "Informes de casos"],
             watches_depend: false,
         },
         Binding {
@@ -127,7 +128,7 @@ fn national() -> [Binding; 7] {
                 "workflows.review_renewal",
             ],
             evidence_kinds: &[EvidenceKind::Procurement],
-            surfaces: &["Compradores", "Casos", "Informes de casos"],
+            surfaces: &["Compradores", "Proveedores", "Casos", "Informes de casos"],
             watches_depend: false,
         },
         Binding {
@@ -162,7 +163,7 @@ fn national() -> [Binding; 7] {
                 "workflows.create",
             ],
             evidence_kinds: &[EvidenceKind::Survey],
-            surfaces: &["Territorio", "Informes de casos"],
+            surfaces: &["Territorio", "Casos", "Informes de casos"],
             watches_depend: false,
         },
         Binding {

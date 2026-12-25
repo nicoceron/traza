@@ -85,7 +85,7 @@ async fn run(caller: Caller, Body(run): Body<Run>) -> Out<Json<Option<usage::Att
     let unit = Unit {
         workflow: Workflow::Interactive,
         logical_key: &key,
-        resource_id: &run.unit,
+        resource_id: &run.case_id,
         case_id: &run.case_id,
         case_revision: Some(1),
     };

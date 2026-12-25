@@ -40,7 +40,7 @@ test("whoever runs Traza sees which sources answer today and what waits for a pe
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Estado de las fuentes");
   await expect(page.locator("main")).toContainText(/De \d+ fuentes, \d+ responden? hoy/);
   const national = section(page, "Fuentes nacionales");
-  await expect(national.getByRole("row", { name: /Listas de sanciones/ })).toContainText("En servicio");
+  await expect(national.getByRole("row", { name: /Listas oficiales/ })).toContainText("En servicio");
   await look(page);
 
   await national.getByRole("link", { name: "Compras públicas en SECOP II" }).click();
@@ -215,7 +215,8 @@ test("a new download of the directory waits until someone compares it and choose
 type Metric = "billable_units" | "run_attempts";
 type Budget = { budget_id: string; metric: Metric; limit: number | null; revision: number };
 type Summary = { totals: { units: number; attempts: number; refused: number }; budgets: { budget: Budget; remaining: number | null }[] };
-type Ran = { refusal: { code: string } | null; attempt: { outcome: string; units: number } | null };
+type Attempt = { outcome: string; units: number; source_calls: number | null; sources: string[] };
+type Ran = { refusal: { code: string } | null; attempt: Attempt | null };
 
 const usage = async (request: APIRequestContext) => (await (await request.get("/v1/usage/summary")).json()) as Summary;
 
@@ -229,6 +230,12 @@ async function limit(request: APIRequestContext, metric: Metric, value: number |
     data: { expected_revision: now?.revision ?? null, scope: "workspace", metric, limit: value, reason: "Límite de una prueba automática." },
   });
   expect(reply.status(), await reply.text()).toBe(200);
+}
+
+/** Asks the lists for a case on the sample server. Nothing comes back when it could not run. */
+async function ask(request: APIRequestContext, run: { unit: string; case_id: string; outcome?: string; lists?: number }) {
+  const reply = await request.post("/muestra/consulta", { data: { outcome: "completed", ...run } });
+  return reply.ok() ? ((await reply.json()) as Ran) : null;
 }
 
 test("a monthly limit says what is left, changes with a reason and can be taken away", async ({ page, browser, request }) => {
@@ -297,10 +304,7 @@ test("a monthly limit says what is left, changes with a reason and can be taken 
 
 test("runs that start together never go past the limit, and the same work is paid once", async ({ page, request }) => {
   const work = await newCase(request, unique("Consultas al mismo tiempo"));
-  const run = async (unit: string, outcome = "completed") => {
-    const reply = await request.post("/muestra/consulta", { data: { unit, case_id: work, outcome } });
-    return reply.ok() ? ((await reply.json()) as Ran) : null;
-  };
+  const run = (unit: string, outcome = "completed") => ask(request, { unit, case_id: work, outcome });
   test.skip((await request.post("/muestra/consulta", { data: {} })).status() === 404, "only the sample servers run on demand");
   const together = (count: number, one: (at: number) => Promise<Ran | null>) => Promise.all(Array.from({ length: count }, (_, at) => one(at)));
   const paid = (answers: (Ran | null)[]) => answers.reduce((sum, one) => sum + (one?.attempt?.units ?? 0), 0);
@@ -339,6 +343,24 @@ test("runs that start together never go past the limit, and the same work is pai
     await limit(request, "run_attempts", null);
     await limit(request, "billable_units", null);
   }
+});
+
+test("a check of many lists counts once, and every month says each list a single time", async ({ page, request }) => {
+  const work = await newCase(request, unique("Todas las listas de una vez"));
+  const ran = await ask(request, { unit: unique("todas"), case_id: work, lists: 9 });
+  test.skip(!ran, "only the sample servers run on demand");
+  expect(ran?.attempt).toMatchObject({ outcome: "completed", units: 1, source_calls: 2 });
+  expect(ran?.attempt?.sources).toHaveLength(9);
+  await page.goto("/usage");
+  await expect(section(page, "Intentos").getByRole("row").nth(1)).toContainText("y 7 más");
+
+  // What was saved before also says, in every source, which company it was about.
+  await page.locator("main .chips").first().getByRole("link").nth(1).click();
+  await expect(page).toHaveURL(/mes=/);
+  await expect(section(page, "En qué se fueron las verificaciones").getByText("Lista OFAC SDN")).toHaveCount(1);
+  await expect(section(page, "Intentos").getByRole("row").nth(1)).toContainText("Lista OFAC SDN y Lista del Consejo de Seguridad de la ONU");
+  await expect(page.locator("main")).not.toContainText("company-candidate");
+  await look(page);
 });
 
 test("only whoever runs the installation opens the pages of its sources", async ({ browser }) => {

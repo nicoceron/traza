@@ -46,8 +46,27 @@ struct Run {
     unit: Str<3, 200>,
     case_id: Str<1, 160>,
     outcome: Outcome,
+    /// How many of [`LISTS`] it asks.
+    #[serde(default = "two")]
+    lists: usize,
 }
 unchecked!(Run);
+
+const LISTS: [&str; 9] = [
+    "OFAC_SDN",
+    "UN_SECURITY_COUNCIL",
+    "EU_FINANCIAL_SANCTIONS",
+    "WORLD_BANK_DEBARRED",
+    "CO_FISCAL_RESPONSIBILITY",
+    "CO_SECOP2_FINES",
+    "CO_SECOP1_FINES",
+    "CO_SIC_FINES",
+    "CO_INVIMA_FINES",
+];
+
+const fn two() -> usize {
+    2
+}
 
 #[derive(Serialize)]
 struct Ran {
@@ -62,7 +81,7 @@ async fn run(caller: Caller, Body(run): Body<Run>) -> Out<Json<Ran>> {
     let unit = Unit {
         workflow: Workflow::Interactive,
         logical_key: &key,
-        resource_id: &run.unit,
+        resource_id: &run.case_id,
         case_id: &run.case_id,
         case_revision: Some(case.revision),
     };
@@ -74,8 +93,9 @@ async fn run(caller: Caller, Body(run): Body<Run>) -> Out<Json<Ran>> {
     tokio::time::sleep(Duration::from_millis(30)).await;
     let ending = Ending {
         outcome: run.outcome,
-        source_calls: Some(2),
-        sources: vec!["OFAC_SDN".into(), "UN_SECURITY_COUNCIL".into()],
+        // Whoever asks more lists than an attempt has room for leaves the number out.
+        source_calls: i64::try_from(run.lists).ok().filter(|asked| *asked <= 2),
+        sources: LISTS.iter().take(run.lists).map(|list| (*list).to_owned()).collect(),
         error_code: (run.outcome != Outcome::Completed).then_some("SOURCE_UNAVAILABLE"),
     };
     let attempt = caller.write(|tx| usage::record(tx, &unit, &ending)).map_err(|error| {

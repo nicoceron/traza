@@ -294,7 +294,7 @@ test("while a source is paused, whoever needs it reads why and sees what waits f
     await look(person);
     await section(person, "Cómo está Traza ahora").getByRole("link", { name: label }).click();
     await expect(section(person, /^En pausa desde el /)).toContainText(message);
-    await expect(section(person, "Dónde aparece en Traza")).toContainText("Mapa de ciudades");
+    await expect(section(person, "Dónde aparece en Traza")).toContainText("Mapa");
     await section(person, "Qué está afectado").getByRole("link", { name: /^Seguimientos/ }).click();
     await expect(person).toHaveURL(/tipo=/);
     await look(person);

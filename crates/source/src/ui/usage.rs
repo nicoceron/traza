@@ -34,6 +34,8 @@ unchecked!(Asked);
 
 struct View {
     summary: Summary,
+    /// Complete runs that asked each list.
+    lists: Vec<(String, i64)>,
     /// Units of each month that has something, oldest first.
     months: Vec<(Month, i64)>,
     attempts: Slice<Attempt>,
@@ -62,8 +64,10 @@ async fn page(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
     let shown = asked.resultado.unwrap_or(Shown::All);
     let view = caller.read(|tx| {
         let attempts = summary::attempts(tx, asked.mes, shown, asked.cursor.as_deref(), 25)?;
+        let summary = summary::summary(tx, asked.mes)?;
         Ok(View {
-            summary: summary::summary(tx, asked.mes)?,
+            lists: summary::by_list(tx, summary.period)?,
+            summary,
             months: summary::months(tx)?,
             titles: summary::titles(tx, &attempts.items)?,
             names: tx.names()?,
@@ -244,28 +248,29 @@ fn unfinished(view: &View) -> Html {
 fn spent(view: &View) -> Html {
     let summary = &view.summary;
     let work = |row: &Breakdown| {
-        Workflow::parse(&row.key).map_or_else(|| row.key.clone(), |kind| kind.label().into())
+        let name = Workflow::parse(&row.key).map_or(row.key.as_str(), |kind| kind.label());
+        (name.to_owned(), row.units)
     };
-    let source = |row: &Breakdown| source_name(&row.key).to_owned();
+    let list = |(id, units): &(String, i64)| (list_name(id).to_owned(), *units);
     let person = |row: &Breakdown| {
         let (by, id) = row.key.split_once(':').unwrap_or(("", &row.key));
-        starter(by, id, &view.names)
+        (starter(by, id, &view.names), row.units)
     };
     html! {
         section {
             h2 { "En qué se fueron las verificaciones" }
             div.cols {
-                section { h3 { "Tipo de trabajo" } (bars(&summary.by_workflow, &work)) }
-                @if !summary.by_source.is_empty() {
+                section { h3 { "Tipo de trabajo" } (bars(summary.by_workflow.iter().map(work))) }
+                @if !view.lists.is_empty() {
                     section {
                         h3 { "Fuente" }
-                        (bars(&summary.by_source, &source))
-                        @if summary.by_source.len() > 1 { p.muted { "Una verificación puede usar varias fuentes, así que esta lista puede sumar más que el total." } }
+                        (bars(view.lists.iter().map(list)))
+                        @if view.lists.len() > 1 { p.muted { "Una verificación puede usar varias fuentes, así que esta lista puede sumar más que el total." } }
                     }
                 }
                 section {
                     h3 { "Quién las pidió" }
-                    (bars(&summary.by_initiator, &person))
+                    (bars(summary.by_initiator.iter().map(person)))
                     @if summary.by_initiator_truncated { p.muted { "Aquí ves los que más usaron." } }
                 }
             }
@@ -273,13 +278,30 @@ fn spent(view: &View) -> Html {
     }
 }
 
-fn bars(rows: &[Breakdown], name: &dyn Fn(&Breakdown) -> String) -> Html {
-    let most = rows.iter().map(|row| row.units).max().unwrap_or_default().max(1) as f64;
+fn bars(rows: impl Iterator<Item = (String, i64)>) -> Html {
+    let rows: Vec<_> = rows.collect();
+    let most = rows.iter().map(|(_, units)| *units).max().unwrap_or_default().max(1) as f64;
     let rows: Vec<_> = rows
-        .iter()
-        .map(|row| (name(row), None, row.units as f64 / most * 100.0, fmt::int(row.units)))
+        .into_iter()
+        .map(|(name, units)| (name, None, units as f64 / most * 100.0, fmt::int(units)))
         .collect();
     ui::figure_list(&rows)
+}
+
+fn list_name(id: &str) -> &str {
+    if id.contains("plist_") { "Listas propias" } else { source_name(id) }
+}
+
+/// `Lista OFAC SDN, Listas propias y 6 más`. The case behind the attempt has every answer.
+fn asked_lists(attempt: &Attempt) -> String {
+    let mut names: Vec<&str> = attempt.sources.iter().map(|id| list_name(id)).collect();
+    names.dedup();
+    match names.as_slice() {
+        [first, second, _, rest @ ..] if !rest.is_empty() => {
+            format!("{first}, {second} y {} más", rest.len() + 1)
+        }
+        names => listed(names),
+    }
 }
 
 /// Who started a run: a person, a key of another program or the schedule.
@@ -361,14 +383,14 @@ fn runs(view: &View) -> Html {
 }
 
 fn run(attempt: &Attempt, view: &View) -> Vec<ui::Cell> {
-    let sources: Vec<&str> = attempt.sources.iter().map(|id| source_name(id)).collect();
+    let lists = asked_lists(attempt);
     vec![
         time::moment(attempt.occurred_at).into(),
         ui::cell(html! {
             @if let Some(title) = view.titles.get(&attempt.case_id) {
                 a href=(traza_cases::ui::href(&attempt.case_id, "")) { (title) }
             } @else { "Un caso que no puedes abrir" }
-            small { (attempt.workflow.label()) @if !sources.is_empty() { ", " (listed(&sources)) } }
+            small { (attempt.workflow.label()) @if !lists.is_empty() { ", " (lists) } }
         }),
         starter(&attempt.initiator, &attempt.principal_id, &view.names).into(),
         ui::cell(html! {

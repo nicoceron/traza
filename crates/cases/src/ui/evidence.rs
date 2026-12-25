@@ -60,12 +60,12 @@ fn record(cases: &Cases, item: &Evidence, blocked: &BTreeSet<String>) -> Html {
                 (ui::note(Tone::Warn, "Fuente en pausa", "Quien opera las fuentes la suspendió. No se puede usar para decidir hasta que vuelva."))
             }
             (body(cases, item))
+            p { a href={ "problemas?evidencia=" (item.evidence_id) } { "Ver o reportar un problema con esta evidencia" } }
             (ui::more("Procedencia y huella", ui::facts_lines([
                 ("Fuente", html! { (item.source_identity) }),
                 ("Versión de la fuente", html! { (item.source_revision) }),
                 ("SHA-256", html! { code { (item.sha256) } }),
             ])))
-            p { a href={ "problemas?evidencia=" (item.evidence_id) } { "Ver o reportar un problema con esta evidencia" } }
         }
     }
 }

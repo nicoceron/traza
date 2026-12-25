@@ -14,8 +14,9 @@ use traza_web::Req;
 
 use crate::{budget, ledger, month::Month};
 
-/// Checks one attempt may make, as every stored attempt declares.
+/// Questions to sources and names of sources that one stored attempt has room for.
 const CALLS: i64 = 2;
+const NAMES: usize = 20;
 const EXPIRED: &str = "RUN_LEASE_EXPIRED";
 
 choice! {
@@ -35,13 +36,6 @@ choice! {
         Interrupted = "interrupted" => "Interrumpido",
         Reused = "reused" => "Reutilizó una respuesta",
         Refused = "refused" => "Sin cupo",
-    }
-}
-
-impl Outcome {
-    /// Whether a run that ended this way knows how many sources it asked.
-    const fn counted(self) -> bool {
-        matches!(self, Self::Completed | Self::Partial | Self::Reused | Self::Refused)
     }
 }
 
@@ -124,7 +118,8 @@ pub struct Unit<'a> {
 #[derive(Debug, Clone)]
 pub struct Ending<'a> {
     pub outcome: Outcome,
-    /// Sources that were really asked, or `None` when that is unknown.
+    /// Sources that were really asked, or `None` when that is unknown. What is stored has room
+    /// for two, so a run that asked more counts as two and still names them all in `sources`.
     pub source_calls: Option<i64>,
     pub sources: Vec<String>,
     pub error_code: Option<&'a str>,
@@ -281,9 +276,9 @@ pub fn admit(tx: &Tx, unit: &Unit, until: At) -> Result<Option<Refusal>> {
 
 /// Saves how a unit ended. Only its first complete run costs a unit.
 ///
-/// It is charged to whoever was admitted, even if someone else finishes it. Complete, partial
-/// and reused runs say how many sources they asked, from none to two. A run that took longer
-/// than what it reserved answers `USAGE_RESERVATION_EXPIRED` if others used up what was left.
+/// It is charged to whoever was admitted, even if someone else finishes it. A run that took
+/// longer than what it reserved answers `USAGE_RESERVATION_EXPIRED` if others used up what was
+/// left. Nothing else about a finished run stops it from being saved.
 pub fn record(tx: &Tx, unit: &Unit, ending: &Ending) -> Result<Attempt> {
     let held = Held::find(tx, unit.logical_key)?;
     let live = held.as_ref().is_some_and(|held| held.until > tx.now());
@@ -335,9 +330,12 @@ fn append(
     refusal: Option<Refusal>,
 ) -> Result<Attempt> {
     let tenant = tx.tenant()?;
+    if (ending.outcome == Outcome::Refused) != refusal.is_some() {
+        return Err(Error::internal("only a limit refuses a run"));
+    }
     ending.sources.sort();
     ending.sources.dedup();
-    let calls = told(&ending, refusal.is_some())?;
+    ending.sources.truncate(NAMES);
     let (last, billed) = tx
         .one(
             "SELECT COALESCE(MAX(attempt_number), 0), COALESCE(MAX(units), 0) FROM usage_attempt
@@ -361,7 +359,7 @@ fn append(
         outcome: ending.outcome,
         units: i64::from(complete && !billed),
         already_billed: complete && billed,
-        source_calls: calls,
+        source_calls: asked(&ending),
         sources: ending.sources,
         principal_id: by.principal,
         initiator: by.initiator,
@@ -379,20 +377,15 @@ fn append(
     Ok(attempt)
 }
 
-/// How many questions reached the sources, when what a run says about itself is enough to count it.
-fn told(ending: &Ending, refused: bool) -> Result<Option<i64>> {
-    let calls = ending.source_calls.filter(|_| ending.outcome.counted());
-    let valid = ending.outcome.counted() == calls.is_some()
-        && calls.is_none_or(|calls| (0..=CALLS).contains(&calls))
-        && (ending.outcome == Outcome::Refused) == refused
-        && ending.sources.len() <= 20;
-    if valid {
-        return Ok(calls);
-    }
-    Err(Error::integrity(
-        "USAGE_ATTEMPT_INVALID",
-        "Lo que informó la consulta no alcanza para contarla.",
-    ))
+/// How many sources a run asked, as it is stored. One that does not say it is counted by the
+/// sources it names, and one that was cut off cannot prove how many it asked.
+fn asked(ending: &Ending) -> Option<i64> {
+    let named = match ending.outcome {
+        Outcome::Completed | Outcome::Partial => ending.sources.len() as i64,
+        Outcome::Reused | Outcome::Refused => 0,
+        Outcome::Failed | Outcome::Cancelled | Outcome::Interrupted => return None,
+    };
+    Some(ending.source_calls.unwrap_or(named).clamp(0, CALLS))
 }
 
 fn store(tx: &Tx, attempt: &Attempt, payload: &str) -> Result<()> {

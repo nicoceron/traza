@@ -33,6 +33,8 @@ fn spend(tx: &Tx, month: Month, runs: i64) -> Result<()> {
         let at = month.starts() + TimeDelta::hours(24 * day + 10);
         let key = digest(&(month, day));
         let id = format!("attempt-{}", &key[..40]);
+        // Each run was about another company, and its sources say which.
+        let company = format!("company-candidate-{key}");
         let attempt = json!({
             "schema_version": "usage-attempt/1",
             "attempt_id": id,
@@ -47,7 +49,7 @@ fn spend(tx: &Tx, month: Month, runs: i64) -> Result<()> {
             "units": 1,
             "already_billed": false,
             "source_calls": 2,
-            "sources": ["OFAC_SDN", "UN_SECURITY_COUNCIL"],
+            "sources": [format!("{company}:OFAC_SDN"), format!("{company}:UN_SECURITY_COUNCIL")],
             "principal_id": OWNER,
             "initiator": "scheduler",
             "credential_id": null,
