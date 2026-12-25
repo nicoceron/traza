@@ -289,9 +289,21 @@ pub fn is_joiner(word: &str) -> bool {
     JOINERS.contains(&word)
 }
 
+/// `CAR_T1743_DIAS_MORA`: the superintendence of public services writes the number of its form
+/// before the name of the column.
+pub fn without_form(name: &str) -> &str {
+    let mark = name.as_bytes().windows(5).position(|five| five.eq_ignore_ascii_case(b"car_t"));
+    let own = mark.and_then(|at| {
+        let form = &name[at + 5..];
+        let own = form.trim_start_matches(|c: char| c.is_ascii_digit());
+        own.strip_prefix('_').filter(|_| own.len() < form.len())
+    });
+    own.unwrap_or(name)
+}
+
 /// Cuts a name into lower-case pieces without accents.
 fn pieces(name: &str) -> Vec<String> {
-    let name = mend(name);
+    let name = mend(without_form(name));
     let glued = !name.trim().contains(' ');
     let mut spaced = String::with_capacity(name.len() + 8);
     let mut low = 0;

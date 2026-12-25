@@ -74,7 +74,7 @@ sede | Sede | office | sede, sucursal, centro atencion |
 facultad | Facultad | office | facultad, escuela academica, departamento academico |
 prestador_salud | Prestador de salud | office | ips, ese, upgd, prestador salud, hospital, clinica, centro salud, puesto salud, institucion salud, empresa social estado, unidad primaria generadora | prestador_salud
 aseguradora | Aseguradora de salud | company | eps, eapb, aseguradora, administradora, entidad administradora, epsi | eps
-juzgado | Juzgado o tribunal | office | juzgado, tribunal, corte, sala, magistrado, juez, consejo estado |
+juzgado | Juzgado o tribunal | office | juzgado, tribunal, corte constitucional, corte suprema, alta corte, sala, magistrado, juez, consejo estado |
 fuerza | Fuerza pública o grupo armado | office | fuerza publica, policia, ejercito, estacion policia, grupo armado, estructura armada, bloque, frente, fuerza, armado |
 biblioteca | Biblioteca o espacio cultural | office | biblioteca, museo, casa cultura, archivo historico cultural, teatro, espacio cultural |
 
@@ -96,6 +96,7 @@ licencia | Licencia o permiso | act | licencia, permiso, concesion, autorizacion
 titulo_minero | Título minero | act | titulo minero, solicitud minera, frente explotacion, mina, area minera, rucom, regalia minera, barequero | titulo_minero
 certificado | Certificado | act | certificado, certificacion, constancia, diploma, certificador, titulacion, predio certificado |
 matricula | Matrícula o registro | act | matricula, inscripcion, registro, renovacion, registro mercantil, rnt, registro nacional turismo, personeria, personeria juridica | matricula_mercantil
+matricula_inmobiliaria | Matrícula inmobiliaria | act | matricula inmobiliaria, folio matricula, folio inmobiliario | matricula_inmobiliaria
 visita | Visita, auditoría o control | act | visita, auditoria, inspeccion, seguimiento, control, vigilancia, verificacion, hallazgo, plan mejoramiento, interventoria, supervision, evaluacion, mision |
 norma | Norma o acto administrativo | act | norma, resolucion, decreto, ley, acuerdo, ordenanza, circular, acto administrativo, normatividad, normativa, reglamento, articulo, jurisprudencia, concepto juridico |
 documento | Documento | act | documento, acta, informe, oficio, escritura, libro, publicacion, formulario, carta, folio, plano, archivo, articulo cientifico, boletin, anexo, estudio |
@@ -111,6 +112,9 @@ ingreso | Ingreso o recaudo | money | ingreso, recaudo, renta, regalia, transfer
 gasto | Gasto o pago | money | gasto, pago, egreso, desembolso, costo, inversion, gasto funcionamiento, orden pago, cuenta cobro |
 impuesto | Impuesto o tarifa | money | impuesto, predial, tributo, tasa impositiva, tarifa, peaje, estampilla, contribucion, ica, sobretasa, avaluo, recaudo impuesto |
 credito | Crédito o cartera | money | credito, cartera, prestamo, microcredito, deuda, mora, leasing, tarjeta credito, garantia, colocacion, desembolso credito |
+transaccion | Transacción u operación | act | transaccion |
+fondo | Fondo de inversión o de pensiones | money | fondo inversion, fondo pension, fondo cesantia, fondo capital privado, patrimonio autonomo |
+inversion | Inversión o título valor | money | titulo valor |
 deposito | Depósito o ahorro | money | deposito, ahorro, cuenta ahorro, cdt, captacion, cuenta corriente, monto deposito |
 estado_financiero | Estado financiero | money | activo total, pasivo, patrimonio, utilidad, ingreso operacional, ganancia, perdida, estado financiero, razon financiera, ebitda, activo corriente, pasivo corriente, activo fijo, resultado ejercicio, capital |
 juego | Juego de suerte y azar | act | sorteo, loteria, chance, apuesta, premio mayor, billete, juego suerte azar, premio seco, rifa, raspa |

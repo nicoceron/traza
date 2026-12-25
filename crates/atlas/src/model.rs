@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::LazyLock};
 
 use crate::{
     source::Kind,
-    words::{Vocabulary, Word},
+    words::{Vocabulary, Word, without_form},
 };
 
 /// What kind of thing a column talks about.
@@ -367,13 +367,15 @@ impl Model {
         }
         let mut within: HashMap<(&'static str, String), Vec<Phrase>> = HashMap::new();
         for line in lines(WITHIN) {
-            let (class, rule) = line.split_once(':').expect("class: name => meaning");
-            let id = records.iter().find(|record| record.id == class.trim());
-            let id = id.unwrap_or_else(|| panic!("unknown class {class}")).id;
-            let phrase = phrase(rule, &vocabulary, things, says);
+            let (classes, rule) = line.split_once(':').expect("classes: name => meaning");
             let name = rule.split("=>").next().unwrap_or_default().trim();
-            let name = name.trim_end_matches("/n").trim_end_matches("/t");
-            within.entry((id, plain(name))).or_default().push(phrase);
+            let name = plain(name.trim_end_matches("/n").trim_end_matches("/t"));
+            for class in classes.split_whitespace() {
+                let id = records.iter().find(|record| record.id == class);
+                let id = id.unwrap_or_else(|| panic!("unknown class {class}")).id;
+                let phrase = phrase(rule, &vocabulary, things, says);
+                within.entry((id, name.clone())).or_default().push(phrase);
+            }
         }
         let mut reviewed: HashMap<&'static str, usize> = HashMap::new();
         for line in lines(REVIEWED) {
@@ -426,7 +428,7 @@ impl Model {
 
 /// A name in lower case, without accents or marks: `Cód. Mpio` is `cod mpio`.
 fn plain(name: &str) -> String {
-    traza_kit::text::words(name).join(" ")
+    traza_kit::text::words(without_form(name)).join(" ")
 }
 
 fn starts(words: &[Word], pattern: &[String]) -> bool {

@@ -1,5 +1,5 @@
 # Names whose meaning depends on what the table is.
-# class: exact name => thing.trait[@qualifier] [#conversion] [!privacy]
+# class [class…]: exact name => thing.trait[@qualifier] [#conversion] [!privacy]
 
 # Inventories of information assets rate confidentiality, integrity and availability
 activo_informacion: c => informacion.confidencialidad #categoria
@@ -117,23 +117,23 @@ archivo_contrato: usuario ultima modificacion => usuario.nombre@ultima modificac
 oferta: proponente => proveedor.nombre
 
 # The entities that the financial superintendence watches are banks, insurers and pension funds
-financiero: entidad => banco.nombre
-financiero: nombre entidad => banco.nombre
-financiero: nombreentidad => banco.nombre
-financiero: nombre de entidad => banco.nombre
-financiero: nombre de la entidad => banco.nombre
-financiero: codigo entidad => banco.codigo
-financiero: codigoentidad => banco.codigo
-financiero: codigo de entidad => banco.codigo
-financiero: codigo de la entidad => banco.codigo
-financiero: cod entidad => banco.codigo
-financiero: tipo entidad/n => banco.tipo@codigo
-financiero: tipoentidad/n => banco.tipo@codigo
-financiero: tipo de entidad/n => banco.tipo@codigo
-financiero: codigo tipo entidad => banco.tipo@codigo
-financiero: tipo entidad/t => banco.tipo
-financiero: tipo de entidad/t => banco.tipo
-financiero: nombre tipo entidad => banco.tipo
+financiero fondo_inversion portafolio transaccion_bancaria: entidad => banco.nombre
+financiero fondo_inversion portafolio transaccion_bancaria: nombre entidad => banco.nombre
+financiero fondo_inversion portafolio transaccion_bancaria: nombreentidad => banco.nombre
+financiero fondo_inversion portafolio transaccion_bancaria: nombre de entidad => banco.nombre
+financiero fondo_inversion portafolio transaccion_bancaria: nombre de la entidad => banco.nombre
+financiero fondo_inversion portafolio transaccion_bancaria: codigo entidad => banco.codigo
+financiero fondo_inversion portafolio transaccion_bancaria: codigoentidad => banco.codigo
+financiero fondo_inversion portafolio transaccion_bancaria: codigo de entidad => banco.codigo
+financiero fondo_inversion portafolio transaccion_bancaria: codigo de la entidad => banco.codigo
+financiero fondo_inversion portafolio transaccion_bancaria: cod entidad => banco.codigo
+financiero fondo_inversion portafolio transaccion_bancaria: tipo entidad/n => banco.tipo@codigo
+financiero fondo_inversion portafolio transaccion_bancaria: tipoentidad/n => banco.tipo@codigo
+financiero fondo_inversion portafolio transaccion_bancaria: tipo de entidad/n => banco.tipo@codigo
+financiero fondo_inversion portafolio transaccion_bancaria: codigo tipo entidad => banco.tipo@codigo
+financiero fondo_inversion portafolio transaccion_bancaria: tipo entidad/t => banco.tipo
+financiero fondo_inversion portafolio transaccion_bancaria: tipo de entidad/t => banco.tipo
+financiero fondo_inversion portafolio transaccion_bancaria: nombre tipo entidad => banco.tipo
 
 # Whose is a NIT in a table about something else
 estado_financiero: nit => empresa.nit
@@ -183,3 +183,45 @@ comparendo: placa => vehiculo.placa !personal
 comparendo: placa vehiculo => vehiculo.placa !personal
 activo_informacion: placa => equipo.codigo@placa de inventario
 tramite: placa => tramite.valor@placa
+
+# What a bill of water, power or gas charges besides the consumption
+servicio_publico: conexion/n => servicio.valor@conexion
+servicio_publico: reconexion/n => servicio.valor@reconexion
+servicio_publico: suspension/n => servicio.valor@suspension
+servicio_publico: reinstalacion/n => servicio.valor@reinstalacion
+servicio_publico: suspension y reconexion => servicio.valor@suspension y reconexion
+servicio_publico: corte y reinstalacion => servicio.valor@corte y reinstalacion
+servicio_publico: otros/n => servicio.valor@otros cobros
+servicio_publico: sanciones/n => servicio.valor@sanciones
+servicio_publico: intereses financiacion conexion => servicio.valor@intereses de financiar la conexion
+servicio_publico: revision interna/n => servicio.valor@revision interna
+servicio_publico: revisiones instalacion interna del usuario => servicio.valor@revision interna
+servicio_publico: fecha de revisiones instalacion interna del usuario dd mm aaaa => servicio.fecha@revision interna
+servicio_publico: total factura => servicio.valor@total facturado
+servicio_publico: factura => servicio.codigo@factura !personal
+servicio_publico: fac foes => servicio.codigo@factura foes !personal
+servicio_publico: car inver => servicio.porcentaje@cargo de inversion
+servicio_publico: inversion/n => servicio.porcentaje@cargo de inversion
+servicio_publico: uso => servicio.categoria@uso
+servicio_publico: uso y estrato => servicio.categoria@uso y estrato
+servicio_publico: clase uso => servicio.categoria@uso
+servicio_publico: id mercado => servicio.codigo@mercado de comercializacion
+servicio_publico: mercado codigo => servicio.codigo@mercado de comercializacion
+servicio_publico: nom mercado => servicio.nombre@mercado de comercializacion
+servicio_publico: mercado nombre => servicio.nombre@mercado de comercializacion
+servicio_publico: mercado => servicio.categoria@mercado
+servicio_publico: ubic => servicio.categoria@inmueble rural o urbano
+servicio_publico: dane niu => centro_poblado.codigo@del usuario
+servicio_publico: info predial => predio.tipo@numero predial usado
+servicio_publico: informacion predial => predio.tipo@numero predial usado
+servicio_publico: predial utilizado => predio.tipo@numero predial usado
+servicio_publico: info predial utilizada => predio.tipo@numero predial usado
+
+# The registry of property gives each one a number. Elsewhere it is the one of a merchant
+notariado predio: matricula => matricula_inmobiliaria.codigo
+
+# A figure of a form is found by its row and its column
+financiero fondo_inversion portafolio transaccion_bancaria: columna/n => rubro.codigo@columna
+financiero fondo_inversion portafolio transaccion_bancaria: codigo columna => rubro.codigo@columna
+financiero fondo_inversion portafolio transaccion_bancaria: nombre columna => rubro.nombre@columna
+financiero fondo_inversion portafolio transaccion_bancaria: desc columna => rubro.nombre@columna

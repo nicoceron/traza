@@ -467,3 +467,216 @@ dmgg-8hin 3skv-9na7 kgcd-kt7i f8va-cf4m nbae-kzan: not people
 # Buses that leave each terminal
 eh75-8ah6: not people
 clase_vehiculo => vehiculo.tipo@codigo del runt
+
+# Collective investment funds and voluntary pension funds, day by day (forms 523, 312, 313 and 314)
+qhpu-8ixx: not people
+numero_inversionistas => fondo.cantidad@inversionistas
+codigo_negocio => fondo.codigo@negocio
+tipo_negocio => fondo.tipo@negocio codigo
+subtipo_negocio => fondo.tipo@subtipo de negocio codigo
+retiros_redenciones => fondo.valor@retiros y redenciones
+anulaciones => fondo.valor@anulaciones
+valor_unidad_operaciones => fondo.valor@unidad
+tipo_participacion => fondo.tipo@participacion codigo
+rendimientos_abonados => fondo.valor@rendimientos abonados
+valor_fondo_cierre_dia_t => fondo.valor@al cierre del dia
+aportes_recibidos => fondo.valor@aportes recibidos
+precierre_fondo_dia_t => fondo.valor@precierre del dia
+principal_compartimento => fondo.categoria@principal o compartimento
+numero_unidades_fondo_cierre => fondo.cantidad@unidades al cierre del dia anterior #decimal
+
+gpzw-wmxd: not people
+otros_retiros_valor_pesos => fondo.valor@otros retiros
+aportes_traslados_recibidos => fondo.valor@aportes y traslados recibidos
+traslados_aportes_valor_pesos => fondo.valor@traslados de aportes a otros fondos
+rendimientos_abonados_dia => fondo.valor@rendimientos abonados
+rentabilidad_30_dias => fondo.porcentaje@rentabilidad de 30 dias
+rentabilidad_180_dias => fondo.porcentaje@rentabilidad de 180 dias
+rentabilidad_360_dias => fondo.porcentaje@rentabilidad de 360 dias
+retiros_aportes_dif_mesada => fondo.valor@retiros distintos de las mesadas
+valor_unidad_operaciones => fondo.valor@unidad
+anulaciones_valor_pesos => fondo.valor@anulaciones
+otras_comisiones_valor_pesos => fondo.valor@otras comisiones
+valor_fondo_cierre_dia_t_1 => fondo.valor@al cierre del dia anterior
+valor_fondo_cierre_dia_t_2 => fondo.valor@al cierre del dia
+valor_fondo_cierre_dia_t => fondo.cantidad@unidades al cierre del dia anterior #decimal
+traslados_aseguradoras_rentas => fondo.valor@traslados a aseguradoras para rentas vitalicias
+precio_cierre_fondo_dia_t => fondo.valor@precierre del dia
+mesada_pensionales_valor => fondo.valor@mesadas pensionales
+
+# Every act written in the registry of property
+7y2j-43cv: not people
+pk => transaccion.codigo
+orip => dependencia.codigo@oficina de registro
+num_anotacion => transaccion.codigo@anotacion
+cod_natujur => transaccion.tipo@acto juridico codigo
+nombre_natujur => transaccion.tipo@acto juridico
+valor => transaccion.valor
+tiene_valor => transaccion.marca@tiene valor
+tiene_mas_de_un_valor => transaccion.marca@tiene mas de un valor
+count_de => transaccion.cantidad@otorgantes
+count_a => transaccion.cantidad@receptores
+fecha_radica_texto => transaccion.fecha@radicacion
+year_radica => transaccion.anio@radicacion
+fecha_apertura_texto => matricula_inmobiliaria.fecha@apertura
+estado_folio => matricula_inmobiliaria.estado
+folios_derivados => matricula_inmobiliaria.descripcion@derivadas
+predios_nuevos => transaccion.marca@primera anotacion del folio
+dinamica_2024 => transaccion.marca@dinamica inmobiliaria
+categoria_ruralidad_2024 => municipio.categoria@ruralidad
+documento_justificativo => documento.descripcion@justificativo
+
+# Procedures filed in the national registry of transport
+akpq-tuqi: not people
+cod_tramite => tramite.codigo@runt
+tipo_actor => tramite.categoria@actor que lo radica
+registro => tramite.categoria@registro del runt
+descripcion_del_tramite_radicado => tramite.nombre
+fecha => tramite.fecha@radicacion
+cantidad => tramite.cantidad@radicados
+
+ps88-5e3v 8kpz-m6cc: not people
+
+# What the clients of the banks do in each channel
+bzdm-fkaz: not people
+codigo_serrvicio_transaccional => transaccion.categoria@servicio transaccional codigo
+codigo_mecanismo_confirmacion => transaccion.categoria@mecanismo de confirmacion codigo
+cantidad_operaciones => transaccion.cantidad
+codigo_operacion => transaccion.tipo@codigo
+codigo_canal_distribucion => transaccion.medio@canal de distribucion codigo
+codigo_tipo_persona => persona.tipo@natural o juridica codigo
+monto_operaciones => transaccion.valor
+fecha_corte => transaccion.fecha@corte
+
+# Fuel that leaves the plants, in gallons
+fbht-2fzd 339g-zjac macx-96u2: not people
+tipo_comprador => operador.tipo@comprador
+subtipo_comprador => operador.tipo@subtipo de comprador
+tipo_proveedor => operador.tipo@proveedor
+subtipo_proveedor => operador.tipo@subtipo de proveedor
+departamento => departamento.nombre@destino
+municipio => municipio.nombre@destino
+codigo_municipio_dane_destino => municipio.codigo@destino
+codigo_municipio_dane => municipio.codigo@proveedor
+zona_frontera => zona.marca@frontera
+volumen_despachado => mineral.volumen@despachado [galones]
+
+# Changes to the contracts of SECOP II
+u8cx-r425: not people
+identificador => contrato.codigo@modificacion en secop
+identificador_modificacion => contrato.codigo@modificacion
+id_contrato => contrato.codigo
+identificador_requerimiento => solicitud.codigo@requerimiento de compra
+codigo_empresa_creadora => empresa.codigo@crea la modificacion
+codigo_empresa_de_version => empresa.codigo@crea la version
+autor_version => usuario.codigo@autor de la version !personal
+liquidacion => contrato.marca@liquidacion
+fuente_del_registro => contrato.origen_dato@registro
+marca_de_tiempo_cdc => contrato.fecha@marca de tiempo cdc
+metodo_pago => contrato.categoria@metodo de pago
+direccion_de_la_operacion => contrato.direccion@modificacion !open
+dias_extendidos => contrato.duracion@prorroga en dias
+nombre_aplicacion_creacion => software.nombre@donde se creo la modificacion
+archivo_version_anterior => documento.nombre@version anterior del contrato
+acta_de_liquidacion => documento.nombre@acta de liquidacion
+fecha_de_aprobacion => contrato.fecha@aprobacion de la modificacion
+fecha_creacion => contrato.fecha@creacion de la modificacion
+fecha_de_carga => contrato.fecha@carga de la modificacion
+fecha_version => contrato.fecha@version
+numero_version => contrato.version
+version_anterior_del_contrato => contrato.version@anterior
+sustituto_version => contrato.version@sustituto
+proposito_modificacion => contrato.objeto@modificacion
+descripcion => contrato.descripcion@modificacion
+
+# Bills of gas by pipe (form B.1)
+emau-zp5d: not people
+ubicacion => servicio.categoria@inmueble rural o urbano
+fch_revision_int => servicio.fecha@revision interna
+suspen_reconex => servicio.valor@suspension y reconexion
+corte_reinstal => servicio.valor@corte y reinstalacion
+fch_maxima_pago => servicio.fecha@limite de pago
+valor_refacturam3 => servicio.volumen@refacturado [metros cúbicos]
+hogar_comun_sust => hogar.marca@comunitario o sustituto
+vivienda_int_prior => vivienda.marca@interes prioritario
+consumo => servicio.consumo [metros cúbicos]
+interes_finconx => servicio.valor@intereses de financiar la conexion
+interes_mora_acu => credito.valor@intereses de mora acumulados
+
+# Users of electric energy (form TC1)
+endg-udcv: not people
+car_t1732_codigo_conexion => equipo.codigo@transformador o alimentador del usuario
+car_t1732_nivel_tension_prim => servicio.categoria@nivel de tension primario
+car_t1732_porc_propiedad => servicio.porcentaje@propiedad del activo
+conexion_red => servicio.tipo@red aerea o subterranea
+car_t1732_id_comer => operador.codigo@comercializador
+car_t1732_cod_frontera_comer => servicio.codigo@frontera comercial
+car_t1732_cod_transformador => equipo.codigo@transformador
+car_t1732_dane_niu => centro_poblado.codigo@del usuario
+ubicacion => servicio.categoria@inmueble rural o urbano
+condiciones_esp => servicio.categoria@condiciones especiales
+tipo_area_esp => zona.tipo@area especial
+car_t1732_cod_area_esp => zona.codigo@area especial
+autogenerador => usuario.categoria@autogenerador
+exporta_energia => servicio.marca@exporta energia
+replace_car_t1732_capacidad => energia.capacidad@autogeneracion [kilovatios]
+tipo_generacion => energia.tipo@autogeneracion
+car_t1732_cod_frontera_autog => servicio.codigo@frontera de autogeneracion
+fecha_opera => energia.fecha_inicio@autogeneracion
+contrato_resp => contrato.marca@respaldo
+car_t1732_cap_contrato_resp => contrato.capacidad@respaldo [kilovatios]
+
+# Bills of electric energy to regulated users (form TC2)
+gw2d-7n7y: not people
+car_t1743_cons_usuario => servicio.consumo@del usuario [kilovatios hora]
+car_t1743_cons_cdc => servicio.consumo@comunitario distribuido [kilovatios hora]
+car_t1743_cons_prom_sem => servicio.consumo@promedio de seis meses [kilovatios hora]
+car_t1743_cons_subsist => servicio.consumo@subsistencia [kilovatios hora]
+val_fact_cu => servicio.valor@facturacion por consumo del usuario
+val_fact_cdc => servicio.valor@facturacion por consumo comunitario
+car_t1743_rft_cu => servicio.consumo@refacturado del usuario [kilovatios hora]
+car_t1743_rft_cdc => servicio.consumo@refacturado comunitario [kilovatios hora]
+val_rft_cu => servicio.valor@refacturacion por consumo del usuario
+val_rft_cons_cdc => servicio.valor@refacturacion por consumo comunitario
+car_t1743_nro_familias => hogar.cantidad@en inquilinato o barrio subnormal
+val_subs_usu => subsidio.valor@del usuario
+val_rft_subs_usu => subsidio.valor@refacturado
+car_t1743_nro_fact_foes => servicio.cantidad@facturas del foes
+val_foes_apl_cu => subsidio.valor@foes al usuario
+val_foes_apl_cdc => subsidio.valor@foes al consumo comunitario
+val_rft_foes_apl_cu => subsidio.valor@foes refacturado al usuario
+val_rft_foes_apl_cdc => subsidio.valor@foes refacturado al consumo comunitario
+val_contrib => impuesto.valor@contribucion de solidaridad
+rft_val_contrib => impuesto.valor@contribucion refacturada
+val_interes_mora_cnr => credito.valor@intereses de mora de contribuciones no recaudadas
+val_cartera_cons => credito.valor@cartera por consumo
+val_cartera_contrib => credito.valor@cartera por contribuciones
+car_t1743_tvc => servicio.cantidad@eventos compensados hasta el mes anterior
+car_t1743_veces => servicio.cantidad@eventos de compensacion en el mes
+car_t1743_thc => servicio.duracion@compensada en el periodo anterior #decimal [horas]
+car_t1743_hc => servicio.duracion@compensacion en el mes #decimal [horas]
+car_t1743_cec => servicio.consumo@estimado a compensar [kilovatios hora]
+vc => servicio.valor@compensacion total
+vcd => servicio.valor@compensacion por duracion
+vcf => servicio.valor@compensacion por numero de eventos
+conpu => servicio.valor@compensaciones no pagadas
+rft_compensa => servicio.valor@refacturacion por compensacion
+tipo_medidor => equipo.tipo@medidor
+car_t1743_cod_medidor => equipo.codigo@medidor !personal
+tarifa_apl => impuesto.valor@tarifa aplicada
+fch_publ_tarifa_apl => impuesto.fecha@publicacion de la tarifa
+car_t1743_carga_contratada => servicio.capacidad@contratada [kilovoltamperios]
+car_t1743_cons_ene_react => energia.consumo@reactiva medida [kilovoltamperios reactivos hora]
+car_t1743_cons_ene_react_1 => energia.consumo@reactiva facturada [kilovoltamperios reactivos hora]
+tarifa_ene_react => impuesto.valor@tarifa de energia reactiva
+fact_cons_ene_react => servicio.valor@facturacion de energia reactiva
+val_rft_ene_react => servicio.valor@refacturacion de energia reactiva
+car_t1743_ene_activa_export => energia.resultado@activa exportada a la red [kilovatios hora]
+car_t1743_ene_activa_import => energia.consumo@activa importada de la red [kilovatios hora]
+car_t1743_cons_recup => servicio.consumo@recuperado [kilovatios hora]
+valor_cons_recuperado => servicio.valor@consumo recuperado
+info_pred_util => predio.tipo@numero predial usado
+car_t1743_tipo_usu_rc => usuario.categoria@riesgo de cartera
+fch_ini_per_fact => servicio.fecha_inicio@periodo facturado
+fch_lectura_act => servicio.fecha@lectura actual
+fch_lectura_ant => servicio.fecha@lectura anterior

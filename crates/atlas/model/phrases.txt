@@ -655,9 +655,9 @@ numero predial => predio.codigo
 num pred => predio.codigo
 codigo predial => predio.codigo
 cedula catastral => predio.codigo
-matricula inmobiliaria => predio.codigo@matricula inmobiliaria
+matricula inmobiliaria => matricula_inmobiliaria.codigo
 avaluo => predio.valor@avaluo
-folio matricula => predio.codigo@matricula inmobiliaria
+folio matricula => matricula_inmobiliaria.codigo
 codigo area => estacion.codigo@area
 codigo estacion => estacion.codigo
 nombre estacion => estacion.nombre
@@ -672,7 +672,7 @@ subzona hidrografica => cuenca.nombre@subzona
 ## Utilities (SUI)
 niu => servicio.codigo@usuario !personal
 numero identificacion usuario => servicio.codigo@usuario !personal
-car carg => presupuesto.periodo@cargue
+car carg => *.periodo@cargue
 ano reporte => *.anio@reporte
 mes reporte => *.mes@reporte
 fecha corte => *.fecha@corte
@@ -1521,3 +1521,72 @@ recaudo sin situacion fondo => ingreso.valor@recaudo sin situacion de fondos
 # How many nobody could describe
 sin informacion/n => *.cantidad@sin informacion
 sin dato/n => *.cantidad@sin datos
+
+# Bills of water, power and gas, as the superintendence of public services asks for them
+car carg ano => *.anio@cargue
+car carg mes => *.mes@cargue
+estrato sector => servicio.estrato@o sector de consumo
+sector consumo => servicio.categoria@sector de consumo
+nivel tension => servicio.categoria@nivel de tension
+grupo calidad => servicio.categoria@grupo de calidad
+dia facturacion => servicio.duracion@facturada en dias
+valor total facturacion => *.valor@total facturado
+facturacion consumo => servicio.valor@facturacion por consumo
+facturacion cargo fijo => servicio.valor@facturacion por cargo fijo
+refacturacion consumo => servicio.consumo@refacturado
+valor refacturacion consumo => servicio.valor@refacturacion por consumo
+consumo energia reactivo => energia.consumo@reactiva
+facturacion consumo energia reactivo => servicio.valor@facturacion de energia reactiva
+refacturacion energia reactivo => energia.consumo@reactiva refacturada
+valor refacturacion energia reactivo => servicio.valor@refacturacion de energia reactiva
+cargo distribucion/n => servicio.valor@cargo de distribucion
+cargo comercializacion/n => servicio.valor@cargo de comercializacion
+cargo comercial/n => servicio.valor@cargo de comercializacion
+cargo transporte/n => servicio.valor@cargo de transporte
+codigo circuito => equipo.codigo@circuito
+codigo circuito linea => equipo.codigo@circuito o linea
+valor contribucion => impuesto.valor@contribucion
+suscriptor total => usuario.cantidad@total
+valor mora => credito.valor@en mora
+saldo mora => credito.valor@saldo en mora
+interes mora => credito.valor@intereses de mora
+dia mora => credito.duracion@en mora
+== foes aplicado => subsidio.valor@foes
+valor subsidio contrato => servicio.valor@subsidio o contribucion
+porcentaje subsidio contrato => servicio.porcentaje@subsidio o contribucion
+sub facturacion estado => subsidio.valor@facturado al estrato
+subsidio facturacion estrato => subsidio.valor@facturado al estrato
+dane poblado => centro_poblado.codigo
+lectura ant => *.resultado@lectura anterior
+lectura act => *.resultado@lectura actual
+numero matricula inmobiliaria => matricula_inmobiliaria.codigo
+mat inmobiliaria => matricula_inmobiliaria.codigo
+== mat inmob => matricula_inmobiliaria.codigo
+== m inmobiliaria => matricula_inmobiliaria.codigo
+
+# Forms of the financial superintendence: the unit, the row and the column of each figure
+= renglon/n => rubro.codigo@renglon
+codigo renglon => rubro.codigo@renglon #codigo
+nombre renglon => rubro.nombre@renglon
+descripcion renglon => rubro.nombre@renglon
+= subcuenta/n => rubro.codigo@subcuenta
+codigo subcuenta => rubro.codigo@subcuenta #codigo
+nombre subcuenta => rubro.nombre@subcuenta
+unidad captura/n => *.categoria@unidad de captura codigo
+unidad captura/t => *.categoria@unidad de captura
+nombre unidad captura => *.categoria@unidad de captura
+codigo unidad captura => *.categoria@unidad de captura codigo
+codigo patrimonio => fondo.codigo
+nombre patrimonio => fondo.nombre
+tipo patrimonio/n => fondo.tipo@codigo
+codigo tipo patrimonio => fondo.tipo@codigo
+nombre tipo patrimonio => fondo.tipo
+subtipo patrimonio/n => fondo.tipo@subtipo codigo
+codigo subtipo patrimonio => fondo.tipo@subtipo codigo
+nombre subtipo patrimonio => fondo.tipo@subtipo
+tipo patrimonio/t => atractivo.tipo
+
+# "Corte" is the day of a count, and in a pasture the grass that is cut
+matricula corte => estudiante.cantidad@matriculados al corte
+pasto corte => cultivo.area@pasto de corte
+cotizando actualmente fondo pension => persona.marca@cotiza a un fondo de pensiones

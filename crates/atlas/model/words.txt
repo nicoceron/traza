@@ -68,7 +68,7 @@ estado: edo est estados
 vereda: ver veredas
 corregimiento: correg corregimientos
 centro: cen ctro
-poblado: poblados poblad
+poblado: poblados poblad cpoblado
 servicio: servicios
 establecimiento: estab establec establecimientos establ
 habilitacion: habil hab
@@ -177,8 +177,18 @@ capacidad: capac
 variedad:
 caracteristica: caract
 suscriptor: susc suscriptores
+subsidio: subs
+contribucion: contrib
+conexion: conex
+reconexion: reconex
+suspension: suspen
+refacturacion: refac refactura rft
+lectura: lect
+vencimiento: vcto vencim
+reconocimiento: recon
+subtipo: sub_tipo
 residencial:
-facturacion: fact facturado
+facturacion: fact factu facturado
 comprobante: cpte
 sucursal: suc
 enero: ene jan january
