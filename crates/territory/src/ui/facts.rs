@@ -7,7 +7,7 @@ use traza_web::{
 };
 
 use crate::{
-    dane::{self, CITY_PRICES, POPULATION, PRICES_NOW, VALUE_ADDED, WORK},
+    dane::{self, CITY_PRICES, POPULATION, PRICES_NOW, Table, VALUE_ADDED, WORK},
     estimates::{self, Published},
     measures::{self, INDICATORS, Reading, dated, estimate, latest},
     places::{Level, Place},
@@ -37,6 +37,19 @@ impl Fact {
         }
     }
 
+    /// A figure of today. The DANE stopped publishing some series years ago, and their last
+    /// value says nothing about now.
+    fn current(name: &str, table: &'static Table, reading: Option<Reading>) -> Self {
+        let last = table.periods(None).pop();
+        match reading {
+            Some(reading) if last.is_some_and(|last| last != reading.period) => Self {
+                when: format!("Publicado hasta {}", measures::period(&reading.period)),
+                ..Self::new(name, table.id, None)
+            },
+            reading => Self::new(name, table.id, reading),
+        }
+    }
+
     fn survey(name: String, row: &Published) -> Self {
         Self {
             name,
@@ -56,17 +69,22 @@ pub fn department(place: &Place) -> Vec<Fact> {
     INDICATORS.iter().map(fact).collect()
 }
 
-/// What is published for a municipality by itself.
+/// What is published for a municipality by itself. Bogotá has the figures of a department too.
 pub fn municipality(place: &Place) -> Vec<Fact> {
-    let mut facts = vec![Fact::new("Población", POPULATION, None)];
+    let mut facts = match place.is_bogota() {
+        true => department(place.department()),
+        false => vec![Fact::new("Población", POPULATION, None)],
+    };
     let mut add = |id: &str, field: &str, name: &str| {
         if let Some(table) = dane::table(id) {
-            facts.push(Fact::new(name, id, latest(table, place, field)));
+            facts.push(Fact::current(name, table, latest(table, place, field)));
         }
     };
     add(VALUE_ADDED, "current_price_cop_billions", "Tamaño de la economía (valor agregado)");
-    let share = "department_value_added_share_percent";
-    add(VALUE_ADDED, share, measures::field_name(VALUE_ADDED, share));
+    if !place.is_bogota() {
+        let share = "department_value_added_share_percent";
+        add(VALUE_ADDED, share, measures::field_name(VALUE_ADDED, share));
+    }
     add(CITY_PRICES, "monthly_variation_percent", "Cambio de precios en el mes");
     facts
 }
@@ -111,7 +129,7 @@ pub fn national() -> Vec<Fact> {
 }
 
 /// The table of one place, with the position only where departments can be put in order.
-pub fn table(facts: Vec<Fact>) -> Html {
+pub fn table(name: &str, facts: Vec<Fact>) -> Html {
     let ranked = facts.iter().any(|fact| fact.position.is_some());
     let mut columns = vec![Column::new("Dato"), Column::num("Valor")];
     if ranked {
@@ -128,5 +146,5 @@ pub fn table(facts: Vec<Fact>) -> Html {
         row.push(cell(fact.when));
         row
     });
-    html! { (ui::table(columns).rows(rows)) }
+    html! { (ui::table(columns).label(name).rows(rows)) }
 }

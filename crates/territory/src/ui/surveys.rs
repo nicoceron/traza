@@ -10,20 +10,23 @@ use traza_web::{
     ui::{self, Item, Mark, Origin, Tone},
 };
 
-use super::{consumer, page};
+use super::{consumer, notice, page};
 use crate::{
+    address,
     anda::HOST,
     api::may_read_surveys,
     brief::published::Family,
-    estimates,
+    estimates::{self, typing},
     measures::survey_period,
     questions::{self, Question},
-    surveys::{self, Catalogue, Kind, Search, Study, Variable, Within},
+    surveys::{self, Catalogue, Kind, Lead, Study, Variable, Within},
 };
 
 const PATH: &str = "/markets/encuestas";
 const PAGE: usize = 20;
 const VARIABLES: usize = 100;
+/// Questions named under a survey in the results of a search.
+const ANSWERS: usize = 3;
 
 pub(super) fn routes() -> Routes {
     Routes::new().page(PATH, list).page("/markets/encuestas/{study_id}", study)
@@ -47,25 +50,18 @@ impl Wanted {
 
 async fn list(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
     may_read_surveys(&caller)?;
-    let asked = Search {
-        query: q.q.clone(),
-        offset: q.offset(PAGE),
-        limit: serde_json::from_value(PAGE.into())?,
-        ..Search::default()
-    };
-    let (found, catalogue) = surveys::search(&caller.app, &asked).await?;
-    let items = found.items.iter().filter_map(|summary| {
-        Some(item(catalogue.get(&summary.study_id)?, summary.variable_count))
-    });
+    let (found, catalogue) = surveys::leads(&caller.app, &typing(&q.q)).await?;
+    let answered = found.iter().filter(|lead| !lead.answers.is_empty()).count();
+    let items = found.iter().skip(q.offset(PAGE)).take(PAGE).map(|lead| item(lead, &q.q));
     let results = html! {
-        div.stack.tight {
-            @if found.total == 0 { (nothing(&q.q, &catalogue)) } @else {
-                p.muted {
-                    (fmt::count(found.total as i64, "encuesta", "encuestas"))
-                    ". Primero están las que ya tienen cifras."
+        @if found.is_empty() { (nothing(&q.q, &catalogue)) } @else {
+            section {
+                h2 { (fmt::count(found.len() as i64, "encuesta", "encuestas")) }
+                @if (1..found.len()).contains(&answered) {
+                    p.muted { "Primero están las que ya tienen cifras." }
                 }
                 (ui::items(items))
-                (ui::pager_for(q.pagina.max(1), found.total.div_ceil(PAGE)))
+                (ui::pager_for(q.pagina.max(1), found.len().div_ceil(PAGE)))
             }
         }
     };
@@ -97,9 +93,9 @@ async fn list(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
 /// Why the list has only a few surveys, when the complete one could not be read.
 fn incomplete(catalogue: &Catalogue) -> Html {
     let Some(error) = &catalogue.missing else { return html! {} };
-    ui::note(
+    notice(
         Tone::Info,
-        "Por ahora solo ves las encuestas con cifras listas",
+        "Por ahora solo ves las encuestas con cifras listas.",
         html! {
             "No se pudo leer la lista completa del DANE. " (error.message())
             @if error.is("LIVE_DATA_OFF") { " " a href="/datos" { "Encender consultas en vivo" } }
@@ -121,23 +117,42 @@ fn nothing(query: &str, catalogue: &Catalogue) -> Html {
     )
 }
 
-fn item(study: &Study, variables: usize) -> Item {
-    let figures = study.figures();
-    let ready = questions_of(study).len();
-    let mut item = Item::new(format!("{PATH}/{}", study.study_id), title(study));
-    if figures > 0 {
-        let count = fmt::count(ready as i64, "pregunta con cifras", "preguntas con cifras");
-        item = item.meta(ui::mark(Mark::Full, &count));
-    } else {
-        item = item.meta(ui::mark(Mark::Open, "Fuente por explorar"));
+/// A survey with the reason why it is in the list.
+fn item(lead: &Lead, typed: &str) -> Item {
+    let path = format!("{PATH}/{}", lead.study.study_id);
+    let mut item = Item::new(&*path, title(&lead.study));
+    let ready = lead.answers.len() as i64;
+    let about = if lead.topic { " sobre eso" } else { "" };
+    let count = fmt::count(ready, "pregunta con cifras", "preguntas con cifras");
+    item = item.meta(match ready {
+        0 if lead.study.figures() > 0 => ui::mark(Mark::Open, "Sin cifras sobre eso"),
+        0 => ui::mark(Mark::Open, "Fuente por explorar"),
+        _ => ui::mark(Mark::Full, &format!("{count}{about}")),
+    });
+    if lead.topic && ready > 0 {
+        let more = lead.answers.len().saturating_sub(ANSWERS);
+        item = item.body(html! {
+            @for (index, question) in lead.answers.iter().take(ANSWERS).enumerate() {
+                @if index > 0 { ", " }
+                a href=(consumer::href(question)) { (question.text) }
+            }
+            @if more > 0 { " y " (more) " más" }
+        });
     }
-    if variables > 0 {
-        let count = fmt::count(
-            variables as i64,
+    if lead.topic && lead.mentions > 0 {
+        let said = fmt::count(
+            lead.mentions as i64,
+            "pregunta de su cuestionario lo menciona",
+            "preguntas de su cuestionario lo mencionan",
+        );
+        item = item.meta(html! { a href=(address(&path, &[("q", typed)])) { (said) } });
+    } else if lead.variables > 0 {
+        let all = lead.variables as i64;
+        item = item.meta(fmt::count(
+            all,
             "pregunta en el cuestionario",
             "preguntas en el cuestionario",
-        );
-        item = item.meta(count);
+        ));
     }
     item
 }
@@ -172,7 +187,7 @@ fn questions_of(study: &Study) -> Vec<&'static Question<'static>> {
 async fn study(caller: Caller, Path(id): Path<String>, Query(q): Query<Wanted>) -> Out<Page> {
     may_read_surveys(&caller)?;
     let within = Within {
-        query: q.q.clone(),
+        query: Str::clip(questions::stems(&typing(&q.q)).join(" ")),
         offset: q.offset(VARIABLES),
         limit: serde_json::from_value(VARIABLES.into())?,
     };
@@ -205,8 +220,8 @@ async fn study(caller: Caller, Path(id): Path<String>, Query(q): Query<Wanted>) 
         .body(html! {
             div.stack style="gap:2.5rem" {
                 (ui::facts(facts))
-                @if ready.is_empty() { (lead()) } @else {
-                    section {
+                section {
+                    @if ready.is_empty() { (lead()) } @else {
                         h2 { "Cifras listas para usar" }
                         (ui::items(consumer::entries(&ready, false)))
                     }
@@ -245,18 +260,15 @@ async fn study(caller: Caller, Path(id): Path<String>, Query(q): Query<Wanted>) 
 
 /// What to do with a survey that has no figures here.
 fn lead() -> Html {
-    ui::note(
-        Tone::Info,
-        "Es una fuente por explorar",
-        html! {
-            p {
-                "Traza no tiene resultados de esta encuesta. Tampoco los calcula con las respuestas "
-                "de cada persona, porque hay que aplicar los pesos de la muestra y su margen de "
-                "error, y ese cálculo no está validado aquí."
-            }
-            p { "Busca sus resultados en la ficha del DANE o en sus boletines." }
-        },
-    )
+    html! {
+        h2 { "Es una fuente por explorar" }
+        p {
+            "Traza no tiene resultados de esta encuesta. Tampoco los calcula con las respuestas de "
+            "cada persona, porque hay que aplicar los pesos de la muestra y su margen de error, y "
+            "ese cálculo no está validado aquí. Busca sus resultados en la ficha del DANE o en sus "
+            "boletines."
+        }
+    }
 }
 
 fn asked(variables: &[Variable]) -> Html {
@@ -267,7 +279,8 @@ fn asked(variables: &[Variable]) -> Html {
             ui::cell(html! { code { (variable.code.as_deref().unwrap_or_default()) } }),
         ]
     });
-    html! { (ui::table(["Pregunta o dato", "Parte del cuestionario", "Código"]).rows(rows)) }
+    let columns = ["Pregunta o dato", "Parte del cuestionario", "Código"];
+    html! { (ui::table(columns).label("Preguntas del cuestionario").rows(rows)) }
 }
 
 /// How the DANE lets people use the records.

@@ -140,7 +140,7 @@ const JOINERS: [&str; 24] = [
 ];
 
 /// The beginning of each word to look for, so that `hoteles` finds `hotel`.
-fn stems(typed: &[String]) -> Vec<String> {
+pub fn stems(typed: &[String]) -> Vec<String> {
     let stem = |word: &String| {
         let singular = word.strip_suffix("es").or_else(|| word.strip_suffix('s'));
         singular.filter(|stem| stem.len() >= 4).unwrap_or(word).to_owned()

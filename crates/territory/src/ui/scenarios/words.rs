@@ -5,10 +5,11 @@ use std::str::FromStr as _;
 
 use rust_decimal::Decimal;
 use traza_kit::{fmt, text::slug};
+use traza_web::ui::Choice;
 
 use super::super::listed;
 use crate::scenario::{
-    Amount, Cost, CostKind, Evaluation, Exact, Origin, Scenario, Template, Unit,
+    Amount, Cost, CostKind, Evaluation, Exact, Key, Origin, Scenario, Template, Unit,
 };
 
 /// Keeps a unit or the sign of the currency on the line of its number.
@@ -130,7 +131,8 @@ pub fn taxes(scenario: &Scenario, cost: &Cost) -> String {
     if cost.kind != CostKind::Tax {
         return cost.tax_basis.label().to_owned();
     }
-    let bases: Vec<String> = cost.applies_to.iter().map(|id| inside(&name(scenario, id))).collect();
+    let named = |id: &Key| format!("el {}", inside(&name(scenario, id)));
+    let bases: Vec<String> = cost.applies_to.iter().map(named).collect();
     format!("Se cobra sobre {}", listed(&bases))
 }
 
@@ -258,6 +260,30 @@ pub fn between(scenario: &Scenario, key: &str) -> Option<String> {
 
 pub fn currency(scenario: &Scenario) -> &str {
     scenario.currency.as_deref().unwrap_or("COP")
+}
+
+/// What people here pay suppliers in.
+const CURRENCIES: [(&str, &str); 6] = [
+    ("COP", "Pesos colombianos"),
+    ("USD", "Dólares"),
+    ("EUR", "Euros"),
+    ("CNY", "Yuanes"),
+    ("BRL", "Reales de Brasil"),
+    ("MXN", "Pesos mexicanos"),
+];
+
+/// The currencies to choose from. A scenario saved in another one keeps it.
+pub fn currencies(now: &str) -> Vec<Choice> {
+    let mut choices: Vec<Choice> =
+        CURRENCIES.iter().map(|(code, name)| Choice::new(*code, *name)).collect();
+    if !now.is_empty() && CURRENCIES.iter().all(|(code, _)| *code != now) {
+        choices.push(Choice::new(now, now));
+    }
+    choices
+}
+
+pub fn currency_name(code: &str) -> &str {
+    CURRENCIES.iter().find(|(known, _)| *known == code).map_or(code, |(_, name)| name)
 }
 
 /// A result of this scenario with its unit, rounded to read it.

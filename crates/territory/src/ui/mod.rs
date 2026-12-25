@@ -19,12 +19,17 @@ mod sectors;
 mod start;
 mod surveys;
 
+pub use pick::without_repeats;
+
 use std::collections::BTreeSet;
 
-use traza_kit::{Error, Result, time};
+use traza_kit::{
+    At, Error, Result,
+    time::{self, moment},
+};
 use traza_web::{
-    Page, Routes,
-    ui::{Origin, Section},
+    Html, Page, Routes, ToHtml, html,
+    ui::{self, Choice, Origin, Section, Tone},
 };
 
 use crate::{
@@ -66,6 +71,30 @@ fn chosen(code: &str) -> Result<&'static Place> {
         Level::Center => place.parent().unwrap_or(place),
         _ => place,
     })
+}
+
+/// A message right below the title of a page, where a heading would skip a level.
+fn notice(tone: Tone, first: &str, more: impl ToHtml) -> Html {
+    ui::note(tone, "", html! { strong { (first) } " " (more) })
+}
+
+/// Choices from the value, the name and the date of each. Equal names also say the date.
+fn told_apart(named: impl Iterator<Item = (String, String, At)>) -> Vec<Choice> {
+    let named: Vec<_> = named.collect();
+    let repeated = |name: &str| named.iter().filter(|(_, other, _)| other == name).count() > 1;
+    let choice = |(value, name, at): &(String, String, At)| {
+        let when =
+            if repeated(name) { format!(", guardado {}", moment(*at)) } else { String::new() };
+        Choice::new(value, format!("{name}{when}"))
+    };
+    named.iter().map(choice).collect()
+}
+
+/// What a column of differences means.
+fn subtraction(first: &str, second: &str) -> String {
+    format!(
+        "La diferencia es la cifra de {first} menos la de {second}, calculada antes de redondear."
+    )
 }
 
 /// The DANE publications behind some tables.

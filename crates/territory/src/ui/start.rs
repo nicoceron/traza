@@ -174,7 +174,10 @@ fn departments(indicator: &Indicator) -> Html {
                         @if figures.len() < ranking.len() { " Los departamentos con rayas no tienen dato." }
                     }
                 }
-                details { summary { "Ver los datos" } (ui::table(columns).rows(rows)) }
+                details {
+                    summary { "Ver los datos" }
+                    (ui::table(columns).label(format!("{} por departamento", indicator.name)).rows(rows))
+                }
             }
         }
     }

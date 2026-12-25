@@ -1,7 +1,10 @@
 //! Which surveys the DANE has and what each one asked. A study is only a lead: it answers a
 //! question when it also has published figures, which are in [`crate::estimates`].
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet, HashMap},
+};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -13,6 +16,7 @@ use crate::{
     anda::{self, VARIABLES},
     data,
     estimates::{self, Published, REGISTRY, typed},
+    questions::{self, Question},
 };
 
 choice! {
@@ -153,7 +157,7 @@ pub async fn catalogue(app: &App) -> Catalogue {
     let mut studies: Vec<Study> = studies.into_values().collect();
     studies.sort_by_cached_key(|study| {
         let number = study.study_id.parse::<i64>().unwrap_or_default();
-        (std::cmp::Reverse(study.figures()), -number, study.study_id.clone())
+        (Reverse(study.figures()), -number, study.study_id.clone())
     });
     Catalogue { studies, listed_at, missing }
 }
@@ -238,7 +242,8 @@ impl Study {
         }
     }
 
-    fn matches(&self, typed: &[String]) -> bool {
+    /// Whether its name has every word.
+    fn is_called(&self, typed: &[String]) -> bool {
         let text = format!(
             "{} {} {}",
             self.title,
@@ -247,7 +252,6 @@ impl Study {
         );
         let own = words(&text);
         typed.iter().all(|word| own.iter().any(|known| known.starts_with(word)))
-            || estimates::of_study(&self.study_id).any(|row| row.matches(typed))
     }
 }
 
@@ -265,18 +269,18 @@ impl Catalogue {
 pub async fn search(app: &App, asked: &Search) -> Result<(StudyPage, Catalogue)> {
     let typed = typed(&asked.query)?;
     let catalogue = catalogue(app).await;
-    let asked_about = asking(app, &typed).await?;
+    let mentions = mentions(app, &typed).await?;
     let found: Vec<&Study> = catalogue
         .studies
         .iter()
         .filter(|study| {
             (asked.family.is_empty() || study.family.as_deref() == Some(&*asked.family))
-                && (typed.is_empty()
-                    || asked_about.contains(&study.study_id)
-                    || study.matches(&typed))
+                && (study.is_called(&typed)
+                    || mentions.contains_key(&study.study_id)
+                    || estimates::of_study(&study.study_id).any(|row| row.matches(&typed)))
         })
         .collect();
-    let counts = variable_counts(app).await?;
+    let counts = self::mentions(app, &[]).await?;
     let summary = |study: &&Study| {
         let variables = counts.get(&study.study_id).copied().unwrap_or_default();
         study.summary(catalogue.listed_at, variables)
@@ -298,31 +302,82 @@ pub async fn search(app: &App, asked: &Search) -> Result<(StudyPage, Catalogue)>
     Ok((page, catalogue))
 }
 
-/// Studies with a stored variable that mentions every word.
-async fn asking(app: &App, typed: &[String]) -> Result<HashSet<String>> {
-    let lake = app.get::<Lake>();
-    if typed.is_empty() || lake.local(VARIABLES)?.is_none() {
-        return Ok(HashSet::new());
-    }
-    let mention = typed.iter().map(|word| any([has("label", word), has("name", word)]));
-    let select =
-        Select::from(VARIABLES).columns(["study_id"]).group(["study_id"]).filter(all(mention));
-    let answer = lake.select(&select.limit(10_000)).await?;
-    Ok(answer.rows.iter().filter_map(|row| row.string("study_id")).collect())
-}
-
-async fn variable_counts(app: &App) -> Result<BTreeMap<String, usize>> {
+/// How many stored questions of each study mention every word. Without words, how many it has.
+async fn mentions(app: &App, typed: &[String]) -> Result<BTreeMap<String, usize>> {
     let lake = app.get::<Lake>();
     if lake.local(VARIABLES)?.is_none() {
         return Ok(BTreeMap::new());
     }
-    let select =
-        Select::from(VARIABLES).columns(["study_id"]).count("n").group(["study_id"]).limit(10_000);
+    let mention = typed.iter().map(|word| any([has("label", word), has("name", word)]));
+    let select = Select::from(VARIABLES)
+        .columns(["study_id"])
+        .count("n")
+        .group(["study_id"])
+        .filter_if((!typed.is_empty()).then(|| all(mention)))
+        .limit(10_000);
     let answer = lake.select(&select).await?;
     let counted = answer.rows.iter().filter_map(|row| {
         Some((row.string("study_id")?, usize::try_from(row.integer("n")?).ok()?))
     });
     Ok(counted.collect())
+}
+
+/// What a survey has for someone who looks for something.
+pub struct Lead {
+    pub study: Study,
+    /// Whether they typed something other than its name.
+    pub topic: bool,
+    /// Its questions with published figures, only those about the topic when there is one.
+    pub answers: Vec<&'static Question<'static>>,
+    /// Stored questions of its questionnaire that mention the topic, and all of them.
+    pub mentions: usize,
+    pub variables: usize,
+}
+
+/// Surveys about what someone typed, as people write it. Those with figures about it go first.
+pub async fn leads(app: &App, typed: &[String]) -> Result<(Vec<Lead>, Catalogue)> {
+    let stems = questions::stems(typed);
+    let catalogue = catalogue(app).await;
+    let (mentions, every) = (mentions(app, &stems).await?, mentions(app, &[]).await?);
+    let about = questions::about(typed, None);
+    let about = by_study(about.questions.into_iter().filter(|_| about.whole));
+    let all = by_study(questions::all().iter());
+    let of = |counts: &BTreeMap<String, usize>, study: &Study| {
+        counts.get(&study.study_id).copied().unwrap_or_default()
+    };
+    let mut leads: Vec<Lead> = Vec::new();
+    for study in &catalogue.studies {
+        let topic = !study.is_called(&stems);
+        let answers = if topic { &about } else { &all }.get(study.study_id.as_str());
+        let lead = Lead {
+            study: study.clone(),
+            topic,
+            answers: answers.cloned().unwrap_or_default(),
+            mentions: of(&mentions, study),
+            variables: of(&every, study),
+        };
+        if !topic || !lead.answers.is_empty() || lead.mentions > 0 {
+            leads.push(lead);
+        }
+    }
+    leads.sort_by_key(|lead| {
+        let about = if lead.topic { lead.answers.len() } else { 0 };
+        (lead.answers.is_empty(), Reverse(about))
+    });
+    Ok((leads, catalogue))
+}
+
+fn by_study(
+    questions: impl Iterator<Item = &'static Question<'static>>,
+) -> HashMap<&'static str, Vec<&'static Question<'static>>> {
+    let mut studies: HashMap<&str, Vec<&Question>> = HashMap::new();
+    for question in questions {
+        let own: BTreeSet<&str> = question.figures().map(|row| &*row.study_id).collect();
+        for study in own {
+            studies.entry(study).or_default().push(question);
+        }
+    }
+    studies
 }
 
 fn unknown() -> Error {

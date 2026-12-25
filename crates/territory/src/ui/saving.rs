@@ -11,7 +11,7 @@ use traza_web::{
 use super::{
     compare::Group,
     keep::{self, Asked},
-    listed, origins, page,
+    listed, notice, origins, page,
 };
 use crate::{
     brief::places::{self, GroupSelection, Request, Selection},
@@ -127,7 +127,7 @@ fn figures(caller: &Caller, group: &Group, chosen: &[&'static Table], span: Span
     let (shown, request) = match shown {
         Ok(shown) => shown,
         Err(problem) => {
-            return ui::note(Tone::Warn, "Todavía no se puede guardar", problem.message());
+            return notice(Tone::Warn, "Todavía no se puede guardar.", problem.message());
         }
     };
     let several = shown.len() > 1;
@@ -141,7 +141,10 @@ fn figures(caller: &Caller, group: &Group, chosen: &[&'static Table], span: Span
         }
         @for (one, other) in shown.iter().zip(&group.places[usize::from(group.places.len() > 1)..]) {
             section {
-                @if several { h2 { (group.places[0].short()) " y " (other.short()) } }
+                h2 {
+                    @if several { (group.places[0].short()) " y " (other.short()) }
+                    @else { "Las cifras que se guardan" }
+                }
                 (one.drawing)
             }
         }

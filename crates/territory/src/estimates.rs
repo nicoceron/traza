@@ -189,6 +189,14 @@ pub fn typed(query: &str) -> Result<Vec<String>> {
     Ok(typed)
 }
 
+/// The words of a search box while someone types in it. A lone sign such as `¿` is not a word
+/// yet, and what comes after the first sixteen does not count.
+pub fn typing(text: &str) -> Vec<String> {
+    let mut typed = words(text);
+    typed.truncate(16);
+    typed
+}
+
 /// Words of some texts, each one after a space, to look for how one starts.
 pub fn folded(texts: &[&str]) -> String {
     words(&texts.join(" ")).iter().map(|word| format!(" {word}")).collect()

@@ -73,7 +73,9 @@ async fn findings(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
             div.stack {
                 (ui::chips("ver", current, &options))
                 @if found.items.is_empty() { (nothing(q.ver)) }
-                @else { (ui::items(found.items.iter().map(item))) }
+                @else {
+                    section { h2 { (q.ver.label()) } (ui::items(found.items.iter().map(item))) }
+                }
                 (ui::pager(found.next_cursor.as_deref()))
             }
         }))

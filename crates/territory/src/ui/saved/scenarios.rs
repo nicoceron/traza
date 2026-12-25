@@ -41,7 +41,8 @@ fn current_case() -> Option<String> {
 pub fn headline(of: &Evaluation) -> Html {
     let scenario = &of.request;
     html! {
-        div.stack.tight {
+        // A result can have up to 28 digits.
+        div.stack.tight style="overflow-wrap:anywhere" {
             (ui::figures([(words::result(scenario, &of.result), words::meaning(scenario.template))]))
             div style="--col:10.5rem" { (about(scenario)) }
         }
@@ -140,7 +141,7 @@ fn inputs(scenario: &Scenario) -> Html {
     });
     let columns =
         [Column::new("Dato"), Column::num("Valor"), "De dónde sale".into(), "Por qué".into()];
-    html! { (ui::table(columns).rows(rows)) }
+    html! { (ui::table(columns).label("Datos y supuestos").rows(rows)) }
 }
 
 /// Where a number can be checked and what limits it.

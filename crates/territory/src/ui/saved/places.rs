@@ -14,7 +14,7 @@ use traza_web::{
     },
 };
 
-use super::super::listed;
+use super::super::{listed, subtraction};
 use crate::{
     brief::places::{Availability, Captured, Comparability, Compared, Figure, PlacesBrief},
     dane::CAPITAL_PRICES,
@@ -49,7 +49,7 @@ pub fn draw(brief: &PlacesBrief) -> Html {
     html! {
         div.stack {
             @if let [first, second] = names.as_slice() {
-                p.muted { "La diferencia es la cifra de " (first) " menos la de " (second) "." }
+                p.muted { (subtraction(first, second)) }
             }
             @for part in local.iter().chain(&national) { (part.draw()) }
         }
@@ -112,6 +112,14 @@ impl<'a> Part<'a> {
         Some(measures::topic(self.id)).filter(|name| !name.is_empty()).unwrap_or(self.label)
     }
 
+    /// Its title with the places it describes.
+    fn name(&self) -> String {
+        if self.national {
+            return self.title().into();
+        }
+        format!("{} de {}", self.title(), listed(self.names))
+    }
+
     fn field(&self, field: &'a str) -> &'a str {
         let known = Some(measures::field_name(self.id, field)).filter(|name| !name.is_empty());
         known.or_else(|| self.labels.get(field).copied()).unwrap_or(field)
@@ -172,7 +180,7 @@ impl<'a> Part<'a> {
                 }
                 (self.summary(period))
                 @for name in self.absent() {
-                    p.muted { "El DANE no publica estas cifras para " (name) "." }
+                    p.muted { "El DANE no publica para " (name) " ninguna de estas cifras." }
                 }
                 (self.chart())
                 @if total > summed || self.split() {
@@ -239,7 +247,7 @@ impl<'a> Part<'a> {
             let lines = rows.flat_map(|row| &row.values).map(|figure| {
                 std::iter::once(cell(self.field(&figure.field))).chain(self.cells(figure)).collect()
             });
-            return html! { (ui::table(columns).rows(lines)) };
+            return html! { (ui::table(columns).label(self.name()).rows(lines)) };
         }
         let mut lines: Vec<(String, &Figure)> =
             rows.filter_map(|row| Some((self.part(row), self.figure(row, main)?))).collect();
@@ -248,7 +256,7 @@ impl<'a> Part<'a> {
             std::iter::once(Column::new(measures::part_name(self.id))).chain(self.columns());
         html! {
             p.muted { (self.field(main)) "." }
-            (ui::table(columns).rows(lines.iter().map(|(name, figure)| {
+            (ui::table(columns).label(self.name()).rows(lines.iter().map(|(name, figure)| {
                 std::iter::once(cell(name.as_str())).chain(self.cells(figure)).collect()
             })))
         }
@@ -319,7 +327,9 @@ impl<'a> Part<'a> {
                     ". El caso guarda todas."
                 }
             }
-            (ui::table(columns).rows(lines.take(MAX_LINES)))
+            (ui::table(columns)
+                .label(format!("{}, todas las cifras", self.name()))
+                .rows(lines.take(MAX_LINES)))
         }
     }
 }

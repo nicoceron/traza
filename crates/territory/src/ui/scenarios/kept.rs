@@ -23,7 +23,7 @@ use crate::{
         Evaluation, Scenario, evaluate,
         work::{self, Comparison, EditPreview, Selected, Selector},
     },
-    ui::saved::scenarios as drawn,
+    ui::{notice, saved::scenarios as drawn},
 };
 
 /// Versions of a case that are searched for other scenarios.
@@ -226,9 +226,11 @@ fn show(caller: &Caller, tx: &Tx, cases: &Cases, kept: &Kept) -> Result<Page> {
             div.split {
                 div.stack {
                     @if kept.current.is_none() {
-                        (ui::note(Tone::Warn, "El caso ya no usa este escenario", html! {
-                            p { "Alguien lo corrigió o lo cambió después. Aquí queda como estaba, para consultarlo y compararlo." }
-                        }))
+                        (notice(
+                            Tone::Warn,
+                            "El caso ya no usa este escenario.",
+                            "Alguien lo corrigió o lo cambió después. Aquí queda como estaba, para consultarlo y compararlo.",
+                        ))
                     }
                     (drawn::headline(result))
                     (result::another(scenario, &html! {
@@ -250,7 +252,7 @@ fn show(caller: &Caller, tx: &Tx, cases: &Cases, kept: &Kept) -> Result<Page> {
                     (compare::beside(&kept.reference, &latest(tx, cases)?))
                     section {
                         h2 { "Empezar otro con estos datos" }
-                        form method="post" action="/scenarios/datos" {
+                        form method="post" action="/scenarios/datos" data-return {
                             (ui::hidden("escenario", serde_json::to_string(scenario)?))
                             button.btn type="submit" { "Copiar los datos" }
                         }
@@ -305,12 +307,19 @@ impl InCase {
     }
 }
 
-/// The form with the numbers of a kept scenario, to correct them.
+/// The form with the numbers of a kept scenario, to correct them. One that its case dropped is
+/// only shown, since nobody could save the correction.
 pub fn edit(caller: &Caller, reference: &str) -> Result<Page> {
     caller.require(ADD)?;
     let cases = caller.get::<Cases>();
-    let kept = caller.read(|tx| Reference::parse(reference)?.open(tx, cases))?;
-    super::form::sheet(&Typed::fill(&kept.selected.result.request), Some(reference), None)
+    caller.read(|tx| {
+        let kept = Reference::parse(reference)?.newest(tx, cases)?;
+        if kept.current.is_none() {
+            return show(caller, tx, cases, &kept);
+        }
+        let base = kept.reference.to_string();
+        super::form::sheet(&Typed::fill(&kept.selected.result.request), Some(&base), None)
+    })
 }
 
 /// The result of corrected numbers beside the scenario they correct.

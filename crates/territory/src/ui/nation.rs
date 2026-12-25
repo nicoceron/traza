@@ -32,7 +32,7 @@ async fn nation(caller: Caller) -> Out<Page> {
         .actions(ui::btn("/markets/consumo", "Ver las encuestas"))
         .origins(origins(&[WORK, PRICES_NOW, PRICES, PRICES_BY_DIVISION, WHOLESALE]))
         .body(html! {
-            section { h2 { "Lo esencial" } (facts::table(facts::national())) }
+            section { h2 { "Lo esencial" } (facts::table("Lo esencial", facts::national())) }
             section {
                 h2 { "Trabajo y precios" }
                 div.cols style="--col:24rem" { (work()) (prices()) }
@@ -105,7 +105,7 @@ fn divisions() -> Html {
         .chain(fields.iter().map(|field| Column::num(short(field))));
     html! {
         p.muted { "Precios al consumidor en " (when) ", de lo que más subió a lo que menos en doce meses." }
-        (ui::table(columns).rows(rows.iter().map(|row| {
+        (ui::table(columns).label("Precios por tipo de gasto").rows(rows.iter().map(|row| {
             let value = |field: &&str| {
                 ui::num(measures::read(table, row, field).map(|reading| reading.text()))
             };
@@ -181,6 +181,7 @@ fn wholesale() -> Html {
             Column::num("Cambio en el mes"),
             Column::num(field_name(WHOLESALE, "comparable_markets")),
         ])
+        .label("Alimentos en las plazas mayoristas")
         .rows(rows.iter().map(|row| {
             vec![
                 cell(row.word("product")),

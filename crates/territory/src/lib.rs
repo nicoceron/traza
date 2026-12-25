@@ -26,6 +26,9 @@ use traza_web::{App, Routes};
 
 pub use hooks::Hooks;
 
+/// What this slice reads besides the portal of open data.
+pub const HOSTS: &[&str] = &[anda::HOST];
+
 /// Made-up rows for the tables this slice reads.
 pub const SAMPLES: &[&str] = &[
     include_str!("../sample/crops.json"),

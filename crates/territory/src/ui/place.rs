@@ -21,7 +21,7 @@ use crate::{
         self, ACTIVITY, BUSINESSES, CAPITAL_PRICES, CITY_PRICES, GDP, POPULATION, POVERTY, PRICES,
         PRICES_NOW, Table, VALUE_ADDED, WORK,
     },
-    measures::{self, Indicator, Reading, latest, reading, series, unit_words, writer},
+    measures::{self, Indicator, Reading, latest, reading, series, unit_words, writer, written},
     places::{Level, Place},
 };
 
@@ -46,7 +46,8 @@ async fn place(caller: Caller, headers: HeaderMap, Path(code): Path<String>) -> 
             (ui::btn(&address("/markets/guardar", &[("lugar", place.code)]), "Guardar en un caso"))
         }
     });
-    Ok(pick::remember(page.into_response(), &headers, place))
+    let opened = if place.is_bogota() { place.department() } else { place };
+    Ok(pick::remember(page.into_response(), &headers, opened))
 }
 
 fn department(place: &'static Place) -> Page {
@@ -56,7 +57,7 @@ fn department(place: &'static Place) -> Page {
     facts.extend(facts::surveyed(place));
     page(place.name.as_str())
         .lead(html! {
-            @if place.code == "11" { "Capital del país y departamento a la vez." }
+            @if place.is_bogota() { "Capital del país, municipio y departamento a la vez." }
             @else {
                 "Departamento de "
                 (fmt::count(municipalities.len() as i64, "municipio", "municipios")) "."
@@ -74,8 +75,8 @@ fn department(place: &'static Place) -> Page {
                 div.stack style="gap:2.5rem" {
                     section {
                         h2 { "Lo esencial" }
-                        (facts::table(facts))
-                        p.muted { "Puesto es la posición entre los departamentos que tienen el dato, de mayor a menor." }
+                        (facts::table("Lo esencial", facts))
+                        (rank_note())
                     }
                     section { h2 { "De qué vive" } (activities(place)) }
                     section {
@@ -112,9 +113,14 @@ fn municipality(place: &'static Place) -> Page {
     page(place.name.as_str())
         .crumb(department.href(), department.name.as_str())
         .lead(html! {
-            "Municipio de " (department.name) "."
-            @if let Some(share) = share {
-                " Produjo el " (share.text()) " del valor agregado del departamento en " (share.period) "."
+            @if place.is_bogota() {
+                "Capital del país, municipio y departamento a la vez. "
+                a href=(department.href()) { "Ver qué actividades la mueven y cómo cambia su población" }
+            } @else {
+                "Municipio de " (department.name) "."
+                @if let Some(share) = share {
+                    " Produjo el " (share.text()) " del valor agregado del departamento en " (share.period) "."
+                }
             }
         })
         .origins(origins(&[
@@ -126,10 +132,13 @@ fn municipality(place: &'static Place) -> Page {
                 div.stack style="gap:2.5rem" {
                     section {
                         h2 { "Lo esencial" }
-                        (facts::table(facts))
-                        p.muted {
-                            "Los datos del DANE que trae Traza dan la población, la pobreza y las unidades "
-                            "económicas por departamento. No las reparte entre municipios."
+                        (facts::table("Lo esencial", facts))
+                        @if place.is_bogota() { (rank_note()) }
+                        @else {
+                            p.muted {
+                                "Los datos del DANE que trae Traza dan la población, la pobreza y las unidades "
+                                "económicas por departamento. No las reparte entre municipios."
+                            }
                         }
                     }
                     section {
@@ -137,13 +146,16 @@ fn municipality(place: &'static Place) -> Page {
                         (sectors(place))
                         div.cols style="--col:22rem" { (value_added(place)) (prices(place)) }
                     }
-                    section {
-                        h2 { "Su departamento" }
-                        p.muted {
-                            "Estas cifras son de todo " a href=(department.href()) { (department.name) }
-                            ", no solo de " (place.name) ", que es uno de sus municipios."
+                    @if !place.is_bogota() {
+                        section {
+                            h2 { "Su departamento" }
+                            p.muted {
+                                "Estas cifras son de todo " a href=(department.href()) { (department.name) }
+                                ", no solo de " (place.name) ", que es uno de sus municipios."
+                            }
+                            (facts::table("Su departamento", facts::department(department)))
+                            (rank_note())
                         }
-                        (facts::table(facts::department(department)))
                     }
                     (country(place))
                 }
@@ -156,6 +168,14 @@ fn municipality(place: &'static Place) -> Page {
         })
 }
 
+fn rank_note() -> Html {
+    html! {
+        p.muted {
+            "Puesto es la posición entre los departamentos que tienen el dato, de mayor a menor."
+        }
+    }
+}
+
 /// Work, prices, connection and spending, which are only published for the whole country.
 fn country(place: &Place) -> Html {
     html! {
@@ -163,9 +183,9 @@ fn country(place: &Place) -> Html {
             h2 { "Todo el país" }
             p.muted {
                 "Traza solo tiene estas cifras para Colombia completa. No dicen cómo es "
-                (place.name) " en particular."
+                (place.short()) " en particular."
             }
-            (facts::table(facts::national()))
+            (facts::table("Todo el país", facts::national()))
             p { a href="/markets/colombia" { "Ver trabajo, precios y gasto en Colombia" } }
         }
     }
@@ -179,18 +199,14 @@ fn activities(place: &Place) -> Html {
     let mut parts: Vec<_> = rows
         .iter()
         .filter(|row| table.period(row) == period)
-        .filter_map(|row| Some((row, row.number("department_gdp_share_percent")?)))
+        .filter_map(|row| Some((row, measures::read(table, row, "department_gdp_share_percent")?)))
         .collect();
-    parts.sort_by_key(|part| std::cmp::Reverse(part.1));
-    let most = parts.first().map_or(Decimal::ONE, |part| part.1);
+    parts.sort_by_key(|(_, share)| std::cmp::Reverse(share.value));
+    let most = parts.first().map_or(1.0, |(_, share)| share.amount());
     let name = |row: &dane::Row| measures::activity(row.word("activity_code")).to_owned();
     let bars: Vec<_> = parts
         .iter()
-        .map(|(row, share)| {
-            let text = format!("{} %", fmt::dec(*share, 1));
-            let length = rust_decimal::prelude::ToPrimitive::to_f64(&(share / most));
-            (name(row), None, length.unwrap_or_default() * 100.0, text)
-        })
+        .map(|(row, share)| (name(row), None, share.amount() / most * 100.0, share.text()))
         .collect();
     let text = |row: &dane::Row, field: &str| {
         ui::num(measures::read(table, row, field).map(|reading| reading.text()))
@@ -201,6 +217,7 @@ fn activities(place: &Place) -> Html {
         Column::num("Parte del PIB"),
         Column::num("Crecimiento"),
     ])
+    .label("Montos y crecimiento por actividad")
     .rows(parts.iter().map(|(row, _)| {
         vec![
             cell(name(row)),
@@ -271,12 +288,11 @@ fn poverty(place: &Place) -> Html {
         line("Pobreza extrema", "extreme_poverty_percent"),
     ];
     if lines[0].values.iter().all(Option::is_none) {
-        return html! {
-            div.stack.tight {
-                h3 { "Pobreza monetaria" }
-                p.muted { "El DANE no publica esta cifra para " (place.name) ". La mide en 23 departamentos y Bogotá." }
-            }
-        };
+        let reason = format!(
+            "El DANE no publica esta cifra para {}. La mide en 23 departamentos y Bogotá.",
+            place.short()
+        );
+        return undrawn("Pobreza monetaria", &reason);
     }
     Chart {
         title: "Pobreza monetaria",
@@ -300,18 +316,25 @@ fn prices(place: &Place) -> Html {
         "" => place.name.as_str(),
         code => crate::places::name(code).unwrap_or(&place.name),
     };
+    let title = format!("Precios en {city}");
     let all = table.periods(None);
     let periods = &all[all.len().saturating_sub(MONTHS)..];
+    if !periods.iter().any(|period| period == table.period(last)) {
+        let end = measures::period(table.period(last));
+        let reason = format!(
+            "Las cifras del DANE para {city} llegan hasta {end}. No dicen cómo cambian hoy los precios."
+        );
+        return undrawn(&title, &reason);
+    }
     let field = "monthly_variation_percent";
     let lines = [
         Series { name: city.into(), values: series(table, place, field, periods) },
         Series { name: "Colombia".into(), values: series(country, place, field, periods) },
     ];
     let labels: Vec<String> = periods.iter().map(|text| measures::period(text)).collect();
-    let title = format!("Precios en {city}");
     Chart {
         title: &title,
-        note: if id == CAPITAL_PRICES && place.code != "11" {
+        note: if id == CAPITAL_PRICES && !place.is_bogota() {
             "Cambio del costo de vida cada mes. Es de la ciudad capital, no de todo el departamento."
         } else {
             "Cambio del costo de vida cada mes. Los meses no se suman."
@@ -320,6 +343,15 @@ fn prices(place: &Place) -> Html {
         format: &writer("percent_month_over_month"),
     }
     .lines(&labels, &lines)
+}
+
+/// Why a chart is missing, in the place where it would be.
+fn undrawn(title: &str, reason: &str) -> Html {
+    html! {
+        figure.chart {
+            figcaption { b { (title) } span { (reason) } }
+        }
+    }
 }
 
 /// Primary, secondary and tertiary activities of a municipality, from more to less.
@@ -342,8 +374,8 @@ fn sectors(place: &Place) -> Html {
     let bars: Vec<_> = parts
         .iter()
         .map(|(name, reading)| {
-            let share = reading.value / total * Decimal::ONE_HUNDRED;
-            let text = format!("{}, {} %", reading.text(), fmt::dec(share, 1));
+            let share = written("percent_share", reading.value / total * Decimal::ONE_HUNDRED);
+            let text = format!("{}, {share}", reading.text());
             ((*name).to_owned(), None, reading.amount() / most * 100.0, text)
         })
         .collect();
@@ -403,6 +435,7 @@ fn municipality_table(rows: &[Ranked]) -> Html {
             Column::num(format!("Valor agregado, {when}")),
             Column::num("Parte del departamento"),
         ])
+        .label("Sus municipios")
         .rows(rows.iter().map(|row| {
             vec![
                 cell(html! { a href=(row.place.href()) { (row.place.name) } }),
@@ -440,7 +473,7 @@ fn next(place: &Place) -> Html {
             h3 { "Para seguir" }
             ul role="list" .stack.tight {
                 li { a href=(address("/markets/sectores", &[("departamento", department.code)])) {
-                    "Compras, cultivos y turismo en " (department.name)
+                    "Compras, cultivos y turismo en " (department.short())
                 } }
                 li { a href="/markets/consumo" { "Qué hacen y en qué gastan los hogares" } }
                 li { a href="/markets/colombia" { "Trabajo y precios en Colombia" } }

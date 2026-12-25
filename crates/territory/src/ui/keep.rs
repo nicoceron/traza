@@ -15,7 +15,7 @@ use traza_web::{
     ui::{self, Choice},
 };
 
-use super::{listed, saved};
+use super::{listed, saved, told_apart};
 use crate::{
     brief::{ADD, Destination, MAX_BYTES, OPEN, Ready, Terms, department, keep, places, published},
     questions,
@@ -149,11 +149,11 @@ pub fn market_cases(caller: &Caller) -> Result<Vec<Choice>> {
     let filter = WorkFilter { kind: Some(Kind::Market), ..WorkFilter::default() };
     let cases = caller.get::<Cases>();
     let open = caller.read(|tx| cases.revisions(tx, &filter, None, CASES))?.items;
-    let choice = |work: &Revision| {
+    let named = |work: &Revision| {
         let value = format!("{}@{}", work.case_id, work.revision);
-        Choice::new(value, excerpt(&work.title, 70))
+        (value, excerpt(&work.title, 70), work.updated_at)
     };
-    Ok(open.iter().map(choice).collect())
+    Ok(told_apart(open.iter().map(named)))
 }
 
 /// The two ways of keeping what the page shows. They go outside the part that changes, so

@@ -9,6 +9,7 @@ use traza_web::{
     ui::{self, Column, cell},
 };
 
+use super::super::subtraction;
 use crate::{
     brief::department::{DepartmentBrief, Pairing},
     recipes::{Recipe, Subject, recipe},
@@ -101,12 +102,12 @@ pub fn draw(brief: &DepartmentBrief) -> Html {
         div.stack.tight {
             h3 { (asked.map_or("Cifras", |recipe| counted(recipe.subject))) ", " (brief.request.period) }
             @if let [first, second] = names.as_slice() {
-                p.muted { "La diferencia es la cifra de " (second) " menos la de " (first) "." }
+                p.muted { (subtraction(second, first)) }
             }
             @if !brief.request.group_filter.is_empty() {
                 p.muted { "Solo están los grupos que dicen «" (brief.request.group_filter) "»." }
             }
-            (ui::table(columns).rows(lines))
+            (ui::table(columns).label(format!("Cifras de {}", names.join(" y "))).rows(lines))
             @if rows.len() > MAX_LINES {
                 p.muted {
                     "Aquí ves los " (MAX_LINES) " grupos más grandes de " (rows.len())

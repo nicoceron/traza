@@ -4,7 +4,10 @@
 
 use serde::Deserialize;
 use traza_kit::{Check as _, Digest, Error, Identifier, List, Result, Str, unchecked};
-use traza_web::{Caller, Html, Page, Response, html, redirect_with, ui};
+use traza_web::{
+    Caller, Html, Page, Response, html, redirect_with,
+    ui::{self, Tone},
+};
 
 use super::{
     compare,
@@ -18,7 +21,7 @@ use crate::{
         Evaluation, Origin, Scenario, difference, evaluate,
         work::{self, Comparison, Revise, SaveScenario, Selector},
     },
-    ui::{keep as forms, saved::scenarios as drawn},
+    ui::{keep as forms, notice, saved::scenarios as drawn},
 };
 
 /// What the numbers were before the person changed them.
@@ -44,12 +47,12 @@ pub fn carried(text: &str) -> Result<Scenario> {
 pub fn page(caller: &Caller, of: &Evaluation, before: &Before) -> Result<Page> {
     let scenario = &of.request;
     let written = serde_json::to_string(scenario)?;
-    let base = match before {
-        Before::Kept(kept, _) => Some(kept.reference.to_string()),
-        _ => None,
+    let (base, replaces) = match before {
+        Before::Kept(kept, _) => (Some(kept.reference.to_string()), kept.current.is_some()),
+        _ => (None, false),
     };
     let change = html! {
-        form method="post" action="/scenarios/datos" {
+        form method="post" action="/scenarios/datos" data-return {
             (ui::hidden("escenario", &written))
             @if let Some(base) = &base { (ui::hidden("base", base)) }
             button.btn type="submit" { "Cambiar los datos" }
@@ -73,7 +76,7 @@ pub fn page(caller: &Caller, of: &Evaluation, before: &Before) -> Result<Page> {
                 @if let Before::Kept(kept, comparison) = before {
                     (correct(caller, kept, comparison, &written))
                 }
-                (save(caller, &written, base.is_none())?)
+                (save(caller, &written, !replaces)?)
             }
         }
     }))
@@ -112,7 +115,7 @@ pub fn another(scenario: &Scenario, start: &Html) -> Html {
     html! {
         section {
             h2 { "Prueba otros números" }
-            form.stack.tight method="post" action="/scenarios/probar" {
+            form.stack.tight method="post" action="/scenarios/probar" data-return {
                 (ui::hidden("_key", traza_db::Key::random().as_str()))
                 (start)
                 div.cols style="--col:9.5rem;gap:1rem 1.5rem;align-items:end" {
@@ -163,9 +166,15 @@ fn save(caller: &Caller, written: &str, main: bool) -> Result<Html> {
 fn correct(caller: &Caller, kept: &Kept, comparison: &Comparison, written: &str) -> Html {
     let difference = &comparison.difference;
     let scenario = &difference.candidate.request;
-    let current = kept.current.as_ref() == Some(&kept.reference);
-    if difference.changed_fields.is_empty() || !current || !caller.can(ADD) {
+    if difference.changed_fields.is_empty() || !caller.can(ADD) {
         return html! {};
+    }
+    if kept.current.is_none() {
+        let more = html! {
+            "Alguien lo cambió mientras tanto. " a href=(kept.href()) { "Mira qué hay ahora en el caso" }
+            " o guarda este resultado aparte."
+        };
+        return notice(Tone::Warn, "El caso ya no usa el escenario que corriges.", more);
     }
     html! {
         section {
@@ -296,14 +305,7 @@ pub fn tried(typed: &Typed, scenario: &Scenario) -> Result<Scenario> {
         // A number somebody tries is an assumption, wherever the one before came from.
         form.set(&name("origen"), Origin::Assumption);
         form.set(&name("detalle"), "");
-        form.set(
-            &name("motivo"),
-            format!(
-                "Prueba con {} en lugar de {}.",
-                words::given(scenario, input.unit, read),
-                words::given(scenario, input.unit, input.value),
-            ),
-        );
+        form.set(&name("motivo"), "Un valor para probar.");
         let bounds = scenario.sensitivity.iter().find(|bounds| *bounds.input_key == *key);
         if let Some(bounds) = bounds {
             form.set(&name("minimo"), words::typed(bounds.low.min(read), input.unit));

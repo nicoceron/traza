@@ -219,21 +219,19 @@ pub fn selected(tx: &Tx, cases: &Cases, case: &str, selector: &Selector) -> Resu
     if work.sha256 != selector.work_sha256 {
         return Err(moved());
     }
-    let mut found = work.evidence.iter().filter(|item| item.evidence_id == selector.evidence_id);
-    let evidence = match (found.next(), found.next()) {
-        (Some(only), None) if work.kind == Kind::Market && only.kind == EvidenceKind::Scenario => {
-            only
-        }
-        _ => {
-            return Err(Error::invalid(
-                "SCENARIO_SELECTION_INVALID",
-                "Elige un escenario guardado en un caso de mercado.",
-            ));
-        }
-    };
-    if evidence.sha256 != selector.evidence_sha256 {
-        return Err(moved());
+    let found: Vec<&Evidence> =
+        work.evidence.iter().filter(|item| item.evidence_id == selector.evidence_id).collect();
+    let scenario = work.kind == Kind::Market
+        && found.first().is_some_and(|item| item.kind == EvidenceKind::Scenario);
+    if !scenario {
+        return Err(Error::invalid(
+            "SCENARIO_SELECTION_INVALID",
+            "Elige un escenario guardado en un caso de mercado.",
+        ));
     }
+    // A case of the old application can hold the same scenario twice.
+    let evidence = found.into_iter().find(|item| item.sha256 == selector.evidence_sha256);
+    let evidence = evidence.ok_or_else(moved)?;
     let result = verified(evidence)?;
     Ok(Selected { work, result })
 }
@@ -307,14 +305,19 @@ pub fn revise(tx: &Tx, cases: &Cases, case: &str, body: &Revise, key: &Key) -> R
             "Una verificación del caso cita este escenario. Quita esa cita antes de cambiarlo.",
         ));
     }
-    let replacement = evidence(&reviewed.difference.candidate)?;
-    for item in &mut draft.evidence {
-        if item.evidence_id == *replaced {
-            item.clone_from(&replacement);
-        }
-    }
+    replace(&mut draft.evidence, replaced, evidence(&reviewed.difference.candidate)?);
     draft.reopened = Some("SCENARIO_INPUTS_CHANGED".into());
     cases.append(tx, &prior, draft, key, &request)
+}
+
+/// Puts the corrected scenario where the old one was. When the correction says the same as
+/// another scenario of the case, that one stays and the old one goes.
+fn replace(kept: &mut Vec<Evidence>, old: &Identifier, new: Evidence) {
+    if new.evidence_id != *old && kept.iter().any(|item| item.evidence_id == new.evidence_id) {
+        kept.retain(|item| item.evidence_id != *old);
+    } else if let Some(item) = kept.iter_mut().find(|item| item.evidence_id == *old) {
+        *item = new;
+    }
 }
 
 fn check_reviewed(body: &Revise, reviewed: &Comparison) -> Result<()> {

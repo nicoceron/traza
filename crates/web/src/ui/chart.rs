@@ -65,7 +65,7 @@ impl Chart<'_> {
             });
             std::iter::once(cell(label.as_str())).chain(values).collect()
         });
-        html! { (table(columns).rows(rows)) }
+        html! { (table(columns).label(self.title).rows(rows)) }
     }
 
     /// Axis, gridlines and labels shared by the charts with a vertical scale.
@@ -191,14 +191,15 @@ impl Chart<'_> {
     /// The same drawing for ranges that are not estimates, with the names of their three values.
     pub fn ranges(&self, names: [&str; 3], rows: &[(String, f64, f64, f64)]) -> Html {
         let columns = std::iter::once(Column::new(self.axis)).chain(names.map(Column::num));
-        let data = table(columns).rows(rows.iter().map(|(name, low, middle, high)| {
-            vec![
-                cell(name.as_str()),
-                cell((self.format)(*low)),
-                cell((self.format)(*middle)),
-                cell((self.format)(*high)),
-            ]
-        }));
+        let data =
+            table(columns).label(self.title).rows(rows.iter().map(|(name, low, middle, high)| {
+                vec![
+                    cell(name.as_str()),
+                    cell((self.format)(*low)),
+                    cell((self.format)(*middle)),
+                    cell((self.format)(*high)),
+                ]
+            }));
         self.frame(&[], self.bands(rows), html! { (data) })
     }
 

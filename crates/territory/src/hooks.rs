@@ -71,17 +71,16 @@ impl Finder for Places {
         if !caller.can("geography:read") {
             return Ok(Vec::new());
         }
-        Ok(places::find(query, limit).into_iter().map(hit).collect())
+        let found = places::find(query, limit).into_iter();
+        Ok(ui::without_repeats(found).map(hit).collect())
     }
 }
 
 fn hit(place: &'static Place) -> Hit {
-    let around = &place.department().name;
     let detail = match place.level {
+        _ if place.is_bogota() => "Departamento y municipio".to_owned(),
         Level::Department => "Departamento".to_owned(),
-        // Bogotá is both.
-        _ if *around == place.name => "Municipio".to_owned(),
-        _ => format!("Municipio de {around}"),
+        _ => format!("Municipio de {}", place.department().name),
     };
     let title = place.name.clone();
     Hit { group: "Municipios y departamentos", title, detail, href: place.href() }

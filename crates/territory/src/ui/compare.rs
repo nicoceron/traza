@@ -16,16 +16,16 @@ use traza_web::{
 use super::{
     chosen, listed, origins, page,
     pick::{Picker, recent},
+    subtraction,
 };
 use crate::{
     dane::{self, ACTIVITY, BUSINESSES, CITY_PRICES, GDP, POPULATION, POVERTY, VALUE_ADDED},
     measures::{self, INDICATORS, Reading, dated, difference, reading, scaled, series},
-    places::{self, Level, Place},
+    places::{self, BOGOTA, Level, Place},
 };
 
 /// Most places one page can show without becoming a wall of numbers.
 pub const MAX_PLACES: usize = 4;
-const BOGOTA: &str = "11";
 
 pub(super) fn routes() -> Routes {
     Routes::new().page("/markets/comparar", compare)
@@ -55,7 +55,7 @@ impl Group {
         let mut group = Self { places: Vec::new(), left_out: Vec::new() };
         for place in places {
             let place = match level {
-                Some(level) if both(place) => at(level).unwrap_or(place),
+                Some(level) if place.is_bogota() => at(level).unwrap_or(place),
                 _ => place,
             };
             let known = group.places.iter().chain(&group.left_out).any(|p| p.code == place.code);
@@ -73,7 +73,7 @@ impl Group {
             && !self
                 .places
                 .iter()
-                .any(|known| known.code == place.code || both(known) && both(place))
+                .any(|known| known.code == place.code || known.is_bogota() && place.is_bogota())
     }
 
     fn level(&self) -> Level {
@@ -90,12 +90,7 @@ impl Group {
     }
 }
 
-/// Bogotá is a department and a municipality at once, so it can be put beside both.
-fn both(place: &Place) -> bool {
-    place.department().code == BOGOTA
-}
-
-/// Bogotá as a department or as a municipality.
+/// Bogotá as a department or as a municipality, so it can be put beside both.
 fn at(level: Level) -> Option<&'static Place> {
     let city = places::get(BOGOTA)?;
     if level == Level::Department { Some(city) } else { city.municipalities().next() }
@@ -103,7 +98,7 @@ fn at(level: Level) -> Option<&'static Place> {
 
 /// What kind of places are compared, as soon as one of them can only be of one kind.
 fn decided(places: &[&'static Place]) -> Option<Level> {
-    places.iter().find(|place| !both(place)).map(|place| place.level)
+    places.iter().find(|place| !place.is_bogota()).map(|place| place.level)
 }
 
 /// An address with one `lugar` for each place.
@@ -296,9 +291,9 @@ fn side_by_side(group: &Group) -> Html {
     html! {
         section {
             h2 { "Lado a lado" }
-            (ui::table(columns).rows(rows))
+            (ui::table(columns).label("Lado a lado").rows(rows))
             @if let Some((first, second)) = pair {
-                p.muted { "La diferencia es la cifra de " (first) " menos la de " (second) "." }
+                p.muted { (subtraction(first, second)) }
             }
         }
     }
@@ -344,7 +339,7 @@ fn activities(group: &Group) -> Html {
                 "Parte de su propio PIB que aporta cada actividad en " (dated(ACTIVITY, &period)) "."
                 @if let Some((name, _)) = widest { " Donde más se diferencian es en " (name.to_lowercase()) "." }
             }
-            (ui::table(columns).rows(parts.iter().map(|(name, values)| {
+            (ui::table(columns).label("De qué vive cada uno").rows(parts.iter().map(|(name, values)| {
                 std::iter::once(cell(*name)).chain(values.iter().map(percent)).collect()
             })))
         }

@@ -56,6 +56,8 @@ static PLACES: LazyLock<Vec<Place>> = LazyLock::new(|| {
     .collect()
 });
 
+pub const BOGOTA: &str = "11";
+
 /// Names that public sources use and the official list does not. Each one was checked against
 /// the list. `San Pedro` in Antioquia names two places, so it is left out on purpose.
 const OTHER_NAMES: [(&str, &str); 32] = [
@@ -128,6 +130,11 @@ impl Place {
             Level::Municipality => get(&self.code[..2]),
             Level::Center => get(&self.code[..5]),
         }
+    }
+
+    /// Bogotá is a department and its only municipality at once.
+    pub fn is_bogota(&self) -> bool {
+        self.department().code == BOGOTA
     }
 
     /// Name that tells this place from the others with the same one: `Buenavista, Córdoba`.

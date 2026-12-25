@@ -13,7 +13,7 @@ use traza_web::{
 use super::{
     figures::{table, title},
     keep::{self, Asked},
-    page,
+    notice, page,
 };
 use crate::{
     address,
@@ -21,7 +21,7 @@ use crate::{
         care::Annex,
         published::{Family, Request},
     },
-    estimates::{self, Published, typed},
+    estimates::{self, Published, typing},
     measures::survey_period,
     questions::{self, Question, Table},
 };
@@ -74,7 +74,7 @@ unchecked!(Wanted);
 
 async fn topics(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
     caller.require("entity:read")?;
-    let words = typed(&q.q)?;
+    let words = typing(&q.q);
     let (found, whole) = match q.familia {
         Some(family) if words.is_empty() => (of(family).collect(), true),
         family => {
@@ -83,19 +83,19 @@ async fn topics(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
         }
     };
     let results = html! {
-        @if q.familia.is_none() && words.is_empty() { (ui::items(Family::ALL.iter().map(topic))) }
-        @else if found.is_empty() { (nothing(&q)) }
+        @if q.familia.is_none() && words.is_empty() {
+            section { h2 { "Temas" } (ui::items(Family::ALL.iter().map(topic))) }
+        } @else if found.is_empty() { (nothing(&q)) }
         @else {
-            div.stack.tight {
-                p.muted {
-                    @if whole {
-                        (fmt::count(found.len() as i64, "pregunta con cifras", "preguntas con cifras"))
-                    } @else {
-                        "Ninguna pregunta habla de todo eso. "
-                        (fmt::count(found.len() as i64, "habla", "hablan")) " de una parte"
-                    }
-                    @if let Some(family) = q.familia { " en la " (survey(family)) ", " (periods(of(family))) }
-                    "."
+            @let count = found.len() as i64;
+            section {
+                h2 {
+                    @if whole { (fmt::count(count, "pregunta con cifras", "preguntas con cifras")) }
+                    @else { (fmt::count(count, "pregunta habla", "preguntas hablan")) " de una parte" }
+                }
+                @if !whole { p.muted { "Ninguna pregunta habla de todo lo que escribiste." } }
+                @if let Some(family) = q.familia {
+                    p.muted { (survey(family)) ", " (periods(of(family))) "." }
                 }
                 (ui::items(entries(&found, q.familia.is_none())))
             }
@@ -116,7 +116,7 @@ async fn topics(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
                             .placeholder("libros, mascotas, internet, turismo"))
                     }
                     div.wide {
-                        (ui::select("familia", "Tema", options!(Family)).optional()
+                        (ui::select("familia", "Tema", options!(Family)).sometimes()
                             .placeholder("Todos los temas")
                             .maybe(q.familia))
                     }
@@ -345,9 +345,9 @@ async fn review(caller: Caller, Query(q): Query<Picked>) -> Out<Page> {
         )));
     }
     if rows.len() > CELLS * MAX_BRIEFS {
-        return Ok(page.body(ui::note(
+        return Ok(page.body(notice(
             Tone::Warn,
-            "Son demasiadas cifras",
+            "Son demasiadas cifras.",
             html! { "Marcaste " (rows.len()) ". Vuelve y deja hasta " (CELLS * MAX_BRIEFS) "." },
         )));
     }
@@ -360,7 +360,8 @@ async fn review(caller: Caller, Query(q): Query<Picked>) -> Out<Page> {
     };
     Ok(page.lead(lead).body(html! {
         div.split {
-            div.stack {
+            section {
+                h2 { "Las cifras que se guardan" }
                 (keep::request(&asked)?)
                 @for one in &shown { (one.drawing) }
                 p { a href=(back) { "Cambiar las filas" } }

@@ -131,14 +131,17 @@ pub fn table(recipe: &Recipe, side: &Side, filter: &str) -> Html {
         line
     };
     let (first, rest) = rows.split_at(rows.len().min(LINES));
-    let table = |rows: &[&Row]| ui::table(columns(recipe, side)).rows(rows.iter().map(line));
+    let table = |name: &str, rows: &[&Row]| {
+        let name = format!("{name} de {}", side.place.short());
+        ui::table(columns(recipe, side)).label(name).rows(rows.iter().map(line))
+    };
     html! {
         section {
-            (table(first))
+            (table("Grupos", first))
             @if !rest.is_empty() {
                 (ui::more(
                     &format!("Ver {}", count(rest.len() as i64, "grupo más", "grupos más")),
-                    table(rest),
+                    table("Los demás grupos", rest),
                 ))
             }
             (gone(recipe, side, filter))

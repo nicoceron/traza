@@ -61,7 +61,7 @@ pub fn sheet(typed: &Typed, base: Option<&str>, changed: Option<&Changed>) -> Re
     let form = Form { typed, template, changed };
     Ok(page(template.label()).lead(template.formula()).body(html! {
         div.split {
-            form.fields method="post" action="/scenarios/calcular" style="gap:2.5rem" data-guard {
+            form.fields method="post" action="/scenarios/calcular" style="gap:2.5rem" data-guard data-return {
                 (ui::hidden("_key", traza_db::Key::random().as_str()))
                 (ui::hidden("calculo", template))
                 @if let Some(base) = base { (ui::hidden("base", base)) }
@@ -157,9 +157,9 @@ impl Form<'_> {
         html! {
             div.cols style=(PAIR) {
                 (ui::text("unidad", "Unidad que entregas").value(self.get("unidad")).max(80)
-                    .hint("En singular, como silla, caja o kilo."))
-                (ui::text("moneda", "Moneda de los costos").value(self.get("moneda")).max(3)
-                    .pattern("[A-Za-z]{3}").hint("Tres letras, como COP o USD."))
+                    .placeholder("silla"))
+                (ui::select("moneda", "Moneda de los costos", words::currencies(self.get("moneda")))
+                    .value(self.get("moneda")))
             }
             (ui::text("entrega", "Dónde y cómo se entrega").value(self.get("entrega")).max(1000)
                 .placeholder("Descargada en el colegio, en Cali"))

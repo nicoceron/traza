@@ -2,10 +2,7 @@
 //! default, and two places with the same name are told apart by their department.
 
 use http::{HeaderMap, HeaderValue, header};
-use traza_web::{
-    Html, Response, cookie, html,
-    ui::{self, Item},
-};
+use traza_web::{Html, Response, cookie, html, ui};
 
 use crate::places::{self, Place};
 
@@ -31,15 +28,14 @@ pub struct Picker<'a> {
 
 impl Picker<'_> {
     pub fn draw(&self) -> Html {
-        let found: Vec<_> = places::find(self.typed, RESULTS * 4)
-            .into_iter()
-            .filter(|place| (self.fits)(place))
-            .take(RESULTS)
-            .collect();
+        let fitting = places::find(self.typed, RESULTS * 4);
+        let fitting = fitting.into_iter().filter(|place| (self.fits)(place));
+        let found: Vec<_> = without_repeats(fitting).take(RESULTS).collect();
         let recent: Vec<_> = self.recent.iter().filter(|place| (self.fits)(place)).collect();
         html! {
             div.stack.tight {
-                form.stack.tight method="get" action=(self.action) data-swap="#lugares" data-live role="search" {
+                form.stack.tight method="get" action=(self.action) data-swap="#lugares" data-live
+                    role="search" aria-label="Buscar un lugar" {
                     label.strong for="lugar" { (self.label) }
                     @for place in self.chosen { (ui::hidden("lugar", place.code)) }
                     div.search {
@@ -50,7 +46,7 @@ impl Picker<'_> {
                 }
                 div id="lugares" {
                     @if !found.is_empty() {
-                        (ui::items(found.iter().map(|place| self.result(place))))
+                        ul.items aria-label="Lugares encontrados" { @for place in &found { (self.result(place)) } }
                     } @else if !self.typed.trim().is_empty() {
                         p.muted {
                             "Ningún lugar se llama así o no se puede agregar. Prueba con otra parte del nombre "
@@ -67,10 +63,26 @@ impl Picker<'_> {
         }
     }
 
-    fn result(&self, place: &Place) -> Item {
-        let kind = format!("{}, código {}", place.level.label(), place.code);
-        Item::new((self.link)(place), place.full()).meta(kind)
+    fn result(&self, place: &Place) -> Html {
+        let kind = if place.is_bogota() { "Departamento y municipio" } else { place.level.label() };
+        html! {
+            li {
+                div {
+                    a.strong href=((self.link)(place)) { (place.full()) }
+                    div.meta { (kind) ", código " (place.code) }
+                }
+            }
+        }
     }
+}
+
+/// Bogotá is in the official list twice, as a department and as a municipality, and nobody
+/// should have to choose between them.
+pub fn without_repeats(
+    places: impl Iterator<Item = &'static Place>,
+) -> impl Iterator<Item = &'static Place> {
+    let mut seen = false;
+    places.filter(move |place| !place.is_bogota() || !std::mem::replace(&mut seen, true))
 }
 
 /// Places opened lately, newest first.

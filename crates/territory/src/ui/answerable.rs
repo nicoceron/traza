@@ -46,15 +46,17 @@ unchecked!(Wanted);
 async fn answerable(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
     caller.require("entity:read")?;
     let page = page("Qué puedes saber de tu mercado").lead(
-        "Elige a quién le vendes. Verás qué parte de tu pregunta responden los datos públicos y \
-         qué tendrás que averiguar por tu cuenta.",
+        "Qué parte de tu pregunta responden los datos públicos y qué tendrás que averiguar por tu \
+         cuenta.",
     );
     let Some(buyer) = q.comprador else {
         let link = |buyer: &Buyer| {
             Item::new(address(PATH, &[("comprador", buyer.as_str())]), buyer.label())
                 .body(verdict(*buyer))
         };
-        return Ok(page.body(ui::items(Buyer::ALL.iter().map(link))));
+        return Ok(page.body(html! {
+            section { h2 { "¿A quién le vendes?" } (ui::items(Buyer::ALL.iter().map(link))) }
+        }));
     };
     let options: Vec<_> =
         Buyer::ALL.iter().map(|buyer| (Some(buyer.as_str()), buyer.label().to_owned())).collect();
@@ -85,9 +87,9 @@ async fn answerable(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
             }
             section {
                 h2 { (verdict(buyer)) }
-                (ui::table(["Lo que quieres saber", "Lo que hay", "Dónde mirar"]).rows(
-                    useful.iter().map(|cell| line(buyer, cell)),
-                ))
+                (ui::table(["Lo que quieres saber", "Lo que hay", "Dónde mirar"])
+                    .label("Qué responden los datos públicos")
+                    .rows(useful.iter().map(|cell| line(buyer, cell))))
             }
             @if let Some(sector) = sector { (sector) }
             section {

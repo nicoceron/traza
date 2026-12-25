@@ -23,13 +23,18 @@ pub fn difference(unit: &str, value: Decimal) -> String {
     } else {
         written(unit, size)
     };
-    format!("{sign}{text}")
+    // Which way a difference goes says little when it is too small to be written.
+    if text.starts_with("menos") { text } else { format!("{sign}{text}") }
 }
 
 fn points(value: Decimal, places: u32) -> String {
-    let text = dec(value, places);
-    let word = if text == "1" { "punto" } else { "puntos" };
-    format!("{text} {word}")
+    match dec(value, places).as_str() {
+        "0" if !value.is_zero() => {
+            format!("menos de {} puntos", dec(Decimal::new(1, places), places))
+        }
+        "1" => "1 punto".into(),
+        text => format!("{text} puntos"),
+    }
 }
 
 /// Changes in prices are published with two decimals and a month moves them little.

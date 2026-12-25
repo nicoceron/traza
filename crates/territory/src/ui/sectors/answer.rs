@@ -220,7 +220,7 @@ impl Question {
         html! {
             section {
                 h3 { (title) }
-                (ui::table(columns).rows(lines))
+                (ui::table(columns).label(&title).rows(lines))
                 p.row {
                     @for place in &self.places {
                         a href=(place.href()) { "Ver todo sobre " (place.short()) }

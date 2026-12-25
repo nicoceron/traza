@@ -173,23 +173,24 @@ async fn sectors(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
         .actions(html! {
             @if reviews { (ui::btn("/markets/revision", "Datos por revisar")) }
         })
-        .origins(sources())
+        .origins(question.map(|question| sources(question.topic)).unwrap_or_default())
         .body(html! {
             (form(&q, first, other, year))
             div id="respuesta" { (answer) }
         }))
 }
 
-fn sources() -> Vec<Origin> {
-    let tables = [
-        ("jbjy-vk9h", "SECOP II, contratos electrónicos"),
-        ("uejq-wxrr", "Evaluaciones Agropecuarias Municipales"),
-        ("thwd-ivmp", "Registro nacional de turismo"),
-    ];
-    let mut origins = origins(&[GDP, POPULATION, POVERTY]);
-    let open = |(id, name)| Origin::new(name).href(format!("https://www.datos.gov.co/d/{id}"));
-    origins.splice(0..0, tables.map(open));
-    origins
+/// Where the figures of a question come from, and those that say how big the place is.
+fn sources(topic: Topic) -> Vec<Origin> {
+    let (id, name) = match topic {
+        Topic::Methods | Topic::Buyers | Topic::Contracts => {
+            ("jbjy-vk9h", "SECOP II, contratos electrónicos")
+        }
+        Topic::Crops => ("uejq-wxrr", "Evaluaciones Agropecuarias Municipales"),
+        Topic::Tourism => ("thwd-ivmp", "Registro nacional de turismo"),
+    };
+    let table = Origin::new(name).href(format!("https://www.datos.gov.co/d/{id}"));
+    std::iter::once(table).chain(origins(&[GDP, POPULATION, POVERTY])).collect()
 }
 
 fn form(q: &Wanted, first: Option<&Place>, other: Option<&Place>, year: i32) -> Html {
@@ -202,12 +203,12 @@ fn form(q: &Wanted, first: Option<&Place>, other: Option<&Place>, year: i32) -> 
         html! {
             div.filters style="grid-template-columns:repeat(auto-fill,minmax(min(100%,10.5rem),1fr))" {
                 div.wide {
-                    (ui::select("tema", "Qué quieres saber", options!(Topic)).optional()
+                    (ui::select("tema", "Qué quieres saber", options!(Topic)).sometimes()
                         .placeholder("Elige una pregunta").maybe(q.tema))
                 }
-                (ui::select("departamento", "Departamento", departments()).optional()
+                (ui::select("departamento", "Departamento", departments()).sometimes()
                     .placeholder("Elige uno").maybe(first.map(|place| place.code)))
-                (ui::select("otro", "Comparar con", departments()).optional()
+                (ui::select("otro", "Comparar con", departments()).sometimes()
                     .placeholder("Con ninguno").maybe(other.map(|place| place.code)))
                 (ui::select("anio", "Año", years.collect()).value(year))
                 (ui::search("grupo", "Solo los que digan").value(&q.grupo).max(120)
@@ -232,5 +233,7 @@ fn start(place: Option<&Place>, topic: Option<Topic>) -> Html {
         pairs.extend(place.map(|place| ("departamento", place.code)));
         Item::new(address(PATH, &pairs), topic.label()).body(topic.summary())
     };
-    ui::items(Topic::ALL.iter().map(link))
+    html! {
+        section { h2 { "Elige una pregunta" } (ui::items(Topic::ALL.iter().map(link))) }
+    }
 }

@@ -62,7 +62,7 @@ pub fn table(table: &Table, choosing: bool) -> Html {
     html! {
         p.muted { (meaning(table)) }
         (chart(table))
-        (ui::table(columns).rows(rows))
+        (ui::table(columns).label(title(table)).rows(rows))
         (margins(table))
     }
 }

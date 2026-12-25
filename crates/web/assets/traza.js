@@ -103,7 +103,11 @@ async function send(form, submitter) {
     });
     const target = reply.headers.get("x-location");
     if (target) return go(target);
-    if (reply.ok && reply.headers.get("content-type")?.startsWith("text/html")) return show(await reply.text());
+    if (reply.ok && reply.headers.get("content-type")?.startsWith("text/html")) {
+      // A button that skips the checks only changes the form it is in.
+      if (form.hasAttribute("data-return") && !submitter?.formNoValidate) leave();
+      return show(await reply.text());
+    }
     if (reply.ok) return location.reload();
     const { error } = await reply.json().catch(() => ({ error: offline }));
     showError(form, error);
@@ -129,6 +133,28 @@ function show(html) {
   $("h2, h1", fresh)?.setAttribute("tabindex", "-1");
   $("h2, h1", fresh)?.focus({ preventScroll: true });
 }
+
+// With `data-return` on the form, going back finds it as the person left it.
+const left = new Map();
+let step = history.state?.step ?? 0;
+const number = () => history.replaceState({ step }, "");
+function leave() {
+  const main = $("main");
+  $$("[aria-busy]", main).forEach((node) => node.removeAttribute("aria-busy"));
+  left.set(step, [main, document.title]);
+  number();
+  history.pushState({ step: ++step }, "");
+}
+addEventListener("popstate", ({ state }) => {
+  if (here() !== shown || state?.step === step) return;
+  // A link to a part of the page belongs to what is on the page now.
+  if (state?.step === undefined) return number();
+  left.set(step, [$("main"), document.title]);
+  const [main, title] = left.get((step = state.step)) ?? [];
+  if (!main) return;
+  $("main").replaceWith(main);
+  document.title = title;
+});
 
 function go(target) {
   const next = new URL(target, location.href);
@@ -199,6 +225,9 @@ async function autosave(form) {
 /* Replacing one region of the page ---------------------------------------- */
 
 let latest = 0;
+// The address of what is on the page, without the part that only scrolls.
+const here = () => location.pathname + location.search;
+let shown = here();
 async function swap(target, selector, push) {
   const turn = ++latest;
   const region = $(selector);
@@ -211,7 +240,9 @@ async function swap(target, selector, push) {
     const fresh = $(selector, page);
     if (!fresh || !region) return location.assign(target);
     region.replaceWith(document.adoptNode(fresh));
+    credit(page);
     if (push) history.pushState({ swap: selector }, "", target);
+    shown = here();
     document.title = page.title;
     start(fresh);
   } catch {
@@ -220,7 +251,13 @@ async function swap(target, selector, push) {
     if (turn === latest) busy(false);
   }
 }
-addEventListener("popstate", () => location.reload());
+// The sources at the foot are those of what the page shows now.
+function credit(page) {
+  const [before, now] = [$("footer.margin"), $("footer.margin", page)];
+  if (before && now) before.replaceWith(document.adoptNode(now));
+}
+// Following a link to a part of the same page also ends up here, and needs nothing.
+addEventListener("popstate", () => here() === shown || location.reload());
 addEventListener("click", (event) => {
   const link = event.target.closest("a[data-swap]");
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -240,6 +277,7 @@ function poll(region) {
       const fresh = page.getElementById(region.id);
       if (!fresh) return location.reload();
       region.replaceWith(document.adoptNode(fresh));
+      credit(page);
       start(fresh);
     } catch {
       poll(region);

@@ -16,6 +16,7 @@ use super::{
 use crate::{
     address,
     scenario::{AreaBasis, Difference, Exact, Scenario, difference},
+    ui::{notice, told_apart},
 };
 
 pub fn href(base: &Reference, other: &Reference) -> String {
@@ -68,8 +69,11 @@ impl Pair {
         caller.read(|tx| {
             let list = latest(tx, cases)?;
             let (Some(base), Some(other)) = (&self.base, &self.con) else {
-                return Ok(ask(&list, self.base.as_deref()));
+                return Ok(ask(&list, self.base.as_deref(), false));
             };
+            if **base == **other {
+                return Ok(ask(&list, Some(base), true));
+            }
             let open = |text: &str| Reference::parse(text)?.open(tx, cases);
             let (base, other) = (open(base)?, open(other)?);
             let found = difference(&base.selected.result, &other.selected.result)?;
@@ -100,12 +104,14 @@ fn beside_each_other(of: &Difference, sides: &[Side; 2]) -> Html {
     let differ = differences(of);
     // A corrected scenario usually keeps its name.
     let alike = sides[0].title == sides[1].title;
-    let names = sides
-        .each_ref()
-        .map(|side| if alike { format!("Versión {}", side.revision) } else { side.title.clone() });
+    let names = if alike {
+        ["El primero", "El segundo"]
+    } else {
+        sides.each_ref().map(|side| side.title.as_str())
+    };
     html! {
         div.stack {
-            div.cols style="--col:16rem" {
+            div.cols style="--col:16rem;overflow-wrap:anywhere" {
                 @for (index, (side, result)) in sides.iter().zip(results).enumerate() {
                     section {
                         h2 { a href=(side.href) { (side.title) } }
@@ -125,7 +131,8 @@ fn beside_each_other(of: &Difference, sides: &[Side; 2]) -> Html {
                 h2 { "Lo que cambia entre los dos" }
                 @if differ.is_empty() { p { "Nada. Tienen los mismos datos." } }
                 @else {
-                    (ui::table([Column::new("Dato"), Column::new(&names[0]), Column::new(&names[1])])
+                    (ui::table([Column::new("Dato"), Column::new(names[0]), Column::new(names[1])])
+                        .label("Lo que cambia entre los dos")
                         .rows(differ.into_iter().map(|(name, left, right)| vec![cell(name), cell(left), cell(right)])))
                 }
             }
@@ -171,7 +178,7 @@ fn scope() -> [Said; 11] {
         ("Datos al", |of| Some(date(of.scope.as_of))),
         ("Área que se conoce", |of| of.area_basis.map(AreaBasis::label).map(Into::into)),
         ("Qué parte se pinta", |of| of.area_eligibility.as_ref().map(ToString::to_string)),
-        ("Moneda", |of| of.currency.as_ref().map(ToString::to_string)),
+        ("Moneda", |of| of.currency.as_deref().map(|code| words::currency_name(code).into())),
         ("Unidad que se entrega", |of| of.delivered_unit.as_ref().map(ToString::to_string)),
         ("Entrega", |of| of.delivery_basis.as_ref().map(ToString::to_string)),
     ]
@@ -192,17 +199,18 @@ fn number(of: &Scenario, key: &str) -> Html {
     }
 }
 
-fn choice(one: &Found) -> Choice {
-    let scenario = &one.result.request;
-    let result = words::result(scenario, &one.result.result);
-    let label = format!("{}, {result}", excerpt(&scenario.title, 50));
-    Choice::new(one.reference.to_string(), label)
+fn choices<'a>(list: impl Iterator<Item = &'a Found>) -> Vec<Choice> {
+    told_apart(list.map(|one| {
+        let scenario = &one.result.request;
+        let result = words::result(scenario, &one.result.result);
+        let name = format!("{}, {result}", excerpt(&scenario.title, 50));
+        (one.reference.to_string(), name, one.at)
+    }))
 }
 
 /// Chooses a scenario of another case to put beside `own`.
 pub fn beside(own: &Reference, list: &[Found]) -> Html {
-    let others = list.iter().filter(|one| one.reference.case != own.case);
-    let others: Vec<Choice> = others.map(choice).collect();
+    let others = choices(list.iter().filter(|one| one.reference.case != own.case));
     html! {
         @if !others.is_empty() {
             section {
@@ -217,8 +225,8 @@ pub fn beside(own: &Reference, list: &[Found]) -> Html {
     }
 }
 
-/// Chooses both sides of a comparison.
-fn ask(list: &[Found], base: Option<&str>) -> Page {
+/// Chooses both sides of a comparison. `same` says that the person chose one twice.
+fn ask(list: &[Found], base: Option<&str>, same: bool) -> Page {
     let page = page("Comparar dos escenarios");
     if list.len() < 2 {
         return page.body(ui::empty(
@@ -232,10 +240,15 @@ fn ask(list: &[Found], base: Option<&str>) -> Page {
     }
     page.lead("El primero es la base. La diferencia es cuánto más o cuánto menos da el segundo.")
         .body(html! {
-            form.fields method="get" action="/scenarios/comparar" {
-                (ui::select("base", "Primer escenario", list.iter().map(choice).collect()).value(base.unwrap_or_default()))
-                (ui::select("con", "Segundo escenario", list.iter().map(choice).collect()))
-                (ui::submit("Comparar"))
+            div.stack {
+                @if same {
+                    (notice(Tone::Warn, "Elegiste el mismo escenario dos veces.", "Elige otro para compararlo."))
+                }
+                form.fields method="get" action="/scenarios/comparar" {
+                    (ui::select("base", "Primer escenario", choices(list.iter())).value(base.unwrap_or_default()))
+                    (ui::select("con", "Segundo escenario", choices(list.iter())))
+                    (ui::submit("Comparar"))
+                }
             }
         })
 }
