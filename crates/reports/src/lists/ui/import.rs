@@ -10,10 +10,9 @@ use traza_web::{
     html, ui,
 };
 
-use super::{Frame, back, import_page::review, today};
+use super::{Frame, back, import_page::review};
 use crate::{
     lists::{
-        commands,
         intake::{ImportCommit, ImportOptions, suggested},
         model::{Category, Delimiter, Field, MAX_COLUMNS, Mode, Reason},
         prepare, transfer,
@@ -90,7 +89,10 @@ impl Review {
 async fn choose(caller: Caller, Path(list): Path<String>) -> Out<Page> {
     caller.require("private_list:manage")?;
     let frame = caller.read(|tx| Frame::open(tx, &list))?;
-    commands::ready(&frame.card, today())?;
+    if !frame.open_to_changes() {
+        // The list itself says why it cannot change any more.
+        return Ok(frame.page(html! {}));
+    }
     Ok(frame.inner("Importar un archivo").lead("Nada se guarda todavía. Primero ves qué pasaría con cada fila.").body(html! {
         div.split {
             (ui::form(&frame.href("importar"), html! {

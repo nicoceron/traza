@@ -1,5 +1,6 @@
 //! One entry: what it says, how it changed and the form to write it.
 
+use http::StatusCode;
 use serde::Deserialize;
 use traza_db::Key;
 use traza_kit::{Error, Identifier, List, Result, unchecked};
@@ -10,7 +11,7 @@ use traza_web::{
 
 use super::{Frame, back, entries, today};
 use crate::lists::{
-    commands,
+    commands, erasure,
     model::{
         Cell, DigitOrigin, EditEntry, Entry, EntryAction, EntryContent, EntryDraft, EntryStatus,
         MAX_CELL, Reason,
@@ -92,7 +93,10 @@ async fn new(caller: Caller, Path(list): Path<String>) -> Out<Page> {
         let categories = search::categories(tx, &frame.card)?;
         Ok((frame, categories))
     })?;
-    commands::ready(&frame.card, today())?;
+    if !frame.open_to_changes() {
+        // The list itself says why it cannot change any more.
+        return Ok(frame.page(html! {}));
+    }
     Ok(frame.inner("Agregar una entrada").body(html! { div.narrow {
         (ui::form(&frame.href("entradas"), html! {
             (ui::hidden("version", frame.card.content_version))
@@ -178,19 +182,23 @@ async fn show(
     Path((list, entry)): Path<(String, String)>,
     Query(at): Query<At>,
 ) -> Out<Page> {
-    let manages = caller.can("private_list:manage");
-    let (frame, item, versions, categories) = caller.read(|tx| {
+    let read = caller.read(|tx| {
         let frame = Frame::open(tx, &list)?;
         let version = store::readable(tx, &frame.card, at.version)?;
         let item = store::entry(tx, &list, &entry, version)?;
-        let versions = if manages { search::entry_history(tx, &list, &entry)? } else { Vec::new() };
+        let versions =
+            if frame.manages { search::entry_history(tx, &list, &entry)? } else { Vec::new() };
         let categories = search::categories(tx, &frame.card)?;
         Ok((frame, item, versions, categories))
-    })?;
+    });
+    let (frame, item, versions, categories) = match read {
+        Err(why) if store::is_over(&why) => return Ok(gone(&caller, &list, &entry, &why)?),
+        read => read?,
+    };
     let last = versions.iter().find_map(|entry| entry.content.as_ref());
     let title = item.content.as_ref().or(last).map(|content| content.primary_name.to_string());
     let newest = versions.first().is_none_or(|newest| newest.revision == item.revision);
-    let edits = manages && newest && frame.open_to_changes();
+    let edits = frame.manages && newest && frame.open_to_changes();
     let active = item.status == EntryStatus::Active;
     Ok(frame.inner(title.unwrap_or_else(|| "Entrada".into())).body(html! {
         @if !newest {
@@ -215,13 +223,30 @@ async fn show(
                         (ui::submit(if active { "Guardar los cambios" } else { "Agregar a la lista" }))
                     })))
                 }
-                @if manages { (goodbye(&frame, &item, edits && active)) }
+                @if frame.manages { (goodbye(&frame, &item, edits && active)) }
             }
-            @if manages {
+            @if frame.manages {
                 aside.stack { section { h2 { "Cambios" } (changes(&frame, &versions)) } }
             }
         }
     }))
+}
+
+/// An entry that nobody can read any more, for whoever kept its address.
+fn gone(caller: &Caller, list: &str, entry: &str, why: &Error) -> Result<Page> {
+    let (frame, erased) = caller.read(|tx| {
+        let frame = Frame::open(tx, list)?;
+        let erased = frame.manages && erasure::is_erased(tx, list, entry)?;
+        Ok((frame, erased))
+    })?;
+    Ok(frame
+        .inner("Esta entrada ya no se puede leer")
+        .status(StatusCode::FORBIDDEN)
+        .lead(why.message())
+        .body(html! { div.row {
+            (ui::main_btn(&frame.href(""), "Ver la lista"))
+            @if erased { (ui::btn(&frame.href(&format!("entradas/{entry}/comprobante")), "Ver el comprobante")) }
+        } }))
 }
 
 fn facts(content: &EntryContent) -> Html {

@@ -80,15 +80,14 @@ fn listing(
     let (frame, found) = caller.read(|tx| {
         let frame = Frame::open(tx, list)?;
         let shown = version.unwrap_or(frame.card.content_version);
-        let hidden = frame.purged || frame.expired() || shown == 0;
+        let hidden = frame.closed() || shown == 0;
         let size = if query.is_empty() { PAGE } else { FOUND };
         let found =
             if hidden { None } else { Some(search::by_name(tx, list, shown, query, page, size)?) };
         Ok((frame, found))
     })?;
     let older = version.filter(|version| *version != frame.card.content_version);
-    let manages = caller.can("private_list:manage");
-    let edits = manages && frame.open_to_changes() && older.is_none();
+    let edits = frame.manages && frame.open_to_changes() && older.is_none();
     let body = html! {
         @if let Some(number) = older {
             (ui::notice(Tone::Info, &format!("Estás viendo la versión {number}"), html! {
@@ -97,10 +96,10 @@ fn listing(
         }
         @match &found {
             Some((entries, total)) => (table(&frame, entries, *total, (version, query, page), edits)),
-            None if frame.card.content_version == 0 && frame.open_to_changes() => (nothing(&frame, manages)),
+            None if frame.card.content_version == 0 && frame.open_to_changes() => (nothing(&frame)),
             None => {}
         }
-        @if found.is_some() && manages { (downloads(&frame, version)) }
+        @if found.is_some() && frame.manages { (downloads(&frame, version)) }
     };
     let actions = html! {
         @if edits && frame.card.content_version > 0 {
@@ -111,8 +110,8 @@ fn listing(
     Ok(frame.page(body).actions(actions))
 }
 
-fn nothing(frame: &Frame, manages: bool) -> Html {
-    if !manages {
+fn nothing(frame: &Frame) -> Html {
+    if !frame.manages {
         return ui::empty(
             "La lista está vacía",
             "Quien la administra todavía no le ha agregado entradas.",

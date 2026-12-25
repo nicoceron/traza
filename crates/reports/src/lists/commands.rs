@@ -163,7 +163,7 @@ fn unchanged() -> Error {
 }
 
 /// Refuses to change a list that was retired or whose term ended.
-pub fn ready(card: &PrivateList, today: NaiveDate) -> Result<()> {
+fn ready(card: &PrivateList, today: NaiveDate) -> Result<()> {
     if card.status == ListStatus::Retired {
         return Err(retired());
     }

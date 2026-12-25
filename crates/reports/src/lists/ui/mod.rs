@@ -47,6 +47,8 @@ struct Frame {
     purged: bool,
     /// Whoever answers for it still works here.
     owner: bool,
+    /// The person who is looking may change it.
+    manages: bool,
 }
 
 impl Frame {
@@ -56,6 +58,7 @@ impl Frame {
             names: tx.names()?,
             purged: store::is_purged(tx, list)?,
             owner: store::owner_available(tx, &card)?,
+            manages: tx.can("private_list:manage"),
             card,
         })
     }
@@ -66,6 +69,11 @@ impl Frame {
 
     fn expired(&self) -> bool {
         self.card.expired(today())
+    }
+
+    /// Whether its time is over, so nobody reads its entries any more.
+    fn closed(&self) -> bool {
+        self.purged || self.expired()
     }
 
     /// Whether entries can still change.
@@ -106,39 +114,46 @@ impl Frame {
     fn standing(&self) -> Html {
         let card = &self.card;
         let until = time::date(card.metadata.retain_until);
+        let act = |part: &str, what: &str| {
+            html! { @if self.manages { " " a href=(self.href(part)) { (what) } "." } }
+        };
         if self.purged {
             return ui::notice(
                 Tone::Info,
                 "El contenido se borró",
-                html! { "Quedan sus datos y las versiones, sin entradas. " a href=(self.href("comprobante")) { "Ver el comprobante" } },
+                html! { "Quedan sus datos y las versiones, sin entradas." (act("comprobante", "Ver el comprobante")) },
             );
         }
         if card.status == ListStatus::Retired {
             return ui::notice(
                 Tone::Info,
                 "La lista está retirada",
-                html! { "Ya no se compara con ningún caso. Su contenido se puede borrar después del " (until) "." },
+                html! {
+                    "Ya no se compara con ningún caso. "
+                    @if self.expired() { "Su plazo terminó el " (until) " y su contenido ya se puede borrar." (act("datos", "Ver cómo borrarlo")) }
+                    @else { "Su contenido se puede borrar después del " (until) "." }
+                },
             );
         }
         if self.expired() {
             return ui::notice(
                 Tone::Warn,
                 "Terminó el plazo para conservarla",
-                html! { "Se conservaba hasta el " (until) ". Su contenido ya no se muestra ni se compara. " a href=(self.href("datos")) { "Retírala para poder borrarlo" } "." },
+                html! { "Se conservaba hasta el " (until) ". Su contenido ya no se muestra ni se compara." (act("datos", "Retírala para poder borrarlo")) },
             );
         }
         if !self.owner {
             return ui::notice(
                 Tone::Warn,
                 "La lista no tiene quien responda por ella",
-                html! { (self.names.of(&card.metadata.owner_id)) " ya no tiene acceso y mientras tanto la lista no se compara. " a href=(self.href("datos")) { "Elige a otra persona" } "." },
+                html! { (self.names.of(&card.metadata.owner_id)) " ya no tiene acceso y mientras tanto la lista no se compara." (act("datos", "Elige a otra persona")) },
             );
         }
         if card.overdue(today()) {
             return ui::notice(
                 Tone::Warn,
                 "Falta confirmar que está al día",
-                html! { "La revisión era para el " (time::date(card.review_due_on)) ". Mientras tanto, no encontrar a alguien en ella no cuenta como respuesta. " a href=(self.href("datos")) { "Confirmar la revisión" } "." },
+                html! { "La revisión era para el " (time::date(card.review_due_on)) ". Mientras tanto, no encontrar a alguien en ella no cuenta como respuesta." (act("datos", "Confirmar la revisión")) },
             );
         }
         html! {}

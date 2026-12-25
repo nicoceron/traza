@@ -129,6 +129,15 @@ pub fn receipt(tx: &Tx, list: &str, entry: &str) -> Result<ErasureReceipt> {
     })
 }
 
+/// Whether an entry was erased from every version.
+pub fn is_erased(tx: &Tx, list: &str, entry: &str) -> Result<bool> {
+    tx.exists(
+        "SELECT 1 FROM private_list_entry_erasure
+         WHERE tenant_id = ? AND list_id = ? AND entry_id = ?",
+        (tx.tenant()?, list, entry),
+    )
+}
+
 /// Every erasure of a list, newest first.
 pub fn receipts(tx: &Tx, list: &str) -> Result<Vec<ErasureReceipt>> {
     scope(tx, MANAGE)?;

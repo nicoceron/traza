@@ -305,6 +305,10 @@ test("someone asks to be erased: no version remembers them and no file brings th
   const history = await page.request.get(`/v1/private-lists/${id}/entries/${idOf(entry)}/history`);
   expect(history.status()).toBe(403);
   expect(await history.text()).toContain("Esta entrada se borró de todas las versiones");
+  // Whoever kept its address reads what happened with it.
+  await page.goto(entry);
+  await expect(title(page)).toHaveText("Esta entrada ya no se puede leer");
+  await expect(page.getByRole("link", { name: "Ver el comprobante" })).toHaveAttribute("href", `${entry}/comprobante`);
   await page.goto(`${list}?version=1`);
   await search(page, "verdemonte");
   await expect(page.getByRole("heading", { name: "Nadie coincide con esa búsqueda" })).toBeVisible();

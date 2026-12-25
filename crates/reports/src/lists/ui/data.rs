@@ -33,10 +33,9 @@ pub(super) fn people(tx: &Tx) -> Result<Vec<Choice>> {
 }
 
 async fn show(caller: Caller, Path(list): Path<String>) -> Out<Page> {
-    let manages = caller.can("private_list:manage");
     let (frame, people, erased) = caller.read(|tx| {
         let frame = Frame::open(tx, &list)?;
-        let erased = if manages { erasure::receipts(tx, &list)? } else { Vec::new() };
+        let erased = if frame.manages { erasure::receipts(tx, &list)? } else { Vec::new() };
         Ok((frame, people(tx)?, erased))
     })?;
     let card = &frame.card;
@@ -54,7 +53,7 @@ async fn show(caller: Caller, Path(list): Path<String>) -> Out<Page> {
                         ("Próxima revisión", html! { (time::date(card.review_due_on)) }),
                         ("Se conserva hasta", html! { (time::date(card.metadata.retain_until)) }),
                     ]))
-                    @if manages && frame.open_to_changes() {
+                    @if frame.manages && frame.open_to_changes() {
                         (ui::more("Cambiar estos datos", ui::form(&frame.href("datos"), html! {
                             (ui::hidden("revision", card.revision))
                             (fields(Some(&card.metadata), people, &card.metadata.owner_id))
@@ -63,9 +62,9 @@ async fn show(caller: Caller, Path(list): Path<String>) -> Out<Page> {
                         })))
                     }
                 }
-                @if manages && !erased.is_empty() { (erasures(&frame, &erased)) }
+                @if !erased.is_empty() { (erasures(&frame, &erased)) }
             }
-            @if manages && !frame.purged {
+            @if frame.manages && !frame.purged {
                 aside.stack {
                     @if frame.open_to_changes() { (review(&frame)) }
                     @if active { (ending(&frame)) } @else { (removal(&frame)) }

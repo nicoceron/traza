@@ -298,6 +298,11 @@ pub fn is_purged(tx: &Tx, list: &str) -> Result<bool> {
     )
 }
 
+/// Whether an error says that the entries are no longer there to read.
+pub fn is_over(error: &Error) -> bool {
+    error.is("PRIVATE_LIST_EXPIRED") || error.is("PRIVATE_LIST_CONTENT_PURGED")
+}
+
 /// The version whose content may be read. Earlier ones are for who manages the list.
 pub fn readable(tx: &Tx, card: &PrivateList, wanted: Option<i64>) -> Result<i64> {
     if is_purged(tx, &card.list_id)? {

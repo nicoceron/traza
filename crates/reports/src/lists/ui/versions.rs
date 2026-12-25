@@ -10,7 +10,7 @@ use traza_web::{
 use super::{Frame, changed, entries};
 use crate::lists::{
     in_cases::{self, UseState},
-    model::{Change, EntryStatus, ImportReceipt, Mode, PrivateList, Version},
+    model::{Change, Entry, EntryStatus, ImportReceipt, Mode, PrivateList, Version},
     search, store,
 };
 
@@ -69,7 +69,6 @@ async fn versions(
         let changes = store::history(tx, &list, None, 50)?.items;
         Ok((frame, page, changes))
     })?;
-    let manages = caller.can("private_list:manage");
     let data: Vec<_> = changes.iter().filter(|card| card.change != Change::Content).collect();
     Ok(frame.page(html! {
         div.split {
@@ -81,7 +80,7 @@ async fn versions(
                     h2.sr { (fmt::count(page.items.len() as i64, "versión", "versiones")) }
                     (ui::items(page.items.iter().map(|version| {
                         let title = format!("Versión {}", version.version);
-                        let href = if manages { format!("versiones/{}", version.version) } else { String::new() };
+                        let href = if frame.manages { format!("versiones/{}", version.version) } else { String::new() };
                         Item::new(frame.href(&href), title)
                             .body(html! { (version.reason) })
                             .meta(summary(version))
@@ -109,46 +108,62 @@ fn history(frame: &Frame, changes: &[&PrivateList]) -> Html {
 }
 
 async fn version(caller: Caller, Path((list, number)): Path<(String, i64)>) -> Out<Page> {
+    caller.require("private_list:manage")?;
     let (frame, version, changes) = caller.read(|tx| {
         let frame = Frame::open(tx, &list)?;
-        let changes = search::changes(tx, &list, number, CHANGES)?;
+        // Once its time is over, a version only says how much changed.
+        let changes =
+            if frame.closed() { Vec::new() } else { search::changes(tx, &list, number, CHANGES)? };
         Ok((frame, store::version(tx, &list, number)?, changes))
     })?;
-    let total = version.added + version.updated + version.removed;
+    let whole = html! {
+        @if !frame.closed() { (ui::btn(&frame.href(&format!("?version={number}")), "Ver la lista completa")) }
+    };
     Ok(frame
         .inner(format!("Versión {number}"))
         .crumb(frame.href("versiones"), "Versiones")
         .lead(html! { (version.reason) })
-        .actions(ui::btn(&frame.href(&format!("?version={number}")), "Ver la lista completa"))
+        .actions(whole)
         .body(html! {
+            @if frame.closed() { (frame.standing()) }
             (ui::facts([
                 ("Quién", html! { (frame.names.of(&version.created_by)) }),
                 ("Cuándo", html! { (time::moment(version.created_at)) }),
                 ("De dónde salió", html! { (version.source.label()) }),
+                ("Qué cambió", html! { (summary(&version)) }),
                 ("Quedó con", html! { (entries(version.active_entries)) }),
             ]))
-            section {
-                h2 { "Qué cambió" }
-                @if total > CHANGES { p.muted { "Se muestran " (CHANGES) " de " (fmt::int(total)) " cambios." } }
-                (ui::table(["Nombre", "Cambio", "Categoría"]).caption("Entradas que cambiaron en esta versión").rows(changes.iter().map(|(now, before)| {
-                    let content = now.content.as_ref();
-                    let said = content.or_else(|| before.as_ref().and_then(|entry| entry.content.as_ref()));
-                    let (mark, what) = match (now.status, before.as_ref().map(|entry| entry.status)) {
-                        (EntryStatus::Removed, _) => (Mark::Stop, "Salió"),
-                        (EntryStatus::Active, Some(EntryStatus::Active)) => (Mark::Half, "Cambió"),
-                        (EntryStatus::Active, _) => (Mark::Full, "Entró"),
-                    };
-                    vec![
-                        ui::cell(html! { a href=(frame.href(&format!("entradas/{}", now.entry_id))) {
-                            @match said { Some(content) => (content.primary_name), None => "Entrada borrada" }
-                        } }),
-                        ui::cell(ui::mark(mark, what)),
-                        ui::cell(html! { @if let Some(content) = said { (content.category) } }),
-                    ]
-                })))
-            }
+            @if !frame.closed() { (told(&frame, &version, &changes)) }
             @if let Some(receipt) = &version.import_receipt { (imported(receipt)) }
         }))
+}
+
+/// Each entry that a version brought, changed or took out.
+fn told(frame: &Frame, version: &Version, changes: &[(Entry, Option<Entry>)]) -> Html {
+    let total = version.added + version.updated + version.removed;
+    let table = ui::table(["Nombre", "Cambio", "Categoría"]);
+    html! {
+        section {
+            h2 { "Entradas que cambiaron" }
+            @if total > CHANGES { p.muted { "Se muestran " (CHANGES) " de " (fmt::int(total)) " cambios." } }
+            (table.caption("Entradas que cambiaron en esta versión").rows(changes.iter().map(|(now, before)| {
+                let content = now.content.as_ref();
+                let said = content.or_else(|| before.as_ref().and_then(|entry| entry.content.as_ref()));
+                let (mark, what) = match (now.status, before.as_ref().map(|entry| entry.status)) {
+                    (EntryStatus::Removed, _) => (Mark::Stop, "Salió"),
+                    (EntryStatus::Active, Some(EntryStatus::Active)) => (Mark::Half, "Cambió"),
+                    (EntryStatus::Active, _) => (Mark::Full, "Entró"),
+                };
+                vec![
+                    ui::cell(html! { a href=(frame.href(&format!("entradas/{}", now.entry_id))) {
+                        @match said { Some(content) => (content.primary_name), None => "Entrada borrada" }
+                    } }),
+                    ui::cell(ui::mark(mark, what)),
+                    ui::cell(html! { @if let Some(content) = said { (content.category) } }),
+                ]
+            })))
+        }
+    }
 }
 
 /// What the file brought and what was left out, without repeating what it said.
