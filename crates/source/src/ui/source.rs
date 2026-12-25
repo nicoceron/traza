@@ -212,10 +212,15 @@ fn actions(view: &View) -> Html {
 fn closed(view: &View) -> Html {
     let detail = &view.detail;
     let message = detail.overview.serving.customer_message.as_deref().unwrap_or_default();
-    let broken: Vec<(&Table, Change)> = view.tables.iter().flat_map(tables::breaking).collect();
-    let mut open = detail.schema_incidents.iter().map(|item| &item.incident.first_observation);
-    let damaged = open.any(Failure::is_damage);
+    let open = || detail.schema_incidents.iter().map(|item| &item.incident.first_observation);
+    let (damaged, changed) = (open().any(Failure::is_damage), open().any(|it| !it.is_damage()));
     let directory = detail.overview.binding.capability_id == DIRECTORY;
+    let mut broken: Vec<(&Table, Change)> = view.tables.iter().flat_map(tables::breaking).collect();
+    // A source can change while the copy that people read is still good.
+    let usable = broken.is_empty();
+    if usable && changed {
+        broken = view.tables.iter().flat_map(tables::unpublished).collect();
+    }
     html! {
         section {
             h2 { "Por qué está cerrada" }
@@ -228,8 +233,12 @@ fn closed(view: &View) -> Html {
                         change.expected.map_or("Cualquier dato", tables::kind).into(),
                         change.now.map_or("Ya no está", tables::kind).into(),
                     ])))
-                    p { "Si la columna vuelve, Traza lo comprueba al abrir. Si el cambio es definitivo, la fuente sigue cerrada hasta que una versión nueva de Traza sepa leer el formato nuevo." }
-                } @else if view.stuck {
+                    @if !usable { p { "Si la columna vuelve, Traza lo comprueba al abrir. Si el cambio es definitivo, la fuente sigue cerrada hasta que una versión nueva de Traza sepa leer el formato nuevo." } }
+                    @else if !damaged { p { "La copia que guarda esta instalación todavía tiene todo, así que puedes volver a abrir la fuente. La próxima descarga puede fallar." } }
+                } @else if changed && !damaged {
+                    p { "Traza ya encuentra todas las columnas que necesita. Cuando la abras, lo comprueba otra vez." }
+                }
+                @if view.stuck {
                     p { "El archivo de la versión elegida se dañó. Elige otra y después vuelve a abrir la fuente." }
                 } @else if damaged && directory {
                     p { "Nadie lee ya el archivo que se dañó. Al volver a abrir la fuente, Traza comprueba lo que se lee ahora." }

@@ -2,13 +2,16 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import {
   account,
+  alert,
   capability,
   colleague,
+  href,
   key,
-  layer,
   look,
   newCase,
   press,
+  quiet,
+  read,
   refusal,
   reopen,
   said,
@@ -19,20 +22,6 @@ import {
   type Detail,
   type Source,
 } from "./operations.js";
-
-const alert = (page: Page) => page.getByRole("alert").first();
-const href = (source: Source) => `/source-operations/${source.binding.capability_id}`;
-
-/** A city layer that no other spec reads. The sample server of this slice has only the second. */
-const quiet = (request: APIRequestContext) => layer(request, ["geo:bogota-stratification", "geo:bogota-hazard-torrential"]);
-
-/** What a consultation of a layer answers right now, through whatever reads layers in this server. */
-async function read(request: APIRequestContext, source: Source) {
-  const id = source.binding.capability_id;
-  let reply = await request.get(`/v1/geo/layers/${id.replace("geo:", "")}/selection`);
-  if (reply.status() === 404) reply = await request.get(`/muestra/leer/${id}`);
-  return { status: reply.status(), text: await reply.text() };
-}
 
 type Decision = { revision: number; action: string; decided_by: string; sha256: string; previous_sha256: string | null };
 
@@ -267,6 +256,49 @@ test("a damaged copy closes the directory until someone chooses another and open
   await said(page, "La fuente está en servicio de nuevo");
   await page.goto(VERSIONS);
   await expect(page.locator("main")).toContainText("Todos leen la copia del");
+});
+
+test("a source with two problems says both, and opens only when both are over", async ({ page, request }) => {
+  const publish = (columns: Record<string, string>) => request.post("/muestra/portal", { form: { tabla: "6cat-2gcs", ...columns } });
+  test.skip((await publish({ sin: "nit" })).status() === 404, "only the sample server lets a table change");
+  const directory = "/source-operations/company_directory";
+  const why = section(page, "Por qué está cerrada");
+  try {
+    await understand(page);
+    await download(request, unique("Litografía de Muestra"));
+    await page.goto(VERSIONS);
+    await page.getByRole("button", { name: /Revisar esta descarga|Compararla con la que está en uso/ }).click();
+    await choose(page, "Usar esta copia para todos", "Es la copia que se va a dañar.");
+    // The directory is asked once a minute at most, so a second run of this spec waits its turn.
+    test.slow();
+    await expect(async () => {
+      await page.goto(directory);
+      await press(page, "Comprobar el formato ahora");
+      await expect(page.getByRole("status").first()).toContainText("La fuente ya no trae todo lo que Traza necesita", { timeout: 2_000 });
+    }).toPass({ timeout: 90_000, intervals: [5_000] });
+    await expect(why.getByRole("row", { name: /^nit/ })).toContainText("Ya no está");
+    await expect(why).toContainText("La copia que guarda esta instalación todavía tiene todo");
+
+    await request.post("/muestra/dano/company_directory");
+    await expect(async () => {
+      await page.goto(directory);
+      await expect(why).toContainText("El archivo de la versión elegida se dañó", { timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await expect(why.getByRole("row", { name: /^nit/ })).toBeVisible();
+    await look(page);
+  } finally {
+    await publish({});
+  }
+  await download(request, unique("Editorial de Muestra"));
+  await page.getByRole("link", { name: "Elegir otra versión" }).click();
+  await page.getByRole("button", { name: "Revisar esta descarga" }).first().click();
+  await choose(page, "Usar esta copia para todos", "La anterior se dañó en el disco.");
+  await said(page, "Falta volver a abrir el directorio");
+  await expect(section(page, "Qué va a pasar")).toContainText("Traza lee el archivo guardado completo");
+  await expect(section(page, "Qué va a pasar")).toContainText("Traza comprueba que estén todas las columnas");
+  await page.getByLabel("Qué comprobaste").fill("La copia nueva abre bien y tiene todas las columnas.");
+  await press(page, "Volver a abrir para todos");
+  await said(page, "La fuente está en servicio de nuevo");
 });
 
 test("a layer that loses its file closes every time, and opens only when the file is back", async ({ page, request }) => {

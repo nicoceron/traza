@@ -140,6 +140,20 @@ export async function layer(request: APIRequestContext, ids: string[]): Promise<
   return ids.map((id) => items.find((one) => one.binding.capability_id === id)).find((one) => one?.runtime?.configured);
 }
 
+export const alert = (page: Page) => page.getByRole("alert").first();
+export const href = (source: Source) => `/source-operations/${source.binding.capability_id}`;
+
+/** A city layer that no other spec reads. The sample server of this slice has only the second. */
+export const quiet = (request: APIRequestContext) => layer(request, ["geo:bogota-stratification", "geo:bogota-hazard-torrential"]);
+
+/** What a consultation of a layer answers right now, through whatever reads layers in this server. */
+export async function read(request: APIRequestContext, source: Source) {
+  const id = source.binding.capability_id;
+  let reply = await request.get(`/v1/geo/layers/${id.replace("geo:", "")}/selection`);
+  if (reply.status() === 404) reply = await request.get(`/muestra/leer/${id}`);
+  return { status: reply.status(), text: await reply.text() };
+}
+
 /** Leaves a source open again, whatever happened in the middle of a test. */
 export async function reopen(request: APIRequestContext, id: string) {
   const { serving, ...found } = (await (await request.get(capability(id))).json()) as Detail;
