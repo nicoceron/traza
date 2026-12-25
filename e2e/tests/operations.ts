@@ -63,7 +63,7 @@ export async function someone(browser: Browser, role: keyof typeof ROLES): Promi
   await page.getByLabel("Nombre").fill(name);
   await page.getByRole("radio", { name: new RegExp(`^${role}`) }).check();
   await press(page, "Agregar");
-  await page.goto("/team");
+  await expect(page.getByText(`Agregaste a ${name}`)).toBeVisible();
   await press(page, `Usar como ${name}`);
   await expect(page.getByText(`Ahora usas Traza como ${name}`)).toBeVisible();
   return page;

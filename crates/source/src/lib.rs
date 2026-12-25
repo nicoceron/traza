@@ -7,6 +7,7 @@
 
 pub mod adoption;
 mod api;
+pub mod aspects;
 pub mod budget;
 pub mod capability;
 pub mod catalog;

@@ -264,7 +264,9 @@ fn aside(detail: &MeaningDetail, people: &People) -> Html {
         section {
             h2 { "Texto exacto" }
             p { "La decisión vale para este registro. Si cambia una sola palabra, hay que leerlo de nuevo." }
-            (ui::more("Ver el registro completo", html! { pre { (record) } }))
+            (ui::more("Ver el registro completo", html! {
+                pre tabindex="0" role="region" aria-label="Registro completo" { (record) }
+            }))
         }
     }
 }

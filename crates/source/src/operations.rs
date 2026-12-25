@@ -8,6 +8,7 @@ use traza_net::Lake;
 use traza_web::Caller;
 
 use crate::{
+    aspects,
     capability::{self, Serving},
     catalog::{self, Binding},
     check,
@@ -45,7 +46,7 @@ impl Overview {
                 (None, Some("SOURCE_INDEX_INVALID".into()))
             }
         };
-        let semantic_gate = runtime::meaning(runtime.as_ref(), reviews);
+        let semantic_gate = aspects::meaning(runtime.as_ref(), reviews);
         Self { binding, serving, runtime, runtime_error, semantic_gate }
     }
 

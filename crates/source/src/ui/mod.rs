@@ -6,6 +6,7 @@ mod meaning;
 mod overview;
 mod source;
 mod usage;
+mod version;
 mod versions;
 mod work;
 
@@ -32,6 +33,7 @@ pub(crate) fn routes() -> Routes {
         .merge(source::routes())
         .merge(decide::routes())
         .merge(versions::routes())
+        .merge(version::routes())
         .merge(meaning::routes())
         .merge(usage::routes())
         .merge(limits::routes())

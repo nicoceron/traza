@@ -8,6 +8,7 @@ mod feedback;
 mod find;
 mod seen;
 mod status;
+mod subject;
 mod suggestion;
 mod support;
 mod ui;

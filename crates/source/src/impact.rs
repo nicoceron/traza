@@ -228,6 +228,25 @@ fn place(kind: Work) -> (&'static str, &'static str, &'static str) {
     }
 }
 
+/// Which rows of a kind rest on a group, and the value that names it there. `None` when nothing
+/// of that kind ever does.
+fn resting_on(binding: &Binding, kind: Work) -> Option<(String, String)> {
+    if kind == Work::Watch {
+        let always = "w.enabled = 1 AND ?3 IS NOT NULL";
+        return binding.watches_depend.then(|| (always.into(), String::new()));
+    }
+    let (condition, value) = condition(binding)?;
+    // A report keeps the version it was made from. A case is what its last version says.
+    let newest = "w.revision = (SELECT MAX(x.revision) FROM work_revision x
+        WHERE x.tenant_id = w.tenant_id AND x.case_id = w.case_id) AND ";
+    let newest = if kind == Work::Case { newest } else { "" };
+    let rests = format!(
+        "{newest}EXISTS (SELECT 1 FROM json_each(w.payload_json, '$.evidence') e
+            WHERE {condition})"
+    );
+    Some((rests, value))
+}
+
 /// Work of one kind that rests on a group, after an identifier, and where to go on from.
 fn scan(
     tx: &Tx,
@@ -237,23 +256,7 @@ fn scan(
     limit: usize,
     serving: &Serving,
 ) -> Result<(Vec<Affected>, Option<String>)> {
-    let (rests, value) = match kind {
-        Work::Watch if binding.watches_depend => ("w.enabled = 1 AND ?3 IS NOT NULL".into(), None),
-        Work::Watch => return Ok(Default::default()),
-        _ => {
-            let Some((condition, value)) = condition(binding) else {
-                return Ok(Default::default());
-            };
-            let newest = "w.revision = (SELECT MAX(x.revision) FROM work_revision x
-                WHERE x.tenant_id = w.tenant_id AND x.case_id = w.case_id) AND ";
-            let newest = if kind == Work::Case { newest } else { "" };
-            let rests = format!(
-                "{newest}EXISTS (SELECT 1 FROM json_each(w.payload_json, '$.evidence') e
-                    WHERE {condition})"
-            );
-            (rests, Some(value))
-        }
-    };
+    let Some((rests, value)) = resting_on(binding, kind) else { return Ok(Default::default()) };
     let (columns, tables, id) = place(kind);
     let case =
         if kind == Work::Watch { "json_extract(w.payload_json, '$.case_id')" } else { "w.case_id" };
@@ -264,7 +267,7 @@ fn scan(
              WHERE w.tenant_id = ?1 AND {id} > ?2 AND {rests} AND {VISIBLE}
              ORDER BY {id} LIMIT ?4"
         ),
-        (tx.tenant()?, after, value.unwrap_or_default(), limit as i64 + 1),
+        (tx.tenant()?, after, value, limit as i64 + 1),
         |row| {
             Ok(Row {
                 item: row.get(0)?,

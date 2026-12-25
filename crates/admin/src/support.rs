@@ -3,16 +3,14 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use traza_cases::{Cases, folder};
+use traza_cases::Cases;
 use traza_db::{Event, Key, Tx, sealed};
-use traza_kit::{
-    At, Check, Error, Identifier, Kind, Page, Result, Rule, Str, choice, rule, unchecked,
-};
+use traza_kit::{At, Check, Error, Identifier, Page, Result, Rule, Str, choice, rule, unchecked};
 use traza_source::record::{self, Sealed};
 
 use crate::{
     acting::{Acting, Place},
-    feedback,
+    subject::{self, CaseBinding, FeedbackBinding, TraceBinding},
 };
 
 const RECEIPTS: &str = "support_operation";
@@ -116,29 +114,6 @@ pub struct Inform {
     pub message: Str<3, 4000>,
 }
 unchecked!(Respond, Inform);
-
-/// What the workspace itself remembers about the reference that somebody gave.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct TraceBinding {
-    pub trace_id: String,
-    /// `workspace_record`, or `reported_only` when nothing was found.
-    pub status: String,
-    pub record_kinds: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CaseBinding {
-    pub case_id: String,
-    pub revision: Option<i64>,
-    pub sha256: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FeedbackBinding {
-    pub feedback_id: String,
-    pub revision: i64,
-    pub sha256: String,
-}
 
 /// One message of the conversation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -344,12 +319,12 @@ pub fn submit(by: &Acting, cases: &Cases, body: &Submit, key: &Key) -> Result<Re
         request_id: tx.id("support"),
         tenant_id: tx.tenant()?.into(),
         revision: 0,
-        trace_binding: body.trace_id.as_deref().map(|trace| known(tx, trace)).transpose()?,
-        case_binding: case.map(|case| standing(tx, cases, case)).transpose()?,
+        trace_binding: body.trace_id.as_deref().map(|id| subject::trace(tx, id)).transpose()?,
+        case_binding: case.map(|case| subject::case(tx, cases, case)).transpose()?,
         feedback_binding: body
             .feedback_id
             .as_deref()
-            .map(|id| reported(tx, cases, id, case))
+            .map(|id| subject::report(tx, cases, id, case))
             .transpose()?,
         submission: body.clone(),
         status: State::Open,
@@ -471,52 +446,4 @@ fn append(
             .meta("sha256", &next.sha256),
     )?;
     Ok(next)
-}
-
-/// Looks for a reference among what the workspace keeps.
-fn known(tx: &Tx, trace: &str) -> Result<TraceBinding> {
-    const PLACES: [(&str, &str); 3] = [
-        ("usage_attempt", "SELECT 1 FROM usage_attempt WHERE tenant_id = ? AND trace_id = ?"),
-        (
-            "request_failure",
-            "SELECT 1 FROM support_request_failure WHERE tenant_id = ? AND trace_id = ?",
-        ),
-        (
-            "audit_event",
-            "SELECT 1 FROM audit_audit_event
-             WHERE tenant_scope = ? AND json_extract(payload_json, '$.trace_id') = ?",
-        ),
-    ];
-    let mut record_kinds = Vec::new();
-    for (kind, sql) in PLACES {
-        if tx.exists(sql, (tx.tenant()?, trace))? {
-            record_kinds.push(kind.to_owned());
-        }
-    }
-    let status = if record_kinds.is_empty() { "reported_only" } else { "workspace_record" };
-    Ok(TraceBinding { trace_id: trace.into(), status: status.into(), record_kinds })
-}
-
-/// The exact version of the case that the person was looking at.
-fn standing(tx: &Tx, cases: &Cases, case: &str) -> Result<CaseBinding> {
-    tx.require("case:read")?;
-    folder::visible(tx, case)?;
-    let (revision, sha256) = match cases.get(tx, case, None) {
-        Ok(work) => (Some(work.revision), Some(work.sha256.to_string())),
-        Err(error) if error.kind() == Kind::NotFound => (None, None),
-        Err(error) => return Err(error),
-    };
-    Ok(CaseBinding { case_id: case.into(), revision, sha256 })
-}
-
-fn reported(tx: &Tx, cases: &Cases, id: &str, case: Option<&str>) -> Result<FeedbackBinding> {
-    let report = feedback::get(tx, cases, id, None)?;
-    if case != Some(report.submission.case_id.as_str()) {
-        return Err(Error::conflict("SUPPORT_FEEDBACK_MISMATCH", "Ese reporte es de otro caso."));
-    }
-    Ok(FeedbackBinding {
-        feedback_id: report.feedback_id,
-        revision: report.revision,
-        sha256: report.sha256,
-    })
 }

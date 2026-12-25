@@ -326,6 +326,7 @@ pub fn release(tx: &Tx, logical_key: &str, outcome: Outcome) -> Result<Option<At
     held.abandon(tx, logical_key, outcome, code).map(Some)
 }
 
+/// Seals the next attempt of a unit. Only the first complete one is paid.
 fn append(
     tx: &Tx,
     unit: &Unit,
@@ -334,6 +335,9 @@ fn append(
     refusal: Option<Refusal>,
 ) -> Result<Attempt> {
     let tenant = tx.tenant()?;
+    ending.sources.sort();
+    ending.sources.dedup();
+    let calls = told(&ending, refusal.is_some())?;
     let (last, billed) = tx
         .one(
             "SELECT COALESCE(MAX(attempt_number), 0), COALESCE(MAX(units), 0) FROM usage_attempt
@@ -342,19 +346,6 @@ fn append(
             |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)? > 0)),
         )?
         .unwrap_or_default();
-    ending.sources.sort();
-    ending.sources.dedup();
-    let calls = ending.source_calls.filter(|_| ending.outcome.counted());
-    let valid = ending.outcome.counted() == calls.is_some()
-        && calls.is_none_or(|calls| (0..=CALLS).contains(&calls))
-        && (ending.outcome == Outcome::Refused) == refusal.is_some()
-        && ending.sources.len() <= 20;
-    if !valid {
-        return Err(Error::integrity(
-            "USAGE_ATTEMPT_INVALID",
-            "Lo que informó la consulta no alcanza para contarla.",
-        ));
-    }
     let complete = ending.outcome == Outcome::Completed;
     let number = last + 1;
     let mut attempt = Attempt {
@@ -384,10 +375,31 @@ fn append(
     };
     let (payload, sha256) = sealed(&attempt, "sha256")?;
     attempt.sha256 = sha256;
+    store(tx, &attempt, &payload)?;
+    Ok(attempt)
+}
+
+/// How many questions reached the sources, when what a run says about itself is enough to count it.
+fn told(ending: &Ending, refused: bool) -> Result<Option<i64>> {
+    let calls = ending.source_calls.filter(|_| ending.outcome.counted());
+    let valid = ending.outcome.counted() == calls.is_some()
+        && calls.is_none_or(|calls| (0..=CALLS).contains(&calls))
+        && (ending.outcome == Outcome::Refused) == refused
+        && ending.sources.len() <= 20;
+    if valid {
+        return Ok(calls);
+    }
+    Err(Error::integrity(
+        "USAGE_ATTEMPT_INVALID",
+        "Lo que informó la consulta no alcanza para contarla.",
+    ))
+}
+
+fn store(tx: &Tx, attempt: &Attempt, payload: &str) -> Result<()> {
     tx.run(
         "INSERT INTO usage_attempt VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
-            tenant,
+            &attempt.tenant_id,
             &attempt.attempt_id,
             &attempt.logical_key,
             attempt.attempt_number,
@@ -404,7 +416,7 @@ fn append(
             payload,
         ),
     )?;
-    Ok(attempt)
+    Ok(())
 }
 
 /// A code that can be stored. Anything else could carry text from outside.
