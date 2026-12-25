@@ -1,0 +1,81 @@
+# The plans of the hosted service, as data the program reads. MODEL.md explains the numbers.
+# Everything here is a proposal of 24 December 2026 that the owner can change.
+# Limits are per organization. Those that end in _month start again on the first day of the month.
+# Reaching a limit stops new uses of that kind until the month or the plan changes.
+# It never hides saved work and never adds a charge.
+
+[trial]
+plan = "equipo"   # plan that a new organization tries
+days = 14         # how long it lasts, without asking for a card
+after = "read"    # what remains when the trial or a subscription ends: everything saved can be read
+
+[free]
+rows = 200        # rows of one search that anyone can see and download without an account, as today
+watched = 1       # public bodies that a free account can follow by email
+
+[before]              # organizations that subscribed before this file existed
+plan = "integracion"  # they already have access keys and automatic notices, so they get this plan
+usd_month = 99        # at the price they pay today, until they cancel
+limits = false        # and without limits, because none were announced when they paid
+
+[products]        # true: can be sold. false: does not appear anywhere, whatever a plan lists
+entidad = true    # how a public body buys, changes its contracts and pays
+mercado = true    # purchase plans, open processes, offers and winners
+contrato = true   # what was recorded about a contract after it was signed
+municipio = true  # public money, contracts and projects of a municipality
+empresa = false   # what the State publishes about a company. Open it after the lawyer's opinion
+estado = false    # one company, contract or municipality asked to every mapped table
+
+[[plan]]
+id = "persona"    # stable name used by the program and by the payment provider
+name = "Persona"  # name that customers read
+line = "Para quien prepara ofertas por su cuenta y quiere conocer a la entidad antes de presentarse."  # one line below the name
+usd_month = 29    # price for one month, in dollars
+usd_year = 290    # price for one year paid at once, in dollars: ten months
+cop_month = 99000 # price for one month in pesos, for the Colombian invoice, before IVA if it applies
+cop_year = 990000 # price for one year in pesos
+people = 1        # people who can sign in and work
+watched = 10      # public bodies, contracts, companies or searches that Traza follows and notifies by email
+checks_month = 30 # companies compared with lists and official sources, one by one or in a batch
+rows_month = 5000 # rows downloaded to a file
+calls_month = 0   # answers given to other systems and to AI assistants
+files_gb = 1      # space for the documents of the cases
+assistant = false # connect an AI assistant to the account
+notices = false   # send signed notices to another system when something changes
+products = ["entidad", "mercado", "contrato"]  # data products included, by their name in [products]
+
+[[plan]]
+id = "equipo"
+name = "Equipo"
+line = "Para la empresa que le vende al Estado y decide en grupo, con casos, responsables y seguimiento."
+usd_month = 99
+usd_year = 990
+cop_month = 340000
+cop_year = 3400000
+people = 10
+watched = 100
+checks_month = 500
+rows_month = 100000
+calls_month = 2000
+files_gb = 20
+assistant = true
+notices = false
+products = ["entidad", "mercado", "contrato", "municipio", "empresa"]
+
+[[plan]]
+id = "integracion"
+name = "Integración"
+line = "Para llevar los datos a tus propios sistemas, con más volumen y avisos automáticos."
+usd_month = 299
+usd_year = 2990
+cop_month = 1020000
+cop_year = 10200000
+people = 30
+watched = 2000
+checks_month = 5000
+rows_month = 1000000
+calls_month = 100000
+files_gb = 100
+assistant = true
+notices = true
+products = ["entidad", "mercado", "contrato", "municipio", "empresa", "estado"]
