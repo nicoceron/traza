@@ -30,7 +30,7 @@ use crate::{
 };
 
 /// Every host the layers are read from. The downloader has to allow them.
-pub const HOSTS: [&str; 5] = [
+pub const HOSTS: &[&str] = &[
     "app10.sire.gov.co",
     "datosabiertos.bogota.gov.co",
     "geoportal.dane.gov.co",

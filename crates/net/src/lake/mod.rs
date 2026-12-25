@@ -119,8 +119,10 @@ impl Lake {
     }
 
     pub fn drop_table(&self, dataset: &str) -> Result<()> {
+        // In this order nobody can open it again before its file is gone.
+        local::remove(&self.root, dataset)?;
         self.tables.forget(dataset);
-        local::remove(&self.root, dataset)
+        Ok(())
     }
 
     /// Removes what a stopped load left unfinished of the tables whose names begin with `prefix`.

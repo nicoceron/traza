@@ -199,8 +199,8 @@ pub fn nothing(why: &Nothing) -> Html {
         Nothing::Empty => ui::empty(
             "Todavía no hay capas cargadas",
             "El mapa se dibuja con las capas que tenga esta instalación, y no tiene ninguna. \
-             En la lista ves cuáles existen, de dónde salen y qué dicen.",
-            html! { (catalogue) (ui::link_btn("/sources", "Abrir el atlas de fuentes")) },
+             Con los datos de ejemplo lo puedes probar en dos barrios inventados.",
+            html! { (ui::btn("/datos", "Elegir los datos")) (catalogue) },
         ),
         Nothing::NoCity(city) => ui::empty(
             &format!("Todavía no hay capas de {}", city.name),

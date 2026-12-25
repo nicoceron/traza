@@ -245,8 +245,12 @@ pub struct Shelf(Mutex<Option<(Arc<LocalTable>, Arc<Shelved>)>>);
 
 impl Shelf {
     pub fn read(&self, lake: &Lake) -> Result<Arc<Shelved>> {
-        let Some(list) = lake.local(REGISTRY)? else { return Ok(Arc::default()) };
         let mut held = self.0.lock();
+        let Some(list) = lake.local(REGISTRY)? else {
+            // Nothing keeps open the files of layers that were taken away.
+            *held = None;
+            return Ok(Arc::default());
+        };
         if let Some((from, shelved)) = &*held
             && Arc::ptr_eq(from, &list)
         {
