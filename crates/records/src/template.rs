@@ -26,7 +26,7 @@ use crate::{
 choice! {
     /// A fact of the case that decides whether something is asked.
     pub enum About {
-        Relationship = "relationship" => "La relación con la contraparte",
+        Relationship = "relationship" => "La relación con la otra empresa",
         Jurisdiction = "jurisdiction" => "El lugar",
         Activity = "activity" => "La actividad",
     }

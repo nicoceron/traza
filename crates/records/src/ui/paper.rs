@@ -3,7 +3,8 @@
 use serde::Deserialize;
 use traza_kit::{Check, Error, List, Result, Str, fmt, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Response, Routes, html, options, redirect_with, ui,
+    Caller, Form, Html, Out, Page, Path, Response, Routes, html, redirect_with,
+    ui::{self, Choice},
 };
 
 use super::{
@@ -71,6 +72,11 @@ fn editor(form: &Template, paper: Option<&Paper>, known: &Known) -> Html {
         paper.map_or_else(|| "documentos".into(), |p| format!("documentos/{}", p.document_key));
     let kinds = paper.map_or_else(usual_kinds, |paper| paper.accepted_media_types.clone());
     let kinds: Vec<_> = kinds.iter().map(|kind| kind.as_str()).collect();
+    let offered = Media::ALL.iter().map(|kind| {
+        let name = kind.label();
+        let name = if kind.image() { format!("Foto en {name}") } else { name.to_owned() };
+        Choice::new(kind.as_str(), name)
+    });
     let rules = paper.map_or(&[][..], |paper| &paper.when);
     ui::form(
         &href(&form.template_id, &path),
@@ -80,7 +86,7 @@ fn editor(form: &Template, paper: Option<&Paper>, known: &Known) -> Html {
                 .placeholder("Certificado de existencia y representación legal"))
             (ui::text("description", "Cómo debe ser").maybe(paper.map(|p| &p.description)).max(500).optional()
                 .hint("Por ejemplo, quién lo expide y de cuándo puede ser."))
-            (ui::multi("kinds[]", "Qué archivos aceptas", &options!(Media), &kinds))
+            (ui::multi("kinds[]", "Qué archivos aceptas", &offered.collect::<Vec<_>>(), &kinds))
             (ui::number("max_files", "Cuántos archivos pueden subir como máximo")
                 .value(paper.map_or(1, |p| p.max_files)).between(Some(1), Some(5)))
             (ui::check("required", "Es obligatorio entregarlo", paper.is_none_or(|p| p.required), None))

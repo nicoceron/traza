@@ -12,7 +12,7 @@ pub use data::{
 };
 pub use form::{
     Choice, Field, check, choices, date, decimal, email, file, form, hidden, money, multi, number,
-    password, radios, search, select, submit, swap_form, tel, text, textarea, url_field,
+    password, radios, search, select, submit, swap_form, tel, text, textarea, url_field, when,
 };
 pub use page::{Live, LiveStatus, Origin, Page, Section, fault_page};
 pub use parts::{

@@ -49,12 +49,12 @@ pub(super) fn words(when: &[Condition]) -> Option<String> {
     Some(format!("Solo si {}", parts.join(", y ")))
 }
 
-/// What the cases of this workspace say today about each fact, the most frequent first.
+/// What the newest cases of this workspace say about each fact, the most frequent first.
 pub(super) struct Known(BTreeMap<&'static str, Vec<String>>);
 
 impl Known {
     pub fn of(tx: &Tx, cases: &Cases) -> Result<Self> {
-        let newest = cases.revisions(tx, &WorkFilter::default(), None, 100)?.items;
+        let newest = cases.revisions(tx, &WorkFilter::default(), None, 50)?.items;
         let mut known = BTreeMap::new();
         for about in About::ALL {
             let mut seen: BTreeMap<String, (usize, String)> = BTreeMap::new();

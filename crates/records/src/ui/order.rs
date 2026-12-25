@@ -48,9 +48,11 @@ pub(super) fn buttons(
             (ui::hidden("_key", Key::random().as_str()))
             (ui::hidden("version", version))
             @for way in Way::ALL {
-                @let end = if *way == Way::Up { at == 0 } else { at + 1 == total };
-                button.btn.small.quiet type="submit" name="to" value=(way.as_str()) disabled[end]
-                    aria-label={ (way.label()) " «" (label) "»" } { (way.label()) }
+                @let last = if *way == Way::Up { at == 0 } else { at + 1 == total };
+                @if !last {
+                    button.btn.small.quiet type="submit" name="to" value=(way.as_str())
+                        aria-label={ (way.label()) " «" (label) "»" } { (way.label()) }
+                }
             }
         }
     }

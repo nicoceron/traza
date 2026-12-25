@@ -10,40 +10,28 @@ use serde::Deserialize;
 use traza_db::Key;
 use traza_kit::{Digest, Error, Result, Str, error::explain, time, unchecked};
 use traza_web::{
-    Fault, Form, Html, Out, Page, Path, Query, Response, Routes, Upload,
-    axum::{
-        extract::{DefaultBodyLimit, FromRequest, Request},
-        handler::Handler,
-        response::IntoResponse,
-        routing::get,
-    },
-    html, redirect, redirect_with,
-    ui::{self, Mark, Section, Tone},
+    Form, Html, Out, Page, Query, Response, Routes,
+    axum::response::IntoResponse,
+    html, redirect,
+    ui::{self, Section, Tone},
 };
 
 use super::{
-    asked::{self, as_of, rules},
-    files_form, owners,
+    asked::{self, as_of},
+    owners,
     parties::{self, Listed},
     request::answer,
     submit::{DOOR, exit, moment, visit},
 };
 use crate::{
     answers::{self, Problem},
-    api::{
-        documents::{UPLOAD_BODY, arrived},
-        portal::{receive, withdraw},
-    },
-    inspect::Media,
-    intake::Incoming,
-    portal::{self, Answers, Attestation, PortalFile, PortalView, SaveAnswers, Submit},
+    portal::{self, Answers, Attestation, PortalView, SaveAnswers, Submit},
     slug::Slug,
-    template::{Requirements, Wanted},
+    template::Requirements,
     visitor::Visitor,
 };
 
 pub(super) fn routes() -> Routes {
-    let room = DefaultBodyLimit::max(UPLOAD_BODY);
     Routes::new()
         .page("/submit/preguntas", questions)
         .form("/submit/preguntas", save_questions)
@@ -51,8 +39,6 @@ pub(super) fn routes() -> Routes {
         .page("/submit/duenos", holders)
         .form("/submit/duenos", save_holders)
         .form("/submit/duenos/borrador", draft_holders)
-        .route("/submit/documentos", get(papers).post(add_paper.layer(room)))
-        .form("/submit/documentos/{document}/retiro", drop_paper)
         .page("/submit/enviar", review)
         .form("/submit/enviar", sign)
 }
@@ -101,7 +87,7 @@ impl Step {
     }
 
     /// The part `by` places away from this one, or the door when there is none.
-    fn beside(self, asked: &Requirements, by: isize) -> &'static str {
+    pub fn beside(self, asked: &Requirements, by: isize) -> &'static str {
         let steps = Self::of(asked);
         let at = steps.iter().position(|step| *step == self);
         let other = at.and_then(|at| at.checked_add_signed(by)).and_then(|at| steps.get(at));
@@ -111,7 +97,11 @@ impl Step {
 
 /// A page of the answer. Whoever already sent it, or was not asked for this part, goes to the
 /// door instead.
-fn show(visitor: &Visitor, step: Step, body: impl FnOnce(&PortalView) -> Html) -> Out<Response> {
+pub(super) fn show(
+    visitor: &Visitor,
+    step: Step,
+    body: impl FnOnce(&PortalView) -> Html,
+) -> Out<Response> {
     visit(visitor, |view, _| {
         let steps = Step::of(&view.requirements);
         let Some(at) = steps.iter().position(|item| *item == step) else { return redirect(DOOR) };
@@ -140,7 +130,7 @@ fn show(visitor: &Visitor, step: Step, body: impl FnOnce(&PortalView) -> Html) -
 /// Whether to point out what is missing, for whoever comes back from the last step.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Look {
+pub(super) struct Look {
     #[serde(default)]
     faltan: bool,
 }
@@ -290,109 +280,6 @@ async fn save_holders(visitor: Visitor, Form(key, form): Form<Listed>) -> Out<Re
 
 async fn draft_holders(visitor: Visitor, Form(_, form): Form<Listed>) -> Out<Response> {
     Ok(saved(keep_holders(&visitor, &form, true, &Key::random())?))
-}
-
-async fn papers(visitor: Visitor, Query(_): Query<Look>) -> Out<Response> {
-    show(&visitor, Step::Papers, |view| {
-        html! {
-            div.stack {
-                @for wanted in &view.requirements.documents { (paper(view, wanted)) }
-                @if !view.scanner_configured {
-                    p.muted { "Quien recibe estos archivos no tiene antivirus en Traza. Sube solo los tuyos." }
-                }
-                div.row {
-                    (ui::main_btn(Step::Papers.beside(&view.requirements, 1), "Continuar"))
-                    (ui::link_btn(Step::Papers.beside(&view.requirements, -1), "Atrás"))
-                }
-            }
-        }
-    })
-}
-
-fn paper(view: &PortalView, wanted: &Wanted) -> Html {
-    let key = &wanted.document_key;
-    let sent: Vec<_> = view
-        .documents
-        .iter()
-        .filter(|file| file.requirement_key == *key && file.state != "removed")
-        .collect();
-    let room = wanted.max_files.saturating_sub(sent.iter().filter(|file| file.counts()).count());
-    let busy = sent.iter().any(|file| matches!(file.state, "received" | "scanning"));
-    let accept = Media::accept(&wanted.accepted_media_types);
-    html! {
-        section id=(key) {
-            h2 { (wanted.label) @if !wanted.required { span.muted { " (opcional)" } } }
-            @if !wanted.description.is_empty() { p { (wanted.description) } }
-            @if !sent.is_empty() {
-                ul.items id={ "recibidos-" (key) } data-poll=[busy.then_some("2000")] {
-                    @for file in &sent { (kept_file(file)) }
-                }
-            }
-            @if room > 0 {
-                (files_form(Step::Papers.path(), Some(room), html! {
-                    (ui::hidden("slot", key))
-                    (ui::file("archivo", &format!("Archivo para «{}»", wanted.label), &accept).hint(rules(wanted)))
-                    (ui::submit("Subir archivo"))
-                    ul.items data-envios hidden {}
-                }))
-            } @else {
-                p.muted { "Para cambiarlo, quita primero el archivo que subiste." }
-            }
-        }
-    }
-}
-
-fn kept_file(file: &PortalFile) -> Html {
-    let name = file.display_name.as_deref().unwrap_or("Archivo");
-    let state = match file.state {
-        "received" | "scanning" => ui::mark(Mark::Half, "Revisando el archivo"),
-        "infected" => ui::mark(Mark::Stop, "Tiene un programa dañino"),
-        _ => ui::mark(Mark::Full, "Recibido"),
-    };
-    html! {
-        li {
-            div {
-                h3 { (name) }
-                div.meta { span { (traza_kit::fmt::bytes(file.size_bytes)) } (state) }
-                @if file.state == "infected" { p.error { (explain("DOCUMENT_INFECTED").unwrap_or_default()) } }
-            }
-            div.aside {
-                form method="post" action=(format!("{}/{}/retiro", Step::Papers.path(), file.document_id)) {
-                    (ui::hidden("_key", Key::random().as_str()))
-                    button.btn.small.quiet type="submit" aria-label={ "Quitar " (name) } { "Quitar" }
-                }
-            }
-        }
-    }
-}
-
-/// Reads the file only after checking the session, so strangers cannot fill the memory.
-async fn add_paper(visitor: Visitor, request: Request) -> Out<Response> {
-    let session = visitor.session()?;
-    visitor.look()?;
-    let on = |error: Error| error.on("archivo");
-    let upload: Result<Upload, Fault> = Upload::from_request(request, &visitor.app).await;
-    let upload = arrived(upload).map_err(on)?;
-    let slot = Slug::new(upload.text("slot").unwrap_or_default());
-    let slot = slot.map_err(|_| portal::not_requested())?;
-    let file = Incoming::new(upload.file("archivo")?).map_err(on)?;
-    let place = format!("{}#{slot}", Step::Papers.path());
-    receive(&visitor.app, &visitor.who, session, slot, &file, &upload.key).await.map_err(on)?;
-    Ok(redirect_with(place, "Archivo guardado"))
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Nothing {}
-unchecked!(Nothing);
-
-async fn drop_paper(
-    visitor: Visitor,
-    Path(id): Path<String>,
-    Form(key, _): Form<Nothing>,
-) -> Out<Response> {
-    withdraw(&visitor, visitor.session()?, &id, &key).await?;
-    Ok(redirect_with(Step::Papers.path(), "Archivo quitado"))
 }
 
 impl Step {

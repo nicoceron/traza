@@ -406,7 +406,7 @@ pub(crate) fn removable(tx: &Tx, document: &Document) -> Result<()> {
     if submitted(tx, document)? {
         return Err(Error::conflict(
             "DOCUMENT_SUBMITTED",
-            "La contraparte ya entregó este documento. Solo se elimina cuando vence el plazo de conservación del caso.",
+            "La otra empresa ya entregó este documento. Solo se elimina cuando vence el plazo de conservación del caso.",
         ));
     }
     Ok(())

@@ -80,7 +80,7 @@ fn awaited(tx: &Tx, prior: &Revision, next: &Draft) -> Result<()> {
         if task.status == TaskStatus::Done && !received {
             return Err(Error::invalid(
                 "KYB_TASK_SUBMISSION_RECEIPT_REQUIRED",
-                "Esta tarea espera la respuesta de la contraparte. Ciérrala desde la solicitud, en Documentos.",
+                "Esta tarea espera la respuesta de la otra empresa. Ciérrala desde la solicitud, en Documentos.",
             )
             .on("receipt"));
         }

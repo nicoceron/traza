@@ -125,9 +125,10 @@ fn standing(opened: &Opened, caller: &Caller) -> Html {
             },
         ),
         status => {
+            // The last thing that happened is the one that stands out.
             let current = match status {
-                Status::Issued => 1,
-                Status::Opened => 2,
+                Status::Issued => 0,
+                Status::Opened => 1,
                 _ => 3,
             };
             html! {

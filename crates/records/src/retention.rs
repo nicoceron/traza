@@ -37,7 +37,7 @@ choice! {
         Held = "ACTIVE_HOLD" => "Hay una orden de conservar todo lo de este caso.",
         Removed = "DOCUMENT_ALREADY_REMOVED" => "Este documento ya se eliminó.",
         TooMuch = "DOCUMENT_RETENTION_INVENTORY_LIMIT" => "El historial de este documento es demasiado largo para eliminarlo desde aquí.",
-        NotSubmitted = "SUBMITTED_DOCUMENT_REQUIRED" => "La contraparte todavía no lo ha entregado.",
+        NotSubmitted = "SUBMITTED_DOCUMENT_REQUIRED" => "La otra empresa todavía no lo ha entregado.",
     }
 }
 

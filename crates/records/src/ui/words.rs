@@ -130,7 +130,7 @@ pub(super) fn proof(state: ProofState) -> Html {
 
 /// Who did something. The holder of a link has no name: nobody checked who it was.
 pub(super) fn person<'a>(names: &'a Names, id: &'a str) -> &'a str {
-    if id.starts_with("kyb-request:") { "la contraparte" } else { names.of(id) }
+    if id.starts_with("kyb-request:") { "la otra empresa" } else { names.of(id) }
 }
 
 /// A file in a few words: `PDF, 1,2 MB`.

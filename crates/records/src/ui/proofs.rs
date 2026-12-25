@@ -131,7 +131,7 @@ fn one(sheet: &Sheet, asked: &Asked, files: &[DocumentView], caller: &Caller) ->
     let check = sheet.work.content.find_check(&rule.check_id);
     let concluded = check.is_some_and(|check| check.review.settled());
     html! {
-        details.more open[!answered] {
+        details.more open[!(answered && concluded)] {
             summary {
                 span.stack.tight {
                     span {

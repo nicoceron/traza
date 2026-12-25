@@ -17,6 +17,7 @@ use super::{
     documents::{UPLOAD_BODY, arrived, only_file},
 };
 use crate::{
+    document::DocumentView,
     intake::{self, Incoming},
     portal::{self, Guest, PortalView, SaveAnswers, Submission, Submit},
     slug::Slug,
@@ -90,9 +91,9 @@ pub(crate) async fn receive(
     slot: Slug,
     file: &Incoming,
     key: &traza_db::Key,
-) -> traza_kit::Result<()> {
+) -> traza_kit::Result<DocumentView> {
     let bearer = Guest { app, who: who.clone(), session, slot };
-    intake::receive(app, &bearer, file, key).await.map(drop)
+    intake::receive(app, &bearer, file, key).await
 }
 
 async fn remove(visitor: Visitor, Path(id): Path<String>, Key(key): Key) -> Out<Json<PortalView>> {

@@ -23,6 +23,12 @@ pub fn submit(text: &str) -> Html {
     html! { div.row { button.btn.main type="submit" { (text) } } }
 }
 
+/// Fields that only matter while the control `name` of the same form has one of `values`.
+/// Without the script they are always in view, so their hint says when they count.
+pub fn when(name: &str, values: &[&str], body: impl ToHtml) -> Html {
+    html! { div.fields data-when=(name) data-is=(values.join("|")) { (body) } }
+}
+
 pub fn hidden(name: &str, value: impl std::fmt::Display) -> Html {
     html! { input type="hidden" name=(name) value=(value); }
 }
@@ -37,6 +43,7 @@ pub struct Field {
     hint: Option<String>,
     placeholder: Option<String>,
     required: bool,
+    sometimes: bool,
     max: Option<usize>,
     pattern: Option<String>,
     min_value: Option<String>,
@@ -93,6 +100,7 @@ fn field(name: &str, label: &str, kind: Kind) -> Field {
         hint: None,
         placeholder: None,
         required: true,
+        sometimes: false,
         max: None,
         pattern: None,
         min_value: None,
@@ -171,6 +179,14 @@ impl Field {
     #[must_use]
     pub fn optional(mut self) -> Self {
         self.required = false;
+        self
+    }
+    /// Needed only in some cases. The browser never demands it, and the server says when it is
+    /// missing.
+    #[must_use]
+    pub fn sometimes(mut self) -> Self {
+        self.required = false;
+        self.sometimes = true;
         self
     }
     /// Longest accepted text.
@@ -265,11 +281,12 @@ impl ToHtml for Field {
     fn append_html_to(&self, out: &mut maud::Output) {
         let id = Req::field_id();
         let hint = self.hint.as_ref().map(|_| format!("{id}-hint"));
+        let search = matches!(self.kind, Kind::Input("search", _));
         out.push(html! {
             div.field {
                 label for=(id) {
                     (self.label)
-                    @if !self.required && !matches!(self.kind, Kind::Input("search", _)) {
+                    @if !self.required && !self.sometimes && !search {
                         span.optional { " (opcional)" }
                     }
                 }

@@ -2,6 +2,7 @@
 
 mod answer;
 mod asked;
+mod attached;
 mod conditions;
 mod document;
 mod documents;
@@ -24,7 +25,7 @@ mod words;
 use traza_cases::ui::Sheet;
 use traza_db::Key;
 use traza_web::{
-    Html, Page, Response, Routes, ToHtml, html,
+    Html, Page, Response, Routes, ToHtml, Upload, html,
     ui::{self, Section},
 };
 
@@ -43,6 +44,7 @@ pub(crate) fn routes() -> Routes {
         .merge(paper::routes())
         .merge(submit::routes())
         .merge(answer::routes())
+        .merge(attached::routes())
         .merge(retention::routes())
 }
 
@@ -86,6 +88,14 @@ fn files_form(action: &str, room: Option<usize>, body: impl ToHtml) -> Html {
             (ui::hidden("_key", Key::random().as_str()))
             (body)
         }
+    }
+}
+
+/// What to say once a file is kept. The script sends several one by one and counts them.
+fn kept(upload: &Upload, name: &str) -> String {
+    match upload.text("van").and_then(|count| count.parse::<usize>().ok()) {
+        Some(count) if count > 1 => format!("{count} archivos quedaron guardados"),
+        _ => format!("{name} quedó guardado"),
     }
 }
 

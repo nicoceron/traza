@@ -450,7 +450,7 @@
   .flash button { color: #fff; text-decoration: underline; min-height: 2rem; }
 
   /* Words of someone else, as they were written */
-  .words { white-space: pre-wrap; overflow-wrap: anywhere; max-width: var(--measure); padding: 1.25rem 0; border-block: 1px solid var(--rule); }
+  .words { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1.25rem 0; border-block: 1px solid var(--rule); }
   .words mark a { color: inherit; }
 
   .muted { color: var(--ink-2); }

@@ -22,7 +22,7 @@ use crate::{
 choice! {
     /// Whose word a declaration is.
     pub enum Voice {
-        Counterparty = "counterparty_declaration" => "Lo declaró la contraparte",
+        Counterparty = "counterparty_declaration" => "Lo declaró la otra empresa",
         Own = "customer_record" => "Registro propio",
         Official = "official_record_reference" => "Tomado de un registro oficial que alguien consultó",
     }
@@ -31,7 +31,7 @@ choice! {
 choice! {
     /// What a declaration was taken from.
     pub enum SourceKind {
-        Submission = "submission" => "La entrega de la contraparte",
+        Submission = "submission" => "La entrega de la otra empresa",
         Document = "document" => "Un documento del caso",
         Evidence = "case_evidence" => "Una evidencia del caso",
         Citation = "citation_only" => "Otra fuente que describo",

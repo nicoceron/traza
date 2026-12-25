@@ -313,7 +313,7 @@ fn ready(sheet: &Sheet, issued: &Issued, local: bool) -> Page {
             }
             section {
                 h2 { "Envíalo tú" }
-                p { "Traza no manda correos. Usa un canal en el que " (to.name) " te reconozca, y no publiques el enlace: quien lo tenga puede responder." }
+                p { "Traza no manda correos. Usa un canal en el que " (to.name) " te reconozca. No publiques el enlace, porque quien lo tenga puede responder." }
                 blockquote.words { (message) }
                 div.row {
                     (ui::copy(&message, "Copiar mensaje"))

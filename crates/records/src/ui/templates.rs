@@ -94,27 +94,16 @@ fn none(manages: bool) -> Html {
     )
 }
 
-/// What most companies ask of a new supplier. The first field names the entry in the form.
-const QUESTIONS: [(&str, &str, AnswerKind, &str); 7] = [
-    (
-        "Razón social",
-        "",
-        AnswerKind::Text,
-        "Como aparece en el certificado de la cámara de comercio.",
-    ),
-    ("NIT", "con dígito de verificación", AnswerKind::Identifier, "Con el dígito de verificación."),
-    ("Dirección y ciudad", "", AnswerKind::Text, ""),
-    ("Representante legal", "nombre completo", AnswerKind::Text, "Nombre completo."),
-    ("Correo para facturación electrónica", "", AnswerKind::Text, ""),
-    (
-        "Actividad principal",
-        "",
-        AnswerKind::LongText,
-        "Qué vende o qué servicio presta la empresa.",
-    ),
+/// What most companies ask of a new supplier, with the help the other company reads.
+const QUESTIONS: [(&str, AnswerKind, &str); 7] = [
+    ("Razón social", AnswerKind::Text, "Como aparece en el certificado de la cámara de comercio."),
+    ("NIT", AnswerKind::Identifier, "Con el dígito de verificación."),
+    ("Dirección y ciudad", AnswerKind::Text, ""),
+    ("Representante legal", AnswerKind::Text, "Nombre completo."),
+    ("Correo para facturación electrónica", AnswerKind::Text, ""),
+    ("Actividad principal", AnswerKind::LongText, "Qué vende o qué servicio presta la empresa."),
     (
         "¿La empresa o sus representantes tienen sanciones vigentes?",
-        "",
         AnswerKind::Choice,
         "Sanciones de una entidad pública, en Colombia o en otro país.",
     ),
@@ -141,19 +130,14 @@ const ATTESTATION: &str = "Declaro que la información y los documentos entregad
 
 async fn new(caller: Caller) -> Out<Page> {
     caller.require("kyb:template")?;
-    let questions: Vec<_> = QUESTIONS
-        .iter()
-        .enumerate()
-        .map(|(at, (label, more, ..))| {
-            let choice = Choice::new(at.to_string(), *label);
-            if more.is_empty() { choice } else { choice.hint(*more) }
-        })
-        .collect();
-    let papers: Vec<_> = PAPERS
-        .iter()
-        .enumerate()
-        .map(|(at, (label, more))| Choice::new(at.to_string(), *label).hint(*more))
-        .collect();
+    let choice = |at: usize, label: &'static str, help: &'static str| {
+        let choice = Choice::new(at.to_string(), label);
+        if help.is_empty() { choice } else { choice.hint(help) }
+    };
+    let questions: Vec<_> =
+        (0..).zip(QUESTIONS).map(|(at, (label, _, help))| choice(at, label, help)).collect();
+    let papers: Vec<_> =
+        (0..).zip(PAPERS).map(|(at, (label, help))| choice(at, label, help)).collect();
     let first = ["0", "1", "2", "3", "4", "5", "6"];
     let form = ui::form(
         ROOT,
@@ -209,7 +193,7 @@ impl Start {
             key
         };
         let picked = self.questions.iter().filter_map(|at| QUESTIONS.get(*at));
-        let fields = picked.map(|(label, _, kind, help)| Question {
+        let fields = picked.map(|(label, kind, help)| Question {
             field_id: key(label),
             label: Str::clip(label),
             help: Str::clip(help),

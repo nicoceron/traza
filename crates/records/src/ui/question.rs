@@ -63,6 +63,10 @@ pub(super) fn section(form: &Template, edits: bool) -> Html {
     }
 }
 
+/// Answers a person types, so their length matters.
+const TYPED: [AnswerKind; 4] =
+    [AnswerKind::Text, AnswerKind::LongText, AnswerKind::Number, AnswerKind::Identifier];
+
 fn editor(form: &Template, field: Option<&Question>, known: &Known) -> Html {
     let path = field.map_or_else(|| "preguntas".into(), |f| format!("preguntas/{}", f.field_id));
     let lines: Vec<_> = field.iter().flat_map(|f| &f.choices).map(|c| c.as_str()).collect();
@@ -77,12 +81,14 @@ fn editor(form: &Template, field: Option<&Question>, known: &Known) -> Html {
                 .hint("Aparece debajo de la pregunta."))
             (ui::select("kind", "Cómo se responde", options!(AnswerKind))
                 .value(field.map_or(AnswerKind::Text, |f| f.kind)))
-            (ui::textarea("choices", "Opciones de la lista").value(lines.join("\n")).optional()
-                .hint("Una por línea. Solo cuentan si se responde con una opción de una lista."))
+            (ui::when("kind", &[AnswerKind::Choice.as_str()],
+                ui::textarea("choices", "Opciones de la lista").value(lines.join("\n")).sometimes()
+                    .hint("Una por línea. Solo cuentan si se responde con una opción de una lista.")))
             (ui::check("required", "Es obligatorio responderla", required, None))
             (conditions::editor(rules, known))
-            (ui::more("Largo de la respuesta", ui::number("max_length", "Máximo de caracteres")
-                .value(field.map_or(500, |f| f.max_length)).between(Some(1), Some(4000))))
+            (ui::when("kind", &TYPED.map(AnswerKind::as_str),
+                ui::more("Largo de la respuesta", ui::number("max_length", "Máximo de caracteres")
+                    .value(field.map_or(500, |f| f.max_length)).between(Some(1), Some(4000)))))
             div.row {
                 button.btn.main type="submit" { @if field.is_some() { "Guardar pregunta" } @else { "Agregar pregunta" } }
                 @if field.is_none() {
@@ -152,6 +158,13 @@ impl Written {
             AnswerKind::Choice => lines.map(Str::new).collect::<Result<_, _>>().map_err(wrong)?,
             _ => Vec::new(),
         };
+        // Nobody chooses the length of a date or of an option, so it never gets in the way.
+        let longest = choices.iter().map(|choice: &Str<1, 200>| choice.chars().count()).max();
+        let max_length = match self.kind {
+            AnswerKind::Choice => self.max_length.max(longest.unwrap_or_default()),
+            AnswerKind::Date => self.max_length.max(10),
+            _ => self.max_length,
+        };
         let written = [&self.relationship, &self.jurisdiction, &self.activity];
         let question = Question {
             field_id,
@@ -160,7 +173,7 @@ impl Written {
             kind: self.kind,
             required: self.required,
             choices: List::new(choices).map_err(wrong)?,
-            max_length: self.max_length,
+            max_length,
             when: conditions::read(prior, written.map(String::as_str))?,
         };
         question.check()?;

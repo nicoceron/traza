@@ -3,6 +3,8 @@
 //! Starts with made-up companies, a case to check one of them, the policy it follows and a
 //! published form, so that files, requests and owners can be tried at once.
 
+mod lifecycle;
+
 use chrono::Months;
 use serde_json::json;
 use traza_cases::{
@@ -160,7 +162,7 @@ async fn serve() -> Result<()> {
         let id = candidate(name);
         println!("{name}: http://localhost:{PORT}/cases/nuevo?tipo=relationship&empresa={id}");
     }
-    let routes = traza_cases::routes().merge(traza_records::routes());
+    let routes = lifecycle::beside(traza_cases::routes().merge(traza_records::routes()));
     traza_access::dev::serve(PORT, &[], routes, |app| {
         let cases = Cases::new().hook(Sample).hook(traza_records::Hooks);
         fill(&app.db, &cases).expect("the samples are valid");

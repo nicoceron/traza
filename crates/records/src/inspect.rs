@@ -19,8 +19,8 @@ choice! {
     /// Kinds of file Traza receives. Stored as its media type.
     pub enum Media {
         Pdf = "application/pdf" => "PDF",
-        Png = "image/png" => "Imagen PNG",
-        Jpeg = "image/jpeg" => "Imagen JPEG",
+        Png = "image/png" => "PNG",
+        Jpeg = "image/jpeg" => "JPEG",
         Word = "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => "Word",
         Excel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => "Excel",
         Csv = "text/csv" => "CSV",
@@ -57,9 +57,14 @@ impl Media {
         endings.map(|ending| format!(".{ending}")).collect::<Vec<_>>().join(",")
     }
 
-    /// `PDF, Word o Excel`
+    /// `PDF, Word o foto en JPEG o PNG`
     pub fn names(kinds: &[Self]) -> String {
-        let names: Vec<_> = kinds.iter().map(|kind| kind.label()).collect();
+        let (photos, files): (Vec<Self>, Vec<Self>) = kinds.iter().partition(|kind| kind.image());
+        let mut names: Vec<_> = files.iter().map(|kind| kind.label().to_owned()).collect();
+        if !photos.is_empty() {
+            let photos: Vec<_> = photos.iter().map(|kind| kind.label()).collect();
+            names.push(format!("foto en {}", photos.join(" o ")));
+        }
         match names.split_last() {
             Some((last, rest)) if !rest.is_empty() => format!("{} o {last}", rest.join(", ")),
             _ => names.concat(),

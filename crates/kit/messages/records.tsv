@@ -22,7 +22,7 @@ OWNERSHIP_IDENTIFIER_INCOMPLETE	Escribe el tipo y el número de identificación,
 OWNERSHIP_PARTY_DUPLICATE	La misma persona o empresa aparece dos veces.
 OWNERSHIP_PARTY_UNKNOWN	Una participación nombra a alguien que no está en la lista.
 OWNERSHIP_PERCENTAGE_INVALID	Escribe un porcentaje mayor que 0 y de hasta 100, con máximo cuatro decimales.
-OWNERSHIP_PROVENANCE_SOURCE_MISMATCH	Lo que dijo la contraparte sale de su entrega, y un registro oficial de una evidencia del caso.
+OWNERSHIP_PROVENANCE_SOURCE_MISMATCH	Lo que dijo la otra empresa sale de su entrega, y un registro oficial de una evidencia del caso.
 OWNERSHIP_REQUIRED	Agrega al menos un dueño con su porcentaje.
 OWNERSHIP_SELF_HOLDING	Una empresa no puede ser dueña de sí misma.
 OWNERSHIP_SOURCE_REFERENCE_INVALID	Elige de dónde sale esta información.

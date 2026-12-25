@@ -262,7 +262,7 @@ pub fn submission(tx: &Tx, id: &str) -> Result<Submission> {
     Submission::of(tx, id)?.ok_or_else(|| {
         Error::missing(
             "KYB_SUBMISSION_NOT_FOUND",
-            "La contraparte todavía no ha enviado sus respuestas.",
+            "La otra empresa todavía no ha enviado sus respuestas.",
         )
     })
 }
@@ -440,7 +440,7 @@ pub fn revoke(tx: &Tx, id: &str, body: &Revoke, key: &Key) -> Result<RequestView
     if prior.revision != body.expected_revision {
         return Err(Error::conflict(
             "KYB_REQUEST_VERSION_CONFLICT",
-            "La contraparte abrió la solicitud mientras la mirabas. Ábrela de nuevo.",
+            "La otra empresa abrió la solicitud mientras la mirabas. Ábrela de nuevo.",
         ));
     }
     if matches!(prior.status, Status::Submitted | Status::Revoked) {

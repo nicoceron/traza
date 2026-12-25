@@ -93,7 +93,16 @@ impl Draft<'_> {
                     (ui::textarea("reason", "Qué estaba mal").max(2000).hint("Al menos 10 caracteres."))
                     p.muted { "La corrección queda en el historial y otra persona vuelve a revisar el dato." }
                 }
-                (ui::submit(if prior.is_some() { "Guardar corrección" } else { "Guardar dato" }))
+                div.row {
+                    button.btn.main type="submit" {
+                        @if prior.is_some() { "Guardar corrección" } @else { "Guardar dato" }
+                    }
+                    @if let Some(prior) = prior {
+                        a.btn.quiet href=(super::href(&prior.case_id, &format!("valores/{}", prior.extraction_id))) {
+                            "Dejarlo como está"
+                        }
+                    }
+                }
             },
         )
     }

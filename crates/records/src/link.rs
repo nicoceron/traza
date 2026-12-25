@@ -17,7 +17,7 @@ choice! {
         Evidence = "case_evidence" => "Evidencia del caso",
         Document = "document" => "Documento",
         Extraction = "extraction" => "Dato anotado",
-        Submission = "submission" => "Entrega de la contraparte",
+        Submission = "submission" => "Entrega de la otra empresa",
     }
 }
 

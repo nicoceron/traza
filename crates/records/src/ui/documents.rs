@@ -9,7 +9,9 @@ use traza_web::{
     ui::{self, Choice, Item},
 };
 
-use super::{back, files_form, href, owners, proofs, proofs::Proofs, requests, values, words};
+use super::{
+    back, files_form, href, kept, owners, proofs, proofs::Proofs, requests, values, words,
+};
 use crate::{
     Records,
     api::documents::{UPLOAD_BODY, arrived},
@@ -221,7 +223,7 @@ async fn receive(
     let file = upload.file("archivo")?;
     let bearer = Team { caller: &caller, case_id: traza_cases::ident(&case)?, provenance };
     let file = Incoming::new(file).map_err(|error| error.on("archivo"))?;
-    let kept = intake::receive(&caller.app, &bearer, &file, &upload.key).await;
-    let kept = kept.map_err(|error| error.on("archivo"))?;
-    Ok(back(&case, "", &format!("{} quedó guardado", kept.title())))
+    let view = intake::receive(&caller.app, &bearer, &file, &upload.key).await;
+    let view = view.map_err(|error| error.on("archivo"))?;
+    Ok(back(&case, "", &kept(&upload, view.title())))
 }

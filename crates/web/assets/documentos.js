@@ -21,6 +21,11 @@ document.addEventListener("change", (event) => {
   if (form && event.target.type === "file" && event.target.files.length) form.requestSubmit();
 });
 
+// The button that leads to the form for files also opens the files of the person.
+document.addEventListener("click", (event) => {
+  if (event.target.closest?.('a[href="#subir"]')) $("#subir input[type=file]").click();
+});
+
 const size = (bytes) =>
   bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1e6).toLocaleString("es-CO", { maximumFractionDigits: 1 })} MB`;
 
@@ -39,11 +44,12 @@ function row(list, file) {
 }
 
 // Each file is a request of its own, so one that fails does not hold back the others.
-async function send(form, file, key) {
+async function send(form, file, key, kept) {
   const data = new FormData(form);
   data.delete(uploader(form).name);
   data.append(uploader(form).name, file);
   data.set("_key", key);
+  data.set("van", kept + 1);
   try {
     const reply = await fetch(form.getAttribute("action"), {
       method: "POST",
@@ -73,6 +79,7 @@ document.addEventListener("submit", async (event) => {
   list.hidden = false;
   list.setAttribute("aria-live", "polite");
   const most = Number(form.dataset.max);
+  let kept = 0;
   let failed = 0;
   let last;
   for (const file of files) {
@@ -82,9 +89,9 @@ document.addEventListener("submit", async (event) => {
       failed += 1;
       continue;
     }
-    const { target, problem } = await send(form, file, crypto.randomUUID());
+    const { target, problem } = await send(form, file, crypto.randomUUID(), kept);
     say(problem ?? "Guardado", Boolean(problem));
-    problem ? (failed += 1) : (last = target);
+    problem ? (failed += 1) : ((last = target), (kept += 1));
   }
   button.removeAttribute("aria-busy");
   input.value = "";

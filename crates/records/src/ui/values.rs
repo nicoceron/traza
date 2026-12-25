@@ -14,7 +14,7 @@ use crate::{
     chain::Chained,
     document::{self, DocumentView, Quarantine, Reason, page_key},
     extraction::{self, Correct, Corroboration, Extraction, ExtractionView, Judgement},
-    link::{self, Link},
+    link::{self, Link, LinkKind},
 };
 
 pub(super) fn routes() -> Routes {
@@ -144,7 +144,7 @@ fn open(tx: &Tx, cases: &Cases, case: &str, id: &str) -> Result<Opened> {
     })
 }
 
-/// Up to 160 characters before and after the sentence of a value.
+/// Some words before and after the sentence of a value, never cut in half.
 fn around(tx: &Tx, view: &ExtractionView) -> Result<Option<(String, String)>> {
     const SOME: usize = 160;
     let place = &view.extraction.locator;
@@ -154,8 +154,18 @@ fn around(tx: &Tx, view: &ExtractionView) -> Result<Option<(String, String)>> {
         return Ok(None);
     };
     let from = start.saturating_sub(SOME);
-    let before = page.chars().skip(from).take(start - from).collect();
-    let after = page.chars().skip(end).take(SOME).collect();
+    let mut before: String = page.chars().skip(from).take(start - from).collect();
+    let mut after: String = page.chars().skip(end).take(SOME).collect();
+    if from > 0
+        && let Some(cut) = before.find(char::is_whitespace)
+    {
+        before = format!("… {}", before[cut..].trim_start());
+    }
+    if page.chars().nth(end + SOME).is_some()
+        && let Some(cut) = after.rfind(char::is_whitespace)
+    {
+        after = format!("{} …", after[..cut].trim_end());
+    }
     Ok(Some((before, after)))
 }
 
@@ -223,8 +233,12 @@ fn standing(opened: &Opened) -> Html {
         section {
             h2 { "Revisión" }
             div.row { (words::review(item.review)) (words::corroboration(item.corroboration)) }
-            @if item.review == ExtractionReview::Unreviewed && item.rationale.is_empty() {
+            @if item.review == ExtractionReview::Unreviewed {
                 p.muted { "Nadie más ha comprobado que el documento diga esto." }
+                // A value nobody reviewed only has a reason when someone corrected it.
+                @if !item.rationale.is_empty() {
+                    p { (names.of(&item.updated_by)) " lo corrigió el " (time::moment(item.updated_at)) ". " (item.rationale) }
+                }
             } @else {
                 p { (item.rationale) }
                 p.muted { (names.of(&item.updated_by)) ", " (time::moment(item.updated_at)) }
@@ -275,13 +289,18 @@ pub(super) fn judgement(
         choices.iter().map(|(link, name)| Choice::new(link.token(), name)).collect();
     let chosen: Vec<_> = current.2.iter().map(Link::token).collect();
     let chosen: Vec<_> = chosen.iter().map(String::as_str).collect();
+    let compared_with =
+        [Corroboration::Agrees, Corroboration::Contradicts].map(Corroboration::as_str);
     html! {
         (ui::radios("review", question, &reviews, current.0.as_str()))
         (ui::radios("corroboration", "Comparado con otra evidencia del caso", &compared, current.1.as_str()))
-        @if !evidence.is_empty() {
-            (ui::more("Elegir la evidencia con que lo comparaste",
-                ui::multi("links[]", "Evidencia del caso", &evidence, &chosen)))
-        }
+        (ui::when("corroboration", &compared_with, html! {
+            @if evidence.is_empty() {
+                p.muted { "Este caso todavía no tiene otra evidencia para comparar." }
+            } @else {
+                (ui::multi("links[]", "Evidencia con que lo comparaste", &evidence, &chosen))
+            }
+        }))
         (ui::textarea("rationale", "Qué miraste").max(2000).hint("Al menos 10 caracteres."))
     }
 }
@@ -290,19 +309,29 @@ fn reviewer(opened: &Opened, caller: &Caller) -> Html {
     let item = &opened.view.extraction;
     let mine = *item.recorded_by == *caller.viewer.principal;
     let current = (item.review, item.corroboration, &*item.links);
-    html! {
-        section {
-            h2 { "Revisar este dato" }
-            @if mine {
-                p.muted { "Tú lo anotaste, así que otra persona tiene que confirmarlo. Puedes rechazarlo o decir que falta información." }
+    let path = href(&opened.sheet.work.case_id, &format!("valores/{}", item.extraction_id));
+    // The document that says it cannot also be what confirms it.
+    let itself =
+        |link: &Link| link.kind == LinkKind::Document && link.reference_id == item.document_id;
+    let mut choices = opened.choices.clone();
+    choices.retain(|(link, _)| !itself(link));
+    let form = ui::form(
+        &path,
+        html! {
+            (ui::hidden("expected", item.revision))
+            (judgement("¿El documento dice eso?", &choices, current, mine))
+            (ui::submit("Guardar revisión"))
+        },
+    );
+    if mine {
+        return html! {
+            section {
+                p { "Tú lo anotaste, así que otra persona tiene que confirmarlo." }
+                (ui::more("Rechazarlo o decir que falta información", form))
             }
-            (ui::form(&href(&opened.sheet.work.case_id, &format!("valores/{}", item.extraction_id)), html! {
-                (ui::hidden("expected", item.revision))
-                (judgement("¿El documento dice eso?", &opened.choices, current, mine))
-                (ui::submit("Guardar revisión"))
-            }))
-        }
+        };
     }
+    html! { section { h2 { "Revisar este dato" } (form) } }
 }
 
 fn details(opened: &Opened) -> Html {
@@ -312,7 +341,7 @@ fn details(opened: &Opened) -> Html {
         section {
             h2 { "Procedencia" }
             (ui::facts([
-                ("De quién es la palabra", html! { (item.provenance.label()) }),
+                ("De dónde salió", html! { (item.provenance.label()) }),
                 ("Cómo se tomó", html! { (item.processing.label()) }),
                 ("Tipo de dato", html! { (item.value_kind.label()) }),
                 ("Lo anotó", html! { (names.of(&item.recorded_by)) }),

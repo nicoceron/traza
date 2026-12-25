@@ -43,7 +43,7 @@ impl Quarantine {
 choice! {
     pub enum Origin {
         Team = "customer_upload" => "Lo subió tu equipo",
-        Counterparty = "counterparty_submission" => "Lo entregó la contraparte",
+        Counterparty = "counterparty_submission" => "Lo entregó la otra empresa",
     }
 }
 
@@ -51,7 +51,7 @@ choice! {
     /// Whose word a file is. Reviewing it never turns it into an official record.
     pub enum Source {
         Own = "customer_record" => "Registro propio",
-        Declared = "counterparty_declaration" => "Declaración de la contraparte",
+        Declared = "counterparty_declaration" => "Lo dice la otra empresa",
     }
 }
 

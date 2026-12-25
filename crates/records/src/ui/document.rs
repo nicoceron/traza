@@ -377,7 +377,7 @@ fn details(opened: &Opened) -> Html {
         section {
             h2 { "Sobre este archivo" }
             (ui::facts([
-                ("De quién es la palabra", html! { (document.provenance.label()) }),
+                ("De dónde salió", html! { (document.provenance.label()) }),
                 ("Recibido", html! { (time::moment(document.uploaded_at)) }),
                 ("Revisión del archivo", html! { (checked) }),
             ]))

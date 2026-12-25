@@ -271,7 +271,7 @@ pub(super) fn editor(table: &Table) -> Html {
     let rows = filled(table);
     html! {
         fieldset {
-            legend { "Dueños" }
+            legend.sr { "Lista de dueños" }
             div.stack id="duenos" {
                 template { (row(None)) }
                 @for item in &rows { (row(Some(item))) }

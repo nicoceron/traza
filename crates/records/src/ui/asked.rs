@@ -77,7 +77,7 @@ fn options(asked: &Asked, name: &str, value: &str) -> Html {
     }
 }
 
-/// `Se recibe PDF o Imagen JPEG, de hasta 10 MB.`
+/// `Se recibe PDF o foto en JPEG o PNG, de hasta 10 MB.`
 pub(super) fn rules(wanted: &Wanted) -> String {
     let kinds = Media::names(&wanted.accepted_media_types);
     match wanted.max_files {
