@@ -23,6 +23,9 @@ pub(super) fn routes() -> Routes {
     Routes::new().page("/source-operations", page)
 }
 
+/// What happens to a source whose stored copies cannot be read.
+pub(super) const UNREADABLE: &str = "Traza no puede abrir una de las copias que guarda de esta fuente. Hay que descargarla de nuevo.";
+
 /// Something that waits for whoever runs the sources.
 struct Pending {
     href: String,
@@ -89,10 +92,14 @@ fn summary(sources: &[Overview]) -> String {
     let open = |source: &Overview| source.serving.state == State::Active;
     let answering = count(&|source| open(source) && ready(source));
     let closed = count(&|source| !open(source));
-    let empty = count(&|source| open(source) && !ready(source));
+    let damaged = count(&|source| open(source) && source.runtime.is_none());
+    let empty = count(&|source| open(source) && !ready(source)) - damaged;
     let mut parts = vec![fmt::count(answering, "responde hoy", "responden hoy")];
     if closed > 0 {
         parts.push(fmt::count(closed, "está cerrada", "están cerradas"));
+    }
+    if damaged > 0 {
+        parts.push(fmt::count(damaged, "tiene una copia dañada", "tienen una copia dañada"));
     }
     if empty > 0 {
         let many = "no tienen datos en esta instalación";
@@ -112,6 +119,14 @@ fn pending(tx: &Tx, lake: &Lake, sources: &[Overview]) -> Result<Vec<Pending>> {
                 body: cause(tx, &source.serving)?,
                 state: state(&source.serving),
                 since: source.serving.since.map(|at| format!("Desde el {}", time::moment(at))),
+            });
+        } else if source.runtime.is_none() {
+            pending.push(Pending {
+                href: href(id),
+                title: source.binding.label.into(),
+                body: UNREADABLE.into(),
+                state: ui::mark(Mark::Due, "Abierta, con un problema"),
+                since: None,
             });
         } else if let Some(gate) = source
             .gates()
@@ -218,10 +233,10 @@ fn waiting_meanings(tx: &Tx) -> Result<Option<Pending>> {
 fn table(sources: &[&Overview], one: &str, many: &str) -> Html {
     let rows = sources.iter().map(|source| {
         let binding = source.binding;
-        let status = if source.serving.state == State::Active && !ready(source) {
-            ui::mark(Mark::Open, "Sin datos aquí")
-        } else {
-            state(&source.serving)
+        let status = match (source.serving.state, &source.runtime) {
+            (State::Active, None) => ui::mark(Mark::Due, "Copia dañada"),
+            (State::Active, Some(now)) if !now.configured => ui::mark(Mark::Open, "Sin datos aquí"),
+            _ => state(&source.serving),
         };
         vec![
             ui::cell(html! {
@@ -265,6 +280,7 @@ fn to_review(source: &Overview) -> Html {
             "NO_REVIEWED_CONTRACT" => "Nadie describió sus datos",
             "STORED_SCHEMA_CHANGED" | "PUBLISHED_SCHEMA_CHANGED" => "Cambió de formato",
             "OLDER_THAN_RETENTION" => "Copia vieja",
+            "SOURCE_INDEX_UNAVAILABLE" => "Descargar su copia de nuevo",
             _ => return None,
         })
     };

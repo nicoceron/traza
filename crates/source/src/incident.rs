@@ -248,6 +248,12 @@ pub fn active(tx: &Tx, id: &str) -> Result<Vec<Active>> {
     if open.len() > OPEN { Err(too_many()) } else { Ok(open) }
 }
 
+/// Stored versions whose damaged file closed a source, until a person opens it again.
+pub(crate) fn damaged_versions(tx: &Tx, id: &str) -> Result<BTreeSet<String>> {
+    let open = active(tx, id)?.into_iter().map(|item| item.incident.first_observation);
+    Ok(open.filter(|seen| seen.evidence.is_some()).filter_map(|seen| seen.revision_id).collect())
+}
+
 /// Every change that was found in a source, closed ones too, newest first.
 pub fn history(tx: &Tx, id: &str, limit: usize) -> Result<Vec<Incident>> {
     let rows = tx.all(

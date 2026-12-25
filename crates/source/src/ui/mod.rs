@@ -5,6 +5,7 @@ mod limits;
 mod meaning;
 mod overview;
 mod source;
+mod tables;
 mod usage;
 mod version;
 mod versions;

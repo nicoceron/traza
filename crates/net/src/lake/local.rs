@@ -154,7 +154,18 @@ impl Shelf {
             return Ok(table.clone());
         }
         let path = file(&self.root, dataset)?;
-        let table = if path.exists() { Some(Arc::new(LocalTable::open(&path)?)) } else { None };
+        let table = if path.exists() {
+            let table = LocalTable::open(&path).map_err(|error| {
+                tracing::error!(%error, dataset, "a stored table cannot be opened");
+                Error::unavailable(
+                    "TABLE_DAMAGED",
+                    "La copia guardada de esta tabla está dañada. Hay que descargarla de nuevo.",
+                )
+            })?;
+            Some(Arc::new(table))
+        } else {
+            None
+        };
         open.insert(dataset.into(), table.clone());
         Ok(table)
     }
@@ -170,7 +181,8 @@ impl Shelf {
             .filter_map(|name| name.strip_suffix(".sqlite").map(str::to_owned))
             .collect();
         names.sort();
-        names.iter().filter_map(|name| self.get(name).transpose()).collect::<Result<_>>()
+        // One damaged table does not hide the others.
+        Ok(names.iter().filter_map(|name| self.get(name).ok().flatten()).collect())
     }
 }
 

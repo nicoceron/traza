@@ -150,17 +150,30 @@ pub(crate) fn head(tx: &Tx) -> Result<Head> {
     ))
 }
 
-/// The version that readers must be on, once somebody accepted one.
-pub(crate) fn current(tx: &Tx) -> Result<Option<Generation>> {
+/// The last version that somebody accepted.
+fn current(tx: &Tx) -> Result<Option<Generation>> {
     match head(tx)?.current_generation_id {
         Some(id) => version::stored(tx, &id)?.map(Some).ok_or_else(version::damaged),
         None => Ok(None),
     }
 }
 
+/// The accepted version that readers are on. There is none in an installation that does not have
+/// its file, because it left with the other samples or because the workspace came from a backup.
+pub(crate) fn in_use(tx: &Tx, lake: &Lake) -> Result<Option<Generation>> {
+    if lake.accepted(DATASET)?.is_some() { current(tx) } else { Ok(None) }
+}
+
+/// Whether the file of the accepted version is damaged. The directory stays closed until
+/// somebody accepts another one.
+pub(crate) fn stuck(tx: &Tx, lake: &Lake) -> Result<bool> {
+    let damaged = incident::damaged_versions(tx, DIRECTORY)?;
+    Ok(in_use(tx, lake)?.is_some_and(|using| damaged.contains(&using.generation_id)))
+}
+
 /// The newest download, while readers are on an older one and nobody has decided about it.
 pub fn waiting(tx: &Tx, lake: &Lake) -> Result<Option<Version>> {
-    let Some(current) = current(tx)? else { return Ok(None) };
+    let Some(current) = in_use(tx, lake)? else { return Ok(None) };
     let newest = version::newest(lake)?.filter(|newest| {
         newest.sha256 != current.artifact_sha256 && newest.downloaded_at() > current.observed_at
     });
@@ -425,8 +438,8 @@ fn project(tx: &Tx, receipt: &Receipt) -> Result<()> {
     Ok(())
 }
 
-/// Keeps readers on the accepted version. When its file is gone or damaged, the directory closes
-/// instead of answering with something nobody accepted.
+/// Keeps readers on the accepted version. When its file is damaged, the directory closes instead
+/// of answering with something nobody accepted.
 pub(crate) fn settle(app: &App, lake: &Lake) -> Result<()> {
     let monitor = check::monitor();
     let Some(current) = app.db.read(&monitor, current)? else {
@@ -443,6 +456,11 @@ pub(crate) fn settle(app: &App, lake: &Lake) -> Result<()> {
         tracing::warn!(version = current.generation_id, "readers are back on the accepted version");
         return Ok(());
     };
+    // Without its mark there is nothing to protect. This installation never had the file, or it
+    // left with the other samples, and then its mark went first.
+    if lake.accepted(DATASET)?.is_none() {
+        return Ok(());
+    }
     tracing::error!(%error, version = current.generation_id, "the accepted version is damaged");
     let found = served.map(|(sha256, _)| sha256);
     let failure = Failure {

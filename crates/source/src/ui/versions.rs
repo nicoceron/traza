@@ -14,9 +14,11 @@ use traza_web::{
     ui::{self, Column, Mark, Section},
 };
 
-use super::{DATA, Empty, People, areas, day};
+use super::{DATA, Empty, People, areas, day, href};
 use crate::{
-    adoption::{self, Action, Head, Receipt},
+    adoption::{self, Action, Receipt},
+    capability::{self, DIRECTORY, State},
+    incident,
     version::{self, DATASET, Generation},
 };
 
@@ -40,11 +42,20 @@ struct Past {
 unchecked!(Past);
 
 struct Shelf {
-    head: Head,
     people: People,
+    /// The directory answers nobody now.
+    closed: bool,
+    /// People have to choose another version before it can open.
+    stuck: bool,
+    /// Versions that closed it, because their file is not the one that was stored.
+    damaged: BTreeSet<String>,
     /// What people read, whether somebody chose it or not.
     served: Option<Manifest>,
     chosen: Option<(Generation, Receipt)>,
+    /// Somebody chose one, and this installation does not have it.
+    lost: bool,
+    /// The one to go back to, while its file is here.
+    previous: Option<Generation>,
     waiting: Option<Version>,
     items: Vec<Generation>,
     older: Option<String>,
@@ -63,58 +74,106 @@ impl Shelf {
         });
         let decisions: Vec<(Receipt, At)> = days.collect::<Result<_>>()?;
         let last = adoption::decisions(tx, None, 1)?.items.pop();
+        let versions = lake.versions(DATASET)?.into_iter().map(|version| version.sha256);
+        let kept: BTreeSet<String> = versions.collect();
+        let chosen = adoption::in_use(tx, lake)?;
+        let previous = listing.head.previous_generation_id.as_ref();
+        let previous = previous.map(|id| version::find(tx, id)).transpose()?;
         let deciders = decisions.iter().map(|(receipt, _)| receipt).chain(&last);
         let deciders = deciders.map(|receipt| receipt.actor_id.as_str());
         let preparers = listing.items.iter().map(|item| item.staged_by.as_str());
         Ok(Self {
             people: People::read(tx, deciders.chain(preparers))?,
-            served: lake.local(DATASET)?.map(|table| table.manifest.clone()),
-            chosen: adoption::current(tx)?.zip(last),
+            closed: capability::serving(tx, DIRECTORY)?.state != State::Active,
+            stuck: adoption::stuck(tx, lake)?,
+            damaged: incident::damaged_versions(tx, DIRECTORY)?,
+            // One that is damaged closes the directory, and this is where it gets solved.
+            served: lake.local(DATASET).ok().flatten().map(|table| table.manifest.clone()),
+            lost: listing.head.current_generation_id.is_some() && chosen.is_none(),
+            chosen: chosen.zip(last),
+            previous: previous.filter(|previous| kept.contains(&previous.artifact_sha256)),
             waiting: adoption::waiting(tx, lake)?,
             older: listing.next_before,
             items: listing.items,
-            head: listing.head,
             decisions: Slice { items: decisions, next_cursor: told.next_cursor },
-            kept: lake.versions(DATASET)?.into_iter().map(|version| version.sha256).collect(),
+            kept,
         })
+    }
+
+    /// Whether there is another copy to choose without downloading anything.
+    fn another(&self) -> bool {
+        let whole = |item: &Generation| {
+            self.kept.contains(&item.artifact_sha256) && !self.damaged.contains(&item.generation_id)
+        };
+        self.waiting.is_some() || self.previous.iter().chain(&self.items).any(whole)
     }
 }
 
 async fn list(caller: Caller, Query(past): Query<Past>) -> Out<Page> {
     let lake = caller.get::<Lake>();
     let shelf = caller.read(|tx| Shelf::read(tx, lake, &past))?;
-    let page = Page::new("Versiones del directorio de empresas", Section::Settings)
+    let mut page = Page::new("Versiones del directorio de empresas", Section::Settings)
         .crumb("/ajustes", "Ajustes")
         .crumb("/source-operations", "Estado de las fuentes")
         .lead(lead(&shelf));
+    if shelf.stuck && !shelf.another() {
+        page = page.actions(ui::btn(DATA, "Ver cómo se leen los datos"));
+    } else if shelf.closed {
+        page = page.actions(ui::btn(&href(DIRECTORY), "Ver por qué está cerrado"));
+    }
     Ok(page.body(html! {
         (areas())
         @match (&shelf.chosen, &shelf.served) {
             (Some((generation, receipt)), _) => (chosen(&shelf, generation, receipt)),
-            (None, Some(manifest)) => (newest(manifest)),
+            (None, Some(manifest)) => (newest(&shelf, manifest)),
             (None, None) => (ui::empty(
                 "Esta instalación no tiene descargado el directorio",
                 "Cuando lo descargues podrás elegir qué copia leen todos y volver a la anterior si algo sale mal.",
                 ui::btn(DATA, "Ver cómo se leen los datos"),
             )),
         }
-        @if let Some(download) = &shelf.waiting { (waiting(download)) }
+        @if let Some(download) = &shelf.waiting { (waiting(&shelf, download)) }
         @if !shelf.items.is_empty() { (stored(&shelf)) }
         @if !shelf.decisions.items.is_empty() { (history(&shelf)) }
     }))
 }
 
 fn lead(shelf: &Shelf) -> String {
-    match (&shelf.chosen, &shelf.served) {
-        (Some((generation, _)), _) => format!(
-            "Todos leen la copia del {}. Las descargas nuevas esperan hasta que alguien las \
-             compare y decida.",
-            time::moment(generation.observed_at)
+    let chosen = shelf.chosen.as_ref().map(|(generation, _)| time::moment(generation.observed_at));
+    if shelf.stuck {
+        let next = if shelf.another() {
+            "Elige otra y después vuelve a abrirlo."
+        } else {
+            "No hay otra guardada, así que hay que descargarlo de nuevo, elegir esa copia y volver \
+             a abrirlo."
+        };
+        return format!(
+            "El directorio está cerrado porque el archivo de la versión elegida se dañó. {next}"
+        );
+    }
+    if shelf.closed {
+        return match chosen {
+            Some(copied) => format!(
+                "El directorio está cerrado. Cuando alguien lo vuelva a abrir, todos leerán la \
+                 copia del {copied}."
+            ),
+            None => "El directorio está cerrado y nadie ha elegido una versión.".into(),
+        };
+    }
+    match (chosen, &shelf.served) {
+        (Some(copied), _) => format!(
+            "Todos leen la copia del {copied}. Las descargas nuevas esperan hasta que alguien las \
+             compare y decida."
         ),
         (None, Some(_)) => {
-            "Nadie ha elegido una versión, así que todos leen la descarga más reciente.".into()
+            let why = if shelf.lost {
+                "La versión elegida ya no está en esta instalación"
+            } else {
+                "Nadie ha elegido una versión"
+            };
+            format!("{why}, así que todos leen la descarga más reciente.")
         }
-        (None, None) => "Todavía no hay ninguna copia para leer.".into(),
+        (None, None) => "Esta instalación no tiene ninguna copia que se pueda leer.".into(),
     }
 }
 
@@ -122,7 +181,7 @@ fn chosen(shelf: &Shelf, generation: &Generation, receipt: &Receipt) -> Html {
     let by = shelf.people.of(&receipt.actor_id);
     html! {
         section {
-            h2 { "La que todos leen" }
+            h2 { (if shelf.closed { "La versión elegida" } else { "La que todos leen" }) }
             (ui::facts([
                 ("Descargada", html! { (time::moment(generation.observed_at)) }),
                 ("Empresas", html! { (fmt::int(generation.candidate_count as i64)) }),
@@ -131,8 +190,8 @@ fn chosen(shelf: &Shelf, generation: &Generation, receipt: &Receipt) -> Html {
             p { (receipt.reason) }
             div.row {
                 (ui::small_btn(&at(&generation.generation_id), "Ver esta versión"))
-                @if let Some(previous) = &shelf.head.previous_generation_id {
-                    (ui::link_btn(&at(previous), "Volver a la anterior"))
+                @if let Some(previous) = &shelf.previous {
+                    (ui::link_btn(&at(&previous.generation_id), "Volver a la anterior"))
                 }
             }
         }
@@ -140,10 +199,10 @@ fn chosen(shelf: &Shelf, generation: &Generation, receipt: &Receipt) -> Html {
 }
 
 /// Nobody has chosen yet, so people read whatever was downloaded last.
-fn newest(manifest: &Manifest) -> Html {
+fn newest(shelf: &Shelf, manifest: &Manifest) -> Html {
     html! {
         section {
-            h2 { "La que todos leen" }
+            h2 { (if shelf.closed { "La descarga más reciente" } else { "La que todos leen" }) }
             (ui::facts([
                 ("Descargada", html! { (time::moment(manifest.finished_at.unwrap_or(manifest.started_at))) }),
                 ("Filas", html! { (fmt::int(manifest.rows as i64)) }),
@@ -155,13 +214,15 @@ fn newest(manifest: &Manifest) -> Html {
     }
 }
 
-fn waiting(download: &Version) -> Html {
+fn waiting(shelf: &Shelf, download: &Version) -> Html {
     let rows = fmt::count(download.manifest.rows as i64, "fila", "filas");
+    let button =
+        if shelf.stuck { "Revisar esta descarga" } else { "Compararla con la que está en uso" };
     html! {
         section {
             h2 { "Una descarga nueva espera" }
             p { "Se descargó el " (time::moment(download.downloaded_at())) " y tiene " (rows) ". Nadie la lee todavía." }
-            (preparing("Compararla con la que está en uso"))
+            (preparing(button))
         }
     }
 }
@@ -199,12 +260,14 @@ fn stored(shelf: &Shelf) -> Html {
 }
 
 fn state(shelf: &Shelf, item: &Generation) -> Html {
-    let is = |id: &Option<String>| id.as_ref() == Some(&item.generation_id);
-    if is(&shelf.head.current_generation_id) {
-        ui::mark(Mark::Full, "En uso")
+    let is = |one: Option<&Generation>| one.is_some_and(|one| one == item);
+    if shelf.damaged.contains(&item.generation_id) {
+        ui::mark(Mark::Stop, "Su archivo está dañado")
+    } else if is(shelf.chosen.as_ref().map(|(generation, _)| generation)) {
+        ui::mark(Mark::Full, if shelf.closed { "Elegida" } else { "En uso" })
     } else if !shelf.kept.contains(&item.artifact_sha256) {
         ui::mark(Mark::Stop, "Su archivo ya no está")
-    } else if is(&shelf.head.previous_generation_id) {
+    } else if is(shelf.previous.as_ref()) {
         ui::mark(Mark::Half, "La anterior")
     } else {
         ui::mark(Mark::Open, "Sin usar")

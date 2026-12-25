@@ -8,9 +8,10 @@ use traza_web::{
     ui::{self, Section},
 };
 
-use super::{DATA, href, listed, meaning_href, work};
+use super::{DATA, href, listed, meaning_href, versions::LIST, work};
 use crate::{
-    capability::State,
+    adoption,
+    capability::{DIRECTORY, State},
     catalog,
     decision::{Action, Decide},
     operations::{self, Detail},
@@ -60,7 +61,10 @@ impl Step {
 async fn page(caller: Caller, Path((id, step)): Path<(String, String)>) -> Out<Page> {
     let step = Step::read(&step)?;
     let lake = caller.get::<Lake>();
-    let detail = caller.read(|tx| operations::detail(tx, lake, &id))?;
+    let (detail, stuck) = caller.read(|tx| {
+        let detail = operations::detail(tx, lake, &id)?;
+        Ok((detail, id == DIRECTORY && adoption::stuck(tx, lake)?))
+    })?;
     let source = &detail.overview;
     let label = source.binding.label;
     let title = match step {
@@ -81,6 +85,12 @@ async fn page(caller: Caller, Path((id, step)): Path<(String, String)>) -> Out<P
         let why = "Esta instalación no guarda esta capa, así que no hay nada que comprobar. \
                    Cuando la tenga, vuelve aquí para abrirla.";
         let how = ui::btn(DATA, "Ver cómo se leen los datos");
+        return Ok(page.body(ui::empty("Todavía no se puede abrir", why, how)));
+    }
+    if step == Step::Open && stuck {
+        let why = "El archivo de la versión elegida se dañó. Cuando elijas otra, vuelve aquí para \
+                   abrir el directorio.";
+        let how = ui::btn(LIST, "Elegir otra versión");
         return Ok(page.body(ui::empty("Todavía no se puede abrir", why, how)));
     }
     let live = lake.net().access() != Access::Off;

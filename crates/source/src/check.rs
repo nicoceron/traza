@@ -217,7 +217,8 @@ fn compare_copies(app: &App, lake: &Lake) -> Result<()> {
         GROUPS.iter().flat_map(|id| reader::tables(id).iter().map(|table| (*id, table))).collect();
     let mut news: Vec<Seen> = Vec::new();
     for (_, table) in &readers {
-        let Some(seen) = stored(lake, table)? else { continue };
+        // A copy that cannot be opened does not keep the others from being compared.
+        let Ok(Some(seen)) = stored(lake, table) else { continue };
         let last = app.db.read(&monitor(), |tx| last(tx, table.dataset, Place::Stored))?;
         let known = last.is_some_and(|last| last.sha256 == seen.sha256);
         if !known && news.iter().all(|new| new.dataset != seen.dataset) {
@@ -357,10 +358,19 @@ pub async fn prove(app: &App, id: &str, open: &[Active]) -> Result<Proof> {
         if sources.iter().any(|proof| proof.source_id == failure.source_id) {
             continue;
         }
-        sources.push(if failure.evidence.is_some() {
-            whole(app, lake, id, failure)?
-        } else {
+        sources.push(if failure.evidence.is_none() {
             matches(app, lake, id, failure).await?
+        } else if replaced(app, lake, id)? {
+            let now = matches(app, lake, id, failure).await?;
+            let verified = json!({"revision_id": now.response_sha256, "files": []});
+            SourceProof {
+                revision_id: None,
+                manifest_sha256: None,
+                verified: Some(verified),
+                ..now
+            }
+        } else {
+            whole(app, lake, id, failure)?
         });
     }
     Ok(Proof {
@@ -385,6 +395,13 @@ fn proof(failure: &Failure) -> SourceProof {
         observed_at: At::now(),
         verified: None,
     }
+}
+
+/// Whether the damaged file belongs to a version that nobody reads here any more. What counts then
+/// is the table that readers use instead.
+fn replaced(app: &App, lake: &Lake, id: &str) -> Result<bool> {
+    let nobody = |tx: &Tx| Ok(adoption::in_use(tx, lake)?.is_none());
+    Ok(id == DIRECTORY && app.db.read(&monitor(), nobody)?)
 }
 
 /// Whether a table has the columns its reader needs again, where readers look for them.
@@ -436,7 +453,8 @@ fn whole(app: &App, lake: &Lake, id: &str, failure: &Failure) -> Result<SourcePr
             (edition.dataset, edition.revision, edition.manifest_sha256, expected)
         }
         None => {
-            let current = app.db.read(&monitor(), adoption::current)?.ok_or_else(still)?;
+            let current = app.db.read(&monitor(), |tx| adoption::in_use(tx, lake))?;
+            let current = current.ok_or_else(still)?;
             let expected = Some(current.artifact_sha256);
             (COMPANIES.dataset.into(), current.generation_id, current.manifest_sha256, expected)
         }

@@ -1,6 +1,7 @@
-//! Stands in for the national portal and for the slice that downloads its tables.
+//! Stands in for the national portal, for the slice that downloads its tables and for the switch
+//! that puts the samples and takes them away.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fs};
 
 use parking_lot::Mutex;
 use serde::Deserialize;
@@ -13,8 +14,10 @@ use traza_source::{
 };
 use traza_web::{Caller, Form, Json, Out, Path, Response, Routes, redirect_with};
 
-pub const LAYERS: [&str; 2] =
+const LAYERS: [&str; 2] =
     [include_str!("../sample/layers.json"), include_str!("../sample/torrential.json")];
+
+const VERSIONS: &str = "/source-operations/versiones";
 
 /// Company, tax number, department, city, main activity and revenue of its last year.
 const CAST: [[&str; 6]; 8] = [
@@ -56,7 +59,14 @@ fn reports(
     years.iter().map(report).collect()
 }
 
-pub fn companies(edition: &Edition) -> String {
+/// Every table of this server.
+pub fn samples() -> Vec<String> {
+    let mut all = vec![companies(&Edition::default()), registry()];
+    all.extend(LAYERS.map(str::to_owned));
+    all
+}
+
+fn companies(edition: &Edition) -> String {
     let mut rows = Vec::new();
     for mut row in CAST {
         match (&edition.nueva, row[1]) {
@@ -77,7 +87,7 @@ pub fn companies(edition: &Edition) -> String {
     table(&COMPANIES, "Empresas que reportan a Supersociedades (ejemplo)", rows, &edition.sin)
 }
 
-pub fn registry() -> String {
+fn registry() -> String {
     let table_of = reader::tables("company_directory").iter().find(|table| *table != &COMPANIES);
     let rows = CAST.iter().map(|[name, nit, ..]| {
         json!({
@@ -127,6 +137,8 @@ pub fn routes() -> Routes {
         .page("/api/views/{file}", describe)
         .form("/muestra/portal", publish)
         .form("/muestra/descarga", download)
+        .form("/muestra/ejemplos", switch)
+        .form("/muestra/dano", damage)
 }
 
 /// What the portal says about a table: the columns that the readers of Traza were written for.
@@ -165,5 +177,43 @@ async fn publish(caller: Caller, Form(_, form): Form<Change>) -> Out<Response> {
 
 async fn download(caller: Caller, Form(_, form): Form<Edition>) -> Out<Response> {
     caller.get::<Lake>().load_sample(&companies(&form))?;
-    Ok(redirect_with("/source-operations/versiones", "Llegó una descarga de ejemplo"))
+    Ok(redirect_with(VERSIONS, "Llegó una descarga de ejemplo"))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Switch {
+    /// Whether the samples stay.
+    quedan: bool,
+}
+unchecked!(Switch);
+
+/// Does what Traza does when somebody chooses where its data comes from.
+async fn switch(caller: Caller, Form(_, form): Form<Switch>) -> Out<Response> {
+    let lake = caller.get::<Lake>();
+    for table in lake.downloaded()?.iter().filter(|table| table.manifest.sample) {
+        lake.drop_table(&table.manifest.dataset)?;
+    }
+    if form.quedan {
+        for sample in samples() {
+            lake.load_sample(&sample)?;
+        }
+    }
+    Ok(redirect_with(VERSIONS, "Los ejemplos cambiaron"))
+}
+
+/// Does what a bad disk does to the directory that people read and to the version it came from.
+async fn damage(caller: Caller) -> Out<Response> {
+    let (lake, folder) = (caller.get::<Lake>(), caller.cfg.data.join("lake"));
+    let mut files = vec![folder.join(format!("{}.sqlite", COMPANIES.dataset))];
+    if let Some(sha256) = lake.accepted(COMPANIES.dataset)? {
+        let shelf = folder.join("versions").join(COMPANIES.dataset);
+        files.push(shelf.join(format!("{sha256}.sqlite")));
+    }
+    for file in files {
+        let broken = file.with_extension("broken");
+        fs::write(&broken, "Esto ya no es una tabla.").map_err(Error::from)?;
+        fs::rename(broken, file).map_err(Error::from)?;
+    }
+    Ok(redirect_with(VERSIONS, "El directorio guardado se dañó"))
 }

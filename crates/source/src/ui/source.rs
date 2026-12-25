@@ -3,22 +3,23 @@
 use serde::Deserialize;
 use traza_db::Tx;
 use traza_kit::{At, Result, fmt, time, unchecked};
-use traza_net::{
-    Access, Lake,
-    lake::{Kind, PORTAL},
-};
+use traza_net::{Access, Lake, lake::PORTAL};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, redirect_with,
     ui::{self, Section, Tone},
 };
 
 use super::{
-    DATA, Empty, People, day, href, listed, meaning_href, overview, standing, verdict, work,
+    DATA, Empty, People, href, meaning_href, overview, standing,
+    tables::{self, Looked},
+    verdict,
+    versions::LIST,
+    work,
 };
 use crate::{
+    adoption,
     capability::{DIRECTORY, State},
-    catalog,
-    check::{self, Place, Seen},
+    catalog, check,
     contract::{self, Contract},
     decision::{self, Decision},
     incident::{self, Incident},
@@ -46,24 +47,13 @@ struct Past {
 }
 unchecked!(Past);
 
-/// A table with the last time its stored copy and its source were compared.
-struct Looked {
-    table: &'static Table,
-    copy: Option<Copy>,
-    published: Option<Seen>,
-}
-
-struct Copy {
-    downloaded: At,
-    rows: u64,
-    seen: Seen,
-}
-
 struct View {
     detail: Detail,
     people: People,
     cause: String,
     tables: Vec<Looked>,
+    /// Another version has to be chosen before it can open.
+    stuck: bool,
     meanings: Vec<(&'static Contract, Standing)>,
     past: Vec<Event>,
     /// Where the history goes on.
@@ -102,12 +92,11 @@ impl View {
         } else {
             overview::cause(tx, &detail.overview.serving)?
         };
-        let tables = reader::tables(id).iter().map(|table| looked(tx, lake, table));
+        let tables = reader::tables(id).iter().map(|table| tables::looked(tx, lake, table));
         let reviews = meaning::current(tx)?;
-        let used = detail.overview.runtime.iter().flat_map(|now| &now.contracts);
-        let meanings = used
-            .filter(|reference| reference.used)
-            .filter_map(|reference| contract::find(&reference.mapping_id))
+        let meanings = contract::all()
+            .iter()
+            .filter(|contract| contract.used_by.iter().any(|user| user == id))
             .map(|contract| {
                 let review = reviews.iter().find(|review| review.mapping_id == contract.mapping_id);
                 (contract, Standing::of(contract, review))
@@ -117,6 +106,7 @@ impl View {
         let people = People::read(tx, past.iter().filter_map(Event::by))?;
         Ok(Self {
             tables: tables.collect::<Result<_>>()?,
+            stuck: id == DIRECTORY && adoption::stuck(tx, lake)?,
             detail,
             people,
             cause,
@@ -125,20 +115,6 @@ impl View {
             older,
         })
     }
-}
-
-fn looked(tx: &Tx, lake: &Lake, table: &'static Table) -> Result<Looked> {
-    let copy = lake.local(table.dataset)?.map(|copy| copy.manifest.clone());
-    let seen = check::stored(lake, table)?;
-    Ok(Looked {
-        table,
-        copy: copy.zip(seen).map(|(manifest, seen)| Copy {
-            downloaded: manifest.finished_at.unwrap_or(manifest.started_at),
-            rows: manifest.rows,
-            seen,
-        }),
-        published: check::last(tx, table.dataset, Place::Published)?,
-    })
 }
 
 /// Decisions, detected changes and reviews of its data together, newest first.
@@ -169,19 +145,21 @@ async fn page(caller: Caller, Path(id): Path<String>, Query(past): Query<Past>) 
         .crumb("/ajustes", "Ajustes")
         .crumb("/source-operations", "Estado de las fuentes")
         .lead(lead(&view.detail))
-        .actions(actions(&view.detail))
+        .actions(actions(&view))
         .body(html! {
             div.split {
                 div.stack {
                     @if view.detail.overview.serving.state != State::Active { (closed(&view)) }
                     section {
                         h2 { "Qué se comprobó" }
-                        (ui::facts_lines(view.detail.overview.gates().into_iter().map(|gate| {
-                            (gate.gate.label(), html! { (verdict(gate.state)) small { (gate.detail) } })
-                        })))
+                        @if view.detail.overview.runtime.is_some() {
+                            (ui::facts_lines(view.detail.overview.gates().into_iter().map(|gate| {
+                                (gate.gate.label(), html! { (verdict(gate.state)) small { (gate.detail) } })
+                            })))
+                        } @else { p { "Nada por ahora, porque Traza no puede abrir una de las copias que guarda." } }
                         @if !view.tables.is_empty() { (asking(&id, live)) }
                     }
-                    (places(&view, &id))
+                    (places(&view, &id, live))
                     section { h2 { "Qué depende de ella" } (work::list(&view.detail.impact)) }
                     (meanings(&view.meanings))
                     section { h2 { "Historia" } (told(&view)) }
@@ -194,11 +172,12 @@ async fn page(caller: Caller, Path(id): Path<String>, Query(past): Query<Past>) 
 fn lead(detail: &Detail) -> Html {
     let source = &detail.overview;
     let description = source.binding.description;
-    let here = source.runtime.as_ref().is_some_and(|now| now.configured);
+    let here = source.runtime.as_ref().map(|now| now.configured);
     html! {
         @match (source.serving.state, here) {
-            (State::Active, true) => { "En servicio. " (description) }
-            (State::Active, false) => { "Esta instalación no guarda estos datos. " (description) }
+            (State::Active, Some(true)) => { "En servicio. " (description) }
+            (State::Active, Some(false)) => { "Esta instalación no guarda estos datos. " (description) }
+            (State::Active, None) => { (overview::UNREADABLE) " " (description) }
             (closed, _) => {
                 (closed.label())
                 @if let Some(since) = source.serving.since { " desde el " (time::moment(since)) }
@@ -208,13 +187,17 @@ fn lead(detail: &Detail) -> Html {
     }
 }
 
-fn actions(detail: &Detail) -> Html {
-    let source = &detail.overview;
+fn actions(view: &View) -> Html {
+    let source = &view.detail.overview;
     let to = |step: &str| format!("{}/{step}", href(&source.binding.capability_id));
     html! {
         @match source.serving.state {
             State::Active => { (ui::btn(&to("pausar"), "Poner en pausa")) (ui::link_btn(&to("retirar"), "Retirar")) }
-            State::Quarantined => { (ui::main_btn(&to("abrir"), "Volver a abrir")) (ui::link_btn(&to("retirar"), "Retirar")) }
+            State::Quarantined => {
+                @if view.stuck { (ui::main_btn(LIST, "Elegir otra versión")) }
+                @else { (ui::main_btn(&to("abrir"), "Volver a abrir")) }
+                (ui::link_btn(&to("retirar"), "Retirar"))
+            }
             State::Withdrawn => (ui::main_btn(&to("abrir"), "Volver a abrir")),
             State::Blocked => {
                 @if let Some(mapping) = source.serving.blocking_contracts.first() {
@@ -229,7 +212,7 @@ fn actions(detail: &Detail) -> Html {
 fn closed(view: &View) -> Html {
     let detail = &view.detail;
     let message = detail.overview.serving.customer_message.as_deref().unwrap_or_default();
-    let broken: Vec<(&Table, Change)> = view.tables.iter().flat_map(breaking).collect();
+    let broken: Vec<(&Table, Change)> = view.tables.iter().flat_map(tables::breaking).collect();
     let damaged = detail
         .schema_incidents
         .iter()
@@ -244,12 +227,14 @@ fn closed(view: &View) -> Html {
                 @if !broken.is_empty() {
                     (ui::table(["Columna", "Traza necesita", "La fuente trae"]).caption("Lo que cambió").rows(broken.iter().map(|(table, change)| vec![
                         ui::cell(html! { code { (change.column) } small { (table.role) } }),
-                        change.expected.map_or("Cualquier dato", kind).into(),
-                        change.now.map_or("Ya no está", kind).into(),
+                        change.expected.map_or("Cualquier dato", tables::kind).into(),
+                        change.now.map_or("Ya no está", tables::kind).into(),
                     ])))
                     p { "Si la columna vuelve, Traza lo comprueba al abrir. Si el cambio es definitivo, la fuente sigue cerrada hasta que una versión nueva de Traza sepa leer el formato nuevo." }
+                } @else if view.stuck {
+                    p { "El archivo de la versión elegida se dañó. Elige otra y después vuelve a abrir la fuente." }
                 } @else if damaged && directory {
-                    p { "Abre una versión que esté bien desde " a href="/source-operations/versiones" { "Versiones del directorio" } ", o descarga el directorio de nuevo." }
+                    p { "Nadie lee ya el archivo que se dañó. Al volver a abrir la fuente, Traza comprueba lo que se lee ahora." }
                 } @else if damaged {
                     p { "Descarga la capa de nuevo y vuelve a abrirla. Traza comprueba el archivo antes de mostrarlo." }
                 }
@@ -258,23 +243,6 @@ fn closed(view: &View) -> Html {
                 (ui::note(Tone::Info, "Lo que leen quienes la necesitan", message))
             }
         }
-    }
-}
-
-/// Columns that readers miss in the place they read a table from.
-fn breaking(looked: &Looked) -> Vec<(&'static Table, Change)> {
-    let seen = looked.copy.as_ref().map(|copy| &copy.seen).or(looked.published.as_ref());
-    let changes = seen.map(|seen| looked.table.compare(&seen.columns).breaking);
-    changes.into_iter().flatten().map(|change| (looked.table, change)).collect()
-}
-
-fn kind(kind: Kind) -> &'static str {
-    match kind {
-        Kind::Text => "Texto",
-        Kind::Number => "Número",
-        Kind::Date => "Fecha",
-        Kind::Flag => "Sí o no",
-        Kind::Json => "Estructura",
     }
 }
 
@@ -323,9 +291,9 @@ async fn ask(caller: Caller, Path(id): Path<String>, Form(key, _): Form<Empty>) 
 }
 
 /// Where a source is read from.
-fn places(view: &View, id: &str) -> Html {
-    let Some(now) = &view.detail.overview.runtime else { return html! {} };
+fn places(view: &View, id: &str, live: bool) -> Html {
     if view.tables.is_empty() {
+        let Some(now) = &view.detail.overview.runtime else { return html! {} };
         return html! {
             section {
                 h2 { "De dónde sale" }
@@ -339,52 +307,14 @@ fn places(view: &View, id: &str) -> Html {
             (ui::table(["Tabla", "Copia guardada", "Lo que dijo la fuente"]).caption(fmt::count(view.tables.len() as i64, "tabla", "tablas")).rows(view.tables.iter().map(|looked| {
                 vec![
                     ui::cell(html! { a href={ "https://" (PORTAL) "/d/" (looked.table.dataset) } target="_blank" rel="noopener noreferrer" { (looked.table.role) } }),
-                    ui::cell(copy(looked)),
-                    ui::cell(answered(looked)),
+                    ui::cell(tables::copy(looked, live)),
+                    ui::cell(tables::answered(looked)),
                 ]
             })))
             @if id == DIRECTORY {
-                div.row { (ui::small_btn("/source-operations/versiones", "Elegir la versión que todos leen")) }
+                div.row { (ui::small_btn(LIST, "Elegir la versión que todos leen")) }
             }
         }
-    }
-}
-
-fn copy(looked: &Looked) -> Html {
-    let Some(copy) = &looked.copy else {
-        return html! { "Ninguna. " small { "Se consulta en vivo" } };
-    };
-    html! {
-        (day(copy.downloaded))
-        small { (fmt::count(copy.rows as i64, "fila", "filas")) }
-        @if let Some(updated) = copy.seen.updated_at {
-            small { "La fuente la actualizó el " (time::date(updated.local_date())) }
-        }
-        (missing(looked.table, &copy.seen))
-    }
-}
-
-fn answered(looked: &Looked) -> Html {
-    let Some(seen) = &looked.published else {
-        return html! { span.muted { "Nadie le ha preguntado" } };
-    };
-    let whole = looked.table.compare(&seen.columns).breaking.is_empty();
-    html! {
-        @if whole { "Trae lo que Traza necesita" } @else { "Cambió de formato" }
-        small { (time::moment(seen.observed_at)) }
-        (missing(looked.table, seen))
-    }
-}
-
-/// Columns that are gone, or that changed, in the words of the source.
-fn missing(table: &Table, seen: &Seen) -> Html {
-    let changes = table.compare(&seen.columns);
-    let names = |changes: &[Change]| {
-        listed(&changes.iter().map(|change| change.column).collect::<Vec<_>>())
-    };
-    html! {
-        @if !changes.breaking.is_empty() { small { "Falta o cambió " (names(&changes.breaking)) } }
-        @if !changes.minor.is_empty() { small { "Sin " (names(&changes.minor)) ", que Traza puede dejar en blanco" } }
     }
 }
 

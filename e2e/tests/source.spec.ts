@@ -174,28 +174,37 @@ test("a column that disappears closes the source, which opens only when the colu
   await expect(section(page, "Historia")).toContainText("Traza la cerró sola");
 });
 
-test("a new download of the directory waits until someone compares it and chooses it", async ({ page, request }) => {
-  const download = (name: string) => request.post("/muestra/descarga", { form: { nueva: name } });
-  test.skip((await download(unique("Tipografía de Muestra"))).status() === 404, "only the sample server downloads on demand");
-  await page.goto("/meaning-review?mapping=supersoc-company-directory%2F1");
-  if (await page.getByRole("button", { name: "Aprobar este significado" }).isVisible()) {
-    for (const facet of await page.getByRole("checkbox").all()) await facet.check();
-    await page.getByRole("textbox", { name: "Por qué" }).fill("Leí los campos contra la ficha publicada.");
-    await press(page, "Aprobar este significado");
-    await said(page, "Este significado quedó aprobado");
-  }
+const VERSIONS = "/source-operations/versiones";
 
-  const choose = async (button: string, reason: string) => {
-    await page.getByRole("textbox", { name: "Por qué" }).fill(reason);
-    await press(page, button);
-    await expect(page).toHaveURL(/versiones$/);
-  };
-  await page.goto("/source-operations/versiones");
+/** A download of the directory with a company that was not there. Only the sample server of this slice has them. */
+const download = (request: APIRequestContext, name: string) => request.post("/muestra/descarga", { form: { nueva: name } });
+
+/** Approves the meaning of the directory when nobody has, because no version can be chosen without it. */
+async function understand(page: Page) {
+  await page.goto("/meaning-review?mapping=supersoc-company-directory%2F1");
+  if (!(await page.getByRole("button", { name: "Aprobar este significado" }).isVisible())) return;
+  for (const facet of await page.getByRole("checkbox").all()) await facet.check();
+  await page.getByRole("textbox", { name: "Por qué" }).fill("Leí los campos contra la ficha publicada.");
+  await press(page, "Aprobar este significado");
+  await said(page, "Este significado quedó aprobado");
+}
+
+/** Decides about the version that is on screen. */
+async function choose(page: Page, button: string, reason: string) {
+  await page.getByRole("textbox", { name: "Por qué" }).fill(reason);
+  await press(page, button);
+  await expect(page).not.toHaveURL(/versiones\/generation/);
+}
+
+test("a new download of the directory waits until someone compares it and chooses it", async ({ page, request }) => {
+  test.skip((await download(request, unique("Tipografía de Muestra"))).status() === 404, "only the sample server downloads on demand");
+  await understand(page);
+  await page.goto(VERSIONS);
   await page.getByRole("button", { name: /Revisar esta descarga|Compararla con la que está en uso/ }).click();
-  await choose("Usar esta copia para todos", "Es la copia completa que revisamos.");
+  await choose(page, "Usar esta copia para todos", "Es la copia completa que revisamos.");
 
   const arrived = unique("Encuadernación de Muestra");
-  await download(arrived);
+  await download(request, arrived);
   await page.goto("/source-operations");
   await section(page, "Necesita atención").getByRole("link", { name: "Hay una descarga nueva del directorio de empresas" }).click();
   await expect(section(page, "Una descarga nueva espera")).toContainText("Nadie la lee todavía");
@@ -203,13 +212,84 @@ test("a new download of the directory waits until someone compares it and choose
   await expect(section(page, "Qué cambia")).toContainText(arrived);
   await look(page);
   const reason = unique("Trae una empresa nueva y ninguna columna cambió");
-  await choose("Usar esta copia para todos", reason);
+  await choose(page, "Usar esta copia para todos", reason);
   await expect(section(page, "Historia")).toContainText(reason);
   await look(page);
 
   await page.getByRole("link", { name: "Volver a la anterior" }).click();
-  await choose("Volver a esta copia para todos", "La copia nueva trae un nombre equivocado.");
+  await choose(page, "Volver a esta copia para todos", "La copia nueva trae un nombre equivocado.");
   await expect(section(page, "Historia").getByRole("listitem").first()).toContainText("volvió a la copia");
+});
+
+test("a damaged copy closes the directory until someone chooses another and opens it", async ({ page, request }) => {
+  test.skip((await download(request, unique("Imprenta de Muestra"))).status() === 404, "only the sample server downloads on demand");
+  await understand(page);
+  await page.goto(VERSIONS);
+  await page.getByRole("button", { name: /Revisar esta descarga|Compararla con la que está en uso/ }).click();
+  await choose(page, "Usar esta copia para todos", "Es la copia que se va a dañar.");
+
+  await request.post("/muestra/dano");
+  await expect(async () => {
+    await page.goto("/source-operations/company_directory");
+    await expect(section(page, "Por qué está cerrada")).toContainText("El archivo de la versión elegida se dañó", { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
+  await look(page);
+  await page.goto("/source-operations/company_directory/abrir");
+  await expect(page.locator("main")).toContainText("Todavía no se puede abrir");
+  // Nobody else opens it either, not even someone who already had everything ready.
+  const closed = (await (await request.get(capability("company_directory"))).json()) as Source & { schema_incident_snapshot_sha256: string };
+  const opened = await request.post(`${capability("company_directory")}/decisions`, {
+    headers: { "Idempotency-Key": key() },
+    data: {
+      action: "restore",
+      expected_revision: closed.serving.decision_revision,
+      incident_snapshot_sha256: closed.schema_incident_snapshot_sha256,
+      reason: "Reinicié el computador y parece que ya está bien.",
+      customer_message: "El directorio está en servicio de nuevo.",
+    },
+  });
+  expect(await refusal(opened)).toEqual([503, "CAPABILITY_SCHEMA_PROBE_FAILED"]);
+
+  await download(request, unique("Librería de Muestra"));
+  await page.getByRole("link", { name: "Elegir otra versión" }).click();
+  await expect(page.locator("main")).toContainText("Elige otra y después vuelve a abrirlo");
+  await expect(section(page, "Versiones preparadas")).toContainText("Su archivo está dañado");
+  await look(page);
+  await press(page, "Revisar esta descarga");
+  await expect(section(page, "Qué va a pasar")).toContainText("sigue cerrado hasta que alguien lo vuelva a abrir");
+  await choose(page, "Usar esta copia para todos", "La anterior se dañó en el disco.");
+  await said(page, "Falta volver a abrir el directorio");
+  await page.getByLabel("Qué comprobaste").fill("La copia nueva abre bien y trae las mismas empresas.");
+  await press(page, "Volver a abrir para todos");
+  await said(page, "La fuente está en servicio de nuevo");
+  await page.goto(VERSIONS);
+  await expect(page.locator("main")).toContainText("Todos leen la copia del");
+});
+
+test("a made-up directory that someone chose leaves with the rest of the samples", async ({ page, request }) => {
+  const samples = (stay: boolean) => request.post("/muestra/ejemplos", { form: { quedan: String(stay) } });
+  test.skip((await samples(true)).status() === 404, "only the sample server takes its samples away on demand");
+  await understand(page);
+  await page.goto(VERSIONS);
+  await press(page, "Revisar esta descarga");
+  await choose(page, "Usar esta copia para todos", "Es la copia de ejemplo que todos van a probar.");
+  try {
+    await samples(false);
+    // Traza looks at its copies every two seconds here, and it must not bring this one back.
+    await page.waitForTimeout(5_000);
+    await page.goto(VERSIONS);
+    await expect(page.locator("main")).toContainText("Esta instalación no tiene ninguna copia que se pueda leer");
+    await expect(section(page, "Versiones preparadas").getByRole("row").nth(1)).toContainText("Su archivo ya no está");
+    await look(page);
+    await page.goto("/source-operations/company_directory");
+    await expect(page.getByRole("link", { name: "Poner en pausa" })).toBeVisible();
+    const row = section(page, "De dónde sale").getByRole("row", { name: /^Directorio de empresas de Supersociedades/ });
+    await expect(row).toContainText("Se consulta en vivo");
+  } finally {
+    await samples(true);
+  }
+  await page.goto(VERSIONS);
+  await expect(page.locator("main")).toContainText("La versión elegida ya no está en esta instalación, así que todos leen la descarga más reciente");
 });
 
 type Metric = "billable_units" | "run_attempts";

@@ -2,7 +2,7 @@
 //!
 //! Everything here is invented. The server also plays the part of the national portal, so asking
 //! a source never leaves this computer, and the addresses under `/muestra` stand in for the slices
-//! that download tables, read sources and spend units.
+//! that download tables, read sources and spend units, and for a disk that fails.
 
 mod earlier;
 mod portal;
@@ -18,8 +18,8 @@ const PORT: u16 = 3919;
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let samples = [portal::companies(&portal::Edition::default()), portal::registry()];
-    let samples: Vec<&str> = samples.iter().map(String::as_str).chain(portal::LAYERS).collect();
+    let samples = portal::samples();
+    let samples: Vec<&str> = samples.iter().map(String::as_str).collect();
     let routes = traza_source::routes()
         .merge(traza_cases::routes())
         .merge(portal::routes())

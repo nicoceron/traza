@@ -25,7 +25,8 @@ impl Lake {
     pub fn load_sample(&self, text: &str) -> Result<()> {
         let file: File = serde_json::from_str(text)
             .map_err(|error| Error::internal(format!("sample table: {error}")))?;
-        if self.local(&file.dataset)?.is_some_and(|table| !table.manifest.sample) {
+        // A damaged copy is worth nothing, so the sample may take its place.
+        if matches!(self.local(&file.dataset), Ok(Some(table)) if !table.manifest.sample) {
             return Ok(());
         }
         for column in file.rows.iter().flat_map(|row| row.keys()) {

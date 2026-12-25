@@ -17,9 +17,10 @@ use super::{
 };
 use crate::{
     adoption::{self, Action, Preview, Promote},
-    capability::DIRECTORY,
+    capability::{self, DIRECTORY, State},
     catalog,
     compare::{self, Comparison, Group, Side},
+    incident,
     version::{self, DATASET, Generation, PROJECTION},
 };
 
@@ -42,8 +43,14 @@ struct View {
     by: String,
     generation: Generation,
     offer: Offer,
+    /// Its file closed the directory because it is not the one that was stored.
+    damaged: bool,
+    /// The directory answers nobody now.
+    closed: bool,
     /// It is exactly the copy that people read, although nobody chose it.
     same: bool,
+    /// Somebody chose the copy that people read now, so they can go back to it.
+    chosen: bool,
     comparison: Option<Comparison>,
 }
 
@@ -53,7 +60,8 @@ impl View {
         let head = adoption::head(tx)?;
         let back = head.previous_generation_id.as_deref() == Some(id);
         let action = if back { Action::Rollback } else { Action::Promote };
-        let using = head.current_generation_id.as_deref() == Some(id);
+        let current = adoption::in_use(tx, lake)?;
+        let using = current.as_ref().is_some_and(|current| current.generation_id == id);
         let offer = if using {
             Offer::Using
         } else {
@@ -69,15 +77,24 @@ impl View {
         let same = !using && served.as_ref() == Some(&generation.artifact_sha256);
         // A copy that cannot be opened leaves nothing to compare, and the offer says why.
         let next = version::table(lake, &generation).ok().filter(|_| !using && !same);
-        let now = match adoption::current(tx)? {
-            Some(current) => version::table(lake, &current).ok().map(Arc::new),
-            None => lake.local(DATASET)?,
+        let now = match &current {
+            Some(current) => version::table(lake, current).ok().map(Arc::new),
+            None => lake.local(DATASET).ok().flatten(),
         };
         let comparison = match (now, next) {
             (Some(now), Some(next)) => Some(compare::compare(&now, &next)?),
             _ => None,
         };
-        Ok(Self { by: tx.name_of(&generation.staged_by)?, generation, offer, same, comparison })
+        Ok(Self {
+            by: tx.name_of(&generation.staged_by)?,
+            damaged: incident::damaged_versions(tx, DIRECTORY)?.contains(id),
+            closed: capability::serving(tx, DIRECTORY)?.state != State::Active,
+            chosen: current.is_some(),
+            generation,
+            offer,
+            same,
+            comparison,
+        })
     }
 }
 
@@ -86,12 +103,15 @@ async fn page(caller: Caller, Path(id): Path<String>) -> Out<Page> {
     let view = caller.read(|tx| View::read(tx, lake, &id))?;
     let copied = time::moment(view.generation.observed_at);
     let lead = match &view.offer {
+        _ if view.damaged => "Su archivo se dañó, así que nadie puede leer esta copia.",
+        Offer::Using if view.closed => "Es la versión elegida, pero el directorio está cerrado.",
         Offer::Using => "Es la copia que todos leen.",
+        _ if view.closed => "El directorio está cerrado, así que nadie lee esta copia.",
         _ if view.same => "Es la copia que todos leen hoy, aunque nadie la ha elegido.",
         Offer::Ready(preview) if preview.action == Action::Rollback => {
             "Es la copia que todos leían antes de la actual."
         }
-        _ => "Nadie lee esta copia todavía.",
+        _ => "Nadie lee esta copia.",
     };
     Ok(Page::new(format!("Directorio de empresas del {copied}"), Section::Settings)
         .crumb("/source-operations", "Estado de las fuentes")
@@ -102,7 +122,7 @@ async fn page(caller: Caller, Path(id): Path<String>) -> Out<Page> {
                 div.stack {
                     @if let Offer::Refused(error) = &view.offer { (refused(error)) }
                     @if let Some(comparison) = &view.comparison { (changes(comparison)) }
-                    @if let Offer::Ready(preview) = &view.offer { (decision(preview, view.same)) }
+                    @if let Offer::Ready(preview) = &view.offer { (decision(preview, &view)) }
                     @if matches!(view.offer, Offer::Using) {
                         p { "Para cambiarla, elige otra versión de la lista. Las descargas nuevas aparecen allí cuando terminan." }
                         div.row { (ui::btn(LIST, "Ver las otras versiones")) }
@@ -241,7 +261,7 @@ fn columns(comparison: &Comparison) -> Html {
     }
 }
 
-fn decision(preview: &Preview, same: bool) -> Html {
+fn decision(preview: &Preview, view: &View) -> Html {
     let surfaces = catalog::find(DIRECTORY).map(|binding| binding.surfaces).unwrap_or_default();
     let head = &preview.head;
     let button = match preview.action {
@@ -252,11 +272,12 @@ fn decision(preview: &Preview, same: bool) -> Html {
         section {
             h2 { "Qué va a pasar" }
             ul {
-                @if same { li { "Nada cambia hoy, porque es la misma copia que ya se lee." } }
+                @if view.closed { li { "El directorio sigue cerrado hasta que alguien lo vuelva a abrir. Desde ese momento todos leen esta copia en " (listed(surfaces)) "." } }
+                @else if view.same { li { "Nada cambia hoy, porque es la misma copia que ya se lee." } }
                 @else { li { "Desde la próxima consulta todos leen esta copia en " (listed(surfaces)) "." } }
                 li { "Las descargas nuevas esperan hasta que alguien las compare y decida." }
                 li { "Los casos conservan la evidencia como se guardó." }
-                @if head.current_generation_id.is_some() { li { "Se puede volver a la copia que se lee hoy." } }
+                @if view.chosen && !view.closed { li { "Se puede volver a la copia que se lee hoy." } }
             }
         }
         section {
@@ -296,7 +317,7 @@ async fn accept(
     Form(key, form): Form<Chosen>,
 ) -> Out<Response> {
     let lake = caller.get::<Lake>();
-    let copied = caller.write(|tx| {
+    let (copied, closed) = caller.write(|tx| {
         let generation = version::find(tx, &id)?;
         let body = Promote {
             generation_id: Str::clip(&generation.generation_id),
@@ -308,8 +329,12 @@ async fn accept(
             reason: form.motivo,
         };
         adoption::promote(tx, lake, &body, &key)?;
-        Ok(generation.observed_at)
+        let closed = capability::serving(tx, DIRECTORY)?.state != State::Active;
+        Ok((time::moment(generation.observed_at), closed))
     })?;
-    let message = format!("Todos leen ahora la copia del {}", time::moment(copied));
-    Ok(redirect_with(LIST, &message))
+    if closed {
+        let message = format!("Elegiste la copia del {copied}. Falta volver a abrir el directorio");
+        return Ok(redirect_with(format!("{}/abrir", href(DIRECTORY)), &message));
+    }
+    Ok(redirect_with(LIST, format!("Todos leen ahora la copia del {copied}")))
 }
