@@ -10,7 +10,7 @@ use traza_kit::{At, Digest, Identifier, Result, Str, choice};
 use super::{
     model::{Entry, ListStatus, PrivateList, Purpose, corporate_digit, mask},
     store,
-    text::normalized,
+    text::joined,
 };
 
 const MAX_CANDIDATES: usize = 20;
@@ -194,7 +194,7 @@ fn compare(tx: &Tx, subject: &Subject, list: &str) -> Result<Match> {
     let card = store::card(tx, list, None)?;
     let today = tx.now().date();
     let reason = unusable(tx, &card, today)?;
-    let needle = normalized(&subject.name);
+    let needle = joined(&subject.name);
     let (entries, expired) = if reason.is_none() {
         store::candidates(tx, &card, subject.nit.as_deref(), &needle, today)?
     } else {
@@ -260,10 +260,10 @@ fn candidate(entry: &Entry, subject: &Subject, needle: &str) -> Option<Candidate
     let nit = content.identifier.as_ref();
     let masked = nit.map(super::model::EntryNit::masked);
     let same = nit.is_some_and(|nit| Some(&nit.value) == subject.nit.as_ref());
-    let alias = || content.aliases.iter().find(|alias| normalized(alias) == needle);
+    let alias = || content.aliases.iter().find(|alias| joined(alias) == needle);
     let (method, value) = if same {
         (Method::Nit, masked.clone()?)
-    } else if normalized(&content.primary_name) == needle {
+    } else if joined(&content.primary_name) == needle {
         (Method::Name, content.primary_name.to_string())
     } else {
         (Method::Alias, alias()?.to_string())

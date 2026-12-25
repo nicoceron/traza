@@ -357,17 +357,17 @@ impl Writer<'_> {
             "Huella de la versión",
             html! { code { (input.binding("sha256").unwrap_or_default()) } },
         ));
-        let evidence = &self.contents.evidence;
+        let items = &self.contents.evidence;
         part(
             "Cómo comprobarlo",
             html! {
                 p { "Quien emitió este informe puede abrir en Traza el caso y la versión que dice aquí. Si la huella es la misma, el contenido no ha cambiado." }
                 (ui::facts_lines(facts))
-                @if !evidence.is_empty() {
-                    (ui::table(["Evidencia", "Fuente y versión", "Huella"]).rows(evidence.iter().map(|item| vec![
+                @if !items.is_empty() {
+                    (ui::table(["Evidencia", "Fuente y versión", "Huella"]).rows(items.iter().map(|item| vec![
                         cell(item.title()),
                         cell(html! { code { (short(&item.source_identity)) } small { code { (short(&item.source_revision)) } } }),
-                        cell(html! { code { (item.sha256) } }),
+                        cell(html! { code { (evidence::seal(item)) } }),
                     ])))
                 }
             },

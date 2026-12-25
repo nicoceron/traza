@@ -332,6 +332,22 @@ fn retained(item: &Evidence) -> Result<Entry> {
             item.evidence_id,
             item.sha256,
         ),
-        record: serde_json::to_value(item)?,
+        record: without_entries(serde_json::to_value(item)?),
     })
+}
+
+/// Evidence as a report keeps it. Who is on a list of the workspace stays in the case, so a
+/// comparison only says how many entries matched, and its complete digest says which one it was.
+pub(super) fn without_entries(mut item: Value) -> Value {
+    let private = item["kind"] == EvidenceKind::PrivateList.as_str();
+    let found = item["payload"]["candidates"].as_array().map_or(0, Vec::len);
+    if private && found > 0 {
+        let complete = item["sha256"].take();
+        let kept = &mut item["payload"];
+        kept["candidates"] = json!([]);
+        kept["candidates_withheld"] = found.into();
+        kept["complete_sha256"] = complete;
+        item["sha256"] = digest(kept).into();
+    }
+    item
 }

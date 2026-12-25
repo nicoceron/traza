@@ -392,7 +392,7 @@ pub fn owner_available(tx: &Tx, card: &PrivateList) -> Result<bool> {
     }
 }
 
-/// What a comparison can find today in the version in force.
+/// What a comparison can find today in the version in force. `name` comes in one piece.
 pub fn candidates(
     tx: &Tx,
     card: &PrivateList,
@@ -406,7 +406,8 @@ pub fn candidates(
              JOIN private_list_match_key k ON k.tenant_id = e.tenant_id AND k.list_id = e.list_id
                AND k.entry_id = e.entry_id AND k.revision = e.revision
              WHERE {AT_VERSION} AND e.status = 'active'
-               AND ((k.kind = 'co_nit' AND k.value = ?4) OR (k.kind = 'name' AND k.value = ?5))
+               AND ((k.kind = 'co_nit' AND k.value = ?4)
+                 OR (k.kind = 'name' AND replace(k.value, ' ', '') = ?5))
              ORDER BY e.entry_id"
         ),
         (tx.tenant()?, card.list_id.as_str(), card.content_version, nit, name),

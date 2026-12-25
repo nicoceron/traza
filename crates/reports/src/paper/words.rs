@@ -42,6 +42,8 @@ pub fn label(field: &str) -> Cow<'_, str> {
         "note" => "Notas",
         "status" => "Estado",
         "candidates" => "Proveedores",
+        "candidates_withheld" => "Entradas que coinciden y se quedan en el caso",
+        "complete_sha256" => "Huella de la comparación completa",
         "evidence_id" | "evidence_ids" => "Evidencia",
         "identity" => "Identidad",
         "identity_receipt" => "Soporte de la identidad",

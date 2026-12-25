@@ -3,12 +3,13 @@ import { readFile } from "node:fs/promises";
 import { expect, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
 import type { Cell } from "../support/xlsx.js";
 
-/** People who share the computer. Only the first two exist in every installation. */
+/** People who share the computer. Only Marta exists in every installation, and Lucía works in another company. */
 export const PEOPLE = {
   usr_marta: "Marta Ríos",
   usr_ana: "Ana Cárdenas",
   usr_ramiro: "Ramiro Soto",
   usr_vera: "Vera Quintana",
+  usr_lucia: "Lucía Prado",
 } as const;
 
 /** Opens Traza as someone, in their own browser. `null` when that person is not in this server. */
@@ -35,6 +36,9 @@ export function unique(title: string): string {
   used += 1;
   return `${title} ${Date.now().toString(36)}${process.pid.toString(36)}${used}`;
 }
+
+/** One word that nobody else writes, so finding it anywhere means something. */
+export const word = (start: string) => unique(start).replace(" ", "");
 
 /** A calendar day in Bogotá, some days from now, as a date field takes it. */
 export function day(fromNow: number): string {
@@ -76,6 +80,30 @@ export async function download(page: Page, button: Locator): Promise<{ name: str
   const [file] = await Promise.all([page.waitForEvent("download"), button.click()]);
   return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
 }
+
+export type Kind = "input_json" | "evidence_json" | "html" | "pdf";
+
+/** The four files of a report, taken one by one from its page. */
+export async function files(page: Page, report: string): Promise<Record<Kind, { name: string; bytes: Buffer }>> {
+  await page.goto(report);
+  const pdf = await download(page, page.getByRole("link", { name: "Descargar PDF" }));
+  const other = async (name: string) => {
+    const link = page.getByRole("link", { name, exact: true });
+    if (!(await link.isVisible())) await page.getByText("Otros archivos", { exact: true }).click();
+    return download(page, link);
+  };
+  const html = await other("Página web");
+  return { pdf, html, input_json: await other("Datos en JSON"), evidence_json: await other("Soportes en JSON") };
+}
+
+/** How a report stands, as the contract tells it. */
+export type State = {
+  report_id: string;
+  status: string;
+  version: number;
+  safe_error_code: string | null;
+  result: { artifacts: { kind: Kind; object: { sha256: { hex_digest: string }; size_bytes: number } }[] } | null;
+};
 
 /** Sends a command as an integration does, and returns the answer. */
 export async function send<T>(request: APIRequestContext, address: string, data: object, status = 200): Promise<T> {
@@ -176,4 +204,45 @@ export async function bring(page: Page, list: string, rows: Cell[][]) {
   await choose(page, list, "lista.csv", Buffer.from(text));
   await page.getByRole("button", { name: /^Importar / }).click();
   await said(page, "Archivo importado");
+}
+
+/** Publishes a policy that asks to compare with one private list and with nothing else. */
+export async function publishPolicy(page: Page, name: string, list: string) {
+  await page.goto("/policies/nueva");
+  await page.getByLabel("Nombre").fill(name);
+  await page.getByLabel("Para qué sirve").fill("Saber si ya tuvimos problemas con la empresa.");
+  // It begins with the official lists, which other specs prove.
+  const leave = page.getByRole("button", { name: "Quitar verificación" });
+  while (await leave.count()) await leave.first().click();
+  await press(page, "Agregar verificación");
+  await page.getByLabel("Qué se verifica").fill("Empresas que ya incumplieron");
+  await page.getByLabel("Fuente", { exact: true }).selectOption(idOf(list));
+  await page.getByLabel("Por qué se pide").fill("Nadie contrata otra vez a quien no cumplió.");
+  await page.getByLabel("Qué cambia en esta versión").fill("Primera versión");
+  await press(page, "Guardar borrador");
+  await said(page, "Borrador guardado");
+  await press(page, "Publicar");
+  await press(page.getByRole("dialog"), "Publicar");
+  await said(page, "Política publicada");
+}
+
+export async function applyPolicy(page: Page, path: string, name: string) {
+  await page.goto(`${path}/verificaciones`);
+  const form = await unfold(page, "Aplicar una política");
+  const policies = form.getByLabel("Política");
+  const option = policies.locator("option", { hasText: name }).first();
+  await policies.selectOption({ label: (await option.innerText()).trim() });
+  await press(form, "Aplicar");
+  await said(page, "Política aplicada");
+}
+
+/** Shares a report as a person does and returns the link, which is shown only once. */
+export async function share(page: Page, report: string, audience = "Comité de compras"): Promise<string> {
+  await page.goto(`${report}/compartir`);
+  await page.getByLabel("Para quién es").fill(audience);
+  await page.getByLabel("Por qué lo compartes").fill("Lo pidieron para su reunión del lunes.");
+  await page.getByLabel("Lo leí completo y lo puedo compartir así").check();
+  await press(page, "Crear enlace");
+  await expect(title(page)).toHaveText("Enlace creado");
+  return (await page.locator("main code").textContent())!;
 }

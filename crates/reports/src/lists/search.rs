@@ -1,5 +1,7 @@
 //! Looking for entries: by words or digits, by version and by entry.
 
+use std::collections::BTreeMap;
+
 use traza_db::Tx;
 use traza_kit::{Error, Identifier, Result};
 
@@ -13,21 +15,26 @@ use super::{
 
 /// Entries in force at version `?3` that match a search. `?4` says whether there is one, `?5`
 /// holds its words, all of them expected in one name, and `?6` its digits, at least three.
+/// A word also counts when the name has it letter by letter, as "SAS" in "S.A.S.".
 const FOUND: &str = "e.status = 'active' AND e.payload_json <> '{\"purged\":true}'
     AND (NOT ?4 OR EXISTS(
         SELECT 1 FROM private_list_match_key k WHERE k.tenant_id = e.tenant_id
           AND k.list_id = e.list_id AND k.entry_id = e.entry_id AND k.revision = e.revision
-          AND ((k.kind = 'name' AND ?5 <> '[]'
-              AND NOT EXISTS(SELECT 1 FROM json_each(?5) w WHERE instr(k.value, w.value) = 0))
+          AND ((k.kind = 'name' AND ?5 <> '{}'
+              AND NOT EXISTS(SELECT 1 FROM json_each(?5) w WHERE instr(k.value, w.key) = 0
+                AND instr(' ' || k.value || ' ', w.value) = 0))
             OR (k.kind = 'co_nit' AND length(?6) >= 3 AND instr(k.value, ?6) > 0))))";
 
 fn digits(query: &str) -> String {
     query.chars().filter(char::is_ascii_digit).collect()
 }
 
+/// Each word of a search with its letters apart.
 fn words(query: &str) -> Result<String> {
+    let apart = |word: &str| word.chars().flat_map(|c| [' ', c]).chain([' ']).collect::<String>();
     let normal = normalized(query);
-    Ok(serde_json::to_string(&normal.split_whitespace().collect::<Vec<_>>())?)
+    let words = normal.split_whitespace().map(|word| (word, apart(word)));
+    Ok(serde_json::to_string(&words.collect::<BTreeMap<_, _>>())?)
 }
 
 /// Entries by part of a name or of the NIT, in the order the contract publishes.
@@ -175,11 +182,11 @@ pub fn named(tx: &Tx, query: &str, limit: usize) -> Result<Vec<PrivateList>> {
     let words = words(query)?;
     let ids: Vec<String> = tx.values(
         "SELECT list_id FROM private_list_revision r
-         WHERE tenant_id = ?1 AND ?2 <> '[]' AND revision = (
+         WHERE tenant_id = ?1 AND ?2 <> '{}' AND revision = (
                SELECT MAX(revision) FROM private_list_revision x
                WHERE x.tenant_id = r.tenant_id AND x.list_id = r.list_id)
            AND NOT EXISTS(SELECT 1 FROM json_each(?2) w
-               WHERE instr(fold(json_extract(r.payload_json, '$.metadata.name')), w.value) = 0)
+               WHERE instr(fold(json_extract(r.payload_json, '$.metadata.name')), w.key) = 0)
          ORDER BY status, fold(json_extract(payload_json, '$.metadata.name')) LIMIT ?3",
         (tenant, words, int(limit)),
     )?;

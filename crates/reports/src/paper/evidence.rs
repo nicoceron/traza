@@ -48,6 +48,13 @@ const fn place(kind: EvidenceKind) -> u8 {
     }
 }
 
+/// The digest of a piece of evidence in its case. A comparison with a list of the workspace
+/// goes without its entries and says the one it had with them.
+pub fn seal(item: &Evidence) -> &str {
+    let complete = item.payload.get("complete_sha256").and_then(Value::as_str);
+    complete.unwrap_or(item.sha256.as_str())
+}
+
 /// `Directorio de empresas, leída el 24 dic 2026`.
 pub fn source(item: &Evidence) -> String {
     let read = if item.kind == EvidenceKind::Policy { "fijada" } else { "leída" };
@@ -102,7 +109,7 @@ fn own_list(item: &Evidence) -> Option<Html> {
             ("Versión", html! { (found.list.version) }),
             ("Entradas comparadas", html! { (fmt::int(compared)) }),
         ]))
-        @if !found.candidates.is_empty() {
+        @if matches!(found.status, MatchStatus::Exact | MatchStatus::Names) {
             p.source { "Las entradas que coinciden son privadas y no salen en ningún informe. Se ven en el caso." }
         }
     })

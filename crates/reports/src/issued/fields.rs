@@ -94,7 +94,11 @@ pub fn of(input: &Input) -> Result<Vec<Field>> {
 
 fn chosen(input: &Input) -> Option<Vec<Field>> {
     let entries = input.sections.iter().flat_map(|section| &section.entries);
-    entries.map(|entry| serde_json::from_value(entry.record.clone()).ok()).collect()
+    let fields = entries.map(|entry| {
+        let field: Field = serde_json::from_value(entry.record.clone()).ok()?;
+        Some(Field { value: input::without_entries(field.value), ..field })
+    });
+    fields.collect()
 }
 
 fn original(input: &Input) -> Option<Vec<Field>> {
@@ -144,11 +148,17 @@ fn original(input: &Input) -> Option<Vec<Field>> {
         if !intact {
             return None;
         }
+        let own = record.get("kind").is_some_and(|kind| kind == EvidenceKind::PrivateList.as_str());
         fields.push(Field::new(
             format!("evidence:{}", record.get("evidence_id")?.as_str()?),
             &excerpt(&entry.label, 300),
-            &entry.record,
-            "Sale la evidencia completa, con su fuente y su fecha.",
+            // Reports of the earlier application still hold the entries that matched.
+            &input::without_entries(entry.record.clone()),
+            if own {
+                "Dice con qué lista se comparó y qué resultó. Las entradas se quedan en el caso."
+            } else {
+                "Sale la evidencia completa, con su fuente y su fecha."
+            },
         ));
     }
     Some(fields)

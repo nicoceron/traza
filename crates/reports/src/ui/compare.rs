@@ -31,6 +31,9 @@ pub(super) fn since(
     Ok(found.parts.into_iter().map(|part| part.name).collect())
 }
 
+/// Stands for the case as it is now, which is not a report yet.
+const TODAY: &str = "hoy";
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Pair {
@@ -48,11 +51,13 @@ async fn compare(caller: Caller, Path(case): Path<String>, Query(pair): Query<Pa
         let mut reports = issued::list(tx, cases, &case)?;
         reports
             .retain(|report| report.state.template_code != COVERED && report.state.status.done());
-        let newest = reports.first().map(|report| report.state.report_id.clone());
-        let antes = written(pair.antes).or(newest).ok_or_else(|| {
+        // The report of what the case says now has nothing different to tell.
+        let past = reports.iter().find(|report| report.revision < sheet.work.revision);
+        let past = past.or(reports.first()).map(|report| report.state.report_id.clone());
+        let antes = written(pair.antes).or(past).ok_or_else(|| {
             Error::missing("NOT_FOUND", "Este caso no tiene informes emitidos para comparar.")
         })?;
-        let despues = written(pair.despues);
+        let despues = written(pair.despues).filter(|id| id != TODAY);
         let source = |report: &str| issued::source(tx, &caller, &case, report, None);
         let after = match &despues {
             Some(report) => source(report)?.input,
@@ -109,12 +114,12 @@ fn choose(reports: &[Listed], before: &str, after: Option<&str>) -> Html {
         let day = time::moment(report.state.created_at);
         Choice::new(&*report.state.report_id, format!("Versión {}, del {day}", report.revision))
     };
-    let mut ends = vec![Choice::new("", "El caso como está hoy")];
+    let mut ends = vec![Choice::new(TODAY, "El caso como está hoy")];
     ends.extend(reports.iter().map(named));
     html! {
         form.filters method="get" {
             div.wide { (ui::select("antes", "Antes", reports.iter().map(named).collect()).value(before)) }
-            div.wide { (ui::select("despues", "Después", ends).value(after.unwrap_or_default())) }
+            div.wide { (ui::select("despues", "Después", ends).value(after.unwrap_or(TODAY))) }
             (ui::submit("Comparar"))
         }
     }

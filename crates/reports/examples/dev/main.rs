@@ -179,6 +179,22 @@ async fn discover(_: Caller, Query(asked): Query<Asked>) -> Out<Json<serde_json:
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Typed {
+    q: String,
+}
+unchecked!(Typed);
+
+/// What the search box offers while someone types. The page belongs to another slice, and what
+/// it finds here is ours.
+async fn offered(caller: Caller, Query(typed): Query<Typed>) -> Out<Html> {
+    let hits = caller.app.find_all(&caller, &typed.q, 5)?;
+    Ok(
+        html! { @for hit in hits { a href=(hit.href) role="option" { (hit.title) " " small { (hit.detail) } } } },
+    )
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Lists {
     revision: i64,
 }
@@ -316,6 +332,7 @@ async fn main() -> Result<()> {
         println!("{name}: http://localhost:3916/cases/nuevo?tipo=relationship&empresa={id}");
     }
     let routes = traza_cases::routes()
+        .page("/sugerencias", offered)
         .form("/cases/{case}/listas", lists)
         .form("/cases/{case}/cifras", numbers)
         .api(Method::POST, "/v1/muestra/compras", "sample.purchases", purchases)

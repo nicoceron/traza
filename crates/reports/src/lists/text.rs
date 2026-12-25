@@ -103,3 +103,9 @@ pub fn normalized(name: &str) -> String {
         .collect();
     spaces(&folded)
 }
+
+/// The same name in one piece. "S.A.S." and "SAS" only differ in the spaces that take the
+/// place of the dots.
+pub fn joined(name: &str) -> String {
+    normalized(name).replace(' ', "")
+}
