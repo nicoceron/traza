@@ -256,6 +256,7 @@ async fn one(caller: Caller, Path((case, id)): Path<(String, String)>) -> Out<Pa
     Ok(page.body(html! {
         div.split {
             div.stack {
+                h2.sr { "Lo que se declaró" }
                 (chart(&content.table, &content.subject_name))
                 p.muted { (DECLARED) }
                 (standing(&opened))

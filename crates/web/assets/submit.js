@@ -78,9 +78,12 @@ function keepAnswers(form) {
     event.preventDefault();
     await keep();
     say("");
-    ready = true;
-    event.target.requestSubmit(event.submitter);
-    ready = false;
+    // Browsers ignore a form that sends itself again before this event ends.
+    setTimeout(() => {
+      ready = true;
+      event.target.requestSubmit(event.submitter);
+      ready = false;
+    });
   });
 }
 const answers = document.querySelector("form[data-borrador]");

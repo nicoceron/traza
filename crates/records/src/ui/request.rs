@@ -287,7 +287,6 @@ fn farewell(opened: &Opened) -> Html {
         &href(&request.case_id, &format!("solicitudes/{}/anulacion", request.request_id)),
         "Anular la solicitud",
         html! {
-            (ui::hidden("version", request.revision))
             p { "El enlace deja de servir de inmediato. Lo que la otra empresa escribió o subió y no ha enviado " (when) ". No se puede deshacer." }
             (ui::textarea("reason", "Por qué la anulas").max(2000).hint("Al menos 10 caracteres. Solo lo ve tu equipo."))
         },
@@ -297,7 +296,6 @@ fn farewell(opened: &Opened) -> Html {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Withdrawal {
-    version: i64,
     reason: Reason,
 }
 
@@ -313,10 +311,14 @@ async fn revoke(
     Path((case, id)): Path<(String, String)>,
     Form(key, form): Form<Withdrawal>,
 ) -> Out<Response> {
-    let body = Revoke { expected_revision: form.version, reason: form.reason };
     caller.write(|tx| {
-        find(tx, &case, &id)?;
-        request::revoke(tx, &id, &body, &key)
+        let (request, status) = find(tx, &case, &id)?;
+        if status == Status::Revoked {
+            return Ok(());
+        }
+        // The other company may have just opened its link, which is no reason to let it go on.
+        let body = Revoke { expected_revision: request.revision, reason: form.reason };
+        request::revoke(tx, &id, &body, &key).map(drop)
     })?;
     // Files that were never handed in go away now, not in the next round.
     work::sweep(&caller.app);

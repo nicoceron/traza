@@ -450,8 +450,15 @@ pub fn revoke(tx: &Tx, id: &str, body: &Revoke, key: &Key) -> Result<RequestView
             "La otra empresa abrió la solicitud mientras la mirabas. Ábrela de nuevo.",
         ));
     }
-    if matches!(prior.status, Status::Submitted | Status::Revoked) {
-        return Err(Error::conflict("KYB_REQUEST_CLOSED", "Esta solicitud ya está cerrada."));
+    let closed = |why: &'static str| Err(Error::conflict("KYB_REQUEST_CLOSED", why));
+    match prior.status {
+        Status::Submitted => {
+            return closed(
+                "La otra empresa ya respondió. Abre la solicitud de nuevo para ver su respuesta.",
+            );
+        }
+        Status::Revoked => return closed("Esta solicitud ya estaba anulada."),
+        _ => {}
     }
     let mut next = chain::next(tx, &prior)?;
     next.status = Status::Revoked;
