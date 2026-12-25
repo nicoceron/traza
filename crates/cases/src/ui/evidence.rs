@@ -131,13 +131,17 @@ async fn read_again(
 
 fn record(cases: &Cases, item: &Evidence, blocked: &BTreeSet<String>, actions: Html) -> Html {
     let paused = blocked.contains(item.evidence_id.as_str());
+    let (read, origin) = match item.kind {
+        EvidenceKind::Scenario => ("Calculado el ", ui::line_with(Line::Rule, "Calculado")),
+        _ => ("Leída el ", ui::line(Line::Literal)),
+    };
     html! {
         section id=(item.evidence_id) {
             h2 { (item.title()) }
             div.row {
                 span { (item.kind.label()) }
-                span.muted { "Leída el " (time::moment(item.observed_at)) }
-                @if item.complete { (ui::line(Line::Literal)) }
+                span.muted { (read) (time::moment(item.observed_at)) }
+                @if item.complete { (origin) }
                 @else { (ui::line_with(Line::Missing, "Respuesta incompleta")) }
             }
             @if paused {

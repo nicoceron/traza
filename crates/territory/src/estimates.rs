@@ -30,9 +30,13 @@ pub struct Estimate<'a> {
     pub text: &'a str,
     #[serde(skip)]
     pub selection: Option<Selection>,
-    /// Words that a search looks at, without accents or capitals.
+    /// Words that a search looks at, without accents or capitals. The question of the annex goes
+    /// last, because it may name things that this figure does not count.
     #[serde(skip)]
     folded: String,
+    /// Where the question starts in those words.
+    #[serde(skip)]
+    own: usize,
     #[serde(borrow)]
     pub indicator_id: Words<'a>,
     #[serde(borrow)]
@@ -64,10 +68,6 @@ pub struct Estimate<'a> {
     #[serde(borrow)]
     pub source_sha256: Words<'a>,
     source_locator: Locator,
-    #[serde(default, alias = "caveats")]
-    pub limitations: Vec<String>,
-    #[serde(default)]
-    pub historical: bool,
 }
 
 /// The part of the country, or the cities, the figure describes. It never has a code, because
@@ -142,7 +142,15 @@ static ALL: LazyLock<Vec<Published>> = LazyLock::new(|| {
     let rows = TEXT.lines().map(|line| {
         let mut row: Published = data::borrowed(line);
         row.text = line;
-        row.folded = row.searchable();
+        row.folded = folded(&[
+            &row.label,
+            &row.population,
+            &row.geography.label,
+            &row.period,
+            row.topic.as_deref().unwrap_or_default(),
+        ]);
+        row.own = row.folded.len();
+        row.folded += &folded(&[row.question.as_deref().unwrap_or_default()]);
         row.selection = row.select();
         row
     });
@@ -181,20 +189,26 @@ pub fn typed(query: &str) -> Result<Vec<String>> {
     Ok(typed)
 }
 
+/// The words of a search box while someone types in it. A lone sign such as `¿` is not a word
+/// yet, and what comes after the first sixteen does not count.
+pub fn typing(text: &str) -> Vec<String> {
+    let mut typed = words(text);
+    typed.truncate(16);
+    typed
+}
+
+/// Words of some texts, each one after a space, to look for how one starts.
+pub fn folded(texts: &[&str]) -> String {
+    words(&texts.join(" ")).iter().map(|word| format!(" {word}")).collect()
+}
+
 impl Estimate<'_> {
-    fn searchable(&self) -> String {
-        let parts = [
-            &*self.label,
-            self.question.as_deref().unwrap_or_default(),
-            self.topic.as_deref().unwrap_or_default(),
-            &self.population,
-            &self.period,
-            &self.geography.label,
-        ];
-        format!(" {}", words(&parts.join(" ")).join(" "))
+    /// The words of the figure, its population, its place and its topic.
+    pub fn words(&self) -> &str {
+        &self.folded[..self.own]
     }
 
-    /// Whether every word typed starts some word of the figure.
+    /// Whether every word typed starts some word of the figure or of its question.
     pub fn matches(&self, typed: &[String]) -> bool {
         typed.iter().all(|word| self.folded.contains(&format!(" {word}")))
     }
@@ -206,11 +220,6 @@ impl Estimate<'_> {
     /// The question of the annex.
     pub fn question(&self) -> &str {
         self.question.as_deref().filter(|_| self.two_part()).unwrap_or(&self.label)
-    }
-
-    /// The answer or activity the figure is about, when it is not the question itself.
-    pub fn answer(&self) -> Option<&str> {
-        Some(&*self.label).filter(|label| *label != self.question())
     }
 
     /// The figure as published.
@@ -253,7 +262,11 @@ impl Estimate<'_> {
         self.coefficient_of_variation_percent.or_else(|| {
             match self.uncertainty.as_ref()?.coefficient_of_variation_as_published.as_ref()? {
                 Value::Number(number) => number.as_f64(),
-                Value::String(text) => text.trim_end_matches('%').trim().parse().ok(),
+                // `°17,8` marks a figure to be careful with and `0.5%` carries its unit.
+                Value::String(text) => {
+                    let number = text.trim_matches(|c: char| !c.is_ascii_digit());
+                    number.replace(',', ".").parse().ok()
+                }
                 _ => None,
             }
         })

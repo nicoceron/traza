@@ -288,28 +288,33 @@ pub fn about(tx: &Tx, target: &str) -> Result<Vec<(Anomaly, Option<Decision>)>> 
     );
     let found = tx.all(&sql, (tx.tenant()?, TARGET, target), anomaly)?;
     let decided = found.into_iter().map(|item| {
-        let decision = decision(tx, &item.anomaly_id)?;
+        let decision = decisions(tx, &item.anomaly_id)?.into_iter().next();
         Ok((item, decision))
     });
     decided.collect()
 }
 
-pub fn decision(tx: &Tx, anomaly_id: &str) -> Result<Option<Decision>> {
-    tx.doc(
+pub fn get(tx: &Tx, anomaly_id: &str) -> Result<Anomaly> {
+    tx.require(PERMISSION)?;
+    let sql =
+        format!("SELECT {COLUMNS} FROM quality_anomaly WHERE tenant_id = ? AND anomaly_id = ?");
+    let found = tx.one(&sql, (tx.tenant()?, anomaly_id), anomaly)?;
+    found.ok_or_else(|| Error::missing("ANOMALY_NOT_FOUND", "Ese hallazgo no está en tu espacio."))
+}
+
+/// Every conclusion about an anomaly, the one in force first.
+pub fn decisions(tx: &Tx, anomaly_id: &str) -> Result<Vec<Decision>> {
+    tx.docs(
         "SELECT payload_json FROM quality_review WHERE tenant_id = ? AND anomaly_id = ?
-         ORDER BY sequence DESC LIMIT 1",
+         ORDER BY sequence DESC",
         (tx.tenant()?, anomaly_id),
     )
 }
 
 /// Records what a reviewer concludes about an anomaly. It never changes a figure.
 pub fn review(tx: &Tx, anomaly_id: &str, body: &Review, key: &Key) -> Result<Decision> {
-    tx.require(PERMISSION)?;
+    get(tx, anomaly_id)?;
     let tenant = tx.tenant()?;
-    let known = "SELECT 1 FROM quality_anomaly WHERE tenant_id = ? AND anomaly_id = ?";
-    if !tx.exists(known, (tenant, anomaly_id))? {
-        return Err(Error::missing("ANOMALY_NOT_FOUND", "Ese hallazgo no está en tu espacio."));
-    }
     let request = digest(&serde_json::json!({"anomaly": anomaly_id, "request": body}));
     let id = format!("review-{}", &digest(&serde_json::json!({"key": key.as_str()}))[..40]);
     let done: Option<(String, String)> = tx.one(
@@ -334,6 +339,7 @@ pub fn review(tx: &Tx, anomaly_id: &str, body: &Review, key: &Key) -> Result<Dec
         Conclusion::Reject => ("reject", Status::Rejected),
         Conclusion::More => ("needs_more_evidence", Status::UnderReview),
     };
+    let prior = decisions(tx, anomaly_id)?.into_iter().next();
     let decided = Decision {
         review_decision_id: id,
         target_type: "anomaly".into(),
@@ -342,7 +348,7 @@ pub fn review(tx: &Tx, anomaly_id: &str, body: &Review, key: &Key) -> Result<Dec
         reason: body.reason.to_string(),
         reviewer_id: tx.principal_id()?.into(),
         evidence: body.evidence.to_vec(),
-        supersedes_decision_id: decision(tx, anomaly_id)?.map(|prior| prior.review_decision_id),
+        supersedes_decision_id: prior.map(|prior| prior.review_decision_id),
         created_at: tx.now(),
     };
     tx.run(

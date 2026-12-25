@@ -30,8 +30,8 @@ choice! {
     pub enum Unit {
         SquareMetres = "m2" => "m²",
         SurfaceRatio = "surface_ratio" => "m² pintables por m² de área",
-        Coats = "coats" => "capas",
-        Coverage = "m2_per_litre" => "m² por litro y capa",
+        Coats = "coats" => "manos",
+        Coverage = "m2_per_litre" => "m² por litro y mano",
         Fraction = "fraction" => "fracción de 0 a 1",
         Rooms = "rooms" => "habitaciones",
         Days = "days" => "días",
@@ -211,7 +211,7 @@ const fn needed(key: &'static str, label: &'static str, unit: Unit, positive: bo
 const PAINT: [Needed; 5] = [
     needed("area", "Área", Unit::SquareMetres, true),
     needed("surface_ratio", "Superficie pintable", Unit::SurfaceRatio, true),
-    needed("coats", "Capas", Unit::Coats, true),
+    needed("coats", "Manos de pintura", Unit::Coats, true),
     needed("coverage", "Rendimiento de la pintura", Unit::Coverage, true),
     needed("waste", "Desperdicio", Unit::Fraction, false),
 ];
@@ -236,7 +236,7 @@ impl Template {
     pub fn formula(self) -> &'static str {
         match self {
             Self::Paint => {
-                "Área × superficie pintable × capas ÷ rendimiento de la pintura × (1 + desperdicio)"
+                "Área × superficie pintable × manos ÷ rendimiento de la pintura × (1 + desperdicio)"
             }
             Self::Laundry => "Habitaciones × días de operación × ocupación × ropa por habitación",
             Self::DeliveredCost => {
@@ -276,7 +276,6 @@ impl Input {
 
 impl Cost {
     fn check_at(&self, at: &str) -> Result<(), Rule> {
-        self.amount.check_at(&format!("{at}.amount"))?;
         let on = |code, field: &str| Rule::on(code, format!("{at}.{field}"));
         if self.amount.unit != Unit::Money {
             return Err(on("SCENARIO_COST_REQUIRES_MONEY", "amount.unit"));
@@ -306,8 +305,8 @@ impl Check for Scenario {
     fn check(&self) -> Result<(), Rule> {
         let scope = &self.scope;
         rule!(scope.period_start <= scope.period_end, "SCENARIO_PERIOD_ORDER", "scope.period_end");
-        for (key, input) in &self.inputs {
-            input.check_at(&format!("inputs.{}", &**key))?;
+        for (_, at, input) in self.all_inputs() {
+            input.check_at(&at)?;
         }
         for (index, bounds) in self.sensitivity.iter().enumerate() {
             let field = format!("sensitivity[{index}].high");
@@ -329,17 +328,27 @@ impl Scenario {
         self.costs.as_deref().unwrap_or_default()
     }
 
-    /// Every number of the formula: its key, where it is in the request, and the number.
+    /// Every number in the order of the formula, so that the first one that is wrong is also the
+    /// first one a person sees: its key, where it is in the request, and the number.
     pub fn all_inputs(&self) -> impl Iterator<Item = (&str, String, &Input)> {
-        let inputs = self.inputs.iter().map(|(key, input)| {
-            let key: &str = key;
-            (key, format!("inputs.{key}"), input)
-        });
+        let order = |key: &str| self.template.inputs().iter().position(|need| need.key == key);
+        let mut inputs: Vec<(&str, String, &Input)> = self
+            .inputs
+            .iter()
+            .map(|(key, input)| (&**key, format!("inputs.{}", &**key), input))
+            .collect();
+        inputs.sort_by_key(|(key, ..)| order(key).unwrap_or(usize::MAX));
         let costs = self.costs().iter().enumerate();
-        inputs.chain(costs.map(|(index, cost)| {
+        inputs.into_iter().chain(costs.map(|(index, cost)| {
             let key: &str = &cost.cost_id;
             (key, format!("costs[{index}].amount"), &cost.amount)
         }))
+    }
+
+    /// Keys in the order of the formula, which is the one people expect to read.
+    pub fn keys(&self) -> impl Iterator<Item = &str> {
+        let formula = self.template.inputs().iter().map(|needed| needed.key);
+        formula.chain(self.costs().iter().map(|cost| &*cost.cost_id))
     }
 
     pub fn input(&self, key: &str) -> Option<&Input> {

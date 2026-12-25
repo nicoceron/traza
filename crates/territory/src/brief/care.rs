@@ -77,6 +77,10 @@ choice! {
 }
 
 impl Annex {
+    /// The one that covers the whole country, so pages and new cases begin with it. The other
+    /// leaves out Orinoquía and Amazonía, which earlier surveys did not visit.
+    pub const COMPLETE: Self = Self::EightRegions;
+
     /// What a case with this annex says about its place.
     pub fn place(self) -> &'static str {
         match self {
@@ -178,7 +182,7 @@ pub fn build(caller: &Caller, request: &Request) -> Result<CareBrief> {
     let (sealed, _) = seal(
         json!({
             "schema_version": SCHEMA,
-            "tenant_id": tenant(caller)?,
+            "tenant_id": tenant(&caller.viewer)?,
             "principal_id": caller.viewer.principal,
             "request": request,
             "snapshot": {

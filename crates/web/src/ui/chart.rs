@@ -33,6 +33,11 @@ pub struct Series {
 
 impl Chart<'_> {
     fn frame(&self, keys: &[&str], plot: Html, data: Html) -> Html {
+        let data = html! { details { summary { "Ver los datos" } (data) } };
+        self.figure(keys, html! { (plot) (data) })
+    }
+
+    fn figure(&self, keys: &[&str], body: Html) -> Html {
         html! {
             figure.chart aria-label=(self.title) {
                 figcaption {
@@ -46,8 +51,7 @@ impl Chart<'_> {
                         }
                     }
                 }
-                (plot)
-                details { summary { "Ver los datos" } (data) }
+                (body)
             }
         }
     }
@@ -61,11 +65,11 @@ impl Chart<'_> {
             });
             std::iter::once(cell(label.as_str())).chain(values).collect()
         });
-        html! { (table(columns).rows(rows)) }
+        html! { (table(columns).label(self.title).rows(rows)) }
     }
 
     /// Axis, gridlines and labels shared by the charts with a vertical scale.
-    fn plot(&self, labels: &[String], scale: &Scale, marks: Html) -> Html {
+    fn plot(&self, labels: &[String], scale: &Scale, marks: Html, ends: Html) -> Html {
         let ticks: Vec<(f64, String)> =
             scale.ticks.iter().map(|tick| (scale.share(*tick), (self.format)(*tick))).collect();
         let widest = ticks.iter().map(|(_, text)| text.as_str()).max_by_key(|text| text.len());
@@ -81,6 +85,7 @@ impl Chart<'_> {
                     @for (at, _) in &ticks { hr style=(format!("--y:{at:.2}")); }
                     (marks)
                 }
+                (ends)
                 div.xs aria-hidden="true" {
                     @for (index, label) in labels.iter().enumerate() {
                         span.alt[index / every % 2 == 1] {
@@ -92,7 +97,8 @@ impl Chart<'_> {
         }
     }
 
-    /// Values over time. At most five series.
+    /// Values over time. At most five series. Up to four are named where their line ends, or
+    /// in the list above when there is no room beside the lines.
     pub fn lines(&self, labels: &[String], series: &[Series]) -> Html {
         let scale = Scale::new(series.iter().flat_map(|s| s.values.iter().flatten().copied()));
         let count = labels.len().max(1) as f64;
@@ -118,7 +124,8 @@ impl Chart<'_> {
             }
         };
         let keys: Vec<&str> = series.iter().map(|series| series.name.as_str()).collect();
-        self.frame(&keys, self.plot(labels, &scale, marks), self.data(labels, series))
+        let ends = names(series, &scale);
+        self.frame(&keys, self.plot(labels, &scale, marks, ends), self.data(labels, series))
     }
 
     /// Amounts per period, from a zero baseline.
@@ -140,13 +147,23 @@ impl Chart<'_> {
             }
         };
         let series = [Series { name: "Valor".into(), values: values.to_vec() }];
-        self.frame(&[], self.plot(labels, &scale, marks), self.data(labels, &series))
+        self.frame(&[], self.plot(labels, &scale, marks, html! {}), self.data(labels, &series))
     }
 
     /// Estimates with their confidence interval: label, low, estimate, high.
     pub fn intervals(&self, rows: &[(String, f64, f64, f64)]) -> Html {
+        self.ranges(["Límite inferior", "Estimación", "Límite superior"], rows)
+    }
+
+    /// The intervals of a table that the page shows right below, so the chart does not repeat
+    /// its data.
+    pub fn intervals_above(&self, rows: &[(String, f64, f64, f64)]) -> Html {
+        self.figure(&[], self.bands(rows))
+    }
+
+    fn bands(&self, rows: &[(String, f64, f64, f64)]) -> Html {
         let scale = Scale::new(rows.iter().flat_map(|row| [row.1, row.3]));
-        let plot = html! {
+        html! {
             div.ranges {
                 @for (name, low, middle, high) in rows {
                     @let tip = format!("{}|{name}|Entre {} y {}", (self.format)(*middle), (self.format)(*low), (self.format)(*high));
@@ -168,22 +185,22 @@ impl Chart<'_> {
                     }
                 }
             }
-        };
-        let columns = [
-            Column::new(self.axis),
-            Column::num("Límite inferior"),
-            Column::num("Estimación"),
-            Column::num("Límite superior"),
-        ];
-        let data = table(columns).rows(rows.iter().map(|(name, low, middle, high)| {
-            vec![
-                cell(name.as_str()),
-                cell((self.format)(*low)),
-                cell((self.format)(*middle)),
-                cell((self.format)(*high)),
-            ]
-        }));
-        self.frame(&[], plot, html! { (data) })
+        }
+    }
+
+    /// The same drawing for ranges that are not estimates, with the names of their three values.
+    pub fn ranges(&self, names: [&str; 3], rows: &[(String, f64, f64, f64)]) -> Html {
+        let columns = std::iter::once(Column::new(self.axis)).chain(names.map(Column::num));
+        let data =
+            table(columns).label(self.title).rows(rows.iter().map(|(name, low, middle, high)| {
+                vec![
+                    cell(name.as_str()),
+                    cell((self.format)(*low)),
+                    cell((self.format)(*middle)),
+                    cell((self.format)(*high)),
+                ]
+            }));
+        self.frame(&[], self.bands(rows), html! { (data) })
     }
 
     /// Parts of one whole. Up to five parts.
@@ -213,6 +230,38 @@ impl Chart<'_> {
 
 fn color(index: usize) -> &'static str {
     SERIES[index % SERIES.len()]
+}
+
+/// The name of each line beside its last value, moved apart so that none covers another.
+fn names(series: &[Series], scale: &Scale) -> Html {
+    /// Height of a name in hundredths of the plot.
+    const APART: f64 = 8.0;
+    if !(2..=4).contains(&series.len()) {
+        return html! {};
+    }
+    let end = |(index, series): (usize, &Series)| {
+        last(&series.values).map(|(_, value)| (index, scale.share(value)))
+    };
+    let mut ends: Vec<(usize, f64)> = series.iter().enumerate().filter_map(end).collect();
+    ends.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let mut floor = 0.0_f64;
+    for (_, at) in &mut ends {
+        *at = at.max(floor);
+        floor = *at + APART;
+    }
+    let mut ceiling = 100.0_f64;
+    for (_, at) in ends.iter_mut().rev() {
+        *at = at.min(ceiling);
+        ceiling = *at - APART;
+    }
+    let widest = series.iter().map(|series| &series.name).max_by_key(|name| name.chars().count());
+    html! {
+        div.ends aria-hidden="true" data-size=[widest] {
+            @for (index, at) in ends {
+                span style=(format!("--y:{at:.2};--c:{}", color(index))) { (series[index].name) }
+            }
+        }
+    }
 }
 
 /// Linear scale with round ticks.

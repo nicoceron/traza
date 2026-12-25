@@ -86,6 +86,7 @@
   pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--mist); padding: 1rem; tab-size: 2; }
   hr { border: 0; border-top: 1px solid var(--rule); }
   ul, ol { padding-left: 1.25rem; }
+  [role="list"] { padding: 0; }
   li + li { margin-top: .25rem; }
   summary { cursor: pointer; }
   mark { background: #fbe3ef; color: inherit; }
@@ -262,6 +263,7 @@
   .table thead td { border-bottom-color: var(--ink); }
   .table :is(th, td):last-child { padding-right: 0; }
   .table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .table td::before { white-space: normal; }
   .table tbody tr:hover { background: linear-gradient(var(--mist), var(--mist)); }
   .table td small { display: block; color: var(--ink-2); margin-top: .125rem; }
   .table td > a:first-child, .table .option a { font-weight: 600; }
@@ -429,7 +431,7 @@
   .steps li[aria-current] { border-color: var(--boundary); color: var(--ink); font-weight: 640; }
 
   /* Charts */
-  figure.chart { margin: 0; display: grid; gap: .875rem; align-content: start; container-type: inline-size; }
+  figure.chart { display: grid; gap: .875rem; align-content: start; container-type: inline-size; }
   .chart figcaption { display: grid; gap: .125rem; }
   .chart figcaption b { font-size: 1.0625rem; }
   .chart figcaption span { color: var(--ink-2); font-size: .9375rem; max-width: var(--measure); }
@@ -457,11 +459,17 @@
   .plot .slots i.down { border-radius: 0 0 4px 4px; background: var(--s4); }
   .plot .cross > div::after { content: ""; position: absolute; inset-block: 0; left: 50%; border-left: 1px solid var(--ink-2); opacity: 0; }
   .plot .cross > div:is(:hover, :focus-visible)::after { opacity: 1; }
+  .plot:has(.ends) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .plot .ends { position: relative; font-size: .875rem; color: var(--ink); white-space: nowrap; }
+  .plot .ends::before { content: attr(data-size); visibility: hidden; padding-left: 1.125rem; }
+  .plot .ends span { position: absolute; left: 0; bottom: calc(var(--y) * 1%); translate: 0 50%; display: flex; align-items: center; gap: .375rem; }
+  .plot .ends span::before { content: ""; width: .75rem; border-top: 2px solid var(--c); }
   .plot .xs { grid-column: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .plot .xs span { display: flex; justify-content: center; white-space: nowrap; }
 
   .ranges { display: grid; font-size: .9375rem; }
   .ranges > div { display: grid; grid-template-columns: minmax(7rem, 14rem) minmax(0, 1fr); gap: 1rem; align-items: center; min-height: 2.25rem; }
+  .ranges > div > span { padding-block: .25rem; }
   .ranges > div:not(.foot):is(:hover, :focus-visible) { background: var(--mist); }
   .ranges .band { position: relative; align-self: stretch; margin-inline: .5rem 1.25rem; }
   .ranges .band > * { position: absolute; left: calc(var(--x) * 1%); }
@@ -474,10 +482,12 @@
   .parts { display: flex; gap: 2px; height: 1.75rem; }
   .parts > div { width: calc(var(--v) * 1%); min-width: 3px; background: var(--c); border-radius: 4px; color: #fff; font-size: .875rem; font-weight: 640; line-height: 1.75rem; padding-left: .5rem; white-space: nowrap; }
   .parts > div:empty { padding: 0; }
+  @container (min-width: 34rem) { .chart:has(.ends) .keys { display: none; } }
+  @container (max-width: 34rem) { .plot:has(.ends) { grid-template-columns: auto minmax(0, 1fr); } .plot .ends { display: none; } }
   @container (max-width: 30rem) { .alt { visibility: hidden; } .ranges > div { grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr); gap: .5rem; } }
 
   .rows { display: grid; gap: .625rem; }
-  .rows > li, .rows > a, .rows > div { display: grid; grid-template-columns: minmax(6rem, 15rem) minmax(0, 1fr) minmax(4rem, auto); align-items: center; gap: .25rem 1rem; color: inherit; text-decoration: none; margin: 0; font-size: .9375rem; }
+  .rows > li, .rows > a, .rows > div { display: grid; grid-template-columns: minmax(6rem, min(15rem, 40%)) minmax(0, 1fr) minmax(4rem, auto); align-items: center; gap: .25rem 1rem; color: inherit; text-decoration: none; margin: 0; font-size: .9375rem; }
   .rows a:hover .name { text-decoration: underline; }
   .rows .track { height: 1rem; }
   .rows .track i { display: block; height: 100%; width: max(2px, calc(var(--v) * 1%)); background: var(--c, var(--s1)); border-radius: 0 4px 4px 0; }

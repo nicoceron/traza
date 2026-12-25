@@ -9,6 +9,7 @@ use serde_json::json;
 use traza_cases::work::EvidenceKind;
 use traza_kit::{
     Check, Digest, Error, List, Result, Rule, Str, Text, canonical, choice, digest, rule,
+    text::fold,
 };
 use traza_source::capability;
 use traza_web::Caller;
@@ -202,7 +203,7 @@ pub fn build(caller: &Caller, request: &Request) -> Result<DepartmentBrief> {
     let (sealed, _) = seal(
         json!({
             "schema_version": SCHEMA,
-            "tenant_id": tenant(caller)?,
+            "tenant_id": tenant(&caller.viewer)?,
             "principal_id": caller.viewer.principal,
             "request": request,
             "snapshots": snapshots,
@@ -266,6 +267,32 @@ fn compare(asked: &Recipe, request: &Request, records: &[Record]) -> Vec<Compare
 pub fn mentions(group: &[Option<String>], filter: &str) -> bool {
     let wanted = filter.to_lowercase();
     wanted.is_empty() || group.iter().flatten().any(|part| part.to_lowercase().contains(&wanted))
+}
+
+/// The typed text as the labels write it. `cafe` becomes `Café` when only that is there, so a
+/// person does not have to know which accents a source uses.
+pub fn spelled(records: &[&Record], typed: &str) -> String {
+    let (wanted, plain) = (fold(typed), typed.to_lowercase());
+    let mut labels: Vec<&str> = Vec::new();
+    for record in records {
+        for row in &record.rows {
+            labels.extend(record.recipe.dimensions.iter().filter_map(|name| row.label(name)));
+        }
+    }
+    if wanted.is_empty() || labels.iter().any(|label| label.to_lowercase().contains(&plain)) {
+        return typed.into();
+    }
+    let within = |label: &&str| {
+        let letters: Vec<char> = label.chars().collect();
+        let starts = 0..letters.len();
+        starts.flat_map(|from| (from + 1..=letters.len()).map(move |to| (from, to))).find_map(
+            |(from, to)| {
+                let part: String = letters[from..to].iter().collect();
+                (fold(&part) == wanted).then_some(part)
+            },
+        )
+    };
+    labels.iter().find_map(within).unwrap_or_else(|| typed.into())
 }
 
 impl DepartmentBrief {

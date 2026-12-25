@@ -205,6 +205,8 @@ pub fn reopened(code: &str) -> &'static str {
         "PRIVATE_LIST_EVIDENCE_CHANGED" => "Cambió la comparación con una lista propia",
         "RENEWAL_REVIEW_CHANGED" => "Cambió la revisión de renovación",
         "DECISION_EXPIRED" => "La decisión llegó a su fecha de vencimiento",
+        "SCENARIO_INPUTS_CHANGED" => "Cambiaron los números de un escenario",
+        "EVIDENCE_ADDED" => "Se agregaron cifras nuevas",
         _ => "Cambió algo que la decisión tenía en cuenta",
     }
 }

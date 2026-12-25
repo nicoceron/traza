@@ -1,31 +1,23 @@
 //! Which surveys the DANE has and what each one asked. A study is only a lead: it answers a
 //! question when it also has published figures, which are in [`crate::estimates`].
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet, HashMap},
+};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use traza_kit::{At, Check, Error, Limit, Result, Rule, Str, choice, rule, text::words};
-use traza_net::{
-    Fetch, Net,
-    lake::{Lake, Rec, Select, all, any, eq, has},
-};
+use traza_net::lake::{Lake, Rec, Select, all, any, has};
 use traza_web::App;
-use url::Url;
 
 use crate::{
+    anda::{self, VARIABLES},
     data,
     estimates::{self, Published, REGISTRY, typed},
+    questions::{self, Question},
 };
-
-/// Public catalogue of the microdata the DANE publishes.
-pub const HOST: &str = "microdatos.dane.gov.co";
-/// Tables with a stored copy of that catalogue.
-pub const STUDIES: &str = "dane-anda-studies";
-pub const VARIABLES: &str = "dane-anda-variables";
-const DAY: u64 = 86_400;
-const PAGE: usize = 100;
-const MAX_PAGES: usize = 20;
 
 choice! {
     pub enum Kind {
@@ -151,7 +143,7 @@ pub async fn catalogue(app: &App) -> Catalogue {
         .into_iter()
         .map(|s| (s.study_id.clone(), s))
         .collect();
-    let (listed_at, missing) = match listed(app).await {
+    let (listed_at, missing) = match anda::studies(app.get()).await {
         Ok((rows, at)) => {
             for study in rows.iter().filter_map(study) {
                 let known = studies.get(&study.study_id).and_then(|known| known.family.clone());
@@ -165,53 +157,9 @@ pub async fn catalogue(app: &App) -> Catalogue {
     let mut studies: Vec<Study> = studies.into_values().collect();
     studies.sort_by_cached_key(|study| {
         let number = study.study_id.parse::<i64>().unwrap_or_default();
-        (std::cmp::Reverse(study.figures()), -number, study.study_id.clone())
+        (Reverse(study.figures()), -number, study.study_id.clone())
     });
     Catalogue { studies, listed_at, missing }
-}
-
-/// The complete list, from the stored copy or from the DANE at most once a day.
-async fn listed(app: &App) -> Result<(Vec<Rec>, At)> {
-    let lake = app.get::<Lake>();
-    if lake.local(STUDIES)?.is_some() {
-        let answer = lake.select(&Select::from(STUDIES).limit(10_000)).await?;
-        return Ok((answer.rows, answer.evidence.fetched_at));
-    }
-    let mut rows = Vec::new();
-    let mut read_at = At::now();
-    for page in 1..=MAX_PAGES {
-        let address = format!("https://{HOST}/index.php/api/catalog/search?ps={PAGE}&page={page}");
-        let (found, at): (Listed, At) = json(lake.net(), &address).await?;
-        read_at = read_at.min(at);
-        let count = found.result.rows.len();
-        rows.extend(found.result.rows.into_iter().map(Rec::new));
-        if count < PAGE {
-            break;
-        }
-    }
-    Ok((rows, read_at))
-}
-
-#[derive(Deserialize)]
-struct Listed {
-    result: ListedRows,
-}
-
-#[derive(Deserialize)]
-struct ListedRows {
-    rows: Vec<Map<String, Value>>,
-}
-
-#[derive(Deserialize)]
-struct ListedVariables {
-    variables: Vec<Map<String, Value>>,
-}
-
-async fn json<T: serde::de::DeserializeOwned>(net: &Net, address: &str) -> Result<(T, At)> {
-    let url = Url::parse(address).map_err(Error::internal)?;
-    let fetch = Fetch::new(url).header("accept", "application/json").fresh(DAY);
-    let reply = net.get(fetch).await?;
-    Ok((reply.json()?, reply.fetched_at))
 }
 
 fn study(row: &Rec) -> Option<Study> {
@@ -227,7 +175,7 @@ fn study(row: &Rec) -> Option<Study> {
     Some(Study {
         idno: row.string("idno"),
         family: acronym(&title),
-        study_url: format!("https://{HOST}/index.php/catalog/{id}"),
+        study_url: format!("https://{}/index.php/catalog/{id}", anda::HOST),
         study_id: id,
         title,
         record_type: Kind::Study,
@@ -238,19 +186,45 @@ fn study(row: &Rec) -> Option<Study> {
 
 /// The initials a study carries in its title: `Gran Encuesta Integrada de Hogares - GEIH - 2026`.
 fn acronym(title: &str) -> Option<String> {
-    let mut parts = title.split(['-', '–', '(', ')']).map(str::trim);
-    let initials = |word: &str| {
+    title.split(['-', '–', '(', ')']).map(str::trim).find(|part| initials(part)).map(str::to_owned)
+}
+
+/// Whether part of a title is only initials, such as `GEIH` or `ENTIC Hogares`.
+fn initials(part: &str) -> bool {
+    let mut words = part.split(' ');
+    let capitals = |word: &str| {
         (2..=12).contains(&word.len()) && word.bytes().all(|byte| byte.is_ascii_uppercase())
     };
-    let named =
-        |part: &&str| part.split(' ').next().is_some_and(initials) && part.split(' ').count() <= 2;
-    parts.find(named).map(str::to_owned)
+    words.next().is_some_and(capitals) && words.count() <= 1
 }
 
 impl Study {
     /// How many published figures are ready to use.
     pub fn figures(&self) -> usize {
         estimates::of_study(&self.study_id).count()
+    }
+
+    /// Its name and its period, from a title such as `Encuesta de Consumo Cultural - ECC - 2020`.
+    pub fn named(&self) -> (String, Option<String>) {
+        let title = self.title.replace('–', "-").replace(" -", "- ");
+        let year =
+            |word: &String| word.len() == 4 && word.bytes().all(|byte| byte.is_ascii_digit());
+        let dated = |part: &str| {
+            let words = words(part);
+            words.len() <= 3 && words.iter().any(year)
+        };
+        let (mut name, mut period): (Vec<String>, Vec<String>) = Default::default();
+        for part in title.split("- ") {
+            let part = part.split_whitespace().collect::<Vec<_>>().join(" ");
+            if name.is_empty() {
+                name.push(part);
+            } else if dated(&part) {
+                period.push(part.to_lowercase().replace('-', " a "));
+            } else if !part.is_empty() && !initials(&part) {
+                name.push(part);
+            }
+        }
+        (name.join(" - "), (!period.is_empty()).then(|| period.join(" a ")))
     }
 
     fn summary(&self, listed_at: Option<At>, variables: usize) -> Summary {
@@ -268,7 +242,8 @@ impl Study {
         }
     }
 
-    fn matches(&self, typed: &[String]) -> bool {
+    /// Whether its name has every word.
+    fn is_called(&self, typed: &[String]) -> bool {
         let text = format!(
             "{} {} {}",
             self.title,
@@ -277,7 +252,6 @@ impl Study {
         );
         let own = words(&text);
         typed.iter().all(|word| own.iter().any(|known| known.starts_with(word)))
-            || estimates::of_study(&self.study_id).any(|row| row.matches(typed))
     }
 }
 
@@ -295,18 +269,18 @@ impl Catalogue {
 pub async fn search(app: &App, asked: &Search) -> Result<(StudyPage, Catalogue)> {
     let typed = typed(&asked.query)?;
     let catalogue = catalogue(app).await;
-    let asked_about = asking(app, &typed).await?;
+    let mentions = mentions(app, &typed).await?;
     let found: Vec<&Study> = catalogue
         .studies
         .iter()
         .filter(|study| {
             (asked.family.is_empty() || study.family.as_deref() == Some(&*asked.family))
-                && (typed.is_empty()
-                    || asked_about.contains(&study.study_id)
-                    || study.matches(&typed))
+                && (study.is_called(&typed)
+                    || mentions.contains_key(&study.study_id)
+                    || estimates::of_study(&study.study_id).any(|row| row.matches(&typed)))
         })
         .collect();
-    let counts = variable_counts(app).await?;
+    let counts = self::mentions(app, &[]).await?;
     let summary = |study: &&Study| {
         let variables = counts.get(&study.study_id).copied().unwrap_or_default();
         study.summary(catalogue.listed_at, variables)
@@ -328,31 +302,82 @@ pub async fn search(app: &App, asked: &Search) -> Result<(StudyPage, Catalogue)>
     Ok((page, catalogue))
 }
 
-/// Studies with a stored variable that mentions every word.
-async fn asking(app: &App, typed: &[String]) -> Result<HashSet<String>> {
-    let lake = app.get::<Lake>();
-    if typed.is_empty() || lake.local(VARIABLES)?.is_none() {
-        return Ok(HashSet::new());
-    }
-    let mention = typed.iter().map(|word| any([has("label", word), has("name", word)]));
-    let select =
-        Select::from(VARIABLES).columns(["study_id"]).group(["study_id"]).filter(all(mention));
-    let answer = lake.select(&select.limit(10_000)).await?;
-    Ok(answer.rows.iter().filter_map(|row| row.string("study_id")).collect())
-}
-
-async fn variable_counts(app: &App) -> Result<BTreeMap<String, usize>> {
+/// How many stored questions of each study mention every word. Without words, how many it has.
+async fn mentions(app: &App, typed: &[String]) -> Result<BTreeMap<String, usize>> {
     let lake = app.get::<Lake>();
     if lake.local(VARIABLES)?.is_none() {
         return Ok(BTreeMap::new());
     }
-    let select =
-        Select::from(VARIABLES).columns(["study_id"]).count("n").group(["study_id"]).limit(10_000);
+    let mention = typed.iter().map(|word| any([has("label", word), has("name", word)]));
+    let select = Select::from(VARIABLES)
+        .columns(["study_id"])
+        .count("n")
+        .group(["study_id"])
+        .filter_if((!typed.is_empty()).then(|| all(mention)))
+        .limit(10_000);
     let answer = lake.select(&select).await?;
     let counted = answer.rows.iter().filter_map(|row| {
         Some((row.string("study_id")?, usize::try_from(row.integer("n")?).ok()?))
     });
     Ok(counted.collect())
+}
+
+/// What a survey has for someone who looks for something.
+pub struct Lead {
+    pub study: Study,
+    /// Whether they typed something other than its name.
+    pub topic: bool,
+    /// Its questions with published figures, only those about the topic when there is one.
+    pub answers: Vec<&'static Question<'static>>,
+    /// Stored questions of its questionnaire that mention the topic, and all of them.
+    pub mentions: usize,
+    pub variables: usize,
+}
+
+/// Surveys about what someone typed, as people write it. Those with figures about it go first.
+pub async fn leads(app: &App, typed: &[String]) -> Result<(Vec<Lead>, Catalogue)> {
+    let stems = questions::stems(typed);
+    let catalogue = catalogue(app).await;
+    let (mentions, every) = (mentions(app, &stems).await?, mentions(app, &[]).await?);
+    let about = questions::about(typed, None);
+    let about = by_study(about.questions.into_iter().filter(|_| about.whole));
+    let all = by_study(questions::all().iter());
+    let of = |counts: &BTreeMap<String, usize>, study: &Study| {
+        counts.get(&study.study_id).copied().unwrap_or_default()
+    };
+    let mut leads: Vec<Lead> = Vec::new();
+    for study in &catalogue.studies {
+        let topic = !study.is_called(&stems);
+        let answers = if topic { &about } else { &all }.get(study.study_id.as_str());
+        let lead = Lead {
+            study: study.clone(),
+            topic,
+            answers: answers.cloned().unwrap_or_default(),
+            mentions: of(&mentions, study),
+            variables: of(&every, study),
+        };
+        if !topic || !lead.answers.is_empty() || lead.mentions > 0 {
+            leads.push(lead);
+        }
+    }
+    leads.sort_by_key(|lead| {
+        let about = if lead.topic { lead.answers.len() } else { 0 };
+        (lead.answers.is_empty(), Reverse(about))
+    });
+    Ok((leads, catalogue))
+}
+
+fn by_study(
+    questions: impl Iterator<Item = &'static Question<'static>>,
+) -> HashMap<&'static str, Vec<&'static Question<'static>>> {
+    let mut studies: HashMap<&str, Vec<&Question>> = HashMap::new();
+    for question in questions {
+        let own: BTreeSet<&str> = question.figures().map(|row| &*row.study_id).collect();
+        for study in own {
+            studies.entry(study).or_default().push(question);
+        }
+    }
+    studies
 }
 
 fn unknown() -> Error {
@@ -386,40 +411,24 @@ pub async fn open(app: &App, id: &str, within: &Within) -> Result<(StudyDetail, 
     Ok((detail, study))
 }
 
-/// Every variable of a study in file order. Publications have none, and a study whose list
+/// Every question of a study in file order. Publications have none, and a study whose list
 /// cannot be read now answers with none too.
 async fn variables(app: &App, study: &Study) -> Result<Vec<Variable>> {
-    let lake = app.get::<Lake>();
-    if study.record_type == Kind::Publication {
+    let Some(idno) = study.idno.as_ref().filter(|_| study.record_type == Kind::Study) else {
         return Ok(Vec::new());
-    }
-    let rows = if lake.local(VARIABLES)?.is_some() {
-        let select = Select::from(VARIABLES).filter(eq("study_id", &study.study_id));
-        lake.select(&select.asc("position").limit(50_000)).await?.rows
-    } else {
-        let Some(idno) = &study.idno else { return Ok(Vec::new()) };
-        let mut address = Url::parse(&format!("https://{HOST}/index.php/api/catalog"))
-            .map_err(Error::internal)?;
-        if let Ok(mut path) = address.path_segments_mut() {
-            path.push(idno).push("variables");
-        }
-        match json::<ListedVariables>(lake.net(), address.as_str()).await {
-            Ok((found, _)) => found.variables.into_iter().map(Rec::new).collect(),
-            Err(error) if error.retryable() => Vec::new(),
-            Err(error) => return Err(error),
-        }
     };
-    let first = |row: &Rec, names: [&str; 2]| names.iter().find_map(|name| row.string(name));
+    let rows = match anda::questions(app.get(), &study.study_id, idno).await {
+        Err(error) if error.retryable() => Vec::new(),
+        rows => rows?,
+    };
     let variable = |(position, row): (usize, &Rec)| {
-        let module = first(row, ["file_id", "fid"]);
+        let [module, module_name, definition_id, code, label] = anda::parts(row);
         Variable {
             module_id: module.clone().unwrap_or_else(|| "sin-archivo".into()),
-            module: row.string("file_name").or(module),
-            definition_id: first(row, ["variable_id", "vid"])
-                .or_else(|| row.string("id"))
-                .unwrap_or_else(|| format!("ordinal-{position:08}")),
-            code: first(row, ["name", "var_name"]),
-            label: first(row, ["label", "labl"]),
+            module: module_name.or(module),
+            definition_id: definition_id.unwrap_or_else(|| format!("ordinal-{position:08}")),
+            code,
+            label,
             position,
         }
     };

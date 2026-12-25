@@ -116,7 +116,7 @@ pub async fn ask(caller: &Caller, recipe: &str, department: &str, year: i32) -> 
     Ok(answer)
 }
 
-fn may_read_surveys(caller: &Caller) -> Result<()> {
+pub fn may_read_surveys(caller: &Caller) -> Result<()> {
     caller.require("entity:read")?;
     capability::require(&caller.app, capability::SURVEYS)
 }

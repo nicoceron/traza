@@ -37,12 +37,14 @@ pub enum Subject {
 #[derive(Debug)]
 pub struct Recipe {
     pub id: &'static str,
-    title: &'static str,
+    pub title: &'static str,
+    /// Words people use when they look for it.
+    pub words: &'static str,
     pub dataset: &'static str,
     pub subject: Subject,
     /// Column of the source and its name in an answer, for everything rows are grouped by.
     groups: &'static [(&'static str, &'static str)],
-    limitations: &'static [&'static str],
+    pub limitations: &'static [&'static str],
 }
 
 /// A question as it travels in an answer.
@@ -65,6 +67,7 @@ pub const RECIPES: [Recipe; 5] = [
     Recipe {
         id: "crop-supply",
         title: "Oferta agrícola · EVA",
+        words: "cultivos agricultura agrícola producción cosecha siembra área café papa arroz",
         dataset: "uejq-wxrr",
         subject: Subject::Crops,
         groups: &[
@@ -88,6 +91,7 @@ pub const RECIPES: [Recipe; 5] = [
     Recipe {
         id: "tourism-register",
         title: "Registros turísticos · RNT",
+        words: "turismo hoteles alojamiento hospedaje agencias guías restaurantes registro nacional",
         dataset: "thwd-ivmp",
         subject: Subject::Tourism,
         groups: &[("categoria", "category"), ("estado_rnt", "registration_status")],
@@ -100,6 +104,7 @@ pub const RECIPES: [Recipe; 5] = [
     Recipe {
         id: "public-contracts",
         title: "Contratación pública · SECOP II",
+        words: "contratos compras públicas estado secop entidades valor tipo",
         dataset: "jbjy-vk9h",
         subject: Subject::Contracts,
         groups: &[("tipo_de_contrato", "category")],
@@ -112,6 +117,7 @@ pub const RECIPES: [Recipe; 5] = [
     Recipe {
         id: "procurement-methods",
         title: "Cómo compra el Estado · SECOP II",
+        words: "contratos compras públicas estado secop modalidad licitación mínima cuantía directa",
         dataset: "jbjy-vk9h",
         subject: Subject::Contracts,
         groups: &[("modalidad_de_contratacion", "procurement_method")],
@@ -124,6 +130,7 @@ pub const RECIPES: [Recipe; 5] = [
     Recipe {
         id: "procurement-sectors",
         title: "Sectores compradores · SECOP II",
+        words: "contratos compras públicas estado secop sector educación salud defensa entidades",
         dataset: "jbjy-vk9h",
         subject: Subject::Contracts,
         groups: &[("sector", "buyer_sector")],

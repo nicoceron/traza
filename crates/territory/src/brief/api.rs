@@ -7,10 +7,10 @@ use serde_json::Value;
 use traza_cases::work::Revision;
 use traza_kit::{Error, Identifier, Limit, Result, Str, unchecked};
 use traza_source::capability;
-use traza_web::{Body, Caller, Created, Fault, Json, Key, Out, Query, Routes};
+use traza_web::{Body, Caller, Created, Fault, Json, Key, Out, Query, Routes, Viewer};
 
 use super::{
-    Terms,
+    OPEN, Terms,
     care::{self, CareBrief, SaveCare},
     department::{self, DepartmentBrief, SaveDepartments},
     digital::{self, DigitalBrief},
@@ -55,20 +55,20 @@ pub fn routes() -> Routes {
 }
 
 /// Reads a brief for review. The person and the source are checked again once it was read.
-pub async fn preview<T>(
+async fn preview<T>(
     caller: &Caller,
     terms: &Terms,
     read: impl Future<Output = Result<T>>,
 ) -> Result<T> {
-    terms.check(caller)?;
+    terms.check(caller, OPEN)?;
     let brief = read.await?;
-    terms.check(caller)?;
+    terms.check(caller, OPEN)?;
     Ok(brief)
 }
 
 /// The workspace that signs a brief.
-pub fn tenant(caller: &Caller) -> Result<&str> {
-    caller.viewer.tenant.as_deref().ok_or_else(|| {
+pub fn tenant(viewer: &Viewer) -> Result<&str> {
+    viewer.tenant.as_deref().ok_or_else(|| {
         Error::forbidden("WORKSPACE_REQUIRED", "Entra a un espacio de trabajo para guardar.")
     })
 }
@@ -168,7 +168,7 @@ async fn preview_published(
     Body(body): Body<published::Request>,
 ) -> Out<Json<PublishedBrief>> {
     no_parameters(PARAMETERS)?;
-    let read = async { published::build(&caller, &body) };
+    let read = async { published::build(&caller.viewer, &body) };
     Ok(Json(preview(&caller, &published::TERMS, read).await?))
 }
 
@@ -178,7 +178,7 @@ async fn save_published(
     Body(body): Body<SavePublished>,
 ) -> Out<Created<Revision>> {
     no_parameters(PARAMETERS)?;
-    let read = async { published::build(&caller, &body.published_brief)?.ready() };
+    let read = async { published::build(&caller.viewer, &body.published_brief)?.ready() };
     Ok(Created(save(&caller, &published::TERMS, &body, &key, read).await?))
 }
 

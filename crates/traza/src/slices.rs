@@ -8,7 +8,8 @@ pub const SAMPLES: &[&[&str]] =
     &[traza_atlas::SAMPLES, traza_geo::SAMPLES, traza_market::SAMPLES, traza_territory::SAMPLES];
 
 /// Every address that Traza may read. Nothing else is reachable, not even by mistake.
-pub const HOSTS: &[&[&str]] = &[traza_geo::acquire::HOSTS, &traza_market::HOSTS];
+pub const HOSTS: &[&[&str]] =
+    &[traza_geo::acquire::HOSTS, &traza_market::HOSTS, traza_territory::HOSTS];
 
 pub fn routes() -> Routes {
     Routes::new()

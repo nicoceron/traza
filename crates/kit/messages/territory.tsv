@@ -1,6 +1,9 @@
 CONSUMER_BRIEF_COHORT_REQUIRED	Elige al menos un grupo de personas.
 CONSUMER_BRIEF_SCOPE_INVALID	Elegiste el mismo grupo dos veces.
 CONSUMER_BRIEF_WORK_SCOPE_INVALID	El caso debe usar el mismo título y la misma pregunta que revisaste.
+KEEP_QUESTION	Escribe qué quieres decidir con estas cifras.
+KEEP_TITLE	Escribe un nombre para el caso.
+KEEP_TOPIC_REQUIRED	Elige al menos un tema.
 PROFILE_BRIEF_PLACE_REQUIRED	Elige al menos un lugar.
 PROFILE_BRIEF_SELECTION_INVALID	Esa combinación de lugares, temas y periodos no se puede comparar.
 PROFILE_BRIEF_TABLE_REQUIRED	Elige al menos un tema para comparar.
@@ -16,28 +19,32 @@ SCENARIO_DECIMAL_INVALID	Escribe un número positivo, sin letras.
 SCENARIO_DECIMAL_STRING_REQUIRED	Escribe un número. Un dato en blanco no es cero.
 SCENARIO_DECIMAL_TOO_LONG	Usa hasta 16 cifras y 8 decimales.
 SCENARIO_DUPLICATE_COST	Cada costo aparece una sola vez.
-SCENARIO_DUPLICATE_SENSITIVITY	Ese dato ya tiene un valor bajo y uno alto.
+SCENARIO_DUPLICATE_SENSITIVITY	Ese dato ya tiene un mínimo y un máximo.
 SCENARIO_DUPLICATE_TAX_SCOPE	Ese costo ya está en este impuesto.
-SCENARIO_EXCLUDED_TAX_COMPONENT_REQUIRED	Este costo no incluye el impuesto, así que falta el impuesto que se le suma.
+SCENARIO_EXCLUDED_TAX_COMPONENT_REQUIRED	Este costo va sin impuestos. Agrega el impuesto que se le suma, o cambia esta respuesta.
 SCENARIO_EXPLICIT_TAX_SCOPE_REQUIRED	Di qué impuesto es y sobre qué costos se cobra.
 SCENARIO_FRACTION_OUT_OF_RANGE	Un porcentaje va de 0 a 100.
-SCENARIO_INPUT_OUTSIDE_VALIDITY	Este dato no vale en la fecha de corte del escenario.
-SCENARIO_INPUT_VALIDITY_ORDER	El dato debe dejar de valer después de empezar a valer.
+SCENARIO_INPUT_OUTSIDE_VALIDITY	Este dato no vale en la fecha de los datos que pusiste al comienzo.
+SCENARIO_INPUT_VALIDITY_ORDER	La fecha final debe ser después de la inicial.
 SCENARIO_INTEGER_UNIT_REQUIRED	Escribe un número entero.
 SCENARIO_KEY_INVALID	El nombre interno del dato no es válido.
 SCENARIO_OPERATING_DAYS_EXCEED_PERIOD	Hay más días de operación que días en el periodo.
+SCENARIO_PERCENT_UNEXPECTED	Escribe la cantidad, no un porcentaje.
 SCENARIO_PERIOD_ORDER	El periodo debe terminar después de empezar.
 SCENARIO_POSITIVE_INPUT_REQUIRED	Este dato debe ser mayor que cero.
 SCENARIO_PRODUCT_AND_FREIGHT_REQUIRED	Incluye al menos el producto y el flete.
+SCENARIO_PROXY_SCOPE_REQUIRED	Di de qué otro lugar o de qué otro grupo es este dato.
 SCENARIO_REQUIRED_INPUTS_MISMATCH	Faltan datos de este cálculo, o hay datos de otro.
 SCENARIO_SCOPE_MISMATCH_USE_EXPLICIT_PROXY	Este dato habla de otro lugar o de otra población. Si lo usas como aproximación, márcalo así.
 SCENARIO_SENSITIVITY_INPUT_UNKNOWN	Ese dato no está en el cálculo.
-SCENARIO_SENSITIVITY_MUST_CONTAIN_BASELINE	El valor que usas debe estar entre el bajo y el alto.
-SCENARIO_SENSITIVITY_ORDER	El valor alto debe ser mayor que el bajo.
+SCENARIO_SENSITIVITY_MUST_CONTAIN_BASELINE	El valor que usas debe estar entre el mínimo y el máximo.
+SCENARIO_SENSITIVITY_ORDER	El máximo debe ser mayor que el mínimo.
 SCENARIO_SOURCE_REQUIRES_REFERENCE_OR_PROXY_ORIGIN	Si el dato tiene una fuente, márcalo como tomado de ella o como dato de otro lugar.
 SCENARIO_SOURCE_REVISION_REQUIRED	Un dato tomado de una fuente necesita cuál fuente y qué versión.
-SCENARIO_TAX_DOUBLE_COUNT_OR_INVALID_BASIS	Un impuesto se cobra una sola vez, y solo sobre costos que no lo incluyen.
+SCENARIO_TAX_DOUBLE_COUNT_OR_INVALID_BASIS	Cobra el impuesto una sola vez, y solo sobre los costos que marcaste sin impuestos.
 SCENARIO_TAX_SCOPE_ONLY_ON_TAX	Solo un impuesto se cobra sobre otros costos.
+SCENARIO_TOO_MANY_COSTS	Un escenario lleva hasta 20 costos.
+SCENARIO_TOO_MANY_RANGES	Pon mínimo y máximo en diez datos como mucho.
 SCENARIO_UNIT_MISMATCH	Este dato va en otra unidad.
 SCENARIO_WORK_SCOPE_MISMATCH	El caso debe usar el título, la pregunta, el lugar y la fecha del escenario.
 SURVEY_PAGE_INVALID	Esa página no existe en esta búsqueda.

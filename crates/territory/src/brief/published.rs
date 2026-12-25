@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use traza_cases::work::EvidenceKind;
 use traza_kit::{Check, Digest, Error, List, Result, Rule, Str, Text, choice, digest, rule};
 use traza_source::capability;
-use traza_web::Caller;
+use traza_web::Viewer;
 
 use super::{Brief, Ready, Terms, api::tenant, save_body, seal};
 use crate::estimates::{self, CATALOGUE, Published, Selection, typed};
@@ -195,8 +195,7 @@ pub fn catalog(query: &CatalogQuery) -> Result<Value> {
     let periods = narrow(|s| &s.period, |row| row.period.to_string(), query.period.as_deref());
     let domains = narrow(|s| &s.domain_id, domain_label, query.domain_id.as_deref());
     let cohorts = narrow(|s| &s.cohort_id, cohort_label, query.cohort_id.as_deref());
-    let items: Vec<Cell> =
-        found.iter().skip(query.offset).take(query.limit).map(|chosen| cell(chosen)).collect();
+    let items: Vec<Cell> = found.iter().skip(query.offset).take(query.limit).map(cell).collect();
     let mut body = json!({
         "schema_version": "published-consumer-catalog/1",
         "request": query,
@@ -261,8 +260,21 @@ fn cohort_label(row: &Published) -> String {
     format!("{} · {} · {}", row.population, row.group().join(" / "), row.unit)
 }
 
+impl Request {
+    /// Asks for some figures as they are published now.
+    pub fn new(title: &str, question: &str, rows: &[&Published]) -> Result<Self> {
+        let cells = rows.iter().filter_map(|row| row.selection.clone()).collect();
+        Ok(Self {
+            title: Str::clip(title),
+            question: Text::clip(question),
+            registry_revision: Digest::new(revision()).map_err(Error::internal)?,
+            cells: List::new(cells).map_err(Error::internal)?,
+        })
+    }
+}
+
 /// Reads the chosen figures again and refuses any that is not exactly the one chosen.
-pub fn build(caller: &Caller, request: &Request) -> Result<PublishedBrief> {
+pub fn build(viewer: &Viewer, request: &Request) -> Result<PublishedBrief> {
     if *request.registry_revision != *revision() {
         return Err(Error::invalid(
             "PUBLISHED_REGISTRY_CHANGED",
@@ -284,8 +296,8 @@ pub fn build(caller: &Caller, request: &Request) -> Result<PublishedBrief> {
     let (sealed, _) = seal(
         json!({
             "schema_version": SCHEMA,
-            "tenant_id": tenant(caller)?,
-            "principal_id": caller.viewer.principal,
+            "tenant_id": tenant(viewer)?,
+            "principal_id": viewer.principal,
             "request": request,
             "snapshot": {
                 "registry_revision": revision(),

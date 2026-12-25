@@ -42,12 +42,18 @@ function mark(control, text) {
   control.setAttribute("aria-invalid", "true");
 }
 
+// A field that needs attention may be inside something closed.
+function unfold(control) {
+  for (let fold = control.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+}
+
 function showError(form, error) {
   $$(".error", form).forEach((node) => node.remove());
   const name = error.field?.split(".")[0];
   const input = name && form.elements.namedItem(name);
   const control = input instanceof RadioNodeList ? input[0] : input;
   if (control && control.type !== "hidden") {
+    unfold(control);
     mark(control, error.safe_message);
     return control.focus();
   }
@@ -80,7 +86,7 @@ addEventListener(
     mark(event.target, problem(event.target));
     if (firstProblem) return;
     firstProblem = event.target;
-    for (let fold = firstProblem.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+    unfold(firstProblem);
     firstProblem.focus();
     setTimeout(() => (firstProblem = null));
   },
@@ -110,7 +116,11 @@ async function send(form, submitter) {
     const target = reply.headers.get("x-location");
     if (reply.ok) unsent.delete(form);
     if (target) return go(target);
-    if (reply.ok && reply.headers.get("content-type")?.startsWith("text/html")) return show(await reply.text());
+    if (reply.ok && reply.headers.get("content-type")?.startsWith("text/html")) {
+      // A button that skips the checks only changes the form it is in.
+      if (form.hasAttribute("data-return") && !submitter?.formNoValidate) leave();
+      return show(await reply.text());
+    }
     if (reply.ok) return location.reload();
     const { error } = await reply.json().catch(() => ({ error: offline }));
     showError(form, error);
@@ -129,11 +139,36 @@ function show(html) {
   $("main").replaceWith(fresh);
   document.title = page.title;
   busy(false);
-  scrollTo(0, 0);
   start(fresh);
+  // A form that comes back with one more part leaves the person in that part.
+  const part = $("[autofocus]", fresh);
+  if (part) return part.focus();
+  scrollTo(0, 0);
   $("h2, h1", fresh)?.setAttribute("tabindex", "-1");
   $("h2, h1", fresh)?.focus({ preventScroll: true });
 }
+
+// With `data-return` on the form, going back finds it as the person left it.
+const left = new Map();
+let step = history.state?.step ?? 0;
+const number = () => history.replaceState({ step }, "");
+function leave() {
+  const main = $("main");
+  $$("[aria-busy]", main).forEach((node) => node.removeAttribute("aria-busy"));
+  left.set(step, [main, document.title]);
+  number();
+  history.pushState({ step: ++step }, "");
+}
+addEventListener("popstate", ({ state }) => {
+  if (here() !== shown || state?.step === step) return;
+  // A link to a part of the page belongs to what is on the page now.
+  if (state?.step === undefined) return number();
+  left.set(step, [$("main"), document.title]);
+  const [main, title] = left.get((step = state.step)) ?? [];
+  if (!main) return;
+  $("main").replaceWith(main);
+  document.title = title;
+});
 
 function go(target) {
   const next = new URL(target, location.href);
@@ -367,10 +402,10 @@ function comeBack() {
 }
 addEventListener("hashchange", comeBack);
 
-const leave = () => unsent.forEach((form) => drafts.has(form) && form.isConnected && keep(form, true));
-addEventListener("pagehide", leave);
-document.addEventListener("visibilitychange", () => document.hidden && leave());
-addEventListener("online", leave);
+const keepAll = () => unsent.forEach((form) => drafts.has(form) && form.isConnected && keep(form, true));
+addEventListener("pagehide", keepAll);
+document.addEventListener("visibilitychange", () => document.hidden && keepAll());
+addEventListener("online", keepAll);
 addEventListener("beforeunload", (event) => {
   const loses = (form) => form.isConnected && (form.hasAttribute("data-guard") || drafts.get(form).problem);
   if ([...unsent].some(loses)) event.preventDefault();
@@ -405,6 +440,9 @@ const inUse = (region) =>
 
 // The last request of each region. An earlier one that answers late is ignored.
 const waiting = new Map();
+// The address of what is on the page, without the part that only scrolls.
+const here = () => location.pathname + location.search;
+let shown = here();
 async function swap(target, selector, push) {
   const turn = {};
   waiting.set(selector, turn);
@@ -419,7 +457,8 @@ async function swap(target, selector, push) {
     const fresh = $(selector, page);
     if (!fresh || !region) return location.assign(target);
     if (push) history.pushState({ swap: selector }, "", target);
-    here = place();
+    shown = here();
+    credit(page);
     document.title = page.title;
     put(fresh, region);
     // Whoever does not see the list change hears how it went: a line written for that, the
@@ -435,10 +474,14 @@ async function swap(target, selector, push) {
     }
   }
 }
-// A link to a part of the same page also lands here, and must not lose a half-written form.
-const place = () => location.pathname + location.search;
-let here = place();
-addEventListener("popstate", () => place() !== here && location.reload());
+// The sources at the foot are those of what the page shows now.
+function credit(page) {
+  const [before, now] = [$("footer.margin"), $("footer.margin", page)];
+  if (before && now) before.replaceWith(document.adoptNode(now));
+}
+// Following a link to a part of the same page also ends up here, and must not lose a
+// half-written form.
+addEventListener("popstate", () => here() === shown || location.reload());
 addEventListener("click", (event) => {
   const link = event.target.closest("a[data-swap]");
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -462,6 +505,7 @@ function poll(region) {
       const [other, newer] = [document, page].map((side) => side.getElementById(region.dataset.also));
       put(fresh, region);
       if (other && newer && !inUse(other)) put(newer, other);
+      credit(page);
     } catch {
       poll(region);
     }
