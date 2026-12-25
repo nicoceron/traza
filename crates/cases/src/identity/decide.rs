@@ -8,7 +8,7 @@ use super::{
     CreateMapping, Mapping, Observation, Pointer, Reason, ReplaceObservations, ReviewMapping,
     Status, Verdict, company, mapping_id,
 };
-use crate::{Cases, directory};
+use crate::{Cases, directory, drafts};
 
 /// Largest stored version, both records included.
 const MAX_BYTES: usize = 262_144;
@@ -247,6 +247,7 @@ impl Cases {
                 .meta("sha256", &record.sha256)
                 .meta("previous_sha256", &record.previous_sha256),
         )?;
+        drafts::settle(tx, key)?;
         Ok(record)
     }
 }

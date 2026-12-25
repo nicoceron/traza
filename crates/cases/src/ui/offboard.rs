@@ -24,7 +24,7 @@ async fn ask(caller: Caller) -> Out<Page> {
         return Ok(done(&caller));
     }
     Ok(page("Cerrar el espacio")
-        .lead(html! { "Nadie podrá volver a entrar a " strong { (caller.viewer.workspace) } " ni abrir sus casos. No se borra nada." })
+        .lead(html! { "Nadie podrá volver a entrar a " strong { (caller.viewer.workspace) } " ni abrir sus casos, que quedan guardados." })
         .body(html! {
             div.cols { (ends(&caller, &impact)) }
             section.narrow {
@@ -49,6 +49,7 @@ fn ends(caller: &Caller, impact: &Impact) -> Html {
         (impact.clients, "clave de acceso deja de servir", "claves de acceso dejan de servir"),
         (impact.invitations, "invitación se anula", "invitaciones se anulan"),
         (impact.links, "enlace compartido deja de abrir", "enlaces compartidos dejan de abrir"),
+        (impact.drafts, "borrador sin guardar se borra", "borradores sin guardar se borran"),
     ];
     html! {
         section {

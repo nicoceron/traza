@@ -34,6 +34,15 @@ CONDITIONAL_APPROVAL_EXPIRY_REQUIRED	Una aprobación con condiciones necesita la
 CUSTOMER_WIN_RECEIPT_REQUIRED	Escribe qué demuestra que ganaste.
 DECISION_ALTERNATIVE_DUPLICATE	Escribiste la misma alternativa dos veces.
 DECISION_RATIONALE_REQUIRED	Explica por qué tomas esta decisión.
+DRAFT_ADDRESS_INVALID	No se pudo saber de qué página viene este texto.
+DRAFT_BASE_REVISION_INVALID	El borrador debe partir de una versión guardada del caso.
+DRAFT_PAYLOAD_NUMBER_INVALID	Un borrador solo guarda números enteros de hasta 16 cifras.
+DRAFT_PAYLOAD_SHAPE_INVALID	Ese borrador no corresponde a ningún formulario.
+DRAFT_PAYLOAD_TOO_DEEP	Ese borrador tiene demasiados niveles.
+DRAFT_PAYLOAD_TYPE_INVALID	Un borrador solo guarda texto, listas y números enteros.
+DRAFT_SELECTION_MISMATCH	Ese borrador pertenece a un caso que empieza desde otra selección.
+DRAFT_TARGET_INVALID	Ese borrador no dice qué se está escribiendo.
+DRAFT_TOO_LARGE	El texto es muy largo para quedar como borrador. Guárdalo en el caso para no perderlo.
 ESCALATION_ASSIGNMENT_NOT_APPLICABLE	Solo indica persona y fecha cuando pasas la revisión a alguien más.
 ESCALATION_ASSIGNMENT_REQUIRED	Elige a quién se la pasas y para cuándo.
 ESCALATION_REVIEW_NOT_APPLICABLE	El resultado solo se escribe al resolver la revisión.

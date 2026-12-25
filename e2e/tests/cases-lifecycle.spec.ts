@@ -9,8 +9,9 @@ const row = (page: Page, title: string) => page.getByRole("row").filter({ hasTex
 
 /** Nobody finds a case that is out of sight, wherever they look. */
 async function outOfSight(page: Page, path: string, title: string) {
-  for (const list of ["/cases", "/review-queue"]) {
-    await page.goto(`${list}?q=${encodeURIComponent(title)}`);
+  const words = encodeURIComponent(title);
+  for (const list of [`/cases?q=${words}`, `/review-queue?q=${words}`, "/drafts"]) {
+    await page.goto(list);
     await expect(page.locator("main")).not.toContainText(title);
   }
   for (const tab of ["", "/evidencia", "/decision", "/historial"]) {
@@ -234,9 +235,12 @@ test("closing the workspace says what ends, hides every case and can be undone o
   const page = await context.newPage();
   const title = unique("Caso de un espacio que cierra");
   const path = await openCounterparty(page, title);
+  await page.getByLabel("Agregar una nota").fill("Una nota que nadie alcanzó a guardar.");
+  await expect(page.getByText("Solo tú ves este borrador")).toBeVisible();
   await page.goto("/lifecycle");
   await page.getByRole("link", { name: "cerrar el espacio" }).click();
   await expect(section(page, "Lo que termina")).toContainText("personas pierden el acceso");
+  await expect(section(page, "Lo que termina")).toContainText("1 borrador sin guardar se borra");
   const workspace = ((await page.locator("main .lead strong").textContent()) ?? "").trim();
   await page.getByLabel(/Escribe «.*» para confirmar/).fill("Otro nombre");
   await page.getByLabel("Por qué lo cierras").fill("La empresa deja de usar Traza.");

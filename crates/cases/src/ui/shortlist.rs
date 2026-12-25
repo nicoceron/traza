@@ -9,7 +9,7 @@ use traza_web::{
     ui::{self, Choice, Column, Tone, cell, num},
 };
 
-use super::{Sheet, back, words};
+use super::{Sheet, back, desk::Desk, words};
 use crate::{
     Cases,
     work::{
@@ -31,17 +31,17 @@ fn unlisted() -> Error {
 }
 
 async fn shortlist(caller: Caller, Path(case): Path<String>) -> Out<Page> {
-    let sheet = Sheet::load(&caller, &case)?;
-    let list = sheet.work.content.shortlist.as_ref().ok_or_else(unlisted)?;
+    let desk = Desk::load(&caller, &case)?;
+    let list = desk.work.content.shortlist.as_ref().ok_or_else(unlisted)?;
     let edits = caller.can("case:write");
-    let compared = compare_quotes(list, sheet.work.content.scope.as_of);
-    Ok(sheet.page(html! {
+    let compared = compare_quotes(list, desk.work.content.scope.as_of);
+    Ok(desk.page(html! {
         div.split {
             div.stack {
-                (quotes(&sheet, list, &compared))
-                @for candidate in &list.candidates { (supplier(&sheet, candidate, edits)) }
+                (quotes(&desk, list, &compared))
+                @for candidate in &list.candidates { (supplier(&desk, candidate, edits)) }
             }
-            aside.stack { (selection(&sheet, list, edits)) }
+            aside.stack { (selection(&desk, list, edits)) }
         }
     }))
 }
@@ -89,15 +89,16 @@ fn quotes(sheet: &Sheet, list: &Shortlist, compared: &QuoteComparison) -> Html {
     }
 }
 
-fn supplier(sheet: &Sheet, item: &Candidate, edits: bool) -> Html {
+fn supplier(desk: &Desk, item: &Candidate, edits: bool) -> Html {
     let text = |value: &str| {
         let value = value.to_owned();
         html! { @if value.is_empty() { span.muted { "Sin dato" } } @else { (value) } }
     };
     let path = format!("shortlist/{}", item.evidence_id);
+    let title = name(desk, &item.evidence_id);
     html! {
         section id=(item.evidence_id) {
-            h2 { (name(sheet, &item.evidence_id)) }
+            h2 { (title) }
             (words::identity(item.identity))
             (ui::facts_lines([
                 ("Cómo se confirmó", text(&item.identity_receipt)),
@@ -112,7 +113,7 @@ fn supplier(sheet: &Sheet, item: &Candidate, edits: bool) -> Html {
                 ("Qué falta saber", text(&item.unknowns)),
             ]))
             @if edits {
-                (ui::more("Editar lo que se sabe", sheet.form(&path, html! {
+                (ui::more("Editar lo que se sabe", desk.long_form(&path, &format!("Lo que se sabe de {title}"), html! {
                     (ui::select("identity", "Identidad", options!(Identity)).value(item.identity))
                     (ui::textarea("identity_receipt", "Cómo la confirmaste").value(&item.identity_receipt).max(4000).optional())
                     (ui::textarea("capability", "Qué puede hacer").value(&item.capability).max(4000).optional())
@@ -126,7 +127,7 @@ fn supplier(sheet: &Sheet, item: &Candidate, edits: bool) -> Html {
                     (ui::textarea("unknowns", "Qué falta saber").value(&item.unknowns).max(4000).optional())
                     (ui::submit("Guardar"))
                 })))
-                (ui::more(if item.quote.is_some() { "Cambiar la cotización" } else { "Registrar la cotización" }, sheet.form(&format!("{path}/cotizacion"), quote_fields(item.quote.as_ref()))))
+                (ui::more(if item.quote.is_some() { "Cambiar la cotización" } else { "Registrar la cotización" }, desk.long_form(&format!("{path}/cotizacion"), &format!("La cotización de {title}"), quote_fields(item.quote.as_ref()))))
             }
         }
     }
@@ -150,21 +151,21 @@ fn quote_fields(quote: Option<&Quote>) -> Html {
     }
 }
 
-fn selection(sheet: &Sheet, list: &Shortlist, edits: bool) -> Html {
+fn selection(desk: &Desk, list: &Shortlist, edits: bool) -> Html {
     let choices: Vec<_> = list
         .candidates
         .iter()
-        .map(|item| Choice::new(&*item.evidence_id, name(sheet, &item.evidence_id)))
+        .map(|item| Choice::new(&*item.evidence_id, name(desk, &item.evidence_id)))
         .collect();
     html! {
         section {
             h2 { "Selección" }
             (words::shortlist(list.status))
-            @if let Some(id) = &list.selected_id { p { strong { (name(sheet, id)) } } }
+            @if let Some(id) = &list.selected_id { p { strong { (name(desk, id)) } } }
             @if !list.rationale.is_empty() { p { (list.rationale) } }
         }
         @if edits {
-            (ui::more("Cambiar la selección", sheet.form("shortlist", html! {
+            (ui::more("Cambiar la selección", desk.long_form("shortlist", "La selección del proveedor", html! {
                 (ui::select("status", "La comparación está", options!(ShortlistStatus)).value(list.status))
                 (ui::select("selected", "Proveedor elegido", choices).placeholder("Ninguno").maybe(list.selected_id.as_ref()).optional())
                 (ui::textarea("rationale", "Por qué").value(&list.rationale).max(4000).optional())

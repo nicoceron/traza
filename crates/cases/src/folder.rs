@@ -7,6 +7,8 @@ use traza_kit::{
     At, Error, Identifier, Page, Result, Str, canonical, choice, cursor_decode, digest, unchecked,
 };
 
+use crate::drafts;
+
 choice! {
     pub enum CaseStatus {
         Open = "open" => "Abierto",
@@ -317,6 +319,7 @@ pub fn add_note(
     tx.audit(
         Event::new("case.note.added", "case:write", "case", case).meta("note_id", &note.note_id),
     )?;
+    drafts::settle(tx, key)?;
     Ok(note)
 }
 

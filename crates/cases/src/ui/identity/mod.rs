@@ -18,6 +18,7 @@ use self::sides::{Side, side_by_side, signs, written};
 use super::href;
 use crate::{
     Cases, directory,
+    drafts::forms::{Place, Unfinished},
     identity::{self, CreateMapping, MappingView, Pointer, Reason, Status},
     named::{self, Mention},
     work::{Evidence, Revision},
@@ -209,7 +210,7 @@ fn suggestion(case: &str, item: &Evidence, other: &Mention) -> Item {
 
 async fn propose(caller: Caller, Query(pair): Query<Pair>) -> Out<Response> {
     let cases = caller.get::<Cases>();
-    let (work, other, known) = caller.read(|tx| {
+    let (work, other, left, known) = caller.read(|tx| {
         let work = cases.get(tx, &pair.case_id, None)?;
         let other = cases.get(tx, &pair.con, None)?;
         let ids = identity::company(&work).zip(other.evidence(&pair.evidencia));
@@ -221,7 +222,8 @@ async fn propose(caller: Caller, Query(pair): Query<Pair>) -> Out<Response> {
             }
             None => None,
         };
-        Ok((work, other, known))
+        let left = Unfinished::of(tx, Place::Case(pair.case_id.clone()))?;
+        Ok((work, other, left, known))
     })?;
     if let Some(id) = known {
         return Ok(redirect(address(&id)));
@@ -244,7 +246,7 @@ async fn propose(caller: Caller, Query(pair): Query<Pair>) -> Out<Response> {
             section.narrow {
                 h2 { "Deja la comparación para decidir" }
                 @if caller.can("case:write") {
-                    (proposal(&work, &other, &pair.evidencia))
+                    (proposal(&left, &work, &other, found))
                 } @else {
                     p { "Para dejarla hace falta permiso para cambiar casos. Pídeselo a quien administra el espacio." }
                 }
@@ -257,9 +259,13 @@ fn gone() -> Error {
     Error::missing("IDENTITY_EVIDENCE_MISMATCH", "Ese registro ya no está en el caso.")
 }
 
-fn proposal(work: &Revision, other: &Revision, evidence: &str) -> Html {
-    ui::form(
+fn proposal(left: &Unfinished, work: &Revision, other: &Revision, found: &Evidence) -> Html {
+    let evidence = found.evidence_id.as_str();
+    left.form(
         "/identity",
+        &format!("identidad/{}/{evidence}", other.case_id),
+        &format!("La comparación con {}", found.title()),
+        None,
         html! {
             (ui::hidden("case_id", &work.case_id))
             (ui::hidden("revision", work.revision))

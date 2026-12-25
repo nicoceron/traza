@@ -1,4 +1,4 @@
-//! Closing a workspace. Everyone's access ends at once and nothing is deleted.
+//! Closing a workspace. Everyone's access ends at once and no case is deleted.
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -32,6 +32,8 @@ pub struct Impact {
     pub clients: i64,
     pub invitations: i64,
     pub links: i64,
+    /// Texts people never saved, the only thing that is deleted.
+    pub drafts: i64,
 }
 
 /// Whether the workspace is closed, which hides every case in it.
@@ -62,6 +64,10 @@ pub fn impact(tx: &Tx) -> Result<Impact> {
         links: count(
             "SELECT count(*) FROM lifecycle_report_share
              WHERE tenant_id = ? AND revoked_at IS NULL AND expires_at > ?",
+        )?,
+        drafts: count(
+            "SELECT count(*) FROM workspace_draft WHERE tenant_id = ?
+             AND cpdi_utc_deadline(expires_at) > cpdi_utc_deadline(?)",
         )?,
     })
 }

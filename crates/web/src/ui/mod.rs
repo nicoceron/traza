@@ -6,6 +6,7 @@ mod form;
 mod page;
 mod parts;
 mod state;
+mod unsent;
 
 pub use data::{
     Cell, Column, Table, cell, facts, facts_lines, figures, num, pager, pager_for, table,
@@ -20,3 +21,4 @@ pub use parts::{
     link_btn, main_btn, menu, more, note, small_btn, steps, tabs,
 };
 pub use state::{Line, Mark, Tone, legend, line, line_with, mark};
+pub use unsent::{Autosave, Left, autosave_form, guarded_form};

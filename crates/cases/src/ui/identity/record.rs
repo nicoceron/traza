@@ -15,6 +15,7 @@ use super::{
 };
 use crate::{
     Cases,
+    drafts::forms::{Place, Unfinished},
     identity::{
         Mapping, MappingView, Observation, Pointer, Reason, ReplaceObservations, ReviewMapping,
         Status, Verdict,
@@ -57,6 +58,7 @@ struct Record {
     subject: Revision,
     source: Revision,
     names: Names,
+    left: Unfinished,
 }
 
 async fn one(caller: Caller, Path(id): Path<String>) -> Out<Page> {
@@ -69,6 +71,7 @@ async fn one(caller: Caller, Path(id): Path<String>) -> Out<Page> {
             subject: cases.get(tx, &view.record.subject.pointer.case_id, None)?,
             source: cases.get(tx, &view.record.source.pointer.case_id, None)?,
             names: tx.names()?,
+            left: Unfinished::of(tx, Place::Case(view.record.subject.pointer.case_id.clone()))?,
             view,
         })
     })?;
@@ -123,6 +126,14 @@ async fn one(caller: Caller, Path(id): Path<String>) -> Out<Page> {
 }
 
 impl Record {
+    fn form(&self, path: &str, what: &str, body: Html) -> Html {
+        let mapping = &self.view.record;
+        let action = format!("{}/{path}", address(&mapping.mapping_id));
+        let [a, b] = [&mapping.subject, &mapping.source].map(|side| side.evidence.title());
+        let name = action.trim_start_matches('/');
+        self.left.form(&action, name, &format!("{what} {a} y {b}"), Some(mapping.revision), body)
+    }
+
     /// What each case holds today about its company. `None` when it no longer keeps it.
     fn now(&self) -> [Option<&Evidence>; 2] {
         let mapping = &self.view.record;
@@ -167,7 +178,7 @@ fn review(caller: &Caller, record: &Record) -> Html {
                 @if !whole {
                     (ui::note(Tone::Warn, "Una lectura quedó incompleta", html! { "Con lo que hay no se puede confirmar que sean la misma empresa." }))
                 }
-                (ui::form(&format!("{}/decision", address(&mapping.mapping_id)), html! {
+                (record.form("decision", "La decisión sobre", html! {
                     (ui::hidden("revision", mapping.revision))
                     (ui::radios("decision", "Qué concluyes", &offered, ""))
                     (ui::textarea("rationale", "En qué te basas").min(3).max(2000)
@@ -205,7 +216,7 @@ fn renewal(caller: &Caller, record: &Record) -> Html {
         @if possible {
             section.narrow {
                 h2 { "Compáralos con lo que hay ahora" }
-                (ui::form(&format!("{}/evidencia", address(&mapping.mapping_id)), html! {
+                (record.form("evidencia", "La nueva comparación de", html! {
                     (ui::hidden("revision", mapping.revision))
                     (ui::hidden("case_revision", record.subject.revision))
                     (ui::hidden("con_revision", record.source.revision))

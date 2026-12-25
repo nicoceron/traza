@@ -8,6 +8,8 @@ mod changes;
 mod checks;
 mod deal;
 mod decision;
+mod desk;
+mod drafts;
 mod evidence;
 mod history;
 mod identity;
@@ -23,6 +25,7 @@ mod summary;
 mod tasks;
 pub mod words;
 
+pub use desk::Desk;
 pub use lifecycle::lifecycle_tabs;
 
 use traza_db::{Names, Person, Tx};
@@ -54,6 +57,8 @@ pub(crate) fn routes() -> Routes {
         .merge(policies::routes())
         .merge(lifecycle::routes())
         .merge(offboard::routes())
+        .merge(desk::routes())
+        .merge(drafts::routes())
         .merge(identity::routes())
 }
 

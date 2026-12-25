@@ -4,12 +4,12 @@ use serde::Deserialize;
 use traza_kit::{Str, fmt, text::excerpt, time, unchecked};
 use traza_web::{
     Caller, Html, Out, Page, Query, Routes, html, options,
-    ui::{self, Item, Section},
+    ui::{self, Item, Section, Tone},
 };
 
 use super::words;
 use crate::{
-    Cases, WorkFilter,
+    Cases, WorkFilter, drafts,
     folder::VISIBLE,
     offboard,
     work::{Kind, Revision},
@@ -37,9 +37,11 @@ async fn cases(caller: Caller, Query(filters): Query<Filters>) -> Out<Page> {
     if caller.read(offboard::closed)? {
         return Ok(closed(&caller));
     }
-    let (page, names, saved) = caller.read(|tx| {
+    let (page, names, saved, left) = caller.read(|tx| {
         let page = cases.revisions(tx, &filter, filters.cursor.as_deref(), 25)?;
-        Ok((page, tx.names()?, if first { unstarted(tx)? } else { Vec::new() }))
+        let saved = if first { unstarted(tx)? } else { Vec::new() };
+        let left = first && drafts::waiting(tx)?;
+        Ok((page, tx.names()?, saved, left))
     })?;
     let list = html! {
         div id="casos" .stack {
@@ -67,6 +69,11 @@ async fn cases(caller: Caller, Query(filters): Query<Filters>) -> Out<Page> {
             @if caller.can("case:lifecycle") { (ui::btn("/lifecycle", "Conservación")) }
         })
         .body(html! {
+            @if left {
+                (ui::note(Tone::Info, "Dejaste algo a medio escribir", html! {
+                    a href="/drafts" { "Ver tus textos sin guardar" }
+                }))
+            }
             (ui::swap_form("/cases", "#casos", html! {
                 div.filters {
                     (ui::search("q", "Buscar por título").value(&filters.q).placeholder("Papelería, nombre de una empresa…"))
@@ -87,7 +94,7 @@ async fn cases(caller: Caller, Query(filters): Query<Filters>) -> Out<Page> {
 }
 
 /// A closed workspace hides its cases. Saying so avoids looking for them.
-fn closed(caller: &Caller) -> Page {
+pub(super) fn closed(caller: &Caller) -> Page {
     let manages = caller.can("membership:manage");
     Page::new("Casos", Section::Cases).body(ui::empty(
         "Este espacio está cerrado",

@@ -9,7 +9,7 @@ use traza_web::{
     ui::{self, Choice, Section, Tone},
 };
 
-use super::{Sheet, back, evidence, start, words};
+use super::{Sheet, back, desk::Desk, evidence, start, words};
 use crate::{
     Cases, api,
     assessment::{AssessmentKind, AssessmentView, Conclusion, RecordAssessment},
@@ -47,15 +47,15 @@ async fn deal(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     if !started {
         return waiting(&caller, &case);
     }
-    let (sheet, view) = caller.read(|tx| {
-        let sheet = Sheet::open(tx, &case, cases)?;
-        let view = cases.assessments(tx, &sheet.work)?;
-        Ok((sheet, view))
+    let (desk, view) = caller.read(|tx| {
+        let desk = Desk::open(tx, &case, cases)?;
+        let view = cases.assessments(tx, &desk.work)?;
+        Ok((desk, view))
     })?;
     let edits = caller.can("case:write");
-    let saved = records(&sheet)?;
-    Ok(sheet.page(html! {
-        @if let Some(deal) = &sheet.work.content.qualification { (progress(deal.status)) }
+    let saved = records(&desk)?;
+    Ok(desk.page(html! {
+        @if let Some(deal) = &desk.work.content.qualification { (progress(deal.status)) }
         div.split {
             div.stack {
                 @if let Some((_, saved)) = &saved {
@@ -64,13 +64,13 @@ async fn deal(caller: Caller, Path(case): Path<String>) -> Out<Page> {
                         (evidence::purchases(saved.chosen()))
                     }
                 }
-                (fit(&sheet, &view, saved.as_ref(), edits))
+                (fit(&desk, &view, saved.as_ref(), edits))
                 @if let Some((item, saved)) = &saved {
-                    @if saved.snapshot.scope.stage == Phase::Contracts { (renewals(&sheet, item, saved, edits)) }
+                    @if saved.snapshot.scope.stage == Phase::Contracts { (renewals(&desk, item, saved, edits)) }
                 }
             }
             aside.stack {
-                @if let Some(deal) = &sheet.work.content.qualification { (plan(&sheet, deal, edits)) }
+                @if let Some(deal) = &desk.work.content.qualification { (plan(&desk, deal, edits)) }
             }
         }
     }))
@@ -78,7 +78,8 @@ async fn deal(caller: Caller, Path(case): Path<String>) -> Out<Page> {
 
 /// Saved purchases nobody has started to analyse.
 fn waiting(caller: &Caller, case: &str) -> Out<Page> {
-    let saved = caller.read(|tx| opportunity::of_case(tx, case))?;
+    let (saved, left) =
+        caller.read(|tx| Ok((opportunity::of_case(tx, case)?, start::begun(tx, case)?)))?;
     let place = saved.chosen().find_map(|row| row.buyer_department.clone());
     Ok(Page::new(saved.intent.title.as_str(), Section::Cases)
         .crumb("/cases", "Casos")
@@ -87,7 +88,7 @@ fn waiting(caller: &Caller, case: &str) -> Out<Page> {
             section { h2 { "Compras que elegiste" } (evidence::purchases(saved.chosen())) }
             @if !saved.intent.note.is_empty() { section { h2 { "Nota" } p { (saved.intent.note) } } }
             @if caller.can("case:write") {
-                section { h2 { "Empezar el análisis" } (start::begin_form(case, &saved.intent.specification, place.as_deref().unwrap_or("Colombia"))) }
+                section { h2 { "Empezar el análisis" } (start::begin_form(&left, case, &saved.intent.specification, place.as_deref().unwrap_or("Colombia"))) }
             }
         }))
 }
@@ -100,7 +101,7 @@ fn progress(stage: Stage) -> Html {
     }
 }
 
-fn plan(sheet: &Sheet, deal: &Qualification, edits: bool) -> Html {
+fn plan(desk: &Desk, deal: &Qualification, edits: bool) -> Html {
     let next: Vec<_> = std::iter::once(deal.status)
         .chain(deal.status.next().iter().copied())
         .map(|stage| Choice::new(stage.as_str(), stage.label()))
@@ -126,7 +127,7 @@ fn plan(sheet: &Sheet, deal: &Qualification, edits: bool) -> Html {
             (ui::facts_lines(rows))
         }
         @if edits {
-            (ui::more("Actualizar el plan", sheet.form("opportunity", html! {
+            (ui::more("Actualizar el plan", desk.long_form("opportunity", "El plan", html! {
                 (ui::select("status", "Etapa", next).value(deal.status))
                 (ui::textarea("rationale", "Por qué queda en esa etapa").value(&deal.rationale).max(4000).optional())
                 (ui::textarea("fit_reasons", "Por qué encaja con lo que ofreces").value(&deal.fit_reasons).max(4000).optional())
@@ -145,12 +146,12 @@ fn plan(sheet: &Sheet, deal: &Qualification, edits: bool) -> Html {
 }
 
 fn fit(
-    sheet: &Sheet,
+    desk: &Desk,
     view: &AssessmentView,
     saved: Option<&(&Evidence, OpportunityEvidence)>,
     edits: bool,
 ) -> Html {
-    let list = &sheet.work.content.commercial_assessments;
+    let list = &desk.work.content.commercial_assessments;
     html! {
         section id="evaluaciones" {
             h2 { "Lo que piden y lo que ofreces" }
@@ -159,16 +160,16 @@ fn fit(
             @for (item, state) in list.iter().zip(&view.items) {
                 article {
                     h3 { (item.requirement) }
-                    div.row { (words::assessment(state.status)) span { (item.conclusion.label()) } span.muted { (sheet.names.of(&item.assessed_by)) ", " (time::moment(item.assessed_at)) } }
+                    div.row { (words::assessment(state.status)) span { (item.conclusion.label()) } span.muted { (desk.names.of(&item.assessed_by)) ", " (time::moment(item.assessed_at)) } }
                     p { (item.rationale) }
                     @for quote in &state.quotes { blockquote { "«" (quote) "»" } }
                 }
             }
-            @if edits && sheet.work.content.scope.specification.is_empty() {
-                p { "Para comparar hace falta saber qué ofreces. " a href=(sheet.href("#alcance")) { "Escríbelo en la especificación del alcance" } "." }
+            @if edits && desk.work.content.scope.specification.is_empty() {
+                p { "Para comparar hace falta saber qué ofreces. " a href=(desk.href("#alcance")) { "Escríbelo en la especificación del alcance" } "." }
             } @else if let (true, Some((_, saved))) = (edits, saved) {
                 @let rows: Vec<_> = saved.chosen().map(|row| Choice::new(&row.observation_id, format!("{}, {}", row.buyer_name, row.record_id))).collect();
-                (ui::more("Evaluar con una cita", sheet.form("evaluaciones", html! {
+                (ui::more("Evaluar con una cita", desk.long_form("evaluaciones", "La evaluación de una compra", html! {
                     (ui::select("observation", "Compra", rows))
                     (ui::text("requirement", "Qué piden").max(1000).placeholder("Papel carta de 75 gramos"))
                     (ui::textarea("quote", "Copia el fragmento que lo dice").max(2000)

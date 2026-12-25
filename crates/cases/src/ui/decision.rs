@@ -10,7 +10,7 @@ use traza_web::{
     ui::{self, Tone},
 };
 
-use super::{Sheet, back, words};
+use super::{Sheet, back, desk::Desk, words};
 use crate::{
     Cases, Readiness, rules,
     work::{Alternative, Alternatives, Decision, Disposition, Kind},
@@ -22,29 +22,29 @@ pub(super) fn routes() -> Routes {
 
 async fn decision(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (sheet, ready, involved) = caller.read(|tx| {
-        let sheet = Sheet::open(tx, &case, cases)?;
-        let mut involved = match rules::preparers(tx, &sheet.work) {
+    let (desk, ready, involved) = caller.read(|tx| {
+        let desk = Desk::open(tx, &case, cases)?;
+        let mut involved = match rules::preparers(tx, &desk.work) {
             // Saving an approval explains this limit and how to get past it.
             Err(error) if error.is("WORK_REVIEW_HISTORY_LIMIT") => BTreeSet::new(),
             found => found?,
         };
-        involved.insert(sheet.work.content.owner.to_string());
-        Ok((sheet, cases.readiness(tx, &case)?, involved))
+        involved.insert(desk.work.content.owner.to_string());
+        Ok((desk, cases.readiness(tx, &case)?, involved))
     })?;
     let reach = Reach::of(&caller, &involved);
-    let approved = sheet.work.content.decision.in_force(time::today());
-    let needs = needs(&sheet, cases, &ready, approved);
-    Ok(sheet.page(html! {
+    let approved = desk.work.content.decision.in_force(time::today());
+    let needs = needs(&desk, cases, &ready, approved);
+    Ok(desk.page(html! {
         div.split[!approved || needs.is_some()] {
             div.stack {
-                (current(&sheet))
-                @if caller.can("case:write") { (editor(&sheet, reach)) }
+                (current(&desk))
+                @if caller.can("case:write") { (editor(&desk, reach)) }
             }
             @if !approved || needs.is_some() {
                 aside.stack {
                     @if let Some(needs) = needs { (needs) }
-                    @if !approved { (approvers(&sheet, &involved, reach)) }
+                    @if !approved { (approvers(&desk, &involved, reach)) }
                 }
             }
         }
@@ -171,8 +171,8 @@ fn needs(sheet: &Sheet, cases: &Cases, ready: &Readiness, approved: bool) -> Opt
     })
 }
 
-fn editor(sheet: &Sheet, reach: Reach) -> Html {
-    let current = &sheet.work.content.decision;
+fn editor(desk: &Desk, reach: Reach) -> Html {
+    let current = &desk.work.content.decision;
     let title = match current.disposition {
         Disposition::Pending => "Registrar la decisión",
         Disposition::Expired => "Registrar una nueva decisión",
@@ -181,7 +181,7 @@ fn editor(sheet: &Sheet, reach: Reach) -> Html {
     // Whoever cannot repeat the current decision starts from an empty form.
     let blank = Decision::default();
     let form =
-        fields(sheet, if reach.allows(current.disposition) { current } else { &blank }, reach);
+        fields(desk, if reach.allows(current.disposition) { current } else { &blank }, reach);
     html! {
         section {
             @if current.disposition.approval() || current.disposition == Disposition::Declined {
@@ -194,7 +194,7 @@ fn editor(sheet: &Sheet, reach: Reach) -> Html {
     }
 }
 
-fn fields(sheet: &Sheet, decision: &Decision, reach: Reach) -> Html {
+fn fields(desk: &Desk, decision: &Decision, reach: Reach) -> Html {
     let listed = match &decision.alternatives {
         Alternatives::Listed(items) => items.to_vec(),
         Alternatives::Text(_) => Vec::new(),
@@ -205,7 +205,7 @@ fn fields(sheet: &Sheet, decision: &Decision, reach: Reach) -> Html {
             Disposition::ALL.iter().any(|one| one.as_str() == choice.value && reach.allows(*one))
         })
         .collect();
-    sheet.form("decision", html! {
+    desk.long_form("decision", "La decisión", html! {
         @if reach == Reach::Wait { p.muted { "Con tu rol puedes dejarla pendiente o pedir información." } }
         (ui::radios("disposition", "La decisión es", &choices, decision.disposition.as_str()))
         (ui::textarea("rationale", "Por qué").value(&decision.rationale).max(4000).optional()

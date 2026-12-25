@@ -3,13 +3,15 @@
 use chrono::NaiveDate;
 use serde::Deserialize;
 use serde_json::json;
-use traza_kit::{Check, Digest, Error, Identifier, List, Note, Str, Text, time, unchecked};
+use traza_kit::{
+    Check, Digest, Error, Identifier, List, Note, Str, Text, text::excerpt, time, unchecked,
+};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes, html, options,
     ui::{self, Choice, Tone},
 };
 
-use super::{Sheet, back, people, words};
+use super::{Sheet, back, desk::Desk, people, words};
 use crate::{
     Cases, digest_of,
     escalation::{ChangeEscalation, Escalation, EscalationAction, RequestEscalation},
@@ -32,19 +34,19 @@ pub(super) fn routes() -> Routes {
 
 async fn checks(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (sheet, published) = caller
-        .read(|tx| Ok((Sheet::open(tx, &case, cases)?, cases.policies(tx, true, "", 50)?.items)))?;
+    let (desk, published) = caller
+        .read(|tx| Ok((Desk::open(tx, &case, cases)?, cases.policies(tx, true, "", 50)?.items)))?;
     let edits = caller.can("case:write");
-    let pinned = policy::pinned(&sheet.work.evidence)?;
-    let list = &sheet.work.content.checks;
-    Ok(sheet.page(html! {
+    let pinned = policy::pinned(&desk.work.evidence)?;
+    let list = &desk.work.content.checks;
+    Ok(desk.page(html! {
         div.split {
             div.stack {
                 section {
                     div.row.between {
                         h2 { "Verificaciones" }
                         @if edits {
-                            (sheet.form("listas", html! {
+                            (desk.form("listas", html! {
                                 button.btn type="submit" { "Consultar listas oficiales" }
                             }))
                         }
@@ -56,13 +58,13 @@ async fn checks(caller: Caller, Path(case): Path<String>) -> Out<Page> {
                     @if list.is_empty() {
                         (ui::empty("Nada por verificar todavía", "Aplica una política o consulta las listas oficiales para empezar.", html! {}))
                     } @else {
-                        div { @for check in list { (one(&sheet, pinned.as_ref(), check, &caller)) } }
+                        div { @for check in list { (one(&desk, pinned.as_ref(), check, &caller)) } }
                     }
                 }
             }
             aside.stack {
-                (applied(&sheet, pinned.as_ref(), &published, &caller))
-                @if edits { (extra(&sheet)) }
+                (applied(&desk, pinned.as_ref(), &published, &caller))
+                @if edits { (extra(&desk)) }
             }
         }
     }))
@@ -118,9 +120,9 @@ fn extra(sheet: &Sheet) -> Html {
     )
 }
 
-fn one(sheet: &Sheet, pinned: Option<&Policy>, check: &ReviewCheck, caller: &Caller) -> Html {
+fn one(desk: &Desk, pinned: Option<&Policy>, check: &ReviewCheck, caller: &Caller) -> Html {
     let rule = pinned.and_then(|policy| policy.rule(&check.check_id));
-    let asked = sheet.work.content.tasks.iter().find(|task| {
+    let asked = desk.work.content.tasks.iter().find(|task| {
         task.status == TaskStatus::Open
             && task.escalation.as_ref().is_some_and(|e| e.basis.check_id == check.check_id)
     });
@@ -145,8 +147,8 @@ fn one(sheet: &Sheet, pinned: Option<&Policy>, check: &ReviewCheck, caller: &Cal
                 }
                 @if !check.evidence_ids.is_empty() {
                     ul { @for id in &check.evidence_ids {
-                        @if let Some(item) = sheet.work.evidence(id) {
-                            li { a href={ (sheet.href("evidencia")) "#" (id) } { (item.title()) } ", leída el " (time::moment(item.observed_at)) }
+                        @if let Some(item) = desk.work.evidence(id) {
+                            li { a href={ (desk.href("evidencia")) "#" (id) } { (item.title()) } ", leída el " (time::moment(item.observed_at)) }
                         }
                     } }
                 }
@@ -154,10 +156,10 @@ fn one(sheet: &Sheet, pinned: Option<&Policy>, check: &ReviewCheck, caller: &Cal
                     (ui::facts_lines([("Razón", html! { (check.rationale) }), ("Qué lo demuestra", html! { (check.receipt) })]))
                 }
                 @if let Some(task) = asked {
-                    (escalated(sheet, task, caller))
+                    (escalated(desk, task, caller))
                 } @else if edits {
-                    (ui::more("Revisar", editor(sheet, check, rule.map(|rule| rule.collection))))
-                    @if rule.is_some_and(|rule| rule.requirement != Requirement::NotApplicable) { (ask(sheet, check, caller)) }
+                    (ui::more("Revisar", editor(desk, check, rule.map(|rule| rule.collection))))
+                    @if rule.is_some_and(|rule| rule.requirement != Requirement::NotApplicable) { (ask(desk, check, caller)) }
                 }
             }
         }
@@ -172,9 +174,9 @@ fn hours(value: i64) -> String {
 }
 
 /// The review form. What a source answered is not editable; what a person found out is.
-fn editor(sheet: &Sheet, check: &ReviewCheck, collection: Option<Collection>) -> Html {
+fn editor(desk: &Desk, check: &ReviewCheck, collection: Option<Collection>) -> Html {
     let automatic = check.processing == Processing::Calculated;
-    let evidence: Vec<_> = sheet
+    let evidence: Vec<_> = desk
         .work
         .evidence
         .iter()
@@ -186,8 +188,9 @@ fn editor(sheet: &Sheet, check: &ReviewCheck, collection: Option<Collection>) ->
         .into_iter()
         .filter(|choice| choice.value != Review::Escalated.as_str())
         .collect();
-    sheet.form(
+    desk.long_form(
         &format!("verificaciones/{}", check.check_id),
+        &format!("La revisión de {}", excerpt(&check.label, 200)),
         html! {
             @if !automatic {
                 @if collection == Some(Collection::Manual) {
@@ -218,13 +221,14 @@ fn reviewers(sheet: &Sheet, caller: &Caller) -> Vec<Choice> {
     })
 }
 
-fn ask(sheet: &Sheet, check: &ReviewCheck, caller: &Caller) -> Html {
-    let reviewers = reviewers(sheet, caller);
+fn ask(desk: &Desk, check: &ReviewCheck, caller: &Caller) -> Html {
+    let reviewers = reviewers(desk, caller);
     let body = if reviewers.is_empty() {
         html! { p { "Nadie más en el espacio puede revisar casos. " a href="/team" { "Agrega a alguien" } "." } }
     } else {
-        sheet.form(
-            "escaladas",
+        desk.long_form(
+            &format!("escaladas#{}", check.check_id),
+            &format!("La revisión que ibas a pedir de {}", excerpt(&check.label, 200)),
             html! {
                 (ui::hidden("check", &check.check_id))
                 (ui::select("assignee", "Quién la revisa", reviewers))
@@ -237,15 +241,16 @@ fn ask(sheet: &Sheet, check: &ReviewCheck, caller: &Caller) -> Html {
     ui::more("Pedir a otra persona que la revise", body)
 }
 
-fn escalated(sheet: &Sheet, task: &Task, caller: &Caller) -> Html {
+fn escalated(desk: &Desk, task: &Task, caller: &Caller) -> Html {
     let Some(escalation) = &task.escalation else { return html! {} };
     let mine = *task.owner == *caller.viewer.principal;
     let path = format!("escaladas/{}", task.task_id);
     let act = |title: &str, action: EscalationAction, button: &str, fields: Html| {
         ui::more(
             title,
-            sheet.form(
-                &path,
+            desk.long_form(
+                &format!("{path}#{action}"),
+                &format!("{title}, {}", excerpt(&task.title, 200)),
                 html! {
                     (ui::hidden("action", action))
                     (fields)
@@ -258,7 +263,7 @@ fn escalated(sheet: &Sheet, task: &Task, caller: &Caller) -> Html {
     let conclusions = [Review::Accepted, Review::RejectedMatch, Review::NeedsInformation]
         .map(|review| Choice::new(review.as_str(), review.label()));
     html! {
-        (asked_of(sheet, task, escalation))
+        (asked_of(desk, task, escalation))
         @if mine && !escalation.material_changed {
             (act("Resolver", EscalationAction::Resolve, "Guardar conclusión", html! {
                 p.muted { "Al responder participas en la preparación del caso, así que la aprobación le toca a otra persona." }
@@ -273,7 +278,7 @@ fn escalated(sheet: &Sheet, task: &Task, caller: &Caller) -> Html {
         }
         @if caller.can("case:write") {
             (act("Pasarla a otra persona", EscalationAction::Reassign, "Cambiar persona", html! {
-                (ui::select("assignee", "Quién la revisa", reviewers(sheet, caller)))
+                (ui::select("assignee", "Quién la revisa", reviewers(desk, caller)))
                 (ui::date("due_date", "Para cuándo").between(Some(time::today()), None::<NaiveDate>))
             }))
             (act("Cancelar la revisión", EscalationAction::Cancel, "Cancelar revisión", html! {}))

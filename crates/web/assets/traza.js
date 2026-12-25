@@ -89,6 +89,7 @@ async function send(form, submitter) {
   const files = [...data.values()].some((value) => value instanceof File);
   button?.setAttribute("aria-busy", "true");
   busy(true);
+  await sending(form);
   try {
     const reply = await fetch(address(form, submitter), {
       method: "POST",
@@ -96,11 +97,13 @@ async function send(form, submitter) {
       body: files ? data : new URLSearchParams(data),
     });
     const target = reply.headers.get("x-location");
+    if (reply.ok) unsent.delete(form);
     if (target) return go(target);
     if (reply.ok && reply.headers.get("content-type")?.startsWith("text/html")) return show(await reply.text());
     if (reply.ok) return location.reload();
     const { error } = await reply.json().catch(() => ({ error: offline }));
     showError(form, error);
+    refused(form, error);
   } catch {
     showError(form, offline);
   }
@@ -153,8 +156,8 @@ addEventListener("input", (event) => {
   }
   const live = control.closest?.("form[data-live]");
   if (live && control.type !== "radio" && control.type !== "checkbox") later(live, 260, () => live.requestSubmit());
-  const draft = control.closest?.("form[data-autosave]");
-  if (draft) later(draft, 900, () => autosave(draft));
+  const form = control.closest?.("form[data-autosave], form[data-guard]");
+  if (form) changed(form);
 });
 addEventListener("change", (event) => {
   const live = event.target.closest?.("form[data-live]");
@@ -167,27 +170,192 @@ function later(owner, delay, work) {
   timers.set(owner, setTimeout(work, delay));
 }
 
-async function autosave(form) {
-  const status = $("[data-saved]", form);
-  const say = (text) => status && (status.textContent = text);
-  say("Guardando…");
-  try {
-    const reply = await fetch(form.dataset.autosave, {
-      method: "POST",
-      headers: { "x-traza": "form", accept: "application/json" },
-      body: new URLSearchParams(new FormData(form)),
-    });
-    if (reply.ok) {
-      const version = reply.headers.get("x-version");
-      if (version && form.elements.version) form.elements.version.value = version;
-      return say("Borrador guardado");
+/* Text that was not sent -------------------------------------------------- */
+
+// A long form (`data-autosave`) keeps its text on the server while the person writes and
+// offers it back when they return. One that cannot (`data-guard`) asks before leaving.
+
+const unsent = new Set(); // forms with something that is only on this screen
+const drafts = new WeakMap(); // what the server knows about each long form
+
+const option = (field) => field.type === "radio" || field.type === "checkbox";
+const words = (node) => node?.firstChild?.textContent.trim() ?? "";
+const controls = (form) =>
+  $$("input:not([type=hidden], [type=file], [type=password]), select, textarea", form).filter((field) => field.name);
+const pairs = (form) =>
+  JSON.stringify(controls(form).flatMap((field) => (option(field) && !field.checked ? [] : [[field.name, field.value]])));
+
+// Codes travel with the words the person saw, so the text can be read without the form.
+function described(form) {
+  return controls(form).flatMap((field) => {
+    const { name, value } = field;
+    if (!option(field)) {
+      const chosen = field.selectedOptions?.[0]?.textContent ?? "";
+      return [{ name, value, label: words(field.labels[0]), shown: value && chosen }];
     }
-    const { error } = await reply.json();
-    say(error.safe_message);
+    if (!field.checked) return [];
+    const answer = words($("span", field.labels[0]));
+    const question = words($("legend", field.closest("fieldset") ?? field.labels[0]));
+    return [{ name, value, label: question || answer, shown: question ? answer : "Sí" }];
+  });
+}
+
+async function tell(address, body, keepalive = false) {
+  try {
+    const reply = await fetch(address, {
+      method: "POST",
+      keepalive,
+      headers: { "x-traza": "form", accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return reply.ok ? null : (await reply.json()).error;
   } catch {
-    say("Sin conexión. El texto sigue aquí.");
+    return offline;
   }
 }
+
+function say(form, text, aloud = false) {
+  const line = $("[data-saved]", form);
+  if (aloud && line.textContent !== text) announce(text);
+  line.hidden = !text;
+  line.textContent = text;
+}
+
+function changed(form) {
+  unsent.add(form);
+  if (drafts.has(form)) later(form, 1200, () => keep(form));
+}
+
+async function keep(form, leaving = false) {
+  clearTimeout(timers.get(form));
+  const draft = drafts.get(form);
+  if (draft.sending && !leaving) await draft.sending;
+  const now = pairs(form);
+  if (now === draft.kept) return unsent.delete(form);
+  draft.sending = tell("/drafts/guardar", {
+    ...JSON.parse(form.dataset.autosave),
+    page: location.pathname + location.search,
+    revision: form.elements.revision ? Number(form.elements.revision.value) : null,
+    key: form.elements._key.value,
+    over: draft.over,
+    fields: described(form),
+  }, leaving);
+  draft.problem = await draft.sending;
+  draft.sending = null;
+  if (draft.problem) {
+    if (draft.problem.code === "DRAFT_VERSION_CONFLICT") await compare(form);
+    return say(form, draft.problem.safe_message, true);
+  }
+  draft.kept = now;
+  if (now === pairs(form)) unsent.delete(form);
+  const time = new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
+  say(form, `Solo tú ves este borrador, guardado a las ${time}`);
+}
+
+// Before sending a form, its last words must not arrive after it.
+async function sending(form) {
+  clearTimeout(timers.get(form));
+  await drafts.get(form)?.sending;
+}
+
+// The server said no: the text is still only here. When someone else changed the case, the
+// way out is to open it again without losing what was written.
+async function refused(form, error) {
+  if (!drafts.has(form)) return;
+  await keep(form);
+  if (!error.code?.endsWith("VERSION_CONFLICT") || drafts.get(form).problem) return;
+  const again = document.createElement("button");
+  Object.assign(again, { type: "button", className: "btn small", textContent: "Abrirlo de nuevo con lo que escribí" });
+  again.addEventListener("click", () => {
+    history.replaceState(null, "", `#${form.id}`);
+    location.reload();
+  });
+  $(".error", form).after(again);
+}
+
+// Another window wrote in the same form after this one was opened. Its text is on the page
+// as it would be drawn now.
+async function compare(form) {
+  if ($("[data-left]", form)) return;
+  const reply = await fetch(location.href, { headers: { accept: "text/html" } }).catch(() => null);
+  if (!reply?.ok) return;
+  const twin = new DOMParser().parseFromString(await reply.text(), "text/html").getElementById(form.id);
+  const offer = twin && $("[data-left]", twin);
+  if (offer) form.prepend(document.adoptNode(offer));
+}
+
+async function forget(form, offer) {
+  const { place, name } = JSON.parse(form.dataset.autosave);
+  offer.remove();
+  const problem = await tell("/drafts/descartar", { place, name, mark: offer.dataset.mark });
+  if (problem) return say(form, problem.safe_message, true);
+  say(form, "");
+  if (unsent.has(form)) keep(form);
+}
+
+async function restore(form, offer) {
+  const left = JSON.parse(offer.dataset.left);
+  for (const add of $$("[data-add]", form)) {
+    const list = $(add.dataset.add);
+    const { name } = $("[name]", $("template", list).content);
+    $$("[data-item]", list).forEach((row) => row.remove());
+    left.forEach((pair) => pair[0] === name && addRow(list));
+  }
+  let lost = false;
+  for (const field of controls(form)) {
+    const at = left.findIndex(([name, value]) => name === field.name && (!option(field) || value === field.value));
+    if (option(field)) field.checked = at >= 0;
+    if (at < 0) continue;
+    const [[, value]] = left.splice(at, 1);
+    if (!option(field)) field.value = value;
+    lost ||= field.value !== value;
+  }
+  lost ||= left.some(([, value]) => value);
+  const draft = drafts.get(form);
+  draft.over = offer.dataset.mark;
+  offer.remove();
+  controls(form).find((field) => field.type !== "radio" || field.checked)?.focus();
+  await keep(form);
+  if (draft.problem) return;
+  const text = lost ? "Recuperaste lo que habías escrito, menos una opción que ya no existe." : "Recuperaste lo que habías escrito.";
+  say(form, `${text} Todavía falta guardarlo.`, true);
+}
+
+function resume(form) {
+  drafts.set(form, { kept: pairs(form), over: null, sending: null, problem: null });
+  const offer = $("[data-left]", form);
+  if (!offer) return;
+  // What was left says the same as the form: nothing is missing.
+  offer.dataset.left === pairs(form) ? forget(form, offer) : reveal(form);
+}
+
+function reveal(node) {
+  for (let fold = node.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+}
+
+// A link such as `#retomar-decision` opens the form and fills it with what was left.
+function comeBack() {
+  if (!location.hash.startsWith("#retomar-")) return;
+  const form = document.getElementById(location.hash.slice(1));
+  if (!form) return location.replace("/drafts?sin=formulario");
+  reveal(form);
+  const dialog = form.closest("dialog");
+  if (dialog && !dialog.open) dialog.showModal();
+  form.scrollIntoView({ block: "start" });
+  history.replaceState(history.state, "", location.pathname + location.search);
+  const offer = $("[data-left]", form);
+  if (offer) restore(form, offer);
+}
+addEventListener("hashchange", comeBack);
+
+const leave = () => unsent.forEach((form) => drafts.has(form) && form.isConnected && keep(form, true));
+addEventListener("pagehide", leave);
+document.addEventListener("visibilitychange", () => document.hidden && leave());
+addEventListener("online", leave);
+addEventListener("beforeunload", (event) => {
+  const loses = (form) => form.isConnected && (form.hasAttribute("data-guard") || drafts.get(form).problem);
+  if ([...unsent].some(loses)) event.preventDefault();
+});
 
 /* Replacing one region of the page ---------------------------------------- */
 
@@ -326,6 +494,18 @@ addEventListener("scroll", () => tip?.remove(), { capture: true, passive: true }
 
 /* Small behaviours ----------------------------------------------------------- */
 
+// Each row gets its own ids, or every label would name the field of the first one.
+let rows = 0;
+function addRow(list) {
+  const row = $("template", list).content.cloneNode(true);
+  const own = `-${++rows}`;
+  $$("[id]", row).forEach((node) => (node.id += own));
+  for (const name of ["for", "list", "aria-describedby"])
+    $$(`[${name}]`, row).forEach((node) => node.setAttribute(name, node.getAttribute(name) + own));
+  list.append(row);
+  return list.lastElementChild;
+}
+
 addEventListener("click", async (event) => {
   const hit = (selector) => event.target.closest?.(selector);
 
@@ -345,13 +525,14 @@ addEventListener("click", async (event) => {
   }
 
   const add = hit("[data-add]");
-  if (add) {
-    const list = $(add.dataset.add);
-    const row = $("template", list).content.cloneNode(true);
-    list.append(row);
-    $("input, select, textarea", list.lastElementChild)?.focus();
-  }
-  hit("[data-remove]")?.closest("[data-item]")?.remove();
+  if (add) $("input, select, textarea", addRow($(add.dataset.add)))?.focus();
+  const remove = hit("[data-remove]");
+  const edited = (add ?? remove)?.closest("form[data-autosave], form[data-guard]");
+  remove?.closest("[data-item]")?.remove();
+  if (edited) changed(edited);
+
+  const offer = hit("[data-restore], [data-forget]")?.closest("[data-left]");
+  if (offer) (hit("[data-restore]") ? restore : forget)(offer.closest("form"), offer);
   hit("[data-dismiss]")?.closest(".flash")?.remove();
   hit("[data-print]") && print();
 
@@ -365,11 +546,21 @@ addEventListener("keydown", (event) => {
   }
 });
 
+// Changes that are seen but not focused are also said.
+const speaker = Object.assign(document.createElement("p"), { className: "sr", role: "status" });
+document.body.append(speaker);
+function announce(text) {
+  speaker.textContent = "";
+  setTimeout(() => (speaker.textContent = text), 50);
+}
+
 function start(root) {
   const all = (selector) => [...(root.matches?.(selector) ? [root] : []), ...$$(selector, root)];
   all("[data-poll]").forEach(poll);
   all(".omni").forEach(omnibox);
+  all("form[data-autosave]").forEach(resume);
   all("[data-open]").forEach((dialog) => dialog.showModal());
   all(".flash").forEach((flash) => setTimeout(() => flash.remove(), 7000));
 }
 start(document);
+comeBack();

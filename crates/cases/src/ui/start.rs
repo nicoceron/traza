@@ -1,14 +1,17 @@
 //! Opens a new case.
 
 use serde::Deserialize;
-use traza_kit::{Error, Identifier, List, Str, Text, time, unchecked};
+use traza_db::Tx;
+use traza_kit::{Error, Identifier, List, Result, Str, Text, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, options,
     ui::{self, Section},
 };
 
 use crate::{
-    Cases, api, opportunity,
+    Cases, api,
+    drafts::forms::{Place, Selection, Unfinished},
+    opportunity,
     work::{Content, CreateWork, Evidence, Kind, Offering, Scope, is_candidate},
 };
 
@@ -61,6 +64,14 @@ async fn choose(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Page> {
     if kind != Kind::Market {
         companies = caller.get::<Cases>().companies(&caller.app, &wanted.empresa).await?;
     }
+    let from = Selection {
+        kind,
+        candidate_ids: wanted.empresa.clone(),
+        opportunity_case_id: None,
+        market_query: wanted.mercado.clone(),
+        market_family: wanted.familia.clone(),
+    };
+    let left = caller.read(|tx| Unfinished::of(tx, Place::New(from)))?;
     let (title, lead, question) = match kind {
         Kind::Market => (
             "Entender un mercado",
@@ -80,7 +91,7 @@ async fn choose(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Page> {
     };
     Ok(page(title).lead(lead).body(html! {
         @if !companies.is_empty() { (chosen(&companies)) }
-        (ui::form("/cases/nuevo", html! {
+        (left.form("/cases/nuevo", "nuevo", "El caso que ibas a abrir", None, html! {
             (ui::hidden("tipo", kind))
             @for id in &wanted.empresa { (ui::hidden("empresa", id)) }
             (ui::text("titulo", "Título").max(200).value(suggested(kind, &companies)))
@@ -178,10 +189,25 @@ struct Begin {
 }
 unchecked!(Begin);
 
+/// What someone wrote before starting the analysis of saved purchases.
+pub(super) fn begun(tx: &Tx, case: &str) -> Result<Unfinished> {
+    let from = Selection {
+        kind: Kind::Opportunity,
+        candidate_ids: Vec::new(),
+        opportunity_case_id: Some(crate::ident(case)?),
+        market_query: Str::default(),
+        market_family: Str::default(),
+    };
+    Unfinished::of(tx, Place::New(from))
+}
+
 /// The form that starts the analysis of saved purchases.
-pub(super) fn begin_form(case: &str, offer: &str, place: &str) -> Html {
-    ui::form(
+pub(super) fn begin_form(left: &Unfinished, case: &str, offer: &str, place: &str) -> Html {
+    left.form(
         &super::href(case, "empezar"),
+        "empezar",
+        "El análisis que ibas a empezar",
+        None,
         html! {
             (ui::text("pregunta", "Qué quieres decidir").max(1000)
                 .placeholder("¿Presentamos oferta a estas entidades?"))

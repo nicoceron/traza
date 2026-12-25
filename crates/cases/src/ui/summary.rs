@@ -11,7 +11,7 @@ use traza_web::{
     ui::{self, Section, Tone},
 };
 
-use super::{Sheet, back, changes, href, words};
+use super::{Sheet, back, changes, desk::Desk, href, words};
 use crate::{
     Cases, Readiness,
     folder::{self, AddNote, CaseStatus, Folder},
@@ -49,30 +49,35 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
         return Ok(plain(&caller, &case)?.into_response());
     }
     let keeps = caller.can("case:lifecycle");
-    let (sheet, ready, folder, steps, kept) = caller.read(|tx| {
-        let sheet = Sheet::open(tx, &case, cases)?;
+    let (desk, ready, folder, steps, kept) = caller.read(|tx| {
+        let desk = Desk::open(tx, &case, cases)?;
         let ready = cases.readiness(tx, &case)?;
         let steps = changes::steps(tx, cases, &case, None, 5)?.items;
         let kept = keeps.then(|| lifecycle::get(tx, &case)).transpose()?;
-        Ok((sheet, ready, folder::open(tx, &case)?, steps, kept))
+        Ok((desk, ready, folder::open(tx, &case)?, steps, kept))
     })?;
     let edits = caller.can("case:write");
-    let work = &sheet.work;
+    let work = &desk.work;
     let recent: Vec<_> = steps
         .iter()
         .map(|step| {
-            let version = sheet.href(&format!("historial/{}", step.revision));
+            let version = desk.href(&format!("historial/{}", step.revision));
             let title =
                 html! { a href=(version) { (step.who) " guardó la versión " (step.revision) } };
             (step.at, title, step.detail())
         })
         .collect();
-    let page = sheet.page(html! {
+    let note = edits.then(|| {
+        let path = href(&case, "notas");
+        desk.left().form(&path, "notas", "Una nota", None, note_fields())
+    });
+    let page = desk.page(html! {
+        (desk.left().notice())
         div.split {
             div.stack {
-                (missing(&sheet, cases, &ready))
-                (scope(&sheet, edits))
-                (notes(&sheet.names, &folder, &work.content.note, edits))
+                (missing(&desk, cases, &ready))
+                (scope(&desk, edits))
+                (notes(&desk.names, &folder, &work.content.note, note))
             }
             aside.stack {
                 section {
@@ -80,7 +85,7 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
                     (ui::facts_lines([
                         ("Tipo", html! { (work.kind.label()) }),
                         ("Estado", words::status(work)),
-                        ("Responsable", html! { (sheet.names.of(&work.content.owner)) }),
+                        ("Responsable", html! { (desk.names.of(&work.content.owner)) }),
                         ("Carpeta", html! { (folder.summary.status.label()) }),
                         ("Abierto", html! { (time::date(folder.created_at.local_date())) }),
                     ]))
@@ -90,8 +95,8 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
                             (ui::button_dialog("responsable", "Cambiar responsable", "small"))
                             (ui::button_dialog("estado", "Cambiar carpeta", "small"))
                         }
-                        (ui::dialog("responsable", "Cambiar responsable", sheet.form("responsable", html! {
-                            (sheet.person("owner", "Nueva persona a cargo").value(&work.content.owner))
+                        (ui::dialog("responsable", "Cambiar responsable", desk.form("responsable", html! {
+                            (desk.person("owner", "Nueva persona a cargo").value(&work.content.owner))
                             (ui::submit("Cambiar"))
                         })))
                         (status_dialog(&folder))
@@ -100,7 +105,7 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
                 section {
                     h2 { "Últimos cambios" }
                     (ui::history(&recent))
-                    (ui::link_btn(&sheet.href("historial"), "Ver todo el historial"))
+                    (ui::link_btn(&desk.href("historial"), "Ver todo el historial"))
                 }
             }
         }
@@ -137,12 +142,14 @@ fn plain(caller: &Caller, case: &str) -> Out<Page> {
     let (folder, names) = caller.read(|tx| Ok((folder::open(tx, case)?, tx.names()?)))?;
     let edits = caller.can("case:write");
     let summary = &folder.summary;
+    // Drafts belong to cases with an analysis, so here the browser asks before leaving.
+    let note = edits.then(|| ui::guarded_form(&href(case, "notas"), note_fields()));
     Ok(Page::new(summary.title.as_str(), Section::Cases)
         .crumb("/cases", "Casos")
         .lead(folder.description.clone().unwrap_or_default())
         .body(html! {
             div.split {
-                div.stack { (notes(&names, &folder, "", edits)) }
+                div.stack { (notes(&names, &folder, "", note)) }
                 aside.stack {
                     section {
                         h2 { "La carpeta" }
@@ -239,8 +246,8 @@ fn opportunity(sheet: &Sheet, work: &Revision) -> Vec<(String, String)> {
     list
 }
 
-fn scope(sheet: &Sheet, edits: bool) -> Html {
-    let content = &sheet.work.content;
+fn scope(desk: &Desk, edits: bool) -> Html {
+    let content = &desk.work.content;
     let scope = &content.scope;
     let or = |text: &str, empty: &str| {
         let shown = if text.is_empty() { empty } else { text }.to_owned();
@@ -252,12 +259,12 @@ fn scope(sheet: &Sheet, edits: bool) -> Html {
         ("Se trata de", html! { (scope.offering_kind.label()) }),
         ("Fecha del análisis", html! { (time::date(scope.as_of)) }),
     ];
-    if sheet.work.kind == Kind::Relationship {
+    if desk.work.kind == Kind::Relationship {
         rows.push(("Relación", or(&scope.relationship, "Sin definir")));
         rows.push(("Actividad", or(&scope.activity, "Sin definir")));
         rows.push(("Política", or(&scope.policy_name, "Sin política aplicada")));
     }
-    if !scope.specification.is_empty() || sheet.work.kind != Kind::Market {
+    if !scope.specification.is_empty() || desk.work.kind != Kind::Market {
         rows.push(("Especificación", or(&scope.specification, "Sin especificación")));
     }
     if !content.tags.is_empty() {
@@ -270,13 +277,13 @@ fn scope(sheet: &Sheet, edits: bool) -> Html {
             (ui::facts_lines(rows))
             @if edits {
                 (ui::button_dialog("editar-alcance", "Editar el alcance", "small"))
-                (ui::dialog("editar-alcance", "Editar el alcance", sheet.form("alcance", html! {
+                (ui::dialog("editar-alcance", "Editar el alcance", desk.long_form("alcance", "El alcance", html! {
                     p.muted { "Si cambias el alcance, las revisiones y la decisión vuelven a quedar pendientes." }
                     (ui::textarea("question", "Pregunta").value(&scope.question).max(1000))
                     (ui::text("geography", "Dónde").value(&scope.geography).max(300))
                     (ui::date("as_of", "Fecha del análisis").value(scope.as_of))
                     (ui::radios("offering", "Se trata de", &options!(Offering), scope.offering_kind.as_str()))
-                    @if sheet.work.kind == Kind::Relationship {
+                    @if desk.work.kind == Kind::Relationship {
                         (ui::text("relationship", "Qué relación tendrán").value(&scope.relationship).max(300).optional())
                         (ui::text("activity", "Para qué actividad").value(&scope.activity).max(300).optional())
                     }
@@ -290,17 +297,19 @@ fn scope(sheet: &Sheet, edits: bool) -> Html {
     }
 }
 
+fn note_fields() -> Html {
+    html! {
+        (ui::textarea("body", "Agregar una nota").max(50_000).placeholder("Lo que averiguaste, con quién hablaste, qué quedó pendiente"))
+        (ui::submit("Guardar nota"))
+    }
+}
+
 /// `first` is the note some old cases kept in their own content.
-fn notes(names: &Names, folder: &Folder, first: &str, edits: bool) -> Html {
+fn notes(names: &Names, folder: &Folder, first: &str, write: Option<Html>) -> Html {
     html! {
         section id="notas" {
             h2 { "Notas" }
-            @if edits {
-                (ui::form(&href(&folder.summary.case_id, "notas"), html! {
-                    (ui::textarea("body", "Agregar una nota").max(50_000).placeholder("Lo que averiguaste, con quién hablaste, qué quedó pendiente"))
-                    (ui::submit("Guardar nota"))
-                }))
-            }
+            @if let Some(form) = write { (form) }
             @if !first.is_empty() { p { (first) } }
             @if folder.recent_notes.is_empty() {
                 p.muted { "Nadie ha escrito notas en este caso." }

@@ -10,6 +10,7 @@ pub mod assign;
 pub mod buyer;
 pub mod citation;
 pub mod directory;
+pub mod drafts;
 pub mod escalation;
 pub mod expiry;
 pub mod folder;

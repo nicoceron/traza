@@ -1,5 +1,6 @@
 //! The JSON contract of cases, policies and the review queue.
 
+mod drafts;
 mod identity;
 mod lifecycle;
 
@@ -127,6 +128,7 @@ pub fn routes() -> Routes {
             "case_assignments.operation",
             assignment_done,
         )
+        .merge(drafts::routes())
         .merge(identity::routes())
         .merge(lifecycle::routes())
         .merge(ui::routes())

@@ -192,7 +192,7 @@ fn editor(action: &str, policy: Option<&Policy>) -> Html {
     let text = |pick: fn(&PolicyContent) -> String| content.map(pick).unwrap_or_default();
     let starters: Vec<PolicyCheck> =
         content.map_or_else(standard, |content| content.checks.to_vec());
-    ui::form(
+    ui::guarded_form(
         action,
         html! {
             @if let Some(policy) = policy { (ui::hidden("revision", policy.revision)) }
