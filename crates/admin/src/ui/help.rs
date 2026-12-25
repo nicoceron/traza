@@ -143,10 +143,10 @@ fn visitor() -> Page {
 
 fn lead(status: &Status) -> String {
     let sources = |health| status.with(health).filter(|part| source(part)).count() as i64;
-    let (paused, absent) = (sources(Health::Down), sources(Health::Off));
-    if paused > 0 {
-        let paused = fmt::count(paused, "fuente está en pausa", "fuentes están en pausa");
-        return format!("Traza funciona, pero {paused}.");
+    let (silent, absent) = (sources(Health::Down), sources(Health::Off));
+    if silent > 0 {
+        let silent = fmt::count(silent, "fuente no responde", "fuentes no responden");
+        return format!("Traza funciona, pero {silent}.");
     }
     if absent > 0 {
         let absent = fmt::count(absent, "fuente no tiene", "fuentes no tienen");
@@ -228,12 +228,12 @@ fn pending(first: &[Row], total: i64) -> Html {
 }
 
 fn state(status: &Status) -> Html {
-    let paused: Vec<_> = status.with(Health::Down).collect();
+    let silent: Vec<_> = status.with(Health::Down).collect();
     html! {
         section {
             h2 { "Cómo está Traza ahora" }
-            @if paused.is_empty() { p { "Ninguna fuente está en pausa." } }
-            @else { (ui::items(paused.iter().map(|part| stopped(part)))) }
+            @if silent.is_empty() { p { "Ninguna fuente está en pausa ni tiene una copia dañada." } }
+            @else { (ui::items(silent.iter().map(|part| stopped(part)))) }
             (ui::more("Ver cada parte de Traza", parts(status)))
         }
     }

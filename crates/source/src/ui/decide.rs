@@ -82,8 +82,13 @@ async fn page(caller: Caller, Path((id, step)): Path<(String, String)>) -> Out<P
         return Ok(page.body(ui::empty("No hay nada que cambiar", now, back)));
     }
     if step == Step::Open && missing(&detail) {
-        let why = "Esta instalación no guarda esta capa, así que no hay nada que comprobar. \
-                   Cuando la tenga, vuelve aquí para abrirla.";
+        let why = if source.runtime.is_some() {
+            "Esta instalación no guarda esta capa, así que no hay nada que comprobar. Cuando la \
+             tenga, vuelve aquí para abrirla."
+        } else {
+            "El archivo de esta capa se dañó o ya no está, así que no hay nada que comprobar. \
+             Cuando esta instalación la tenga de nuevo, vuelve aquí para abrirla."
+        };
         let how = ui::btn(DATA, "Ver cómo se leen los datos");
         return Ok(page.body(ui::empty("Todavía no se puede abrir", why, how)));
     }
@@ -128,7 +133,7 @@ fn consequences(step: Step, detail: &Detail, live: bool) -> Html {
                     li { "Las otras " (fmt::int(others)) " fuentes siguen igual." }
                     @if step == Step::Pause { li { "Sigue cerrada hasta que alguien la vuelva a abrir." } }
                     @else { li { "Queda como retirada. Se puede volver a abrir si hace falta." } }
-                    @if missing(detail) { li { "Esta instalación no guarda esta capa. Solo se podrá volver a abrir cuando la tenga." } }
+                    @if missing(detail) { li { "Esta instalación no tiene ahora esta capa. Solo se podrá volver a abrir cuando la tenga." } }
                 }
                 Step::Open => {
                     li { "Vuelve a responder para todos desde la próxima consulta en " (surfaces) "." }
@@ -144,7 +149,7 @@ fn consequences(step: Step, detail: &Detail, live: bool) -> Html {
 /// What Traza looks at again before opening a source that it closed on its own.
 fn checks(detail: &Detail, live: bool) -> Html {
     let open = &detail.schema_incidents;
-    let damaged = open.iter().any(|item| item.incident.first_observation.evidence.is_some());
+    let damaged = open.iter().any(|item| item.incident.first_observation.is_damage());
     let asks = !reader::tables(&detail.impact.capability_id).is_empty();
     html! {
         @if damaged { li { "Antes de abrirla, Traza lee el archivo guardado completo. Si sigue dañado, no la abre." } }

@@ -16,7 +16,7 @@ choice! {
         Working = "operational" => "Funciona",
         Limited = "degraded" => "Funciona con límites",
         Off = "disabled" => "Apagado",
-        Down = "unavailable" => "En pausa",
+        Down = "unavailable" => "No responde",
     }
 }
 
@@ -126,12 +126,18 @@ fn part(
     }
 }
 
+/// What people read about a source whose stored copy cannot be opened.
+pub const DAMAGED: &str =
+    "Traza no puede abrir la copia que guarda de estos datos. Hay que descargarla de nuevo.";
+
 fn source(tx: &Tx, lake: &Lake, serving: Serving) -> Result<Component> {
     let id = &serving.capability_id;
     let label = catalog::find(id).map_or("Fuente", |binding| binding.label);
+    let since = serving.since.filter(|_| serving.state != State::Active);
     let (status, explanation) = if serving.state == State::Active {
         let (status, explanation) = match runtime::stock(tx, lake, id)? {
             Stock::Nothing => (Health::Off, "Esta instalación no tiene estos datos."),
+            Stock::Damaged => (Health::Down, DAMAGED),
             Stock::Sample => {
                 (Health::Limited, "Responde con datos de ejemplo, inventados para probar Traza.")
             }
@@ -143,6 +149,5 @@ fn source(tx: &Tx, lake: &Lake, serving: Serving) -> Result<Component> {
         let message = serving.customer_message;
         (Health::Down, message.unwrap_or_else(|| "Está en pausa mientras se revisa.".into()))
     };
-    let since = serving.since.filter(|_| status == Health::Down);
     Ok(Component { since, ..part(tx, id, label, status, explanation) })
 }

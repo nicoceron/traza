@@ -138,7 +138,7 @@ pub fn routes() -> Routes {
         .form("/muestra/portal", publish)
         .form("/muestra/descarga", download)
         .form("/muestra/ejemplos", switch)
-        .form("/muestra/dano", damage)
+        .form("/muestra/dano/{id}", damage)
 }
 
 /// What the portal says about a table: the columns that the readers of Traza were written for.
@@ -202,9 +202,19 @@ async fn switch(caller: Caller, Form(_, form): Form<Switch>) -> Out<Response> {
     Ok(redirect_with(VERSIONS, "Los ejemplos cambiaron"))
 }
 
-/// Does what a bad disk does to the directory that people read and to the version it came from.
-async fn damage(caller: Caller) -> Out<Response> {
+/// Does what a bad disk does. A layer loses its file. The directory that people read and the
+/// version it came from stop being tables.
+async fn damage(caller: Caller, Path(id): Path<String>) -> Out<Response> {
     let (lake, folder) = (caller.get::<Lake>(), caller.cfg.data.join("lake"));
+    if let Some(layer) = id.strip_prefix("geo:") {
+        for table in lake.downloaded()? {
+            let dataset = &table.manifest.dataset;
+            if dataset.starts_with(&format!("geo-{layer}-")) {
+                lake.drop_table(dataset)?;
+            }
+        }
+        return Ok(redirect_with(format!("/source-operations/{id}"), "La capa perdió su archivo"));
+    }
     let mut files = vec![folder.join(format!("{}.sqlite", COMPANIES.dataset))];
     if let Some(sha256) = lake.accepted(COMPANIES.dataset)? {
         let shelf = folder.join("versions").join(COMPANIES.dataset);

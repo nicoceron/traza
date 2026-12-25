@@ -208,11 +208,9 @@ pub fn decisions(tx: &Tx, before: Option<i64>, limit: usize) -> Result<Page<Rece
 fn authority(tx: &Tx) -> Result<String> {
     let serving = capability::serving(tx, DIRECTORY)?;
     // Another version is the way out when the file in use is damaged.
-    let damage = |open: &[incident::Active]| {
-        !open.is_empty() && open.iter().all(|item| item.latest_observation.evidence.is_some())
-    };
-    let repairing =
-        serving.state == State::Quarantined && damage(&incident::active(tx, DIRECTORY)?);
+    let open = incident::active(tx, DIRECTORY)?;
+    let repairing = serving.state == State::Quarantined
+        && open.iter().any(|item| item.latest_observation.is_damage());
     if serving.state != State::Active && !repairing {
         return Err(Error::conflict(
             "SOURCE_GENERATION_BLOCKED",
