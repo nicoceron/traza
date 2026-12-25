@@ -1,0 +1,24 @@
+{
+ "response": {
+  "ZPROCSUPP": [
+   {
+    "SUPP_ID": 800001,
+    "SUPP_NAME": "CONSTRUCCIONES RIO CLARO S.A.",
+    "SUPP_CITY": "Montevideo",
+    "COUNTRY_NAME": "Uruguay",
+    "DEBAR_FROM_DATE": "2024-03-01",
+    "DEBAR_TO_DATE": "2029-02-28",
+    "DEBAR_REASON": "Fraude en una licitación de ejemplo"
+   },
+   {
+    "SUPP_ID": 800002,
+    "SUPP_NAME": "INGENIEROS INVENTADOS ASOCIADOS",
+    "SUPP_CITY": "Ciudad de Panamá",
+    "COUNTRY_NAME": "Panamá",
+    "DEBAR_FROM_DATE": "2019-05-10",
+    "DEBAR_TO_DATE": "2023-05-09",
+    "DEBAR_REASON": "Colusión en una licitación de ejemplo"
+   }
+  ]
+ }
+}
