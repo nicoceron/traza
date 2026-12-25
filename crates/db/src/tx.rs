@@ -141,6 +141,24 @@ impl<'c> Tx<'c> {
         Ok(self.conn.prepare_cached(sql)?.query_map(params, map)?.collect::<Result<_, _>>()?)
     }
 
+    /// Visits rows one by one, for readings that may not fit in memory. It stops when `visit`
+    /// answers `false`.
+    pub fn each(
+        &self,
+        sql: &str,
+        params: impl Params,
+        mut visit: impl FnMut(&Row<'_>) -> Result<bool>,
+    ) -> Result<()> {
+        let mut statement = self.conn.prepare_cached(sql)?;
+        let mut rows = statement.query(params)?;
+        while let Some(row) = rows.next()? {
+            if !visit(row)? {
+                break;
+            }
+        }
+        Ok(())
+    }
+
     /// First column of the first row.
     pub fn value<T: rusqlite::types::FromSql>(
         &self,

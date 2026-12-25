@@ -203,6 +203,16 @@ fn migrate(connection: &mut Connection) -> Result<()> {
         "CREATE TABLE IF NOT EXISTS schema_migration (
             migration_id TEXT PRIMARY KEY, sha256 TEXT NOT NULL, applied_at TEXT NOT NULL)",
     )?;
+    let applied: Vec<String> = connection
+        .prepare("SELECT migration_id FROM schema_migration")?
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    if applied.iter().any(|id| !MIGRATIONS.iter().any(|(known, _)| known == id)) {
+        return Err(Error::integrity(
+            "DATABASE_NEWER",
+            "Una versión más nueva de Traza ya usó este espacio de trabajo. Actualiza el programa.",
+        ));
+    }
     for (id, sql) in MIGRATIONS {
         let digest = sha256(sql);
         let applied = connection

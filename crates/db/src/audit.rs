@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use traza_kit::{At, Error, Page, Result, canon, canonical, cursor_decode, sha256};
 
-use crate::{Tx, tx::parse};
+use crate::{Actor, Db, Tx, tx::parse};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HashRef {
@@ -170,44 +170,52 @@ impl Tx<'_> {
         Ok(Page { items, next_cursor: page.next_cursor })
     }
 
-    /// Recomputes the whole chain of the current workspace.
+    /// Follows the history of the current workspace from its first event.
     pub fn verify_history(&self) -> Result<ChainCheck> {
         self.require("audit:read")?;
-        let tenant = self.tenant()?.to_owned();
-        let rows = self.all(
+        self.follow(self.tenant()?)
+    }
+
+    fn follow(&self, scope: &str) -> Result<ChainCheck> {
+        let mut check = ChainCheck {
+            tenant_id: scope.to_owned(),
+            status: "pass".into(),
+            checked_count: 0,
+            broken_event_id: None,
+        };
+        let mut previous: Option<String> = None;
+        self.each(
             "SELECT audit_event_id, prior_event_hash, event_hash, payload_json
              FROM audit_audit_event WHERE tenant_scope = ? ORDER BY sequence",
-            [&tenant],
+            [scope],
             |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, Option<String>>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                ))
+                let hash: String = row.get(2)?;
+                let linked = row.get::<_, Option<String>>(1)? == previous;
+                let sealed =
+                    canon::verify_sealed(&row.get::<_, String>(3)?, "event_hash", &hash).is_ok();
+                if !linked || !sealed {
+                    check.status = "fail".into();
+                    check.broken_event_id = Some(row.get(0)?);
+                    return Ok(false);
+                }
+                previous = Some(hash);
+                check.checked_count += 1;
+                Ok(true)
             },
         )?;
-        let mut previous: Option<String> = None;
-        let mut checked = 0;
-        for (id, prior, hash, payload) in rows {
-            let linked = prior == previous;
-            let sealed = canon::verify_sealed(&payload, "event_hash", &hash).is_ok();
-            if !linked || !sealed {
-                return Ok(ChainCheck {
-                    tenant_id: tenant,
-                    status: "fail".into(),
-                    checked_count: checked,
-                    broken_event_id: Some(id),
-                });
-            }
-            previous = Some(hash);
-            checked += 1;
-        }
-        Ok(ChainCheck {
-            tenant_id: tenant,
-            status: "pass".into(),
-            checked_count: checked,
-            broken_event_id: None,
+        Ok(check)
+    }
+}
+
+impl Db {
+    /// Follows the history of every workspace, for whoever looks after the installation.
+    pub fn check_histories(&self) -> Result<Vec<ChainCheck>> {
+        self.read(&Actor::system("check"), |tx| {
+            let scopes: Vec<String> = tx.values(
+                "SELECT DISTINCT tenant_scope FROM audit_audit_event ORDER BY tenant_scope",
+                [],
+            )?;
+            scopes.iter().map(|scope| tx.follow(scope)).collect()
         })
     }
 }

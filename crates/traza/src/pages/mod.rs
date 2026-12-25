@@ -1,0 +1,15 @@
+//! Pages about the application itself. Everything else belongs to a slice.
+
+mod data;
+mod home;
+mod settings;
+
+use traza_web::{App, Routes};
+
+pub fn routes() -> Routes {
+    Routes::new().merge(home::routes()).merge(data::routes()).merge(settings::routes())
+}
+
+pub fn install(app: App) -> App {
+    app
+}

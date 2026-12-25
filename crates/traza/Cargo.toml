@@ -1,7 +1,41 @@
 [package]
 name = "traza"
+description = "Datos públicos de Colombia para quien le vende al Estado, en un solo programa."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono.workspace = true
+clap.workspace = true
+maud.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+traza-access.workspace = true
+traza-admin.workspace = true
+traza-atlas.workspace = true
+traza-cases.workspace = true
+traza-db.workspace = true
+traza-geo.workspace = true
+traza-kit.workspace = true
+traza-market.workspace = true
+traza-net.workspace = true
+traza-records.workspace = true
+traza-reports.workspace = true
+traza-research.workspace = true
+traza-source.workspace = true
+traza-territory.workspace = true
+traza-web.workspace = true
+traza-work.workspace = true
+url.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

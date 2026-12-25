@@ -1,0 +1,106 @@
+//! What each command does besides opening Traza. All of them work while it is open, except
+//! going back to a copy.
+
+use std::path::{Path, PathBuf};
+
+use traza_access::{link as entry, local};
+use traza_db::{Actor, Db};
+use traza_kit::{Error, Result, fmt, time};
+
+use crate::{
+    cli::Options,
+    copies::{self, Files},
+    folder::{DATABASE, Folder},
+    start,
+    supply::{self, Supply},
+};
+
+/// The workspace of a folder that somebody already used.
+fn workspace(options: &Options) -> Result<(PathBuf, Db)> {
+    let folder = start::data(options)?;
+    let path = folder.join(DATABASE);
+    if !path.exists() {
+        return Err(Error::missing(
+            "WORKSPACE_MISSING",
+            format!("No hay nada guardado en {}. Escribe traza para empezar.", folder.display()),
+        ));
+    }
+    let db = Db::open(&path, true)?;
+    Ok((folder, db))
+}
+
+pub fn link(options: &Options, person: &str) -> Result<()> {
+    let origin = options.origin.as_ref().ok_or_else(|| {
+        Error::invalid(
+            "ORIGIN_REQUIRED",
+            "Los enlaces son para una instalación compartida. Indica su dirección con --origen.",
+        )
+    })?;
+    let (_, db) = workspace(options)?;
+    let path = entry::issue(&db, person)?;
+    println!("{}{path}", origin.as_str().trim_end_matches('/'));
+    eprintln!("Sirve una vez y vence en una hora.");
+    Ok(())
+}
+
+pub fn data(options: &Options, wanted: Option<Supply>) -> Result<()> {
+    let (_, db) = workspace(options)?;
+    if let Some(supply) = wanted {
+        db.write(&Actor::system("supply").within(local::TENANT), |tx| supply::choose(tx, supply))?;
+    }
+    println!("{}. {}", supply::chosen(&db)?.label(), supply::chosen(&db)?.meaning());
+    Ok(())
+}
+
+pub fn copy(options: &Options, file: Option<PathBuf>) -> Result<()> {
+    let (folder, db) = workspace(options)?;
+    let file = file.unwrap_or_else(|| format!("traza-{}.zip", time::today()).into());
+    if file.exists() {
+        return Err(Error::conflict(
+            "COPY_EXISTS",
+            format!("Ya hay un archivo en {}. Escribe otro nombre.", file.display()),
+        ));
+    }
+    copies::save(&folder, &db, &file, Files::Inside)?;
+    let size = std::fs::metadata(&file)?.len();
+    println!("Copia guardada en {} ({}).", std::path::absolute(&file)?.display(), fmt::bytes(size));
+    println!("Lleva documentos y claves. Guárdala donde solo tú puedas abrirla.");
+    Ok(())
+}
+
+pub fn restore(options: &Options, file: &Path) -> Result<()> {
+    let folder = Folder::alone(start::data(options)?)?;
+    let done = copies::restore(&folder, file)?;
+    match done.created_at {
+        Some(at) => println!("Volviste a la copia del {}.", time::moment(at)),
+        None => println!("Tu espacio de la aplicación anterior ya está en Traza."),
+    }
+    if let Some(before) = done.before {
+        println!("Lo que tenías antes quedó en {}", before.display());
+    }
+    if done.missing > 0 {
+        let files = fmt::count(done.missing as i64, "archivo", "archivos");
+        println!("La copia menciona {files} que ya no están en la carpeta.");
+    }
+    Ok(())
+}
+
+pub fn check(options: &Options) -> Result<()> {
+    let (_, db) = workspace(options)?;
+    db.check()?;
+    let histories = db.check_histories()?;
+    if let Some(broken) = histories.iter().find(|history| history.broken_event_id.is_some()) {
+        return Err(Error::integrity(
+            "HISTORY_BROKEN",
+            format!(
+                "Alguien cambió el historial de {} desde afuera. El primer registro que no cuadra es {}.",
+                broken.tenant_id,
+                broken.broken_event_id.as_deref().unwrap_or_default()
+            ),
+        ));
+    }
+    let events: u64 = histories.iter().map(|history| history.checked_count).sum();
+    let events = fmt::count(events, "acción registrada", "acciones registradas");
+    println!("Todo está completo. El historial tiene {events}, y ninguna cambió.");
+    Ok(())
+}

@@ -204,6 +204,11 @@ impl Net {
         )
     }
 
+    /// Error for complete copies, which only the owner of the computer can open.
+    pub fn locked() -> Error {
+        Error::forbidden("BULK_LOCKED", "Las copias completas están cerradas en esta instalación.")
+    }
+
     /// Reads one address: from storage when fresh, otherwise from the source.
     pub async fn get(&self, fetch: Fetch) -> Result<Reply> {
         let name = fetch.url.host_str().unwrap_or_default().to_owned();
@@ -227,12 +232,7 @@ impl Net {
         };
         match (self.access(), fetch.bulk) {
             (Access::Off, _) => return last(Self::off()),
-            (Access::OnDemand, true) => {
-                return Err(Error::forbidden(
-                    "BULK_LOCKED",
-                    "Las descargas completas están bloqueadas en esta instalación.",
-                ));
-            }
+            (Access::OnDemand, true) => return Err(Self::locked()),
             _ => {}
         }
         let host = self.host(&name);

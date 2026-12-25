@@ -1,0 +1,163 @@
+//! Everything that can be adjusted, in one list.
+
+use traza_web::{
+    Caller, Mode, Out, Page, Response, Routes,
+    axum::response::IntoResponse,
+    html,
+    ui::{self, Section},
+};
+
+use crate::{RELEASE, start::Stop};
+
+pub(super) fn routes() -> Routes {
+    Routes::new().page("/ajustes", settings).form("/ajustes/apagar", close)
+}
+
+struct Entry {
+    href: &'static str,
+    title: &'static str,
+    about: &'static str,
+    permission: Option<&'static str>,
+}
+
+const fn entry(href: &'static str, title: &'static str, about: &'static str) -> Entry {
+    Entry { href, title, about, permission: None }
+}
+
+const fn guarded(
+    href: &'static str,
+    title: &'static str,
+    about: &'static str,
+    permission: &'static str,
+) -> Entry {
+    Entry { href, title, about, permission: Some(permission) }
+}
+
+const GROUPS: &[(&str, &[Entry])] = &[
+    (
+        "Tu espacio",
+        &[
+            entry("/team", "Equipo", "Quién entra y qué puede hacer cada persona."),
+            entry("/suscripcion", "Suscripción", "Tu plan, tus facturas y cómo cancelarlo."),
+            guarded(
+                "/usage",
+                "Uso",
+                "Cuánto ha consumido tu equipo y cuánto le queda.",
+                "usage:read",
+            ),
+            guarded(
+                "/integrations",
+                "Integraciones",
+                "Claves para tus sistemas y avisos automáticos.",
+                "api_client:create",
+            ),
+        ],
+    ),
+    (
+        "Cómo se decide",
+        &[
+            guarded(
+                "/policies",
+                "Políticas de verificación",
+                "Qué hay que revisar antes de aprobar.",
+                "case:read",
+            ),
+            guarded(
+                "/kyb-templates",
+                "Plantillas de solicitud",
+                "Lo que le pides a una empresa antes de contratarla.",
+                "kyb:template",
+            ),
+            guarded(
+                "/lists",
+                "Listas propias",
+                "Empresas que tu equipo quiere vigilar o evitar.",
+                "private_list:screen",
+            ),
+            guarded(
+                "/identity",
+                "Registros parecidos",
+                "Decide si dos registros son la misma empresa.",
+                "identity:review",
+            ),
+            guarded(
+                "/lifecycle",
+                "Conservación y salida",
+                "Hasta cuándo se guarda un caso y cómo llevarte todo.",
+                "case:lifecycle",
+            ),
+        ],
+    ),
+    (
+        "Datos",
+        &[
+            entry(
+                "/datos",
+                "De dónde salen los datos",
+                "En vivo, de ejemplo o apagados, y las copias completas.",
+            ),
+            guarded(
+                "/source-operations",
+                "Operación de fuentes",
+                "Pausa una fuente que está fallando y vuelve a abrirla.",
+                "source:operate",
+            ),
+            guarded(
+                "/meaning-review",
+                "Significado de las columnas",
+                "Confirma lo que quiere decir cada dato.",
+                "semantics:review",
+            ),
+        ],
+    ),
+];
+
+async fn settings(caller: Caller) -> Out<Page> {
+    let local = caller.cfg.mode == Mode::Local;
+    let shown = |entry: &&Entry| entry.permission.is_none_or(|needed| caller.can(needed));
+    Ok(Page::new("Ajustes", Section::Settings).body(html! {
+        @for (title, entries) in GROUPS {
+            @if entries.iter().any(|entry| shown(&entry)) {
+                section {
+                    h2 { (title) }
+                    ul.items {
+                        @for entry in entries.iter().filter(shown) {
+                            li { div { h3 { a href=(entry.href) { (entry.title) } } p { (entry.about) } } }
+                        }
+                    }
+                }
+            }
+        }
+        section {
+            h2 { "Esta instalación" }
+            p {
+                "Traza " (RELEASE) ". "
+                @if local { "Todo lo que guardas está en " code { (caller.cfg.data.display()) } "." }
+            }
+            @if local {
+                p { "Para guardar una copia de todo, escribe " code { "traza copia" } " en la terminal." }
+                (ui::button_dialog("apagar", "Apagar Traza", ""))
+                (ui::dialog("apagar", "Apagar Traza", html! {
+                    p { "Se cierra el programa en este computador. Lo que guardaste sigue ahí la próxima vez." }
+                    form method="post" action="/ajustes/apagar" data-native { (ui::submit("Apagar")) }
+                }))
+            }
+        }
+    }))
+}
+
+/// Only who sits at the computer can close the program.
+async fn close(caller: Caller) -> Out<Response> {
+    if caller.cfg.mode != Mode::Local {
+        return Err(traza_kit::Error::forbidden(
+            "PERMISSION_DENIED",
+            "Una instalación compartida se apaga desde su servidor.",
+        )
+        .into());
+    }
+    caller.get::<Stop>().now();
+    Ok(Page::new("Traza se apagó", Section::None)
+        .plain()
+        .lead("Puedes cerrar esta pestaña. Para volver, abre Traza de nuevo.")
+        .into_response())
+}
