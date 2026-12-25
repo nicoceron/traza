@@ -7,12 +7,14 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use rusqlite::{Connection, OpenFlags, functions::FunctionFlags, types::ValueRef};
+use rusqlite::{
+    Connection, OpenFlags, config::DbConfig, functions::FunctionFlags, types::ValueRef,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use traza_kit::{At, Error, Result, sha256};
+use traza_kit::{At, Error, Result, nit, sha256};
 
-use super::{Evidence, Rec, Rows, Select, query::quote};
+use super::{Evidence, Made, Rec, Rows, Select, query::quote};
 use crate::http::Via;
 
 /// How a column is stored.
@@ -64,39 +66,95 @@ pub struct Manifest {
 
 pub struct LocalTable {
     pub manifest: Manifest,
+    /// Only for complete copies that keep themselves up to date.
+    pub made: Option<Made>,
+    path: PathBuf,
     connection: Mutex<Connection>,
+    /// Connections of finished visits, kept for the next one.
+    spare: Mutex<Vec<Connection>>,
 }
 
 impl LocalTable {
     fn open(path: &Path) -> Result<Self> {
-        let connection = Connection::open_with_flags(
-            path,
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )?;
-        connection.execute_batch("PRAGMA mmap_size = 1073741824; PRAGMA cache_size = -64000;")?;
-        connection.create_scalar_function(
-            "fold",
-            1,
-            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
-            |context| {
-                Ok(context.get::<Option<String>>(0)?.map(|text| traza_kit::text::fold(&text)))
-            },
-        )?;
-        let manifest: String =
-            connection.query_row("SELECT manifest FROM about", [], |row| row.get(0))?;
-        Ok(Self { manifest: serde_json::from_str(&manifest)?, connection: Mutex::new(connection) })
+        let (connection, manifest) = connect(path)?;
+        Ok(Self {
+            manifest,
+            made: made(&connection)?,
+            path: path.to_owned(),
+            connection: Mutex::new(connection),
+            spare: Mutex::default(),
+        })
+    }
+
+    /// The file that holds the table.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Visits every matching row in turn, however many there are, without copying them. The
+    /// limit of the question does not apply. It reads on a connection of its own, so a long
+    /// visit never holds back [`LocalTable::select`].
+    pub fn walk(
+        &self,
+        select: &Select,
+        mut visit: impl FnMut(&Visited<'_>) -> Result<()>,
+    ) -> Result<()> {
+        let mut all = select.clone();
+        all.limit = u32::MAX;
+        let (sql, values) = self.sql(&all);
+        let spare = self.spare.lock().pop();
+        let connection = spare.map_or_else(|| self.another(), Ok)?;
+        {
+            let mut statement =
+                connection.prepare_cached(&sql).map_err(|error| self.refused(&error, &sql))?;
+            let mut rows = statement.query(rusqlite::params_from_iter(values))?;
+            while let Some(row) = rows.next()? {
+                visit(&Visited(row))?;
+            }
+        }
+        self.spare.lock().push(connection);
+        Ok(())
+    }
+
+    /// The file may have been replaced since this table was opened. Its old connection still
+    /// reads the old copy, but a new one would read another table.
+    fn another(&self) -> Result<Connection> {
+        let (connection, manifest) = connect(&self.path)?;
+        if manifest.generation == self.manifest.generation {
+            return Ok(connection);
+        }
+        Err(Error::unavailable(
+            "TABLE_REPLACED",
+            "La tabla se actualizó mientras la leíamos. Intenta de nuevo.",
+        ))
+    }
+
+    fn refused(&self, error: &rusqlite::Error, sql: &str) -> Error {
+        tracing::error!(dataset = self.manifest.dataset, %error, sql, "local query refused");
+        Error::unavailable("COLUMN_MISSING", "La tabla descargada no tiene una columna necesaria.")
+    }
+
+    fn sql(&self, select: &Select) -> (String, Vec<rusqlite::types::Value>) {
+        let words = self.made.as_ref().map_or(&[][..], |made| &made.words);
+        select.sql(&self.manifest.columns, words)
+    }
+
+    /// Whether this copy says the same as its source would. A complete copy has only some
+    /// columns, and no rows of people, so a question about one of them goes to the source.
+    pub fn answers(&self, select: &Select) -> bool {
+        let Some(made) = &self.made else { return true };
+        let has = |name: &&str| self.manifest.columns.iter().any(|(column, _)| column == name);
+        let person = |(column, number): (&str, String)| {
+            made.guarded.iter().any(|guarded| guarded == column) && nit::company(&number).is_none()
+        };
+        select.needs().iter().all(has) && !select.seeks().into_iter().any(person)
     }
 
     pub fn select(&self, select: &Select) -> Result<Rows> {
-        let (sql, values) = select.sql();
+        let (sql, values) = self.sql(select);
         let connection = self.connection.lock();
-        let mut statement = connection.prepare_cached(&sql).map_err(|error| {
-            tracing::error!(dataset = self.manifest.dataset, %error, sql, "local query refused");
-            Error::unavailable(
-                "COLUMN_MISSING",
-                "La tabla descargada no tiene una columna necesaria.",
-            )
-        })?;
+        let mut statement =
+            connection.prepare_cached(&sql).map_err(|error| self.refused(&error, &sql))?;
         let names: Vec<String> = statement.column_names().map(str::to_owned).collect();
         let rows = statement
             .query_map(rusqlite::params_from_iter(values), |row| {
@@ -120,9 +178,65 @@ impl LocalTable {
                 rows: rows.len(),
                 via: Via::Local,
                 complete: rows.len() < select.limit as usize,
+                companies: self.made.as_ref().is_some_and(|made| !made.guarded.is_empty()),
             },
             rows,
         })
+    }
+}
+
+fn connect(path: &Path) -> Result<(Connection, Manifest)> {
+    let connection = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    connection.execute_batch("PRAGMA mmap_size = 1073741824; PRAGMA cache_size = -64000;")?;
+    // Otherwise a column the table does not have would come back as its own name.
+    connection.set_db_config(DbConfig::SQLITE_DBCONFIG_DQS_DML, false)?;
+    connection.create_scalar_function(
+        "fold",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |context| Ok(context.get::<Option<String>>(0)?.map(|text| traza_kit::text::fold(&text))),
+    )?;
+    let manifest: String =
+        connection.query_row("SELECT manifest FROM about", [], |row| row.get(0))?;
+    Ok((connection, serde_json::from_str(&manifest)?))
+}
+
+fn made(connection: &Connection) -> Result<Option<Made>> {
+    let known = "SELECT count(*) FROM sqlite_master WHERE name = 'made'";
+    if connection.query_row(known, [], |row| row.get::<_, i64>(0))? == 0 {
+        return Ok(None);
+    }
+    let made: String = connection.query_row("SELECT value FROM made", [], |row| row.get(0))?;
+    Ok(Some(serde_json::from_str(&made)?))
+}
+
+/// One row during [`LocalTable::walk`], read in place by the position of each column.
+pub struct Visited<'a>(&'a rusqlite::Row<'a>);
+
+impl Visited<'_> {
+    pub fn text(&self, index: usize) -> Option<&str> {
+        match self.0.get_ref(index).ok()? {
+            ValueRef::Text(text) => std::str::from_utf8(text).ok(),
+            _ => None,
+        }
+    }
+
+    pub fn number(&self, index: usize) -> Option<f64> {
+        match self.0.get_ref(index).ok()? {
+            ValueRef::Integer(number) => Some(number as f64),
+            ValueRef::Real(number) => Some(number),
+            _ => None,
+        }
+    }
+
+    pub fn integer(&self, index: usize) -> Option<i64> {
+        match self.0.get_ref(index).ok()? {
+            ValueRef::Integer(number) => Some(number),
+            _ => None,
+        }
     }
 }
 
@@ -174,7 +288,11 @@ impl Shelf {
     }
 }
 
-fn file(root: &Path, dataset: &str) -> Result<PathBuf> {
+pub(super) fn open(path: &Path) -> Result<LocalTable> {
+    LocalTable::open(path)
+}
+
+pub(super) fn file(root: &Path, dataset: &str) -> Result<PathBuf> {
     let valid = !dataset.is_empty()
         && dataset.len() <= 80
         && dataset.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
@@ -191,19 +309,31 @@ pub(super) fn remove(root: &Path, dataset: &str) -> Result<()> {
     }
 }
 
+/// Removes the copies that nobody finished of the tables whose names begin with `prefix`.
+pub(super) fn sweep(root: &Path, prefix: &str) -> Result<()> {
+    let Ok(entries) = std::fs::read_dir(root) else { return Ok(()) };
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name.to_str().is_some_and(|name| name.starts_with(prefix) && name.ends_with(".part")) {
+            std::fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
+}
+
 /// Writes a new copy of a table beside the current one.
 pub struct Loader {
     manifest: Manifest,
     connection: Connection,
     partial: PathBuf,
-    target: PathBuf,
 }
 
 impl Loader {
     pub(super) fn create(root: &Path, manifest: Manifest) -> Result<Self> {
         std::fs::create_dir_all(root)?;
-        let target = file(root, &manifest.dataset)?;
-        let partial = target.with_extension(format!("{}.part", manifest.generation));
+        let partial =
+            file(root, &manifest.dataset)?.with_extension(format!("{}.part", manifest.generation));
         let _ = std::fs::remove_file(&partial);
         let connection = Connection::open(&partial)?;
         connection.execute_batch(
@@ -212,16 +342,13 @@ impl Loader {
         let columns: Vec<String> = manifest
             .columns
             .iter()
-            .map(|(name, kind)| {
-                let affinity = if *kind == Kind::Number { "NUMERIC" } else { "TEXT" };
-                format!("{} {affinity}", quote(name))
-            })
+            .map(|(name, kind)| format!("{} {}", quote(name), affinity(*kind)))
             .collect();
         connection.execute_batch(&format!(
             "CREATE TABLE data ({}); CREATE TABLE about (manifest TEXT NOT NULL);",
             columns.join(", ")
         ))?;
-        Ok(Self { manifest, connection, partial, target })
+        Ok(Self { manifest, connection, partial })
     }
 
     pub fn manifest(&self) -> &Manifest {
@@ -265,15 +392,14 @@ impl Loader {
         Ok(())
     }
 
-    pub(super) fn publish(mut self) -> Result<String> {
+    /// Completes the copy where it was written and says where that is.
+    pub(super) fn finish(mut self) -> Result<PathBuf> {
         self.manifest.finished_at = Some(At::now());
         self.connection
             .execute("INSERT INTO about VALUES (?)", [serde_json::to_string(&self.manifest)?])?;
         self.connection.execute_batch("PRAGMA optimize; PRAGMA synchronous = FULL;")?;
-        let dataset = self.manifest.dataset.clone();
         self.connection.close().map_err(|(_, error)| error)?;
-        std::fs::rename(&self.partial, &self.target)?;
-        Ok(dataset)
+        Ok(self.partial)
     }
 
     /// Throws the unfinished copy away.
@@ -283,7 +409,11 @@ impl Loader {
     }
 }
 
-fn stored(value: Option<&Value>) -> rusqlite::types::Value {
+pub(super) fn affinity(kind: Kind) -> &'static str {
+    if kind == Kind::Number { "NUMERIC" } else { "TEXT" }
+}
+
+pub(super) fn stored(value: Option<&Value>) -> rusqlite::types::Value {
     use rusqlite::types::Value as Sql;
     match value {
         None | Some(Value::Null) => Sql::Null,

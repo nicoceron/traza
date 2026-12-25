@@ -44,7 +44,8 @@ pub struct NetConfig {
     pub access: Access,
     /// Hosts that may be read, such as `www.datos.gov.co`. A leading dot allows subdomains.
     pub hosts: Vec<String>,
-    /// Sends every request for a host somewhere else. Used to replay recorded sources.
+    /// Sends every request for a host somewhere else, and `*` those for any other host. Used to
+    /// replay recorded sources.
     pub reroute: Vec<(String, Url)>,
 }
 
@@ -163,7 +164,8 @@ pub struct Net {
     client: reqwest::Client,
     config: NetConfig,
     access: AtomicU8,
-    hosts: Mutex<HashMap<String, Arc<Host>>>,
+    /// Complete copies wait in a line of their own, so nobody waits behind them.
+    hosts: Mutex<HashMap<(String, bool), Arc<Host>>>,
 }
 
 impl Net {
@@ -194,6 +196,11 @@ impl Net {
 
     pub fn set_access(&self, access: Access) {
         self.access.store(access as u8, Ordering::Relaxed);
+    }
+
+    /// Whether this installation may ever read a host. Sources can still be off.
+    pub fn allows(&self, host: &str) -> bool {
+        allowed(&self.config.hosts, host)
     }
 
     /// Error shown when live queries are off.
@@ -235,7 +242,7 @@ impl Net {
             (Access::OnDemand, true) => return Err(Self::locked()),
             _ => {}
         }
-        let host = self.host(&name);
+        let host = self.host(&name, fetch.bulk);
         if host.rest_until.lock().is_some_and(|until| Instant::now() < until) {
             return last(resting());
         }
@@ -266,7 +273,8 @@ impl Net {
                 Error::unavailable("SOURCE_BUSY", "La fuente está ocupada. Intenta en un momento.")
             })?;
         let mut target = fetch.url.clone();
-        if let Some((_, base)) = self.config.reroute.iter().find(|(from, _)| from == name) {
+        let stands = |host: &str| self.config.reroute.iter().find(|(from, _)| from == host);
+        if let Some((_, base)) = stands(name).or_else(|| stands("*")) {
             target = base.clone();
             target.set_path(fetch.url.path());
             target.set_query(fetch.url.query());
@@ -314,13 +322,13 @@ impl Net {
         Err(resting())
     }
 
-    fn host(&self, name: &str) -> Arc<Host> {
+    fn host(&self, name: &str, bulk: bool) -> Arc<Host> {
         self.hosts
             .lock()
-            .entry(name.to_owned())
+            .entry((name.to_owned(), bulk))
             .or_insert_with(|| {
                 Arc::new(Host {
-                    slots: Semaphore::new(6),
+                    slots: Semaphore::new(if bulk { 1 } else { 6 }),
                     rest_until: Mutex::new(None),
                     failures: AtomicU8::new(0),
                 })

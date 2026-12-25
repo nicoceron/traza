@@ -3,17 +3,14 @@
 use std::sync::Arc;
 
 use serde::Deserialize;
-use traza_kit::{fmt, unchecked};
-use traza_net::Lake;
+use traza_kit::unchecked;
 use traza_web::{
     Caller, Form, Html, Out, Page, Response, Routes, html, redirect_with,
-    ui::{self, Column, Section, Tone},
+    ui::{self, Section, Tone},
 };
 
-use crate::{
-    supply::{self, Supplier, Supply},
-    tables,
-};
+use super::copies;
+use crate::supply::{self, Supplier, Supply};
 
 pub(super) fn routes() -> Routes {
     Routes::new().page("/datos", data).form("/datos", choose)
@@ -23,6 +20,8 @@ pub(super) fn routes() -> Routes {
 pub(super) const PERMISSION: &str = "source:operate";
 
 async fn data(caller: Caller) -> Out<Page> {
+    // Someone may have just changed it from the terminal.
+    Supplier::apply(&caller.app)?;
     let supplier = caller.get::<Arc<Supplier>>();
     let now = supplier.now();
     Ok(Page::new("Datos", Section::Settings)
@@ -34,7 +33,7 @@ async fn data(caller: Caller) -> Out<Page> {
             } @else {
                 (choice(now, caller.can(PERMISSION)))
             }
-            (copies(caller.get::<Lake>(), now)?)
+            (copies::section(&caller, now)?)
         }))
 }
 
@@ -84,60 +83,4 @@ async fn choose(caller: Caller, Form(_, form): Form<Chosen>) -> Out<Response> {
     caller.write(|tx| supply::choose(tx, form.modo))?;
     Supplier::apply(&caller.app)?;
     Ok(redirect_with(if form.inicio { "/" } else { "/datos" }, form.modo.label()))
-}
-
-fn copies(lake: &Lake, now: Supply) -> traza_kit::Result<Html> {
-    let planned = tables::planned()?;
-    let (mut rows, mut bytes, mut serves) = (0, 0, "");
-    let mut list = ui::table([
-        Column::new("Para qué"),
-        Column::new("Tabla"),
-        Column::num("Filas"),
-        Column::num("Tamaño"),
-        Column::fit("Se renueva"),
-        Column::fit("Copia"),
-    ])
-    .label("Tablas que Traza guardaría completas");
-    for table in &planned {
-        rows += table.table.rows;
-        bytes += table.plan.bytes;
-        let copy = lake.local(&table.table.id)?.filter(|copy| !copy.manifest.sample);
-        let first = std::mem::replace(&mut serves, table.group.serves) != table.group.serves;
-        list = list.row(vec![
-            ui::cell(if first { serves } else { "" }),
-            ui::cell(html! { a href=(format!("/sources/{}", table.table.id)) { (table.title) } }),
-            ui::num(Some(fmt::int(table.table.rows))),
-            ui::num(Some(fmt::bytes(table.plan.bytes))),
-            ui::cell(match table.plan.every {
-                Some(1) => "cada día",
-                Some(..=31) => "cada mes",
-                Some(..=100) => "cada tres meses",
-                Some(_) => "cada año",
-                None => "sin fecha",
-            }),
-            ui::cell(match (copy, table.group.waits) {
-                (Some(copy), _) => traza_kit::time::moment(copy.manifest.started_at),
-                (None, Some(_)) => "por revisar".to_owned(),
-                (None, None) => "sin copia".to_owned(),
-            }),
-        ]);
-    }
-    let waits = tables::GROUPS.iter().find_map(|group| group.waits);
-    Ok(html! {
-        section {
-            h2 { "Copias completas" }
-            @if now == Supply::Full {
-                p { "Traza está guardando estas tablas, en este orden." }
-            } @else {
-                p {
-                    "Preguntar en vivo alcanza para una empresa o un contrato. Para comparar entidades enteras, Traza necesita "
-                    (fmt::int(planned.len() as i64)) " tablas completas, que suman " (fmt::int(rows)) " filas y cerca de " (fmt::bytes(bytes))
-                    ". Están cerradas, y ninguna página puede abrirlas."
-                }
-                p { "Cuando quieras traerlas, escribe " code { "traza datos completos" } " en la terminal de este computador." }
-            }
-            (list)
-            @if let Some(waits) = waits { p.muted { "Por revisar. " (waits) } }
-        }
-    })
 }

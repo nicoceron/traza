@@ -8,6 +8,7 @@ use traza_db::{Actor, Db};
 use traza_kit::{Error, Result, fmt, time};
 
 use crate::{
+    bring,
     cli::Options,
     copies::{self, Files},
     folder::{DATABASE, Folder},
@@ -43,12 +44,34 @@ pub fn link(options: &Options, person: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn data(options: &Options, wanted: Option<Supply>) -> Result<()> {
-    let (_, db) = workspace(options)?;
-    if let Some(supply) = wanted {
-        db.write(&Actor::system("supply").within(local::TENANT), |tx| supply::choose(tx, supply))?;
+pub fn data(options: &Options, wanted: Option<Supply>, tables: &[String]) -> Result<()> {
+    let (folder, db) = workspace(options)?;
+    if wanted != Some(Supply::Full) && !tables.is_empty() {
+        return Err(Error::invalid(
+            "TABLES_WITHOUT_COPIES",
+            "Las tablas se eligen solo para traerlas completas, como en traza datos completos pagos.",
+        ));
     }
-    println!("{}. {}", supply::chosen(&db)?.label(), supply::chosen(&db)?.meaning());
+    if let Some(supply) = wanted {
+        db.write(&Actor::system("supply").within(local::TENANT), |tx| {
+            if supply == Supply::Full {
+                bring::choose(tx, tables)?;
+            }
+            supply::choose(tx, supply)
+        })?;
+    }
+    let supply = supply::chosen(&db)?;
+    println!("{}. {}", supply.label(), supply.meaning());
+    if supply == Supply::Full {
+        let tables = bring::wanted(&db)?;
+        let bytes = tables.iter().map(|table| table.plan.bytes).sum();
+        let count = fmt::count(tables.len() as i64, "tabla", "tablas");
+        let free = fmt::bytes(fs4::available_space(&folder)?);
+        println!("Son {count}, cerca de {}. En el disco quedan {free} libres.", fmt::bytes(bytes));
+        println!(
+            "Llegan una por una mientras Traza está abierta. Para detenerlas, escribe traza datos vivo."
+        );
+    }
     Ok(())
 }
 

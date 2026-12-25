@@ -52,6 +52,25 @@ impl Terms {
         }
     }
 
+    /// The licence that the portal declares for a table today, by its code, such as `CC_40_BY_SA`.
+    pub fn of_code(code: Option<&str>) -> Self {
+        let code = code.unwrap_or_default();
+        let has = |mark: &str| code.split('_').any(|part| part == mark);
+        if has("ND") {
+            Self::NoDerivatives
+        } else if has("NC") {
+            Self::NonCommercial
+        } else if has("SA") || has("ODBL") {
+            Self::ShareAlike
+        } else if has("CC0") || has("DOMAIN") {
+            Self::Free
+        } else if has("BY") {
+            Self::Attribution
+        } else {
+            Self::Unstated
+        }
+    }
+
     /// The strictest of the texts that a geographic record declares as limits.
     pub fn of_texts<'a>(texts: impl Iterator<Item = &'a str>) -> Self {
         texts.map(Self::of_text).max_by_key(|terms| terms.strictness()).unwrap_or(Self::Unstated)

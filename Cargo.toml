@@ -36,6 +36,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "serd
 clap = { version = "4", features = ["derive", "env"] }
 csv = "1"
 flate2 = "1"
+fs4 = { version = "1", default-features = false }
 futures = "0.3"
 hex = "0.4"
 hmac = "0.13"
@@ -52,7 +53,7 @@ rust_decimal = { version = "1", features = ["serde-with-str"] }
 serde = { version = "1", features = ["derive"] }
 serde_html_form = "0.4"
 serde_path_to_error = "0.1"
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
 sha2 = "0.11"
 subtle = "2"
 tokio = { version = "1", features = ["full"] }

@@ -65,6 +65,13 @@ pub fn parse(value: &str) -> Option<Nit> {
     Some(Nit { base: base.into(), check_digit: CheckDigit::Absent })
 }
 
+/// The number of a company, when that is what the text holds. The tax office gives companies nine
+/// digits that start with eight or nine. The numbers of people that start alike are shorter.
+pub fn company(value: &str) -> Option<String> {
+    let base = parse(value)?.base;
+    (base.len() == 9 && base.starts_with(['8', '9'])).then_some(base)
+}
+
 /// `900123456` becomes `900.123.456-8`.
 pub fn display(base: &str) -> String {
     let grouped = crate::fmt::group(base);

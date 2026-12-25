@@ -1,5 +1,6 @@
 //! Traza in one program: the server, its pages, its API and the commands that look after it.
 
+mod bring;
 mod cli;
 mod commands;
 mod copies;
@@ -32,7 +33,7 @@ async fn main() -> ExitCode {
         None => start::run(options, false).await,
         Some(Command::Demo) => start::run(options, true).await,
         Some(Command::Link { person }) => commands::link(options, &person),
-        Some(Command::Data { supply }) => commands::data(options, supply),
+        Some(Command::Data { supply, tables }) => commands::data(options, supply, &tables),
         Some(Command::Copy { file }) => commands::copy(options, file),
         Some(Command::Restore { file }) => commands::restore(options, &file),
         Some(Command::Check) => commands::check(options),

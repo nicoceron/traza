@@ -22,6 +22,7 @@ use url::Url;
 
 use crate::{
     RELEASE,
+    bring::{self, Bringer},
     cli::Options,
     copies, demo,
     folder::{self, CACHE, Folder, LAKE, PEPPER, Taken},
@@ -165,12 +166,14 @@ fn assemble(cfg: Config, demo: bool) -> Result<App> {
     })?);
     let lake = Lake::new(net.clone(), data.join(LAKE), written("TRAZA_SOCRATA_TOKEN"));
     let supplier = Arc::new(Supplier::new(demo));
+    let bringer = Bringer::new(written("TRAZA_PAGE_ROWS").and_then(|rows| rows.parse().ok()));
     let status = supplier.clone();
     let app = App::new(cfg, db, Pepper::open(&data.join(PEPPER))?)
         .with(settings)
         .with(net)
         .with(lake)
         .with(supplier)
+        .with(Arc::new(bringer))
         .with(Stop(watch::channel(false).0))
         .with(LiveStatus(Box::new(move || status.now().status())));
     let app = pages::install(slices::install(app));
@@ -188,8 +191,8 @@ fn written(name: &str) -> Option<String> {
     std::env::var(name).ok().map(|value| value.trim().to_owned()).filter(|value| !value.is_empty())
 }
 
-/// Recorded sources that stand in for the real ones, as `host=http://127.0.0.1:port`, to try
-/// Traza without reaching any of them. They can only be on this computer.
+/// Recorded sources that stand in for the real ones, as `host=http://127.0.0.1:port` or `*=` for
+/// any other host, to try Traza without reaching any of them. They can only be on this computer.
 fn reroute() -> Result<Vec<(String, Url)>> {
     let Some(text) = written("TRAZA_REROUTE") else { return Ok(Vec::new()) };
     text.split(',')
@@ -256,6 +259,9 @@ async fn answer(app: Shared, listener: TcpListener) -> Result<()> {
         stop.send_replace(true);
     });
     tokio::spawn(follow(app.clone()));
+    if app.cfg.jobs {
+        tokio::spawn(bring::keep_up(app.clone()));
+    }
     let serving =
         traza_web::serve(app.clone(), slices::routes().merge(pages::routes()), listener, first);
     tokio::select! {
@@ -272,7 +278,7 @@ async fn answer(app: Shared, listener: TcpListener) -> Result<()> {
 /// Notices what someone chose with `traza datos` while this program is open.
 async fn follow(app: Shared) {
     loop {
-        sleep(Duration::from_secs(5)).await;
+        sleep(Duration::from_secs(2)).await;
         if let Err(error) = Supplier::apply(&app) {
             tracing::warn!(%error, "data supply not applied");
         }

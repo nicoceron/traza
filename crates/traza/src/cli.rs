@@ -44,11 +44,18 @@ pub enum Command {
         person: String,
     },
     /// Dice de dónde salen los datos, o lo cambia
-    #[command(name = "datos", help_template = HELP, override_usage = "traza datos [MODO]")]
+    #[command(
+        name = "datos",
+        help_template = HELP,
+        override_usage = "traza datos [MODO] [TABLAS]..."
+    )]
     Data {
-        /// Apagados, de ejemplo, en vivo o completos
+        /// Apagados, ejemplo, vivo o completos
         #[arg(value_name = "MODO", value_parser = supply)]
         supply: Option<Supply>,
+        /// Con completos, las que quieres: pagos, contratos, compras o gasto. Si no, todas
+        #[arg(value_name = "TABLAS")]
+        tables: Vec<String>,
     },
     /// Guarda una copia completa en un archivo
     #[command(name = "copia", help_template = HELP, override_usage = "traza copia [ARCHIVO]")]

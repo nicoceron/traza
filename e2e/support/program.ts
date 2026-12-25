@@ -13,9 +13,11 @@ const [PROGRAM, FIRST]: [string, string[]] = BUILT ? [BUILT, []] : ["cargo", ["r
 const START = 580_000;
 
 type Settings = Record<string, string>;
+/** Where nobody answers. No test ever reaches a real source. */
+export const NOWHERE = "*=http://127.0.0.1:9";
 const surroundings = (folder: string, settings: Settings) => ({
   cwd: ROOT,
-  env: { ...process.env, TRAZA_DATA: folder, ...settings },
+  env: { ...process.env, TRAZA_DATA: folder, TRAZA_REROUTE: NOWHERE, ...settings },
 });
 
 /** A folder of its own, that goes away with the test. */

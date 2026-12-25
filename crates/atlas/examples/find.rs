@@ -11,7 +11,9 @@ fn main() {
     let query = std::env::args().skip(1).collect::<Vec<_>>().join(" ");
     if let Some((table, reading, plan)) = atlas.table(&query) {
         println!("{:?} {} pages {} bytes {:?}", plan.bring, plan.pages, plan.bytes, plan.every);
-        plan.query(table, reading).iter().for_each(|(name, value)| println!("{name}={value}"));
+        for (name, value) in plan.requests(table, reading).into_iter().flatten() {
+            println!("{name}={value}");
+        }
         let at = atlas.entry(&query).map(|entry| entry.at);
         if let Some(traza_atlas::atlas::At::Table(at)) = at {
             for join in atlas.joins(at) {

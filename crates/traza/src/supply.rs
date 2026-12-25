@@ -42,7 +42,7 @@ impl Supply {
                 "Cada vez que abres algo, Traza le pregunta a la fuente oficial y muestra lo que dice hoy."
             }
             Self::Full => {
-                "Además, Traza guarda una copia de las tablas principales y la renueva cada día."
+                "Traza le pregunta a la fuente oficial y también guarda una copia de las tablas principales, que renueva cada día."
             }
         }
     }

@@ -14,7 +14,7 @@ use crate::{
     convert::{Reader, Value},
     model::{Privacy, Role},
     phrase::{form, kept, phrase},
-    plan::{Bring, LEAST, PAGE, Plan},
+    plan::{Bring, LEAST, Plan},
     relief::short,
     source::{Column as Published, Table},
     table::{Level, Mapped, Place, Reading, Time},
@@ -326,7 +326,7 @@ fn bring(table: &Table, reading: &Reading, plan: &Plan) -> Html {
                 p {
                     (match plan.pages {
                         1 => "Es una sola petición al portal".to_owned(),
-                        pages => format!("Son {} peticiones de {} filas", fmt::int(pages), fmt::int(PAGE)),
+                        pages => format!("Son {} peticiones de {} filas", fmt::int(pages), fmt::int(plan.page)),
                     })
                     ", cerca de " (fmt::bytes(plan.bytes)) "."
                     @match plan.every {
@@ -413,11 +413,12 @@ fn office(name: &str) -> String {
 
 /// What someone who checks the work needs.
 fn detail(table: &Table, reading: &Reading, plan: &Plan) -> Html {
-    let query = plan.query(table, reading);
-    let link = url::Url::parse_with_params(
-        &format!("https://www.datos.gov.co/resource/{}.json", table.id),
-        &query,
-    );
+    let address = format!("https://www.datos.gov.co/resource/{}.json", table.id);
+    let requests: Vec<_> = plan
+        .requests(table, reading)
+        .into_iter()
+        .filter_map(|query| Some((url::Url::parse_with_params(&address, &query).ok()?, query)))
+        .collect();
     let day = |text: &str| text.get(..10).and_then(|day| day.parse().ok()).map(time::date);
     html! {
         (ui::more("Detalle técnico", html! {
@@ -427,11 +428,13 @@ fn detail(table: &Table, reading: &Reading, plan: &Plan) -> Html {
                     ("Leída por Traza", html! { (day(&table.seen_at).unwrap_or_default()) }),
                     ("Huella de esa lectura", html! { code { (table.sha) } }),
                 ]))
-                @if let (false, Ok(link)) = (query.is_empty(), link) {
+                @if !requests.is_empty() {
                     div.stack.tight {
-                        h3 { "Primera petición del plan" }
-                        pre { code { @for (name, value) in &query { (name) "=" (value) "\n" } } }
-                        div.row { (ui::copy(link.as_str(), "Copiar la dirección completa")) }
+                        h3 { (if requests.len() == 1 { "Primera petición del plan" } else { "Primeras peticiones del plan" }) }
+                        @for (link, query) in &requests {
+                            pre { code { @for (name, value) in query { (name) "=" (value) "\n" } } }
+                            div.row { (ui::copy(link.as_str(), "Copiar la dirección completa")) }
+                        }
                     }
                 }
             }
