@@ -7,12 +7,12 @@ mod named;
 mod sold;
 
 use traza_kit::{Result, nit};
-use traza_net::{Evidence, Lake};
+use traza_net::Evidence;
 use traza_web::{
     Caller, Html, Out, Page, Query, Response, Routes, Shared,
     axum::response::IntoResponse,
     html, redirect,
-    ui::{self, Choice, Column, Origin, Section, Tab, Tone},
+    ui::{self, Choice, Column, Section, Tab, Tone},
 };
 
 pub use address::Purpose;
@@ -23,7 +23,7 @@ pub use named::status;
 
 use super::{
     address::{YEARS, coverage, since, topic},
-    parts::{EXTRA, MAIN, notice, opening, origins, step, unread, within},
+    parts::{EXTRA, MAIN, notice, opening, sourced, step, unread, within},
 };
 use crate::{
     buyers::search::{self, Search},
@@ -73,7 +73,7 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Response> {
     }
     let some = board.count(view).is_some_and(|count| count > 0) || !address.empresa.is_empty();
     let picks = some && !choosing.verifies();
-    let page = page.origins(board.origins(caller.get(), view)).body(html! {
+    let body = html! {
         (form(&address, &search, view, &board))
         div.split[picks] {
             div.stack {
@@ -83,8 +83,8 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Response> {
             }
             @if picks { aside { (choosing.form()) } }
         }
-    });
-    Ok(page.into_response())
+    };
+    Ok(sourced(page, caller.get(), board.evidence(view), body).into_response())
 }
 
 /// What each view found. `None` when the words cannot be asked that way.
@@ -237,16 +237,15 @@ impl Board {
         html! { @if tabs.len() > 1 { (ui::tabs("De dónde sale la lista", &tabs)) } }
     }
 
-    fn origins(&self, lake: &Lake, view: View) -> Vec<Origin> {
-        let evidence: Vec<&Evidence> = match view {
+    fn evidence(&self, view: View) -> Vec<&Evidence> {
+        match view {
             View::Sold => self.sold.iter().flatten().map(|found| &found.evidence).collect(),
             View::Trade => self.trade.iter().flatten().map(|found| &found.evidence).collect(),
             View::Named => {
                 let read = self.named.iter().flatten().flat_map(|found| &found.readings);
                 read.filter_map(|(_, read)| Some(&read.as_ref().ok()?.evidence)).collect()
             }
-        };
-        origins(lake, evidence)
+        }
     }
 }
 

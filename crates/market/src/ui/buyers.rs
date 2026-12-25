@@ -1,10 +1,10 @@
 //! The buyers of what a person sells, in the order that helps to plan a sale.
 
 use traza_kit::{Error, Result, fmt, time};
-use traza_net::Lake;
+use traza_net::Evidence;
 use traza_web::{
     Caller, Html, Out, Page, Query, Routes, Shared, html,
-    ui::{self, Cell, Choice, Column, Mark, Origin, Section, Tab, Tone, cell},
+    ui::{self, Cell, Choice, Column, Mark, Section, Tab, Tone, cell},
 };
 
 use super::{
@@ -12,8 +12,8 @@ use super::{
     address::{Address, Stage, YEARS, coverage, place, since, topic},
     announced,
     parts::{
-        EXTRA, MAIN, narrower, notice, opening, page_of, seller, sorting, step, unread, within,
-        worth,
+        EXTRA, MAIN, narrower, notice, opening, page_of, seller, sorting, sourced, step, unread,
+        within, worth,
     },
 };
 use crate::{
@@ -23,7 +23,7 @@ use crate::{
         search::{self, Buyer, Buyers, Contracts, Order, Search},
     },
     contracts::Contract,
-    places, portal,
+    places,
     unspsc::{self, Class},
 };
 
@@ -58,7 +58,7 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
     if let Ok(found) = &board.buyers {
         page = page.lead(summary(found, &search));
     }
-    Ok(page.origins(board.origins(caller.get::<Lake>())).body(html! {
+    let body = html! {
         (form(&address, &search))
         div.stack {
             (tabs(&address, &board))
@@ -68,7 +68,8 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
             (activity::help(&address))
             (ui::more("Cómo se calcula", method()))
         }
-    }))
+    };
+    Ok(sourced(page, caller.get(), board.evidence(), body))
 }
 
 /// Everything a search shows. Parts nobody is looking at may still be on their way.
@@ -110,16 +111,10 @@ impl Board {
         announced::open_now(items.iter().filter(|item| item.buyer == key))
     }
 
-    fn origins(&self, lake: &Lake) -> Vec<Origin> {
-        [
-            self.buyers.as_ref().ok().map(|found| &found.evidence),
-            self.processes.as_ref().ok().map(|found| &found.evidence),
-            self.plans.as_ref().ok().map(|found| &found.evidence),
-        ]
-        .into_iter()
-        .flatten()
-        .map(|evidence| portal::origin(lake, evidence))
-        .collect()
+    fn evidence(&self) -> impl Iterator<Item = &Evidence> {
+        let buyers = self.buyers.iter().map(|found| &found.evidence);
+        let processes = self.processes.iter().map(|found| &found.evidence);
+        buyers.chain(processes).chain(self.plans.iter().map(|found| &found.evidence))
     }
 }
 

@@ -17,7 +17,7 @@ use super::{
 };
 use crate::{
     companies::{Asked, Company, known, place_of},
-    lists::{self, Answer, LISTS, Record, Screened, State, Subject, Who, unread},
+    lists::{self, Answer, LISTS, Record, Screened, State, Subject, Trouble, Who, unread},
 };
 
 /// Patience for lists that have to be read from their source.
@@ -146,6 +146,14 @@ fn table(answers: &[&Answer]) -> Html {
     html! { (ui::table(columns).label("Resultado por lista").rows(answers.iter().map(|answer| row(answer)))) }
 }
 
+/// Why the copy of a list is older than it should be.
+fn not_renewed(trouble: &Trouble) -> String {
+    if trouble.code == "LIVE_DATA_OFF" {
+        return "No se ha renovado porque las consultas en vivo están apagadas.".into();
+    }
+    format!("No se pudo renovar. {}", trouble.message)
+}
+
 fn row(answer: &Answer) -> Vec<Cell> {
     let list = answer.list;
     let trouble = answer.trouble.as_ref();
@@ -170,7 +178,7 @@ fn row(answer: &Answer) -> Vec<Cell> {
             @else { span.muted { "Sin consultar" } }
             @if let Some(at) = answer.read_at { small { "Leída el " (time::moment(at)) } }
             @if let (Some(trouble), true) = (trouble, answer.read_at.is_some()) {
-                small { "No se pudo renovar. " (trouble.message) }
+                small { (not_renewed(trouble)) }
             }
         }),
         cell(html! {

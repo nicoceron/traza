@@ -15,21 +15,26 @@ mod explain;
 mod keep;
 pub(crate) mod ofac;
 mod published;
+mod read;
 mod run;
 mod screen;
 mod un;
 
+use std::time::Instant;
+
 use tokio::sync::Mutex;
 use traza_cases::screening::source_name;
+use traza_kit::Error;
 
 pub(crate) use api::routes;
 pub(crate) use countries::spanish;
 pub(crate) use entry::day;
 pub use entry::{Entry, Trust, Who};
 pub(crate) use explain::{gap, unread};
-pub use keep::{Copy, Part, closed, held, ready, refresh_old};
+pub use keep::{Copy, Part, held, ready, refresh_old};
 pub use published::Record;
-pub use run::{Reach, check_case};
+pub use read::closed;
+pub use run::{Reach, check_case, ending, of_case};
 pub use screen::{Answer, Hit, Link, Screened, State, Subject, Trouble, screen};
 
 /// Hosts the lists are read from when live reading is on, besides the open data portal.
@@ -78,7 +83,14 @@ pub struct List {
     pub compares: Compares,
     source: Source,
     /// Held while the list is being read, so that it is read once.
-    turn: Mutex<()>,
+    turn: Mutex<Option<Failure>>,
+}
+
+/// The last time a list could not be read.
+#[derive(Debug)]
+struct Failure {
+    at: Instant,
+    error: Error,
 }
 
 impl List {
@@ -104,7 +116,7 @@ impl List {
         about: &'static str,
         page: &'static str,
     ) -> Self {
-        Self { id, publisher, about, page, compares, source, turn: Mutex::const_new(()) }
+        Self { id, publisher, about, page, compares, source, turn: Mutex::const_new(None) }
     }
 }
 

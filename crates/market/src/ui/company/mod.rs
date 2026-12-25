@@ -18,7 +18,7 @@ use traza_web::{
 };
 
 use super::{
-    parts::{EXTRA, MAIN, origins, unread_all, within},
+    parts::{EXTRA, MAIN, sourced, unread_all, within},
     suppliers::{Purpose, verify_href},
 };
 use crate::{
@@ -182,8 +182,7 @@ async fn page(
     let delivered = found.delivered.as_ref();
     let mut page = Page::new(&name, Section::Suppliers)
         .crumb("/suppliers", "Proveedores")
-        .actions(actions(&nit, &described))
-        .origins(origins(caller.get(), evidence));
+        .actions(actions(&nit, &described));
     let around = found.around.as_ref().ok();
     let bids = around.and_then(|around| around.bids.as_ref().ok());
     if let Ok(delivered) = delivered {
@@ -200,7 +199,7 @@ async fn page(
     let bids = bids.map(related::bids);
     let partners = around.and_then(|around| around.partners.as_ref().ok());
     let partners = partners.map(|found| related::partners(&nit, found));
-    let page = page.body(html! {
+    let body = html! {
         @if let Ok(delivered) = delivered { (figures(delivered)) }
         (about::identity(&nit, &described, delivered.ok()))
         div.split {
@@ -219,8 +218,8 @@ async fn page(
             }
             aside.stack { (about::directories(&described)) (about::limits(&address)) }
         }
-    });
-    Ok(page.into_response())
+    };
+    Ok(sourced(page, caller.get(), evidence, body).into_response())
 }
 
 fn actions(nit: &str, known: &Described) -> Html {
@@ -313,21 +312,20 @@ fn nothing(caller: &Caller, nit: &str, known: &Described, found: &Found) -> Page
             "No pudo preguntarles a todas las fuentes, así que no puede decir si existe.",
         )
     };
-    Page::new(title, Section::Suppliers)
-        .crumb("/suppliers", "Proveedores")
-        .origins(origins(caller.get(), evidence))
-        .body(html! {
-            (unread_all(&missing))
-            (ui::empty(
-                title_of_absence,
-                absence,
-                html! {
-                    (ui::small_btn("/suppliers", "Buscar por nombre"))
-                    (ui::small_btn("/screening", "Revisar en listas oficiales"))
-                },
-            ))
-            (about::left_out(known))
-        })
+    let body = html! {
+        (unread_all(&missing))
+        (ui::empty(
+            title_of_absence,
+            absence,
+            html! {
+                (ui::small_btn("/suppliers", "Buscar por nombre"))
+                (ui::small_btn("/screening", "Revisar en listas oficiales"))
+            },
+        ))
+        (about::left_out(known))
+    };
+    let page = Page::new(title, Section::Suppliers).crumb("/suppliers", "Proveedores");
+    sourced(page, caller.get(), evidence, body)
 }
 
 /// Buyer key of a contract, to keep only one.

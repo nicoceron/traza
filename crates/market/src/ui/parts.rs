@@ -3,11 +3,11 @@
 use std::time::Duration;
 
 use rust_decimal::Decimal;
-use traza_kit::{Error, Result, fmt};
-use traza_net::{Evidence, Lake};
+use traza_kit::{Error, Result, fmt, time};
+use traza_net::{Access, Evidence, Lake, Via};
 use traza_web::{
     Html, Req, ToHtml, html,
-    ui::{self, Origin, Tone},
+    ui::{self, Page, Tone},
 };
 
 use crate::{
@@ -122,17 +122,54 @@ fn joined(items: &[String], word: &str) -> String {
     }
 }
 
-/// Where the rows of a page came from, each table once.
-pub fn origins<'a>(lake: &Lake, evidence: impl IntoIterator<Item = &'a Evidence>) -> Vec<Origin> {
+/// Puts the body of a page together with where its rows came from, and says at the top when a
+/// source did not answer and they are from an earlier reading.
+pub fn sourced<'a>(
+    page: Page,
+    lake: &Lake,
+    evidence: impl IntoIterator<Item = &'a Evidence>,
+    body: impl ToHtml,
+) -> Page {
+    let evidence: Vec<&Evidence> = evidence.into_iter().collect();
     let mut seen: Vec<&str> = Vec::new();
-    let mut out = Vec::new();
-    for evidence in evidence {
-        if !seen.contains(&evidence.dataset.as_str()) {
-            seen.push(&evidence.dataset);
-            out.push(portal::origin(lake, evidence));
+    let mut origins = Vec::new();
+    for one in &evidence {
+        if !seen.contains(&one.dataset.as_str()) {
+            seen.push(&one.dataset);
+            origins.push(portal::origin(lake, one));
         }
     }
-    out
+    page.origins(origins).body(html! { (earlier(lake, &evidence)) (body) })
+}
+
+fn earlier(lake: &Lake, evidence: &[&Evidence]) -> Html {
+    let old: Vec<&&Evidence> = evidence.iter().filter(|one| one.via == Via::Stale).collect();
+    let Some(read) = old.iter().map(|one| one.fetched_at).min() else { return html! {} };
+    let mut silent: Vec<String> = Vec::new();
+    for one in &old {
+        let publisher = portal::publisher(&one.dataset);
+        if !silent.iter().any(|known| known == publisher) {
+            silent.push(publisher.to_owned());
+        }
+    }
+    let when = time::moment(read);
+    let off = lake.net().access() == Access::Off;
+    notice(
+        Tone::Warn,
+        "Estos datos no están al día",
+        html! {
+            @if off {
+                p { "Las consultas en vivo están apagadas. Lo que ves se leyó el " (when) "." }
+                div.row { (ui::small_btn("/datos", "Encender las consultas")) }
+            } @else {
+                p {
+                    @if silent.len() == 1 { "No respondió " } @else { "No respondieron " }
+                    (listed(&silent)) ". Lo que ves de ahí se leyó el " (when)
+                    ". Repite la consulta en unos minutos."
+                }
+            }
+        },
+    )
 }
 
 /// The sum of some contracts, with how many had no value.

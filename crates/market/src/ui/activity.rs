@@ -10,14 +10,14 @@ use traza_web::{
 
 use super::{
     address::{Address, topic},
-    parts::{MAIN, inside, unread, within},
+    parts::{MAIN, inside, sourced, unread, within},
 };
 use crate::{
     buyers::{
         activity::{Bought, Sold, sold_by},
         search::Search,
     },
-    ciiu, portal,
+    ciiu,
 };
 
 /// Activities to choose from at most.
@@ -102,20 +102,25 @@ fn sold(lake: &Lake, address: &Address, code: &str, name: &str, read: Result<Sol
     };
     let bought = sold.bought.as_ref().ok().and_then(|bought| bought.evidence.as_ref());
     let read = std::iter::once(&sold.registry).chain(bought);
-    page.origins(read.map(|evidence| portal::origin(lake, evidence))).body(html! {
-        div.stack.tight {
-            (looked_at(code, &sold))
-            @match &sold.bought {
-                _ if sold.companies == 0 => {},
-                Err(error) => (unread(error, "los contratos de SECOP II")),
-                Ok(bought) if bought.families.is_empty() => p {
-                    "Ninguna aparece como proveedora en SECOP II. Busca con las palabras de lo que vendes."
-                },
-                Ok(bought) => (categories(address, bought)),
+    sourced(
+        page,
+        lake,
+        read,
+        html! {
+            div.stack.tight {
+                (looked_at(code, &sold))
+                @match &sold.bought {
+                    _ if sold.companies == 0 => {},
+                    Err(error) => (unread(error, "los contratos de SECOP II")),
+                    Ok(bought) if bought.families.is_empty() => p {
+                        "Ninguna aparece como proveedora en SECOP II. Busca con las palabras de lo que vendes."
+                    },
+                    Ok(bought) => (categories(address, bought)),
+                }
             }
-        }
-        section { h2 { "Buscar otra actividad" } (form(address)) }
-    })
+            section { h2 { "Buscar otra actividad" } (form(address)) }
+        },
+    )
 }
 
 /// Which companies are behind the answer, with the way to see them.

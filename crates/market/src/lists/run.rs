@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use chrono::TimeDelta;
-use serde_json::json;
+use serde_json::{Value, json};
 use traza_cases::{
     Cases,
     policy::{Collection, Requirement},
@@ -14,7 +14,7 @@ use traza_cases::{
 use traza_db::{Key, Tx};
 use traza_kit::{Error, Result, digest};
 use traza_source::usage::{self, Ending, Outcome};
-use traza_web::{App, Caller};
+use traza_web::{App, Caller, Shared};
 
 use super::{
     LISTS, List, Subject,
@@ -133,39 +133,68 @@ async fn run(
         return outcome(caller, prior);
     }
     same_version(work.revision, body.expected_revision)?;
-    let company = subject(&work)?;
+    subject(&work)?;
     let lists = lists_for(&work, reach)?;
     let admitted = caller.write(|tx| begin(tx, cases, &work, &lists, key, &request))?;
     if admitted.state != Progress::Running {
         return outcome(caller, admitted);
     }
-    let name = company.text("name").unwrap_or_default();
-    let asked = async {
-        ready(&caller.app, &lists, PATIENCE).await;
-        let screened = consult(&caller.app, &about(&caller.app, company).await?, &lists).await?;
-        let answers = screened.lists.iter();
-        let kept = answers.map(|answer| answer.evidence(&company.source_identity, name));
-        kept.filter_map(Result::transpose).collect::<Result<Vec<_>>>()
-    };
-    match asked.await {
+    let done = match of_case(&caller.app, &work, reach).await {
         Ok(found) => caller.write(|tx| finish(tx, cases, key, &request, body, found)),
-        Err(error) => {
-            caller.write(|tx| fail(tx, cases, key, &request, error.code()))?;
-            Err(error)
-        }
+        Err(error) => Err(error),
+    };
+    if let Err(error) = &done {
+        caller.write(|tx| fail(tx, cases, key, &request, error.code()))?;
+    }
+    done
+}
+
+/// What the lists of a case say today about its company, as evidence to keep in it. Batches and
+/// watches use it too, and count what it used with [`ending`].
+pub async fn of_case(app: &Shared, work: &Revision, reach: Reach) -> Result<Vec<Evidence>> {
+    let company = subject(work)?;
+    let lists = lists_for(work, reach)?;
+    let read = ready(app, &lists, PATIENCE).await;
+    let mut screened = consult(app, &about(app, company).await?, &lists).await?;
+    let name = company.text("name").unwrap_or_default();
+    let mut found = Vec::with_capacity(lists.len());
+    for answer in &mut screened.lists {
+        // The comparison always finds a copy, even when this same check had to read it first.
+        answer.fetched |= read.contains(&answer.list.id);
+        found.extend(answer.evidence(&company.source_identity, name)?);
+    }
+    Ok(found)
+}
+
+/// How a check with these answers ended, for the ledger of units.
+pub fn ending(found: &[Evidence]) -> Ending<'static> {
+    let complete = found.iter().all(|item| item.complete);
+    let fetched = found.iter().filter(|item| item.payload["check"]["cache_status"] == "fetched");
+    let calls = fetched.count();
+    Ending {
+        outcome: match (complete, calls) {
+            (false, _) => Outcome::Partial,
+            (true, 0) => Outcome::Reused,
+            (true, _) => Outcome::Completed,
+        },
+        source_calls: i64::try_from(calls).ok(),
+        sources: found.iter().map(|item| item.source_identity.to_string()).collect(),
+        error_code: None,
     }
 }
 
-/// Whom to look for. A case only keeps the end of the tax number, so the whole one and the
-/// other names of the company come from the directory it was chosen in.
+/// Whom to look for. What this installation remembers of the company includes its other names.
+/// Otherwise there is what the case keeps, which in the oldest ones is only the name.
 async fn about(app: &App, company: &Evidence) -> Result<Subject> {
     let name = company.text("name").unwrap_or_default();
+    let kept =
+        || Subject::parse(name, company.text("tax_id")).or_else(|_| Subject::parse(name, None));
     let Ok(found) = known::recognise(app, &company.source_identity).await else {
-        return Subject::parse(name, None);
+        return kept();
     };
     let others = known::remembered(app, &found.nit)?;
     let subject = Subject::company(std::iter::once(&found).chain(&others));
-    subject.map_or_else(|| Subject::parse(name, None), Ok)
+    subject.map_or_else(kept, Ok)
 }
 
 fn begin(
@@ -246,24 +275,10 @@ fn finish(
 ) -> Result<Revision> {
     let execution = Execution::find(tx, cases, key, request)?.ok_or_else(lost)?;
     if execution.state != Progress::Running {
-        return Err(lost());
+        return Err(stopped(&execution.publish(tx, cases)?)?);
     }
-    let complete = found.iter().all(|item| item.complete);
-    let fetched = found.iter().filter(|item| item.payload["check"]["cache_status"] == "fetched");
-    let calls = fetched.count();
-    let sources = found.iter().map(|item| item.source_identity.to_string()).collect();
+    let ending = ending(&found);
     let work = cases.capture_screening(tx, &execution.case_id, body, found, key)?;
-    let ending = Ending {
-        outcome: match (complete, calls) {
-            (false, _) => Outcome::Partial,
-            (true, 0) => Outcome::Reused,
-            (true, _) => Outcome::Completed,
-        },
-        // The published receipt has room for two.
-        source_calls: i64::try_from(calls).ok().filter(|calls| *calls <= 2),
-        sources,
-        error_code: None,
-    };
     match execution.close(tx, &ending, Some(&work)) {
         // Without the ledger of units the case still keeps its answer. The execution stays
         // open, and repeating the request returns this same version.
@@ -272,8 +287,12 @@ fn finish(
     }
 }
 
+/// Closes an execution that could not end. One that somebody closed meanwhile stays as it is.
 fn fail(tx: &Tx, cases: &Cases, key: &Key, request: &str, code: &str) -> Result<()> {
     let execution = Execution::find(tx, cases, key, request)?.ok_or_else(lost)?;
+    if execution.state != Progress::Running {
+        return Ok(());
+    }
     let ending = Ending {
         outcome: Outcome::Failed,
         source_calls: None,
@@ -292,27 +311,29 @@ fn outcome(caller: &Caller, operation: Operation) -> Result<Revision> {
         let cases = caller.get::<Cases>();
         return caller.read(|tx| cases.get(tx, &operation.case_id, Some(revision)));
     }
+    Err(stopped(&operation)?)
+}
+
+/// Why an execution has no answer for the request that started it.
+fn stopped(operation: &Operation) -> Result<Error> {
     if let Some(refusal) = operation.usage.as_ref().and_then(|usage| usage.refusal.as_ref()) {
         let mut error = Error::policy(
             refusal.code.clone(),
             "El espacio ya usó su cupo de consultas. Pide más o espera al próximo periodo.",
         );
-        for (name, value) in [
-            ("limit", refusal.limit),
-            ("consumed", refusal.consumed),
-            ("reserved", refusal.reserved),
-            ("required", refusal.required),
-        ] {
-            error = error.with(name, value);
+        if let Value::Object(details) = serde_json::to_value(refusal)? {
+            for (name, value) in details {
+                error = error.with(&name, value);
+            }
         }
-        return Err(error.with("period", refusal.period.clone()));
+        return Ok(error);
     }
     let code = format!("SCREENING_OPERATION_{}", operation.state.as_str().to_uppercase());
     let text = match operation.state {
         Progress::Running => "Esta consulta sigue en curso. Vuelve en un momento.",
         _ => "Esta consulta no terminó. Empieza una nueva.",
     };
-    Err(Error::conflict(code, text).with("operation", serde_json::to_value(&operation)?))
+    Ok(Error::conflict(code, text).with("operation", serde_json::to_value(operation)?))
 }
 
 /// Where a check stands, for whoever started it.

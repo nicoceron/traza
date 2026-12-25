@@ -44,6 +44,15 @@ pub fn name(dataset: &str) -> &'static str {
     }
 }
 
+/// Who keeps a table, as a person would say it.
+pub fn publisher(dataset: &str) -> &'static str {
+    match dataset {
+        LARGE => "Supersociedades",
+        REGISTRY | SHOPS => "el registro mercantil",
+        _ => "SECOP II",
+    }
+}
+
 /// Address where a person can open a table.
 pub fn page(dataset: &str) -> String {
     format!("https://{}/d/{dataset}", traza_net::lake::PORTAL)

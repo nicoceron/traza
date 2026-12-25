@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use rust_decimal::{Decimal, prelude::ToPrimitive};
 use traza_cases::buyer::{Observation, Phase};
 use traza_kit::{Result, fmt, nit, text::excerpt, time};
-use traza_net::Lake;
+use traza_net::Evidence;
 use traza_web::{
     Caller, Html, Out, Page, Path, Query, Routes, Shared, html,
     ui::{self, Cell, Column, Section, Tone, cell, chart::Chart, num},
@@ -15,8 +15,8 @@ use super::{
     address::{Address, Stage, since, topic},
     announced::{closing, open_now, source_link, starting},
     parts::{
-        EXTRA, MAIN, amount, inside, notice, opening, page_of, seller, step, unread, unread_part,
-        within,
+        EXTRA, MAIN, amount, inside, notice, opening, page_of, seller, sourced, step, unread,
+        unread_part, within,
     },
     save,
 };
@@ -28,7 +28,7 @@ use crate::{
         search::{Contracts, Search, history},
     },
     contracts::{Contract, Party, Total, by},
-    places, portal,
+    places,
     unspsc::Class,
 };
 
@@ -53,6 +53,12 @@ impl Found {
             within(EXTRA, async move { Ok(announced::plans(c.get(), &u).await?.only(&m)) }),
         );
         Self { contracts, processes, plans }
+    }
+
+    fn evidence(&self) -> impl Iterator<Item = &Evidence> {
+        let contracts = self.contracts.iter().map(|found| &found.evidence);
+        let processes = self.processes.iter().map(|found| &found.evidence);
+        contracts.chain(processes).chain(self.plans.iter().map(|found| &found.evidence))
     }
 }
 
@@ -94,7 +100,7 @@ async fn page(
         page = page.actions(ui::main_btn("#guardar", "Guardar como oportunidad"));
     }
     let title = format!("{} para {name}", opening(&topic(&search)));
-    Ok(page.origins(origins(caller.get(), &found)).body(html! {
+    let body = html! {
         (figures(contracts, &rhythm, &search))
         @if !contracts.complete() { (cut(contracts)) }
         div.split[saves] {
@@ -114,19 +120,8 @@ async fn page(
             }
             @if saves { aside { (save::form(&address, Stage::Buyers, Some(&key), &title)) } }
         }
-    }))
-}
-
-fn origins(lake: &Lake, found: &Found) -> Vec<ui::Origin> {
-    [
-        found.contracts.as_ref().ok().map(|found| &found.evidence),
-        found.processes.as_ref().ok().map(|found| &found.evidence),
-        found.plans.as_ref().ok().map(|found| &found.evidence),
-    ]
-    .into_iter()
-    .flatten()
-    .map(|evidence| portal::origin(lake, evidence))
-    .collect()
+    };
+    Ok(sourced(page, caller.get(), found.evidence(), body))
 }
 
 fn lead(contracts: &Contracts, rhythm: &Rhythm, search: &Search) -> String {

@@ -6,6 +6,7 @@ use rust_decimal::Decimal;
 use serde_json::{Map, Value, json};
 use traza_cases::work::{Evidence, EvidenceKind};
 use traza_kit::{At, Result, digest};
+use traza_net::Via;
 
 use super::{
     directory::{Company, Directory, POOL, Reading},
@@ -270,11 +271,12 @@ pub fn procurement(company: &Company, found: &Procurement) -> Value {
     let source = |index: usize| format!("www.datos.gov.co:{}", found.tables[index].dataset);
     let updated = |index: usize| found.tables[index].revision.parse::<u64>().unwrap_or(0);
     let schema = |index: usize| digest(&columns_used(found, index));
+    let live = found.evidence.iter().any(|one| one.via == Via::Live);
     json!({
         "version": "company-procurement-join/1",
         "join_id": "secop2-company-provider-bridge/1",
         "checked_at": found.steps.iter().map(|step| step.read_at).max(),
-        "cache_status": "fetched",
+        "cache_status": if live { "fetched" } else { "reused" },
         "retention": "organization_projection_only",
         "auto_merge": false,
         "name_matching_used": false,

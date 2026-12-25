@@ -9,7 +9,7 @@ use futures::future::join_all;
 use serde::{Deserialize, Serialize, Serializer};
 use traza_kit::{At, Error, Result, choice, nit};
 use traza_net::{
-    Lake, Select,
+    Lake, Select, Via,
     lake::{LocalTable, any, eq, has_any, one_of},
 };
 use traza_source::capability;
@@ -20,6 +20,7 @@ use super::{
     entry::{Entry, Trust, Who},
     explain,
     keep::{self, Kept, Part},
+    read::closed,
 };
 use crate::{
     companies::{
@@ -253,7 +254,7 @@ async fn answer(
     };
     if let Err(error) = read {
         answer.state = State::Unread;
-        answer.trouble = Some(Trouble::of(&keep::closed(app, list).unwrap_or(error)));
+        answer.trouble = Some(Trouble::of(&closed(app, list).unwrap_or(error)));
     }
     answer
 }
@@ -335,7 +336,12 @@ async fn person(app: &App, subject: &Subject, answer: &mut Answer) -> Result<()>
     answer.published = table.updated_at.map(At::stamp);
     answer.read_at = Some(rows.evidence.fetched_at);
     answer.sample = portal::sample(lake, colombia::DISCIPLINARY);
-    answer.fetched = rows.evidence.via == traza_net::Via::Live;
+    answer.fetched = rows.evidence.via == Via::Live;
+    answer.gaps.extend(keep::too_old(rows.evidence.fetched_at));
+    answer.trouble = (rows.evidence.via == Via::Stale).then(|| Trouble {
+        code: "SOURCE_UNAVAILABLE".into(),
+        message: "La fuente oficial no respondió.".into(),
+    });
     answer.records = match lake.local(colombia::DISCIPLINARY)? {
         Some(table) => table.manifest.rows,
         None => 0,
