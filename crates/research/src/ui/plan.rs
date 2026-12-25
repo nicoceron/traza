@@ -50,7 +50,7 @@ async fn plan(caller: Caller, Path(id): Path<String>, Query(asked): Query<Asked>
         (steps(&plan))
         @if !plan.plan.unsupported.is_empty() { (left_out(&plan.plan.unsupported)) }
         @if !sheet.saved.runs.is_empty() { (runs(&sheet)) }
-        @if last > 1 { (versions(&id, plan.version, last)) }
+        @if last > 1 { (versions(&sheet, plan.version)) }
         @if !events.is_empty() { (history(&sheet, events)?) }
     }))
 }
@@ -89,9 +89,14 @@ fn left_out(items: &[Unsupported]) -> Html {
     }
 }
 
-fn versions(id: &str, open: i64, last: i64) -> Html {
-    let href =
-        |version: i64| address(&format!("{HERE}/{id}/plan"), [("version", version.to_string())]);
+fn versions(sheet: &Sheet, open: i64) -> Html {
+    let (id, last) = (&sheet.saved.investigation_id, sheet.saved.latest_plan_version);
+    // The one that the page shows by itself.
+    let usual = sheet.saved.runs.first().map_or(last, |run| run.plan_version);
+    let href = |version: i64| {
+        let number = if version == usual { String::new() } else { version.to_string() };
+        address(&format!("{HERE}/{id}/plan"), [("version", number)])
+    };
     html! {
         section {
             h2 { "Versiones del plan" }
@@ -110,8 +115,10 @@ fn versions(id: &str, open: i64, last: i64) -> Html {
 
 fn runs(sheet: &Sheet) -> Html {
     let id = &sheet.saved.investigation_id;
-    let rows = sheet.saved.runs.iter().map(|run| {
-        let href = address(&format!("{HERE}/{id}"), [("run", &run.run_id)]);
+    let rows = sheet.saved.runs.iter().enumerate().map(|(at, run)| {
+        // The pages show the last one by themselves.
+        let earlier = if at == 0 { "" } else { &run.run_id };
+        let href = address(&format!("{HERE}/{id}"), [("run", earlier)]);
         vec![
             cell(html! { a href=(href) { (time::moment(run.created_at)) } }),
             cell(state(run.state)),

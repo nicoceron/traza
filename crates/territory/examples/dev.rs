@@ -42,7 +42,7 @@ fn arrive(db: &Db) -> Result<()> {
 /// Adds a page for the search box, to find places with it, unless the slice of cases already
 /// brings its own.
 fn searchable(routes: Routes) -> Routes {
-    let (_, served) = traza_cases::routes().into_parts();
+    let (_, served, _) = traza_cases::routes().into_parts();
     let own = served.iter().any(|operation| operation.id == "workspace.search");
     if own { routes } else { routes.page("/search", results) }
 }

@@ -8,7 +8,7 @@ use traza_kit::{
     time,
 };
 use traza_web::{
-    Caller, Html, Out, Page, Path, Response, Routes, html,
+    Caller, Html, Out, Page, Path, Response, Routes, html, on_paper,
     ui::{self, Item, Tone},
 };
 
@@ -117,18 +117,35 @@ fn gone(caller: &Caller, case: &str, report: &str) -> Result<Page> {
 /// The way back, above a document that brings its own heading.
 fn path(known: &Known) -> Html {
     let sheet = &known.sheet;
-    html! {
-        nav.crumbs aria-label="Ruta" {
-            a href="/cases" { "Casos" }
-            a href=(sheet.href("")) { (sheet.work.title) }
-            a href=(sheet.href("informes")) { "Informes" }
-        }
-    }
+    let (case, reports) = (sheet.href(""), sheet.href("informes"));
+    ui::crumbs([
+        ("/cases", "Casos"),
+        (case.as_str(), sheet.work.title.as_str()),
+        (reports.as_str(), "Informes"),
+    ])
 }
+
+/// The files of a report besides the one to print.
+const OTHERS: [(FileKind, &str); 3] = [
+    (FileKind::Html, "Página web"),
+    (FileKind::Input, "Datos en JSON"),
+    (FileKind::Evidence, "Soportes en JSON"),
+];
 
 fn actions(caller: &Caller, case: &str, state: &State) -> Html {
     let to = |part: &str| place(case, &state.report_id, part);
     let original = state.template_code != COVERED;
+    if on_paper() {
+        // The files are in the folder of this page, and nothing here opens a menu.
+        let has = |kind: FileKind| state.file(kind).is_some();
+        let file = |kind: FileKind| to(&format!("archivo/{}", address(kind)));
+        return html! {
+            @if has(FileKind::Pdf) { a.btn.main href=(file(FileKind::Pdf)) { "Abrir el PDF" } }
+            @for (kind, name) in OTHERS.into_iter().filter(|(kind, _)| has(*kind)) {
+                a href=(file(kind)) { (name) }
+            }
+        };
+    }
     html! {
         // Whoever is no longer signed in gets a page, which `download` would save as a file.
         a.btn.main href=(to("archivo/pdf")) target="_self" { "Descargar PDF" }
@@ -136,9 +153,9 @@ fn actions(caller: &Caller, case: &str, state: &State) -> Html {
         @if original && caller.can("report:create") { (ui::btn(&to("cubrir"), "Cubrir partes")) }
         @if caller.can("report:share") { (ui::btn(&to("compartir"), "Compartir")) }
         (ui::menu("Otros archivos", html! {
-            a href=(to("archivo/pagina")) target="_self" { "Página web" }
-            a href=(to("archivo/datos")) target="_self" { "Datos en JSON" }
-            a href=(to("archivo/soportes")) target="_self" { "Soportes en JSON" }
+            @for (kind, name) in OTHERS {
+                a href=(to(&format!("archivo/{}", address(kind)))) target="_self" { (name) }
+            }
         }))
     }
 }
@@ -175,7 +192,7 @@ fn flags(caller: &Caller, known: &Known, source: &Source) -> Result<Html> {
                 p { "Este habla de la versión " (known.report.revision) " y no cambia. El caso va en la versión " (work.revision) "." }
                 @if !changed.is_empty() { p { "Hay cambios en " (listed(&changed)) "." } }
                 p.row {
-                    @if copy.is_none() { a href=(known.sheet.href(&format!("informes/comparar?antes={}", state.report_id))) { "Ver qué cambió" } }
+                    @if copy.is_none() && !on_paper() { a href=(known.sheet.href(&format!("informes/comparar?antes={}", state.report_id))) { "Ver qué cambió" } }
                     a href=(known.sheet.href("informes")) { "Ver el informe de hoy" }
                 }
             }))
@@ -240,18 +257,24 @@ fn waiting(caller: &Caller, known: &Known) -> Page {
     })
 }
 
+/// The last part of the address of a file.
+pub const fn address(kind: FileKind) -> &'static str {
+    match kind {
+        FileKind::Pdf => "pdf",
+        FileKind::Html => "pagina",
+        FileKind::Input => "datos",
+        FileKind::Evidence => "soportes",
+    }
+}
+
 async fn file(
     caller: Caller,
     headers: HeaderMap,
     Path((case, report, kind)): Path<(String, String, String)>,
 ) -> Out<Response> {
-    let kind = match kind.as_str() {
-        "pdf" => FileKind::Pdf,
-        "pagina" => FileKind::Html,
-        "datos" => FileKind::Input,
-        "soportes" => FileKind::Evidence,
-        _ => return Err(Error::missing("NOT_FOUND", "Este informe no tiene ese archivo.").into()),
-    };
+    let kind = FileKind::ALL.iter().copied().find(|one| address(*one) == kind);
+    let missing = || Error::missing("NOT_FOUND", "Este informe no tiene ese archivo.");
+    let kind = kind.ok_or_else(missing)?;
     let known = known(&caller, &case, &report)?;
     let copy = issued::open(&caller, &report, kind)?;
     let covered = known.report.state.template_code == COVERED;

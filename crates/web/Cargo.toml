@@ -14,6 +14,7 @@ chrono.workspace = true
 futures.workspace = true
 http.workspace = true
 http-body-util.workspace = true
+matchit.workspace = true
 maud.workspace = true
 parking_lot.workspace = true
 rust_decimal.workspace = true

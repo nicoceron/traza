@@ -4,6 +4,7 @@ mod clients;
 mod enter;
 mod invites;
 mod keys;
+mod leaving;
 mod legal;
 mod letters;
 mod mailed;
@@ -25,7 +26,9 @@ use traza_web::{
 use crate::{login, oidc::Provider, plan::plans, sells};
 
 pub use keys::integration_tabs;
+pub use leaving::erasing;
 pub use plans::prices;
+pub(crate) use team::can;
 pub use uses::plan_uses;
 
 pub(crate) fn routes() -> Routes {
@@ -41,6 +44,7 @@ pub(crate) fn routes() -> Routes {
         .merge(subscription::routes())
         .merge(clients::routes())
         .merge(letters::routes())
+        .merge(leaving::routes())
         .merge(legal::routes())
         .merge(security::routes())
 }
@@ -118,7 +122,7 @@ fn settings(title: impl Into<String>) -> Page {
     Page::new(title, Section::Settings).crumb("/ajustes", "Ajustes")
 }
 
-/// A secret that is on screen only this time, ready to be copied.
+/// Something that is ready to be copied, such as a secret that is on screen only this time.
 pub fn once(label: &str, value: &str, button: &str) -> Html {
     html! {
         div.stack.tight.narrow {

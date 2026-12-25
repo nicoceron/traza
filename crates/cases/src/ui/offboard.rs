@@ -23,17 +23,23 @@ async fn ask(caller: Caller) -> Out<Page> {
     if closed {
         return Ok(done(&caller));
     }
+    let tenant = caller.read(|tx| Ok(tx.tenant()?.to_owned()))?;
+    let first = traza_access::renewing(&caller, &tenant, false).await?;
     Ok(page("Cerrar el espacio")
         .lead(html! { "Nadie podrá volver a entrar a " strong { (caller.viewer.workspace) } " ni abrir sus casos, que quedan guardados." })
         .body(html! {
             div.cols { (ends(&caller, &impact)) }
             section.narrow {
                 h2 { "Confirma el cierre" }
-                (ui::form(ADDRESS, html! {
-                    (ui::text("name", &format!("Escribe «{}» para confirmar", caller.viewer.workspace)).max(200))
-                    (ui::textarea("reason", "Por qué lo cierras").min(10).max(2000))
-                    div.row { button.btn.danger type="submit" { "Cerrar el espacio" } }
-                }))
+                @if let Some(first) = first {
+                    (ui::note(Tone::Warn, "", html! { (first.text) " " a href=(first.href) { (first.action) } }))
+                } @else {
+                    (ui::form(ADDRESS, html! {
+                        (ui::text("name", &format!("Escribe «{}» para confirmar", caller.viewer.workspace)).max(200))
+                        (ui::textarea("reason", "Por qué lo cierras").min(10).max(2000))
+                        div.row { button.btn.danger type="submit" { "Cerrar el espacio" } }
+                    }))
+                }
             }
         }))
 }
@@ -66,6 +72,7 @@ fn ends(caller: &Caller, impact: &Impact) -> Html {
             ul {
                 li { "Los casos, sus documentos y el historial se conservan según su fecha y sus órdenes." }
                 li { "Lo que alguien ya descargó o copió no se puede recuperar." }
+                li { "Cerrar no borra nada. Antes puedes " a href="/ajustes/espacio" { "descargar o borrar todo" } "." }
                 @if caller.cfg.local() { li { "En este computador lo puedes volver a abrir." } }
                 @else { li { "Para volver a abrirlo hay que escribirle a soporte." } }
             }
@@ -89,8 +96,10 @@ fn done(caller: &Caller) -> Page {
                 }
             } @else {
                 (ui::note(Tone::Info, "", html! {
-                    "Tu sesión también terminó. Lo que ya habías descargado sigue en tu equipo. Para volver a abrir el espacio, "
-                    a href="/support" { "escríbele a soporte" } "."
+                    "Tu sesión también terminó. Lo que ya habías descargado sigue en tu equipo. Para volver a abrir el espacio, o para borrarlo, "
+                    @if let Some(address) = traza_access::contact(caller) {
+                        "escribe a " a href=(format!("mailto:{address}")) { (address) } "."
+                    } @else { "habla con quien opera Traza." }
                 }))
             }
         })
@@ -116,6 +125,7 @@ async fn close(caller: Caller, Form(key, form): Form<Close>) -> Out<Page> {
     if typed != traza_kit::text::fold(&caller.viewer.workspace) {
         return Err(Error::validation(Some("name".into()), "WORKSPACE_NAME_MISMATCH").into());
     }
+    offboard::settled(&caller).await?;
     caller.write(|tx| {
         let tenant = Str::new(tx.tenant()?).map_err(Error::internal)?;
         let body = CloseWorkspace { confirm_tenant_id: tenant, reason: form.reason };

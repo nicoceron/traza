@@ -4,7 +4,7 @@ use traza_cases::{ui::Sheet, work::Kind};
 use traza_db::Tx;
 use traza_kit::Result;
 use traza_web::{
-    Html, html, options,
+    Html, html, on_paper, options,
     ui::{self, Mark},
 };
 
@@ -23,7 +23,7 @@ pub fn panel(tx: &Tx, sheet: &Sheet) -> Result<Option<Html>> {
     }
     let watched = watch::of_cases(tx, &[work.case_id.as_str()], 1)?.into_iter().next();
     let (writes, tells) = (tx.can(WRITE), tx.can(MANAGE));
-    if watched.is_none() && !writes {
+    if on_paper() || watched.is_none() && !writes {
         return Ok(None);
     }
     Ok(Some(html! {

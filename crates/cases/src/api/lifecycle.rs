@@ -71,6 +71,7 @@ async fn offboard(
     Key(key): Key,
     Body(body): Body<CloseWorkspace>,
 ) -> Out<Json<Closed>> {
+    offboard::settled(&caller).await?;
     Ok(Json(caller.write(|tx| offboard::close(tx, &body, &key))?))
 }
 

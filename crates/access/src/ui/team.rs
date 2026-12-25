@@ -4,7 +4,7 @@ use http::{HeaderMap, HeaderValue, header};
 use serde::Deserialize;
 use traza_kit::{Error, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Response, Routes, Via, html, redirect_with,
+    Caller, Form, Html, Out, Page, Response, Routes, Via, html, on_paper, redirect_with,
     ui::{self, Choice, Mark, Tone},
 };
 
@@ -29,6 +29,7 @@ pub(super) fn routes() -> Routes {
         .form("/team/usar", act_as)
         .form("/team/espacio", rename)
         .form("/team/espacios", switch)
+        .keeps(&["/team"])
 }
 
 async fn list(caller: Caller) -> Out<Page> {
@@ -48,20 +49,20 @@ async fn list(caller: Caller) -> Out<Page> {
         .lead("Quién trabaja en este espacio y qué puede hacer cada persona.")
         .actions(html! { @if manages { (invite_button(entrance)) } })
         .body(html! {
-            div.split {
-                div.stack {
-                    section {
-                        h2 { "Personas con acceso" }
-                        ul.items { @for mate in &active { (show(mate)) } }
-                        @if let Some(text) = hint(entrance, active.len(), manages) { p.muted { (text) } }
-                    }
-                    @if !pending.is_empty() { (waiting(&caller, &pending)) }
-                    @if manages && !gone.is_empty() {
-                        (ui::more("Personas sin acceso", html! { ul.items { @for mate in &gone { (show(mate)) } } }))
-                    }
+            @let (paper, people) = (on_paper(), active.len());
+            @let who = html! {
+                section {
+                    h2 { "Personas con acceso" }
+                    ul.items { @for mate in &active { (show(mate)) } }
+                    @if let Some(text) = hint(entrance, people, manages).filter(|_| !paper) { p.muted { (text) } }
                 }
-                aside.stack { (about(&caller, manages, &places)) }
-            }
+                @if !pending.is_empty() { (waiting(&caller, &pending)) }
+                @if (manages || paper) && !gone.is_empty() {
+                    (ui::more("Personas sin acceso", html! { ul.items { @for mate in &gone { (show(mate)) } } }))
+                }
+            };
+            @if paper { (who) }
+            @else { div.split { div.stack { (who) } aside.stack { (about(&caller, manages, &places)) } } }
         }))
 }
 
@@ -93,7 +94,7 @@ fn hint(entrance: Entrance, people: usize, manages: bool) -> Option<&'static str
 }
 
 /// What someone can do, in words that people use.
-pub(super) fn can(mate: &Mate) -> (&'static str, &'static str) {
+pub(crate) fn can(mate: &Mate) -> (&'static str, &'static str) {
     match mate.role {
         Some(role) => (role.label(), role.explain()),
         None => ("Control total", "Hace todo, también aprobar casos y administrar la instalación."),
@@ -101,10 +102,11 @@ pub(super) fn can(mate: &Mate) -> (&'static str, &'static str) {
 }
 
 fn entry(caller: &Caller, entrance: Entrance, mate: &Mate) -> Html {
-    let me = mate.id == caller.viewer.principal;
+    let paper = on_paper();
+    let me = mate.id == caller.viewer.principal && !paper;
     let manages = caller.can("membership:manage");
     let (label, explain) = can(mate);
-    let email = mate.email.as_ref().filter(|email| manages && **email != mate.name);
+    let email = mate.email.as_ref().filter(|email| (manages || paper) && **email != mate.name);
     html! {
         li {
             div {
@@ -122,7 +124,7 @@ fn entry(caller: &Caller, entrance: Entrance, mate: &Mate) -> Html {
             }
             div.aside {
                 @if me { (ui::mark(Mark::Full, "Eres tú")) }
-                @else if entrance == Entrance::Computer && mate.active { (use_as(mate)) }
+                @else if entrance == Entrance::Computer && mate.active && !paper { (use_as(mate)) }
             }
         }
     }

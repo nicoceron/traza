@@ -34,20 +34,21 @@ impl Drop for Turn {
 }
 
 impl App {
-    /// Starts some work, unless it is going on already or there are `most` of its kind.
+    /// Starts some work, unless it is going on already or there are `most` of its kind. Says
+    /// whether it started.
     pub fn start(
         self: &Arc<Self>,
         kind: &'static str,
         id: &str,
         most: usize,
         work: impl Future<Output = Result<()>> + Send + 'static,
-    ) {
+    ) -> bool {
         let name = (kind, id.to_owned());
         {
             let mut names = self.going.names();
             let full = names.iter().filter(|(other, _)| *other == kind).count() >= most;
             if full || !names.insert(name.clone()) {
-                return;
+                return false;
             }
         }
         let turn = Turn { app: self.clone(), name };
@@ -56,6 +57,7 @@ impl App {
                 tracing::warn!(kind, id = turn.name.1, code = error.code(), "work stopped");
             }
         });
+        true
     }
 
     pub fn is_going(&self, kind: &'static str, id: &str) -> bool {

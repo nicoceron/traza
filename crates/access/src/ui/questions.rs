@@ -92,7 +92,7 @@ fn paying() -> Html {
         }))
         (more("¿Puedo cancelar?", html! {
             p {
-                "Sí, desde tu cuenta. Usas el plan hasta el final del período que pagaste. Después puedes leer lo que guardaste. "
+                "Sí, desde tu cuenta. Usas el plan hasta el final del período que pagaste. Después puedes leer lo que guardaste, descargarlo todo en un archivo y pedir que lo borremos. "
                 a href="/terminos" { "Términos, cancelaciones y devoluciones" }
             }
         }))

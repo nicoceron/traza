@@ -34,6 +34,16 @@ pub fn routes() -> Routes {
         .merge(data::routes())
         .merge(removal::routes())
         .form("/cases/{case}/listas-propias", compare)
+        .keeps(&[
+            "/lists",
+            "/lists/{list}",
+            "/lists/{list}/casos",
+            "/lists/{list}/comprobante",
+            "/lists/{list}/datos",
+            "/lists/{list}/entradas/{entry}",
+            "/lists/{list}/entradas/{entry}/comprobante",
+            "/lists/{list}/versiones",
+        ])
 }
 
 /// Reads a cell of a form that may come empty.
@@ -160,7 +170,8 @@ impl Frame {
     }
 }
 
-fn href(list: &str, part: &str) -> String {
+/// Address of a list, or of something in it.
+pub fn href(list: &str, part: &str) -> String {
     let slash = if part.is_empty() || part.starts_with('?') { "" } else { "/" };
     format!("/lists/{list}{slash}{part}")
 }

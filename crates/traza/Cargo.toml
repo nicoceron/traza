@@ -27,6 +27,7 @@ traza-cases.workspace = true
 traza-db.workspace = true
 traza-geo.workspace = true
 traza-kit.workspace = true
+traza-leave.workspace = true
 traza-mail.workspace = true
 traza-market.workspace = true
 traza-net.workspace = true

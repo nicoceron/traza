@@ -3,7 +3,7 @@
 use traza_db::Names;
 use traza_kit::{fmt, time};
 use traza_web::{
-    Caller, Html, html,
+    Caller, Html, html, on_paper,
     ui::{self, Tone},
 };
 
@@ -69,7 +69,11 @@ pub(super) fn standing(opened: &Opened, caller: &Caller) -> Html {
         (_, Reading::NoTextLayer) => ui::notice(
             Tone::Info,
             "Este documento no trae texto",
-            "Parece una copia escaneada. Descárgalo, mira lo que dice y escribe a mano la frase y el dato.",
+            if on_paper() {
+                "Parece una copia escaneada."
+            } else {
+                "Parece una copia escaneada. Descárgalo, mira lo que dice y escribe a mano la frase y el dato."
+            },
         ),
         (_, Reading::Failed) => ui::notice(Tone::Warn, "Traza no pudo leer el texto", reason),
         _ => html! {},

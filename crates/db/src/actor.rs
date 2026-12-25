@@ -9,6 +9,8 @@ pub struct Actor {
     pub principal: Option<String>,
     pub tenant: Option<String>,
     pub trace: String,
+    /// Whether it may only look, whatever its roles allow.
+    pub reads: bool,
 }
 
 impl Actor {
@@ -19,12 +21,13 @@ impl Actor {
             principal: Some(principal.into()),
             tenant: tenant.map(Into::into),
             trace: trace.into(),
+            reads: false,
         }
     }
 
     /// Nobody signed in: public pages, shared reports, the login itself.
     pub fn public(trace: &str) -> Self {
-        Self { principal: None, tenant: None, trace: trace.into() }
+        Self { principal: None, tenant: None, trace: trace.into(), reads: false }
     }
 
     /// Internal work started by the scheduler.
@@ -33,7 +36,14 @@ impl Actor {
             principal: Some(Self::SYSTEM.into()),
             tenant: None,
             trace: format!("{job}-{}", uuid::Uuid::new_v4().simple()),
+            reads: false,
         }
+    }
+
+    /// The same actor when it may only look.
+    #[must_use]
+    pub fn reading(self) -> Self {
+        Self { reads: true, ..self }
     }
 
     /// The same actor working inside one workspace.
@@ -257,4 +267,14 @@ pub fn permissions_for<S: AsRef<str>>(roles: &[S]) -> Result<Vec<String>> {
         permissions.extend(role.permissions.iter().map(|permission| (*permission).to_owned()));
     }
     Ok(permissions.into_iter().collect())
+}
+
+/// What is left of some permissions for whoever may only look, sorted.
+pub fn looking(held: &[String]) -> Vec<String> {
+    let every = held.iter().any(|one| one == "*");
+    let all = ROLES.iter().flat_map(|role| role.permissions).copied();
+    let looks = all.filter(|one| one.ends_with(":read") || *one == "private_list:screen");
+    let left = looks.filter(|one| every || held.iter().any(|mine| mine == one));
+    let left: std::collections::BTreeSet<_> = left.map(str::to_owned).collect();
+    left.into_iter().collect()
 }

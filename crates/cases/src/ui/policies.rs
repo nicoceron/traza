@@ -156,8 +156,12 @@ fn validity(hours: i64) -> String {
 fn history(id: &str, versions: &[Policy], names: &Names) -> Html {
     let rows: Vec<_> = versions
         .iter()
-        .map(|policy| {
-            let title = html! { a href=(format!("/policies/{id}?version={}", policy.revision)) { "Versión " (policy.revision) } " de " (names.of(&policy.updated_by)) };
+        .enumerate()
+        .map(|(at, policy)| {
+            // The first is the page without a version, so there are not two of the same one.
+            let place = format!("/policies/{id}");
+            let place = if at == 0 { place } else { format!("{place}?version={}", policy.revision) };
+            let title = html! { a href=(place) { "Versión " (policy.revision) } " de " (names.of(&policy.updated_by)) };
             (policy.updated_at, title, Some(html! { (policy.status.label()) }))
         })
         .collect();

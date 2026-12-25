@@ -8,7 +8,7 @@ use traza_cases::{
 };
 use traza_kit::{time, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Response, Routes, html,
+    Caller, Form, Html, Out, Page, Path, Response, Routes, html, on_paper,
     ui::{self, Item, Mark, Tone},
 };
 
@@ -38,6 +38,9 @@ async fn tab(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     })?;
     let issued = current(&sheet, &reports);
     let listed = all(&caller, &sheet, &reports, removed);
+    if on_paper() {
+        return Ok(sheet.page(listed));
+    }
     let links = outside(&case, &shared);
     let page = if let Some(report) = issued {
         sheet.page(html! {
@@ -129,6 +132,9 @@ fn all(caller: &Caller, sheet: &Sheet, reports: &[Listed], removed: Amount) -> H
             other => item.meta(ui::mark(Mark::Half, other.label())),
         }
     };
+    let older =
+        |report: &Listed| report.state.status.done() && report.revision < sheet.work.revision;
+    let older = reports.iter().any(older);
     html! {
         section {
             h2 { "Informes emitidos" }
@@ -141,10 +147,13 @@ fn all(caller: &Caller, sheet: &Sheet, reports: &[Listed], removed: Amount) -> H
                     }
                 }
             } @else if reports.is_empty() {
-                p.muted { "Ninguno todavía. Cuando emitas el primero, queda aquí con su PDF." }
+                p.muted {
+                    @if on_paper() { "Ninguno." }
+                    @else { "Ninguno todavía. Cuando emitas el primero, queda aquí con su PDF." }
+                }
             }
             @if !reports.is_empty() {
-                @if reports.iter().any(|report| report.state.status.done() && report.revision < sheet.work.revision) {
+                @if older && !on_paper() {
                     p { a href=(sheet.href("informes/comparar")) { "Comparar informes" } }
                 }
                 (ui::items(reports.iter().take(FIRST).map(row)))

@@ -81,6 +81,16 @@ impl Vault {
         Ok(Self { signing: *signing, sealing: *sealing })
     }
 
+    /// What only the holder of a random token can open. The key is not kept anywhere.
+    pub fn of(token: &str) -> Self {
+        let mut key =
+            Hmac::<Sha256>::new_from_slice(token.as_bytes()).expect("HMAC accepts any key length");
+        key.update(b"traza vault");
+        let key = key.finalize().into_bytes();
+        let half = |at: usize| std::array::from_fn(|byte| key[at + byte]);
+        Self { signing: half(0), sealing: half(16) }
+    }
+
     fn proof(&self, sealed: &[u8]) -> Hmac<Sha256> {
         let mut proof =
             Hmac::<Sha256>::new_from_slice(&self.signing).expect("HMAC accepts any key length");

@@ -3,7 +3,7 @@
 
 use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
-use traza_db::{Event, Row, Tx, rusqlite};
+use traza_db::{Event, Pepper, Row, Tx, rusqlite};
 use traza_kit::{At, Error, Result, canonical, choice};
 
 use super::{Every, Plan, plans};
@@ -199,10 +199,18 @@ pub(crate) fn close(tx: &Tx, tenant: &str, basis: Basis) -> Result<()> {
     keep(tx, tenant, &term)
 }
 
+/// What recognizes whoever tried the service: the account they came with and their mailbox.
+fn marks(pepper: &Pepper, identity: &Identity) -> [String; 2] {
+    [
+        pepper.mark(&format!("trial:{}|{}", identity.issuer, identity.subject)),
+        pepper.mark(&format!("trial:{}", mailbox(&identity.email))),
+    ]
+}
+
 /// Whether someone can still try the service.
-pub(crate) fn untried(tx: &Tx, identity: &Identity) -> Result<bool> {
-    let sql = "SELECT 1 FROM billing_trial WHERE issuer = ? AND subject = ? OR mailbox = ?";
-    Ok(!tx.exists(sql, (&identity.issuer, &identity.subject, mailbox(&identity.email)))?)
+pub(crate) fn untried(tx: &Tx, pepper: &Pepper, identity: &Identity) -> Result<bool> {
+    let sql = "SELECT 1 FROM billing_tried WHERE mark IN (?, ?)";
+    Ok(!tx.exists(sql, marks(pepper, identity))?)
 }
 
 /// The mailbox behind an address. What follows a plus sign, and the dots of a Gmail address, only
@@ -221,15 +229,19 @@ pub(crate) fn used() -> Error {
 }
 
 /// Starts the days in which a workspace tries Traza without paying.
-pub(crate) fn begin_trial(tx: &Tx, tenant: &str, identity: &Identity) -> Result<()> {
-    if !untried(tx, identity)? {
+pub(crate) fn begin_trial(
+    tx: &Tx,
+    pepper: &Pepper,
+    tenant: &str,
+    identity: &Identity,
+) -> Result<()> {
+    if !untried(tx, pepper, identity)? {
         return Err(used());
     }
-    tx.run(
-        "INSERT INTO billing_trial (issuer, subject, tenant_id, started_at, mailbox)
-         VALUES (?, ?, ?, ?, ?)",
-        (&identity.issuer, &identity.subject, tenant, tx.now(), mailbox(&identity.email)),
-    )?;
+    for mark in marks(pepper, identity) {
+        let sql = "INSERT INTO billing_tried (mark, started_at) VALUES (?, ?)";
+        tx.run(sql, (mark, tx.now()))?;
+    }
     let (plan, days) = plans().trial();
     let term = Term {
         basis: Basis::Trial,

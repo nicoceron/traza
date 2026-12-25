@@ -9,6 +9,7 @@ mod api;
 pub mod attach;
 pub mod capability;
 mod hooks;
+mod keep;
 pub mod observe;
 pub mod plan;
 pub mod query;
@@ -38,6 +39,6 @@ pub fn routes() -> Routes {
 pub fn install(app: App) -> App {
     traza_web::assets::add(ui::ASSETS);
     let assistant = Assistant::new(&app.cfg).unwrap_or_else(|error| panic!("{error}"));
-    let app = app.with(assistant).finder(hooks::Saved);
+    let app = app.with(assistant).finder(hooks::Saved).keeper(keep::Kept);
     app.job("investigations", ROUND, run::work::rounds).job("assistant", SWEEP, work::forget)
 }

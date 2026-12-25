@@ -171,12 +171,14 @@ pub(crate) fn charged(tx: &Tx, tenant: &str) -> Result<bool> {
 /// away from people and keys. A report shared by someone else and the files they ask for belong
 /// to another workspace, which answers for its own subscription.
 fn free(path: &str) -> bool {
-    const START: [&str; 20] = [
+    const START: [&str; 23] = [
         "/entrar",
         "/salir",
         "/empezar",
         "/correos/",
         "/ajustes/correos",
+        "/ajustes/espacio",
+        "/lifecycle/cerrar",
         "/suscripcion",
         "/team/personas/",
         "/team/espacios",
@@ -189,6 +191,7 @@ fn free(path: &str) -> bool {
         "/v1/auth/",
         "/v1/billing/",
         "/v1/identity/members/",
+        "/v1/lifecycle/workspace/",
         "/v1/shared/",
         "/v1/submissions/",
         "/v1/support/",
@@ -274,7 +277,7 @@ impl Billing {
         Viewer { suspended, news, ..viewer }
     }
 
-    /// Whether Traza goes on working by itself for a workspace.
+    /// Whether a workspace has what Traza needs to go on working by itself for it.
     pub(crate) fn works(app: &App, tenant: &str) -> bool {
         match Payer::find(app, Some(tenant)) {
             Ok(payer) => payer.is_none_or(|payer| payer.best.is_some()),
@@ -305,6 +308,17 @@ impl Billing {
             let _ = billing.said(&external, false).await;
             billing.0.memory.lock().asking.retain(|one| *one != external);
         });
+    }
+
+    /// Whether the subscription of a workspace would go on charging if nobody could enter it.
+    pub(crate) async fn renews(app: &App, tenant: &str, now: bool) -> Result<bool> {
+        let Some(billing) = app.find::<Self>() else { return Ok(false) };
+        let sql = "SELECT external_id FROM billing_workspace WHERE tenant_id = ?";
+        let found =
+            app.db.read(&Actor::system("billing"), |tx| tx.value::<String>(sql, [tenant]))?;
+        let Some(external) = found else { return Ok(false) };
+        let said = billing.said(&external, now).await.map_err(|_| unavailable())?;
+        Ok(said.pending && said.card.is_none_or(|card| !card.canceling))
     }
 
     /// Whether a customer of Polar is one of our workspaces.

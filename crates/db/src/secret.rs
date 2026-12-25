@@ -42,6 +42,12 @@ impl Pepper {
         URL_SAFE_NO_PAD.encode(bytes)
     }
 
+    /// Something that recognizes a text later without keeping it. Nobody can guess the text from
+    /// its mark without the key of the installation.
+    pub fn mark(&self, text: &str) -> String {
+        self.keyed(text)
+    }
+
     fn keyed(&self, token: &str) -> String {
         let mut mac =
             Hmac::<Sha256>::new_from_slice(&self.key).expect("HMAC accepts any key length");

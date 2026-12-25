@@ -16,7 +16,7 @@ pub use state::{FileKind, ReportFile, ReportResult, Request, State, Status};
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use traza_cases::{Cases, work::Revision};
+use traza_cases::{Cases, folder, work::Revision};
 use traza_db::{Event, Key, Tx};
 use traza_kit::{At, Error, Identifier, Result, digest};
 
@@ -94,13 +94,25 @@ pub(crate) fn bind(tx: &Tx, work: &Revision, report: &str) -> Result<()> {
 pub fn list(tx: &Tx, cases: &Cases, case: &str) -> Result<Vec<Listed>> {
     tx.require("report:read")?;
     cases.get(tx, case, None)?;
+    newest(tx, case, 50)
+}
+
+/// Every report of a case that can still be opened, newest first.
+pub fn every(tx: &Tx, case: &str) -> Result<Vec<Listed>> {
+    tx.require("report:read")?;
+    folder::visible(tx, case)?;
+    newest(tx, case, -1)
+}
+
+/// Without a limit when it is negative.
+fn newest(tx: &Tx, case: &str, limit: i64) -> Result<Vec<Listed>> {
     let rows = tx.all(
         "SELECT w.revision, r.payload_json FROM work_report w
          JOIN reports_report_request r ON r.report_id = w.report_id AND r.tenant_id = w.tenant_id
          WHERE w.tenant_id = ? AND w.case_id = ? AND NOT EXISTS
             (SELECT 1 FROM report_removal_member m WHERE m.report_id = w.report_id)
-         ORDER BY w.requested_at DESC, w.report_id LIMIT 50",
-        (tx.tenant()?, case),
+         ORDER BY w.requested_at DESC, w.report_id LIMIT ?",
+        (tx.tenant()?, case, limit),
         |row| Ok((row.get(0)?, row.get::<_, String>(1)?)),
     )?;
     rows.into_iter()

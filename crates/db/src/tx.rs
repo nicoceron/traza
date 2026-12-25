@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension, Params, Row};
 use serde::{Serialize, de::DeserializeOwned};
 use traza_kit::{At, Error, Result, canonical};
 
-use crate::{Actor, Principal, permissions_for};
+use crate::{Actor, Principal, actor::looking, permissions_for};
 
 /// One transaction, bound to the person acting and their workspace.
 pub struct Tx<'c> {
@@ -32,7 +32,7 @@ impl<'c> Tx<'c> {
                 permissions: permissions_for(&["internal_service"])?,
             }));
         }
-        let principal = self
+        let mut principal = self
             .one(
                 "SELECT principal_type, tenant_id, roles_json, permissions_json
                  FROM identity_principal WHERE principal_id = ? AND active = 1",
@@ -55,6 +55,9 @@ impl<'c> Tx<'c> {
             && principal.principal_type != "internal_service"
         {
             return Err(scope_mismatch());
+        }
+        if self.actor.reads {
+            principal.permissions = looking(&principal.permissions);
         }
         Ok(Some(principal))
     }
@@ -115,7 +118,11 @@ impl<'c> Tx<'c> {
     }
 
     fn acting(&self, principal: &str, tenant: &str) -> Result<Tx<'c>> {
-        let actor = Actor::person(principal, Some(tenant), &self.actor.trace);
+        let actor = Actor {
+            principal: Some(principal.into()),
+            tenant: Some(tenant.into()),
+            ..self.actor.clone()
+        };
         let mut tx =
             Tx { conn: self.conn, actor, principal: None, now: self.now, writable: self.writable };
         tx.principal = tx.load_principal()?;
@@ -131,6 +138,7 @@ impl<'c> Tx<'c> {
                 principal: Some(id.into()),
                 tenant: Some(tenant.into()),
                 trace: self.actor.trace.clone(),
+                reads: self.actor.reads,
             },
             principal: Some(Principal {
                 principal_id: id.into(),

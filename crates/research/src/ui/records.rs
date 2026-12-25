@@ -12,7 +12,7 @@ use traza_kit::{
 use traza_market::names;
 use traza_territory::{map, places};
 use traza_web::{
-    Caller, Html, Out, Page, Path, Query, Routes, html,
+    Caller, Html, Out, Page, Path, Query, Routes, html, on_paper,
     ui::{self, Cell, Choice, Column, cell},
 };
 
@@ -220,8 +220,8 @@ impl Listing<'_> {
         let of_plan = plan.and_then(|plan| plan.step(step));
         let name = of_plan.map_or(step, |step| &step.title);
         let name = if kind == Kind::ListCheck { "Listas que se consultaron" } else { name };
-        let chosen = self.asked.paso.is_some();
-        let few = if chosen { items } else { &items[..items.len().min(FEW)] };
+        let all = self.asked.paso.is_some() || on_paper();
+        let few = if all { items } else { &items[..items.len().min(FEW)] };
         // A column that no record fills says nothing.
         let fields: Vec<_> = columns(kind)
             .iter()

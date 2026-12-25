@@ -3,7 +3,7 @@
 mod changes;
 mod compare;
 mod cover;
-mod read;
+pub(crate) mod read;
 mod retention;
 mod said;
 mod share;
@@ -29,10 +29,15 @@ pub fn routes() -> Routes {
         .merge(share::routes())
         .merge(shared::routes())
         .merge(retention::routes())
+        .keeps(&[
+            "/cases/{case}/informes",
+            "/cases/{case}/informes/{report}",
+            "/cases/{case}/informes/{report}/archivo/{kind}",
+        ])
 }
 
 /// Address of one report of a case, or of something about it.
-fn place(case: &str, report: &str, part: &str) -> String {
+pub(crate) fn place(case: &str, report: &str, part: &str) -> String {
     let slash = if part.is_empty() { "" } else { "/" };
     cases::href(case, &format!("informes/{report}{slash}{part}"))
 }
@@ -58,7 +63,7 @@ fn paper(
 }
 
 /// Name of a downloaded file. The one of a covered copy says nothing about the case.
-fn file_name(covered: bool, title: &str, revision: i64, kind: FileKind) -> String {
+pub(crate) fn file_name(covered: bool, title: &str, revision: i64, kind: FileKind) -> String {
     let name = if covered {
         "extracto-de-informe".into()
     } else {
@@ -74,6 +79,6 @@ fn file_name(covered: bool, title: &str, revision: i64, kind: FileKind) -> Strin
 }
 
 /// What a report is called in a list.
-fn genre(state: &State) -> &'static str {
+pub(crate) fn genre(state: &State) -> &'static str {
     if state.template_code == issued::COVERED { "Copia con partes cubiertas" } else { "Informe" }
 }

@@ -8,7 +8,7 @@ use traza_web::{App, Gate, Req, Via, Viewer};
 use crate::{
     bearer,
     billing::Billing,
-    plan,
+    leaving, plan,
     session::{self, Jar, Session},
     workspace,
 };
@@ -23,7 +23,8 @@ pub struct LinkGate;
 
 impl Gate for HostedGate {
     fn identify(&self, app: &App, request: &Parts, trace: &str) -> Result<Option<Viewer>> {
-        Ok(identify(app, request, trace)?.map(|viewer| Billing::look(app, viewer)))
+        let viewer = identify(app, request, trace)?;
+        Ok(viewer.map(|viewer| leaving::tell(app, Billing::look(app, viewer))))
     }
 
     fn admits(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()> {
@@ -35,18 +36,28 @@ impl Gate for HostedGate {
     }
 
     fn works(&self, app: &App, tenant: &str) -> bool {
-        Billing::works(app, tenant)
+        open(app, tenant) && Billing::works(app, tenant)
     }
 }
 
 impl Gate for LinkGate {
     fn identify(&self, app: &App, request: &Parts, trace: &str) -> Result<Option<Viewer>> {
-        identify(app, request, trace)
+        Ok(identify(app, request, trace)?.map(|viewer| leaving::tell(app, viewer)))
     }
 
     fn admits(&self, _: &App, _: &Viewer, _: &str) -> Result<()> {
         Ok(())
     }
+
+    fn works(&self, app: &App, tenant: &str) -> bool {
+        open(app, tenant)
+    }
+}
+
+/// Whether people can enter a workspace. Nothing new is written in one that closed.
+fn open(app: &App, tenant: &str) -> bool {
+    let sql = "SELECT 1 FROM identity_tenant WHERE tenant_id = ? AND status = 'active'";
+    app.db.read(&Actor::system("gate"), |tx| tx.exists(sql, [tenant])).unwrap_or(false)
 }
 
 fn identify(app: &App, request: &Parts, trace: &str) -> Result<Option<Viewer>> {

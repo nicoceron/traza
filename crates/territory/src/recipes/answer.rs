@@ -12,7 +12,7 @@ choice! {
     /// source failed.
     pub enum Delivery {
         Fetched = "fetched" => "Recién consultado",
-        Reused = "reused" => "Consultado hoy",
+        Reused = "reused" => "Leído antes el mismo día",
         Stale = "stale" => "Última copia disponible",
     }
 }

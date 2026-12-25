@@ -6,7 +6,7 @@ use traza_kit::{Identifier, List, Str, Text, fmt, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes,
     axum::response::IntoResponse,
-    html, options, redirect,
+    html, on_paper, options, redirect,
     ui::{self, Choice, Section, Tone},
 };
 
@@ -75,7 +75,7 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
         (desk.left().notice())
         div.split {
             div.stack {
-                (missing(&desk, cases, &ready, me, approves))
+                @if !on_paper() { (missing(&desk, cases, &ready, me, approves)) }
                 (scope(&desk, edits))
                 (notes::section(&desk.names, &folder, &desk.work.content.note, note))
             }

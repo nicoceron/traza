@@ -17,6 +17,10 @@ use axum::{
 use futures::FutureExt;
 use http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts};
 use tokio::{net::TcpListener, sync::Semaphore};
+use tower_http::compression::{
+    CompressionLayer,
+    predicate::{DefaultPredicate, NotForContentType, Predicate},
+};
 use traza_kit::{Error, Identifier, Kind, Result};
 
 use crate::{
@@ -68,7 +72,7 @@ pub async fn serve(
         }),
     };
     let _jobs = jobs::start(&app);
-    let (router, _) = routes.into_parts();
+    let (router, _, paths) = routes.into_parts();
     let router: Router = router
         .route("/a/{hash}/{*name}", get(assets::serve))
         .route("/icono.svg", get(async || assets::fixed("icon.svg")))
@@ -80,13 +84,21 @@ pub async fn serve(
             Fault(Error::missing("NOT_FOUND", "Esa acción no existe en esta dirección."))
         })
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
-        .with_state(app)
+        .with_state(app.clone());
+    app.within.open(router.clone(), paths)?;
+    // A file that is already compressed only wastes time.
+    let worth = DefaultPredicate::new()
+        .and(NotForContentType::const_new("application/zip"))
+        .and(NotForContentType::const_new("application/pdf"))
+        .and(NotForContentType::const_new("application/vnd.openxmlformats"));
+    let router = router
         .layer(from_fn_with_state(edge, boundary))
-        .layer(tower_http::compression::CompressionLayer::new());
-    axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
+        .layer(CompressionLayer::new().compress_when(worth));
+    let served = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(stop)
-        .await?;
-    Ok(())
+        .await;
+    app.within.close();
+    Ok(served?)
 }
 
 async fn boundary(
@@ -113,6 +125,7 @@ async fn boundary(
         query: parts.uri.query().unwrap_or_default().to_owned(),
         viewer: None,
         flash: None,
+        paper: false,
         fields: Default::default(),
     };
     let admitted = if asset { Ok(None) } else { admit(&edge, &parts, &mut context).await };

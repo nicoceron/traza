@@ -10,7 +10,8 @@ use traza_db::Names;
 use traza_kit::{Result, Str, choice, text::mentions, unchecked};
 use traza_mail::mailer;
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, redirect, redirect_with,
+    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, on_paper, redirect,
+    redirect_with,
     ui::{self, Column},
 };
 
@@ -37,6 +38,11 @@ choice! {
     enum Whose {
         Team = "equipo" => "Lo de todo el equipo",
     }
+}
+
+/// The name of the list. A copy of the workspace has what everybody follows.
+pub fn title() -> &'static str {
+    if on_paper() { "Lo que sigue el equipo" } else { "Lo que sigues" }
 }
 
 /// The links between what one person follows and what everybody does. Nobody needs them while
@@ -91,7 +97,7 @@ async fn list(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
                     (ways())
                 }
             };
-            return listing(tx, "Lo que sigues", body);
+            return listing(tx, title(), body);
         }
         let found: Vec<&Thing> = all
             .iter()
@@ -106,7 +112,7 @@ async fn list(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
         let names = shared(&all, me).then_some(&names);
         let busy = shown.iter().any(|thing| thing.busy(tx.now()));
         let body = html! {
-            (reach(&caller)?)
+            @if !on_paper() { (reach(&caller)?) }
             (ui::swap_form(HERE, "#seguido", html! {
                 @if let Some(whose) = asked.ver { (ui::hidden("ver", whose)) }
                 div.filters { (ui::search("q", "Buscar").value(&asked.q).max(120).placeholder("Nombre o número")) }
@@ -117,12 +123,14 @@ async fn list(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
                 @else if asked.q.is_empty() { p data-say { "Todavía no sigues nada. Mira lo que sigue el equipo o empieza con algo tuyo." } }
                 @else { p data-say { "Nada coincide con «" (asked.q) "»." } }
             }
-            (ui::more("Cómo seguir algo más", html! {
-                p { "Abre lo que te importa y usa el botón Seguir." }
-                (ways())
-            }))
+            @if !on_paper() {
+                (ui::more("Cómo seguir algo más", html! {
+                    p { "Abre lo que te importa y usa el botón Seguir." }
+                    (ways())
+                }))
+            }
         };
-        listing(tx, "Lo que sigues", body)
+        listing(tx, title(), body)
     })?)
 }
 
@@ -196,6 +204,8 @@ fn table(things: &[&Thing], names: Option<&Names>, me: &str, counts: &Counts) ->
 
 /// `Tú`, `Tú y Ana Cárdenas`, `Ana Cárdenas y 3 más`
 fn followers(thing: &Thing, names: &Names, me: &str) -> String {
+    // Whoever reads a copy may not be who took it.
+    let me = if on_paper() { "" } else { me };
     let own = thing.has(me).then(|| "Tú".to_owned());
     let others = thing.people.iter().filter(|person| *person != me);
     let all: Vec<String> =

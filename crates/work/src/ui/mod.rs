@@ -11,7 +11,7 @@ mod panel;
 mod portfolios;
 mod review;
 mod watches;
-mod words;
+pub(crate) mod words;
 
 use traza_db::{Person, Tx};
 use traza_kit::Result;
@@ -37,6 +37,20 @@ pub fn routes() -> Routes {
         .merge(batches::routes())
         .merge(portfolios::routes())
         .merge(messages::routes())
+        .keeps(&[
+            "/changes/{change}",
+            "/work/cambios?ver=todos",
+            "/work/lotes",
+            "/work/lotes/{batch}",
+            "/work/lotes/{batch}/descargar",
+            "/work/novedades?ver=equipo",
+            "/work/portafolios",
+            "/work/portafolios/{portfolio}",
+            "/work/seguimientos",
+            "/work/seguimientos/{watch}",
+            "/work/siguiendo?ver=equipo",
+            "/work/siguiendo/{thing}",
+        ])
 }
 
 /// One of the lists of this part, with the others at hand.
@@ -44,7 +58,7 @@ fn listing(tx: &Tx, title: &str, body: impl ToHtml) -> Result<Page> {
     let mut tabs = vec![
         Tab::new("/work", "Resumen"),
         Tab::new(follow::NEWS, "Novedades"),
-        Tab::new(follow::HERE, "Lo que sigues"),
+        Tab::new(follow::HERE, follows::title()),
     ];
     if tx.can(READ) {
         tabs.extend([

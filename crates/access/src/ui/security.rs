@@ -8,6 +8,7 @@ use traza_web::{App, Html, Page, Routes, Shared, axum::extract::State, html, ui:
 
 use super::{legal::outside, sells};
 use crate::{
+    leaving::DAYS,
     mailed::MINUTES,
     oidc::Provider,
     operator::{Operator, operator},
@@ -82,6 +83,9 @@ fn keeping(app: &App) -> Html {
                 li { "Las claves de otros servicios que escribes en Traza se guardan cifradas." }
                 li { "Cada archivo que subes espera en cuarentena hasta que se revisa. Lo lee un programa aparte, que no puede escribir y tiene el tiempo y la memoria limitados." }
                 li { "Traza hace una copia de la base de datos cada día y la conserva " (COPY_DAYS) " días. Si borras un documento, su archivo y su texto se borran en el momento, y de las copias desaparecen a los " (COPY_DAYS) " días." }
+                @if sells(app) {
+                    li { "Puedes descargar todo tu espacio en un archivo que se abre sin Traza, y pedir que lo borremos. Pasan " (DAYS) " días por si fue un error, y te queda un comprobante." }
+                }
             }
         }
     }

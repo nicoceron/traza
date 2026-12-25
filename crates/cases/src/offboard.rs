@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use traza_db::{Key, Tx};
 use traza_kit::{Error, Result, Str, unchecked};
+use traza_web::Caller;
 
 use crate::lifecycle::{Reason, once, record};
 
@@ -70,6 +71,16 @@ pub fn impact(tx: &Tx) -> Result<Impact> {
              AND cpdi_utc_deadline(expires_at) > cpdi_utc_deadline(?)",
         )?,
     })
+}
+
+/// Refuses to close a workspace whose subscription still renews.
+pub async fn settled(caller: &Caller) -> Result<()> {
+    caller.require("membership:manage")?;
+    let tenant = caller.read(|tx| Ok(tx.tenant()?.to_owned()))?;
+    match traza_access::renewing(caller, &tenant, true).await? {
+        Some(why) => Err(Error::conflict("WORKSPACE_NOT_READY", why.text)),
+        None => Ok(()),
+    }
 }
 
 /// Ends every session, key, invitation and shared link, and hides every case.

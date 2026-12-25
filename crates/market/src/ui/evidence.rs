@@ -6,7 +6,7 @@ use serde_json::Value;
 use traza_cases::work::{Evidence, EvidenceKind};
 use traza_kit::{At, fmt, nit, time};
 use traza_web::{
-    Html, html,
+    Html, html, on_paper,
     ui::{self, Tone},
 };
 
@@ -71,7 +71,9 @@ fn company(item: &Evidence) -> Html {
         @if is("literal_name_conflict") {
             (ui::note(Tone::Warn, "La misma fuente usa más de un nombre para este NIT", "Confirma cuál es el nombre vigente antes de decidir."))
         }
-        p { a href={ "/suppliers/" (item.source_identity) } { "Ver todo lo que se sabe de esta empresa" } }
+        @if !on_paper() {
+            p { a href={ "/suppliers/" (item.source_identity) } { "Ver todo lo que se sabe de esta empresa" } }
+        }
     }
 }
 

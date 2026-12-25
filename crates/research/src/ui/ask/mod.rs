@@ -6,7 +6,7 @@ mod settings;
 use serde::Deserialize;
 use traza_kit::{Check, Identifier, Result, Rule, Str, rule, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Query, Response, Routes, html, options, redirect,
+    Caller, Form, Html, Out, Page, Query, Response, Routes, html, on_paper, options, redirect,
     ui::{self, Item, Mark},
 };
 
@@ -69,6 +69,14 @@ impl Check for Asked {
 
 async fn home(caller: Caller, Query(started): Query<Started>) -> Out<Page> {
     let cursor = started.cursor.as_deref();
+    if on_paper() {
+        let (all, names) = caller.read(|tx| Ok((store::every(tx, cursor, SHOWN)?, tx.names()?)))?;
+        let item = |one: &Listed| asked(one).meta(names.of(&one.principal_id));
+        return Ok(page("Preguntas al asistente").crumb(HERE, "Investigaciones").body(html! {
+            (ui::items(all.items.iter().map(item)))
+            (ui::pager(all.next_cursor.as_deref()))
+        }));
+    }
     let (own, on) = caller.read(|tx| {
         let setup = caller.get::<Assistant>().setup(tx)?;
         Ok((store::own(tx, cursor, SHOWN)?, setup.key.is_some()))

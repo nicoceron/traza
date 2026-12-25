@@ -7,6 +7,7 @@ mod files;
 mod finder;
 mod hooks;
 pub mod issued;
+mod keep;
 pub mod lists;
 mod paper;
 pub mod retention;
@@ -29,7 +30,7 @@ pub fn routes() -> Routes {
 
 pub fn install(app: App) -> App {
     let every = Duration::from_secs(60);
-    app.finder(finder::Lists).job("reports", every, issued::finish).job(
+    app.finder(finder::Lists).keeper(keep::Kept).job("reports", every, issued::finish).job(
         "report-removals",
         every,
         retention::finish,

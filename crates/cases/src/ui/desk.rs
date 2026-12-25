@@ -11,7 +11,7 @@ use traza_kit::{At, Result, time};
 use traza_web::{
     Body, Caller, Html, Out, Response, Routes, ToHtml,
     axum::response::IntoResponse,
-    html,
+    html, on_paper,
     ui::{self, Autosave, Left, Tone},
 };
 
@@ -88,7 +88,7 @@ impl Unfinished {
     /// Links to every form left half-written here, which may be in other pages.
     pub fn notice(&self) -> Html {
         html! {
-            @if !self.forms.is_empty() {
+            @if !self.forms.is_empty() && !on_paper() {
                 (ui::note(Tone::Info, "", html! {
                     "Dejaste algo sin guardar en este caso."
                     ul {

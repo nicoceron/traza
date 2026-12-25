@@ -13,6 +13,8 @@ pub mod dev;
 mod health;
 mod hosted;
 mod invites;
+mod keep;
+mod leaving;
 pub mod letters;
 pub mod link;
 pub mod local;
@@ -35,6 +37,7 @@ use traza_web::App;
 
 pub use api::routes;
 pub use hosted::{HostedGate, LinkGate};
+pub use leaving::{DAYS as LEAVING_DAYS, renewing};
 pub use local::LocalGate;
 pub use login::safe_back;
 pub use settings::{Settings, settings};
@@ -57,11 +60,12 @@ pub fn contact(app: &App) -> Option<&str> {
 pub fn install(app: App) -> App {
     let Settings { sign_in, polar, .. } = app.find::<Settings>().cloned().unwrap_or_default();
     let alone = app.cfg.local() && app.cfg.bind.ip().is_loopback();
-    let mut app = app.with(health::Health::default()).with(mailed::Limits::default()).job(
-        "sign-ins",
-        Duration::from_secs(600),
-        |app| async move { app.db.write(&Actor::system("sign-ins"), login::sweep) },
-    );
+    let app = app.with(health::Health::default()).with(mailed::Limits::default());
+    let mut app =
+        app.keeper(keep::Kept).job("sign-ins", Duration::from_secs(600), |app| async move {
+            app.db.write(&Actor::system("sign-ins"), login::sweep)
+        });
+    app = app.job("leaving", Duration::from_secs(60), leaving::run);
     if let Some(cfg) = sign_in {
         app = app.with(oidc::Provider::new(cfg).expect("encrypted connections are available"));
     }

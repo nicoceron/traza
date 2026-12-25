@@ -293,6 +293,7 @@ pub fn sheet(tx: &Tx, run: &str) -> Result<Sheet> {
 #[derive(Debug, Clone)]
 pub struct Listed {
     pub agent_run_id: String,
+    pub principal_id: String,
     pub question: String,
     pub status: Status,
     pub created_at: At,
@@ -300,16 +301,26 @@ pub struct Listed {
 
 /// The questions of whoever looks, newest first. Nobody sees the list of somebody else.
 pub fn own(tx: &Tx, cursor: Option<&str>, limit: usize) -> Result<Page<Listed>> {
+    list(tx, Some(tx.principal_id()?), cursor, limit)
+}
+
+/// The questions of everybody, for whoever takes a copy of the whole workspace.
+pub fn every(tx: &Tx, cursor: Option<&str>, limit: usize) -> Result<Page<Listed>> {
+    list(tx, None, cursor, limit)
+}
+
+fn list(tx: &Tx, person: Option<&str>, cursor: Option<&str>, limit: usize) -> Result<Page<Listed>> {
     tx.require(READ)?;
-    let (tenant, person) = (tx.tenant()?, tx.principal_id()?);
-    let scope = format!("assistant:{tenant}:{person}");
+    let tenant = tx.tenant()?;
+    let scope = format!("assistant:{tenant}:{}", person.unwrap_or_default());
     let anchor = cursor_decode(cursor, &scope)?.unwrap_or_default();
     let rows = tx.all(
         &format!(
-            "SELECT q.agent_run_id, q.question, r.status, q.created_at FROM assistant_question q
+            "SELECT q.agent_run_id, q.principal_id, q.question, r.status, q.created_at
+             FROM assistant_question q
              JOIN agent_agent_run r ON r.agent_run_id = q.agent_run_id
              LEFT JOIN cases_case c ON c.tenant_id = q.tenant_id AND c.case_id = q.case_id
-             WHERE q.tenant_id = ?1 AND q.principal_id = ?2
+             WHERE q.tenant_id = ?1 AND (?2 IS NULL OR q.principal_id = ?2)
                AND (q.case_id IS NULL OR (c.case_id IS NOT NULL AND {VISIBLE}))
                AND (?3 IS NULL OR (q.created_at, q.agent_run_id) < (?3, ?4))
              ORDER BY q.created_at DESC, q.agent_run_id DESC LIMIT ?5"
@@ -318,9 +329,10 @@ pub fn own(tx: &Tx, cursor: Option<&str>, limit: usize) -> Result<Page<Listed>> 
         |row| {
             Ok(Listed {
                 agent_run_id: row.get(0)?,
-                question: row.get(1)?,
-                status: row.get(2)?,
-                created_at: row.get(3)?,
+                principal_id: row.get(1)?,
+                question: row.get(2)?,
+                status: row.get(3)?,
+                created_at: row.get(4)?,
             })
         },
     )?;

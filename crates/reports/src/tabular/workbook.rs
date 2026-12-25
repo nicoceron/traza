@@ -11,9 +11,10 @@ use chrono::NaiveDate;
 use traza_kit::{Error, Result};
 use zip::{ZipWriter, write::SimpleFileOptions};
 
-const TYPES: &str = r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>"#;
+const TYPES: &str = r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>"#;
 const ROOT: &str = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#;
-const LINKS: &str = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#;
+const LINKS: &str = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="looks" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#;
+
 /// What one cell holds.
 #[derive(Clone)]
 pub enum Cell {
@@ -69,25 +70,45 @@ const STYLES: &str = r#"<styleSheet xmlns="http://schemas.openxmlformats.org/spr
 const HEAD: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
 const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
-/// Builds the file. The first row holds the names of the columns and stays in view; `widths`
-/// is the width of each column in characters.
+/// One sheet. The first row holds the names of the columns and stays in view; `widths` is the
+/// width of each column in characters.
+pub struct Leaf<'a, C> {
+    pub name: &'a str,
+    pub widths: &'a [u32],
+    pub rows: &'a [Vec<C>],
+}
+
+/// Builds a file with one sheet.
 pub fn workbook<C: Written>(sheet: &str, widths: &[u32], rows: &[Vec<C>]) -> Result<Vec<u8>> {
-    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    book(&[Leaf { name: sheet, widths, rows }])
+}
+
+/// Builds a file with several sheets.
+pub fn book<C: Written>(leaves: &[Leaf<C>]) -> Result<Vec<u8>> {
+    let (mut types, mut links, mut sheets) = (TYPES.to_owned(), LINKS.to_owned(), String::new());
+    for (at, leaf) in leaves.iter().enumerate() {
+        let at = at + 1;
+        types.push_str(&format!(r#"<Override PartName="/xl/worksheets/sheet{at}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#));
+        links.push_str(&format!(r#"<Relationship Id="rId{at}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{at}.xml"/>"#));
+        let name = escaped(leaf.name);
+        sheets.push_str(&format!(r#"<sheet name="{name}" sheetId="{at}" r:id="rId{at}"/>"#));
+    }
     let book = format!(
-        r#"<workbook xmlns="{MAIN}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="{}" sheetId="1" r:id="rId1"/></sheets></workbook>"#,
-        escaped(sheet)
+        r#"<workbook xmlns="{MAIN}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>{sheets}</sheets></workbook>"#
     );
-    for (name, part) in [
-        ("[Content_Types].xml", TYPES),
-        ("_rels/.rels", ROOT),
-        ("xl/workbook.xml", &book),
-        ("xl/_rels/workbook.xml.rels", LINKS),
-        ("xl/styles.xml", STYLES),
-        ("xl/worksheets/sheet1.xml", &cells(widths, rows)),
-    ] {
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let mut add = |name: &str, part: &str| -> Result<()> {
         zip.start_file(name, SimpleFileOptions::default()).map_err(Error::internal)?;
         zip.write_all(HEAD.as_bytes())?;
-        zip.write_all(part.as_bytes())?;
+        Ok(zip.write_all(part.as_bytes())?)
+    };
+    add("[Content_Types].xml", &(types + "</Types>"))?;
+    add("_rels/.rels", ROOT)?;
+    add("xl/workbook.xml", &book)?;
+    add("xl/_rels/workbook.xml.rels", &(links + "</Relationships>"))?;
+    add("xl/styles.xml", STYLES)?;
+    for (at, leaf) in leaves.iter().enumerate() {
+        add(&format!("xl/worksheets/sheet{}.xml", at + 1), &cells(leaf.widths, leaf.rows))?;
     }
     Ok(zip.finish().map_err(Error::internal)?.into_inner())
 }
@@ -117,7 +138,7 @@ fn cells<C: Written>(widths: &[u32], rows: &[Vec<C>]) -> String {
                         _ if text.starts_with(['=', '+', '-', '@', '\'']) => 3,
                         _ => 1,
                     };
-                    let text = escaped(text);
+                    let text = escaped(fitting(text));
                     format!(
                         r#"<c r="{place}" s="{style}" t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c>"#
                     )
@@ -133,6 +154,21 @@ fn cells<C: Written>(widths: &[u32], rows: &[Vec<C>]) -> String {
 /// Days since the one that Excel counts from.
 fn serial(day: NaiveDate) -> i64 {
     day.signed_duration_since(NaiveDate::from_ymd_opt(1899, 12, 30).unwrap_or_default()).num_days()
+}
+
+/// What fits in a cell. Excel says that a file with more is damaged.
+const FITS: usize = 32_767;
+
+fn fitting(text: &str) -> &str {
+    if text.len() <= FITS {
+        return text;
+    }
+    let mut units = 0;
+    let end = text.char_indices().find(|(_, c)| {
+        units += c.len_utf16();
+        units > FITS
+    });
+    end.map_or(text, |(at, _)| &text[..at])
 }
 
 /// Name of a column, `A` for the first one and `AA` after `Z`.

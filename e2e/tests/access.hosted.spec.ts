@@ -512,6 +512,14 @@ test("quien opera la instalación prepara un espacio y no puede mirar dentro", a
   expect(page?.status()).toBe(404);
   await host.goto("/team");
   await expect(host.getByText("Clara Mejía")).toBeHidden();
+  // It is one of the workspaces of the service, and has no plan that somebody could change.
+  await host.goto("/ajustes/clientes");
+  const row = host.getByRole("region", { name: "Clientes" }).getByRole("row").filter({ hasText: account });
+  await expect(row).toContainText("Sin cobro");
+  await row.getByRole("link").click();
+  await expect(heading(host, "Borrar el espacio")).toBeVisible();
+  await expect(heading(host, "Encender un plan con factura")).toHaveCount(0);
+  await look(host);
   // Once someone works there, the first invitation cannot be sent again.
   await prepare(host, id, account);
   await host.getByLabel("Ya le mandé una invitación y se perdió").check();

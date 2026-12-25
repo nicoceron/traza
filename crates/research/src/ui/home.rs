@@ -5,7 +5,7 @@ use traza_kit::{Str, unchecked};
 use traza_web::{
     Caller, Html, Out, Query, Response, Routes,
     axum::response::IntoResponse as _,
-    html, redirect,
+    html, on_paper, redirect,
     ui::{self, Item},
 };
 
@@ -72,6 +72,14 @@ async fn home(caller: Caller, Query(asked): Query<Asked>) -> Out<Response> {
         }
         item.meta(html! { (names.of(&saved.created_by)) ", " (ago(saved.created_at)) })
     };
+    if on_paper() {
+        return Ok(page("Investigaciones")
+            .body(html! {
+                (ui::items(saved.items.iter().map(item)))
+                (ui::pager(saved.next_cursor.as_deref()))
+            })
+            .into_response());
+    }
     let body = html! {
         (question())
         @if saved.items.is_empty() {

@@ -124,8 +124,7 @@ fn titles(tx: &Tx, views: &[MappingView]) -> Result<Vec<String>> {
 /// A comparison in a list: both names, what was concluded and by whom.
 fn row(view: &MappingView, names: &Names) -> Item {
     let record = &view.record;
-    let title = format!("{} y {}", record.subject.evidence.title(), record.source.evidence.title());
-    Item::new(address(&record.mapping_id), title)
+    Item::new(address(&record.mapping_id), view.title())
         .body(record.purpose.as_str())
         .meta(names.of(&record.updated_by))
         .meta(time::moment(record.updated_at))

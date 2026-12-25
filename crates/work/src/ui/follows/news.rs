@@ -63,8 +63,8 @@ fn nothing() -> Html {
 /// `Hoy`, `Ayer`, `22 dic 2026`
 fn day(on: NaiveDate, today: NaiveDate) -> String {
     match (today - on).num_days() {
-        0 => "Hoy".into(),
-        1 => "Ayer".into(),
+        0 if !time::whole() => "Hoy".into(),
+        1 if !time::whole() => "Ayer".into(),
         _ => time::date(on),
     }
 }

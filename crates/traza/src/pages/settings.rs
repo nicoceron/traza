@@ -69,6 +69,12 @@ const GROUPS: &[(&str, &[Entry])] = &[
                 "Ayuda",
                 "Si todo está funcionando y lo que tu equipo ha preguntado.",
             ),
+            guarded(
+                "/ajustes/espacio",
+                "Descargar o borrar el espacio",
+                "Llévate todo lo que guardaste en un archivo que abre sin Traza.",
+                "membership:manage",
+            ),
         ],
     ),
     (
@@ -100,8 +106,8 @@ const GROUPS: &[(&str, &[Entry])] = &[
             ),
             guarded(
                 "/lifecycle",
-                "Conservación y salida",
-                "Hasta cuándo se guarda un caso y cómo llevarte todo.",
+                "Conservación de casos",
+                "Hasta cuándo se guarda un caso y quién ordena que no se borre.",
                 "case:lifecycle",
             ),
         ],

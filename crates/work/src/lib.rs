@@ -7,6 +7,7 @@ mod change;
 mod compare;
 mod follow;
 mod hooks;
+mod keep;
 mod lease;
 mod portfolio;
 mod refresh;
@@ -39,6 +40,7 @@ pub fn install(app: App) -> App {
     let courier = Courier::new(&app.cfg).unwrap_or_else(|error| panic!("{error}"));
     app.with(courier)
         .follower(ui::Follows)
+        .keeper(keep::Kept)
         .job("watches", Duration::from_secs(30), schedule::run)
         .job("batches", Duration::from_secs(20), unattended::run)
         .job("webhooks", Duration::from_secs(10), webhook::send::run)

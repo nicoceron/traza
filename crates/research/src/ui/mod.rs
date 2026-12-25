@@ -10,7 +10,7 @@ mod orders;
 mod plan;
 mod query;
 mod record;
-mod records;
+pub(crate) mod records;
 mod said;
 mod sheet;
 
@@ -49,6 +49,15 @@ pub fn routes() -> Routes {
         .merge(orders::routes())
         .merge(query::routes())
         .merge(ask::routes())
+        .keeps(&[
+            "/investigations",
+            "/investigations/preguntas",
+            "/investigations/preguntas/{id}",
+            "/investigations/{id}",
+            "/investigations/{id}/plan",
+            "/investigations/{id}/registros",
+            "/investigations/{id}/registros/{record}",
+        ])
 }
 
 fn page(title: impl Into<String>) -> Page {

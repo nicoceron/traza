@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use traza_kit::{Result, fmt, nit, time, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Response, Routes, html,
+    Caller, Form, Html, Out, Page, Path, Response, Routes, html, on_paper,
     ui::{self, Line, Tone, cell},
 };
 
@@ -62,6 +62,12 @@ async fn evidence(caller: Caller, Path(case): Path<String>) -> Out<Page> {
 
 /// How often this company was compared with other records, and where to do it.
 fn comparisons(case: &str, compared: &[MappingView]) -> Html {
+    if on_paper() {
+        let place = |view: &MappingView| format!("/identity/{}", view.record.mapping_id);
+        return html! {
+            @for view in compared { p { a href=(place(view)) { "Comparación de " (view.title()) } } }
+        };
+    }
     let open = |view: &&MappingView| !view.current() || view.record.status == Status::Unresolved;
     let waiting = compared.iter().filter(open).count() as i64;
     html! {
@@ -148,7 +154,9 @@ fn record(cases: &Cases, item: &Evidence, blocked: &BTreeSet<String>, actions: H
                 (ui::note(Tone::Warn, "Fuente en pausa", "Quien opera las fuentes la suspendió. No se puede usar para decidir hasta que vuelva."))
             }
             (body(cases, item))
-            p { a href={ "problemas?evidencia=" (item.evidence_id) } { "Ver o reportar un problema con esta evidencia" } }
+            @if !on_paper() {
+                p { a href={ "problemas?evidencia=" (item.evidence_id) } { "Ver o reportar un problema con esta evidencia" } }
+            }
             (ui::more("Procedencia y huella", ui::facts_lines([
                 ("Fuente", html! { (item.source_identity) }),
                 ("Versión de la fuente", html! { (item.source_revision) }),

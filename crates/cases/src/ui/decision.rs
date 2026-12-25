@@ -7,7 +7,7 @@ use serde::Deserialize;
 use traza_db::Tx;
 use traza_kit::{Error, List, Note, Str, Text, time, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Response, Routes, html, options,
+    Caller, Form, Html, Out, Page, Path, Response, Routes, html, on_paper, options,
     ui::{self, Tone},
 };
 
@@ -43,7 +43,7 @@ async fn decision(caller: Caller, Path(case): Path<String>) -> Out<Page> {
             @if !approved || needs.is_some() {
                 aside.stack {
                     @if let Some(needs) = needs { (needs) }
-                    @if !approved { (approvers(&desk, &involved, reach)) }
+                    @if !approved && !on_paper() { (approvers(&desk, &involved, reach)) }
                 }
             }
         }
@@ -128,7 +128,7 @@ fn current(sheet: &Sheet) -> Html {
     let work = &sheet.work;
     let decision = &work.content.decision;
     if decision.disposition == Disposition::Pending {
-        return html! {};
+        return html! { @if on_paper() { p { "Nadie la había registrado." } } };
     }
     let expired = decision.disposition == Disposition::Expired;
     html! {

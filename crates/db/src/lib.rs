@@ -8,6 +8,7 @@ mod actor;
 mod audit;
 mod lease;
 mod once;
+mod owned;
 mod people;
 mod secret;
 mod tx;
@@ -22,10 +23,11 @@ use traza_kit::{At, Error, Result, sha256};
 /// Days that the daily copy of an installation stays. Its privacy page says it too.
 pub const COPY_DAYS: usize = 14;
 
-pub use actor::{Actor, Principal, ROLES, Role, permissions_for};
+pub use actor::{Actor, Principal, ROLES, Role, looking, permissions_for};
 pub use audit::{AuditEvent, AuditInput, ChainCheck, Event, HashRef, ResourceRef, sealed};
 pub use lease::Lease;
 pub use once::Key;
+pub use owned::{Owned, erase, owned};
 pub use people::{Names, Person};
 pub use rusqlite::{self, Row, named_params, params, params_from_iter};
 pub use secret::{Pepper, write_private};
@@ -35,6 +37,7 @@ pub use vault::{Safe, Vault};
 include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
 
 const READERS: usize = 8;
+const FOLD: &str = "PRAGMA wal_checkpoint(TRUNCATE)";
 
 /// Handle to the application database. Cloning is cheap.
 #[derive(Clone)]
@@ -53,7 +56,9 @@ impl Db {
             std::fs::create_dir_all(parent)?;
         }
         let mut writer = connect(path, durable, false)?;
-        migrate(&mut writer)?;
+        if migrate(&mut writer)? {
+            rewrite(&writer);
+        }
         let idle =
             (0..READERS).map(|_| connect(path, durable, true)).collect::<Result<Vec<_>>>()?;
         Ok(Self(Arc::new(Inner {
@@ -114,12 +119,10 @@ impl Db {
         })
     }
 
-    /// Folds the write-ahead log into the main file.
+    /// Folds the write-ahead log into the main file and empties it. Until then the log still has
+    /// what was erased.
     pub fn checkpoint(&self) -> Result<()> {
-        blocking(|| {
-            self.0.writer.lock().query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
-            Ok(())
-        })
+        blocking(|| Ok(self.0.writer.lock().query_row(FOLD, [], |_| Ok(()))?))
     }
 }
 
@@ -185,6 +188,8 @@ fn connect(path: &Path, durable: bool, read_only: bool) -> Result<Connection> {
     )?;
     if !read_only {
         connection.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+        // What somebody erases is overwritten, and not only forgotten.
+        connection.query_row("PRAGMA secure_delete = ON", [], |_| Ok(()))?;
         connection.execute_batch(if durable {
             "PRAGMA synchronous = FULL"
         } else {
@@ -205,7 +210,20 @@ fn connect(path: &Path, durable: bool, read_only: bool) -> Result<Connection> {
     Ok(connection)
 }
 
-fn migrate(connection: &mut Connection) -> Result<()> {
+/// Writes the whole file again after an update. Earlier versions only forgot what people erased,
+/// and its bytes were still there.
+fn rewrite(connection: &Connection) {
+    // It works on a file and not in memory, because the database may be large.
+    let done = connection
+        .execute_batch("PRAGMA temp_store = FILE; VACUUM; PRAGMA temp_store = MEMORY;")
+        .and_then(|()| connection.query_row(FOLD, [], |_| Ok(())));
+    if let Err(error) = done {
+        tracing::warn!(%error, "the database was not written again after its update");
+    }
+}
+
+/// Brings the file up to date, and says whether it was in use before that.
+fn migrate(connection: &mut Connection) -> Result<bool> {
     connection.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_migration (
             migration_id TEXT PRIMARY KEY, sha256 TEXT NOT NULL, applied_at TEXT NOT NULL)",
@@ -220,6 +238,7 @@ fn migrate(connection: &mut Connection) -> Result<()> {
             "Una versión más nueva de Traza ya usó este espacio de trabajo. Actualiza el programa.",
         ));
     }
+    let mut changed = false;
     for (id, sql) in MIGRATIONS {
         let digest = sha256(sql);
         let applied = connection
@@ -250,6 +269,7 @@ fn migrate(connection: &mut Connection) -> Result<()> {
         )?;
         tx.commit()?;
         tracing::info!(migration = id, "migration applied");
+        changed = true;
     }
-    Ok(())
+    Ok(changed && !applied.is_empty())
 }

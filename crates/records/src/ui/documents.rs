@@ -5,7 +5,7 @@ use traza_kit::{Error, Result, fmt, time};
 use traza_web::{
     Caller, Fault, Html, Out, Page, Path, Response, Routes, Upload,
     axum::{extract::DefaultBodyLimit, handler::Handler, routing::get},
-    html,
+    html, on_paper,
     ui::{self, Choice, Item},
 };
 
@@ -189,6 +189,9 @@ fn noted(papers: &Papers) -> Html {
         (view.erased(), settled, std::cmp::Reverse(view.extraction.updated_at))
     });
     chosen.truncate(SOME_VALUES);
+    if chosen.is_empty() && on_paper() {
+        return html! {};
+    }
     html! {
         section id="datos" {
             div.row.between {

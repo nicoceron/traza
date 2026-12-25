@@ -23,6 +23,7 @@ pub fn routes() -> Routes {
         .merge(traza_atlas::routes())
         .merge(traza_cases::routes())
         .merge(traza_geo::routes())
+        .merge(traza_leave::routes())
         .merge(traza_market::routes())
         .merge(traza_records::routes())
         .merge(traza_reports::routes())

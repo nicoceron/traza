@@ -311,9 +311,15 @@ pub(crate) fn switch(tx: &Tx, token: Option<&str>, tenant: &str) -> Result<Arriv
 }
 
 /// Opens a workspace for the person who is choosing and enters it.
-pub(crate) fn open(tx: &Tx, secret: &str, form: &Open, earlier: Option<&str>) -> Result<Arrival> {
+pub(crate) fn open(
+    tx: &Tx,
+    pepper: &Pepper,
+    secret: &str,
+    form: &Open,
+    earlier: Option<&str>,
+) -> Result<Arrival> {
     let Confirmed { identity, back } = take(tx, secret, "verified")?.ok_or_else(expired)?;
-    let (principal, tenant) = workspace::open(tx, &identity, form)?;
+    let (principal, tenant) = workspace::open(tx, pepper, &identity, form)?;
     let trial = term::best(tx, &tenant)?.is_some();
     let token = session(tx, &identity, (&principal, &tenant), earlier)?;
     Ok(Arrival::Opened { token, back: back.unwrap_or_else(|| "/".into()), trial })

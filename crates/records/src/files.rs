@@ -12,7 +12,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use traza_kit::{Digest, Error, Result, sha256};
+use traza_kit::{Digest, Error, Result, folder, sha256};
 
 /// Where a private file is and what it must contain.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,6 +98,15 @@ impl Store {
             File::open(folder)?.sync_all()?;
         }
         Ok(true)
+    }
+
+    /// Erases a folder with everything in it, from every bucket, and says how many files it had.
+    pub fn erase(&self, name: &str) -> Result<u64> {
+        if !name.split('/').all(safe) {
+            return Err(outside());
+        }
+        let buckets = folder::inside(&self.root)?;
+        buckets.iter().map(|bucket| folder::clear(&bucket.join(name))).sum()
     }
 
     /// Keys are built by Traza, but a stored one is checked again before it touches the disk.

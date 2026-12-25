@@ -14,6 +14,7 @@ mod hooks;
 pub mod inspect;
 mod intake;
 pub mod judgement;
+mod keep;
 pub mod link;
 pub mod ownership;
 pub mod place;
@@ -94,6 +95,7 @@ pub fn install(app: App) -> App {
     };
     app.with(records)
         .finder(hooks::Files)
+        .keeper(keep::Kept)
         .job("documents", Duration::from_secs(20), work::run)
         .job("documents-recheck", Duration::from_secs(3600), work::recheck)
         .job("kyb-requests", Duration::from_secs(60), request::tidy)

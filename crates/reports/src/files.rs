@@ -12,7 +12,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use traza_db::HashRef;
-use traza_kit::{Error, Result, sha256};
+use traza_kit::{Error, Result, folder, sha256};
 
 /// Where new reports go. Files of any other bucket stay readable.
 const BUCKET: &str = "traza-reports";
@@ -100,15 +100,22 @@ impl Files {
     /// Clears what an interrupted attempt left, so a report only has the files it lists.
     pub fn sweep(&self, report: &str, keep: &[Stored]) -> Result<()> {
         let kept: Vec<_> = keep.iter().map(|stored| self.path(stored)).collect::<Result<_>>()?;
-        let folder = self.root.join(BUCKET).join("reports").join(part(report));
-        for kind in read(&folder)? {
-            for file in read(&kind)? {
+        let own = self.root.join(BUCKET).join("reports").join(part(report));
+        for kind in folder::inside(&own)? {
+            for file in folder::inside(&kind)? {
                 if !kept.contains(&file) && size(&file)?.is_some() {
                     fs::remove_file(&file)?;
                 }
             }
         }
         Ok(())
+    }
+
+    /// Erases every file of a report, whatever it says, and counts them.
+    pub fn erase(&self, report: &str) -> Result<u64> {
+        let own = Path::new("reports").join(part(report));
+        let buckets = folder::inside(&self.root)?;
+        buckets.iter().map(|bucket| folder::clear(&bucket.join(&own))).sum()
     }
 
     /// Keys are built by Traza, but a stored one is checked again before it touches the disk.
@@ -154,16 +161,6 @@ fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut file = OpenOptions::new().write(true).create_new(true).mode(0o600).open(path)?;
     file.write_all(bytes)?;
     file.sync_all()
-}
-
-fn read(folder: &Path) -> Result<Vec<PathBuf>> {
-    match fs::read_dir(folder) {
-        Ok(found) => Ok(found.map(|entry| entry.map(|e| e.path())).collect::<Result<_, _>>()?),
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            Ok(Vec::new())
-        }
-        Err(error) => Err(error.into()),
-    }
 }
 
 /// Size of a regular file. A link or a folder in its place is not one.

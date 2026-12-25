@@ -5,7 +5,7 @@ use traza_cases::{Cases, citation::ExtractionReview, ui::Sheet};
 use traza_db::Tx;
 use traza_kit::{Check, Error, Identifier, Result, fmt, time, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, options,
+    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, on_paper, options,
     ui::{self, Choice, Item},
 };
 
@@ -38,6 +38,9 @@ pub(super) fn section(sheet: &Sheet, owners: &[Declaration], caller: &Caller) ->
     let case = &sheet.work.case_id;
     let writes = caller.can("case:write");
     let add = href(case, "duenos/nueva");
+    if owners.is_empty() && on_paper() {
+        return html! {};
+    }
     html! {
         section id="duenos" {
             div.row.between {

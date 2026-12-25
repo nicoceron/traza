@@ -6,6 +6,7 @@ use traza_mail::mailer;
 use traza_web::{Html, Page, Routes, Shared, axum::extract::State, html, ui::Section};
 
 use crate::{
+    leaving::DAYS,
     oidc::Provider,
     operator::{Operator, operator},
     plan::{plans, term::PATIENCE},
@@ -121,6 +122,11 @@ fn leaving() -> Html {
                 ", elegir «Pagos y recibos» y cancelar en Polar antes de la próxima renovación. Conserva el plan hasta el final de lo que ya pagó. Después el espacio queda en modo de lectura, y todo lo guardado se puede leer y descargar."
             }
             p { "Si un cobro no pasa, Traza lo avisa y quedan " (PATIENCE.num_days()) " días para arreglarlo antes de que el espacio quede en modo de lectura." }
+            p {
+                "Quien administra el espacio puede descargar todo en un archivo y pedir que se borre, desde "
+                a href="/ajustes/espacio" { "Descargar o borrar el espacio" }
+                ". El borrado llega " (DAYS) " días después de pedirlo, y hasta ese día cualquiera que lo administre puede detenerlo. Al final queda un comprobante que se abre con un enlace. Si el espacio ya está cerrado, pídelo a soporte por escrito."
+            }
             p { "Cancelar la renovación no genera por sí solo una devolución. Si hubo un cobro incorrecto, necesitas una devolución o deseas ejercer un derecho de retracto o reversión, contacta a soporte o a Polar con tu recibo. Se aplican las condiciones de la compra y los derechos que te reconozca la ley." }
         }
     }
@@ -220,6 +226,7 @@ fn own_privacy(app: &Shared) -> Page {
             section id="contacto" {
                 h2 { "Quién responde por los datos" }
                 p { "Quien administra esta instalación decide qué se guarda, por cuánto tiempo y quién lo ve. Si tus datos están aquí, pídele a esa persona que te los muestre, los corrija o los elimine." }
+                p { "Quien administra el espacio puede descargar todo lo que el equipo guardó, también las preguntas de cada persona al asistente." }
                 p { "Traza guarda una copia diaria de la base de datos durante " (COPY_DAYS) " días en la misma carpeta." }
             }
         },
@@ -240,7 +247,7 @@ fn providers() -> Html {
     html! {
         section id="proveedores" {
             h2 { "Acceso y proveedores" }
-            p { "Los integrantes autorizados de tu organización pueden consultar el trabajo compartido según su rol. La aplicación procesa los datos en un servidor administrado por Traza. Cloudflare entrega el sitio, conecta las solicitudes al servidor, guarda copias de respaldo y procesa datos técnicos como la dirección IP. También mantenemos una copia de recuperación fuera de Cloudflare. Usamos cookies de sesión necesarias para el acceso. Google confirma quién eres si entras con tu cuenta. Cloudflare entrega los correos que Traza envía, como el enlace para entrar, una invitación o un aviso, y esos correos no llevan imágenes ni otra forma de saber si los abriste. Polar recibe el correo y una referencia de la organización para gestionar la compra y nos comunica su estado. Traza no almacena el número de tu tarjeta." }
+            p { "Los integrantes autorizados de tu organización pueden consultar el trabajo compartido según su rol. Quien administra el espacio puede descargarlo completo, también las preguntas que cada persona le hizo al asistente. La aplicación procesa los datos en un servidor administrado por Traza. Cloudflare entrega el sitio, conecta las solicitudes al servidor, guarda copias de respaldo y procesa datos técnicos como la dirección IP. También mantenemos una copia de recuperación fuera de Cloudflare. Usamos cookies de sesión necesarias para el acceso. Google confirma quién eres si entras con tu cuenta. Cloudflare entrega los correos que Traza envía, como el enlace para entrar, una invitación o un aviso, y esos correos no llevan imágenes ni otra forma de saber si los abriste. Polar recibe el correo y una referencia de la organización para gestionar la compra y nos comunica su estado. Traza no almacena el número de tu tarjeta." }
             p { "El asistente funciona solo cuando quien administra la instalación lo enciende. Al hacerle una pregunta, Anthropic recibe esa pregunta y los registros que hacen falta para responderla, y puede conservarlos hasta 30 días. Si nadie le pregunta, no recibe nada." }
             p {
                 "Estos proveedores pueden procesar información fuera de Colombia. Consulta las políticas de "
@@ -258,6 +265,9 @@ fn rights() -> Html {
         section {
             h2 { "Conservación y derechos" }
             p { "Conservamos la información mientras sea necesaria para operar el espacio, permitir su consulta, resolver reclamaciones o cumplir obligaciones legales. Cancelar el pago no borra el espacio. Puedes pedir acceso gratuito, actualización, rectificación, prueba de autorización, información sobre el uso, supresión o revocación cuando proceda. Para presentar una consulta o reclamo, indica tu nombre, un medio de respuesta, los registros afectados y los hechos. Verificaremos tu identidad o representación. Evita enviar documentos sensibles por correo." }
+            p {
+                "Quien administra un espacio puede borrarlo completo desde sus ajustes. Pasados " (DAYS) " días se borra todo lo guardado, con los datos de sus personas, y " (COPY_DAYS) " días después desaparece de las copias de respaldo. Quedan un comprobante cifrado que solo abre quien tiene su enlace, una marca que no dice quién eres para que la prueba gratis sea una vez por persona, y los recibos que guarda Polar."
+            }
             p {
                 "Atendemos consultas en un máximo de 10 días hábiles y reclamos completos en 15 días hábiles. Si es necesaria una prórroga, te informaremos del motivo y la fecha prevista antes del vencimiento. La extensión máxima es de 5 días hábiles para consultas y 8 para reclamos. Una vez agotado el trámite aplicable puedes acudir a la Superintendencia de Industria y Comercio. Consulta la "
                 (outside("https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981", "Ley 1581 de 2012")) "."

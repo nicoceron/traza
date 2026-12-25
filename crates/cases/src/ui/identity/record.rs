@@ -4,7 +4,7 @@ use serde::Deserialize;
 use traza_db::Names;
 use traza_kit::{time, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Response, Routes, html, options, redirect_with,
+    Caller, Form, Html, Out, Page, Path, Response, Routes, html, on_paper, options, redirect_with,
     ui::{self, Item, Section, Tone},
 };
 
@@ -168,10 +168,14 @@ fn review(caller: &Caller, record: &Record) -> Html {
         .filter(|choice| whole || choice.value != Verdict::Accepted.as_str())
         .collect::<Vec<_>>();
     let title = if mapping.status == Status::Unresolved { "Decide" } else { "Cambia la decisión" };
+    let purpose = ui::facts_lines([("Para qué se comparan", html! { (mapping.purpose) })]);
+    if on_paper() {
+        return purpose;
+    }
     html! {
         section.narrow {
             h2 { (title) }
-            (ui::facts_lines([("Para qué se comparan", html! { (mapping.purpose) })]))
+            (purpose)
             @if !caller.can("identity:review") {
                 p.muted { "La decide alguien que pueda revisar identidades en tu espacio." }
             } @else {

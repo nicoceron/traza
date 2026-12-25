@@ -4,11 +4,11 @@ use serde::Deserialize;
 use traza_db::Names;
 use traza_kit::{At, time, unchecked};
 use traza_web::{
-    Caller, Html, Out, Page, Path, Query, html,
+    Caller, Html, Out, Page, Path, Query, html, on_paper,
     ui::{self, Tone},
 };
 
-use super::{followers, news::told};
+use super::{followers, news::told, title};
 use crate::{
     follow::{
         self, HERE, Kind, READ, Thing, href, look, made,
@@ -61,7 +61,7 @@ pub(super) async fn page(
         })
     })?;
     let (thing, me) = (&sheet.thing, caller.viewer.principal.as_str());
-    let mut page = inner(thing.title.as_str(), (HERE, "Lo que sigues")).actions(html! {
+    let mut page = inner(thing.title.as_str(), (HERE, title())).actions(html! {
         (ui::main_btn(&thing.href, open(thing.kind)))
         @if look::can(thing, sheet.now) { (button(&format!("{}/mirar", href(&id)), html! {}, "Mirar ahora", "")) }
         (follows(thing, me, &sheet))
@@ -113,11 +113,18 @@ fn follows(thing: &Thing, me: &str, sheet: &Sheet) -> Html {
 
 fn state(sheet: &Sheet, me: &str) -> Html {
     let thing = &sheet.thing;
-    let next = if thing.next_at <= sheet.now {
+    let next = if thing.paused {
+        html! { "En pausa" }
+    } else if thing.next_at <= sheet.now {
         html! { "En unos momentos" }
     } else {
         html! { (time::moment(thing.next_at)) }
     };
+    let facts = [
+        Some(("Última mirada", looked(thing))),
+        (!on_paper()).then_some(("Próxima", next)),
+        Some(("Quién lo sigue", html! { (followers(thing, &sheet.names, me)) })),
+    ];
     html! {
         div.stack {
             @if thing.busy(sheet.now) { p.big data-say { "Traza lo está mirando por primera vez. Tarda unos segundos." } }
@@ -136,11 +143,7 @@ fn state(sheet: &Sheet, me: &str) -> Html {
                     p { "Puede que no veas todo lo nuevo. Sigue una búsqueda más precisa para no perderte nada." }
                 }))
             }
-            (ui::facts([
-                ("Última mirada", looked(thing)),
-                ("Próxima", if thing.paused { html! { "En pausa" } } else { next }),
-                ("Quién lo sigue", html! { (followers(thing, &sheet.names, me)) }),
-            ]))
+            (ui::facts(facts.into_iter().flatten()))
         }
     }
 }
@@ -148,6 +151,8 @@ fn state(sheet: &Sheet, me: &str) -> Html {
 fn quiet(thing: &Thing) -> &'static str {
     if thing.looked_at.is_none() {
         "Todavía no hay nada que comparar."
+    } else if on_paper() {
+        "Nada nuevo desde que se sigue."
     } else {
         "Nada nuevo desde que se sigue. Traza lo mira cada mañana."
     }

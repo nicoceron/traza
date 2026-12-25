@@ -16,6 +16,7 @@ pub mod expiry;
 pub mod folder;
 pub mod identity;
 mod install;
+pub mod keep;
 pub mod library;
 pub mod lifecycle;
 pub mod named;

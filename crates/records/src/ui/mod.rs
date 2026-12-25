@@ -49,10 +49,21 @@ pub(crate) fn routes() -> Routes {
         .merge(answer::routes())
         .merge(attached::routes())
         .merge(retention::routes())
+        .keeps(&[
+            "/cases/{case}/documentos",
+            "/cases/{case}/documentos/duenos/{declaration}",
+            "/cases/{case}/documentos/solicitudes/{request}",
+            "/cases/{case}/documentos/valores",
+            "/cases/{case}/documentos/valores/{value}",
+            "/cases/{case}/documentos/{document}",
+            "/cases/{case}/documentos/{document}/archivo",
+            "/kyb-templates",
+            "/kyb-templates/{form}",
+        ])
 }
 
 /// Address inside the documents of a case. An empty path is the list itself.
-fn href(case: &str, path: &str) -> String {
+pub(crate) fn href(case: &str, path: &str) -> String {
     let slash = if path.is_empty() || path.starts_with(['#', '?']) { "" } else { "/" };
     traza_cases::ui::href(case, &format!("documentos{slash}{path}"))
 }

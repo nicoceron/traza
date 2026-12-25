@@ -11,16 +11,19 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use chrono::{NaiveDate, TimeDelta};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use traza_db::{COPY_DAYS, Db, rusqlite};
-use traza_kit::{At, Error, Result, time};
+use traza_db::{Actor, COPY_DAYS, Db, rusqlite};
+use traza_kit::{At, Error, Result, folder::clear, time};
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::folder::{COPIES, DATABASE, FILES, Folder, PEPPER, VAULT, create};
 
 const ABOUT: &str = "traza.json";
 const FORMAT: &str = "traza-copy/1";
+/// Folders with what there was before going back to a copy.
+const BEFORE: &str = "anterior-";
 
 /// What a copy says about itself.
 #[derive(Debug, Serialize, Deserialize)]
@@ -94,33 +97,63 @@ fn write(folder: &Path, db: &Db, partial: &Path, database: &Path, files: Files) 
 }
 
 /// Keeps one copy of each day in the folder, against mistakes and a damaged database. Today's
-/// is written again when something changed, so at most an hour of work is missing from it.
+/// is written again when something changed, so at most an hour of work is missing from it. What
+/// was erased leaves the log of the database at the same time.
 pub fn daily(folder: &Path, db: &Db) -> Result<()> {
     let copies = folder.join(COPIES);
     let today = copies.join(format!("traza-{}.zip", time::today()));
-    let changed = |path: &Path| std::fs::metadata(path).and_then(|about| about.modified()).ok();
-    let last = [DATABASE.to_owned(), format!("{DATABASE}-wal")]
-        .iter()
-        .filter_map(|name| changed(&folder.join(name)))
-        .max();
-    if last <= changed(&today) {
-        return Ok(());
+    let log = folder.join(format!("{DATABASE}-wal"));
+    if std::fs::metadata(&log).is_ok_and(|about| about.len() > 0) {
+        db.checkpoint()?;
     }
-    create(&copies)?;
-    save(folder, db, &today, Files::InPlace)?;
-    // Other files that someone left here are not ours to remove.
-    let mut kept: Vec<_> = std::fs::read_dir(&copies)?
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| {
-            let day = name.strip_prefix("traza-").and_then(|name| name.strip_suffix(".zip"));
-            day.is_some_and(|day| day.parse::<chrono::NaiveDate>().is_ok())
-        })
-        .collect();
-    kept.sort_unstable_by(|a, b| b.cmp(a));
-    for name in kept.iter().skip(COPY_DAYS) {
-        std::fs::remove_file(copies.join(name))?;
+    let changed = |path: &Path| std::fs::metadata(path).and_then(|about| about.modified()).ok();
+    let last = [folder.join(DATABASE), log].iter().filter_map(|path| changed(path)).max();
+    if last > changed(&today) {
+        create(&copies)?;
+        save(folder, db, &today, Files::InPlace)?;
+    }
+    forget(folder, db)
+}
+
+/// Removes the copies of days that are long gone, and every copy that still has a workspace whose
+/// proof says that by now nothing is left of it.
+fn forget(folder: &Path, db: &Db) -> Result<()> {
+    let gone: Option<At> = db.read(&Actor::system("copies"), |tx| {
+        tx.one(
+            "SELECT max(erased_at) FROM leaving_receipt WHERE copies_until <= ?",
+            [tx.now()],
+            |row| row.get(0),
+        )
+        .map(Option::flatten)
+    })?;
+    let gone = gone.map(|at| at.local_date());
+    let copies = folder.join(COPIES);
+    let day = |name: &str| name.strip_prefix("traza-")?.strip_suffix(".zip")?.parse().ok();
+    for (index, (day, path)) in dated(&copies, day)?.into_iter().enumerate() {
+        if index >= COPY_DAYS || gone >= Some(day) {
+            std::fs::remove_file(path)?;
+        }
+    }
+    // What a restored copy replaced is as old as a copy of that day.
+    let day = |name: &str| name.strip_prefix(BEFORE)?.get(..10)?.parse().ok();
+    for (_, path) in dated(folder, day)?.into_iter().filter(|(day, _)| gone >= Some(*day)) {
+        clear(&path)?;
     }
     Ok(())
+}
+
+/// What a folder has with a day in its name, the newest first. Other files that someone left
+/// there are not ours to remove.
+fn dated(
+    folder: &Path,
+    day: impl Fn(&str) -> Option<NaiveDate>,
+) -> Result<Vec<(NaiveDate, PathBuf)>> {
+    let mut found: Vec<_> = traza_kit::folder::inside(folder)?
+        .into_iter()
+        .filter_map(|path| Some((day(path.file_name()?.to_str()?)?, path)))
+        .collect();
+    found.sort_unstable_by(|a, b| b.cmp(a));
+    Ok(found)
 }
 
 /// Every file people keep, by its place in the folder. Unfinished ones are left out.
@@ -190,6 +223,7 @@ pub fn restore(folder: &Folder, archive: &Path) -> Result<Restored> {
     create(&fresh)?;
     let read = unpack(archive, &fresh, &folder.path).and_then(|found| {
         prove(&fresh)?;
+        carry(&fresh, &folder.path)?;
         Ok(found)
     });
     let (created_at, missing) = match read {
@@ -205,7 +239,7 @@ pub fn restore(folder: &Folder, archive: &Path) -> Result<Restored> {
 
 /// Moves what was in the folder aside and puts the copy in its place.
 fn swap(folder: &Path, fresh: &Path) -> Result<Option<PathBuf>> {
-    let before = folder.join(format!("anterior-{}", At::now().local().format("%Y-%m-%d-%H%M%S")));
+    let before = folder.join(format!("{BEFORE}{}", At::now().local().format("%Y-%m-%d-%H%M%S")));
     let sidecars = ["-wal", "-shm"].map(|end| format!("{DATABASE}{end}"));
     let brought = |name: &str| fresh.join(name).exists() || name.starts_with(DATABASE);
     let names = FILES.into_iter().chain([PEPPER, VAULT]).chain(sidecars.iter().map(String::as_str));
@@ -289,6 +323,36 @@ fn prove(fresh: &Path) -> Result<()> {
     let db = Db::open(&path, true)?;
     db.check()?;
     db.checkpoint()
+}
+
+/// Going back to a copy does not undo what people were promised since then: the proofs of what
+/// was erased, which make Traza erase it again, and who asked to leave or to stay.
+fn carry(fresh: &Path, folder: &Path) -> Result<()> {
+    let db = rusqlite::Connection::open(fresh.join(DATABASE))?;
+    let here = folder.join(DATABASE);
+    let known = here.exists()
+        && db.execute("ATTACH ? AS here", [here.to_string_lossy()]).is_ok()
+        && db
+            .execute_batch(
+                "BEGIN;
+                 INSERT OR IGNORE INTO leaving_receipt SELECT * FROM here.leaving_receipt;
+                 DELETE FROM leaving;
+                 INSERT INTO leaving SELECT * FROM here.leaving
+                 WHERE tenant_id IN (SELECT tenant_id FROM identity_tenant)
+                   AND asked_by IN (SELECT principal_id FROM identity_principal);
+                 COMMIT;",
+            )
+            .is_ok();
+    if !known {
+        if !db.is_autocommit() {
+            db.execute_batch("ROLLBACK")?;
+        }
+        // Nobody knows whether somebody stopped it since then, so there is time to stop it again.
+        let later = At::now() + TimeDelta::days(traza_access::LEAVING_DAYS);
+        let sql = "UPDATE leaving SET due_at = ?1 WHERE closed_at IS NULL AND due_at < ?1";
+        db.execute(sql, [later])?;
+    }
+    Ok(())
 }
 
 fn damaged() -> Error {

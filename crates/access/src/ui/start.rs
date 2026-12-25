@@ -41,7 +41,7 @@ async fn start(State(app): State<Shared>, headers: HeaderMap) -> Out<Response> {
         let names = places.iter().map(|place| workspace::name(tx, &place.tenant_id));
         let names = names.collect::<Result<Vec<_>>>()?;
         let owner = workspace::owned(tx, &confirmed.identity)?.is_some();
-        let untried = term::untried(tx, &confirmed.identity)?;
+        let untried = term::untried(tx, &app.pepper, &confirmed.identity)?;
         Ok((confirmed.identity, places, names, owner, untried))
     });
     let (identity, places, names, owner, untried) = match found {
@@ -149,7 +149,9 @@ async fn open(
 ) -> Out<Response> {
     // Only the hosted service lets people open workspaces on their own.
     app.find::<Billing>().ok_or_else(crate::billing::unavailable)?;
-    finish(&app, &headers, |tx, secret, earlier| login::open(tx, secret, &form, earlier))
+    finish(&app, &headers, |tx, secret, earlier| {
+        login::open(tx, &app.pepper, secret, &form, earlier)
+    })
 }
 
 fn finish(

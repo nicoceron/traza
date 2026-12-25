@@ -7,7 +7,7 @@ use traza_kit::{At, Error, Identifier, Str, fmt, time, unchecked};
 use traza_web::{
     Caller, Html, Out, Page, Query, Req, Response, Routes,
     axum::response::IntoResponse as _,
-    html, options, redirect,
+    html, on_paper, options, redirect,
     ui::{self, Cell, Choice, Column, Mark, Section, Tone},
 };
 
@@ -97,7 +97,7 @@ async fn cases(caller: Caller, Query(asked): Query<Asked>) -> Out<Response> {
             }))
         })
         .body(html! {
-            @if left {
+            @if left && !on_paper() {
                 (ui::note(Tone::Info, "", html! {
                     "Dejaste algo a medio escribir. " a href="/drafts" { "Ver tus textos sin guardar" }
                 }))
@@ -329,7 +329,7 @@ impl Shelves<'_> {
         .rows(page.items.iter().map(|item| self.row(item, hands)));
         let list = html! { (table) };
         html! {
-            @if paged {
+            @if paged && !on_paper() {
                 p.muted { "Así estaba la lista el " (time::moment(page.as_of)) ". Vuelve al inicio para ver lo que cambió después." }
             }
             @if hands && page.items.iter().any(|item| item.revision.is_some()) { (selectable(list, &self.team)) }
@@ -369,7 +369,7 @@ impl Shelves<'_> {
                     Some(owner) => (self.names.of(owner)),
                     None => span.muted { "Nadie todavía" },
                 }
-                @match (item.open_tasks, item.assigned_to_me) {
+                @match (item.open_tasks, item.assigned_to_me && !on_paper()) {
                     (0, _) => {},
                     (1, true) => small { "1 tarea tuya" },
                     (count, mine) => small {

@@ -20,7 +20,7 @@ pub use form::{
 };
 pub use page::{Origin, Page, Section};
 pub use parts::{
-    Item, Tab, btn, button_dialog, chips, copy, dialog, empty, figure_list, history, items,
+    Item, Tab, btn, button_dialog, chips, copy, crumbs, dialog, empty, figure_list, history, items,
     link_btn, main_btn, menu, more, note, notice, small_btn, steps, tabs,
 };
 pub use shell::{HelpStatus, Live, LiveStatus, link_with};

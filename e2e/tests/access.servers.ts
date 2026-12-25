@@ -10,6 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
 import { go, now } from "../support/clock.js";
 import { folder, open, run } from "../support/program.js";
+import { unzip } from "../support/zip.js";
 
 async function freePort(): Promise<number> {
   const probe = createServer().listen(0, "127.0.0.1");
@@ -55,6 +56,8 @@ export async function installation(settings: Record<string, string> = {}) {
         });
         db.exec("UPDATE billing_term SET starts_at = earlier(starts_at), ends_at = earlier(ends_at), late_at = earlier(late_at)");
       }),
+    /** The last day of every workspace that is going to be erased came a minute ago. */
+    due: () => stored((db) => db.prepare("UPDATE leaving SET due_at = ?").run(new Date(now().getTime() - 60_000).toISOString().replace("Z", "000Z"))),
     /** Closes it and opens it again some days after the one of the data, for everyone who uses it. */
     async day(days: number) {
       await traza.stop();
@@ -77,6 +80,27 @@ export async function installation(settings: Record<string, string> = {}) {
       const { code, err } = await run(path, ["datos", mode, ...tables], own);
       if (code) throw new Error(err);
       while (!log().includes(`"supply":"${mode}"`)) await sleep(100);
+    },
+    /** A command of its operator, on the computer where Traza runs. */
+    command: (...args: string[]) => run(path, args, own),
+    /** Closes it, goes back to a copy as its operator does, and opens it again. */
+    async restore(copy: string) {
+      await traza.stop();
+      earlier = log();
+      const told = await run(path, ["recuperar", copy], own);
+      traza = await open(path, [], own);
+      return told;
+    },
+    /** Every file of its folder by its place, and what the copies in it have inside. */
+    async everything() {
+      const found = new Map<string, Buffer>();
+      for (const place of await readdir(path, { recursive: true })) {
+        const bytes = await readFile(join(path, place)).catch(() => undefined);
+        if (!bytes) continue;
+        found.set(place, bytes);
+        if (place.endsWith(".zip")) for (const [name, part] of unzip(bytes)) found.set(join(place, name), part);
+      }
+      return found;
     },
     /** Everything it has written, in its log and in its folder. */
     written: async () => [Buffer.from(log()), ...(await files())],

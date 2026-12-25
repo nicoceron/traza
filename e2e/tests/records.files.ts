@@ -1,6 +1,7 @@
 // Invented files for the journeys of records, built here so that no binary sample has to live in
 // the repository.
-import { crc32, deflateRawSync } from "node:zlib";
+import { createHash } from "node:crypto";
+import { crc32, deflateRawSync, deflateSync } from "node:zlib";
 
 export interface Sample {
   name: string;
@@ -39,6 +40,30 @@ export function pdf(name: string, ...pages: string[][]): Sample {
   file += `xref\n0 ${places.length + 1}\n0000000000 65535 f \n${places.join("")}`;
   file += `trailer\n<< /Size ${places.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`;
   return { name, mimeType: PDF, buffer: Buffer.from(file, "latin1") };
+}
+
+/** A photo of `side` by `side` points, each one of a colour that comes from its name. */
+export function photo(name: string, side = 48): Sample {
+  const part = (kind: string, content: Buffer) => {
+    const body = Buffer.concat([Buffer.from(kind, "latin1"), content]);
+    const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    length.writeUInt32BE(content.length);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, sum]);
+  };
+  const about = Buffer.alloc(13);
+  about.writeUInt32BE(side, 0);
+  about.writeUInt32BE(side, 4);
+  about.set([8, 2], 8);
+  const line = () => Buffer.concat([Buffer.alloc(1), createHash("shake256", { outputLength: side * 3 }).update(name).digest()]);
+  const points = Buffer.concat(Array.from({ length: side }, line));
+  const buffer = Buffer.concat([
+    Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
+    part("IHDR", about),
+    part("IDAT", deflateSync(points)),
+    part("IEND", Buffer.alloc(0)),
+  ]);
+  return { name, mimeType: "image/png", buffer };
 }
 
 /** The compressed folder inside Word and Excel files. */

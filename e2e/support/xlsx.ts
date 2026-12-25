@@ -1,4 +1,5 @@
-import { crc32, inflateRawSync } from "node:zlib";
+import { crc32 } from "node:zlib";
+import { unzip } from "./zip.ts";
 
 /** What a cell holds: a number stays a number, and a formula keeps the result Excel last saw. */
 export type Cell = string | number | null | { date: string } | { formula: string; value: string | number };
@@ -69,26 +70,9 @@ function zip(files: Record<string, string>): Buffer {
   return Buffer.concat([...body, list, Buffer.from("PK\x05\x06"), end]);
 }
 
-/** The parts of a compressed file, by name. */
-function unzip(file: Buffer): Map<string, string> {
-  const parts = new Map<string, string>();
-  const [short, long] = [(at: number) => file.readUInt16LE(at), (at: number) => file.readUInt32LE(at)];
-  const end = file.lastIndexOf("PK\x05\x06");
-  let at = long(end + 16);
-  for (let left = short(end + 10); left > 0; left -= 1) {
-    const place = long(at + 42);
-    const start = place + 30 + short(place + 26) + short(place + 28);
-    const body = file.subarray(start, start + long(at + 20));
-    const name = file.toString("utf8", at + 46, at + 46 + short(at + 28));
-    parts.set(name, (short(at + 10) === 8 ? inflateRawSync(body) : body).toString());
-    at += 46 + short(at + 28) + short(at + 30) + short(at + 32);
-  }
-  return parts;
-}
-
 /** What a person reads in each cell of the first sheet. It refuses a workbook that calculates anything. */
 export function sheet(file: Buffer): string[][] {
-  const body = unzip(file).get("xl/worksheets/sheet1.xml") ?? "";
+  const body = unzip(file).get("xl/worksheets/sheet1.xml")?.toString() ?? "";
   if (/<f[ >/]/.test(body)) throw new Error("this workbook has a formula");
   const plain = (text: string) =>
     text.replace(/&(lt|gt|quot|amp);/g, (_, name: string) => ({ lt: "<", gt: ">", quot: '"', amp: "&" })[name]!);

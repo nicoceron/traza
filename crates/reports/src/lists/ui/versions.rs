@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use traza_kit::{choice, error::explain, fmt, time, unchecked};
 use traza_web::{
-    Caller, Html, Out, Page, Path, Query, Routes, html,
+    Caller, Html, Out, Page, Path, Query, Routes, html, on_paper,
     ui::{self, Item, Mark},
 };
 
@@ -80,7 +80,9 @@ async fn versions(
                     h2.sr { (fmt::count(page.items.len() as i64, "versión", "versiones")) }
                     (ui::items(page.items.iter().map(|version| {
                         let title = format!("Versión {}", version.version);
-                        let href = if frame.manages { format!("versiones/{}", version.version) } else { String::new() };
+                        // A copy has the entries of each version among its data, not as a page.
+                        let opens = frame.manages || on_paper();
+                        let href = if opens { format!("versiones/{}", version.version) } else { String::new() };
                         Item::new(frame.href(&href), title)
                             .body(html! { (version.reason) })
                             .meta(summary(version))

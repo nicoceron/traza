@@ -47,6 +47,23 @@ fn write_name(tx: &Tx, tenant: &str, name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Lets the people of a closed workspace enter again, when one of them asks whoever operates
+/// the service. What was withdrawn when it closed stays withdrawn.
+pub(crate) fn reopen(tx: &Tx, tenant: &str) -> Result<()> {
+    tx.require("organization:create")?;
+    let own = tx.as_system(tenant)?;
+    let opened = own.run(
+        "UPDATE identity_tenant SET status = 'active' WHERE tenant_id = ?1 AND status = 'offboarded'
+         AND NOT EXISTS (SELECT 1 FROM leaving WHERE tenant_id = ?1 AND closed_at IS NOT NULL)",
+        [tenant],
+    )?;
+    if opened == 0 {
+        return Err(Error::conflict("WORKSPACE_NOT_CLOSED", "El espacio no está cerrado."));
+    }
+    own.audit(event("workspace_reopened", tenant).meta("reopened_by", tx.principal_id()?))?;
+    Ok(())
+}
+
 /// The first page of someone who arrives without a workspace.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -77,7 +94,12 @@ pub(crate) fn owned(tx: &Tx, identity: &Identity) -> Result<Option<(String, Stri
 }
 
 /// Opens a workspace for a confirmed identity, who becomes its administrator and its payer.
-pub(crate) fn open(tx: &Tx, identity: &Identity, form: &Open) -> Result<(String, String)> {
+pub(crate) fn open(
+    tx: &Tx,
+    pepper: &Pepper,
+    identity: &Identity,
+    form: &Open,
+) -> Result<(String, String)> {
     if owned(tx, identity)?.is_some() {
         return Err(Error::conflict("CONFLICT", "Ya abriste un espacio con esta cuenta."));
     }
@@ -93,8 +115,8 @@ pub(crate) fn open(tx: &Tx, identity: &Identity, form: &Open) -> Result<(String,
          VALUES (?, ?, ?, ?)",
         (&tenant, &principal, format!("traza_{}", random(32)), tx.now()),
     )?;
-    if term::untried(tx, identity)? {
-        term::begin_trial(tx, &tenant, identity)?;
+    if term::untried(tx, pepper, identity)? {
+        term::begin_trial(tx, pepper, &tenant, identity)?;
     }
     let own = tx.as_person(&principal, &tenant)?;
     team::free(&own, &form.name, &principal)?;

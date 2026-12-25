@@ -13,11 +13,11 @@ use std::{
 use futures::future::{BoxFuture, join_all};
 use http::request::Parts;
 use serde::Serialize;
-use traza_db::{Actor, Db, Pepper};
-use traza_kit::{Kind, Result};
+use traza_db::{Actor, Db, Pepper, looking};
+use traza_kit::{Kind, Result, time};
 use url::Url;
 
-use crate::{Caller, Flash, going::Going};
+use crate::{Caller, Flash, Keeper, going::Going, within::Within};
 
 /// Where Traza is running.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -96,6 +96,12 @@ impl Viewer {
     pub fn can(&self, permission: &str) -> bool {
         self.permissions.iter().any(|held| held == "*" || held == permission)
     }
+
+    /// The same person when they can only read, so no page offers them to change anything.
+    pub(crate) fn reader(&self) -> Self {
+        let permissions = looking(&self.permissions);
+        Self { permissions, news: None, csrf: None, ..self.clone() }
+    }
 }
 
 /// Decides who is calling and whether the workspace may make changes.
@@ -161,8 +167,10 @@ pub struct App {
     services: HashMap<TypeId, Box<dyn Any + Send + Sync>>,
     gate: Option<Box<dyn Gate>>,
     finders: Vec<Box<dyn Finder>>,
+    pub(crate) keepers: Vec<Box<dyn Keeper>>,
     jobs: Vec<Job>,
     pub(crate) going: Going,
+    pub(crate) within: Within,
 }
 
 pub type Shared = Arc<App>;
@@ -176,8 +184,10 @@ impl App {
             services: HashMap::new(),
             gate: None,
             finders: Vec::new(),
+            keepers: Vec::new(),
             jobs: Vec::new(),
             going: Going::default(),
+            within: Within::default(),
         }
     }
 
@@ -283,6 +293,8 @@ pub struct Req {
     pub query: String,
     pub viewer: Option<Viewer>,
     pub flash: Option<Flash>,
+    /// The answer is kept apart from Traza, where nothing can be pressed nor asked.
+    pub paper: bool,
     pub(crate) fields: AtomicU32,
 }
 
@@ -295,7 +307,11 @@ impl Req {
     }
 
     pub(crate) async fn scope<F: Future>(self: Arc<Self>, work: F) -> F::Output {
-        CURRENT.scope(self, work).await
+        if !self.paper {
+            return CURRENT.scope(self, work).await;
+        }
+        let mut work = std::pin::pin!(CURRENT.scope(self, work));
+        std::future::poll_fn(|cx| time::written_whole(|| work.as_mut().poll(cx))).await
     }
 
     /// An element identifier that no other field of the page has, not even after one of its
@@ -312,10 +328,11 @@ impl Req {
     }
 
     pub fn actor(&self) -> Actor {
-        self.viewer.as_ref().map_or_else(
+        let actor = self.viewer.as_ref().map_or_else(
             || Actor::public(&self.trace),
             |viewer| Actor::person(&viewer.principal, viewer.tenant.as_deref(), &self.trace),
-        )
+        );
+        if self.paper { actor.reading() } else { actor }
     }
 
     /// The current address, as whoever wants to come back to it needs it.

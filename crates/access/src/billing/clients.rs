@@ -1,13 +1,13 @@
-//! The workspaces that pay for themselves, for whoever operates the service, and the plans that
-//! are turned on by hand after an invoice.
+//! The workspaces of other people, for whoever operates the service, and the plans that are
+//! turned on by hand after an invoice.
 
 use chrono::{NaiveDate, TimeDelta};
 use serde::Deserialize;
 use traza_db::{Row, Tx, rusqlite};
 use traza_kit::{At, Check, Error, Result, Rule, Str, rule};
 
-use super::account;
 use crate::{
+    local::TENANT,
     plan::{
         people, plans,
         term::{self, Basis, State, Term, Tier},
@@ -27,6 +27,10 @@ pub(crate) struct Client {
     /// What it has today, or what it had last.
     pub term: Option<Term>,
     pub alive: bool,
+    /// Pays for itself. Whoever operates the service prepared the others.
+    pub charged: bool,
+    /// Nobody can enter since its administrator closed it.
+    pub closed: bool,
 }
 
 /// How many workspaces are in each situation.
@@ -36,6 +40,8 @@ pub(crate) struct Tally {
     pub trying: i64,
     pub late: i64,
     pub reading: i64,
+    pub free: i64,
+    pub closed: i64,
 }
 
 impl Tally {
@@ -43,6 +49,8 @@ impl Tally {
         let mut tally = Self::default();
         for client in clients {
             let place = match client.term.as_ref().filter(|_| client.alive) {
+                _ if client.closed => &mut tally.closed,
+                None if !client.charged => &mut tally.free,
                 None => &mut tally.reading,
                 Some(term) if term.state == State::Late => &mut tally.late,
                 Some(term) if term.basis == Basis::Trial => &mut tally.trying,
@@ -54,22 +62,45 @@ impl Tally {
     }
 }
 
-/// Every workspace that someone opened by themselves, the newest first.
-pub(crate) fn all(tx: &Tx) -> Result<Vec<Client>> {
-    tx.require(OPERATE)?;
-    let found = tx.all(
-        "SELECT b.tenant_id, m.email, b.created_at FROM billing_workspace b
-         JOIN identity_membership m ON m.principal_id = b.owner_id AND m.tenant_id = b.tenant_id
-         ORDER BY b.created_at DESC, b.tenant_id LIMIT 1000",
-        [],
-        |row: &Row<'_>| -> rusqlite::Result<(String, String, At)> {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-        },
-    )?;
-    found.into_iter().map(|(tenant, email, since)| client(tx, tenant, email, since)).collect()
+/// A workspace and the mailbox of whoever pays for it, administers it or was invited to.
+const FOUND: &str = "
+    SELECT t.tenant_id, t.created_at, b.tenant_id IS NOT NULL, t.status <> 'active', coalesce(
+        (SELECT email FROM identity_membership WHERE principal_id = b.owner_id),
+        (SELECT email FROM identity_membership
+         WHERE tenant_id = t.tenant_id AND role = 'workspace_admin' ORDER BY joined_at LIMIT 1),
+        (SELECT email FROM identity_invite
+         WHERE tenant_id = t.tenant_id ORDER BY created_at DESC LIMIT 1),
+        '')
+    FROM identity_tenant t LEFT JOIN billing_workspace b ON b.tenant_id = t.tenant_id
+    WHERE t.tenant_id <> ?1";
+
+struct Found {
+    tenant: String,
+    since: At,
+    charged: bool,
+    closed: bool,
+    email: String,
 }
 
-fn client(tx: &Tx, tenant: String, email: String, since: At) -> Result<Client> {
+fn found(row: &Row<'_>) -> rusqlite::Result<Found> {
+    Ok(Found {
+        tenant: row.get(0)?,
+        since: row.get(1)?,
+        charged: row.get(2)?,
+        closed: row.get(3)?,
+        email: row.get(4)?,
+    })
+}
+
+/// Every workspace but the one of the installation, the newest first.
+pub(crate) fn all(tx: &Tx) -> Result<Vec<Client>> {
+    tx.require(OPERATE)?;
+    let sql = format!("{FOUND} ORDER BY t.created_at DESC, t.tenant_id LIMIT 1000");
+    tx.all(&sql, [TENANT], found)?.into_iter().map(|one| client(tx, one)).collect()
+}
+
+fn client(tx: &Tx, found: Found) -> Result<Client> {
+    let Found { tenant, since, charged, closed, email } = found;
     let best = term::best(tx, &tenant)?;
     let alive = best.is_some();
     Ok(Client {
@@ -80,17 +111,25 @@ fn client(tx: &Tx, tenant: String, email: String, since: At) -> Result<Client> {
         tenant,
         email,
         since,
+        charged,
+        closed,
     })
 }
 
 pub(crate) fn find(tx: &Tx, tenant: &str) -> Result<Client> {
     tx.require(OPERATE)?;
-    let Some(account) = account(tx, tenant)? else {
-        return Err(Error::missing("NOT_FOUND", "Ese espacio no existe o no paga por su cuenta."));
-    };
-    let sql = "SELECT created_at FROM billing_workspace WHERE tenant_id = ?";
-    let since = tx.value(sql, [tenant])?.unwrap_or_else(|| tx.now());
-    client(tx, account.tenant, account.email, since)
+    let one = tx.one(&format!("{FOUND} AND t.tenant_id = ?2"), [TENANT, tenant], found)?;
+    let one = one.ok_or_else(|| Error::missing("NOT_FOUND", "Ese espacio no existe."))?;
+    client(tx, one)
+}
+
+/// One that can have a plan of its own.
+fn paying(tx: &Tx, tenant: &str) -> Result<Client> {
+    let client = find(tx, tenant)?;
+    if !client.charged {
+        return Err(Error::conflict("CONFLICT", "Ese espacio no paga por su cuenta."));
+    }
+    Ok(client)
 }
 
 /// A plan that starts today and ends at the end of a day, paid outside of Polar.
@@ -111,7 +150,7 @@ impl Check for TurnOn {
 }
 
 pub(crate) fn turn_on(tx: &Tx, tenant: &str, form: &TurnOn) -> Result<()> {
-    let client = find(tx, tenant)?;
+    let client = paying(tx, tenant)?;
     let plan = plans().find(&form.plan).ok_or_else(|| Error::internal("a plan was checked"))?;
     let ends = At::end_of(form.until) - TimeDelta::seconds(1);
     if ends <= tx.now() {
@@ -135,6 +174,6 @@ pub(crate) fn turn_on(tx: &Tx, tenant: &str, form: &TurnOn) -> Result<()> {
 
 /// Ends today a plan that was turned on by hand.
 pub(crate) fn turn_off(tx: &Tx, tenant: &str) -> Result<()> {
-    let client = find(tx, tenant)?;
+    let client = paying(tx, tenant)?;
     term::close(tx, &client.tenant, Basis::Invoice)
 }

@@ -5,7 +5,10 @@ use http::StatusCode;
 use maud::{DOCTYPE, Html, ToHtml, html};
 use traza_kit::{At, time};
 
-use super::{parts::joined, shell};
+use super::{
+    parts::{crumbs, joined},
+    shell,
+};
 use crate::{Req, Welcome, assets};
 
 /// Where a page lives in the navigation.
@@ -194,11 +197,7 @@ impl Page {
     fn head(&self) -> Html {
         html! {
             div.head {
-                @if !self.crumbs.is_empty() {
-                    nav.crumbs aria-label="Ruta" {
-                        @for (href, label) in &self.crumbs { a href=(href) { (label) } }
-                    }
-                }
+                (crumbs(self.crumbs.iter().map(|(href, label)| (href.as_str(), label.as_str()))))
                 h1 tabindex="-1" { (self.title) }
                 @if let Some(lead) = &self.lead { p.lead { (lead) } }
                 @if let Some(actions) = &self.actions { div.row.actions { (actions) } }
@@ -208,15 +207,16 @@ impl Page {
 
     /// Provenance in the sheet margin, as on a printed map.
     fn margin(&self, req: Option<&Req>) -> Html {
+        html! { footer.margin { (self.sources()) (shell::foot(req)) } }
+    }
+
+    fn sources(&self) -> Html {
         html! {
-            footer.margin {
-                @if !self.origins.is_empty() {
-                    div {
-                        strong { "Fuentes de esta página" }
-                        ul { @for origin in &self.origins { li { (origin.line()) } } }
-                    }
+            @if !self.origins.is_empty() {
+                div {
+                    strong { "Fuentes de esta página" }
+                    ul { @for origin in &self.origins { li { (origin.line()) } } }
                 }
-                (shell::foot(req))
             }
         }
     }
@@ -293,7 +293,43 @@ impl Page {
         html! { div.plain { @if let Some(front) = front { (front) } (self.content(req, warning)) } }
     }
 
+    /// The page kept apart from Traza: what it says, where it comes from and when it was saved.
+    fn paper(&self) -> Html {
+        html! {
+            (DOCTYPE)
+            html lang="es-CO" {
+                head {
+                    meta charset="utf-8";
+                    meta name="viewport" content="width=device-width, initial-scale=1";
+                    meta name="robots" content="noindex";
+                    title { (self.title) }
+                    (self.looks())
+                }
+                body {
+                    div.plain {
+                        header.bar { (shell::brand()) }
+                        main { @if self.heading { (self.head()) } (self.body) }
+                        footer.margin {
+                            (self.sources())
+                            p { "Copia guardada el " (time::moment(At::now())) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn looks(&self) -> Html {
+        html! {
+            link rel="stylesheet" href=(assets::url("traza.css"));
+            @for style in &self.styles { link rel="stylesheet" href=(assets::url(style)); }
+        }
+    }
+
     fn render_with(&self, req: Option<&Req>) -> Html {
+        if req.is_some_and(|req| req.paper) {
+            return self.paper();
+        }
         let flash = req.and_then(|req| req.flash.as_ref());
         let public = req.filter(|req| req.viewer.is_none());
         let public = public.and_then(|req| Some((req, req.app.welcome()?)));
@@ -312,8 +348,7 @@ impl Page {
                     link rel="icon" href="/icono.svg" type="image/svg+xml";
                     link rel="manifest" href="/site.webmanifest";
                     link rel="preload" href=(assets::url("archivo.woff2")) as="font" type="font/woff2" crossorigin;
-                    link rel="stylesheet" href=(assets::url("traza.css"));
-                    @for style in &self.styles { link rel="stylesheet" href=(assets::url(style)); }
+                    (self.looks())
                     script type="module" src=(assets::url("traza.js")) {}
                     @for script in &self.scripts { script type="module" src=(assets::url(script)) {} }
                 }
@@ -329,6 +364,12 @@ impl Page {
                 }
             }
         }
+    }
+}
+
+impl Page {
+    pub(crate) fn drawn(&self) -> String {
+        self.render_with(Req::current().as_deref()).into_string()
     }
 }
 

@@ -7,7 +7,7 @@ use traza_access::plan;
 use traza_kit::{Result, choice, text::harmless, time};
 use traza_web::{Caller, Response, axum::response::IntoResponse as _};
 
-use super::workbook::{Cell, workbook};
+use super::workbook::{Cell, Leaf, book};
 
 choice! {
     #[derive(Default)]
@@ -68,16 +68,31 @@ impl Sheet {
     }
 
     fn excel(&self) -> Result<Vec<u8>> {
-        let names = || self.names.iter().map(|name| Cell::Text(name.clone())).collect::<Vec<_>>();
+        Self::book(std::slice::from_ref(self))
+    }
+
+    /// One Excel file with all of them, without counting their rows.
+    pub fn book(sheets: &[Self]) -> Result<Vec<u8>> {
+        let widths: Vec<_> = sheets.iter().map(Self::widths).collect();
+        let rows: Vec<_> = sheets.iter().map(Self::named).collect();
+        let leaves = sheets.iter().zip(widths.iter().zip(&rows));
+        let leaves = leaves.map(|(sheet, (widths, rows))| Leaf { name: sheet.title, widths, rows });
+        book(&Vec::from_iter(leaves))
+    }
+
+    fn named(&self) -> Vec<Vec<Cell>> {
+        let names = self.names.iter().map(|name| Cell::Text(name.clone())).collect();
+        std::iter::once(names).chain(self.rows.clone()).collect()
+    }
+
+    fn widths(&self) -> Vec<u32> {
         let width = |at: usize| {
             let cells = self.rows.iter().take(200).filter_map(|row| row.get(at));
             let cells = cells.map(|cell| cell.said().chars().count());
             let longest = cells.chain([self.names[at].chars().count()]).max();
             longest.unwrap_or(0).clamp(8, 60) as u32 + 2
         };
-        let widths: Vec<u32> = (0..self.names.len()).map(width).collect();
-        let rows: Vec<Vec<Cell>> = std::iter::once(names()).chain(self.rows.clone()).collect();
-        workbook(self.title, &widths, &rows)
+        (0..self.names.len()).map(width).collect()
     }
 }
 

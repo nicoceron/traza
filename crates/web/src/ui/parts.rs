@@ -2,7 +2,7 @@ use maud::{Html, ToHtml, html};
 use traza_kit::{At, time};
 
 use super::state::Tone;
-use crate::Req;
+use crate::{Req, on_paper};
 
 /// Link that looks like a button.
 pub fn btn(href: &str, text: &str) -> Html {
@@ -26,6 +26,24 @@ pub fn copy(value: &str, text: &str) -> Html {
     html! { button.btn.small type="button" data-copy=(value) { (text) } }
 }
 
+/// The way to a page. In the copy of a workspace it starts at its cover and goes only through
+/// the pages that the copy has.
+pub fn crumbs<'a>(way: impl IntoIterator<Item = (&'a str, &'a str)>) -> Html {
+    let paper = Req::current().filter(|req| req.paper);
+    let has = |href: &str| {
+        let path = href.split(['?', '#']).next().unwrap_or(href);
+        paper.as_ref().is_none_or(|req| req.app.keeps(path).is_some())
+    };
+    let cover = paper.as_ref().filter(|req| req.path != "/").map(|_| ("/", "Contenido"));
+    let way = way.into_iter().filter(|(href, _)| has(href));
+    let way: Vec<_> = cover.into_iter().chain(way).collect();
+    html! {
+        @if !way.is_empty() {
+            nav.crumbs aria-label="Ruta" { @for (href, label) in way { a href=(href) { (label) } } }
+        }
+    }
+}
+
 /// A message that stays on the page.
 pub fn note(tone: Tone, title: &str, body: impl ToHtml) -> Html {
     html! {
@@ -46,8 +64,11 @@ pub fn notice(tone: Tone, title: &str, body: impl ToHtml) -> Html {
     }
 }
 
-/// What to do when there is nothing yet.
+/// What to do when there is nothing yet. A copy only says that there was nothing.
 pub fn empty(title: &str, body: impl ToHtml, actions: impl ToHtml) -> Html {
+    if on_paper() {
+        return html! { p { (title) "." } };
+    }
     let actions = actions.to_html().into_string();
     html! {
         div.empty {
@@ -78,7 +99,15 @@ impl Tab {
 
 /// Parts of one record. The current one is found by address.
 pub fn tabs(label: &str, tabs: &[Tab]) -> Html {
-    let here = Req::current().map(|req| req.here()).unwrap_or_default();
+    let req = Req::current();
+    let here = req.as_ref().map(|req| req.here()).unwrap_or_default();
+    // A copy only has the pages that go in it.
+    let paper = req.as_ref().filter(|req| req.paper);
+    let has = |tab: &&Tab| {
+        let path = tab.href.split('?').next().unwrap_or_default();
+        paper.is_none_or(|req| req.app.keeps(path).is_some())
+    };
+    let tabs: Vec<&Tab> = tabs.iter().filter(has).collect();
     // The longest matching address wins, so `/casos/1` stays quiet on `/casos/1/tareas`.
     let current = tabs
         .iter()

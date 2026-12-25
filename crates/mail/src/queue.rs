@@ -25,6 +25,8 @@ choice! {
         Account = "account" => "Aviso sobre la cuenta",
         News = "news" => "Novedades",
         Address = "address" => "Confirmación de un correo",
+        /// To somebody whose workspace was erased. It is forgotten as soon as it goes.
+        Goodbye = "goodbye" => "Comprobante de borrado",
     }
 }
 
@@ -186,6 +188,10 @@ fn complete(tx: &Tx, turn: &Turn, refusal: Option<Refusal>) -> Result<()> {
 }
 
 fn finish(tx: &Tx, id: &str, state: State, trouble: Option<Trouble>) -> Result<()> {
+    let gone = "DELETE FROM mail_letter WHERE letter_id = ? AND kind = ?";
+    if tx.run(gone, (id, Kind::Goodbye))? > 0 {
+        return Ok(());
+    }
     tx.run(
         "UPDATE mail_letter SET state = ?, trouble = ?, sealed = NULL, lease_token = NULL,
             lease_until = NULL, finished_at = ? WHERE letter_id = ?",

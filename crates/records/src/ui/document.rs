@@ -5,7 +5,7 @@ use traza_cases::{Cases, ui::Sheet};
 use traza_db::Tx;
 use traza_kit::{Error, Identifier, Result, fmt, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Query, Req, Response, Routes, html,
+    Caller, Form, Html, Out, Page, Path, Query, Req, Response, Routes, html, on_paper,
     ui::{self, Item},
 };
 
@@ -188,7 +188,11 @@ async fn one(
     let removes = caller.can("case:lifecycle") && !document.quarantine.removed();
     let actions = html! {
         @if over { (ui::button_dialog("anotar", "Anotar un dato", "main")) }
-        @if opened.usable() { a.btn href=(opened.href("/archivo")) download { "Descargar" } }
+        @if opened.usable() {
+            a.btn href=(opened.href("/archivo")) download[!on_paper()] {
+                @if on_paper() { "Abrir el archivo" } @else { "Descargar" }
+            }
+        }
         @if removes { (ui::button_dialog("eliminar", "Eliminar documento", if opened.usable() { "quiet" } else { "" })) }
     };
     let page = inside(&opened.sheet, opened.view.title()).lead(brought(&opened)).actions(actions);
@@ -253,7 +257,7 @@ fn noted(opened: &Opened) -> Html {
     let mut values = opened.noted().peekable();
     if values.peek().is_none() {
         return html! {
-            @if opened.page.is_some() && opened.usable() {
+            @if opened.page.is_some() && opened.usable() && !on_paper() {
                 section {
                     h2 { "Datos anotados" }
                     p.muted { "Selecciona en la página la frase que importa y anota lo que dice. Queda con su lugar exacto, y otra persona la revisa." }

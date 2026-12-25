@@ -69,6 +69,23 @@ pub(crate) fn routes() -> Routes {
         .merge(drafts::routes())
         .merge(identity::routes())
         .merge(search::routes())
+        .keeps(&[
+            "/cases",
+            "/cases/{case}",
+            "/cases/{case}/decision",
+            "/cases/{case}/evidencia",
+            "/cases/{case}/historial",
+            "/cases/{case}/historial/{revision}",
+            "/cases/{case}/opportunity",
+            "/cases/{case}/relaciones",
+            "/cases/{case}/shortlist",
+            "/cases/{case}/tareas",
+            "/cases/{case}/verificaciones",
+            "/identity",
+            "/identity/{mapping}",
+            "/policies",
+            "/policies/{id}",
+        ])
 }
 
 /// A case with everything its pages need around their own content.

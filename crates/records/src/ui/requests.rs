@@ -8,7 +8,7 @@ use traza_kit::{
     time, unchecked,
 };
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Query, Routes, html,
+    Caller, Form, Html, Out, Page, Path, Query, Routes, html, on_paper,
     ui::{self, Item, Tone},
 };
 
@@ -32,6 +32,9 @@ pub(super) fn allowed(caller: &Caller) -> bool {
 pub(super) fn section(sheet: &Sheet, requests: &[RequestView], caller: &Caller) -> Html {
     let case = &sheet.work.case_id;
     let ask = href(case, "solicitudes/nueva");
+    if requests.is_empty() && on_paper() {
+        return html! {};
+    }
     html! {
         section id="solicitudes" {
             div.row.between {

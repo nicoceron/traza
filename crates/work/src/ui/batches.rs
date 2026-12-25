@@ -5,7 +5,7 @@ use traza_cases::{Cases, ui::href};
 use traza_db::{Names, Tx};
 use traza_kit::{Error, Result, choice, fmt, time, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, redirect,
+    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, on_paper, redirect,
     ui::{self, Column, Mark},
 };
 
@@ -151,11 +151,15 @@ async fn one(caller: Caller, Path(id): Path<String>, Query(looking): Query<Looki
     let batch = &sheet.batch;
     Ok(inner(&batch.title, BATCHES)
         .actions(html! {
-            (ui::menu("Descargar", html! {
-                a href={ (place(&id)) "/descargar" } download { "Excel, con los resultados" }
-                a href={ (place(&id)) "/descargar?formato=csv" } download { "CSV, para otros programas" }
-                a href={ (place(&id)) "/descargar?formato=json" } download { "JSON, para otros programas" }
-            }))
+            @if on_paper() {
+                (ui::btn(&format!("{}/descargar", place(&id)), "Abrir en Excel"))
+            } @else {
+                (ui::menu("Descargar", html! {
+                    a href={ (place(&id)) "/descargar" } download { "Excel, con los resultados" }
+                    a href={ (place(&id)) "/descargar?formato=csv" } download { "CSV, para otros programas" }
+                    a href={ (place(&id)) "/descargar?formato=json" } download { "JSON, para otros programas" }
+                }))
+            }
             @if writes {
                 (ui::btn(&format!("/work/seguimientos/nuevo?lote={id}"), "Vigilar estas empresas"))
                 (ui::btn(&format!("/work/portafolios/nuevo?lote={id}"), "Guardar como portafolio"))

@@ -144,6 +144,12 @@ pub struct MappingView {
 }
 
 impl MappingView {
+    /// The names of both records.
+    pub fn title(&self) -> String {
+        let (subject, source) = (&self.record.subject.evidence, &self.record.source.evidence);
+        format!("{} y {}", subject.title(), source.title())
+    }
+
     pub fn current(&self) -> bool {
         self.subject_current && self.source_current
     }

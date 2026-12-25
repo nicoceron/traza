@@ -2,6 +2,7 @@
 //! cancel it.
 
 use serde::Deserialize;
+use traza_db::{Pepper, Tx};
 use traza_kit::{Result, fmt, time, unchecked};
 use traza_web::{
     Caller, Fault, Form, Html, Out, Page, Query, Response, Routes, Shared, Via,
@@ -19,6 +20,7 @@ use super::{
 use crate::{
     billing::{Account, Billing, Card, Standing, Status},
     checkout::{self, Choice, Wanted},
+    leaving,
     members::Identity,
     plan::{
         self, Every, Plan, plans,
@@ -91,8 +93,8 @@ async fn show(
     let (last, fresh, used) = caller.read(|tx| {
         let last = term::last(tx, &account.tenant)?;
         let identity = Identity::of(tx, &account.owner)?;
-        let fresh =
-            last.is_none() && identity.is_some_and(|one| term::untried(tx, &one).unwrap_or(false));
+        let fresh = last.is_none()
+            && identity.is_some_and(|one| term::untried(tx, &caller.pepper, &one).unwrap_or(false));
         Ok((last, fresh, plan::uses(tx)?))
     })?;
     let scene = Scene {
@@ -186,6 +188,9 @@ fn state(scene: &Scene) -> Html {
             @for line in scene.lines() { p { (line) } }
             @if scene.owner { (scene.ways()) }
             @else { p { "Los pagos los gestiona " (scene.payer) "." } }
+            @if standing.term.as_ref().is_none_or(|term| term.canceling) {
+                p { "Si ya no van a usar Traza, pueden " a href=(leaving::HERE) { "descargar o borrar todo" } "." }
+            }
         },
     )
 }
@@ -388,15 +393,15 @@ async fn change(caller: Caller, Form(_, wanted): Form<Wanted>) -> Out<Response> 
 /// Starts the days without paying in a workspace that never had them.
 async fn try_out(caller: Caller, _: Form<Nothing>) -> Out<Response> {
     let account = checkout::paying_account(&caller)?;
-    caller.write(|tx| begin(tx, &account))?;
+    caller.write(|tx| begin(tx, &caller.pepper, &account))?;
     let days = fmt::count(plans().trial().1, "día", "días");
     Ok(redirect_with(HERE, format!("Listo. Tienen {days} para probar.")))
 }
 
-fn begin(tx: &traza_db::Tx, account: &Account) -> Result<()> {
+fn begin(tx: &Tx, pepper: &Pepper, account: &Account) -> Result<()> {
     let used = term::last(tx, &account.tenant)?.is_some();
     let identity = Identity::of(tx, &account.owner)?.filter(|_| !used).ok_or_else(term::used)?;
-    term::begin_trial(tx, &account.tenant, &identity)
+    term::begin_trial(tx, pepper, &account.tenant, &identity)
 }
 
 async fn pay(caller: Caller, Form(_, wanted): Form<Wanted>) -> Out<Response> {

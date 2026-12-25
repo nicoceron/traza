@@ -1,4 +1,5 @@
 use std::{
+    cell::Cell,
     fmt,
     ops::{Add, Deref, Sub},
     sync::OnceLock,
@@ -162,8 +163,31 @@ pub fn moment(value: At) -> String {
     format!("{}, {}", date(value.local_date()), value.local().format("%H:%M"))
 }
 
+thread_local! { static WHOLE: Cell<bool> = const { Cell::new(false) }; }
+
+/// Runs `work` with every date written whole, for what somebody will read on another day, when
+/// `hace 3 horas` is not true any more.
+pub fn written_whole<T>(work: impl FnOnce() -> T) -> T {
+    struct Before(bool);
+    impl Drop for Before {
+        fn drop(&mut self) {
+            WHOLE.set(self.0);
+        }
+    }
+    let _before = Before(WHOLE.replace(true));
+    work()
+}
+
+/// Whether dates are being [written whole](written_whole).
+pub fn whole() -> bool {
+    WHOLE.get()
+}
+
 /// Distance in words: `hace 3 horas`, `en 2 días`.
 pub fn relative(value: At, now: At) -> String {
+    if whole() {
+        return format!("el {}", moment(value));
+    }
     let seconds = (value - now).num_seconds();
     let magnitude = seconds.unsigned_abs();
     let (count, one, many) = match magnitude {
@@ -182,6 +206,9 @@ pub fn relative(value: At, now: At) -> String {
 
 /// Days left until a date, in words: `vence hoy`, `vence en 3 días`, `venció hace 2 días`.
 pub fn due(value: NaiveDate, today: NaiveDate) -> String {
+    if whole() {
+        return format!("{} el {}", if value < today { "venció" } else { "vence" }, date(value));
+    }
     match (value - today).num_days() {
         0 => "vence hoy".into(),
         1 => "vence mañana".into(),
