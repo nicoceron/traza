@@ -80,10 +80,10 @@ async fn list(caller: Caller, Query(paged): Query<Paged>) -> Out<Page> {
 
 async fn show(caller: Caller, Path(id): Path<String>, Query(at): Query<AtVersion>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (policy, versions, names) = caller.read(|tx| {
+    let (policy, versions, names, sources) = caller.read(|tx| {
         let policy = cases.policy(tx, &id, at.version, false)?;
         let versions = cases.policy_history(tx, &id, false, None, 20)?.items;
-        Ok((policy, versions, tx.names()?))
+        Ok((policy, versions, tx.names()?, cases.sources(tx)?))
     })?;
     let head = versions.first().is_none_or(|newest| newest.revision == policy.revision);
     let manages = caller.can("policy:manage") && head;
@@ -106,7 +106,7 @@ async fn show(caller: Caller, Path(id): Path<String>, Query(at): Query<AtVersion
                     (ui::table(["Verificación", "Exigencia", "Cómo", "Vale"]).rows(content.checks.iter().map(|check| vec![
                         ui::cell(html! { strong { (check.label) } small { (check.rationale) } }),
                         check.requirement.label().into(),
-                        ui::cell(html! { (check.collection.label()) @if check.collection == Collection::Reader { small { (source_name(&check.source_id)) } } }),
+                        ui::cell(html! { (check.collection.label()) @if let Some(name) = named(check, &sources) { small { (name) } } }),
                         validity(check.freshness_hours).into(),
                     ])))
                 }
@@ -127,6 +127,18 @@ async fn show(caller: Caller, Path(id): Path<String>, Query(at): Query<AtVersion
             }
             @if manages && policy.status == PolicyStatus::Draft { (publishing(&policy)) }
         }))
+}
+
+/// The source of a check, when it has a name people know.
+fn named<'a>(check: &'a PolicyCheck, sources: &'a [(String, String)]) -> Option<&'a str> {
+    match check.collection {
+        Collection::Manual => None,
+        Collection::Reader => Some(source_name(&check.source_id)),
+        Collection::PrivateList => {
+            let found = sources.iter().find(|(id, _)| *check.source_id == **id);
+            found.map(|(_, name)| name.as_str())
+        }
+    }
 }
 
 fn validity(hours: i64) -> String {
@@ -168,24 +180,27 @@ fn publishing(policy: &Policy) -> Html {
 
 async fn new(caller: Caller) -> Out<Page> {
     caller.require("policy:manage")?;
+    let sources = caller.read(|tx| caller.get::<Cases>().sources(tx))?;
     Ok(Page::new("Crear una política", Section::Settings)
         .crumb("/ajustes", "Ajustes")
         .crumb("/policies", "Políticas")
         .lead("Queda como borrador hasta que la publiques.")
-        .body(editor("/policies", None)))
+        .body(editor("/policies", None, &sources)))
 }
 
 async fn edit(caller: Caller, Path(id): Path<String>) -> Out<Page> {
     caller.require("policy:manage")?;
-    let policy = caller.read(|tx| caller.get::<Cases>().policy(tx, &id, None, false))?;
+    let cases = caller.get::<Cases>();
+    let (policy, sources) =
+        caller.read(|tx| Ok((cases.policy(tx, &id, None, false)?, cases.sources(tx)?)))?;
     Ok(Page::new(format!("Editar {}", policy.content.name), Section::Settings)
         .crumb("/policies", "Políticas")
         .crumb(format!("/policies/{id}"), policy.content.name.as_str())
         .lead("Guardar crea un borrador nuevo. La versión publicada sigue vigente mientras tanto.")
-        .body(editor(&format!("/policies/{id}"), Some(&policy))))
+        .body(editor(&format!("/policies/{id}"), Some(&policy), &sources)))
 }
 
-fn editor(action: &str, policy: Option<&Policy>) -> Html {
+fn editor(action: &str, policy: Option<&Policy>, sources: &[(String, String)]) -> Html {
     let content = policy.map(|policy| &policy.content);
     let text = |pick: fn(&PolicyContent) -> String| content.map(pick).unwrap_or_default();
     let starters: Vec<PolicyCheck> =
@@ -201,8 +216,8 @@ fn editor(action: &str, policy: Option<&Policy>) -> Html {
             fieldset {
                 legend { "Verificaciones" }
                 div.stack id="verificaciones" {
-                    template { (row(None)) }
-                    @for check in &starters { (row(Some(check))) }
+                    template { (row(None, sources)) }
+                    @for check in &starters { (row(Some(check), sources)) }
                 }
                 button.btn.small type="button" data-add="#verificaciones" { "Agregar verificación" }
             }
@@ -231,24 +246,26 @@ fn standard() -> Vec<PolicyCheck> {
         .collect()
 }
 
-/// Where a check gets its evidence: a list Traza reads, a private list or a person.
-fn sources() -> Vec<Choice> {
+/// Where a check gets its evidence: a list Traza reads, one of other slices or a person.
+fn choices(others: &[(String, String)]) -> Vec<Choice> {
     LISTS
         .iter()
         .map(|source| Choice::new(*source, source_name(source)))
+        .chain(others.iter().map(|(id, name)| Choice::new(id, name)))
         .chain([Choice::new("manual", "Una persona aporta la evidencia")])
         .collect()
 }
 
-fn row(check: Option<&PolicyCheck>) -> Html {
-    let mut sources = sources();
+fn row(check: Option<&PolicyCheck>, others: &[(String, String)]) -> Html {
+    let mut sources = choices(others);
     let mut current = String::new();
     if let Some(check) = check {
         current = match check.collection {
             Collection::Manual => "manual".into(),
             Collection::Reader | Collection::PrivateList => check.source_id.to_string(),
         };
-        if check.collection == Collection::PrivateList {
+        // A list that was retired can no longer be chosen, but the policy still names it.
+        if sources.iter().all(|source| source.value != current) {
             sources.push(Choice::new(&current, format!("Lista propia {}", check.label)));
         }
     }

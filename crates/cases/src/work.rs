@@ -881,6 +881,7 @@ impl Evidence {
     pub fn title(&self) -> String {
         self.text("name")
             .or_else(|| self.payload.get("content")?.get("name")?.as_str())
+            .or_else(|| self.payload.get("list")?.get("name")?.as_str())
             .or_else(|| self.payload.get("intent")?.get("title")?.as_str())
             .or_else(|| self.payload.get("request")?.get("title")?.as_str())
             .map_or_else(
