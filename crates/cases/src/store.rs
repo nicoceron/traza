@@ -219,10 +219,22 @@ impl Cases {
         found: Vec<Evidence>,
         key: &Key,
     ) -> Result<Revision> {
+        self.create_with(tx, body, &crate::request_hash("create", body), found, key)
+    }
+
+    /// Starts a case from a command that says more than [`CreateWork`], such as the brief it
+    /// saves. `request` is the digest of everything the person sent.
+    pub fn create_with(
+        &self,
+        tx: &Tx,
+        body: &CreateWork,
+        request: &str,
+        found: Vec<Evidence>,
+        key: &Key,
+    ) -> Result<Revision> {
         tx.require("case:create")?;
         tx.require("case:write")?;
-        let request = crate::request_hash("create", body);
-        if let Some(done) = self.operation(tx, key, &request)? {
+        if let Some(done) = self.operation(tx, key, request)? {
             return Ok(done);
         }
         let mut content = body.content.clone();
@@ -282,7 +294,7 @@ impl Cases {
             });
         }
         let draft = Draft::new(body.kind, Text::clip(&*body.title), content, evidence);
-        self.commit(tx, &case, None, draft, key, &request)
+        self.commit(tx, &case, None, draft, key, request)
     }
 
     /// Saves an edit of the whole content.

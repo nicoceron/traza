@@ -25,6 +25,8 @@ pub enum Term {
     Column(String),
     Count,
     CountDistinct(String),
+    /// Rows where the column is not empty.
+    CountFilled(String),
     Sum(String),
     Min(String),
     Max(String),
@@ -306,6 +308,7 @@ impl Term {
         match self {
             Self::Column(name)
             | Self::CountDistinct(name)
+            | Self::CountFilled(name)
             | Self::Sum(name)
             | Self::Min(name)
             | Self::Max(name)
@@ -321,6 +324,7 @@ impl Term {
             Self::Column(name) => name.clone(),
             Self::Count => "count(*)".into(),
             Self::CountDistinct(name) => format!("count(distinct {name})"),
+            Self::CountFilled(name) => format!("count({name})"),
             Self::Sum(name) => format!("sum({name})"),
             Self::Min(name) => format!("min({name})"),
             Self::Max(name) => format!("max({name})"),
@@ -335,6 +339,7 @@ impl Term {
             Self::Column(name) => quote(name),
             Self::Count => "count(*)".into(),
             Self::CountDistinct(name) => format!("count(DISTINCT {})", quote(name)),
+            Self::CountFilled(name) => format!("count({})", quote(name)),
             Self::Sum(name) => format!("sum({})", quote(name)),
             Self::Min(name) => format!("min({})", quote(name)),
             Self::Max(name) => format!("max({})", quote(name)),
