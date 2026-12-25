@@ -352,7 +352,14 @@ test("a check of many lists counts once, and every month says each list a single
   expect(ran?.attempt).toMatchObject({ outcome: "completed", units: 1, source_calls: 2 });
   expect(ran?.attempt?.sources).toHaveLength(9);
   await page.goto("/usage");
-  await expect(section(page, "Intentos").getByRole("row").nth(1)).toContainText("y 7 más");
+  await expect(section(page, "Intentos").getByRole("row").nth(1)).toContainText("Consulta desde un caso, 9 listas");
+
+  // One where a list did not answer is worth nothing, and it did not fail either.
+  await ask(request, { unit: unique("casi todas"), case_id: work, lists: 9, outcome: "partial" });
+  await page.goto("/source-operations/organization_screening");
+  await expect(section(page, "Últimas lecturas").getByRole("definition").first()).toHaveText("Incompleta");
+  await page.goto("/usage");
+  await expect(section(page, "Intentos").getByRole("row").nth(1)).toContainText("Incompleto");
 
   // What was saved before also says, in every source, which company it was about.
   await page.locator("main .chips").first().getByRole("link").nth(1).click();

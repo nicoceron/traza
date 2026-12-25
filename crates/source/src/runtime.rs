@@ -37,6 +37,10 @@ choice! {
     }
 }
 
+/// Code of a check that only some lists answered. It counts as failed, because the contract has
+/// no word for it.
+const INCOMPLETE: &str = "RUN_INCOMPLETE";
+
 /// One time the installation read a source.
 #[derive(Debug, Clone, Serialize)]
 pub struct Run {
@@ -46,6 +50,13 @@ pub struct Run {
     pub status: Status,
     pub code: Option<String>,
     pub retained_bytes: Option<u64>,
+}
+
+impl Run {
+    /// How it ended, for a person.
+    pub fn label(&self) -> &'static str {
+        if self.code.as_deref() == Some(INCOMPLETE) { "Incompleta" } else { self.status.label() }
+    }
 }
 
 /// A description that a group uses, or that talks about one of its sources.
@@ -286,13 +297,15 @@ fn runs(tx: &Tx, lake: &Lake, id: &str, supply: &Supply) -> Result<Vec<Run>> {
              ORDER BY occurred_key DESC LIMIT 20",
             (Outcome::Refused, Workflow::Batch, Workflow::Watch, Workflow::Interactive),
             |row| {
-                let good = matches!(row.get(2)?, Outcome::Completed | Outcome::Reused);
+                let outcome: Outcome = row.get(2)?;
+                let good = matches!(outcome, Outcome::Completed | Outcome::Reused);
+                let some = outcome == Outcome::Partial;
                 Ok(Run {
                     run_id: row.get(0)?,
                     store: "usage",
                     started_at: row.get(1)?,
                     status: if good { Status::Succeeded } else { Status::Failed },
-                    code: row.get(3)?,
+                    code: if some { Some(INCOMPLETE.into()) } else { row.get(3)? },
                     retained_bytes: None,
                 })
             },

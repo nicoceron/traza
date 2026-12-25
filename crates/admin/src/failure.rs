@@ -34,6 +34,11 @@ pub struct Failed {
 }
 
 impl Failed {
+    /// Whether it is a run that asked sources.
+    pub const fn ran(&self) -> bool {
+        self.outcome.is_some()
+    }
+
     /// Where it goes in the list: its instant, what it was and which one.
     fn place(&self, id: &str) -> [String; 3] {
         [self.occurred_at.stamp(), self.source.into(), id.into()]
@@ -141,16 +146,13 @@ pub fn list(by: &Acting, cursor: Option<&str>, limit: usize) -> Result<Page<Fail
     Ok(page.map(|(_, failed)| failed))
 }
 
-/// The failure that a reference names, when the workspace still keeps it.
+/// The failure that a reference names, when the workspace still keeps it. An action that started
+/// a run leaves two receipts, and the one of the run says more.
 pub fn find(by: &Acting, trace: &str) -> Result<Option<Failed>> {
-    let request = by.tx.one(
-        &format!("{RECEIPT} AND trace_id = ?3"),
-        (by.tx.tenant()?, by.only(), trace),
-        receipt,
-    )?;
-    if request.is_some() {
-        return Ok(request);
-    }
     let run = summary::traced(by.tx, trace)?.map(Failed::from);
-    Ok(run.filter(|failed| by.only().is_none_or(|person| failed.principal_id == person)))
+    let run = run.filter(|failed| by.only().is_none_or(|person| failed.principal_id == person));
+    if run.is_some() {
+        return Ok(run);
+    }
+    by.tx.one(&format!("{RECEIPT} AND trace_id = ?3"), (by.tx.tenant()?, by.only(), trace), receipt)
 }

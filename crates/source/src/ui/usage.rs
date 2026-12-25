@@ -34,7 +34,7 @@ unchecked!(Asked);
 
 struct View {
     summary: Summary,
-    /// Complete runs that asked each list.
+    /// Units that asked each list.
     lists: Vec<(String, i64)>,
     /// Units of each month that has something, oldest first.
     months: Vec<(Month, i64)>,
@@ -87,8 +87,8 @@ async fn page(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
         @if used { (figures(&view)) }
         @if view.current() { (limits_of(&view, manages)) }
         (unfinished(&view))
-        @if used { (spent(&view)) }
-        @else if view.months.is_empty() {
+        @if view.summary.totals.units > 0 { (spent(&view)) }
+        @if !used && view.months.is_empty() {
             (ui::empty(
                 "Todavía nadie ha consultado una fuente desde un caso",
                 "Cuando alguien revise las listas de un caso o programe un seguimiento, aquí verás cuánto se usó y cómo terminó cada consulta.",
@@ -279,8 +279,8 @@ fn spent(view: &View) -> Html {
 }
 
 fn bars(rows: impl Iterator<Item = (String, i64)>) -> Html {
-    let rows: Vec<_> = rows.collect();
-    let most = rows.iter().map(|(_, units)| *units).max().unwrap_or_default().max(1) as f64;
+    let rows: Vec<_> = rows.filter(|(_, units)| *units > 0).collect();
+    let most = rows.iter().map(|(_, units)| *units).max().unwrap_or(1) as f64;
     let rows: Vec<_> = rows
         .into_iter()
         .map(|(name, units)| (name, None, units as f64 / most * 100.0, fmt::int(units)))
@@ -292,16 +292,14 @@ fn list_name(id: &str) -> &str {
     if id.contains("plist_") { "Listas propias" } else { source_name(id) }
 }
 
-/// `Lista OFAC SDN, Listas propias y 6 más`. The case behind the attempt has every answer.
+/// Two lists by their names, or how many there were. The case behind the attempt names them all.
 fn asked_lists(attempt: &Attempt) -> String {
+    if attempt.sources.len() > 2 {
+        return format!("{} listas", attempt.sources.len());
+    }
     let mut names: Vec<&str> = attempt.sources.iter().map(|id| list_name(id)).collect();
     names.dedup();
-    match names.as_slice() {
-        [first, second, _, rest @ ..] if !rest.is_empty() => {
-            format!("{first}, {second} y {} más", rest.len() + 1)
-        }
-        names => listed(names),
-    }
+    listed(&names)
 }
 
 /// Who started a run: a person, a key of another program or the schedule.
@@ -422,7 +420,11 @@ fn reason(attempt: &Attempt) -> Option<String> {
     if !matches!(attempt.outcome, Outcome::Partial | Outcome::Failed | Outcome::Interrupted) {
         return None;
     }
-    Some(why(attempt.error_code.as_deref()?).unwrap_or("Traza no pudo terminarlo").into())
+    let known = match &attempt.error_code {
+        Some(code) => why(code).or(Some("Traza no pudo terminarlo")),
+        None => attempt.outcome.reason(),
+    };
+    known.map(Into::into)
 }
 
 fn full(refusal: &Refusal) -> String {

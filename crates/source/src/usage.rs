@@ -39,6 +39,16 @@ choice! {
     }
 }
 
+impl Outcome {
+    /// Why a run ended this way when nobody left a code.
+    pub const fn reason(self) -> Option<&'static str> {
+        match self {
+            Self::Partial => Some("Alguna fuente no respondió"),
+            _ => None,
+        }
+    }
+}
+
 choice! {
     /// Who started a run.
     pub enum Initiator {

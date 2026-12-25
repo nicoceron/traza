@@ -181,17 +181,17 @@ pub fn months(tx: &Tx) -> Result<Vec<(Month, i64)>> {
         .collect())
 }
 
-/// Complete runs that asked each list, the most used first. Saved runs also say which company
-/// they were about, so [`Summary::by_source`] repeats a list once for each company and this does
-/// not. The lists of the workspace come together, under what their identifiers begin with.
+/// Units that asked each list, the most used first. Saved runs also say which company they were
+/// about, so [`Summary::by_source`] repeats a list once for each company and this does not. The
+/// lists of the workspace come together, under what their identifiers begin with.
 pub fn by_list(tx: &Tx, month: Month) -> Result<Vec<(String, i64)>> {
     tx.require("usage:read")?;
     tx.all(
         "SELECT CASE WHEN instr(s.value, 'plist_') THEN 'plist_'
                      ELSE substr(s.value, instr(s.value, ':') + 1) END,
-                COUNT(DISTINCT CASE WHEN a.units > 0 THEN a.attempt_id END)
+                COUNT(DISTINCT a.attempt_id)
          FROM usage_attempt a, json_each(a.payload_json, '$.sources') s
-         WHERE a.tenant_id = ? AND a.period = ?
+         WHERE a.tenant_id = ? AND a.period = ? AND a.units > 0
          GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 30",
         (tx.tenant()?, month.to_string()),
         |row| Ok((row.get(0)?, row.get(1)?)),

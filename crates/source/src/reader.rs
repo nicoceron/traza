@@ -19,11 +19,14 @@ pub struct Table {
     pub role: &'static str,
     /// Version of the reader that was written for it.
     pub version: &'static str,
-    /// Columns the reader was written for, with the type the portal gives them.
+    /// Columns the reader was written for, with the type the portal gives them or `any`.
     pub columns: &'static [(&'static str, &'static str)],
     /// How many of those columns, counted from the first, it cannot do without.
     pub needs: usize,
 }
+
+/// Type of a code that a reader only groups or counts, so whatever the portal gives will do.
+const ANY: &str = "any";
 
 /// The directory of companies, the one table whose versions people accept one by one.
 pub const COMPANIES: Table = Table {
@@ -149,8 +152,8 @@ const CROPS: Table = Table {
     version: "eva-crop-supply/2",
     columns: &[
         ("c_digo_dane_departamento", "text"),
-        ("a_o", "text"),
-        ("c_digo_del_cultivo", "text"),
+        ("a_o", "number"),
+        ("c_digo_del_cultivo", ANY),
         ("cultivo", "text"),
         ("estado_f_sico_del_cultivo", "text"),
         ("ciclo_del_cultivo", "text"),
@@ -165,11 +168,11 @@ const TOURISM: Table = Table {
     role: "Registro Nacional de Turismo",
     version: "rnt-registration-cohort/1",
     columns: &[
-        ("cod_dpto", "text"),
+        ("cod_dpto", "number"),
         ("ano", "text"),
         ("categoria", "text"),
         ("estado_rnt", "text"),
-        ("codigo_rnt", "text"),
+        ("codigo_rnt", ANY),
     ],
     needs: 5,
 };
@@ -247,8 +250,8 @@ impl Table {
         let mut changes = Changes::default();
         for (index, (name, kind)) in self.columns.iter().enumerate() {
             let now = found.iter().find(|(column, _)| column == name).map(|(_, kind)| *kind);
-            let expected = Kind::of(kind);
-            if now == Some(expected) {
+            let expected = (*kind != ANY).then(|| Kind::of(kind));
+            if now.is_some() && (expected.is_none() || expected == now) {
                 continue;
             }
             let change = Change { column: name, expected, now };
@@ -266,7 +269,8 @@ impl Table {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Change {
     pub column: &'static str,
-    pub expected: Kind,
+    /// `None` when any type will do.
+    pub expected: Option<Kind>,
     /// `None` when the table no longer has it.
     pub now: Option<Kind>,
 }

@@ -1,6 +1,6 @@
 //! What did not work: the whole list, and one failure with what is known about it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use traza_cases::Cases;
@@ -40,7 +40,11 @@ pub(super) struct Row {
     request: Option<String>,
 }
 
-pub(super) fn rows(by: &Acting, failed: Vec<Failed>) -> Result<Vec<Row>> {
+/// An action and the run that it started are one row, about the run.
+pub(super) fn rows(by: &Acting, mut failed: Vec<Failed>) -> Result<Vec<Row>> {
+    let runs = failed.iter().filter(|one| one.ran()).map(|one| one.trace_id.clone());
+    let runs: BTreeSet<String> = runs.collect();
+    failed.retain(|one| one.ran() || !runs.contains(&one.trace_id));
     let traces: Vec<&str> = failed.iter().map(|failed| failed.trace_id.as_str()).collect();
     let mut asked: BTreeMap<String, String> = support::about(by, &traces)?;
     let row = |failed: Failed| {

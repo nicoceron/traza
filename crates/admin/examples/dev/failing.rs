@@ -79,7 +79,8 @@ async fn save(_: Caller, Form(_, asked): Form<Asked>) -> Out<Response> {
     Err(asked.como.error().into())
 }
 
-/// One verification of a case that ends as asked.
+/// One check of the lists of a case that ends as asked. One that fails also answers with its
+/// error, and one that some list did not answer leaves no code.
 async fn run(caller: Caller, Body(run): Body<Run>) -> Out<Json<Option<usage::Attempt>>> {
     let key = digest(&run.unit);
     let unit = Unit {
@@ -93,13 +94,17 @@ async fn run(caller: Caller, Body(run): Body<Run>) -> Out<Json<Option<usage::Att
         outcome: run.outcome,
         source_calls: Some(2),
         sources: vec!["OFAC_SDN".into()],
-        error_code: (run.outcome != Outcome::Completed).then_some("SOURCE_UNAVAILABLE"),
+        error_code: (run.outcome == Outcome::Failed).then_some("SOURCE_UNAVAILABLE"),
     };
     let until = At::now() + chrono::TimeDelta::minutes(5);
-    Ok(Json(caller.write(|tx| {
+    let attempt = caller.write(|tx| {
         if usage::admit(tx, &unit, until)?.is_some() {
             return Ok(None);
         }
         usage::record(tx, &unit, &ending).map(Some)
-    })?))
+    })?;
+    if run.outcome == Outcome::Failed {
+        return Err(How::Silent.error().into());
+    }
+    Ok(Json(attempt))
 }

@@ -76,7 +76,7 @@ pub(super) fn area(path: &str) -> Option<&'static str> {
 pub(super) fn failed(failed: &Failed) -> String {
     if let Some(work) = Workflow::parse(&failed.operation) {
         let how = match failed.outcome {
-            Some(Outcome::Partial) => "quedó sin terminar",
+            Some(Outcome::Partial) => "quedó incompleta",
             Some(Outcome::Cancelled) => "se canceló",
             Some(Outcome::Refused) => "no empezó",
             _ => "falló",
@@ -93,13 +93,14 @@ pub(super) fn failed(failed: &Failed) -> String {
         return "Otro programa no recibió respuesta".into();
     }
     let place = area(route).unwrap_or("una página");
-    let verb = if method == "GET" { "abrir" } else { "guardar en" };
+    let verb = if method == "GET" { "abrir" } else { "completar una acción en" };
     format!("No se pudo {verb} {place}")
 }
 
 /// Why it failed, for someone who does not know its codes.
 pub(super) fn reason(failed: &Failed) -> &'static str {
     let known = failed.error_code.as_deref().and_then(usage::why);
+    let known = known.or_else(|| failed.outcome.and_then(Outcome::reason));
     known.unwrap_or(match failed.status_code {
         Some(429) => "Había muchas solicitudes al mismo tiempo",
         Some(503) => "No estaba disponible en ese momento",

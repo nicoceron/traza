@@ -180,6 +180,30 @@ test("asking about a failure needs only what Traza does not know", async ({ page
   await look(page);
 });
 
+test("a check that did not finish appears once, with its reason and its case", async ({ browser, request }) => {
+  const person = await customer(browser, "Análisis");
+  const title = unique("Compra de sobres");
+  const id = await newCase(request, title);
+  const check = (outcome: string) => person.request.post("/muestra/consulta", { data: { unit: unique(outcome), case_id: id, outcome } });
+  const failed = await check("failed");
+  test.skip(failed.status() === 404, "nothing fails on purpose in this server");
+  expect(failed.status()).toBe(503);
+  expect((await check("partial")).ok()).toBe(true);
+
+  await person.goto("/support/fallas");
+  const rows = person.getByRole("row");
+  await expect(rows.nth(1)).toContainText("La consulta de las listas de un caso quedó incompleta");
+  await expect(rows.nth(1)).toContainText("Alguna fuente no respondió");
+  await expect(rows.nth(2)).toContainText("La consulta de las listas de un caso falló");
+  // What the person pressed and the check that it started are one failure.
+  await expect(rows.filter({ hasText: "completar una acción" })).toHaveCount(0);
+  await look(person);
+  await rows.nth(2).getByRole("link", { name: "Pedir ayuda" }).click();
+  await expect(section(person, "Lo que Traza ya sabe")).toContainText("La fuente no respondió");
+  await expect(person.getByLabel("Con qué caso tiene que ver").locator("option:checked")).toHaveText(title);
+  await look(person);
+});
+
 test("a wrong piece of evidence is reported and answered without changing its case", async ({ browser, request }) => {
   const person = await customer(browser, "Análisis");
   const reviewer = await customer(browser, "Revisión");

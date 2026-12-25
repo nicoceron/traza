@@ -244,7 +244,7 @@ fn closed(view: &View) -> Html {
                 @if !broken.is_empty() {
                     (ui::table(["Columna", "Traza necesita", "La fuente trae"]).caption("Lo que cambió").rows(broken.iter().map(|(table, change)| vec![
                         ui::cell(html! { code { (change.column) } small { (table.role) } }),
-                        kind(change.expected).into(),
+                        change.expected.map_or("Cualquier dato", kind).into(),
                         change.now.map_or("Ya no está", kind).into(),
                     ])))
                     p { "Si la columna vuelve, Traza lo comprueba al abrir. Si el cambio es definitivo, la fuente sigue cerrada hasta que una versión nueva de Traza sepa leer el formato nuevo." }
@@ -457,7 +457,7 @@ fn aside(view: &View) -> Html {
             section {
                 h2 { "Últimas lecturas" }
                 (ui::facts_lines(runs.iter().take(5).map(|run| {
-                    (time::moment(run.started_at), html! { (run.status.label()) @if let Some(bytes) = run.retained_bytes { small { (fmt::bytes(bytes)) } } })
+                    (time::moment(run.started_at), html! { (run.label()) @if let Some(bytes) = run.retained_bytes { small { (fmt::bytes(bytes)) } } })
                 })))
             }
         }
