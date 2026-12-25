@@ -1,0 +1,150 @@
+//! The reports of a case: the one that would come out now, and the ones already issued.
+
+use serde::Deserialize;
+use traza_cases::{
+    Cases,
+    ui::{Sheet, back},
+    work::Disposition,
+};
+use traza_kit::{time, unchecked};
+use traza_web::{
+    Caller, Form, Html, Out, Page, Path, Response, Routes, html,
+    ui::{self, Item, Mark, Tone},
+};
+
+use super::{genre, paper, place};
+use crate::{
+    issued::{self, COVERED, Listed, Status},
+    paper::html as setter,
+};
+
+/// Issued reports shown before folding the rest.
+const FIRST: usize = 5;
+
+pub(super) fn routes() -> Routes {
+    Routes::new().page("/cases/{case}/informes", tab).form("/cases/{case}/informes", issue)
+}
+
+async fn tab(caller: Caller, Path(case): Path<String>) -> Out<Page> {
+    let cases = caller.get::<Cases>();
+    let (sheet, reports, issuer) = caller.read(|tx| {
+        let sheet = Sheet::open(tx, &case, cases)?;
+        let reports = issued::list(tx, cases, &case)?;
+        Ok((sheet, reports, issued::issuer(tx, tx.principal_id()?)?))
+    })?;
+    let input = issued::preview(cases, &sheet.work)?;
+    let paper = paper(&caller, &input, &sheet.names, &issuer, None)?;
+    let page = sheet.page(html! {
+        div.split {
+            div.stack { (next(&caller, &sheet, &reports)) }
+            aside { (all(&sheet, &reports)) }
+        }
+        section {
+            h2 { "Así saldría hoy" }
+            p.muted { "Es una vista previa de la versión " (sheet.work.revision) " del caso. Todavía no es un informe." }
+        }
+        (setter::article(&paper, false))
+    });
+    Ok(page.style(setter::STYLE))
+}
+
+/// The one thing to do next: decide, issue, or open what this version already has.
+fn next(caller: &Caller, sheet: &Sheet, reports: &[Listed]) -> Html {
+    let work = &sheet.work;
+    let known = reports.iter().find(|report| {
+        report.revision == work.revision
+            && report.state.template_code != COVERED
+            && report.state.status != Status::Failed
+    });
+    if work.content.decision.disposition == Disposition::Pending {
+        return html! {
+            section {
+                h2 { "Falta la decisión" }
+                p { "El informe cuenta qué se decidió y por qué, y este caso no tiene una decisión registrada. Regístrala y vuelve para emitirlo." }
+                (ui::main_btn(&sheet.href("decision"), "Registrar la decisión"))
+            }
+        };
+    }
+    if let Some(report) = known {
+        return html! {
+            section {
+                h2 { "Esta versión ya tiene informe" }
+                p { "Es de la versión " (work.revision) " y dice lo mismo que ves abajo. Si el caso cambia, podrás emitir otro." }
+                (ui::main_btn(&place(&work.case_id, &report.state.report_id, ""), "Abrir el informe"))
+            }
+        };
+    }
+    html! {
+        section {
+            h2 { "Emitir el informe" }
+            p { "Se guarda tal como lo ves abajo, con la versión " (work.revision) " del caso. Un informe emitido no cambia. Si el caso cambia después, emites otro y este se conserva." }
+            @if caller.can("report:create") {
+                (sheet.form("informes", ui::submit("Emitir informe")))
+            } @else {
+                (ui::note(Tone::Info, "Tu rol no puede emitir informes", "Pídelo a alguien del equipo que haga análisis o administre el espacio."))
+            }
+        }
+    }
+}
+
+fn all(sheet: &Sheet, reports: &[Listed]) -> Html {
+    let row = |report: &Listed| {
+        let state = &report.state;
+        let title = format!("{}, versión {}", genre(state), report.revision);
+        let by = sheet.names.of(&state.requested_by);
+        let day = time::date(state.created_at.local_date());
+        let item = Item::new(place(&sheet.work.case_id, &state.report_id, ""), title)
+            .body(format!("{day}, {by}"));
+        match state.status {
+            Status::Ready | Status::Released if report.revision == sheet.work.revision => {
+                item.meta(ui::mark(Mark::Full, "De la versión actual"))
+            }
+            Status::Ready | Status::Released => item.meta("El caso cambió después"),
+            Status::Failed => item.meta(ui::mark(Mark::Stop, "No salió")),
+            other => item.meta(ui::mark(Mark::Half, other.label())),
+        }
+    };
+    html! {
+        section {
+            h2 { "Informes emitidos" }
+            @if reports.is_empty() {
+                p.muted { "Ninguno todavía. Cuando emitas el primero, queda aquí con su PDF." }
+            } @else {
+                @if reports.iter().any(|report| report.state.status.done() && report.revision < sheet.work.revision) {
+                    p { a href=(sheet.href("informes/comparar")) { "Comparar informes" } }
+                }
+                (ui::items(reports.iter().take(FIRST).map(row)))
+                @if reports.len() > FIRST {
+                    (ui::more(&format!("Ver los otros {}", reports.len() - FIRST), ui::items(reports.iter().skip(FIRST).map(row))))
+                }
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Issue {
+    revision: i64,
+}
+unchecked!(Issue);
+
+async fn issue(
+    caller: Caller,
+    Path(case): Path<String>,
+    Form(key, form): Form<Issue>,
+) -> Out<Response> {
+    let cases = caller.get::<Cases>();
+    let asked = caller.write(|tx| issued::ask(tx, cases, &case, form.revision, &key))?;
+    let state = issued::run(&caller.app, &caller.actor, &asked.report_id).await?;
+    Ok(back(&case, &format!("informes/{}", state.report_id), outcome(state.status)))
+}
+
+/// What to say after asking for a report.
+pub(super) fn outcome(status: Status) -> &'static str {
+    match status {
+        Status::Failed => "No se pudo preparar",
+        _ if status.done() => "Informe emitido",
+        _ => "Se está preparando",
+    }
+}

@@ -1,0 +1,73 @@
+//! Pages of the reports of a case.
+
+mod changes;
+mod compare;
+mod cover;
+mod read;
+mod said;
+mod tab;
+
+use traza_cases::{Cases, ui as cases};
+use traza_db::Names;
+use traza_kit::{Result, text::slug};
+use traza_web::{Caller, Page, Routes, ui::Section};
+
+use crate::{
+    issued::{self, COVERED, FileKind, Input, State},
+    paper::{self, Frame, Paper, html},
+};
+
+pub fn routes() -> Routes {
+    Routes::new()
+        .merge(tab::routes())
+        .merge(read::routes())
+        .merge(compare::routes())
+        .merge(cover::routes())
+}
+
+/// Address of one report of a case, or of something about it.
+fn place(case: &str, report: &str, part: &str) -> String {
+    let slash = if part.is_empty() { "" } else { "/" };
+    cases::href(case, &format!("informes/{report}{slash}{part}"))
+}
+
+/// A page about one report, under the case it belongs to.
+fn page(title: &str, case: &str, name: &str) -> Page {
+    Page::new(title, Section::Cases)
+        .style(html::STYLE)
+        .crumb("/cases", "Casos")
+        .crumb(cases::href(case, ""), name)
+        .crumb(cases::href(case, "informes"), "Informes")
+}
+
+/// Sets a report that was not issued by this version, or was not issued at all.
+fn paper(
+    caller: &Caller,
+    input: &Input,
+    names: &Names,
+    workspace: &str,
+    issued: Option<(traza_kit::At, &str)>,
+) -> Result<Paper> {
+    paper::compose(input, &Frame { cases: caller.get::<Cases>(), names, workspace, issued })
+}
+
+/// Name of a downloaded file. The one of a covered copy says nothing about the case.
+fn file_name(state: &State, title: &str, revision: i64, kind: FileKind) -> String {
+    let name = if state.template_code == COVERED {
+        "extracto-de-informe".into()
+    } else {
+        let title: String = slug(title).replace('_', "-").chars().take(60).collect();
+        format!("informe-{}", title.trim_matches('-'))
+    };
+    let part = match kind {
+        FileKind::Html | FileKind::Pdf => "",
+        FileKind::Input => "-datos",
+        FileKind::Evidence => "-soportes",
+    };
+    format!("{name}-v{revision}{part}.{}", kind.extension())
+}
+
+/// What a report is called in a list.
+fn genre(state: &State) -> &'static str {
+    if state.template_code == issued::COVERED { "Copia con partes cubiertas" } else { "Informe" }
+}

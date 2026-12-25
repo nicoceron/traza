@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+base64.workspace = true
 calamine.workspace = true
 cfb.workspace = true
 chrono.workspace = true
@@ -25,8 +26,12 @@ traza-kit.workspace = true
 traza-records.workspace = true
 traza-source.workspace = true
 traza-web.workspace = true
+typst.workspace = true
+typst-layout.workspace = true
+typst-pdf.workspace = true
 unicode-normalization.workspace = true
 url.workspace = true
+uuid.workspace = true
 zip.workspace = true
 
 [dev-dependencies]

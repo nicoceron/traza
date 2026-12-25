@@ -317,6 +317,17 @@ addEventListener("scroll", () => tip?.remove(), { capture: true, passive: true }
 
 /* Small behaviours ----------------------------------------------------------- */
 
+// A copied row needs ids of its own, or its labels would point at the row before it.
+let copies = 0;
+function fresh(row) {
+  const end = `-${++copies}`;
+  const own = new Set($$("[id]", row).map((item) => item.id));
+  const rename = (text) => text.split(" ").map((id) => (own.has(id) ? id + end : id)).join(" ");
+  for (const name of ["id", "for", "aria-describedby", "aria-labelledby", "list"])
+    for (const item of $$(`[${name}]`, row)) item.setAttribute(name, rename(item.getAttribute(name)));
+  return row;
+}
+
 addEventListener("click", async (event) => {
   const hit = (selector) => event.target.closest?.(selector);
 
@@ -338,8 +349,7 @@ addEventListener("click", async (event) => {
   const add = hit("[data-add]");
   if (add) {
     const list = $(add.dataset.add);
-    const row = $("template", list).content.cloneNode(true);
-    list.append(row);
+    list.append(fresh($("template", list).content.cloneNode(true)));
     $("input, select, textarea", list.lastElementChild)?.focus();
   }
   hit("[data-remove]")?.closest("[data-item]")?.remove();

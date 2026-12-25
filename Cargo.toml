@@ -63,6 +63,9 @@ tower = { version = "0.5", features = ["util", "limit"] }
 tower-http = { version = "0.7", features = ["compression-gzip", "compression-br", "catch-panic", "set-header"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+typst = "0.15"
+typst-layout = "0.15"
+typst-pdf = "0.15"
 unicode-normalization = "0.1"
 url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }

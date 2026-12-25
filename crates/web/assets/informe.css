@@ -1,0 +1,69 @@
+/* A report. The same document inside the application, in its own file and printed. */
+
+@layer parts {
+  .informe { container-type: inline-size; max-width: 62rem; }
+  .informe > header { display: grid; gap: .5rem; padding-bottom: 2.25rem; }
+  .informe > header::before { content: ""; height: .75rem; margin-bottom: .5rem; border-bottom: 1px solid var(--edge); background: repeating-linear-gradient(90deg, var(--edge) 0 1px, transparent 1px 1.5rem) 0 100% / 100% .3125rem no-repeat, repeating-linear-gradient(90deg, var(--edge) 0 1px, transparent 1px 7.5rem) 0 100% / 100% .5625rem no-repeat; }
+  .informe .issuer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; max-width: none; font-size: .9375rem; }
+  .informe .issuer span, .informe .genre { color: var(--ink-2); }
+  .informe .genre { margin-top: 2rem; }
+  .informe > header :is(h1, .title) { max-width: 20ch; font-size: clamp(1.875rem, 1.35rem + 1.9vw, 2.75rem); font-weight: 640; font-stretch: 112%; line-height: 1.08; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+
+  /* The name of each part hangs in the margin, like the notes of a map. */
+  .informe > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem 2rem; border-top: 1px solid var(--edge); padding-block: 1.125rem 2.25rem; }
+  .informe > section > * { margin: 0; }
+  .informe > section > h2 { font-size: .9375rem; font-stretch: 100%; letter-spacing: 0; line-height: 1.55; }
+  .informe > section > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; overflow-wrap: anywhere; }
+  @container (min-width: 46rem) { .informe > section { grid-template-columns: 9.5rem minmax(0, 1fr); } }
+
+  .informe h3 { margin-top: 1.25rem; font-stretch: 104%; }
+  .informe h4 { margin-top: .5rem; font-size: .9375rem; }
+  .informe > section > div > :is(h3, h4):first-child { margin-top: 0; }
+  .informe .note h3 { margin-top: 0; }
+  .informe h3 + .source { margin-top: -.375rem; }
+  .informe figure.chart { margin-block: .75rem; }
+  .informe .ask, .informe .answer { font-size: 1.4375rem; line-height: 1.35; letter-spacing: -.008em; }
+  .informe .ask { font-weight: 480; }
+  .informe .answer { font-weight: 660; }
+  .informe :is(.line, .mark) { white-space: normal; align-items: baseline; }
+  .informe .answer .line svg { width: 2.25rem; height: .9375rem; }
+  .informe .answer .mark { gap: .625rem; }
+  .informe .answer .mark::before { width: 1.0625rem; height: 1.0625rem; border-width: 2.5px; }
+  .informe .source { font-size: .9375rem; color: var(--ink-2); }
+  .informe blockquote { margin: 0; padding-left: 1rem; border-left: 3px dotted var(--ink-3); max-width: var(--measure); }
+  .informe code { font-size: .8125rem; }
+  /* A column is as wide as its longest word, and the last label of a scale fits beside its line. */
+  .informe .table { overflow-wrap: break-word; }
+  .informe .ranges .band { margin-inline-end: 2.5rem; }
+
+  /* The file on its own is one sheet of paper. */
+  .alone { background: var(--paper); }
+  .alone > main { max-width: 66rem; margin-inline: auto; padding: 1.5rem clamp(1rem, 4vw, 3rem) 4rem; }
+}
+
+@layer states {
+  @media print {
+    @page { size: letter; margin: 16mm 18mm; }
+    /* Every size hangs from the root, so the whole document shrinks together. */
+    html:has(.informe) { font-size: 10pt; }
+    body:has(.informe) { font-size: 1rem; }
+    /* Whoever prints the page wants the report, not the application around it. */
+    main:has(.informe) > :not(.informe, :has(.informe)), .margin, .tip { display: none !important; }
+    .informe { max-width: none; }
+    .informe > section { grid-template-columns: 8.5rem minmax(0, 1fr); padding-block: .75rem 1.25rem; }
+    /* Browsers leave half a page empty when a grid inside another one runs over the edge. */
+    .informe :is(section > div, .facts.lines, figure.chart) { display: block; }
+    .informe :where(section > div, figure.chart) > * + * { margin-top: .75rem; }
+    .informe section > div > * + h3 { margin-top: 1.75rem; }
+    .informe section > div > * + h4 { margin-top: 1.25rem; }
+    .informe section > div > h3 + .source { margin-top: .25rem; break-after: avoid; }
+    .informe :is(h2, h3, h4, figcaption, .plot, .ranges, .parts, .keys) { break-after: avoid; }
+    .informe :is(tr, li, blockquote, .note, .facts > div, .figures, figcaption, .plot, .ranges, .parts) { break-inside: avoid; }
+    .informe details::details-content { content-visibility: visible; block-size: auto; }
+    .informe .chart details > summary { display: none; }
+    .informe details.more > summary::after { display: none; }
+    .informe .table { overflow: visible; }
+    .informe .chart details .table { margin-top: 0; max-height: none; }
+    .informe .chart details :is(th, td) { padding-block: .1875rem; }
+  }
+}

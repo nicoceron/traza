@@ -258,7 +258,7 @@
     /* The label hangs in the margin, so a cell may hold any mix of text and elements. */
     .table.stacked td[data-label] { display: flow-root; padding-left: 9.25rem; }
     .table.stacked td[data-label]::before { content: attr(data-label); float: left; width: 8.5rem; margin-left: -9.25rem; color: var(--ink-2); font-size: .875rem; }
-    .table.stacked .mark { white-space: normal; }
+    .table.stacked :is(.line, .mark) { white-space: normal; }
     .table.stacked .num { text-align: left; }
     .table.stacked td:empty { display: none; }
   }
