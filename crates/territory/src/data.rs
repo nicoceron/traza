@@ -10,6 +10,7 @@ pub const STUDIES: &str = include_str!("../data/studies.json");
 pub const DIVIPOLA: &[u8] = include_bytes!("../data/divipola.tsv.zst");
 pub const DEPARTMENTS: &[u8] = include_bytes!("../data/departments.json.zst");
 pub const INDUSTRY: &[u8] = include_bytes!("../data/industry.json.zst");
+pub const ANSWERS: &str = include_str!("../data/answers.json");
 
 /// These bytes are part of the program: failing to open them is a broken build, never something
 /// a person or a source did.

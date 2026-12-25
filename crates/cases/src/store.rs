@@ -219,18 +219,18 @@ impl Cases {
         found: Vec<Evidence>,
         key: &Key,
     ) -> Result<Revision> {
-        self.create_with(tx, body, &crate::request_hash("create", body), found, key)
+        self.create_for(tx, body, found, key, &crate::request_hash("create", body))
     }
 
-    /// Starts a case from a command that says more than [`CreateWork`], such as the brief it
-    /// saves. `request` is the digest of everything the person sent.
-    pub fn create_with(
+    /// The same for a command that asks for more than the case itself. `request` is the
+    /// [`crate::request_hash`] of the whole command, so its key never answers for another one.
+    pub fn create_for(
         &self,
         tx: &Tx,
         body: &CreateWork,
-        request: &str,
         found: Vec<Evidence>,
         key: &Key,
+        request: &str,
     ) -> Result<Revision> {
         tx.require("case:create")?;
         tx.require("case:write")?;

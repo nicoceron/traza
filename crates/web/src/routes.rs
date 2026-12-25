@@ -41,7 +41,9 @@ impl Routes {
         self.route(path, post(handler))
     }
 
-    /// An API operation. `id` is its `operationId` in the published contract.
+    /// An API operation. `id` is its `operationId` in the published contract. The router only
+    /// captures whole segments, so a path that ends in a verb, such as `/v1/metrics/{id}:run`,
+    /// gives its handler the segment with the verb.
     #[must_use]
     pub fn api<H: Handler<T, Shared>, T: 'static>(
         mut self,
@@ -59,7 +61,7 @@ impl Routes {
             Method::DELETE => delete(handler),
             other => panic!("unsupported method {other}"),
         };
-        self.route(path, route)
+        self.route(path.rfind("}:").map_or(path, |end| &path[..=end]), route)
     }
 
     /// Any other route: downloads, tiles, streams.

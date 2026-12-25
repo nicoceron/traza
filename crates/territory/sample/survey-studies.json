@@ -1,0 +1,16 @@
+{"dataset":"dane-anda-studies","name":"Catálogo de microdatos del DANE",
+"columns":[["id","Text"],["idno","Text"],["title","Text"],["year_start","Text"],["year_end","Text"],["form_model","Text"]],
+"index":["id"],
+"rows":[
+{"id":"900","idno":"DANE-DIMPE-GEIH-2026","title":"Gran Encuesta Integrada de Hogares - GEIH - 2026","year_start":"2026","year_end":"2026","form_model":"public"},
+{"id":"550","idno":"DANE-DIMPE-ENLEC-2017","title":"Encuesta Nacional de Lectura - ENLEC - 2017","year_start":"2017","year_end":"2017","form_model":"public"},
+{"id":"691","idno":"DANE-DIMPE-ECC-2020","title":"Encuesta de Consumo Cultural - ECC - 2020","year_start":"2020","year_end":"2020","form_model":"public"},
+{"id":"910","idno":"DANE-DIMPE-ENUT-2024-2025","title":"Encuesta Nacional de Uso del Tiempo - ENUT - 2024-2025","year_start":"2024","year_end":"2025","form_model":"public"},
+{"id":"566","idno":"DANE-DIMPE-ENPH-2016-2017","title":"Encuesta Nacional de Presupuestos de los Hogares - ENPH- Julio 2016 - Julio 2017","year_start":"2016","year_end":"2017","form_model":"public"},
+{"id":"743","idno":"DANE-DIMPE-EM-2021","title":"Encuesta Multipropósito Bogotá - Cundinamarca - EM - 2021","year_start":"2021","year_end":"2021","form_model":"public"},
+{"id":"864","idno":"DANE-DIMPE-EGIT-2024","title":"Encuesta de Gasto Interno en Turismo - EGIT - 2024","year_start":"2024","year_end":"2024","form_model":"public"},
+{"id":"905","idno":"DANE-DIMPE-ECV-2025","title":"Encuesta Nacional de Calidad de Vida - ECV - 2025","year_start":"2025","year_end":"2025","form_model":"public"},
+{"id":"909","idno":"DANE-DIMPE-ENTIC-H-2024","title":"Encuesta de Tecnologías de la Información y las Comunicaciones en Hogares - ENTIC Hogares - 2024","year_start":"2024","year_end":"2024","form_model":"public"},
+{"id":"914","idno":"DANE-DIMPE-EMICRON-2025","title":"Encuesta de Micronegocios - EMICRON - 2025","year_start":"2025","year_end":"2025","form_model":"public"},
+{"id":"643","idno":"DANE-DCD-CNPV-2018","title":"Censo Nacional de Población y Vivienda - CNPV - 2018","year_start":"2018","year_end":"2018","form_model":"public"}
+]}

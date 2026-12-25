@@ -13,3 +13,4 @@ opens each file once, when something first needs it.
 | `divipola.tsv.zst` | Code and name of 33 departments, 1,122 municipalities and 8,161 populated centers, as observed on 30 December 2024 | `geography/divipola-observed-2024-12-30.json` | DANE, datasets `vcjz-niiq`, `gdxc-w37w` and `xaxy-8nri` of datos.gov.co |
 | `departments.json.zst` | Outline rings of the 33 departments, longitude and latitude | `geography/colombia-departments-igac-2024.geojson.gz` | IGAC 2024 through geoBoundaries, CC BY 4.0. Maps drawn with it carry that credit |
 | `industry.json.zst` | Reviewed correspondence between CIIU Rev. 4 A.C. (2022) and other classifications | `packages/cpdi-contracts/src/cpdi_contracts/reviewed/industry-crosswalk-v1.json` | This project |
+| `answers.json` | What public data can and cannot answer about a market, for each kind of buyer | Written from `packages/cpdi-contracts/src/cpdi_contracts/market_answerability.py` | This project |

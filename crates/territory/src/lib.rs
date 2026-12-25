@@ -1,11 +1,14 @@
 //! Places, indicators, surveys, briefs and scenarios.
 
+mod anomalies;
+mod answers;
 mod api;
 mod brief;
 mod dane;
 mod data;
 mod estimates;
 mod labels;
+mod metrics;
 pub mod places;
 pub mod profile;
 mod recipes;
@@ -16,7 +19,12 @@ use traza_cases::Hook;
 use traza_web::{App, Routes};
 
 /// Made-up rows for the tables this slice reads.
-pub const SAMPLES: &[&str] = &[];
+pub const SAMPLES: &[&str] = &[
+    include_str!("../sample/crops.json"),
+    include_str!("../sample/tourism.json"),
+    include_str!("../sample/survey-studies.json"),
+    include_str!("../sample/survey-variables.json"),
+];
 
 pub fn routes() -> Routes {
     Routes::new().merge(api::routes())

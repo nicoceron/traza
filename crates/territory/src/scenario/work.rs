@@ -243,7 +243,7 @@ pub fn save(caller: &Caller, body: &SaveScenario, key: &Key) -> Result<Revision>
     let cases = caller.get::<Cases>();
     let kept = evidence(&evaluate(&body.scenario)?)?;
     let request = request_hash("create", body);
-    caller.write(|tx| cases.create_with(tx, &body.work(), &request, vec![kept], key))
+    caller.write(|tx| cases.create_for(tx, &body.work(), vec![kept], key, &request))
 }
 
 fn signed(
