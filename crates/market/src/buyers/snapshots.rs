@@ -4,7 +4,7 @@
 use chrono::TimeDelta;
 use traza_cases::buyer::{BuyerScope, Snapshot};
 use traza_db::Tx;
-use traza_kit::{At, Error, Result, digest};
+use traza_kit::{Error, Result, digest};
 
 /// How long a search answers with what it already read.
 const CURRENT: TimeDelta = TimeDelta::hours(6);
@@ -68,8 +68,15 @@ fn altered() -> Error {
     Error::integrity("BUYER_SNAPSHOT_INTEGRITY", "La búsqueda guardada no se pudo comprobar.")
 }
 
+/// Whether some search is old enough to be forgotten.
+pub fn any_old(tx: &Tx) -> Result<bool> {
+    let before = (tx.now() - KEPT).stamp();
+    tx.exists("SELECT 1 FROM market_buyer_snapshot WHERE stored_at < ?", [before])
+}
+
 /// Forgets searches nobody saved anything from in a month.
-pub fn forget_old(tx: &Tx, now: At) -> Result<()> {
-    tx.run("DELETE FROM market_buyer_snapshot WHERE stored_at < ?", [(now - KEPT).stamp()])?;
+pub fn forget_old(tx: &Tx) -> Result<()> {
+    let before = (tx.now() - KEPT).stamp();
+    tx.run("DELETE FROM market_buyer_snapshot WHERE stored_at < ?", [before])?;
     Ok(())
 }

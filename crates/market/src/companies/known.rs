@@ -4,17 +4,14 @@
 use traza_cases::work::is_candidate;
 use traza_db::{Actor, Tx};
 use traza_kit::{Error, Result, text::words};
-use traza_net::Lake;
+use traza_net::{Lake, lake::all};
 use traza_web::App;
 
 use super::{
     directory::{Company, Directory, Reading},
-    search::{Answer, Asked, by_nit, search},
+    search::{Answer, Asked, search},
 };
-use crate::portal::refused;
-
-/// Largest local table that is worth reading whole to recognise one description.
-const SMALL_TABLE: u64 = 60_000;
+use crate::portal::{self, refused, switched_off};
 
 fn actor() -> Actor {
     Actor::system("company-directory")
@@ -53,7 +50,8 @@ pub fn remember<'a>(app: &App, companies: impl IntoIterator<Item = &'a Company>)
     })
 }
 
-fn recall(tx: &Tx, id: &str) -> Result<Option<Company>> {
+/// The last reading of one description, when there is one.
+pub fn recall(tx: &Tx, id: &str) -> Result<Option<Company>> {
     let text: Option<String> =
         tx.one("SELECT payload_json FROM market_company WHERE candidate_id = ?", [id], |row| {
             row.get(0)
@@ -72,27 +70,30 @@ pub async fn look(app: &App, asked: &Asked) -> Result<Answer> {
 /// One description of a company by its identifier, read again when its directory answers.
 ///
 /// While the directory is switched off the last reading is still good, and says its date.
+pub async fn find(app: &App, id: &str) -> Result<Company> {
+    match read_again(app, id).await {
+        Err(error) if switched_off(&error) => recognise(app, id).await,
+        found => found,
+    }
+}
+
+/// The current description of a company in the directory it was chosen from.
+///
 /// A directory that no longer publishes that description is an error, because the company may
 /// have changed its name or its number.
-pub async fn find(app: &App, id: &str) -> Result<Company> {
+pub async fn read_again(app: &App, id: &str) -> Result<Company> {
     let company = recognise(app, id).await?;
     let wanted = company.directory.numbered(std::slice::from_ref(&company.nit));
-    let read = company.directory.read(app.get::<Lake>(), wanted, 200).await;
-    match read {
-        Ok(read) => {
-            let current = read.companies.into_iter().find(|found| found.candidate_id == id);
-            let current = current.ok_or_else(|| {
-                Error::conflict(
-                    "DIRECTORY_CANDIDATE_MISMATCH",
-                    "El directorio ya no describe así a esa empresa. Búscala de nuevo por su NIT.",
-                )
-            })?;
-            remember(app, [&current])?;
-            Ok(current)
-        }
-        Err(error) if crate::portal::switched_off(&error) => Ok(company),
-        Err(error) => Err(error),
-    }
+    let read = company.directory.read(app.get::<Lake>(), wanted, 200).await?;
+    let current = read.companies.into_iter().find(|found| found.candidate_id == id);
+    let current = current.ok_or_else(|| {
+        Error::conflict(
+            "DIRECTORY_CANDIDATE_MISMATCH",
+            "El directorio ya no describe así a esa empresa. Búscala de nuevo por su NIT.",
+        )
+    })?;
+    remember(app, [&current])?;
+    Ok(current)
 }
 
 /// What this installation already knows under an identifier, without asking any source.
@@ -116,14 +117,10 @@ pub async fn recognise(app: &App, id: &str) -> Result<Company> {
 
 /// Every company of a directory that is stored here and small enough to read whole.
 async fn whole(lake: &Lake, directory: Directory) -> Result<Option<Reading>> {
-    let small = |rows: u64| rows <= SMALL_TABLE;
-    match lake.local(directory.table())? {
-        Some(table) if small(table.manifest.rows) => {
-            let every = traza_net::lake::all([]);
-            Ok(Some(directory.read(lake, every, SMALL_TABLE as u32).await?))
-        }
-        _ => Ok(None),
+    if portal::small(lake, directory.table())?.is_none() {
+        return Ok(None);
     }
+    Ok(Some(directory.read(lake, all([]), portal::SMALL as u32).await?))
 }
 
 /// The tax number behind an address, which carries either a number or an identifier.
@@ -132,13 +129,6 @@ pub async fn nit_of(app: &App, id: &str) -> Result<String> {
         Ok(Asked::Nit(base)) => Ok(base),
         _ => Ok(recognise(app, id).await?.nit),
     }
-}
-
-/// Every description of one company, or the remembered ones while the directories are off.
-pub async fn describe(app: &App, nit: &str) -> Result<Answer> {
-    let answer = by_nit(app.get::<Lake>(), nit).await;
-    remember(app, answer.matches.iter().map(|item| &item.company))?;
-    Ok(answer)
 }
 
 /// Descriptions of a company kept from earlier readings.

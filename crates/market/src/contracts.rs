@@ -82,18 +82,8 @@ impl Contract {
     /// `None` when the row does not say which contract it is or who bought.
     pub fn read(row: &Rec) -> Option<Self> {
         let id = row.string("id_contrato")?;
-        let code = |column: &str| row.string(column);
-        let kind = row.text("tipodocproveedor").map(fold).unwrap_or_default();
-        let person = !kind.is_empty() && !kind.starts_with("nit") && kind != "no definido";
-        let supplier = Party {
-            code: code("codigo_proveedor"),
-            name: row.string("proveedor_adjudicado").unwrap_or_default(),
-            nit: company(row, "documento_proveedor").filter(|_| !person),
-            person,
-            group: row.flag("es_grupo").unwrap_or(false),
-        };
         let buyer = Party {
-            code: code("codigo_entidad"),
+            code: row.string("codigo_entidad"),
             name: row.string("nombre_entidad")?,
             nit: company(row, "nit_entidad"),
             person: false,
@@ -104,7 +94,7 @@ impl Contract {
             id,
             process: row.string("proceso_de_compra"),
             buyer,
-            supplier,
+            supplier: Party::supplier(row),
             department: row.string("departamento"),
             city: row.string("ciudad"),
             object: row.string("descripcion_del_proceso").unwrap_or_default(),
@@ -131,6 +121,30 @@ impl Contract {
     /// Whether the end that was published comes before the signature.
     pub fn ends_before_it_starts(&self) -> bool {
         matches!((self.signed, self.ends), (Some(signed), Some(ends)) if ends < signed)
+    }
+}
+
+impl Party {
+    /// The supplier named in a row of contracts.
+    pub fn supplier(row: &Rec) -> Self {
+        let kind = row.text("tipodocproveedor").map(fold).unwrap_or_default();
+        let person = !kind.is_empty() && !kind.starts_with("nit") && kind != "no definido";
+        Self {
+            code: row.string("codigo_proveedor"),
+            name: row.string("proveedor_adjudicado").unwrap_or_default(),
+            nit: company(row, "documento_proveedor").filter(|_| !person),
+            person,
+            group: row.flag("es_grupo").unwrap_or(false),
+        }
+    }
+
+    /// What tells a company from the others: its tax number or, without one, its account. A
+    /// natural person has none, because they are only counted.
+    pub fn key(&self) -> Option<String> {
+        if self.person {
+            return None;
+        }
+        self.nit.clone().or_else(|| self.code.clone()).or_else(|| Some(self.name.clone()))
     }
 }
 

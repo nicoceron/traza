@@ -3,7 +3,7 @@
 use traza_kit::{Error, Result, fmt, time};
 use traza_net::Lake;
 use traza_web::{
-    Caller, Html, Out, Page, Query, Req, Routes, Shared, html,
+    Caller, Html, Out, Page, Query, Routes, Shared, html,
     ui::{self, Cell, Choice, Column, Mark, Origin, Section, Tab, Tone, cell},
 };
 
@@ -11,7 +11,9 @@ use super::{
     activity,
     address::{Address, Stage, YEARS, coverage, place, since, topic},
     announced,
-    parts::{EXTRA, MAIN, opening, page_of, seller, step, unread, within, worth},
+    parts::{
+        EXTRA, MAIN, narrower, opening, page_of, seller, sorting, step, unread, within, worth,
+    },
 };
 use crate::{
     buyers::{
@@ -269,8 +271,8 @@ async fn buyers(app: &Shared, address: &Address, search: &Search, board: &Board)
             (ui::note(Tone::Warn, "La lista está incompleta", "Hay más compras de las que se pueden leer de una vez. Agrega una palabra, una categoría o un departamento."))
         }
         div.row.between {
-            (narrower(search, board))
-            (sorting(address.order()))
+            (narrower(search, &board.classes))
+            (sorting(address.order(), Order::ALL, Order::label))
         }
         (ui::table(columns).caption(address.order().caption()).rows(rows))
         (ui::pager_for(page, pages))
@@ -294,14 +296,12 @@ fn row(
     open: Option<String>,
 ) -> Vec<Cell> {
     let href = address.link(&format!("/customers/{}", step(&buyer.key)), &[]);
-    let place = [buyer.city.as_deref(), buyer.department.as_deref()];
-    let mut place: Vec<&str> = place.into_iter().flatten().collect();
-    place.dedup();
+    let place = places::located(buyer.city.as_deref(), buyer.department.as_deref());
     let contracts = fmt::count(buyer.total.contracts, "contrato", "contratos");
     vec![
         cell(html! {
             a href=(href) { (buyer.name) }
-            @if !place.is_empty() { small { (place.join(", ")) } }
+            @if let Some(place) = place { small { (place) } }
             @if let Some(open) = open { small { a href={ (href) "#procesos" } { (open) } } }
         }),
         cell(expected(&buyer.rhythm)),
@@ -328,43 +328,6 @@ pub fn expected(rhythm: &Rhythm) -> Html {
         }
         small { (rhythm.brief()) }
     }
-}
-
-/// Categories inside the answer, to leave out what the words found by accident.
-fn narrower(search: &Search, board: &Board) -> Html {
-    let Ok(classes) = &board.classes else { return html! { span {} } };
-    let chosen = search.class.as_ref().map(Class::digits);
-    if classes.len() < 2 && chosen.is_none() {
-        return html! { span {} };
-    }
-    let mut options = Vec::new();
-    if chosen.is_some() {
-        options.push((None, "Todas las categorías".to_owned()));
-    }
-    options.extend(classes.iter().take(3).map(|(class, count)| {
-        (Some(class.digits()), format!("{} ({})", class.name(), fmt::int(*count)))
-    }));
-    if let Some((class, digits)) = search.class.as_ref().zip(chosen)
-        && !options.iter().any(|(code, _)| *code == Some(digits))
-    {
-        options.push((Some(digits), class.name()));
-    }
-    ui::chips("familia", chosen, &options)
-}
-
-fn sorting(current: Order) -> Html {
-    let link = |order: Order| {
-        let value = (order != Order::Soon).then_some(order.as_str());
-        Req::current().map(|req| req.with_param("orden", value)).unwrap_or_default()
-    };
-    ui::menu(
-        &format!("Orden, {}", super::parts::inside(current.label())),
-        html! {
-            @for order in Order::ALL {
-                a href=(link(*order)) aria-current=[(*order == current).then_some("true")] { (order.label()) }
-            }
-        },
-    )
 }
 
 /// What to try when nobody bought it.

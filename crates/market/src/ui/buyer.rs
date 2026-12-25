@@ -25,7 +25,7 @@ use crate::{
         search::{Contracts, Search, history},
     },
     contracts::{Contract, Party, Total, by},
-    portal,
+    places, portal,
     unspsc::Class,
 };
 
@@ -246,12 +246,7 @@ fn row(contract: &Contract, pick: Option<bool>) -> Vec<Cell> {
 
 /// Who it buys from, largest value first.
 fn suppliers(contracts: &Contracts) -> Html {
-    let key = |party: &Party| {
-        if party.person {
-            return "persona".to_owned();
-        }
-        party.nit.clone().or_else(|| party.code.clone()).unwrap_or_else(|| party.name.clone())
-    };
+    let key = |party: &Party| party.key().unwrap_or_else(|| "persona".to_owned());
     let totals = by(&contracts.contracts, |contract| Some(key(&contract.supplier)));
     if totals.is_empty() {
         return html! {};
@@ -403,8 +398,8 @@ fn identity(names: &[String], newest: &Contract) -> Html {
     let mut rows = vec![
         ("NIT", text(buyer.nit.as_deref().map(nit::display))),
         ("Cuenta en SECOP II", text(buyer.code.clone())),
-        ("Ciudad", text(newest.city.clone())),
-        ("Departamento", text(newest.department.clone())),
+        ("Ciudad", text(newest.city.as_deref().map(places::town))),
+        ("Departamento", text(newest.department.as_deref().map(places::usual))),
     ];
     if names.len() > 1 {
         rows.push(("También aparece como", html! { (names[1..].join(", ")) }));

@@ -140,7 +140,7 @@ impl Search {
     }
 
     /// Signed contracts that count: not drafts, not cancelled, inside the period.
-    fn counted(&self) -> Expr {
+    pub(crate) fn counted(&self) -> Expr {
         let bought = any([null("estado_contrato"), !one_of("estado_contrato", NOT_BOUGHT)]);
         all([self.topic(), self.period(), bought])
     }
@@ -276,7 +276,7 @@ impl Buyer {
 }
 
 /// Names from the one most contracts carry to the least used.
-fn usual_name(names: BTreeMap<String, u64>) -> Vec<String> {
+pub(crate) fn usual_name(names: BTreeMap<String, u64>) -> Vec<String> {
     let mut names: Vec<(String, u64)> = names.into_iter().collect();
     names.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| b.0.cmp(&a.0)));
     names.into_iter().map(|(name, _)| name).collect()
@@ -350,7 +350,8 @@ pub async fn history(lake: &Lake, search: &Search, key: &str) -> Result<Contract
     split(portal::read(lake, &select).await?)
 }
 
-fn split(rows: traza_net::Rows) -> Result<Contracts> {
+/// Tells the contracts that count from the ones that do not.
+pub(crate) fn split(rows: traza_net::Rows) -> Result<Contracts> {
     let (all, repeated) = unique(rows.rows.iter().filter_map(Contract::read).collect());
     let (bought, not_bought): (Vec<_>, Vec<_>) = all.into_iter().partition(Contract::bought);
     let (contracts, undated) = bought.into_iter().partition(|contract| contract.signed.is_some());

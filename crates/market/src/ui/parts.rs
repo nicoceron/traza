@@ -4,14 +4,17 @@ use std::time::Duration;
 
 use rust_decimal::Decimal;
 use traza_kit::{Error, Result, fmt};
+use traza_net::{Evidence, Lake};
 use traza_web::{
-    Html, html,
-    ui::{self, Tone},
+    Html, Req, html,
+    ui::{self, Origin, Tone},
 };
 
 use crate::{
+    buyers::search::Search,
     contracts::{Party, Total},
     portal,
+    unspsc::Class,
 };
 
 /// Rows of a long table that fit in one page.
@@ -49,17 +52,51 @@ pub const EXTRA: Duration = Duration::from_secs(6);
 /// Says that something could not be read, which is not the same as finding nothing. `what`
 /// completes "No se pudo leer".
 pub fn unread(error: &Error, what: &str) -> Html {
-    if portal::switched_off(error) {
-        return ui::note(
-            Tone::Info,
-            "Las consultas en vivo están apagadas",
-            html! {
-                p { "Traza no guarda todavía una copia de " (what) " en esta instalación, así que no puede responder. Enciende las consultas y repite la búsqueda." }
+    unread_all(&[(what, error)])
+}
+
+/// The same for everything a page is missing, in as few messages as possible.
+pub fn unread_all(missing: &[(&str, &Error)]) -> Html {
+    let (off, failed): (Vec<_>, Vec<_>) =
+        missing.iter().partition(|(_, error)| portal::switched_off(error));
+    let copies: Vec<String> = off.iter().map(|(what, _)| of(what)).collect();
+    html! {
+        @if !copies.is_empty() {
+            (ui::note(Tone::Info, "Las consultas en vivo están apagadas", html! {
+                p { "Traza no guarda todavía una copia " (listed(&copies)) " en esta instalación, así que no puede responder. Enciende las consultas y repite la búsqueda." }
                 div.row { (ui::small_btn("/datos", "Encender las consultas")) }
-            },
-        );
+            }))
+        }
+        @for (what, error) in failed {
+            (ui::note(Tone::Warn, &format!("No se pudo leer {what}"), html! { p { (error.message()) } }))
+        }
     }
-    ui::note(Tone::Warn, &format!("No se pudo leer {what}"), html! { p { (error.message()) } })
+}
+
+/// `del registro mercantil`
+fn of(what: &str) -> String {
+    what.strip_prefix("el ").map_or_else(|| format!("de {what}"), |rest| format!("del {rest}"))
+}
+
+/// `uno, dos y tres`
+pub fn listed(items: &[String]) -> String {
+    match items.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} y {last}", rest.join(", ")),
+        _ => items.concat(),
+    }
+}
+
+/// Where the rows of a page came from, each table once.
+pub fn origins<'a>(lake: &Lake, evidence: impl IntoIterator<Item = &'a Evidence>) -> Vec<Origin> {
+    let mut seen: Vec<&str> = Vec::new();
+    let mut out = Vec::new();
+    for evidence in evidence {
+        if !seen.contains(&evidence.dataset.as_str()) {
+            seen.push(&evidence.dataset);
+            out.push(portal::origin(lake, evidence));
+        }
+    }
+    out
 }
 
 /// The sum of some contracts, with how many had no value.
@@ -114,6 +151,48 @@ pub fn step(text: &str) -> String {
 /// A link that leaves Traza.
 pub fn outside(href: &str, text: &str) -> Html {
     html! { a href=(href) target="_blank" rel="noopener noreferrer" { (text) } }
+}
+
+/// Categories inside an answer, to leave out what the words found by accident.
+pub fn narrower(search: &Search, classes: &Result<Vec<(Class, u64)>>) -> Html {
+    let Ok(classes) = classes else { return html! { span {} } };
+    let chosen = search.class.as_ref().map(Class::digits);
+    if classes.len() < 2 && chosen.is_none() {
+        return html! { span {} };
+    }
+    let mut options = Vec::new();
+    if chosen.is_some() {
+        options.push((None, "Todas las categorías".to_owned()));
+    }
+    options.extend(classes.iter().take(3).map(|(class, count)| {
+        (Some(class.digits()), format!("{} ({})", class.name(), fmt::int(*count)))
+    }));
+    if let Some((class, digits)) = search.class.as_ref().zip(chosen)
+        && !options.iter().any(|(code, _)| *code == Some(digits))
+    {
+        options.push((Some(digits), class.name()));
+    }
+    ui::chips("familia", chosen, &options)
+}
+
+/// The order of a list and the others it can have. The first one is the usual.
+pub fn sorting<T: Copy + PartialEq + std::fmt::Display>(
+    current: T,
+    all: &[T],
+    label: fn(T) -> &'static str,
+) -> Html {
+    let link = |order: T| {
+        let value = (Some(&order) != all.first()).then(|| order.to_string());
+        Req::current().map(|req| req.with_param("orden", value.as_deref())).unwrap_or_default()
+    };
+    ui::menu(
+        &format!("Orden, {}", inside(label(current))),
+        html! {
+            @for order in all {
+                a href=(link(*order)) aria-current=[(*order == current).then_some("true")] { (label(*order)) }
+            }
+        },
+    )
 }
 
 /// The supplier of a contract. People are never named.

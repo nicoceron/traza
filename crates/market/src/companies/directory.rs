@@ -8,7 +8,10 @@ use std::collections::BTreeMap;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use traza_kit::{At, Result, digest, nit, sha256, text::words};
+use traza_kit::{
+    At, Result, digest, nit, sha256,
+    text::{fold, words},
+};
 use traza_net::{
     Evidence, Expr, Lake, Rec, Select,
     lake::{all, eq, has, one_of},
@@ -16,6 +19,7 @@ use traza_net::{
 
 use crate::{
     contracts::{is_company, spellings},
+    places,
     portal::{self, FRESH, LARGE, PROVIDERS, REGISTRY, whole},
 };
 
@@ -75,6 +79,8 @@ pub struct Company {
 pub struct Profile {
     pub city: Option<String>,
     pub department: Option<String>,
+    /// Chamber of commerce that keeps its registration.
+    pub chamber: Option<String>,
     /// CIIU code of its main activity.
     pub activity: Option<String>,
     pub legal_form: Option<String>,
@@ -82,12 +88,41 @@ pub struct Profile {
     pub status: Option<String>,
     pub registered_on: Option<NaiveDate>,
     pub renewed: Option<i32>,
-    pub chamber: Option<String>,
     pub registration: Option<String>,
     /// Account in SECOP II.
     pub account: Option<String>,
     /// Several companies that contract together.
     pub group: bool,
+}
+
+impl Company {
+    /// Whether its registration is in force. `None` when the directory does not say.
+    pub fn active(&self) -> Option<bool> {
+        let status = fold(self.profile.status.as_deref()?);
+        Some(matches!(status.as_str(), "activa" | "cuenta activa"))
+    }
+
+    /// Where it is, as far as its directory says. The registry only names the chamber of
+    /// commerce that keeps the registration, which serves several towns.
+    pub fn place(&self) -> Option<String> {
+        let Profile { city, department, chamber, .. } = &self.profile;
+        let place = places::located(city.as_deref(), department.as_deref());
+        place.or_else(|| Some(format!("Cámara de comercio de {}", chamber.as_ref()?)))
+    }
+}
+
+/// Why Traza does not use a row of a directory, by the code it was left out with. It completes
+/// "porque".
+pub fn why_left_out(code: &str) -> &'static str {
+    match code {
+        "invalid_dv" => "su dígito de verificación no corresponde al NIT",
+        "unreviewed_legal_form" => {
+            "no es una sociedad, sino otro tipo de organización, como una fundación o una cooperativa"
+        }
+        "missing_registration" => "no trae matrícula ni cuenta",
+        "invalid_nit" => "no trae un NIT de empresa",
+        _ => "no trae un nombre que se pueda leer",
+    }
 }
 
 /// What one directory answered.
@@ -107,6 +142,20 @@ impl Directory {
             Self::Suppliers => PROVIDERS,
             Self::Largest => LARGE,
         }
+    }
+
+    /// Its name in the middle of a sentence.
+    pub const fn spoken(self) -> &'static str {
+        match self {
+            Self::Registry => "el registro mercantil",
+            Self::Suppliers => "el registro de proveedores de SECOP II",
+            Self::Largest => "la lista de empresas más grandes de Supersociedades",
+        }
+    }
+
+    /// Address where a person can open the directory.
+    pub fn page(self) -> String {
+        portal::page(self.table())
     }
 
     pub const fn name_column(self) -> &'static str {
@@ -228,6 +277,46 @@ impl Directory {
         Ok(reading)
     }
 
+    /// How many companies that a condition selects have each value of a column, most first.
+    pub async fn tally(
+        self,
+        lake: &Lake,
+        column: &str,
+        wanted: Expr,
+    ) -> Result<Vec<(String, u64)>> {
+        let select = Select::from(self.table())
+            .columns([column])
+            .group([column])
+            .count("empresas")
+            .filter(wanted)
+            .filter_if(self.companies())
+            .desc("empresas")
+            .limit(200)
+            .fresh(FRESH);
+        let rows = portal::read(lake, &select).await?;
+        let value =
+            |row: &Rec| Some((row.string(column)?, row.integer("empresas")?.max(0).unsigned_abs()));
+        Ok(rows.rows.iter().filter_map(value).collect())
+    }
+
+    /// Name and number of the companies kept here that a condition selects, without asking the
+    /// source. A table that is too large to look through at once answers nothing.
+    pub fn stored(self, lake: &Lake, wanted: Expr, limit: u32) -> Result<Vec<(String, String)>> {
+        let Some(table) = portal::small(lake, self.table())? else { return Ok(Vec::new()) };
+        let select = Select::from(self.table())
+            .columns([self.name_column(), "nit"])
+            .filter(wanted)
+            .filter_if(self.companies())
+            .asc(self.name_column())
+            .limit(limit);
+        let rows = table.select(&select)?;
+        let company = |row: &Rec| {
+            let nit = nit::parse(row.text("nit").map(|text| whole(text).unwrap_or(text))?)?.base;
+            Some((row.string(self.name_column())?, nit)).filter(|(_, nit)| is_company(nit))
+        };
+        Ok(rows.rows.iter().filter_map(company).collect())
+    }
+
     fn describe(self, row: &Rec, reading: &Reading) -> std::result::Result<Company, &'static str> {
         let name = row.string(self.name_column()).ok_or("unusable_source_name")?;
         let letters = name.chars().any(char::is_alphabetic) && name.chars().count() <= 500;
@@ -333,13 +422,12 @@ fn registered(row: &Rec, mut company: Company) -> std::result::Result<Company, &
     company.candidate_id =
         identify(&[source, &chamber, &registration, &company.nit, &digit, &company.name]);
     company.profile = Profile {
-        city: text("camara_comercio").map(|name| crate::names::title(&name)),
         activity: text("cod_ciiu_act_econ_pri"),
         legal_form: form.1,
         status: text("estado_matricula"),
         registered_on: row.text("fecha_matricula").and_then(compact_date),
         renewed: row.integer("ultimo_ano_renovado").and_then(|year| year.try_into().ok()),
-        chamber: text("camara_comercio"),
+        chamber: row.text("camara_comercio").map(places::town),
         registration: Some(registration),
         ..Profile::default()
     };
@@ -351,8 +439,8 @@ fn supplier(row: &Rec, mut company: Company) -> std::result::Result<Company, &'s
     let source = Directory::Suppliers.as_str();
     company.candidate_id = identify(&[source, &account, &company.nit, &company.name]);
     company.profile = Profile {
-        city: row.string("municipio"),
-        department: row.string("departamento"),
+        city: row.text("municipio").map(places::town),
+        department: row.text("departamento").map(places::usual),
         legal_form: row.string("tipo_empresa"),
         status: row
             .flag("esta_activa")
@@ -372,7 +460,7 @@ fn largest(row: &Rec, mut company: Company) -> Company {
         row.integer("a_o_de_corte").and_then(|year| i32::try_from(year).ok()).into_iter().collect();
     company.profile = Profile {
         city: row.string("ciudad_domicilio").map(|text| city(&text)),
-        department: row.string("departamento_domicilio"),
+        department: row.text("departamento_domicilio").map(places::usual),
         activity: row.string("ciiu").map(|code| code.trim_end_matches(".0").to_owned()),
         ..Profile::default()
     };
@@ -381,7 +469,7 @@ fn largest(row: &Rec, mut company: Company) -> Company {
 
 /// `CALI-VALLE` names the city and its department together.
 fn city(text: &str) -> String {
-    crate::names::title(text.split('-').next().unwrap_or(text))
+    places::town(text.split('-').next().unwrap_or(text))
 }
 
 /// The registry writes days as `20140520`.

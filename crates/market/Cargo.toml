@@ -7,9 +7,11 @@ license.workspace = true
 
 [dependencies]
 chrono.workspace = true
+csv.workspace = true
 futures.workspace = true
 http.workspace = true
 maud.workspace = true
+roxmltree.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true

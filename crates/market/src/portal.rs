@@ -1,11 +1,11 @@
 //! The public tables this slice reads, and what must hold before their rows are used.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use traza_kit::{At, Error, Result};
 use traza_net::{
     Lake,
-    lake::{Evidence, Kind, Rows, Select},
+    lake::{Evidence, Kind, LocalTable, Rows, Select},
 };
 use traza_web::ui::Origin;
 
@@ -42,6 +42,11 @@ pub fn name(dataset: &str) -> &'static str {
         SHOPS => "Registro mercantil, establecimientos",
         _ => "Portal de datos abiertos",
     }
+}
+
+/// Address where a person can open a table.
+pub fn page(dataset: &str) -> String {
+    format!("https://{}/d/{dataset}", traza_net::lake::PORTAL)
 }
 
 /// The version of a table that a set of rows came from.
@@ -135,6 +140,14 @@ pub fn kept(body: &impl serde::Serialize) -> (String, u64) {
     (traza_kit::sha256(&text), text.len() as u64)
 }
 
+/// Rows of a stored table that can be looked through whole while somebody waits.
+pub const SMALL: u64 = 60_000;
+
+/// A table kept here that is small enough to look through whole.
+pub fn small(lake: &Lake, dataset: &str) -> Result<Option<Arc<LocalTable>>> {
+    Ok(lake.local(dataset)?.filter(|table| table.manifest.rows <= SMALL))
+}
+
 /// Whether the stored copy of a table is made-up data for demonstrations.
 pub fn sample(lake: &Lake, dataset: &str) -> bool {
     matches!(lake.local(dataset), Ok(Some(table)) if table.manifest.sample)
@@ -143,9 +156,7 @@ pub fn sample(lake: &Lake, dataset: &str) -> bool {
 /// The line under a page that says where its rows came from and when they were read.
 pub fn origin(lake: &Lake, evidence: &Evidence) -> Origin {
     let dataset = &evidence.dataset;
-    let origin = Origin::new(name(dataset))
-        .href(format!("https://{}/d/{dataset}", traza_net::lake::PORTAL))
-        .at(evidence.fetched_at);
+    let origin = Origin::new(name(dataset)).href(page(dataset)).at(evidence.fetched_at);
     if sample(lake, dataset) { origin.note("Datos de ejemplo, inventados") } else { origin }
 }
 

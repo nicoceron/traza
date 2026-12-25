@@ -5,11 +5,24 @@ mod address;
 mod announced;
 mod buyer;
 mod buyers;
+mod company;
+pub(crate) mod evidence;
+mod lists;
 mod parts;
 mod save;
+mod screening;
+mod suppliers;
 
 use traza_web::Routes;
 
+pub(crate) use parts::{opening, step};
+
 pub(crate) fn routes() -> Routes {
-    Routes::new().merge(buyers::routes()).merge(buyer::routes()).merge(save::routes())
+    Routes::new()
+        .merge(buyers::routes())
+        .merge(buyer::routes())
+        .merge(save::routes())
+        .merge(suppliers::routes())
+        .merge(company::routes())
+        .merge(screening::routes())
 }

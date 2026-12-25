@@ -1,16 +1,18 @@
 use http::Method;
 use serde::Deserialize;
 use serde_json::Value;
+use traza_cases::work::{AtRevision, Revision};
 use traza_kit::{Error, Limit, Result, Str, choice, unchecked};
 use traza_net::Lake;
 use traza_source::capability;
-use traza_web::{Caller, Json, Out, Path, Query, Routes};
+use traza_web::{Body, Caller, Json, Key, Out, Path, Query, Routes};
 
 use super::{
     known,
     largest::{Wanted, largest},
     procurement::{Period, of_company},
     published,
+    refresh::refresh as read_again,
     search::Asked,
 };
 use crate::portal::{refused, renamed, switched_off};
@@ -32,6 +34,7 @@ pub fn routes() -> Routes {
             "organizations.candidate.procurement",
             procurement,
         )
+        .api(Method::POST, "/v1/workflows/{case_id}/directory", "workflows.directory", refresh)
 }
 
 #[derive(Deserialize)]
@@ -133,4 +136,19 @@ async fn procurement(
         .into());
     }
     Ok(Json(published::procurement(&company, &found)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Nothing {}
+unchecked!(Nothing);
+
+async fn refresh(
+    caller: Caller,
+    Path(case): Path<String>,
+    Query(Nothing {}): Query<Nothing>,
+    Key(key): Key,
+    Body(body): Body<AtRevision>,
+) -> Out<Json<Revision>> {
+    Ok(Json(read_again(&caller, &case, &body, &key).await?))
 }

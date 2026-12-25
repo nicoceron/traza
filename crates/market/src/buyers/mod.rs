@@ -13,4 +13,4 @@ mod snapshots;
 pub(crate) use api::routes;
 pub use contract::revalidate;
 pub use discover::{Found, discover, preview};
-pub(crate) use snapshots::{forget_old, save as save_snapshot};
+pub(crate) use snapshots::{any_old, forget_old, save as save_snapshot};

@@ -5,10 +5,13 @@
 
 use traza_cases::Cases;
 use traza_kit::Result;
-use traza_market::{SAMPLES, install, routes};
+use traza_market::{Hooks, SAMPLES, install, routes};
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let routes = routes().merge(traza_cases::routes());
-    traza_access::dev::serve(3911, SAMPLES, routes, |app| install(app.with(Cases::new()))).await
+    traza_access::dev::serve(3911, SAMPLES, routes, |app| {
+        install(app.with(Cases::new().hook(Hooks)))
+    })
+    .await
 }

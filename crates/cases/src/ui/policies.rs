@@ -16,7 +16,7 @@ use crate::{
         Collection, DraftPolicy, Policy, PolicyCheck, PolicyContent, PolicyStatus, Priority,
         PublishPolicy, Requirement, SubjectType, preview,
     },
-    screening::{LISTS, source_name},
+    screening::{LISTS, READERS, source_name},
 };
 
 pub(super) fn routes() -> Routes {
@@ -233,7 +233,7 @@ fn standard() -> Vec<PolicyCheck> {
 
 /// Where a check gets its evidence: a list Traza reads, a private list or a person.
 fn sources() -> Vec<Choice> {
-    LISTS
+    READERS
         .iter()
         .map(|source| Choice::new(*source, source_name(source)))
         .chain([Choice::new("manual", "Una persona aporta la evidencia")])
@@ -315,7 +315,7 @@ impl PolicyForm {
         let mut checks = Vec::with_capacity(count);
         for (index, label) in self.label.iter().enumerate() {
             let source = &self.source[index];
-            let (collection, source_id, check_id) = if LISTS.contains(&source.as_str()) {
+            let (collection, source_id, check_id) = if READERS.contains(&source.as_str()) {
                 (Collection::Reader, source.clone(), format!("source-{source}"))
             } else if source.starts_with("plist_") {
                 (Collection::PrivateList, source.clone(), format!("private-list-{source}"))

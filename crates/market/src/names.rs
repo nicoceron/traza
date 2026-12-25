@@ -158,9 +158,16 @@ impl Name {
             .collect()
     }
 
-    /// Fragments that any similar name must contain at least one of.
+    /// Fragments that any similar name must contain at least one of. When one word alone tells
+    /// the name, both of its halves count, so that a wrong letter in it does not hide the rest.
     pub fn anchors(&self) -> Vec<String> {
         let telling = self.telling();
+        if let [word] = telling[..]
+            && word.len() >= 7
+        {
+            let (start, end) = word.split_at(word.len() / 2);
+            return vec![start.to_owned(), end.to_owned()];
+        }
         let chosen: Vec<&str> = if telling.is_empty() {
             self.core.iter().map(String::as_str).filter(|word| word.len() >= 3).collect()
         } else {
@@ -383,7 +390,12 @@ pub fn title(text: &str) -> String {
     }
     let word = |(index, word): (usize, &str)| {
         let lower = word.to_lowercase();
-        if index > 0 && matches!(lower.as_str(), "de" | "del" | "la" | "las" | "los" | "y" | "e") {
+        if index > 0
+            && matches!(
+                lower.as_str(),
+                "de" | "del" | "la" | "las" | "los" | "para" | "por" | "y" | "e"
+            )
+        {
             return lower;
         }
         if lower.contains('.') {
@@ -391,6 +403,26 @@ pub fn title(text: &str) -> String {
         }
         let mut chars = lower.chars();
         chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
+    };
+    text.split_whitespace().enumerate().map(word).collect::<Vec<_>>().join(" ")
+}
+
+/// Words in capitals written as a sentence: `SOCIEDAD ANONIMA` becomes `Sociedad anonima`.
+/// Abbreviated legal forms keep their usual label, and texts that mix capitals stay as they are.
+pub fn sentence(text: &str) -> String {
+    if text.chars().any(char::is_lowercase) {
+        return text.to_owned();
+    }
+    let word = |(index, word): (usize, &str)| {
+        let lower = word.to_lowercase();
+        if let Some(label) = label(&lower) {
+            return label.to_owned();
+        }
+        let mut chars = lower.chars();
+        match chars.next() {
+            Some(first) if index == 0 => first.to_uppercase().chain(chars).collect(),
+            _ => lower,
+        }
     };
     text.split_whitespace().enumerate().map(word).collect::<Vec<_>>().join(" ")
 }

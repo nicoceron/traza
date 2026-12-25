@@ -123,7 +123,7 @@ fn one(sheet: &Sheet, pinned: Option<&Policy>, check: &ReviewCheck, caller: &Cal
     });
     let edits = caller.can("case:write");
     html! {
-        details.more open[check.open_finding()] {
+        details.more id=(check.check_id) open[check.open_finding()] {
             summary {
                 span.stack.tight {
                     span { (check.label) @if check.required { " " span.muted { "(obligatoria)" } } }

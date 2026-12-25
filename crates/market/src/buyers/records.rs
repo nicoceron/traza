@@ -13,7 +13,7 @@ use traza_net::{
 
 use crate::{
     places,
-    portal::{FRESH, Publication},
+    portal::{self, FRESH, Publication},
 };
 
 /// Column and published type of a field.
@@ -295,7 +295,7 @@ impl Sealing {
             schema_version: "buyer-discovery/1".into(),
             snapshot_id: String::new(),
             dataset_id: stage.dataset().into(),
-            source_url: format!("https://{}/d/{}", traza_net::lake::PORTAL, stage.dataset()),
+            source_url: portal::page(stage.dataset()),
             source_revision: publication.revision.clone(),
             date_basis: stage.date_basis().into(),
             geography_basis: stage.geography_basis().into(),

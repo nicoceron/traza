@@ -1,4 +1,8 @@
-//! Departments, by the code DANE gives them and as SECOP II writes them.
+//! Departments, by the code DANE gives them and as SECOP II writes them, and names of towns.
+
+use traza_kit::text::fold;
+
+use crate::names::title;
 
 pub const DEPARTMENTS: [(&str, &str); 33] = [
     ("05", "Antioquia"),
@@ -36,8 +40,66 @@ pub const DEPARTMENTS: [(&str, &str); 33] = [
     ("99", "Vichada"),
 ];
 
+/// Words of town names that sources write without their accents.
+const ACCENTS: [&str; 20] = [
+    "Aburrá",
+    "Andrés",
+    "Antioqueño",
+    "Chinchiná",
+    "Cúcuta",
+    "Facatativá",
+    "Fusagasugá",
+    "Ibagué",
+    "Itagüí",
+    "José",
+    "Magangué",
+    "Medellín",
+    "Montería",
+    "Ocaña",
+    "Popayán",
+    "Quibdó",
+    "Tuluá",
+    "Túquerres",
+    "Urabá",
+    "Zipaquirá",
+];
+
 pub fn department(code: &str) -> Option<&'static str> {
     DEPARTMENTS.iter().find(|(known, _)| *known == code).map(|(_, name)| *name)
+}
+
+/// The usual name of a department that a source wrote in its own way.
+pub fn usual(text: &str) -> String {
+    let wanted = fold(text);
+    if wanted.contains("bogota") {
+        return "Bogotá".into();
+    }
+    let known = DEPARTMENTS.iter().find(|(_, name)| fold(name) == wanted);
+    known.map_or_else(|| title(text), |(_, name)| (*name).to_owned())
+}
+
+/// The usual name of a town, or of the chamber of commerce of a region.
+pub fn town(text: &str) -> String {
+    if fold(text).starts_with("bogota") {
+        return "Bogotá".into();
+    }
+    let accented = |word: &str| {
+        let wanted = fold(word);
+        let known = ACCENTS.iter().find(|name| fold(name) == wanted);
+        known.map_or_else(|| word.to_owned(), |name| (*name).to_owned())
+    };
+    title(text).split(' ').map(accented).collect::<Vec<_>>().join(" ")
+}
+
+/// `Medellín, Antioquia`, or only one of them when both are the same place.
+pub fn located(city: Option<&str>, department: Option<&str>) -> Option<String> {
+    let (city, department) = (city.map(town), department.map(usual));
+    match (city, department) {
+        (Some(city), Some(department)) if fold(&city) != fold(&department) => {
+            Some(format!("{city}, {department}"))
+        }
+        (city, department) => city.or(department),
+    }
 }
 
 /// The name as SECOP II publishes it, in both of the letter cases it uses.

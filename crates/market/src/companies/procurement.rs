@@ -16,7 +16,7 @@ use traza_net::{
 
 use crate::{
     contracts::{COLUMNS, spellings},
-    portal::{CONTRACTS, FRESH, PROVIDERS, Publication, kept, publication},
+    portal::{self, CONTRACTS, FRESH, PROVIDERS, Publication, kept, publication},
 };
 
 /// Accounts of one company that an answer covers.
@@ -144,7 +144,8 @@ impl Period {
         self.from <= day && day < self.until
     }
 
-    fn filter(&self) -> Expr {
+    /// Contracts signed on these days.
+    pub(super) fn filter(&self) -> Expr {
         all([gte("fecha_de_firma", self.from), lt("fecha_de_firma", self.until)])
     }
 }
@@ -321,6 +322,18 @@ fn contracts(codes: &[String], period: Period) -> Select {
         .limit(CONTRACT_ROWS as u32 + 1)
 }
 
+/// Accounts that the registry of suppliers ties to the number of a company or a person, with
+/// what prevents saying that they are its own.
+pub async fn accounts(lake: &Lake, number: &str) -> Result<Vec<Account>> {
+    let (_, dates) = registry(&portal::read(lake, &registered_with(number)).await?);
+    let codes: Vec<String> = dates.keys().cloned().collect();
+    if codes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let holders = portal::read(lake, &holders(&codes)).await?;
+    Ok(dates.iter().map(|(code, dates)| account(code, dates, &holders, number)).collect())
+}
+
 /// Accounts are whole numbers. Zero is what the source writes for none.
 fn supported(code: &str) -> bool {
     (1..=32).contains(&code.len())
@@ -369,6 +382,11 @@ fn account(code: &str, dates: &[Option<NaiveDate>], holders: &Rows, nit: &str) -
 }
 
 impl Account {
+    /// Whether the registry gives the account to this number and to nobody else.
+    pub fn own(&self) -> bool {
+        !matches!(self.doubt, Some(Link::Shared | Link::Lost))
+    }
+
     /// What a contract of this account signed on a day is to the company.
     fn link(&self, signed: NaiveDate) -> Link {
         match (self.doubt, self.since) {

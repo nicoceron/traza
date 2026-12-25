@@ -67,8 +67,11 @@ pub fn evidence(company: &Company) -> Result<Evidence> {
     let mut payload = described(company, "selected_candidate");
     let profile = &company.profile;
     let facts = [
+        ("revision_id", Some(company.revision.clone())),
+        ("observed_at", Some(company.observed_at.stamp())),
         ("city", profile.city.clone()),
         ("department", profile.department.clone()),
+        ("chamber", profile.chamber.clone()),
         ("activity", profile.activity.clone()),
         ("legal_form", profile.legal_form.clone()),
         ("registration_status", profile.status.clone()),

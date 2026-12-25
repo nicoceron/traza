@@ -46,6 +46,7 @@ rand = "0.10"
 rayon = "1"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "gzip", "stream", "form", "query"] }
+roxmltree = "0.21"
 rusqlite = { version = "0.44", features = ["bundled", "functions", "backup"] }
 rust_decimal = { version = "1", features = ["serde-with-str"] }
 serde = { version = "1", features = ["derive"] }
