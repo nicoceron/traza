@@ -139,7 +139,7 @@ fn company(
             @if rows.is_empty() {
                 p.muted { "No hay ninguna participación registrada." }
             } @else {
-                (ui::table(columns).rows(rows).footer(sum))
+                (ui::table(columns).label(format!("Dueños de {name}")).rows(rows).footer(sum))
             }
             @if !missing.is_empty() {
                 p { (ui::line_with(Line::Missing, &format!("Falta saber de quién es {missing}."))) }

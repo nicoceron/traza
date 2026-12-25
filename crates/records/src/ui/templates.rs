@@ -1,7 +1,7 @@
 //! The forms a workspace asks others to fill in: the list, and starting a new one.
 
 use serde::Deserialize;
-use traza_kit::{Check, List, Result, Str, text::excerpt, time, unchecked};
+use traza_kit::{Check, List, Result, Str, fmt, text::excerpt, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Query, Response, Routes, html, redirect_with,
     ui::{self, Choice, Item, Mark, Section},
@@ -54,6 +54,7 @@ async fn list(caller: Caller, Query(paged): Query<Paged>) -> Out<Page> {
         @if page.items.is_empty() {
             (none(manages))
         } @else {
+            h2.sr { (fmt::count(page.items.len() as i64, "formulario", "formularios")) }
             (ui::items(page.items.iter().map(entry)))
             (ui::pager(page.next_cursor.as_deref()))
             @if caller.can("kyb:request") {

@@ -73,6 +73,7 @@ impl From<&str> for Cell {
 /// Rows of records. On small screens each row becomes a labelled block.
 pub struct Table {
     pub caption: Option<String>,
+    pub label: Option<String>,
     pub columns: Vec<Column>,
     pub rows: Vec<Vec<Cell>>,
     pub footer: Option<Vec<Cell>>,
@@ -81,6 +82,7 @@ pub struct Table {
 pub fn table<C: Into<Column>>(columns: impl IntoIterator<Item = C>) -> Table {
     Table {
         caption: None,
+        label: None,
         columns: columns.into_iter().map(Into::into).collect(),
         rows: Vec::new(),
         footer: None,
@@ -91,6 +93,12 @@ impl Table {
     #[must_use]
     pub fn caption(mut self, caption: impl Into<String>) -> Self {
         self.caption = Some(caption.into());
+        self
+    }
+    /// The name of a table under a heading that already says what it is.
+    #[must_use]
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
         self
     }
     #[must_use]
@@ -118,7 +126,7 @@ impl Table {
     }
 
     /// The heading a cell repeats where the table is read downwards, on a phone.
-    fn label(&self, index: usize) -> Option<&str> {
+    fn heading(&self, index: usize) -> Option<&str> {
         let column = self.columns.get(index).filter(|_| index > 0)?;
         Some(column.label.as_str()).filter(|label| !label.is_empty())
     }
@@ -127,19 +135,23 @@ impl Table {
 impl ToHtml for Table {
     fn append_html_to(&self, out: &mut maud::Output) {
         let req = Req::current();
+        let label = self.label.as_ref().or(self.caption.as_ref());
         out.push(html! {
             div.table.stacked tabindex="0" role="region"
-                aria-label=(self.caption.as_deref().unwrap_or("Tabla")) {
+                aria-label=(label.map_or("Tabla", String::as_str)) {
                 table {
                     @if let Some(caption) = &self.caption { caption { (caption) } }
                     thead { tr {
                         @for column in &self.columns {
-                            th scope="col" class=[Self::class(column)] {
-                                @match (&column.sort, &req) {
-                                    (Some(sort), Some(req)) => {
-                                        a href=(req.with_param("orden", Some(sort))) { (column.label) }
+                            // A column of buttons has no name, and an empty heading confuses.
+                            @if column.label.is_empty() { td {} } @else {
+                                th scope="col" class=[Self::class(column)] {
+                                    @match (&column.sort, &req) {
+                                        (Some(sort), Some(req)) => {
+                                            a href=(req.with_param("orden", Some(sort))) { (column.label) }
+                                        }
+                                        _ => (column.label),
                                     }
-                                    _ => (column.label),
                                 }
                             }
                         }
@@ -148,7 +160,7 @@ impl ToHtml for Table {
                         @for row in &self.rows { tr {
                             @for (index, cell) in row.iter().enumerate() {
                                 td class=[self.columns.get(index).and_then(Self::class)]
-                                    data-label=[self.label(index)] { (cell.0) }
+                                    data-label=[self.heading(index)] { (cell.0) }
                             }
                         } }
                     }
@@ -156,7 +168,7 @@ impl ToHtml for Table {
                         tfoot { tr {
                             @for (index, cell) in footer.iter().enumerate() {
                                 td class=[self.columns.get(index).and_then(Self::class)]
-                                    data-label=[self.label(index)] { (cell.0) }
+                                    data-label=[self.heading(index)] { (cell.0) }
                             }
                         } }
                     }

@@ -98,7 +98,10 @@ async fn list(caller: Caller, Query(q): Query<Filter>) -> Out<Page> {
         } @else {
             section {
                 (ui::chips("estado", Some(current), &chips))
-                @if rows.is_empty() { p.muted { (nothing) } } @else { (ui::items(rows.into_iter().map(entry))) }
+                @if rows.is_empty() { p.muted { (nothing) } } @else {
+                    h2.sr { (fmt::count(rows.len() as i64, "documento", "documentos")) }
+                    (ui::items(rows.into_iter().map(entry)))
+                }
                 @if files.len() == MAX_LISTED {
                     p.muted { "Se muestran los " (fmt::int(MAX_LISTED as i64)) " archivos más antiguos. Al eliminar algunos aparecen los siguientes." }
                 }
@@ -205,7 +208,7 @@ fn deadline(kept: &Kept) -> Option<At> {
 
 fn reasons(kept: &Kept, plan: &Plan) -> Html {
     let held: Vec<_> = kept.lifecycle.held().collect();
-    ui::note(
+    ui::notice(
         Tone::Info,
         "Todavía no se puede eliminar",
         html! {
@@ -261,7 +264,7 @@ fn command(plan: &Plan) -> Html {
 fn receipt(gone: &Deletion, who: &str) -> Html {
     let when = |at: At| time::moment(at);
     html! {
-        (ui::note(
+        (ui::notice(
             if gone.object_deleted { Tone::Good } else { Tone::Review },
             if gone.object_deleted { "El documento se eliminó" } else { "El texto ya se borró y falta borrar el archivo" },
             html! {

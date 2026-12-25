@@ -151,12 +151,12 @@ fn kept_form(step: Step, view: &PortalView, body: Html) -> Html {
     let path = step.path();
     html! {
         form.fields method="post" action=(path) novalidate autocomplete="off"
-            data-autosave=(format!("{path}/borrador")) {
+            data-borrador=(format!("{path}/borrador")) {
             (ui::hidden("_key", Key::random().as_str()))
             // Browsers restore old values of fields when going back, and this one must be new.
             input type="hidden" name="version" value=(view.draft_version) autocomplete="off";
             (body)
-            p.muted data-saved role="status" {}
+            p.muted role="status" {}
             (onward(step, view, "Continuar"))
         }
     }
@@ -382,7 +382,7 @@ fn pending(view: &PortalView) -> Vec<Pending> {
 fn missing(pending: &[Pending]) -> Html {
     let mut places = pending.chunk_by(|one, next| one.address == next.address).peekable();
     let first = places.peek().and_then(|place| place.first());
-    ui::note(
+    ui::notice(
         Tone::Warn,
         "Falta algo antes de enviar",
         html! {

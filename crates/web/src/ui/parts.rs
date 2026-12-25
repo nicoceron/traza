@@ -36,6 +36,16 @@ pub fn note(tone: Tone, title: &str, body: impl ToHtml) -> Html {
     }
 }
 
+/// The same, before any other heading of the page: its title is one of the second level.
+pub fn notice(tone: Tone, title: &str, body: impl ToHtml) -> Html {
+    html! {
+        div class=(tone.class()) role=[(tone == Tone::Bad).then_some("alert")] {
+            h2 { (title) }
+            div { (body) }
+        }
+    }
+}
+
 /// What to do when there is nothing yet.
 pub fn empty(title: &str, body: impl ToHtml, actions: impl ToHtml) -> Html {
     let actions = actions.to_html().into_string();

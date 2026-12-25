@@ -179,7 +179,7 @@ async fn one(caller: Caller, Path(id): Path<String>, Query(q): Query<AtVersion>)
 fn notice(opened: &Opened) -> Result<Html> {
     let form = &opened.form;
     if form.revision != opened.newest {
-        return Ok(ui::note(
+        return Ok(ui::notice(
             Tone::Info,
             &format!(
                 "Estás viendo la versión {}, del {}",
@@ -209,7 +209,7 @@ fn notice(opened: &Opened) -> Result<Html> {
                 "Nadie puede enviarlo todavía. Pruébalo y publícalo cuando esté listo.",
             )
         };
-        return Ok(ui::note(
+        return Ok(ui::notice(
             Tone::Review,
             title,
             html! {
@@ -223,7 +223,7 @@ fn notice(opened: &Opened) -> Result<Html> {
         ));
     }
     if opened.expired {
-        return Ok(ui::note(
+        return Ok(ui::notice(
             Tone::Warn,
             "Ya no se puede enviar",
             html! {

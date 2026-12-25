@@ -5,7 +5,7 @@ use traza_cases::{Cases, ui::Sheet};
 use traza_db::Tx;
 use traza_kit::{Error, Identifier, Result, fmt, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html,
+    Caller, Form, Html, Out, Page, Path, Query, Req, Response, Routes, html,
     ui::{self, Item},
 };
 
@@ -223,10 +223,11 @@ fn words_of(opened: &Opened) -> Html {
     let text = page.text.as_deref().unwrap_or_default();
     let (number, count) = (page.page_number, page.page_count);
     let values: Vec<_> = opened.noted().cloned().collect();
-    let pager = ui::pager_for(number as usize, count as usize);
+    let next = number + 1;
+    let onward = Req::current().filter(|_| next <= count);
     html! {
         section id="texto" aria-label={ "Texto de la página " (number) } {
-            (pager)
+            (ui::pager_for(number as usize, count as usize))
             @if text.trim().is_empty() {
                 p.muted { "Esta página no trae texto. Puede ser una imagen escaneada; descarga el archivo para verla." }
             } @else {
@@ -235,7 +236,11 @@ fn words_of(opened: &Opened) -> Html {
             @if page.truncated {
                 p.muted { "Esta página es muy larga y aquí solo está el comienzo. Descarga el archivo para verla completa." }
             }
-            (pager)
+            @if let Some(req) = onward {
+                div.row {
+                    a.btn.small href=(req.with_param("pagina", Some(&next.to_string()))) { "Seguir a la página " (next) }
+                }
+            }
             @if count > 1 && document.media_type != crate::inspect::Media::Pdf {
                 p.muted { "Traza divide este archivo en páginas para mostrarlo. Pueden no coincidir con las que ves en otro programa." }
             }

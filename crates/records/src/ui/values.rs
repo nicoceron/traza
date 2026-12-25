@@ -53,7 +53,7 @@ pub(super) fn table(
             cell(html! { (names.of(&item.recorded_by)) small { (time::moment(item.updated_at)) } }),
         ]
     });
-    html! { (ui::table(["Dato", "Dónde está", "Revisión", "Lo anotó"]).rows(rows)) }
+    html! { (ui::table(["Dato", "Dónde está", "Revisión", "Lo anotó"]).label("Datos anotados").rows(rows)) }
 }
 
 /// The page of the document where a value was read, at the exact sentence.
@@ -188,7 +188,7 @@ async fn one(caller: Caller, Path((case, id)): Path<(String, String)>) -> Out<Pa
 
 fn sentence(opened: &Opened) -> Html {
     let Some(quote) = &opened.view.quote else {
-        return ui::note(
+        return ui::notice(
             Tone::Info,
             "El documento se eliminó",
             "Con él se borraron la frase y el valor. Queda el registro de quién lo anotó y qué se hizo con él.",

@@ -17,6 +17,6 @@ pub use form::{
 pub use page::{Live, LiveStatus, Origin, Page, Section, fault_page};
 pub use parts::{
     Item, Tab, btn, button_dialog, chips, copy, dialog, empty, figure_list, history, items,
-    link_btn, main_btn, menu, more, note, small_btn, steps, tabs,
+    link_btn, main_btn, menu, more, note, notice, small_btn, steps, tabs,
 };
 pub use state::{Line, Mark, Tone, legend, line, line_with, mark};

@@ -55,23 +55,23 @@ pub(super) fn standing(opened: &Opened, caller: &Caller) -> Html {
                 "Traza comprueba que sea lo que dice ser antes de dejarlo abrir. Toma unos segundos.",
             ),
         };
-        return html! { div id="trabajando" data-poll="1500" { (ui::note(Tone::Info, title, body)) } };
+        return html! { div id="trabajando" data-poll="1500" { (ui::notice(Tone::Info, title, body)) } };
     }
     let reason = words::reason(&document.extraction.reason_code);
     match (document.quarantine, document.extraction.status) {
-        (Quarantine::Infected, _) => ui::note(
+        (Quarantine::Infected, _) => ui::notice(
             Tone::Bad,
             "Este archivo trae un programa dañino",
             "Nadie puede abrirlo. Elimínalo y pídele otra copia a quien lo envió.",
         ),
         (Quarantine::ScanUnavailable, _) => unchecked_file(opened, caller),
         (Quarantine::Deleted, _) => removed(document, &opened.sheet.names),
-        (_, Reading::NoTextLayer) => ui::note(
+        (_, Reading::NoTextLayer) => ui::notice(
             Tone::Info,
             "Este documento no trae texto",
             "Parece una copia escaneada. Descárgalo, mira lo que dice y escribe a mano la frase y el dato.",
         ),
-        (_, Reading::Failed) => ui::note(Tone::Warn, "Traza no pudo leer el texto", reason),
+        (_, Reading::Failed) => ui::notice(Tone::Warn, "Traza no pudo leer el texto", reason),
         _ => html! {},
     }
 }
@@ -79,7 +79,7 @@ pub(super) fn standing(opened: &Opened, caller: &Caller) -> Html {
 fn unchecked_file(opened: &Opened, caller: &Caller) -> Html {
     let document = opened.document();
     let code = document.scan.as_ref().map_or("", |scan| scan.reason_code.as_str());
-    ui::note(
+    ui::notice(
         Tone::Warn,
         "Este archivo está sin revisar",
         html! {

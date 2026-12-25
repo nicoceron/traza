@@ -282,6 +282,7 @@ impl Page {
                     a.skip href="#contenido" { "Saltar al contenido" }
                     @if self.plain {
                         div.plain {
+                            header.bar { (brand()) }
                             main id="contenido" {
                                 @if self.heading { (self.head()) }
                                 (self.body)
@@ -321,6 +322,10 @@ impl IntoResponse for Page {
     }
 }
 
+fn brand() -> Html {
+    html! { a.brand href="/" aria-label="Traza, inicio" { (logo()) span { "traza" } } }
+}
+
 fn logo() -> Html {
     Html::from_already_escaped_const(
         r##"<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15.400 3.200c6.800-1.100 13 3.500 13.300 10.400.2 7.300-4.900 14.500-12.700 14.400C8.400 27.900 3.400 22.300 3.600 15.500 3.900 9 8.900 4.200 15.400 3.200Z" opacity=".55"/><path d="M15.700 9c4.100-.7 7.600 2 7.600 5.800 0 4.300-3 8.100-7.600 8-4.200-.1-7-3.100-6.800-7 .2-3.600 3-6.200 6.800-6.800Z"/></g><path d="M1.500 27 30.500 5" stroke="#ff7dbd" stroke-width="3" stroke-dasharray="8 3 1.800 3" fill="none"/></svg>"##,
@@ -340,8 +345,8 @@ fn bar(req: Option<&Req>) -> Html {
         .unwrap_or_default();
     html! {
         header.bar {
-            a.brand href="/" aria-label="Traza, inicio" { (logo()) span { "traza" } }
-            form.omni action="/search" method="get" role="search" {
+            (brand())
+            form.omni action="/search" method="get" role="search" aria-label="Buscar en Traza" {
                 svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" {
                     circle cx="7" cy="7" r="5.200" {} path d="m11 11 4 4" {}
                 }
@@ -362,7 +367,7 @@ fn bar(req: Option<&Req>) -> Html {
                 @match viewer {
                     Some(viewer) => {
                         details.menu {
-                            summary aria-label="Tu cuenta" { button type="button" tabindex="-1" style="pointer-events:none" { (initials(&viewer.name)) } }
+                            summary aria-label={ (initials(&viewer.name)) ", tu cuenta" } { (initials(&viewer.name)) }
                             div {
                                 p { strong { (viewer.name) } br; (viewer.workspace) }
                                 a href="/ajustes" { "Ajustes" }

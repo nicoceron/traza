@@ -44,7 +44,6 @@ function mark(control, text) {
 
 function showError(form, error) {
   $$(".error", form).forEach((node) => node.remove());
-  $("[data-saved]", form)?.replaceChildren();
   const name = error.field?.split(".")[0];
   const input = name && form.elements.namedItem(name);
   const control = input instanceof RadioNodeList ? input[0] : input;
@@ -63,6 +62,7 @@ function problem({ validity: is, type, tagName, min, max }) {
   const limit = (value) => (type === "date" ? day(value) : value);
   if (is.valueMissing && type === "file") return "Elige un archivo.";
   if (is.valueMissing && (type === "radio" || tagName === "SELECT")) return "Elige una opción.";
+  if (is.valueMissing && type === "checkbox") return "Marca esta casilla para continuar.";
   if (is.valueMissing) return "Completa este campo.";
   if (is.typeMismatch && type === "email") return "Escribe el correo completo, como nombre@empresa.com.";
   if (is.typeMismatch) return "Escribe la dirección completa, empezando por https://.";
@@ -95,13 +95,10 @@ const offline = { safe_message: "No hay conexión con Traza. Tus datos siguen aq
 
 async function send(form, submitter) {
   const button = submitter ?? $("[type=submit], button:not([type=button])", form);
-  button?.setAttribute("aria-busy", "true");
-  busy(true);
-  // The draft being saved changes the version this form is about to send.
-  clearTimeout(timers.get(form));
-  await drafts.get(form);
   const data = new FormData(form, submitter ?? undefined);
   const files = [...data.values()].some((value) => value instanceof File);
+  button?.setAttribute("aria-busy", "true");
+  busy(true);
   try {
     const reply = await fetch(address(form, submitter), {
       method: "POST",
@@ -172,19 +169,12 @@ addEventListener("change", (event) => {
 });
 
 const timers = new WeakMap();
-const drafts = new WeakMap();
 function later(owner, delay, work) {
   clearTimeout(timers.get(owner));
   timers.set(owner, setTimeout(work, delay));
 }
 
-// One draft at a time: each one needs the version that the previous one left.
-function autosave(form) {
-  const turn = Promise.resolve(drafts.get(form)).then(() => keepDraft(form));
-  drafts.set(form, turn);
-}
-
-async function keepDraft(form) {
+async function autosave(form) {
   const status = $("[data-saved]", form);
   const say = (text) => status && (status.textContent = text);
   say("Guardando…");
@@ -342,6 +332,17 @@ addEventListener("scroll", () => tip?.remove(), { capture: true, passive: true }
 
 /* Small behaviours ----------------------------------------------------------- */
 
+// A copied row needs ids of its own, or its labels would point at the row before it.
+let copies = 0;
+function fresh(row) {
+  const end = `-${++copies}`;
+  const own = new Set($$("[id]", row).map((item) => item.id));
+  const rename = (text) => text.split(" ").map((id) => (own.has(id) ? id + end : id)).join(" ");
+  for (const name of ["id", "for", "aria-describedby", "aria-labelledby", "list"])
+    for (const item of $$(`[${name}]`, row)) item.setAttribute(name, rename(item.getAttribute(name)));
+  return row;
+}
+
 addEventListener("click", async (event) => {
   const hit = (selector) => event.target.closest?.(selector);
 
@@ -363,18 +364,14 @@ addEventListener("click", async (event) => {
   const add = hit("[data-add]");
   if (add) {
     const list = $(add.dataset.add);
-    const row = $("template", list).content.cloneNode(true);
-    rename(row);
-    list.append(row);
+    list.append(fresh($("template", list).content.cloneNode(true)));
     $("input, select, textarea", list.lastElementChild)?.focus();
   }
   const gone = hit("[data-remove]")?.closest("[data-item]");
   if (gone) {
-    const [form, list] = [gone.closest("form"), gone.parentElement];
+    const list = gone.parentElement;
     gone.remove();
     $(`[data-add="#${list.id}"]`)?.focus();
-    // A draft also keeps that something was taken out.
-    form?.dispatchEvent(new Event("input", { bubbles: true }));
   }
   hit("[data-dismiss]")?.closest(".flash")?.remove();
   hit("[data-print]") && print();
@@ -389,14 +386,6 @@ addEventListener("keydown", (event) => {
   }
 });
 
-// Each added row has names of its own, or its labels would lead to the first one.
-let added = 0;
-function rename(row) {
-  added += 1;
-  for (const name of ["id", "for", "list", "aria-describedby"])
-    for (const node of $$(`[${name}]`, row)) node.setAttribute(name, `${node.getAttribute(name)}-${added}`);
-}
-
 // Fields that only matter for some answers of the same form.
 function fit(form) {
   for (const part of $$("[data-when]", form)) {
@@ -407,7 +396,7 @@ function fit(form) {
 addEventListener("change", (event) => event.target.form && fit(event.target.form));
 
 // On a phone the row of tabs scrolls, and the open one can be out of sight.
-function reveal(tabs) {
+function showOpen(tabs) {
   const open = $("[aria-current]", tabs);
   if (!open) return;
   const [row, tab] = [tabs, open].map((node) => node.getBoundingClientRect());
@@ -419,7 +408,7 @@ function start(root) {
   all("[data-poll]").forEach(poll);
   all(".omni").forEach(omnibox);
   all("[data-open]").forEach((dialog) => dialog.showModal());
-  all(".tabs").forEach(reveal);
+  all(".tabs").forEach(showOpen);
   all("form").forEach(fit);
   all(".flash").forEach((flash) => setTimeout(() => flash.remove(), 7000));
 }

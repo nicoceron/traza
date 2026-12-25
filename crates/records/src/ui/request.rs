@@ -117,7 +117,7 @@ fn standing(opened: &Opened, caller: &Caller) -> Html {
     };
     let who = opened.sheet.names.of(request.revoked_by.as_deref().unwrap_or_default());
     match opened.status {
-        Status::Revoked => ui::note(
+        Status::Revoked => ui::notice(
             Tone::Warn,
             "La solicitud se anuló y el enlace ya no sirve",
             html! {
@@ -127,7 +127,7 @@ fn standing(opened: &Opened, caller: &Caller) -> Html {
                 (retry)
             },
         ),
-        Status::Expired => ui::note(
+        Status::Expired => ui::notice(
             Tone::Warn,
             &format!("El enlace venció el {} sin respuesta", day(request.expires_at)),
             html! {

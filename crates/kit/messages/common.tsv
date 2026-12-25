@@ -10,5 +10,5 @@ REQUEST_VALIDATION_FAILED	Revisa este dato.
 TEXT_CONTROL_CHARACTER	El texto tiene caracteres que no se pueden guardar.
 TEXT_REQUIRED	Completa este campo.
 TEXT_TOO_LONG	El texto es más largo de lo permitido.
-TEXT_TOO_SHORT	El texto es muy corto. Escribe un poco más.
+TEXT_TOO_SHORT	Escribe un poco más. El texto es demasiado corto.
 TIMESTAMP_INVALID	Escribe una fecha y hora válidas.
