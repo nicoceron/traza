@@ -1,0 +1,156 @@
+//! The public tables this slice reads, and what must hold before their rows are used.
+
+use std::collections::BTreeMap;
+
+use traza_kit::{At, Error, Result};
+use traza_net::{
+    Lake,
+    lake::{Evidence, Kind, Rows, Select},
+};
+use traza_web::ui::Origin;
+
+pub const CONTRACTS: &str = "jbjy-vk9h";
+pub const PROCESSES: &str = "p6dx-8zbt";
+pub const PLANS: &str = "9sue-ezhx";
+pub const PROVIDERS: &str = "qmzu-gj57";
+pub const CHANGES: &str = "u8cx-r425";
+pub const BIDS: &str = "hgi6-6wh3";
+pub const GROUPS: &str = "ceth-n4bn";
+pub const LARGE: &str = "6cat-2gcs";
+pub const REGISTRY: &str = "c82u-588k";
+pub const SHOPS: &str = "nb3d-v3n7";
+
+/// Licence these tables were reviewed under. Another one stops new readings until somebody
+/// looks at it again.
+const LICENCE: &str = "CC_40_BY_SA";
+
+/// Six hours, the time a search answer counts as current.
+pub const FRESH: u64 = 21_600;
+
+/// Name people read for a table.
+pub fn name(dataset: &str) -> &'static str {
+    match dataset {
+        CONTRACTS => "SECOP II, contratos",
+        PROCESSES => "SECOP II, procesos",
+        PLANS => "SECOP II, planes de compra",
+        PROVIDERS => "SECOP II, proveedores registrados",
+        CHANGES => "SECOP II, modificaciones de contratos",
+        BIDS => "SECOP II, proponentes",
+        GROUPS => "SECOP II, grupos de proveedores",
+        LARGE => "Supersociedades, 10.000 empresas más grandes",
+        REGISTRY => "Registro mercantil, RUES",
+        SHOPS => "Registro mercantil, establecimientos",
+        _ => "Portal de datos abiertos",
+    }
+}
+
+/// The version of a table that a set of rows came from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Publication {
+    /// Second in which the portal last changed the rows.
+    pub revision: String,
+    pub updated_at: Option<At>,
+    pub columns: BTreeMap<String, String>,
+}
+
+impl Publication {
+    pub fn has(&self, column: &str) -> bool {
+        self.columns.contains_key(column)
+    }
+}
+
+/// Describes a table as it stands, from the stored copy or from the portal. The portal's own
+/// description is at most `seconds` old.
+pub async fn publication(lake: &Lake, dataset: &str, seconds: u64) -> Result<Publication> {
+    let stamp = |at: Option<At>| at.map_or_else(|| "0".into(), |at| at.timestamp().to_string());
+    if let Some(table) = lake.local(dataset)? {
+        let updated_at = table.manifest.source_updated_at.or(table.manifest.finished_at);
+        let columns = table.manifest.columns.iter();
+        return Ok(Publication {
+            revision: stamp(updated_at),
+            updated_at,
+            columns: columns.map(|(name, kind)| (name.clone(), type_name(*kind).into())).collect(),
+        });
+    }
+    let schema = lake.schema_within(dataset, seconds).await?;
+    if schema.licence.as_deref() != Some(LICENCE) {
+        tracing::warn!(dataset, licence = ?schema.licence, "licence is not the reviewed one");
+        return Err(Error::unavailable(
+            "SOURCE_LICENSE_CHANGED",
+            "La fuente cambió su licencia de uso. Traza no lee datos nuevos hasta revisarla.",
+        )
+        .with("dataset_id", dataset));
+    }
+    let mut columns: BTreeMap<String, String> = schema
+        .columns
+        .into_iter()
+        .map(|(name, kind)| (name, kind.to_ascii_lowercase().replace(' ', "_")))
+        .collect();
+    columns.insert(":id".into(), "row_identifier".into());
+    Ok(Publication { revision: stamp(schema.updated_at), updated_at: schema.updated_at, columns })
+}
+
+const fn type_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Text => "text",
+        Kind::Number => "number",
+        Kind::Date => "calendar_date",
+        Kind::Flag => "checkbox",
+        Kind::Json => "object",
+    }
+}
+
+/// Asks a table after checking that its licence still allows new readings.
+pub async fn read(lake: &Lake, select: &Select) -> Result<Rows> {
+    if lake.local(&select.table)?.is_none() {
+        publication(lake, &select.table, 3600).await?;
+    }
+    lake.select(select).await
+}
+
+/// Digest and size of what Traza keeps from an answer, written in one fixed form.
+pub fn kept(body: &impl serde::Serialize) -> (String, u64) {
+    let text = traza_kit::canonical(body);
+    (traza_kit::sha256(&text), text.len() as u64)
+}
+
+/// Whether the stored copy of a table is made-up data for demonstrations.
+pub fn sample(lake: &Lake, dataset: &str) -> bool {
+    matches!(lake.local(dataset), Ok(Some(table)) if table.manifest.sample)
+}
+
+/// The line under a page that says where its rows came from and when they were read.
+pub fn origin(lake: &Lake, evidence: &Evidence) -> Origin {
+    let dataset = &evidence.dataset;
+    let origin = Origin::new(name(dataset))
+        .href(format!("https://{}/d/{dataset}", traza_net::lake::PORTAL))
+        .at(evidence.fetched_at);
+    if sample(lake, dataset) { origin.note("Datos de ejemplo, inventados") } else { origin }
+}
+
+/// Whether an error means that this installation does not ask sources, rather than a failure.
+pub fn switched_off(error: &Error) -> bool {
+    error.is("LIVE_DATA_OFF") || error.is("SOURCE_NOT_ALLOWED")
+}
+
+/// Gives a source failure the code that callers of one operation have always received.
+pub fn renamed(error: Error, disabled: &'static str, prefix: &str) -> Error {
+    if switched_off(&error) {
+        return Error::unavailable(disabled, error.message().to_owned());
+    }
+    let suffix = match error.code() {
+        "SOURCE_RATE_LIMITED" => "RATE_LIMITED",
+        "SOURCE_TOO_LARGE" => "TOO_LARGE",
+        "SOURCE_FORMAT_CHANGED" => "FORMAT_INVALID",
+        "SOURCE_BUSY" => "TIMEOUT",
+        "SOURCE_UNAVAILABLE"
+        | "SOURCE_RESTING"
+        | "SOURCE_INTERRUPTED"
+        | "SOURCE_GONE"
+        | "SOURCE_DENIED"
+        | "SOURCE_REJECTED_QUERY" => "UNAVAILABLE",
+        "COLUMN_MISSING" => "CHANGED",
+        _ => return error,
+    };
+    Error::unavailable(format!("{prefix}_SOURCE_{suffix}"), error.message().to_owned())
+}

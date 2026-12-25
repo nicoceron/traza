@@ -73,6 +73,9 @@ pub struct LiveSchema {
     pub dataset: String,
     pub name: String,
     pub updated_at: Option<At>,
+    /// Licence the portal publishes the table under, such as `CC_40_BY_SA`.
+    #[serde(default)]
+    pub licence: Option<String>,
     /// Column field names and types, in order.
     pub columns: Vec<(String, String)>,
     pub fetched_at: At,
@@ -172,11 +175,18 @@ impl Lake {
 
     /// Reads the table description from the portal. Descriptions are metadata, not records.
     pub async fn schema(&self, dataset: &str) -> Result<LiveSchema> {
+        self.schema_within(dataset, 3600).await
+    }
+
+    /// Like [`Self::schema`], asking the portal again when the stored description is older than
+    /// `seconds`. With zero, only what the portal says now counts.
+    pub async fn schema_within(&self, dataset: &str, seconds: u64) -> Result<LiveSchema> {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct View {
             name: String,
             rows_updated_at: Option<i64>,
+            license_id: Option<String>,
             #[serde(default)]
             columns: Vec<ViewColumn>,
         }
@@ -188,7 +198,8 @@ impl Lake {
         }
         let url = Url::parse(&format!("https://{PORTAL}/api/views/{dataset}.json"))
             .map_err(Error::internal)?;
-        let mut fetch = Fetch::new(url).fresh(3600).max_bytes(8_000_000);
+        let mut fetch = Fetch::new(url).fresh(seconds).max_bytes(8_000_000);
+        fetch.stale = seconds > 0;
         if let Some(token) = &self.token {
             fetch = fetch.header("x-app-token", token);
         }
@@ -200,6 +211,7 @@ impl Lake {
             updated_at: view
                 .rows_updated_at
                 .and_then(|at| chrono::DateTime::from_timestamp(at, 0).map(At::new)),
+            licence: view.license_id,
             columns: view
                 .columns
                 .into_iter()

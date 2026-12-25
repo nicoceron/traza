@@ -1,5 +1,14 @@
 //! Buyers, companies, contracts and official lists.
 
+pub mod buyers;
+pub mod ciiu;
+pub mod contracts;
+pub mod names;
+mod places;
+mod portal;
+mod ui;
+pub mod unspsc;
+
 use traza_web::{App, Routes};
 
 /// Made-up tables with the columns of the real ones: public purchasing, the business registry and
@@ -24,7 +33,7 @@ pub const SAMPLES: &[&str] = &[
 ];
 
 pub fn routes() -> Routes {
-    Routes::new()
+    Routes::new().merge(buyers::routes()).merge(ui::routes())
 }
 
 pub fn install(app: App) -> App {

@@ -250,11 +250,12 @@
   .table tfoot td { font-weight: 640; border-bottom: 0; }
   @media (max-width: 44rem) {
     .table.stacked thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .table.stacked :is(table, tbody, tr, td) { display: block; }
+    .table.stacked :is(table, caption, tbody, tr, td) { display: block; }
     .table.stacked tr { border-bottom: 1px solid var(--rule); padding-block: .75rem; }
     .table.stacked td { border: 0; padding: .1875rem 0; }
-    .table.stacked td[data-label] { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .75rem; }
+    .table.stacked td[data-label] { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0 .75rem; }
     .table.stacked td[data-label]::before { content: attr(data-label); color: var(--ink-2); font-size: .875rem; }
+    .table.stacked td[data-label] > * { grid-column: 2; }
     .table.stacked .num { text-align: left; }
     .table.stacked td:empty { display: none; }
   }

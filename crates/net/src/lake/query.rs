@@ -24,6 +24,8 @@ pub struct Select {
 pub enum Term {
     Column(String),
     Count,
+    /// Rows where the column says something.
+    CountOf(String),
     CountDistinct(String),
     Sum(String),
     Min(String),
@@ -305,6 +307,7 @@ impl Term {
     fn name(&self) -> String {
         match self {
             Self::Column(name)
+            | Self::CountOf(name)
             | Self::CountDistinct(name)
             | Self::Sum(name)
             | Self::Min(name)
@@ -320,6 +323,7 @@ impl Term {
         match self {
             Self::Column(name) => name.clone(),
             Self::Count => "count(*)".into(),
+            Self::CountOf(name) => format!("count({name})"),
             Self::CountDistinct(name) => format!("count(distinct {name})"),
             Self::Sum(name) => format!("sum({name})"),
             Self::Min(name) => format!("min({name})"),
@@ -334,6 +338,7 @@ impl Term {
         match self {
             Self::Column(name) => quote(name),
             Self::Count => "count(*)".into(),
+            Self::CountOf(name) => format!("count({})", quote(name)),
             Self::CountDistinct(name) => format!("count(DISTINCT {})", quote(name)),
             Self::Sum(name) => format!("sum({})", quote(name)),
             Self::Min(name) => format!("min({})", quote(name)),

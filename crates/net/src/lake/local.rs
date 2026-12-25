@@ -7,7 +7,9 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use rusqlite::{Connection, OpenFlags, functions::FunctionFlags, types::ValueRef};
+use rusqlite::{
+    Connection, OpenFlags, config::DbConfig, functions::FunctionFlags, types::ValueRef,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use traza_kit::{At, Error, Result, sha256};
@@ -74,6 +76,8 @@ impl LocalTable {
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
         connection.execute_batch("PRAGMA mmap_size = 1073741824; PRAGMA cache_size = -64000;")?;
+        // Otherwise a column the table does not have would come back as its own name.
+        connection.set_db_config(DbConfig::SQLITE_DBCONFIG_DQS_DML, false)?;
         connection.create_scalar_function(
             "fold",
             1,
