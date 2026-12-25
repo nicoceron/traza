@@ -289,11 +289,12 @@
   .items h3 { font-stretch: 104%; }
   .items h3 a { color: var(--ink); text-decoration-color: var(--edge); }
   .items h3 a:hover { color: var(--river); }
-  .items p { color: var(--ink-2); margin-top: .25rem; }
+  .items p { margin-top: .25rem; }
+  .items p:not(.error) { color: var(--ink-2); }
   .items .meta { display: flex; flex-wrap: wrap; gap: .125rem 1.25rem; font-size: .9375rem; color: var(--ink-2); margin-top: .375rem; }
   .items .meta > * { min-width: 0; }
   .items .aside { text-align: right; font-variant-numeric: tabular-nums; }
-  @media (max-width: 40rem) { .items > li { grid-template-columns: minmax(0, 1fr); } .items .aside { text-align: left; } }
+  @media (max-width: 40rem) { .items > li { grid-template-columns: minmax(0, 1fr); } .items .aside { text-align: left; } .items .aside .quiet:first-of-type { margin-inline-start: -.75rem; } }
 
   /* The ways to start, laid out like the index of a map series */
   .starts { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); border: solid var(--edge); border-width: 1px 0 0 1px; }
@@ -307,6 +308,7 @@
 
   /* How sure we are: the line convention */
   .line { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
+  p > .line { align-items: baseline; white-space: normal; }
   .line svg { width: 1.75rem; height: .75rem; flex: none; overflow: visible; }
   .line svg path { fill: none; stroke: currentColor; stroke-width: 2.5; }
   .line[data-line="verified"] svg { color: var(--green); }
@@ -362,6 +364,7 @@
 
   details.more { border-block: 1px solid var(--rule); }
   details.more + details.more { border-top: 0; }
+  .items + details.more { border-top: 0; margin-top: 0; }
   details.more > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; padding-block: .625rem; font-weight: 600; list-style: none; }
   details.more > summary::-webkit-details-marker { display: none; }
   details.more > summary::after { content: ""; width: .5rem; height: .5rem; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform var(--quick); }
@@ -401,6 +404,8 @@
   /* Ordered steps of a real process */
   .steps { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 0; counter-reset: step; }
   .steps li { margin: 0; flex: 1 1 8rem; padding: .625rem 1rem 0 0; border-top: 3px solid var(--rule); color: var(--ink-2); font-size: .9375rem; }
+  /* Three fit in a row on a phone; one alone on a second row would look like the last stretch. */
+  .steps li:first-child:nth-last-child(3), .steps li:first-child:nth-last-child(3) ~ li { flex-basis: 6rem; padding-right: .5rem; }
   .steps li[data-done] { border-color: var(--green); }
   .steps li[aria-current] { border-color: var(--boundary); color: var(--ink); font-weight: 640; }
 
@@ -482,6 +487,8 @@
   /* Words of someone else, as they were written */
   .words { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1.25rem 0; border-block: 1px solid var(--rule); }
   .words mark a { color: inherit; }
+  .words .table { margin-block: .5rem; }
+  .words .table td { overflow-wrap: normal; tab-size: 0; }
 
   .muted { color: var(--ink-2); }
   .strong { font-weight: 640; }
@@ -522,6 +529,8 @@
     .facts.lines > div { grid-template-columns: minmax(0, 1fr); }
     .line { white-space: normal; }
   }
+  /* What only a script can do, or is only true with it. */
+  @media (scripting: none) { [data-add], [data-remove], [data-copy], [data-print], .scripted { display: none; } }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation: none !important; transition: none !important; }
   }
@@ -531,10 +540,11 @@
   }
   @media print {
     body { background: none; font-size: 10.5pt; }
-    .bar, .rail, .ruler, .skip, .btn, .flash, .pager, form { display: none !important; }
+    .bar, .rail, .ruler, .skip, .btn, .flash, .pager, .foot, form { display: none !important; }
     .shell { display: block; }
     .sheet { border: 0; }
-    main { padding: 0; }
+    main, .margin { padding-inline: 0 !important; }
+    main { padding-block: 0; }
     a { color: inherit; text-decoration: none; }
   }
 }

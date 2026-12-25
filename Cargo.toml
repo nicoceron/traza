@@ -46,7 +46,10 @@ hmac = "0.13"
 http = "1"
 http-body-util = "0.1"
 maud = { version = "0.28", features = ["axum"] }
+nix = { version = "0.32", default-features = false, features = ["resource"] }
 parking_lot = "0.13"
+pdf-extract = "0.12"
+quick-xml = "0.42"
 rand = "0.10"
 rayon = "1"
 regex = "1"

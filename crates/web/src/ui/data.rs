@@ -124,6 +124,12 @@ impl Table {
             _ => None,
         }
     }
+
+    /// The heading a cell repeats where the table is read downwards, on a phone.
+    fn heading(&self, index: usize) -> Option<&str> {
+        let column = self.columns.get(index).filter(|_| index > 0)?;
+        Some(column.label.as_str()).filter(|label| !label.is_empty())
+    }
 }
 
 impl ToHtml for Table {
@@ -153,17 +159,16 @@ impl ToHtml for Table {
                     tbody {
                         @for row in &self.rows { tr {
                             @for (index, cell) in row.iter().enumerate() {
-                                @let column = self.columns.get(index);
-                                td class=[column.and_then(Self::class)]
-                                    data-label=[(index > 0).then(|| column.map(|c| c.label.as_str())).flatten().filter(|label| !label.is_empty())]
-                                    { (cell.0) }
+                                td class=[self.columns.get(index).and_then(Self::class)]
+                                    data-label=[self.heading(index)] { (cell.0) }
                             }
                         } }
                     }
                     @if let Some(footer) = &self.footer {
                         tfoot { tr {
                             @for (index, cell) in footer.iter().enumerate() {
-                                td class=[self.columns.get(index).and_then(Self::class)] { (cell.0) }
+                                td class=[self.columns.get(index).and_then(Self::class)]
+                                    data-label=[self.heading(index)] { (cell.0) }
                             }
                         } }
                     }

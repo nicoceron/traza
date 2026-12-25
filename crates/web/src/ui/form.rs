@@ -26,6 +26,12 @@ pub fn submit(text: &str) -> Html {
     html! { div.row { button.btn.main type="submit" { (text) } } }
 }
 
+/// Fields that only matter while the control `name` of the same form has one of `values`.
+/// Without the script they are always in view, so their hint says when they count.
+pub fn when(name: &str, values: &[&str], body: impl ToHtml) -> Html {
+    html! { div.fields data-when=(name) data-is=(values.join("|")) { (body) } }
+}
+
 pub fn hidden(name: &str, value: impl std::fmt::Display) -> Html {
     html! { input type="hidden" name=(name) value=(value); }
 }
@@ -41,12 +47,14 @@ pub struct Field {
     placeholder: Option<String>,
     required: bool,
     min: Option<usize>,
+    sometimes: bool,
     max: Option<usize>,
     pattern: Option<String>,
     min_value: Option<String>,
     max_value: Option<String>,
     autocomplete: Option<&'static str>,
     list: Vec<String>,
+    wrong: Option<String>,
 }
 
 #[derive(Clone)]
@@ -98,12 +106,14 @@ fn field(name: &str, label: &str, kind: Kind) -> Field {
         placeholder: None,
         required: true,
         min: None,
+        sometimes: false,
         max: None,
         pattern: None,
         min_value: None,
         max_value: None,
         autocomplete: None,
         list: Vec::new(),
+        wrong: None,
     }
 }
 
@@ -129,6 +139,10 @@ pub fn password(name: &str, label: &str) -> Field {
 }
 pub fn number(name: &str, label: &str) -> Field {
     field(name, label, Kind::Input("number", Some("numeric")))
+}
+/// A number people write with a decimal comma, such as a percentage.
+pub fn decimal(name: &str, label: &str) -> Field {
+    field(name, label, Kind::Input("text", Some("decimal")))
 }
 pub fn date(name: &str, label: &str) -> Field {
     field(name, label, Kind::Input("date", None))
@@ -180,6 +194,14 @@ impl Field {
         self.min = Some(min);
         self
     }
+    /// Needed only in some cases. The browser never demands it, and the server says when it is
+    /// missing.
+    #[must_use]
+    pub fn sometimes(mut self) -> Self {
+        self.required = false;
+        self.sometimes = true;
+        self
+    }
     /// Longest accepted text.
     #[must_use]
     pub fn max(mut self, max: usize) -> Self {
@@ -214,8 +236,17 @@ impl Field {
         self
     }
 
+    /// What is wrong with the value, for a page that opens with something to fix. It goes away
+    /// once the person changes the value.
+    #[must_use]
+    pub fn wrong(mut self, why: Option<impl Into<String>>) -> Self {
+        self.wrong = why.map(Into::into);
+        self
+    }
+
     fn control(&self, id: &str, described: Option<&str>) -> Html {
         let hint = described;
+        let wrong = self.wrong.as_ref().map(|_| "true");
         html! {
             @match &self.kind {
                 Kind::Input(kind, mode) => {
@@ -227,7 +258,7 @@ impl Field {
                         step=[(*kind == "number").then_some("any")]
                         autocomplete=(self.autocomplete.unwrap_or("off"))
                         list=[(!self.list.is_empty()).then(|| format!("{id}-list"))]
-                        aria-describedby=[hint];
+                        aria-describedby=[hint] aria-invalid=[wrong];
                     @if !self.list.is_empty() {
                         datalist id={ (id) "-list" } {
                             @for value in &self.list { option value=(value) {} }
@@ -240,17 +271,19 @@ impl Field {
                         input id=(id) name=(self.name) type="text" inputmode="numeric"
                             value=[Some(&self.value).filter(|value| !value.is_empty())]
                             placeholder=[self.placeholder.as_deref()] required[self.required]
-                            pattern="[0-9.,\\s]+" autocomplete="off" aria-describedby=[hint];
+                            pattern="[0-9.,\\s]+" autocomplete="off" aria-describedby=[hint]
+                            aria-invalid=[wrong];
                     }
                 }
                 Kind::Area => {
                     textarea id=(id) name=(self.name) placeholder=[self.placeholder.as_deref()]
                         required[self.required] minlength=[self.min] maxlength=[self.max]
-                        aria-describedby=[hint] { (self.value) }
+                        aria-describedby=[hint] aria-invalid=[wrong] { (self.value) }
                 }
                 Kind::Select(choices) => {
                     @let only = self.required && choices.len() == 1;
-                    select id=(id) name=(self.name) required[self.required] aria-describedby=[hint] {
+                    select id=(id) name=(self.name) required[self.required] aria-describedby=[hint]
+                        aria-invalid=[wrong] {
                         @if !self.required || self.value.is_empty() && !only {
                             option value="" { (self.placeholder.as_deref().unwrap_or("Elige una opción")) }
                         }
@@ -261,7 +294,7 @@ impl Field {
                 }
                 Kind::File(accept) => {
                     input id=(id) name=(self.name) type="file" accept=(accept) required[self.required]
-                        aria-describedby=[hint];
+                        aria-describedby=[hint] aria-invalid=[wrong];
                 }
             }
         }
@@ -272,16 +305,21 @@ impl ToHtml for Field {
     fn append_html_to(&self, out: &mut maud::Output) {
         let id = Req::field_id();
         let hint = self.hint.as_ref().map(|_| format!("{id}-hint"));
+        let wrong = self.wrong.as_ref().map(|_| format!("{id}-error"));
+        let described: Vec<_> = hint.iter().chain(&wrong).map(String::as_str).collect();
+        let described = (!described.is_empty()).then(|| described.join(" "));
+        let search = matches!(self.kind, Kind::Input("search", _));
         out.push(html! {
             div.field {
                 label for=(id) {
                     (self.label)
-                    @if !self.required && !matches!(self.kind, Kind::Input("search", _)) {
+                    @if !self.required && !self.sometimes && !search {
                         span.optional { " (opcional)" }
                     }
                 }
                 @if let Some(text) = &self.hint { span.hint id=[hint.as_deref()] { (text) } }
-                (self.control(&id, hint.as_deref()))
+                (self.control(&id, described.as_deref()))
+                @if let Some(text) = &self.wrong { p.error id=[wrong.as_deref()] { (text) } }
             }
         });
     }

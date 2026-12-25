@@ -378,7 +378,12 @@ addEventListener("click", async (event) => {
     list.append(fresh($("template", list).content.cloneNode(true)));
     $("input, select, textarea", list.lastElementChild)?.focus();
   }
-  hit("[data-remove]")?.closest("[data-item]")?.remove();
+  const gone = hit("[data-remove]")?.closest("[data-item]");
+  if (gone) {
+    const list = gone.parentElement;
+    gone.remove();
+    $(`[data-add="#${list.id}"]`)?.focus();
+  }
   hit("[data-dismiss]")?.closest(".flash")?.remove();
   hit("[data-print]") && print();
 
@@ -392,11 +397,30 @@ addEventListener("keydown", (event) => {
   }
 });
 
+// Fields that only matter for some answers of the same form.
+function fit(form) {
+  for (const part of $$("[data-when]", form)) {
+    const value = form.elements.namedItem(part.dataset.when)?.value ?? "";
+    part.hidden = !part.dataset.is.split("|").includes(value);
+  }
+}
+addEventListener("change", (event) => event.target.form && fit(event.target.form));
+
+// On a phone the row of tabs scrolls, and the open one can be out of sight.
+function showOpen(tabs) {
+  const open = $("[aria-current]", tabs);
+  if (!open) return;
+  const [row, tab] = [tabs, open].map((node) => node.getBoundingClientRect());
+  tabs.scrollLeft += tab.left - row.left - (row.width - tab.width) / 2;
+}
+
 function start(root) {
   const all = (selector) => [...(root.matches?.(selector) ? [root] : []), ...$$(selector, root)];
   all("[data-poll]").forEach(poll);
   all(".omni").forEach(omnibox);
   all("[data-open]").forEach((dialog) => dialog.showModal());
+  all(".tabs").forEach(showOpen);
+  all("form").forEach(fit);
   all(".flash").forEach((flash) => setTimeout(() => flash.remove(), 7000));
 }
 start(document);

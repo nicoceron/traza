@@ -119,7 +119,7 @@ fn recorder(sheet: &Sheet, quotes: &[(DocumentText, String)]) -> Html {
             h2 { "Registrar una relación" }
             (sheet.form("relaciones", html! {
                 (ui::radios("relation", "La empresa del caso", &options!(Relation), ""))
-                (ui::select("target", "Con quién o dónde", read.clone()).hint("Elige el dato leído en un documento que lo nombra."))
+                (ui::select("target", "Con quién o dónde", read.clone()).hint("Elige el dato leído en un documento que lo nombra. La relación solo se acepta con datos que otra persona ya revisó."))
                 (ui::multi("support", "Qué lo demuestra", &read, &[]))
                 (ui::date("valid_from", "Desde").optional())
                 (ui::date("valid_to", "Hasta").optional())

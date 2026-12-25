@@ -31,6 +31,7 @@ pub fn install(app: App) -> App {
     let cases = Cases::new()
         .hook(traza_source::Hooks)
         .hook(traza_market::Hooks)
+        .hook(traza_records::Hooks)
         .hook(traza_reports::Hooks)
         .hook(traza_territory::Hooks);
     let app = app.with(cases);

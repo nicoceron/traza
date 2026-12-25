@@ -25,8 +25,14 @@ pub const RELEASE: &str = match option_env!("TRAZA_RELEASE") {
     None => env!("CARGO_PKG_VERSION"),
 };
 
+fn main() -> ExitCode {
+    // Traza opens each file it receives in a copy of itself that can do nothing else.
+    traza_records::reader::answer_and_exit();
+    run()
+}
+
 #[tokio::main]
-async fn main() -> ExitCode {
+async fn run() -> ExitCode {
     let line = cli::read();
     let options = &line.options;
     let done = match line.command {

@@ -143,6 +143,9 @@ fn one(sheet: &Sheet, pinned: Option<&Policy>, check: &ReviewCheck, caller: &Cal
                 ]))
                 @if let Some(rule) = rule {
                     p.muted { (rule.rationale) " La evidencia vale " (hours(rule.freshness_hours)) "." }
+                    @if rule.collection == Collection::Manual && rule.requirement != Requirement::NotApplicable {
+                        p { "La política pide además un archivo que lo demuestre. Una persona lo propone y otra lo acepta en " a href={ (sheet.href("documentos")) "#soportes" } { "Documentos" } "." }
+                    }
                 }
                 @if !check.evidence_ids.is_empty() {
                     ul { @for id in &check.evidence_ids {
