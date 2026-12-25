@@ -1,0 +1,14 @@
+/* The answer to a question, with the numbers that lead to its records. */
+
+@layer parts {
+  .answer { max-width: 44rem; font-size: 1.125rem; line-height: 1.7; }
+  .answer section + section { margin-top: 2rem; }
+  .answer p { margin: 0; }
+  .answer h2 { margin-bottom: .5rem; }
+  .guess { text-decoration: underline dotted var(--river); text-decoration-thickness: 2px; text-underline-offset: .25rem; }
+  sup { font-size: .75rem; line-height: 0; font-weight: 600; }
+  sup a { padding: .5rem .1875rem; }
+  details.more:target > summary { color: var(--boundary); }
+  #respuesta summary small { display: block; font-weight: 400; color: var(--ink-2); }
+  #respuesta pre { margin: .5rem 0; padding: .75rem; overflow-x: auto; background: var(--mist); font: 400 .875rem/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+}

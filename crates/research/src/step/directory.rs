@@ -10,16 +10,16 @@ use traza_market::companies::{
 };
 use traza_web::App;
 
-use super::{Claim, size};
+use super::{Ask, size};
 use crate::{
     observe::{Draft, Entity, EntityKind, Fact, Kind, Locator},
     run::turn::Outcome,
 };
 
-pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
-    let query = claim.text("query")?;
+pub async fn read(app: &App, ask: &Ask) -> Result<Outcome> {
+    let query = ask.text("query")?;
     let answer = look(app, &Asked::parse(query)?).await?;
-    let matches: Vec<&Match> = answer.matches.iter().take(claim.room()).collect();
+    let matches: Vec<&Match> = answer.matches.iter().take(ask.room()).collect();
     let companies: Vec<&Company> = matches.iter().map(|found| &found.company).collect();
     let numbers: HashSet<&str> = companies.iter().map(|one| one.nit.as_str()).collect();
     let failed: Vec<&str> = answer.failures().map(|(directory, _)| directory.spoken()).collect();
@@ -52,7 +52,7 @@ pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
         Fact::text("sources_loaded", "Directorios leídos", Some(listed(&read))),
         Fact::text("not_loaded", "Directorios que no respondieron", Some(together(&failed, "y"))),
     ])
-    .limits(claim.capability.limitations())
+    .limits(ask.capability.limitations())
     .sample(sample);
     let drafts: Vec<Draft> =
         std::iter::once(first).chain(matches.iter().map(|found| company(found))).collect();

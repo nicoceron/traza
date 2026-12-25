@@ -92,6 +92,11 @@ fn ways(item: &Observation) -> Html {
 
 /// What a record says and what it does not, on its page and inside a case.
 pub fn facts(item: &Draft) -> Html {
+    html! { (told(item)) (sentences(&item.limitations)) }
+}
+
+/// What the source says of a record, and the names of what it does not say.
+pub fn told(item: &Draft) -> Html {
     let (mut told, mut missing) = (Vec::new(), Vec::new());
     if let Some(who) = &item.entity {
         let name = names::title(&who.label);
@@ -117,10 +122,7 @@ pub fn facts(item: &Draft) -> Html {
     if !missing.is_empty() {
         told.push(("Lo que la fuente no dice", capital(&missing.join(", "))));
     }
-    html! {
-        (ui::facts_lines(told.iter().map(|(name, value)| (*name, html! { (value) }))))
-        (sentences(&item.limitations))
-    }
+    ui::facts_lines(told.iter().map(|(name, value)| (*name, html! { (value) })))
 }
 
 /// Enough to find the same record again and to prove that it did not change.

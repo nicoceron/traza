@@ -27,10 +27,6 @@ use crate::query::{
     tables::{self, Table},
 };
 
-pub const ASSETS: &[(&str, &[u8])] = &[
-    ("query.css", include_bytes!("../../../assets/query.css")),
-    ("query.js", include_bytes!("../../../assets/query.js")),
-];
 pub const PATH: &str = "/investigations/consulta";
 /// Values that a question may leave open.
 const VALUES: usize = 20;

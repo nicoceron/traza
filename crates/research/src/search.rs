@@ -74,6 +74,24 @@ impl Check for Asked {
 }
 
 impl Asked {
+    /// Some words among the results of some kinds.
+    pub fn of(words: &str, kinds: &[Kind]) -> Result<Self> {
+        let query =
+            Str::new(words).map_err(|code| Error::validation(Some("query".into()), code))?;
+        let asked = Self {
+            query,
+            mode: Some(Mode::Words),
+            object_types: kinds.iter().map(|kind| kind.as_str().to_owned()).collect(),
+            source_system_ids: Vec::new(),
+            access_classes: Vec::new(),
+            date_from: None,
+            date_to: None,
+            top_k: Limit::default(),
+        };
+        asked.check()?;
+        Ok(asked)
+    }
+
     /// Whether something of these characteristics is among what was asked.
     fn admits(&self, kind: Kind, system: &str, access: &str, date: Option<NaiveDate>) -> bool {
         let any = |asked: &[String], value: &str| {

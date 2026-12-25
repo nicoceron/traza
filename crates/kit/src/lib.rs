@@ -1,6 +1,7 @@
 //! Shared vocabulary: errors, canonical JSON, bounded text, identifiers and formatting.
 
 pub mod canon;
+pub mod env;
 pub mod error;
 pub mod fmt;
 pub mod nit;

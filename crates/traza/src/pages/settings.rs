@@ -102,6 +102,12 @@ const GROUPS: &[(&str, &[Entry])] = &[
                 "En vivo, de ejemplo o apagados, y las copias completas.",
             ),
             guarded(
+                "/ajustes/asistente",
+                "Asistente",
+                "Enciende a Claude para que responda preguntas, y di cuánto puede gastar.",
+                "source:operate",
+            ),
+            guarded(
                 "/source-operations",
                 "Operación de fuentes",
                 "Pausa una fuente que está fallando y vuelve a abrirla.",

@@ -95,7 +95,7 @@ test("whoever makes a mistake reads how to correct it and keeps what they wrote"
     await expect(editor(page)).toHaveValue(sql);
   };
   await wrong(`SELECT nombre_entida FROM ${CONTRACTS}`, "Ninguna tabla de la consulta tiene la columna nombre_entida. Tal vez querías escribir nombre_entidad.");
-  await wrong("SELECT ciudad FROM secop_contratos_electronicos", "No hay ninguna tabla secop_contratos_electronicos para consultar. Tal vez querías escribir secop_ii_contratos_electronicos.");
+  await wrong("SELECT ciudad FROM secop_contratos_electronicos", "No hay ninguna tabla «secop_contratos_electronicos» para consultar. Tal vez querías escribir secop_ii_contratos_electronicos.");
   await wrong(`DELETE FROM ${CONTRACTS}`, "Aquí solo se lee. La consulta empieza por SELECT, WITH o VALUES.");
   await wrong(`SELECT ciudad\nFROM ${CONTRACTS}\nWHERE\nGROUP BY 1`, "La consulta no se entiende en la línea 4, cerca de «GROUP».");
   await wrong("SELECT 1; SELECT 2", "Escribe una sola consulta. Lo que va después del punto y coma sobra.");

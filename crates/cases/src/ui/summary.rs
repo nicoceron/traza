@@ -67,6 +67,7 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
             !done || caller.can("case:review") && !decision::involved(tx, &desk.work)?.contains(me);
         Ok((desk, ready, folder::open(tx, &case)?, steps, kept, approves))
     })?;
+    let ways = cases.ways(&caller, &case)?;
     let edits = caller.can("case:write");
     let note = edits.then(|| {
         let path = href(&case, "notas");
@@ -81,6 +82,7 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
                 (notes(&desk.names, &folder, &desk.work.content.note, note))
             }
             aside.stack {
+                @for way in &ways { (way) }
                 (about(&desk, &folder, kept.as_ref(), edits))
                 (latest(&desk, &steps))
             }

@@ -175,6 +175,7 @@
   .btn.main:hover { background: #21503f; }
   .btn.quiet { border-color: transparent; padding-inline: .625rem; color: var(--river); }
   .btn.quiet:hover { background: var(--river-wash); }
+  .stack > .btn.quiet { margin-inline-start: -.6875rem; }
   .btn.danger { border-color: var(--alarm); color: var(--alarm); }
   .btn.danger:hover { background: var(--alarm-wash); }
   .btn.small { min-height: 2.125rem; padding-inline: .75rem; font-size: .9375rem; }

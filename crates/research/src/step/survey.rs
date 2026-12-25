@@ -6,7 +6,7 @@ use serde::Deserialize;
 use traza_kit::{At, Result, text::capital};
 use traza_territory::digital::{self, Status};
 
-use super::{Claim, size};
+use super::{Ask, size};
 use crate::{
     observe::{Draft, Fact, Kind, Locator},
     run::turn::Outcome,
@@ -78,8 +78,8 @@ struct Interval {
     upper: Option<Decimal>,
 }
 
-pub fn read(claim: &Claim) -> Result<Outcome> {
-    let brief = digital::build("", "", claim.room().min(20))?;
+pub fn read(ask: &Ask) -> Result<Outcome> {
+    let brief = digital::build("", "", ask.room().min(20))?;
     let at = At::now();
     let revision: String = brief.registry_revision.chars().take(48).collect();
     let mut locator =
@@ -101,7 +101,7 @@ pub fn read(claim: &Claim) -> Result<Outcome> {
         "No dice cuánta gente compraría algo ni cómo es en un departamento.",
     ]);
     let mut drafts = vec![first];
-    for item in brief.items.iter().take(claim.room()) {
+    for item in brief.items.iter().take(ask.room()) {
         drafts.push(figure(serde_json::from_value(item.clone())?, at));
     }
     let partial = brief.status != Status::Published;

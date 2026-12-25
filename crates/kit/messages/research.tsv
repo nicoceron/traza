@@ -1,3 +1,20 @@
+AGENT_COST_LIMIT_EXCEEDED	La respuesta necesitaba más de lo que puede gastar una sola pregunta. Hazla más precisa.
+AGENT_DATA_MIXED	Unos datos son de ejemplo y otros no, y Traza no los junta.
+AGENT_INTERRUPTED	Traza se cerró mientras Claude respondía. Vuelve a preguntar.
+AGENT_KEY_INVALID	Esa no parece una clave de Anthropic. Empieza por sk-ant.
+AGENT_KEY_REJECTED	Anthropic no aceptó la clave del asistente.
+AGENT_LOCALE_UNSUPPORTED	El asistente solo responde en español.
+AGENT_MODEL_BUSY	Claude está muy ocupado ahora. Vuelve a preguntar en un rato.
+AGENT_MODEL_RUNTIME_FAILED	Claude no pudo responder. Vuelve a preguntar.
+AGENT_MODEL_UNAVAILABLE	Esa cuenta de Anthropic no puede usar este modelo. Escoge otro.
+AGENT_MONTH_INVALID	Escribe un valor entre 1 y 1.000 dólares.
+AGENT_NO_CREDIT	La cuenta de Anthropic se quedó sin saldo.
+AGENT_PROHIBITED_USE	El asistente no responde esta clase de preguntas. Pregunta por empresas, entidades o compras públicas.
+AGENT_QUESTION_EMPTY	Escribe tu pregunta con palabras.
+AGENT_TIMEOUT	Claude tardó demasiado en responder. Vuelve a preguntar.
+AGENT_TOOL_INPUT_INVALID	Claude la pidió de una forma que no sirve.
+AGENT_TOOL_LIMIT_REACHED	Ya no quedaban consultas para esta pregunta.
+AGENT_UNREACHABLE	No pudimos conectarnos con Anthropic.
 CANCELLED_BY_USER	Alguien canceló la investigación antes de llegar a este paso.
 CANCELLED_WHILE_INTERRUPTED	La investigación se canceló con este paso a la mitad.
 DATE_RANGE_INVALID	La fecha final va después de la inicial.

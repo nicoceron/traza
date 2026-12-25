@@ -8,20 +8,20 @@ use traza_market::buyers::discover;
 use traza_territory::places::{self, Level};
 use traza_web::App;
 
-use super::{Claim, size, unknown};
+use super::{Ask, size, unknown};
 use crate::{
     observe::{Draft, Entity, EntityKind, Fact, Geography, Kind, Locator, Relation, SAMPLE},
     run::turn::Outcome,
 };
 
-pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
-    let short = |name: &str| claim.maybe(name).map(Str::new).transpose();
+pub async fn read(app: &App, ask: &Ask) -> Result<Outcome> {
+    let short = |name: &str| ask.maybe(name).map(Str::new).transpose();
     let scope = BuyerScope {
-        stage: Phase::parse(claim.text("stage")?).ok_or_else(|| unknown("stage"))?,
-        term: Str::new(claim.text("term")?).map_err(Error::internal)?,
-        year: claim.year()?,
+        stage: Phase::parse(ask.text("stage")?).ok_or_else(|| unknown("stage"))?,
+        term: Str::new(ask.text("term")?).map_err(Error::internal)?,
+        year: ask.year()?,
         department: short("department").map_err(Error::internal)?,
-        limit: claim.room() as u8,
+        limit: ask.room() as u8,
         order: None,
         window_start: None,
         page: None,
@@ -34,8 +34,8 @@ pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
         at: At::parse(&snapshot.observed_at).ok_or_else(|| unknown("reading time"))?,
         sample: snapshot.limitations.iter().any(|limit| limit == SAMPLE),
     };
-    let rows = snapshot.rows.iter().take(claim.room()).map(|row| read.record(row));
-    let first = read.search(claim, found.cache_state);
+    let rows = snapshot.rows.iter().take(ask.room()).map(|row| read.record(row));
+    let first = read.search(ask, found.cache_state);
     let drafts: Vec<Draft> = std::iter::once(first).chain(rows).collect();
     let calls = if found.cache_state == "fetched" { 3 } else { 0 };
     let gap = snapshot.truncated.then_some("RESULT_TRUNCATED");
@@ -83,9 +83,9 @@ impl Read<'_> {
         locator
     }
 
-    fn search(&self, claim: &Claim, cache: &str) -> Draft {
+    fn search(&self, ask: &Ask, cache: &str) -> Draft {
         let (snapshot, scope) = (self.snapshot, &self.snapshot.scope);
-        let place = claim.maybe("department_name").unwrap_or("Todo el país");
+        let place = ask.maybe("department_name").unwrap_or("Todo el país");
         let mut locator = self.locator(&snapshot.snapshot_id);
         locator.content_sha256 = Some(snapshot.projection_sha256.clone());
         let mut draft = Draft::new(Kind::PurchaseSearch, title(scope.stage), locator)

@@ -125,7 +125,11 @@ pub fn source(id: &str) -> (String, Option<String>) {
         "dane-entic" | "dane:909" => "DANE, tecnología en los hogares",
         "dane-survey-briefs" => "DANE, encuestas de hogares",
         "company-directory" => "Directorios públicos de empresas",
-        "investigation-observations" => "Calculado con otros resultados",
+        "investigation-observations" | "traza-sum" => "Calculado con otros resultados",
+        "traza-catalogue" => "Catálogo de fuentes de Traza",
+        "traza-query" => "Tablas del Estado guardadas en Traza",
+        "traza-case" => "El caso",
+        "traza-document" => "Documentos del caso",
         other => other,
     };
     (name.into(), None)

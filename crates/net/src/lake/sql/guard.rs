@@ -244,7 +244,7 @@ fn no_table(name: &str, offers: &[Offer]) -> Error {
     let names = offers.iter().flat_map(Offer::names);
     Error::policy(
         "VIEW_NOT_APPROVED",
-        format!("No hay ninguna tabla {name} para consultar.{}", meant(name, names)),
+        format!("No hay ninguna tabla «{name}» para consultar.{}", meant(name, names)),
     )
 }
 

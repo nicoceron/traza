@@ -2,17 +2,15 @@
 //! to a case.
 
 use serde::Deserialize;
-use traza_cases::{Cases, WorkFilter, ui::back};
+use traza_cases::{Cases, ui::back};
 use traza_db::Key;
-use traza_kit::{
-    Check, Digest, Error, Identifier, List, Result, Rule, Str, text::excerpt, time, unchecked,
-};
+use traza_kit::{Check, Digest, Error, Identifier, List, Result, Rule, Str, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Path, Response, Routes, html, redirect,
     ui::{self, Choice},
 };
 
-use super::{HERE, sheet::Sheet};
+use super::{HERE, cases, sheet::Sheet};
 use crate::{
     attach::{self, Attach},
     run::{self, Command, Start, work},
@@ -20,8 +18,6 @@ use crate::{
 
 /// The form that the boxes of the records belong to.
 pub const KEEP: &str = "llevar";
-/// Cases offered, the latest first.
-const CASES: usize = 50;
 
 pub(super) fn routes() -> Routes {
     let below = |what: &str| format!("/investigations/{{id}}/{what}");
@@ -85,24 +81,13 @@ async fn start(
 pub fn keep(caller: &Caller, sheet: &Sheet, only: Option<&str>) -> Result<Option<Html>> {
     let Some(told) = &sheet.told else { return Ok(None) };
     let found = sheet.records().next().is_some();
-    if !found || !caller.can("case:write") || !caller.can("case:read") {
+    if !found || !caller.can("case:write") {
         return Ok(None);
     }
-    let cases = caller.get::<Cases>();
-    let open = caller.read(|tx| cases.revisions(tx, &WorkFilter::default(), None, CASES))?.items;
-    let named: Vec<_> = open
-        .iter()
-        .map(|work| {
-            let value = format!("{}@{}", work.case_id, work.revision);
-            (value, excerpt(&work.title, 70), work.updated_at)
-        })
+    let choices: Vec<Choice> = cases(caller)?
+        .into_iter()
+        .map(|one| Choice::new(format!("{}@{}", one.case_id, one.revision), one.name))
         .collect();
-    let choice = |(value, name, at): &(String, String, traza_kit::At)| {
-        let twice = named.iter().filter(|(_, other, _)| other == name).count() > 1;
-        let when = if twice { format!(", {}", time::moment(*at)) } else { String::new() };
-        Choice::new(value, format!("{name}{when}"))
-    };
-    let choices: Vec<Choice> = named.iter().map(choice).collect();
     let action = format!("{HERE}/{}/llevar", sheet.saved.investigation_id);
     Ok(Some(html! {
         section {

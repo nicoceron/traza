@@ -4,7 +4,7 @@ use std::{cmp::Reverse, collections::HashMap};
 
 use rust_decimal::Decimal;
 use serde_json::json;
-use traza_kit::{At, Result, sha256};
+use traza_kit::{At, Result, digest};
 use traza_net::Lake;
 use traza_territory::{
     places,
@@ -12,7 +12,7 @@ use traza_territory::{
 };
 use traza_web::App;
 
-use super::{Claim, unknown};
+use super::{Ask, unknown};
 use crate::{
     capability::Want,
     observe::{Draft, Fact, Geography, Kind, Locator},
@@ -26,9 +26,8 @@ const EXTRA: [(&str, &str, &str); 3] = [
     ("yield_t_ha", "Rendimiento", "toneladas por hectárea"),
 ];
 
-pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
-    let (id, department, year) =
-        (claim.text("recipe_id")?, claim.text("department")?, claim.year()?);
+pub async fn read(app: &App, ask: &Ask) -> Result<Outcome> {
+    let (id, department, year) = (ask.text("recipe_id")?, ask.text("department")?, ask.year()?);
     let recipe = recipes::recipe(id).ok_or_else(|| unknown("sector"))?;
     let want = Want::of_recipe(id).ok_or_else(|| unknown("sector"))?;
     let answer = recipes::read(app, id, department, year).await?;
@@ -49,7 +48,7 @@ pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
         .filter(|row| row.year == year - 1)
         .map(|row| (read.key(row), row))
         .collect();
-    let kept = groups.len().min(claim.room());
+    let kept = groups.len().min(ask.room());
     let first = read.whole(want, groups.len(), kept)?;
     let rest = groups[..kept].iter().map(|row| read.group(row, before.get(&read.key(row))));
     let drafts = std::iter::once(Ok(first)).chain(rest).collect::<Result<Vec<Draft>>>()?;
@@ -106,7 +105,7 @@ impl Read<'_> {
         let mut locator =
             Locator::new(source, &receipt.revision_id, at, record).url(self.recipe.source_url());
         locator.content_sha256 = Some(receipt.body_sha256.clone());
-        locator.query_sha256 = Some(sha256(json!(receipt.query).to_string()));
+        locator.query_sha256 = Some(digest(&receipt.query));
         Ok(locator)
     }
 

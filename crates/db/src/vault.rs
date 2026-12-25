@@ -1,7 +1,10 @@
 //! Secrets that Traza has to read again, such as the ones that sign messages to other systems.
 //! They are stored in the Fernet format, so what earlier versions sealed still opens.
 
-use std::path::Path;
+use std::{
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
 
 use aws_lc_rs::{
     cipher::{
@@ -14,7 +17,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE};
 use hmac::{Hmac, KeyInit, Mac};
 use rand::RngExt;
 use sha2::Sha256;
-use traza_kit::{At, Error, Result};
+use traza_kit::{At, Error, Result, env};
 
 use crate::write_private;
 
@@ -22,6 +25,29 @@ const VERSION: u8 = 0x80;
 /// Version, instant and initialization vector, before the sealed text.
 const HEAD: usize = 1 + 8 + 16;
 const PROOF: usize = 32;
+
+/// Where the vault of a workspace is. Its key is made the first time that somebody needs one.
+pub struct Safe {
+    file: PathBuf,
+    vault: OnceLock<Vault>,
+}
+
+impl Safe {
+    /// The key file that whoever installed Traza chose, or the one of the workspace.
+    pub fn of(data: &Path) -> Self {
+        let chosen = ["TRAZA_VAULT_KEY_FILE", "CPDI_WEBHOOK_VAULT_KEY_FILE"];
+        let chosen = chosen.into_iter().find_map(env::text).map(PathBuf::from);
+        Self { file: chosen.unwrap_or_else(|| data.join(Vault::FILE)), vault: OnceLock::new() }
+    }
+
+    pub fn vault(&self) -> Result<&Vault> {
+        if let Some(vault) = self.vault.get() {
+            return Ok(vault);
+        }
+        let opened = Vault::open(&self.file)?;
+        Ok(self.vault.get_or_init(|| opened))
+    }
+}
 
 /// Key that seals them. Copies of a workspace carry it, because without it they cannot be read.
 pub struct Vault {

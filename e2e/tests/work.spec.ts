@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { sheet, workbook } from "../support/xlsx.js";
 import { accessible, figure, fits } from "./market.js";
-import { day, download, finished, line, person, press, review, said, title, unfold, unique, write } from "./work.js";
+import { day, download, finished, line, pathOf, person, press, review, said, section, title, unfold, unique, write } from "./work.js";
 
 test.describe.configure({ mode: "parallel", timeout: 120_000 });
 
@@ -99,6 +99,7 @@ test("a portfolio says who looks after each company and when it is time to look 
   await expect(table.locator("tbody tr")).toHaveCount(3);
   await expect(line(page, "Papeles del Llano SAS")).toContainText("Posible coincidencia en Lista OFAC SDN");
   await accessible(page);
+  const portfolio = pathOf(page);
 
   await line(page, "Oficina Clara Ltda").getByRole("link", { name: "Cambiar" }).click();
   await page.getByLabel("Próxima revisión").fill(day(1));
@@ -116,10 +117,22 @@ test("a portfolio says who looks after each company and when it is time to look 
   await page.getByRole("navigation", { name: "Ruta" }).getByRole("link", { name }).click();
   await press(page, "Agregar empresas");
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox", { name: "Empresas" }).fill("999000101\nCafé Monte Verde SAS");
+  await dialog.getByRole("textbox", { name: "Empresas" }).fill("999000101\nEquipos de Oficina Ejemplo SAS");
+  await press(dialog, "Agregar");
+  await expect(page.getByRole("main")).toContainText("0 empresas agregadas");
+
+  // The one that nobody has reviewed gets its case first.
+  await expect(section(page, "Todavía no tienen un caso")).toContainText("Equipos de Oficina Ejemplo SAS");
+  await press(page, "Revisar estas empresas");
+  await press(page, "Revisar 1 empresa");
+  await finished(page);
+  await page.goto(portfolio);
+  await press(page, "Agregar empresas");
+  await dialog.getByRole("textbox", { name: "Empresas" }).fill("Equipos de Oficina Ejemplo SAS");
   await press(dialog, "Agregar");
   await expect(title(page)).toHaveText(name);
-  await expect(table).toContainText("Papeles del Llano SAS");
+  await expect(table.locator("tbody tr")).toHaveCount(4);
+  await expect(table).toContainText("Equipos de Oficina Ejemplo SAS");
 
   const reader = await person(browser, "usr_vera");
   if (!reader) return;

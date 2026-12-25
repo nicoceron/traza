@@ -7,7 +7,7 @@ use traza_web::{Html, html};
 use super::{record_href, records::title};
 use crate::{
     observe::{Kind, Observation},
-    summary::{Piece, pieces},
+    verify::{Piece, pieces},
 };
 
 /// What a sentence takes from the results it cites.

@@ -7,7 +7,7 @@ pub mod ideas;
 pub mod saved;
 pub mod tables;
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{borrow::Cow, collections::BTreeMap, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -81,15 +81,16 @@ pub struct Column {
 }
 
 /// The digest of something, with the way it was made.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Hash {
-    pub algorithm: &'static str,
+    pub algorithm: Cow<'static, str>,
     pub hex_digest: String,
 }
 
 impl Hash {
-    fn of(value: &impl Serialize) -> Self {
-        Self { algorithm: "sha256", hex_digest: digest(value) }
+    pub(crate) fn of(value: &impl Serialize) -> Self {
+        Self { algorithm: "sha256".into(), hex_digest: digest(value) }
     }
 }
 

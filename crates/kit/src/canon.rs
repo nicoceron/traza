@@ -7,9 +7,12 @@ use sha2::{Digest as _, Sha256};
 
 use crate::Error;
 
-/// `serde_json::Value` keeps object keys in byte order, so passing through it sorts them.
+/// The keys are sorted here every time. A map of `serde_json` keeps them in the order they were
+/// written as soon as any crate of the program asks for that.
 pub fn canonical(value: &impl Serialize) -> String {
-    serde_json::to_value(value).map_or_else(|_| "null".into(), |value| value.to_string())
+    let Ok(mut value) = serde_json::to_value(value) else { return "null".into() };
+    value.sort_all_objects();
+    value.to_string()
 }
 
 /// SHA-256 of the canonical JSON.
@@ -39,14 +42,17 @@ pub fn verify_sealed(stored: &str, field: &str, expected: &str) -> Result<(), Er
     }
 }
 
-/// Seals a value: computes the digest of its canonical form and stores it in `field`.
+/// Seals a value: computes the digest of its canonical form and stores it in `field`. The text
+/// of the value that comes back is canonical too.
 pub fn seal(mut value: Value, field: &str) -> (Value, String) {
     if let Some(object) = value.as_object_mut() {
         object.remove(field);
     }
+    value.sort_all_objects();
     let hash = sha256(value.to_string());
     if let Some(object) = value.as_object_mut() {
         object.insert(field.into(), Value::String(hash.clone()));
+        object.sort_keys();
     }
     (value, hash)
 }

@@ -10,14 +10,14 @@ use traza_market::{
 };
 use traza_web::App;
 
-use super::Claim;
+use super::Ask;
 use crate::{
     observe::{Draft, Entity, EntityKind, Fact, Kind, Locator},
     run::turn::Outcome,
 };
 
-pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
-    let subject = subject(app, claim).await?;
+pub async fn read(app: &App, ask: &Ask) -> Result<Outcome> {
+    let subject = subject(app, ask).await?;
     let screened = screen(app, &subject).await?;
     let asked: Vec<&Answer> =
         screened.lists.iter().filter(|answer| answer.state != State::Other).collect();
@@ -27,7 +27,7 @@ pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
         return Ok(Outcome::failed(why.map_or("SOURCE_UNAVAILABLE", |why| why.code.as_str())));
     }
     let with_hits = asked.iter().filter(|answer| !answer.hits.is_empty()).count().max(1);
-    let each = claim.limits.max_rows.saturating_sub(asked.len()) / with_hits;
+    let each = ask.limits.max_rows.saturating_sub(asked.len()) / with_hits;
     let mut drafts = Vec::new();
     let (mut calls, mut bytes, mut rows, mut cut) = (0, 0, 0, false);
     for answer in &asked {
@@ -45,14 +45,14 @@ pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
     let incomplete = asked.iter().any(|a| matches!(a.state, State::Unread | State::Partial));
     let gap = if incomplete { Some("SOURCE_PARTIAL") } else { cut.then_some("RESULT_TRUNCATED") };
     // A list may come in several files. What is counted against the plan is the lists.
-    let calls = calls.min(claim.limits.max_source_calls as usize);
-    let bytes = bytes.min(claim.limits.max_bytes as usize);
+    let calls = calls.min(ask.limits.max_source_calls as usize);
+    let bytes = bytes.min(ask.limits.max_bytes as usize);
     Ok(Outcome::found(drafts, gap).read(calls, rows, bytes))
 }
 
 /// Whom to look for. With a number, the directories say every name the company has had.
-async fn subject(app: &App, claim: &Claim) -> Result<Subject> {
-    let (name, nit) = (claim.maybe("name"), claim.maybe("nit"));
+async fn subject(app: &App, ask: &Ask) -> Result<Subject> {
+    let (name, nit) = (ask.maybe("name"), ask.maybe("nit"));
     if let Some(nit) = nit {
         let known = look(app, &Asked::Nit(nit.to_owned())).await;
         let companies: Vec<Company> = known

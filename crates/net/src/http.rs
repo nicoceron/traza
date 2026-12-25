@@ -203,6 +203,17 @@ impl Net {
         allowed(&self.config.hosts, host)
     }
 
+    /// Where a request for an address goes: there, or to what stands for its host.
+    pub fn route(&self, url: &Url) -> Url {
+        let stands = |host: &str| self.config.reroute.iter().find(|(from, _)| from == host);
+        let named = stands(url.host_str().unwrap_or_default());
+        let Some((_, base)) = named.or_else(|| stands("*")) else { return url.clone() };
+        let mut target = base.clone();
+        target.set_path(url.path());
+        target.set_query(url.query());
+        target
+    }
+
     /// Error shown when live queries are off.
     pub fn off() -> Error {
         Error::unavailable(
@@ -272,13 +283,7 @@ impl Net {
             .ok_or_else(|| {
                 Error::unavailable("SOURCE_BUSY", "La fuente está ocupada. Intenta en un momento.")
             })?;
-        let mut target = fetch.url.clone();
-        let stands = |host: &str| self.config.reroute.iter().find(|(from, _)| from == host);
-        if let Some((_, base)) = stands(name).or_else(|| stands("*")) {
-            target = base.clone();
-            target.set_path(fetch.url.path());
-            target.set_query(fetch.url.query());
-        }
+        let target = self.route(&fetch.url);
         let mut wait = Duration::from_millis(400);
         for attempt in 0..3 {
             let mut request = self.client.get(target.clone()).timeout(fetch.timeout);

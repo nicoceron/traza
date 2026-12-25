@@ -510,6 +510,8 @@ function poll(region) {
       put(fresh, region);
       if (other && newer && !inUse(other)) put(newer, other);
       credit(page);
+      const news = !fresh.dataset.poll && $("[data-say]", fresh);
+      if (news) announce(news.textContent);
     } catch {
       poll(region);
     }

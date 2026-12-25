@@ -27,6 +27,13 @@ choice! {
         Survey = "survey_brief" => "Encuestas leídas",
         Indicator = "survey_indicator" => "Cifra del DANE",
         Comparison = "comparison_row" => "Comparación",
+        // The assistant also reads these.
+        Table = "source_table" => "Fuente de datos",
+        Note = "source_note" => "Nota sobre una fuente",
+        Row = "query_row" => "Fila de una consulta",
+        Case = "case_record" => "Dato del caso",
+        Page = "document_text" => "Texto de un documento",
+        Sum = "calculation" => "Cálculo",
     }
 }
 
@@ -309,6 +316,25 @@ impl Draft {
         self.limitations.iter().any(|limit| limit == SAMPLE)
     }
 
+    /// Whether it is real when it does not say that it is made up. The figures of DANE and the
+    /// catalogue are the same everywhere, what a team writes is of nobody else, and a list that
+    /// nobody could read says nothing.
+    fn published(&self) -> bool {
+        matches!(
+            self.kind,
+            Kind::DirectorySearch
+                | Kind::Candidate
+                | Kind::ListCheck
+                | Kind::ListRecord
+                | Kind::PurchaseSearch
+                | Kind::Purchase
+                | Kind::SectorRead
+                | Kind::Group
+                | Kind::Row
+        ) && !self.is_sample()
+            && self.value("status") != Some("unavailable")
+    }
+
     pub fn fact(&self, field: &str) -> Option<&Fact> {
         self.facts.iter().find(|fact| fact.field == field)
     }
@@ -321,6 +347,16 @@ impl Draft {
     pub fn number(&self, field: &str) -> Option<Decimal> {
         self.fact(field)?.decimal()
     }
+}
+
+/// Whether some results are made up and others are not. They are never kept together.
+pub fn mixed<'a>(all: impl IntoIterator<Item = &'a Draft>) -> bool {
+    let (mut invented, mut published) = (false, false);
+    for draft in all {
+        invented |= draft.is_sample();
+        published |= draft.published();
+    }
+    invented && published
 }
 
 /// A result as a run keeps it.

@@ -98,6 +98,10 @@ pub trait Hook: Send + Sync {
     fn show(&self, _: &Evidence) -> Option<Html> {
         None
     }
+    /// Something else that a person can do with a case, for its first page.
+    fn ways(&self, _: &Caller, _case: &str) -> Result<Option<Html>> {
+        Ok(None)
+    }
     /// Checks references a policy makes before it is saved.
     fn policy(&self, _: &Tx, _: &PolicyContent) -> Result<()> {
         Ok(())
@@ -229,6 +233,11 @@ impl Cases {
             sources.extend(hook.sources(tx)?);
         }
         Ok(sources)
+    }
+
+    pub(crate) fn ways(&self, caller: &Caller, case: &str) -> Result<Vec<Html>> {
+        let ways = self.hooks.iter().map(|hook| hook.ways(caller, case));
+        ways.filter_map(Result::transpose).collect()
     }
 
     pub(crate) fn checks(&self, tx: &Tx, sheet: &ui::Sheet) -> Result<Vec<Html>> {

@@ -11,7 +11,7 @@ use traza_market::{
 use traza_web::App;
 
 use super::{
-    Claim,
+    Ask,
     purchases::{Buyer, name_of},
 };
 use crate::{
@@ -19,8 +19,8 @@ use crate::{
     run::turn::Outcome,
 };
 
-pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
-    let (supplier, year) = (claim.text("supplier")?, claim.year()?);
+pub async fn read(app: &App, ask: &Ask) -> Result<Outcome> {
+    let (supplier, year) = (ask.text("supplier")?, ask.year()?);
     let found = of_company(app, supplier, Period::year(year)).await?;
     let rows = found.signed.as_ref().map(|signed| signed.rows.as_slice()).unwrap_or_default();
     let own = rows
@@ -31,7 +31,7 @@ pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
     let (own, _) = unique(own.collect());
     let doubtful = rows.iter().filter(|linked| linked.link != Link::Own).count();
     let read = Read { found: &found, year, doubtful };
-    let kept = own.len().min(claim.room());
+    let kept = own.len().min(ask.room());
     let whole = found.signed.as_ref().is_none_or(|signed| signed.complete && !signed.cut);
     let gap = if !found.steady || !whole {
         Some("SOURCE_PARTIAL")
@@ -42,9 +42,9 @@ pub async fn read(app: &App, claim: &Claim) -> Result<Outcome> {
     let rest = own.iter().take(kept).map(|contract| read.contract(contract));
     let drafts: Vec<Draft> = std::iter::once(first).chain(rest).collect();
     let live = found.evidence.iter().filter(|evidence| evidence.via == traza_net::Via::Live);
-    let calls = live.count().min(claim.limits.max_source_calls as usize);
+    let calls = live.count().min(ask.limits.max_source_calls as usize);
     let bytes: u64 = found.steps.iter().map(|step| step.size).sum();
-    let bytes = (bytes as usize).min(claim.limits.max_bytes as usize);
+    let bytes = (bytes as usize).min(ask.limits.max_bytes as usize);
     Ok(Outcome::found(drafts, gap).read(calls, rows.len(), bytes))
 }
 

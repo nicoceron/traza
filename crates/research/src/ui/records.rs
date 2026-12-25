@@ -19,7 +19,7 @@ use traza_web::{
 use super::{orders, record_href, sheet::Sheet};
 use crate::{
     capability::Want,
-    observe::{FactKind, Kind, Observation},
+    observe::{Draft, FactKind, Kind, Observation},
     plan::Step,
     words,
 };
@@ -56,7 +56,7 @@ struct Asked {
 unchecked!(Asked);
 
 /// What people call a record: what is bought, or its name in the source.
-pub fn title(item: &Observation) -> String {
+pub fn title(item: &Draft) -> String {
     match item.kind {
         Kind::Purchase => names::sentence(item.value("description").unwrap_or(&item.label)),
         Kind::Candidate | Kind::ListRecord => names::company(&item.label),

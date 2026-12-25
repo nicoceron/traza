@@ -4,12 +4,11 @@
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    sync::OnceLock,
 };
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use traza_db::{Tx, Vault};
+use traza_db::{Safe, Tx};
 use traza_kit::{At, Error, Result, text};
 use traza_net::Outbound;
 use traza_web::Config;
@@ -69,8 +68,7 @@ type Approved = BTreeMap<String, BTreeMap<String, String>>;
 pub struct Courier {
     pub(super) out: Outbound,
     approved: Approved,
-    vault: OnceLock<Vault>,
-    vault_file: PathBuf,
+    safe: Safe,
 }
 
 fn setting(name: &str) -> Option<PathBuf> {
@@ -89,17 +87,7 @@ impl Courier {
             Some(file) => approved(&file, &out)?,
             None => Approved::new(),
         };
-        let vault_file = setting("VAULT_KEY_FILE").unwrap_or_else(|| cfg.data.join(Vault::FILE));
-        Ok(Self { out, approved, vault: OnceLock::new(), vault_file })
-    }
-
-    /// The key that seals the secrets. It is made the first time that somebody needs one.
-    pub(super) fn vault(&self) -> Result<&Vault> {
-        if let Some(vault) = self.vault.get() {
-            return Ok(vault);
-        }
-        let opened = Vault::open(&self.vault_file)?;
-        Ok(self.vault.get_or_init(|| opened))
+        Ok(Self { out, approved, safe: Safe::of(&cfg.data) })
     }
 
     /// Every address that the workspace can choose today, by name.
@@ -193,7 +181,7 @@ impl Courier {
         let body = json!({
             "tenant_id": tenant, "endpoint_url": url, "secret": secret, "channel": Value::Null
         });
-        self.vault()?.seal(&body.to_string())
+        self.safe.vault()?.seal(&body.to_string())
     }
 
     /// The secret of a message that goes to `url`.
@@ -204,7 +192,7 @@ impl Courier {
             endpoint_url: String,
             secret: String,
         }
-        let sealed: Sealed = serde_json::from_str(&self.vault()?.unseal(sealed)?)?;
+        let sealed: Sealed = serde_json::from_str(&self.safe.vault()?.unseal(sealed)?)?;
         if sealed.tenant_id != tenant || sealed.endpoint_url != url {
             return Err(Error::integrity(
                 "WEBHOOK_SECRET_SCOPE",

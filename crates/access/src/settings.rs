@@ -1,31 +1,13 @@
 //! Everything this crate reads from the environment. A half-written configuration stops the
 //! start, so nobody discovers it by failing to sign in or to pay.
-//!
-//! Every `TRAZA_…` name is also accepted as `CPDI_…`, as installations wrote it before. A secret
-//! may come from the variable itself or from the file that the same name plus `_FILE` points to.
-
-use std::{fmt, path::Path};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use traza_kit::{Error, Result};
+use traza_kit::{
+    Error, Result,
+    env::{Secret, secret, text},
+};
 use traza_net::Partner;
 use url::Url;
-
-/// A value that must never reach a log, an error or a page.
-#[derive(Clone)]
-pub struct Secret<T = String>(T);
-
-impl<T> fmt::Debug for Secret<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("(secreto)")
-    }
-}
-
-impl<T> Secret<T> {
-    pub(crate) fn expose(&self) -> &T {
-        &self.0
-    }
-}
 
 /// The service that proves who people are, with OpenID Connect.
 #[derive(Debug, Clone)]
@@ -147,7 +129,7 @@ fn polar() -> Result<Option<Polar>> {
         product: uuid("TRAZA_POLAR_PRODUCT")?,
         organization: uuid("TRAZA_POLAR_ORGANIZATION")?,
         token: required_secret("TRAZA_POLAR_TOKEN")?,
-        webhook: Secret(key),
+        webhook: Secret::new(key),
         forwarded: sandbox
             && text("TRAZA_ENVIRONMENT").as_deref() == Some("development")
             && text("TRAZA_POLAR_CLI").as_deref() == Some("1"),
@@ -156,14 +138,6 @@ fn polar() -> Result<Option<Polar>> {
 
 fn wrong(code: &'static str, message: impl Into<std::borrow::Cow<'static, str>>) -> Error {
     Error::invalid(code, message)
-}
-
-fn text(name: &str) -> Option<String> {
-    [name.to_owned(), name.replacen("TRAZA_", "CPDI_", 1)]
-        .iter()
-        .filter_map(|name| std::env::var(name).ok())
-        .map(|value| value.trim().to_owned())
-        .find(|value| !value.is_empty())
 }
 
 fn uuid(name: &'static str) -> Result<String> {
@@ -178,46 +152,4 @@ fn uuid(name: &'static str) -> Result<String> {
 fn required_secret(name: &'static str) -> Result<Secret> {
     secret(name, 24)?
         .ok_or_else(|| wrong("BILLING_CONFIG_INVALID", format!("Falta {name} para recibir pagos.")))
-}
-
-fn secret(name: &str, shortest: usize) -> Result<Option<Secret>> {
-    let value = match text(&format!("{name}_FILE")) {
-        Some(path) => Some(private_file(name, Path::new(&path))?),
-        None => text(name),
-    };
-    let Some(value) = value else { return Ok(None) };
-    if value.chars().count() < shortest || value.chars().any(char::is_control) {
-        return Err(wrong(
-            "SECRET_INVALID",
-            format!("{name} es demasiado corta o tiene caracteres que no van en una clave."),
-        ));
-    }
-    Ok(Some(Secret(value)))
-}
-
-/// Reads a file that only its owner can open.
-fn private_file(name: &str, path: &Path) -> Result<String> {
-    let refused = || {
-        wrong(
-            "SECRET_FILE_INVALID",
-            format!(
-                "{name}_FILE debe ser la ruta completa de un archivo que solo su dueño pueda leer."
-            ),
-        )
-    };
-    let about = std::fs::symlink_metadata(path).map_err(|_| refused())?;
-    if !path.is_absolute() || !about.is_file() || !closed(&about) {
-        return Err(refused());
-    }
-    Ok(std::fs::read_to_string(path).map_err(|_| refused())?.trim().to_owned())
-}
-
-#[cfg(unix)]
-fn closed(about: &std::fs::Metadata) -> bool {
-    std::os::unix::fs::PermissionsExt::mode(&about.permissions()) & 0o077 == 0
-}
-
-#[cfg(not(unix))]
-fn closed(_: &std::fs::Metadata) -> bool {
-    true
 }

@@ -24,7 +24,7 @@ const TOGETHER: usize = 3;
 
 /// Asks the sources of one step. Whatever goes wrong is a reason of the step, never of the run.
 async fn read(app: &App, actor: &Actor, claim: &Claim) -> Outcome {
-    let limit = Duration::from_secs(claim.limits.timeout_seconds.unsigned_abs());
+    let limit = Duration::from_secs(claim.ask.limits.timeout_seconds.unsigned_abs());
     match tokio::time::timeout(limit, step::read(app, actor, claim)).await {
         Err(_) => Outcome::failed("STEP_TIMEOUT"),
         Ok(Ok(outcome)) => outcome,

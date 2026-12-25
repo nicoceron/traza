@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use traza_kit::{At, Error, Page, Result, canon, canonical, cursor_decode, sha256};
+use traza_kit::{At, Error, Page, Result, canon, canonical, cursor_decode, digest};
 
 use crate::{Actor, Db, Tx, tx::parse};
 
@@ -128,7 +128,7 @@ impl Tx<'_> {
             "prior_event_hash": prior.as_deref().map(HashRef::new),
             "created_at": self.now(),
         });
-        let hash = sha256(unsealed.to_string());
+        let hash = digest(&unsealed);
         let mut sealed = unsealed;
         sealed["event_hash"] = json!(HashRef::new(&hash));
         self.run(
@@ -145,7 +145,7 @@ impl Tx<'_> {
                 prior,
                 hash,
                 self.now(),
-                sealed.to_string(),
+                canonical(&sealed),
             ),
         )?;
         Ok(id)

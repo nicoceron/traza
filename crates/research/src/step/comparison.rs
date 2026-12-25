@@ -28,11 +28,11 @@ pub fn read(app: &App, actor: &Actor, claim: &Claim) -> Result<Outcome> {
         left.iter().filter_map(|(key, one)| Some((one, right.get(key)?))).collect();
     let size = |one: &Observation| one.number("value").unwrap_or_default();
     pairs.sort_by(|a, b| size(b.0).cmp(&size(a.0)).then_with(|| a.0.label.cmp(&b.0.label)));
-    let recipe = claim.text("recipe_id")?;
+    let recipe = claim.ask.text("recipe_id")?;
     let drafts: Vec<Draft> = pairs
         .iter()
         .filter_map(|(left, right)| row(recipe, left, right))
-        .take(claim.limits.max_rows)
+        .take(claim.ask.limits.max_rows)
         .collect();
     if drafts.is_empty() {
         return Ok(Outcome::failed("NO_COMPARABLE_GROUPS"));

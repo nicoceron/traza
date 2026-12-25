@@ -12,9 +12,9 @@ use super::{
     ATTEMPTS, Executor, Happened, Progress, Run, StepState, get, missing, note, progress, settle,
 };
 use crate::{
-    capability::{Capability, Limits},
-    observe::{self, Draft, Kind, Observation, Owner},
-    plan::{MAX_ROWS, Parameters},
+    observe::{self, Draft, Observation, Owner},
+    plan::MAX_ROWS,
+    step::Ask,
     store::{READ, RUN, event, scope},
 };
 
@@ -27,10 +27,8 @@ pub struct Claim {
     pub investigation: String,
     pub run: String,
     pub step: String,
-    pub capability: Capability,
-    pub parameters: Parameters,
+    pub ask: Ask,
     pub depends_on: Vec<String>,
-    pub limits: Limits,
     ordinal: i64,
     generation: i64,
     attempt: i64,
@@ -217,10 +215,12 @@ fn take(
         investigation: investigation.into(),
         run: run.into(),
         step: id.into(),
-        capability: step.capability_id,
-        parameters: serde_json::from_str(&parameters)?,
+        ask: Ask {
+            capability: step.capability_id,
+            parameters: serde_json::from_str(&parameters)?,
+            limits: serde_json::from_str(&limits)?,
+        },
         depends_on: step.depends_on.clone(),
-        limits: serde_json::from_str(&limits)?,
         ordinal: step.ordinal,
         generation: step.generation,
         attempt,
@@ -315,7 +315,7 @@ fn holds(tx: &Tx, claim: &Claim) -> Result<()> {
 
 /// Why the results of a step cannot be kept.
 fn refusal(tx: &Tx, claim: &Claim, outcome: &Outcome) -> Result<Option<&'static str>> {
-    let limits = &claim.limits;
+    let limits = &claim.ask.limits;
     let found = &outcome.observations;
     if found.len() > limits.max_rows
         || outcome.source_calls > limits.max_source_calls
@@ -331,18 +331,8 @@ fn refusal(tx: &Tx, claim: &Claim, outcome: &Outcome) -> Result<Option<&'static 
     if found.iter().flat_map(|draft| &draft.derived_from).any(|id| !ids.contains(id.as_str())) {
         return Err(Error::internal("a calculation cites a result of another run"));
     }
-    // What the State publishes is never kept beside made-up rows.
     let all = kept.iter().map(|one| &one.draft).chain(found);
-    let (invented, published): (Vec<_>, Vec<_>) =
-        all.filter(|draft| tells(draft)).partition(|draft| draft.is_sample());
-    Ok((!invented.is_empty() && !published.is_empty()).then_some("SAMPLE_MIXED"))
-}
-
-/// Whether a result can be made up. The figures of DANE and the comparisons are the same
-/// everywhere, and a list that nobody could read says nothing.
-fn tells(draft: &Draft) -> bool {
-    !matches!(draft.kind, Kind::Survey | Kind::Indicator | Kind::Comparison)
-        && draft.value("status") != Some("unavailable")
+    Ok(observe::mixed(all).then_some("SAMPLE_MIXED"))
 }
 
 fn keep(tx: &Tx, claim: &Claim, drafts: Vec<Draft>) -> Result<Option<Vec<Observation>>> {
@@ -352,7 +342,7 @@ fn keep(tx: &Tx, claim: &Claim, drafts: Vec<Draft>) -> Result<Option<Vec<Observa
         investigation: &claim.investigation,
         run: &claim.run,
         step: &claim.step,
-        capability: claim.capability,
+        capability: claim.ask.capability,
         generation: claim.generation,
     };
     let sealed = drafts.into_iter().zip(1..);
@@ -404,7 +394,7 @@ pub fn complete(tx: &Tx, claim: &Claim, outcome: Outcome) -> Result<Run> {
     let seals: Vec<&str> = values.iter().map(|value| value.sha256.as_str()).collect();
     let result = (!seals.is_empty()).then(|| digest(&seals));
     let spent = outcome.source_calls > 0 || !values.is_empty();
-    let cost = if spent { claim.limits.cost_units } else { 0 };
+    let cost = if spent { claim.ask.limits.cost_units } else { 0 };
     tx.run(
         "UPDATE investigation_step SET state = ?, error_code = ?, lease_token = NULL,
             lease_until = NULL, completed_at = ?, outcome_sha256 = ?, result_sha256 = ?,

@@ -9,7 +9,7 @@ use traza_web::{
     ui::{self, Item},
 };
 
-use super::{HERE, NEW, address, ago, page, query, state};
+use super::{ASK, HERE, NEW, address, ago, asks, page, query, state};
 use crate::{
     query::EXECUTE,
     store::{self, Listed},
@@ -93,6 +93,7 @@ async fn home(caller: Caller, Query(asked): Query<Asked>) -> Out<Response> {
          empieza cuando tú lo apruebas.",
     );
     let query = html! {
+        @if asks(&caller)? { (ui::btn(ASK, "Preguntarle a Claude")) }
         @if caller.can(EXECUTE) { (ui::btn(query::PATH, "Consultar con SQL")) }
     };
     Ok(page.actions(query).body(body).into_response())

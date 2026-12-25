@@ -2,19 +2,17 @@
 //! support it, and one that they do not support is taken out and said to be missing.
 
 mod say;
-mod verify;
-
-pub use verify::{Piece, pieces};
 
 use serde::Serialize;
 use traza_db::Tx;
 use traza_kit::{Error, Result, canon, choice, error::explain};
 
 use crate::{
-    observe::{Kind, Observation},
+    observe::{Draft, Kind, Observation},
     plan::{Disposition, Step, Unsupported},
     run::{self, Progress, Run, State, StepState, turn},
     store::{self, PlanVersion},
+    verify,
 };
 
 /// Sentences, and things without an answer, that one summary has room for.
@@ -128,8 +126,10 @@ fn part(step: &Step, progress: &Progress, observations: &[Observation]) -> Part 
     };
     let items: Vec<&Observation> = observations.iter().filter(of_step).collect();
     let supported = |claim: &Claim| {
-        let cites = |item: &&Observation| claim.observation_ids.contains(&item.observation_id);
-        verify::holds(claim, &items.iter().copied().filter(cites).collect::<Vec<_>>())
+        let cites = |item: &&&Observation| claim.observation_ids.contains(&item.observation_id);
+        let cited: Vec<&Draft> = items.iter().filter(cites).map(|item| &item.draft).collect();
+        cited.len() == claim.observation_ids.len()
+            && verify::holds(&claim.text, &claim.relations, &cited)
     };
     let (claims, unsupported): (Vec<_>, Vec<_>) =
         say::sentences(step, &items).into_iter().partition(supported);

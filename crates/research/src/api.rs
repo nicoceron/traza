@@ -1,13 +1,17 @@
-//! The JSON contract of investigations, of the questions in SQL and of the search.
+//! The JSON contract of investigations, of the questions in SQL, of the search and of the assistant.
 
 use http::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use traza_cases::Cases;
 use traza_kit::{Check, Digest, Identifier, Limit, Page, Rule, Str, rule, unchecked};
-use traza_web::{Body, Caller, Created, Json, Key, Out, Path, Query, Routes};
+use traza_web::{
+    Accepted, Body, Caller, Created, Json, Key, Out, Path, Query, Response, Routes,
+    axum::response::IntoResponse as _,
+};
 
 use crate::{
+    agent,
     attach::{self, Attach, Kept, Receipt},
     capability::{self, Context},
     observe::Observation,
@@ -44,6 +48,8 @@ pub fn routes() -> Routes {
         .api(POST, &below(OF, "execute"), "investigations.execute", execute)
         .api(POST, "/v1/query", "query.execute", question)
         .api(GET, "/v1/search/documents", "search.documents", documents)
+        .api(POST, "/v1/agent/runs", "agent.runs.create", ask)
+        .api(GET, "/v1/agent/runs/{agent_run_id}", "agent.runs.get", asked)
         .api(
             GET,
             "/v1/investigation-operations/{operation_key}",
@@ -224,4 +230,31 @@ async fn operation(
     Query(asked): Query<Asked>,
 ) -> Out<Json<Operation>> {
     Ok(Json(caller.read(|tx| store::operation(tx, &key, &asked.request_sha256))?))
+}
+
+#[derive(Serialize)]
+struct Following {
+    agent_run_id: String,
+    status: agent::Status,
+    status_url: String,
+}
+
+/// Asks the assistant. The same key gets the same question back, answered or not.
+async fn ask(
+    caller: Caller,
+    Key(key): Key,
+    Body(question): Body<agent::Question>,
+) -> Out<Response> {
+    let state = agent::work::ask(&caller, &key, &question)?;
+    if let Some(answer) = state.result {
+        return Ok(Json(answer).into_response());
+    }
+    let status_url = format!("/v1/agent/runs/{}", state.agent_run_id);
+    let following =
+        Following { agent_run_id: state.agent_run_id, status: state.status, status_url };
+    Ok(Accepted(following).into_response())
+}
+
+async fn asked(caller: Caller, Path(run): Path<String>) -> Out<Json<agent::State>> {
+    Ok(Json(caller.read(|tx| agent::store::get(tx, &run))?))
 }
