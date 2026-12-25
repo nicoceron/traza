@@ -1,6 +1,10 @@
 //! What a workspace used in a month, by kind of work, by source and by who started it.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
+use serde_json::json;
+use traza_cases::folder::VISIBLE;
 use traza_db::{Row, Tx, rusqlite};
 use traza_kit::{At, Error, Page, Result, choice, cursor_decode};
 
@@ -158,6 +162,39 @@ pub fn summary(tx: &Tx, month: Option<Month>) -> Result<Summary> {
         },
         policy: POLICY,
     })
+}
+
+/// Units of each month that has something, oldest first. At most a year of them.
+pub fn months(tx: &Tx) -> Result<Vec<(Month, i64)>> {
+    tx.require("usage:read")?;
+    let rows = tx.all(
+        "SELECT period, SUM(units) FROM usage_attempt WHERE tenant_id = ?
+         GROUP BY period ORDER BY period DESC LIMIT 12",
+        [tx.tenant()?],
+        |row| Ok((row.get::<_, String>(0)?, row.get(1)?)),
+    )?;
+    Ok(rows
+        .into_iter()
+        .rev()
+        .filter_map(|(period, units)| Some((Month::try_from(period).ok()?, units)))
+        .collect())
+}
+
+/// Titles of the cases behind some attempts, for the ones that the person can open.
+pub fn titles(tx: &Tx, attempts: &[Attempt]) -> Result<BTreeMap<String, String>> {
+    if !tx.can("case:read") {
+        return Ok(BTreeMap::new());
+    }
+    let cases: Vec<&str> = attempts.iter().map(|attempt| attempt.case_id.as_str()).collect();
+    let rows = tx.all(
+        &format!(
+            "SELECT c.case_id, c.title FROM cases_case c
+             WHERE c.tenant_id = ? AND c.case_id IN (SELECT value FROM json_each(?)) AND {VISIBLE}"
+        ),
+        (tx.tenant()?, json!(cases).to_string()),
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    Ok(rows.into_iter().collect())
 }
 
 choice! {

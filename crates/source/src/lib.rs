@@ -14,6 +14,7 @@ pub mod check;
 pub mod compare;
 pub mod contract;
 pub mod decision;
+mod find;
 pub mod impact;
 pub mod incident;
 pub mod layer;
@@ -26,6 +27,7 @@ pub mod reader;
 pub mod record;
 pub mod runtime;
 pub mod summary;
+mod ui;
 pub mod usage;
 pub mod version;
 
@@ -34,9 +36,7 @@ use std::{collections::BTreeSet, time::Duration};
 use traza_cases::{Hook, work::Revision};
 use traza_db::Tx;
 use traza_kit::Result;
-use traza_web::App;
-
-pub use api::routes;
+use traza_web::{App, Routes};
 
 /// How often stored copies are compared with what their readers expect.
 const WATCH: Duration = Duration::from_secs(600);
@@ -50,6 +50,10 @@ impl Hook for Hooks {
     }
 }
 
+pub fn routes() -> Routes {
+    api::routes().merge(ui::routes())
+}
+
 pub fn install(app: App) -> App {
-    app.job("source-monitor", WATCH, check::watch)
+    app.finder(find::Find).job("source-monitor", WATCH, check::watch)
 }

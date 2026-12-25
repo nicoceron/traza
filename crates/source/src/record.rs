@@ -3,7 +3,7 @@
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use traza_db::{Key, Row, Tx, rusqlite};
-use traza_kit::{Error, Result, canon, digest};
+use traza_kit::{Error, Page, Result, canon, digest};
 
 /// A stored document, its digest and a JSON object with what its row says about it.
 ///
@@ -86,4 +86,12 @@ pub fn remember(
 /// Digest that ties a key to one exact command.
 pub fn request(action: &str, body: &impl Serialize) -> String {
     digest(&serde_json::json!({"action": action, "body": body}))
+}
+
+/// Keeps `limit` rows out of one more, and names where to go on when there was one more.
+pub fn page<T>(mut rows: Vec<T>, limit: usize, name: impl Fn(&T) -> String) -> Page<T> {
+    let more = rows.len() > limit;
+    rows.truncate(limit);
+    let next_cursor = rows.last().filter(|_| more).map(name);
+    Page { items: rows, next_cursor }
 }

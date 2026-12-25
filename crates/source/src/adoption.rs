@@ -6,8 +6,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use traza_db::{Event, Key, Tx, sealed};
-use traza_kit::{At, Digest, Error, Result, Str, choice, digest, unchecked};
-use traza_net::Lake;
+use traza_kit::{At, Digest, Error, Page, Result, Str, choice, digest, unchecked};
+use traza_net::{Lake, lake::Version};
 use traza_web::App;
 
 use crate::{
@@ -16,7 +16,7 @@ use crate::{
     incident::{self, Failure},
     meaning,
     reader::COMPANIES,
-    record::Sealed,
+    record::{self, Sealed},
     version::{self, DATASET, Generation, PROJECTION, Rules},
 };
 
@@ -156,6 +156,39 @@ pub(crate) fn current(tx: &Tx) -> Result<Option<Generation>> {
         Some(id) => version::stored(tx, &id)?.map(Some).ok_or_else(version::damaged),
         None => Ok(None),
     }
+}
+
+/// The newest download, while readers are on an older one and nobody has decided about it.
+pub fn waiting(tx: &Tx, lake: &Lake) -> Result<Option<Version>> {
+    let Some(current) = current(tx)? else { return Ok(None) };
+    let newest = version::newest(lake)?.filter(|newest| {
+        newest.sha256 != current.artifact_sha256 && newest.downloaded_at() > current.observed_at
+    });
+    let Some(newest) = newest else { return Ok(None) };
+    // Whoever went back from a version already said that it should not be used.
+    let known = tx.exists(
+        "SELECT 1 FROM source_generation_promotion p
+         JOIN source_generation g ON g.generation_id = p.generation_id
+         WHERE g.projection = ? AND g.artifact_sha256 = ?",
+        (PROJECTION, &newest.sha256),
+    )?;
+    Ok((!known).then_some(newest))
+}
+
+/// Decisions about which version to use, newest first.
+pub fn decisions(tx: &Tx, before: Option<i64>, limit: usize) -> Result<Page<Receipt>> {
+    tx.require("source:operate")?;
+    let rows = tx.all(
+        &format!(
+            "{RECEIPT} WHERE p.projection = ?1 AND (?2 IS NULL OR p.version < ?2)
+             ORDER BY p.version DESC LIMIT ?3"
+        ),
+        (PROJECTION, before, limit as i64 + 1),
+        Sealed::from_row,
+    )?;
+    let items: Vec<Receipt> =
+        rows.iter().map(|row| row.open().ok_or_else(broken)).collect::<Result<_>>()?;
+    Ok(record::page(items, limit, |last| last.version.to_string()))
 }
 
 /// What makes a decision valid: the source is open and somebody approved its exact meaning.

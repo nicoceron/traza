@@ -11,12 +11,13 @@ use crate::{
 };
 
 const RECEIPTS: &str = "usage_operation";
-const MOST: i64 = 1_000_000;
+/// Largest limit that makes sense.
+pub(crate) const MOST: i64 = 1_000_000;
 
 choice! {
     pub enum Scope {
         Workspace = "workspace" => "Todo el espacio de trabajo",
-        Account = "service_account" => "Una cuenta de servicio",
+        Account = "service_account" => "Una clave de acceso",
     }
 }
 
@@ -233,6 +234,23 @@ pub fn get(tx: &Tx, id: &str, revision: Option<i64>) -> Result<Budget> {
         .ok_or_else(|| Error::missing("USAGE_BUDGET_NOT_FOUND", "Ese límite no existe."))
 }
 
+/// A budget with what the current month has used of it.
+pub fn now(tx: &Tx, id: &str) -> Result<Status> {
+    status(tx, get(tx, id, None)?, Month::of(tx.now()), "")
+}
+
+/// Keys of other programs that a budget can apply to, with their names.
+pub fn accounts(tx: &Tx) -> Result<Vec<(String, String)>> {
+    tx.require("usage:manage")?;
+    tx.all(
+        "SELECT c.api_client_id, c.display_name FROM identity_service_account s
+         JOIN identity_api_client c ON c.api_client_id = s.api_client_id
+         WHERE s.tenant_id = ? AND c.active = 1 ORDER BY fold(c.display_name), c.api_client_id",
+        [tx.tenant()?],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )
+}
+
 fn find(tx: &Tx, id: &str, revision: Option<i64>) -> Result<Option<Budget>> {
     let row = tx.one(
         &format!(
@@ -248,18 +266,15 @@ fn find(tx: &Tx, id: &str, revision: Option<i64>) -> Result<Option<Budget>> {
 pub fn list(tx: &Tx, after: Option<&str>, limit: usize) -> Result<Page<Budget>> {
     tx.require("usage:read")?;
     let after = after.unwrap_or_default();
-    let mut items: Vec<Budget> =
+    let items: Vec<Budget> =
         current(tx)?.into_iter().filter(|budget| budget.budget_id.as_str() > after).collect();
-    let more = items.len() > limit;
-    items.truncate(limit);
-    let next_cursor = items.last().filter(|_| more).map(|last| last.budget_id.clone());
-    Ok(Page { items, next_cursor })
+    Ok(record::page(items, limit, |last| last.budget_id.clone()))
 }
 
 /// Versions of a budget, newest first.
 pub fn history(tx: &Tx, id: &str, before: Option<i64>, limit: usize) -> Result<Page<Budget>> {
     get(tx, id, None)?;
-    let mut items = open(&tx.all(
+    let items = open(&tx.all(
         &format!(
             "{ROW} AND b.budget_id = ?2 AND (?3 IS NULL OR b.revision < ?3)
              ORDER BY b.revision DESC LIMIT ?4"
@@ -267,10 +282,7 @@ pub fn history(tx: &Tx, id: &str, before: Option<i64>, limit: usize) -> Result<P
         (tx.tenant()?, id, before, limit as i64 + 1),
         Sealed::from_row,
     )?)?;
-    let more = items.len() > limit;
-    items.truncate(limit);
-    let next_cursor = items.last().filter(|_| more).map(|last| last.revision.to_string());
-    Ok(Page { items, next_cursor })
+    Ok(record::page(items, limit, |last| last.revision.to_string()))
 }
 
 /// The version a command with this key already produced.
@@ -314,7 +326,7 @@ pub fn set(tx: &Tx, body: &SetBudget, key: &Key) -> Result<Budget> {
     if !known {
         return Err(Error::invalid(
             "USAGE_CREDENTIAL_UNKNOWN",
-            "Esa cuenta de servicio no es de este espacio de trabajo.",
+            "Esa clave de acceso no es de este espacio de trabajo.",
         )
         .on("credential_id"));
     }

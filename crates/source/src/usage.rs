@@ -28,11 +28,11 @@ choice! {
 
 choice! {
     pub enum Outcome {
-        Completed = "completed" => "Completa",
-        Partial = "partial" => "Incompleta",
+        Completed = "completed" => "Completo",
+        Partial = "partial" => "Incompleto",
         Failed = "failed" => "Falló",
-        Cancelled = "cancelled" => "Cancelada",
-        Interrupted = "interrupted" => "Interrumpida",
+        Cancelled = "cancelled" => "Cancelado",
+        Interrupted = "interrupted" => "Interrumpido",
         Reused = "reused" => "Reutilizó una respuesta",
         Refused = "refused" => "Sin cupo",
     }
@@ -49,7 +49,7 @@ choice! {
     /// Who started a run.
     pub enum Initiator {
         Member = "member" => "Una persona",
-        Account = "service_account" => "Una cuenta de servicio",
+        Account = "service_account" => "Una clave de acceso",
         Scheduler = "scheduler" => "Traza, según lo programado",
     }
 }

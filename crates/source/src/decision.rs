@@ -156,12 +156,9 @@ pub fn history(tx: &Tx, id: &str, before: Option<i64>, limit: usize) -> Result<P
         (id, before, limit as i64 + 1),
         Sealed::from_row,
     )?;
-    let mut items: Vec<Decision> =
+    let items: Vec<Decision> =
         rows.iter().map(|row| row.open().ok_or_else(damaged)).collect::<Result<_>>()?;
-    let more = items.len() > limit;
-    items.truncate(limit);
-    let next_cursor = items.last().filter(|_| more).map(|last| last.revision.to_string());
-    Ok(Page { items, next_cursor })
+    Ok(record::page(items, limit, |last| last.revision.to_string()))
 }
 
 /// The decision a command with this key already produced.

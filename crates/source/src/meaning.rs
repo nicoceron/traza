@@ -181,7 +181,7 @@ pub(crate) fn latest(tx: &Tx, mapping: &str, revision: Option<i64>) -> Result<Op
 /// Reviews of one contract, newest first.
 pub fn history(tx: &Tx, mapping: &str, before: Option<i64>, limit: usize) -> Result<Page<Review>> {
     tx.require("semantics:review")?;
-    let mut items = open(&tx.all(
+    let items = open(&tx.all(
         &format!(
             "{ROW} WHERE d.mapping_id = ?1 AND (?2 IS NULL OR d.revision < ?2)
              ORDER BY d.revision DESC LIMIT ?3"
@@ -189,10 +189,7 @@ pub fn history(tx: &Tx, mapping: &str, before: Option<i64>, limit: usize) -> Res
         (mapping, before, limit as i64 + 1),
         Sealed::from_row,
     )?)?;
-    let more = items.len() > limit;
-    items.truncate(limit);
-    let next_cursor = items.last().filter(|_| more).map(|last| last.revision.to_string());
-    Ok(Page { items, next_cursor })
+    Ok(record::page(items, limit, |last| last.revision.to_string()))
 }
 
 /// The review a command with this key already produced.

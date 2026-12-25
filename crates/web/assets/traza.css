@@ -80,6 +80,7 @@
   strong, b { font-weight: 640; }
   small { font-size: .875rem; }
   code, pre { font: 400 .875rem/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  code { overflow-wrap: anywhere; }
   pre { overflow-x: auto; background: var(--mist); padding: 1rem; tab-size: 2; }
   hr { border: 0; border-top: 1px solid var(--rule); }
   ul, ol { padding-left: 1.25rem; }
@@ -253,8 +254,11 @@
     .table.stacked :is(table, tbody, tr, td) { display: block; }
     .table.stacked tr { border-bottom: 1px solid var(--rule); padding-block: .75rem; }
     .table.stacked td { border: 0; padding: .1875rem 0; }
-    .table.stacked td[data-label] { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .75rem; }
-    .table.stacked td[data-label]::before { content: attr(data-label); color: var(--ink-2); font-size: .875rem; }
+    .table.stacked caption { display: block; }
+    /* The label hangs in the margin, so a cell may hold any mix of text and elements. */
+    .table.stacked td[data-label] { display: flow-root; padding-left: 9.25rem; }
+    .table.stacked td[data-label]::before { content: attr(data-label); float: left; width: 8.5rem; margin-left: -9.25rem; color: var(--ink-2); font-size: .875rem; }
+    .table.stacked .mark { white-space: normal; }
     .table.stacked .num { text-align: left; }
     .table.stacked td:empty { display: none; }
   }

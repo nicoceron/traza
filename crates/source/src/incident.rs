@@ -248,6 +248,19 @@ pub fn active(tx: &Tx, id: &str) -> Result<Vec<Active>> {
     if open.len() > OPEN { Err(too_many()) } else { Ok(open) }
 }
 
+/// Every change that was found in a source, closed ones too, newest first.
+pub fn history(tx: &Tx, id: &str, limit: usize) -> Result<Vec<Incident>> {
+    let rows = tx.all(
+        &format!(
+            "{ROW} WHERE i.capability_id = ?
+             ORDER BY json_extract(i.payload_json, '$.recorded_at') DESC LIMIT ?"
+        ),
+        (id, limit as i64),
+        stored,
+    )?;
+    rows.iter().map(|row| Ok(open_incident(tx, row)?.incident)).collect()
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Resolution {

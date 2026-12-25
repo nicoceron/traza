@@ -16,7 +16,7 @@ use crate::{
     adoption::{self, Head},
     contract,
     reader::COMPANIES,
-    record::Sealed,
+    record::{self, Sealed},
 };
 
 pub(crate) const PROJECTION: &str = COMPANIES.version;
@@ -128,11 +128,9 @@ pub fn list(tx: &Tx, before: Option<&str>, limit: usize) -> Result<Listing> {
         (PROJECTION, at, id, limit as i64 + 1),
         Sealed::from_row,
     )?;
-    let mut items = rows.iter().map(open).collect::<Result<Vec<_>>>()?;
-    let more = items.len() > limit;
-    items.truncate(limit);
-    let next_before = items.last().filter(|_| more).map(|last| last.generation_id.clone());
-    Ok(Listing { head: adoption::head(tx)?, items, next_before })
+    let items = rows.iter().map(open).collect::<Result<Vec<_>>>()?;
+    let page = record::page(items, limit, |last| last.generation_id.clone());
+    Ok(Listing { head: adoption::head(tx)?, items: page.items, next_before: page.next_cursor })
 }
 
 const ROW: &str = "SELECT g.payload_json, g.sha256, json_object(

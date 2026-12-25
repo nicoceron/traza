@@ -138,9 +138,19 @@ pub(crate) fn monitor() -> Actor {
 /// When nobody asked for it, a group that reads its own stored copy stays open: the copy is
 /// still good, and a broken one would be noticed as soon as it arrives.
 pub async fn look(app: &App, id: &str, asked: bool) -> Result<Vec<Found>> {
+    look_at(app, id, reader::tables(id).iter(), asked).await
+}
+
+/// The same, for some of the tables of a group.
+pub(crate) async fn look_at(
+    app: &App,
+    id: &str,
+    tables: impl Iterator<Item = &'static Table>,
+    asked: bool,
+) -> Result<Vec<Found>> {
     let lake = app.get::<Lake>();
     let mut all = Vec::new();
-    for table in reader::tables(id) {
+    for table in tables {
         let seen = published(lake, table).await?;
         all.push(Found { table, changes: table.compare(&seen.columns), seen });
     }
@@ -350,7 +360,7 @@ pub async fn prove(app: &App, id: &str, open: &[Active]) -> Result<Proof> {
         sources.push(if failure.evidence.is_some() {
             whole(app, lake, id, failure)?
         } else {
-            matches(lake, id, failure).await?
+            matches(app, lake, id, failure).await?
         });
     }
     Ok(Proof {
@@ -378,7 +388,7 @@ fn proof(failure: &Failure) -> SourceProof {
 }
 
 /// Whether a table has the columns its reader needs again, where readers look for them.
-async fn matches(lake: &Lake, id: &str, failure: &Failure) -> Result<SourceProof> {
+async fn matches(app: &App, lake: &Lake, id: &str, failure: &Failure) -> Result<SourceProof> {
     let table = reader::tables(id)
         .iter()
         .find(|table| failure.source_id == table.dataset || failure.source_id == table.identity())
@@ -386,7 +396,12 @@ async fn matches(lake: &Lake, id: &str, failure: &Failure) -> Result<SourceProof
         .ok_or_else(incident::no_evidence)?;
     let seen = match stored(lake, table)? {
         Some(seen) => seen,
-        None => published(lake, table).await?,
+        None => {
+            let seen = published(lake, table).await?;
+            // The pages tell what the source said last, whether or not it opens.
+            app.db.write(&monitor(), |tx| remember(tx, &seen))?;
+            seen
+        }
     };
     if let Some(change) = table.compare(&seen.columns).breaking.first() {
         return Err(Error::unavailable(

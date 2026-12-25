@@ -4,6 +4,7 @@
 //! a source never leaves this computer, and the addresses under `/muestra` stand in for the slices
 //! that download tables, read sources and spend units.
 
+mod earlier;
 mod portal;
 mod work;
 
@@ -24,6 +25,7 @@ async fn main() -> Result<()> {
         .merge(portal::routes())
         .merge(work::routes());
     traza_access::dev::serve(PORT, &samples, routes, |app| {
+        earlier::load(&app.db).expect("the sample history is valid");
         let here = format!("http://127.0.0.1:{PORT}").parse().expect("a valid local address");
         let config = NetConfig {
             cache: app.cfg.data.join("cache"),

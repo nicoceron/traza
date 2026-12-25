@@ -6,7 +6,10 @@ use traza_cases::folder::VISIBLE;
 use traza_db::Tx;
 use traza_kit::{At, Page, Result, canonical};
 
-use crate::usage::{Attempt, Outcome, Workflow};
+use crate::{
+    record,
+    usage::{Attempt, Outcome, Workflow},
+};
 
 /// How to read the entries, for programs that show them.
 pub const POLICY: &str = "Una verificación completa y aceptada cuenta una unidad. Lo reutilizado, \
@@ -66,7 +69,7 @@ pub(crate) fn note(tx: &Tx, attempt: &Attempt) -> Result<()> {
 /// Entries of the cases the person can open.
 pub fn list(tx: &Tx, after: Option<&str>, limit: usize) -> Result<Page<Entry>> {
     tx.require("case:read")?;
-    let mut items: Vec<Entry> = tx.docs(
+    let items: Vec<Entry> = tx.docs(
         &format!(
             "SELECT u.payload_json FROM repeat_usage u
              WHERE u.tenant_id = ?1 AND u.operation_key > ?2 AND EXISTS (
@@ -76,8 +79,5 @@ pub fn list(tx: &Tx, after: Option<&str>, limit: usize) -> Result<Page<Entry>> {
         ),
         (tx.tenant()?, after.unwrap_or_default(), limit as i64 + 1),
     )?;
-    let more = items.len() > limit;
-    items.truncate(limit);
-    let next_cursor = items.last().filter(|_| more).map(|last| last.operation_key.clone());
-    Ok(Page { items, next_cursor })
+    Ok(record::page(items, limit, |last| last.operation_key.clone()))
 }
