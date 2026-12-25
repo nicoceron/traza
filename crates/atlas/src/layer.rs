@@ -197,13 +197,37 @@ fn record(model: &'static Model, layer: &Layer, base: Reading) -> Reading {
         category: "",
         tags: &layer.themes,
     };
-    let (class, sure) = class::classify(model, cover, &[]);
+    let (mut class, mut sure) = class::classify(model, cover, &[]);
+    let mut background = false;
+    if sure < Sure::Rule
+        && let Some(id) = titled(&layer.name)
+    {
+        background = id == "-";
+        (class, sure) = (model.record(id), Sure::Rule);
+    }
     let title = if layer.name.is_empty() {
         "Registro geográfico sin nombre".to_owned()
     } else {
         layer.name.trim_end_matches('.').to_owned()
     };
-    Reading { title, record: class, sure, place: place(&layer.name, &layer.places), ..base }
+    let place = place(&layer.name, &layer.places);
+    Reading { title, record: class, sure, background, place, ..base }
+}
+
+/// The class of a title that the general rules could not settle.
+fn titled(name: &str) -> Option<&'static str> {
+    static TITLES: LazyLock<Vec<(String, &str)>> = LazyLock::new(|| {
+        let lines = include_str!("../model/layers.txt").lines().map(str::trim);
+        lines
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .map(|line| {
+                let (words, class) = line.split_once("=>").expect("words => class");
+                (format!(" {} ", words.trim()), class.trim())
+            })
+            .collect()
+    });
+    let name = format!(" {} ", traza_kit::text::words(name).join(" "));
+    TITLES.iter().find(|(words, _)| name.contains(words.as_str())).map(|(_, class)| *class)
 }
 
 /// What a name says without the words that the largest publishers repeat in all of them.
