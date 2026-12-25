@@ -8,7 +8,7 @@ use std::{
 
 use chrono::NaiveDate;
 use rayon::prelude::*;
-use traza_kit::{Error, Result, choice};
+use traza_kit::{Error, Result, choice, text::words};
 use traza_territory::places::{self, Place};
 
 use crate::{
@@ -20,7 +20,7 @@ use crate::{
     portal::{self, Portal},
     search::Index,
     source::{self, TABLES_SEEN, Table},
-    table::{self, Reading},
+    table::{self, Level, Reading},
     terms::Terms,
     title::tidy,
 };
@@ -101,6 +101,9 @@ pub struct Atlas {
     ids: HashMap<String, usize>,
     /// Tables that have each key.
     hubs: HashMap<&'static str, Vec<usize>>,
+    /// Tables whose rows say in which department or municipality they are, with the department of
+    /// their publisher when it only works there.
+    placed: Vec<(u32, Option<&'static str>)>,
     index: Index,
 }
 
@@ -191,6 +194,10 @@ impl Atlas {
                 hubs.entry(hub.id).or_default().push(at);
             }
         }
+        let placed = (0..).zip(&readings).zip(&entries).filter(|((_, reading), _)| {
+            matches!(reading.place, table::Place::Column { level, .. } if level != Level::Point)
+        });
+        let placed = placed.map(|((at, _), entry)| (at, home(&entry.publisher))).collect();
         let ids = entries.iter().enumerate().map(|(at, entry)| (entry.id.clone(), at)).collect();
         let mut atlas = Self {
             tables,
@@ -203,6 +210,7 @@ impl Atlas {
             entries,
             ids,
             hubs,
+            placed,
             index: Index::default(),
         };
         atlas.index = atlas.words();
@@ -263,9 +271,19 @@ impl Atlas {
         }
     }
 
-    /// Scores of the entries that answer a question, or nothing when it has no words.
+    /// Scores of the entries that answer a question, or nothing when it has no words. The code of
+    /// a source finds only that source, alone or inside a copied address.
     pub fn score(&self, query: &str) -> Option<(HashMap<usize, f32>, bool)> {
-        let found = self.index.find(query)?;
+        let mut codes = query.split(|c: char| !c.is_ascii_alphanumeric() && c != '-');
+        if let Some(at) = codes.find_map(|code| self.ids.get(code)) {
+            return Some((HashMap::from([(*at, 1.0)]), false));
+        }
+        let (name, place) = place(query).unzip();
+        let covers = self.placed.iter().filter(|(_, home)| {
+            place.is_some_and(|place| home.is_none_or(|home| place.code.starts_with(home)))
+        });
+        let covers: Vec<u32> = covers.map(|(at, _)| *at).collect();
+        let found = self.index.find(query, name.as_deref().unwrap_or_default(), &covers)?;
         let scores = found.scores.into_iter().map(|(at, score)| {
             let at = at as usize;
             (at, score * self.entries[at].use_of())
@@ -276,6 +294,7 @@ impl Atlas {
     /// Other tables that share a key with this one, the most telling key first.
     pub fn joins(&self, table: usize) -> Vec<Join> {
         let own = &self.entries[table];
+        let mut shown = HashSet::new();
         keys(&self.readings[table])
             .into_iter()
             .map(|hub| {
@@ -299,11 +318,13 @@ impl Atlas {
                 let best: Vec<usize> = tables
                     .iter()
                     .copied()
+                    .filter(|at| !shown.contains(at))
                     .filter(|at| classes.insert(self.entries[*at].record.map(|record| record.id)))
-                    .take(8)
+                    .take(BEST)
                     .collect();
                 let best =
-                    if best.is_empty() { tables.into_iter().take(8).collect() } else { best };
+                    if best.is_empty() { tables.into_iter().take(BEST).collect() } else { best };
+                shown.extend(best.iter().copied());
                 Join { hub, total, best }
             })
             .filter(|join| join.total > 0)
@@ -325,6 +346,31 @@ impl Atlas {
     }
 }
 
+/// The department of an office that only works there: `Alcaldía de Pereira, Risaralda`.
+fn home(publisher: &str) -> Option<&'static str> {
+    let (_, department) = publisher.rsplit_once(", ")?;
+    places::named(places::Level::Department, department, None).map(|place| place.code)
+}
+
+/// The words of a question that name a department or a municipality, and which one.
+fn place(query: &str) -> Option<(String, &'static Place)> {
+    let words = words(query);
+    let named = |from: usize, to: usize| {
+        let name = words[from..to].join(" ");
+        let place = places::named(places::Level::Municipality, &name, None)
+            .or_else(|| places::named(places::Level::Department, &name, None))?;
+        Some((name, place))
+    };
+    // The longest name first: `San José del Guaviare` before `Guaviare`.
+    let spans = (1..=words.len().min(6)).rev();
+    let mut names =
+        spans.flat_map(|size| (0..=words.len() - size).map(move |from| (from, from + size)));
+    names.find_map(|(from, to)| named(from, to))
+}
+
+/// Tables shown beside each key.
+const BEST: usize = 6;
+
 /// Tables that share one key with another.
 pub struct Join {
     pub hub: &'static Hub,
@@ -344,7 +390,7 @@ pub fn key(id: &str) -> Option<&'static Hub> {
 
 impl Entry {
     /// How much it is worth looking at: used, big and kept up to date.
-    fn use_of(&self) -> f32 {
+    pub(crate) fn use_of(&self) -> f32 {
         let size = |number: i64| (1.0 + number.max(0) as f32).ln();
         let fresh = match self.fresh {
             Fresh::Month => 0.5,

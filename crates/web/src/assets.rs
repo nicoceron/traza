@@ -1,5 +1,6 @@
 use axum::response::{IntoResponse, Response};
 use http::{StatusCode, header};
+use parking_lot::RwLock;
 
 pub struct Asset {
     pub name: &'static str,
@@ -8,6 +9,25 @@ pub struct Asset {
 }
 
 include!(concat!(env!("OUT_DIR"), "/assets.rs"));
+
+/// Files that other crates brought with [`add`].
+static ADDED: RwLock<Vec<&'static Asset>> = RwLock::new(Vec::new());
+
+/// Serves files embedded by another crate like the ones of this crate: at addresses that change
+/// with their content, so browsers keep them for a year. Files added together share one folder
+/// and can import each other by name. A name that is already served keeps its first content.
+///
+/// Call it while the application is being assembled, before the first page.
+pub fn add(files: &[(&'static str, &'static [u8])]) {
+    let all: Vec<String> = files.iter().map(|(_, bytes)| traza_kit::sha256(bytes)).collect();
+    let hash: &'static str = traza_kit::sha256(all.concat())[..12].to_owned().leak();
+    let mut added = ADDED.write();
+    for (name, bytes) in files {
+        if !added.iter().any(|asset| asset.name == *name) {
+            added.push(Box::leak(Box::new(Asset { name, hash, bytes })));
+        }
+    }
+}
 
 /// Address of an asset. It changes whenever the content changes.
 ///
@@ -19,7 +39,10 @@ pub fn url(name: &str) -> String {
 }
 
 pub fn find(name: &str) -> Option<&'static Asset> {
-    ASSETS.iter().find(|asset| asset.name == name)
+    ASSETS
+        .iter()
+        .find(|asset| asset.name == name)
+        .or_else(|| ADDED.read().iter().copied().find(|asset| asset.name == name))
 }
 
 pub(crate) async fn serve(
@@ -42,7 +65,7 @@ pub(crate) fn fixed(name: &str) -> Response {
 fn media_type(name: &str) -> &'static str {
     match name.rsplit('.').next().unwrap_or_default() {
         "css" => "text/css; charset=utf-8",
-        "js" => "text/javascript; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
         "json" => "application/json",
         "svg" => "image/svg+xml",
         "woff2" => "font/woff2",

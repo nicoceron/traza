@@ -1,0 +1,50 @@
+{
+  "dataset": "ek3f-5wn4",
+  "name": "Tarifas aplicadas de Gas Natural",
+  "columns": [
+    [
+      "id_empresa",
+      "Number"
+    ],
+    [
+      "empresa",
+      "Text"
+    ],
+    [
+      "nit",
+      "Text"
+    ],
+    [
+      "municipios",
+      "Text"
+    ],
+    [
+      "ano",
+      "Text"
+    ],
+    [
+      "mes",
+      "Number"
+    ],
+    [
+      "estrato",
+      "Number"
+    ],
+    [
+      "cargo_fijo",
+      "Number"
+    ],
+    [
+      "conexion",
+      "Number"
+    ]
+  ],
+  "index": [
+    "nit"
+  ],
+  "rows": [
+    {"id_empresa": "90210", "empresa": "GAS DE MUESTRA S.A. E.S.P.", "nit": "999000109", "municipios": "VILLAVICENCIO, ACACÍAS", "ano": "2026", "mes": "6", "estrato": "2", "cargo_fijo": "3120.55", "conexion": "612300"},
+    {"id_empresa": "90210", "empresa": "GAS DE MUESTRA S.A. E.S.P.", "nit": "999000109", "municipios": "VILLAVICENCIO, ACACÍAS", "ano": "2026", "mes": "6", "estrato": "3", "cargo_fijo": "3120.55", "conexion": "612300"},
+    {"id_empresa": "90210", "empresa": "GAS DE MUESTRA S.A. E.S.P.", "nit": "999000109", "municipios": "VILLAVICENCIO, ACACÍAS", "ano": "2026", "mes": "7", "estrato": "2", "cargo_fijo": "3158", "conexion": "615900"}
+  ]
+}

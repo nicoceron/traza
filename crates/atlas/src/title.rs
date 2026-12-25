@@ -28,11 +28,30 @@ pub fn tidy(name: &str) -> String {
     first + letters.as_str()
 }
 
-/// Whether it has more than one long word and nearly no small letters.
+/// A value as people write it. `HUILA` is Huila, and `NIT` or `A-201` stay as they are.
+pub fn quiet(value: &str) -> String {
+    let word = |c: char| c.is_alphabetic() && !c.is_lowercase() || c == ' ';
+    if value.chars().count() >= 4 && value.chars().all(word) {
+        accented(value)
+    } else {
+        tidy(value)
+    }
+}
+
+/// Whether it has more than one long word and few small letters.
 pub fn shouted(text: &str) -> bool {
     let small = text.chars().filter(|c| c.is_lowercase()).count();
     let large = text.chars().filter(|c| c.is_uppercase()).count();
-    large >= 8 && small * 8 < large
+    large >= 8 && small * 3 < large
+}
+
+/// Folded words with the accents and capitals that people give them: `residencia dane` is
+/// `Residencia DANE`.
+pub fn accented(words: &str) -> String {
+    let text = lowered(words);
+    let mut letters = text.chars();
+    letters.next().map(|first| first.to_uppercase().collect::<String>()).unwrap_or_default()
+        + letters.as_str()
 }
 
 fn lowered(text: &str) -> String {

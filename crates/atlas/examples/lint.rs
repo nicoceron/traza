@@ -3,8 +3,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use traza_atlas::{model::model, title::shouted, words::one_slip};
-use traza_kit::text::fold;
+use traza_atlas::{model::model, table::read, title::shouted, words::one_slip};
+use traza_kit::text::{fold, words};
 
 const SOFT: &[&str] = &[
     "de", "del", "la", "las", "el", "los", "lo", "en", "y", "o", "u", "e", "a", "al", "por",
@@ -84,7 +84,8 @@ fn spanish() {
     println!("{line}");
 }
 
-/// How the words of shouted names are written elsewhere. It is `model/written.txt`.
+/// How the words of shouted names and of details are written elsewhere. It is
+/// `model/written.txt`.
 fn written() {
     let tables = traza_atlas::source::tables().expect("catalogue");
     let mut wanted: HashSet<String> = HashSet::new();
@@ -92,6 +93,9 @@ fn written() {
     for name in names.filter(|name| shouted(name)) {
         wanted.extend(name.split(|c: char| !c.is_alphanumeric()).map(fold));
     }
+    // What tells a column from a similar one is kept without accents.
+    let details = tables.iter().flat_map(|table| read(model(), table).columns);
+    wanted.extend(details.flat_map(|col| words(&col.detail)));
     let mut forms: HashMap<String, HashMap<String, usize>> = HashMap::new();
     for table in &tables {
         let texts = table.cols.iter().map(|col| col.about.as_str()).chain([table.about.as_str()]);
@@ -111,7 +115,10 @@ fn written() {
             }
         }
     }
-    println!("# How words that some names shout are written in the descriptions of the catalogue.");
+    println!(
+        "# How words that some names shout, or that details have without accents, are written"
+    );
+    println!("# in the descriptions of the catalogue.");
     println!("# cargo run -p traza-atlas --example lint written > crates/atlas/model/written.txt");
     let mut lines: Vec<(String, String)> = Vec::new();
     for (key, forms) in forms {

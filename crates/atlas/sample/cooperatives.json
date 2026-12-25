@@ -1,0 +1,49 @@
+{
+  "dataset": "atd2-5jyz",
+  "name": "Cooperativas Inscritas a FOGACOOP",
+  "columns": [
+    [
+      "nit",
+      "Number"
+    ],
+    [
+      "razonsocial",
+      "Text"
+    ],
+    [
+      "sigla",
+      "Text"
+    ],
+    [
+      "dpto",
+      "Number"
+    ],
+    [
+      "nombredpto",
+      "Text"
+    ],
+    [
+      "municipio",
+      "Number"
+    ],
+    [
+      "nombremnpio",
+      "Text"
+    ],
+    [
+      "fechainscripcion",
+      "Calendar date"
+    ],
+    [
+      "inscrita",
+      "Text"
+    ]
+  ],
+  "index": [
+    "nit"
+  ],
+  "rows": [
+    {"nit": "999000110", "razonsocial": "COOPERATIVA DE AHORRO EJEMPLO", "sigla": "COOEJEMPLO", "dpto": "5", "nombredpto": "ANTIOQUIA", "municipio": "5001", "nombremnpio": "MEDELLÍN", "fechainscripcion": "2004-05-12T00:00:00.000", "inscrita": "SI"},
+    {"nit": "9990001114", "razonsocial": "COOPERATIVA MULTIACTIVA DE MUESTRA", "sigla": "COOMUESTRA", "dpto": "68", "nombredpto": "SANTANDER", "municipio": "68001", "nombremnpio": "BUCARAMANGA", "fechainscripcion": "2009-11-03T00:00:00.000", "inscrita": "SI"}
+  ]
+}

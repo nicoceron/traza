@@ -1,0 +1,92 @@
+# Words that people use for the same thing. A search for one also finds the others, with less
+# weight. One group per line, in singular and without accents. One word per name.
+accidente, choque, siniestro, siniestralidad
+aire, contaminacion
+anciano, vejez
+apoyo, ayuda, subsidio, auxilio
+arbol, arbolado, arborizacion
+arriendo, arrendamiento, alquiler
+asesinato, homicidio
+avion, vuelo, aereo, aeropuerto
+basura, residuo, reciclaje, aseo
+beca, icetex
+biblioteca, libro, lectura
+bovino, ganado, vaca, ganaderia
+bus, buseta, transmilenio
+cafe, cafetero, caficultor
+camion, carga
+carcel, prision, recluso
+carretera, via, vial
+carro, automovil, auto, vehiculo, automotor
+casa, vivienda
+cerdo, porcino, porcicultura
+clima, meteorologico, temperatura
+coca, cocaina, ilicito, narcotico, droga, estupefaciente
+colegio, escuela, educativo
+combustible, gasolina, acpm, diesel, carburante
+compania, empresa, sociedad
+compra, contrato, contratacion, adquisicion
+credito, prestamo, cartera
+defuncion, muerte, mortalidad, fallecido, fallecimiento
+delito, crimen, criminalidad
+desempleo, desocupacion
+desplazado, desplazamiento, victima
+deuda, endeudamiento
+discapacidad, discapacitado
+docente, maestro, profesor
+dolar, divisa, trm
+eleccion, votacion, voto, electoral
+embarazo, gestante, materno
+empleado, funcionario, servidor
+empleo, trabajo, vacante
+energia, electricidad, luz, electrico
+enfermedad, morbilidad, diagnostico
+estudiante, alumno, matricula
+exportacion, importacion, aduana
+extorsion, secuestro
+finca, predio, tierra
+gas, glp
+genero, sexo, mujer
+gobernacion, departamental
+hospital, clinica, ips
+hurto, robo, atraco
+impuesto, tributo, tributario, recaudo
+indigena, etnico, resguardo, afro
+inflacion, ipc
+internet, wifi, conectividad
+inundacion, creciente, emergencia
+inversion, bpin
+juez, juzgado, judicial
+ley, norma, decreto, resolucion, acuerdo
+licitacion, proceso, proponente
+lluvia, precipitacion, pluviometrico
+loteria, apuesta, chance
+mascota, perro, gato, canino, felino
+medicamento, medicina, remedio, farmaco
+menor, nino, nina, infancia, adolescente
+mina, mineria, minero
+moto, motocicleta, motociclista
+multa, comparendo, infraccion
+nacimiento, natalidad, nacido
+negocio, comercio, establecimiento
+nomina, salario, sueldo, remuneracion
+obra, construccion, infraestructura
+pago, giro, desembolso
+parque, plaza
+peticion, queja, reclamo, pqr, pqrs, pqrsd
+petroleo, crudo, hidrocarburo
+pobreza, sisben, ipm
+policia, cuadrante
+pollo, ave, avicola, avicultura, huevo
+precio, tarifa, costo
+proveedor, contratista
+puntaje, saber, icfes
+regalia, sgr
+rio, caudal, hidrico, hidrologia, cuenca
+ruido, sonoro
+sancion, inhabilidad, siri
+telefono, telefonia
+terremoto, sismo, sismico
+turismo, turista, hotel, hospedaje, rnt
+vacuna, vacunacion, inmunizacion
+violencia, maltrato, agresion

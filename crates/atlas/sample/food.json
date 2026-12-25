@@ -1,0 +1,47 @@
+{
+  "dataset": "uhs6-qp53",
+  "name": "ESTABLECIMIENTOS VIGILADOS POR EL INVIMA EN LA DISCIPLINA DE ALIMENTOS",
+  "columns": [
+    [
+      "nit",
+      "Text"
+    ],
+    [
+      "razon_social",
+      "Text"
+    ],
+    [
+      "n_unico_consecutivo_de",
+      "Text"
+    ],
+    [
+      "linea_subcateggoria_de",
+      "Text"
+    ],
+    [
+      "departamento",
+      "Text"
+    ],
+    [
+      "municipio",
+      "Text"
+    ],
+    [
+      "estado_del_establecimiento",
+      "Text"
+    ],
+    [
+      "concepto_sanitario_vigente",
+      "Text"
+    ]
+  ],
+  "index": [
+    "nit"
+  ],
+  "rows": [
+    {"nit": "999.000.105-1", "razon_social": "CAFÉ MONTE VERDE SAS", "n_unico_consecutivo_de": "10421", "linea_subcateggoria_de": "Café tostado y molido", "departamento": "HUILA", "municipio": "PITALITO", "estado_del_establecimiento": "ACTIVO", "concepto_sanitario_vigente": "FAVORABLE"},
+    {"nit": "999000105-1", "razon_social": "CAFE MONTE VERDE S.A.S.", "n_unico_consecutivo_de": "10422", "linea_subcateggoria_de": "Bebidas a base de café", "departamento": "HUILA", "municipio": "NEIVA", "estado_del_establecimiento": "ACTIVO", "concepto_sanitario_vigente": "FAVORABLE CON OBSERVACIONES"},
+    {"nit": "999000107", "razon_social": "LÁCTEOS DE MUESTRA LTDA", "n_unico_consecutivo_de": "8120", "linea_subcateggoria_de": "Derivados lácteos", "departamento": "BOYACÁ", "municipio": "CHIQUINQUIRÁ", "estado_del_establecimiento": "CERRADO TEMPORALMENTE", "concepto_sanitario_vigente": "NO REGISTRA"},
+    {"nit": "999000108", "razon_social": "PANIFICADORA EJEMPLO SAS", "n_unico_consecutivo_de": "9330", "linea_subcateggoria_de": "Productos de panadería", "departamento": "ANTIOQUIA", "municipio": "MEDELLÍN", "estado_del_establecimiento": "ACTIVO", "concepto_sanitario_vigente": "FAVORABLE"}
+  ]
+}

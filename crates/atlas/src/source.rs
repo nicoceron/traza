@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use rayon::prelude::*;
 use serde::Deserialize;
 use traza_kit::{Error, Result};
+use traza_territory::places::{Level, named};
 
 use crate::layer::Layer;
 
@@ -71,6 +72,19 @@ pub struct Meta {
     pub divipola: Option<String>,
 }
 
+impl Meta {
+    /// The municipality of the office. The portal drops the zero that begins the codes of
+    /// Antioquia and Atlántico, and a few tables only bring the names.
+    fn code(&self) -> Option<String> {
+        if let Some(code) = self.divipola.as_deref().filter(|code| !code.is_empty()) {
+            return Some(format!("{code:0>5}"));
+        }
+        let department = named(Level::Department, self.department.as_deref()?, None)?;
+        let place = self.municipality.as_deref()?;
+        named(Level::Municipality, place, Some(department.code)).map(|place| place.code.to_owned())
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(from = "Raw")]
 pub struct Column {
@@ -129,6 +143,7 @@ pub fn tables() -> Result<Vec<Table>> {
         .par_lines()
         .map(|line| {
             let mut table: Table = parse(line)?;
+            table.meta.divipola = table.meta.code();
             // The first name is whatever someone typed: a person, an area, "no".
             if let Some(office) = table.meta.office.take() {
                 table.publisher = office;

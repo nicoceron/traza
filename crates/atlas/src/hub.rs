@@ -42,15 +42,24 @@ pub const HUBS: &[Hub] = &[
     own("radicado", "Radicado", "la misma solicitud"),
     own("tramite", "Trámite", "el mismo trámite"),
     national("centro_poblado", "Centro poblado por código DANE", "el mismo centro poblado"),
-    national("municipio", "Municipio por código DANE", "el mismo municipio"),
+    national("municipio", "Municipio", "el mismo municipio"),
     national("ciiu", "Actividad económica por código CIIU", "la misma actividad económica"),
     national("unspsc", "Producto o servicio por código UNSPSC", "el mismo producto o servicio"),
     national("cie10", "Enfermedad por código CIE-10", "la misma enfermedad"),
     national("cups", "Procedimiento de salud por código CUPS", "el mismo procedimiento"),
     national("especie", "Especie por nombre científico", "la misma especie"),
-    national("departamento", "Departamento por código DANE", "el mismo departamento"),
+    national("departamento", "Departamento", "el mismo departamento"),
     national("punto", "Punto en el mapa", "lugares cercanos"),
 ];
+
+impl Hub {
+    /// `del mismo contrato`, `de la misma empresa o entidad`.
+    pub fn of_the_same(&self) -> String {
+        self.shares
+            .strip_prefix("el ")
+            .map_or_else(|| format!("de {}", self.shares), |shares| format!("del {shares}"))
+    }
+}
 
 pub fn hub(id: &str) -> Option<&'static Hub> {
     HUBS.iter().find(|hub| hub.id == id)

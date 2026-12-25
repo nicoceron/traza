@@ -1,12 +1,36 @@
 //! Finds sources by the words a person would use. The index lives in memory and is built from
 //! names, classes, publishers, descriptions and columns every time Traza starts.
 
-use std::collections::HashMap;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::LazyLock,
+};
 
 use rayon::prelude::*;
 use traza_kit::text::words;
 
 use crate::words::is_joiner;
+
+/// How much a word that means the same counts against the one that was asked.
+const ALIKE: f32 = 0.6;
+
+/// What a table that covers the whole country gets for a place it does not name. Less than any
+/// table that does.
+const COVERS: f32 = 1.0;
+
+/// Words that people use for the same thing, by each one of them.
+static SYNONYMS: LazyLock<HashMap<String, Vec<String>>> = LazyLock::new(|| {
+    let mut alike: HashMap<String, Vec<String>> = HashMap::new();
+    for line in include_str!("../model/synonyms.txt").lines().filter(|line| !line.starts_with('#'))
+    {
+        let group: Vec<String> = terms(line).collect();
+        for word in &group {
+            let others = group.iter().filter(|other| *other != word).cloned();
+            alike.entry(word.clone()).or_default().extend(others);
+        }
+    }
+    alike
+});
 
 /// Where a word appears and how much it says there.
 #[derive(Debug, Clone, Copy)]
@@ -49,16 +73,31 @@ impl Index {
     }
 
     /// Entries that say every word. The last one may be half written.
-    pub fn find(&self, query: &str) -> Option<Found> {
+    ///
+    /// `place` are the words of the question that name one, and `covers` the entries that also
+    /// answer about it without naming it, because each row says where it is.
+    pub fn find(&self, query: &str, place: &str, covers: &[u32]) -> Option<Found> {
         let asked: Vec<String> = terms(query).collect();
         if asked.is_empty() {
             return None;
+        }
+        let mut place: HashSet<String> = terms(place).collect();
+        if asked.iter().all(|word| place.contains(word)) {
+            place.clear();
         }
         let half = !query.ends_with(char::is_whitespace);
         let found: Vec<HashMap<u32, f32>> = asked
             .iter()
             .enumerate()
-            .map(|(at, word)| self.word(word, half && at + 1 == asked.len()))
+            .map(|(at, word)| {
+                let mut scores = self.meaning(word, half && at + 1 == asked.len());
+                if place.contains(word) {
+                    covers.iter().for_each(|entry| {
+                        scores.entry(*entry).or_insert(COVERS);
+                    });
+                }
+                scores
+            })
             .collect();
         let mut scores: HashMap<u32, (usize, f32)> = HashMap::new();
         for word in &found {
@@ -75,6 +114,18 @@ impl Index {
             .map(|(entry, (_, score))| (entry, score))
             .collect();
         Some(Found { scores, partial: !whole })
+    }
+
+    /// Entries that say the word or another one that means the same.
+    fn meaning(&self, word: &str, half: bool) -> HashMap<u32, f32> {
+        let mut scores = self.word(word, half);
+        for other in SYNONYMS.get(word).into_iter().flatten() {
+            for (entry, score) in self.word(other, false) {
+                let best = scores.entry(entry).or_default();
+                *best = best.max(score * ALIKE);
+            }
+        }
+        scores
     }
 
     fn word(&self, word: &str, half: bool) -> HashMap<u32, f32> {
