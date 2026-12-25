@@ -302,6 +302,13 @@ fn stale(code: &'static str) -> Error {
     Error::conflict(code, "La relación cambió. Ábrela de nuevo.")
 }
 
+fn outdated() -> Error {
+    Error::conflict(
+        "RELATIONSHIP_EVIDENCE_CHANGED",
+        "Lo que cita esta relación cambió. Regístrala de nuevo con los datos de hoy.",
+    )
+}
+
 impl Cases {
     fn endpoint(
         &self,
@@ -332,7 +339,7 @@ impl Cases {
                 let evidence = work
                     .evidence(evidence_id)
                     .filter(|item| item.sha256 == *evidence_sha256)
-                    .ok_or_else(|| stale("RELATIONSHIP_EVIDENCE_CHANGED"))?;
+                    .ok_or_else(outdated)?;
                 if blocked.contains(evidence_id.as_str()) {
                     return Err(Error::conflict(
                         "RELATIONSHIP_EVIDENCE_UNAVAILABLE",
@@ -488,12 +495,12 @@ impl Cases {
                 return Err(crate::independent());
             }
             if *old.scope_sha256 != *scope_hash(&work.content) {
-                return Err(stale("RELATIONSHIP_EVIDENCE_CHANGED"));
+                return Err(outdated());
             }
             let support =
                 self.support(tx, &work, &old.terms, old.citations.iter().map(|b| &b.selection))?;
             if !support.matches(old) {
-                return Err(stale("RELATIONSHIP_EVIDENCE_CHANGED"));
+                return Err(outdated());
             }
             let read = support.citations.iter().map(|found| &found.bound).chain(
                 [&support.source.0, &support.target.0].into_iter().flat_map(|e| &e.citation),
@@ -501,7 +508,7 @@ impl Cases {
             if read.into_iter().any(|b| b.extraction_review != Some(ExtractionReview::Accepted)) {
                 return Err(Error::invalid(
                     "RELATIONSHIP_EXTRACTION_REVIEW_REQUIRED",
-                    "Revisa primero los datos leídos de los documentos citados.",
+                    "Cita datos que nadie más ha revisado. Revísalos en Documentos y registra la relación de nuevo.",
                 ));
             }
         }

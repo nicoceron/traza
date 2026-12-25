@@ -122,7 +122,7 @@ fn resolve(tx: &Tx, work: &Revision, text: &DocumentText) -> Result<Resolved> {
     if current.object.sha256 != document.object.sha256 || latest.sha256 != item.sha256 {
         return Err(Error::conflict(
             "COMMERCIAL_EVIDENCE_CHANGED",
-            "El dato citado cambió. Abre su versión actual antes de usarlo.",
+            "El dato citado cambió desde entonces. Cítalo de nuevo como está hoy.",
         ));
     }
     if matches!(item.review, ExtractionReview::Rejected | ExtractionReview::NeedsInformation) {
@@ -162,7 +162,8 @@ fn in_place(tx: &Tx, item: &Extraction, quote: &str) -> Result<bool> {
     }))
 }
 
-/// Every value that can be cited today, with words that tell each one apart.
+/// Every value that can be cited today, with words that tell each one apart. The ones another
+/// person already checked come first, because only those can hold up a conclusion.
 fn quotes(tx: &Tx, work: &Revision) -> Result<Vec<(DocumentText, String)>> {
     let documents = document::of_case(tx, &work.case_id)?;
     let mut found = Vec::new();
@@ -174,8 +175,10 @@ fn quotes(tx: &Tx, work: &Revision) -> Result<Vec<(DocumentText, String)>> {
             one.document.document_id == item.document_id && one.document.released().is_ok()
         });
         let (Some(source), Some(value), true) = (source, view.value, usable) else { continue };
+        let checked = item.review == ExtractionReview::Accepted;
         let words = format!(
-            "{value} ({}, página {} de {})",
+            "{value}{} ({}, página {} de {})",
+            if checked { "" } else { ", sin revisar" },
             item.label,
             item.locator.page_number,
             source.title()
@@ -188,9 +191,10 @@ fn quotes(tx: &Tx, work: &Revision) -> Result<Vec<(DocumentText, String)>> {
             document_revision: source.document.revision,
             document_sha256: source.document.sha256.clone(),
         };
-        found.push((text, words));
+        found.push((checked, (text, words)));
     }
-    Ok(found)
+    found.sort_by_key(|(checked, _)| !checked);
+    Ok(found.into_iter().map(|(_, quote)| quote).collect())
 }
 
 /// Finds the documents of the workspace by their name. What the other company has not handed in
