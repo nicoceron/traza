@@ -234,6 +234,24 @@ impl<'de, T: Deserialize<'de>, const MAX: usize> Deserialize<'de> for List<T, MA
 
 /// Lowercase without accents: `"Bogotá D.C."` becomes `"bogota d.c."`.
 pub fn fold(value: &str) -> String {
+    let mut plain = String::with_capacity(value.len());
+    for c in value.chars() {
+        plain.push(match c {
+            _ if c.is_ascii() => c.to_ascii_lowercase(),
+            'á' | 'Á' => 'a',
+            'é' | 'É' => 'e',
+            'í' | 'Í' => 'i',
+            'ó' | 'Ó' => 'o',
+            'ú' | 'Ú' | 'ü' | 'Ü' => 'u',
+            'ñ' | 'Ñ' => 'n',
+            // Anything rarer in Spanish needs the tables of Unicode.
+            _ => return fold_any(value),
+        });
+    }
+    plain
+}
+
+fn fold_any(value: &str) -> String {
     value.nfkd().filter(|c| !is_combining_mark(*c)).flat_map(char::to_lowercase).collect()
 }
 

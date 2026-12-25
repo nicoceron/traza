@@ -334,7 +334,7 @@ fn lists(model: &Model, sentence: &str) -> bool {
     let term = |part: &&str| model.term(&model.vocabulary.read(part)).is_some();
     let distinct = parts.iter().enumerate().all(|(at, part)| !parts[..at].contains(part));
     parts.len() >= 2
-        && parts.iter().all(|part| short(&part))
+        && parts.iter().all(short)
         && distinct
         && parts.iter().filter(|part| term(part)).count() * 2 <= parts.len()
 }

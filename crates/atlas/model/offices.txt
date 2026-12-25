@@ -1,0 +1,138 @@
+# Tables that the portal credits to another office. Their title, their link or their description
+# says whose they are. Most confuse towns that are neighbours in an alphabetical list. A few say
+# nothing and follow the other tables of the same office, all of them from one other town.
+# office | code of the place, empty for the whole country | tables
+Agencia Nacional de Contratación Pública - Colombia Compra Eficiente, Bogotá D.C. |  | 4ex9-j3n8 gra4-pcp2
+Agencia Nacional de Minería - ANM, Bogotá D.C. |  | 2r3x-8r7i
+Departamento Administrativo Nacional de Estadística - DANE, Bogotá D.C. |  | gdxc-w37w
+Departamento Nacional de Planeación - DNP, Bogotá D.C. |  | hq2v-5umk nkjx-rsq7
+Dirección General de la Policía Nacional - DIPON, Bogotá D.C. |  | 9vha-vh9n dhy3-732k fpe5-yrmw
+Instituto Colombiano para la Evaluación de la Educación - ICFES, Bogotá D.C. |  | u37r-hjmu
+Instituto Nacional de Salud - INS, Bogotá D.C. |  | gt2j-8ykr nxt2-39c3
+Instituto Nacional de Vigilancia de Medicamentos y Alimentos - INVIMA, Bogotá D.C. |  | g5gy-3pge xbpm-2jee
+Ministerio de Agricultura y Desarrollo Rural - MinAgricultura, Bogotá D.C. |  | 2pnw-mmge
+Ministerio de Educación Nacional - MinEducación, Bogotá D.C. |  | gpje-sixt n5yy-8nav ngw5-c5nw nudc-7mev
+Ministerio de Salud y Protección Social - MinSalud, Bogotá D.C. |  | vf5x-ngeg
+Ministerio de Tecnologías de la Información y las Comunicaciones - MinTIC, Bogotá D.C. |  | 9mey-c8s8
+Oficina del Alto Comisionado para la Paz, Bogotá D.C. |  | sgp4-3e6k yhxn-eqqw
+Superintendencia de Sociedades - SUPERSOCIEDADES, Bogotá D.C. |  | 6cat-2gcs
+Unidad Administrativa Especial para la Atención y Reparación Integral a las Víctimas, Bogotá D.C. |  | rz2g-mxda ykxr-xynr
+Unidad Nacional para la Gestión del Riesgo de Desastres - UNGRD, Bogotá D.C. |  | wwkg-r6te
+Notaría 1 de Medellín, Antioquia | 05001 | 6ekw-47w2 9h73-n5pa e2jw-p9ks iu3r-3ffv
+Notaría 15 de Medellín, Antioquia | 05001 | 3twi-3fvv 9rem-q568 ira4-24w2 psuk-4um2 ubzs-wu8g wchx-8pau
+Notaría 17 de Medellín, Antioquia | 05001 | 5qqh-ug4m c8zn-tmkt diye-v3rm mmwq-yrei pmw6-wefv q9jh-yjdg
+Notaría 22 de Medellín, Antioquia | 05001 | icic-mrx6 j4ip-ir2d rdgn-7vkm sb5q-dgsy v9ex-v65k x728-9kxj
+Notaría 7 de Medellín, Antioquia | 05001 | 4mqu-8mkd
+Notaría 9 de Medellín, Antioquia | 05001 | i2j6-7ke4 pdfp-f26j razn-b8iu sx2n-ttf9
+Alcaldía de Bello, Antioquia | 05088 | pnhh-ccwd
+Notaría 3 de Bello, Antioquia | 05088 | 2h8x-isxd 42yq-ih88 6j3b-9aj7 mmqr-h6wf
+Notaría Única de Cáceres, Antioquia | 05120 | 8n7b-pn8m ehj8-gfab u77f-fyra
+E.S.P. de Envigado, Antioquia | 05266 | gtzq-iwpw
+Notaría 1 de Envigado, Antioquia | 05266 | 2wh4-8kib 7epz-8h3q 8k9p-62rn fvvq-mp7f pehv-mnzj sduy-bkbn
+Notaría 3 de Envigado, Antioquia | 05266 | 689y-isys 9ikd-h884 gfn4-mdt5 qrn7-d57q r2cw-sg2u t4yr-bfi8
+Alcaldía de Guarne, Antioquia | 05318 | m2ht-ckn2 yv68-e7g2
+Alcaldía de Sabaneta, Antioquia | 05631 | 5upz-u2vi
+Concejo de Segovia, Antioquia | 05736 | ar9c-3hc7
+Notaría 10 de Barranquilla, Atlántico | 08001 | jtc6-bwhm
+Notaría 3 de Barranquilla, Atlántico | 08001 | pjyv-r529
+Notaría 6 de Barranquilla, Atlántico | 08001 | d24k-mr79 gyft-9jiw rnkw-yyxc ua3w-g5ik
+Notaría 8 de Barranquilla, Atlántico | 08001 | bfzk-vcj6 dwwz-maxi mvzw-x3rk rehe-c9fw
+Alcaldía de Baranoa, Atlántico | 08078 | 8ghx-8brg isnx-a8fc
+Alcaldía de Malambo, Atlántico | 08433 | 2vr3-dink 97xp-sgyg f8i4-5u9n
+Alcaldía de Tubará, Atlántico | 08832 | 44jv-ptup 6uqf-qp4r 96j3-rjqf bmc9-6e5q cnkt-xygp ksk4-f3zw qdce-wmyc ru9e-ev3u
+Gobernación de Boyacá, Boyacá | 15 | vdtf-vxs4
+Alcaldía de Boyacá, Boyacá | 15104 | 9dpi-v7cw dgyr-b998 mxj9-t2f6
+Alcaldía de Puerto Boyacá, Boyacá | 15572 | 76yk-d5ey m359-2miy
+Alcaldía de Manizales, Caldas | 17001 | dsrk-jkwp
+Alcaldía de Valledupar, Cesar | 20001 | c96a-a4sh
+Alcaldía de Manaure Balcón del Cesar, Cesar | 20443 | yukk-m77t
+Alcaldía de Anapoima, Cundinamarca | 25035 | 5hzw-ksxg cp9r-5rhe k7bh-nn2i mduc-nybf xgdf-42tg xhaz-ynbn
+Alcaldía de Cajicá, Cundinamarca | 25126 | ee4b-hh3u q9gn-x9rk qdjw-3snk ynws-y96q
+E.S.P. de Cajicá, Cundinamarca | 25126 | 8dmx-uvqn b5i9-gssp mbta-ukxh
+Alcaldía de Chía, Cundinamarca | 25175 | 3b36-gzaz 3sw5-ac9u 4p94-cmwp 4qbe-dmgq 5686-vupe 58hi-3jte 8h3j-6nm2 8jqn-wqz9 8zr9-eegc 9itm-2fj2 b9h4-57q3 caat-edya dwxp-bjaw ejpv-wc7q fac9-t9r4 gftn-d5yr hny3-mxfc jftc-pwdh k63h-mawi nsjr-4ten pxcn-5cap qfwi-skq5 r4gh-zn49 rjqq-i36v rkw7-9miq shkj-g5ku sq65-is2t svm3-3geq tayx-mpmp tnzf-bn4q uq5y-gy3u vzw6-ggpf w94i-e8td wbbn-6839 wegt-ieed y42m-qq7z
+E.S.P. de Chía, Cundinamarca | 25175 | 37hf-6yc2 87m9-zhmr
+Personería de Chocontá, Cundinamarca | 25183 | vfv6-jchs
+Alcaldía de Cota, Cundinamarca | 25214 | 6hhh-tp4r a9pw-ejvd asm3-gfyn dpff-cytv dq48-e44f ea94-epjn engq-tbqv hadm-n448 kgy8-nv5b mqu6-d62c rcqp-mtig s2xz-bff7 scqs-gcpg sdvk-68ps te89-frs3 u2gw-md4t
+Personería de Cucunubá, Cundinamarca | 25224 | b6x3-p4e8 d64n-agwa
+Alcaldía de El Colegio, Cundinamarca | 25245 | bt2u-a4dv bt4f-xk4p
+Alcaldía de Funza, Cundinamarca | 25286 | 46yq-tz63 gwsv-74z6 hbgm-pdad xip9-wzwa
+E.S.P. de Funza, Cundinamarca | 25286 | 8hip-g468 dms6-exq8 hqpg-hau4 t4gx-95mk xdfz-hipa
+Alcaldía de Gachancipá, Cundinamarca | 25295 | cy66-zczu nmp4-8d99 swhb-8rex
+Notaría Única de Gachetá, Cundinamarca | 25297 | 5phu-9dzn x5mx-megc
+Alcaldía de Guatavita, Cundinamarca | 25326 | 7wm8-wxxq e2yc-ifrg mvjw-rtc7 q7e6-cjds r4k4-8sux ufmm-c3f3 vtvb-rm8m wm9z-wtgv
+Alcaldía de La Calera, Cundinamarca | 25377 | 4uas-k737 x5jb-phx4
+Notaría Única de Machetá, Cundinamarca | 25426 | 6jtz-47bm 7rbv-hsst vcnd-thep yu2v-d7iy
+Alcaldía de Madrid, Cundinamarca | 25430 | f5zb-ftsx w6ip-5kyr
+Notaría 2 de Madrid, Cundinamarca | 25430 | 3bdj-e78c cq2i-f9ah dndn-wrxg t3mm-w4hs wmbh-aj9q
+Notaría Única de Madrid, Cundinamarca | 25430 | 2qa6-qdub 68c7-7u6q hqda-s25p ujrh-f3fg
+Alcaldía de Pacho, Cundinamarca | 25513 | 64m2-su2v 8mb3-7e2g
+Alcaldía de Quipile, Cundinamarca | 25596 | vyvr-q6yy
+Alcaldía de Sesquilé, Cundinamarca | 25736 | 46c7-vfwu aqmb-mb4g kqe3-edpa
+Alcaldía de Sopó, Cundinamarca | 25758 | 6ijx-kis8 6kzr-ap33 8i8h-jt4y 9qhf-rbwi b729-sr6r kxnt-8x6c xhx7-wifq
+Alcaldía de Subachoque, Cundinamarca | 25769 | 98qf-si3b 9ums-z7fq ac5q-hnrd c7pp-b9xf wyan-vv3s
+Alcaldía de Suesca, Cundinamarca | 25772 | 583f-zefk madw-97ha
+Alcaldía de Susa, Cundinamarca | 25779 | 39xk-bb6e cypi-sjx5 s4d5-yq7e
+Concejo de Susa, Cundinamarca | 25779 | 23x2-bgqa
+Alcaldía de Tausa, Cundinamarca | 25793 | 7c3m-nsd5 82k2-ypmp q6q5-4fdv t39w-j36y
+Personería de Tausa, Cundinamarca | 25793 | xyxz-p72k
+Alcaldía de Tenjo, Cundinamarca | 25799 | xt2x-s86a
+E.S.P. de Tocancipá, Cundinamarca | 25817 | kdnx-79b2 uggj-g7sd
+Alcaldía de Útica, Cundinamarca | 25851 | 2pqi-x2ex vixa-sse4
+E.S.P. de Villeta, Cundinamarca | 25875 | ec7a-kxz9 iqab-nfi7 t9ad-4dyh
+Gobernación de La Guajira, La Guajira | 44 | eg5z-8rr6 um2f-ba7t verz-m8it
+Alcaldía de Maicao, La Guajira | 44430 | 5jcq-4tcr bbgu-c387 hi7j-xsm7
+Alcaldía de Uribia, La Guajira | 44847 | i59r-k7ic
+Alcaldía de Urumita, La Guajira | 44855 | d975-kxay
+Notaría 2 de Santa Marta, Magdalena | 47001 | 5zyn-7cp6
+Notaría Única de Aracataca, Magdalena | 47053 | 9tf7-snqx dm9h-p6pv pa2j-6ksx q3ra-zwis skyu-be5t up6c-4f9f
+Alcaldía de Zona Bananera, Magdalena | 47980 | anrb-5b97
+Notaría 2 de Villavicencio, Meta | 50001 | 3cew-2zxy 3vwn-dvr9 7c97-t53h r6ad-gz7u rzhz-33db vyy9-fstg
+Notaría 3 de Villavicencio, Meta | 50001 | 234s-mn7g cv3u-w2fb
+Notaría 4 de Villavicencio, Meta | 50001 | n5ex-uavk nmva-2rki qwqa-m6sg w77d-tnbb
+Alcaldía de San José de Cúcuta, Norte de Santander | 54001 | 2dsx-ix3k 4d8z-6uud a4e7-juq2 b7af-cnxs c6ze-b8zt dtqy-i97a f4sg-u4g9 f9xs-z4m8 jbhz-5que jwz2-hqp6 kmuy-6v4h q9zz-2f26 yis3-97hf
+Alcaldía de Cáchira, Norte de Santander | 54128 | 8gb2-bbm4 gd9c-j53n m88j-tcca ppg3-cu2d ufzq-k25r
+Alcaldía de Chinácota, Norte de Santander | 54172 | 7hg2-kqtx bznw-sg94 i4v4-ccuk qjcw-5iwb swyc-6e4k
+Alcaldía de El Carmen, Norte de Santander | 54245 | c3yt-696t
+Alcaldía de Los Patios, Norte de Santander | 54405 | 54f9-g37r 5bid-h9e2 9ypq-bvgs kxdp-jev7 qqgk-4rdi s25v-efwz sntm-6k5y v2kd-8k8j w7dq-asrh wxdd-p5x9 x73x-644i
+Alcaldía de Tibú, Norte de Santander | 54810 | 4e5t-9b6q
+Empresas Públicas de Armenia, Quindío | 63001 | 66ku-wyca gqhg-jix2
+Corporación Autónoma Regional de Risaralda - CARDER, Risaralda | 66 | 2u8b-ds89 f5av-7djf
+Notaría 5 de Pereira, Risaralda | 66001 | 639x-jiu9 bqxu-f7tj ceta-e75n tsmt-vvyr
+Alcaldía de Apía, Risaralda | 66045 | gqba-by2n
+E.S.P. de La Virginia, Risaralda | 66400 | 2i5d-wtqq 3rnt-96fk
+Alcaldía de Santuario, Risaralda | 66687 | vq7u-tjdj
+Notaría 3 de Bucaramanga, Santander | 68001 | 7qta-8umc 8ewm-vkur jwbk-iykf
+Notaría 6 de Bucaramanga, Santander | 68001 | 5x45-358j 7dp4-4twe 8jwt-m85h 9tit-5zyx hpda-bu53 nuys-wz36
+Alcaldía de Aratoca, Santander | 68051 | 5hr8-3xj2 cbre-5uw2 hird-5p4s rhwq-7mhs sib5-nr5q srep-r9n2 widt-6bx9
+Alcaldía de Girón, Santander | 68307 | 4tjx-mrg3 96mx-6n3n bedu-5uzi
+Notaría 1 de Vélez, Santander | 68861 | 2nb8-34dw jd78-qs2u rcij-6cjs
+Notaría 2 de Sincelejo, Sucre | 70001 | 2dqj-nrdj kwpu-4hbd
+Notaría 4 de Ibagué, Tolima | 73001 | 7w7y-fb8i 82a7-74m3 i6jf-m6nb j8fd-tmwi
+Notaría 6 de Ibagué, Tolima | 73001 | 9yd8-k26q d65d-qgxt dt98-jzhh h99t-6ud5 rgu9-biay xiut-rj5y
+Notaría 1 de Espinal, Tolima | 73268 | 6kfd-msq9 rq4r-6y9s vnjd-dpk4
+Alcaldía de Andalucía, Valle del Cauca | 76036 | cg5h-6rzd
+Alcaldía de Bolívar, Valle del Cauca | 76100 | avyw-r6sd ga3v-gxnx mb6t-fi42 wbg2-pd2m
+Empresas Públicas de Caicedonia, Valle del Cauca | 76122 | 8vmg-nenz e5zu-w7kz jq38-dwmj rn29-ueg8
+Alcaldía de Calima, Valle del Cauca | 76126 | 7zwu-wswx
+Notaría 1 de Cartago, Valle del Cauca | 76147 | 5hea-uf3w am5v-bnwe uhzx-runy
+Alcaldía de El Dovio, Valle del Cauca | 76250 | ynr6-q6kd
+Notaría Única de El Dovio, Valle del Cauca | 76250 | 3963-9fin 8hup-sm3g ujxq-rzwr
+Notaría Única de Florida, Valle del Cauca | 76275 | 3e3u-q4fm cj4p-hvjp dgab-pg6a
+Notaría Única de Obando, Valle del Cauca | 76497 | 3pjh-te9a twwe-j32f vg23-t32t
+Alcaldía de Palmira, Valle del Cauca | 76520 | 2a47-9n8f 3w2w-4jpn 3yyx-wdfi 46xy-que3 494j-k65z 5inq-7ruq 5kqk-urru 5m2b-d3w4 5q44-66qf 5tzj-q77m 6bhq-dn8v 6hwg-pq7r 6rr4-a8f6 7p3s-ye9m 7qyp-8j64 86a6-5mya 8c7a-y3wh 8ttb-65kh 95n9-q5un 9j4m-mqw2 9sx6-tdd8 bc4p-34pt bjw9-ztmz cbt5-5kk8 d3es-jtjd d84y-sy6t dwff-8dr8 dxq7-fh7w dyd7-zknb dzvb-76kt e5us-rswm ejsc-vqts gcnk-gn5g gwmq-8uhy h6bm-6uhz h78r-dut2 h9j7-xe2i hgcr-3kyz i3ev-cswy i9yn-r5bf igi5-xu6k ixdm-x3wd jjwm-aedh ju39-5jft k2b5-jms2 kmw3-7a34 kp3e-dcf6 mg8y-amuh myhk-gryp ngvf-iwru nmwv-vfs2 pmy8-xcku psz9-czqq qm3y-8cb6 r6ub-mryp ra6m-qtya rmya-2fax ruiv-deeb s8cg-j9p9 scu3-bimy smhz-r2hg sn47-8a43 t5jp-cvft t953-3cf8 tj28-tdvf tsrz-mk4r tt26-9cmd ttr3-i6yj u5ji-5rqg uizj-t7sj uvyf-nm5r v4ax-kr4b v4uv-qrgr vt6m-ht7v wjci-xt2t x24y-gi35 xax2-akdp xcks-wmvu xhg2-8nwf xx6f-f84h ygqv-4z6s yuhv-y6fy
+Notaría 3 de Palmira, Valle del Cauca | 76520 | 3gqe-ci5d 6avc-k4cd 7txv-pigm w2zf-cp64
+Alcaldía de Roldanillo, Valle del Cauca | 76622 | 3s69-mmke 83ah-qcs3 c77d-8nhg cuh8-kzv2 drrt-uxk8 jkdz-r2px m36j-tc6g mujq-62kw sinx-zsxi vzpg-bxh5
+Notaría Única de Roldanillo, Valle del Cauca | 76622 | 4gcv-32p5 9267-yy7m 9zmz-avzg
+Alcaldía de Sevilla, Valle del Cauca | 76736 | q9fj-abpi tw72-2gau
+Alcaldía de Tuluá, Valle del Cauca | 76834 | scz9-f8ud
+Personería de Tuluá, Valle del Cauca | 76834 | tar6-bda8
+Notaría Única de Vijes, Valle del Cauca | 76869 | 6qzk-ye98 a6cq-u3b4 jv6w-7vyb
+Alcaldía de Yotoco, Valle del Cauca | 76890 | 2puu-k8hb ghm8-xr88
+Alcaldía de Yumbo, Valle del Cauca | 76892 | d2ym-knhh i6yv-7uef nidc-7f88 sq89-cq93 yf8r-v7ha
+Notaría 2 de Yumbo, Valle del Cauca | 76892 | 2iw7-dbaj 3xk3-7wxd chgk-r9je
+Alcaldía de Zarzal, Valle del Cauca | 76895 | 7adv-gd9b bivj-uame cr9j-zx3y dtjc-tc8p i8sr-gy7t j47m-8nzj p778-ihxy tpgj-89nm
+Instituto para el Deporte y la Recreación de Casanare - INDERCAS, Casanare | 85 | dtmk-tupn tq5y-8qe6
+E.S.P. de Villanueva, Casanare | 85440 | 2ubd-sczc 9tdi-n7wu jv9d-pwih
+Notaría Única de Mocoa, Putumayo | 86001 | dyae-drmw hr6q-h535 im2c-fqwm
+Alcaldía de Inírida, Guainía | 94001 | 4run-49w8 4stn-vgsw 6u6c-p3v9 an3k-6ukx crri-68kn iaad-khjg pv35-my9s qh5g-scif t6mu-u5nd usdv-hgxz y5ti-ydxu
+Alcaldía de El Retorno, Guaviare | 95025 | vh3j-spax

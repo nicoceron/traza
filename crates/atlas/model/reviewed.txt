@@ -76,9 +76,9 @@ territorio: 6vk6-j6ze 7esd-c2ka 7p3s-ye9m 8w42-7pfy d7yy-w2mk dbfh-gi8w gi7q-5bg
 espacio: 4frr-y2jw d3es-jtjd ebes-yny9 fvdt-ftkz i3ev-cswy t8i3-9xka uvch-ee2s ypzw-drjw
 accidente: s65h-7665
 comparendo: 7qyp-8j64 wbem-smzr
-vehiculo: 27gj-hmkg bsrv-jk69 5ue6-jtmx
+vehiculo: 27gj-hmkg bsrv-jk69 5ue6-jtmx iaad-khjg
 transporte: 7gj8-j6i3 86jg-vax7 atkg-vhpp eqvs-44n3 iktk-yz4g k9j6-aqtn s53k-ztax t8ux-wikm w6sc-6cef
-via: h78r-dut2 ii3w-jrr6 k5s2-44ec mqi2-ipey scu3-bimy tt26-9cmd wcyh-4y2w x93b-yw3m xmu6-egss
+via: h78r-dut2 ii3w-jrr6 k5s2-44ec mqi2-ipey scu3-bimy tt26-9cmd wcyh-4y2w x93b-yw3m xmu6-egss xgv8-98vs
 cultura: 5fmt-nmbp bq7b-e3sb ctpv-3tkj d5w5-gqs5 d9rx-ne4s dkha-ba9h epnc-nh5k htxz-n98v jftc-pwdh mgre-2zyf p68r-quzd pzbt-6ebp g3vs-cx9s
 deporte: 3983-5emv g7eq-ghg3 gnxr-uqt2 kvs2-zsr7 uv4g-i649
 organizacion: 2zn7-bez3 3g88-vybw 3nyq-mrer 3w2w-4jpn 46h7-fnjr 9xdg-hm6t a65q-6den ahbx-upcu cmgp-8z8t e88h-vxzi e8s8-v85a fr8e-58py fwf9-c4xb hs3m-6k3e

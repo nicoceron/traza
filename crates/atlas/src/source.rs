@@ -1,6 +1,9 @@
 //! What publishers say about their own tables, exactly as the national portal lists them and
 //! before Traza interprets anything. It is a catalogue: it never contains a row of a table.
 
+use std::collections::HashMap;
+
+use rayon::prelude::*;
 use serde::Deserialize;
 use traza_kit::{Error, Result};
 
@@ -10,6 +13,9 @@ use crate::layer::Layer;
 const TABLES: &[u8] = include_bytes!("../data/tables.jsonl.zst");
 /// Geographic records and map services, one per line after the texts they share.
 const LAYERS: &[u8] = include_bytes!("../data/layers.jsonl.zst");
+
+/// Tables that the portal credits to another office, found by reading their titles and links.
+const OFFICES: &str = include_str!("../model/offices.txt");
 
 /// When the catalogues of tables and of maps were read.
 pub const TABLES_SEEN: &str = "2026-08-31";
@@ -21,7 +27,11 @@ pub struct Table {
     pub id: String,
     pub name: String,
     pub about: String,
-    pub publisher: Option<String>,
+    /// The office that publishes it.
+    pub publisher: String,
+    /// The office the portal credits, when it is another one.
+    #[serde(skip)]
+    pub credited: Option<String>,
     pub meta: Meta,
     pub category: Option<String>,
     pub tags: Vec<String>,
@@ -43,6 +53,8 @@ pub struct Table {
 /// What the publisher declared about itself and the coverage of the table.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct Meta {
+    #[serde(rename = "Nombre-de-la-Entidad")]
+    pub office: Option<String>,
     #[serde(rename = "Sector")]
     pub sector: Option<String>,
     #[serde(rename = "Orden")]
@@ -112,7 +124,37 @@ impl Kind {
 
 /// Every table of the embedded catalogue.
 pub fn tables() -> Result<Vec<Table>> {
-    unpack(TABLES)?.lines().map(parse).collect()
+    let offices = offices();
+    unpack(TABLES)?
+        .par_lines()
+        .map(|line| {
+            let mut table: Table = parse(line)?;
+            // The first name is whatever someone typed: a person, an area, "no".
+            if let Some(office) = table.meta.office.take() {
+                table.publisher = office;
+            }
+            if let Some((office, place)) = offices.get(table.id.as_str()) {
+                table.credited = Some(std::mem::replace(&mut table.publisher, (*office).into()));
+                table.meta.divipola = (!place.is_empty()).then(|| (*place).to_owned());
+                let coverage = if place.is_empty() { "Nacional" } else { "Municipal" };
+                table.meta.coverage = Some(coverage.to_owned());
+            }
+            Ok(table)
+        })
+        .collect()
+}
+
+/// Office and place of each table credited to another one.
+fn offices() -> HashMap<&'static str, (&'static str, &'static str)> {
+    let mut offices = HashMap::new();
+    for line in OFFICES.lines().filter(|line| !line.is_empty() && !line.starts_with('#')) {
+        let mut cells = line.split('|').map(str::trim);
+        let (office, place) = (cells.next().unwrap_or_default(), cells.next().unwrap_or_default());
+        for table in cells.next().unwrap_or_default().split_whitespace() {
+            offices.insert(table, (office, place));
+        }
+    }
+    offices
 }
 
 /// Every layer of the embedded catalogue and the texts that limit the use of some.
@@ -122,9 +164,9 @@ pub fn layers() -> Result<(Vec<Layer>, Vec<String>)> {
         limits: Vec<String>,
     }
     let text = unpack(LAYERS)?;
-    let mut lines = text.lines();
-    let shared: Shared = parse(lines.next().unwrap_or_default())?;
-    Ok((lines.map(parse).collect::<Result<_>>()?, shared.limits))
+    let (shared, layers) = text.split_once('\n').ok_or_else(broken)?;
+    let shared: Shared = parse(shared)?;
+    Ok((layers.par_lines().map(parse).collect::<Result<_>>()?, shared.limits))
 }
 
 fn unpack(packed: &[u8]) -> Result<String> {

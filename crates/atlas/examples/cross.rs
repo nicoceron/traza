@@ -32,7 +32,7 @@ fn main() {
                     features.insert(format!("T:{}", word.text));
                 }
             }
-            for word in model.vocabulary.read(table.publisher.as_deref().unwrap_or_default()) {
+            for word in model.vocabulary.read(&table.publisher) {
                 features.insert(format!("o:{}", word.text));
             }
             for mapped in &reading.columns {

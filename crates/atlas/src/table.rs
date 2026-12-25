@@ -642,7 +642,7 @@ fn place(table: &Table, columns: &[Mapped]) -> Place {
     if let Some((level, at)) = level {
         return Place::Column { level, at };
     }
-    let code = table.meta.divipola.as_deref().filter(|code| code.len() == 5);
+    let code = table.meta.divipola.as_deref().filter(|code| matches!(code.len(), 2 | 5));
     match (table.meta.coverage.as_deref(), code) {
         (Some("Municipal"), Some(code)) => Place::Fixed(code.to_owned()),
         (Some("Departamental"), Some(code)) => Place::Fixed(code[..2].to_owned()),

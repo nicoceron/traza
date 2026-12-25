@@ -29,7 +29,7 @@ impl<'a> From<&'a Table> for Cover<'a> {
             id: &table.id,
             name: &table.name,
             about: &table.about,
-            publisher: table.publisher.as_deref().unwrap_or_default(),
+            publisher: &table.publisher,
             category: table.category.as_deref().unwrap_or_default(),
             tags: &table.tags,
         }
@@ -363,20 +363,21 @@ pub fn scores<'a>(
 ) -> Vec<Score> {
     let cover = cover.into();
     let title = Title::read(model, cover.name, cover.publisher);
-    let tags = model.vocabulary.read(&cover.tags.join(" , "));
+    let tags = mentions(model, &cover.tags.join(" , "));
     let start: String = cover.about.chars().take(240).collect();
-    let about = model.vocabulary.read(&start);
+    let about = mentions(model, &start);
     let office = model.vocabulary.read(cover.publisher);
     let category = fold(cover.category);
     let mut list: Vec<Score> = model
         .records
         .iter()
-        .map(|record| {
+        .enumerate()
+        .map(|(at, record)| {
             let share = share(record, meanings);
             let title = in_title(&title, record);
             let total = title
-                + mentions(&tags, record).min(2.0) * 0.7
-                + mentions(&about, record).min(2.0) * 0.5
+                + tags[at].min(2.0) * 0.7
+                + about[at].min(2.0) * 0.5
                 + background(record.topic, &category, &office)
                 + 7.5 * share;
             Score { record, total, title, share }
@@ -404,14 +405,13 @@ fn strength(cue: &Cue) -> f64 {
     }
 }
 
-fn mentions(words: &[Word], record: &Record) -> f64 {
-    let found = |cue: &&Cue| places(words, &cue.words).next().is_some();
-    record
-        .titles
-        .iter()
-        .filter(found)
-        .map(|cue| if cue.weight == Weight::Weak { 0.3 } else { 1.0 })
-        .sum()
+/// How much a text speaks about each class, in the order of the model.
+fn mentions(model: &Model, text: &str) -> Vec<f64> {
+    let mut said = vec![0.0; model.records.len()];
+    for (class, cue) in model.cues(&model.vocabulary.read(text)) {
+        said[class] += if cue.weight == Weight::Weak { 0.3 } else { 1.0 };
+    }
+    said
 }
 
 /// What the portal's category and the publisher suggest. It only breaks ties.

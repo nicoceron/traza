@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use traza_atlas::{model::model, words::one_slip};
+use traza_atlas::{model::model, title::shouted, words::one_slip};
 use traza_kit::text::fold;
 
 const SOFT: &[&str] = &[
@@ -38,7 +38,7 @@ fn changes() {
 fn spanish() {
     let mut publishers: HashMap<String, HashSet<String>> = HashMap::new();
     for table in traza_atlas::source::tables().expect("catalogue") {
-        let who = table.publisher.clone().unwrap_or_else(|| table.id.clone());
+        let who = table.publisher.clone();
         let texts = table.cols.iter().map(|col| col.about.as_str()).chain([table.about.as_str()]);
         for text in texts {
             for word in fold(text).split(|c: char| !c.is_alphabetic()) {
@@ -84,8 +84,64 @@ fn spanish() {
     println!("{line}");
 }
 
+/// How the words of shouted names are written elsewhere. It is `model/written.txt`.
+fn written() {
+    let tables = traza_atlas::source::tables().expect("catalogue");
+    let mut wanted: HashSet<String> = HashSet::new();
+    let names = tables.iter().flat_map(|t| [t.name.as_str(), t.publisher.as_str()]);
+    for name in names.filter(|name| shouted(name)) {
+        wanted.extend(name.split(|c: char| !c.is_alphanumeric()).map(fold));
+    }
+    let mut forms: HashMap<String, HashMap<String, usize>> = HashMap::new();
+    for table in &tables {
+        let texts = table.cols.iter().map(|col| col.about.as_str()).chain([table.about.as_str()]);
+        let who = table.publisher.as_str();
+        for text in texts.chain([who]).filter(|text| !shouted(text)) {
+            let mut start = true;
+            for piece in text.split_whitespace() {
+                let word = piece.trim_matches(|c: char| !c.is_alphanumeric());
+                let key = fold(word);
+                let capitals = word.chars().skip(1).filter(|c| c.is_uppercase()).count();
+                let whole = capitals == 0 || capitals + 1 == word.chars().count();
+                let plain = word.chars().all(char::is_alphanumeric);
+                if !start && plain && whole && wanted.contains(&key) {
+                    *forms.entry(key).or_default().entry(word.to_owned()).or_default() += 1;
+                }
+                start = piece.ends_with(['.', ':', ';', '?', '!', '"']);
+            }
+        }
+    }
+    println!("# How words that some names shout are written in the descriptions of the catalogue.");
+    println!("# cargo run -p traza-atlas --example lint written > crates/atlas/model/written.txt");
+    let mut lines: Vec<(String, String)> = Vec::new();
+    for (key, forms) in forms {
+        let small = |form: &str| form.chars().all(|c| !c.is_uppercase());
+        let sum = |test: &dyn Fn(&str) -> bool| {
+            forms.iter().filter(|(form, _)| test(form)).map(|(_, times)| times).sum::<usize>()
+        };
+        let common = sum(&small) * 5 >= sum(&|_| true);
+        let accents = sum(&|form| small(form) == common && form.to_lowercase() != key);
+        let plain = sum(&|form| small(form) == common && form.to_lowercase() == key);
+        let best = forms
+            .iter()
+            .filter(|(form, _)| small(form) == common)
+            .filter(|(form, _)| (form.to_lowercase() != key) == (accents * 3 >= plain))
+            .max_by_key(|(form, times)| (**times, (*form).clone()));
+        if let Some((best, _)) = best
+            && *best != key
+        {
+            lines.push((key, best.clone()));
+        }
+    }
+    lines.sort();
+    for (key, best) in lines {
+        println!("{key}\t{best}");
+    }
+}
+
 fn main() {
     match std::env::args().nth(1).as_deref() {
+        Some("written") => return written(),
         Some("changes") => return changes(),
         Some("spanish") => return spanish(),
         _ => {}

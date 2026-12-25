@@ -168,6 +168,8 @@ pub struct Model {
     pub topics: &'static [Topic],
     pub records: Vec<Record>,
     terms: HashMap<String, Vec<(Vec<String>, Term)>>,
+    /// Where the cues of the classes that start with a word are: class and cue.
+    cues: HashMap<String, Vec<(usize, usize)>>,
     phrases: HashMap<String, Vec<Phrase>>,
     /// Names that only mean something written exactly so.
     exact: HashMap<String, Vec<Phrase>>,
@@ -254,6 +256,23 @@ impl Model {
         fits.max_by_key(|phrase| phrase.kind.is_some())
     }
 
+    /// The cues that `words` contain, each one once, with the place of its class.
+    pub fn cues(&self, words: &[Word]) -> Vec<(usize, &Cue)> {
+        let mut found: Vec<(usize, usize)> = words
+            .iter()
+            .enumerate()
+            .flat_map(|(at, word)| {
+                let starting = self.cues.get(&word.text).into_iter().flatten().copied();
+                starting.filter(move |(class, cue)| {
+                    starts(&words[at..], &self.records[*class].titles[*cue].words)
+                })
+            })
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        found.into_iter().map(|(class, cue)| (class, &self.records[class].titles[cue])).collect()
+    }
+
     /// The longest thing or characteristic that starts at the first word.
     pub fn term(&self, words: &[Word]) -> Option<(usize, Term)> {
         self.terms
@@ -333,6 +352,14 @@ impl Model {
         }
         let records: Vec<Record> =
             lines(RECORDS).map(|line| record(line, &vocabulary, things, topics)).collect();
+        let mut cues: HashMap<String, Vec<(usize, usize)>> = HashMap::new();
+        for (class, record) in records.iter().enumerate() {
+            for (at, cue) in record.titles.iter().enumerate() {
+                if let Some(first) = cue.words.first() {
+                    cues.entry(first.clone()).or_default().push((class, at));
+                }
+            }
+        }
         let mut within: HashMap<(&'static str, String), Vec<Phrase>> = HashMap::new();
         for line in lines(WITHIN) {
             let (class, rule) = line.split_once(':').expect("class: name => meaning");
@@ -379,6 +406,7 @@ impl Model {
             topics,
             records,
             terms,
+            cues,
             phrases,
             exact,
             within,

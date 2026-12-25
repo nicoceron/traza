@@ -31,7 +31,7 @@ impl<'a> Sum<'a> {
         let updated = table.data_at.as_deref().unwrap_or_default();
         self.tables += 1;
         self.rows += table.rows;
-        self.publishers.extend(table.publisher.as_deref());
+        self.publishers.insert(&table.publisher);
         if updated >= day {
             self.recent += 1;
             self.recent_rows += table.rows;
@@ -110,7 +110,7 @@ fn main() {
             let entry = hubs.entry(hub).or_default();
             entry.0 += 1;
             entry.1 += table.rows;
-            entry.2.extend(table.publisher.as_deref());
+            entry.2.insert(&table.publisher);
             entry.3.extend(reading.record.map(|record| record.label));
         }
     }
@@ -253,7 +253,7 @@ fn show<'a>(
             "| {} | `{}` | {} | {} | {} | {} | {} | {} | {} |",
             short(&table.name, 80),
             table.id,
-            short(table.publisher.as_deref().unwrap_or("not stated"), 50),
+            short(&table.publisher, 50),
             reading.record.map_or("", |record| record.row),
             count(table.rows),
             table.data_at.as_deref().map_or("", |at| &at[..10]),
