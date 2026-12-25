@@ -70,6 +70,7 @@ RELATIONSHIP_ENDPOINT_TYPES_INVALID	Esa relación no une ese tipo de cosas.
 RELATIONSHIP_REVIEW_INVALID	Elige si la aceptas, la rechazas o queda en disputa.
 RELATIONSHIP_SELF_REFERENCE	Los dos lados de la relación son iguales.
 RENEWAL_RULE_INPUT_INVALID	Elige un plazo entre 1 y 3.660 días.
+RETENTION_DATE_PAST	Esa fecha ya pasó. Elige desde hoy, o restringe el caso para que deje de verse ya.
 SHORTLIST_CLOSURE_REASON_REQUIRED	Explica por qué cierras la comparación.
 SHORTLIST_DUPLICATE	Ese proveedor ya está en la comparación.
 SHORTLIST_SELECTION_INVALID	Elige un proveedor de la comparación.
@@ -77,4 +78,5 @@ SHORTLIST_SELECTION_REASON_REQUIRED	Elige el proveedor y explica por qué.
 SINGLE_RELATIONSHIP_SUBJECT_REQUIRED	Una verificación es sobre una sola empresa.
 TASK_COMPLETION_RECEIPT_REQUIRED	Escribe qué demuestra que la tarea terminó.
 TASK_DATE_PAST	Elige una fecha desde hoy.
+WORKSPACE_NAME_MISMATCH	Escribe el nombre del espacio tal como aparece.
 WORK_ITEM_DUPLICATE	Hay dos elementos iguales en el caso.

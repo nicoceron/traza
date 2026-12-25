@@ -5,7 +5,7 @@ use std::time::Duration;
 use traza_db::Actor;
 use traza_web::App;
 
-use crate::{Cases, queue};
+use crate::{Cases, named, queue};
 
 /// Versions indexed in one pass, so a large import never holds the database for long.
 const BATCH: i64 = 200;
@@ -15,6 +15,10 @@ pub fn install(app: App, cases: Cases) -> App {
     app.with(cases)
         .job("índice de la cola de revisión", Duration::from_secs(30), |app| async move {
             while app.db.write(&Actor::system("review-queue"), |tx| queue::backfill(tx, BATCH))? {}
+            Ok(())
+        })
+        .job("empresas que nombra cada caso", Duration::from_secs(30), |app| async move {
+            while app.db.write(&Actor::system("case-search"), |tx| named::backfill(tx, BATCH))? {}
             Ok(())
         })
         .job("decisiones vencidas", Duration::from_secs(600), |app| async move {

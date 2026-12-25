@@ -47,12 +47,13 @@ function showError(form, error) {
 }
 
 // The bubbles of the browser follow its language. These follow the page.
-function problem({ validity: is, type, tagName, min, max }) {
+function problem({ validity: is, type, tagName, min, max, minLength }) {
   const day = (value) => value.split("-").reverse().join("/");
   const limit = (value) => (type === "date" ? day(value) : value);
   if (is.valueMissing && type === "file") return "Elige un archivo.";
   if (is.valueMissing && (type === "radio" || tagName === "SELECT")) return "Elige una opción.";
   if (is.valueMissing) return "Completa este campo.";
+  if (is.tooShort) return `Escribe al menos ${minLength} letras.`;
   if (is.typeMismatch && type === "email") return "Escribe el correo completo, como nombre@empresa.com.";
   if (is.typeMismatch) return "Escribe la dirección completa, empezando por https://.";
   if (is.badInput) return type === "date" ? "Escribe la fecha completa." : "Escribe un número.";

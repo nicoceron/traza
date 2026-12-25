@@ -1,5 +1,7 @@
 //! The JSON contract of cases, policies and the review queue.
 
+mod lifecycle;
+
 use http::Method;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -124,6 +126,7 @@ pub fn routes() -> Routes {
             "case_assignments.operation",
             assignment_done,
         )
+        .merge(lifecycle::routes())
         .merge(ui::routes())
 }
 
@@ -435,7 +438,6 @@ async fn change_escalation(
     Ok(Json(caller.write(|tx| cases.change_escalation(tx, &case, &task, &body, &key))?))
 }
 
-/// Reads the contract again and shows what its dates mean for the plan.
 /// Reads the contract again and remembers exactly what was shown.
 pub(crate) async fn renewal(
     caller: &Caller,

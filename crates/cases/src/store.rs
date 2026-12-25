@@ -11,7 +11,7 @@ use crate::{
     assessment::RecordAssessment,
     escalation,
     folder::{self, VISIBLE},
-    opportunity,
+    named, opportunity,
     policy::{self, ApplyPolicy, Requirement, SubjectType},
     queue,
     relationship::{self, Relationship},
@@ -189,6 +189,7 @@ impl Cases {
             ),
         )?;
         queue::project(tx, &work)?;
+        named::project(tx, &work)?;
         tx.run(
             "INSERT INTO work_operation VALUES (?, ?, ?, ?, ?, ?)",
             (tx.tenant()?, digest(&key.as_str()), person, request, case, work.revision),

@@ -65,9 +65,11 @@ export async function choose(field: Locator, text: string) {
   await field.selectOption({ label: (await option.innerText()).trim() });
 }
 
-/** Waits for the message that confirms what was just done. */
+/** Reads the message that confirms what was just done and closes it, so it is not taken for the next one. */
 export async function said(page: Page, text: string) {
-  await expect(page.getByRole("status").filter({ hasText: text }).first()).toBeVisible();
+  const message = page.getByRole("status").filter({ hasText: text }).first();
+  await expect(message).toBeVisible();
+  await message.getByRole("button", { name: "Cerrar" }).click();
 }
 
 /** Opens a folded part of the page and returns it. */

@@ -7,6 +7,7 @@ use traza_kit::{At, Error, Result, Str, canonical, digest};
 use crate::{
     buyer::{OpportunityEvidence, SaveOpportunity, Snapshot},
     folder::{self, AddNote, Classification, CreateCase, Proof, ProofKind},
+    named,
     work::{Evidence, EvidenceKind},
 };
 
@@ -223,6 +224,7 @@ pub fn save(
             payload,
         ),
     )?;
+    named::project_purchases(tx, &saved)?;
     Ok(saved)
 }
 

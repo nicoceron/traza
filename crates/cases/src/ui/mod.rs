@@ -10,7 +10,9 @@ mod deal;
 mod decision;
 mod evidence;
 mod history;
+mod lifecycle;
 mod list;
+mod offboard;
 mod policies;
 mod queue;
 mod relations;
@@ -19,6 +21,8 @@ mod start;
 mod summary;
 mod tasks;
 pub mod words;
+
+pub use lifecycle::lifecycle_tabs;
 
 use traza_db::{Names, Person, Tx};
 use traza_kit::{Result, text::excerpt};
@@ -47,6 +51,8 @@ pub(crate) fn routes() -> Routes {
         .merge(history::routes())
         .merge(queue::routes())
         .merge(policies::routes())
+        .merge(lifecycle::routes())
+        .merge(offboard::routes())
 }
 
 /// A case with everything its pages need around their own content.

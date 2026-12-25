@@ -11,6 +11,7 @@ use super::words;
 use crate::{
     Cases, WorkFilter,
     folder::VISIBLE,
+    offboard,
     work::{Kind, Revision},
 };
 
@@ -33,6 +34,9 @@ async fn cases(caller: Caller, Query(filters): Query<Filters>) -> Out<Page> {
     let filter =
         WorkFilter { query: filters.q.to_string(), kind: filters.tipo, ..WorkFilter::default() };
     let first = filters.cursor.is_none() && filters.q.is_empty() && filters.tipo.is_none();
+    if caller.read(offboard::closed)? {
+        return Ok(closed(&caller));
+    }
     let (page, names, saved) = caller.read(|tx| {
         let page = cases.revisions(tx, &filter, filters.cursor.as_deref(), 25)?;
         Ok((page, tx.names()?, if first { unstarted(tx)? } else { Vec::new() }))
@@ -60,6 +64,7 @@ async fn cases(caller: Caller, Query(filters): Query<Filters>) -> Out<Page> {
         .actions(html! {
             @if caller.can("case:create") { (ui::main_btn("/cases/nuevo", "Abrir un caso")) }
             (ui::btn("/review-queue", "Ver lo que falta por revisar"))
+            @if caller.can("case:lifecycle") { (ui::btn("/lifecycle", "Conservación")) }
         })
         .body(html! {
             (ui::swap_form("/cases", "#casos", html! {
@@ -79,6 +84,20 @@ async fn cases(caller: Caller, Query(filters): Query<Filters>) -> Out<Page> {
             }
             (list)
         }))
+}
+
+/// A closed workspace hides its cases. Saying so avoids looking for them.
+fn closed(caller: &Caller) -> Page {
+    let manages = caller.can("membership:manage");
+    Page::new("Casos", Section::Cases).body(ui::empty(
+        "Este espacio está cerrado",
+        "Los casos siguen guardados, pero nadie puede abrirlos.",
+        if manages {
+            ui::btn("/lifecycle/cerrar", "Ver cómo abrirlo de nuevo")
+        } else {
+            html! {}
+        },
+    ))
 }
 
 /// Folders saved from a search of public purchases whose work has not started.

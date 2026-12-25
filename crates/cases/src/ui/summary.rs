@@ -3,7 +3,7 @@
 use chrono::NaiveDate;
 use serde::Deserialize;
 use traza_db::Names;
-use traza_kit::{At, Identifier, List, Str, Text, time, unchecked};
+use traza_kit::{At, Identifier, List, Str, Text, fmt, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes,
     axum::response::IntoResponse,
@@ -15,6 +15,7 @@ use super::{Sheet, back, changes, href, words};
 use crate::{
     Cases, Readiness,
     folder::{self, AddNote, CaseStatus, Folder},
+    lifecycle::{self, Lifecycle},
     work::{Disposition, Kind, Offering, Revision},
 };
 
@@ -47,11 +48,13 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
     if !started {
         return Ok(plain(&caller, &case)?.into_response());
     }
-    let (sheet, ready, folder, steps) = caller.read(|tx| {
+    let keeps = caller.can("case:lifecycle");
+    let (sheet, ready, folder, steps, kept) = caller.read(|tx| {
         let sheet = Sheet::open(tx, &case, cases)?;
         let ready = cases.readiness(tx, &case)?;
         let steps = changes::steps(tx, cases, &case, None, 5)?.items;
-        Ok((sheet, ready, folder::open(tx, &case)?, steps))
+        let kept = keeps.then(|| lifecycle::get(tx, &case)).transpose()?;
+        Ok((sheet, ready, folder::open(tx, &case)?, steps, kept))
     })?;
     let edits = caller.can("case:write");
     let work = &sheet.work;
@@ -81,6 +84,7 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
                         ("Carpeta", html! { (folder.summary.status.label()) }),
                         ("Abierto", html! { (time::date(folder.created_at.local_date())) }),
                     ]))
+                    @if let Some(kept) = &kept { (conservation(kept)) }
                     @if edits {
                         div.row {
                             (ui::button_dialog("responsable", "Cambiar responsable", "small"))
@@ -102,6 +106,20 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
         }
     });
     Ok(page.into_response())
+}
+
+/// Until when the case is kept, for people who may change it.
+fn conservation(kept: &Lifecycle) -> Html {
+    let held = kept.held().count() as i64;
+    html! {
+        p {
+            a href={ "/lifecycle/" (kept.case_id) } { "Conservación" } " "
+            span.muted {
+                (super::lifecycle::until(kept.retain_until).to_lowercase())
+                @if held > 0 { ", " (fmt::count(held, "orden de conservar", "órdenes de conservar")) }
+            }
+        }
+    }
 }
 
 fn status_dialog(folder: &Folder) -> Html {
