@@ -6,7 +6,7 @@
 
 # Keys
 codigo | Código | key | codigo, id, identificador, consecutivo, clave, llave, referencia, serial, numero identificador, indicativo, numeral, secuencia, secuencial, orden numerico, registro numero | codigo
-nit | NIT | key | nit, numero nit, nit empresa, rut | nit
+nit | NIT | key | nit, numero nit, nit empresa, rut, identificacion tributaria, numero identificacion tributaria | nit
 documento | Documento de identidad | key | cedula, documento identidad, numero documento, numero identificacion, numero cedula, nuip, identificacion | documento
 tipo_documento | Tipo de documento | class | tipo documento, tipo identificacion, clase documento, clase identificacion, tipo documento identidad, tipo id, clase id, tipo ide | categoria
 digito_verificacion | Dígito de verificación | key | digito verificacion, dv, digito chequeo | codigo
@@ -26,7 +26,7 @@ marca_comercial | Marca y modelo | text | marca comercial, modelo, referencia co
 tipo | Tipo | class | tipo, clase, tipologia, subtipo, naturaleza, modalidad, caracter, indole, forma, via administracion | categoria
 categoria | Categoría | class | categoria, subcategoria, clasificacion, grupo, subgrupo, segmento, rango, calificacion, nivel, jerarquia, complejidad, gravedad, prioridad, criticidad, tamano, escala, valoracion, probabilidad, cualificacion, talla empresa, rol, medio, canal, color, formato, idioma, origen, orden, sector | categoria
 estado | Estado | class | estado, situacion, condicion, etapa, fase, estatus, disposicion, decision, tenencia, conclusion estado, vigente | categoria
-marca | Sí o no | flag | aplica, tiene, requiere, existe, contiene, posee, presenta, sino, marque x, recibe, participa, cumple, realizo, utiliza, seleccione, seleccionado | si_no
+marca | Sí o no | flag | aplica, tiene, requiere, existe, contiene, posee, presenta, sino, marque x, recibe, participa, cumple, realizo, utiliza, seleccionado, habilita, permite, incluye, puede, desea, conoce, interesado | si_no
 
 # Time
 fecha | Fecha | time | fecha, fecha hora, marca temporal, timestamp | fecha
@@ -83,13 +83,13 @@ consumo | Consumo | measure | consumo, demanda, uso promedio | decimal
 temperatura | Temperatura | measure | temperatura | decimal
 velocidad | Velocidad | measure | velocidad, velocidad viento | decimal
 concentracion | Concentración | measure | concentracion, mg/l, µg/m3, ug/m3, g/m3, ppm, ph, turbiedad, conductividad, oxigeno disuelto, dbo, dqo, nivel presion sonora, decibel | decimal
-unidad | Unidad de medida | class | unidad medida, unidad, um, presentacion, unidad produccion, unidad presentacion | categoria
+unidad | Unidad de medida | class | unidad medida, unidad, um, unidad duracion, unidad tiempo, presentacion, unidad produccion, unidad presentacion | categoria
 
 # Traits of people
 sexo | Sexo o género | trait | sexo, genero, identidad genero, sexo nacer, sexo biologico, transgenero | sexo
 edad | Edad | trait | edad, edad cumplida, edad ano, unidad edad, edad simple | entero
 grupo_edad | Grupo de edad | trait | grupo edad, grupo etario, rango edad, grupo etareo, curso vida, ciclo vital, ciclo vida, edad quinquenal, grupo quinquenal, rango etario, edad rango | categoria
-etnia | Etnia | trait | etnia, pertenencia etnica, grupo etnico, etnico, indigena, afrocolombiano, afrodescendiente, raizal, palenquero, rom, negro, per etn, minoria etnica, raza | delicado
+etnia | Etnia | trait | etnia, pertenencia etnica, grupo etnico, grupo indigena, etnico, indigena, afrocolombiano, afrodescendiente, raizal, palenquero, rom, negro, per etn, minoria etnica, raza | delicado
 discapacidad | Discapacidad | trait | discapacidad, tipo discapacidad, condicion discapacidad, limitacion | delicado
 estrato | Estrato | trait | estrato, estrato socioeconomico, sisben, puntaje sisben, nivel sisben, grupo sisben | categoria
 estado_civil | Estado civil | trait | estado civil, estado conyugal | categoria

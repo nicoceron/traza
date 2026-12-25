@@ -41,3 +41,15 @@ residuo: j => ruta.marca@jueves
 residuo: v => ruta.marca@viernes
 residuo: s => ruta.marca@sabado
 residuo: d => ruta.marca@domingo
+
+# In a contract or a payment the account is the supplier's. In a budget it is an accounting one
+contrato: numero de cuenta => proveedor.codigo@cuenta bancaria !personal
+contrato: nombre del banco => banco.nombre@del proveedor !personal
+contrato: tipo de cuenta => proveedor.tipo@cuenta bancaria !personal
+proveedor: numero de cuenta => proveedor.codigo@cuenta bancaria !personal
+servicio_publico: numero de cuenta => servicio.codigo@usuario !personal
+servicio_publico: cuenta => servicio.codigo@usuario !personal
+
+# What SECOP II calls lots are parts of one purchase
+proceso_compra: numero de lotes => proceso_compra.cantidad@lotes
+proceso_compra: visualizaciones del procedimiento => proceso_compra.cantidad@visitas

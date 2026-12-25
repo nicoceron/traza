@@ -487,9 +487,18 @@ uni med => paciente.unidad@edad
 nombre nacionalidad => paciente.nacionalidad
 per etn => paciente.etnia
 nombre grupo poblacional => paciente.poblacion_especial
-gp * => paciente.poblacion_especial
-gp discapa => paciente.discapacidad
-gp gestan => paciente.condicion_salud@gestante
+== gp discapa => paciente.discapacidad
+== gp desplaz => paciente.poblacion_especial@desplazado
+== gp migrant => paciente.poblacion_especial@migrante
+== gp carcela => paciente.poblacion_especial@privado de la libertad
+== gp gestan => paciente.condicion_salud@gestante
+== gp indigen => paciente.poblacion_especial@indigena
+== gp pobicbf => paciente.poblacion_especial@a cargo del icbf
+== gp mad com => paciente.poblacion_especial@madre comunitaria
+== gp desmovi => paciente.poblacion_especial@desmovilizado
+== gp psiquia => paciente.poblacion_especial@en centro psiquiatrico
+== gp vic vio => paciente.poblacion_especial@victima de violencia
+== gp otros => paciente.poblacion_especial@otro grupo
 sem ges => paciente.condicion_salud@semanas de gestacion
 tip ss => paciente.regimen_salud
 cod ase => aseguradora.codigo
@@ -1359,3 +1368,38 @@ multiplicidad => nacimiento.categoria@multiplicidad
 = domingo => *.dato@domingo
 size ent => informacion.cantidad@registros
 sentido agregado => expediente.resultado@sentido de la decision #categoria
+
+## Names that a word in common sent to the wrong place
+pendiente/n => suelo.porcentaje@pendiente
+= pendiente/t => suelo.categoria@pendiente
+pendiente terreno => suelo.categoria@pendiente
+rango pendiente => suelo.categoria@pendiente
+fecha emision => *.fecha@emision
+sistema general participacion => ingreso.valor@sistema general de participaciones
+sistema general regalia => ingreso.valor@sistema general de regalias
+cufe => documento.codigo@factura electronica
+unidad contratacion => dependencia.nombre@contratacion
+nombre unidad contratacion => dependencia.nombre@contratacion
+unidad ejecutora => dependencia.nombre@ejecutora
+unidad administrativa => dependencia.nombre
+unidad organizacional => dependencia.nombre
+unidad responsable => dependencia.nombre@responsable
+unidad academica => facultad.nombre@unidad academica
+unidad conservacion => serie_documental.ubicacion@unidad de conservacion #texto
+transferencia informacion => informacion.marca@transferencia
+transferencia internacional dato personal => informacion.datos_personales@transferencia internacional #si_no
+transferencia internacional => informacion.marca@transferencia internacional
+tipo edad => persona.unidad@edad
+unidad edad => persona.unidad@edad
+area hecho => zona.tipo@hecho
+clase area hecho => zona.tipo@hecho
+tipo area hecho => zona.tipo@hecho
+= excepcion => informacion.excepcion #categoria
+numero cuenta bancaria => proveedor.codigo@cuenta bancaria !personal
+cuenta bancaria => proveedor.codigo@cuenta bancaria !personal
+== month rainfall(mm) => agua.volumen@lluvia del mes
+== day rainfall(mm) => agua.volumen@lluvia del dia
+== week rainfall(mm) => agua.volumen@lluvia de la semana
+== year rainfall(mm) => agua.volumen@lluvia del ano
+== hour rainfall(mm) => agua.volumen@lluvia de la hora
+== total rainfall(mm) => agua.volumen@lluvia acumulada

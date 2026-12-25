@@ -135,6 +135,41 @@ fn main() {
                 );
             }
         }
+        // The class of every table, to compare two versions of the model.
+        "kinds" => {
+            for (table, reading) in tables.iter().zip(&readings) {
+                println!(
+                    "{}\t{}\t{:?}\t{}\t{}\t{:?}\t{:?}",
+                    table.id,
+                    reading.record.map_or("ninguna", |record| record.id),
+                    reading.sure,
+                    reading.people,
+                    table.name.split_whitespace().collect::<Vec<_>>().join(" "),
+                    reading.place,
+                    reading.time,
+                );
+            }
+        }
+        // Every column in one line, to compare two versions of the model.
+        "dump" => {
+            for (table, reading) in tables.iter().zip(&readings) {
+                for (col, mapped) in table.cols.iter().zip(&reading.columns) {
+                    println!(
+                        "{}\t{}\t{}\t{}\t{}\t#{}\t{:?}\t{:?}\t{}\t{}",
+                        table.id,
+                        col.field,
+                        col.name.split_whitespace().collect::<Vec<_>>().join(" "),
+                        col.kind.label(),
+                        mapped.target,
+                        mapped.convert,
+                        mapped.sure,
+                        mapped.privacy,
+                        mapped.hub().unwrap_or_default(),
+                        col.about.split_whitespace().take(14).collect::<Vec<_>>().join(" "),
+                    );
+                }
+            }
+        }
         // How a name is read, and how each class scores for a table.
         "words" => println!("{:?}", model.vocabulary.read(&next)),
         "why" => {

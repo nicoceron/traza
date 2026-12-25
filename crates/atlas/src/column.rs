@@ -2,6 +2,7 @@
 //! Traza is. The answer is always a rule that a person can read and correct in `model/`.
 
 use crate::{
+    about::{self, Said},
     model::{Class, Model, Phrase, Role, Term, Thing, Trait},
     source::{Column, Kind},
     words::Word,
@@ -34,6 +35,8 @@ pub struct Meaning {
     pub why: Why,
     pub personal: bool,
     pub sensitive: bool,
+    /// A law or a national form gave the name its meaning, so no sentence can change it.
+    fixed: bool,
 }
 
 /// What the meaning rests on.
@@ -58,11 +61,18 @@ impl Meaning {
             why,
             personal: false,
             sensitive: false,
+            fixed: false,
         }
+    }
+
+    /// Keeps the thing and changes what is said about it.
+    fn turn(&mut self, says: &'static Trait) {
+        self.says = Some(says);
+        self.convert = says.convert;
     }
 }
 
-/// Reads a column by its name, then by its description, then by its type.
+/// Reads a column by its name, checks it against its description and then against its type.
 ///
 /// `name` is the published one, except for marks that only the whole table explains, such as the
 /// `F` and `M` of a column per sex.
@@ -70,8 +80,9 @@ pub fn read(model: &Model, name: &str, column: &Column) -> Meaning {
     let words = model.vocabulary.read(name);
     let meaning = model
         .exact(name, None, column.kind)
-        .map(|phrase| from_phrase(model, Vec::new(), phrase))
+        .map(|phrase| Meaning { fixed: true, ..from_phrase(model, Vec::new(), phrase) })
         .or_else(|| by_question(model, name, &words, column.kind))
+        .or_else(|| by_actor(model, name, column))
         .or_else(|| by_shape(model, &words, column.kind))
         .or_else(|| by_words(model, &words, column.kind))
         .or_else(|| by_description(model, column))
@@ -86,6 +97,7 @@ pub fn read(model: &Model, name: &str, column: &Column) -> Meaning {
             why: Why::Nothing,
             personal: false,
             sensitive: false,
+            fixed: false,
         });
     settled(model, column, meaning)
 }
@@ -93,10 +105,26 @@ pub fn read(model: &Model, name: &str, column: &Column) -> Meaning {
 /// What a name means only in tables of one class.
 pub fn read_within(model: &Model, column: &Column, record: &str) -> Option<Meaning> {
     let phrase = model.exact(&column.name, Some(record), column.kind)?;
-    Some(settled(model, column, from_phrase(model, Vec::new(), phrase)))
+    let meaning = Meaning { fixed: true, ..from_phrase(model, Vec::new(), phrase) };
+    Some(settled(model, column, meaning))
 }
 
 fn settled(model: &Model, column: &Column, mut meaning: Meaning) -> Meaning {
+    let loose = meaning.says.is_none_or(|says| !matches!(says.role, Role::Trait | Role::Flag));
+    if !meaning.fixed
+        && loose
+        && column.kind == Kind::Text
+        && asks(&column.name)
+        && let Some(flag) = model.says("marca")
+    {
+        meaning.turn(flag);
+        meaning.detail = join(model.vocabulary.read(&column.name).iter());
+        meaning.sure = Sure::Rule;
+        return meaning;
+    }
+    if !meaning.fixed && matches!(meaning.why, Why::Words | Why::Phrase) {
+        compare(model, column, &mut meaning);
+    }
     settle_type(model, column.kind, &mut meaning);
     meaning.unit = unit(&column.name, &column.about, &meaning);
     meaning
@@ -113,6 +141,51 @@ fn by_question(model: &Model, name: &str, words: &[Word], kind: Kind) -> Option<
     let mut meaning =
         Meaning::new(things(model, words).next(), model.says("marca")?, sure, Why::Words);
     meaning.detail = join(words.iter());
+    Some(meaning)
+}
+
+/// `¿El activo se almacena digitalmente?`, `Es crítico (sí/no)`: the name asks a yes or no.
+fn asks(name: &str) -> bool {
+    let name = traza_kit::text::fold(name);
+    if ["si/no", "si / no", "s/n)", "(si o no", "si o no)"].iter().any(|mark| name.contains(mark)) {
+        return true;
+    }
+    let Some((_, question)) = name.split_once('¿') else { return false };
+    let first = question.split(|c: char| !c.is_alphanumeric()).find(|word| !word.is_empty());
+    let open = [
+        "cual", "cuales", "que", "como", "donde", "cuando", "cuanto", "cuantos", "cuanta",
+        "cuantas", "quien", "quienes", "por", "en", "a", "de", "con", "numero", "tipo",
+    ];
+    first.is_some_and(|first| !open.contains(&first))
+}
+
+/// What a person does to a record: approve it, write it, sign it.
+const DONE: &[&str] = &[
+    "aprobado", "elaborado", "revisado", "creado", "registrado", "modificado", "autorizado",
+    "firmado", "digitado", "diligenciado", "actualizado", "cargado", "verificado", "validado",
+    "proyectado", "recibido", "entregado", "reportado", "solicitado", "asignado", "tramitado",
+    "radicado", "supervisado", "publicado", "ingresado", "realizado", "constituido", "suscrito",
+];
+
+/// `Aprobado por`: the person who did it, unless the description speaks of an office.
+fn by_actor(model: &Model, name: &str, column: &Column) -> Option<Meaning> {
+    let words = traza_kit::text::words(name);
+    let [.., done, by] = words.as_slice() else { return None };
+    if by != "por" || !DONE.contains(&done.as_str()) || column.kind != Kind::Text {
+        return None;
+    }
+    let office = match about::read(model, &column.about) {
+        Some(Said::Thing(thing) | Said::Says(_, Some(thing)))
+            if matches!(thing.class, Class::Office | Class::Company) =>
+        {
+            Some(thing)
+        }
+        _ => None,
+    };
+    let sure = if office.is_some() { Sure::Likely } else { Sure::Rule };
+    let thing = office.or_else(|| model.thing("responsable"));
+    let mut meaning = Meaning::new(thing, model.says("nombre")?, sure, Why::Words);
+    meaning.detail = done.clone();
     Some(meaning)
 }
 
@@ -187,12 +260,304 @@ pub fn is_year(word: &str) -> bool {
 }
 
 fn by_words(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
-    if let Some((at, phrase)) = model.phrase(words, kind) {
-        let after = &words[at + phrase.words.len()..];
-        let rest = words[..at].iter().chain(after).cloned().collect();
-        return Some(from_phrase(model, rest, phrase));
+    let Some((at, phrase)) = model.phrase(words, kind) else {
+        return from_terms(model, words, kind);
+    };
+    let size = phrase.words.len();
+    let covered = (0..=at).any(|start| {
+        model
+            .term(&words[start..])
+            .is_some_and(|(long, _)| long > size && start + long >= at + size)
+    });
+    if covered && !phrase.whole() {
+        return from_terms(model, words, kind);
     }
-    from_terms(model, words, kind)
+    let lead = words.iter().take_while(|word| QUALIFIERS.contains(&&*word.text)).count();
+    if at > lead
+        && !phrase.whole()
+        && let Some(meaning) = led(model, words, lead, at, phrase, kind)
+    {
+        return Some(meaning);
+    }
+    let after = &words[at + phrase.words.len()..];
+    let rest = words[..at].iter().chain(after).cloned().collect();
+    let mut meaning = from_phrase(model, rest, phrase);
+    // A name begins with what it is. When that word means nothing here, the rest only hints.
+    if at > lead && model.term(&words[lead..]).is_none() {
+        meaning.sure = Sure::Likely;
+    }
+    Some(meaning)
+}
+
+/// Words that may go before the one that rules.
+const QUALIFIERS: &[&str] = &[
+    "seleccione", "elija", "escoja", "escriba", "ingrese", "digite", "diligencie", "cual",
+    "ultimo", "nuevo", "otro", "primero", "segundo", "tercero", "antiguo", "actual", "posible",
+    "presunto", "principal", "gran", "no", "0", "1", "2", "3", "4", "5",
+];
+
+/// Leading words that say more than the characteristic they stand for.
+const TELLING: &[&str] = &[
+    "saldo", "costo", "precio", "avaluo", "subtotal", "celular", "fax", "tarifa", "video", "foto",
+    "gravedad", "nivel", "rango", "escala", "color", "etapa", "fase", "apellido", "sigla",
+];
+
+/// In "nombre del ordenador de pago" the first word rules: it is a name and not a payment.
+fn led(
+    model: &Model,
+    words: &[Word],
+    lead: usize,
+    at: usize,
+    phrase: &Phrase,
+    kind: Kind,
+) -> Option<Meaning> {
+    let term = model.term(&words[lead..]);
+    // The forms of the transparency law name their own classes.
+    let form = matches!(
+        phrase.says.id,
+        "confidencialidad"
+            | "integridad"
+            | "disponibilidad"
+            | "retencion"
+            | "disposicion"
+            | "datos_personales"
+            | "medio_conservacion"
+            | "excepcion"
+    );
+    if form
+        && let Some((_, Term::Says(says))) = term
+        && matches!(says.role, Role::Class | Role::Flag | Role::Measure)
+    {
+        return None;
+    }
+    let plural = |size: usize| words[lead..lead + size].iter().any(|word| word.plural);
+    let mut who = None;
+    let (size, says) = match term {
+        Some((size, Term::Says(says))) if rules(says, phrase.says) => {
+            let time = plural(size) && kind == Kind::Number && is_span(says);
+            (size, if time { model.says("duracion")? } else { says })
+        }
+        Some((size, Term::Thing(thing))) => {
+            who = Some(thing);
+            let measure = phrase.says.role == Role::Measure;
+            let says = match (thing.class, kind) {
+                // "Usuario pago" is who paid. "Estudiantes aprobados" are how many passed.
+                (Class::Person, Kind::Text) if measure => "nombre",
+                (Class::Person | Class::Group | Class::Thing | Class::Act, Kind::Number)
+                    if plural(size) && phrase.says.id != "cantidad" =>
+                {
+                    "cantidad"
+                }
+                (Class::Place, Kind::Text)
+                    if is_division(thing)
+                        && matches!(phrase.says.role, Role::Measure | Role::Name | Role::Text) =>
+                {
+                    "nombre"
+                }
+                _ => return None,
+            };
+            (size, model.says(says)?)
+        }
+        None if words[lead].text == "numero" => {
+            let counted = words.get(lead + 1).is_some_and(|word| word.plural);
+            let says = model.says(if counted { "cantidad" } else { "codigo" })?;
+            if !rules(says, phrase.says) && !(counted && phrase.says.role == Role::Measure) {
+                return None;
+            }
+            (1, says)
+        }
+        _ => return None,
+    };
+    let from = lead + size;
+    // When both share words, only what follows the first says whose it is.
+    let between = if from > at { &words[from..] } else { &words[from..at] };
+    let inside = at + phrase.words.len() <= from;
+    let thing = who
+        .or_else(|| things(model, between).next())
+        .or_else(|| phrase.thing.filter(|_| !inside))
+        .or_else(|| things(model, &words[from..]).next());
+    // "Área del hecho" as text is urban or rural, not a surface.
+    if says.id == "area" && kind == Kind::Text {
+        let mut meaning =
+            Meaning::new(model.thing("zona"), model.says("tipo")?, Sure::Rule, Why::Words);
+        meaning.detail = join(words[from..].iter());
+        return Some(meaning);
+    }
+    let named = words.iter().all(|word| word.known || is_number(word));
+    let mut meaning =
+        Meaning::new(thing, says, if named { Sure::Rule } else { Sure::Likely }, Why::Words);
+    let own = |word: &&Word| {
+        thing.is_none_or(|thing| {
+            thing.id != word.text
+                && !model
+                    .term(std::slice::from_ref(*word))
+                    .is_some_and(|(_, term)| matches!(term, Term::Thing(t) if t.id == thing.id))
+        })
+    };
+    let telling = words[lead..from].iter().filter(|word| TELLING.contains(&&*word.text));
+    let rest = words[..lead].iter().chain(telling).chain(words[from..].iter().filter(own));
+    meaning.detail = join(rest);
+    Some(meaning)
+}
+
+/// Whether what the name begins with decides over what a phrase further on says.
+fn rules(lead: &Trait, other: &Trait) -> bool {
+    if lead.id == other.id {
+        return false;
+    }
+    match lead.role {
+        Role::Measure => {
+            !matches!(lead.id, "cantidad" | "resultado") || other.role != Role::Measure
+        }
+        Role::Key | Role::Name => {
+            !matches!(other.role, Role::Class | Role::Trait | Role::Time | Role::Flag)
+        }
+        Role::Text if lead.id == "descripcion" => {
+            !matches!(other.role, Role::Class | Role::Trait | Role::Name | Role::Text)
+        }
+        Role::Shape | Role::Tech => false,
+        _ => true,
+    }
+}
+
+/// Units of time that, in plural, measure how long something takes.
+fn is_span(says: &Trait) -> bool {
+    matches!(says.id, "dia" | "mes" | "anio" | "semana" | "hora" | "semestre" | "trimestre")
+}
+
+/// Places with a national code. What follows them qualifies the place.
+fn is_division(thing: &Thing) -> bool {
+    matches!(thing.id, "pais" | "departamento" | "municipio")
+}
+
+/// Compares what the name suggests with what the publisher explains.
+fn compare(model: &Model, column: &Column, meaning: &mut Meaning) {
+    let (Some(said), Some(says)) = (about::read(model, &column.about), meaning.says) else {
+        return;
+    };
+    let text = column.kind == Kind::Text;
+    let number = column.kind == Kind::Number;
+    let measure = says.role == Role::Measure;
+    let keyed = || {
+        traza_kit::text::words(&column.name).iter().any(|word| {
+            matches!(
+                word.as_str(),
+                "codigo" | "cod" | "id" | "nit" | "numero" | "no" | "num" | "nro" | "dane"
+            )
+        })
+    };
+    let points = |thing: Option<&Thing>| thing.is_some_and(|thing| thing.class == Class::Person);
+    if let Said::Says(other, thing) = said
+        && !number
+        && (other.id == "documento"
+            || points(thing) && matches!(other.id, "nombre" | "telefono" | "correo"))
+        && matches!(says.role, Role::Name | Role::Text | Role::Key | Role::Measure)
+        && meaning.thing.is_none_or(|own| own.class == Class::Person || own.class == Class::Money)
+    {
+        meaning.personal = true;
+    }
+    let named = traza_kit::text::words(&column.name)
+        .iter()
+        .any(|word| matches!(word.as_str(), "nombre" | "nombres" | "nom" | "descripcion"));
+    let paid = || {
+        let text = traza_kit::text::fold(&format!("{} {}", column.name, column.about));
+        MONEY.iter().any(|word| text.contains(word))
+    };
+    let priced = || traza_kit::text::fold(&column.about).trim_start().starts_with("costo");
+    let turned = match said {
+        Said::Flag
+            if text
+                && !named
+                && matches!(says.role, Role::Measure | Role::Name | Role::Text) =>
+        {
+            model.says("marca")
+        }
+        Said::Choice if text && !named && matches!(says.role, Role::Measure | Role::Name) => {
+            model.says("categoria")
+        }
+        Said::Count(_)
+            if number && matches!(says.role, Role::Key | Role::Name | Role::Text) && !keyed() =>
+        {
+            model.says("cantidad")
+        }
+        Said::Says(other, _) if other.id == "valor" && says.id != "valor" => {
+            let loose = matches!(says.id, "cantidad" | "resultado")
+                || matches!(says.id, "duracion" | "hora") && priced()
+                || says.role == Role::Name && !named
+                || says.role == Role::Key && number && !keyed();
+            (loose && paid()).then_some(other)
+        }
+        Said::Says(other, _) if text && measure && is_word(other.role) => Some(other),
+        Said::Says(other, _)
+            if number
+                && other.role == Role::Measure
+                && matches!(says.role, Role::Key | Role::Name | Role::Text)
+                && !keyed() =>
+        {
+            Some(other)
+        }
+        _ => None,
+    };
+    if let Some(turned) = turned {
+        if turned.role == Role::Flag || turned.role == Role::Class {
+            let name = model.vocabulary.read(&column.name);
+            meaning.detail = join(name.iter());
+        }
+        meaning.turn(turned);
+        meaning.sure = Sure::Rule;
+        return;
+    }
+    match said {
+        Said::Says(other, thing) => {
+            let same = other.id == says.id || alike(other.role, says.role);
+            if !same {
+                meaning.sure = meaning.sure.min(Sure::Likely);
+            } else if meaning.sure == Sure::Likely && same_thing(thing, meaning.thing) {
+                meaning.sure = Sure::Rule;
+            }
+        }
+        Said::Count(thing) => match (says.id == "cantidad", same_thing(thing, meaning.thing)) {
+            (true, true) if meaning.sure == Sure::Likely => meaning.sure = Sure::Rule,
+            (false, _) if !measure && number => meaning.sure = meaning.sure.min(Sure::Likely),
+            _ => {}
+        },
+        _ => {}
+    }
+}
+
+/// Words that only an amount of money needs. "Valor medido" is not money.
+const MONEY: &[&str] = &[
+    "peso", "$", " cop", "monto", "costo", "precio", "presupuest", "pago", "pagad", "recaud",
+    "ingreso", "dinero", "millon", "gasto", "recurso", "financ", "invers", "deuda",
+    "credito", "saldo", "factur", "econom", "salari", "fiscal", "tarifa", "subsidi",
+];
+
+fn same_thing(a: Option<&Thing>, b: Option<&Thing>) -> bool {
+    a.is_some_and(|a| b.is_some_and(|b| a.id == b.id))
+}
+
+fn is_word(role: Role) -> bool {
+    matches!(
+        role,
+        Role::Key
+            | Role::Name
+            | Role::Class
+            | Role::Time
+            | Role::Text
+            | Role::Contact
+            | Role::Place
+            | Role::Link
+    )
+}
+
+/// Roles that people use one for the other: "Nombre de la categoría", "Descripción del estado".
+fn alike(a: Role, b: Role) -> bool {
+    let word = |role| matches!(role, Role::Name | Role::Text | Role::Class | Role::Flag);
+    a == b
+        || word(a) && word(b)
+        || matches!((a, b), (Role::Key, Role::Name | Role::Class) | (Role::Class, Role::Trait))
+        || matches!((a, b), (Role::Name | Role::Class, Role::Key) | (Role::Trait, Role::Class))
+        || matches!((a, b), (Role::Name | Role::Text, Role::Trait))
 }
 
 /// The meaning of a phrase, with the rest of the name to tell it from similar columns.
@@ -205,6 +570,9 @@ fn from_phrase(model: &Model, rest: Vec<Word>, phrase: &Phrase) -> Meaning {
     let named = phrase.open || rest.iter().all(|word| word.known || is_number(word));
     let sure = if named { Sure::Rule } else { Sure::Likely };
     let mut meaning = Meaning::new(thing, phrase.says, sure, Why::Phrase);
+    meaning.fixed = phrase.whole()
+        || phrase.convert.is_some()
+        || thing.is_some_and(|thing| matches!(thing.id, "informacion" | "serie_documental"));
     meaning.convert = phrase.convert.unwrap_or(phrase.says.convert);
     meaning.personal = phrase.personal;
     meaning.sensitive = phrase.sensitive;
@@ -220,28 +588,50 @@ fn things<'a>(model: &'a Model, words: &'a [Word]) -> impl Iterator<Item = &'sta
     })
 }
 
+/// A piece of a name that means something on its own, as written.
 enum Part {
-    Thing(&'static Thing, bool),
-    Says(&'static Trait),
+    Thing(&'static Thing, String, bool),
+    Says(&'static Trait, String, bool),
     Number,
     Other(String, bool),
+}
+
+impl Part {
+    /// How it tells this column from a similar one.
+    fn text(&self) -> Option<&str> {
+        match self {
+            Self::Thing(_, text, _) | Self::Says(_, text, _) | Self::Other(text, _) => Some(text),
+            Self::Number => None,
+        }
+    }
 }
 
 fn from_terms(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
     let parts = parts(model, words);
     let says: Vec<&'static Trait> = parts
         .iter()
-        .filter_map(|part| if let Part::Says(says) = part { Some(*says) } else { None })
+        .filter_map(|part| if let Part::Says(says, ..) = part { Some(*says) } else { None })
         .collect();
     let numbered = matches!(parts.first(), Some(Part::Number));
     let extra =
         parts.iter().filter(|part| matches!(part, Part::Thing(..) | Part::Other(..))).count() > 1;
     let first = parts.iter().find_map(|part| match part {
-        Part::Thing(thing, plural) => Some((*thing, *plural)),
+        Part::Thing(thing, _, plural) => Some((*thing, *plural)),
         _ => None,
     });
     let head = head(&says);
-    let (thing, says, head_word) = match (head, first) {
+    // "Proponentes seleccionados" are not a yes or no. Only a name that begins by asking is.
+    let asks = matches!(parts.first(), Some(Part::Says(says, ..)) if says.role == Role::Flag);
+    let head = match head {
+        Some(says) if says.role == Role::Flag && !asks && first.is_some() => {
+            parts.iter().find_map(|part| match part {
+                Part::Says(other, ..) if other.role != Role::Flag => Some(*other),
+                _ => None,
+            })
+        }
+        head => head,
+    };
+    let (thing, mut says, head_word) = match (head, first) {
         // "Discapacidad F sordoceguera" as a number counts people, it does not describe one.
         (Some(says), thing)
             if kind == Kind::Number && matches!(says.role, Role::Trait | Role::Flag) && extra =>
@@ -254,32 +644,57 @@ fn from_terms(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
             let counted = plural || kind == Kind::Number && thing.class == Class::Group;
             (Some(thing), model.says(if counted { "cantidad" } else { "codigo" })?, true)
         }
+        // "Destino del gasto" is not an amount. "Gasto de personal" is, even written as text.
+        (None, Some((thing, _)))
+            if thing.class == Class::Money
+                && kind == Kind::Text
+                && !matches!(parts.first(), Some(Part::Thing(..))) =>
+        {
+            (Some(thing), model.says("nombre")?, false)
+        }
         (None, Some((thing, plural))) => {
             (Some(thing), alone(model, thing, plural || extra, kind)?, false)
         }
         (None, None) if numbered => (None, model.says("codigo")?, true),
         (None, None) => return None,
     };
+    // "Machos de 24 a 36 meses": how many animals, not how many months.
+    let leads = matches!(parts.first(), Some(Part::Thing(thing, _, true)) if counts(thing));
+    if kind == Kind::Number && leads && matches!(says.role, Role::Time | Role::Trait) {
+        return Some(count(thing, model.says("cantidad")?, &parts));
+    }
+    // "Número de días", "Meses de plazo": how long and not which day.
+    let spans = |part: &Part| matches!(part, Part::Says(says, _, true) if is_span(says));
+    let opens = matches!(says.id, "cantidad" | "duracion") || is_span(says);
+    if kind == Kind::Number && opens && parts.len() > 1 && parts.iter().any(spans) {
+        says = model.says("duracion")?;
+    }
     let unknown = parts.iter().filter(|part| matches!(part, Part::Other(_, false))).count();
+    // A name begins with what it is. When that word means nothing here, the rest only hints.
+    let led = !matches!(parts.first(), Some(Part::Other(text, _))
+        if !QUALIFIERS.contains(&text.as_str()) && !text.bytes().all(|b| b.is_ascii_digit()));
     // "Ciudad residencia" names a place; "comuna 02" as a number could count or identify.
     let plain = head_word
         || !extra
         || kind != Kind::Number
         || matches!(thing, Some(thing) if counts(thing));
-    let sure = if unknown == 0 && plain { Sure::Rule } else { Sure::Likely };
+    let sure = if unknown == 0 && plain && led { Sure::Rule } else { Sure::Likely };
     let mut meaning = Meaning::new(thing, says, sure, Why::Words);
     let mut rest = Vec::new();
-    let mut used_thing = false;
+    let (mut used_thing, mut used_says) = (false, false);
     for part in &parts {
         match part {
-            Part::Thing(other, _) if !used_thing && thing.is_some_and(|t| t.id == other.id) => {
+            Part::Thing(other, ..) if !used_thing && thing.is_some_and(|t| t.id == other.id) => {
                 used_thing = true;
             }
-            Part::Thing(other, _) => rest.push(other.id.replace('_', " ")),
-            Part::Says(other) if other.id == says.id => {}
-            Part::Says(other) => rest.push(other.id.replace('_', " ")),
-            Part::Other(text, _) => rest.push(text.clone()),
-            Part::Number => {}
+            Part::Says(other, text, _)
+                if !used_says
+                    && other.id == says.id
+                    && !TELLING.contains(&text.split(' ').next().unwrap_or_default()) =>
+            {
+                used_says = true;
+            }
+            _ => rest.extend(part.text()),
         }
     }
     meaning.detail = rest.join(" ");
@@ -296,14 +711,11 @@ fn count(thing: Option<&'static Thing>, says: &'static Trait, parts: &[Part]) ->
     let mut meaning = Meaning::new(thing, says, Sure::Likely, Why::Words);
     let mut seen = false;
     let rest = parts.iter().filter_map(|part| match part {
-        Part::Thing(other, _) if !seen && thing.is_some_and(|thing| thing.id == other.id) => {
+        Part::Thing(other, ..) if !seen && thing.is_some_and(|thing| thing.id == other.id) => {
             seen = true;
             None
         }
-        Part::Thing(other, _) => Some(other.id.replace('_', " ")),
-        Part::Says(other) => Some(other.id.replace('_', " ")),
-        Part::Other(text, _) => Some(text.clone()),
-        Part::Number => None,
+        _ => part.text(),
     });
     meaning.detail = rest.collect::<Vec<_>>().join(" ");
     meaning
@@ -314,7 +726,8 @@ fn parts(model: &Model, words: &[Word]) -> Vec<Part> {
     let mut at = 0;
     while at < words.len() {
         let word = &words[at];
-        if word.text == "numero" {
+        let term = model.term(&words[at..]);
+        if word.text == "numero" && term.is_none_or(|(size, _)| size == 1) {
             parts.push(Part::Number);
             at += 1;
         } else if word.text == "ano" && qualifies(words, at) {
@@ -323,11 +736,12 @@ fn parts(model: &Model, words: &[Word]) -> Vec<Part> {
                 parts.push(Part::Other("anos".to_owned(), true));
             }
             at += 1;
-        } else if let Some((size, term)) = model.term(&words[at..]) {
-            let plural = words[at..at + size].iter().any(|word| word.plural);
+        } else if let Some((size, term)) = term {
+            let used = &words[at..at + size];
+            let (text, plural) = (join(used.iter()), used.iter().any(|word| word.plural));
             parts.push(match term {
-                Term::Thing(thing) => Part::Thing(thing, plural),
-                Term::Says(says) => Part::Says(says),
+                Term::Thing(thing) => Part::Thing(thing, text, plural),
+                Term::Says(says) => Part::Says(says, text, plural),
             });
             at += size;
         } else {
@@ -376,8 +790,21 @@ fn head(says: &[&'static Trait]) -> Option<&'static Trait> {
 fn alone(model: &Model, thing: &Thing, plural: bool, kind: Kind) -> Option<&'static Trait> {
     let number = kind == Kind::Number;
     model.says(match thing.class {
+        _ if thing.id == "precio" => "valor",
         Class::Money if number => "valor",
+        Class::Money if matches!(thing.id, "gasto" | "ingreso" | "salario" | "presupuesto") => {
+            "valor"
+        }
         Class::Money => "nombre",
+        Class::Thing
+            if number
+                && matches!(
+                    thing.id,
+                    "aire" | "agua" | "energia" | "gas" | "mineral" | "suelo" | "telecomunicacion"
+                ) =>
+        {
+            "resultado"
+        }
         Class::Group if number => "cantidad",
         Class::Group if matches!(thing.id, "hombre" | "mujer") => "marca",
         Class::Person if number => "cantidad",
@@ -388,17 +815,27 @@ fn alone(model: &Model, thing: &Thing, plural: bool, kind: Kind) -> Option<&'sta
     })
 }
 
+/// What the sentence says when the name says nothing.
 fn by_description(model: &Model, column: &Column) -> Option<Meaning> {
-    let sentence = column.about.split(['.', ';', '\n', '(']).next()?;
-    let words = model.vocabulary.read(sentence);
-    if words.is_empty() || words.len() > 14 {
+    let number = column.kind == Kind::Number;
+    let (says, thing) = match about::read(model, &column.about)? {
+        Said::Flag => (model.says("marca")?, None),
+        Said::Choice => (model.says("categoria")?, None),
+        Said::Count(thing) => (model.says("cantidad")?, thing),
+        Said::Says(says, thing) => (says, thing),
+        // In a wide table a place or a group heads a column of amounts.
+        Said::Thing(thing) => (alone(model, thing, true, column.kind)?, Some(thing)),
+    };
+    // A number cannot be a text nor a text an amount, so the sentence spoke of something else.
+    if number && matches!(says.role, Role::Text | Role::Link | Role::Contact)
+        || column.kind == Kind::Text
+            && says.role == Role::Measure
+            && !matches!(says.id, "valor" | "porcentaje" | "tasa" | "promedio" | "puntaje")
+    {
         return None;
     }
-    let mut meaning = by_words(model, &words[..words.len().min(8)], column.kind)?;
-    meaning.sure = Sure::Likely;
-    meaning.why = Why::Description;
-    let name = model.vocabulary.read(&column.name);
-    meaning.detail = name.iter().map(|word| word.text.as_str()).collect::<Vec<_>>().join(" ");
+    let mut meaning = Meaning::new(thing, says, Sure::Likely, Why::Description);
+    meaning.detail = join(model.vocabulary.read(&column.name).iter());
     Some(meaning)
 }
 

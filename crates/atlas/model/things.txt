@@ -40,11 +40,11 @@ padre | Padre | person | padre, papa |
 menor | Niño, niña o adolescente | person | nino, nina, menor, adolescente, infante, nna, primera infancia, bebe, recien nacido, neonato |
 adulto_mayor | Persona mayor | person | adulto mayor, persona mayor, tercera edad, anciano |
 propietario | Propietario | person | propietario, dueno, titular, poseedor, tenedor, arrendatario, socio, accionista |
-solicitante | Solicitante | person | solicitante, peticionario, proponente, denunciante, demandante, quejoso, reclamante |
+solicitante | Solicitante | person | solicitante, peticionario, denunciante, demandante, quejoso, reclamante |
 representante | Representante o directivo | person | representante legal, representante, gerente, rector, presidente, director, administrador, alcalde, gobernador, secretario, vicepresidente, tesorero, lider, suplente, revisor fiscal, candidato, concejal, delegado |
 responsable | Responsable | person | responsable, encargado, contacto, custodio, supervisor, interventor, coordinador, enlace responsable, ordenador, profesional cargo, asesor |
 conductor | Conductor | person | conductor, chofer, motociclista, ciclista, peaton |
-productor | Productor | person | productor, agricultor, campesino, ganadero, pescador, minero, artesano, artista, deportista, emprendedor, artesana, investigador, vendedor |
+productor | Productor | person | productor, agricultor, campesino, ganadero, pescador, minero, artesano, artista, deportista, emprendedor, inventor, artesana, investigador, vendedor |
 pueblo | Pueblo o comunidad | group | pueblo indigena, comunidad, pueblo, comunidad etnica, etnico |
 hogar | Hogar o familia | group | hogar, familia, nucleo familiar, grupo familiar |
 poblacion | Población | group | poblacion, grupo poblacional, habitantes |
@@ -54,7 +54,7 @@ mujer | Mujeres | group | mujer, femenino |
 # Companies and other private organisations
 empresa | Empresa | company | empresa, sociedad, compania, comerciante, persona juridica, razon social, empresario, empleador, pyme, industria | nit
 establecimiento | Establecimiento | company | establecimiento, establecimiento comercio, local, negocio, hotel, restaurante, almacen, bodega, bar, tienda, punto venta, estacion servicio, parqueadero, hospedaje, alojamiento |
-proveedor | Proveedor o contratista | company | proveedor, contratista, adjudicatario, consorcio, union temporal, oferente, vendedor autorizado, tercero, acreedor | nit
+proveedor | Proveedor o contratista | company | proveedor, contratista, proponente, adjudicatario, consorcio, union temporal, oferente, vendedor autorizado, tercero, acreedor | nit
 organizacion | Organización social | company | organizacion, asociacion, fundacion, esal, junta, junta accion comunal, jac, club, sindicato, cooperativa, corporacion, ong, veeduria, liga, colectivo, agremiacion, gremio, iglesia, entidad religiosa, partido politico, partido, movimiento politico |
 operador | Operador o prestador de servicios | company | operador, prestador, prestador servicio, concesionario, distribuidor, comercializador, generador, transportador, transportadora, empresa prestadora, gestor, agente, comprador, corresponsal, emisor |
 banco | Entidad financiera | company | banco, entidad financiera, entidad bancaria, cooperativa financiera, aseguradora financiera |
@@ -130,11 +130,11 @@ gas | Gas | thing | gas, gas natural, cilindro |
 aseo | Aseo y residuos | thing | aseo, residuo, residuo solido, basura, reciclaje, escombro, relleno sanitario, disposicion final, barrido, material aprovechable, reciclador, bodega reciclaje |
 telecomunicacion | Internet y telecomunicaciones | thing | internet, telefonia, telecomunicacion, wifi, conectividad, banda ancha, red movil, fibra optica, telefonia movil, television, radio, emisora, acceso internet, trafico, hfc, zona wifi |
 servicio | Servicio | thing | servicio, servicio publico, servicio domiciliario, portafolio, cobertura servicio |
-aire | Calidad del aire, clima y ruido | thing | aire, calidad aire, contaminante, pm10, pm2, o3, no2, so2, co, ruido, clima, viento, temperatura ambiente, humedad, radiacion solar, meteorologia, emision, gei, presion atmosferica, inmision |
+aire | Calidad del aire, clima y ruido | thing | aire, calidad aire, contaminante, pm10, pm2, o3, no2, so2, co, ruido, clima, viento, temperatura ambiente, humedad, radiacion solar, meteorologia, emision atmosferica, emision contaminante, emision gas, gei, presion atmosferica, inmision |
 cultivo | Cultivo | thing | cultivo, siembra, cosecha, variedad, area sembrada, area cosechada, semilla, pasto, cultivo permanente, cultivo transitorio, coca, areacoca | cultivo
 animal | Animal o ganado | thing | animal, ganado, pesca, desembarco pesquero, bovino, porcino, ave, equino, ovino, caprino, bufalo, semoviente, pez, felino, canino, perro, gato, macho, hembra, ternero, vaca, toro, cerdo, gallina, colmena, mascota, acuicola, acuicultura, alevino, inventario ganado |
 especie | Especie o árbol | thing | especie, arbol, flora, fauna, genero especie, familia taxonomica, taxon, planta viva, orden taxonomico, reino, individuo arboreo, arbolado, espécimen, especimen | especie
-suelo | Suelo y uso del territorio | thing | suelo, uso suelo, uso, cobertura tierra, aptitud, clasificacion suelo, estrato suelo, pendiente, erosion, pot, tratamiento urbanistico, destino economico, tierra, geologia, falla, unidad geologica, clase agrologica |
+suelo | Suelo y uso del territorio | thing | suelo, uso suelo, uso, cobertura tierra, aptitud, clasificacion suelo, estrato suelo, erosion, pot, tratamiento urbanistico, destino economico, tierra, geologia, falla, unidad geologica, clase agrologica |
 sangre | Sangre y donación | thing | sangre, donacion, factor rh, organo, trasplante |
 
 # Health events

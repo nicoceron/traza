@@ -77,6 +77,8 @@ impl Mapped {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Privacy {
     Open,
+    /// A company in some rows and a person in others. Only the rows of companies can come.
+    Mixed,
     /// About someone's health, origin, beliefs or orientation. Only in totals, never per person.
     Sensitive,
     /// Points to one person. Traza never brings it.
@@ -133,7 +135,7 @@ pub fn read(model: &'static Model, table: &Table) -> Reading {
         }
     }
     let subject = record.map(|record| record.thing);
-    let people = about_people(&table.cols, &meanings, subject);
+    let people = about_people(&table.cols, &meanings, record);
     confirm_wide(&mut meanings, &table.cols);
     let columns: Vec<Mapped> = meanings
         .into_iter()
@@ -278,27 +280,114 @@ fn privacy(
     {
         return Privacy::Personal;
     }
-    if meaning.sensitive || meaning.convert == "delicado" {
+    let ill = people
+        && meaning.thing.is_some_and(|thing| {
+            matches!(thing.id, "enfermedad" | "medicamento" | "procedimiento" | "vacunacion")
+        });
+    if meaning.sensitive || meaning.convert == "delicado" || ill && value {
         return Privacy::Sensitive;
+    }
+    // Contractors and merchants are companies in some rows and people in others.
+    let either = |thing: &Thing| match thing.id {
+        "proveedor" => true,
+        "empresa" | "establecimiento" => subject.is_some_and(|subject| subject.id == thing.id),
+        _ => false,
+    };
+    let points = matches!(says.id, "nit" | "nombre" | "telefono" | "correo" | "direccion");
+    if points && meaning.thing.or(subject).is_some_and(either) {
+        return Privacy::Mixed;
     }
     Privacy::Open
 }
 
-fn about_people(cols: &[Column], meanings: &[Meaning], subject: Option<&'static Thing>) -> bool {
-    let subject_person = subject.is_some_and(|thing| thing.class == Class::Person);
-    let says = |id: &str| meanings.iter().any(|m| m.says.is_some_and(|says| says.id == id));
-    let named = meanings.iter().zip(cols).any(|(meaning, col)| {
-        let person = meaning
-            .thing
-            .map_or(subject_person, |thing| thing.class == Class::Person && !public_role(thing));
-        let text = col.kind != Kind::Checkbox;
-        meaning.says.is_some_and(|says| {
-            says.id == "documento"
-                || person && text && matches!(says.id, "nombre" | "fecha_nacimiento")
-        })
-    });
-    let counted = says("cantidad");
-    named || says("edad") && says("sexo") && !counted
+/// What describes one person. Two of them with nothing counted mean that each row is someone.
+const OF_ONE: &[&str] = &[
+    "sexo",
+    "edad",
+    "grupo_edad",
+    "etnia",
+    "discapacidad",
+    "estado_civil",
+    "nivel_educativo",
+    "ocupacion",
+    "estrato",
+    "nacionalidad",
+    "orientacion_sexual",
+    "regimen_salud",
+    "tipo_sangre",
+    "parentesco",
+    "fecha_nacimiento",
+    "poblacion_especial",
+    "condicion_salud",
+    "tipo_documento",
+];
+
+/// Things that are never one person, whatever columns describe the people around them.
+const NOT_ONE: &[&str] = &[
+    "informacion", "serie_documental", "norma", "documento", "programa", "indicador", "suelo",
+    "presupuesto", "ingreso", "estado_financiero", "via", "espacio", "aire", "agua", "mineral",
+    "energia", "equipo", "software", "lugar", "cuenca", "area_protegida", "municipio", "ruta",
+    "empresa", "establecimiento", "proveedor", "operador", "entidad", "prestador_salud",
+    "biblioteca", "especie", "medicamento", "impuesto", "precio", "corporacion", "aseo",
+];
+
+fn about_people(
+    cols: &[Column],
+    meanings: &[Meaning],
+    record: Option<&'static Record>,
+) -> bool {
+    // The registers of the transparency law list documents, never people.
+    if record.is_some_and(|record| record.topic.id == "transparencia") {
+        return false;
+    }
+    let subject = record.map(|record| record.thing);
+    let is_person = subject.is_some_and(|thing| thing.class == Class::Person);
+    let never = subject.is_some_and(|thing| NOT_ONE.contains(&thing.id));
+    let pairs = || meanings.iter().zip(cols);
+    let someone = |thing: &Thing| {
+        !public_role(thing) && !matches!(thing.class, Class::Company | Class::Office)
+    };
+    let named = !never
+        && pairs().any(|(meaning, col)| {
+            let Some(says) = meaning.says else { return false };
+            let text = col.kind != Kind::Checkbox;
+            match says.id {
+                "documento" => meaning.thing.is_none_or(someone),
+                "nombre" | "fecha_nacimiento" => {
+                    text && meaning.thing.map_or(is_person, |thing| {
+                        thing.class == Class::Person && !public_role(thing)
+                    })
+                }
+                _ => false,
+            }
+        });
+    // A column that totals the row: "Cantidad", "Número de casos", "Total estudiantes".
+    let counted = pairs().any(|(meaning, col)| {
+        let total = col.kind != Kind::Checkbox
+            && meaning.says.is_some_and(|says| says.id == "cantidad")
+            && meaning.detail.split_whitespace().count() <= 1;
+        total
+            && meaning.thing.is_none_or(|thing| {
+                matches!(thing.class, Class::Person | Class::Group)
+                    && !matches!(thing.id, "hogar" | "menor")
+                    || subject.is_some_and(|subject| subject.id == thing.id)
+                    || matches!(thing.id, "enfermedad" | "delito" | "nacimiento" | "defuncion")
+            })
+    }) || pairs().filter(|(meaning, _)| period(&meaning.detail).is_some()).count() >= 3;
+    let mut traits: Vec<&str> = meanings
+        .iter()
+        .filter(|meaning| meaning.thing.is_none_or(someone))
+        .filter_map(|meaning| meaning.says.map(|says| says.id))
+        .filter(|id| OF_ONE.contains(id))
+        .collect();
+    traits.sort_unstable();
+    traits.dedup();
+    let enough = match (is_person, never) {
+        (true, _) => 1,
+        (_, true) => 4,
+        _ => 2,
+    };
+    named || !counted && traits.len() >= enough
 }
 
 /// People named for their position, not for who they are.

@@ -80,6 +80,11 @@ pub struct Phrase {
 }
 
 impl Phrase {
+    /// Whether it asks for the whole name.
+    pub fn whole(&self) -> bool {
+        self.whole
+    }
+
     fn fits(&self, kind: Kind) -> bool {
         self.kind.is_none_or(|wanted| wanted == kind)
     }
