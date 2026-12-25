@@ -139,11 +139,10 @@ impl Lake {
     pub fn drop_table(&self, dataset: &str) -> Result<()> {
         let _turn = self.changing.lock();
         self.clear(dataset)?;
+        // In this order nobody can open it again before its file is gone.
+        local::remove(&self.root, dataset)?;
         self.tables.forget(dataset);
-        let removed = local::remove(&self.root, dataset);
-        // Somebody may have opened it again before its file was gone.
-        self.tables.forget(dataset);
-        removed
+        Ok(())
     }
 
     /// Answers a question from the downloaded table or from the source.
