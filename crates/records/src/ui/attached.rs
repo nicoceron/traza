@@ -8,7 +8,7 @@ use traza_web::{
     axum::{
         extract::{DefaultBodyLimit, FromRequest, Request},
         handler::Handler,
-        routing::get,
+        routing::{get, post},
     },
     html, redirect_with,
     ui::{self, Mark},
@@ -18,6 +18,7 @@ use super::{
     answer::{Look, Step, show},
     asked::rules,
     files_form, kept,
+    submit::outside,
 };
 use crate::{
     api::{
@@ -35,8 +36,8 @@ use crate::{
 pub(super) fn routes() -> Routes {
     let room = DefaultBodyLimit::max(UPLOAD_BODY);
     Routes::new()
-        .route("/submit/documentos", get(papers).post(add.layer(room)))
-        .form("/submit/documentos/{document}/retiro", take_back)
+        .route("/submit/documentos", outside(get(papers).post(add.layer(room))))
+        .route("/submit/documentos/{document}/retiro", outside(post(take_back)))
 }
 
 async fn papers(visitor: Visitor, Query(_): Query<Look>) -> Out<Response> {

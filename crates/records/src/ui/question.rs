@@ -42,7 +42,7 @@ pub(super) fn section(form: &Template, edits: bool) -> Html {
                 ul.items {
                     @for (at, field) in fields.iter().enumerate() {
                         @let own = path(&format!("/{}", field.field_id));
-                        li {
+                        li id={ "pregunta-" (field.field_id) } {
                             div {
                                 h3 { @if edits { a href=(own) { (field.label) } } @else { (field.label) } }
                                 @if !field.help.is_empty() { p { (field.help) } }
@@ -61,6 +61,11 @@ pub(super) fn section(form: &Template, edits: bool) -> Html {
             }
         }
     }
+}
+
+/// Where a question is in the page of its form.
+fn anchor(field: &str) -> String {
+    format!("#pregunta-{field}")
 }
 
 /// Answers a person types, so their length matters.
@@ -210,7 +215,7 @@ async fn save(
         *place = form.question(place.field_id.clone(), &place.when)?;
         Ok(())
     })?;
-    Ok(redirect_with(href(&id, "#preguntas"), "Pregunta guardada en el borrador"))
+    Ok(redirect_with(href(&id, &anchor(&field)), "Pregunta guardada en el borrador"))
 }
 
 async fn reorder(
@@ -223,7 +228,7 @@ async fn reorder(
         form.apply(content.fields.as_mut_slice(), at);
         Ok(())
     })?;
-    Ok(redirect_with(href(&id, "#preguntas"), "Orden guardado en el borrador"))
+    Ok(redirect_with(href(&id, &anchor(&field)), "Orden guardado en el borrador"))
 }
 
 async fn remove(

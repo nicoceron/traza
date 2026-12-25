@@ -14,6 +14,7 @@ use crate::{
     chain::Chained,
     declaration::{self, SourceKind},
     document::{self, DocumentView, Reason},
+    intake,
     portal::Submission,
     request::{self, Request, Revoke, Status},
     template::{AnswerKind, Asked},
@@ -36,6 +37,8 @@ struct Opened {
     files: Vec<DocumentView>,
     /// The declaration of owners someone already made from the answer.
     declared: Option<String>,
+    /// Someone ordered to preserve the case, so nothing of it is erased for now.
+    held: bool,
 }
 
 fn find(tx: &Tx, case: &str, id: &str) -> Result<(Request, Status)> {
@@ -63,7 +66,8 @@ fn open(tx: &Tx, cases: &Cases, case: &str, id: &str) -> Result<Opened> {
         .into_iter()
         .find(from_here)
         .map(|item| item.declaration_id.to_string());
-    Ok(Opened { sheet, request, status, answer, files, declared })
+    let held = intake::on_hold(tx, case)?;
+    Ok(Opened { sheet, request, status, answer, files, declared, held })
 }
 
 async fn one(caller: Caller, Path((case, id)): Path<(String, String)>) -> Out<Page> {
@@ -97,6 +101,8 @@ async fn one(caller: Caller, Path((case, id)): Path<(String, String)>) -> Out<Pa
     }))
 }
 
+const KEPT: &str = "Lo que hayan escrito o subido sin enviar se borrará cuando se levante la orden de conservar el caso. Mientras tanto nadie puede verlo.";
+
 fn standing(opened: &Opened, caller: &Caller) -> Html {
     let request = &opened.request;
     let day = |at: At| time::date(at.local_date());
@@ -113,6 +119,7 @@ fn standing(opened: &Opened, caller: &Caller) -> Html {
             html! {
                 p { (request.revocation_reason) }
                 p.muted { "La anuló " (who) @if let Some(at) = request.revoked_at { ", " (time::moment(at)) } "." }
+                @if opened.held { p { (KEPT) } }
                 (retry)
             },
         ),
@@ -120,7 +127,7 @@ fn standing(opened: &Opened, caller: &Caller) -> Html {
             Tone::Warn,
             &format!("El enlace venció el {} sin respuesta", day(request.expires_at)),
             html! {
-                p { "Lo que hayan escrito o subido sin enviar se borró." }
+                p { @if opened.held { (KEPT) } @else { "Lo que hayan escrito o subido sin enviar se borró." } }
                 (retry)
             },
         ),
@@ -264,12 +271,17 @@ fn task(opened: &Opened, caller: &Caller) -> Html {
 
 fn farewell(opened: &Opened) -> Html {
     let request = &opened.request;
+    let when = if opened.held {
+        "se borrará cuando se levante la orden de conservar el caso"
+    } else {
+        "se borra"
+    };
     danger_form(
         &href(&request.case_id, &format!("solicitudes/{}/anulacion", request.request_id)),
         "Anular la solicitud",
         html! {
             (ui::hidden("version", request.revision))
-            p { "El enlace deja de servir de inmediato. Lo que la otra empresa escribió o subió y no ha enviado se borra. No se puede deshacer." }
+            p { "El enlace deja de servir de inmediato. Lo que la otra empresa escribió o subió y no ha enviado " (when) ". No se puede deshacer." }
             (ui::textarea("reason", "Por qué la anulas").max(2000).hint("Al menos 10 caracteres. Solo lo ve tu equipo."))
         },
     )

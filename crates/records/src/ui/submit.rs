@@ -5,10 +5,15 @@
 use http::StatusCode;
 use serde::Deserialize;
 use traza_db::Tx;
-use traza_kit::{At, Error, time, unchecked};
+use traza_kit::{At, Error, error::Kind, time, unchecked};
 use traza_web::{
-    Form, Html, Out, Page, Response, Routes, ToHtml,
-    axum::response::IntoResponse,
+    Fault, Form, Html, Out, Page, Response, Routes, Shared, ToHtml,
+    axum::{
+        extract::Request,
+        middleware::{Next, from_fn},
+        response::IntoResponse,
+        routing::{MethodRouter, get, post},
+    },
     html, redirect, redirect_with,
     ui::{self, Section},
 };
@@ -16,13 +21,34 @@ use traza_web::{
 use super::{answer::Step, asked::terms, owners, request::answer};
 use crate::{
     portal::{self, PortalFile, PortalView, Session, Submission},
-    visitor::{Visitor, forget, remember},
+    visitor::{Visitor, forget, remember, scripted},
 };
 
 pub(super) const DOOR: &str = "/submit";
 
 pub(super) fn routes() -> Routes {
-    Routes::new().page(DOOR, door).form(DOOR, enter).form("/submit/salida", leave)
+    Routes::new()
+        .route(DOOR, outside(get(door).post(enter)))
+        .route("/submit/salida", outside(post(leave)))
+}
+
+/// An address for people without an account. When it refuses something it also says so in a page
+/// of theirs, without the menu or the sign in of the workspace.
+pub(super) fn outside(route: MethodRouter<Shared>) -> MethodRouter<Shared> {
+    route.layer(from_fn(told_plainly))
+}
+
+async fn told_plainly(request: Request, next: Next) -> Response {
+    // With the script, the form itself tells it.
+    let scripted = scripted(request.headers());
+    let back = Step::at(request.uri().path()).map_or(DOOR, Step::path);
+    let response = next.run(request).await;
+    match response.extensions().get() {
+        Some(Fault(error)) if !scripted && error.status() < 500 => {
+            failed(error, back).into_response()
+        }
+        _ => response,
+    }
 }
 
 /// Moments an outsider reads carry their time zone.
@@ -36,12 +62,11 @@ pub(super) fn visit(
     page: impl FnOnce(&PortalView, &str) -> Response,
 ) -> Out<Response> {
     let app = &visitor.app;
-    let Some(session) = visitor.previous() else { return Ok(closed().into_response()) };
+    let Some(session) = visitor.previous() else { return Ok(closed(OPEN_IT).into_response()) };
     let look = |tx: &Tx| portal::invitation(tx, session, visitor.antivirus());
     match app.db.read(&visitor.who, look) {
         Ok((view, sender)) => alive(visitor, page(&view, &sender)),
-        Err(error) if error.detail("session").is_some() => Ok(forget(app, closed())?),
-        Err(error) if error.status() == 401 => Ok(forget(app, refused(&error, None))?),
+        Err(error) if error.kind() == Kind::Unauthorized => Ok(forget(app, failed(&error, DOOR))?),
         Err(error) => Err(error.into()),
     }
 }
@@ -82,20 +107,39 @@ fn key_form(shown: bool) -> Html {
     }
 }
 
+const OPEN_IT: &str = "Entra con el enlace que te enviaron. Mientras siga vigente, encontrarás lo que habías guardado.";
+
 /// Nobody has opened a link in this browser, or its session ended.
-fn closed() -> Page {
+fn closed(why: &str) -> Page {
     plain("Abre tu formulario")
-        .lead("Entra con el enlace que te enviaron. Mientras siga vigente, encontrarás lo que habías guardado.")
+        .lead(why)
         .body(html! {
             (key_form(true))
             p.muted { "Esta página solo sirve para responder a una empresa que te pidió información. Si no tienes un enlace, pídeselo a quien te escribió." }
         })
 }
 
+/// What went wrong with something sent from the page at `back`.
+fn failed(error: &Error, back: &str) -> Page {
+    let title = match error.kind() {
+        Kind::Unauthorized if error.detail("session").is_some() => return closed(error.message()),
+        Kind::Unauthorized => return refused(error, None),
+        Kind::Conflict => "Esto cambió mientras lo veías",
+        _ => "Falta corregir algo",
+    };
+    plain(title).status(status(error)).lead(error.message()).body(html! {
+        div.row { (ui::main_btn(back, "Volver al formulario")) }
+    })
+}
+
+fn status(error: &Error) -> StatusCode {
+    StatusCode::from_u16(error.status()).unwrap_or(StatusCode::BAD_REQUEST)
+}
+
 /// The link does not open. `other` is a different form still open in this browser.
 fn refused(error: &Error, other: Option<&PortalView>) -> Page {
     plain("No se puede abrir")
-        .status(StatusCode::from_u16(error.status()).unwrap_or(StatusCode::UNAUTHORIZED))
+        .status(status(error))
         .lead(error.message())
         .body(html! {
             @if let Some(view) = other {
@@ -162,6 +206,14 @@ pub(super) fn exit(why: impl ToHtml, text: &str) -> Html {
     }
 }
 
+/// Only the script keeps what is written as it goes. Without it, each step keeps its own.
+pub(super) fn saves_itself(how: &str) -> Html {
+    html! {
+        span.scripted { (how) " " }
+        noscript { "Cada paso se guarda al tocar Continuar. " }
+    }
+}
+
 fn welcome(view: &PortalView, sender: &str) -> Page {
     let asked = &view.requirements;
     let steps = Step::of(asked);
@@ -197,7 +249,7 @@ fn welcome(view: &PortalView, sender: &str) -> Page {
             (terms(&view.purpose_notice, &view.retention_notice))
             section {
                 div.row { (ui::main_btn(first, if started { "Seguir donde ibas" } else { "Empezar" })) }
-                p.muted { "Lo que escribas se guarda solo. Puedes cerrar la página y volver con el mismo enlace." }
+                p.muted { (saves_itself("Lo que escribas se guarda solo.")) "Puedes cerrar la página y volver con el mismo enlace." }
                 p.muted { "Traza es el servicio con el que " (sender) " recibe estas respuestas. Solo su equipo puede verlas. Si no esperabas esta solicitud, confírmala por otro medio antes de responder." }
             }
             (key_form(false))
@@ -222,6 +274,7 @@ fn received(view: &PortalView, receipt: &Submission, sender: &str) -> Page {
                     ("Firmó", html! { (receipt.signer_name) small { (receipt.signer_role) } }),
                 ]))
                 div.row { button.btn.main type="button" data-print { "Guardar o imprimir" } }
+                noscript { p.muted { "Para guardarlo, imprime esta página desde el menú de tu navegador." } }
             }
             (summary(view, receipt))
             (exit("Si este equipo no es tuyo, cierra el comprobante antes de irte. Después no podrás volver a verlo.", "Cerrar el comprobante"))

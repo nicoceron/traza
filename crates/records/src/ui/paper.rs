@@ -45,7 +45,7 @@ pub(super) fn section(form: &Template, edits: bool) -> Html {
                 ul.items {
                     @for (at, paper) in papers.iter().enumerate() {
                         @let own = path(&format!("/{}", paper.document_key));
-                        li {
+                        li id={ "documento-" (paper.document_key) } {
                             div {
                                 h3 { @if edits { a href=(own) { (paper.label) } } @else { (paper.label) } }
                                 @if !paper.description.is_empty() { p { (paper.description) } }
@@ -104,6 +104,11 @@ fn editor(form: &Template, paper: Option<&Paper>, known: &Known) -> Html {
 async fn new(caller: Caller, Path(id): Path<String>) -> Out<Page> {
     let (form, known) = editable(&caller, &id)?;
     Ok(part(&form, "Agregar un documento").body(editor(&form, None, &known)))
+}
+
+/// Where a paper is in the page of its form.
+fn anchor(key: &str) -> String {
+    format!("#documento-{key}")
 }
 
 fn find(content: &Content, key: &str) -> Result<usize> {
@@ -202,7 +207,7 @@ async fn save(
         *place = form.paper(place.document_key.clone(), &place.when)?;
         Ok(())
     })?;
-    Ok(redirect_with(href(&id, "#documentos"), "Documento guardado en el borrador"))
+    Ok(redirect_with(href(&id, &anchor(&paper)), "Documento guardado en el borrador"))
 }
 
 async fn reorder(
@@ -215,7 +220,7 @@ async fn reorder(
         form.apply(content.documents.as_mut_slice(), at);
         Ok(())
     })?;
-    Ok(redirect_with(href(&id, "#documentos"), "Orden guardado en el borrador"))
+    Ok(redirect_with(href(&id, &anchor(&paper)), "Orden guardado en el borrador"))
 }
 
 async fn remove(

@@ -487,6 +487,8 @@
     main { padding-top: 1.5rem; }
     .facts.lines > div { grid-template-columns: minmax(0, 1fr); }
   }
+  /* What only a script can do, or is only true with it. */
+  @media (scripting: none) { [data-add], [data-remove], [data-copy], [data-print], .scripted { display: none; } }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation: none !important; transition: none !important; }
     @view-transition { navigation: none; }

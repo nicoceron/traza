@@ -115,17 +115,14 @@ pub(crate) fn choices(
         found.push((Link { kind, reference_id, reference_sha256: sha.clone() }, label));
         Ok(())
     };
-    for view in document::of_case(tx, case)? {
+    let files = document::of_case(tx, case)?;
+    for view in &files {
         let document = &view.document;
         // What the other company has not handed in yet is still theirs.
         let ours = document.request_id.is_none() || intake::submitted(tx, document)?;
         if ours && document.quarantine == Quarantine::Clean {
-            add(
-                LinkKind::Document,
-                &document.document_id,
-                &document.object.sha256,
-                view.title().into(),
-            )?;
+            let (id, sha) = (&document.document_id, &document.object.sha256);
+            add(LinkKind::Document, id, sha, view.title_among(&files))?;
         }
     }
     for view in extraction::of_case(tx, case)? {

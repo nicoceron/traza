@@ -11,7 +11,7 @@ use traza_db::Key;
 use traza_kit::{Digest, Error, Result, Str, error::explain, time, unchecked};
 use traza_web::{
     Form, Html, Out, Page, Query, Response, Routes,
-    axum::response::IntoResponse,
+    axum::{response::IntoResponse, routing::get},
     html, redirect,
     ui::{self, Section, Tone},
 };
@@ -21,7 +21,7 @@ use super::{
     owners,
     parties::{self, Listed},
     request::answer,
-    submit::{DOOR, alive, exit, moment, visit},
+    submit::{DOOR, alive, exit, moment, outside, saves_itself, visit},
 };
 use crate::{
     answers::{self, Problem},
@@ -33,14 +33,11 @@ use crate::{
 
 pub(super) fn routes() -> Routes {
     Routes::new()
-        .page("/submit/preguntas", questions)
-        .form("/submit/preguntas", save_questions)
+        .route("/submit/preguntas", outside(get(questions).post(save_questions)))
         .form("/submit/preguntas/borrador", draft_questions)
-        .page("/submit/duenos", holders)
-        .form("/submit/duenos", save_holders)
+        .route("/submit/duenos", outside(get(holders).post(save_holders)))
         .form("/submit/duenos/borrador", draft_holders)
-        .page("/submit/enviar", review)
-        .form("/submit/enviar", sign)
+        .route("/submit/enviar", outside(get(review).post(sign)))
 }
 
 /// A part of the answer. Each request only has the parts it needs, and always the last one.
@@ -66,6 +63,12 @@ impl Step {
         }
         steps.push(Self::Review);
         steps
+    }
+
+    /// The part that an address belongs to.
+    pub fn at(path: &str) -> Option<Self> {
+        let all = [Self::Questions, Self::Owners, Self::Papers, Self::Review];
+        all.into_iter().find(|step| path.starts_with(step.path()))
     }
 
     pub const fn path(self) -> &'static str {
@@ -113,7 +116,7 @@ pub(super) fn show(
             (ui::steps(&labels, at))
             div.narrow { (body(view)) }
             div.narrow { (exit(html! {
-                @if step != Step::Review { "Lo que escribes o subes se guarda solo. " }
+                @if step != Step::Review { (saves_itself("Lo que escribes o subes se guarda solo.")) }
                 "Puedes volver con el mismo enlace hasta el " (moment(view.expires_at)) ". Si este equipo no es tuyo, cierra el formulario antes de irte."
             }, "Cerrar el formulario")) }
         };
@@ -281,7 +284,13 @@ fn keep_holders(visitor: &Visitor, form: &Listed, draft: bool, key: &Key) -> Res
 }
 
 async fn save_holders(visitor: Visitor, Form(key, form): Form<Listed>) -> Out<Response> {
-    keep_holders(&visitor, &form, false, &key)?;
+    if let Err(error) = keep_holders(&visitor, &form, false, &key) {
+        // The script keeps every row as it is written. Without it, this is the moment.
+        if !visitor.scripted {
+            keep_holders(&visitor, &form, true, &Key::random()).ok();
+        }
+        return Err(error.into());
+    }
     after(&visitor, Step::Owners)
 }
 

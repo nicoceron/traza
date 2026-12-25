@@ -39,6 +39,8 @@ struct Papers {
     files: Vec<DocumentView>,
     /// How many files the other company has uploaded without sending its answer.
     waiting: usize,
+    /// How many it never sent and nobody may erase yet.
+    left: usize,
     values: Vec<ExtractionView>,
     proofs: Proofs,
     requests: Vec<RequestView>,
@@ -56,19 +58,28 @@ async fn overview(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let antivirus = caller.get::<Records>().antivirus.is_some();
     let papers = caller.read(|tx| {
         let sheet = Sheet::open(tx, &case, cases)?;
-        let (mut files, mut waiting) = (Vec::new(), 0);
+        let requests = request::of_case(tx, &case)?;
+        let open = |file: &Document| {
+            let mut from = requests.iter().filter(|view| view.open());
+            from.any(|view| Some(&view.request.request_id) == file.request_id.as_ref())
+        };
+        let (mut files, mut waiting, mut left) = (Vec::new(), 0, 0);
         for view in document::of_case(tx, &case)? {
             if ours(tx, &view.document)? {
                 files.push(view);
-            } else if !view.document.quarantine.removed() {
+            } else if open(&view.document) && !view.document.quarantine.removed() {
                 waiting += 1;
+            } else if !view.document.quarantine.removed() {
+                left += 1;
             }
         }
         Ok(Papers {
             values: extraction::of_case(tx, &case)?,
             proofs: Proofs::of(tx, &sheet.work)?,
             owners: declaration::of_case(tx, &case)?,
-            requests: request::of_case(tx, &case)?,
+            // Without an order to keep them, those files are already on their way out.
+            left: if intake::on_hold(tx, &case)? { left } else { 0 },
+            requests,
             sheet,
             files,
             waiting,
@@ -118,6 +129,12 @@ fn files(papers: &Papers, caller: &Caller, antivirus: bool) -> Html {
                 p.muted {
                     "La otra empresa ya subió " (fmt::count(papers.waiting as i64, "archivo", "archivos"))
                     " y todavía no ha enviado su respuesta. Los verás aquí cuando la envíe."
+                }
+            }
+            @if papers.left > 0 {
+                p.muted {
+                    "La otra empresa no alcanzó a enviar " (fmt::count(papers.left as i64, "archivo", "archivos"))
+                    ". Lo que no se envió se borrará cuando se levante la orden de conservar el caso."
                 }
             }
             @if !gone.is_empty() {

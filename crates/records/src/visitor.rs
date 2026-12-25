@@ -1,7 +1,7 @@
 //! Someone from outside, known only by the cookie that opening their link left.
 
 use axum::extract::FromRequestParts;
-use http::{HeaderValue, header, request::Parts};
+use http::{HeaderMap, HeaderValue, header, request::Parts};
 use traza_db::Actor;
 use traza_kit::{At, Error, Result};
 use traza_web::{
@@ -17,7 +17,13 @@ use crate::portal::{self, PortalView, Session};
 pub(crate) struct Visitor {
     pub app: Shared,
     pub who: Actor,
+    /// The page sent this with its script, which shows any problem in place.
+    pub scripted: bool,
     session: Option<String>,
+}
+
+pub(crate) fn scripted(headers: &HeaderMap) -> bool {
+    headers.contains_key("x-traza")
 }
 
 impl Visitor {
@@ -55,6 +61,7 @@ impl FromRequestParts<Shared> for Visitor {
         Ok(Self {
             app: app.clone(),
             who: Actor::public(&req.trace),
+            scripted: scripted(&parts.headers),
             session: session.map(Into::into),
         })
     }

@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use traza_cases::{folder, work::Provenance};
 use traza_db::Tx;
-use traza_kit::{At, Digest, Error, Identifier, Page, Result, Str, choice, digest};
+use traza_kit::{At, Digest, Error, Identifier, Page, Result, Str, choice, digest, time};
 
 use crate::{
     chain::{self, Chained, stamp},
@@ -260,6 +260,15 @@ impl DocumentView {
     /// Its name, or words for a file that no longer has one.
     pub fn title(&self) -> &str {
         self.display_name.as_deref().unwrap_or("Documento eliminado")
+    }
+
+    /// Its name in a list to choose from. Files with the same name also say when each one came.
+    pub(crate) fn title_among(&self, others: &[Self]) -> String {
+        let title = self.title();
+        if others.iter().filter(|other| other.title() == title).count() < 2 {
+            return title.into();
+        }
+        format!("{title}, del {}", time::moment(self.document.uploaded_at))
     }
 }
 

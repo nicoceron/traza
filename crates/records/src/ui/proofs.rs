@@ -62,20 +62,15 @@ impl Proofs {
 }
 
 impl Asked {
-    fn waiting(&self) -> impl Iterator<Item = &Proof> {
-        self.offered.iter().filter(|proof| proof.state == ProofState::Proposed)
-    }
-
     fn standing(&self, files: &[DocumentView], now: At) -> Standing {
-        let kept = |proof: &&Proof| {
-            proof.state == ProofState::Accepted
-                && file_of(files, proof)
-                    .is_some_and(|view| view.document.quarantine == Quarantine::Clean)
+        let with = |state| {
+            let counts = move |proof: &&Proof| proof.state == state && counts(files, proof);
+            self.offered.iter().filter(counts)
         };
-        let until = self.offered.iter().filter(kept).map(|proof| proof.lasts_until(&self.rule));
+        let until = with(ProofState::Accepted).map(|proof| proof.lasts_until(&self.rule));
         match until.max() {
             Some(until) if until > now => Standing::Valid(until),
-            _ if self.waiting().next().is_some() => Standing::Waiting,
+            _ if with(ProofState::Proposed).next().is_some() => Standing::Waiting,
             Some(until) => Standing::Over(until),
             None => Standing::Missing,
         }
@@ -84,6 +79,11 @@ impl Asked {
 
 fn file_of<'a>(files: &'a [DocumentView], proof: &Proof) -> Option<&'a DocumentView> {
     files.iter().find(|view| view.document.document_id == proof.document_id)
+}
+
+/// An answer is worth nothing while its file cannot be opened.
+fn counts(files: &[DocumentView], proof: &Proof) -> bool {
+    file_of(files, proof).is_some_and(|view| view.document.quarantine == Quarantine::Clean)
 }
 
 fn title<'a>(files: &'a [DocumentView], proof: &Proof) -> &'a str {
@@ -144,7 +144,9 @@ fn one(sheet: &Sheet, asked: &Asked, files: &[DocumentView], caller: &Caller) ->
             div.stack {
                 p.muted { (rule.rationale) " Un archivo aceptado vale " (span(rule.freshness_hours)) "." }
                 @if !asked.offered.is_empty() { (offered(sheet, asked, files)) }
-                @for proof in &asked.offered { (answer(sheet, proof, files, caller)) }
+                @for proof in asked.offered.iter().filter(|proof| counts(files, proof)) {
+                    (answer(sheet, proof, files, caller))
+                }
                 @if answered && !concluded {
                     p { "Falta registrar la conclusión en " a href=(sheet.href("verificaciones")) { "Verificaciones" } "." }
                 }
@@ -166,9 +168,13 @@ fn offered(sheet: &Sheet, asked: &Asked, files: &[DocumentView]) -> Html {
             ProofState::Rejected => "Lo rechazó",
             ProofState::Withdrawn => "Lo retiró",
         };
+        let state = match file_of(files, proof) {
+            Some(view) if !counts(files, proof) => words::file(&view.document, false),
+            _ => words::proof(proof.state),
+        };
         let item = Item::new(href(case, &proof.document_id), title(files, proof))
             .meta(format!("{what} {who}, {}", time::moment(proof.updated_at)))
-            .aside(words::proof(proof.state));
+            .aside(state);
         if proof.rationale.is_empty() { item } else { item.body(&*proof.rationale) }
     }))
 }
@@ -226,7 +232,7 @@ fn offer(sheet: &Sheet, rule: &PolicyCheck, files: &[DocumentView], caller: &Cal
     let usable: Vec<_> = files
         .iter()
         .filter(clean)
-        .map(|view| Choice::new(&*view.document.document_id, view.title()))
+        .map(|view| Choice::new(&*view.document.document_id, view.title_among(files)))
         .collect();
     if usable.is_empty() {
         return html! {

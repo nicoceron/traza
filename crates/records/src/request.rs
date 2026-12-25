@@ -192,6 +192,13 @@ impl Chained for Request {
     stamp!();
 }
 
+impl RequestView {
+    /// Whether the other company can still answer.
+    pub fn open(&self) -> bool {
+        matches!(self.effective_status, Status::Issued | Status::Opened)
+    }
+}
+
 impl Request {
     pub fn standing(&self, now: At) -> Status {
         let open = matches!(self.status, Status::Issued | Status::Opened);
@@ -463,15 +470,16 @@ pub fn revoke(tx: &Tx, id: &str, body: &Revoke, key: &Key) -> Result<RequestView
     Ok(view(tx, saved))
 }
 
-/// Removes what an unanswered request left: its draft, its open sessions and the files nobody
-/// handed in. While the case must be preserved the files stay, and [`tidy`] comes back for them.
+/// Removes what an unanswered request left: its open sessions, its draft and the files nobody
+/// handed in. While the case must be preserved only the sessions go, and [`tidy`] comes back for
+/// the rest.
 fn clear(tx: &Tx, request: &Request, reason: &str) -> Result<usize> {
     let of = (tx.tenant()?, request.request_id.as_str());
-    tx.run("DELETE FROM kyb_submission_draft WHERE tenant_id = ? AND request_id = ?", of)?;
     tx.run("DELETE FROM kyb_portal_session WHERE tenant_id = ? AND request_id = ?", of)?;
     if intake::on_hold(tx, &request.case_id)? {
         return Ok(0);
     }
+    tx.run("DELETE FROM kyb_submission_draft WHERE tenant_id = ? AND request_id = ?", of)?;
     let files: Vec<String> = tx.values(
         "SELECT document_id FROM document_state WHERE tenant_id = ? AND request_id = ?
            AND quarantine NOT IN ('deletion_pending', 'deleted') ORDER BY document_id",
