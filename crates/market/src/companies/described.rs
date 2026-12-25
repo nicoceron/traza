@@ -5,12 +5,13 @@ use std::{
     collections::{BTreeMap, BTreeSet},
 };
 
+use futures::future::join_all;
 use traza_kit::{Error, Result, text::words};
 use traza_net::{Evidence, Lake};
 use traza_web::App;
 
 use super::{
-    directory::{Company, Directory, POOL},
+    directory::{Company, Directory},
     known::{remember, remembered},
     search::by_nit,
 };
@@ -58,28 +59,52 @@ pub async fn describe(app: &App, nit: &str) -> Result<Described> {
     Ok(out)
 }
 
-/// The descriptions of several companies, main one first, to show them in a list. The ones
-/// that no directory describes are missing.
-pub async fn describe_many(app: &App, nits: &[String]) -> Result<BTreeMap<String, Vec<Company>>> {
+/// The descriptions of several companies, by number.
+pub struct Many {
+    /// The main description goes first. Companies that no directory describes are missing.
+    pub companies: BTreeMap<String, Vec<Company>>,
+    /// Directories that could not be read. What is kept from them takes their place.
+    pub failures: Vec<(Directory, Error)>,
+}
+
+/// Numbers that one question carries, so that its address stays short.
+const BATCH: usize = 50;
+const BATCH_ROWS: u32 = 1_000;
+
+/// Reads the descriptions of several companies in the directories that matter to the caller.
+pub async fn describe_many(app: &App, nits: &[String], directories: &[Directory]) -> Result<Many> {
     let lake = app.get::<Lake>();
-    let mut out: BTreeMap<String, Vec<Company>> = BTreeMap::new();
-    if nits.is_empty() {
-        return Ok(out);
+    let mut companies: Vec<Company> = Vec::new();
+    let mut failures: Vec<(Directory, Error)> = Vec::new();
+    for batch in nits.chunks(BATCH) {
+        let reads = directories.iter().map(|directory| async move {
+            (*directory, directory.read(lake, directory.numbered(batch), BATCH_ROWS).await)
+        });
+        for (directory, read) in join_all(reads).await {
+            match read {
+                Ok(read) => companies.extend(read.companies),
+                Err(_) if failures.iter().any(|(known, _)| *known == directory) => {}
+                Err(error) => failures.push((directory, error)),
+            }
+        }
     }
-    let read = |directory: Directory| directory.read(lake, directory.numbered(nits), POOL);
-    let (registry, suppliers) = tokio::join!(read(Directory::Registry), read(Directory::Suppliers));
-    let read = [registry, suppliers].into_iter().flatten().flat_map(|read| read.companies);
-    let mut companies: Vec<Company> = read.collect();
     remember(app, &companies)?;
-    let read: BTreeSet<String> = companies.iter().map(|company| company.nit.clone()).collect();
-    for nit in nits.iter().filter(|nit| !read.contains(*nit)) {
-        companies.extend(remembered(app, nit)?);
+    if !failures.is_empty() {
+        let read: BTreeSet<String> =
+            companies.iter().map(|company| company.candidate_id.clone()).collect();
+        let failed = |company: &Company| failures.iter().any(|(one, _)| *one == company.directory);
+        for nit in nits {
+            let kept = remembered(app, nit)?.into_iter();
+            companies
+                .extend(kept.filter(|item| failed(item) && !read.contains(&item.candidate_id)));
+        }
     }
     companies.sort_by_cached_key(precedence);
+    let mut out: BTreeMap<String, Vec<Company>> = BTreeMap::new();
     for company in companies {
         out.entry(company.nit.clone()).or_default().push(company);
     }
-    Ok(out)
+    Ok(Many { companies: out, failures })
 }
 
 /// The registry and the suppliers of SECOP II are current, and the list of largest companies

@@ -7,9 +7,8 @@ use std::collections::BTreeMap;
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use traza_kit::{
-    At, Result, digest, nit, sha256,
+    At, Result, nit, sha256,
     text::{fold, words},
 };
 use traza_net::{
@@ -254,12 +253,7 @@ impl Directory {
             .limit(limit)
             .fresh(FRESH);
         let rows = portal::read(lake, &select).await?;
-        let publication = portal::publication(lake, self.table(), 3600).await?;
-        let revision = digest(&json!({
-            "source_id": self.as_str(),
-            "rows_updated_at": publication.revision,
-            "columns": publication.columns,
-        }));
+        let revision = portal::publication(lake, self.table(), 3600).await?.version();
         let mut reading = Reading {
             directory: self,
             companies: Vec::new(),

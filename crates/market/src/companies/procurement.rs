@@ -134,6 +134,11 @@ impl Period {
         Self { from: first_day(year), until: first_day(year + 1) }
     }
 
+    /// Everything since SECOP II began.
+    pub fn every() -> Self {
+        Self::last(traza_kit::time::today().year() - 2014)
+    }
+
     /// This year and the ones before it, up to `years`.
     pub fn last(years: i32) -> Self {
         let year = traza_kit::time::today().year();
@@ -359,7 +364,7 @@ fn registry(rows: &Rows) -> (Registry, BTreeMap<String, Vec<Option<NaiveDate>>>)
 }
 
 /// An account belongs to the company when nobody else holds it and its opening day is known.
-fn account(code: &str, dates: &[Option<NaiveDate>], holders: &Rows, nit: &str) -> Account {
+pub fn account(code: &str, dates: &[Option<NaiveDate>], holders: &Rows, nit: &str) -> Account {
     let owners: BTreeSet<Option<String>> = holders
         .rows
         .iter()
@@ -388,7 +393,7 @@ impl Account {
     }
 
     /// What a contract of this account signed on a day is to the company.
-    fn link(&self, signed: NaiveDate) -> Link {
+    pub fn link(&self, signed: NaiveDate) -> Link {
         match (self.doubt, self.since) {
             (Some(doubt), _) => doubt,
             (None, Some(since)) if signed < since => Link::Early,

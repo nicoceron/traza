@@ -4,6 +4,7 @@ pub mod buyers;
 pub mod ciiu;
 pub mod companies;
 pub mod contracts;
+pub mod entities;
 mod finder;
 mod hooks;
 pub mod lists;
@@ -51,6 +52,7 @@ pub fn routes() -> Routes {
     Routes::new()
         .merge(buyers::routes())
         .merge(companies::routes())
+        .merge(entities::routes())
         .merge(lists::routes())
         .merge(ui::routes())
 }

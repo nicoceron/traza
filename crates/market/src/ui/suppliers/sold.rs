@@ -15,7 +15,7 @@ use super::{
 use crate::{
     buyers::search::{Contracts, Search, key_of},
     companies::{
-        Company, describe_many, place_of,
+        Company, Directory, describe_many, place_of,
         sellers::{Order, Seller, Sellers, contracts_of},
     },
     contracts::Contract,
@@ -102,8 +102,13 @@ async fn proof(app: &Shared, search: &Search, shown: &[Seller]) -> Option<Contra
 async fn known(app: &Shared, shown: &[Seller]) -> BTreeMap<String, Vec<Company>> {
     let nits: Vec<String> = shown.iter().filter_map(|seller| seller.nit.clone()).collect();
     let app = app.clone();
-    let read = within(EXTRA, async move { describe_many(&app, &nits).await }).await;
-    read.inspect_err(|error: &Error| tracing::warn!(%error, "sellers not described"))
+    let read = async move {
+        let directories = [Directory::Registry, Directory::Suppliers];
+        Ok(describe_many(&app, &nits, &directories).await?.companies)
+    };
+    within(EXTRA, read)
+        .await
+        .inspect_err(|error: &Error| tracing::warn!(%error, "sellers not described"))
         .unwrap_or_default()
 }
 

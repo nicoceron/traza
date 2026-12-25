@@ -71,6 +71,15 @@ impl Publication {
         self.revision == other.revision && self.columns == other.columns
     }
 
+    /// Identifies this version of the table among all the ones Traza has read.
+    pub fn version(&self) -> String {
+        traza_kit::digest(&serde_json::json!({
+            "source_id": format!("{}:{}", traza_net::lake::PORTAL, self.dataset),
+            "rows_updated_at": self.revision,
+            "columns": self.columns,
+        }))
+    }
+
     /// Address where the portal publishes this description.
     pub fn url(&self) -> String {
         format!("https://{}/api/views/{}.json", traza_net::lake::PORTAL, self.dataset)

@@ -18,7 +18,7 @@ pub mod shops;
 pub mod trade;
 
 pub(crate) use api::routes;
-pub use described::{Described, describe, describe_many, name_of, place_of, precedence};
+pub use described::{Described, Many, describe, describe_many, name_of, place_of, precedence};
 pub use directory::{Company, Directory};
 pub use known::{find, look};
 pub use largest::largest;

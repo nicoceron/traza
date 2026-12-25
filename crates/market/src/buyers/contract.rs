@@ -29,7 +29,6 @@ pub async fn revalidate(app: &App, identity: &ContractIdentity) -> Result<Revali
 }
 
 async fn read(lake: &Lake, identity: &ContractIdentity) -> Result<Revalidation> {
-    let looked = At::now();
     let before = publication(lake, DATASET, 0).await?;
     let fields = records::fields(Phase::Contracts);
     fields.verify(&before)?;
@@ -48,7 +47,6 @@ async fn read(lake: &Lake, identity: &ContractIdentity) -> Result<Revalidation> 
         .limit(2)
         .fresh(0);
     let answer = lake.select(&select).await?;
-    let looked_again = At::now();
     let after = publication(lake, DATASET, 0).await?;
     if !after.same(&before) {
         return Err(Error::unavailable(
@@ -69,9 +67,9 @@ async fn read(lake: &Lake, identity: &ContractIdentity) -> Result<Revalidation> 
     }
     let updated = answer.rows[0].text("source_updated_at").map(str::to_owned);
     let known = before.updated_at.map(|at| at.to_string());
-    let metadata = |publication: &Publication, at: At| {
-        let url = format!("https://{}/api/views/{DATASET}.json", traza_net::lake::PORTAL);
-        source_answer(url, at, &(&publication.revision, &publication.columns))
+    let metadata = |publication: &Publication| {
+        let body = (&publication.revision, &publication.columns);
+        source_answer(publication.url(), publication.read_at, &body)
     };
     Revalidation {
         schema_version: "contract-revalidation/1".into(),
@@ -85,9 +83,9 @@ async fn read(lake: &Lake, identity: &ContractIdentity) -> Result<Revalidation> 
         schema_sha256: named(&fields.shape())?,
         query_sha256: named(&digest(&select.soql()))?,
         responses: vec![
-            metadata(&before, looked)?,
+            metadata(&before)?,
             rows_answer(&answer.evidence, &answer.rows)?,
-            metadata(&after, looked_again)?,
+            metadata(&after)?,
         ],
     }
     .seal()
