@@ -170,7 +170,7 @@ pub fn read(model: &'static Model, table: &Table) -> Reading {
         .collect();
     // What tells two apart can be what a third one already says.
     (0..2).for_each(|_| tell_apart(model, &table.cols, &mut columns));
-    let place = place(table, &columns);
+    let place = place(table, record, &columns);
     let time = time(model, table, record, &columns);
     Reading { record, sure, people, columns, place, time }
 }
@@ -227,7 +227,7 @@ fn by_context(model: &Model, record: &Record, table: &Table, meanings: &mut [Mea
                 if matches!(
                     record.id,
                     "estudiante" | "programa_academico" | "prueba_saber" | "docente"
-                ) && !meaning.detail.starts_with("deporte") =>
+                ) && !matches!(&*meaning.detail, "deporte" | "tematica") =>
             {
                 meaning.thing = model.thing("programa_academico");
                 // Only the ministry's code finds the same degree elsewhere.
@@ -905,20 +905,48 @@ fn public_role(thing: &Thing) -> bool {
     matches!(thing.id, "representante" | "responsable" | "propietario" | "solicitante")
 }
 
-fn place(table: &Table, columns: &[Mapped]) -> Place {
-    let find = |things: &[&str], says: &[&str]| {
-        columns.iter().position(|column| {
-            column.thing.is_some_and(|thing| things.contains(&thing.id))
-                && column.says.is_some_and(|other| says.contains(&other.id))
-        })
+/// How far a town that a table names may be from what each row is about. None when it says nothing
+/// of where that is.
+fn distance(column: &Mapped, subject: &str) -> Option<u8> {
+    let has = |word: &str| column.detail.split(' ').any(|other| other == word);
+    if column.detail.is_empty() || has(subject) {
+        return Some(0);
+    }
+    // Where someone was born or got a document is not where they are.
+    if has("nacimiento") || has("expedicion") {
+        return None;
+    }
+    // A company gets its letters in one town and works in another. A student leaves the town of
+    // their school.
+    Some(if has("notificacion") || has("colegio") { 2 } else { 1 })
+}
+
+fn place(table: &Table, record: Option<&Record>, columns: &[Mapped]) -> Place {
+    let subject = record.map_or("", |record| record.thing.id);
+    // The nearest one, by code before by name.
+    let nearest = |thing: &str| {
+        let named = columns.iter().enumerate();
+        let named = named.filter(|(_, column)| column.thing.is_some_and(|other| other.id == thing));
+        named
+            .filter_map(|(at, column)| {
+                let by_name = match column.says?.id {
+                    "codigo" => false,
+                    "nombre" => true,
+                    _ => return None,
+                };
+                let far = distance(column, subject)?;
+                Some((far == 2, by_name, far, at))
+            })
+            .min()
+            .map(|(.., at)| at)
     };
     let point = columns.iter().position(|column| {
         column.says.is_some_and(|says| matches!(says.id, "coordenada" | "latitud" | "geometria"))
             && column.privacy == Privacy::Open
+            && distance(column, subject).is_some()
     });
-    let municipality =
-        find(&["municipio"], &["codigo"]).or_else(|| find(&["municipio"], &["nombre"]));
-    let department = find(&["departamento"], &["codigo", "nombre"]);
+    let municipality = nearest("municipio");
+    let department = nearest("departamento");
     let level = municipality
         .map(|at| (Level::Municipality, at))
         .or(point.map(|at| (Level::Point, at)))
@@ -953,9 +981,10 @@ fn time(model: &Model, table: &Table, record: Option<&Record>, columns: &[Mapped
         })
     };
     let dated = |around| ["fecha", "periodo", "anio"].iter().find_map(|says| find(&[says], around));
-    let at = dated(account).or_else(|| dated(true)).or_else(|| {
-        find(&["fecha_inicio", "fecha_fin", "semestre", "trimestre", "mes", "semana"], true)
-    });
+    let at = dated(account)
+        .or_else(|| dated(true))
+        .or_else(|| find(&["fecha_inicio"], true))
+        .or_else(|| find(&["fecha_fin", "semestre", "trimestre", "mes", "semana"], true));
     if columns.iter().filter(|column| column.period.is_some()).count() >= 3 {
         return Time::Columns;
     }

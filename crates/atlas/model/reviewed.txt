@@ -26,7 +26,7 @@ compra_tienda: rgxm-mmea 3hdv-smhz usqp-5nsn bc4p-34pt
 oferta: wi7w-2nvm b28v-edj8 hgi6-6wh3 tauh-5jvn
 proceso_compra: f789-7hwg p6dx-8zbt qddk-cgux
 proveedor: 4ex9-j3n8 ceth-n4bn qmzu-gj57
-sancion: 4n4q-k399 it5q-hg94 rq4n-pzga
+sancion: 4n4q-k399 it5q-hg94 jr8e-e8tu rq4n-pzga
 presupuesto: aaqx-he6s tkyr-nytg ycmz-s9vh
 transferencia: huta-f6fb
 juego_azar: 88hz-j8r8 byuq-ztrq usa4-yg4a
@@ -70,7 +70,7 @@ pecuario: cwp8-x5fy twdr-7jdx w877-w4d7
 productor: 6x2s-gbs9 bwdn-t8zg djxf-pqrs qas9-5tya
 animal_compania: ey28-i24r 8pgf-shbz
 arbol: 7h9i-7gun 7u4m-3vt8 8z4r-uue4 ixdm-x3wd ph89-ffx7
-licencia_ambiental: acrw-g46v anxd-qb3i c2pd-vhyj ess2-dxwg
+licencia_ambiental: 2waz-acaa acrw-g46v anxd-qb3i c2pd-vhyj ess2-dxwg
 aire_clima: ypts-dn9q
 area_protegida: 6w76-zs2s 8dgb-bzi7
 residuo: 5up9-w2bx bk68-cter cx9c-9vp9 gyfq-9y5s weq5-ryjx xhge-x3v2 ygej-nbfr

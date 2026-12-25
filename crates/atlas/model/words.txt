@@ -152,8 +152,8 @@ numerador: numerad
 denominador: denomin
 vivienda: viv viviendas
 principal: ppal princ
-secundario: secundaria secun
-primario: primaria
+secundaria: secundario secun
+primaria: primario
 nivel: niv
 infraestructura: infra
 localizacion: locali localiz

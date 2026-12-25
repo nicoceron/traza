@@ -944,7 +944,7 @@ estu pais reside => pais.nombre@residencia
 == estu nse individual => estudiante.categoria@nivel socioeconomico
 == estu inse individual => estudiante.tasa@indice socioeconomico
 == estu horassemanatrabaja => estudiante.duracion@trabajo semanal #categoria
-== estu semestrecursa => estudiante.semestre
+== estu semestrecursa => estudiante.categoria@semestre que cursa
 == estu valormatriculauniversidad => estudiante.valor@matricula #categoria
 == estu exterior => estudiante.marca@vive en el exterior
 == estu cole termino => institucion_educativa.nombre@donde termino el bachillerato
@@ -1628,3 +1628,37 @@ razon suicidio => delito.causa@razon del suicidio
 
 # The brand of a car
 marca vehiculo => vehiculo.marca_comercial
+
+# The indicators of preschool to secondary school, by town, department and secretary of education
+== tamano promedio de grupo => estudiante.promedio@por grupo
+== sedes conectadas a internet => indicador.porcentaje@sedes conectadas a internet
+== poblacion 5 16 => poblacion.cantidad@de 5 a 16 anos
+== tasa matriculacion 5 16 => indicador.porcentaje@matriculacion de 5 a 16 anos
+== codigo etc => entidad.codigo@entidad territorial certificada
+== codigoetc => entidad.codigo@entidad territorial certificada
+
+# The parts of Saber Pro that each programme chooses, and the disabilities a student declares
+== result puntaje => prueba_saber.puntaje
+== result desempeno => prueba_saber.categoria@desempeno
+== result codigoprueba => prueba_saber.codigo@prueba
+== result nombreprueba => prueba_saber.nombre@prueba
+== percentil nbc => prueba_saber.mediana@percentil en el nucleo basico
+== estu disc auditcastell => estudiante.discapacidad@auditiva con castellano
+== estu disc auditlsc => estudiante.discapacidad@auditiva con lengua de senas
+== estu disc espautista => estudiante.discapacidad@espectro autista
+== estu disc sistem => estudiante.discapacidad@sistemica
+== estu disc visualbaja => estudiante.discapacidad@baja vision
+== estu disc visualcegue => estudiante.discapacidad@ceguera
+== estu disc vozhabla => estudiante.discapacidad@voz y habla
+
+# The semester of studies is not half a year
+== nro semestre => estudiante.categoria@semestre que cursa
+
+# Monday is not a day of the month
+dia semana => *.dia@de la semana
+
+# The register of pupils says who comes from another town or from a private school
+proviene otro municipio => estudiante.marca@viene de otro municipio
+proviene sector privado => estudiante.marca@viene de un colegio privado
+
+fecha desvinculacion => *.fecha_fin
