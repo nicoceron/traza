@@ -154,10 +154,9 @@ fn numbers(view: &View) -> Html {
 
 fn filters(view: &View) -> Html {
     let filters = view.layer.filters();
-    let opening = View::open(view.layer).filters;
     html! {
         @if !filters.is_empty() {
-            details.more open[view.filters != opening] {
+            details.more open[view.unfiltered().is_some()] {
                 summary { "Leer solo una parte" }
                 div.stack.tight { @for filter in &filters { (question(view, filter)) } }
             }

@@ -219,6 +219,17 @@ impl View {
         Self { from, search: String::new(), ..self.clone() }
     }
 
+    /// The same part of every place of the layer.
+    pub fn everywhere(&self) -> Self {
+        Self { whole: true, from: None, search: String::new(), ..self.clone() }
+    }
+
+    /// The same places, as the layer opens. `None` when nothing was changed.
+    pub fn unfiltered(&self) -> Option<Self> {
+        let filters = Self::open(self.layer).filters;
+        (filters != self.filters).then(|| Self { filters, search: String::new(), ..self.clone() })
+    }
+
     /// The parameters that open this same view.
     pub fn query(&self) -> String {
         let mut out = Serializer::new(String::new());

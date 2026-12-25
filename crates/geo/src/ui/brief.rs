@@ -9,7 +9,7 @@ use traza_web::{
 };
 
 use super::{
-    figures, reading, sources,
+    figures, sentences, sources,
     view::{Asked, View},
     words,
 };
@@ -60,8 +60,8 @@ fn draw(item: &Evidence) -> Result<Html> {
                     (place(second, Some("B")))
                     (both(&brief, &first.1, second))
                     div {
-                        (ui::more("Todas las cifras de A", all(&first.1)))
-                        (ui::more("Todas las cifras de B", all(&second.1)))
+                        (all("Todas las cifras de A", &first.1))
+                        (all("Todas las cifras de B", &second.1))
                         // Two places are only compared inside one edition, read in one way.
                         (ui::more("Cómo se leyeron y de dónde salen", behind(&second.1)))
                         (limits)
@@ -70,7 +70,7 @@ fn draw(item: &Evidence) -> Result<Html> {
                 [only, ..] => {
                     (place(only, None))
                     div {
-                        (ui::more("Todas las cifras", all(&only.1)))
+                        (all("Todas las cifras", &only.1))
                         (ui::more("Cómo se leyó y de dónde sale", behind(&only.1)))
                         (limits)
                     }
@@ -95,12 +95,14 @@ fn both(brief: &Preview, before: &Opened, (second, after): &(&Snapshot, Opened))
         section {
             h3 { "Qué cambia de A a B" }
             @if let Some(layer) = layer {
-                p.big { (words::contrast(layer, &before.selection, &after.selection)) }
+                p.big { (sentences::contrast(layer, &before.selection, &after.selection)) }
             }
             @if let Some((from, to)) = circles {
                 p { (words::apart(from.center(), to.center())) }
             }
-            (figures::comparison(layer, &brief.comparison, false))
+            @if before.selection.count + after.selection.count > 0 {
+                (figures::comparison(layer, &brief.comparison, false))
+            }
             @if let Some((layer, (from, _))) = layer.zip(circles) {
                 p {
                     a href=(again(&second.selector, layer, Some(from.center()))) {
@@ -135,16 +137,13 @@ fn place((snapshot, opened): &(&Snapshot, Opened), letter: Option<&str>) -> Html
                     }
                     None => "Toda la capa de la ciudad.",
                 }
-                @if let Some(layer) = layer {
-                    @for text in reading::kept(layer, found) { " " (text) }
-                }
             }
             @match layer {
-                Some(layer) => p.big { (words::finding(layer, found)) },
+                Some(layer) => p.big { (sentences::finding(layer, found)) },
                 None => p { (fmt::count(found.count as i64, "registro", "registros")) " en esta lectura." },
             }
             @if letter.is_none() {
-                (figures::totals(layer, found))
+                @if found.count > 0 { (figures::totals(layer, found)) }
                 @if let Some(layer) = layer {
                     p { a href=(again(chosen, layer, None)) { "Leer este lugar otra vez en el mapa" } }
                 }
@@ -176,13 +175,19 @@ fn again(chosen: &Chosen, layer: &'static layers::Layer, from: Option<Place>) ->
     view.address()
 }
 
-fn all(opened: &Opened) -> Html {
+/// Every figure of a place, folded. Where nothing was found there are none.
+fn all(title: &str, opened: &Opened) -> Html {
     let found = &opened.selection;
-    html! {
+    let figures = html! {
         div.cols {
             @for distribution in figures::read(found) { (figures::listing(&distribution)) }
         }
         (figures::statistics(found, true))
+    };
+    if found.count > 0 {
+        ui::more(title, figures)
+    } else {
+        html! {}
     }
 }
 

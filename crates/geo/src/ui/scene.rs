@@ -7,6 +7,7 @@ use traza_web::Caller;
 
 use super::{
     pick::Offers,
+    sentences,
     view::{View, coordinates},
     words,
 };
@@ -82,6 +83,11 @@ impl Scene {
     pub fn is_sample(&self) -> bool {
         self.edition.manifest.is_sample()
     }
+
+    /// Whether nothing was found, in either place when there are two.
+    pub fn is_empty(&self) -> bool {
+        self.found.count == 0 && self.first.as_ref().is_none_or(|(first, _)| first.count == 0)
+    }
 }
 
 /// Reads the same circle in other layers at once, each with how it usually opens.
@@ -108,7 +114,7 @@ async fn beside(
                         ..Wanted::default()
                     };
                     let found = app.get::<Geo>().select(&app, layer, &wanted).await?;
-                    Ok::<_, Error>(words::gist(layer, &found))
+                    Ok::<_, Error>(sentences::gist(layer, &found))
                 };
                 let here = read(circle).await?;
                 Ok::<_, Error>((

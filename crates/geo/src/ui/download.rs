@@ -95,9 +95,7 @@ fn about(scene: &Scene, lines: &mut Vec<Line>) {
         say(name, words::coordinates(circle.center()));
         say("Radio", words::distance(circle.radius_m));
     }
-    for filter in reading::kept(view.layer, &scene.found) {
-        say("Parte de la capa", filter);
-    }
+    say("En una frase", reading::finding(scene));
     if scene.is_sample() {
         say("Aviso", SAMPLE.into());
     }

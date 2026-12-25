@@ -14,6 +14,7 @@ mod pending;
 mod pick;
 mod reading;
 mod scene;
+mod sentences;
 mod sources;
 pub mod view;
 mod words;

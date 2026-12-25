@@ -68,13 +68,16 @@ fn share(value: f64, of: f64) -> f64 {
 /// How the second place differs, in words.
 fn gap(row: &Row) -> Option<String> {
     let difference = exact(row.difference.as_deref()?)?.to_f64()?;
-    let unit = row.unit.as_deref();
-    let size = words::figure(difference.abs(), unit);
+    let size = |value: f64| match row.unit.as_deref() {
+        Some("%") => words::points(value),
+        unit => words::figure(value, unit),
+    };
+    let gap = size(difference.abs());
     Some(match difference {
         0.0 => "Igual en los dos".into(),
-        _ if size == words::figure(0.0, unit) => "Casi igual en los dos".into(),
-        d if d > 0.0 => format!("{size} más en B"),
-        _ => format!("{size} menos en B"),
+        _ if gap == size(0.0) => "Casi igual en los dos".into(),
+        d if d > 0.0 => format!("{gap} más en B"),
+        _ => format!("{gap} menos en B"),
     })
 }
 

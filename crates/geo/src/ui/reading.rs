@@ -14,16 +14,11 @@ use super::{
     figures, map,
     pick::{self, Offers},
     scene::Scene,
-    sources,
-    view::Tab,
+    sentences, sources,
+    view::{Tab, View},
     words,
 };
-use crate::{
-    briefs,
-    layers::{Ask, Layer},
-    manifest::SAMPLE,
-    selection::Selection,
-};
+use crate::{briefs, layers::Layer, manifest::SAMPLE};
 
 /// Facilities listed by name.
 pub const LISTED: usize = 20;
@@ -31,33 +26,32 @@ pub const LISTED: usize = 20;
 /// The part of the page that answers every move of the circle.
 pub fn region(scene: &Scene, offers: &Offers, may_keep: bool) -> Result<Html> {
     let narrow = scene.view.tab == Tab::Map;
-    let found = &scene.found;
-    let compared = match &scene.first {
-        Some((first, _)) => Some(briefs::rows(first, found)?),
-        None => None,
-    };
-    let empty = found.count == 0 && scene.first.is_none();
-    let layer = scene.view.layer;
     let state = narrow.then(|| map::state(scene, offers).to_string());
     Ok(html! {
         div.geo-result.stack id="lectura" data-reading=[state] {
             section {
                 h2 tabindex="-1" { (title(scene)) }
                 p.big { (finding(scene)) }
-                @if compared.is_some() { p { (positions(scene)) } }
+                @if scene.first.is_some() { p { (positions(scene)) } }
                 (when(scene))
-                @if let Some(rows) = &compared {
-                    (figures::comparison(Some(layer), rows, narrow))
-                } @else if !empty {
-                    (figures::totals(Some(layer), found))
-                }
-                (actions(scene, may_keep && !empty))
+                (totals(scene, narrow)?)
+                (actions(scene, may_keep))
             }
             @if !scene.near.is_empty() { (nearest(scene)) }
-            @if !empty { (figures::distributions(scene)) }
+            @if !scene.is_empty() { (figures::distributions(scene)) }
             @if !scene.around.is_empty() { (around(scene)) }
             (provenance(scene, narrow))
         }
+    })
+}
+
+/// The main figures of one place or of two. Where there is nothing, the finding already says it.
+pub fn totals(scene: &Scene, narrow: bool) -> Result<Html> {
+    let layer = Some(scene.view.layer);
+    Ok(match &scene.first {
+        _ if scene.is_empty() => html! {},
+        Some((first, _)) => figures::comparison(layer, &briefs::rows(first, &scene.found)?, narrow),
+        None => figures::totals(layer, &scene.found),
     })
 }
 
@@ -80,8 +74,8 @@ pub fn title(scene: &Scene) -> String {
 pub fn finding(scene: &Scene) -> String {
     let (layer, found) = (scene.view.layer, &scene.found);
     match &scene.first {
-        Some((first, _)) => words::contrast(layer, first, found),
-        None => words::finding(layer, found),
+        Some((first, _)) => sentences::contrast(layer, first, found),
+        None => sentences::finding(layer, found),
     }
 }
 
@@ -98,7 +92,7 @@ pub fn positions(scene: &Scene) -> String {
     }
 }
 
-/// What the figures are about in time, and what part of the layer they keep.
+/// What the figures are about in time.
 fn when(scene: &Scene) -> Html {
     let source = &scene.edition.manifest.source;
     let old = source.content_date.is_some_and(|day| is_old(day, time::today()));
@@ -106,7 +100,6 @@ fn when(scene: &Scene) -> Html {
         p.muted {
             (words::stop(&words::plain(&source.content_period)))
             @if old { " Puede haber cambiado desde entonces." }
-            @for text in kept(scene.view.layer, &scene.found) { " " (text) }
             @if scene.is_sample() { " " (SAMPLE) }
         }
     }
@@ -115,29 +108,6 @@ fn when(scene: &Scene) -> Html {
 /// Content of more than two years ago does not describe the present.
 fn is_old(day: NaiveDate, today: NaiveDate) -> bool {
     day.checked_add_months(Months::new(24)).is_some_and(|limit| limit < today)
-}
-
-/// The filters in use, one sentence each.
-pub fn kept(layer: &Layer, found: &Selection) -> Vec<String> {
-    let filters = layer.filters();
-    let used = filters.iter().filter_map(|filter| Some((filter, found.filters.get(filter.name)?)));
-    used.map(|(filter, values)| {
-        let label = filter.label.to_lowercase();
-        match (&values[..], filter.ask) {
-            ([low, high], Ask::Range(..)) if low == high => format!("Solo {label} {low}."),
-            ([low, high], Ask::Range(..)) => format!("Solo {label} de {low} a {high}."),
-            _ => {
-                let field = layer.field(filter.name);
-                let name = |value: &String| match field {
-                    Some(field) => field.meaning_of(value).to_lowercase(),
-                    None => value.clone(),
-                };
-                let names: Vec<String> = values.iter().map(name).collect();
-                format!("Solo {label} {}.", names.join(", "))
-            }
-        }
-    })
-    .collect()
 }
 
 fn actions(scene: &Scene, may_keep: bool) -> Html {
@@ -161,7 +131,19 @@ fn actions(scene: &Scene, may_keep: bool) -> Html {
                     "Comparar con otro lugar"
                 }
             }
+            @if scene.is_empty() { (instead(view, swap(scene))) }
             a.btn.quiet href={ "/geo/datos.csv?" (query) } download { "Descargar los datos" }
+        }
+    }
+}
+
+/// What else to read where nothing was found. The fields of the filters are not part of the
+/// reading, so taking them off loads the page again.
+fn instead(view: &View, swap: Option<&'static str>) -> Html {
+    html! {
+        @if let Some(all) = view.unfiltered() { a.btn href=(all.address()) { "Quitar los filtros" } }
+        @if !view.whole {
+            a.btn href=(view.everywhere().address()) data-swap=[swap] { "Leer toda la capa" }
         }
     }
 }

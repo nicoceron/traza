@@ -20,7 +20,6 @@ use traza_web::{
 
 use super::{
     brief::lettered,
-    figures,
     pick::Offers,
     reading,
     scene::Scene,
@@ -103,18 +102,12 @@ async fn ask(caller: Caller, RawQuery(query): RawQuery) -> Out<Page> {
     let view = &scene.view;
     let layer = view.layer;
     let map = view.shown_as(Tab::Map).address();
-    let comparison = match &scene.first {
-        Some((first, _)) => Some(briefs::rows(first, &scene.found)?),
-        None => None,
-    };
+    let two = scene.first.is_some();
     let places = names(&scene);
     let [first, second] = &places;
-    let about = match comparison {
-        Some(_) => format!("dos lugares de {}", layer.city.name),
-        None => first.clone(),
-    };
-    let what = if comparison.is_some() { "Comparación" } else { "Lectura" };
-    Ok(Page::new(format!("Guardar esta {}", what.to_lowercase()), Section::Map)
+    let about = if two { format!("dos lugares de {}", layer.city.name) } else { first.clone() };
+    let title = if two { "Guardar esta comparación" } else { "Guardar esta lectura" };
+    Ok(Page::new(title, Section::Map)
         .crumb(&map, "Mapa")
         .lead("Se abre un caso con estas cifras, su fuente y su fecha. Si la capa cambia después, el caso conserva lo que ves aquí.")
         .style("geo.css")
@@ -123,12 +116,8 @@ async fn ask(caller: Caller, RawQuery(query): RawQuery) -> Out<Page> {
             section {
                 h2 { (layer.name) }
                 p.big { (reading::finding(&scene)) }
-                @if comparison.is_some() { p { (reading::positions(&scene)) } }
-                p.muted { (reading::kept(layer, &scene.found).join(" ")) }
-                @match &comparison {
-                    Some(rows) => (figures::comparison(Some(layer), rows, false)),
-                    None => (figures::totals(Some(layer), &scene.found)),
-                }
+                @if two { p { (reading::positions(&scene)) } }
+                (reading::totals(&scene, false)?)
             }
             @if scene.is_sample() {
                 (ui::note(Tone::Warn, "Son datos de muestra", "Sirven para probar cómo se guarda. No los uses para decidir."))
@@ -138,7 +127,7 @@ async fn ask(caller: Caller, RawQuery(query): RawQuery) -> Out<Page> {
                 (ui::hidden("visto", seen(&scene)))
                 (ui::text("titulo", "Título del caso").value(format!("{} en {about}", layer.name)).max(200))
                 (ui::textarea("pregunta", "Qué quieres responder").placeholder(question(layer)).max(1000))
-                @if scene.first.is_some() {
+                @if two {
                     (ui::text("lugar_a", "Nombre del lugar A").value(first).max(120))
                     (ui::text("lugar_b", "Nombre del lugar B").value(second).max(120))
                 } @else {
