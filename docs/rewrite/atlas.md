@@ -54,8 +54,9 @@ cargo run -p traza-atlas --example audit -- dump > before.tsv # every reading, t
 5. Write the table in `columns.txt` with only the columns that the rules still read wrong. A table
    listed there counts as checked, columns not listed included, so list it only after reading all.
    `field => literal` keeps the name its office gave when a rule reads more than the name says.
+   Tables that share a form share a block: `f789-7hwg qddk-cgux: not people`.
 6. When neither the name nor the explanation says what a column is, `literal.<field>` is the right
-   answer. Never guess.
+   answer. Never guess. If the rules read it as something, write `field => literal`.
 
 Privacy errs on the side of the person. Names, documents, addresses, telephones and mails of people
 and the plates of cars are `!personal`. Health, origin, belief, orientation and being a victim are

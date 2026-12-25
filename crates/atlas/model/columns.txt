@@ -3,7 +3,9 @@
 # field => thing.trait[@qualifier] [#conversion] [!personal | !mixed | !sensitive | !open]
 #
 # A column that is not listed was right as the rules read it. All of a listed table count as
-# checked. `mixed` holds a company in some rows and a person in others.
+# checked. `mixed` holds a company in some rows and a person in others. Tables with the same form
+# share one block: `table table table:`. `field => literal` says that nobody explains the column.
+# A reading may end with its unit, as in `[millones de pesos]`, when the name does not tell it.
 
 # Payments: SECOP II, plan de pagos
 uymx-8p3j: not people
@@ -343,15 +345,15 @@ referenciacontrato => contrato.codigo@referencia de la entidad
 
 # Companies: the registry of the chambers of commerce
 c82u-588k: not people
-codigo_camara => entidad.codigo@camara de comercio
-camara_comercio => entidad.nombre@camara de comercio
+codigo_camara => organizacion.codigo@camara de comercio
+camara_comercio => organizacion.nombre@camara de comercio
 numero_identificacion => empresa.nit@identificacion !mixed
 razon_social => empresa.nombre !mixed
 primer_apellido => persona.nombre@primer apellido
 segundo_apellido => persona.nombre@segundo apellido
 primer_nombre => persona.nombre@primer nombre
 segundo_nombre => persona.nombre@segundo nombre
-cod_ciiu_act_econ_pri => actividad_economica.codigo #ciiu
+cod_ciiu_act_econ_pri => actividad_economica.codigo@principal #ciiu
 cod_ciiu_act_econ_sec => actividad_economica.codigo@segunda #ciiu
 codigo_tipo_sociedad => empresa.tipo@sociedad codigo
 tipo_sociedad => empresa.tipo@sociedad
@@ -1772,3 +1774,1779 @@ exigencia_tras_ade_infra_min => servicio.duracion@minutos por traslado de infrae
 exigencia_tras_ade_infra_inter => servicio.cantidad@interrupciones por traslado de infraestructura
 raciona_emer_eventos_gen_min => servicio.duracion@minutos por racionamiento de generacion
 raciona_emer_evento_gene_inter => servicio.cantidad@interrupciones por racionamiento de generacion
+# Money, contracts, companies and services
+#
+# Every contract of SECOP I and II in one table
+rpmr-utcd: not people
+url_contrato => proceso_compra.enlace
+origen => contrato.origen_dato@plataforma
+
+# What banks and insurers report, account by account and in each currency
+mxk5-ce6w: not people
+signo_valor => estado_financiero.categoria@signo del valor
+
+# Loans granted each week, by who lends, who borrows, how much and at what rate
+w9zh-vetq qzsc-9esp: not people
+tipo_de_persona => persona.tipo@natural o juridica
+sexo => persona.sexo
+grupo_etnico => persona.etnia #delicado
+antiguedad_de_la_empresa => empresa.categoria@antiguedad
+plazo_de_cr_dito => credito.categoria@plazo
+producto_de_cr_dito => credito.categoria@producto
+
+# Subsidies: each row is a group of beneficiaries with its size
+xfif-myr2: not people
+pais => pais.nombre@residencia
+
+72nf-y4v3: not people
+
+# Accounts of cooperatives and other solidarity organizations
+tic6-rbue: not people
+codigo_entidad => organizacion.codigo
+nit => organizacion.nit
+
+# SECOP I: each row is a process with its award
+f789-7hwg qddk-cgux: not people
+id_modalidad => proceso_compra.tipo@modalidad codigo
+tama_o_mipyme => proveedor.categoria@tamano de la mipyme
+es_mipyme => proveedor.marca@pyme
+cumple_sentencia_t302 => proceso_compra.marca@cumple la sentencia t302
+incluyebienesdecreto248 => proceso_compra.marca@incluye bienes del decreto 248
+cumpledecreto248 => proceso_compra.marca@cumple el decreto 248
+sexo_replegal => representante.sexo !personal
+es_postconflicto => proceso_compra.marca@posconflicto
+ruta_proceso_en_secop_i => proceso_compra.enlace
+calificacion_definitiva => proveedor.puntaje@calificacion definitiva #texto
+compromiso_presupuestal => presupuesto.codigo@compromiso
+fecha_ini_ejec_contrato => contrato.fecha_inicio@ejecucion
+fecha_fin_ejec_contrato => contrato.fecha_fin@ejecucion
+rango_de_ejec_del_contrato => contrato.unidad@duracion
+plazo_de_ejec_del_contrato => contrato.duracion@ejecucion
+identific_representante_legal => representante.documento
+tipo_doc_representante_legal => representante.tipo_documento
+tipo_identifi_del_contratista => proveedor.tipo_documento
+nombre_grupo => producto.nombre@grupo
+id_grupo => producto.codigo@grupo
+nombre_familia => producto.nombre@familia
+id_familia => producto.codigo@familia
+nombre_clase => producto.nombre@clase
+id_clase => producto.codigo@clase #unspsc
+objeto_a_contratar => producto.nombre@objeto a contratar
+id_objeto_a_contratar => producto.codigo@objeto a contratar #unspsc
+detalle_del_objeto_a_contratar => proceso_compra.objeto
+cuantia_proceso => proceso_compra.valor
+numero_de_contrato => contrato.codigo@referencia de la entidad
+numero_de_proceso => proceso_compra.codigo@referencia de la entidad
+nombre_regimen_de_contratacion => contrato.categoria@regimen de contratacion
+id_regimen_de_contratacion => contrato.categoria@regimen de contratacion codigo
+causal_de_otras_formas_de => proceso_compra.categoria@causal
+pliegos_tipo => proceso_compra.marca@pliegos tipo
+sector_pliegos_tipo => proceso_compra.categoria@sector de los pliegos tipo
+
+# Files of the contracts in SECOP II
+dmgg-8hin 3skv-9na7 kgcd-kt7i f8va-cf4m nbae-kzan: not people
+nombre_archivo => documento.nombre !mixed
+descripci_n => documento.descripcion !mixed
+
+# Buses that leave each terminal
+eh75-8ah6: not people
+clase_vehiculo => vehiculo.tipo@codigo del runt
+
+# Collective investment funds and voluntary pension funds, day by day (forms 523, 312, 313 and 314)
+qhpu-8ixx: not people
+numero_inversionistas => fondo.cantidad@inversionistas
+codigo_negocio => fondo.codigo@negocio
+tipo_negocio => fondo.tipo@negocio codigo
+subtipo_negocio => fondo.tipo@subtipo de negocio codigo
+retiros_redenciones => fondo.valor@retiros y redenciones
+anulaciones => fondo.valor@anulaciones
+valor_unidad_operaciones => fondo.valor@unidad
+tipo_participacion => fondo.tipo@participacion codigo
+rendimientos_abonados => fondo.valor@rendimientos abonados
+valor_fondo_cierre_dia_t => fondo.valor@al cierre del dia
+aportes_recibidos => fondo.valor@aportes recibidos
+precierre_fondo_dia_t => fondo.valor@precierre del dia
+principal_compartimento => fondo.categoria@principal o compartimento
+numero_unidades_fondo_cierre => fondo.cantidad@unidades al cierre del dia anterior #decimal
+
+gpzw-wmxd: not people
+otros_retiros_valor_pesos => fondo.valor@otros retiros
+aportes_traslados_recibidos => fondo.valor@aportes y traslados recibidos
+traslados_aportes_valor_pesos => fondo.valor@traslados de aportes a otros fondos
+rendimientos_abonados_dia => fondo.valor@rendimientos abonados
+rentabilidad_30_dias => fondo.porcentaje@rentabilidad de 30 dias
+rentabilidad_180_dias => fondo.porcentaje@rentabilidad de 180 dias
+rentabilidad_360_dias => fondo.porcentaje@rentabilidad de 360 dias
+retiros_aportes_dif_mesada => fondo.valor@retiros distintos de las mesadas
+valor_unidad_operaciones => fondo.valor@unidad
+anulaciones_valor_pesos => fondo.valor@anulaciones
+otras_comisiones_valor_pesos => fondo.valor@otras comisiones
+valor_fondo_cierre_dia_t_1 => fondo.valor@al cierre del dia anterior
+valor_fondo_cierre_dia_t_2 => fondo.valor@al cierre del dia
+valor_fondo_cierre_dia_t => fondo.cantidad@unidades al cierre del dia anterior #decimal
+traslados_aseguradoras_rentas => fondo.valor@traslados a aseguradoras para rentas vitalicias
+precio_cierre_fondo_dia_t => fondo.valor@precierre del dia
+mesada_pensionales_valor => fondo.valor@mesadas pensionales
+
+# Every act written in the registry of property
+7y2j-43cv: not people
+pk => transaccion.codigo
+orip => dependencia.codigo@oficina de registro
+num_anotacion => transaccion.codigo@anotacion
+cod_natujur => transaccion.tipo@acto juridico codigo
+nombre_natujur => transaccion.tipo@acto juridico
+valor => transaccion.valor
+tiene_valor => transaccion.marca@tiene valor
+tiene_mas_de_un_valor => transaccion.marca@tiene mas de un valor
+count_de => transaccion.cantidad@otorgantes
+count_a => transaccion.cantidad@receptores
+fecha_radica_texto => transaccion.fecha@radicacion
+year_radica => transaccion.anio@radicacion
+fecha_apertura_texto => matricula_inmobiliaria.fecha@apertura
+estado_folio => matricula_inmobiliaria.estado
+folios_derivados => matricula_inmobiliaria.descripcion@derivadas
+predios_nuevos => transaccion.marca@primera anotacion del folio
+dinamica_2024 => transaccion.marca@dinamica inmobiliaria
+categoria_ruralidad_2024 => municipio.categoria@ruralidad
+documento_justificativo => documento.descripcion@justificativo
+
+# Procedures filed in the national registry of transport
+akpq-tuqi: not people
+cod_tramite => tramite.codigo@runt
+tipo_actor => tramite.categoria@actor que lo radica
+registro => tramite.categoria@registro del runt
+descripcion_del_tramite_radicado => tramite.nombre
+fecha => tramite.fecha@radicacion
+cantidad => tramite.cantidad@radicados
+
+ps88-5e3v 8kpz-m6cc: not people
+nombrearchivo => documento.nombre !mixed
+titulo => documento.nombre@titulo !mixed
+descripcion => documento.descripcion !mixed
+palabras_clave => documento.descripcion@palabras clave !mixed
+fecha_ultima_modificacion => documento.fecha@ultima modificacion
+
+# What the clients of the banks do in each channel
+bzdm-fkaz: not people
+codigo_serrvicio_transaccional => transaccion.categoria@servicio transaccional codigo
+codigo_mecanismo_confirmacion => transaccion.categoria@mecanismo de confirmacion codigo
+cantidad_operaciones => transaccion.cantidad
+codigo_operacion => transaccion.tipo@codigo
+codigo_canal_distribucion => transaccion.medio@canal de distribucion codigo
+codigo_tipo_persona => persona.tipo@natural o juridica codigo
+monto_operaciones => transaccion.valor
+fecha_corte => transaccion.fecha@corte
+
+# Fuel that leaves the plants, in gallons
+fbht-2fzd 339g-zjac macx-96u2: not people
+tipo_comprador => operador.tipo@comprador
+subtipo_comprador => operador.tipo@subtipo de comprador
+tipo_proveedor => operador.tipo@proveedor
+subtipo_proveedor => operador.tipo@subtipo de proveedor
+departamento => departamento.nombre@destino
+municipio => municipio.nombre@destino
+codigo_municipio_dane_destino => municipio.codigo@destino
+codigo_municipio_dane => municipio.codigo@proveedor
+zona_frontera => zona.marca@frontera
+volumen_despachado => mineral.volumen@despachado [galones]
+
+# Changes to the contracts of SECOP II
+u8cx-r425: not people
+identificador => contrato.codigo@modificacion en secop
+identificador_modificacion => contrato.codigo@modificacion
+id_contrato => contrato.codigo
+identificador_requerimiento => solicitud.codigo@requerimiento de compra
+codigo_empresa_creadora => empresa.codigo@crea la modificacion
+codigo_empresa_de_version => empresa.codigo@crea la version
+autor_version => usuario.codigo@autor de la version !personal
+liquidacion => contrato.marca@liquidacion
+fuente_del_registro => contrato.origen_dato@registro
+marca_de_tiempo_cdc => contrato.fecha@marca de tiempo cdc
+metodo_pago => contrato.categoria@metodo de pago
+direccion_de_la_operacion => contrato.direccion@modificacion !open
+dias_extendidos => contrato.duracion@prorroga en dias
+nombre_aplicacion_creacion => software.nombre@donde se creo la modificacion
+archivo_version_anterior => documento.nombre@version anterior del contrato
+acta_de_liquidacion => documento.nombre@acta de liquidacion
+fecha_de_aprobacion => contrato.fecha@aprobacion de la modificacion
+fecha_creacion => contrato.fecha@creacion de la modificacion
+fecha_de_carga => contrato.fecha@carga de la modificacion
+fecha_version => contrato.fecha@version
+numero_version => contrato.version
+version_anterior_del_contrato => contrato.version@anterior
+sustituto_version => contrato.version@sustituto
+proposito_modificacion => contrato.objeto@modificacion
+descripcion => contrato.descripcion@modificacion
+
+# Bills of gas by pipe (form B.1)
+emau-zp5d: not people
+ubicacion => servicio.categoria@inmueble rural o urbano
+fch_revision_int => servicio.fecha@revision interna
+suspen_reconex => servicio.valor@suspension y reconexion
+corte_reinstal => servicio.valor@corte y reinstalacion
+fch_maxima_pago => servicio.fecha@limite de pago
+valor_refacturam3 => servicio.volumen@refacturado [metros cúbicos]
+hogar_comun_sust => hogar.marca@comunitario o sustituto
+vivienda_int_prior => vivienda.marca@interes prioritario
+consumo => servicio.consumo [metros cúbicos]
+interes_finconx => servicio.valor@intereses de financiar la conexion
+interes_mora_acu => credito.valor@intereses de mora acumulados
+
+# Users of electric energy (form TC1)
+endg-udcv: not people
+car_t1732_codigo_conexion => equipo.codigo@transformador o alimentador del usuario
+car_t1732_nivel_tension_prim => servicio.categoria@nivel de tension primario
+car_t1732_porc_propiedad => servicio.porcentaje@propiedad del activo
+conexion_red => servicio.tipo@red aerea o subterranea
+car_t1732_id_comer => operador.codigo@comercializador
+car_t1732_cod_frontera_comer => servicio.codigo@frontera comercial
+car_t1732_cod_transformador => equipo.codigo@transformador
+car_t1732_dane_niu => centro_poblado.codigo@del usuario
+ubicacion => servicio.categoria@inmueble rural o urbano
+condiciones_esp => servicio.categoria@condiciones especiales
+tipo_area_esp => zona.tipo@area especial
+car_t1732_cod_area_esp => zona.codigo@area especial
+autogenerador => usuario.categoria@autogenerador
+exporta_energia => servicio.marca@exporta energia
+replace_car_t1732_capacidad => energia.capacidad@autogeneracion [kilovatios]
+tipo_generacion => energia.tipo@autogeneracion
+car_t1732_cod_frontera_autog => servicio.codigo@frontera de autogeneracion
+fecha_opera => energia.fecha_inicio@autogeneracion
+contrato_resp => contrato.marca@respaldo
+car_t1732_cap_contrato_resp => contrato.capacidad@respaldo [kilovatios]
+
+# Bills of electric energy to regulated users (form TC2)
+gw2d-7n7y: not people
+car_t1743_cons_usuario => servicio.consumo@del usuario [kilovatios hora]
+car_t1743_cons_cdc => servicio.consumo@comunitario distribuido [kilovatios hora]
+car_t1743_cons_prom_sem => servicio.consumo@promedio de seis meses [kilovatios hora]
+car_t1743_cons_subsist => servicio.consumo@subsistencia [kilovatios hora]
+val_fact_cu => servicio.valor@facturacion por consumo del usuario
+val_fact_cdc => servicio.valor@facturacion por consumo comunitario
+car_t1743_rft_cu => servicio.consumo@refacturado del usuario [kilovatios hora]
+car_t1743_rft_cdc => servicio.consumo@refacturado comunitario [kilovatios hora]
+val_rft_cu => servicio.valor@refacturacion por consumo del usuario
+val_rft_cons_cdc => servicio.valor@refacturacion por consumo comunitario
+car_t1743_nro_familias => hogar.cantidad@en inquilinato o barrio subnormal
+val_subs_usu => subsidio.valor@del usuario
+val_rft_subs_usu => subsidio.valor@refacturado
+car_t1743_nro_fact_foes => servicio.cantidad@facturas del foes
+val_foes_apl_cu => subsidio.valor@foes al usuario
+val_foes_apl_cdc => subsidio.valor@foes al consumo comunitario
+val_rft_foes_apl_cu => subsidio.valor@foes refacturado al usuario
+val_rft_foes_apl_cdc => subsidio.valor@foes refacturado al consumo comunitario
+val_contrib => impuesto.valor@contribucion de solidaridad
+rft_val_contrib => impuesto.valor@contribucion refacturada
+val_interes_mora_cnr => credito.valor@intereses de mora de contribuciones no recaudadas
+val_cartera_cons => credito.valor@cartera por consumo
+val_cartera_contrib => credito.valor@cartera por contribuciones
+car_t1743_tvc => servicio.cantidad@eventos compensados hasta el mes anterior
+car_t1743_veces => servicio.cantidad@eventos de compensacion en el mes
+car_t1743_thc => servicio.duracion@compensada en el periodo anterior #decimal [horas]
+car_t1743_hc => servicio.duracion@compensacion en el mes #decimal [horas]
+car_t1743_cec => servicio.consumo@estimado a compensar [kilovatios hora]
+vc => servicio.valor@compensacion total
+vcd => servicio.valor@compensacion por duracion
+vcf => servicio.valor@compensacion por numero de eventos
+conpu => servicio.valor@compensaciones no pagadas
+rft_compensa => servicio.valor@refacturacion por compensacion
+tipo_medidor => equipo.tipo@medidor
+car_t1743_cod_medidor => equipo.codigo@medidor !personal
+tarifa_apl => impuesto.valor@tarifa aplicada
+fch_publ_tarifa_apl => impuesto.fecha@publicacion de la tarifa
+car_t1743_carga_contratada => servicio.capacidad@contratada [kilovoltamperios]
+car_t1743_cons_ene_react => energia.consumo@reactiva medida [kilovoltamperios reactivos hora]
+car_t1743_cons_ene_react_1 => energia.consumo@reactiva facturada [kilovoltamperios reactivos hora]
+tarifa_ene_react => impuesto.valor@tarifa de energia reactiva
+fact_cons_ene_react => servicio.valor@facturacion de energia reactiva
+val_rft_ene_react => servicio.valor@refacturacion de energia reactiva
+car_t1743_ene_activa_export => energia.resultado@activa exportada a la red [kilovatios hora]
+car_t1743_ene_activa_import => energia.consumo@activa importada de la red [kilovatios hora]
+car_t1743_cons_recup => servicio.consumo@recuperado [kilovatios hora]
+valor_cons_recuperado => servicio.valor@consumo recuperado
+info_pred_util => predio.tipo@numero predial usado
+car_t1743_tipo_usu_rc => usuario.categoria@riesgo de cartera
+fch_ini_per_fact => servicio.fecha_inicio@periodo facturado
+fch_lectura_act => servicio.fecha@lectura actual
+fch_lectura_ant => servicio.fecha@lectura anterior
+
+# SECOP I and II: the budget that pays each contract
+3xwx-53wt: not people
+descripcion_otros_recursos => presupuesto.descripcion@otros recursos
+id_origen_de_los_recursos => presupuesto.fuente@origen de los recursos codigo
+orig_rec_nombre => presupuesto.fuente@origen de los recursos
+valor => presupuesto.valor@origen de los recursos
+identificador => presupuesto.codigo@origen de los recursos
+
+cwhv-7fnp: not people
+identificador_compromiso => presupuesto.codigo@compromiso
+identificador_unico => rubro.codigo@unico
+identificador_item_compromiso => presupuesto.codigo@item del compromiso
+anno => presupuesto.anio
+valor_actual => rubro.valor@actual
+nombre => rubro.nombre
+codigo => rubro.codigo
+
+skc9-met7: not people
+fecha_interfase => presupuesto.fecha@consulta siif
+identificador_item => presupuesto.codigo@item del compromiso
+identificador_nico => presupuesto.codigo@consulta siif
+balance_vigencia_futura => presupuesto.valor@saldo de vigencias futuras
+balance_compromiso => presupuesto.valor@saldo del cdp
+valor_a_liberar => presupuesto.valor@por liberar
+fecha_registro_item => presupuesto.fecha@registro del item
+valor_item => presupuesto.valor@total comprometido
+tipo_de_compromiso => presupuesto.tipo@compromiso codigo
+estado_integraci_n_item => presupuesto.estado@compromiso
+c_digo_item => presupuesto.codigo@item en siif
+estado_integraci_n => presupuesto.estado@ultima consulta siif
+
+a86w-fh92: not people
+pci_unidad_subejecutora => dependencia.codigo@subunidad ejecutora
+saldo_vigencias_futuras => presupuesto.valor@saldo de vigencias futuras
+saldo_total_a_comprometer => presupuesto.valor@saldo total por comprometer
+tipo_vigencias_futuras => presupuesto.tipo@vigencias futuras
+valor_utilizado => presupuesto.valor@utilizado
+nit => entidad.nit
+c_digo => presupuesto.codigo@vigencias futuras
+fecha_consulta_siif => presupuesto.fecha@consulta siif
+id_siif => presupuesto.codigo@siif
+saldo_cdp => presupuesto.valor@saldo del cdp
+sistema_nacional_participaciones => presupuesto.valor@sistema general de participaciones
+sistema_general_de_regal_as => presupuesto.valor@sistema general de regalias
+presupuesto_general_estado => presupuesto.valor@presupuesto general de la nacion
+recursos_propios_agri => presupuesto.valor@recursos propios de alcaldias gobernaciones y resguardos
+recursos_propios => presupuesto.valor@otros recursos
+pilar_acuerdo_paz => contrato.categoria@pilar del acuerdo de paz
+acuerdo_marco => proceso_compra.marca@acuerdo marco
+estado_siif => presupuesto.estado@siif
+registrado_en_siif => presupuesto.marca@registrado en siif
+ultima_consulta_siif => presupuesto.estado@ultima consulta siif
+
+d9na-abhe 6sji-yk9b: not people
+
+# What the banks pay for deposits and in the money market, in thousands of pesos
+axk9-g2nh: not people
+uca => deposito.categoria@unidad de captura codigo
+nombre_unidad_de_captura => deposito.categoria@unidad de captura
+descripcion => rubro.nombre@subcuenta
+monto => deposito.valor [miles de pesos]
+tasa => deposito.tasa
+fechacorte => deposito.fecha@corte
+
+# Electromagnetic fields measured by the stations of the spectrum agency
+xhu9-3dq9: not people
+porcentaje_exposicion => telecomunicacion.porcentaje@del limite de exposicion
+nombre_sonda => estacion.codigo@sonda
+nivel_exposicion_campos => telecomunicacion.resultado@campo electrico [voltios por metro]
+geocoded_column => estacion.coordenada
+limite_restrictivo => telecomunicacion.maximo@permitido [voltios por metro]
+fecha_medicion => telecomunicacion.fecha@medicion
+
+# Budgets of the entities of the State
+i4a7-qxuj wtyw-nhcv d9mu-h6ar: not people
+
+# Establishments, agencies and branches in the commercial registry
+nb3d-v3n7: not people
+razon_social => establecimiento.nombre !mixed
+nit_propietario => propietario.nit !mixed
+
+i3kx-3zps: not people
+
+# Gas in cylinders: sales, purchases and prices (forms E.1, E.2, E.3 and D.2)
+xpxm-a6xn: not people
+medio => servicio.medio@venta
+cantidad_kg => gas.peso@vendido [kilogramos]
+car_t6073_nif => equipo.codigo@cilindro
+a18nombre => gas.unidad@presentacion del cilindro
+car_idempresa => empresa.codigo
+numero_de_factura => servicio.codigo@factura !personal
+sector => servicio.estrato@o sector de consumo
+
+b4ww-9abi: not people
+a18nombre => gas.unidad@presentacion del cilindro
+cantidad_de_cilindros => gas.cantidad@cilindros
+valor_pesos => servicio.valor@compra
+fecha_de_compra => servicio.fecha@compra
+car_t269_factura => servicio.codigo@factura de compra !open
+car_t269_nit_min => operador.nit@distribuidor
+
+peem-zkhv mhmb-btyq: not people
+g_costo_compra => servicio.valor@costo de compra [pesos por kilogramo]
+t_costo_transporte => servicio.valor@costo de transporte [pesos por kilogramo]
+cu_pesos_kg => servicio.valor@costo unitario [pesos por kilogramo]
+tarifa_pesos_kg => impuesto.valor@tarifa maxima [pesos por kilogramo]
+medio => servicio.medio@venta
+presentacion => gas.unidad@presentacion del cilindro
+
+# Internet at home, by technology and kind of user
+n48w-gutb 9mey-c8s8: not people
+cabecera_municipal => centro_poblado.marca@cabecera municipal
+cobertura_2g => telecomunicacion.marca@cobertura 2g
+cobertura_3g => telecomunicacion.marca@cobertura 3g
+cobertura_hspa_hspa_dc => telecomunicacion.marca@cobertura hspa
+cobertuta_4g => telecomunicacion.marca@cobertura 4g
+cobertura_lte => telecomunicacion.marca@cobertura lte
+cobertura_5g => telecomunicacion.marca@cobertura 5g
+
+# What pension funds buy, title by title: form 351, whose instructions tell each column.
+# Many numbers are codes. The amounts "in the currency of the title" cannot be added up
+ur2p-h4yf hdp5-pgem: not people
+tipo_de_entidad => banco.tipo
+c_digo_tipo_entidad => banco.tipo@codigo
+unidad_captura => inversion.categoria@unidad de captura codigo
+secuencia => inversion.codigo@secuencia
+nro_asignado_por_la_entidad => inversion.codigo@asignado por la entidad
+no_asigna_entidad_a_operacion => inversion.codigo@operacion asignado por la entidad
+codigo_puc => rubro.codigo@puc
+tipo_id_emisor => empresa.tipo_documento@emisor
+nro_id_emisor => empresa.nit@emisor
+razon_social_emisor => empresa.nombre@emisor
+codigo_ciiu => actividad_economica.codigo@emisor #ciiu
+senal_vinculado => empresa.categoria@emisor vinculado a la entidad codigo
+nombre_senal_vinculado => empresa.categoria@emisor vinculado a la entidad
+pais_emisor => pais.nombre@emisor
+pais_emisor_1 => pais.nombre@emisor
+aval => inversion.categoria@avalada total o parcialmente codigo
+tipo_id_avalista => empresa.tipo_documento@avalista
+no_id_avalista => empresa.nit@avalista
+razon_social_avalista => empresa.nombre@avalista
+no_id_administrador => empresa.nit@administrador
+razon_social_administrador => empresa.nombre@administrador
+clase_inversion => inversion.tipo@codigo
+descripcion_clase_inversion => inversion.tipo
+nemotecnico => inversion.codigo@nemotecnico
+cupon_principal => inversion.categoria@titulo completo cupon o principal codigo
+descripcion_cupon_principal => inversion.categoria@titulo completo cupon o principal
+fecha_emision => inversion.fecha@emision
+fecha_vencim_titulo => inversion.fecha_fin
+fecha_vencim_cupon => inversion.fecha_fin@cupon
+fecha_compra => inversion.fecha@compra
+descripcion_codigo_moneda => moneda.nombre
+valor_nominal => inversion.valor@nominal [moneda del título]
+amortizaciones_de_capital => inversion.categoria@amortizaciones de capital o intereses especiales codigo
+vlor_nominal_residual_capit => inversion.valor@nominal residual o capitalizado [moneda del título]
+no_acciones => inversion.cantidad@acciones unidades o participaciones #decimal
+clase_de_acciones => inversion.tipo@clase de acciones codigo
+nombre_clase_acciones => inversion.tipo@clase de acciones
+vlor_compra_moneda_original => inversion.valor@compra [moneda del título]
+valor_de_compra_en_pesos => inversion.valor@compra en pesos
+tasa_facial_titulo => inversion.categoria@tasa facial codigo
+descripcion_tasa_facial_titulo => inversion.categoria@tasa facial
+valor_tasa_o_spread => inversion.tasa@facial o spread
+base_c_lculo_o_intereses => inversion.categoria@dias del ano para calcular intereses codigo
+nombre_base_calculo_int => inversion.categoria@dias del ano para calcular intereses
+period_pago_rendim => inversion.frecuencia@pago de rendimientos codigo
+nombre_period_pago_rendim => inversion.frecuencia@pago de rendimientos
+modalidad => inversion.categoria@intereses vencidos o anticipados codigo
+nombre_modalidad => inversion.categoria@intereses vencidos o anticipados
+indicador_tasa_v_ble_referen => inversion.categoria@tasa variable al inicio o al final del periodo codigo
+nombre_indicador_tasa_v_ble => inversion.categoria@tasa variable al inicio o al final del periodo
+valor_mercado_o_pres_pesos => inversion.valor@de mercado o presente en pesos
+vr_presente_en => inversion.valor@presente en pesos
+vr_mrcd_pres_mnda_dif_peso => inversion.valor@de mercado o presente [moneda del título]
+tasa_de_negociacion => inversion.tasa@negociacion
+d_as_al_v_to => inversion.duracion@hasta el vencimiento [días]
+tasa_de_referencia => inversion.categoria@tasa de referencia codigo
+valor_tasa_de_referencia => inversion.tasa@referencia
+valor_tasa_v_ble_1er_flujo => inversion.tasa@variable del primer flujo
+feccaptura_tasavariableref => inversion.fecha@captura de la tasa variable
+margen_de_valoracion => inversion.tasa@margen de valoracion
+tasa_de_descuento => inversion.tasa@descuento
+precio => inversion.valor@precio de valoracion #decimal
+price_vendor => empresa.codigo@proveedor de precios
+desc_price_vendor => empresa.nombre@proveedor de precios
+metodo_de_valoracion => inversion.categoria@metodo de valoracion codigo
+desc_metodo_valor => inversion.categoria@metodo de valoracion
+fecha_ltimo_reprecio => inversion.fecha@ultimo reprecio
+vr_presen_ltimo_reprecio => inversion.valor@presente en el ultimo reprecio
+indice_de_bursatilidad => inversion.categoria@bursatilidad codigo
+nombre_indice_bursatilidad => inversion.categoria@bursatilidad
+inter_cptal_venc_cobrados => inversion.valor@intereses y capital vencidos y no cobrados
+valorizacion => inversion.valor@valorizacion
+desvalorizacion => inversion.valor@desvalorizacion
+vlrminverxamantvencimiento => inversion.valor@de mercado de las que se mantienen hasta el vencimiento
+c_digo_puc_provisi_n => rubro.codigo@puc de la provision
+base_provisi_n => inversion.categoria@base de la provision codigo
+valor_provisi_n => inversion.valor@provision
+calific_t_tulo_o_emisor => inversion.categoria@calificacion del titulo o del emisor codigo
+nombre_calific_t_tulo_o_emisor => inversion.categoria@calificacion del titulo o del emisor
+entidad_calificadora => empresa.codigo@calificadora
+nombre_entidad_calificadora => empresa.nombre@calificadora
+calif_riesgo_crediticio => inversion.categoria@riesgo crediticio
+calific_avalista => inversion.categoria@calificacion del avalista codigo
+nombre_calific_avalista => inversion.categoria@calificacion del avalista
+calif_deuda_soberana => pais.categoria@calificacion de la deuda soberana codigo
+nom_cal_d_soberana => pais.categoria@calificacion de la deuda soberana
+ent_califica_deuda_soberana => empresa.nombre@calificadora de la deuda soberana
+custodio => inversion.categoria@custodio codigo
+nombre_custodio => inversion.categoria@custodio
+no_iden_asignado_custodio => inversion.codigo@isin o numero de emision
+c_digo_fungible => inversion.codigo@fungible
+monto_de_emisi_n => inversion.valor@total de la emision [moneda del título]
+partic_en_monto_emis => inversion.porcentaje@de la emision
+ramo => inversion.categoria@ramo de seguros que respalda codigo
+descripcion_ramo => inversion.categoria@ramo de seguros que respalda
+rela_matriz_filial_subsidiaria => empresa.nit@matriz del emisor o del avalista
+concent_propiedad_accionaria => inversion.porcentaje@de las acciones del emisor
+relaci_n_vinculac_emisores => empresa.codigo@grupo de emisores vinculados
+puccausaci_n_ctas_resultados => rubro.codigo@puc de la causacion en resultados
+causaci_n_vlr_ctas_resultado => inversion.valor@valoracion del dia en resultados
+puc_causaci_n_ctas_patrim => rubro.codigo@puc de la causacion en patrimonio
+causaci_n_vlr_ctas_patrim => inversion.valor@valoracion del dia en patrimonio
+restricciones => inversion.categoria@restriccion para venderla codigo
+nombre_restricciones => inversion.categoria@restriccion para venderla
+
+# Tourism: who is registered to work with tourists
+thwd-ivmp: not people
+sub_categoria => establecimiento.categoria@subcategoria
+razon_social_establecimiento => establecimiento.nombre !mixed
+ano => matricula.anio@turismo
+
+# SECOP II: where each contract is carried out
+gra4-pcp2: not people
+localizaci_n => entidad.descripcion@ubicacion
+ubicacion => contrato.direccion@ejecucion !open
+
+wwhe-4sq8: not people
+direcci_n_original => contrato.direccion@ejecucion principal !open
+departamento_original => departamento.nombre@ejecucion principal
+ciudad_original => municipio.nombre@ejecucion principal
+direcci_n => contrato.direccion@ejecucion adicional !open
+
+# How well each public office is run: each row is a score of an office
+daed-z4fw: not people
+vigencia => indicador.anio
+orden => entidad.categoria@orden
+sector => entidad.categoria@sector
+grupa_par => entidad.categoria@grupo par
+indice => indicador.nombre
+descripcion_indice => indicador.nombre@indice desagregado
+indice_desagregado => indicador.codigo@indice desagregado
+puntaje_entidad => indicador.puntaje
+target_nacion => indicador.puntaje@objetivo de la nacion
+
+# How open each public office is, in its own words and in those of the auditor
+im79-n45d: not people
+sujeto_obligado => entidad.nombre !mixed
+tipo_documento => entidad.tipo_documento
+numero_documento => entidad.nit !mixed
+tipo_orden => entidad.categoria@orden
+clasificacion_organica => entidad.categoria@clasificacion organica
+sector_economico => entidad.categoria@sector economico
+dimension => indicador.categoria@dimension
+peso_dimension => indicador.resultado@peso de la dimension
+peso_categoria => indicador.resultado@peso de la categoria
+puntaje_dimension => indicador.puntaje@dimension en el autodiagnostico
+puntaje_categoria => indicador.puntaje@categoria en el autodiagnostico
+indicador_autodiagnostico => indicador.puntaje@total en el autodiagnostico
+indicador_auditoria => indicador.puntaje@total en la auditoria
+fecha_reporte_autodiagnostico => indicador.fecha@autodiagnostico
+fecha_reporte_auditoria => indicador.fecha@auditoria
+
+# Trucks on the scales of the roads. The plate tells where the truck of somebody was
+atkg-vhpp: not people
+placa => vehiculo.placa !personal
+fecha => vehiculo.fecha@pesaje
+c_digo => literal
+peso_maximo_vehicular => vehiculo.peso@maximo permitido [kilogramos]
+peso_registrado_en_bascula => vehiculo.peso@en la bascula [kilogramos]
+
+# Bills of power where the national network does not arrive: form C.1. The subsidy is negative
+ebby-cjha p62q-r7ag: not people
+nombre => empresa.nombre@prestador
+ubicacion => servicio.categoria@inmueble rural o urbano
+tipo_categoria => localidad.tipo@cabecera municipal o localidad
+codigo_conexion => equipo.codigo@transformador o circuito
+fecha_expedicion => servicio.fecha@expedicion de la factura
+fch_exp_factura => servicio.fecha@expedicion de la factura
+fecha_inicio_periodo => servicio.fecha_inicio@periodo facturado
+fch_ini_per_factura => servicio.fecha_inicio@periodo facturado
+consumo_basico => servicio.consumo@de subsistencia [kilovatios hora]
+consumo_complementario => servicio.consumo@complementario hasta 800 [kilovatios hora]
+consumo_reside_mayor800 => servicio.consumo@residencial mayor a 800 [kilovatios hora]
+consumo_residencial => servicio.consumo@residencial mayor a 800 [kilovatios hora]
+facturacion_consumo_basico => servicio.valor@facturacion por consumo de subsistencia
+facturacion_complementario => servicio.valor@facturacion por consumo complementario
+fact_consumo_complementario => servicio.valor@facturacion por consumo complementario
+facturacion_reside_mayor800 => servicio.valor@facturacion por consumo residencial mayor a 800
+fact_consumo_residencial => servicio.valor@facturacion por consumo residencial mayor a 800
+valor_total => servicio.valor@total facturado
+
+# Prices of gas in homes. The two ranges are what is paid, not a category
+ek3f-5wn4: not people
+rango_0 => servicio.valor@consumo menor a 20 metros cubicos
+rango_21 => servicio.valor@consumo mayor a 20 metros cubicos
+municipios => municipio.nombre@mercado de comercializacion
+
+# Young people who asked for help to study: each row is one of them
+iyhc-jdrm: people
+id_registro => persona.codigo !personal
+atendido => persona.marca@beneficiaria del programa
+estado_criterios_eleg => persona.estado@criterios de elegibilidad
+clasificacion => persona.categoria@sisben
+edad => persona.edad
+a_o => solicitud.anio
+rutaf => solicitud.periodo@ano y mes de la postulacion
+
+# SECOP I: the yearly plan of purchases of each office, and its lines
+prdx-nxyp: not people
+identificador_paa => programa.codigo@plan de adquisiciones
+anno_paa => programa.anio@plan de adquisiciones
+fecha_cargue => programa.fecha@carga del plan de adquisiciones
+fecha_ultima_actualizacion => programa.fecha@actualizacion del plan de adquisiciones
+departamento_paa => departamento.nombre
+municipio_paa => municipio.nombre
+localidad_paa => localidad.nombre
+ppto_total => presupuesto.valor@total del plan de adquisiciones
+perspectiva_estrategica => entidad.objeto@perspectiva estrategica
+info_contacto => responsable.contacto@entidad !personal
+
+azeg-sgqg: not people
+id => programa.codigo@renglon del plan de adquisiciones
+idpaa => programa.codigo@plan de adquisiciones
+requiere_vigencias_futuras => proceso_compra.marca@requiere vigencias futuras
+duracion_estimada => contrato.duracion@estimada #texto
+contacto_responsable_adquisicion => responsable.contacto@adquisicion !personal
+
+# SECOP II: whoever has an account, mostly people and companies that want to sell to the State
+4ex9-j3n8: not people
+nit_entidad => proveedor.nit !mixed
+nombre_entidad => proveedor.nombre !mixed
+codigo_entidad => proveedor.codigo
+tipo_entidad => proveedor.tipo
+feacha_de_creacion => proveedor.fecha@creacion en secop
+c_digo_ubicaci_n => lugar.codigo@secop
+codigo_categoria_principal => producto.codigo@categoria principal
+descripci_n_categoria_principal => producto.nombre@categoria principal
+es_entidad => proveedor.marca@tambien es entidad compradora
+es_proveedor => proveedor.marca@habilitado como proveedor
+esta_activa => proveedor.marca@activo
+es_pyme => proveedor.marca@pyme
+n_mero_documento_representante_legal => representante.documento
+tipo_documento_representante_legal => representante.tipo_documento
+correo_representante_legal => representante.correo
+
+# Companies that join to sell to the State: each row is a member of a group
+ceth-n4bn: not people
+nit_grupo => proveedor.nit@grupo !mixed
+nombre_grupo => proveedor.nombre@grupo !mixed
+codigo_grupo => proveedor.codigo@grupo
+tipo_empresa_grupo => proveedor.tipo@grupo
+fecha_creaci_n_grupo => proveedor.fecha@creacion del grupo
+direcci_n_grupo => proveedor.direccion@grupo !mixed
+numero_tel_fono_grupo => proveedor.telefono@grupo !mixed
+numero_fax => proveedor.telefono@fax del grupo !mixed
+correo_electronico_grupo => proveedor.correo@grupo !mixed
+sitio_web_grupo => proveedor.web@grupo
+pais_grupo => pais.nombre
+departamento_grupo => departamento.nombre
+minucipio => municipio.nombre
+ubicaci_n_grupo => lugar.codigo@secop del grupo
+codigo_categor_a_principal_grupo => producto.codigo@categoria principal
+descripci_n_c_digo_categor_a_principal_grupo => producto.nombre@categoria principal
+es_entidad => proveedor.marca@tambien es entidad compradora
+es_proveedor => proveedor.marca@habilitado como proveedor
+esta_activo => proveedor.marca@activo
+es_mipyme => proveedor.marca@pyme
+nombre_representante_legal_grupo => representante.nombre
+tipo_doc_representante_legal_grupo => representante.tipo_documento
+numero_doc_representante_legal_grupo => representante.documento
+telefono_representante_legal_grupo => representante.telefono
+correo_representante_legal_grupo => representante.correo
+nit_participante => proveedor.nit@participante !mixed
+nombre_participante => proveedor.nombre@participante !mixed
+codigo_participante => proveedor.codigo@participante
+tipo_empresa_participante => proveedor.tipo@participante
+fecha_creaci_n_participante => proveedor.fecha@creacion del participante
+ubicaci_n_participante => lugar.codigo@secop del participante
+participacion => proveedor.porcentaje@participacion en el grupo
+es_lider_del_grupo => proveedor.marca@lider del grupo
+
+# Workers and employers who pay social security each month
+sbbt-3tx6: not people
+actividadeconomicadesc => actividad_economica.nombre
+numerocotizantes => persona.cantidad@cotizantes
+numerocotizaciones => ingreso.cantidad@cotizaciones
+tipocotizantepiladesc => persona.tipo@cotizante
+tipoaportedesc => ingreso.tipo@aporte
+rangoibcdesc => salario.categoria@rango del ingreso base de cotizacion
+
+# Subsidies of the same office, program by program
+mebh-t5gy y52n-eqn5 bis6-3he6 igeg-jgr5 avhj-7jzw 5m78-fkmq: not people
+
+# Accounts of companies: the flow of cash and the other results
+ctcp-462n: not people
+
+# Who has an account or a loan, and what is done at the shops that work for a bank
+kx2f-xjdq: not people
+tipo => literal
+unicap => rubro.codigo@unidad de captura
+descrip_uc => rubro.nombre@unidad de captura
+_1_nro_corresponsales_f_sicos => banco.cantidad@corresponsales fisicos propios
+_2_nro_corresponsales_f_sicos => banco.cantidad@corresponsales fisicos tercerizados
+_3_nro_corresponsales_f_sicos => banco.cantidad@corresponsales fisicos activos
+_4_nro_corresponsales_f_sicos => banco.cantidad@corresponsales fisicos
+_79_nro_corresponsales_f => banco.cantidad@corresponsales fisicos propios activos
+_80_nro_corresponsales_f => banco.cantidad@corresponsales fisicos tercerizados activos
+_81_nro_corresponsales_propios => banco.cantidad@corresponsales moviles propios
+_82_nro_corresponsales => banco.cantidad@corresponsales moviles tercerizados
+_83_nro_corresponsales_m => banco.cantidad@corresponsales moviles activos
+_84_nro_corresponsales_m => banco.cantidad@corresponsales moviles
+_5_nro_dep_sitos => transaccion.cantidad@depositos en corresponsales fisicos
+_6_monto_dep_sitos => transaccion.valor@depositos en corresponsales fisicos
+_7_nro_giros_enviados => transaccion.cantidad@giros enviados en corresponsales fisicos
+_8_monto_giros_enviados => transaccion.valor@giros enviados en corresponsales fisicos
+_9_nro_giros_recibidos => transaccion.cantidad@giros recibidos en corresponsales fisicos
+_10_monto_giros_recibidos => transaccion.valor@giros recibidos en corresponsales fisicos
+_11_nro_pagos_corresponsales => transaccion.cantidad@pagos en corresponsales fisicos
+_12_monto_pagos_corresponsales => transaccion.valor@pagos en corresponsales fisicos
+_13_nro_retiros_corresponsales => transaccion.cantidad@retiros en corresponsales fisicos
+_14_monto_retiros => transaccion.valor@retiros en corresponsales fisicos
+_15_nro_transferencias => transaccion.cantidad@transferencias en corresponsales fisicos
+_16_monto_transferencias => transaccion.valor@transferencias en corresponsales fisicos
+_17_nro_transacciones_tr => transaccion.cantidad@total con tramites en corresponsales fisicos
+_18_monto_transacciones => transaccion.valor@total en corresponsales fisicos
+_85_nro_dep_sitos => transaccion.cantidad@depositos en corresponsales moviles
+_86_monto_dep_sitos => transaccion.valor@depositos en corresponsales moviles
+_87_nro_giros_enviados => transaccion.cantidad@giros enviados en corresponsales moviles
+_88_monto_giros_enviados => transaccion.valor@giros enviados en corresponsales moviles
+_89_nro_giros_recibidos => transaccion.cantidad@giros recibidos en corresponsales moviles
+_90_monto_giros_recibidos => transaccion.valor@giros recibidos en corresponsales moviles
+_91_nro_pagos_corresponsales => transaccion.cantidad@pagos en corresponsales moviles
+_92_monto_pagos_corresponsales => transaccion.valor@pagos en corresponsales moviles
+_93_nro_retiros_corresponsales => transaccion.cantidad@retiros en corresponsales moviles
+_94_monto_retiros => transaccion.valor@retiros en corresponsales moviles
+_95_nro_transferencias => transaccion.cantidad@transferencias en corresponsales moviles
+_96_monto_transferencias => transaccion.valor@transferencias en corresponsales moviles
+_97_nro_transacciones_tr => transaccion.cantidad@total con tramites en corresponsales moviles
+_98_monto_transacciones => transaccion.valor@total en corresponsales moviles
+_19_nro_ctas_ahorro_hasta => deposito.cantidad@cuentas de ahorro hasta 1 salario minimo
+_20_saldo_ctas_ahorro_hasta => deposito.valor@saldo de cuentas de ahorro hasta 1 salario minimo
+_21_nro_ctas_ahorro_1smmlv => deposito.cantidad@cuentas de ahorro de 1 a 3 salarios minimos
+_22_saldo_ctas_ahorro_1smmlv => deposito.valor@saldo de cuentas de ahorro de 1 a 3 salarios minimos
+_23_nro_ctas_ahorr_3smmlv => deposito.cantidad@cuentas de ahorro de 3 a 5 salarios minimos
+_24_saldo_ctas_ahorr_3smmlv => deposito.valor@saldo de cuentas de ahorro de 3 a 5 salarios minimos
+_25_nro_ctas_ahorro_activas => deposito.cantidad@cuentas de ahorro activas
+_26_saldo_ctas_ahorro_activas => deposito.valor@saldo de cuentas de ahorro activas
+_27_nro_ctas_ahorro_mujeres => deposito.cantidad@cuentas de ahorro de mujeres
+_28_saldo_ctas_ahorro_mujeres => deposito.valor@saldo de cuentas de ahorro de mujeres
+_29_nro_ctas_ahorro_hombres => deposito.cantidad@cuentas de ahorro de hombres
+_30_saldo_ctas_ahorro_hombres => deposito.valor@saldo de cuentas de ahorro de hombres
+_31_nro_ctas_ahorro => deposito.cantidad@cuentas de ahorro
+_32_saldo_ctas_ahorro => deposito.valor@saldo de cuentas de ahorro
+_41_nro_cr_dito_consumo => credito.cantidad@consumo de mujeres
+_42_monto_cr_dito_consumo => credito.valor@consumo de mujeres
+_43_nro_cr_dito_consumo => credito.cantidad@consumo de hombres
+_44_monto_cr_dito_consumo => credito.valor@consumo de hombres
+_45_nro_cr_dito_consumo => credito.cantidad@consumo
+_46_monto_cr_dito_consumo => credito.valor@consumo
+_47_nro_cred_cons_bajo_monto => credito.cantidad@consumo de bajo monto de mujeres
+_48_monto_cred_cons_bajo => credito.valor@consumo de bajo monto de mujeres
+_49_nro_cred_cons_bajo_monto => credito.cantidad@consumo de bajo monto de hombres
+_50_monto_cred_cons_bajo => credito.valor@consumo de bajo monto de hombres
+_51_nro_cred_cons_bajo_monto => credito.cantidad@consumo de bajo monto
+_52_monto_cred_cons_bajo => credito.valor@consumo de bajo monto
+_53_nro_cr_dito_vivienda => credito.cantidad@vivienda de mujeres
+_54_monto_cr_dito_vivienda => credito.valor@vivienda de mujeres
+_55_nro_cr_dito_vivienda => credito.cantidad@vivienda de hombres
+_56_monto_cr_dito_vivienda => credito.valor@vivienda de hombres
+_57_nro_cr_dito_vivienda => credito.cantidad@vivienda
+_58_monto_cr_dito_vivienda => credito.valor@vivienda
+_59_nro_microcr_dito_hasta => credito.cantidad@microcredito hasta 1 salario minimo
+_60_monto_microcr_dito_hasta => credito.valor@microcredito hasta 1 salario minimo
+_61_nro_microcr_dito_1smmlv => credito.cantidad@microcredito de 1 a 2 salarios minimos
+_62_monto_microcr_dito_1smmlv => credito.valor@microcredito de 1 a 2 salarios minimos
+_63_nro_microcr_dito_2smmlv => credito.cantidad@microcredito de 2 a 3 salarios minimos
+_64_monto_microcr_dito_2smmlv => credito.valor@microcredito de 2 a 3 salarios minimos
+_65_nro_microcr_dito_3smmlv => credito.cantidad@microcredito de 3 a 4 salarios minimos
+_66_monto_microcr_dito_3smmlv => credito.valor@microcredito de 3 a 4 salarios minimos
+_67_nro_microcr_dito_4smmlv => credito.cantidad@microcredito de 4 a 10 salarios minimos
+_68_monto_microcr_dito_4smmlv => credito.valor@microcredito de 4 a 10 salarios minimos
+_69_nro_microcr_dito_10smmlv => credito.cantidad@microcredito de 10 a 25 salarios minimos
+_70_monto_microcr_dito_10smmlv => credito.valor@microcredito de 10 a 25 salarios minimos
+_71_nro_microcr_dito_mujeres => credito.cantidad@microcredito de mujeres
+_72_monto_microcr_dito_mujeres => credito.valor@microcredito de mujeres
+_73_nro_microcr_dito_hombres => credito.cantidad@microcredito de hombres
+_74_monto_microcr_dito_hombres => credito.valor@microcredito de hombres
+_75_nro_microcr_dito => credito.cantidad@microcredito
+_76_monto_microcr_dito => credito.valor@microcredito
+_77_nro_productos_a_nivel => producto.cantidad@financieros en todo el pais
+_78_monto_saldo_productos => producto.valor@saldo de los financieros en todo el pais
+
+ptgf-ywrb: not people
+tipo => literal
+unicap => rubro.codigo@unidad de captura
+correspropios => banco.cantidad@corresponsales propios
+correstercerizados => banco.cantidad@corresponsales tercerizados
+corresactivos => banco.cantidad@corresponsales activos
+nrocorresponsales => banco.cantidad@corresponsales
+nrodepositos => transaccion.cantidad@depositos en corresponsales
+montodepositos => transaccion.valor@depositos en corresponsales
+nrogirosenv => transaccion.cantidad@giros enviados en corresponsales
+montogiroenv => transaccion.valor@giros enviados en corresponsales
+nrogirosreci => transaccion.cantidad@giros recibidos en corresponsales
+montogirorec => transaccion.valor@giros recibidos en corresponsales
+nropagos => transaccion.cantidad@pagos en corresponsales
+montopago => transaccion.valor@pagos en corresponsales
+nroretiros => transaccion.cantidad@retiros en corresponsales
+montoreti => transaccion.valor@retiros en corresponsales
+nrotrnsfer => transaccion.cantidad@transferencias en corresponsales
+montotransfer => transaccion.valor@transferencias en corresponsales
+totalnrocorr => transaccion.cantidad@total en corresponsales
+totalmontocorr => transaccion.valor@total en corresponsales
+nro1smmlvca => deposito.cantidad@cuentas de ahorro hasta 1 salario minimo
+saldo1smmlv => deposito.valor@saldo de cuentas de ahorro hasta 1 salario minimo
+nro1y3smmlv => deposito.cantidad@cuentas de ahorro de 1 a 3 salarios minimos
+saldo1y3smmlv => deposito.valor@saldo de cuentas de ahorro de 1 a 3 salarios minimos
+nro3y5smmlv => deposito.cantidad@cuentas de ahorro de 3 a 5 salarios minimos
+saldo3y5smmlv => deposito.valor@saldo de cuentas de ahorro de 3 a 5 salarios minimos
+nroactivasca => deposito.cantidad@cuentas de ahorro activas
+saldoactivasca => deposito.valor@saldo de cuentas de ahorro activas
+generonromca => deposito.cantidad@cuentas de ahorro de mujeres
+generosaldomca => deposito.valor@saldo de cuentas de ahorro de mujeres
+generonrohca => deposito.cantidad@cuentas de ahorro de hombres
+generosaldohca => deposito.valor@saldo de cuentas de ahorro de hombres
+totalnroca => deposito.cantidad@cuentas de ahorro
+totalsaldoca => deposito.valor@saldo de cuentas de ahorro
+nroactivasche => deposito.cantidad@cuentas de ahorro electronicas activas
+saldoactivasche => deposito.valor@saldo de cuentas de ahorro electronicas activas
+generonromche => deposito.cantidad@cuentas de ahorro electronicas de mujeres
+generosaldomche => deposito.valor@saldo de cuentas de ahorro electronicas de mujeres
+generonrohche => deposito.cantidad@cuentas de ahorro electronicas de hombres
+generosaldohche => deposito.valor@saldo de cuentas de ahorro electronicas de hombres
+totalnroche => deposito.cantidad@cuentas de ahorro electronicas
+totalsaldoche => deposito.valor@saldo de cuentas de ahorro electronicas
+generonromcdc => credito.cantidad@consumo de mujeres
+generomontomcdc => credito.valor@consumo de mujeres
+generonrohcdc => credito.cantidad@consumo de hombres
+generomontohcdc => credito.valor@consumo de hombres
+totalnrocdc => credito.cantidad@consumo
+totalmontocdc => credito.valor@consumo
+generonromcdcbm => credito.cantidad@consumo de bajo monto de mujeres
+generomontomcdcbm => credito.valor@consumo de bajo monto de mujeres
+generonrohcdcbm => credito.cantidad@consumo de bajo monto de hombres
+generomontohcdcbm => credito.valor@consumo de bajo monto de hombres
+totalnrocdcbm => credito.cantidad@consumo de bajo monto
+totalmontocdcbm => credito.valor@consumo de bajo monto
+generonromcdv => credito.cantidad@vivienda de mujeres
+generomontomcdv => credito.valor@vivienda de mujeres
+generonrohcdv => credito.cantidad@vivienda de hombres
+generomontohcdv => credito.valor@vivienda de hombres
+totalnrocdv => credito.cantidad@vivienda
+totalmontocdv => credito.valor@vivienda
+nro1smmlv => credito.cantidad@microcredito hasta 1 salario minimo
+monto1smmlv => credito.valor@microcredito hasta 1 salario minimo
+nro1y2smmlv => credito.cantidad@microcredito de 1 a 2 salarios minimos
+monto1y2smmlv => credito.valor@microcredito de 1 a 2 salarios minimos
+nro2y3smmlv => credito.cantidad@microcredito de 2 a 3 salarios minimos
+monto2y3smmlv => credito.valor@microcredito de 2 a 3 salarios minimos
+nro3y4smmlv => credito.cantidad@microcredito de 3 a 4 salarios minimos
+monto3y4smmlv => credito.valor@microcredito de 3 a 4 salarios minimos
+nro4y10smmlv => credito.cantidad@microcredito de 4 a 10 salarios minimos
+monto4y10smmlv => credito.valor@microcredito de 4 a 10 salarios minimos
+nro10y25smmlv => credito.cantidad@microcredito de 10 a 25 salarios minimos
+monto10y25smmlv => credito.valor@microcredito de 10 a 25 salarios minimos
+generonrommicro => credito.cantidad@microcredito de mujeres
+generomontommicro => credito.valor@microcredito de mujeres
+generonrohmicro => credito.cantidad@microcredito de hombres
+generomontohmicro => credito.valor@microcredito de hombres
+totalnromicro => credito.cantidad@microcredito
+totalmontomicro => credito.valor@microcredito
+col77 => deposito.cantidad@productos en todo el pais
+col78 => deposito.valor@productos en todo el pais
+
+# SECOP I and II: the money left in each contract
+hgi6-6wh3: not people
+
+# Bills of gas of the big users: form B.2 and the one that took its place
+s97v-q3tx: not people
+nit => usuario.nit !mixed
+ubicacion => servicio.categoria@inmueble rural o urbano
+info_pre_util => predio.tipo@numero predial usado
+car_t1556_codigodane => centro_poblado.codigo
+fchexpedicion => servicio.fecha@expedicion de la factura
+fchiniperiodo => servicio.fecha_inicio@periodo facturado
+car_t1556_diasfacturados => servicio.duracion@facturada en dias
+car_t1556_conexionred => servicio.tipo@red de conexion
+car_t1556_codtramoent => equipo.codigo@tramo de entrada del gasoducto
+car_t1556_codtramosal => equipo.codigo@tramo de salida del gasoducto
+car_t1556_serviciotransp => servicio.categoria@transporte firme o interrumpible
+car_t1556_serviciosumin => servicio.categoria@suministro firme o interrumpible
+car_t1556_mercadotransp => servicio.categoria@mercado de transporte primario o secundario
+car_t1556_procedenciagas => gas.codigo@procedencia
+car_t1556_podercalbruto => gas.resultado@poder calorifico bruto [millones de BTU por mil pies cúbicos]
+car_t1556_volumenm3 => gas.volumen@distribuido [metros cúbicos]
+car_t1556_transporte => gas.volumen@transportado [miles de pies cúbicos]
+car_t1556_suministro => gas.cantidad@suministrado #decimal [millones de BTU]
+car_t1556_vlrrefacturam3 => gas.cantidad@refacturado #decimal
+factdemandacap => servicio.valor@facturacion por demanda de capacidad
+factdemandaval => servicio.valor@facturacion por demanda de volumen
+factcargovble => servicio.valor@facturacion por cargo variable
+factsuministro => servicio.valor@facturacion por suministro
+vlrcontrib => impuesto.valor@contribucion
+vlrrefactura => servicio.valor@refacturacion
+vlrtotalfactura => servicio.valor@total facturado
+
+fr9y-tiqk: not people
+are_esp_nombre => empresa.nombre@prestador
+nit => usuario.nit !mixed
+direccion => usuario.direccion !mixed
+latitud => usuario.latitud !mixed
+longitud => usuario.longitud !mixed
+altitud => usuario.altitud !mixed
+ubicacion => servicio.categoria@inmueble rural o urbano
+codigo_dane => centro_poblado.codigo
+codigo_dane_ps => centro_poblado.codigo@punto de salida del gas
+codigo_dane_pe => centro_poblado.codigo@punto de entrada del gas
+codigo_dane_ent => centro_poblado.codigo@punto de entrega del gas
+cod_punto_s => lugar.codigo@punto de salida del gas
+cod_punto_e => lugar.codigo@punto de entrada del gas
+punto_entrega => lugar.codigo@punto de entrega del gas
+cod_tramo_s => equipo.codigo@tramo de salida del gasoducto
+cod_tramo_e => equipo.codigo@tramo de entrada del gasoducto
+conexion_red => servicio.tipo@red de conexion
+act_comprador => usuario.categoria@actividad
+serv_transp => servicio.categoria@servicio de transporte
+modal_contrac => contrato.tipo@modalidad
+num_ope_segas => contrato.codigo@operacion en el gestor del mercado
+num_ope_transp => contrato.codigo@operacion de transporte
+num_ope_sum => contrato.codigo@operacion de suministro
+proced_gas => gas.codigo@procedencia
+poder_cal_b => gas.resultado@poder calorifico bruto [millones de BTU por mil pies cúbicos]
+volumen => gas.volumen@facturado [metros cúbicos]
+transporte => gas.volumen@transportado [miles de pies cúbicos]
+suministro => gas.cantidad@suministrado #decimal [millones de BTU]
+cant_refact => gas.cantidad@refacturado #decimal
+concepto_fact => servicio.categoria@concepto facturado
+precio_fact_sum => servicio.valor@precio del suministro [dólares por millones de BTU]
+trm => moneda.valor@tasa representativa del mercado
+comp_fijo_pareja => servicio.porcentaje@componente fijo de la pareja de cargos
+fact_sum => servicio.valor@facturacion por suministro
+fact_dem_cap => servicio.valor@facturacion por demanda de capacidad
+fact_dem_vol => servicio.valor@facturacion por demanda de volumen
+fact_remunera => servicio.valor@facturacion por remuneracion al gestor del mercado
+valor_contrib => impuesto.valor@contribucion
+cuota_fomento => impuesto.valor@cuota de fomento
+val_total_fact => servicio.valor@total facturado
+fch_exp_fact => servicio.fecha@expedicion de la factura
+fch_ini_fact => servicio.fecha_inicio@periodo facturado
+mes => servicio.mes@cargue
+anno => servicio.anio@cargue
+
+# Factories that pay less for their power
+nzhj-m9h7: not people
+radicado_solicitud => solicitud.codigo
+nit => usuario.nit !mixed
+dv => usuario.digito_verificacion
+cod_actividad_principal => actividad_economica.codigo@principal #ciiu
+
+# Income of the entities, reported to the comptroller. The explanations of the source are wrong:
+# "vac" and "van" are this year and the ones before, "cs" and "ss" with and without the money in their account
+9axr-9gnb: not people
+codigo_entidad => entidad.codigo@chip
+cod_politica_publica => programa.codigo@politica publica
+nom_politica_publica => programa.nombre@politica publica
+cod_cpc => producto.codigo@clasificacion central de productos
+nom_cpc => producto.nombre@clasificacion central de productos
+cod_terceros => proveedor.codigo@tercero
+nom_terceros => proveedor.nombre@tercero !mixed
+recaudo_vac_cs => ingreso.valor@recaudo de la vigencia actual con situacion de fondos
+recaudo_vac_ss => ingreso.valor@recaudo de la vigencia actual sin situacion de fondos
+recaudo_van_cs => ingreso.valor@recaudo de la vigencia anterior con situacion de fondos
+recaudo_van_ss => ingreso.valor@recaudo de la vigencia anterior sin situacion de fondos
+aplica_destinacion_especifica => presupuesto.marca@destinacion especifica
+cod_tipo_norma => norma.tipo@codigo
+nom_tipo_norma => norma.tipo
+cod_tipo_norma_destinacion => norma.tipo@destinacion codigo
+nom_tipo_norma_destinacion => norma.tipo@destinacion
+numero_fecha_norma => norma.nombre@numero y fecha
+
+22ah-ddsj: not people
+codigo_entidad => entidad.codigo@chip
+
+# Rates and amounts of the loans given each week
+yvb2-ppaa: not people
+tipo => literal
+montos => credito.valor@desembolsado
+
+# Loans to farmers: where the bank gave them and where the project is
+w3uf-w9ey hbaj-th4x: not people
+plazo => credito.duracion@plazo [meses]
+id_rubro => credito.categoria@destino codigo
+destino_de_credito => credito.categoria@destino
+linea_de_credito => credito.categoria@linea de credito
+linea_de_produccion => credito.categoria@linea de produccion
+fuente_colocacion => credito.fuente
+id_tipo_prod => productor.tipo@codigo
+genero => productor.sexo@o persona juridica #categoria
+depcol => departamento.codigo@colocacion
+muncol => municipio.codigo@colocacion
+departamento_de_colocacion => departamento.nombre@colocacion
+municipio_colocacion_de => municipio.nombre@colocacion
+id_depto => departamento.codigo@inversion
+id_munic => municipio.codigo@inversion
+latitud => municipio.latitud@inversion
+longitud => municipio.longitud@inversion
+geocoded_column => municipio.coordenada@inversion
+municipio_de_postconflico => municipio.marca@posconflicto
+colocacion => credito.valor
+valor_inversion => proyecto.valor
+fag => credito.porcentaje@garantia fag
+vlr_inic_garantia => credito.valor@garantizado al inicio por el fag
+
+# Subsidies to buy a home, counted by town
+h2yr-zfb2 piaq-uszz: not people
+a_o_de_asignaci_n => subsidio.anio@asignacion
+valor_asignado => subsidio.valor@asignado
+estado_de_postulaci_n => subsidio.estado@postulacion
+
+# Schools of drivers, inspection centres and the like: who certified each month
+epfm-5fhb: not people
+registro_novedad => empresa.novedad@cancelacion o suspension
+tipo_actor => empresa.tipo@actor del transito
+certifico => empresa.marca@certifico en el mes
+mes_nombre => empresa.mes@certificacion
+a_o => empresa.anio@certificacion
+
+# What each order in the online store of the State bought
+usqp-5nsn: not people
+id_entidad => entidad.codigo@coupa
+orden => contrato.codigo@orden de compra
+linea => contrato.codigo@renglon de la orden
+item => producto.nombre
+cantidad => producto.cantidad #decimal
+uom => producto.unidad
+precio => producto.valor@unitario
+total => producto.valor@total
+
+# Offices, cash machines and shops of the banks in each town
+vkbt-desu: not people
+cantidad_puntos_atencion => banco.cantidad@puntos de atencion
+cantidad_puntos_antecion_activos => banco.cantidad@puntos de atencion activos
+
+# Complaints about power, gas and cylinders
+myu9-6wb7 5wua-nr2d xueb-ib76: not people
+
+# Complaints about banks, insurers and pension funds
+y8u7-q37x xyy7-rn7p: not people
+nombre_entidad => banco.nombre
+codigo_entidad => banco.codigo
+tipo_entidad => banco.tipo
+motivo => solicitud.categoria@motivo
+cantidad_quejas_recibidas => solicitud.cantidad@recibidas
+instancia_recepcion => solicitud.categoria@quien la recibio
+
+# Cards of the banks. Each figure is a number of cards or an amount of pesos: its unit tells which
+h2jg-r3zg: not people
+cod_uca => credito.categoria@unidad de captura codigo
+nombre_uca => credito.categoria@unidad de captura
+descripcion => rubro.nombre@subcuenta
+persona_natural => credito.resultado@tarjetas de personas naturales
+persona_juridica => credito.resultado@tarjetas de personas juridicas
+total_tarjetas => credito.resultado@total de tarjetas
+
+# Projects of public investment: what they cost, how far they are and who gets something from them
+v4ap-cvae u3qu-swda: not people
+codigoentidadfuentefinan => entidad.codigo@fuente de financiacion
+
+cf9k-55fw: not people
+programapresupuestal => programa.nombre@presupuestal
+valorobligacionproyecto => proyecto.valor@obligado
+valorpagoproyecto => proyecto.valor@pagado
+subestadoproyecto => proyecto.estado@subestado
+tipoproyecto => proyecto.tipo@banco de proyectos
+
+tmmn-mpqc: not people
+totalbeneficiario => beneficiario.cantidad@total del proyecto
+cantidad => beneficiario.cantidad@con la caracteristica demografica
+caracteristicademografica => beneficiario.categoria@caracteristica demografica
+
+nf48-7qwf 8kfp-z3my: not people
+cantidad => producto.cantidad #decimal
+
+7mxf-bp6x xikz-44ja: not people
+
+# Trucks that leave with a load, counted by town, product and kind of truck
+vn9u-yhwq v7bz-7nq2: not people
+a_o => viaje.anio
+mes => viaje.mes
+viajestotales => viaje.cantidad
+viajesliquidos => viaje.cantidad@de carga liquida
+viajesvalorcero => viaje.cantidad@con valor cero
+valorespagados => viaje.valor@pagado
+kilometros => viaje.distancia [kilómetros]
+kilogramos => producto.peso@transportado [kilogramos]
+galones => producto.volumen@transportado [galones]
+
+# How long each truck waits to load and to unload
+tfrd-amb4: not people
+placa => vehiculo.placa !personal
+conductor => conductor.codigo !personal
+empresa_transporte => empresa.codigo@transportadora
+configuracion => vehiculo.tipo@configuracion
+naturaleza => producto.categoria@naturaleza de la carga
+cantidad => producto.cantidad@transportada #decimal
+unid_medida => producto.unidad
+a_o_mes => viaje.periodo@ano y mes
+cargue => lugar.nombre@cargue
+codigo_cargue => lugar.codigo@cargue
+descargue => lugar.nombre@descargue
+codigo_descargue => lugar.codigo@descargue
+fechasalidacargue => viaje.fecha@salida del cargue
+hora_salida_cargue => viaje.hora@salida del cargue
+fechallegadadescargue => viaje.fecha@llegada al descargue
+hora_llegada_descargue => viaje.hora@llegada al descargue
+horas_espera_cargue => viaje.duracion@espera para cargar #decimal [horas]
+horas_cargue => viaje.duracion@cargue #decimal [horas]
+horas_viaje => viaje.duracion@recorrido #decimal [horas]
+horas_espera_descargue => viaje.duracion@espera para descargar #decimal [horas]
+horas_descargue => viaje.duracion@descargue #decimal [horas]
+valor_pactado => viaje.valor@flete pactado
+valor_pagado => viaje.valor@flete pagado
+
+# Vehicles that pass through each toll, what they pay and what is collected
+8yi9-t44c 7gj8-j6i3 qac6-9mkr: not people
+desde => informacion.fecha_inicio@periodo contado
+hasta => informacion.fecha_fin@periodo contado
+categoriatarifa => vehiculo.categoria@de la tarifa del peaje
+idcategoriatarifa => vehiculo.categoria@de la tarifa del peaje
+valortarifa => impuesto.valor@tarifa
+valor => impuesto.valor@tarifa
+ultimofechacambiopeaje => impuesto.fecha@ultimo cambio de la tarifa
+cantidadtrafico => vehiculo.cantidad@que pasaron
+cantidadevasores => vehiculo.cantidad@evasores
+cantidadexentos787 => vehiculo.cantidad@exentos por la ley 787 de 2002
+
+# Vehicles registered each year. "Fecha de registro" is a year
+u3vn-bdcy: not people
+fecha_de_registro => vehiculo.anio@registro
+mes_de_publicacion => documento.mes@publicacion
+a_o_de_publicacion => documento.anio@publicacion
+
+g7i9-xkxz x9pp-pcn5: not people
+
+# Buses that arrive at and leave the terminals of Medellín.
+# The source swapped the names of two columns: the number is the passengers and the text the subregion
+pfsr-mdyi: not people
+pasajeros => pasajero.cantidad
+subregi_n => subregion.nombre
+ruta_origen => municipio.nombre@origen
+ruta_destino => municipio.nombre@destino
+nombre_sucursal => sede.nombre@terminal
+estado => viaje.categoria@llegada o salida
+fecha_salida => viaje.fecha@salida
+fecha_hora_salida_origen => viaje.hora@salida
+fecha_llegada => viaje.fecha@llegada
+hora_de_llegada => viaje.hora@llegada
+
+# Flights, counted each month by airport, airline and aircraft
+jh8x-n6h6: not people
+anio => viaje.anio
+mes => viaje.mes
+tipo_operacion => viaje.tipo@operacion en la pista
+tipo_vuelo => viaje.tipo@proposito del vuelo
+aeropuerto_operacion => lugar.codigo@aeropuerto de la operacion
+empresa => empresa.sigla@aerolinea
+explotador => operador.nombre@explotador de la aeronave !mixed
+totaloperaciones => viaje.cantidad@operaciones
+
+djjf-g4q4 gb6w-ynu4: not people
+a_o => viaje.anio
+mes => viaje.mes
+n_mero_de_mes => viaje.mes
+origen => lugar.codigo@aeropuerto de origen
+nombre_origen => lugar.nombre@aeropuerto de origen
+continente_origen => region.nombre@continente de origen
+destino => lugar.codigo@aeropuerto de destino
+nombre_destino => lugar.nombre@aeropuerto de destino
+continente_destino => region.nombre@continente de destino
+sigla_empresa => empresa.sigla@aerolinea
+nombre => empresa.nombre@aerolinea
+tipo_de_equipo => vehiculo.tipo@aeronave codigo
+n_mero_de_vuelos => viaje.cantidad
+horas_bloque => viaje.duracion@entre calzos #decimal [horas]
+sillas_ofrecidas => vehiculo.capacidad@sillas ofrecidas
+pasajeros_a_bordo => pasajero.cantidad@a bordo
+pasajeros_tr_nsito => pasajero.cantidad@en transito
+carga_ofrecida_kg => vehiculo.capacidad@carga ofrecida [kilogramos]
+carga_correo_a_bordo_kg => producto.peso@carga y correo [kilogramos]
+carga_correo_kg => producto.peso@carga y correo [kilogramos]
+carga_tr_nsito_kg => producto.peso@carga en transito [kilogramos]
+
+w9ei-uhm3: not people
+fecha => viaje.fecha@mes de la operacion
+anio => viaje.anio
+mes => viaje.mes
+sigla_origen => lugar.codigo@aeropuerto de origen
+nombre_apto_origen => lugar.nombre@aeropuerto de origen
+sigla_destino => lugar.codigo@aeropuerto de destino
+nombre_apto_destino => lugar.nombre@aeropuerto de destino
+ciudad_origen_comercial => municipio.nombre@origen comercial
+ciudad_destino_comercial => municipio.nombre@destino comercial
+ruta_comercial => ruta.nombre@comercial
+es_ruta_pei => ruta.marca@toca el aeropuerto de pereira
+tipo_vuelo_clasificado => viaje.tipo@directo estacional o conexion
+carga_kg => producto.peso@carga y correo [kilogramos]
+
+# Fines and what was done with the vehicle
+68pj-ac7b: not people
+
+xac8-4he4: not people
+articulo => norma.nombre@articulo
+
+# Value of the pension funds. The figure is a number of units or an amount of pesos: its column tells which
+hds9-4524: not people
+cod_unid_capt => fondo.categoria@unidad de captura codigo
+nombre_unid_capt => fondo.categoria@unidad de captura
+sum_valor => fondo.resultado@en unidades o en pesos segun la columna #decimal
+
+# Lotteries
+4zwu-ra3f 7dkq-pphj: not people
+
+# Accidents and illnesses of work, counted by town and kind of company
+kwqa-xugj: not people
+mes_de_informe => empleo.mes@informe
+a_o_de_informe => empleo.anio@informe
+codigo_de_la_arl => aseguradora.codigo@riesgos laborales
+activec => actividad_economica.nombre
+rela_dep => empleo.cantidad@relaciones laborales dependientes
+rela_indep => empleo.cantidad@relaciones laborales independientes
+presuaccidetrasuce => accidente.cantidad@presuntos accidentes de trabajo
+muertes_repor_at => defuncion.cantidad@por accidente de trabajo
+incapermaparciar_at => persona.cantidad@incapacidad permanente parcial por accidente de trabajo
+incapermaparciar_el => persona.cantidad@incapacidad permanente parcial por enfermedad laboral
+nuevapensioinva_r_at => persona.cantidad@nueva pension de invalidez por accidente de trabajo
+nuevapensioinva_r_el => persona.cantidad@nueva pension de invalidez por enfermedad laboral
+
+# Companies in the registry of the chambers of commerce
+gwqv-sqvs: not people
+actividad => actividad_economica.descripcion
+ciiu_tama_o_empresarial => actividad_economica.codigo@de mayor ingreso #ciiu
+nombre_de_propietario => propietario.nombre !mixed
+nit_propietario => propietario.nit !mixed
+direccion_propietario => propietario.direccion !mixed
+email_propietario => propietario.correo !mixed
+camara_de_propietario => organizacion.codigo@camara de comercio del propietario
+porcentaje_composicion_del_capital_extranjero_total => empresa.porcentaje@capital extranjero total
+porcentaje_composicion_del_capital_extranjero_publico_ => empresa.porcentaje@capital extranjero publico
+porcentaje_composicion_del_capital_extranjero_privado => empresa.porcentaje@capital extranjero privado
+porcentaje_composicion_del_capital_nacional_total => empresa.porcentaje@capital nacional total
+porcentaje_composicion_del_capital_nacional_publico => empresa.porcentaje@capital nacional publico
+porcentaje_composicion_del_capital_nacional_privado => empresa.porcentaje@capital nacional privado
+cantidad_de_agencias_sucursales => establecimiento.cantidad@agencias y sucursales
+personal => empresa.cantidad@personal empleado
+bic_ley_1901_2018 => empresa.marca@sociedad de beneficio e interes colectivo
+renuncia_beneficios_ley_1780 => empresa.marca@renuncia al beneficio ley 1780
+mantiene_beneficios_ley_1780 => empresa.marca@mantiene beneficio ley 1780
+cumple_ley_1780_renovacion => empresa.marca@cumple ley 1780
+beneficiario_ley_1780_matricula => empresa.marca@beneficio ley 1780 al matricularse
+beneficiario_art_7_ley_1429 => empresa.marca@beneficio articulo 7 ley 1429
+emprendimiento_social => empresa.marca@emprendimiento social
+clase_de_economia_solidaria => empresa.tipo@economia solidaria
+clase_especial_esadl => empresa.tipo@entidad sin animo de lucro especial
+clase_general_de_esadl => empresa.tipo@entidad sin animo de lucro general
+vigilancia => entidad.nombre@vigila la organizacion
+libros_de_comercio => empresa.marca@tiene libros registrados
+tipo_local => establecimiento.categoria@tenencia de la sede
+fecha_de_vigencia => empresa.fecha_fin@segun los estatutos
+
+wf53-j577: not people
+desc_ciiu1 => actividad_economica.nombre@principal
+
+# The biggest companies, with their accounts in billions of pesos (millions of millions)
+6cat-2gcs: not people
+supervisor => entidad.nombre@supervisa la empresa
+total_activos => estado_financiero.valor@activo total [billones de pesos]
+total_pasivos => estado_financiero.valor@pasivo total [billones de pesos]
+total_patrimonio => estado_financiero.valor@patrimonio total [billones de pesos]
+ingresos_operacionales => estado_financiero.valor@ingresos operacionales [billones de pesos]
+ganancia_p_rdida => estado_financiero.valor@ganancia o perdida [billones de pesos]
+
+# Changes to contracts: SECOP I, adiciones y modificaciones
+7fix-nd37: not people
+
+u5b4-ae3s: not people
+campo_modificado => contrato.categoria@campo modificado
+justificacion_cambio => contrato.observacion@justificacion del cambio
+
+# Agreements between public bodies, SECOP I and II
+s484-c9k3: not people
+numero_de_contrato => contrato.codigo@numero de la entidad
+unspsc_id_clase => producto.codigo@clase #unspsc
+orden => entidad.categoria@orden
+origen_de_los_recursos => presupuesto.fuente@del contrato
+justificacion_modalidad => proceso_compra.fundamento@modalidad
+
+# Bidders: SECOP I
+tauh-5jvn: not people
+num_doc_proponente => proveedor.nit !mixed
+calificacion => proceso_compra.puntaje@del proponente
+adjudicado => proceso_compra.marca@adjudicado al proponente
+
+# The income of the national budget, one row for each level of its classification
+hebe-yxy5: not people
+tipo => dependencia.tipo
+nivelterritorial => dependencia.categoria@nivel territorial
+sectorinstitucional => dependencia.categoria@sector institucional
+subsectorinstitucional => dependencia.categoria@subsector institucional
+autonomia => dependencia.categoria@autonomia
+nivelsiete => presupuesto.categoria@nivel 7
+nivelonce => presupuesto.categoria@nivel 11
+nombrenivelonce => presupuesto.categoria@nombre nivel 11
+niveldoce => presupuesto.categoria@nivel 12
+nombreniveldoce => presupuesto.categoria@nombre nivel 12
+codigoclasificacioneconomica => rubro.codigo@clasificador economico
+nombreconceptoeconomico => rubro.nombre@clasificador economico
+codigoconceptoeconomiconl1 => rubro.codigo@clasificador economico nivel 1
+nombreconceptoeconomiconl1 => rubro.nombre@clasificador economico nivel 1
+codigoconceptoeconomiconl2 => rubro.codigo@clasificador economico nivel 2
+nombreconceptoeconomiconl2 => rubro.nombre@clasificador economico nivel 2
+codigoconceptoeconomiconl3 => rubro.codigo@clasificador economico nivel 3
+nombreconceptoeconomiconl3 => rubro.nombre@clasificador economico nivel 3
+codigoconceptoeconomiconl4 => rubro.codigo@clasificador economico nivel 4
+nombreconceptoeconomiconl4 => rubro.nombre@clasificador economico nivel 4
+codigoconceptoeconomiconl5 => rubro.codigo@clasificador economico nivel 5
+nombreconceptoeconomiconl5 => rubro.nombre@clasificador economico nivel 5
+codigoconceptoeconomiconl6 => rubro.codigo@clasificador economico nivel 6
+nombreconceptoeconomiconl6 => rubro.nombre@clasificador economico nivel 6
+cant_conceptoingreso => rubro.tecnico@largo del codigo
+idfuente => presupuesto.fuente@codigo del ingreso que financia
+nombreidfuente => presupuesto.fuente@ingreso que financia
+codigofuente => presupuesto.fuente@codigo
+nombrefuente => presupuesto.fuente@nacion o propios
+tipopresupuesto => presupuesto.tipo@variable de la ejecucion
+marca => presupuesto.tecnico@marca de agregacion
+nombremes => presupuesto.mes@nombre
+ecp => entidad.sigla
+cuin => entidad.codigo@cuin
+nombreentidadcatalogo => entidad.nombre
+nombreentidadsector => entidad.categoria@sector
+
+# The spending of the national budget
+5phs-yqfw: not people
+codigocuartonivel => rubro.codigo@cuarto nivel
+nombrecuartonivel => rubro.nombre@cuarto nivel
+codigoquintonivel => rubro.codigo@quinto nivel
+nombrequintonivel => rubro.nombre@quinto nivel
+recursospresupuestales => presupuesto.fuente@recurso
+detalleprogramas => programa.nombre@detalle
+
+# Companies: other comprehensive income
+y3gh-x5g7: not people
+
+# Public bodies watched by the financial superintendency
+r3d5-pipz: not people
+signo_valor => estado_financiero.marca@signo del valor
+nombre_cuenta_puc => rubro.nombre@plan de cuentas
+cod_clase => rubro.codigo@clase
+cod_grupo => rubro.codigo@grupo
+
+# Banks: loans by product, how late they are and their risk. Each column holds the balance or the
+# number of clients of that band, not the band.
+rvii-eis8: not people
+_1_saldo_de_la_cartera_a => credito.valor@saldo
+_2_vigente => credito.valor@vigente
+_3_vencida_1_2_meses => credito.valor@vencida de 1 a 2 meses
+_4_vencida_2_3_meses => credito.valor@vencida de 2 a 3 meses
+_5_vencida_1_3_meses => credito.valor@vencida de 1 a 3 meses
+_6_vencida_3_4_meses => credito.valor@vencida de 3 a 4 meses
+_7_vencida_de_4_meses => credito.valor@vencida mas de 4 meses
+_8_vencida_3_6_meses => credito.valor@vencida de 3 a 6 meses
+_9_vencida_6_meses => credito.valor@vencida mas de 6 meses
+_10_vencida_1_4_meses => credito.valor@vencida de 1 a 4 meses
+_11_vencida_4_6_meses => credito.valor@vencida de 4 a 6 meses
+_12_vencida_6_12_meses => credito.valor@vencida de 6 a 12 meses
+_13_vencida_12_18_meses => credito.valor@vencida de 12 a 18 meses
+_14_vencida_12_meses => credito.valor@vencida mas de 12 meses
+_15_vencida_18_meses => credito.valor@vencida mas de 18 meses
+_16_n_mero_de_clientes_mora => usuario.cantidad@con mora de mas de 30 dias
+_17_calificaci_n_de_riesgo => usuario.cantidad@calificacion a
+_18_calificaci_n_de_riesgo => credito.valor@calificacion a
+_19_calificaci_n_de_riesgo => usuario.cantidad@calificacion b
+_20_calificaci_n_de_riesgo => credito.valor@calificacion b
+_21_calificaci_n_de_riesgo => usuario.cantidad@calificacion c
+_22_calificaci_n_de_riesgo => credito.valor@calificacion c
+_23_calificaci_n_de_riesgo => usuario.cantidad@calificacion d
+_24_calificaci_n_de_riesgo => credito.valor@calificacion d
+_25_calificaci_n_de_riesgo => usuario.cantidad@calificacion e
+_26_calificaci_n_de_riesgo => credito.valor@calificacion e
+unicap => credito.categoria@unidad de captura codigo
+descrip_uc => credito.categoria@unidad de captura
+
+# Banks: what they hold and lend in each municipality. The letters A to E grade the loans, and the
+# publisher tells some of its columns apart only by their number in the form.
+u2wk-tfe3: not people
+n_mero_de_oficinas => banco.cantidad@oficinas
+n_mero_de_empleados => banco.cantidad@empleados contratados
+n_mero_de_empleados_1 => banco.cantidad@empleados subcontratados
+dep_sitos_en_cuenta_corriente => deposito.valor@cuentas corrientes
+certificado_de_ahorro_valor => deposito.valor@certificados de ahorro de valor real
+cuenta_de_ahorros_de_valor => deposito.valor@cuentas de ahorro de valor real
+cuentas_de_ahorro_especial => deposito.valor@cuentas de ahorro especial
+certificados_de_dep_sito => deposito.valor@certificados a termino
+n_mero_de_cdt => deposito.cantidad@certificados a termino
+cuenta_centralizada => deposito.valor@cuentas centralizadas
+n_mero_de_cuentas => deposito.cantidad@cuentas centralizadas
+t_tulos_de_inversi_n_en => inversion.valor@titulos en circulacion
+documentos_por_pagar => estado_financiero.valor@documentos por pagar
+cartera_de_cr_ditos => credito.valor@cartera
+pr_stamos_a_empleados => credito.valor@prestamos a empleados
+deterioro_provisi_n_pr_stamos => credito.valor@provision de prestamos a empleados
+cr_dito_de_consumo_de_bajo => credito.valor@consumo de bajo monto
+microcr_ditos_garant_a_id => credito.valor@microcredito con garantia idonea
+microcr_ditos_otras_garant => credito.valor@microcredito con otras garantias
+provisi_n_microcr_ditos => credito.valor@provision de microcredito
+provisi_n_cr_ditos_y => credito.valor@provision de consumo y leasing
+provisi_n_cr_ditos_y_1 => credito.valor@provision de credito y leasing comerciales
+provisi_n_cr_ditos_de_vivienda => credito.valor@provision de vivienda
+provisi_n_general => credito.valor@provision general
+componente_contrac_clico => credito.valor@provision individual contraciclica
+derechos_de_transferencia => credito.valor@derechos de cartera por apoyos de liquidez
+categor_a_a_riesgo_normal => credito.valor@calificacion a
+categor_a_b_riesgo_aceptable => credito.valor@calificacion b
+categor_a_c_riesgo_apreciable => credito.valor@calificacion c
+categor_a_d_riesgo => credito.valor@calificacion d
+categor_a_e_riesgo_de => credito.valor@calificacion e
+categor_a_a_riesgo_normal_1 => credito.valor@calificacion a consumo con garantia idonea
+categor_a_b_riesgo_aceptable_1 => credito.valor@calificacion b consumo con garantia idonea
+categor_a_c_riesgo_apreciable_1 => credito.valor@calificacion c consumo con garantia idonea
+categor_a_d_riesgo_1 => credito.valor@calificacion d consumo con garantia idonea
+categor_a_e_riesgo_de_1 => credito.valor@calificacion e consumo con garantia idonea
+categor_a_a_riesgo_normal_2 => credito.valor@calificacion a consumo con otras garantias
+categor_a_b_riesgo_aceptable_2 => credito.valor@calificacion b consumo con otras garantias
+categor_a_c_riesgo_apreciable_2 => credito.valor@calificacion c consumo con otras garantias
+categor_a_d_riesgo_2 => credito.valor@calificacion d consumo con otras garantias
+categor_a_e_riesgo_de_2 => credito.valor@calificacion e consumo con otras garantias
+categor_a_a_riesgo_normal_3 => credito.valor@calificacion a columna 29
+categor_a_b_riesgo_aceptable_3 => credito.valor@calificacion b columna 30
+categor_a_c_riesgo_apreciable_3 => credito.valor@calificacion c columna 31
+categor_a_d_riesgo_3 => credito.valor@calificacion d columna 32
+categor_a_e_riesgo_de_3 => credito.valor@calificacion e columna 33
+categor_a_a_riesgo_normal_4 => credito.valor@calificacion a leasing columna 34
+categor_a_b_riesgo_aceptable_4 => credito.valor@calificacion b leasing
+categor_a_c_riesgo_apreciable_4 => credito.valor@calificacion c leasing
+categor_a_d_riesgo_4 => credito.valor@calificacion d leasing
+categor_a_e_riesgo_de_4 => credito.valor@calificacion e leasing
+categor_a_a_riesgo_normal_5 => credito.valor@calificacion a columna 40
+categor_a_b_riesgo_aceptable_5 => credito.valor@calificacion b columna 41
+categor_a_c_riesgo_apreciable_5 => credito.valor@calificacion c columna 42
+categor_a_d_riesgo_5 => credito.valor@calificacion d columna 43
+categor_a_e_riesgo_de_5 => credito.valor@calificacion e columna 44
+categor_a_a_riesgo_normal_6 => credito.valor@calificacion a leasing columna 45
+categor_a_b_riesgo_aceptable_6 => credito.valor@calificacion b leasing columna 46
+categor_a_c_riesgo_apreciable_6 => credito.valor@calificacion c leasing columna 47
+categor_a_d_riesgo_6 => credito.valor@calificacion d leasing columna 48
+categor_a_e_riesgo_de_6 => credito.valor@calificacion e leasing columna 49
+categor_a_a_riesgo_normal_7 => credito.valor@calificacion a comercial con garantia idonea
+categor_a_b_riesgo_aceptable_7 => credito.valor@calificacion b comercial con garantia idonea
+categor_a_c_riesgo_apreciable_7 => credito.valor@calificacion c comercial con garantia idonea
+categor_a_d_riesgo_7 => credito.valor@calificacion d comercial con garantia idonea
+categor_a_e_riesgo_de_7 => credito.valor@calificacion e comercial con garantia idonea
+categor_a_a_riesgo_normal_8 => credito.valor@calificacion a comercial con otras garantias
+categor_a_b_riesgo_aceptable_8 => credito.valor@calificacion b comercial con otras garantias
+categor_a_c_riesgo_apreciable_8 => credito.valor@calificacion c comercial con otras garantias
+categor_a_d_riesgo_8 => credito.valor@calificacion d comercial con otras garantias
+categor_a_e_riesgo_de_8 => credito.valor@calificacion e comercial con otras garantias
+
+# Banks: savings by size of the account
+p22c-4r9c: not people
+descripcion_uca => deposito.categoria@unidad de captura
+unidad_de_captura => deposito.categoria@unidad de captura codigo
+fechacorte => deposito.fecha@corte
+cta_cte_nro_clientes => usuario.cantidad@cuentas corrientes
+cta_cte_nro_cuentas => deposito.cantidad@cuentas corrientes
+cta_cte_valor_total => deposito.valor@cuentas corrientes
+cdats_nro_clientes => usuario.cantidad@certificados de ahorro a termino
+cdats_nro_cuentas => deposito.cantidad@certificados de ahorro a termino
+cdats_valor_total => deposito.valor@certificados de ahorro a termino
+cdts_nro_clientes => usuario.cantidad@certificados a termino
+cdts_nro_cuentas => deposito.cantidad@certificados a termino
+cdts_valor_total => deposito.valor@certificados a termino
+bonos_nro_clientes => usuario.cantidad@bonos
+bonos_nro_cuentas => deposito.cantidad@bonos
+bonos_valor_total => deposito.valor@bonos
+depositos_ahorro_nro_clientes => usuario.cantidad@depositos de ahorro
+depositos_ahorro_nro_cuentas => deposito.cantidad@depositos de ahorro
+depositos_ahorro_valor_total => deposito.valor@depositos de ahorro
+depositos_numero_clientes => usuario.cantidad@depositos
+depositos_numero_cuenta => deposito.cantidad@depositos
+depositos_valor_total => deposito.valor@depositos
+
+# Banks: their own position in foreign currency, day by day
+sgxe-vrqx: not people
+valor => estado_financiero.valor@posicion propia
+
+# Insurers: every column is one branch of insurance, and the row says what is measured
+e967-4a8r: not people
+beps_mes => seguro.valor@beneficios economicos periodicos
+todo_riesgo_contratista_mes => seguro.valor@todo riesgo contratista
+cumplimiento => seguro.valor@cumplimiento
+cumplimiento_arrendamiento => seguro.valor@cumplimiento de arrendamiento
+cumplimiento_entidades_estatales => seguro.valor@cumplimiento ante entidades estatales
+cumplimiento_particulares => seguro.valor@cumplimiento ante particulares
+cumplimiento_empresas_servicios_p_blicos => seguro.valor@cumplimiento ante empresas de servicios publicos
+cumplimiento_disposiciones_legales => seguro.valor@cumplimiento de disposiciones legales
+cumplimiento_causiones_judiciales => seguro.valor@cumplimiento cauciones judiciales
+cumplimiento_emp_industriales_y_comerciales_del_estado => seguro.valor@cumplimiento ante empresas industriales y comerciales del estado
+incendio_mes => seguro.valor@incendio
+vidrios_mes => seguro.valor@vidrios
+rentas_voluntarias_mes => seguro.valor@rentas voluntarias
+credito_comercial_mes => seguro.valor@credito comercial
+credito_a_exportacion_mes => seguro.valor@credito a la exportacion
+agricola_mes => seguro.valor@agricola
+agropecuario_mes => seguro.valor@agropecuario
+semovientes_mes => seguro.valor@semovientes
+salud_mes => seguro.valor@salud
+enfermedades_alto_costo_mes => seguro.valor@enfermedades de alto costo
+prevision_invali_sobrev_mes => seguro.valor@previsional de invalidez y sobrevivencia
+pensiones_ley_100_mes => seguro.valor@pensiones ley 100
+pensiones_voluntarias_mes => seguro.valor@pensiones voluntarias
+pension_conmuta_pension_mes => seguro.valor@pensiones con conmutacion pensional
+pat_aut_fdo_pen_volunta_mes => seguro.valor@patrimonio autonomo del fondo de pensiones voluntarias
+sustraccion_mes => seguro.valor@sustraccion
+minas_y_petroleos_mes => seguro.valor@minas y petroleos
+terremoto_mes => seguro.valor@terremoto
+lucro_cesante_mes => seguro.valor@lucro cesante
+aviacion_mes => seguro.valor@aviacion
+navegacion_y_casco_mes => seguro.valor@navegacion y casco
+transporte_mes => seguro.valor@transporte
+manejo_mes => seguro.valor@manejo
+riesgos_profesionales_mes => seguro.valor@riesgos laborales
+accidentes_personales_mes => seguro.valor@accidentes personales
+vida_grupo_mes => seguro.valor@vida grupo
+vida_indivudual_mes => seguro.valor@vida individual
+colectivo_vida_mes => seguro.valor@colectivo de vida
+educativo_mes => seguro.valor@educativo
+excequias_mes => seguro.valor@exequias
+desempleo_mes => seguro.valor@desempleo
+hogar_mes => seguro.valor@hogar
+corriente_debil_mes => seguro.valor@corriente debil
+montaje_rotura_maquina_mes => seguro.valor@montaje y rotura de maquinaria
+responsabilidad_civil_mes => seguro.valor@responsabilidad civil
+automoviles => seguro.valor@automoviles
+soat => seguro.valor@soat
+decenal => seguro.valor@decenal
+ope_no_ramos_mes => seguro.valor@operaciones sin ramo
+subtotal_ramos => seguro.valor@subtotal de los ramos
+total => seguro.valor@total
+unidad_de_captura => seguro.categoria@unidad de captura codigo
+nombre_unidad_de_captura => seguro.categoria@unidad de captura
+a_o => seguro.anio
+mes => seguro.mes
+
+# Pension funds: swaps
+5hke-yik4: not people
+nombre => fondo.nombre
+cva_dva => inversion.valor@ajuste por riesgo de credito
+cod_tasa_int_flujo_pagar => inversion.tipo@codigo de la tasa del flujo por pagar
+cod_tasa_int_flujo_recibir => inversion.tipo@codigo de la tasa del flujo por recibir
+vr_tasa_fija_spread_flujo => inversion.tasa@fija o margen del flujo por recibir
+vr_tasa_fija_spread_flujo_1 => inversion.tasa@fija o margen del flujo por pagar
+fecha_cel_contrato => contrato.fecha@celebracion
+
+# Pension funds: options
+cq7x-j78d: not people
+tipo_subyaente => inversion.tipo@subyacente
+vlr_razonable_cva_dva => inversion.valor@razonable con ajuste por riesgo de credito
+cva_o_dva => inversion.valor@ajuste por riesgo de credito
+valor_prima_pactada => inversion.valor@prima pactada
+precio_ejercicio => inversion.valor@precio de ejercicio
+posicion_compra_venta => inversion.tipo@posicion de compra o venta
+
+# Loans for the countryside, one row for each loan without the name of who takes it
+jjvv-55ck: not people
+tipo_persona => beneficiario.tipo@persona natural o juridica
+sexo => beneficiario.sexo
+plazo => credito.duracion@plazo en meses
+periodo_gracia => credito.duracion@gracia en meses
+puntos_adicionales => credito.tasa@puntos adicionales
+tasa_indexacion => credito.tipo@tasa de indexacion
+periodicidad_tasa_indexacion => credito.frecuencia@tasa de indexacion
+garantia_fag => credito.marca@garantia del fag
+indicador_lec => credito.marca@subsidio a la tasa
+nuevo => credito.marca@primer credito del beneficiario
+cuotas => credito.cantidad@cuotas de intereses
+cuotas_capital => credito.cantidad@cuotas de capital
+nombre_programa => credito.tipo@programa
+linea_credito => credito.tipo@linea
+cadena => actividad_economica.nombre@cadena productiva
+eslabon_cadena => actividad_economica.nombre@eslabon de la cadena
+valor_inversion => proyecto.valor@inversion
+tipo_intermediario => banco.tipo@intermediario
+cod_municipio => municipio.codigo@predio
+
+# Complaints against banks and insurers
+hjqv-fp48: not people
+quejas_recibidas => solicitud.cantidad@recibidas
+quejas_finalizadas => solicitud.cantidad@finalizadas
+quejas_en_tramite => solicitud.cantidad@en tramite
+quejas_pendientes => solicitud.cantidad@pendientes
+quejas_finalizad_favor_consum => solicitud.cantidad@finalizadas a favor del consumidor
+quejas_finalizad_favor_entidad => solicitud.cantidad@finalizadas a favor de la entidad
+quejas_favor_consum_acep => solicitud.cantidad@a favor del consumidor aceptadas por la entidad
+quejas_favor_consum_noacep => solicitud.cantidad@a favor del consumidor no aceptadas por la entidad
+motivo => solicitud.causa
+producto => servicio.nombre@producto financiero
+codigo_producto => servicio.codigo@producto financiero
+tipo_entidad => banco.tipo@codigo
+nombre_entidad => banco.nombre
+codigo_entidad => banco.codigo
+
+# Cooperatives and other bodies of the solidarity sector
+kg2d-yfyg: not people
+supervision => organizacion.categoria@nivel de supervision
+codactividad => actividad_economica.codigo #codigo
+nombreactividad => actividad_economica.nombre
+nombretipo => organizacion.tipo
+fechaultirepo => organizacion.fecha@ultimo reporte
+codentidad => organizacion.codigo
+nombreentidad => organizacion.nombre
+correo => organizacion.correo
+telefono => organizacion.telefono
+
+atd2-5jyz: not people
+razonsocial => organizacion.nombre
+nombredpto => departamento.nombre
+nombremnpio => municipio.nombre
+inscrita => organizacion.marca@inscrita en fogacoop
+fechainscripcion => matricula.fecha@inscripcion en fogacoop
+
+# Food factories watched by Invima
+uhs6-qp53: not people
+concepto_sanitario_vigente => establecimiento.estado@concepto sanitario
+linea_subcateggoria_de => alimento.categoria@linea
+direccion_o_ubicacion_del => establecimiento.direccion
+n_unico_consecutivo_de => establecimiento.codigo@inscripcion en el invima
+
+# Electricity: what connects each user, and what each home is billed
+2eef-ptcy: not people
+subestacion => equipo.nombre@subestacion
+
+jhim-bsjc: not people
+car_t438_n_tension => servicio.categoria@nivel de tension
+car_t438_n_tension_p => servicio.categoria@nivel de tension primaria
+car_t438_id_comer => operador.codigo@comercializador
+car_t438_front_comer => servicio.codigo@frontera comercial
+car_t438_conex_red => servicio.tipo@conexion a la red
+
+iirc-i7tb: not people
+car_t439_acto_adm => norma.codigo
+car_t439_inqui => servicio.marca@inquilinato
+car_t439_num_fam => hogar.cantidad@en el inmueble
+contribuciones_recaudadas => impuesto.valor@contribucion recaudada
+contrib_no_recaudadas_6_meses => impuesto.valor@contribucion no recaudada tras 6 meses
+tarifa_aplicada => servicio.valor@tarifa aplicada
+valor_compensado => servicio.valor@compensado
+
+# Exposure to electromagnetic fields
+vhn3-kbc6: not people
+limite_restrictivo => telecomunicacion.maximo@exposicion en la zona
+nivel_exposicion => telecomunicacion.resultado@densidad de potencia
+ubicacion_sonda => estacion.codigo@sonda
+georreferencia => estacion.coordenada
+fecha_medicion => telecomunicacion.fecha@medicion
+
+# Homes in the Sisbén survey
+np8m-kdhq: not people
+viv001 => vivienda.tipo
+viv002 => vivienda.categoria@material de las paredes
+viv003 => vivienda.categoria@material de los pisos
+viv004 => vivienda.marca@energia electrica
+viv005 => vivienda.marca@alcantarillado
+viv006 => vivienda.marca@gas natural
+viv007 => vivienda.marca@recoleccion de basuras
+viv008 => vivienda.marca@acueducto
+viv009 => vivienda.cantidad@cuartos
+viv010 => vivienda.cantidad@hogares
+
+# Illness and deaths by municipality
+4e4i-ua65: not people
+valor_indicador => indicador.resultado
+
+# Farm evaluations by municipality
+uejq-wxrr: not people
+nombre_cient_fico_del_cultivo => cultivo.nombre@cientifico
+desagregaci_n_cultivo => cultivo.nombre@desagregacion
+subgrupo => cultivo.categoria@subgrupo
+ciclo_del_cultivo => cultivo.categoria@ciclo
+
+# Farmers who got technical help in Palmira, with two crops and two animal products of each one
+6rr4-a8f6: people
+n_mero_de_personas_que => hogar.cantidad@personas
+n_mero_de_personas_que_1 => hogar.cantidad@personas que dependen del ingreso
+n_mero_de_hijos_menores_de => hogar.cantidad@hijos menores de edad
+est_en_situaci_n_de => persona.discapacidad !sensitive
+de_encontrarse_en_situaci => persona.discapacidad@cual !sensitive
+es_madre_cabeza_de_hogar => persona.poblacion_especial@madre cabeza de hogar !sensitive
+se_encuentra_en_el_registro => persona.poblacion_especial@inscrita como victima !sensitive
+fecha_de_diligenciamiento => encuesta.fecha@diligenciamiento
+finca => predio.nombre
+datos_de_la_finca_rea_en => predio.area [hectareas]
+distancia_de_la_finca_a_la => predio.distancia@cabecera municipal [kilometros]
+tipo_de_tenencia => predio.tipo@tenencia
+disponibilidad_de_servicios => servicio.nombre@disponibles en el predio
+estados_de_las_v_as_de_acceso => via.estado@acceso al predio
+estado_de_las_v_as_de_acceso => via.estado@acceso al predio segunda respuesta
+pertenece_a_asociaciones => organizacion.marca@pertenece a una asociacion
+si_pertenece_a_alguna_asociaci => organizacion.nombre@a la que pertenece
+periodicidad_con_que_se_reune => organizacion.frecuencia@reuniones
+perfilamiento_comercial => productor.marca@programa sus siembras
+conoce_los_costos_de_producci => productor.marca@conoce sus costos de produccion
+realiza_usted_alg_n_tip_ode => productor.marca@transforma sus productos
+realiza_alg_n_tipo_de_selecci => productor.marca@selecciona o empaca sus productos
+acuerda_usted_con_su_comprador => productor.marca@acuerda las condiciones de venta
+lleva_alg_n_tipo_de_registro => productor.marca@lleva registros
+cuenta_con_programa_de_manejo => productor.marca@maneja sus residuos
+si_cuenta_con_programa_de => programa.observacion@manejo de residuos
+producci_n_agr_cola_1_producto => cultivo.nombre@primer cultivo
+_2_producto_cultivos_con => cultivo.nombre@segundo cultivo
+_1_variedad_del_producto => cultivo.categoria@variedad del primer cultivo
+_2_variedad_del_producto => cultivo.categoria@variedad del segundo cultivo
+_1_uso_de_semilla => cultivo.categoria@semilla del primer cultivo
+_2_uso_de_semilla => cultivo.categoria@semilla del segundo cultivo
+_1_m_todo_de_fertilizaci => cultivo.categoria@fertilizacion del primer cultivo
+_2_m_todo_de_fertilizaci => cultivo.categoria@fertilizacion del segundo cultivo
+_1_rea_cosechada_en_hect => cultivo.area@cosechada del primer cultivo [hectareas]
+_2_rea_cosechada_en_hect => cultivo.area@cosechada del segundo cultivo [hectareas]
+_1_producci_n_total_semestre => cultivo.produccion@semestre b del primer cultivo [kilogramos]
+_2_producci_n_total_semestre => cultivo.produccion@semestre a del segundo cultivo [kilogramos]
+_2_producci_n_total_semestre_1 => cultivo.produccion@semestre b del segundo cultivo [kilogramos]
+_1_producci_n_destinada_al => cultivo.produccion@para el mercado del primer cultivo [kilogramos]
+_2_producci_n_destinada_al => cultivo.produccion@para el mercado del segundo cultivo [kilogramos]
+_1_costos_totales_de_producci => cultivo.valor@costo total del primer cultivo
+_2_costos_totales_de_producci => cultivo.valor@costo total del segundo cultivo
+_1_a_qui_n_le_vende => empresa.nombre@comprador del primer cultivo !mixed
+_2_a_qui_n_le_vende => empresa.nombre@comprador del segundo cultivo !mixed
+_1_sitio_de_venta => lugar.nombre@venta del primer cultivo
+_2_sitio_de_venta => lugar.nombre@venta del segundo cultivo
+_1_ciudad_de_destino => municipio.nombre@destino del primer cultivo
+_2_ciudad_de_destino => municipio.nombre@destino del segundo cultivo
+producci_n_pecuaria_1_producto => producto.nombre@primer producto animal
+producci_n_pecuaria_2_producto => producto.nombre@segundo producto animal
+_1_raza_o_tipo_del_producto => animal.categoria@raza del primer producto animal
+_2_raza_o_tipo_del_producto => animal.categoria@raza del segundo producto animal
+_1_rea_destinada_para_la => predio.area@para el primer producto animal [hectareas]
+_2_rea_destinada_para => predio.area@para el segundo producto animal [hectareas]
+_1_cantidad_de_animales_por => animal.cantidad@por hectarea del primer producto animal
+_2_cantidad_de_animales_hect => animal.cantidad@por hectarea del segundo producto animal
+_1_cantidad_de_producci_n => producto.produccion@primer producto animal
+_2_cantidad_de_producci_n => producto.produccion@segundo producto animal
+_1_unidad_en_que_se_mide => producto.unidad@primer producto animal
+_2_unidad_en_que_se_mide => producto.unidad@segundo producto animal
+_1_cantidad_de_producci_n_1 => producto.produccion@para el mercado del primer producto animal
+_2_cantidad_de_producci_n_1 => producto.produccion@para el mercado del segundo producto animal
+_1_unidad_en_que_se_mide_1 => producto.unidad@para el mercado del primer producto animal
+_2_unidad_en_que_se_mide_1 => producto.unidad@para el mercado del segundo producto animal
+_1_costos_totales_de_producci_1 => producto.valor@costo total del primer producto animal
+_2_costos_totales_de_producci_1 => producto.valor@costo total del segundo producto animal
+_1_a_qui_n_vende => empresa.nombre@comprador del primer producto animal !mixed
+_2_a_qui_n_vende => empresa.nombre@comprador del segundo producto animal !mixed
+_1_sitio_de_venta_1 => lugar.nombre@venta del primer producto animal
+_2_sitio_de_venta_1 => lugar.nombre@venta del segundo producto animal
+_1_ciudad_de_destino_1 => municipio.nombre@destino del primer producto animal
+_2_ciudad_de_destino_1 => municipio.nombre@destino del segundo producto animal
+municipio_de_ubicaci_n_del => municipio.nombre@predio
+corregimiento_de_ubicaci => corregimiento.nombre@predio
+comuna_de_ubicaci_n_del_predio => localidad.nombre@predio
+vereda_de_ubicaci_n_del_predio => vereda.nombre@predio

@@ -1,5 +1,5 @@
 # Names whose meaning depends on what the table is.
-# class: exact name => thing.trait[@qualifier] [#conversion] [!privacy]
+# class [class…]: exact name => thing.trait[@qualifier] [#conversion] [!privacy]
 
 # Inventories of information assets rate confidentiality, integrity and availability
 activo_informacion: c => informacion.confidencialidad #categoria
@@ -106,3 +106,254 @@ vehiculo: tipo de combustible => vehiculo.tipo@combustible
 vehiculo: combustible vehiculos => vehiculo.tipo@combustible
 vehiculo: pasajeros => vehiculo.capacidad@pasajeros
 vehiculo: capacidad de pasajeros => vehiculo.capacidad@pasajeros
+# In a budget a credit is a transfer that adds to an item. Everywhere else it is a loan
+presupuesto: credito => presupuesto.valor@credito
+presupuesto: creditos => presupuesto.valor@credito
+presupuesto: traslados credito => presupuesto.valor@credito
+presupuesto: traslado credito => presupuesto.valor@credito
+presupuesto: traslados creditos => presupuesto.valor@credito
+presupuesto: creditos c => presupuesto.valor@credito
+presupuesto: creditos d => presupuesto.valor@credito
+presupuesto: modifcaciones traslados credito => presupuesto.valor@credito por traslado
+presupuesto: modificaciones traslados credito => presupuesto.valor@credito por traslado
+presupuesto: modificaciony traslado credito => presupuesto.valor@credito por traslado
+presupuesto: modificaciones al presupuesto creditos => presupuesto.valor@credito
+
+# In a contract an addition is more money or more time, and not a change of a budget
+contrato: adicion => contrato.valor@adicion
+contrato: adiciones => contrato.valor@adicion
+contrato: adicion en valor => contrato.valor@adicion
+contrato: valor total adiciones => contrato.valor@adicion
+contrato: valortotaladiciones => contrato.valor@adicion
+contrato: d valor total de las adiciones en pesos => contrato.valor@adicion
+contrato: numero adiciones => contrato.cantidad@adiciones
+contrato: fecha de la adicion => contrato.fecha@adicion
+contrato: f fecha adicion => contrato.fecha@adicion
+contrato: adicion en plazo dias => contrato.duracion@adicionada en dias
+contrato: c plazo adicion => contrato.duracion@adicionada
+contrato: dias adicionados => contrato.duracion@adicionada en dias
+contrato: adicion por suspension o prorroga => contrato.observacion@adicion, suspension o prorroga
+proceso_compra: marcacion adiciones => contrato.marca@tiene adiciones
+proceso_compra: valor total de adiciones => contrato.valor@adicion
+proceso_compra: tiempo adiciones en dias => contrato.duracion@adicionada en dias
+proceso_compra: tiempo adiciones en meses => contrato.duracion@adicionada en meses
+modificacion_contrato: adicion en valor => contrato.valor@adicion
+modificacion_contrato: adicion en dias => contrato.duracion@adicionada en dias
+modificacion_contrato: adicion en meses => contrato.duracion@adicionada en meses
+
+# SECOP I knows each purchase by its number of record, and SECOP II the files of its contracts
+contrato: numero de constancia => proceso_compra.codigo
+proceso_compra: numero de constancia => proceso_compra.codigo
+archivo_contrato: numero de constancia => proceso_compra.codigo
+archivo_contrato: proceso => proceso_compra.codigo
+archivo_contrato: extension => documento.formato
+archivo_contrato: tamano => documento.tamano
+archivo_contrato: titulo => documento.nombre@titulo
+archivo_contrato: palabras clave => documento.descripcion@palabras clave
+archivo_contrato: ruta descarga => documento.enlace@descarga
+archivo_contrato: usuario creacion => usuario.nombre@creacion
+archivo_contrato: usuario ultima modificacion => usuario.nombre@ultima modificacion
+oferta: proponente => proveedor.nombre
+
+# The entities that the financial superintendence watches are banks, insurers and pension funds
+financiero fondo_inversion portafolio transaccion_bancaria: entidad => banco.nombre
+financiero fondo_inversion portafolio transaccion_bancaria: nombre entidad => banco.nombre
+financiero fondo_inversion portafolio transaccion_bancaria: nombreentidad => banco.nombre
+financiero fondo_inversion portafolio transaccion_bancaria: nombre de entidad => banco.nombre
+financiero fondo_inversion portafolio transaccion_bancaria: nombre de la entidad => banco.nombre
+financiero fondo_inversion portafolio transaccion_bancaria: codigo entidad => banco.codigo
+financiero fondo_inversion portafolio transaccion_bancaria: codigoentidad => banco.codigo
+financiero fondo_inversion portafolio transaccion_bancaria: codigo de entidad => banco.codigo
+financiero fondo_inversion portafolio transaccion_bancaria: codigo de la entidad => banco.codigo
+financiero fondo_inversion portafolio transaccion_bancaria: cod entidad => banco.codigo
+financiero fondo_inversion portafolio transaccion_bancaria: tipo entidad/n => banco.tipo@codigo
+financiero fondo_inversion portafolio transaccion_bancaria: tipoentidad/n => banco.tipo@codigo
+financiero fondo_inversion portafolio transaccion_bancaria: tipo de entidad/n => banco.tipo@codigo
+financiero fondo_inversion portafolio transaccion_bancaria: codigo tipo entidad => banco.tipo@codigo
+financiero fondo_inversion portafolio transaccion_bancaria: tipo entidad/t => banco.tipo
+financiero fondo_inversion portafolio transaccion_bancaria: tipo de entidad/t => banco.tipo
+financiero fondo_inversion portafolio transaccion_bancaria: nombre tipo entidad => banco.tipo
+
+# Whose is a NIT in a table about something else
+estado_financiero: nit => empresa.nit
+
+# Who gets a subsidy
+apoyo: genero => beneficiario.sexo
+apoyo: sexo => beneficiario.sexo
+apoyo: edad => beneficiario.edad
+apoyo: rango edad => beneficiario.grupo_edad
+apoyo: rango de edad => beneficiario.grupo_edad
+apoyo: rangoedad => beneficiario.grupo_edad
+apoyo: etnia => beneficiario.etnia
+apoyo: grupo etnico => beneficiario.etnia
+apoyo: discapacidad/t => beneficiario.discapacidad
+apoyo: tipo de discapacidad => beneficiario.discapacidad@tipo
+apoyo: nivelescolaridad => beneficiario.nivel_educativo
+apoyo: nivel de escolaridad => beneficiario.nivel_educativo
+apoyo: niveleducativo => beneficiario.nivel_educativo
+apoyo: tipopoblacion => beneficiario.poblacion_especial
+apoyo: tipo de poblacion => beneficiario.poblacion_especial
+apoyo: tipodocumento => beneficiario.tipo_documento
+apoyo: tipo documento => beneficiario.tipo_documento
+apoyo: tipo de documento => beneficiario.tipo_documento
+apoyo: estado civil => beneficiario.estado_civil
+apoyo: estadocivil => beneficiario.estado_civil
+apoyo: condicionsexual => beneficiario.orientacion_sexual
+apoyo: condicion sexual => beneficiario.orientacion_sexual
+apoyo: orientacion sexual => beneficiario.orientacion_sexual
+apoyo: parentesco => beneficiario.parentesco
+apoyo: titular/t => beneficiario.marca@titular
+apoyo: bancarizado => beneficiario.marca@bancarizado
+apoyo: cantidaddebeneficiarios => beneficiario.cantidad
+apoyo: fechainscripcionbeneficiario => beneficiario.fecha@inscripcion
+apoyo: tipoasignacionbeneficio => subsidio.tipo@asignacion
+
+# "Despacho" is an office in a court, and in transport a vehicle that leaves
+transporte: despachos => viaje.cantidad@despachos
+transporte: fecha despacho => viaje.fecha@despacho
+transporte: hora despacho => viaje.hora@despacho
+transporte: tipo despacho => viaje.tipo@despacho
+transporte: hora primer despacho => viaje.hora@primer despacho
+transporte: hora ultimo despacho => viaje.hora@ultimo despacho
+transporte: frecuencia de despacho hora pico => viaje.frecuencia@hora pico
+transporte: frecuencia despacho hora valle => viaje.frecuencia@hora valle
+hidrocarburo: fecha despacho => mineral.fecha@despacho
+hidrocarburo: anio despacho => mineral.anio@despacho
+hidrocarburo: mes despacho => mineral.mes@despacho
+hidrocarburo: dia despacho => mineral.dia@despacho
+comparendo: placa => vehiculo.placa !personal
+comparendo: placa vehiculo => vehiculo.placa !personal
+activo_informacion: placa => equipo.codigo@placa de inventario
+tramite: placa => tramite.valor@placa
+
+# What a bill of water, power or gas charges besides the consumption
+servicio_publico: conexion/n => servicio.valor@conexion
+servicio_publico: reconexion/n => servicio.valor@reconexion
+servicio_publico: suspension/n => servicio.valor@suspension
+servicio_publico: reinstalacion/n => servicio.valor@reinstalacion
+servicio_publico: suspension y reconexion => servicio.valor@suspension y reconexion
+servicio_publico: corte y reinstalacion => servicio.valor@corte y reinstalacion
+servicio_publico: otros/n => servicio.valor@otros cobros
+servicio_publico: sanciones/n => servicio.valor@sanciones
+servicio_publico: intereses financiacion conexion => servicio.valor@intereses de financiar la conexion
+servicio_publico: revision interna/n => servicio.valor@revision interna
+servicio_publico: revisiones instalacion interna del usuario => servicio.valor@revision interna
+servicio_publico: fecha de revisiones instalacion interna del usuario dd mm aaaa => servicio.fecha@revision interna
+servicio_publico: total factura => servicio.valor@total facturado
+servicio_publico: factura => servicio.codigo@factura !personal
+servicio_publico: fac foes => servicio.codigo@factura foes !personal
+servicio_publico: car inver => servicio.porcentaje@cargo de inversion
+servicio_publico: inversion/n => servicio.porcentaje@cargo de inversion
+servicio_publico: uso => servicio.categoria@uso
+servicio_publico: uso y estrato => servicio.categoria@uso y estrato
+servicio_publico: clase uso => servicio.categoria@uso
+servicio_publico: id mercado => servicio.codigo@mercado de comercializacion
+servicio_publico: mercado codigo => servicio.codigo@mercado de comercializacion
+servicio_publico: nom mercado => servicio.nombre@mercado de comercializacion
+servicio_publico: mercado nombre => servicio.nombre@mercado de comercializacion
+servicio_publico: mercado => servicio.categoria@mercado
+servicio_publico: ubic => servicio.categoria@inmueble rural o urbano
+servicio_publico: dane niu => centro_poblado.codigo@del usuario
+servicio_publico: info predial => predio.tipo@numero predial usado
+servicio_publico: informacion predial => predio.tipo@numero predial usado
+servicio_publico: predial utilizado => predio.tipo@numero predial usado
+servicio_publico: info predial utilizada => predio.tipo@numero predial usado
+
+# The registry of property gives each one a number. Elsewhere it is the one of a merchant
+notariado predio: matricula => matricula_inmobiliaria.codigo
+
+# A figure of a form is found by its row and its column
+financiero fondo_inversion portafolio transaccion_bancaria: columna/n => rubro.codigo@columna
+financiero fondo_inversion portafolio transaccion_bancaria: codigo columna => rubro.codigo@columna
+financiero fondo_inversion portafolio transaccion_bancaria: nombre columna => rubro.nombre@columna
+financiero fondo_inversion portafolio transaccion_bancaria: desc columna => rubro.nombre@columna
+
+# Who gives a service of telecommunications
+telecomunicacion: proveedor => operador.nombre !mixed
+telecomunicacion: segmento => usuario.categoria@segmento
+telecomunicacion: no de accesos => telecomunicacion.cantidad@accesos
+
+# The number and the series that win
+juego_azar: numero serie ganadora => juego.codigo@serie ganadora
+juego_azar: numero billete ganador => juego.codigo@billete ganador
+
+# SECOP II calls a process a procedure
+oferta proceso_compra: id procedimiento => proceso_compra.codigo
+oferta proceso_compra: nombre procedimiento => proceso_compra.nombre
+
+# Who pays the bill: its stratum. The NIT is the one of the company that gives the service
+servicio_publico: estrato => servicio.estrato
+servicio_publico: estrato uso => servicio.estrato@o uso
+servicio_publico: nit => empresa.nit
+servicio_publico: tension => servicio.capacidad@tension [kilovoltios]
+
+# The accounts that companies send to their superintendence
+estado_financiero: punto entrada => estado_financiero.tipo@punto de entrada
+estado_financiero: id punto entrada => estado_financiero.tipo@punto de entrada codigo
+estado_financiero: taxonomia => estado_financiero.version@taxonomia
+estado_financiero: id taxonomia => estado_financiero.codigo@taxonomia
+estado_financiero: codigo instancia => estado_financiero.codigo@informe
+estado_financiero: numero radicado => solicitud.codigo@radicacion del informe
+
+# Beds of a hotel, not of a hospital
+turismo establecimiento: camas => establecimiento.cantidad@camas
+turismo establecimiento: numero de camas => establecimiento.cantidad@camas
+turismo establecimiento: habitaciones => establecimiento.cantidad@habitaciones
+turismo establecimiento: numero de habitaciones => establecimiento.cantidad@habitaciones
+
+# Complaints about water, power and gas: when each one was filed, answered and notified
+servicio_publico: rad recibido => solicitud.codigo@radicado
+servicio_publico: rad fecha => solicitud.fecha@radicacion
+servicio_publico: fecha radicacion => solicitud.fecha@radicacion
+servicio_publico: respuesta rad => solicitud.codigo@radicado de la respuesta
+servicio_publico: respuesta fecha => solicitud.fecha@respuesta
+servicio_publico: respuesta tipo => solicitud.tipo@respuesta
+servicio_publico: notifica fecha => solicitud.fecha@notificacion
+servicio_publico: fecha notificacion => solicitud.fecha@notificacion
+servicio_publico: notifica tipo => solicitud.tipo@notificacion
+servicio_publico: fecha traslado => solicitud.fecha@traslado a otra entidad
+servicio_publico: fecha translado => solicitud.fecha@traslado a otra entidad
+servicio_publico: tipo tramite => solicitud.tipo@tramite
+servicio_publico: causal => solicitud.categoria@causal
+servicio_publico: causal detalle => solicitud.categoria@detalle de la causal
+
+# What a vehicle is. In Colombia its "modelo" is a year, and its "servicio" whether it is private or public
+vehiculo accidente comparendo: modelo => vehiculo.anio@modelo
+vehiculo accidente comparendo: modelo vehiculo => vehiculo.anio@modelo
+vehiculo accidente comparendo: modelo del automotor => vehiculo.anio@modelo
+vehiculo accidente comparendo: modelo de la moto => vehiculo.anio@modelo
+vehiculo accidente comparendo: marca => vehiculo.marca_comercial
+vehiculo accidente comparendo: marca vehiculo => vehiculo.marca_comercial
+vehiculo accidente comparendo: id marca => vehiculo.marca_comercial@codigo #codigo
+vehiculo accidente comparendo: linea => vehiculo.marca_comercial@linea
+vehiculo accidente comparendo: id linea => vehiculo.marca_comercial@linea codigo #codigo
+vehiculo accidente comparendo: servicio => vehiculo.categoria@servicio
+vehiculo accidente comparendo: nombre servicio => vehiculo.categoria@servicio
+vehiculo accidente comparendo: tipo de servicio => vehiculo.categoria@servicio
+vehiculo accidente comparendo: tipo servicio vehiculo => vehiculo.categoria@servicio
+vehiculo accidente comparendo: servicio vehiculos => vehiculo.categoria@servicio
+vehiculo accidente comparendo: id servicio => vehiculo.categoria@servicio codigo
+vehiculo accidente comparendo: combustible => vehiculo.tipo@combustible
+vehiculo accidente comparendo: tipo de combustible => vehiculo.tipo@combustible
+vehiculo accidente comparendo: combustible vehiculos => vehiculo.tipo@combustible
+vehiculo accidente comparendo: nombre de la clase => vehiculo.tipo
+vehiculo accidente comparendo: id clase => vehiculo.tipo@codigo
+
+# What a company does
+empresa establecimiento: actividad => actividad_economica.nombre
+
+# Where a trip starts and ends, and whether a flight leaves the country
+transporte: origen => lugar.nombre@origen
+transporte: destino => lugar.nombre@destino
+transporte: nombre origen => lugar.nombre@origen
+transporte: nombre destino => lugar.nombre@destino
+transporte: trafico => viaje.categoria@nacional o internacional
+transporte: trafico n i => viaje.categoria@nacional o internacional
+
+# A draw, its number and what it gives
+juego_azar: numero => juego.codigo@numero ganador
+juego_azar: sorteo => juego.codigo@sorteo
+juego_azar: numero del sorteo => juego.codigo@sorteo
+juego_azar: serie => juego.codigo@serie ganadora
+juego_azar: premio => juego.tipo@premio
+juego_azar: nit => empresa.nit

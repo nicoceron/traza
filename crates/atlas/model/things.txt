@@ -20,6 +20,7 @@ zona | Zona | place | zona, sector rural, area geografica |
 lugar | Lugar | place | lugar, sitio, ubicacion, localizacion, locacion, punto, escenario |
 via | Vía | place | via, carretera, calle, tramo, corredor vial, interseccion, autopista, malla vial |
 ruta | Ruta | place | ruta, trayecto, recorrido |
+viaje | Viaje o despacho | act | viaje, vuelo |
 predio | Predio | place | predio, lote, finca, inmueble, parcela, terreno, manzana, granja | predio
 cuenca | Cuenca o cuerpo de agua | place | cuenca, zona hidrografica, area hidrografica, subzona hidrografica, microcuenca, quebrada, rio, embalse, cuerpo agua, fuente hidrica, acuifero | cuenca
 estacion | Estación de medición | place | estacion, estacion monitoreo, estacion meteorologica | estacion
@@ -34,7 +35,11 @@ servidor | Servidor público o trabajador | person | funcionario, empleado, serv
 paciente | Paciente | person | paciente, afiliado, cotizante, asegurado |
 victima | Víctima | person | victima, herido, lesionado, fallecido, desaparecido, secuestrado, desplazado, muerto |
 agresor | Presunto responsable | person | agresor, sindicado, condenado, presunto responsable, victimario, combatiente, perpetrador, capturado, infractor, autor, interno, privado libertad, ppl, adolescente infractor |
-beneficiario | Beneficiario | person | beneficiario, usuario, participante, asistente, visitante, turista, cliente, suscriptor, pasajero, viajero, lector |
+beneficiario | Beneficiario | person | beneficiario |
+usuario | Usuario o cliente | person | usuario, cliente, suscriptor, lector |
+participante | Participante o asistente | person | participante, asistente |
+visitante | Visitante o turista | person | visitante, turista |
+pasajero | Pasajero o viajero | person | pasajero, viajero |
 madre | Madre | person | madre, gestante, mama |
 padre | Padre | person | padre, papa |
 menor | Niño, niña o adolescente | person | nino, nina, menor, adolescente, infante, nna, primera infancia, bebe, recien nacido, neonato |
@@ -53,7 +58,7 @@ mujer | Mujeres | group | mujer, femenino |
 
 # Companies and other private organisations
 empresa | Empresa | company | empresa, sociedad, compania, comerciante, persona juridica, razon social, empresario, empleador, pyme, industria | nit
-establecimiento | Establecimiento | company | establecimiento, establecimiento comercio, local, negocio, hotel, restaurante, almacen, bodega, bar, tienda, punto venta, estacion servicio, parqueadero, hospedaje, alojamiento |
+establecimiento | Establecimiento | company | establecimiento, establecimiento comercio, local, negocio, hotel, restaurante, almacen, bodega, bar, tienda, punto venta, estacion servicio, parqueadero, hospedaje, alojamiento, agencia viaje |
 proveedor | Proveedor o contratista | company | proveedor, contratista, proponente, adjudicatario, consorcio, union temporal, oferente, vendedor autorizado, tercero, acreedor | nit
 organizacion | Organización social | company | organizacion, asociacion, fundacion, esal, junta, junta accion comunal, jac, club, sindicato, cooperativa, corporacion, ong, veeduria, liga, colectivo, agremiacion, gremio, iglesia, entidad religiosa, partido politico, partido, movimiento politico |
 operador | Operador o prestador de servicios | company | operador, prestador, prestador servicio, concesionario, distribuidor, comercializador, generador, transportador, transportadora, empresa prestadora, gestor, agente, comprador, corresponsal, emisor |
@@ -62,14 +67,14 @@ notaria | Notaría | office | notaria |
 propiedad_horizontal | Propiedad horizontal | company | propiedad horizontal, copropiedad, conjunto residencial, edificio |
 
 # Public bodies
-entidad | Entidad pública | office | entidad, organismo, institucion, entidad contratante, entidad publica, entidad estatal, entidad afectada, entidad ejecutora, autoridad, sujeto control, sujeto vigilado, sujeto, alcaldia, gobernacion, camara, seccional, corporacion autonoma | entidad
+entidad | Entidad pública | office | entidad, organismo, institucion, entidad contratante, entidad publica, entidad estatal, entidad afectada, entidad ejecutora, autoridad, sujeto control, sujeto vigilado, sujeto, alcaldia, gobernacion, seccional, corporacion autonoma | entidad
 dependencia | Dependencia | office | dependencia, oficina, secretaria, area responsable, area dependencia, direccion territorial, subdireccion, despacho, regional, unidad administrativa, centro costos, centro gestion, subsecretaria, gerencia, vicerrectoria, seccion, division, territorial, unidad ejecutora |
 institucion_educativa | Institución educativa | office | colegio, institucion educativa, establecimiento educativo, escuela, universidad, ies, institucion educacion superior, centro educativo, plantel, jardin infantil, cdi, institucion universitaria | colegio
 sede | Sede | office | sede, sucursal, centro atencion |
 facultad | Facultad | office | facultad, escuela academica, departamento academico |
 prestador_salud | Prestador de salud | office | ips, ese, upgd, prestador salud, hospital, clinica, centro salud, puesto salud, institucion salud, empresa social estado, unidad primaria generadora | prestador_salud
 aseguradora | Aseguradora de salud | company | eps, eapb, aseguradora, administradora, entidad administradora, epsi | eps
-juzgado | Juzgado o tribunal | office | juzgado, tribunal, corte constitucional, corte suprema, sala, juez, consejo estado |
+juzgado | Juzgado o tribunal | office | juzgado, tribunal, corte constitucional, corte suprema, alta corte, sala, juez, consejo estado |
 fuerza | Fuerza pública o grupo armado | office | fuerza publica, policia, ejercito, estacion policia, grupo armado, estructura armada, bloque, frente, fuerza, armado |
 biblioteca | Biblioteca o espacio cultural | office | biblioteca, museo, casa cultura, archivo historico cultural, teatro, espacio cultural |
 
@@ -91,6 +96,7 @@ licencia | Licencia o permiso | act | licencia, permiso, concesion, autorizacion
 titulo_minero | Título minero | act | titulo minero, solicitud minera, frente explotacion, mina, area minera, rucom, regalia minera, barequero | titulo_minero
 certificado | Certificado | act | certificado, certificacion, constancia, diploma, certificador, titulacion, predio certificado |
 matricula | Matrícula o registro | act | matricula, inscripcion, registro, renovacion, registro mercantil, rnt, registro nacional turismo, personeria, personeria juridica | matricula_mercantil
+matricula_inmobiliaria | Matrícula inmobiliaria | act | matricula inmobiliaria, folio matricula, folio inmobiliario | matricula_inmobiliaria
 visita | Visita, auditoría o control | act | visita, auditoria, inspeccion, seguimiento, control, vigilancia, verificacion, hallazgo, plan mejoramiento, interventoria, supervision, evaluacion, mision |
 norma | Norma o acto administrativo | act | norma, resolucion, decreto, ley, acuerdo, ordenanza, circular, acto administrativo, normatividad, normativa, reglamento, articulo, jurisprudencia, concepto juridico |
 documento | Documento | act | documento, acta, informe, oficio, escritura, libro, publicacion, formulario, carta, folio, plano, archivo, articulo cientifico, boletin, anexo, estudio |
@@ -105,7 +111,11 @@ rubro | Rubro o cuenta | money | rubro, cuenta, cuenta contable, concepto gasto,
 ingreso | Ingreso o recaudo | money | ingreso, recaudo, renta, regalia, transferencia, sgp, giro, aporte, cofinanciacion, asignacion |
 gasto | Gasto o pago | money | gasto, pago, egreso, desembolso, costo, inversion, gasto funcionamiento, orden pago, cuenta cobro |
 impuesto | Impuesto o tarifa | money | impuesto, predial, tributo, tasa impositiva, tarifa, peaje, estampilla, contribucion, ica, sobretasa, avaluo, recaudo impuesto |
+seguro | Seguro | money | poliza, poliza seguro, ramo seguro, seguro vida, seguro vehiculo, seguro obligatorio |
 credito | Crédito o cartera | money | credito, cartera, prestamo, microcredito, deuda, mora, leasing, tarjeta credito, garantia, colocacion, desembolso credito |
+transaccion | Transacción u operación | act | transaccion |
+fondo | Fondo de inversión o de pensiones | money | fondo inversion, fondo pension, fondo cesantia, fondo capital privado, patrimonio autonomo |
+inversion | Inversión o título valor | money | titulo valor |
 deposito | Depósito o ahorro | money | deposito, ahorro, cuenta ahorro, cdt, captacion, cuenta corriente, monto deposito |
 estado_financiero | Estado financiero | money | activo total, pasivo, patrimonio, utilidad, ingreso operacional, ganancia, perdida, estado financiero, razon financiera, ebitda, activo corriente, pasivo corriente, activo fijo, resultado ejercicio, capital |
 juego | Juego de suerte y azar | act | sorteo, loteria, chance, apuesta, premio mayor, billete, juego suerte azar, premio seco, rifa, raspa |
@@ -114,8 +124,8 @@ salario | Salario | money | salario, sueldo, honorario, asignacion basica, remun
 moneda | Moneda o tasa de cambio | money | moneda, divisa, trm, tasa cambio, dolar |
 
 # Things and services
-vehiculo | Vehículo | thing | vehiculo, automotor, motocicleta, moto, bus, taxi, camion, buseta, bicicleta, automovil, parque automotor, aeronave, embarcacion, vuelo | placa
-equipo | Equipo o infraestructura | thing | equipo, maquinaria, infraestructura, luminaria, poste, red, dispositivo, camara seguridad, semaforo, señal, senal, subestacion, transformador, antena, computador, computadora, dotacion, mobiliario, hidrante, valvula, medidor, sensor, elemento, bien mueble |
+vehiculo | Vehículo | thing | vehiculo, automotor, motocicleta, moto, bus, taxi, camion, placa, buseta, bicicleta, automovil, parque automotor, aeronave, embarcacion | placa
+equipo | Equipo o infraestructura | thing | equipo, maquinaria, infraestructura, luminaria, poste, red, dispositivo, camara, camara seguridad, semaforo, señal, senal, subestacion, transformador, antena, computador, computadora, dotacion, mobiliario, hidrante, valvula, medidor, sensor, elemento, bien mueble |
 software | Sistema de información | thing | sistema informacion, software, aplicativo, plataforma, sistema, aplicacion, portal, hardware, licencia software |
 vivienda | Vivienda o edificación | thing | vivienda, edificacion, construccion, casa, apartamento, unidad habitacional, unidad residencial, unidad construccion, habitacion, cuarto, piso, bano, cocina |
 espacio | Espacio público o deportivo | thing | parque, escenario deportivo, espacio publico, cancha, polideportivo, gimnasio, plaza, zona verde, cementerio, plaza mercado, ciclorruta |
@@ -152,4 +162,4 @@ precio | Precio | idea | precio, precio promedio, precio minimo, precio maximo, 
 indicador | Indicador | idea | indicador, variable, meta, numerador, denominador, linea base, indice, avance, puntaje indicador, medicion, dimension, variable medida, serie estadistica |
 prueba_saber | Resultado de prueba académica | idea | puntaje, prueba saber, percentil, desempeno, saber 11, ingles, lectura critica, razonamiento cuantitativo, competencia ciudadana, comunicacion escrita, sociales ciudadana, ciencia natural, matematica, isce, quintil |
 votacion | Votación | idea | votacion, voto, mesa votacion, puesto votacion, censo electoral, eleccion, circunscripcion, curul |
-investigacion | Investigación | idea | investigacion, grupo investigacion, semillero, patente, innovacion, produccion cientifica, ciencia, tecnologia |
+investigacion | Investigación | idea | investigacion, grupo investigacion, semillero, patente, innovacion, produccion cientifica, ciencia |

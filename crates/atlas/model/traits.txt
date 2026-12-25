@@ -63,7 +63,7 @@ horario | Horario | text | horario, horario atencion, dia atencion, jornada aten
 
 # Measures
 cantidad | Cantidad | measure | cantidad, conteo, cuanto, total, subtotal, suma, count, frecuencia absoluta, acumulado, numero total, casos, cupo, aforo | entero
-valor | Valor en dinero | measure | valor, monto, cuantia, costo, precio, saldo, importe, tarifa valor, avaluo, ingreso valor | dinero
+valor | Valor en dinero | measure | valor, monto, cuantia, costo, precio, saldo, importe, tarifa valor, avaluo, ingreso valor, pesos | dinero
 porcentaje | Porcentaje | measure | porcentaje, %, proporcion, participacion, cobertura, distribucion porcentual, porcentual, variacion | porcentaje
 tasa | Tasa o índice | measure | tasa, indice, razon tasa, coeficiente, relacion, ratio, factor, densidad, intensidad | decimal
 promedio | Promedio | measure | promedio, media, mean, average | decimal
@@ -76,6 +76,7 @@ area | Área | measure | area, superficie, extension, hectarea, area total, area
 distancia | Distancia o dimensión | measure | distancia, largo, ancho, altura, longitud via, kilometro, profundidad, diametro, espesor, perimetro, radio, metro lineal, kilometraje, espesor capa, tamano metro | decimal
 peso | Peso | measure | peso, tonelada, kilogramo, masa | decimal
 volumen | Volumen | measure | volumen, galon, litro, metro cubico, caudal, capacidad volumen, millon metro cubico | decimal
+tamano | Tamaño | measure | | entero
 capacidad | Capacidad | measure | capacidad, capacidad instalada, aforo maximo, potencia instalada | decimal
 produccion | Producción | measure | produccion, cantidad producida | decimal
 rendimiento | Rendimiento | measure | rendimiento, productividad, eficiencia | decimal
@@ -96,7 +97,7 @@ estado_civil | Estado civil | trait | estado civil, estado conyugal | categoria
 nivel_educativo | Nivel educativo | trait | nivel educativo, escolaridad, ultimo ano aprobado, nivel formacion, nivel academico, grado escolaridad, nivel estudio, titulo obtenido, profesion, formacion, ultimo grado aprobado, grado | categoria
 ocupacion | Ocupación o cargo | trait | ocupacion, cargo, profesion oficio, rol laboral, empleo cargo, dedicacion, tipo vinculacion, denominacion cargo, tipo contrato laboral, puesto | categoria
 nacionalidad | Nacionalidad | trait | nacionalidad, pais nacionalidad, ciudadania | categoria
-orientacion_sexual | Orientación sexual | trait | orientacion sexual, lgbti, lgbt, lgtbi, lgbtiq, lgtbiq | delicado
+orientacion_sexual | Orientación sexual | trait | orientacion sexual, condicion sexual, lgbti, lgbt, lgtbi, lgbtiq, lgtbiq | delicado
 religion | Religión | trait | religion, credo, culto | delicado
 regimen_salud | Régimen de salud | trait | regimen salud, regimen, tipo regimen, regimen seguridad social, seguridad social, tipo seguridad social, regimen afiliacion, tipo afiliado, tipo afiliacion, tip ss | categoria
 tipo_sangre | Tipo de sangre | trait | tipo sangre, grupo sanguineo, factor rh, rh | delicado

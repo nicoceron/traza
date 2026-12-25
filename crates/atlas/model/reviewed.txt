@@ -98,3 +98,12 @@ equipo: 577f-9ckm 5cbk-6rg3 jpiq-jzzv mijy-qhpv
 evento: e6yp-e4z5 nir5-8tdd twe9-4sv4 x7n4-kbta
 documento: 3du7-pfkf 7wts-seym 929b-nywn 98ms-bv6s gtzq-iwpw irrs-j2nx nfdm-7zai qq9s-yufk vkix-tp4m wy3n-q9ty
 suelo: 5e9y-hi5u 8bhw-aiz7 man7-x7p2 xjb3-ua7j
+
+# Money, contracts, companies and services
+fondo_inversion: qhpu-8ixx gpzw-wmxd hds9-4524 uawh-cjvi
+portafolio: ur2p-h4yf hdp5-pgem 5hke-yik4 cq7x-j78d
+transaccion_bancaria: bzdm-fkaz bn4c-kptq vkbt-desu
+indicador: daed-z4fw
+apoyo: 5m78-fkmq
+transporte: tfrd-amb4
+empresa: epfm-5fhb

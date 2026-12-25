@@ -34,6 +34,7 @@ pub const HUBS: &[Hub] = &[
     own("entidad", "Entidad por su código", "la misma entidad"),
     own("titulo_minero", "Título minero", "el mismo título minero"),
     own("matricula_mercantil", "Matrícula mercantil", "la misma matrícula"),
+    own("matricula_inmobiliaria", "Matrícula inmobiliaria", "el mismo inmueble"),
     own("expediente", "Expediente", "el mismo expediente"),
     own("predio", "Predio", "el mismo predio"),
     own("estacion", "Estación de medición", "la misma estación"),
