@@ -344,7 +344,7 @@ fn bar(req: Option<&Req>) -> Html {
     html! {
         header.bar {
             a.brand href="/" aria-label="Traza, inicio" { (logo()) span { "traza" } }
-            form.omni action="/search" method="get" role="search" aria-label="Buscar en Traza" {
+            form.omni action="/search" method="get" role="search" {
                 svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" {
                     circle cx="7" cy="7" r="5.200" {} path d="m11 11 4 4" {}
                 }
