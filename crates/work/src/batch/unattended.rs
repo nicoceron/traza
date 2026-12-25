@@ -1,8 +1,6 @@
 //! Batches that go on by themselves, with the access of whoever started them. The page can be
 //! closed, and a program that stops goes on where it was when it opens again.
 
-use std::{collections::HashSet, sync::Mutex, sync::PoisonError};
-
 use traza_cases::Cases;
 use traza_db::{Actor, Tx};
 use traza_kit::{At, Kind, Result};
@@ -16,26 +14,9 @@ use super::{
 };
 use crate::store::{self, WRITE};
 
+const KIND: &str = "batches";
 /// Batches that this program does at the same time.
 const MOST: usize = 4;
-
-/// Batches that this program is doing now.
-#[derive(Default)]
-pub struct Drivers(Mutex<HashSet<String>>);
-
-impl Drivers {
-    fn with<T>(&self, work: impl FnOnce(&mut HashSet<String>) -> T) -> T {
-        work(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
-    }
-
-    fn take(&self, batch: &str) -> bool {
-        self.with(|doing| doing.len() < MOST && doing.insert(batch.to_owned()))
-    }
-
-    fn free(&self, batch: &str) {
-        self.with(|doing| doing.remove(batch));
-    }
-}
 
 /// The run of a batch that goes on by itself.
 #[derive(Debug, Clone)]
@@ -82,17 +63,9 @@ pub(super) fn close(tx: &Tx, id: &str, code: Option<&str>) -> Result<()> {
 
 /// Goes on with a batch right away instead of waiting for the next round.
 pub fn start(app: &Shared, tenant: &str, id: &str, person: &str) {
-    if !app.get::<Drivers>().take(id) {
-        return;
-    }
-    let (app, tenant) = (app.clone(), tenant.to_owned());
-    let (id, person) = (id.to_owned(), person.to_owned());
-    tokio::spawn(async move {
-        if let Err(error) = drive(&app, &tenant, &id, &person).await {
-            tracing::warn!(batch = id, code = error.code(), "batch stopped");
-        }
-        app.get::<Drivers>().free(&id);
-    });
+    let (going, tenant) = (app.clone(), tenant.to_owned());
+    let (batch, person) = (id.to_owned(), person.to_owned());
+    app.start(KIND, id, MOST, async move { drive(&going, &tenant, &batch, &person).await });
 }
 
 /// Goes on with every batch that somebody left working.
@@ -153,6 +126,5 @@ async fn rows(app: &Shared, actor: &Actor, tenant: &str, id: &str) -> Result<Opt
 /// Whether a batch has rows left and nobody is going on with it.
 pub fn idle(app: &App, tx: &Tx, id: &str) -> Result<bool> {
     let going = standing(tx, id)?.is_some_and(|run| run.ended_at.is_none());
-    let doing = app.get::<Drivers>().with(|doing| doing.contains(id));
-    Ok(!going && !doing && !saved(tx, id)?.state.over())
+    Ok(!going && !app.is_going(KIND, id) && !saved(tx, id)?.state.over())
 }

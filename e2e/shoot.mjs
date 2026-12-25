@@ -8,7 +8,8 @@ for (const width of widths.split(",").map(Number)) {
   page.on("pageerror", (e) => console.log("error:", e.message));
   for (const path of paths) {
     const reply = await page.goto(base + path, { waitUntil: "networkidle" });
-    const name = `${(path.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home").slice(0, 60)}-${width}`;
+    const slug = path.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home";
+    const name = `${slug.length > 80 ? `${slug.slice(0, 40)}-${slug.slice(-39)}` : slug}-${width}`;
     await page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     console.log(reply.status(), name, wide > 0 ? `OVERFLOW ${wide}px` : "");

@@ -5,13 +5,13 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use traza_cases::screening::source_name;
 use traza_db::{Actor, Names};
-use traza_kit::{Page as Slice, fmt, time, unchecked};
+use traza_kit::{Page as Slice, fmt, text::together, time, unchecked};
 use traza_web::{
     Caller, Html, Out, Page, Query, Routes, html,
     ui::{self, Column, Mark, Section, Tone, chart::Chart},
 };
 
-use super::{limits, listed};
+use super::limits;
 use crate::{
     budget::{Metric, Standing, Status},
     month::Month,
@@ -299,7 +299,7 @@ fn asked_lists(attempt: &Attempt) -> String {
     }
     let mut names: Vec<&str> = attempt.sources.iter().map(|id| list_name(id)).collect();
     names.dedup();
-    listed(&names)
+    together(&names, "y")
 }
 
 /// Who started a run: a person, a key of another program or the schedule.

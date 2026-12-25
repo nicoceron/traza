@@ -1,54 +1,32 @@
 //! Runs hold a lease while they ask the sources, so that nobody does the same twice.
 
-use std::sync::LazyLock;
-
 use chrono::TimeDelta;
-use traza_db::Tx;
+use traza_db::{Lease, Tx};
 use traza_kit::{At, Error, Result};
 use traza_source::usage::{self, Outcome, Refusal, Unit};
 
 /// How long a run may take before another one takes its place.
 const PATIENCE: TimeDelta = TimeDelta::minutes(5);
 
-/// Name of this program while it is open. Only one uses a workspace at a time, so a lease with
-/// another name belongs to a run that nobody will finish.
-static HERE: LazyLock<String> = LazyLock::new(|| {
-    let name: u64 = rand::random();
-    format!("lease_{name:016x}_")
-});
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Lease {
-    pub token: String,
-    pub until: At,
+pub fn new(tx: &Tx) -> Lease {
+    Lease::new(tx, PATIENCE)
 }
 
-impl Lease {
-    pub fn new(tx: &Tx) -> Self {
-        Self { token: tx.id(HERE.trim_end_matches('_')), until: tx.now() + PATIENCE }
+/// Fails when a run no longer holds its lease and must not save anything.
+pub fn holds(lease: &Lease, held: Option<&Lease>, now: At) -> Result<()> {
+    if held.is_none_or(|held| held.token != lease.token) {
+        return Err(Error::conflict(
+            "REPEAT_LEASE_CONFLICT",
+            "Esta lectura se detuvo o la tomó otra persona.",
+        ));
     }
-
-    /// Whether the run that holds it may still finish.
-    pub fn live(&self, now: At) -> bool {
-        self.until > now && self.token.starts_with(HERE.as_str())
+    if lease.until <= now {
+        return Err(Error::conflict(
+            "REPEAT_LEASE_EXPIRED",
+            "Esta lectura tardó demasiado y perdió su turno.",
+        ));
     }
-
-    /// Fails when a run no longer holds this lease and must not save anything.
-    pub fn holds(&self, held: Option<&Self>, now: At) -> Result<()> {
-        if held.is_none_or(|held| held.token != self.token) {
-            return Err(Error::conflict(
-                "REPEAT_LEASE_CONFLICT",
-                "Esta lectura se detuvo o la tomó otra persona.",
-            ));
-        }
-        if self.until <= now {
-            return Err(Error::conflict(
-                "REPEAT_LEASE_EXPIRED",
-                "Esta lectura tardó demasiado y perdió su turno.",
-            ));
-        }
-        Ok(())
-    }
+    Ok(())
 }
 
 /// Reserves the unit of a run. What a program that stopped had reserved is closed first.

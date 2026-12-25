@@ -11,7 +11,7 @@ mod way;
 use std::{collections::HashMap, sync::LazyLock};
 
 use serde::Deserialize;
-use traza_kit::text::fold;
+use traza_kit::text::{fold, together};
 use traza_territory::places::{self, Place};
 
 pub use self::way::{By, Way};
@@ -270,7 +270,11 @@ fn service(model: &'static Model, layer: &Layer, base: Reading) -> Reading {
         if let (Some(size), Some(first)) = (scale, codes.first()) {
             let names: Vec<&str> = codes.iter().map(|place| place.name.as_str()).collect();
             return Reading {
-                title: format!("Cartografía básica 1:{} de {}", dotted(size), listed(&names)),
+                title: format!(
+                    "Cartografía básica 1:{} de {}",
+                    dotted(size),
+                    together(&names, "y")
+                ),
                 record: class("cartografia"),
                 sure: Sure::Rule,
                 place: municipality(first),
@@ -388,13 +392,4 @@ fn amazon(name: &str) -> Option<(String, &'static str, Sure)> {
 
 fn dotted(number: u32) -> String {
     traza_kit::fmt::int(i64::from(number))
-}
-
-/// `Cabrera y Simón Bolívar`.
-fn listed(names: &[&str]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => (*one).to_owned(),
-        [rest @ .., last] => format!("{} y {last}", rest.join(", ")),
-    }
 }

@@ -1,0 +1,102 @@
+//! Pages of investigations: the question, the plan that somebody approves, what it answered and
+//! the records behind every sentence.
+
+mod answers;
+mod approve;
+mod fields;
+mod home;
+mod orders;
+mod plan;
+mod record;
+mod records;
+mod said;
+mod sheet;
+
+use std::borrow::Borrow;
+
+use traza_kit::{At, time};
+use traza_web::{
+    Html, Page, Routes, html,
+    ui::{self, Mark, Section},
+};
+
+use crate::run::{State, StepState};
+
+pub use record::facts;
+
+pub const HERE: &str = "/investigations";
+/// Where a question becomes a plan.
+const NEW: &str = "/investigations/nueva";
+
+pub fn routes() -> Routes {
+    Routes::new()
+        .merge(home::routes())
+        .merge(approve::routes())
+        .merge(answers::routes())
+        .merge(records::routes())
+        .merge(record::routes())
+        .merge(plan::routes())
+        .merge(orders::routes())
+}
+
+fn page(title: impl Into<String>) -> Page {
+    Page::new(title, Section::Research)
+}
+
+/// An address with its query.
+fn address<V: AsRef<str>>(
+    path: &str,
+    query: impl IntoIterator<Item = (&'static str, V)>,
+) -> String {
+    let mut written = url::form_urlencoded::Serializer::new(String::new());
+    for (name, value) in query {
+        if !value.as_ref().is_empty() {
+            written.append_pair(name, value.as_ref());
+        }
+    }
+    let written = written.finish();
+    if written.is_empty() { path.into() } else { format!("{path}?{written}") }
+}
+
+/// The page of one record.
+pub fn record_href(investigation: &str, record: &str) -> String {
+    format!("{HERE}/{investigation}/registros/{record}")
+}
+
+fn state(state: State) -> Html {
+    let mark = match state {
+        State::Queued => Mark::Open,
+        State::Running => Mark::Half,
+        State::Succeeded => Mark::Full,
+        State::Partial | State::Failed => Mark::Due,
+        State::Cancelled => Mark::Stop,
+    };
+    ui::mark(mark, state.label())
+}
+
+fn step_state(state: StepState) -> Html {
+    let mark = match state {
+        StepState::Queued => Mark::Open,
+        StepState::Running => Mark::Half,
+        StepState::Succeeded => Mark::Full,
+        StepState::Partial | StepState::Failed => Mark::Due,
+        StepState::Cancelled | StepState::Skipped => Mark::Stop,
+    };
+    ui::mark(mark, state.label())
+}
+
+/// How long ago something was, with its exact moment for whoever points at it.
+fn ago(at: At) -> Html {
+    html! { time datetime=(at) title=(time::moment(at)) { (time::relative(at, At::now())) } }
+}
+
+/// A list of sentences, without marks for one alone.
+fn sentences<T: Borrow<str>>(all: &[T]) -> Html {
+    html! {
+        @match all {
+            [] => {},
+            [one] => p { (one.borrow()) },
+            many => ul { @for one in many { li { (one.borrow()) } } },
+        }
+    }
+}

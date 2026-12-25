@@ -1,14 +1,14 @@
 //! Closing and opening a source. What will happen is on screen before anybody decides.
 
 use serde::Deserialize;
-use traza_kit::{Digest, Error, Result, Str, choice, fmt, unchecked};
+use traza_kit::{Digest, Error, Result, Str, choice, fmt, text::together, unchecked};
 use traza_net::{Access, Lake};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes, html, redirect_with,
     ui::{self, Section},
 };
 
-use super::{DATA, href, listed, meaning_href, versions::LIST, work};
+use super::{DATA, href, meaning_href, versions::LIST, work};
 use crate::{
     adoption,
     capability::{DIRECTORY, State},
@@ -121,7 +121,7 @@ fn missing(detail: &Detail) -> bool {
 
 fn consequences(step: Step, detail: &Detail, live: bool) -> Html {
     let binding = detail.overview.binding;
-    let surfaces = listed(binding.surfaces);
+    let surfaces = together(binding.surfaces, "y");
     let others = detail.impact.unaffected_capabilities.len() as i64;
     html! {
         ul {

@@ -1,13 +1,17 @@
 //! What the data of each source means, for the person who has to read it and answer for it.
 
 use serde::Deserialize;
-use traza_kit::{CheckRef, Page as Slice, Str, fmt, text::mentions, time, unchecked};
+use traza_kit::{
+    CheckRef, Page as Slice, Str, fmt,
+    text::{mentions, together},
+    time, unchecked,
+};
 use traza_web::{
     Caller, Form, Html, Out, Page, Query, Response, Routes, html, redirect_with,
     ui::{self, Choice, Section, Tone},
 };
 
-use super::{People, areas, day, href, listed, meaning_href, standing, state, work};
+use super::{People, areas, day, href, meaning_href, standing, state, work};
 use crate::{
     catalog,
     contract::{Contract, Field, Receipt},
@@ -118,7 +122,7 @@ fn row(item: &Reviewed, people: &People) -> Vec<ui::Cell> {
         }),
         ui::cell(html! {
             @if contract.used_by.is_empty() { span.muted { "Ninguna" } }
-            @else { (listed(&labels(&contract.used_by))) }
+            @else { (together(&labels(&contract.used_by), "y")) }
         }),
         ui::cell(html! {
             (standing(item.decision_state))
@@ -322,7 +326,7 @@ fn consequences(detail: &MeaningDetail) -> Html {
                     li {
                         @match sources.as_slice() {
                             [only] => { "Si lo rechazas, la fuente «" (only) "» se cierra para todos desde la próxima consulta." }
-                            many => { "Si lo rechazas, estas fuentes se cierran para todos desde la próxima consulta. " (listed(many)) "." }
+                            many => { "Si lo rechazas, estas fuentes se cierran para todos desde la próxima consulta. " (together(many, "y")) "." }
                         }
                     }
                     li { (work::count(&detail.impact.work, sources.len())) }
@@ -348,7 +352,7 @@ fn history(past: &Slice<Review>, people: &People, mapping: &str) -> Html {
                 html! { (people.of(&review.decided_by)) " " (verb) },
                 Some(html! {
                     div { (review.rationale) }
-                    div { "Revisó " (listed(&checked)) "." }
+                    div { "Revisó " (together(&checked, "y")) "." }
                 }),
             )
         })

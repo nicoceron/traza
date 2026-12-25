@@ -2,7 +2,7 @@
 
 mod anda;
 mod anomalies;
-mod answers;
+pub mod answers;
 mod api;
 mod brief;
 mod dane;
@@ -15,7 +15,7 @@ mod metrics;
 pub mod places;
 pub mod profile;
 mod questions;
-mod recipes;
+pub mod recipes;
 mod scenario;
 mod surveys;
 mod ui;
@@ -24,7 +24,9 @@ use std::time::Duration;
 
 use traza_web::{App, Routes};
 
+pub use brief::digital;
 pub use hooks::Hooks;
+pub use ui::map;
 
 /// What this slice reads besides the portal of open data.
 pub const HOSTS: &[&str] = &[anda::HOST];

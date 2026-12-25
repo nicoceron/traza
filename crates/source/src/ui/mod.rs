@@ -127,18 +127,3 @@ fn standing(value: Standing) -> Html {
 fn day(at: At) -> Html {
     html! { time datetime=(at) title=(time::moment(at)) { (time::date(at.local_date())) } }
 }
-
-/// `uno, dos y tres`
-fn listed<T: AsRef<str>>(parts: &[T]) -> String {
-    match parts {
-        [] => String::new(),
-        [only] => only.as_ref().into(),
-        [first @ .., last] => {
-            let first: Vec<&str> = first.iter().map(AsRef::as_ref).collect();
-            let last = last.as_ref();
-            // «y» sounds as «e» before the same vowel.
-            let and = if last.to_lowercase().starts_with(['i', 'í']) { "e" } else { "y" };
-            format!("{} {and} {last}", first.join(", "))
-        }
-    }
-}

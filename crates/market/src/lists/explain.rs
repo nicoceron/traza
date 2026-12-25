@@ -1,6 +1,9 @@
 //! Why a record of a list may be the subject and why it may not, in plain words.
 
-use traza_kit::{text::fold, time};
+use traza_kit::{
+    text::{fold, together},
+    time,
+};
 
 use super::{
     Compares, List,
@@ -127,10 +130,7 @@ fn differences(entry: &Entry, difference: &Difference, against: &mut Vec<String>
 /// `«uno», «dos» y «tres»`
 fn quoted(words: &[String]) -> String {
     let words: Vec<String> = words.iter().map(|word| format!("«{word}»")).collect();
-    match words.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} y {last}", rest.join(", ")),
-        _ => words.join(""),
-    }
+    together(&words, "y")
 }
 
 /// What the numbers, or their absence, say about whether it is the same one.

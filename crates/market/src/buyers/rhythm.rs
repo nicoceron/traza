@@ -4,6 +4,7 @@
 //! budgets are yearly, so the same month of another year weighs as much as a steady interval.
 
 use chrono::{Datelike, NaiveDate};
+use traza_kit::text::together;
 
 /// A calendar month, counted so that months can be subtracted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -192,7 +193,7 @@ impl Rhythm {
             Pattern::Every(months) => format!("Compra cada {months} meses."),
             Pattern::Yearly(months) => {
                 let names: Vec<&str> = months.iter().map(|month| month.name()).collect();
-                format!("Compra cada año en {}.", join(&names))
+                format!("Compra cada año en {}.", together(&names, "y"))
             }
             Pattern::Twice(months) => format!(
                 "Compró dos veces, con {} de diferencia.",
@@ -238,19 +239,6 @@ impl Rhythm {
             Due::Ahead | Due::Unknown => {
                 format!("La siguiente se espera hacia {}.{basis}", next.long())
             }
-        }
-    }
-}
-
-/// `enero, febrero y marzo`
-pub fn join<S: AsRef<str>>(parts: &[S]) -> String {
-    match parts {
-        [] => String::new(),
-        [one] => one.as_ref().to_owned(),
-        [first @ .., last] => {
-            let first: Vec<&str> = first.iter().map(AsRef::as_ref).collect();
-            let and = if last.as_ref().to_lowercase().starts_with(['i', 'í']) { "e" } else { "y" };
-            format!("{} {and} {}", first.join(", "), last.as_ref())
         }
     }
 }

@@ -4,13 +4,13 @@
 use futures::{StreamExt, stream};
 use serde::Serialize;
 use traza_cases::Cases;
-use traza_db::{Actor, Event, Tx};
+use traza_db::{Actor, Event, Lease, Tx};
 use traza_kit::{At, Error, Result, choice};
 use traza_web::{App, Caller, Shared};
 
 use super::{Row, Watch, row, run};
 use crate::{
-    lease::{self, Lease},
+    lease,
     refresh::Asked,
     store::{self, READ, WRITE},
 };
@@ -233,7 +233,7 @@ fn begin(tx: &Tx, cases: &Cases, id: &str) -> Result<Option<Turn>> {
     if !watch.content.enabled || watch.next_due > tx.now() {
         return Ok(None);
     }
-    let lease = Lease::new(tx);
+    let lease = lease::new(tx);
     let owner = watch.content.owner.to_string();
     let Some((dispatch, attempt)) = take(tx, &watch, &authorizer, generation, &lease)? else {
         return Ok(None);

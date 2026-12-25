@@ -114,9 +114,12 @@ impl Company {
     /// Where it is, as far as its directory says. The registry only names the chamber of
     /// commerce that keeps the registration, which serves several towns.
     pub fn place(&self) -> Option<String> {
-        let Profile { city, department, chamber, .. } = &self.profile;
-        let place = places::located(city.as_deref(), department.as_deref());
-        place.or_else(|| Some(format!("Cámara de comercio de {}", chamber.as_ref()?)))
+        let chamber = || Some(format!("Cámara de comercio de {}", self.profile.chamber.as_ref()?));
+        self.town().or_else(chamber)
+    }
+
+    pub fn town(&self) -> Option<String> {
+        places::located(self.profile.city.as_deref(), self.profile.department.as_deref())
     }
 }
 
@@ -140,7 +143,7 @@ pub struct Reading {
     pub companies: Vec<Company>,
     pub evidence: Evidence,
     pub revision: String,
-    sample: bool,
+    pub sample: bool,
     /// Rows that could not be used, by reason.
     pub left_out: BTreeMap<&'static str, u64>,
 }

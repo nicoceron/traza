@@ -2,7 +2,9 @@
 //! and the case that keeps it.
 
 use serde::Deserialize;
-use traza_kit::{Digest, Error, Identifier, List, Result, Str, Text, choice, unchecked};
+use traza_kit::{
+    Digest, Error, Identifier, List, Result, Str, Text, choice, text::together, unchecked,
+};
 use traza_source::capability;
 use traza_web::{
     Caller, Html, Out, Page, Query, Routes, html, options,
@@ -12,7 +14,7 @@ use traza_web::{
 use super::{
     compare::Group,
     keep::{self, Asked},
-    listed, notice, origins, page,
+    notice, origins, page,
 };
 use crate::{
     brief::places::{self, GroupSelection, Request, Selection},
@@ -76,7 +78,7 @@ async fn review(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
             })
             .collect();
     let names: Vec<String> = group.places.iter().map(|place| place.short().to_owned()).collect();
-    let title = listed(&names);
+    let title = together(&names, "y");
     let tables: Vec<&str> = chosen.iter().map(|table| table.id).collect();
     Ok(page("Guardar en un caso")
         .lead(html! {
@@ -177,7 +179,7 @@ fn asked(group: &Group, chosen: &[&'static Table], span: Span) -> Result<Vec<Ask
         let names: Vec<String> = pair.iter().map(|place| place.short().to_owned()).collect();
         let kind = if first.level == Level::Department { "departamento" } else { "municipio" };
         asked.push(Asked::Places(Request {
-            title: Str::clip(format!("{} en cifras del DANE", listed(&names))),
+            title: Str::clip(format!("{} en cifras del DANE", together(&names, "y"))),
             question: Text::clip(format!("Qué publica el DANE de cada {kind}")),
             selections: List::new(pair.iter().map(|place| side(place)).collect::<Result<_>>()?)
                 .map_err(Error::internal)?,

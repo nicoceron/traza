@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use traza_db::Tx;
-use traza_kit::{Digest, Error, Kind, Result, Str, fmt, time, unchecked};
+use traza_kit::{Digest, Error, Kind, Result, Str, fmt, text::together, time, unchecked};
 use traza_net::Lake;
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes, html, redirect_with,
@@ -12,7 +12,7 @@ use traza_web::{
 };
 
 use super::{
-    day, href, listed, meaning_href,
+    day, href, meaning_href,
     versions::{LIST, at},
 };
 use crate::{
@@ -222,7 +222,7 @@ fn moved(comparison: &Comparison) -> String {
             parts.push(fmt::count(group.count as i64, &one, &many));
         }
     }
-    format!("{}.", listed(&parts))
+    format!("{}.", together(&parts, "y"))
 }
 
 /// The companies of a group. A long list waits closed.
@@ -250,13 +250,13 @@ fn group(title: &str, group: &Group) -> Html {
 fn columns(comparison: &Comparison) -> Html {
     html! {
         @if !comparison.new_columns.is_empty() {
-            p { "Trae además " (listed(&comparison.new_columns)) ". Traza no usa esas columnas." }
+            p { "Trae además " (together(&comparison.new_columns, "y")) ". Traza no usa esas columnas." }
         }
         @if !comparison.lost_columns.is_empty() {
-            p { "Ya no trae " (listed(&comparison.lost_columns)) ". Traza puede responder sin esas columnas." }
+            p { "Ya no trae " (together(&comparison.lost_columns, "y")) ". Traza puede responder sin esas columnas." }
         }
         @if !comparison.retyped.is_empty() {
-            p { "Cambió el tipo de " (listed(&comparison.retyped)) "." }
+            p { "Cambió el tipo de " (together(&comparison.retyped, "y")) "." }
         }
     }
 }
@@ -272,9 +272,9 @@ fn decision(preview: &Preview, view: &View) -> Html {
         section {
             h2 { "Qué va a pasar" }
             ul {
-                @if view.closed { li { "El directorio sigue cerrado hasta que alguien lo vuelva a abrir. Desde ese momento todos leen esta copia en " (listed(surfaces)) "." } }
+                @if view.closed { li { "El directorio sigue cerrado hasta que alguien lo vuelva a abrir. Desde ese momento todos leen esta copia en " (together(surfaces, "y")) "." } }
                 @else if view.same { li { "Nada cambia hoy, porque es la misma copia que ya se lee." } }
-                @else { li { "Desde la próxima consulta todos leen esta copia en " (listed(surfaces)) "." } }
+                @else { li { "Desde la próxima consulta todos leen esta copia en " (together(surfaces, "y")) "." } }
                 li { "Las descargas nuevas esperan hasta que alguien las compare y decida." }
                 li { "Los casos conservan la evidencia como se guardó." }
                 @if view.chosen && !view.closed { li { "Se puede volver a la copia que se lee hoy." } }

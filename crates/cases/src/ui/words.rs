@@ -207,6 +207,7 @@ pub fn reopened(code: &str) -> &'static str {
         "DECISION_EXPIRED" => "La decisión llegó a su fecha de vencimiento",
         "SCENARIO_INPUTS_CHANGED" => "Cambiaron los números de un escenario",
         "EVIDENCE_ADDED" => "Se agregaron cifras nuevas",
+        "INVESTIGATION_EVIDENCE_ATTACHED" => "Llegaron registros de una investigación",
         _ => "Cambió algo que la decisión tenía en cuenta",
     }
 }

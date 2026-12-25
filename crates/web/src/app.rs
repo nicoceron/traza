@@ -17,7 +17,7 @@ use traza_db::{Actor, Db, Pepper};
 use traza_kit::{Kind, Result};
 use url::Url;
 
-use crate::{Caller, Flash};
+use crate::{Caller, Flash, going::Going};
 
 /// Where Traza is running.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -147,6 +147,7 @@ pub struct App {
     gate: Option<Box<dyn Gate>>,
     finders: Vec<Box<dyn Finder>>,
     jobs: Vec<Job>,
+    pub(crate) going: Going,
 }
 
 pub type Shared = Arc<App>;
@@ -161,6 +162,7 @@ impl App {
             gate: None,
             finders: Vec::new(),
             jobs: Vec::new(),
+            going: Going::default(),
         }
     }
 

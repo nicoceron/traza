@@ -4,7 +4,7 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
-use traza_kit::{Error, Result, choice};
+use traza_kit::{Error, Result, choice, text::together};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::archive::{Archive, of_word};
@@ -65,10 +65,7 @@ impl Media {
             let photos: Vec<_> = photos.iter().map(|kind| kind.label()).collect();
             names.push(format!("foto en {}", photos.join(" o ")));
         }
-        match names.split_last() {
-            Some((last, rest)) if !rest.is_empty() => format!("{} o {last}", rest.join(", ")),
-            _ => names.concat(),
-        }
+        together(&names, "o")
     }
 
     fn claimed(self, declared: &str) -> bool {

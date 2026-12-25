@@ -118,21 +118,31 @@ fn simplified(points: &[Point]) -> Vec<Point> {
     }
 }
 
+/// How a department is coloured.
+pub enum Fill {
+    /// Position in the ramp.
+    Step(usize),
+    /// There is nothing to count there, which is a fact.
+    Nothing,
+    /// The source does not say.
+    Unknown,
+}
+
 /// What the map shows on one department: where it leads, its words and its colour.
 pub struct Area {
     pub code: &'static str,
-    pub href: String,
+    pub href: Option<String>,
     /// The figure, and below it the name.
     pub tip: String,
-    /// Position in the ramp. `None` when there is no figure.
-    pub shade: Option<usize>,
+    pub fill: Fill,
 }
 
 /// Departments coloured by a figure.
 pub fn shaded(areas: &[Area]) -> Html {
-    let fill = |area: &Area| match area.shade {
-        Some(shade) => format!("fill:{}", RAMP[shade.min(RAMP.len() - 1)]),
-        None => "fill:url(#sin-dato)".to_owned(),
+    let fill = |area: &Area| match area.fill {
+        Fill::Step(step) => format!("fill:{}", RAMP[step.min(RAMP.len() - 1)]),
+        Fill::Nothing => "fill:var(--mist-2)".to_owned(),
+        Fill::Unknown => "fill:url(#sin-dato)".to_owned(),
     };
     sheet(|code| {
         let area = areas.iter().find(|area| area.code == code)?;
@@ -147,12 +157,12 @@ pub fn locator(place: &Place) -> Html {
         let other = crate::places::get(code)?;
         let here = other.code == department.code;
         let color = if here { "fill:var(--s1)" } else { "fill:var(--mist-2)" };
-        Some((other.href(), other.name.clone(), color.to_owned()))
+        Some((Some(other.href()), other.name.clone(), color.to_owned()))
     })
 }
 
 /// Link, words on hover and style of each department by its code.
-fn sheet(area: impl Fn(&str) -> Option<(String, String, String)>) -> Html {
+fn sheet(area: impl Fn(&str) -> Option<(Option<String>, String, String)>) -> Html {
     let box_ = format!("0 0 {WIDTH} {}", SHEET.height);
     html! {
         div.map aria-hidden="true" {
@@ -166,7 +176,7 @@ fn sheet(area: impl Fn(&str) -> Option<(String, String, String)>) -> Html {
                 }
                 @for outline in &SHEET.outlines {
                     @if let Some((href, tip, style)) = area(&outline.code) {
-                        a href=(href) tabindex="-1" data-tip=(tip) {
+                        a href=[href] tabindex="-1" data-tip=(tip) {
                             path d=(outline.path) style=(style) {}
                         }
                     }
@@ -187,7 +197,9 @@ pub fn bounds(figures: &[f64]) -> Vec<f64> {
     bounds
 }
 
-/// The colour of a figure within `bounds`.
+/// The position in the ramp of a figure within `bounds`. Few groups use the whole ramp too, so
+/// the highest one is always the darkest.
 pub fn shade(bounds: &[f64], figure: f64) -> usize {
-    bounds.iter().rposition(|bound| *bound <= figure).unwrap_or_default()
+    let group = bounds.iter().rposition(|bound| *bound <= figure).unwrap_or_default();
+    (group + 1) * RAMP.len() / bounds.len().max(1) - 1
 }

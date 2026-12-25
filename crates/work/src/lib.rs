@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use traza_web::{App, Routes};
 
-use batch::unattended::{self, Drivers};
+use batch::unattended;
 use watch::schedule;
 use webhook::address::Courier;
 
@@ -36,7 +36,6 @@ pub fn routes() -> Routes {
 pub fn install(app: App) -> App {
     let courier = Courier::new(&app.cfg).unwrap_or_else(|error| panic!("{error}"));
     app.with(courier)
-        .with(Drivers::default())
         .job("watches", Duration::from_secs(30), schedule::run)
         .job("batches", Duration::from_secs(20), unattended::run)
         .job("webhooks", Duration::from_secs(10), webhook::send::run)

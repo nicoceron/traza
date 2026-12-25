@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use serde::Deserialize;
-use traza_kit::{Error, Result, Str, fmt, unchecked};
+use traza_kit::{Error, Result, Str, fmt, text::together, unchecked};
 use traza_web::{
     Caller, Html, Out, Page, Path, Query, Routes, html, options,
     ui::{self, Item, Origin, Tone},
@@ -61,7 +61,7 @@ fn of(family: Family) -> impl Iterator<Item = &'static Question<'static>> {
 fn periods<'q>(questions: impl IntoIterator<Item = &'q Question<'static>>) -> String {
     let periods: BTreeSet<&str> =
         questions.into_iter().flat_map(|q| q.tables.iter().map(|table| table.period)).collect();
-    super::listed(&periods.into_iter().map(survey_period).collect::<Vec<_>>())
+    together(&periods.into_iter().map(survey_period).collect::<Vec<_>>(), "y")
 }
 
 #[derive(Deserialize)]
@@ -308,7 +308,7 @@ fn sources(question: &Question) -> Vec<Origin> {
             let file = url.rsplit('/').next().unwrap_or_default();
             Origin::new(format!("DANE, anexo {file}"))
                 .href(url)
-                .note(format!("En la hoja {}", super::listed(&names)))
+                .note(format!("En la hoja {}", together(&names, "y")))
         })
         .collect()
 }
@@ -387,5 +387,5 @@ fn asked(rows: &[&'static Published]) -> Result<Asked> {
     let questions: Vec<String> =
         questions::group(rows.iter().copied()).into_iter().map(|q| q.text).collect();
     let question = "Qué publica el DANE sobre lo que hacen y gastan las personas";
-    Ok(Asked::Figures(Request::new(&super::listed(&questions), question, rows)?))
+    Ok(Asked::Figures(Request::new(&together(&questions, "y"), question, rows)?))
 }

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use traza_cases::{Cases, WorkFilter};
 use traza_db::Tx;
-use traza_kit::{Error, List, Result, Str};
+use traza_kit::{Error, List, Result, Str, text::together};
 use traza_web::{Html, html, ui};
 
 use crate::template::{About, Condition, Operator, same};
@@ -39,10 +39,10 @@ pub(super) fn words(when: &[Condition]) -> Option<String> {
         .filter(|about| when.iter().any(|rule| rule.field == **about))
         .map(|about| {
             let values = values(when, *about);
-            match values.split_last() {
-                None => format!("{} cumple dos cosas que se contradicen", fact(*about)),
-                Some((last, [])) => format!("{} es {last}", fact(*about)),
-                Some((last, rest)) => format!("{} es {} o {last}", fact(*about), rest.join(", ")),
+            if values.is_empty() {
+                format!("{} cumple dos cosas que se contradicen", fact(*about))
+            } else {
+                format!("{} es {}", fact(*about), together(&values, "o"))
             }
         })
         .collect();

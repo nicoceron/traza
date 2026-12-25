@@ -1,7 +1,11 @@
 //! One table of the national catalogue: what each row is, what each column means, what it joins
 //! with and how it would be brought here.
 
-use traza_kit::{Result, fmt, text::excerpt, time};
+use traza_kit::{
+    Result, fmt,
+    text::{excerpt, together},
+    time,
+};
 use traza_net::{Lake, lake::Select};
 use traza_web::{
     Caller, Html, Out, html,
@@ -326,7 +330,7 @@ fn bring(table: &Table, reading: &Reading, plan: &Plan) -> Html {
                 Bring::Totals { by } => {
                     p {
                         "Cada fila es una persona, así que no llega ninguna. Llegan totales por "
-                        (list(by.iter().map(|at| table.cols[*at].name.as_str())))
+                        (together(&by.iter().map(|at| table.cols[*at].name.as_str()).collect::<Vec<_>>(), "y"))
                         ". Un grupo con menos de " (LEAST) " personas no se muestra."
                     }
                 }
@@ -350,16 +354,6 @@ fn bring(table: &Table, reading: &Reading, plan: &Plan) -> Html {
                 p.muted { "Las columnas que señalan a una persona no se traen en ningún caso." }
             }
         }
-    }
-}
-
-/// `a, b y c`.
-fn list<'a>(names: impl Iterator<Item = &'a str>) -> String {
-    let names: Vec<&str> = names.collect();
-    match names.as_slice() {
-        [] => String::new(),
-        [one] => (*one).to_owned(),
-        [first @ .., last] => format!("{} y {last}", first.join(", ")),
     }
 }
 

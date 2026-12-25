@@ -2,7 +2,7 @@
 
 use traza_kit::{
     fmt,
-    text::{capital, small},
+    text::{capital, small, together},
 };
 
 use super::words::{distance, distribution, figure, percent, pesos, thing, total};
@@ -42,18 +42,6 @@ fn years(found: &Selection) -> String {
     }
 }
 
-/// Names of which any will do, such as `choque, atropello u otro`.
-fn any_of(names: &[String]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => one.clone(),
-        [first @ .., last] => {
-            let or = if last.starts_with('o') { "u" } else { "o" };
-            format!("{} {or} {last}", first.join(", "))
-        }
-    }
-}
-
 /// What the filters leave of a layer, to follow the name of what is counted, such as ` de 5 pisos
 /// o más`. A sentence without it would be about things that nobody read. The years are told
 /// apart.
@@ -63,7 +51,7 @@ fn only(layer: &Layer, found: &Selection) -> String {
         let names = || {
             let field = layer.field(filter.name);
             let name = |value| field.map_or(value, |field| field.meaning_of(value)).to_lowercase();
-            any_of(&values.iter().map(|value| name(value)).collect::<Vec<_>>())
+            together(&values.iter().map(|value| name(value)).collect::<Vec<_>>(), "o")
         };
         Some(match (filter.name, filter.ask, &values[..]) {
             ("floors", Ask::Range(least, most), [low, high]) => match low.as_str() {

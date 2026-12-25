@@ -4,12 +4,12 @@ use std::collections::HashMap;
 
 use traza_cases::Cases;
 use traza_db::Tx;
-use traza_kit::{Result, choice, time};
+use traza_kit::{Result, choice, text::together, time};
 use traza_reports::tabular;
 use traza_source::usage;
 
 use super::{Batch, Item, ItemState, start::written};
-use crate::said::{self, Said, Verdict, joined};
+use crate::said::{self, Said, Verdict};
 
 choice! {
     /// Which companies of a batch to look at.
@@ -108,9 +108,9 @@ fn cells(line: &Line) -> Vec<String> {
         said.nit.unwrap_or_default(),
         line.written.clone().unwrap_or_default(),
         result(line).to_owned(),
-        joined(&said.open),
-        joined(&said.on),
-        joined(&unread),
+        together(&said.open, "y"),
+        together(&said.on, "y"),
+        together(&unread, "y"),
         said.read_at.map(time::moment).unwrap_or_default(),
         why.unwrap_or_default().to_owned(),
     ]

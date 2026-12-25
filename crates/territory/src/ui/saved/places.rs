@@ -5,7 +5,7 @@ use std::{cmp::Reverse, collections::HashMap};
 
 use rust_decimal::{Decimal, prelude::ToPrimitive as _};
 use serde::Deserialize;
-use traza_kit::fmt;
+use traza_kit::{fmt, text::together};
 use traza_web::{
     Html, html,
     ui::{
@@ -14,7 +14,7 @@ use traza_web::{
     },
 };
 
-use super::super::{listed, subtraction};
+use super::super::subtraction;
 use crate::{
     brief::places::{Availability, Captured, Comparability, Compared, Figure, PlacesBrief},
     dane::CAPITAL_PRICES,
@@ -117,7 +117,7 @@ impl<'a> Part<'a> {
         if self.national {
             return self.title().into();
         }
-        format!("{} de {}", self.title(), listed(self.names))
+        format!("{} de {}", self.title(), together(self.names, "y"))
     }
 
     fn field(&self, field: &'a str) -> &'a str {
@@ -164,7 +164,7 @@ impl<'a> Part<'a> {
             return html! {
                 section.stack.tight {
                     h3 { (self.title()) }
-                    p.muted { "El DANE no publica estas cifras para " (listed(self.names)) "." }
+                    p.muted { "El DANE no publica estas cifras para " (together(self.names, "y")) "." }
                 }
             };
         };

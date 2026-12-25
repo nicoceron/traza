@@ -2,7 +2,11 @@
 
 use http::{HeaderMap, StatusCode};
 use traza_cases::{Cases, ui::Sheet, work::Revision};
-use traza_kit::{At, Error, Result, error, fmt, time};
+use traza_kit::{
+    At, Error, Result, error, fmt,
+    text::{small, together},
+    time,
+};
 use traza_web::{
     Caller, Html, Out, Page, Path, Response, Routes, html,
     ui::{self, Item, Tone},
@@ -207,22 +211,11 @@ fn copies(caller: &Caller, known: &Known) -> Result<Html> {
 /// `a, b y c`, for a few names.
 fn listed(names: &[String]) -> String {
     const MOST: usize = 5;
-    let names: Vec<String> = names.iter().map(|name| lowered(name)).collect();
+    let names: Vec<String> = names.iter().map(|name| small(name)).collect();
     if names.len() > MOST {
         return format!("{} y {} partes más", names[..MOST].join(", "), names.len() - MOST);
     }
-    match names.split_last() {
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} y {last}", rest.join(", ")),
-        None => String::new(),
-    }
-}
-
-fn lowered(name: &str) -> String {
-    let mut letters = name.chars();
-    letters
-        .next()
-        .map_or_else(String::new, |first| format!("{}{}", first.to_lowercase(), letters.as_str()))
+    together(&names, "y")
 }
 
 /// A report without files yet, or that did not come out.

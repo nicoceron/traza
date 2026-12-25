@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use rust_decimal::Decimal;
-use traza_kit::{Error, Result, fmt, time};
+use traza_kit::{Error, Result, fmt, text::together, time};
 use traza_net::{Access, Evidence, Lake, Via};
 use traza_source::capability;
 use traza_web::{
@@ -105,12 +105,12 @@ fn told(missing: &[(&str, &Error)], say: fn(Tone, &str, Html) -> Html) -> Html {
         @for error in pauses { (say(Tone::Warn, &pause(error), html! { p { (error.message()) } })) }
         @if !copies.is_empty() {
             (say(Tone::Info, "Las consultas en vivo están apagadas", html! {
-                p { "Traza no guarda todavía una copia " (joined(&copies, "ni")) " en esta instalación, así que no puede responder. Enciende las consultas y repite la búsqueda." }
+                p { "Traza no guarda todavía una copia " (together(&copies, "ni")) " en esta instalación, así que no puede responder. Enciende las consultas y repite la búsqueda." }
                 div.row { (ui::small_btn("/datos", "Encender las consultas")) }
             }))
         }
         @for (error, names) in &failures {
-            (say(Tone::Warn, &format!("Traza no pudo leer {}", joined(names, "ni")), html! {
+            (say(Tone::Warn, &format!("Traza no pudo leer {}", together(names, "ni")), html! {
                 p { (error.message()) @if passing(error) { " Repite la consulta en unos minutos." } }
             }))
         }
@@ -145,23 +145,6 @@ fn passing(error: &Error) -> bool {
 /// `del registro mercantil`
 fn of(what: &str) -> String {
     what.strip_prefix("el ").map_or_else(|| format!("de {what}"), |rest| format!("del {rest}"))
-}
-
-/// `uno, dos y tres`
-pub fn listed(items: &[String]) -> String {
-    joined(items, "y")
-}
-
-/// `uno, dos ni tres`
-pub fn neither(items: &[String]) -> String {
-    joined(items, "ni")
-}
-
-fn joined(items: &[String], word: &str) -> String {
-    match items.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} {word} {last}", rest.join(", ")),
-        _ => items.concat(),
-    }
 }
 
 /// Puts the body of a page together with where its rows came from, and says at the top when a
@@ -206,7 +189,7 @@ fn earlier(lake: &Lake, evidence: &[&Evidence]) -> Html {
             } @else {
                 p {
                     @if silent.len() == 1 { "No respondió " } @else { "No respondieron " }
-                    (listed(&silent)) ". Lo que ves de ahí se leyó el " (when)
+                    (together(&silent, "y")) ". Lo que ves de ahí se leyó el " (when)
                     ". Repite la consulta en unos minutos."
                 }
             }

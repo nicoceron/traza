@@ -6,14 +6,14 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use traza_cases::{Cases, work::Revision};
-use traza_db::{Actor, Key, Tx};
+use traza_db::{Actor, Key, Lease, Tx};
 use traza_kit::{Check, Error, Limit, Result, Rule, rule};
 use traza_source::usage::{self, Ending, Outcome, Refusal, Unit, Workflow};
 use traza_web::{Caller, Shared};
 
 use super::{Batch, Item, ItemState, get, saved, unit_key};
 use crate::{
-    lease::{self, Lease},
+    lease,
     refresh::{self, Asked, Found, Save, policy_of},
     store::{self, Receipt, WRITE},
     watch,
@@ -135,7 +135,7 @@ pub fn claim(tx: &Tx, cases: &Cases, id: &str, rows: Option<&HashSet<String>>) -
             batch: id.to_owned(),
             row: item.row.row_id.clone(),
             generation: item.refresh_generation,
-            lease: Lease::new(tx),
+            lease: lease::new(tx),
             work,
         };
         let unit = Unit {
@@ -180,7 +180,7 @@ pub fn finish(tx: &Tx, cases: &Cases, claimed: &Claimed, found: &Result<Found>) 
         (&batch.tenant_id, &claimed.batch, &claimed.row),
         |row| Ok(Lease { token: row.get(0)?, until: row.get(1)? }),
     )?;
-    claimed.lease.holds(held.as_ref(), tx.now())?;
+    lease::holds(&claimed.lease, held.as_ref(), tx.now())?;
     let (state, code, revision) = match found {
         Ok(found) => read(tx, cases, claimed, &batch.policy_version, found)?,
         Err(error) => {

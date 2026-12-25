@@ -2,7 +2,7 @@
 
 use traza_cases::Cases;
 use traza_db::Tx;
-use traza_kit::{At, fmt, time};
+use traza_kit::{At, fmt, text::together, time};
 use traza_source::usage;
 use traza_web::{
     Html, html,
@@ -12,7 +12,7 @@ use traza_web::{
 use crate::{
     batch::BatchState,
     refresh::NO_POLICY,
-    said::{Reach, Said, Verdict, joined, lists_said},
+    said::{Reach, Said, Verdict, lists_said},
     watch::{Activity, Pace},
 };
 
@@ -72,15 +72,15 @@ pub fn verdict(said: &Said, by_hand: &[&str]) -> Html {
     let missing = said.missing(by_hand);
     html! {
         @match said.verdict() {
-            Verdict::Open => (ui::line_with(Line::Review, &format!("Posible coincidencia en {}", joined(&said.open)))),
-            Verdict::On => (ui::line_with(Line::Verified, &format!("Está en {}", joined(&said.on)))),
+            Verdict::Open => (ui::line_with(Line::Review, &format!("Posible coincidencia en {}", together(&said.open, "y")))),
+            Verdict::On => (ui::line_with(Line::Verified, &format!("Está en {}", together(&said.on, "y")))),
             Verdict::Clean => (ui::line_with(Line::Rule, &format!("Sin coincidencias en {}", lists_said(said.clean)))),
             Verdict::Nothing => (ui::line_with(Line::Missing, "Ninguna lista ha respondido")),
         }
         @if said.verdict() != Verdict::Nothing {
             @match missing.len() {
                 0 => {},
-                1 | 2 => small { "No se pudo leer " (joined(&missing)) },
+                1 | 2 => small { "No se pudo leer " (together(&missing, "y")) },
                 many => small { "No se pudieron leer " (lists_said(many)) },
             }
         }

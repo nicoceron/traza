@@ -3,15 +3,14 @@
 
 use chrono::TimeDelta;
 use traza_cases::{Cases, work::Revision};
-use traza_db::{Actor, Tx};
+use traza_db::{Actor, Lease, Tx};
 use traza_kit::{Error, Result, canonical, digest};
 use traza_source::usage::{self, Ending, Outcome, Refusal, Unit, Workflow};
 use traza_web::{Caller, Shared};
 
 use super::{Row, Watch, row, suitable};
 use crate::{
-    change,
-    lease::{self, Lease},
+    change, lease,
     refresh::{self, Asked, Found, Observation, Save},
     store::{self, WRITE},
 };
@@ -60,7 +59,7 @@ pub fn claim(tx: &Tx, cases: &Cases, id: &str) -> Result<Claim> {
     let run = run.unwrap_or_else(|| {
         format!("watch:{id}:{}", digest(&(watch.next_due.stamp(), watch.version)))
     });
-    let claimed = Claimed { watch: id.to_owned(), lease: Lease::new(tx), run, work };
+    let claimed = Claimed { watch: id.to_owned(), lease: lease::new(tx), run, work };
     let unit = claimed.unit(claimed.work.revision);
     if let Some(refusal) = lease::admit(tx, &unit, &claimed.lease)? {
         watch.last_error = Some(refusal.code.clone());
@@ -118,7 +117,7 @@ fn close(tx: &Tx, mut watch: Watch, observation: Option<&Observation>) -> Result
 pub fn finish(tx: &Tx, cases: &Cases, claimed: &Claimed, found: &Result<Found>) -> Result<Watch> {
     store::scope(tx, WRITE)?;
     let Row { mut watch, lease, observation: before, .. } = row(tx, &claimed.watch)?;
-    claimed.lease.holds(lease.as_ref(), tx.now())?;
+    lease::holds(&claimed.lease, lease.as_ref(), tx.now())?;
     watch.next_due = tx.now() + TimeDelta::hours(watch.content.interval_hours);
     let found = match found {
         Ok(found) => found,

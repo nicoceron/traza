@@ -1,9 +1,8 @@
 //! What people have saved with the data of a source.
 
-use traza_kit::fmt;
+use traza_kit::{fmt, text::together};
 use traza_web::{Html, html};
 
-use super::listed;
 use crate::{
     impact::Work,
     operations::{Impact, WorkCounts},
@@ -61,7 +60,7 @@ pub(super) fn count(counts: &WorkCounts, sources: usize) -> String {
         (false, false) => "",
     };
     let verb = if total == 1 { "usa" } else { "usan" };
-    format!("{about}{} de este espacio de trabajo {verb} sus datos.", listed(&parts))
+    format!("{about}{} de este espacio de trabajo {verb} sus datos.", together(&parts, "y"))
 }
 
 const fn tab(kind: Work) -> &'static str {

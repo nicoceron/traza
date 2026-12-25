@@ -8,7 +8,11 @@ use traza_cases::{
     work::{Evidence, Revision},
 };
 use traza_db::{Names, Person, Tx};
-use traza_kit::{Identifier, Result, Str, choice, text::capital, unchecked};
+use traza_kit::{
+    Identifier, Result, Str, choice,
+    text::{capital, together},
+    unchecked,
+};
 use traza_market::lists;
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, redirect_with,
@@ -20,7 +24,7 @@ use crate::{
     change::{self, Change, Command, State, history},
     compare::Kind,
     portfolio::Short,
-    said::{company, joined},
+    said::company,
     store::{READ, WRITE},
     webhook::{self, delivery::Delivery},
 };
@@ -167,7 +171,7 @@ fn news(change: &Change, parts: &[Part]) -> Vec<String> {
     let names = |has: &dyn Fn(&Part) -> bool| {
         let names: Vec<&str> =
             parts.iter().filter(|part| has(part)).map(|part| part.name.as_str()).collect();
-        (!names.is_empty()).then(|| joined(&names))
+        (!names.is_empty()).then(|| together(&names, "y"))
     };
     let mut news = Vec::new();
     let mut say = |text: &str, has: &dyn Fn(&Part) -> bool| {

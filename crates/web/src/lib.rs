@@ -8,6 +8,7 @@ mod extract;
 mod failures;
 mod fault;
 mod flash;
+mod going;
 mod jobs;
 pub mod limits;
 mod reply;

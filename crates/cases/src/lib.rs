@@ -21,6 +21,7 @@ pub mod lifecycle;
 pub mod named;
 pub mod offboard;
 pub mod opportunity;
+mod past;
 pub mod policy;
 pub mod quarantine;
 pub mod queue;
@@ -52,6 +53,7 @@ use work::{Content, Evidence, Kind, Revision};
 
 pub use api::routes;
 pub use install::install;
+pub use past::Undone;
 pub use store::{Readiness, WorkFilter, cases_about, screening_request};
 
 /// What other slices add to a case. Every method has a neutral default.

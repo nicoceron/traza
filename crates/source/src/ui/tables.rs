@@ -1,11 +1,11 @@
 //! Where a group reads each of its tables from, and what was found there.
 
 use traza_db::Tx;
-use traza_kit::{At, Result, fmt, time};
+use traza_kit::{At, Result, fmt, text::together, time};
 use traza_net::{Lake, lake::Kind};
 use traza_web::{Html, html};
 
-use super::{DATA, day, listed};
+use super::{DATA, day};
 use crate::{
     check::{self, Place, Seen},
     reader::{Change, Table},
@@ -100,7 +100,7 @@ pub(super) fn answered(looked: &Looked) -> Html {
 fn missing(table: &Table, seen: &Seen) -> Html {
     let changes = table.compare(&seen.columns);
     let names = |changes: &[Change]| {
-        listed(&changes.iter().map(|change| change.column).collect::<Vec<_>>())
+        together(&changes.iter().map(|change| change.column).collect::<Vec<_>>(), "y")
     };
     html! {
         @if !changes.breaking.is_empty() { small { "Falta o cambió " (names(&changes.breaking)) } }

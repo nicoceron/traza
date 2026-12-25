@@ -166,18 +166,6 @@ impl Reach {
     }
 }
 
-/// Several names as people say them: `a, b y c`.
-pub fn joined<T: AsRef<str>>(names: &[T]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => one.as_ref().to_owned(),
-        [first @ .., last] => {
-            let first: Vec<&str> = first.iter().map(AsRef::as_ref).collect();
-            format!("{} y {}", first.join(", "), last.as_ref())
-        }
-    }
-}
-
 /// `7 listas`, `una lista`.
 pub fn lists_said(count: usize) -> String {
     if count == 1 { "una lista".into() } else { fmt::count(count as i64, "lista", "listas") }

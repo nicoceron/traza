@@ -37,6 +37,7 @@ pub fn install(app: App) -> App {
         .hook(crate::found::Sources)
         .hook(traza_geo::Hooks)
         .hook(traza_territory::Hooks)
+        .hook(traza_research::Hooks)
         .hook(traza_work::Hooks);
     let app = traza_cases::install(app, cases);
     let app = traza_access::install(app);

@@ -5,13 +5,13 @@
 mod answer;
 
 use serde::Deserialize;
-use traza_kit::{Result, Str, choice, unchecked};
+use traza_kit::{Result, Str, choice, text::together, unchecked};
 use traza_web::{
     Caller, Html, Out, Page, Query, Routes, html, options,
     ui::{self, Choice, Item, Origin},
 };
 
-use super::{chosen, listed, origins, page};
+use super::{chosen, origins, page};
 use crate::{
     address, anomalies,
     dane::{GDP, POPULATION, POVERTY},
@@ -121,7 +121,7 @@ impl Topic {
 
     pub fn title(self, places: &[&Place], year: i32) -> String {
         let names: Vec<String> = places.iter().map(|place| place.short().to_owned()).collect();
-        format!("{} en {}, {year}", self.label(), listed(&names))
+        format!("{} en {}, {year}", self.label(), together(&names, "y"))
     }
 
     /// The address of a complete question.

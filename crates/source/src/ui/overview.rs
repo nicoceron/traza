@@ -1,14 +1,14 @@
 //! Which sources can be trusted today, and what needs a person.
 
 use traza_db::Tx;
-use traza_kit::{Result, fmt, time};
+use traza_kit::{Result, fmt, text::together, time};
 use traza_net::Lake;
 use traza_web::{
     Caller, Html, Out, Page, Routes, html,
     ui::{self, Item, Mark, Section},
 };
 
-use super::{areas, href, listed, state};
+use super::{areas, href, state};
 use crate::{
     adoption,
     capability::{Serving, State},
@@ -105,7 +105,7 @@ fn summary(sources: &[Overview]) -> String {
         let many = "no tienen datos en esta instalación";
         parts.push(fmt::count(empty, "no tiene datos en esta instalación", many));
     }
-    format!("De {} fuentes, {}.", sources.len(), listed(&parts))
+    format!("De {} fuentes, {}.", sources.len(), together(&parts, "y"))
 }
 
 fn pending(tx: &Tx, lake: &Lake, sources: &[Overview]) -> Result<Vec<Pending>> {

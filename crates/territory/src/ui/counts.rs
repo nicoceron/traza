@@ -8,15 +8,13 @@ use std::{
 
 use rust_decimal::{Decimal, prelude::ToPrimitive as _};
 use traza_kit::fmt::{cop_short, count, dec, float};
+use traza_kit::text::together;
 use traza_web::{
     Html, html,
     ui::{self, Cell, Column, cell},
 };
 
-use super::{
-    listed,
-    saved::departments::{counted, grouped, named},
-};
+use super::saved::departments::{counted, grouped, named};
 use crate::{
     brief::department::mentions,
     places::Place,
@@ -219,7 +217,7 @@ fn gone(recipe: &Recipe, side: &Side, filter: &str) -> Html {
         @match gone.len() {
             0 => {},
             1 => p.muted { (gone[0]) " aparece en " (year - 1) " y no en " (year) "." },
-            some if some <= NAMED => p.muted { (listed(&gone)) " aparecen en " (year - 1) " y no en " (year) "." },
+            some if some <= NAMED => p.muted { (together(&gone, "y")) " aparecen en " (year - 1) " y no en " (year) "." },
             many => p.muted { (many) " grupos aparecen en " (year - 1) " y no en " (year) "." },
         }
     }

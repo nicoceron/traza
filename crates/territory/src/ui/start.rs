@@ -130,12 +130,14 @@ fn departments(indicator: &Indicator) -> Html {
         .iter()
         .map(|(place, reading)| map::Area {
             code: place.code,
-            href: place.href(),
+            href: Some(place.href()),
             tip: match reading {
                 Some(reading) => format!("{}|{}", reading.text(), place.name),
                 None => format!("Sin dato|{}", place.name),
             },
-            shade: reading.as_ref().map(|reading| map::shade(&bounds, reading.amount())),
+            fill: reading.as_ref().map_or(map::Fill::Unknown, |reading| {
+                map::Fill::Step(map::shade(&bounds, reading.amount()))
+            }),
         })
         .collect();
     let when = dated(indicator.table, &indicator.period());
@@ -169,8 +171,8 @@ fn departments(indicator: &Indicator) -> Html {
                 div style="max-width:32rem" { (map::shaded(&areas)) }
                 div.stack.tight aria-hidden="true" {
                     div.scale {
-                        @for (index, bound) in bounds.iter().enumerate() {
-                            span style=(format!("--c:{}", RAMP[index])) { (brief(unit, *bound)) }
+                        @for bound in &bounds {
+                            span style=(format!("--c:{}", RAMP[map::shade(&bounds, *bound)])) { (brief(unit, *bound)) }
                         }
                     }
                     span.muted {

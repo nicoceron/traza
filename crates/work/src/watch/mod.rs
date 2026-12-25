@@ -13,12 +13,11 @@ use traza_cases::{
     folder::VISIBLE,
     work::{Kind, Revision},
 };
-use traza_db::{Key, Tx};
+use traza_db::{Key, Lease, Tx};
 use traza_kit::{At, Check, Error, Result, Rule, Str, canonical, choice, rule};
 use traza_source::usage::{self, Outcome};
 
 use crate::{
-    lease::Lease,
     portfolio::Short,
     refresh::{Asked, Observation, policy_of},
     said,

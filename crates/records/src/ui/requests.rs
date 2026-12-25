@@ -2,7 +2,11 @@
 
 use serde::Deserialize;
 use traza_cases::{Cases, ui::Sheet};
-use traza_kit::{Check, Digest, Error, Identifier, Str, fmt, text::excerpt, time, unchecked};
+use traza_kit::{
+    Check, Digest, Error, Identifier, Str, fmt,
+    text::{excerpt, together},
+    time, unchecked,
+};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Query, Routes, html,
     ui::{self, Item, Tone},
@@ -124,10 +128,7 @@ pub(super) fn size(content: &Content) -> String {
     if content.request_ownership {
         parts.push("la lista de dueños".into());
     }
-    match parts.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} y {last}", rest.join(", ")),
-        _ => parts.concat(),
-    }
+    together(&parts, "y")
 }
 
 fn choose(sheet: &Sheet, forms: &[Template]) -> Html {

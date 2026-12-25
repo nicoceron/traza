@@ -4,7 +4,7 @@
 use http::HeaderMap;
 use rust_decimal::Decimal;
 use serde::Deserialize;
-use traza_kit::{Result, Str, unchecked};
+use traza_kit::{Result, Str, text::together, unchecked};
 use traza_source::capability;
 use traza_web::{
     Caller, Html, Out, Page, Query, Routes, html,
@@ -15,7 +15,7 @@ use traza_web::{
 };
 
 use super::{
-    chosen, closed, listed, origins, page,
+    chosen, closed, origins, page,
     pick::{Picker, recent},
     subtraction,
 };
@@ -82,7 +82,7 @@ impl Group {
     }
 
     fn names(&self) -> String {
-        listed(&self.places.iter().map(|place| place.short().to_owned()).collect::<Vec<_>>())
+        together(&self.places.iter().map(|place| place.short().to_owned()).collect::<Vec<_>>(), "y")
     }
 
     /// Whether every place belongs to the same department.
@@ -409,7 +409,11 @@ fn apart(group: &Group) -> Html {
                 .map(|(place, _)| place.short().to_owned())
                 .collect();
             (!without.is_empty()).then(|| {
-                format!("{}. El DANE no publica esta cifra para {}.", line.name, listed(&without))
+                format!(
+                    "{}. El DANE no publica esta cifra para {}.",
+                    line.name,
+                    together(&without, "y")
+                )
             })
         })
         .collect();

@@ -13,7 +13,7 @@ use traza_web::{
 
 use super::{Sheet, back, desk::Desk, words};
 use crate::{
-    Cases, Readiness, rules,
+    Cases, Readiness, Undone, rules,
     work::{Alternative, Alternatives, Decision, Disposition, Revision},
 };
 
@@ -23,10 +23,12 @@ pub(super) fn routes() -> Routes {
 
 async fn decision(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (desk, ready, involved) = caller.read(|tx| {
+    let (desk, ready, involved, undone) = caller.read(|tx| {
         let desk = Desk::open(tx, &case, cases)?;
         let involved = involved(tx, &desk.work)?;
-        Ok((desk, cases.readiness(tx, &case)?, involved))
+        let waits = desk.work.content.decision.disposition == Disposition::Pending;
+        let undone = if waits { cases.undone(tx, &case)? } else { None };
+        Ok((desk, cases.readiness(tx, &case)?, involved, undone))
     })?;
     let reach = Reach::of(&caller, &involved);
     let approved = desk.work.content.decision.in_force(time::today());
@@ -35,6 +37,7 @@ async fn decision(caller: Caller, Path(case): Path<String>) -> Out<Page> {
         div.split[!approved || needs.is_some()] {
             div.stack {
                 (current(&desk))
+                @if let Some(undone) = &undone { (before(&desk, undone)) }
                 @if caller.can("case:write") { (editor(&desk, reach)) }
             }
             @if !approved || needs.is_some() {
@@ -140,6 +143,25 @@ fn current(sheet: &Sheet) -> Html {
             ]))
             @if !decision.conditions.is_empty() { h3 { "Condiciones" } p { (decision.conditions) } }
             (considered(&decision.alternatives))
+        }
+    }
+}
+
+/// The decision that no longer counts, and why.
+fn before(sheet: &Sheet, undone: &Undone) -> Html {
+    let decision = &undone.work.content.decision;
+    let who = undone.work.decision_by.as_ref().map(|id| sheet.names.of(id));
+    let why = undone.reason.as_deref().map(words::reopened);
+    let version = sheet.href(&format!("historial/{}", undone.work.revision));
+    html! {
+        section {
+            h2 { "La decisión vuelve a estar pendiente" }
+            p {
+                @match why { Some(why) => { (why) "." }, None => "Alguien la dejó pendiente otra vez." }
+                " Antes quedó «" (decision.disposition.label()) "»"
+                @if let Some(who) = who { ", por decisión de " (who) }
+                ". " a href=(version) { "Ver cómo estaba" }
+            }
         }
     }
 }

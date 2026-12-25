@@ -1,7 +1,7 @@
 //! The answer to one question about one or two departments: what the source has, what was already
 //! reviewed about it, what it does not say and what a case would keep.
 
-use traza_kit::{At, Digest, Error, List, Result, Str, Text, time};
+use traza_kit::{At, Digest, Error, List, Result, Str, Text, text::together, time};
 use traza_web::{
     Caller, Html, Req, html,
     ui::{self, Tone},
@@ -11,7 +11,6 @@ use super::{
     super::{
         counts,
         keep::{self, Asked},
-        listed,
     },
     PATH, Topic,
 };
@@ -176,7 +175,7 @@ impl Question {
             && YEARS.contains(&earlier);
         ui::empty(
             &if empty {
-                format!("La fuente no tiene filas de {} para {}", listed(&names), self.year)
+                format!("La fuente no tiene filas de {} para {}", together(&names, "y"), self.year)
             } else {
                 format!("Ningún grupo dice «{filter}»")
             },
@@ -284,7 +283,7 @@ fn unread(place: &Place, error: &Error, skipped: &[&'static Place]) -> Html {
         html! {
             p {
                 (error.message())
-                @if !names.is_empty() { " Por eso tampoco se consultó " (listed(&names)) "." }
+                @if !names.is_empty() { " Por eso tampoco se consultó " (together(&names, "y")) "." }
             }
             p {
                 @if error.is("LIVE_DATA_OFF") { a href="/datos" { "Encender consultas en vivo" } }

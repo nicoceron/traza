@@ -6,11 +6,10 @@ use std::str::FromStr as _;
 use rust_decimal::Decimal;
 use traza_kit::{
     fmt,
-    text::{capital, slug},
+    text::{capital, slug, together},
 };
 use traza_web::ui::Choice;
 
-use super::super::listed;
 use crate::scenario::{
     Amount, Cost, CostKind, Evaluation, Exact, Key, Origin, Scenario, Template, Unit,
 };
@@ -134,7 +133,7 @@ pub fn taxes(scenario: &Scenario, cost: &Cost) -> String {
     }
     let named = |id: &Key| format!("el {}", inside(&name(scenario, id)));
     let bases: Vec<String> = cost.applies_to.iter().map(named).collect();
-    format!("Se cobra sobre {}", listed(&bases))
+    format!("Se cobra sobre {}", together(&bases, "y"))
 }
 
 /// Reads what a person typed: `1.250,5`, `0,35` or `0.35`. One point followed by exactly three

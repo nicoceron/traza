@@ -68,6 +68,7 @@ export class Portal {
   #next = 0;
   #refusal: { status: number; times: number } | undefined;
   #delay = 0;
+  readonly #failing = new Set<string>();
   #server: Awaited<ReturnType<typeof listen>> | undefined;
 
   constructor() {
@@ -108,6 +109,7 @@ export class Portal {
       const [, view] = /^\/api\/views\/(.{9})\.json$/.exec(url.pathname) ?? [];
       const [, rows] = /^\/resource\/(.{9})\.json$/.exec(url.pathname) ?? [];
       const table = this.#tables.get(view ?? rows ?? "");
+      if (table && this.#failing.has(table.dataset)) return json(response, 503, { error: true });
       if (!table) return json(response, 404, { code: "dataset.missing", error: true });
       if (view) return json(response, 200, this.#describe(table));
       try {
@@ -139,8 +141,15 @@ export class Portal {
     this.#refusal = { status, times };
   }
 
+  /** One table stops answering while the rest of the portal goes on. */
+  fail(dataset: string) {
+    this.#failing.add(dataset);
+  }
+
   /** Publishes a table, or replaces it as a publisher that uploads everything again. */
-  publish(table: Table) {
+  publish(given: Table) {
+    // The portal adds its own columns to every table, and some samples name them.
+    const table = { ...given, columns: given.columns.filter(([name]) => !name.startsWith(":")) };
     const columns = table.columns.map(([name, type]) => `"${name}" ${type === "Number" ? "NUMERIC" : "TEXT"}`);
     this.#db.exec(`DROP TABLE IF EXISTS "${table.dataset}"`);
     this.#db.exec(`CREATE TABLE "${table.dataset}" (":id" TEXT PRIMARY KEY, ":updated_at" TEXT, ${columns.join(", ")})`);
@@ -158,7 +167,7 @@ export class Portal {
     this.#db.exec("BEGIN");
     for (const row of rows) {
       const id = `row-${(++this.#next * 7919 % 1_000_003).toString(36).padStart(4, "0")}.${this.#next.toString(36)}`;
-      insert.run(id, now, ...table.columns.map(([name]) => stored(row[name])));
+      insert.run(stored(row[":id"] ?? id), stored(row[":updated_at"] ?? now), ...table.columns.map(([name]) => stored(row[name])));
     }
     this.#db.exec("COMMIT");
   }

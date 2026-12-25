@@ -1,6 +1,8 @@
 //! Which part of a market question public data answers, for whom, and where. Purchases of the
 //! State, surveys, context and scenarios are different things and are never added up as demand.
 
+mod declared;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::LazyLock,
@@ -11,6 +13,10 @@ use serde_json::{Value, json};
 use traza_kit::{canon, choice};
 
 use crate::data;
+
+pub use declared::{
+    EDITION, Population, Resolution, SCHEME, Scope, Settled, buyer, resolve, scope,
+};
 
 choice! {
     /// Whom the person sells to.
@@ -96,7 +102,7 @@ pub fn channel(buyer: Buyer) -> Option<&'static Channel> {
 
 /// An activity of the official classification, from a section such as `A` to a class of four
 /// digits.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Activity {
     pub level: Level,
     pub code: String,

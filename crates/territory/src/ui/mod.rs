@@ -7,7 +7,7 @@ mod counts;
 mod facts;
 mod figures;
 mod keep;
-mod map;
+pub mod map;
 mod nation;
 mod pick;
 mod place;
@@ -125,13 +125,4 @@ fn origins(tables: &[&str]) -> Vec<Origin> {
                 .note(format!("Leída el {}", time::date(source.retrieved_on)))
         })
         .collect()
-}
-
-/// `Antioquia, Caldas y Bogotá, D.C.`
-fn listed(names: &[String]) -> String {
-    match names {
-        [] => String::new(),
-        [only] => only.clone(),
-        [first @ .., last] => format!("{} y {last}", first.join(", ")),
-    }
 }

@@ -8,14 +8,16 @@ use traza_cases::{
     work::{Content, CreateWork, Kind, Revision, Scope},
 };
 use traza_kit::{
-    Check, Error, Identifier, List, Result, Rule, Str, Text, canonical, text::excerpt, time::today,
+    Check, Error, Identifier, List, Result, Rule, Str, Text, canonical,
+    text::{excerpt, together},
+    time::today,
 };
 use traza_web::{
     Caller, Form, Html, Out, Response, Routes, html,
     ui::{self, Choice},
 };
 
-use super::{listed, saved, told_apart};
+use super::{saved, told_apart};
 use crate::{
     brief::{ADD, Destination, MAX_BYTES, OPEN, Ready, Terms, department, keep, places, published},
     questions,
@@ -281,7 +283,7 @@ fn work(
         }
     }
     let owner = Identifier::new(&caller.viewer.principal).map_err(Error::internal)?;
-    let scope = Scope::new(question, Str::clip(listed(&places)), today());
+    let scope = Scope::new(question, Str::clip(together(&places, "y")), today());
     Ok(CreateWork {
         kind: Kind::Market,
         title,

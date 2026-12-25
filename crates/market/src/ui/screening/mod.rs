@@ -4,7 +4,7 @@ mod answer;
 mod start;
 
 use serde::Deserialize;
-use traza_kit::{Error, Result, Str, unchecked};
+use traza_kit::{Error, Result, Str, text::together, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, redirect, ui::Tone,
 };
@@ -12,7 +12,7 @@ use traza_web::{
 use self::{answer::answer, start::start};
 use super::{
     company::unread_directories,
-    parts::{explained, neither, notice, step},
+    parts::{explained, notice, step},
 };
 use crate::{
     companies::{Asked, Described, describe, known},
@@ -159,7 +159,7 @@ fn fewer_names(known: &Described) -> Html {
     notice(
         Tone::Warn,
         "Puede faltar otro nombre de esta empresa",
-        html! { "Traza no pudo leer " (neither(&unread)) ". Si ahí se llama de otra forma, ese nombre no se comparó con las listas." },
+        html! { "Traza no pudo leer " (together(&unread, "ni")) ". Si ahí se llama de otra forma, ese nombre no se comparó con las listas." },
     )
 }
 
@@ -169,7 +169,7 @@ fn to_confirm(known: &Described) -> Html {
     notice(
         Tone::Warn,
         "Confirma cómo se llama la empresa",
-        html! { "Traza no pudo leer " (neither(&unread(known))) ". El nombre es el que tenía la última vez que la abriste." },
+        html! { "Traza no pudo leer " (together(&unread(known), "ni")) ". El nombre es el que tenía la última vez que la abriste." },
     )
 }
 
@@ -191,7 +191,7 @@ fn unknown(known: &Described, next: &str) -> Html {
     notice(
         Tone::Warn,
         "Traza no sabe de quién es ese NIT",
-        html! { "No pudo leer " (neither(&unread)) ". " (next) },
+        html! { "No pudo leer " (together(&unread, "ni")) ". " (next) },
     )
 }
 

@@ -283,6 +283,28 @@ pub fn small(text: &str) -> String {
     letters.next().map(|first| first.to_lowercase().chain(letters).collect()).unwrap_or_default()
 }
 
+/// Several names as people say them: `uno, dos y tres`. `word` is «y», «o» or «ni», and changes
+/// before the same sound.
+pub fn together<T: AsRef<str>>(names: &[T], word: &str) -> String {
+    let [first @ .., last] = names else { return String::new() };
+    let last = last.as_ref();
+    if first.is_empty() {
+        return last.to_owned();
+    }
+    let sound = fold(last);
+    let word = match word {
+        "y" if sound.starts_with(['i'])
+            || (sound.starts_with("hi") && !sound.starts_with("hie")) =>
+        {
+            "e"
+        }
+        "o" if sound.starts_with(['o']) || sound.starts_with("ho") => "u",
+        word => word,
+    };
+    let first: Vec<&str> = first.iter().map(AsRef::as_ref).collect();
+    format!("{} {word} {last}", first.join(", "))
+}
+
 /// Folded words joined with `_`: a stable key for a column or label.
 pub fn slug(value: &str) -> String {
     words(value).join("_")

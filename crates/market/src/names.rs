@@ -405,7 +405,7 @@ fn capitals(text: &str, known: impl Fn(&str) -> Option<&'static str>) -> String 
     }
     let word = |(index, word): (usize, &str)| {
         let lower = word.to_lowercase();
-        if let Some(known) = known(&lower).filter(|_| index > 0) {
+        if let Some(known) = known(&lower.replace('.', "")).filter(|_| index > 0) {
             return known.to_owned();
         }
         if index > 0
