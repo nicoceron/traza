@@ -1,0 +1,41 @@
+CONDITION_EQUALS_SINGLE_VALUE	Escribe con qué dato del caso se compara.
+CONDITION_VALUES_DUPLICATE	Escribiste el mismo dato dos veces.
+CORROBORATION_EVIDENCE_REQUIRED	Elige qué evidencia del caso lo respalda o lo contradice.
+DOCUMENT_INFECTED	Este archivo tiene un programa dañino. Quítalo y sube otro.
+DOCUMENT_REQUIRED	Falta subir este documento.
+DOCUMENT_TOO_MANY	Hay más archivos de los que se pidieron. Quita los que sobran.
+FIELD_CHOICE_INVALID	Elige una de las opciones.
+FIELD_DATE_INVALID	Escribe una fecha válida.
+FIELD_NOT_REQUESTED	Esta pregunta no hace parte del formulario.
+FIELD_NUMBER_INVALID	Escribe solo el número, sin puntos de miles.
+FIELD_SINGLE_LINE	Escribe la respuesta en una sola línea.
+FIELD_TOO_LONG	La respuesta es más larga de lo que se puede enviar.
+KEY_INVALID	Empieza con una letra minúscula y sigue con letras, números o guion bajo.
+KYB_ATTESTATION_REQUIRED	Marca la casilla para firmar la declaración.
+KYB_EMAIL_INVALID	Escribe un correo válido, como nombre@empresa.co.
+OWNERSHIP_AS_OF_REQUIRED	Escribe en qué fecha eran esos los dueños.
+OWNERSHIP_CHAIN_MARKER_INVALID	Solo de una empresa se dice si sus dueños están completos.
+OWNERSHIP_CITATION_REQUIRED	Escribe en qué parte de la fuente está.
+OWNERSHIP_CYCLE	Una empresa termina siendo dueña de sí misma a través de otras.
+OWNERSHIP_HOLDING_DUPLICATE	La misma participación aparece dos veces.
+OWNERSHIP_IDENTIFIER_INCOMPLETE	Escribe el tipo y el número de identificación, o deja los dos vacíos.
+OWNERSHIP_PARTY_DUPLICATE	La misma persona o empresa aparece dos veces.
+OWNERSHIP_PARTY_UNKNOWN	Una participación nombra a alguien que no está en la lista.
+OWNERSHIP_PERCENTAGE_INVALID	Escribe un porcentaje mayor que 0 y de hasta 100, con máximo cuatro decimales.
+OWNERSHIP_PROVENANCE_SOURCE_MISMATCH	Lo que dijo la contraparte sale de su entrega, y un registro oficial de una evidencia del caso.
+OWNERSHIP_REQUIRED	Agrega al menos un dueño con su porcentaje.
+OWNERSHIP_SELF_HOLDING	Una empresa no puede ser dueña de sí misma.
+OWNERSHIP_SOURCE_REFERENCE_INVALID	Elige de dónde sale esta información.
+OWNERSHIP_TABLE_EMPTY	Agrega al menos un dueño con su porcentaje.
+OWNERSHIP_TARGET_NOT_ENTITY	Una persona no puede tener dueños. Revisa de qué empresa es esa participación.
+OWNERSHIP_TOTAL_EXCEEDS_100	Las participaciones de una empresa suman más de 100 %.
+PAGE_NUMBER_INVALID	Elige una página del documento.
+TEMPLATE_CHOICES_INVALID	Escribe las opciones de la lista, sin repetir ninguna.
+TEMPLATE_DOCUMENT_DUPLICATE	Hay dos documentos con el mismo nombre interno.
+TEMPLATE_EMPTY	Agrega al menos una pregunta o un documento, o pide los dueños.
+TEMPLATE_FIELD_DUPLICATE	Hay dos preguntas con el mismo nombre interno.
+TEMPLATE_FILES_INVALID	Pide entre 1 y 5 archivos.
+TEMPLATE_LENGTH_INVALID	Elige entre 1 y 4.000 caracteres.
+TEMPLATE_MEDIA_TYPES_DUPLICATE	El mismo tipo de archivo aparece dos veces.
+TEMPLATE_MEDIA_TYPES_REQUIRED	Elige al menos un tipo de archivo.
+TEMPLATE_VALIDITY_INVALID	Elige entre 1 y 30 días.

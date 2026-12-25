@@ -31,9 +31,11 @@ argon2 = "0.6"
 axum = { version = "0.8", features = ["multipart", "macros"] }
 base64 = "0.23"
 bytes = "1"
+calamine = { version = "0.41", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 clap = { version = "4", features = ["derive", "env"] }
 csv = "1"
+encoding_rs = "0.8"
 flate2 = "1"
 futures = "0.3"
 hex = "0.4"
@@ -41,7 +43,10 @@ hmac = "0.13"
 http = "1"
 http-body-util = "0.1"
 maud = { version = "0.28", features = ["axum"] }
+nix = { version = "0.32", default-features = false, features = ["resource"] }
 parking_lot = "0.13"
+pdf-extract = "0.12"
+quick-xml = "0.42"
 rand = "0.10"
 rayon = "1"
 regex = "1"
