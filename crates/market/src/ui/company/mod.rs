@@ -174,8 +174,8 @@ async fn page(
     let Some(name) = name else {
         return Ok(nothing(&caller, &nit, &described, &found)?.into_response());
     };
-    if !described.companies.is_empty() {
-        caller.write(|tx| known::opened(tx, &nit, &name))?;
+    if let Some(company) = described.companies.first() {
+        caller.write(|tx| known::opened(tx, company, &name))?;
     }
     let evidence = described.evidence.iter().chain(found.evidence());
     let delivered = found.delivered.as_ref();
@@ -300,7 +300,7 @@ fn nothing(caller: &Caller, nit: &str, known: &Described, found: &Found) -> Resu
     let evidence = known.evidence.iter().chain(found.evidence());
     let mut missing = about::unread_directories(known);
     missing.extend(found.missing());
-    let then = caller.read(|tx| known::name_then(tx, nit))?.filter(|_| !missing.is_empty());
+    let then = known::name_then(caller, nit)?.filter(|_| !missing.is_empty());
     let (title_of_absence, absence) = if missing.is_empty() {
         (
             "Traza no encontró nada con ese NIT",

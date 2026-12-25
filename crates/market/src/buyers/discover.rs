@@ -49,9 +49,10 @@ pub async fn discover(app: &App, scope: &BuyerScope) -> Result<Found> {
     portal::open(app, scope.stage.dataset())?;
     let actor = Actor::system("buyer-discovery");
     let first = BuyerScope { page: None, revision: None, ..scope.clone() };
+    let lake = app.get::<Lake>();
     let (known, start) = app.db.read(&actor, |tx| {
-        let start = if scope.page.is_some() { snapshots::current(tx, &first)? } else { None };
-        Ok((snapshots::current(tx, scope)?, start))
+        let start = if scope.page.is_some() { snapshots::current(tx, lake, &first)? } else { None };
+        Ok((snapshots::current(tx, lake, scope)?, start))
     })?;
     if scope.page.is_some() {
         let same = |first: &Snapshot| {
@@ -64,15 +65,16 @@ pub async fn discover(app: &App, scope: &BuyerScope) -> Result<Found> {
     if let Some(snapshot) = known {
         return Ok(Found { snapshot, cache_state: "reused" });
     }
-    let snapshot = read(app, scope)
+    let (snapshot, sample) = read(app, scope)
         .await
         .map_err(|error| portal::renamed(error, "BUYER_DISCOVERY_DISABLED", "BUYER"))?;
-    app.db.write(&actor, |tx| snapshots::save(tx, &snapshot))?;
+    app.db.write(&actor, |tx| snapshots::save(tx, &snapshot, sample))?;
     Ok(Found { snapshot, cache_state: "fetched" })
 }
 
-/// Reads the rows between two looks at the table, so that they belong to one version of it.
-async fn read(app: &App, scope: &BuyerScope) -> Result<Snapshot> {
+/// Reads the rows between two looks at the table, so that they belong to one version of it, and
+/// says whether they are made up.
+async fn read(app: &App, scope: &BuyerScope) -> Result<(Snapshot, bool)> {
     let dataset = scope.stage.dataset();
     let before = publication(app, dataset, 0).await?;
     if scope.revision.as_deref().is_some_and(|revision| revision != before.revision) {
@@ -84,7 +86,7 @@ async fn read(app: &App, scope: &BuyerScope) -> Result<Snapshot> {
     if !publication(app, dataset, 0).await?.same(&before) {
         return Err(changed());
     }
-    records::seal(scope.clone(), &before, &select, &answer)
+    Ok((records::seal(scope.clone(), &before, &select, &answer)?, before.sample))
 }
 
 fn changed() -> Error {
@@ -121,6 +123,7 @@ pub fn preview(app: &App, stage: Phase, term: &str, year: i32) -> Result<Value> 
         updated_at: table.manifest.source_updated_at,
         columns: table.manifest.columns.iter().map(|(n, _)| (n.clone(), String::new())).collect(),
         read_at: indexed,
+        sample: table.manifest.sample,
     };
     let year_filter = |select: Select| {
         if kind == "number" {

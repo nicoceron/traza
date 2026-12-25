@@ -55,7 +55,7 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
     let known = describe(&caller.app, &nit).await?;
     let Some(subject) = Subject::company(&known.companies) else {
         let next = "Escribe también el nombre para poder comparar con todas las listas.";
-        let then = caller.read(|tx| known::name_then(tx, &nit))?;
+        let then = known::name_then(&caller, &nit)?;
         let doubt = match &then {
             Some(_) if !known.failures.is_empty() => to_confirm(&known),
             _ => unknown(&known, next),

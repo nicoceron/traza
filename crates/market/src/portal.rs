@@ -88,6 +88,8 @@ pub struct Publication {
     pub columns: BTreeMap<String, String>,
     /// When this description was read.
     pub read_at: At,
+    /// Its rows are made up, for a demonstration.
+    pub sample: bool,
 }
 
 impl Publication {
@@ -131,6 +133,7 @@ pub fn described(table: &LocalTable) -> Publication {
         updated_at,
         columns: columns.map(|(name, kind)| (name.clone(), type_name(*kind).into())).collect(),
         read_at: manifest.finished_at.unwrap_or(manifest.started_at),
+        sample: manifest.sample,
     }
 }
 
@@ -166,6 +169,7 @@ async fn published(lake: &Lake, dataset: &str, seconds: u64) -> Result<Publicati
         updated_at: schema.updated_at,
         columns,
         read_at: schema.fetched_at,
+        sample: false,
     })
 }
 
@@ -216,6 +220,12 @@ pub fn small(app: &App, dataset: &str) -> Result<Option<Arc<LocalTable>>> {
 /// Whether the stored copy of a table is made-up data for demonstrations.
 pub fn sample(lake: &Lake, dataset: &str) -> bool {
     matches!(lake.local(dataset), Ok(Some(table)) if table.manifest.sample)
+}
+
+/// Whether this installation shows made-up data instead of what the sources say. What it read in
+/// one of these two ways never answers in the other.
+pub fn demonstration(lake: &Lake) -> bool {
+    sample(lake, CONTRACTS)
 }
 
 /// The line under a page that says where its rows came from and when they were read.

@@ -111,7 +111,7 @@ fn save_opportunity(
     }
     capability::require(&caller.app, capability::BUYERS)?;
     caller.write(|tx| {
-        let snapshot = snapshots::find(tx, &body.snapshot_id)?;
+        let snapshot = snapshots::find(tx, caller.get(), &body.snapshot_id)?;
         opportunity::save(tx, body, &snapshot, key)
     })
 }

@@ -319,7 +319,7 @@ impl Board {
 
 /// Companies this workspace opened last, each with what Traza keeps about it.
 fn recent(caller: &Caller) -> Result<Vec<(Opened, Vec<Company>)>> {
-    let opened = caller.read(|tx| known::recent(tx, "", 6))?.into_iter();
+    let opened = known::recent(caller, "", 6)?.into_iter();
     let kept = |company: &Opened| known::remembered(&caller.app, &company.nit);
     opened.map(|company| kept(&company).map(|kept| (company, kept))).collect()
 }

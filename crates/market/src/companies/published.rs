@@ -85,6 +85,9 @@ pub fn evidence(company: &Company) -> Result<Evidence> {
             payload.insert(name.into(), json!(value));
         }
     }
+    if company.sample {
+        payload.insert("sample".into(), json!(true));
+    }
     Evidence::new(
         EvidenceKind::Directory,
         &company.candidate_id,

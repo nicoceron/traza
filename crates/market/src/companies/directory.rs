@@ -20,7 +20,7 @@ use traza_web::App;
 use crate::{
     contracts::{is_company, spellings},
     places,
-    portal::{self, FRESH, LARGE, PROVIDERS, REGISTRY, whole},
+    portal::{self, FRESH, LARGE, PROVIDERS, Publication, REGISTRY, whole},
 };
 
 traza_kit::choice! {
@@ -72,6 +72,9 @@ pub struct Company {
     /// Digest of the answer that contained it.
     pub page_sha256: String,
     pub observed_at: At,
+    /// It is made up, for a demonstration.
+    #[serde(default)]
+    pub sample: bool,
 }
 
 /// Facts that some directories add. None of them describes a person.
@@ -137,6 +140,7 @@ pub struct Reading {
     pub companies: Vec<Company>,
     pub evidence: Evidence,
     pub revision: String,
+    sample: bool,
     /// Rows that could not be used, by reason.
     pub left_out: BTreeMap<&'static str, u64>,
 }
@@ -263,12 +267,13 @@ impl Directory {
         self.question(wanted, limit).asc(self.name_column()).asc("nit")
     }
 
-    fn reading(self, rows: Rows, revision: String) -> Reading {
+    fn reading(self, rows: Rows, publication: &Publication) -> Reading {
         let mut reading = Reading {
             directory: self,
             companies: Vec::new(),
             evidence: rows.evidence,
-            revision,
+            revision: publication.version(),
+            sample: publication.sample,
             left_out: BTreeMap::new(),
         };
         for row in &rows.rows {
@@ -288,8 +293,7 @@ impl Directory {
 
     async fn answer(self, app: &App, select: Select) -> Result<Reading> {
         let rows = portal::read(app, &select).await?;
-        let revision = portal::publication(app, self.table(), 3600).await?.version();
-        Ok(self.reading(rows, revision))
+        Ok(self.reading(rows, &portal::publication(app, self.table(), 3600).await?))
     }
 
     /// Companies kept here that a condition selects, without asking the source. A table that is
@@ -297,7 +301,7 @@ impl Directory {
     pub fn stored(self, app: &App, wanted: Expr, limit: u32) -> Result<Vec<Company>> {
         let Some(table) = portal::small(app, self.table())? else { return Ok(Vec::new()) };
         let rows = table.select(&self.by_name(wanted, limit))?;
-        Ok(self.reading(rows, portal::described(&table).version()).companies)
+        Ok(self.reading(rows, &portal::described(&table)).companies)
     }
 
     /// How many companies that a condition selects have each value of a column, most first.
@@ -338,6 +342,7 @@ impl Directory {
             revision: reading.revision.clone(),
             page_sha256: reading.evidence.sha256.clone(),
             observed_at: reading.evidence.fetched_at,
+            sample: reading.sample,
         };
         match self {
             Self::Registry => registered(row, blank),

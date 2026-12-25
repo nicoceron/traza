@@ -12,7 +12,7 @@ use super::{
     keep::{CURRENT, Part, made_from},
     ofac, un,
 };
-use crate::portal::{self, CONTRACTS, kept};
+use crate::portal::{self, demonstration, kept};
 
 const EU_TOKEN: &str = "TRAZA_EU_SANCTIONS_TOKEN";
 const BANK_KEY: &str = "TRAZA_WORLD_BANK_KEY";
@@ -30,8 +30,12 @@ pub(super) struct Reading {
     pub sample: bool,
 }
 
-pub(super) fn demonstration(lake: &Lake) -> bool {
-    portal::sample(lake, CONTRACTS)
+/// Whether what this installation has now for a list is made up.
+pub(super) fn made_up(lake: &Lake, list: &List) -> bool {
+    match list.source {
+        Source::Table(dataset) | Source::People(dataset) => portal::sample(lake, dataset),
+        Source::Ofac | Source::Un | Source::Eu | Source::Bank => demonstration(lake),
+    }
 }
 
 /// Why this installation would not ask the source of a list, when that is so.

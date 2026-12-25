@@ -15,6 +15,8 @@ CREATE TABLE market_company_opened (
     nit TEXT NOT NULL,
     name TEXT NOT NULL,
     name_key TEXT NOT NULL,
+    -- It is an invented company, offered only while the installation shows made-up data.
+    sample INTEGER NOT NULL CHECK (sample IN (0, 1)),
     opened_at TEXT NOT NULL,
     PRIMARY KEY (tenant_id, nit)
 ) WITHOUT ROWID;

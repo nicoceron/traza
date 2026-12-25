@@ -98,9 +98,11 @@ impl List {
         source_name(self.id)
     }
 
-    /// Name of the stored copy.
-    fn table(&self) -> String {
-        format!("lista-{}", self.id.to_ascii_lowercase().replace('_', "-"))
+    /// Name of the stored copy. The one made up for a demonstration has another, so that neither
+    /// takes the place of the other.
+    fn table(&self, sample: bool) -> String {
+        let kind = if sample { "lista-ejemplo" } else { "lista" };
+        format!("{kind}-{}", self.id.to_ascii_lowercase().replace('_', "-"))
     }
 
     /// Whether only people can be on it.

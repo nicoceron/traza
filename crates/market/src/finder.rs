@@ -39,7 +39,7 @@ fn open<T>(found: Result<Vec<T>>) -> Result<Vec<T>> {
 /// Companies this workspace opened before, and then the ones in the directories stored here with
 /// the closest name first.
 fn companies(caller: &Caller, text: &str, limit: usize) -> Result<Vec<Hit>> {
-    let opened = caller.read(|tx| recent(tx, text, limit))?;
+    let opened = recent(caller, text, limit)?;
     let mut hits: Vec<Hit> =
         opened.into_iter().map(|company| hit(company.name, &company.nit, None)).collect();
     let Ok(asked) = Asked::parse(text) else { return Ok(hits) };

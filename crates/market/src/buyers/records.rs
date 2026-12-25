@@ -280,6 +280,9 @@ impl Sealing {
     ) -> Result<Snapshot> {
         let stage = scope.stage;
         let mut limitations = limitations(&scope);
+        if publication.sample {
+            limitations.push("Son datos de ejemplo, inventados.".into());
+        }
         limitations.extend(self.extra);
         if self.unsafe_links {
             limitations.push(

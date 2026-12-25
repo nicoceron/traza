@@ -20,7 +20,7 @@ use traza_web::{App, Shared};
 use super::{
     Failure, LISTS, List, Source,
     entry::{Entry, Trust, Who},
-    read::{Reading, closed, demonstration, read},
+    read::{Reading, closed, made_up, read},
 };
 use crate::portal;
 
@@ -170,23 +170,29 @@ pub(super) fn made_from(lake: &Lake, list: &List) -> Result<Option<String>> {
     Ok(lake.local(dataset)?.map(|table| table.manifest.generation.clone()))
 }
 
+/// The copy that this installation has of what it shows now. Made-up names never answer for a
+/// real list, so they are kept apart.
 fn stored(app: &App, list: &List) -> Result<Option<Kept>> {
     let lake = app.get::<Lake>();
-    let Some(table) = lake.local(&list.table())? else { return Ok(None) };
+    let sample = made_up(lake, list);
+    let Some(table) = lake.local(&list.table(sample))? else { return Ok(None) };
     let copy: Option<Option<String>> = app.db.read(&actor(), |tx| {
-        tx.one("SELECT copy_json FROM market_list WHERE list_id = ?", [list.id], |row| row.get(0))
+        tx.one(
+            "SELECT copy_json FROM market_list WHERE list_id = ? AND sample = ?",
+            (list.id, sample),
+            |row| row.get(0),
+        )
     })?;
     let Some(text) = copy.flatten() else { return Ok(None) };
     let copy: Copy = serde_json::from_str(&text)?;
-    // Made-up names never answer for a real list.
-    let honest = !copy.sample || demonstration(lake);
     let same = copy.generation == table.manifest.generation;
-    Ok((honest && same).then_some(Kept { copy, table, fetched: false, failure: None }))
+    Ok(same.then_some(Kept { copy, table, fetched: false, failure: None }))
 }
 
 fn failed_since(tx: &Tx, list: &List, since: At) -> Result<bool> {
     tx.exists(
-        "SELECT 1 FROM market_list WHERE list_id = ? AND error_code IS NOT NULL AND tried_at > ?",
+        "SELECT 1 FROM market_list
+         WHERE list_id = ? AND NOT sample AND error_code IS NOT NULL AND tried_at > ?",
         (list.id, since.stamp()),
     )
 }
@@ -204,10 +210,10 @@ async fn renew(app: &App, list: &'static List, turn: &mut Option<Failure>) -> Re
         *turn = Some(Failure { at: Instant::now(), error: error.clone() });
         app.db.write(&actor(), |tx| {
             tx.run(
-                "INSERT INTO market_list (list_id, tried_at, error_code) VALUES (?, ?, ?)
-                 ON CONFLICT (list_id) DO UPDATE
+                "INSERT INTO market_list (list_id, sample, tried_at, error_code)
+                 VALUES (?, ?, ?, ?) ON CONFLICT (list_id, sample) DO UPDATE
                  SET tried_at = excluded.tried_at, error_code = excluded.error_code",
-                (list.id, tx.now().stamp(), error.code()),
+                (list.id, made_up(app.get(), list), tx.now().stamp(), error.code()),
             )
         })?;
     }
@@ -233,7 +239,7 @@ fn save(app: &App, list: &List, reading: Reading) -> Result<Kept> {
         made_from: reading.made_from,
     };
     let manifest = Manifest {
-        dataset: list.table(),
+        dataset: list.table(copy.sample),
         name: list.name().to_owned(),
         generation: copy.generation.clone(),
         started_at: now,
@@ -261,10 +267,10 @@ fn save(app: &App, list: &List, reading: Reading) -> Result<Kept> {
     let table = lake.publish(loader)?;
     app.db.write(&actor(), |tx| {
         tx.run(
-            "INSERT INTO market_list (list_id, tried_at, copy_json) VALUES (?, ?, ?)
-             ON CONFLICT (list_id) DO UPDATE SET tried_at = excluded.tried_at,
+            "INSERT INTO market_list (list_id, sample, tried_at, copy_json) VALUES (?, ?, ?, ?)
+             ON CONFLICT (list_id, sample) DO UPDATE SET tried_at = excluded.tried_at,
              error_code = NULL, copy_json = excluded.copy_json",
-            (list.id, tx.now().stamp(), serde_json::to_string(&copy)?),
+            (list.id, copy.sample, tx.now().stamp(), serde_json::to_string(&copy)?),
         )
     })?;
     Ok(Kept { copy, table, fetched: reading.live, failure: None })

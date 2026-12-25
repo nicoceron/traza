@@ -129,7 +129,7 @@ async fn save(
     let request = digest(&body);
     let saved = caller.write(|tx| match opportunity::operation(tx, &key, &request) {
         Err(error) if error.is("OPPORTUNITY_OPERATION_NOT_FOUND") => {
-            save_snapshot(tx, &snapshot)?;
+            save_snapshot(tx, &snapshot, publication.sample)?;
             opportunity::save(tx, &body, &snapshot, &key)
         }
         done => done,

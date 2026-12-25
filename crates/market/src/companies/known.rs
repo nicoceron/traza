@@ -5,7 +5,7 @@ use traza_cases::work::is_candidate;
 use traza_db::{Actor, Tx};
 use traza_kit::{Error, Result, text::words};
 use traza_net::lake::all;
-use traza_web::App;
+use traza_web::{App, Caller};
 
 use super::{
     described::{name_of, precedence},
@@ -102,12 +102,19 @@ pub async fn read_again(app: &App, id: &str) -> Result<Company> {
     Ok(current)
 }
 
+/// Whether a description belongs to what this installation shows now. One that was made up for a
+/// demonstration never stands for a real company.
+fn of_now(app: &App, company: &Company) -> bool {
+    company.sample == portal::sample(app.get(), company.directory.table())
+}
+
 /// What this installation already knows under an identifier, without asking any source.
 pub async fn recognise(app: &App, id: &str) -> Result<Company> {
     if !is_candidate(id) {
         return Err(refused("DIRECTORY_CANDIDATE_INVALID", "candidate_id"));
     }
-    if let Some(company) = app.db.read(&actor(), |tx| recall(tx, id))? {
+    let known = app.db.read(&actor(), |tx| recall(tx, id))?;
+    if let Some(company) = known.filter(|company| of_now(app, company)) {
         return Ok(company);
     }
     for directory in Directory::ALL {
@@ -142,7 +149,7 @@ pub async fn nit_of(app: &App, id: &str) -> Result<String> {
 pub fn remembered(app: &App, nit: &str) -> Result<Vec<Company>> {
     let kept = app.db.read(&actor(), |tx| descriptions(tx, nit))?;
     let open = |company: &Company| portal::open(app, company.directory.table()).is_ok();
-    Ok(kept.into_iter().filter(open).collect())
+    Ok(kept.into_iter().filter(|company| open(company) && of_now(app, company)).collect())
 }
 
 fn descriptions(tx: &Tx, nit: &str) -> Result<Vec<Company>> {
@@ -154,32 +161,36 @@ fn descriptions(tx: &Tx, nit: &str) -> Result<Vec<Company>> {
     Ok(kept)
 }
 
-/// Notes that this workspace opened a company, to offer it again.
-pub fn opened(tx: &Tx, nit: &str, name: &str) -> Result<()> {
+/// Notes that this workspace opened a company, to offer it again under the name its page gives.
+pub fn opened(tx: &Tx, company: &Company, name: &str) -> Result<()> {
     tx.run(
-        "INSERT INTO market_company_opened (tenant_id, nit, name, name_key, opened_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (tenant_id, nit) DO UPDATE
-         SET name = excluded.name, name_key = excluded.name_key, opened_at = excluded.opened_at",
-        (tx.tenant()?, nit, name, words(name).join(" "), tx.now().stamp()),
+        "INSERT INTO market_company_opened (tenant_id, nit, name, name_key, sample, opened_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (tenant_id, nit) DO UPDATE SET name = excluded.name,
+         name_key = excluded.name_key, sample = excluded.sample, opened_at = excluded.opened_at",
+        (tx.tenant()?, &company.nit, name, words(name).join(" "), company.sample, tx.now().stamp()),
     )?;
     Ok(())
 }
 
-/// The same for a company chosen by one of its descriptions, under the name its page gives it.
+/// The same for a company chosen by one of its descriptions.
 pub fn chosen(tx: &Tx, id: &str) -> Result<()> {
     let Some(company) = recall(tx, id)? else { return Ok(()) };
-    let every = descriptions(tx, &company.nit)?;
-    opened(tx, &company.nit, name_of(&every).unwrap_or(&company.name))
+    let mut every = descriptions(tx, &company.nit)?;
+    every.retain(|one| one.sample == company.sample);
+    opened(tx, &company, name_of(&every).unwrap_or(&company.name))
 }
 
 /// The name a company had when this workspace opened it, for when no directory can tell.
-pub fn name_then(tx: &Tx, nit: &str) -> Result<Option<String>> {
-    tx.one(
-        "SELECT name FROM market_company_opened WHERE tenant_id = ? AND nit = ?",
-        (tx.tenant()?, nit),
-        |row| row.get(0),
-    )
+pub fn name_then(caller: &Caller, nit: &str) -> Result<Option<String>> {
+    let sample = portal::demonstration(caller.get());
+    caller.read(|tx| {
+        tx.one(
+            "SELECT name FROM market_company_opened WHERE tenant_id = ? AND nit = ? AND sample = ?",
+            (tx.tenant()?, nit, sample),
+            |row| row.get(0),
+        )
+    })
 }
 
 /// A company this workspace opened before.
@@ -189,15 +200,18 @@ pub struct Opened {
 }
 
 /// Latest companies opened here whose name or number contains a text.
-pub fn recent(tx: &Tx, text: &str, limit: usize) -> Result<Vec<Opened>> {
+pub fn recent(caller: &Caller, text: &str, limit: usize) -> Result<Vec<Opened>> {
+    let sample = portal::demonstration(caller.get());
     let wanted = words(text).join(" ");
     let digits: String = text.chars().filter(char::is_ascii_digit).collect();
     let digits = if digits.len() >= 3 { digits } else { "-".into() };
-    tx.all(
-        "SELECT nit, name FROM market_company_opened
-         WHERE tenant_id = ? AND (instr(name_key, ?) > 0 OR instr(nit, ?) > 0)
-         ORDER BY opened_at DESC LIMIT ?",
-        (tx.tenant()?, wanted, digits, limit as i64),
-        |row| Ok(Opened { nit: row.get(0)?, name: row.get(1)? }),
-    )
+    caller.read(|tx| {
+        tx.all(
+            "SELECT nit, name FROM market_company_opened
+             WHERE tenant_id = ? AND sample = ? AND (instr(name_key, ?) > 0 OR instr(nit, ?) > 0)
+             ORDER BY opened_at DESC LIMIT ?",
+            (tx.tenant()?, sample, wanted, digits, limit as i64),
+            |row| Ok(Opened { nit: row.get(0)?, name: row.get(1)? }),
+        )
+    })
 }

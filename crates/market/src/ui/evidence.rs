@@ -60,13 +60,15 @@ fn company(item: &Evidence) -> Html {
         ("Última renovación", text("last_renewed_year")),
     ];
     let rows = rows.into_iter().filter_map(|(name, value)| Some((name, html! { (value?) })));
-    let conflict = item.payload.get("literal_name_conflict") == Some(&Value::Bool(true));
+    let is = |name: &str| item.payload.get(name) == Some(&Value::Bool(true));
     html! {
-        @if let Some(directory) = source {
+        @if is("sample") {
+            p { "Es una empresa de ejemplo, inventada." }
+        } @else if let Some(directory) = source {
             p { "Así aparece en " (outside(&directory.page(), directory.label())) "." }
         }
         (ui::facts(rows))
-        @if conflict {
+        @if is("literal_name_conflict") {
             (ui::note(Tone::Warn, "La misma fuente usa más de un nombre para este NIT", "Confirma cuál es el nombre vigente antes de decidir."))
         }
         p { a href={ "/suppliers/" (item.source_identity) } { "Ver todo lo que se sabe de esta empresa" } }
@@ -100,6 +102,7 @@ fn answer(list: &List, check: &Value) -> Html {
     let rows = rows.into_iter().filter_map(|(name, value)| Some((name, html! { (value?) })));
     html! {
         p { (result(state)) }
+        @if check["sample"] == true { p { "Es una lista de ejemplo, con nombres inventados." } }
         @if state == State::Unread {
             p { (unread(list.id, codes.first().map_or("", String::as_str), "")) " No sabemos si está en ella." }
         } @else {
