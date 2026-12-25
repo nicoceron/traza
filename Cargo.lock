@@ -2332,6 +2332,7 @@ dependencies = [
  "traza-kit",
  "traza-net",
  "traza-source",
+ "traza-territory",
  "traza-web",
  "url",
  "zstd",

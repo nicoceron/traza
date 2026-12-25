@@ -13,6 +13,29 @@ use crate::{
     words::{Word, is_joiner},
 };
 
+/// What a source says about itself before anyone looks inside.
+pub struct Cover<'a> {
+    pub id: &'a str,
+    pub name: &'a str,
+    pub about: &'a str,
+    pub publisher: &'a str,
+    pub category: &'a str,
+    pub tags: &'a [String],
+}
+
+impl<'a> From<&'a Table> for Cover<'a> {
+    fn from(table: &'a Table) -> Self {
+        Self {
+            id: &table.id,
+            name: &table.name,
+            about: &table.about,
+            publisher: table.publisher.as_deref().unwrap_or_default(),
+            category: table.category.as_deref().unwrap_or_default(),
+            tags: &table.tags,
+        }
+    }
+}
+
 /// Words that open a title without saying what the table is about.
 const OPENING: &[&str] = &[
     "registro",
@@ -300,15 +323,16 @@ fn places<'a>(words: &'a [Word], cue: &'a [String]) -> impl Iterator<Item = usiz
 
 /// The class that best explains the title, the tags, the description, the publisher and the
 /// columns, and the score of every other one for those who want to look closer.
-pub fn classify(
+pub fn classify<'a>(
     model: &'static Model,
-    table: &Table,
+    cover: impl Into<Cover<'a>>,
     meanings: &[Meaning],
 ) -> (Option<&'static Record>, Sure) {
-    if let Some(record) = model.reviewed(&table.id) {
+    let cover = cover.into();
+    if let Some(record) = model.reviewed(cover.id) {
         return (Some(record), Sure::Checked);
     }
-    let scores = scores(model, table, meanings);
+    let scores = scores(model, cover, meanings);
     let Some((best, rest)) = scores.split_first() else { return (None, Sure::Literal) };
     if best.total < 2.6 {
         return (None, Sure::Literal);
@@ -332,14 +356,18 @@ pub struct Score {
 }
 
 /// Every class with something in its favour, best first.
-pub fn scores(model: &'static Model, table: &Table, meanings: &[Meaning]) -> Vec<Score> {
-    let publisher = table.publisher.as_deref().unwrap_or_default();
-    let title = Title::read(model, &table.name, publisher);
-    let tags = model.vocabulary.read(&table.tags.join(" , "));
-    let start: String = table.about.chars().take(240).collect();
+pub fn scores<'a>(
+    model: &'static Model,
+    cover: impl Into<Cover<'a>>,
+    meanings: &[Meaning],
+) -> Vec<Score> {
+    let cover = cover.into();
+    let title = Title::read(model, cover.name, cover.publisher);
+    let tags = model.vocabulary.read(&cover.tags.join(" , "));
+    let start: String = cover.about.chars().take(240).collect();
     let about = model.vocabulary.read(&start);
-    let office = model.vocabulary.read(publisher);
-    let category = table.category.as_deref().map(fold).unwrap_or_default();
+    let office = model.vocabulary.read(cover.publisher);
+    let category = fold(cover.category);
     let mut list: Vec<Score> = model
         .records
         .iter()

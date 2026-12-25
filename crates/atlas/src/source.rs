@@ -1,13 +1,19 @@
 //! What publishers say about their own tables, exactly as the national portal lists them and
 //! before Traza interprets anything. It is a catalogue: it never contains a row of a table.
 
-use std::io::{BufRead, BufReader};
-
 use serde::Deserialize;
 use traza_kit::{Error, Result};
 
+use crate::layer::Layer;
+
 /// The tables of datos.gov.co, one per line.
 const TABLES: &[u8] = include_bytes!("../data/tables.jsonl.zst");
+/// Geographic records and map services, one per line after the texts they share.
+const LAYERS: &[u8] = include_bytes!("../data/layers.jsonl.zst");
+
+/// When the catalogues of tables and of maps were read.
+pub const TABLES_SEEN: &str = "2026-08-31";
+pub const LAYERS_SEEN: &str = "2026-09-01";
 
 /// One published table.
 #[derive(Debug, Clone, Deserialize)]
@@ -106,18 +112,30 @@ impl Kind {
 
 /// Every table of the embedded catalogue.
 pub fn tables() -> Result<Vec<Table>> {
-    lines(TABLES)
+    unpack(TABLES)?.lines().map(parse).collect()
 }
 
-fn lines<T: for<'de> Deserialize<'de>>(packed: &[u8]) -> Result<Vec<T>> {
-    let broken = |_| Error::integrity("CATALOG_INVALID", "El catálogo de fuentes está dañado.");
-    let reader = BufReader::new(zstd::Decoder::new(packed).map_err(broken)?);
-    reader
-        .lines()
-        .map(|line| {
-            serde_json::from_str(&line.map_err(broken)?).map_err(|_| {
-                Error::integrity("CATALOG_INVALID", "El catálogo de fuentes está dañado.")
-            })
-        })
-        .collect()
+/// Every layer of the embedded catalogue and the texts that limit the use of some.
+pub fn layers() -> Result<(Vec<Layer>, Vec<String>)> {
+    #[derive(Deserialize)]
+    struct Shared {
+        limits: Vec<String>,
+    }
+    let text = unpack(LAYERS)?;
+    let mut lines = text.lines();
+    let shared: Shared = parse(lines.next().unwrap_or_default())?;
+    Ok((lines.map(parse).collect::<Result<_>>()?, shared.limits))
+}
+
+fn unpack(packed: &[u8]) -> Result<String> {
+    let bytes = zstd::decode_all(packed).map_err(|_| broken())?;
+    String::from_utf8(bytes).map_err(|_| broken())
+}
+
+fn parse<T: for<'de> Deserialize<'de>>(line: &str) -> Result<T> {
+    serde_json::from_str(line).map_err(|_| broken())
+}
+
+fn broken() -> Error {
+    Error::integrity("CATALOG_INVALID", "El catálogo de fuentes está dañado.")
 }

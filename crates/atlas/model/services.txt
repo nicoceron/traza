@@ -1,0 +1,804 @@
+# Map services whose published name is a file name: `agrologia : erosion1998territorionacional`.
+#
+# == group | class | place         what the lines below take when they do not say otherwise
+# published name | readable name | class | place
+#
+# Names that follow a pattern (`carto1000jerico05368000`, `potencialusoibague73001`, `Cob Region
+# 100K 2002`) are read in `src/layer.rs`. A class of `-` means that the service is only a
+# background or a test and says nothing. `?` before a name: its publisher does not explain it.
+
+== ACTORES TERRITORIO | organizacion | 76
+ACTORES SOCIALES | Actores sociales del territorio
+
+== AGUA | agua | 76
+Acueductos Rurales | Acueductos rurales | servicio_publico
+Areas Importacia Estrategica AIE | Áreas de importancia estratégica para el agua | area_protegida
+Calidad de Agua | Calidad del agua
+Captaciones y Vertimientos | Captaciones y vertimientos de agua | licencia_ambiental
+Cuencas Hidrograficas | Cuencas hidrográficas
+Humedales | Humedales | area_protegida
+Oferta Hidrica | Oferta de agua
+Predios Art 111 Ley 99 de 1993 | Predios comprados para proteger el agua (artículo 111, Ley 99 de 1993) | area_protegida
+Red Hidrica | Ríos y quebradas
+Vulnerabilidad | Vulnerabilidad del agua
+Zona de Recarga | Zonas de recarga de acuíferos
+
+== AIRE | aire_clima | 76
+Estaciones Aire | Estaciones de calidad del aire
+Nivel Sonoro LAeq LDN Ord | Ruido día y noche, días ordinarios
+Nivel sonoro LAeq LDN Dom | Ruido día y noche, domingos
+Nivel Sonoro LAeq Ld Dom | Ruido de día, domingos
+Nivel Sonoro LAeq Ld Ord | Ruido de día, días ordinarios
+Nivel sonoro LAeq Ln Dom | Ruido de noche, domingos
+Nivel sonoro LAeq Ln Ord | Ruido de noche, días ordinarios
+Restricciones Quemas | Zonas con restricción de quemas
+
+== BIODIVERSIDAD | area_protegida | 76
+AICA Area Importancia Conservacion Aves | Áreas de importancia para la conservación de aves
+Areas Reserva Forestal Ley 2 de 1959 | Reservas forestales de la Ley 2 de 1959
+Corredores Conectividad | Corredores de conectividad ecológica
+Distribucion Especies | Distribución de especies | arbol
+Ecosistemas | Ecosistemas
+Fragmentacion | Fragmentación de ecosistemas
+Paramos | Páramos
+Registro Especies | Registros de especies | arbol
+Reserva de la Biosfera | Reserva de la biosfera
+Sistema Areas Protegidas | Sistema de áreas protegidas
+Sitios RAMSAR en el Valle del Cauca | Humedales Ramsar del Valle del Cauca
+Uso Potencial Zonificacion Forestal | Zonificación forestal y uso potencial | suelo
+Zonificacion Area Protegida | Zonificación de áreas protegidas
+Zonificacion sitio RAMSAR | Zonificación de humedales Ramsar
+
+== CAMBIO CLIMATICO | aire_clima | 76
+Precipitacion | Lluvia
+Precipitacion prueba | Lluvia (versión de prueba)
+Red Hidroclimatologica | Red de estaciones de agua y clima
+Temperatura | Temperatura
+
+== CARTO BASICA | cartografia | 76
+Cartografia Base Sombras | Mapa base con relieve sombreado
+Cartografia Base Sombras Visor | Mapa base con relieve sombreado, para el visor
+Curvas Nivel | Curvas de nivel | relieve
+Curvas de Nivel | Curvas de nivel | relieve
+Infraestructura | Infraestructura
+Red Geodesica CVC | Red geodésica de la CVC | punto_geodesico
+Relieve | Relieve | relieve
+
+== CORREDOR RIO CAUCA | agua | 76
+Linea Ecosistemica | Línea ecosistémica del corredor del río Cauca | area_protegida
+Multitemporal Rio Cauca | Cambios del cauce del río Cauca en el tiempo
+
+== APLICATIVOS | emprendimiento | 76
+Negocios verdes | Negocios verdes
+
+== AGOL | prestador_salud
+9 SSO densidadplazasx10000hab enf | Plazas de servicio social obligatorio de enfermería por 10.000 habitantes
+AHC CO PD | ? Capa AHC CO PD del sector salud
+
+== Externos | prestador_salud
+Prestador P | Prestadores de servicios de salud
+PrestadorIPS | Prestadores de servicios de salud (IPS)
+PrestadoresIPS Ext | Prestadores de servicios de salud, versión externa
+PrestadoresIPS LaGuajira Ext | Prestadores de servicios de salud de La Guajira | prestador_salud | 44
+PrestadoresIPS Pub Putumayo Narino Ext | Prestadores públicos de salud de Putumayo y Nariño
+PrestadoresIPS vacunacion | Prestadores de salud que vacunan | vacunacion
+
+== ANH2 | agua
+1 TM ANH ARC JamaicaColombia | Exploración marina del área conjunta Colombia y Jamaica | hidrocarburo
+1 TM ANH BloquesExploracion | Bloques de exploración de hidrocarburos en el mar | hidrocarburo
+1 TM ANH InfoGeneral | Información general de la exploración en el mar | hidrocarburo
+1 TM ANH MapaTierras | Mapa de tierras de hidrocarburos en el mar | hidrocarburo
+1 TM Registro biologicos ANH | Registros biológicos marinos de la exploración de hidrocarburos | arbol
+
+== ANHJamaica | agua
+1 TM ANHII Jamaica | Estudio marino del área conjunta con Jamaica
+1 TM ANHII Jamaica Edicion Somero | Estudio marino del área conjunta con Jamaica, aguas someras
+ANHII Jamaica Base | Mapa base del estudio marino con Jamaica | -
+ANHII Jamaica Base Cache | Mapa base del estudio marino con Jamaica, en teselas | -
+
+== ANLA | pecuario
+ANH OFM Biolo PESQUERO | Recursos biológicos y pesqueros marinos
+AnalisisVulnerabilidadTCNCC | Vulnerabilidad al cambio climático (Tercera Comunicación Nacional) | emergencia
+Pesca INVEMAR | Pesca marina
+
+== CDKN test | emergencia
+0 BS CDKN2012 | Mapa base del estudio de cambio climático de 2012 | -
+0 BS CDKN2012 2 | Mapa base del estudio de cambio climático de 2012, segunda versión | -
+1 TM BarriosSuce Dengue | Barrios susceptibles al dengue por cambio climático | morbilidad
+1 TM CDKN2012 V2 | Estudio de cambio climático en la costa, 2012
+1 TM Cobertura de la tierra | Cobertura de la tierra en la costa | suelo
+1 TM EcosistemasSuce inundacion | Ecosistemas costeros expuestos a inundación
+1 TM Indicador playas | Indicador del estado de las playas | agua
+1 TM PoblacionSuce Inundacion | Población expuesta a inundación en la costa
+1 TM PoblacionSuce precipitacion | Población expuesta a lluvias extremas en la costa
+1 TM Vulnerabilildad Socioeconomica | Vulnerabilidad socioeconómica de la costa | indicador
+
+== CaladerosdePesca | pecuario
+Base Caladeros de Pesca | Mapa base de los caladeros de pesca | -
+Fondo Caladeros de Pesca | Fondo marino de los caladeros de pesca
+Fondo Caladeros de Pesca VR | Fondo marino de los caladeros de pesca, segunda versión
+Grilla Pesca | Cuadrícula de pesca
+Grillas Caladeros de Pesca | Cuadrículas de los caladeros de pesca
+Tematica Caladeros de Pesca | Caladeros de pesca
+
+== Cartografía Base | energia
+CAPAS IPSE | Capas base de las zonas no interconectadas
+GDB IPSE | Base geográfica de las zonas no interconectadas
+
+== GDB IPSE | energia
+GDB IPSE | Base geográfica del IPSE
+
+== Localidades | energia
+LOCALIDADES | Localidades de las zonas no interconectadas
+
+== Prestacion Servicio | energia
+Localidades | Prestación del servicio de energía por localidad
+
+== UsuariosCaracterizados | energia
+Usuarios Caracterizados | Usuarios de energía caracterizados en zonas no interconectadas
+
+== pnn | area_protegida
+Limites oficiales Poligono | Límites oficiales de los parques nacionales, áreas
+Limites oficiales Punto | Límites oficiales de los parques nacionales, puntos
+
+== Mapa Carreteras | via
+Mapa Base | Mapa de carreteras
+
+== OpenData | via
+Servicios Compartidos | Datos abiertos de vías nacionales
+
+== CONTEO UNIDADES ECONOMICAS | establecimiento
+Serv MGN2020 Integrado ConteoUE | Conteo de unidades económicas por área
+Serv MGN2020 Integrado ConteoUE Agrupado | Conteo de unidades económicas por área, agrupado
+Serv MGN2020 Integrado Puntos ConteoUE | Conteo de unidades económicas, puntos
+Serv MGN2020 Integrado Puntos ConteoUE Agrupados | Conteo de unidades económicas, puntos agrupados
+
+== Comuna Localidad | territorio
+Serv Comuna Localidad 2018 | Comunas y localidades, 2018
+
+== Divipola | territorio
+Cache DivipolaEntidadesTerritorialesCP | División político administrativa con centros poblados, en teselas
+Cache V DP DivipolaEntidadesTerritorialesLimitesMar CNA | División político administrativa con límites marinos, en teselas
+Serv DIVIPOLA MGN 2024 | División político administrativa (Marco Geoestadístico Nacional 2024)
+Serv DIVIPOLA MGN 2025 | División político administrativa (Marco Geoestadístico Nacional 2025)
+Serv DeptosMpiosANM 2018 | Departamentos, municipios y áreas no municipalizadas, 2018
+Serv EntidadesTerritorialesyAM SE | Entidades territoriales y áreas metropolitanas
+Serv PuntosCentrosPoblados2013I | Centros poblados, 2013
+
+== Equipamientos | espacio
+Serv Equipamientos 2024 | Equipamientos, 2024
+Serv Equipamientos MGN 2025 | Equipamientos (Marco Geoestadístico Nacional 2025)
+
+== Hosted | suelo
+Cob Region 25K WM | Cobertura de la tierra de la Amazonia, escala 1:25.000
+
+== MAC MoSCAL | arbol
+Linea Base | Línea base de los acuerdos de conservación de bosque de la Amazonia
+
+== MAC MoSCAL GENERAL | arbol
+uer general | Áreas de seguimiento de los acuerdos de conservación de bosque de la Amazonia
+
+== AREAS HIDRO GEOQ | geologia
+AREAS HIDROGRAFICAS GEOQUIMICAS | Áreas hidrográficas del muestreo geoquímico
+
+== Amenaza Sismica | emergencia
+Amenaza Sismica Nacional | Amenaza sísmica del país
+Mapa Amenaza Sismica Nacional PGA75 | Amenaza sísmica del país, periodo de retorno de 75 años
+Mapa Amenaza Sismica Nacional PGA225 | Amenaza sísmica del país, periodo de retorno de 225 años
+Mapa Amenaza Sismica Nacional PGA475 | Amenaza sísmica del país, periodo de retorno de 475 años
+Mapa Amenaza Sismica Nacional PGA975 | Amenaza sísmica del país, periodo de retorno de 975 años
+Mapa Amenaza Sismica Nacional PGA2475 | Amenaza sísmica del país, periodo de retorno de 2.475 años
+
+== Amenaza Volcanica | emergencia
+Amenaza Volcanica | Amenaza volcánica
+
+== Anomalias Geoquimica | geologia
+Anomalias Geoquimicas y Potencial Geoquimico | Anomalías y potencial geoquímico
+Depositos Minerales | Depósitos minerales
+
+== Atlas Geologico 2015 | geologia
+Atlas Geologico Colombiano 2015 | Atlas geológico de Colombia, 2015
+WFS Atlas Geologico 2015 | Atlas geológico de Colombia, 2015
+
+== Atlas Geologico Colombiano | geologia
+Atlas Geologico Colombia | Atlas geológico de Colombia
+WFS Atlas Geologico Colombia 2007 | Atlas geológico de Colombia, 2007
+
+== Atlas Geoquimico V2016 | geologia
+Atlas Geoquimico de Colombia V2016 | Atlas geoquímico de Colombia, 2016
+Sombras Colombia Batimetria SurAmerica | Relieve sombreado y fondo del mar | relieve
+
+== Catalogo Dataciones Radiometricas Colombia | geologia
+Catalogo Dataciones Radiometricas Colombia 2015 | Edades de rocas medidas en laboratorio, 2015
+
+== EPIS | hidrocarburo
+EPIS V2 | ? Capa EPIS del Servicio Geológico, segunda versión
+
+== Estaciones GNSS | punto_geodesico
+Estaciones GNSS GEORED SGC | Estaciones satelitales de la red GeoRED
+Estaciones GNSS SGC 2014 | Estaciones satelitales del Servicio Geológico, 2014
+
+== Estado Cartografia Geologica | geologia
+Estado Catografia Geologica | Avance de la cartografía geológica
+
+== Exploracion Carbones | titulo_minero
+EECB Chaguani Cordoba Guayabales V2012 | Exploración de carbón en Chaguaní, Córdoba y Guayabales, 2012
+EECB CimitarraSur SurRioOpon Landazuri V2016 | Exploración de carbón en Cimitarra, río Opón y Landázuri, 2016
+EECB Vanegas SanVicenteChucuri RioCascajales V2015 | Exploración de carbón en Vanegas, San Vicente de Chucurí y río Cascajales, 2015
+
+== Geofisica | geologia
+Anomalias Geofisicas V2018 | Anomalías geofísicas, 2018
+Anomalias Geofisicas V2022 | Anomalías geofísicas, 2022
+Atlas 2016 Geofisica Campo Total | Campo magnético total, 2016
+Atlas 2016 Geofisica Ternario Produccion | Radiación natural del suelo (mapa ternario), 2016
+Geofisica 2014 | Geofísica, 2014
+
+== Geologia | geologia
+Geologia Por Departamentos | Geología por departamento
+Geologia de La Sabana de Bogota V2005 | Geología de la sabana de Bogotá, 2005 | geologia | 25
+
+== Geological Map Colombia 2015 | geologia
+Geological Map Colombia 2015 | Mapa geológico de Colombia, 2015, en inglés
+
+== Geomecanica Por Regiones | geologia
+Geomecanica de La Sabana de Bogota | Comportamiento mecánico del suelo en la sabana de Bogotá | geologia | 25
+Geomecanica del Departamento del Quindio | Comportamiento mecánico del suelo en Quindío | geologia | 63
+
+== Geomorfodinamica | geologia
+Geomorfodinamica | Procesos que cambian el relieve
+
+== Geotermia | energia
+Mapa Geoportal Geotermia 2023 | Energía geotérmica, 2023
+Sistema Informacion Geotermia 2025 | Sistema de información geotérmica, 2025
+
+== Hidrogeologia Por Regiones | agua
+Base Limite HG Quindio | Límite del estudio de aguas subterráneas de Quindío | agua | 63
+Hidrogeologia Zonas Centro Norte Departamento de Boyaca | Aguas subterráneas del centro y norte de Boyacá | agua | 15
+Hidrogeologia de La Alta Guajira V2011 | Aguas subterráneas de la alta Guajira, 2011 | agua | 44
+Hidrogeologia de La Sabana de Bogota V2002 | Aguas subterráneas de la sabana de Bogotá, 2002 | agua | 25
+Hidrogeologia de La Zona Centro de Boyaca | Aguas subterráneas del centro de Boyacá | agua | 15
+Hidrogeologia del Alto Patia V2010 | Aguas subterráneas del alto Patía, 2010
+Hidrogeologia del Area de Inirida | Aguas subterráneas de Inírida | agua | 94001
+Hidrogeologia del Area de San Jose del Guaviare | Aguas subterráneas de San José del Guaviare | agua | 95001
+Hidrogeologia del Departamento de La Guajira | Aguas subterráneas de La Guajira | agua | 44
+Hidrogeologia del Departamento de Quindio | Aguas subterráneas de Quindío | agua | 63
+
+== Inventario Museo | cultura
+Inventario Museo | Colección del museo geológico
+
+== METG | geologia
+METADATO | Metadatos de la cartografía geológica
+
+== MTER | geologia
+Termales 20140528 2 | Fuentes termales, 2014
+
+== Mapa Geologico Colombia 2015 | geologia
+Mapa Geologico Colombia 2015 | Mapa geológico de Colombia, 2015
+WFS Mapa Geologico Colombia 2015 | Mapa geológico de Colombia, 2015
+
+== Mapa Geologico Colombia | geologia
+Mapa Geologico Colombia | Mapa geológico de Colombia
+Mapa Geologico Colombia V2023 | Mapa geológico de Colombia, 2023
+
+== Mapa Geologico Sur America | geologia
+GeologicalMapSouthAmerican | Mapa geológico de Suramérica
+
+== Mapa Intensidad Maxima Observada Colombia | emergencia
+Intensidad Maxima Observada 2015 | Mayor intensidad sísmica observada, 2015
+Intensidad Observada Departamento Municipio | Intensidad sísmica observada por municipio
+Mapa Base Intensidades Maximas Colombia | Mapa base de intensidades sísmicas | -
+Mapa Intensidades Maximas Colombia | Mayores intensidades sísmicas del país
+
+== Mapa Inventario Muestra Litoteca | geologia
+Mapa Inventario Muestra Litoteca | Muestras de roca de la litoteca nacional
+
+== Mapa Metalogenico 2022 | geologia
+Mapa Metalogenico Colombia 2022 | Mapa de depósitos metálicos, 2022
+
+== Mapa metalogenico 2018 | geologia
+Mapa Metalogenico 2018 | Mapa de depósitos metálicos, 2018
+
+== Mapa Nacional Amenaza Mov Masa 100K | emergencia
+Mapa Nacional Amenaza Movimientos Masa 100K | Amenaza por deslizamientos, escala 1:100.000
+
+== Mapa Potencial Carbonifero Colombia | titulo_minero
+Mapa Potencial Carbonifero Colombia | Potencial de carbón del país
+
+== Mapa Referencia | -
+Mapa Referencia | Mapa de referencia
+mapa base 3857 | Mapa base
+mapa base 3857 test | Mapa base (prueba)
+mapa base 4686 | Mapa base en coordenadas MAGNA
+mapa base gris | Mapa base gris
+mapa base oscuro 3857 | Mapa base oscuro
+mapa base toner | Mapa base en blanco y negro
+mapa base toner test | Mapa base en blanco y negro (prueba)
+mapa hibrido | Mapa base híbrido
+mapabasemunicipioscundinamarca | Mapa base de los municipios de Cundinamarca | - | 25
+
+== Mapa Sombras Colombia | relieve
+Mapa Sombras Colombia | Relieve sombreado del país
+
+== PEXAS | agua
+PEXAS Cartografia Geologica Disponible | Cartografía geológica disponible para buscar agua subterránea | geologia
+PEXAS Diferenciacion Rocas Sedimentarias y Depositos | Rocas sedimentarias y depósitos para buscar agua subterránea | geologia
+PEXAS Planchas Disponibles 100K | Planchas geológicas disponibles, escala 1:100.000 | geologia
+PEXAS Zonas Exploracion Critero Hidrogeologico | Zonas para explorar agua subterránea según la geología
+PEXAS Zonas Explotacion Criterio Demanda | Zonas para explotar agua subterránea según la demanda
+
+== Reactor SGC | geologia
+Reactor ANLA | Entorno del reactor nuclear, para licencia ambiental
+
+== SIMMA | emergencia
+Capas Principales | Deslizamientos registrados, capas principales
+Capas Principales Cache PRU | Deslizamientos registrados, capas en teselas (prueba)
+CapasPrincipalesPru | Deslizamientos registrados, capas principales (prueba)
+UnidadesGeomorfologicasCache | Formas del relieve | geologia
+ZonificacionAmenazaCache | Amenaza por deslizamientos
+ZonificacionSusceptibilidadCache | Susceptibilidad a deslizamientos
+
+== System | -
+DynamicMappingHost | Servicio interno del programa de mapas
+
+== Zonas amenaza Sismica NR10 | emergencia
+Municipios Amenaza NR10 | Amenaza sísmica por municipio (norma sismo resistente de 2010)
+Zonas Amenaza NSR 10 | Zonas de amenaza sísmica (norma sismo resistente de 2010)
+
+== Zonificacion Amenazas Mov Masa | emergencia
+Zonificacion Amenaza por Movimientos Masa Cardique | Amenaza por deslizamientos en la jurisdicción de Cardique | emergencia | 13
+
+== Zonificacion Sismica Intensidad Esperada | emergencia
+Departamentos Municipios zonificacion Intensidad Sismica Esperada | Intensidad sísmica esperada por municipio
+Mapa Base Zonificacion Sismica | Mapa base de la zonificación sísmica | -
+Zonificacion Sismica Intensidad Esperada | Intensidad sísmica esperada
+
+== sismicidad historica 2 | emergencia
+mapa de intensidades | Sismos históricos, mapa de intensidades
+mapa referencia | Mapa base de los sismos históricos | -
+
+== agrologia | suelo
+Map | Mapa de suelos
+actividadquimicanacional | Actividad química del suelo en el país
+areashomogeneasdetierra05360itagui | Áreas homogéneas de tierra de Itagüí | suelo | 05360
+capacidaddeusodelastierrasbordenortebogota2011 | Capacidad de uso de las tierras del borde norte de Bogotá, 2011 | suelo | 11001
+capacidaddeusodelastierrascvc2023 | Capacidad de uso de las tierras del Valle del Cauca (CVC), 2023 | suelo | 76
+capacidaddeusodelastierrasdepereira2022 | Capacidad de uso de las tierras de Pereira, 2022 | suelo | 66001
+capacidaddeusodelastierrasdistriofrontino | Capacidad de uso de las tierras de los páramos de Frontino | suelo | 05
+capacidaddeusodelastierrasdistritoaltiplano | Capacidad de uso de las tierras de los páramos del altiplano
+capacidaddeusodelastierrasdistritoboyaca | Capacidad de uso de las tierras de los páramos de Boyacá | suelo | 15
+capacidaddeusodelastierrasdistritocundinamarca | Capacidad de uso de las tierras de los páramos de Cundinamarca | suelo | 25
+capacidaddeusodelastierrasdistritomacizo | Capacidad de uso de las tierras de los páramos del Macizo
+capacidaddeusodelastierrasdistritonarinoputumayo | Capacidad de uso de las tierras de los páramos de Nariño y Putumayo
+capacidaddeusodelastierrasdistritoperija | Capacidad de uso de las tierras de los páramos del Perijá
+capacidaddeusodelastierrasdistritosantander | Capacidad de uso de las tierras de los páramos de Santander | suelo | 68
+capacidaddeusodelastierrasdistritosonson | Capacidad de uso de las tierras de los páramos de Sonsón | suelo | 05
+capacidaddeusodelastierrasdistritoviejocaldas | Capacidad de uso de las tierras de los páramos del Viejo Caldas
+capacidaddeusodelastierrasmontenegro2011 | Capacidad de uso de las tierras de Montenegro, 2011 | suelo | 63470
+capacidaddeusodelastierrasparamoscarchingaza | Capacidad de uso de las tierras del páramo de Chingaza | suelo | 25
+capacidaddeusodelastierrasparamoscarcruzverdesumapaz | Capacidad de uso de las tierras del páramo de Cruz Verde y Sumapaz | suelo | 25
+capacidaddeusodelastierrasparamoscardmiguargua | Capacidad de uso de las tierras del páramo de Guargua | suelo | 25
+capacidaddeusodelastierrasparamoscarguerrero | Capacidad de uso de las tierras del páramo de Guerrero | suelo | 25
+capacidaddeusodelastierrasparamoscariguaquemerchan | Capacidad de uso de las tierras del páramo de Iguaque y Merchán | suelo | 15
+capacidaddeusodelastierrasparamoscarrabanal | Capacidad de uso de las tierras del páramo de Rabanal | suelo | 15
+capacidaddeusodelastierraspereira2021 | Capacidad de uso de las tierras de Pereira, 2021 | suelo | 66001
+capacidaddeusodelastierraspoliticadetierrasvalencia | Capacidad de uso de las tierras de Valencia, Córdoba | suelo | 23855
+capacidaddeusodelastierraspuertosalgar2011 | Capacidad de uso de las tierras de Puerto Salgar, 2011 | suelo | 25572
+capacidaddeusodelastierrasquebradabarbillas2018 | Capacidad de uso de las tierras de la quebrada Barbillas, 2018 | suelo | 41
+capacidaddeusodelastierrasregionandina | Capacidad de uso de las tierras de la región Andina
+capacidaddeusodelastierrasregioncaribe | Capacidad de uso de las tierras de la región Caribe
+capacidaddeusodelastierrasregionorinoquia | Capacidad de uso de las tierras de la Orinoquia
+capacidaddeusodelastierrasregionpacifica | Capacidad de uso de las tierras de la región Pacífica
+capacidaddeusodelastierrasterritorionacional | Capacidad de uso de las tierras del país
+capacidaddeusodelastierrasvalledesibundoy2016 | Capacidad de uso de las tierras del valle de Sibundoy, 2016 | suelo | 86
+carbonoorganico | Carbono orgánico del suelo
+climaedaficoregimendehumedadnacional | Humedad del suelo en el país
+climaedaficoregimendetemperaturapropuesto | Temperatura del suelo, clasificación propuesta
+climaedaficoregimendetemperaturausda | Temperatura del suelo, clasificación de Estados Unidos
+coberturasdelastierrasparamoscaraltiplano2011 | Cobertura de las tierras de los páramos del altiplano, 2011
+coberturasdelastierrasparamoscaraltiplano2019 | Cobertura de las tierras de los páramos del altiplano, 2019
+coberturasdelastierrasparamoscarchingaza2011 | Cobertura de las tierras del páramo de Chingaza, 2011 | suelo | 25
+coberturasdelastierrasparamoscarchingaza2019 | Cobertura de las tierras del páramo de Chingaza, 2019 | suelo | 25
+coberturasdelastierrasparamoscarcruzverdesumapaz2011 | Cobertura de las tierras del páramo de Cruz Verde y Sumapaz, 2011 | suelo | 25
+coberturasdelastierrasparamoscarcruzverdesumapaz2019 | Cobertura de las tierras del páramo de Cruz Verde y Sumapaz, 2019 | suelo | 25
+coberturasdelastierrasparamoscardmiguargua2011 | Cobertura de las tierras del páramo de Guargua, 2011 | suelo | 25
+coberturasdelastierrasparamoscardmiguargua2019 | Cobertura de las tierras del páramo de Guargua, 2019 | suelo | 25
+coberturasdelastierrasparamoscarguerrero2011 | Cobertura de las tierras del páramo de Guerrero, 2011 | suelo | 25
+coberturasdelastierrasparamoscargurrero2019 | Cobertura de las tierras del páramo de Guerrero, 2019 | suelo | 25
+coberturasdelastierrasparamoscariguaquemerchan2011 | Cobertura de las tierras del páramo de Iguaque y Merchán, 2011 | suelo | 15
+coberturasdelastierrasparamoscariguaquemerchan2019 | Cobertura de las tierras del páramo de Iguaque y Merchán, 2019 | suelo | 15
+coberturasdelastierrasparamoscarrabanal2011 | Cobertura de las tierras del páramo de Rabanal, 2011 | suelo | 15
+coberturasdelastierrasparamoscarrabanal2019 | Cobertura de las tierras del páramo de Rabanal, 2019 | suelo | 15
+coberturasyusodelastierrasValleSibundoy2010 | Cobertura y uso de las tierras del valle de Sibundoy, 2010 | suelo | 86
+coberturasyusodelastierrasaguadedios2009 | Cobertura y uso de las tierras de Agua de Dios, 2009 | suelo | 25001
+coberturasyusodelastierrasaguadedios2012 | Cobertura y uso de las tierras de Agua de Dios, 2012 | suelo | 25001
+coberturasyusodelastierrasaltillanura2013 | Cobertura y uso de las tierras de la altillanura, 2013
+coberturasyusodelastierrascam2017 | Cobertura y uso de las tierras del Huila (CAM), 2017 | suelo | 41
+coberturasyusodelastierrascar20092012 | Cobertura y uso de las tierras de la jurisdicción de la CAR, 2009 a 2012 | suelo | 25
+coberturasyusodelastierrascatatumbo2018 | Cobertura y uso de las tierras del Catatumbo, 2018 | suelo | 54
+coberturasyusodelastierrascvc2018 | Cobertura y uso de las tierras del Valle del Cauca (CVC), 2018 | suelo | 76
+coberturasyusodelastierrasibague2015 | Cobertura y uso de las tierras de Ibagué, 2015 | suelo | 73001
+coberturasyusodelastierrasjurisdiccioncar2017 | Cobertura y uso de las tierras de la jurisdicción de la CAR, 2017 | suelo | 25
+coberturasyusodelastierrasmocoa2018 | Cobertura y uso de las tierras de Mocoa, 2018 | suelo | 86001
+coberturasyusodelastierrasnavarco2009 | Cobertura y uso de las tierras de la cuenca del río Navarco, 2009 | suelo | 63
+coberturasyusodelastierrasnavarco2019 | Cobertura y uso de las tierras de la cuenca del río Navarco, 2019 | suelo | 63
+coberturasyusodelastierrasnemocon2009 | Cobertura y uso de las tierras de Nemocón, 2009 | suelo | 25486
+coberturasyusodelastierrasnemocon2017 | Cobertura y uso de las tierras de Nemocón, 2017 | suelo | 25486
+coberturasyusodelastierrasprovidenciasantacatalina2007 | Cobertura y uso de las tierras de Providencia y Santa Catalina, 2007 | suelo | 88564
+coberturasyusodelastierrasprovinciasalmeidasubate2021 | Cobertura y uso de las tierras de Almeidas y Ubaté, 2021 | suelo | 25
+coberturasyusodelastierrassanandres2007 | Cobertura y uso de las tierras de San Andrés, 2007 | suelo | 88001
+coberturasyusodelastirrastota2016 | Cobertura y uso de las tierras del lago de Tota, 2016 | suelo | 15
+conflictos1988territorionacional | Conflictos de uso del suelo en el país, 1988
+conflictos2002territorionacional | Conflictos de uso del suelo en el país, 2002
+conflictos2012territorionacional | Conflictos de uso del suelo en el país, 2012
+constitucionmineralogicadelafraccionarcillaterritorionacional | Minerales de la arcilla del suelo en el país
+constitucionmineralogicadelafraccionarenaterritorionacional | Minerales de la arena del suelo en el país
+correlacionsuelosnacional | Correlación de suelos del país
+demandaambientalterritorionacional | Demanda ambiental del suelo en el país
+depositossuperficiales | Depósitos superficiales | geologia
+distribucionycalidaddelaspropiedadesquimicasterritorionacional | Propiedades químicas del suelo en el país
+erosion1998territorionacional | Erosión del suelo en el país, 1998
+erosionydegradaciondelossuelosencolombia1988 | Erosión y degradación de los suelos del país, 1988
+fertilidadterritorionacional | Fertilidad del suelo en el país
+geomorfologiaaplicadaasueloscamquebradabarbillas | Formas del relieve de la quebrada Barbillas | geologia | 41
+geomorfologiaaplicadaasueloscarrionegro | Formas del relieve de la provincia de Rionegro | geologia | 25
+geomorfologiaaplicadaasueloscarsumapaz | Formas del relieve del Sumapaz | geologia | 25
+geomorfologiaaplicadaasueloscuencarionavarco | Formas del relieve de la cuenca del río Navarco | geologia | 63
+geomorfologiaaplicadaasuelosjurisdiccioncar | Formas del relieve de la jurisdicción de la CAR | geologia | 25
+geomorfologiaaplicadaasuelosmocoa | Formas del relieve de Mocoa | geologia | 86001
+geomorfologiaaplicadaasuelossibundoy | Formas del relieve de Sibundoy | geologia | 86749
+geomorfologianacional | Formas del relieve del país | geologia
+mapageneraldecapacidaddeusodelastierrasdepartamentodehuil | Capacidad de uso de las tierras de Huila | suelo | 41
+mapageneraldecapacidaddeusodelastierrasregioncatatumbo | Capacidad de uso de las tierras del Catatumbo | suelo | 54
+mapageneraldesuelosregioncatatumbo | Suelos del Catatumbo | suelo | 54
+mapanacionaldesuelosnegros | Suelos negros del país
+mapasemidetalladodecapacidaddeusodelastierrasdelamicrocuencaquebradacuriti | Capacidad de uso de las tierras de la quebrada Curití | suelo | 68
+mapasemidetalladodecapacidaddeusodelastierrasdistritoderiegoriozulia | Capacidad de uso de las tierras del distrito de riego del río Zulia | suelo | 54
+mapasemidetalladodecapacidaddeusodelastierrasmediaybajaguajira | Capacidad de uso de las tierras de la media y baja Guajira | suelo | 44
+mapasemidetalladodecapacidaddeusodelastierrasmunicipiodejerico | Capacidad de uso de las tierras de Jericó
+mapasemidetalladodesuelosdelamicrocuencaquebradacuriti | Suelos de la quebrada Curití | suelo | 68
+mapasemidetalladodesuelosdelastierrasdistritoderiegoriozulia | Suelos del distrito de riego del río Zulia | suelo | 54
+mapasemidetalladodesuelosdelastierrasmediaybajaguajira | Suelos de la media y baja Guajira | suelo | 44
+mapasemidetalladodesuelosmunicipiodejerico | Suelos de Jericó
+materiaorganicaterritorionacional | Materia orgánica del suelo en el país
+materilesparentalesterritorionacional | Rocas que dieron origen a los suelos del país
+ofertaambientalterritorionacional | Oferta ambiental del suelo en el país
+perfilesdesuelos | Perfiles de suelo
+propiedadesfisicasdensidadaparenteterritorionacional | Densidad aparente del suelo en el país
+propiedadesfisicasgrupostexturalesterritorionacional | Texturas del suelo en el país
+salinidadterritorionacional | Salinidad del suelo en el país
+suelodelastierrasdelvalledesibundoy2016 | Suelos del valle de Sibundoy, 2016 | suelo | 86
+suelosareasinfluenciahumedalesandina | Suelos cercanos a humedales de la región Andina
+suelosareasinfluenciahumedalescaribe | Suelos cercanos a humedales de la región Caribe
+suelosareasinfluenciahumedalesorinoquia | Suelos cercanos a humedales de la Orinoquia
+suelosareasinfluenciahumedalespacifico | Suelos cercanos a humedales de la región Pacífica
+sueloscvc2023 | Suelos del Valle del Cauca (CVC), 2023 | suelo | 76
+suelosdecolombiaaniveldeorden | Suelos del país por orden
+suelosdelasfincasbananerasproban2005 | Suelos de las fincas bananeras de Probán, 2005 | suelo | 05
+suelosdelastierrasdelvalledesibundoy2016 | Suelos del valle de Sibundoy, 2016 | suelo | 86
+suelosdelastierrasdesanandresprovidenciaysantacatalina 2001 5K | Suelos de San Andrés, Providencia y Santa Catalina, 2001 | suelo | 88
+suelosdelastierraspuertosalgar2011 | Suelos de Puerto Salgar, 2011 | suelo | 25572
+sueloshumedalesregionandina | Suelos de los humedales de la región Andina
+sueloshumedalesregioncaribe | Suelos de los humedales de la región Caribe
+sueloshumedalesregionorinoquia | Suelos de los humedales de la Orinoquia
+sueloshumedalesregionpacifica | Suelos de los humedales de la región Pacífica
+suelosparamoscaraltiplano | Suelos de los páramos del altiplano (CAR)
+suelosparamoscarchingaza | Suelos del páramo de Chingaza | suelo | 25
+suelosparamoscarcruzverdesumapaz | Suelos del páramo de Cruz Verde y Sumapaz | suelo | 25
+suelosparamoscardmiguargua | Suelos del páramo de Guargua | suelo | 25
+suelosparamoscarguerrero | Suelos del páramo de Guerrero | suelo | 25
+suelosparamoscariguaquemerchan | Suelos del páramo de Iguaque y Merchán | suelo | 15
+suelosparamoscarrabanal | Suelos del páramo de Rabanal | suelo | 15
+suelosparamosdistritoaltiplano | Suelos de los páramos del altiplano
+suelosparamosdistritoboyaca | Suelos de los páramos de Boyacá | suelo | 15
+suelosparamosdistritocundinamarca | Suelos de los páramos de Cundinamarca | suelo | 25
+suelosparamosdistritofrontino | Suelos de los páramos de Frontino | suelo | 05
+suelosparamosdistritomacizo | Suelos de los páramos del Macizo
+suelosparamosdistritonarinoputumayo | Suelos de los páramos de Nariño y Putumayo
+suelosparamosdistritoperija | Suelos de los páramos del Perijá
+suelosparamosdistritosantander | Suelos de los páramos de Santander | suelo | 68
+suelosparamosdistritosonson | Suelos de los páramos de Sonsón | suelo | 05
+suelosparamosdistritoviejocaldas | Suelos de los páramos del Viejo Caldas
+suelospoliticadetierrasvalencia | Suelos de Valencia, Córdoba | suelo | 23855
+usodelossuelosbordenortebogota2011 | Uso de los suelos del borde norte de Bogotá, 2011 | suelo | 11001
+vocaciondeusoterritorionacional | Vocación de uso del suelo en el país
+zonasdevidaterritorionacional | Zonas de vida del país | area_protegida
+zonificacionagroecologicaofertaambientalterritorionacional | Zonificación agroecológica del país
+
+== asuntosinternacionales | cartografia
+carto100000zonadeintegracionfronterizacolombiaecuador | Cartografía de la zona de integración fronteriza con Ecuador, escala 1:100.000
+indicadoresbinacionalescolombiaecuador | Indicadores de la frontera entre Colombia y Ecuador | indicador
+
+== atlas | territorio
+administrativasplanificacion | Regiones administrativas y de planificación
+autorreconocimientoetnico | Pertenencia étnica de la población | poblacion
+biomas | Biomas | area_protegida
+coberturadelatierra | Cobertura de la tierra | suelo
+crecimientodelapoblacion | Crecimiento de la población | poblacion
+demandahidrica | Demanda de agua | agua
+desplazamientoforzado | Desplazamiento forzado | conflicto
+distribuciondeclimas | Climas del país | aire_clima
+erosion | Erosión del suelo | suelo
+estadovigenciapot | Vigencia de los planes de ordenamiento territorial | plan
+estrategiascomplementariasreservaforestal | Estrategias complementarias y reservas forestales | area_protegida
+fronteraagricola | Frontera agrícola | suelo
+geologicogeomorfologico | Geología y formas del relieve | geologia
+hidrografiasuperficial | Ríos y cuerpos de agua | agua
+hidrometeorologico | Amenazas por lluvias y ríos | emergencia
+hipsometria | Alturas del terreno | relieve
+humedales | Humedales | area_protegida
+importanciaespecialecosistemasestrategicos | Ecosistemas estratégicos | area_protegida
+incendios | Incendios de la cobertura vegetal | emergencia
+instrumentosplanificacion | Instrumentos de planificación | plan
+migracionesinternas | Migraciones internas | poblacion
+mineriahidrocarburos | Minería e hidrocarburos | titulo_minero
+municipiosasociacion | Asociaciones de municipios
+ofertahidrica | Oferta de agua | agua
+paisajesgeomorfologicos | Paisajes según las formas del relieve | geologia
+patronesdeocupacion | Patrones de ocupación del territorio | poblacion
+planesordenamientodepartamental | Planes de ordenamiento departamental | plan
+politicoadministrativo | División político administrativa
+potmunicipal | Planes de ordenamiento territorial municipal | plan
+precipitacion | Lluvia | aire_clima
+reglamentacionespecial | Áreas de reglamentación especial | area_protegida
+sectoragricoladesarrolloterritorial | Sector agrícola y desarrollo territorial | cultivo
+sectorprimario | Sector primario de la economía | cultivo
+seguridad | Seguridad | delito
+sistemanacionalareasprotegidas | Sistema nacional de áreas protegidas | area_protegida
+temperatura | Temperatura | aire_clima
+usosuelo | Uso del suelo | suelo
+victimas0016 | Víctimas del conflicto, 2000 a 2016 | conflicto
+victimas1723 | Víctimas del conflicto, 2017 a 2023 | conflicto
+victimas8500 | Víctimas del conflicto, 1985 a 2000 | conflicto
+vocacion | Vocación del suelo | suelo
+
+== carto | cartografia
+ProductosCartograficosVigentes | Productos cartográficos vigentes
+carto100000curvasdenivel | Curvas de nivel, escala 1:100.000 | relieve
+carto100000grillaanterior | Índice de planchas anterior, escala 1:100.000
+carto10000eltablazo | Cartografía básica 1:10.000 de El Tablazo
+carto10000grillaanterior | Índice de planchas anterior, escala 1:10.000
+carto10000quebradayaguilga | Cartografía básica 1:10.000 de la quebrada Yaguilga | cartografia | 41
+carto10000regionalalmeidasguatavita | Cartografía básica 1:10.000 de Almeidas y Guatavita | cartografia | 25
+carto1000pereiradosquebradaslavirginia | Cartografía básica 1:1.000 de Pereira, Dosquebradas y La Virginia | cartografia | 66
+carto2000grillaanterior | Índice de planchas anterior, escala 1:2.000
+carto25000colombia2017 | Cartografía básica 1:25.000 del país, 2017
+carto25000grillaanterior | Índice de planchas anterior, escala 1:25.000
+carto500000colombia2016 | Cartografía básica 1:500.000 del país, 2016
+carto500000grillaanterior | Índice de planchas anterior, escala 1:500.000
+carto50000grillaanterior | Índice de planchas anterior, escala 1:50.000
+carto50000pnnserraniadelchiribiquete | Cartografía básica 1:50.000 del parque Serranía del Chiribiquete
+carto5000malpelo | Cartografía básica 1:5.000 de la isla Malpelo
+carto5000pereiradosquebradaslavirginia | Cartografía básica 1:5.000 de Pereira, Dosquebradas y La Virginia | cartografia | 66
+cubrimientoaerofotografiaylineadevuelo | Cubrimiento de fotografías aéreas y líneas de vuelo | imagen_aerea
+cubrimientobdpnnchiribiquete | Cubrimiento de la cartografía del parque Chiribiquete
+cubrimientodeproductosdecartografiabasica | Cubrimiento de la cartografía básica
+cubrimientoimagenessatelitales | Cubrimiento de imágenes satelitales | imagen_aerea
+hojascartograficasorigennacional | Índice de planchas con origen nacional de coordenadas
+lineasdevueloaerofotografias | Líneas de vuelo de las fotografías aéreas | imagen_aerea
+motivaciondelosnombresgeograficos | Origen de los nombres geográficos | territorio
+zonificacionplannacionalcartografia | Zonificación del Plan Nacional de Cartografía
+
+== catastro | predio | 11001
+alturamedia | Altura media de las construcciones
+areaconstruidacomercialmz | Área construida comercial por manzana
+areaconstruidaresidencialmz | Área construida residencial por manzana
+avaluoscatastrales | Avalúos catastrales
+avaluoscomerciales | Avalúos comerciales
+cantidadprediosmz | Predios por manzana
+censo2020 | Censo inmobiliario, 2020
+censo2020a | Censo inmobiliario, 2020, segunda versión
+construccion | Construcciones
+densidadcomecio2012 | Densidad de comercio, 2012 | establecimiento
+densidadcomercio2020 | Densidad de comercio, 2020 | establecimiento
+densidadpredialmz | Densidad de predios por manzana
+destinolt | Destino económico por lote
+destinomz | Destino económico por manzana
+dinamicacomercial | Cambios del área comercial
+dinamicaresidencial | Cambios del área residencial
+lote | Lotes
+manzana | Manzanas
+medavalcatphmz | Mediana del avalúo catastral en propiedad horizontal por manzana
+medianaavaluocatastral | Mediana del avalúo catastral
+placadomiciliaria | Direcciones de los predios
+predioplusvalia | Predios con plusvalía
+sectorcatastral | Sectores catastrales
+usopredominante | Uso predominante de los predios
+valorintegral | Valor integral de los predios
+valorreferencia | Valor de referencia del suelo
+variacionareaconstruida | Variación del área construida
+
+== desarrolloeconomico | empresa | 11001
+aglomeracioneseconomicas | Aglomeraciones económicas
+clustereconomico | Clústeres económicos
+desarrolloempresarial | Desarrollo empresarial
+dinamicaempresarial | Dinámica empresarial
+economiainformal | Economía informal | empleo
+empresascreadas | Empresas creadas
+empresasliquidadas | Empresas liquidadas
+empresasporrama | Empresas por rama de actividad
+indicadoresdesarrolloeconomico | Indicadores de desarrollo económico | indicador
+informalidadlaboralfuerte | Informalidad laboral fuerte | empleo
+ingresopromedioocupados | Ingreso promedio de las personas ocupadas | empleo
+poblacioneconomicamenteactiva | Población económicamente activa | empleo
+poblacionedadtrabajar | Población en edad de trabajar | empleo
+productividadrural | Productividad rural | cultivo
+puntoventachance | Puntos de venta de chance | juego_azar
+tasadeasalariados | Tasa de personas asalariadas | empleo
+tasadedesempleo | Tasa de desempleo | empleo
+tasadeocupacion | Tasa de ocupación | empleo
+tasaglobaldeparticipacion | Tasa global de participación laboral | empleo
+
+== educacion | matricula_escolar | 11001
+bienestarestudiantil | Bienestar estudiantil
+censosectorprivado | Censo de colegios privados | institucion_educativa
+colegiosnuevos | Colegios nuevos | institucion_educativa
+densidadmatriculas | Densidad de matrícula
+formaciondocentes | Formación de docentes | docente
+inclusioneducativa | Inclusión educativa
+infraestructuraeducativa | Infraestructura educativa | institucion_educativa
+inversion | Inversión en educación | proyecto
+investigacioneducativa | Investigación educativa | investigacion
+matricula | Matrícula escolar
+resultadossaber11 | Resultados de Saber 11 | prueba_saber
+sistemaalertas | Sistema de alertas escolares
+tasasescolares | Tasas escolares
+usorecursosnaturales | Uso de recursos naturales en los colegios | institucion_educativa
+vacunacion | Vacunación en los colegios | vacunacion
+
+== emergencias | emergencia | 11001
+bomberos | Estaciones de bomberos
+gestionriesgos | Gestión de riesgos
+
+== espaciopublico | espacio | 11001
+indicadorespaciopublico | Indicadores de espacio público
+inventarios | Inventario del espacio público
+inventariosai | Inventario del espacio público, segunda versión
+mobiliario | Mobiliario del espacio público
+
+== gestionpublica | entidad | 11001
+archivo | Archivos públicos
+centrosadministrativos | Centros administrativos
+codigopostal | Códigos postales | territorio
+embajadas | Embajadas y consulados
+entesadministrativos | Entidades administrativas
+obraspublicas | Obras públicas | proyecto
+obraspublicas2021 | Obras públicas, 2021 | proyecto
+participacioncomunal | Participación comunal | organizacion
+pensionadosfoncep | Pensionados del FONCEP por zona | afiliacion
+postalesnacionales | Códigos postales nacionales | territorio
+rendicioncuentas | Rendición de cuentas | participacion
+
+== imagenes | imagen_aerea | 11001
+Hillshade2014 | Relieve sombreado, 2014 | relieve
+ModeloDigitalTerreno2014 | Modelo digital de terreno, 2014 | relieve
+Ortho1998 | Fotografía aérea, 1998
+Ortho2004 | Fotografía aérea, 2004
+Ortho2007 | Fotografía aérea, 2007
+Ortho2009 | Fotografía aérea, 2009
+Ortho2010 | Fotografía aérea, 2010
+Ortho2014 | Fotografía aérea, 2014
+Ortho2015 | Fotografía aérea, 2015
+Ortho2017 | Fotografía aérea, 2017
+OrthoRural2020 | Fotografía aérea de la zona rural, 2020
+
+== movilidad | transporte | 11001
+controltransito | Control de tránsito | via
+densidadcomparendos | Densidad de comparendos | comparendo
+metrobogota | Metro de Bogotá
+transportepublico | Transporte público
+zonasparqueopago | Zonas de parqueo pago
+
+== mujeres | poblacion | 11001
+centroatencion | Centros de atención a mujeres
+cifrasatencion | Atenciones a mujeres
+cifrascuidado | Trabajo de cuidado
+derechovidalibredeviolencias | Derecho a una vida libre de violencias | delito
+manzanascuidado | Manzanas del cuidado
+seguridad | Seguridad de las mujeres | delito
+
+== ordenamientoterritorial | territorio | 11001
+CensoInmobiliario | Censo inmobiliario | predio
+GeoRenoBo | Renovación urbana
+barrioslegalizados | Barrios legalizados
+censoequipamientocomunalph | Equipamiento comunal en propiedad horizontal | predio
+centropoblado | Centros poblados
+corregimiento | Corregimientos
+entidadterritorial | Entidad territorial
+estratificacion | Estratificación | vivienda
+licenciasconstruccion | Licencias de construcción | vivienda
+localidad | Localidades
+municipio | Municipios vecinos
+plusvalia | Plusvalía | impuesto
+prediotopografico | Levantamientos topográficos de predios | predio
+recaudopredial | Recaudo del impuesto predial | impuesto
+recaudopredialparticipacionsector | Participación de cada sector en el recaudo predial | impuesto
+recaudovehiculos | Recaudo del impuesto de vehículos | impuesto
+reservavial | Reserva vial | via
+suelo | Clasificación del suelo | suelo
+unidadplaneamiento | Unidades de planeamiento
+unidadplaneamientolocal | Unidades de planeamiento local
+unidadplaneamientorural | Unidades de planeamiento rural
+unidadplaneamientozonal | Unidades de planeamiento zonal
+
+== recreaciondeporte | espacio | 11001
+arteurbanoresponsable | Arte urbano responsable | cultura
+banospublicos | Baños públicos
+bienesinterescultural | Bienes de interés cultural | cultura
+culturaidartes | Oferta cultural de Idartes | cultura
+distritoscreativos | Distritos creativos | cultura
+equipamiento | Equipamientos deportivos
+equipamientocultural | Equipamientos culturales | cultura
+gestionculturalcentro | Gestión cultural del centro | cultura
+lectura | Lugares de lectura | cultura
+parquesyescenarios | Parques y escenarios
+planarqueologico | Plan de manejo arqueológico | cultura
+recreacion | Recreación | deporte
+
+== salud | prestador_salud | 11001
+covid19 | Covid-19 | morbilidad
+discapacidad | Personas con discapacidad por zona | discapacidad
+instituciones | Instituciones de salud
+puntosdevacunacion | Puntos de vacunación | vacunacion
+reddistritaldesangreyterapiacelular | Red distrital de sangre y terapia celular
+serviciosips | Servicios de las IPS
+
+== serviciospublicos | servicio_publico | 11001
+aseobogota | Aseo | residuo
+conectividad | Conectividad | telecomunicacion
+serviciosfunerarios | Servicios funerarios | establecimiento
+sistemaalumbradopublico | Alumbrado público | energia
+zonaswifigratis | Zonas de wifi gratis | telecomunicacion
+
+== sitiosinteres | espacio | 11001
+nombregeografico | Nombres geográficos | territorio
+notarias | Notarías | notariado
+participacionelectoral2018 | Participación electoral, 2018 | votacion
+puestovotacion | Puestos de votación | votacion
+puestovotacionclj | Puestos de votación de los consejos de juventud | votacion
+registraduria | Sedes de la Registraduría | entidad
+
+== social | poblacion | 11001
+bonosalimentacionvictimas | Bonos de alimentación para víctimas | conflicto
+centrofilarmonico | Centros filarmónicos | cultura
+demografiavictimas | Población víctima del conflicto | conflicto
+densidadpersonasUPZ | Densidad de personas por unidad de planeamiento
+educacionsuperiorvictimas | Educación superior de las víctimas | conflicto
+encuentrosprisma | Encuentros Prisma | participacion
+indicadoressociales | Indicadores sociales | indicador
+medidasahiclav | Ayuda humanitaria para víctimas | conflicto
+medidasarriendovictimas | Arriendo para víctimas | conflicto
+poblacion | Población
+sisben | Sisbén por zona
+unidadesproteccion | Unidades de protección social
+
+== topografia | relieve | 11001
+DTM | Modelo digital de terreno
+aspecto | Orientación de las pendientes
+aspectopendiente | Pendiente y su orientación
+curvanivel | Curvas de nivel
+intensidad | Intensidad del escaneo láser
+mapaaspectobogotaurbana | Orientación de las pendientes, zona urbana
+mapapendientesbogotaurbano | Pendientes, zona urbana
+mapasombrasbogotaurbano | Relieve sombreado, zona urbana
+modelodigitalsuperficiebogotaurbano | Modelo digital de superficie, zona urbana
+modelodigitalterrenobogotaurbano | Modelo digital de terreno, zona urbana
+nDSM | Altura de edificios y árboles
+pendientes | Pendientes
+puntogeodesico | Puntos geodésicos | punto_geodesico
+sombras | Relieve sombreado
+
+== turismo | turismo | 11001
+turismobogota | Turismo
+
+== ambiente | area_protegida | 11001
+Carbonoestimadoconejera | Carbono estimado del humedal La Conejera
+areasafectadasinundacionnina | Áreas afectadas por inundación en La Niña | emergencia
+biodiversidad | Biodiversidad | arbol
+configuracionfisicadelterritorio | Configuración física del territorio | relieve
+densidadarboles | Densidad de árboles | arbol
+direccionflujodrenajes | Dirección del agua en los drenajes | agua
+localizacionpomcas | Localización de los planes de cuenca
+pomcas | Planes de ordenación de cuencas
+proteccionanimal | Protección animal | animal_compania
+reservasforestalesley2da | Reservas forestales de la Ley 2 de 1959
+reservasnaturalesdelasociedadcivil2016 | Reservas naturales de la sociedad civil, 2016

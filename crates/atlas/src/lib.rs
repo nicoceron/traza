@@ -3,7 +3,9 @@
 
 pub mod class;
 pub mod column;
+pub mod layer;
 pub mod model;
 pub mod source;
 pub mod table;
+pub mod terms;
 pub mod words;
