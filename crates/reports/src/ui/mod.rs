@@ -4,6 +4,7 @@ mod changes;
 mod compare;
 mod cover;
 mod read;
+mod retention;
 mod said;
 mod share;
 mod shared;
@@ -27,6 +28,7 @@ pub fn routes() -> Routes {
         .merge(cover::routes())
         .merge(share::routes())
         .merge(shared::routes())
+        .merge(retention::routes())
 }
 
 /// Address of one report of a case, or of something about it.

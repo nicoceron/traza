@@ -2,6 +2,8 @@
 //!
 //! Made-up companies and list answers stand in for the slices that read sources.
 
+mod keeping;
+
 use http::Method;
 use serde::Deserialize;
 use serde_json::json;
@@ -268,6 +270,7 @@ async fn main() -> Result<()> {
         .form("/cases/{case}/listas", lists)
         .form("/cases/{case}/cifras", numbers)
         .api(Method::POST, "/v1/muestra/compras", "sample.purchases", purchases)
+        .merge(keeping::routes())
         .merge(traza_reports::routes());
     traza_access::dev::serve(3916, &[], routes, |app| {
         traza_reports::install(app.with(Cases::new().hook(Sample).hook(traza_reports::Hooks)))

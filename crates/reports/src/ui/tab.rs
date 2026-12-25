@@ -12,10 +12,11 @@ use traza_web::{
     ui::{self, Item, Mark, Tone},
 };
 
-use super::{genre, paper, place};
+use super::{genre, paper, place, retention};
 use crate::{
     issued::{self, COVERED, Listed, Status},
     paper::html as setter,
+    retention::{self as gone, Amount},
     shares::{self, Share},
 };
 
@@ -28,18 +29,19 @@ pub(super) fn routes() -> Routes {
 
 async fn tab(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (sheet, reports, shared, issuer) = caller.read(|tx| {
+    let (sheet, reports, removed, shared, issuer) = caller.read(|tx| {
         let sheet = Sheet::open(tx, &case, cases)?;
         let reports = issued::list(tx, cases, &case)?;
+        let removed = gone::removed(tx, &case)?;
         let shared = if tx.can("report:share") { shares::open_in(tx, &case)? } else { Vec::new() };
-        Ok((sheet, reports, shared, issued::issuer(tx, tx.principal_id()?)?))
+        Ok((sheet, reports, removed, shared, issued::issuer(tx, tx.principal_id()?)?))
     })?;
     let input = issued::preview(cases, &sheet.work)?;
     let paper = paper(&caller, &input, &sheet.names, &issuer, None)?;
     let page = sheet.page(html! {
         div.split {
             div.stack { (next(&caller, &sheet, &reports)) }
-            aside.stack { (all(&sheet, &reports)) (outside(&case, &shared)) }
+            aside.stack { (all(&caller, &sheet, &reports, removed)) (outside(&case, &shared)) }
         }
         section {
             h2 { "Así saldría hoy" }
@@ -89,7 +91,7 @@ fn next(caller: &Caller, sheet: &Sheet, reports: &[Listed]) -> Html {
     }
 }
 
-fn all(sheet: &Sheet, reports: &[Listed]) -> Html {
+fn all(caller: &Caller, sheet: &Sheet, reports: &[Listed], removed: Amount) -> Html {
     let row = |report: &Listed| {
         let state = &report.state;
         let title = format!("{}, versión {}", genre(state), report.revision);
@@ -109,9 +111,18 @@ fn all(sheet: &Sheet, reports: &[Listed]) -> Html {
     html! {
         section {
             h2 { "Informes emitidos" }
-            @if reports.is_empty() {
+            @if removed.total() > 0 {
+                p.muted {
+                    (retention::amount(removed)) @if removed.total() == 1 { " se borró" } @else { " se borraron" }
+                    " al terminar el plazo del caso."
+                    @if caller.can("case:lifecycle") {
+                        " " a href=(retention::href(&sheet.work.case_id, "comprobante")) { "Ver el comprobante" }
+                    }
+                }
+            } @else if reports.is_empty() {
                 p.muted { "Ninguno todavía. Cuando emitas el primero, queda aquí con su PDF." }
-            } @else {
+            }
+            @if !reports.is_empty() {
                 @if reports.iter().any(|report| report.state.status.done() && report.revision < sheet.work.revision) {
                     p { a href=(sheet.href("informes/comparar")) { "Comparar informes" } }
                 }

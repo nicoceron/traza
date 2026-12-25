@@ -8,8 +8,8 @@ use traza_kit::{At, Error, Kind, Result, canonical};
 use traza_web::{App, Shared};
 
 use super::{
-    Bound, COVERED, FileKind, ReportFile, ReportResult, Request, State, Status, bound, input,
-    issuer, parameters, state,
+    Bound, COVERED, FileKind, ReportFile, ReportResult, Request, State, Status, available, bound,
+    input, issuer, parameters, state,
 };
 use crate::{
     covered::{self, Order},
@@ -49,22 +49,28 @@ pub async fn run(app: &Shared, actor: &Actor, report: &str) -> Result<State> {
         Turn::Mine(work) => *work,
     };
     let token = work.token.clone();
-    let shared = app.clone();
-    let written = tokio::task::spawn_blocking(move || write(&shared, &work)).await;
+    let (shared, whose) = (app.clone(), actor.clone());
+    let written = tokio::task::spawn_blocking(move || write(&shared, &whose, &work)).await;
     let written = written.map_err(Error::internal).and_then(|result| result);
-    app.db.write(actor, |tx| {
+    let (state, stray) = app.db.write(actor, |tx| {
         let state = match written {
-            Ok(result) if held(tx, report, &token)? => state::complete(tx, result)?,
+            Ok(Some(result)) if held(tx, report, &token)? => state::complete(tx, result)?,
             // It took so long that someone else took over. Their answer is the one that counts.
-            Ok(_) => return Ok(state::load(tx, report)?.0),
+            Ok(_) => return Ok((state::load(tx, report)?.0, available(tx, report).is_err())),
             Err(error) => state::fail(tx, report, reason(&error))?,
         };
         tx.run(
             "DELETE FROM work_report_lease WHERE report_id = ? AND execution_token = ?",
             (report, &token),
         )?;
-        Ok(state)
-    })
+        let failed = state.status == Status::Failed;
+        Ok((state, failed))
+    })?;
+    if stray {
+        // A report that failed or was removed leaves nothing on disk.
+        Files::new(&app.cfg.data).sweep(report, &[])?;
+    }
+    Ok(state)
 }
 
 /// What a person can do something about keeps its name. The rest was already logged.
@@ -154,8 +160,9 @@ fn held(tx: &Tx, report: &str, token: &str) -> Result<bool> {
     )
 }
 
-/// Writes the four files. Doing it again gives the same bytes.
-fn write(app: &App, work: &Work) -> Result<ReportResult> {
+/// Writes the four files. Doing it again gives the same bytes. `None` when it took so long that
+/// the work is no longer ours.
+fn write(app: &App, actor: &Actor, work: &Work) -> Result<Option<ReportResult>> {
     let cases = app.get::<Cases>();
     let input = match &work.order {
         None => input::compose(cases, &work.version, &work.report)?,
@@ -180,6 +187,9 @@ fn write(app: &App, work: &Work) -> Result<ReportResult> {
             "El caso tiene más evidencia de la que cabe en un informe. Quita la que no uses.",
         ));
     }
+    if !app.db.read(actor, |tx| held(tx, &work.report, &work.token))? {
+        return Ok(None);
+    }
     let store = Files::new(&app.cfg.data);
     let mut artifacts = Vec::new();
     for (kind, bytes) in &contents {
@@ -188,14 +198,14 @@ fn write(app: &App, work: &Work) -> Result<ReportResult> {
     }
     let kept: Vec<_> = artifacts.iter().map(|file| file.object.clone()).collect();
     store.sweep(&work.report, &kept)?;
-    Ok(ReportResult {
+    Ok(Some(ReportResult {
         report_id: work.report.clone(),
         status: Status::Ready,
         input_hash: artifacts[0].artifact_hash.clone(),
         artifacts,
         warnings: input.caveats,
         completed_at: At::now(),
-    })
+    }))
 }
 
 /// Ends what a restart left halfway, and tells apart the requests that nobody can prepare.
@@ -235,6 +245,7 @@ pub async fn finish(app: Shared) -> Result<()> {
             app.db.write(&system, |tx| {
                 state::fail(&tx.as_system(&tenant)?, &report, reason(&error))
             })?;
+            Files::new(&app.cfg.data).sweep(&report, &[])?;
         }
     }
     Ok(())

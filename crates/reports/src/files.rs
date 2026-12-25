@@ -44,11 +44,11 @@ impl Files {
 
     /// Keeps one file of a report.
     pub fn put(&self, report: &str, kind: &str, media: &str, bytes: &[u8]) -> Result<Stored> {
-        let digest = sha256(bytes);
+        let digest = HashRef::new(sha256(bytes));
         let stored = Stored {
             bucket: BUCKET.into(),
-            key: format!("reports/{}/{}/{digest}", part(report), part(kind)),
-            sha256: HashRef::new(digest),
+            key: key(report, kind, &digest),
+            sha256: digest,
             size_bytes: bytes.len() as u64,
             content_type: Some(media.into()),
             etag: None,
@@ -83,6 +83,20 @@ impl Files {
         if sha256(&bytes) == stored.sha256.hex_digest { Ok(bytes) } else { Err(damaged()) }
     }
 
+    /// Erases the exact content for good. `false` when it was already gone.
+    pub fn delete(&self, stored: &Stored) -> Result<bool> {
+        let path = self.path(stored)?;
+        if size(&path)?.is_none() {
+            return Ok(false);
+        }
+        self.open(stored)?;
+        fs::remove_file(&path)?;
+        if let Some(folder) = path.parent() {
+            File::open(folder)?.sync_all()?;
+        }
+        Ok(true)
+    }
+
     /// Clears what an interrupted attempt left, so a report only has the files it lists.
     pub fn sweep(&self, report: &str, keep: &[Stored]) -> Result<()> {
         let kept: Vec<_> = keep.iter().map(|stored| self.path(stored)).collect::<Result<_>>()?;
@@ -108,6 +122,11 @@ impl Files {
         }
         Ok(path)
     }
+}
+
+/// Where a file of a report goes.
+pub fn key(report: &str, kind: &str, digest: &HashRef) -> String {
+    format!("reports/{}/{}/{}", part(report), part(kind), digest.hex_digest)
 }
 
 /// `text` as one part of a key, written the way earlier files were.

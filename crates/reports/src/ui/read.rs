@@ -1,6 +1,6 @@
 //! One report: the document exactly as its file, and what can be done with it.
 
-use http::HeaderMap;
+use http::{HeaderMap, StatusCode};
 use traza_cases::{Cases, ui::Sheet, work::Revision};
 use traza_kit::{At, Error, Result, error, fmt, time};
 use traza_web::{
@@ -8,7 +8,7 @@ use traza_web::{
     ui::{self, Item, Tone},
 };
 
-use super::{compare, file_name, page, paper, place};
+use super::{compare, file_name, page, paper, place, retention};
 use crate::{
     covered::{self, Receipt},
     issued::{self, COVERED, CaseReport, FileKind, Source, State, Status, api::download},
@@ -50,7 +50,12 @@ pub(super) fn known(caller: &Caller, case: &str, report: &str) -> Result<Known> 
 }
 
 async fn read(caller: Caller, Path((case, report)): Path<Report>) -> Out<Page> {
-    let known = known(&caller, &case, &report)?;
+    let known = match known(&caller, &case, &report) {
+        Err(error) if error.code() == "REPORT_CONTENT_REMOVED" => {
+            return Ok(gone(&caller, &case, &report)?);
+        }
+        known => known?,
+    };
     let state = &known.report.state;
     if !state.status.done() {
         return Ok(waiting(&caller, &known));
@@ -82,6 +87,27 @@ async fn read(caller: Caller, Path((case, report)): Path<Report>) -> Out<Page> {
         }
         (article)
     }))
+}
+
+/// What Traza still knows of a report whose files were removed, for whoever kept its address.
+fn gone(caller: &Caller, case: &str, report: &str) -> Result<Page> {
+    let (sheet, bound) = caller.read(|tx| {
+        Ok((Sheet::open(tx, case, caller.get::<Cases>())?, issued::bound(tx, report)?))
+    })?;
+    let was = bound.map(|bound| {
+        let day = time::date(bound.requested_at.local_date());
+        format!("Era de la versión {} del caso y se emitió el {day}. ", bound.revision)
+    });
+    let lead = "Sus archivos se borraron al terminar el plazo del caso.";
+    Ok(page("Este informe ya se borró", case, &sheet.work.title)
+        .status(StatusCode::NOT_FOUND)
+        .lead(format!("{}{lead}", was.unwrap_or_default()))
+        .body(html! { div.row {
+            (ui::main_btn(&sheet.href("informes"), "Ver los informes del caso"))
+            @if caller.can("case:lifecycle") {
+                (ui::btn(&retention::href(case, "comprobante"), "Ver el comprobante"))
+            }
+        } }))
 }
 
 /// The way back, above a document that brings its own heading.

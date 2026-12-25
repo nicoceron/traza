@@ -23,10 +23,15 @@ PRIVATE_LIST_METADATA_SCOPE	Los datos de la lista van solo cuando los cambias.
 PRIVATE_LIST_RECHECK_REQUIRED	Una lista propia cambió. Vuelve a comparar.
 PRIVATE_LIST_TEXT_UNSAFE	El texto tiene caracteres invisibles. Escríbelo a mano en lugar de pegarlo.
 REPLACE_REQUIRES_VALID_FILE	Para reemplazar toda la lista, ninguna fila puede tener problemas.
+REPORT_ARTIFACT_INTEGRITY	Uno de los archivos no es el mismo que se emitió, así que Traza no lo tocó. Pide a quien administra la instalación que lo revise.
 REPORT_ARTIFACT_KIND_INVALID	Los informes tienen página, PDF, datos y soportes. Pediste otro archivo.
 REPORT_DERIVATIVE_INTEGRITY	El registro de esta copia está dañado. Haz otra desde el informe original.
 REPORT_FIELD_ID_INVALID	Una de las partes elegidas no existe en los informes.
 REPORT_FIELD_SELECTION_MUST_BE_SORTED_UNIQUE	Las partes van en orden alfabético y sin repetir.
+REPORT_OBJECT_PURGE_FAILED	El disco no permitió borrar uno de los archivos.
+REPORT_REMOVAL_ACKNOWLEDGEMENT_REQUIRED	Marca la casilla para confirmar que entiendes qué se borra y qué queda.
+REPORT_REMOVAL_COPIES	Las copias se borran con su informe. Para conservar una copia, quita también la marca de su informe.
+REPORT_REMOVAL_EMPTY	Elige al menos un informe.
 REPORT_TEMPLATE_NOT_FOUND	Traza no sabe preparar este tipo de informe.
 REPORT_VERSION_INVALID	La versión del informe no es válida.
 REVISION_INVALID	La versión del caso no es válida.

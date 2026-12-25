@@ -9,6 +9,7 @@ mod hooks;
 pub mod issued;
 pub mod lists;
 mod paper;
+pub mod retention;
 pub mod shares;
 pub mod tabular;
 mod ui;
@@ -22,9 +23,15 @@ pub fn routes() -> Routes {
         .merge(issued::api::routes())
         .merge(covered::api::routes())
         .merge(shares::api::routes())
+        .merge(retention::api::routes())
         .merge(ui::routes())
 }
 
 pub fn install(app: App) -> App {
-    app.finder(finder::Lists).job("reports", Duration::from_secs(60), issued::finish)
+    let every = Duration::from_secs(60);
+    app.finder(finder::Lists).job("reports", every, issued::finish).job(
+        "report-removals",
+        every,
+        retention::finish,
+    )
 }

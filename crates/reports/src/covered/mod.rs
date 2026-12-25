@@ -353,8 +353,12 @@ pub fn receipt(tx: &Tx, report: &str) -> Result<Receipt> {
 /// The last copies made from a report, newest first.
 pub fn copies(tx: &Tx, report: &str) -> Result<Vec<Receipt>> {
     let ids = tx.values::<String>(
-        "SELECT d.report_id FROM report_derivative d JOIN work_report w ON w.report_id = d.report_id
-         WHERE d.tenant_id = ? AND d.parent_report_id = ? ORDER BY w.requested_at DESC LIMIT 20",
+        "SELECT d.report_id FROM report_derivative d
+         JOIN reports_report_request r ON r.report_id = d.report_id
+         JOIN work_report w ON w.report_id = d.report_id
+         WHERE d.tenant_id = ? AND d.parent_report_id = ? AND r.status <> 'failed'
+           AND NOT EXISTS (SELECT 1 FROM report_removal_member m WHERE m.report_id = d.report_id)
+         ORDER BY w.requested_at DESC LIMIT 20",
         (tx.tenant()?, report),
     )?;
     ids.iter().map(|id| receipt(tx, id)).collect()

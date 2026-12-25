@@ -308,6 +308,22 @@ pub fn withdraw(tx: &Tx, share: &str, body: &Withdraw, key: &Key) -> Result<Shar
     Ok(share)
 }
 
+/// Ends every link to a report whose files are going away, and closes it wherever it is open.
+pub(crate) fn end(tx: &Tx, report: &str) -> Result<()> {
+    let of = (tx.now(), tx.tenant()?, report);
+    tx.run(
+        "UPDATE lifecycle_share_session SET revoked_at = ?1 WHERE revoked_at IS NULL AND share_id IN
+            (SELECT share_id FROM lifecycle_report_share WHERE tenant_id = ?2 AND report_id = ?3)",
+        of,
+    )?;
+    tx.run(
+        "UPDATE lifecycle_report_share SET revoked_at = ?1
+         WHERE tenant_id = ?2 AND report_id = ?3 AND revoked_at IS NULL",
+        of,
+    )?;
+    Ok(())
+}
+
 const ROW: &str = "SELECT payload_json, revoked_at FROM lifecycle_report_share";
 const NEWEST: &str = "ORDER BY json_extract(payload_json, '$.created_at') DESC, share_id";
 
