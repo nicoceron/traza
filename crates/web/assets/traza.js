@@ -32,12 +32,18 @@ function mark(control, text) {
   control.setAttribute("aria-invalid", "true");
 }
 
+// A field that needs attention may be inside something closed.
+function unfold(control) {
+  for (let fold = control.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+}
+
 function showError(form, error) {
   $$(".error", form).forEach((node) => node.remove());
   const name = error.field?.split(".")[0];
   const input = name && form.elements.namedItem(name);
   const control = input instanceof RadioNodeList ? input[0] : input;
   if (control && control.type !== "hidden") {
+    unfold(control);
     mark(control, error.safe_message);
     return control.focus();
   }
@@ -52,6 +58,7 @@ function problem({ validity: is, type, tagName, min, max }) {
   const limit = (value) => (type === "date" ? day(value) : value);
   if (is.valueMissing && type === "file") return "Elige un archivo.";
   if (is.valueMissing && (type === "radio" || tagName === "SELECT")) return "Elige una opción.";
+  if (is.valueMissing && type === "checkbox") return "Marca esta casilla para continuar.";
   if (is.valueMissing) return "Completa este campo.";
   if (is.typeMismatch && type === "email") return "Escribe el correo completo, como nombre@empresa.com.";
   if (is.typeMismatch) return "Escribe la dirección completa, empezando por https://.";
@@ -68,7 +75,7 @@ addEventListener(
     mark(event.target, problem(event.target));
     if (firstProblem) return;
     firstProblem = event.target;
-    for (let fold = firstProblem.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+    unfold(firstProblem);
     firstProblem.focus();
     setTimeout(() => (firstProblem = null));
   },
@@ -114,8 +121,11 @@ function show(html) {
   $("main").replaceWith(fresh);
   document.title = page.title;
   busy(false);
-  scrollTo(0, 0);
   start(fresh);
+  // A form that comes back with one more part leaves the person in that part.
+  const part = $("[autofocus]", fresh);
+  if (part) return part.focus();
+  scrollTo(0, 0);
   $("h2, h1", fresh)?.setAttribute("tabindex", "-1");
   $("h2, h1", fresh)?.focus({ preventScroll: true });
 }
@@ -356,11 +366,21 @@ addEventListener("keydown", (event) => {
   }
 });
 
+// Fields that only matter for some answers of the same form.
+function fit(form) {
+  for (const part of $$("[data-when]", form)) {
+    const value = form.elements.namedItem(part.dataset.when)?.value ?? "";
+    part.hidden = !part.dataset.is.split("|").includes(value);
+  }
+}
+addEventListener("change", (event) => event.target.form && fit(event.target.form));
+
 function start(root) {
   const all = (selector) => [...(root.matches?.(selector) ? [root] : []), ...$$(selector, root)];
   all("[data-poll]").forEach(poll);
   all(".omni").forEach(omnibox);
   all("[data-open]").forEach((dialog) => dialog.showModal());
+  all("form").forEach(fit);
   all(".flash").forEach((flash) => setTimeout(() => flash.remove(), 7000));
 }
 start(document);

@@ -87,7 +87,6 @@ pub struct Comparison {
 #[derive(Debug, Clone)]
 pub struct Selected {
     pub work: Revision,
-    pub evidence: Evidence,
     pub result: Evaluation,
 }
 
@@ -178,7 +177,8 @@ impl Selector {
     }
 }
 
-fn evidence(result: &Evaluation) -> Result<Evidence> {
+/// A calculated scenario as a case keeps it.
+pub fn evidence(result: &Evaluation) -> Result<Evidence> {
     let id = format!("scenario-{}", result.sha256);
     let identity = identity(result);
     let kind = EvidenceKind::Scenario;
@@ -222,7 +222,7 @@ pub fn selected(tx: &Tx, cases: &Cases, case: &str, selector: &Selector) -> Resu
     let mut found = work.evidence.iter().filter(|item| item.evidence_id == selector.evidence_id);
     let evidence = match (found.next(), found.next()) {
         (Some(only), None) if work.kind == Kind::Market && only.kind == EvidenceKind::Scenario => {
-            only.clone()
+            only
         }
         _ => {
             return Err(Error::invalid(
@@ -234,8 +234,8 @@ pub fn selected(tx: &Tx, cases: &Cases, case: &str, selector: &Selector) -> Resu
     if evidence.sha256 != selector.evidence_sha256 {
         return Err(moved());
     }
-    let result = verified(&evidence)?;
-    Ok(Selected { work, evidence, result })
+    let result = verified(evidence)?;
+    Ok(Selected { work, result })
 }
 
 /// Opens a case with a scenario.
@@ -298,15 +298,8 @@ pub fn revise(tx: &Tx, cases: &Cases, case: &str, body: &Revise, key: &Key) -> R
     let edit = EditPreview { baseline: body.baseline.clone(), scenario: body.scenario.clone() };
     let reviewed = preview(tx, cases, case, &edit)?;
     check_reviewed(body, &reviewed)?;
-    let scenarios = prior.evidence.iter().filter(|item| item.kind == EvidenceKind::Scenario);
-    if scenarios.count() != 1 {
-        return Err(Error::invalid(
-            "SCENARIO_SELECTION_INVALID",
-            "Este caso tiene varios escenarios. Guarda el nuevo en otro caso.",
-        ));
-    }
     let mut draft = Draft::from(&prior);
-    rescope(&mut draft, &body.scenario);
+    rescope(&mut draft, &reviewed.difference.baseline.request, &body.scenario);
     let replaced = &body.baseline.evidence_id;
     if draft.content.checks.iter().any(|check| check.evidence_ids.contains(replaced)) {
         return Err(Error::invalid(
@@ -346,13 +339,22 @@ fn check_reviewed(body: &Revise, reviewed: &Comparison) -> Result<()> {
     Ok(())
 }
 
-/// The case follows its scenario: same title, question, place and date.
-fn rescope(draft: &mut Draft, scenario: &Scenario) {
-    draft.title = Str::clip(&scenario.title);
+/// The case follows its scenario in everything it took from it. A title or a question that
+/// someone wrote for the case itself stays.
+fn rescope(draft: &mut Draft, before: &Scenario, after: &Scenario) {
+    if *draft.title == *before.title {
+        draft.title = Str::clip(&after.title);
+    }
     let scope = &mut draft.content.scope;
-    scope.question = scenario.scope.question.clone();
-    scope.geography = scenario.scope.geography.clone();
-    scope.as_of = scenario.scope.as_of;
+    if scope.question == before.scope.question {
+        scope.question = after.scope.question.clone();
+    }
+    if scope.geography == before.scope.geography {
+        scope.geography = after.scope.geography.clone();
+    }
+    if scope.as_of == before.scope.as_of {
+        scope.as_of = after.scope.as_of;
+    }
     draft.content.decision = Decision::default();
     for check in draft.content.checks.as_mut_slice() {
         check.review = Review::Unreviewed;

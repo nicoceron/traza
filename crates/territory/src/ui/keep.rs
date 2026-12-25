@@ -5,9 +5,11 @@ use serde::{Deserialize, Serialize};
 use traza_cases::{
     Cases, WorkFilter,
     ui::back,
-    work::{Content, CreateWork, Kind, Scope},
+    work::{Content, CreateWork, Kind, Revision, Scope},
 };
-use traza_kit::{Check, Error, Identifier, List, Result, Rule, Str, Text, canonical, time::today};
+use traza_kit::{
+    Check, Error, Identifier, List, Result, Rule, Str, Text, canonical, text::excerpt, time::today,
+};
 use traza_web::{
     Caller, Form, Html, Out, Response, Routes, html,
     ui::{self, Choice},
@@ -142,17 +144,22 @@ pub fn way_down() -> Html {
     html! { " " a href="#guardar" { "Ir a los datos del caso" } }
 }
 
-/// The two ways of keeping what the page shows. They go outside the part that changes, so
-/// changing an option does not erase what the person wrote.
-pub fn forms(caller: &Caller, title: &str) -> Result<Html> {
+/// The latest market cases, to add something to one of them.
+pub fn market_cases(caller: &Caller) -> Result<Vec<Choice>> {
     let filter = WorkFilter { kind: Some(Kind::Market), ..WorkFilter::default() };
     let cases = caller.get::<Cases>();
     let open = caller.read(|tx| cases.revisions(tx, &filter, None, CASES))?.items;
-    let choices = open.iter().map(|work| {
-        let name = work.title.as_str();
+    let choice = |work: &Revision| {
         let value = format!("{}@{}", work.case_id, work.revision);
-        Choice::new(value, traza_kit::text::excerpt(name, 70))
-    });
+        Choice::new(value, excerpt(&work.title, 70))
+    };
+    Ok(open.iter().map(choice).collect())
+}
+
+/// The two ways of keeping what the page shows. They go outside the part that changes, so
+/// changing an option does not erase what the person wrote.
+pub fn forms(caller: &Caller, title: &str) -> Result<Html> {
+    let open = market_cases(caller)?;
     let key = |id: &str, body: Html| {
         html! {
             form.fields id=(id) method="post" action="/markets/guardar" {
@@ -178,7 +185,7 @@ pub fn forms(caller: &Caller, title: &str) -> Result<Html> {
                 section {
                     h2 { "Usar un caso que ya tienes" }
                     (key(EXISTING, html! {
-                        (ui::select("caso", "Caso de mercado", choices.collect()))
+                        (ui::select("caso", "Caso de mercado", open))
                         p.muted { "Si el caso ya tenía una decisión, vuelve a quedar pendiente para que la revises con estas cifras." }
                         (ui::submit("Agregar a ese caso"))
                     }))
@@ -254,7 +261,8 @@ async fn save(caller: Caller, Form(key, form): Form<Keeping>) -> Out<Response> {
     Ok(back(&saved.case_id, "evidencia", message))
 }
 
-fn target(value: &str) -> Result<(String, i64)> {
+/// The case and version that a choice of [`market_cases`] names.
+pub fn target(value: &str) -> Result<(String, i64)> {
     let (case, revision) = value.rsplit_once('@').ok_or_else(unreadable)?;
     Ok((case.into(), revision.parse().map_err(|_| unreadable())?))
 }

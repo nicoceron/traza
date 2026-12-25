@@ -3,6 +3,7 @@
 pub mod departments;
 pub mod figures;
 pub mod places;
+pub mod scenarios;
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -16,6 +17,7 @@ use crate::brief::{
     places::{self as compared, PlacesBrief},
     published::{self, PublishedBrief},
 };
+use crate::scenario;
 
 /// Draws a piece of evidence of this section. `None` when it belongs to another one.
 pub fn draw(evidence: &Evidence) -> Option<Html> {
@@ -38,6 +40,7 @@ pub fn draw(evidence: &Evidence) -> Option<Html> {
             let cells: Vec<String> = brief.items.iter().map(Value::to_string).collect();
             Some(figures::context(&brief, &figures::rows(cells.iter().map(String::as_str))?))
         }
+        scenario::RESULT => Some(scenarios::draw(&open(evidence)?, &evidence.evidence_id)),
         _ => None,
     }
 }

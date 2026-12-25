@@ -28,6 +28,7 @@ fn digits(units: u128) -> u32 {
 impl Exact {
     pub const ZERO: Self = Self { units: 0, scale: 0 };
     pub const ONE: Self = Self { units: 1, scale: 0 };
+    pub const HUNDRED: Self = Self { units: 1, scale: -2 };
 
     fn new(mut units: u128, mut scale: i64) -> Self {
         if units == 0 {

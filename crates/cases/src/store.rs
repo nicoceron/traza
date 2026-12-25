@@ -612,6 +612,25 @@ impl Cases {
         Ok(Page { items, next_cursor })
     }
 
+    /// Newest version of the latest cases that hold some kind of evidence.
+    pub fn holding(&self, tx: &Tx, kind: EvidenceKind, limit: usize) -> Result<Vec<Revision>> {
+        tx.require("case:read")?;
+        let cases: Vec<String> = tx.all(
+            &format!(
+                "SELECT w.case_id FROM work_revision w JOIN cases_case c ON c.case_id = w.case_id
+                 WHERE w.tenant_id = ?1 AND {VISIBLE}
+                   AND w.revision = (SELECT max(v.revision) FROM work_revision v
+                        WHERE v.tenant_id = w.tenant_id AND v.case_id = w.case_id)
+                   AND EXISTS (SELECT 1 FROM json_each(w.payload_json, '$.evidence') e
+                        WHERE e.value ->> '$.kind' = ?2)
+                 ORDER BY w.updated_at DESC, w.case_id DESC LIMIT ?3"
+            ),
+            (tx.tenant()?, kind, limit as i64),
+            |row| row.get(0),
+        )?;
+        cases.iter().map(|case| self.load(tx, case, None)).collect()
+    }
+
     /// What still prevents an approval, and whether the quotes can be compared.
     pub fn readiness(&self, tx: &Tx, case: &str) -> Result<Readiness> {
         let work = self.get(tx, case, None)?;

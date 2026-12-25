@@ -14,6 +14,7 @@ mod place;
 mod review;
 pub mod saved;
 mod saving;
+mod scenarios;
 mod sectors;
 mod start;
 mod surveys;
@@ -44,6 +45,7 @@ pub fn routes() -> Routes {
         .merge(answerable::routes())
         .merge(surveys::routes())
         .merge(review::routes())
+        .merge(scenarios::routes())
 }
 
 /// A page below the start of the section.

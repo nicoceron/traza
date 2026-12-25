@@ -30,8 +30,8 @@ choice! {
     pub enum Unit {
         SquareMetres = "m2" => "m²",
         SurfaceRatio = "surface_ratio" => "m² pintables por m² de área",
-        Coats = "coats" => "capas",
-        Coverage = "m2_per_litre" => "m² por litro y capa",
+        Coats = "coats" => "manos",
+        Coverage = "m2_per_litre" => "m² por litro y mano",
         Fraction = "fraction" => "fracción de 0 a 1",
         Rooms = "rooms" => "habitaciones",
         Days = "days" => "días",
@@ -211,7 +211,7 @@ const fn needed(key: &'static str, label: &'static str, unit: Unit, positive: bo
 const PAINT: [Needed; 5] = [
     needed("area", "Área", Unit::SquareMetres, true),
     needed("surface_ratio", "Superficie pintable", Unit::SurfaceRatio, true),
-    needed("coats", "Capas", Unit::Coats, true),
+    needed("coats", "Manos de pintura", Unit::Coats, true),
     needed("coverage", "Rendimiento de la pintura", Unit::Coverage, true),
     needed("waste", "Desperdicio", Unit::Fraction, false),
 ];
@@ -236,7 +236,7 @@ impl Template {
     pub fn formula(self) -> &'static str {
         match self {
             Self::Paint => {
-                "Área × superficie pintable × capas ÷ rendimiento de la pintura × (1 + desperdicio)"
+                "Área × superficie pintable × manos ÷ rendimiento de la pintura × (1 + desperdicio)"
             }
             Self::Laundry => "Habitaciones × días de operación × ocupación × ropa por habitación",
             Self::DeliveredCost => {
@@ -340,6 +340,12 @@ impl Scenario {
             let key: &str = &cost.cost_id;
             (key, format!("costs[{index}].amount"), &cost.amount)
         }))
+    }
+
+    /// Keys in the order of the formula, which is the one people expect to read.
+    pub fn keys(&self) -> impl Iterator<Item = &str> {
+        let formula = self.template.inputs().iter().map(|needed| needed.key);
+        formula.chain(self.costs().iter().map(|cost| &*cost.cost_id))
     }
 
     pub fn input(&self, key: &str) -> Option<&Input> {

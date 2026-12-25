@@ -11,8 +11,8 @@ pub use data::{
     Cell, Column, Table, cell, facts, facts_lines, figures, num, pager, pager_for, table,
 };
 pub use form::{
-    Choice, Field, check, choices, date, email, file, form, hidden, money, multi, number, password,
-    radios, search, select, submit, swap_form, tel, text, textarea, url_field,
+    Choice, Field, check, choices, date, decimal, email, file, form, hidden, money, multi, number,
+    password, radios, search, select, submit, swap_form, tel, text, textarea, url_field, when,
 };
 pub use page::{Live, LiveStatus, Origin, Page, Section, fault_page};
 pub use parts::{

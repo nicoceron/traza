@@ -8,12 +8,12 @@ mod exact;
 mod model;
 pub mod work;
 
-pub use compare::{Difference, Reason, difference};
+pub use compare::{Difference, difference};
 pub use evaluate::{Evaluation, Swing, evaluate};
 pub use exact::{Amount, Exact};
 pub use model::{
-    AreaBasis, Bounds, Cost, CostKind, Input, Key, Needed, Origin, Scenario, Schema, Scope,
-    TaxBasis, Template, Unit,
+    AreaBasis, Bounds, Cost, CostKind, Input, Key, Origin, Scenario, Schema, Scope, TaxBasis,
+    Template, Unit,
 };
 
 /// Kind of a saved result, which says how to draw it.

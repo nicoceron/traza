@@ -148,6 +148,11 @@ impl Chart<'_> {
 
     /// Estimates with their confidence interval: label, low, estimate, high.
     pub fn intervals(&self, rows: &[(String, f64, f64, f64)]) -> Html {
+        self.ranges(["Límite inferior", "Estimación", "Límite superior"], rows)
+    }
+
+    /// The same drawing for ranges that are not estimates, with the names of their three values.
+    pub fn ranges(&self, names: [&str; 3], rows: &[(String, f64, f64, f64)]) -> Html {
         let scale = Scale::new(rows.iter().flat_map(|row| [row.1, row.3]));
         let plot = html! {
             div.ranges {
@@ -172,12 +177,7 @@ impl Chart<'_> {
                 }
             }
         };
-        let columns = [
-            Column::new(self.axis),
-            Column::num("Límite inferior"),
-            Column::num("Estimación"),
-            Column::num("Límite superior"),
-        ];
+        let columns = std::iter::once(Column::new(self.axis)).chain(names.map(Column::num));
         let data = table(columns).rows(rows.iter().map(|(name, low, middle, high)| {
             vec![
                 cell(name.as_str()),

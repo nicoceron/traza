@@ -416,6 +416,7 @@
 
   .ranges { display: grid; font-size: .9375rem; }
   .ranges > div { display: grid; grid-template-columns: minmax(7rem, 14rem) minmax(0, 1fr); gap: 1rem; align-items: center; min-height: 2.25rem; }
+  .ranges > div > span { padding-block: .25rem; }
   .ranges > div:not(.foot):is(:hover, :focus-visible) { background: var(--mist); }
   .ranges .band { position: relative; align-self: stretch; margin-inline: .5rem 1.25rem; }
   .ranges .band > * { position: absolute; left: calc(var(--x) * 1%); }
