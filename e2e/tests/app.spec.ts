@@ -67,6 +67,26 @@ test("se abre sin configurar nada, se cierra desde una página y conserva lo gua
   await named(page, "Papelería del Norte");
 });
 
+test("la primera página pregunta con qué datos empezar y desde un teléfono se llega a todo", async ({ page }) => {
+  const { origin } = await start();
+  await page.goto(origin);
+  await expect(page.getByRole("heading", { name: "Elige con qué datos empezar" })).toBeVisible();
+  await look(page);
+  await button(page, "Ver con ejemplos").click();
+  await expect(status(page, "Datos de ejemplo")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "¿Qué quieres averiguar?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Elige con qué datos empezar" })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const bar = page.getByRole("navigation", { name: "Principal" });
+  await expect(bar.getByRole("link", { name: "Casos" })).toHaveCount(0);
+  await bar.getByText("Más", { exact: true }).click();
+  await bar.getByRole("link", { name: "Casos" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Casos" })).toBeVisible();
+  await bar.getByText("Más", { exact: true }).click();
+  await expect(bar.getByRole("link", { name: "Casos" })).toHaveAttribute("aria-current", "page");
+});
+
 test("los datos de ejemplo se ponen y se quitan, y nunca se mezclan con los reales", async ({ page }) => {
   const { origin } = await start();
   const table = `${origin}/sources/jbjy-vk9h`;
@@ -150,7 +170,8 @@ test("una copia dañada se rechaza y no toca nada", async ({ page }) => {
   const file = join(place.path, "mia.zip");
   await run(place.path, ["copia", file]);
   const bytes = await readFile(file);
-  bytes.fill(0, bytes.length / 2, bytes.length / 2 + 400);
+  const middle = Math.floor(bytes.length / 2);
+  bytes.fill(0, middle, middle + 400);
   await writeFile(file, bytes);
   expect(await run(place.path, ["recuperar", file])).toMatchObject({
     code: 1,
@@ -185,6 +206,17 @@ test("si otro programa usa el puerto, Traza lo dice o busca el siguiente", async
     err: `Otro programa usa el puerto ${port}. Elige otro con --puerto.`,
   });
   other.close();
+
+  // Without a port, two workspaces open side by side.
+  const places = [place.path, join(place.path, "otro")];
+  const both = await Promise.all(places.map((path) => open(path, [])));
+  try {
+    const ports = both.map(({ origin }) => Number(new URL(origin).port));
+    expect(new Set(ports).size).toBe(2);
+    for (const found of ports) expect(found >= 3000 && found <= 3010).toBe(true);
+  } finally {
+    await Promise.all(both.map((one) => one.stop()));
+  }
 });
 
 test("la demostración vive aparte del espacio de trabajo", async ({ page }) => {

@@ -65,6 +65,11 @@ const FOLLOW: &[Entry] = &[
     guarded(Section::Lists, "/lists", "Listas propias", "private_list:screen"),
 ];
 
+const SETTINGS: Entry = entry(Section::Settings, "/ajustes", "Ajustes");
+
+/// How many links fit at the bottom of a phone. The others open from "Más".
+const ON_PHONES: usize = 4;
+
 /// A source a page relies on, shown in its margin with its cut-off.
 #[derive(Debug, Clone)]
 pub struct Origin {
@@ -414,17 +419,30 @@ fn rail(section: Section, viewer: Option<&crate::Viewer>) -> Html {
             li { a href=(entry.href) aria-current=[(entry.section == section).then_some("page")] { (entry.label) } }
         }
     };
+    let settings = viewer.map(|_| &SETTINGS);
+    let rest = || {
+        MAIN.iter()
+            .filter(visible)
+            .skip(ON_PHONES)
+            .chain(FOLLOW.iter().filter(visible))
+            .chain(settings)
+    };
     html! {
         nav.rail aria-label="Principal" {
             ul {
                 @for entry in MAIN.iter().filter(visible) { (link(entry)) }
-                li.all { a href="/ajustes" { "Más" } }
+                li.all {
+                    details.menu {
+                        summary data-here[rest().any(|entry| entry.section == section)] { "Más" }
+                        ul { @for entry in rest() { (link(entry)) } }
+                    }
+                }
             }
             @if viewer.is_some() {
                 h2 { "Seguimiento" }
                 ul { @for entry in FOLLOW.iter().filter(visible) { (link(entry)) } }
                 h2 { "Espacio de trabajo" }
-                ul { (link(&entry(Section::Settings, "/ajustes", "Ajustes"))) }
+                ul { (link(&SETTINGS)) }
             }
         }
     }

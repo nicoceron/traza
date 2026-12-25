@@ -210,7 +210,7 @@ fn reroute() -> Result<Vec<(String, Url)>> {
 /// A person at their computer reads what matters. A server writes everything, one line each,
 /// for the program that collects it.
 fn logs(mode: Mode) {
-    let filter = |usual| EnvFilter::try_from_default_env().unwrap_or_else(|_| usual);
+    let filter = |usual| EnvFilter::try_from_default_env().unwrap_or(usual);
     if mode == Mode::Local {
         tracing_subscriber::fmt()
             .with_env_filter(filter(EnvFilter::new("warn")))

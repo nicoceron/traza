@@ -20,7 +20,7 @@ pub(super) fn routes() -> Routes {
 }
 
 /// Changing where everybody's data comes from belongs to who looks after the installation.
-const PERMISSION: &str = "source:operate";
+pub(super) const PERMISSION: &str = "source:operate";
 
 async fn data(caller: Caller) -> Out<Page> {
     let supplier = caller.get::<Arc<Supplier>>();
@@ -69,6 +69,9 @@ fn choice(now: Supply, allowed: bool) -> Html {
 #[serde(deny_unknown_fields)]
 struct Chosen {
     modo: Supply,
+    /// Chosen on the first page, where the person wants to stay.
+    #[serde(default)]
+    inicio: bool,
 }
 unchecked!(Chosen);
 
@@ -80,7 +83,7 @@ async fn choose(caller: Caller, Form(_, form): Form<Chosen>) -> Out<Response> {
     }
     caller.write(|tx| supply::choose(tx, form.modo))?;
     Supplier::apply(&caller.app)?;
-    Ok(redirect_with("/datos", form.modo.label()))
+    Ok(redirect_with(if form.inicio { "/" } else { "/datos" }, form.modo.label()))
 }
 
 fn copies(lake: &Lake, now: Supply) -> traza_kit::Result<Html> {
