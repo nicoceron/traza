@@ -1,7 +1,6 @@
 //! The documents of a case: what came in, what was read from it and what is still missing.
 
 use traza_cases::{Cases, ui::Sheet};
-use traza_db::Tx;
 use traza_kit::{Error, Result, fmt, time};
 use traza_web::{
     Caller, Fault, Html, Out, Page, Path, Response, Routes, Upload,
@@ -47,12 +46,6 @@ struct Papers {
     owners: Vec<Declaration>,
 }
 
-/// Whether the team may see a file: its own, or one the other company handed in. Until then the
-/// company can still take it back, and nobody hears about those it took back.
-pub(super) fn ours(tx: &Tx, document: &Document) -> Result<bool> {
-    Ok(document.request_id.is_none() || intake::submitted(tx, document)?)
-}
-
 async fn overview(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
     let antivirus = caller.get::<Records>().antivirus.is_some();
@@ -65,7 +58,7 @@ async fn overview(caller: Caller, Path(case): Path<String>) -> Out<Page> {
         };
         let (mut files, mut waiting, mut left) = (Vec::new(), 0, 0);
         for view in document::of_case(tx, &case)? {
-            if ours(tx, &view.document)? {
+            if document::ours(tx, &view.document)? {
                 files.push(view);
             } else if open(&view.document) && !view.document.quarantine.removed() {
                 waiting += 1;

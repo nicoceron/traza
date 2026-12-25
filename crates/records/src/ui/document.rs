@@ -10,9 +10,7 @@ use traza_web::{
 };
 
 use super::{
-    back, danger_form,
-    documents::ours,
-    href, inside,
+    back, danger_form, href, inside,
     note::{Draft, Noted, marked},
     words,
 };
@@ -44,7 +42,7 @@ pub(super) fn find(tx: &Tx, case: &str, id: &str) -> Result<(DocumentView, Optio
     if *view.document.case_id != *case {
         return Err(Document::missing());
     }
-    if !ours(tx, &view.document)? {
+    if !document::ours(tx, &view.document)? {
         return Err(if view.document.quarantine.removed() {
             Document::missing()
         } else {

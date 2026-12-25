@@ -16,7 +16,7 @@ use traza_kit::{
 
 use crate::{
     chain,
-    document::{Document, DocumentView, Reason, RetentionBinding},
+    document::{self, Document, DocumentView, Reason, RetentionBinding},
     extraction::Extraction,
     intake::{self, event},
     portal::Submission,
@@ -156,7 +156,7 @@ pub fn kept_one(tx: &Tx, id: &str) -> Result<Kept> {
 fn describe(tx: &Tx, id: &str, case_title: String) -> Result<Kept> {
     let document: Document = chain::load(tx, id, None)?;
     let lifecycle = lifecycle::get(tx, &document.case_id)?;
-    let handed_in = intake::submitted(tx, &document)?;
+    let handed_in = document::submitted(tx, &document)?;
     Ok(Kept {
         blockers: blockers(&lifecycle, tx.now(), document.deletion.is_some(), handed_in),
         label: label(tx, &document)?,

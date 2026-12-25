@@ -272,6 +272,32 @@ impl DocumentView {
     }
 }
 
+/// Whether the outside company already handed this file in.
+pub(crate) fn submitted(tx: &Tx, document: &Document) -> Result<bool> {
+    let Some(request) = &document.request_id else { return Ok(false) };
+    tx.exists(
+        "SELECT 1 FROM kyb_submission s, json_each(s.payload_json, '$.documents') d
+         WHERE s.tenant_id = ? AND s.request_id = ? AND d.value ->> '$.document_id' = ?",
+        (tx.tenant()?, request, &document.document_id),
+    )
+}
+
+/// Whether a file belongs to the team: its own, or one the other company handed in. Until then
+/// the company can still take it back, and nobody hears about those it took back.
+pub(crate) fn ours(tx: &Tx, document: &Document) -> Result<bool> {
+    Ok(document.request_id.is_none() || submitted(tx, document)?)
+}
+
+/// Fails unless the team may read a file and work with what it says.
+pub(crate) fn usable(tx: &Tx, document: &Document) -> Result<()> {
+    document.released()?;
+    if ours(tx, document)? {
+        return Ok(());
+    }
+    let why = "La otra empresa subió este archivo, pero todavía no ha enviado su respuesta.";
+    Err(Error::conflict("DOCUMENT_NOT_RELEASED", why))
+}
+
 /// The words of one page.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PageText {
@@ -402,6 +428,7 @@ pub fn page(tx: &Tx, id: &str, number: u32) -> Result<PageText> {
     if !(1..=count).contains(&number) {
         return Err(no_page());
     }
+    usable(tx, &document)?;
     let text = content(tx, id, "page", &page_key(number))?.ok_or_else(|| {
         Error::integrity("PAGE_TEXT_MISSING", "Falta el texto guardado de esa página.")
     })?;

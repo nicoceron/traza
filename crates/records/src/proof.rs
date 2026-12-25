@@ -189,7 +189,7 @@ pub fn propose(tx: &Tx, cases: &Cases, case: &str, body: &Propose, key: &Key) ->
         if *document.case_id != *case {
             return Err(document::Document::missing());
         }
-        document.released()?;
+        document::usable(tx, &document)?;
         let asked_sha256 = question(&rule)?;
         let repeated = of_case(tx, case)?.iter().any(|proof| {
             let counts = match proof.state {

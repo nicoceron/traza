@@ -324,7 +324,7 @@ pub(crate) fn rescan(tx: &Tx, id: &str, body: &Rescan, key: &Key) -> Result<Docu
 /// The file someone is about to download. Opening it leaves a trace, whatever happens next.
 pub(crate) fn access(tx: &Tx, id: &str, antivirus: bool) -> Result<Document> {
     let document = document::open(tx, id)?;
-    document.released()?;
+    document::usable(tx, &document)?;
     if antivirus && unscanned(&document) {
         return Err(Error::conflict(
             "DOCUMENT_NOT_RELEASED",
@@ -348,16 +348,6 @@ pub(crate) fn on_hold(tx: &Tx, case: &str) -> Result<bool> {
     tx.exists(
         "SELECT 1 FROM lifecycle_hold WHERE tenant_id = ? AND case_id = ? AND released_at IS NULL",
         (tx.tenant()?, case),
-    )
-}
-
-/// Whether the outside company already handed this file in.
-pub(crate) fn submitted(tx: &Tx, document: &Document) -> Result<bool> {
-    let Some(request) = &document.request_id else { return Ok(false) };
-    tx.exists(
-        "SELECT 1 FROM kyb_submission s, json_each(s.payload_json, '$.documents') d
-         WHERE s.tenant_id = ? AND s.request_id = ? AND d.value ->> '$.document_id' = ?",
-        (tx.tenant()?, request, &document.document_id),
     )
 }
 
@@ -403,7 +393,7 @@ pub(crate) fn removable(tx: &Tx, document: &Document) -> Result<()> {
             "Hay una orden de conservar este caso. Mientras siga activa, sus documentos no se pueden eliminar.",
         ));
     }
-    if submitted(tx, document)? {
+    if document::submitted(tx, document)? {
         return Err(Error::conflict(
             "DOCUMENT_SUBMITTED",
             "La otra empresa ya entregó este documento. Solo se elimina cuando vence el plazo de conservación del caso.",
@@ -448,7 +438,7 @@ pub(crate) fn withdraw(
 /// Removes a file of a request that was never handed in.
 pub(crate) fn withdraw_unsent(tx: &Tx, id: &str, reason: &str) -> Result<Document> {
     let prior: Document = chain::load(tx, id, None)?;
-    if prior.request_id.is_none() || submitted(tx, &prior)? {
+    if document::ours(tx, &prior)? {
         return Err(Error::conflict("DOCUMENT_SUBMITTED", "Ese documento ya se entregó."));
     }
     if prior.quarantine.removed() {

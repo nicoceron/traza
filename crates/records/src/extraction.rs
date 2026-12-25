@@ -336,7 +336,7 @@ fn locate(tx: &Tx, body: &Record) -> Result<(Document, Locator)> {
     if (document.revision, &document.sha256) != (body.document_revision, &body.document_sha256) {
         return Err(intake::changed());
     }
-    document.released()?;
+    document::usable(tx, &document)?;
     let pieces = document.pieces().unwrap_or(MAX_PAGES as u32);
     if body.page_number > pieces {
         return Err(Error::invalid("PAGE_NOT_FOUND", "Ese documento no tiene esa página.")
