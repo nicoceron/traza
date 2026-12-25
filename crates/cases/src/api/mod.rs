@@ -3,6 +3,7 @@
 mod drafts;
 mod identity;
 mod lifecycle;
+mod workspace;
 
 use http::Method;
 use serde::Deserialize;
@@ -131,6 +132,7 @@ pub fn routes() -> Routes {
         .merge(drafts::routes())
         .merge(identity::routes())
         .merge(lifecycle::routes())
+        .merge(workspace::routes())
         .merge(ui::routes())
 }
 

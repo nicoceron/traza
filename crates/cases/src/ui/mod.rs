@@ -4,6 +4,7 @@
 //! draw. Forms post to their own tab, change the case through [`Cases::edit`] or a command, and
 //! come back with a short confirmation.
 
+mod assign;
 mod changes;
 mod checks;
 mod deal;
@@ -43,6 +44,7 @@ use crate::{
 pub(crate) fn routes() -> Routes {
     Routes::new()
         .merge(list::routes())
+        .merge(assign::routes())
         .merge(start::routes())
         .merge(summary::routes())
         .merge(evidence::routes())

@@ -345,25 +345,30 @@ pub struct Acknowledgement {
     pub reason: String,
 }
 
+/// Required checks of an indexed version `p` that rest on nothing.
+pub(crate) const MISSING: &str = "(SELECT count(*) FROM review_queue_evidence e
+    WHERE e.sequence = p.sequence AND (e.missing = 1 OR e.observed_from > :asof))";
+
+/// Required checks of an indexed version `p` whose evidence ended, by its own date or because
+/// the private list it was compared with has a newer version.
+pub(crate) const STALE: &str = "(SELECT count(*) FROM review_queue_evidence e
+    WHERE e.sequence = p.sequence AND e.missing = 0 AND e.observed_from <= :asof
+      AND (e.valid_until <= :asof OR EXISTS (SELECT 1 FROM private_list_case_use u
+        WHERE u.tenant_id = p.tenant_id AND u.case_id = p.case_id AND u.case_revision = p.revision
+          AND u.check_id = e.check_id AND u.required = 1 AND NOT EXISTS (
+            SELECT 1 FROM private_list_revision h WHERE h.tenant_id = u.tenant_id
+              AND h.list_id = u.list_id AND h.status = 'active'
+              AND h.content_version = u.list_version AND h.retain_until >= :day
+              AND h.review_due_on >= :day AND h.revision = (SELECT max(r.revision)
+                FROM private_list_revision r WHERE r.tenant_id = u.tenant_id
+                  AND r.list_id = u.list_id)))))";
+
 /// Every open case with its live counts, ranked by the rule of its policy.
 fn ranked() -> String {
     let [gaps, findings] = [Priority::GapsFirst, Priority::FindingsFirst].map(Priority::as_str);
     format!(
         "WITH available AS (
-          SELECT p.*,
-            (SELECT count(*) FROM review_queue_evidence e WHERE e.sequence = p.sequence
-               AND (e.missing = 1 OR e.observed_from > :asof)) AS missing_required,
-            (SELECT count(*) FROM review_queue_evidence e WHERE e.sequence = p.sequence
-               AND e.missing = 0 AND e.observed_from <= :asof AND (e.valid_until <= :asof OR EXISTS (
-                 SELECT 1 FROM private_list_case_use u WHERE u.tenant_id = p.tenant_id
-                   AND u.case_id = p.case_id AND u.case_revision = p.revision
-                   AND u.check_id = e.check_id AND u.required = 1 AND NOT EXISTS (
-                     SELECT 1 FROM private_list_revision h WHERE h.tenant_id = u.tenant_id
-                       AND h.list_id = u.list_id AND h.status = 'active'
-                       AND h.content_version = u.list_version AND h.retain_until >= :day
-                       AND h.review_due_on >= :day AND h.revision = (SELECT max(r.revision)
-                         FROM private_list_revision r WHERE r.tenant_id = u.tenant_id
-                           AND r.list_id = u.list_id))))) AS stale_required,
+          SELECT p.*, {MISSING} AS missing_required, {STALE} AS stale_required,
             (SELECT count(*) FROM review_queue_task t WHERE t.sequence = p.sequence
                AND t.due_date < :day) AS overdue_tasks,
             EXISTS (SELECT 1 FROM review_queue_task t WHERE t.sequence = p.sequence
@@ -468,6 +473,11 @@ const PENDING: &str = "SELECT w.payload_json FROM work_revision w
       AND NOT EXISTS (SELECT 1 FROM review_queue_projection p WHERE p.tenant_id = w.tenant_id
         AND p.case_id = w.case_id AND p.revision = w.revision) LIMIT ?2";
 
+/// Whether some case of the workspace has not been indexed yet.
+pub(crate) fn pending(tx: &Tx) -> Result<bool> {
+    tx.exists(PENDING, (tx.tenant()?, 1))
+}
+
 /// Indexes cases that came from an earlier installation. Returns whether any remain.
 pub fn backfill(tx: &Tx, limit: i64) -> Result<bool> {
     tx.require("internal:review_queue_backfill")?;
@@ -485,7 +495,7 @@ pub fn list(
 ) -> Result<QueuePage> {
     tx.require("case:read")?;
     let (tenant, actor) = (tx.tenant()?, tx.principal_id()?);
-    if tx.exists(PENDING, (tenant, 1))? {
+    if pending(tx)? {
         return Err(Error::unavailable(
             "REVIEW_QUEUE_INDEX_PENDING",
             "La cola se está preparando. Vuelve en unos segundos.",

@@ -1,7 +1,7 @@
 //! How the state of a case reads: words and map symbols.
 
 use chrono::NaiveDate;
-use traza_kit::time;
+use traza_kit::{fmt, time};
 use traza_web::{
     Html, html,
     ui::{self, Line, Mark},
@@ -10,6 +10,8 @@ use traza_web::{
 use crate::{
     Cases,
     assessment::Status,
+    folder::CaseStatus,
+    library::State,
     policy::Collection,
     relationship::RelationReview,
     work::{
@@ -50,14 +52,38 @@ pub fn disposition(value: Disposition) -> Html {
     ui::mark(mark, value.label())
 }
 
+pub fn folder(value: CaseStatus) -> Html {
+    let mark = match value {
+        CaseStatus::Open => Mark::Open,
+        CaseStatus::OnHold => Mark::Half,
+        CaseStatus::Closed => Mark::Stop,
+    };
+    ui::mark(mark, value.label())
+}
+
 /// Where a case stands, by what its kind tracks.
+pub fn state(value: State) -> Html {
+    match value {
+        State::Decision(value) => disposition(value),
+        State::Deal(value) => stage(value),
+        State::Quotes(value) => shortlist(value),
+        State::Folder(value) => folder(value),
+    }
+}
+
 pub fn status(work: &Revision) -> Html {
-    if let Some(deal) = &work.content.qualification {
-        stage(deal.status)
-    } else if let Some(list) = &work.content.shortlist {
-        shortlist(list.status)
-    } else {
-        disposition(work.content.decision.disposition)
+    state(State::of(work))
+}
+
+/// What the checks of a case still wait for.
+pub fn waits(missing: i64, stale: i64, findings: i64) -> Html {
+    let due = |count: i64, one: &str, many: &str| {
+        html! { @if count > 0 { (ui::mark(Mark::Due, &fmt::count(count, one, many))) } }
+    };
+    html! {
+        (due(missing, "verificación sin evidencia", "verificaciones sin evidencia"))
+        (due(stale, "evidencia vencida", "evidencias vencidas"))
+        (due(findings, "posible coincidencia", "posibles coincidencias"))
     }
 }
 

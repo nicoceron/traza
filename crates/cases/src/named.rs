@@ -89,6 +89,18 @@ pub(crate) fn project_purchases(tx: &Tx, saved: &OpportunityEvidence) -> Result<
     replace(tx, &saved.tenant_id, &saved.case_id, 0, named)
 }
 
+/// Whether some case of the workspace has not been read yet.
+pub(crate) fn pending(tx: &Tx) -> Result<bool> {
+    tx.exists(
+        "SELECT 1 FROM work_revision w WHERE w.tenant_id = ?1
+           AND w.revision = (SELECT max(v.revision) FROM work_revision v
+                WHERE v.tenant_id = w.tenant_id AND v.case_id = w.case_id)
+           AND NOT EXISTS (SELECT 1 FROM work_company_version n WHERE n.tenant_id = w.tenant_id
+                AND n.case_id = w.case_id AND n.revision = w.revision)",
+        [tx.tenant()?],
+    )
+}
+
 /// Reads up to `limit` cases that were saved before these rows existed. True when more remain.
 pub(crate) fn backfill(tx: &Tx, limit: i64) -> Result<bool> {
     tx.require("internal:review_queue_backfill")?;

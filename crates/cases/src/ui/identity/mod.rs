@@ -98,7 +98,7 @@ async fn list(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
                     (ui::empty(
                         "Nadie ha comparado registros todavía",
                         "Abre el caso de una contraparte y, en su evidencia, elige comparar el registro de la empresa.",
-                        ui::btn("/cases?kind=relationship", "Ver las contrapartes"),
+                        ui::btn("/cases?tipo=relationship", "Ver las contrapartes"),
                     ))
                 } @else {
                     (ui::items(page.items.iter().zip(&titles).map(|(view, title)| {
@@ -161,7 +161,7 @@ fn of_case(caller: &Caller, case: &str, query: &str) -> Out<Page> {
         return Ok(page.body(ui::empty(
             "Este caso no tiene una empresa para comparar",
             "Las comparaciones empiezan en el caso de una contraparte, que trata de una sola empresa.",
-            ui::btn("/cases?kind=relationship", "Ver las contrapartes"),
+            ui::btn("/cases?tipo=relationship", "Ver las contrapartes"),
         )));
     };
     Ok(page

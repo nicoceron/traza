@@ -180,3 +180,40 @@ export async function decide(page: Page, path: string, decision: string, reason:
   if (until) await page.getByLabel("Vence el").fill(until);
   await press(page, "Guardar decisión");
 }
+
+type Task = { title: string; owner: string; due: string | null };
+export type Work = { case_id: string; revision: number; sha256: string; content: Record<string, unknown> };
+
+/** Opens a case through the API, as an integration does. Specs that need many cases use it. */
+export async function openWork(
+  request: APIRequestContext,
+  title: string,
+  { names = ["Papeles del Llano"], owner = "usr_local", tasks = [] }: { names?: string[]; owner?: string; tasks?: Task[] } = {},
+): Promise<Work> {
+  const chosen = await Promise.all(names.map((name) => company(request, name)));
+  const reply = await request.post("/v1/workflows", {
+    headers: { "Idempotency-Key": `spec-${title.replace(/[^A-Za-z0-9]/g, "")}` },
+    data: {
+      kind: names.length > 1 ? "shortlist" : "relationship",
+      title,
+      candidate_ids: chosen.map((one) => one.candidate_id),
+      content: {
+        owner,
+        scope: { question: "¿Podemos trabajar con esta empresa?", relationship: "Proveedor", activity: "Papelería", geography: "Colombia", as_of: day(0) },
+        tasks: tasks.map((task, index) => ({ task_id: `tarea-${index}`, title: task.title, owner: task.owner, due_date: task.due })),
+      },
+    },
+  });
+  expect(reply.status(), await reply.text()).toBe(201);
+  return (await reply.json()) as Work;
+}
+
+/** Opens a folder that only keeps notes. */
+export async function openFolder(request: APIRequestContext, title: string, description = ""): Promise<string> {
+  const reply = await request.post("/v1/cases", {
+    headers: { "Idempotency-Key": `spec-${title.replace(/[^A-Za-z0-9]/g, "")}` },
+    data: { title, description, purpose_code: "supplier_due_diligence" },
+  });
+  expect(reply.status(), await reply.text()).toBe(201);
+  return ((await reply.json()) as { case_id: string }).case_id;
+}

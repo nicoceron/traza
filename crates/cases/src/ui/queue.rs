@@ -1,30 +1,25 @@
-//! What needs a person, most urgent first, and handing cases over in bulk.
-
-use std::collections::BTreeMap;
+//! What needs a person, most urgent first.
 
 use serde::Deserialize;
 use traza_db::Names;
-use traza_kit::{At, Digest, Error, Identifier, List, Str, fmt, time, unchecked};
+use traza_kit::{At, Digest, Str, fmt, time, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Query, Req, Response, Routes, html, options,
-    redirect_with,
-    ui::{self, Mark, Section, Tone},
+    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, options, redirect_with,
+    ui::{self, Mark, Section},
 };
 
-use super::{href, people, words};
+use super::{
+    assign::{here, others, place, selectable, tick},
+    href, words,
+};
 use crate::{
     Cases,
-    assign::{AssignmentPreview, ConfirmAssignment, Selected},
     queue::{self, Acknowledge, Assignment, Freshness, QueueFilters, QueueItem, Seen},
     work::{Disposition, Kind},
 };
 
 pub(super) fn routes() -> Routes {
-    Routes::new()
-        .page("/review-queue", list)
-        .form("/review-queue/visto/{case}", seen)
-        .form("/review-queue/asignar", preview)
-        .form("/review-queue/asignar/confirmar", assign)
+    Routes::new().page("/review-queue", list).form("/review-queue/visto/{case}", seen)
 }
 
 #[derive(Deserialize)]
@@ -42,20 +37,6 @@ struct Filters {
     cursor: Option<String>,
 }
 unchecked!(Filters);
-
-/// The list a person was looking at, so an action returns to it. Unknown names are dropped.
-fn place(query: &str) -> String {
-    const NAMES: [&str; 7] = ["q", "de", "tipo", "estado", "evidencia", "vistos", "vencidos"];
-    let kept = url::form_urlencoded::parse(query.as_bytes())
-        .filter(|(name, _)| NAMES.contains(&name.as_ref()));
-    let query = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(kept).finish();
-    if query.is_empty() { "/review-queue".into() } else { format!("/review-queue?{query}") }
-}
-
-/// Carries [`place`] through a form.
-fn here() -> Html {
-    ui::hidden("volver", Req::current().map(|req| req.query.clone()).unwrap_or_default())
-}
 
 async fn list(caller: Caller, Query(q): Query<Filters>) -> Out<Page> {
     let defaults = QueueFilters::default();
@@ -79,22 +60,14 @@ async fn list(caller: Caller, Query(q): Query<Filters>) -> Out<Page> {
         Ok((page, tx.names()?, tx.people()?))
     })?;
     let edits = caller.can("case:write");
+    let hands = edits && others(&team);
     let body = html! {
         div id="cola" .stack {
             @if page.items.is_empty() {
                 (nothing(&filters))
             } @else {
-                form.stack method="post" action="/review-queue/asignar" {
-                    input type="hidden" name="_key" value=(traza_db::Key::random().as_str());
-                    (here())
-                    ul.items { @for item in &page.items { (entry(item, &names, edits)) } }
-                    @if edits && team.len() > 1 {
-                        div.row.end {
-                            (ui::select("target", "Pasar los marcados a", people(&team, |person| person.can("case:write"))))
-                            button.btn type="submit" { "Revisar el cambio" }
-                        }
-                    }
-                }
+                @let list = html! { ul.items { @for item in &page.items { (entry(item, &names, edits, hands)) } } };
+                @if hands { (selectable(list, &team)) } @else { (list) }
                 @for item in &page.items { @if edits { (dismiss(item)) } }
                 (ui::pager(page.next_cursor.as_deref()))
             }
@@ -140,15 +113,13 @@ fn nothing(filters: &QueueFilters) -> Html {
     )
 }
 
-fn entry(item: &QueueItem, names: &Names, edits: bool) -> Html {
+fn entry(item: &QueueItem, names: &Names, edits: bool, hands: bool) -> Html {
     let today = time::today();
     html! {
         li {
             div {
                 div.option {
-                    @if edits {
-                        input type="checkbox" name="case" value=(format!("{}|{}|{}", item.case_id, item.revision, item.work_sha256)) aria-label={ "Marcar " (item.title) };
-                    }
+                    @if hands { (tick(&item.case_id, item.revision, &item.work_sha256, &item.title)) }
                     h3 { a href=(href(&item.case_id, "")) { (item.title) } }
                 }
                 div.meta {
@@ -172,14 +143,10 @@ fn entry(item: &QueueItem, names: &Names, edits: bool) -> Html {
 }
 
 fn reasons(item: &QueueItem) -> Html {
-    let due = |count: i64, one: &str, many: &str| {
-        html! { @if count > 0 { (ui::mark(Mark::Due, &fmt::count(count, one, many))) } }
-    };
+    let late = item.overdue_tasks;
     html! {
-        (due(item.missing_required, "verificación sin evidencia", "verificaciones sin evidencia"))
-        (due(item.stale_required, "evidencia vencida", "evidencias vencidas"))
-        (due(item.candidate_findings, "posible coincidencia", "posibles coincidencias"))
-        (due(item.overdue_tasks, "tarea vencida", "tareas vencidas"))
+        (words::waits(item.missing_required, item.stale_required, item.candidate_findings))
+        @if late > 0 { (ui::mark(Mark::Due, &fmt::count(late, "tarea vencida", "tareas vencidas"))) }
         @if item.decision_expired { (ui::mark(Mark::Due, "Decisión vencida")) }
         @if item.priority_tier == 2 && item.overdue_tasks == 0 && !item.decision_expired { (ui::mark(Mark::Open, "Revisión de rutina")) }
     }
@@ -215,27 +182,7 @@ struct SeenForm {
     volver: String,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Marked {
-    target: Identifier,
-    #[serde(default)]
-    case: Vec<String>,
-    #[serde(default)]
-    volver: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Confirmed {
-    target: Identifier,
-    preview: Digest,
-    #[serde(default)]
-    case: Vec<String>,
-    #[serde(default)]
-    volver: String,
-}
-unchecked!(SeenForm, Marked, Confirmed);
+unchecked!(SeenForm);
 
 async fn seen(
     caller: Caller,
@@ -250,73 +197,4 @@ async fn seen(
     };
     caller.write(|tx| caller.get::<Cases>().acknowledge(tx, &case, &body, &key))?;
     Ok(redirect_with(place(&form.volver), "Marcado como visto"))
-}
-
-/// The marked cases with the exact version that was on screen, in a stable order.
-fn marked(cases: &[String]) -> traza_kit::Result<List<Selected, 50>> {
-    let mut items = BTreeMap::new();
-    for text in cases {
-        let mut parts = text.split('|');
-        let item = (|| {
-            Some(Selected {
-                case_id: Identifier::new(parts.next()?).ok()?,
-                revision: parts.next()?.parse().ok()?,
-                sha256: Digest::new(parts.next()?).ok()?,
-            })
-        })();
-        let item = item.ok_or_else(|| {
-            Error::validation(Some("case".into()), "ASSIGNMENT_SELECTION_REQUIRED")
-        })?;
-        items.insert(item.case_id.to_string(), item);
-    }
-    if items.is_empty() {
-        return Err(Error::validation(Some("case".into()), "ASSIGNMENT_SELECTION_REQUIRED"));
-    }
-    List::new(items.into_values().collect())
-        .map_err(|code| Error::validation(Some("case".into()), code))
-}
-
-async fn preview(caller: Caller, Form(_, form): Form<Marked>) -> Out<Page> {
-    let items = marked(&form.case)?;
-    let (preview, names) = caller.read(|tx| {
-        let cases = caller.get::<Cases>();
-        Ok((cases.preview_assignment(tx, &form.target, &items)?, tx.names()?))
-    })?;
-    Ok(Page::new("Pasar casos a otra persona", Section::Review)
-        .crumb("/review-queue", "Por revisar")
-        .body(confirm(&preview, &names, &form)))
-}
-
-fn confirm(preview: &AssignmentPreview, names: &Names, form: &Marked) -> Html {
-    let target = names.of(&preview.target_owner);
-    html! {
-        section.narrow.stack {
-            h2 { (fmt::count(preview.items.len() as i64, "caso pasa", "casos pasan")) " a " (target) }
-            (ui::table(["Caso", "Hoy a cargo de"]).rows(preview.items.iter().map(|item| {
-                vec![ui::cell(html! { a href=(href(&item.case_id, "")) { (item.title) } }), names.of(&item.owner).into()]
-            })))
-            (ui::note(Tone::Info, "", "Solo cambia la persona a cargo. Las decisiones y revisiones quedan como están."))
-            (ui::form("/review-queue/asignar/confirmar", html! {
-                (ui::hidden("target", &preview.target_owner))
-                (ui::hidden("preview", &preview.sha256))
-                (ui::hidden("volver", &form.volver))
-                @for case in &form.case { (ui::hidden("case", case)) }
-                div.row {
-                    button.btn.main type="submit" { "Pasar los casos" }
-                    (ui::link_btn(&place(&form.volver), "Volver sin cambiar"))
-                }
-            }))
-        }
-    }
-}
-
-async fn assign(caller: Caller, Form(key, form): Form<Confirmed>) -> Out<Response> {
-    let body = ConfirmAssignment {
-        target_owner: form.target,
-        items: marked(&form.case)?,
-        preview_sha256: form.preview,
-    };
-    let receipt = caller.write(|tx| caller.get::<Cases>().assign(tx, &body, &key))?;
-    let done = fmt::count(receipt.items.len() as i64, "caso asignado", "casos asignados");
-    Ok(redirect_with(place(&form.volver), done))
 }

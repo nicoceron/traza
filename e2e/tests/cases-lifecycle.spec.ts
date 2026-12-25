@@ -10,7 +10,7 @@ const row = (page: Page, title: string) => page.getByRole("row").filter({ hasTex
 /** Nobody finds a case that is out of sight, wherever they look. */
 async function outOfSight(page: Page, path: string, title: string) {
   const words = encodeURIComponent(title);
-  for (const list of [`/cases?q=${words}`, `/review-queue?q=${words}`, "/drafts"]) {
+  for (const list of [`/cases?q=${words}`, `/cases?q=${idOf(path)}`, "/cases", `/review-queue?q=${words}`, "/drafts"]) {
     await page.goto(list);
     await expect(page.locator("main")).not.toContainText(title);
   }
@@ -19,6 +19,8 @@ async function outOfSight(page: Page, path: string, title: string) {
     await expect(page.locator("body")).not.toContainText(title);
   }
   const id = idOf(path);
+  const library = await page.request.get("/v1/case-library", { params: { query: title } });
+  expect(((await library.json()) as { items: unknown[] }).items).toEqual([]);
   for (const address of [`/v1/cases/${id}`, `/v1/workflows/${id}`, `/v1/workflows/${id}/history`, `/v1/workflows/${id}/readiness`]) {
     expect((await page.request.get(address)).status(), address).toBe(404);
   }
