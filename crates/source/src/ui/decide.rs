@@ -5,12 +5,13 @@ use traza_kit::{Digest, Error, Result, Str, choice, fmt, unchecked};
 use traza_net::{Access, Lake};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes, html, redirect_with,
-    ui::{self, Section, Tone},
+    ui::{self, Section},
 };
 
 use super::{DATA, href, listed, meaning_href, work};
 use crate::{
     capability::State,
+    catalog,
     decision::{Action, Decide},
     operations::{self, Detail},
     reader,
@@ -72,10 +73,15 @@ async fn page(caller: Caller, Path((id, step)): Path<(String, String)>) -> Out<P
         .crumb(href(&id), label)
         .lead(label);
     if !step.action().allowed(source.serving.state) {
-        return Ok(page.body(html! {
-            (ui::note(Tone::Info, "No hay nada que cambiar", format!("Esta fuente está así ahora. {}.", source.serving.state.label())))
-            div.row { (ui::btn(&href(&id), "Volver a la fuente")) }
-        }));
+        let now = format!("Esta fuente está así ahora. {}.", source.serving.state.label());
+        let back = ui::btn(&href(&id), "Volver a la fuente");
+        return Ok(page.body(ui::empty("No hay nada que cambiar", now, back)));
+    }
+    if step == Step::Open && missing(&detail) {
+        let why = "Esta instalación no guarda esta capa, así que no hay nada que comprobar. \
+                   Cuando la tenga, vuelve aquí para abrirla.";
+        let how = ui::btn(DATA, "Ver cómo se leen los datos");
+        return Ok(page.body(ui::empty("Todavía no se puede abrir", why, how)));
     }
     let live = lake.net().access() != Access::Off;
     Ok(page.body(html! {
@@ -89,6 +95,13 @@ async fn page(caller: Caller, Path((id, step)): Path<(String, String)>) -> Out<P
             }
         }
     }))
+}
+
+/// A layer opens again only when its stored file proves to be complete, so it has to be here.
+fn missing(detail: &Detail) -> bool {
+    let source = &detail.overview;
+    catalog::layer_of(&source.binding.capability_id).is_some()
+        && source.runtime.as_ref().is_none_or(|now| !now.configured)
 }
 
 fn consequences(step: Step, detail: &Detail, live: bool) -> Html {
@@ -105,6 +118,7 @@ fn consequences(step: Step, detail: &Detail, live: bool) -> Html {
                     li { "Las otras " (fmt::int(others)) " fuentes siguen igual." }
                     @if step == Step::Pause { li { "Sigue cerrada hasta que alguien la vuelva a abrir." } }
                     @else { li { "Queda como retirada. Se puede volver a abrir si hace falta." } }
+                    @if missing(detail) { li { "Esta instalación no guarda esta capa. Solo se podrá volver a abrir cuando la tenga." } }
                 }
                 Step::Open => {
                     li { "Vuelve a responder para todos desde la próxima consulta en " (surfaces) "." }

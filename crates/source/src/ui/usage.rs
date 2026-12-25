@@ -157,15 +157,17 @@ fn stopped(view: &View, manages: bool) -> Html {
         Metric::Units => "Se acabaron las verificaciones de este mes",
         Metric::Attempts => "Se acabaron los intentos de este mes",
     };
-    let body = html! {
-        p {
-            "Traza no empieza consultas nuevas hasta el " (next) " o hasta que "
-            @if manages { "subas el límite" } @else { "alguien suba el límite" }
-            ". Las que ya empezaron terminan."
+    html! {
+        section {
+            h2 { (title) }
+            p {
+                "Traza no empieza consultas nuevas hasta el " (next) " o hasta que "
+                @if manages { "subas el límite" } @else { "alguien suba el límite" }
+                ". Las que ya empezaron terminan."
+            }
+            @if manages { div.row { (ui::btn(&limits::href(&limit.budget.budget_id), "Cambiar el límite")) } }
         }
-        @if manages { div.row { (ui::btn(&limits::href(&limit.budget.budget_id), "Cambiar el límite")) } }
-    };
-    ui::note(Tone::Warn, title, body)
+    }
 }
 
 fn figures(view: &View) -> Html {

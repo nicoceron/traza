@@ -9,7 +9,7 @@ use traza_source::{
 };
 use traza_web::{
     Caller, Html, Out, Page, Path, Query, Routes, html,
-    ui::{self, Item, Section, Tone},
+    ui::{self, Item, Section},
 };
 
 use super::day;
@@ -64,17 +64,18 @@ fn state(serving: &Serving) -> Html {
     }
     let message =
         serving.customer_message.as_deref().unwrap_or("Está en pausa mientras se revisa.");
-    ui::note(
-        Tone::Warn,
-        serving.state.label(),
-        html! {
+    html! {
+        section {
+            h2 {
+                (serving.state.label())
+                @if let Some(since) = serving.since { " desde el " (day(since)) }
+            }
             p { (message) }
             p {
                 "Lo que ya guardaste sigue disponible, tal como se leyó. Las consultas nuevas, los lotes y los seguimientos esperan a que la fuente vuelva."
             }
-            @if let Some(since) = serving.since { p { "Desde el " (day(since)) "." } }
-        },
-    )
+        }
+    }
 }
 
 fn work(reach: &Reach, kind: Work, found: &Slice<Affected>, state: State) -> Html {

@@ -6,7 +6,7 @@ use traza_kit::{Kind, Page as Slice, Result, fmt, time, unchecked};
 use traza_source::catalog;
 use traza_web::{
     Caller, Fault, Html, Out, Page, Query, Routes, html,
-    ui::{self, Item, Section, Tone},
+    ui::{self, Item, Section},
 };
 
 use super::{address, called, day, failures, ideas, own, words};
@@ -174,9 +174,12 @@ fn answers(found: &[Answer]) -> Html {
     };
     let ((owed, waiting), (unread, news)) = (links(true), links(false));
     html! {
-        @if owed > 0 { (ui::note(Tone::Review, "Te respondieron y falta un dato tuyo", waiting)) }
+        @if owed > 0 { section { h2 { "Te respondieron y falta un dato tuyo" } (waiting) } }
         @if unread > 0 {
-            (ui::note(Tone::Info, &format!("Tienes {}", fmt::count(unread, "respuesta sin leer", "respuestas sin leer")), news))
+            section {
+                h2 { "Tienes " (fmt::count(unread, "respuesta sin leer", "respuestas sin leer")) }
+                (news)
+            }
         }
     }
 }
@@ -365,7 +368,7 @@ async fn requests(caller: Caller, Query(asked): Query<Listed>) -> Out<Page> {
             mine.items.into_iter().map(|request| Row { request, from: None }).collect();
         return Ok(page("Mis solicitudes").body(html! {
             @if rows.is_empty() { p { "Todavía no has pedido ayuda. Lo que pidas y sus respuestas quedan aquí." } }
-            @else { (listed(&rows)) }
+            @else { section { h2.sr { "Lo que pediste" } (listed(&rows)) } }
             (ui::pager(more.as_deref()))
         }));
     }
@@ -392,7 +395,8 @@ async fn requests(caller: Caller, Query(asked): Query<Listed>) -> Out<Page> {
     };
     Ok(page("Solicitudes de ayuda").body(html! {
         (ui::chips("etapa", current, &chips))
-        @if rows.is_empty() { p { (nothing) } } @else { (listed(&rows)) }
+        @if rows.is_empty() { p { (nothing) } }
+        @else { section { h2.sr { (stage.label()) } (listed(&rows)) } }
         (ui::pager(more.as_deref()))
     }))
 }

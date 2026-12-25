@@ -58,8 +58,7 @@ fn layer((id, label): (&str, &'static str)) -> Binding {
     Binding {
         capability_id: geo(id),
         label,
-        description: "Capa guardada en esta instalación, con la edición y el alcance que \
-                      declara su ficha.",
+        description: "Capa del mapa de ciudades, con la edición y el alcance que declara su ficha.",
         operations: &[
             "geo.catalog",
             "geo.tile",

@@ -188,9 +188,10 @@ async function autosave(form) {
 
 /* Replacing one region of the page ---------------------------------------- */
 
+let latest = 0;
+// The address of what is on the page, without the part that only scrolls.
 const here = () => location.pathname + location.search;
 let shown = here();
-let latest = 0;
 async function swap(target, selector, push) {
   const turn = ++latest;
   const region = $(selector);
@@ -213,7 +214,7 @@ async function swap(target, selector, push) {
     if (turn === latest) busy(false);
   }
 }
-// Links to a section of this page land here too, and their page is already on screen.
+// Following a link to a part of the same page also ends up here, and needs nothing.
 addEventListener("popstate", () => here() === shown || location.reload());
 addEventListener("click", (event) => {
   const link = event.target.closest("a[data-swap]");

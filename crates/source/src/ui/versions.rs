@@ -11,7 +11,7 @@ use traza_net::{
 };
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, redirect, redirect_with,
-    ui::{self, Column, Mark, Section, Tone},
+    ui::{self, Column, Mark, Section},
 };
 
 use super::{DATA, Empty, People, areas, day, href, listed, meaning_href};
@@ -379,8 +379,11 @@ fn refused(error: &Error) -> Html {
         _ => ("Esta copia ya no se puede usar", LIST.into(), "Ver las otras versiones"),
     };
     html! {
-        (ui::note(Tone::Review, title, error.message()))
-        div.row { (ui::btn(&link, text)) }
+        section {
+            h2 { (title) }
+            p { (error.message()) }
+            div.row { (ui::btn(&link, text)) }
+        }
     }
 }
 

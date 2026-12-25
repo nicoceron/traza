@@ -215,7 +215,7 @@ unchecked!(Past, Wanted, Removed);
 
 async fn set(caller: Caller, Form(key, form): Form<Wanted>) -> Out<Response> {
     let account = form.credential_id.is_some();
-    let body = SetBudget {
+    let mut body = SetBudget {
         expected_revision: form.expected_revision,
         scope: if account { Scope::Account } else { Scope::Workspace },
         credential_id: form.credential_id,
@@ -223,14 +223,23 @@ async fn set(caller: Caller, Form(key, form): Form<Wanted>) -> Out<Response> {
         limit: Some(form.limit),
         reason: form.reason,
     };
-    let saved = save(&caller, &body, &key, &format!("El límite quedó en {}", fmt::int(form.limit)));
-    match saved {
-        // Whoever sets a limit that is already there wants to change it.
+    let message = format!("El límite quedó en {}", fmt::int(form.limit));
+    match save(&caller, &body, &key, &message) {
         Err(error)
             if body.expected_revision.is_none() && error.is("USAGE_BUDGET_VERSION_CONFLICT") =>
         {
             let id = budget::budget_id(body.scope, body.metric, body.credential_id.as_deref());
-            Ok(redirect_with(href(&id), "Ese límite ya existe. Aquí lo puedes cambiar"))
+            let before = caller.read(|tx| budget::get(tx, &id, None))?;
+            // Whoever sets a limit that is already there has to see it first. One that somebody
+            // took away can be set again right now.
+            if before.limit.is_some() {
+                return Ok(redirect_with(
+                    href(&id),
+                    "Ese límite ya existe. Aquí lo puedes cambiar",
+                ));
+            }
+            body.expected_revision = Some(before.revision);
+            Ok(save(&caller, &body, &key, &message)?)
         }
         saved => Ok(saved?),
     }
