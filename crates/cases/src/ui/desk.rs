@@ -89,7 +89,8 @@ impl Unfinished {
     pub fn notice(&self) -> Html {
         html! {
             @if !self.forms.is_empty() {
-                (ui::note(Tone::Info, "Dejaste algo sin guardar en este caso", html! {
+                (ui::note(Tone::Info, "", html! {
+                    "Dejaste algo sin guardar en este caso."
                     ul {
                         @for (name, form) in &self.forms {
                             li { a href=(address(name, form)) { (form.title) } ", " (time::relative(form.kept_at, At::now())) }

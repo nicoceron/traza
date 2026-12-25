@@ -66,6 +66,7 @@ async fn list(caller: Caller, Query(q): Query<Filters>) -> Out<Page> {
             @if page.items.is_empty() {
                 (nothing(&filters))
             } @else {
+                h2 data-say { (fmt::count(page.total, "caso", "casos")) " en esta lista" }
                 @let list = html! { ul.items { @for item in &page.items { (entry(item, &names, edits, hands)) } } };
                 @if hands { (selectable(list, &team)) } @else { (list) }
                 @for item in &page.items { @if edits { (dismiss(item)) } }
@@ -130,7 +131,7 @@ fn entry(item: &QueueItem, names: &Names, edits: bool, hands: bool) -> Html {
                 }
                 @if !item.tasks.is_empty() {
                     ul { @for task in item.tasks.iter().take(3) {
-                        li { (task.title) ", " (names.of(&task.owner)) @if let Some(day) = task.due_date { ", " (time::due(day, today)) } }
+                        li { (words::task(&task.title)) ", " (names.of(&task.owner)) @if let Some(day) = task.due_date { ", " (time::due(day, today)) } }
                     } }
                 }
             }

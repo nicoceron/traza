@@ -7,7 +7,10 @@ use traza_web::{Html, html};
 use super::words;
 use crate::{
     Cases, WorkFilter,
-    work::{Content, Disposition, EvidenceKind, Revision, TaskStatus, owner_changes},
+    work::{
+        Content, Disposition, EvidenceKind, ReviewCheck, Revision, Shortlist, ShortlistStatus,
+        Task, TaskStatus, owner_changes,
+    },
 };
 
 /// One version and what it changed.
@@ -68,14 +71,19 @@ fn changes(names: &Names, before: Option<&Revision>, after: &Revision) -> Vec<St
     }
     let sources = evidence(before, after, &mut list);
     if !policy && !sources {
-        checks(old, new, &mut list);
+        checks(names, before, after, &mut list);
     }
     business(before, after, &mut list);
     tasks(old, new, &mut list);
-    list.extend(owner_changes(Some(old), new).into_iter().map(|change| {
-        let what = if change.scope == "case" { "El caso" } else { "Una tarea" };
-        format!("{what} pasó de {} a {}", names.of(&change.before), names.of(&change.after))
-    }));
+    for change in owner_changes(Some(old), new) {
+        let task = change.task_id.as_deref().and_then(|id| new.task(id));
+        if task.is_some_and(|task| task.escalation.is_some()) {
+            continue;
+        }
+        let what = if task.is_some() { "Una tarea" } else { "El caso" };
+        let (from, to) = (names.of(&change.before), names.of(&change.after));
+        list.push(format!("{what} pasó de {from} a {to}"));
+    }
     decision(old, new, &mut list);
     if list.is_empty() {
         let reason = after.reopened_reason.as_deref().map(words::reopened);
@@ -111,10 +119,19 @@ fn evidence(before: &Revision, after: &Revision, list: &mut Vec<String>) -> bool
     lists || moved
 }
 
-fn checks(old: &Content, new: &Content, list: &mut Vec<String>) {
+/// What happened to each check. One that someone was asked to review is told here with its task,
+/// so that one act is one line.
+fn checks(names: &Names, before: &Revision, after: &Revision, list: &mut Vec<String>) {
+    let (old, new) = (&before.content, &after.content);
     for check in &new.checks {
         let label = excerpt(&check.label, 90);
+        let asked = new.tasks.iter().filter(|task| {
+            task.escalation.as_ref().is_some_and(|asked| asked.basis.check_id == check.check_id)
+        });
+        let told: Vec<_> =
+            asked.filter_map(|task| request(names, old, task, check, &after.updated_by)).collect();
         match old.find_check(&check.check_id) {
+            _ if !told.is_empty() => list.extend(told),
             None => list.push(format!("Se agregó la verificación {label}")),
             Some(was) if was.review != check.review => {
                 list.push(format!("La revisión de {label} quedó «{}»", check.review.label()));
@@ -123,6 +140,37 @@ fn checks(old: &Content, new: &Content, list: &mut Vec<String>) {
             Some(_) => {}
         }
     }
+}
+
+/// What a review that someone was asked for went through, by its task.
+fn request(
+    names: &Names,
+    old: &Content,
+    task: &Task,
+    check: &ReviewCheck,
+    by: &str,
+) -> Option<String> {
+    let label = excerpt(&check.label, 90);
+    let who = names.of(&task.owner);
+    let Some(was) = old.task(&task.task_id) else {
+        return Some(format!("Se le pidió a {who} revisar {label}"));
+    };
+    let stale = |task: &Task| task.escalation.as_ref().is_some_and(|asked| asked.material_changed);
+    Some(match (task.status, stale(was), stale(task)) {
+        (TaskStatus::Cancelled, ..) if was.status != task.status => {
+            format!("Se canceló la revisión de {label} que se le pidió a {who}")
+        }
+        (TaskStatus::Done, ..) if was.status != task.status => {
+            format!("{who} revisó {label} y quedó «{}»", check.review.label())
+        }
+        _ if was.owner != task.owner => {
+            format!("La revisión de {label} pasó de {} a {who}", names.of(&was.owner))
+        }
+        (_, false, true) if *task.owner == *by => format!("Se actualizó {label}"),
+        (_, false, true) => format!("{who} tiene que revisar otra vez {label}"),
+        (_, true, false) => format!("La revisión de {label} ya tiene en cuenta lo nuevo"),
+        _ => return None,
+    })
 }
 
 /// Offers, suppliers, contracts and relationships.
@@ -144,15 +192,7 @@ fn business(before: &Revision, after: &Revision, list: &mut Vec<String>) {
         }
     }
     if let (Some(was), Some(shortlist)) = (&old.shortlist, &new.shortlist) {
-        for candidate in &shortlist.candidates {
-            if !was.candidates.contains(candidate) {
-                let name = after.evidence(&candidate.evidence_id).map(|item| item.title());
-                list.push(format!("Se actualizó {}", name.as_deref().unwrap_or("un proveedor")));
-            }
-        }
-        if was.status != shortlist.status {
-            list.push(format!("La comparación quedó en «{}»", shortlist.status.label()));
-        }
+        comparison(after, was, shortlist, list);
     }
     for item in &new.relationship_assertions {
         let was =
@@ -168,8 +208,29 @@ fn business(before: &Revision, after: &Revision, list: &mut Vec<String>) {
     }
 }
 
+/// Suppliers, their quotes and which one was chosen.
+fn comparison(after: &Revision, old: &Shortlist, new: &Shortlist, list: &mut Vec<String>) {
+    let name = |id: &str| {
+        after.evidence(id).map_or_else(|| "un proveedor".into(), |item| excerpt(&item.title(), 90))
+    };
+    for candidate in new.candidates.iter().filter(|item| !old.candidates.contains(item)) {
+        list.push(format!("Se actualizó {}", name(&candidate.evidence_id)));
+    }
+    let chosen = old.selected_id != new.selected_id;
+    match &new.selected_id {
+        Some(id) if chosen => list.push(format!("Se eligió a {}", name(id))),
+        None if chosen => list.push("Ya no hay un proveedor elegido".into()),
+        _ if old.rationale != new.rationale => list.push("Cambió la razón de la elección".into()),
+        _ => {}
+    }
+    // Choosing someone already says that a supplier was chosen.
+    if old.status != new.status && !(chosen && new.status == ShortlistStatus::Selected) {
+        list.push(format!("La comparación quedó en «{}»", new.status.label()));
+    }
+}
+
 fn tasks(old: &Content, new: &Content, list: &mut Vec<String>) {
-    for task in &new.tasks {
+    for task in new.tasks.iter().filter(|task| task.escalation.is_none()) {
         let title = excerpt(&task.title, 90);
         let closed = task.status != TaskStatus::Open;
         match old.task(&task.task_id) {

@@ -1,27 +1,16 @@
 //! Two directory records in view, field by field, and what speaks for and against.
 
-use traza_kit::{nit, time};
+use traza_kit::time;
 use traza_web::{
     Html, html,
     ui::{self, cell},
 };
 
 use crate::{
-    directory,
     resemblance::{self, Weight},
-    ui::href,
+    ui::{href, words},
     work::Evidence,
 };
-
-/// The NIT as far as the source shows it.
-pub(super) fn number(item: &Evidence) -> Option<String> {
-    let ending = || directory::ending(item).map(|ending| format!("terminado en {ending}"));
-    directory::tax_id(item).map(|id| nit::display(&id)).or_else(ending)
-}
-
-pub(super) fn written(item: &Evidence) -> String {
-    number(item).map_or_else(|| "sin NIT publicado".into(), |number| format!("NIT {number}"))
-}
 
 /// One of the two records, with the case that keeps it.
 pub(super) struct Side<'a> {
@@ -45,7 +34,7 @@ pub(super) fn side_by_side(title: &str, sides: &[Side; 2]) -> Html {
     let say = |value: Option<String>| value.unwrap_or_else(|| "La fuente no lo trae".into());
     let mut rows = vec![
         plain("Nombre", one.item.title(), other.item.title()),
-        plain("NIT", say(number(one.item)), say(number(other.item))),
+        plain("NIT", say(words::nit(one.item)), say(words::nit(other.item))),
     ];
     for (field, label) in FIELDS {
         let [a, b] = [one, other].map(|side| side.item.text(field).map(str::to_owned));

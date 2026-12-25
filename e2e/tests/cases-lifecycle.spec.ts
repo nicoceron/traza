@@ -250,7 +250,7 @@ test("closing the workspace says what ends, hides every case and can be undone o
   await page.goto("/lifecycle");
   await page.getByRole("link", { name: "cerrar el espacio" }).click();
   await expect(section(page, "Lo que termina")).toContainText("personas pierden el acceso");
-  await expect(section(page, "Lo que termina")).toContainText("1 borrador sin guardar se borra");
+  await expect(section(page, "Lo que termina")).toContainText("1 texto sin guardar se borra");
   const workspace = ((await page.locator("main .lead strong").textContent()) ?? "").trim();
   await page.getByLabel(/Escribe «.*» para confirmar/).fill("Otro nombre");
   await page.getByLabel("Por qué lo cierras").fill("La empresa deja de usar Traza.");

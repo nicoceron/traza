@@ -192,7 +192,7 @@ fn answer(item: &Evidence) -> Html {
 pub(super) fn purchases<'a>(rows: impl IntoIterator<Item = &'a Observation>) -> Html {
     let columns = ["Entidad", "Qué compra", "Dónde", "Estado", "Fechas"];
     html! {
-        (ui::table(columns).rows(rows.into_iter().map(|row| {
+        (ui::table(columns).label("Compras publicadas").rows(rows.into_iter().map(|row| {
             let place: Vec<_> = [&row.buyer_city, &row.buyer_department].into_iter().flatten().cloned().collect();
             vec![
                 cell(html! {

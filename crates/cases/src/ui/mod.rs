@@ -11,6 +11,7 @@ mod deal;
 mod decision;
 mod desk;
 mod drafts;
+mod escalation;
 mod evidence;
 mod history;
 mod identity;
@@ -32,9 +33,9 @@ pub use lifecycle::lifecycle_tabs;
 pub(crate) use search::Shelved;
 
 use traza_db::{Names, Person, Tx};
-use traza_kit::{Result, text::excerpt};
+use traza_kit::{Result, fmt, text::excerpt};
 use traza_web::{
-    Caller, Html, Page, Response, Routes, ToHtml, html, redirect_with,
+    Caller, Html, Page, Req, Response, Routes, ToHtml, html, redirect_with,
     ui::{self, Choice, Field, Origin, Section, Tab},
 };
 
@@ -52,6 +53,7 @@ pub(crate) fn routes() -> Routes {
         .merge(evidence::routes())
         .merge(tasks::routes())
         .merge(checks::routes())
+        .merge(escalation::routes())
         .merge(relations::routes())
         .merge(deal::routes())
         .merge(shortlist::routes())
@@ -110,12 +112,18 @@ impl Sheet {
         match work.kind {
             Kind::Opportunity => tabs.push(tab("opportunity", "Oportunidad")),
             Kind::Shortlist => tabs.push(tab("shortlist", "Proveedores")),
-            Kind::Relationship => {
-                let open = content.checks.iter().filter(|check| !check.review.settled()).count();
-                tabs.push(tab("verificaciones", "Verificaciones").count(open as i64));
-                tabs.push(tab("relaciones", "Relaciones"));
-            }
-            Kind::Market => {}
+            Kind::Relationship | Kind::Market => {}
+        }
+        // Only an approval needs them, so the other cases show them once someone starts.
+        let page = self.href("verificaciones");
+        let here = Req::current().is_some_and(|req| req.path == page);
+        let begun = !content.checks.is_empty() || !content.scope.policy_name.is_empty();
+        if work.kind == Kind::Relationship || begun || here {
+            let open = content.checks.iter().filter(|check| !check.review.settled()).count();
+            tabs.push(Tab::new(page, "Verificaciones").count(open as i64));
+        }
+        if work.kind == Kind::Relationship {
+            tabs.push(tab("relaciones", "Relaciones"));
         }
         tabs.push(tab("evidencia", "Evidencia").count(work.evidence.len() as i64));
         tabs.push(tab("documentos", "Documentos"));
@@ -146,6 +154,12 @@ pub fn href(case: &str, tab: &str) -> String {
 /// Goes back to a tab after a change, saying what happened.
 pub fn back(case: &str, tab: &str, message: &str) -> Response {
     redirect_with(href(case, tab), message)
+}
+
+/// The heading of a list right under the title of its page. It repeats what anyone sees, so
+/// only a screen reader says it, also when a filter changes the list.
+pub(crate) fn heading(shown: usize, more: bool, one: &str, many: &str) -> Html {
+    html! { h2.sr data-say { @if more { "Más de " } (fmt::count(shown as i64, one, many)) } }
 }
 
 pub(crate) fn people(people: &[Person], keep: impl Fn(&Person) -> bool) -> Vec<Choice> {

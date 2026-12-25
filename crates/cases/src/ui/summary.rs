@@ -8,15 +8,21 @@ use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes,
     axum::response::IntoResponse,
     html, options, redirect,
-    ui::{self, Section, Tone},
+    ui::{self, Choice, Section, Tone},
 };
 
-use super::{Sheet, back, changes, desk::Desk, href, words};
+use super::{
+    Sheet, back,
+    changes::{self, Step},
+    decision,
+    desk::Desk,
+    href, shortlist, words,
+};
 use crate::{
     Cases, Readiness,
     folder::{self, AddNote, CaseStatus, Folder},
     lifecycle::{self, Lifecycle},
-    work::{Disposition, Kind, Offering, Revision},
+    work::{Disposition, Kind, Offering, Revision, Task},
 };
 
 pub(super) fn routes() -> Routes {
@@ -49,24 +55,19 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
         return Ok(plain(&caller, &case)?.into_response());
     }
     let keeps = caller.can("case:lifecycle");
-    let (desk, ready, folder, steps, kept) = caller.read(|tx| {
+    let me = &caller.viewer.principal;
+    let (desk, ready, folder, steps, kept, approves) = caller.read(|tx| {
         let desk = Desk::open(tx, &case, cases)?;
         let ready = cases.readiness(tx, &case)?;
         let steps = changes::steps(tx, cases, &case, None, 5)?.items;
         let kept = keeps.then(|| lifecycle::get(tx, &case)).transpose()?;
-        Ok((desk, ready, folder::open(tx, &case)?, steps, kept))
+        // Who prepared the case only matters once nothing else is missing.
+        let done = desk.work.kind == Kind::Relationship && ready.approval_gaps.is_empty();
+        let approves =
+            !done || caller.can("case:review") && !decision::involved(tx, &desk.work)?.contains(me);
+        Ok((desk, ready, folder::open(tx, &case)?, steps, kept, approves))
     })?;
     let edits = caller.can("case:write");
-    let work = &desk.work;
-    let recent: Vec<_> = steps
-        .iter()
-        .map(|step| {
-            let version = desk.href(&format!("historial/{}", step.revision));
-            let title =
-                html! { a href=(version) { (step.who) " guardó la versión " (step.revision) } };
-            (step.at, title, step.detail())
-        })
-        .collect();
     let note = edits.then(|| {
         let path = href(&case, "notas");
         desk.left().form(&path, "notas", "Una nota", None, note_fields())
@@ -75,42 +76,65 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
         (desk.left().notice())
         div.split {
             div.stack {
-                (missing(&desk, cases, &ready))
+                (missing(&desk, cases, &ready, me, approves))
                 (scope(&desk, edits))
-                (notes(&desk.names, &folder, &work.content.note, note))
+                (notes(&desk.names, &folder, &desk.work.content.note, note))
             }
             aside.stack {
-                section {
-                    h2 { "El caso" }
-                    (ui::facts_lines([
-                        ("Tipo", html! { (work.kind.label()) }),
-                        ("Estado", words::status(work)),
-                        ("Responsable", html! { (desk.names.of(&work.content.owner)) }),
-                        ("Carpeta", html! { (folder.summary.status.label()) }),
-                        ("Abierto", html! { (time::date(folder.created_at.local_date())) }),
-                    ]))
-                    @if let Some(kept) = &kept { (conservation(kept)) }
-                    @if edits {
-                        div.row {
-                            (ui::button_dialog("responsable", "Cambiar responsable", "small"))
-                            (ui::button_dialog("estado", "Cambiar carpeta", "small"))
-                        }
-                        (ui::dialog("responsable", "Cambiar responsable", desk.form("responsable", html! {
-                            (desk.person("owner", "Nueva persona a cargo").value(&work.content.owner))
-                            (ui::submit("Cambiar"))
-                        })))
-                        (status_dialog(&folder))
-                    }
-                }
-                section {
-                    h2 { "Últimos cambios" }
-                    (ui::history(&recent))
-                    (ui::link_btn(&desk.href("historial"), "Ver todo el historial"))
-                }
+                (about(&desk, &folder, kept.as_ref(), edits))
+                (latest(&desk, &steps))
             }
         }
     });
     Ok(page.into_response())
+}
+
+/// Whose case it is and where it stands, with the two things anyone can change from here.
+fn about(desk: &Desk, folder: &Folder, kept: Option<&Lifecycle>, edits: bool) -> Html {
+    let work = &desk.work;
+    let facts = [
+        Some(("Tipo", html! { (work.kind.label()) })),
+        Some(("Estado", words::status(work))),
+        shortlist::chosen(desk).map(|name| {
+            ("Elegido", html! { a href=(desk.href("shortlist#seleccion")) { (name) } })
+        }),
+        Some(("Responsable", html! { (desk.names.of(&work.content.owner)) })),
+        Some(("Carpeta", html! { (standing(folder.summary.status)) })),
+        Some(("Se abrió", html! { (time::date(folder.created_at.local_date())) })),
+    ];
+    html! {
+        section {
+            h2 { "El caso" }
+            (ui::facts_lines(facts.into_iter().flatten()))
+            @if let Some(kept) = kept { (conservation(kept)) }
+            @if edits {
+                div.row {
+                    (ui::button_dialog("responsable", "Cambiar responsable", "small"))
+                    (ui::button_dialog("estado", "Cambiar carpeta", "small"))
+                }
+                (ui::dialog("responsable", "Cambiar responsable", desk.form("responsable", html! {
+                    (desk.person("owner", "Nueva persona a cargo").value(&work.content.owner))
+                    (ui::submit("Cambiar"))
+                })))
+                (status_dialog(folder))
+            }
+        }
+    }
+}
+
+fn latest(sheet: &Sheet, steps: &[Step]) -> Html {
+    let line = |step: &Step| {
+        let version = sheet.href(&format!("historial/{}", step.revision));
+        let title = html! { a href=(version) { (step.who) " guardó la versión " (step.revision) } };
+        (step.at, title, step.detail())
+    };
+    html! {
+        section {
+            h2 { "Últimos cambios" }
+            (ui::history(&steps.iter().map(line).collect::<Vec<_>>()))
+            (ui::link_btn(&sheet.href("historial"), "Ver todo el historial"))
+        }
+    }
 }
 
 /// Until when the case is kept, for people who may change it.
@@ -127,9 +151,20 @@ fn conservation(kept: &Lifecycle) -> Html {
     }
 }
 
+/// The state of the folder. The labels of `CaseStatus` agree with "caso", not with "carpeta".
+const fn standing(status: CaseStatus) -> &'static str {
+    match status {
+        CaseStatus::Open => "Abierta",
+        CaseStatus::OnHold => "En pausa",
+        CaseStatus::Closed => "Cerrada",
+    }
+}
+
 fn status_dialog(folder: &Folder) -> Html {
+    let choice = |status: &CaseStatus| Choice::new(status.as_str(), standing(*status));
+    let choices: Vec<_> = CaseStatus::ALL.iter().map(choice).collect();
     let form = html! {
-        (ui::radios("status", "La carpeta queda", &options!(CaseStatus), folder.summary.status.as_str()))
+        (ui::radios("status", "La carpeta queda", &choices, folder.summary.status.as_str()))
         p.muted { "Cerrar la carpeta no cambia la decisión ni borra nada." }
         (ui::submit("Guardar"))
     };
@@ -154,9 +189,9 @@ fn plain(caller: &Caller, case: &str) -> Out<Page> {
                     section {
                         h2 { "La carpeta" }
                         (ui::facts_lines([
-                            ("Estado", html! { (summary.status.label()) }),
+                            ("Estado", html! { (standing(summary.status)) }),
                             ("La abrió", html! { (names.of(&folder.created_by)) }),
-                            ("Desde", html! { (time::date(folder.created_at.local_date())) }),
+                            ("Se abrió", html! { (time::date(folder.created_at.local_date())) }),
                         ]))
                         @if edits {
                             (ui::button_dialog("estado", "Cambiar carpeta", "small"))
@@ -176,8 +211,25 @@ fn plain(caller: &Caller, case: &str) -> Out<Page> {
         }))
 }
 
-/// The next thing to do, in plain words.
-fn missing(sheet: &Sheet, cases: &Cases, ready: &Readiness) -> Html {
+/// What this person was asked to do in the case.
+fn asked(sheet: &Sheet, me: &str) -> Vec<(String, String)> {
+    let content = &sheet.work.content;
+    let line = |task: &Task| {
+        let day = task.due_date.map(|day| format!(", {}", time::due(day, time::today())));
+        let day = day.unwrap_or_default();
+        let Some(asked) = &task.escalation else {
+            return (format!("{}{day}", task.title), sheet.href("tareas"));
+        };
+        let id = &asked.basis.check_id;
+        let name = content.find_check(id).map_or("una verificación", |check| &check.label);
+        let who = sheet.names.of(&asked.requested_by);
+        (format!("{who} te pidió revisar {name}{day}"), sheet.href(&words::check_place(id)))
+    };
+    content.open_tasks().filter(|task| *task.owner == *me).map(line).collect()
+}
+
+/// The next thing to do, in plain words. What this person was asked for comes first.
+fn missing(sheet: &Sheet, cases: &Cases, ready: &Readiness, me: &str, approves: bool) -> Html {
     let work = &sheet.work;
     let decision = &work.content.decision;
     if decision.lapsed(time::today()) {
@@ -187,43 +239,53 @@ fn missing(sheet: &Sheet, cases: &Cases, ready: &Readiness) -> Html {
             html! { "Aprobar de nuevo necesita evidencia vigente. " a href=(sheet.href("decision")) { "Ir a la decisión" } },
         );
     }
-    let list: Vec<(String, String)> = match work.kind {
-        Kind::Relationship => ready
-            .approval_gaps
-            .iter()
-            .map(|code| words::gap(cases, work, code))
-            .map(|(text, tab)| {
-                (text, if tab.is_empty() { "#alcance".into() } else { sheet.href(tab) })
-            })
-            .collect(),
-        Kind::Shortlist => ready
-            .quotes
-            .iter()
-            .flat_map(|quotes| &quotes.reasons)
-            .map(|code| (words::quotes(code).to_owned(), sheet.href("shortlist")))
-            .collect(),
+    let needs: Vec<(String, String)> = match work.kind {
+        Kind::Relationship => words::gaps(sheet, cases, &ready.approval_gaps),
+        Kind::Shortlist => shortlist::next(sheet),
         Kind::Opportunity => opportunity(sheet, work),
         Kind::Market => Vec::new(),
     };
-    let mut seen = Vec::new();
-    for item in list {
-        if !seen.contains(&item) {
-            seen.push(item);
+    let mine = asked(sheet, me);
+    let ready = needs.is_empty();
+    let mut list = mine.clone();
+    for item in needs {
+        if !list.contains(&item) && !mine.iter().any(|(_, place)| *place == item.1) {
+            list.push(item);
         }
     }
     html! {
         section {
             h2 { "Lo que sigue" }
-            @if seen.is_empty() && decision.disposition == Disposition::Pending {
-                p { "No falta nada para decidir. " a href=(sheet.href("decision")) { "Registrar la decisión" } }
-            } @else if seen.is_empty() {
-                p {
-                    "Decisión: " strong { (decision.disposition.label().to_lowercase()) }
-                    @if let Some(day) = decision.expires_on.filter(|_| decision.disposition.approval()) { ", hasta el " (time::date(day)) }
-                    ". " a href=(sheet.href("decision")) { "Ver la decisión" }
-                }
-            } @else {
-                ul.items { @for (text, target) in &seen { li { div { a href=(target) { (text) } } } } }
+            @if !list.is_empty() {
+                ul.items { @for (text, target) in &list { li { div { a href=(target) { (text) } } } } }
+            }
+            @if ready { p { (decided(work, approves, &sheet.href("decision"))) } }
+        }
+    }
+}
+
+/// Where the decision stands once nothing it needs is missing.
+fn decided(work: &Revision, approves: bool, page: &str) -> Html {
+    let decision = &work.content.decision;
+    html! {
+        @match decision.disposition {
+            Disposition::Pending if work.kind != Kind::Relationship => {
+                "Nadie ha registrado la decisión. " a href=(page) { "Registrarla" }
+            }
+            Disposition::Pending if approves => {
+                "No falta nada para decidir. " a href=(page) { "Registrar la decisión" }
+            }
+            Disposition::Pending => {
+                "No falta nada para decidir. Lo aprueba alguien que no haya preparado el caso. "
+                a href=(page) { "Ver quién puede" }
+            }
+            Disposition::NeedsInformation => {
+                "La decisión espera más información. " a href=(page) { "Ver la decisión" }
+            }
+            other => {
+                "La decisión quedó " strong { (other.label().to_lowercase()) }
+                @if let Some(day) = decision.expires_on.filter(|_| other.approval()) { " hasta el " (time::date(day)) }
+                ". " a href=(page) { "Ver la decisión" }
             }
         }
     }
@@ -259,10 +321,16 @@ fn scope(desk: &Desk, edits: bool) -> Html {
         ("Se trata de", html! { (scope.offering_kind.label()) }),
         ("Fecha del análisis", html! { (time::date(scope.as_of)) }),
     ];
-    if desk.work.kind == Kind::Relationship {
-        rows.push(("Relación", or(&scope.relationship, "Sin definir")));
-        rows.push(("Actividad", or(&scope.activity, "Sin definir")));
-        rows.push(("Política", or(&scope.policy_name, "Sin política aplicada")));
+    // The rules of a decision are part of every counterparty, and of the cases that wrote them.
+    let ruled = desk.work.kind == Kind::Relationship;
+    for (name, text, empty) in [
+        ("Relación", &*scope.relationship, "Sin definir"),
+        ("Actividad", &*scope.activity, "Sin definir"),
+        ("Política", &*scope.policy_name, "Sin política aplicada"),
+    ] {
+        if ruled || !text.is_empty() {
+            rows.push((name, or(text, empty)));
+        }
     }
     if !scope.specification.is_empty() || desk.work.kind != Kind::Market {
         rows.push(("Especificación", or(&scope.specification, "Sin especificación")));
@@ -375,14 +443,17 @@ async fn rescope(
         }
     }
     caller.write(|tx| {
-        caller.get::<Cases>().edit(tx, &case, form.revision, &key, |_, content| {
+        caller.get::<Cases>().edit(tx, &case, form.revision, &key, |prior, content| {
             let scope = &mut content.scope;
             scope.question = form.question;
             scope.geography = form.geography;
             scope.as_of = form.as_of;
             scope.offering_kind = form.offering;
-            scope.relationship = form.relationship;
-            scope.activity = form.activity;
+            // The other cases write these two with their rules.
+            if prior.kind == Kind::Relationship {
+                scope.relationship = form.relationship;
+                scope.activity = form.activity;
+            }
             scope.specification = form.specification;
             content.tags = List::new(tags).map_err(crate::full("etiquetas"))?;
             Ok(())

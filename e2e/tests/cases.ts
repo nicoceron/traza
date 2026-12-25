@@ -43,6 +43,9 @@ export function day(fromNow: number): string {
   return new Date(Date.now() + fromNow * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 }
 
+/** The key that makes a repeated request count once. A title ends with what makes it unique. */
+const keyOf = (title: string) => `spec-${title.replace(/[^A-Za-z0-9]/g, "").slice(-100)}`;
+
 export type Company = { candidate_id: string; name: string };
 
 /** A sample company by its name, from the search that every installation has. */
@@ -123,7 +126,7 @@ export async function savePurchases(request: APIRequestContext, title: string): 
     if (snapshot.rows.length === 0) continue;
     const rows = snapshot.rows.slice(0, 3);
     const saved = await request.post("/v1/cases/from-opportunity", {
-      headers: { "Idempotency-Key": `spec-${title.replace(/[^A-Za-z0-9]/g, "")}` },
+      headers: { "Idempotency-Key": keyOf(title) },
       data: { snapshot_id: snapshot.snapshot_id, observation_ids: rows.map((row) => row.observation_id), title, offering_kind: "goods" },
     });
     expect(saved.status(), await saved.text()).toBe(201);
@@ -171,6 +174,34 @@ export async function reviewList(page: Page, list: string, conclusion: string) {
   await expect(check.locator("> summary")).toContainText(conclusion);
 }
 
+/** Writes the rules of a purchase or a comparison, on the page of its checks. */
+export async function writeRules(page: Page, policy: string) {
+  const form = await unfold(page, "Escribir las reglas");
+  await form.getByLabel("Política que se aplica").fill(policy);
+  await form.getByLabel("Versión").fill("Marzo de 2026");
+  await form.getByLabel("Qué relación tendrán").fill("Proveedor");
+  await form.getByLabel("Para qué actividad").fill("Suministro de papelería");
+  await press(form, "Guardar reglas");
+  await said(page, "Reglas guardadas");
+}
+
+/** Adds something that a person verifies and records what they found, on the page of the checks. */
+export async function verify(page: Page, label: string, reason: string) {
+  const extra = await unfold(page, /^Agregar (una|otra) verificación$/);
+  await extra.getByLabel("Qué hay que verificar").fill(label);
+  await press(extra, "Agregar");
+  await said(page, "Verificación agregada");
+  const form = await unfold(await unfold(page, label), "Revisar");
+  await form.getByLabel("Qué encontraste").selectOption({ label: "Hay un resultado" });
+  await form.getByLabel("Es la misma empresa").selectOption({ label: "Confirmada" });
+  await form.getByRole("radio", { name: "Aceptada", exact: true }).check();
+  await form.getByLabel("Razón").fill(reason);
+  await form.getByLabel("Qué lo demuestra").fill("Certificado 1234 de la cámara de comercio.");
+  await form.getByLabel("Vigente hasta").fill(day(60));
+  await press(form, "Guardar revisión");
+  await said(page, "Revisión guardada");
+}
+
 /** Records a decision. The caller checks what Traza answers. */
 export async function decide(page: Page, path: string, decision: string, reason: string, until?: string) {
   await page.goto(`${path}/decision`);
@@ -192,7 +223,7 @@ export async function openWork(
 ): Promise<Work> {
   const chosen = await Promise.all(names.map((name) => company(request, name)));
   const reply = await request.post("/v1/workflows", {
-    headers: { "Idempotency-Key": `spec-${title.replace(/[^A-Za-z0-9]/g, "")}` },
+    headers: { "Idempotency-Key": keyOf(title) },
     data: {
       kind: names.length > 1 ? "shortlist" : "relationship",
       title,
@@ -211,7 +242,7 @@ export async function openWork(
 /** Opens a folder that only keeps notes. */
 export async function openFolder(request: APIRequestContext, title: string, description = ""): Promise<string> {
   const reply = await request.post("/v1/cases", {
-    headers: { "Idempotency-Key": `spec-${title.replace(/[^A-Za-z0-9]/g, "")}` },
+    headers: { "Idempotency-Key": keyOf(title) },
     data: { title, description, purpose_code: "supplier_due_diligence" },
   });
   expect(reply.status(), await reply.text()).toBe(201);

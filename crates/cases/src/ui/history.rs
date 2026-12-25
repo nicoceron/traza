@@ -76,18 +76,18 @@ async fn version(caller: Caller, Path((case, revision)): Path<(String, i64)>) ->
             }
             @if !content.checks.is_empty() {
                 section { h2 { "Verificaciones" }
-                    (ui::table(["Verificación", "Resultado", "Revisión"]).rows(content.checks.iter().map(|check| {
+                    (ui::table(["Verificación", "Resultado", "Revisión"]).label("Verificaciones").rows(content.checks.iter().map(|check| {
                         vec![check.label.as_str().into(), words::support(check).into(), words::review(check.review).into()]
                     }))) }
             }
             @if !content.tasks.is_empty() {
                 section { h2 { "Tareas" }
-                    (ui::table(["Tarea", "Responsable", "Estado"]).rows(content.tasks.iter().map(|task| {
-                        vec![task.title.as_str().into(), names.of(&task.owner).into(), task.status.label().into()]
+                    (ui::table(["Tarea", "Responsable", "Estado"]).label("Tareas").rows(content.tasks.iter().map(|task| {
+                        vec![words::task(&task.title).into(), names.of(&task.owner).into(), task.status.label().into()]
                     }))) }
             }
             section { h2 { "Evidencia" }
-                (ui::table(["Evidencia", "Tipo", "Leída"]).rows(work.evidence.iter().map(|item| {
+                (ui::table(["Evidencia", "Tipo", "Leída"]).label("Evidencia").rows(work.evidence.iter().map(|item| {
                     vec![item.title().into(), item.kind.label().into(), time::moment(item.observed_at).into()]
                 }))) }
             (ui::more("Huella de esta versión", html! {

@@ -10,6 +10,7 @@ use traza_web::{
     ui::{self, Choice, Item, Mark, Section, Tone},
 };
 
+use super::heading;
 use crate::{
     Cases,
     policy::{
@@ -64,6 +65,7 @@ async fn list(caller: Caller, Query(paged): Query<Paged>) -> Out<Page> {
                     @if manages { (ui::main_btn("/policies/nueva", "Crear una política")) }
                 }))
             } @else {
+                (heading(page.items.len(), page.next_cursor.is_some(), "política", "políticas"))
                 (ui::items(page.items.iter().map(|policy| {
                     let required = policy.content.checks.iter().filter(|c| c.requirement == Requirement::Required).count();
                     Item::new(format!("/policies/{}", policy.policy_id), policy.content.name.as_str())
@@ -105,7 +107,7 @@ async fn show(caller: Caller, Path(id): Path<String>, Query(at): Query<AtVersion
             div.split {
                 section {
                     h2 { "Qué se verifica" }
-                    (ui::table(["Verificación", "Exigencia", "Cómo", "Vale"]).rows(content.checks.iter().map(|check| vec![
+                    (ui::table(["Verificación", "Exigencia", "Cómo", "Vale"]).label("Qué se verifica").rows(content.checks.iter().map(|check| vec![
                         ui::cell(html! { strong { (check.label) } small { (check.rationale) } }),
                         check.requirement.label().into(),
                         ui::cell(html! { (check.collection.label()) @if check.collection == Collection::Reader { small { (source_name(&check.source_id)) } } }),

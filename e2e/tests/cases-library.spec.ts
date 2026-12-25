@@ -66,7 +66,7 @@ test("filters say who has it, where it stands and what comes next", async ({ pag
   await page.goto(`/cases?q=${mine}`);
   await only(one, two, three);
   const first = rows(page).filter({ hasText: one });
-  await expect(first).toContainText("vence en 3 días");
+  await expect(first).toContainText("Vence en 3 días");
   await expect(first).toContainText("1 tarea abierta");
   await expect(first).toContainText("verificación sin evidencia");
   await expect(rows(page).filter({ hasText: three })).toContainText("Nadie todavía");

@@ -16,6 +16,9 @@ import {
   section,
   unfold,
   unique,
+  verify,
+  writeRules,
+  type Work,
 } from "./cases.js";
 
 test.describe.configure({ mode: "parallel" });
@@ -76,13 +79,13 @@ test("a counterparty is approved by someone who did not prepare the case", async
 
   await page.goto(path);
   await expect(section(page, "El caso")).toContainText("Aprobada");
-  await expect(section(page, "Lo que sigue")).toContainText("Decisión: aprobada, hasta el");
+  await expect(section(page, "Lo que sigue")).toContainText("La decisión quedó aprobada hasta el");
   await page.goto(`${path}/historial`);
   await expect(page.getByText("de Marta Ríos").first()).toBeVisible();
   await expect(page.locator("main")).toContainText("La decisión quedó «Aprobada» hasta el");
 });
 
-test("a person asks another one to review a check and reads the answer", async ({ page, browser }) => {
+test("a person asks another one to review a check, and both see the answer and what changes later", async ({ page, browser }) => {
   const policy = unique("Política con segunda mirada");
   await publishPolicy(page, policy);
   const title = unique("Verificación con segunda mirada");
@@ -100,25 +103,68 @@ test("a person asks another one to review a check and reads the answer", async (
   await said(page, "Revisión pedida");
   await expect(mine).toContainText("La revisa Marta Ríos");
   await expect(mine.getByText("Resolver", { exact: true })).toHaveCount(0);
+  await page.goto(path);
+  await expect(section(page, "Lo que sigue")).toContainText("Falta que Marta Ríos revise Lista del Consejo de Seguridad");
 
+  // Her list leads to the case, the case says what she was asked, and that leads to the check.
   const other = await marta(browser);
   await other.goto(`/review-queue?de=assigned&q=${encodeURIComponent(title)}`);
   await other.getByRole("link", { name: title }).click();
-  await other.goto(`${path}/verificaciones`);
-  const theirs = await unfold(other, "Consejo de Seguridad");
-  const answer = await unfold(theirs, "Resolver");
+  await section(other, "Lo que sigue").getByRole("link", { name: /te pidió revisar Lista del Consejo de Seguridad.*vence en 5 días/ }).click();
+  await expect(other.getByText("Compara el nombre parecido con el NIT de la empresa.")).toBeInViewport();
+  const answer = await unfold(await unfold(other, "Consejo de Seguridad"), "Resolver");
   await answer.getByRole("radio", { name: "Coincidencia descartada" }).check();
+  await answer.getByLabel("Es la misma empresa").selectOption({ label: "Confirmada" });
+  await answer.getByLabel("Vigente hasta").fill(day(120));
   await answer.getByLabel("Qué lo demuestra").fill("El NIT de la lista es de otra persona.");
   await answer.getByLabel("Razón").fill("Es otra empresa con un nombre parecido.");
+  // Traza saves the conclusion, but the answer to the first try never arrives.
+  let tries = 0;
+  await other.route(`**${path}/escaladas/*`, async (route) => {
+    tries += 1;
+    if (tries > 1) return route.continue();
+    await route.fetch({ maxRedirects: 0 });
+    await route.abort("connectionreset");
+  });
+  await press(answer, "Guardar conclusión");
+  await expect(refused(other).first()).toContainText("No hay conexión");
+  const revision = async () => ((await (await page.request.get(`/v1/workflows/${path.split("/")[2]}`)).json()) as Work).revision;
+  const saved = await revision();
   await press(answer, "Guardar conclusión");
   await said(other, "Conclusión guardada");
+  expect(await revision()).toBe(saved);
 
+  // Nothing about that list is missing now, and its reasons can be read.
+  await page.goto(path);
+  await expect(section(page, "Lo que sigue")).toContainText("Falta revisar Lista OFAC SDN");
+  await expect(section(page, "Lo que sigue")).not.toContainText("Consejo de Seguridad");
   await page.goto(`${path}/verificaciones`);
   const answered = await unfold(page, "Consejo de Seguridad");
   await expect(answered).toContainText("Coincidencia descartada");
   await expect(answered).toContainText("Es otra empresa con un nombre parecido.");
   await page.goto(`${path}/tareas`);
   await expect(page.locator("main")).toContainText("Hecha");
+
+  // Changing what she looked at asks her again, and says so before saving.
+  await page.goto(`${path}/verificaciones`);
+  const change = await unfold(await unfold(page, "Consejo de Seguridad"), "Cambiar lo que se revisó");
+  await expect(change).toContainText("Marta Ríos ya respondió esta revisión");
+  await expect(change.getByRole("group", { name: "Tu conclusión" })).toHaveCount(0);
+  await change.getByLabel("Vigente hasta").fill(day(200));
+  await press(change, "Guardar y pedir otra respuesta");
+  await said(page, "Quien la revisó tiene que responder otra vez");
+  await other.goto(path);
+  await section(other, "Lo que sigue").getByRole("link", { name: /te pidió revisar Lista del Consejo de Seguridad/ }).click();
+  const theirs = await unfold(other, "Consejo de Seguridad");
+  await expect(theirs).toContainText("Algo cambió después de pedirla");
+  const again = await unfold(theirs, "Resolver");
+  await again.getByRole("radio", { name: "Coincidencia descartada" }).check();
+  await again.getByLabel("Qué lo demuestra").fill("El NIT de la lista sigue siendo de otra persona.");
+  await again.getByLabel("Razón").fill("Nada cambió sobre quién es la empresa.");
+  await press(again, "Guardar conclusión");
+  await said(other, "Conclusión guardada");
+  await page.goto(path);
+  await expect(section(page, "Lo que sigue")).not.toContainText("Consejo de Seguridad");
 });
 
 test("a review asked by mistake changes hands and is cancelled", async ({ page, browser }) => {
@@ -144,8 +190,10 @@ test("a review asked by mistake changes hands and is cancelled", async ({ page, 
   await expect(await unfold(other, "Lista OFAC SDN")).not.toContainText("La revisa");
 });
 
-test("suppliers are compared by their quotes and one is chosen", async ({ page }) => {
-  const path = await openShortlist(page, unique("Papel para la sede"));
+test("suppliers are compared by their quotes, one is chosen and someone else approves", async ({ page, browser }) => {
+  const title = unique("Papel para la sede");
+  const path = await openShortlist(page, title);
+  await expect(section(page, "Lo que sigue").getByRole("link", { name: /^Falta la cotización de / })).toHaveCount(2);
   await page.goto(`${path}/shortlist`);
   await expect(section(page, "Cotizaciones")).toContainText("Todavía no se pueden comparar");
   const names = await section(page, "Cotizaciones").getByRole("row").getByRole("link").allInnerTexts();
@@ -169,6 +217,8 @@ test("suppliers are compared by their quotes and one is chosen", async ({ page }
   await expect(table.getByRole("row").nth(1)).toContainText(names[1]!);
   await expect(table.getByRole("row").nth(1)).toContainText("1.900.000");
 
+  await page.goto(path);
+  await section(page, "Lo que sigue").getByRole("link", { name: "Elige un proveedor" }).click();
   const known = await unfold(section(page, names[1]!), "Editar lo que se sabe");
   await known.getByLabel("Identidad", { exact: true }).selectOption({ label: "Confirmada" });
   await known.getByLabel("Cómo la confirmaste").fill("Comparamos el NIT con el certificado.");
@@ -178,14 +228,33 @@ test("suppliers are compared by their quotes and one is chosen", async ({ page }
   await said(page, "Proveedor actualizado");
 
   const choice = await unfold(page, "Cambiar la selección");
-  await choice.getByLabel("La comparación está").selectOption({ label: "Proveedor elegido" });
   await choice.getByLabel("Proveedor elegido").selectOption({ label: names[1]! });
+  await press(choice, "Guardar");
+  await expect(choice.getByRole("alert")).toContainText("explica por qué");
   await choice.getByLabel("Por qué").fill("Es el menor total con la misma entrega.");
   await press(choice, "Guardar");
   await said(page, "Selección guardada");
   await expect(section(page, "Selección")).toContainText(names[1]!);
   await page.goto(path);
   await expect(section(page, "El caso")).toContainText("Proveedor elegido");
+  await expect(section(page, "El caso").getByRole("link", { name: names[1]! })).toBeVisible();
+  await expect(section(page, "Últimos cambios")).toContainText(`Se eligió a ${names[1]!}`);
+
+  // Published policies cover counterparties. Here a person writes the rules and what they checked.
+  await section(page, "Lo que sigue").getByRole("link", { name: "Registrarla" }).click();
+  await section(page, "Antes de aprobar").getByRole("link", { name: "Escribe con qué reglas se decide" }).click();
+  await writeRules(page, "Manual de compras");
+  await verify(page, "Certificado de existencia vigente", "El certificado es de este mes.");
+  await expect(await unfold(page, "Certificado de existencia vigente")).toContainText("Consultada");
+
+  const other = await marta(browser);
+  await decide(other, path, "Aprobada", "El proveedor cumple y cobra menos.", day(90));
+  await said(other, "Decisión guardada");
+  await page.goto(path);
+  await expect(section(page, "Lo que sigue")).toContainText("La decisión quedó aprobada hasta el");
+  await expect(section(page, "Alcance")).toContainText("Manual de compras");
+  await page.goto(`/cases?q=${encodeURIComponent(title)}`);
+  await expect(page.getByRole("row").filter({ hasText: title })).toContainText("Lo obligatorio está vigente");
 });
 
 test("a purchase is assessed with a quote, qualified and watched until it ends", async ({ page }) => {

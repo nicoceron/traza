@@ -97,8 +97,9 @@ async fn list(caller: Caller, Query(filters): Query<Filters>) -> Out<Page> {
                 } @else if page.items.is_empty() {
                     (ui::empty("Todavía no hay casos", "Cuando alguien abra uno, aquí decides hasta cuándo se guarda.", ui::btn("/cases", "Ir a los casos")))
                 } @else {
+                    @let shown = fmt::count(page.items.len() as i64, "caso", "casos");
                     (ui::table([Column::new("Caso"), Column::new("Acceso"), Column::new("Se conserva"), Column::new("Órdenes de conservar")])
-                        .caption("Casos y hasta cuándo se conservan")
+                        .caption(format!("{}{shown} y hasta cuándo se conservan", if page.next_cursor.is_some() { "Más de " } else { "" }))
                         .rows(page.items.iter().map(|item| vec![
                             cell(html! { a href=(address(&item.case_id)) { (item.title) } }),
                             cell(access(item)),
@@ -526,5 +527,5 @@ async fn hide(
         Action::Quarantine => "El caso quedó oculto. Solo tú puedes encontrarlo aquí.",
         Action::Restore => "El caso vuelve a verse como estaba.",
     };
-    Ok(redirect_with(address(&case), message))
+    Ok(redirect_with(format!("{}#ocultar", address(&case)), message))
 }

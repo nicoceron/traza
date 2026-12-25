@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use chrono::NaiveDate;
 use serde::Deserialize;
+use traza_db::Tx;
 use traza_kit::{Error, List, Note, Str, Text, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes, html, options,
@@ -13,7 +14,7 @@ use traza_web::{
 use super::{Sheet, back, desk::Desk, words};
 use crate::{
     Cases, Readiness, rules,
-    work::{Alternative, Alternatives, Decision, Disposition, Kind},
+    work::{Alternative, Alternatives, Decision, Disposition, Revision},
 };
 
 pub(super) fn routes() -> Routes {
@@ -24,12 +25,7 @@ async fn decision(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
     let (desk, ready, involved) = caller.read(|tx| {
         let desk = Desk::open(tx, &case, cases)?;
-        let mut involved = match rules::preparers(tx, &desk.work) {
-            // Saving an approval explains this limit and how to get past it.
-            Err(error) if error.is("WORK_REVIEW_HISTORY_LIMIT") => BTreeSet::new(),
-            found => found?,
-        };
-        involved.insert(desk.work.content.owner.to_string());
+        let involved = involved(tx, &desk.work)?;
         Ok((desk, cases.readiness(tx, &case)?, involved))
     })?;
     let reach = Reach::of(&caller, &involved);
@@ -49,6 +45,17 @@ async fn decision(caller: Caller, Path(case): Path<String>) -> Out<Page> {
             }
         }
     }))
+}
+
+/// Everyone who had a part in what is decided, and so cannot approve it.
+pub(super) fn involved(tx: &Tx, work: &Revision) -> traza_kit::Result<BTreeSet<String>> {
+    let mut people = match rules::preparers(tx, work) {
+        // Saving an approval explains this limit and how to get past it.
+        Err(error) if error.is("WORK_REVIEW_HISTORY_LIMIT") => BTreeSet::new(),
+        found => found?,
+    };
+    people.insert(work.content.owner.to_string());
+    Ok(people)
 }
 
 /// How far this person may go. The rules check it again when the decision is saved.
@@ -122,7 +129,7 @@ fn current(sheet: &Sheet) -> Html {
     }
     let expired = decision.disposition == Disposition::Expired;
     html! {
-        section {
+        section id="actual" {
             h2 { "Decisión actual" }
             (words::disposition(decision.disposition))
             p { (decision.rationale) }
@@ -144,7 +151,7 @@ fn considered(alternatives: &Alternatives) -> Html {
         Alternatives::Text(text) => html! { h3 { "Alternativas" } p { (text) } },
         Alternatives::Listed(items) => html! {
             h3 { "Alternativas que se descartaron" }
-            (ui::table(["Alternativa", "Por qué se consideró", "Por qué no"]).rows(items.iter().map(|item| {
+            (ui::table(["Alternativa", "Por qué se consideró", "Por qué no"]).label("Alternativas que se descartaron").rows(items.iter().map(|item| {
                 vec![item.option.as_str().into(), item.rationale.as_str().into(), item.rejected_reason.as_str().into()]
             })))
         },
@@ -152,11 +159,8 @@ fn considered(alternatives: &Alternatives) -> Html {
 }
 
 fn needs(sheet: &Sheet, cases: &Cases, ready: &Readiness, approved: bool) -> Option<Html> {
-    let work = &sheet.work;
-    let mut gaps: Vec<_> =
-        ready.approval_gaps.iter().map(|code| words::gap(cases, work, code)).collect();
-    gaps.dedup();
-    if work.kind != Kind::Relationship || (approved && gaps.is_empty()) {
+    let gaps = words::gaps(sheet, cases, &ready.approval_gaps);
+    if approved && gaps.is_empty() {
         return None;
     }
     Some(html! {
@@ -165,7 +169,7 @@ fn needs(sheet: &Sheet, cases: &Cases, ready: &Readiness, approved: bool) -> Opt
             @if gaps.is_empty() {
                 (ui::note(Tone::Good, "Todo lo obligatorio está al día", "Falta que alguien tome la decisión."))
             } @else {
-                ul { @for (text, tab) in &gaps { li { a href=(sheet.href(tab)) { (text) } } } }
+                ul { @for (text, target) in &gaps { li { a href=(target) { (text) } } } }
             }
         }
     })
@@ -210,9 +214,12 @@ fn fields(desk: &Desk, decision: &Decision, reach: Reach) -> Html {
         (ui::radios("disposition", "La decisión es", &choices, decision.disposition.as_str()))
         (ui::textarea("rationale", "Por qué").value(&decision.rationale).max(4000).optional()
             .hint("Obligatorio cuando la decisión deja de estar pendiente."))
-        (ui::textarea("conditions", "Condiciones").value(&decision.conditions).max(4000).optional()
-            .hint("Lo que debe cumplirse para mantener la aprobación."))
-        (ui::date("expires_on", "Vence el").maybe(decision.expires_on).optional())
+        // Both belong to an approval, so whoever cannot approve only sees what is already there.
+        @if reach == Reach::Approve || !decision.conditions.is_empty() || decision.expires_on.is_some() {
+            (ui::textarea("conditions", "Condiciones").value(&decision.conditions).max(4000).optional()
+                .hint("Lo que debe cumplirse para mantener la aprobación."))
+            (ui::date("expires_on", "Vence el").maybe(decision.expires_on).optional())
+        }
         fieldset {
             legend { "Alternativas que descartaste" }
             div.stack.tight id="alternativas" {
@@ -301,5 +308,5 @@ async fn decide(
             Ok(())
         })
     })?;
-    Ok(back(&case, "decision", "Decisión guardada"))
+    Ok(back(&case, "decision#actual", "Decisión guardada"))
 }

@@ -6,7 +6,7 @@ mod sides;
 
 use serde::Deserialize;
 use traza_db::{Names, Tx};
-use traza_kit::{Error, Identifier, Result, Str, nit, time, unchecked};
+use traza_kit::{Error, Identifier, Result, Str, fmt, nit, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Query, Response, Routes,
     axum::response::IntoResponse,
@@ -14,8 +14,8 @@ use traza_web::{
     ui::{self, Item, Mark, Section},
 };
 
-use self::sides::{Side, side_by_side, signs, written};
-use super::href;
+use self::sides::{Side, side_by_side, signs};
+use super::{heading, href, words};
 use crate::{
     Cases, directory,
     drafts::forms::{Place, Unfinished},
@@ -101,6 +101,7 @@ async fn list(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
                         ui::btn("/cases?tipo=relationship", "Ver las contrapartes"),
                     ))
                 } @else {
+                    (heading(page.items.len(), page.next_cursor.is_some(), "comparación", "comparaciones"))
                     (ui::items(page.items.iter().zip(&titles).map(|(view, title)| {
                         row(view, &names).meta(html! { "En " (title) })
                     })))
@@ -165,7 +166,7 @@ fn of_case(caller: &Caller, case: &str, query: &str) -> Out<Page> {
         )));
     };
     Ok(page
-        .lead(html! { "Este caso trata de " strong { (item.title()) } ", " (written(item)) "." })
+        .lead(html! { "Este caso trata de " strong { (item.title()) } ", " (words::written_nit(item)) "." })
         .body(html! {
             @if !mappings.is_empty() {
                 section {
@@ -187,6 +188,7 @@ fn of_case(caller: &Caller, case: &str, query: &str) -> Out<Page> {
                             ui::btn("/suppliers", "Buscar la otra empresa"),
                         ))
                     } @else {
+                        p.sr data-say { (fmt::count(others.len() as i64, "registro", "registros")) }
                         @if query.is_empty() { p.muted { "Tienen el mismo NIT o un nombre parecido." } }
                         (ui::items(others.iter().map(|other| suggestion(case, item, other))))
                     }

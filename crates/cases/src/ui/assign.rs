@@ -137,7 +137,7 @@ fn confirm(preview: &AssignmentPreview, names: &Names, form: &Marked) -> Html {
     html! {
         section.narrow.stack {
             h2 { (fmt::count(preview.items.len() as i64, "caso pasa", "casos pasan")) " a " (target) }
-            (ui::table(["Caso", "Hoy a cargo de"]).rows(preview.items.iter().map(|item| {
+            (ui::table(["Caso", "Hoy a cargo de"]).label("Casos que cambian de persona").rows(preview.items.iter().map(|item| {
                 vec![ui::cell(html! { a href=(href(&item.case_id, "")) { (item.title) } }), names.of(&item.owner).into()]
             })))
             (ui::note(Tone::Info, "", "Solo cambia la persona a cargo. Las decisiones y revisiones quedan como están."))

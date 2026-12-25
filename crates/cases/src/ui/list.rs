@@ -98,8 +98,8 @@ async fn cases(caller: Caller, Query(asked): Query<Asked>) -> Out<Response> {
         })
         .body(html! {
             @if left {
-                (ui::note(Tone::Info, "Dejaste algo a medio escribir", html! {
-                    a href="/drafts" { "Ver tus textos sin guardar" }
+                (ui::note(Tone::Info, "", html! {
+                    "Dejaste algo a medio escribir. " a href="/drafts" { "Ver tus textos sin guardar" }
                 }))
             }
             (shelf.form())

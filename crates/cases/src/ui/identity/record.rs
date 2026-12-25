@@ -10,7 +10,7 @@ use traza_web::{
 
 use super::{
     TITLE, address, gone,
-    sides::{FIELDS, Side, number, side_by_side, signs},
+    sides::{FIELDS, Side, side_by_side, signs},
     standing,
 };
 use crate::{
@@ -20,7 +20,7 @@ use crate::{
         Mapping, MappingView, Observation, Pointer, Reason, ReplaceObservations, ReviewMapping,
         Status, Verdict,
     },
-    ui::href,
+    ui::{href, words},
     work::{Evidence, Revision},
 };
 
@@ -242,7 +242,7 @@ fn moved(seen: &Evidence, now: &Evidence) -> Html {
             lines.push((label, say(before), say(after)));
         }
     };
-    line("NIT", number(seen), number(now));
+    line("NIT", words::nit(seen), words::nit(now));
     for (field, label) in FIELDS {
         line(label, seen.text(field).map(str::to_owned), now.text(field).map(str::to_owned));
     }
@@ -285,6 +285,11 @@ fn steps(record: &Record) -> Html {
     }
 }
 
+/// The top of the page, which says what is concluded now.
+fn concluded(id: &str) -> String {
+    format!("{}#contenido", address(id))
+}
+
 async fn decide(
     caller: Caller,
     Path(id): Path<String>,
@@ -301,7 +306,7 @@ async fn decide(
         };
         cases.review_mapping(tx, &id, &body, &key)
     })?;
-    Ok(redirect_with(address(&id), "Decisión guardada"))
+    Ok(redirect_with(concluded(&id), "Decisión guardada"))
 }
 
 async fn replace(
@@ -327,5 +332,5 @@ async fn replace(
         };
         cases.replace_observations(tx, &id, &body, &key)
     })?;
-    Ok(redirect_with(address(&id), "Comparación guardada"))
+    Ok(redirect_with(concluded(&id), "Comparación guardada"))
 }

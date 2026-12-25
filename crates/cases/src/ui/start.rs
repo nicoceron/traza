@@ -5,9 +5,10 @@ use traza_db::Tx;
 use traza_kit::{Error, Identifier, List, Result, Str, Text, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, options,
-    ui::{self, Section},
+    ui::{self, Item, Section},
 };
 
+use super::words;
 use crate::{
     Cases, api,
     drafts::forms::{Place, Selection, Unfinished},
@@ -35,6 +36,20 @@ struct Wanted {
 }
 unchecked!(Wanted);
 
+/// What a case can be about, and where each one begins.
+fn kinds() -> Html {
+    ui::items([
+        Item::new("/customers", "Vender a una entidad pública")
+            .body("Busca compras parecidas a lo que ofreces y guarda las que te interesan."),
+        Item::new("/suppliers?para=comparar", "Comparar proveedores")
+            .body("Elige entre dos y diez empresas y compara su evidencia y sus cotizaciones."),
+        Item::new("/suppliers?para=verificar", "Verificar una contraparte")
+            .body("Revisa una empresa contra listas oficiales y contra tu propia política."),
+        Item::new("/cases/nuevo?tipo=market", "Entender un mercado")
+            .body("Reúne lo que dicen las estadísticas públicas sobre un producto o una región."),
+    ])
+}
+
 async fn choose(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Page> {
     caller.require("case:create")?;
     let page = |title: &str| Page::new(title, Section::Cases).crumb("/cases", "Casos");
@@ -44,20 +59,7 @@ async fn choose(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Page> {
         _ => {
             return Ok(page("Abrir un caso")
                 .lead("Empieza por lo que necesitas decidir.")
-                .body(ui::items([
-                ui::Item::new("/customers", "Vender a una entidad pública").body(
-                    "Busca compras parecidas a lo que ofreces y guarda las que te interesan.",
-                ),
-                ui::Item::new("/suppliers?para=comparar", "Comparar proveedores").body(
-                    "Elige entre dos y diez empresas y compara su evidencia y sus cotizaciones.",
-                ),
-                ui::Item::new("/suppliers?para=verificar", "Verificar una contraparte").body(
-                    "Revisa una empresa contra listas oficiales y contra tu propia política.",
-                ),
-                ui::Item::new("/cases/nuevo?tipo=market", "Entender un mercado").body(
-                    "Reúne lo que dicen las estadísticas públicas sobre un producto o una región.",
-                ),
-            ])));
+                .body(html! { h2.sr { "Qué puedes decidir" } (kinds()) }));
         }
     };
     let mut companies = Vec::new();
@@ -127,7 +129,14 @@ fn chosen(companies: &[Evidence]) -> Html {
     html! {
         section {
             h2 { @if companies.len() == 1 { "Empresa elegida" } @else { "Empresas elegidas" } }
-            ul { @for company in companies { li { (company.title()) } } }
+            ul {
+                @for company in companies {
+                    li {
+                        (company.title()) ", " (words::written_nit(company))
+                        @if let Some(city) = company.text("city") { ", " (city) }
+                    }
+                }
+            }
         }
     }
 }
@@ -239,5 +248,6 @@ async fn begin(
         market_family: Str::default(),
     };
     api::start(&caller, &body, &key).await?;
-    Ok(super::back(&case, "opportunity", "Análisis empezado"))
+    // The page changes completely, so it is read from the top.
+    Ok(super::back(&case, "opportunity#contenido", "Análisis empezado"))
 }

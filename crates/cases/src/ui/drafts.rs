@@ -8,7 +8,7 @@ use traza_web::{
     ui::{self, Item, Section, Tone},
 };
 
-use super::desk::address;
+use super::{desk::address, heading};
 use crate::{
     drafts::{
         self, Discard, Record,
@@ -49,9 +49,7 @@ async fn all(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
         .lead("Lo que dejaste a medio escribir. Solo tú lo ves, y se borra siete días después del último cambio.")
         .body(html! {
             @if asked.sin.is_some() {
-                (ui::note(Tone::Warn, "Ese formulario ya no está en su página", html! {
-                    "Lo que escribiste sigue aquí. Ábrelo para leerlo o copiarlo."
-                }))
+                (ui::note(Tone::Warn, "", "Ese formulario ya no está en su página, pero lo que escribiste sigue aquí. Ábrelo para leerlo o copiarlo."))
             }
             @if page.items.is_empty() {
                 (ui::empty(
@@ -60,6 +58,7 @@ async fn all(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
                     ui::btn("/cases", "Ver los casos"),
                 ))
             } @else {
+                (heading(page.items.len(), page.next_cursor.is_some(), "texto", "textos"))
                 (ui::items(page.items.iter().map(entry)))
                 (ui::pager(page.next_cursor.as_deref()))
             }

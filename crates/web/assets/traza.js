@@ -127,7 +127,11 @@ function show(html) {
 function go(target) {
   const next = new URL(target, location.href);
   const same = next.pathname === location.pathname && next.search === location.search;
-  if (same && next.hash) history.replaceState(null, "", next);
+  if (same && next.hash) {
+    history.replaceState(null, "", next);
+    // A reload goes back to where the person was. Here the answer says where to look.
+    history.scrollRestoration = "manual";
+  }
   same ? location.reload() : location.assign(next);
 }
 
@@ -333,18 +337,20 @@ function reveal(node) {
   for (let fold = node.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
 }
 
-// A link such as `#retomar-decision` opens the form and fills it with what was left.
+// A link to something folded opens it. One such as `#retomar-decision` also fills the form
+// with what was left.
 function comeBack() {
-  if (!location.hash.startsWith("#retomar-")) return;
-  const form = document.getElementById(location.hash.slice(1));
-  if (!form) return location.replace("/drafts?sin=formulario");
-  reveal(form);
-  const dialog = form.closest("dialog");
+  const target = document.getElementById(location.hash.slice(1));
+  const resumes = location.hash.startsWith("#retomar-");
+  if (!target) return resumes && location.replace("/drafts?sin=formulario");
+  reveal(target);
+  const dialog = resumes && target.closest("dialog");
   if (dialog && !dialog.open) dialog.showModal();
-  form.scrollIntoView({ block: "start" });
+  target.scrollIntoView();
+  if (!resumes) return;
   history.replaceState(history.state, "", location.pathname + location.search);
-  const offer = $("[data-left]", form);
-  if (offer) restore(form, offer);
+  const offer = $("[data-left]", target);
+  if (offer) restore(target, offer);
 }
 addEventListener("hashchange", comeBack);
 
@@ -592,3 +598,5 @@ function start(root) {
 }
 start(document);
 comeBack();
+// By then the browser has already left the page where `go` asked.
+addEventListener("load", () => setTimeout(() => (history.scrollRestoration = "auto")));

@@ -60,7 +60,7 @@ async fn deal(caller: Caller, Path(case): Path<String>) -> Out<Page> {
             div.stack {
                 @if let Some((_, saved)) = &saved {
                     section {
-                        h2 { "Compras que elegiste" }
+                        h2 { "Compras guardadas" }
                         (evidence::purchases(saved.chosen()))
                     }
                 }
@@ -83,9 +83,9 @@ fn waiting(caller: &Caller, case: &str) -> Out<Page> {
     let place = saved.chosen().find_map(|row| row.buyer_department.clone());
     Ok(Page::new(saved.intent.title.as_str(), Section::Cases)
         .crumb("/cases", "Casos")
-        .lead("Guardaste estas compras. Empieza el análisis para decidir si vale la pena presentarse.")
+        .lead("Empieza el análisis para decidir si vale la pena presentarse a estas compras.")
         .body(html! {
-            section { h2 { "Compras que elegiste" } (evidence::purchases(saved.chosen())) }
+            section { h2 { "Compras guardadas" } (evidence::purchases(saved.chosen())) }
             @if !saved.intent.note.is_empty() { section { h2 { "Nota" } p { (saved.intent.note) } } }
             @if caller.can("case:write") {
                 section { h2 { "Empezar el análisis" } (start::begin_form(&left, case, &saved.intent.specification, place.as_deref().unwrap_or("Colombia"))) }
@@ -121,15 +121,21 @@ fn plan(desk: &Desk, deal: &Qualification, edits: bool) -> Html {
     if let Some(day) = deal.due_date {
         rows.push(("Para cuándo", words::deadline(day)));
     }
+    // A stage other than the first one always has a reason.
+    let first = deal.status == Stage::Discovered;
+    let reason = ui::textarea("rationale", "Por qué queda en esa etapa").value(&deal.rationale);
+    let reason =
+        if first { reason.optional().hint("Obligatorio si cambias la etapa.") } else { reason };
     html! {
-        section {
+        section id="plan" {
             h2 { "Plan" }
             (ui::facts_lines(rows))
         }
         @if edits {
             (ui::more("Actualizar el plan", desk.long_form("opportunity", "El plan", html! {
-                (ui::select("status", "Etapa", next).value(deal.status))
-                (ui::textarea("rationale", "Por qué queda en esa etapa").value(&deal.rationale).max(4000).optional())
+                @let stage = ui::select("status", "Etapa", next).value(deal.status);
+                @if first { (stage.hint("Primero va en evaluación. Desde ahí se puede calificar.")) } @else { (stage) }
+                (reason.max(4000))
                 (ui::textarea("fit_reasons", "Por qué encaja con lo que ofreces").value(&deal.fit_reasons).max(4000).optional())
                 (ui::textarea("exclusions", "Qué lo impide").value(&deal.exclusions).max(4000).optional())
                 (ui::textarea("missing_evidence", "Qué falta saber").value(&deal.missing_evidence).max(4000).optional())
@@ -296,7 +302,7 @@ async fn qualify(
             Ok(())
         })
     })?;
-    Ok(back(&case, "opportunity", "Plan guardado"))
+    Ok(back(&case, "opportunity#plan", "Plan guardado"))
 }
 
 /// Finds the quoted words in the published description, counting characters.

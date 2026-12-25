@@ -49,7 +49,7 @@ fn ends(caller: &Caller, impact: &Impact) -> Html {
         (impact.clients, "clave de acceso deja de servir", "claves de acceso dejan de servir"),
         (impact.invitations, "invitación se anula", "invitaciones se anulan"),
         (impact.links, "enlace compartido deja de abrir", "enlaces compartidos dejan de abrir"),
-        (impact.drafts, "borrador sin guardar se borra", "borradores sin guardar se borran"),
+        (impact.drafts, "texto sin guardar se borra", "textos sin guardar se borran"),
     ];
     html! {
         section {
@@ -88,8 +88,8 @@ fn done(caller: &Caller) -> Page {
                     }))
                 }
             } @else {
-                (ui::note(Tone::Info, "Tu sesión también terminó", html! {
-                    "Lo que ya habías descargado sigue en tu equipo. Para volver a abrir el espacio, "
+                (ui::note(Tone::Info, "", html! {
+                    "Tu sesión también terminó. Lo que ya habías descargado sigue en tu equipo. Para volver a abrir el espacio, "
                     a href="/support" { "escríbele a soporte" } "."
                 }))
             }

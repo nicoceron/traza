@@ -91,9 +91,10 @@ fn windows(work: &Revision) -> Result<(Vec<Window>, Priority)> {
             .filter_map(|id| work.evidence(id))
             .filter(|item| rule.is_none_or(|rule| policy::satisfies(rule, item)))
             .collect();
-        // A person's check rests on their signed review. Approving looks for its file again.
-        let manual = rule.is_some_and(|rule| rule.collection == Collection::Manual);
-        let signed = manual && check.is_some_and(|c| c.review.settled() && !c.receipt.is_empty());
+        // What a person checked rests on their signed review. When a policy asks for a file,
+        // approving looks for it again.
+        let by_hand = rule.is_none_or(|rule| rule.collection == Collection::Manual);
+        let signed = by_hand && check.is_some_and(|c| c.review.settled() && !c.receipt.is_empty());
         let unanswered = check.is_none_or(|check| {
             check.execution != Execution::Succeeded
                 || matches!(check.outcome, Outcome::NotChecked | Outcome::Unavailable)
@@ -311,6 +312,9 @@ pub struct QueuePage {
     pub projection_watermark: i64,
     pub ordering: &'static str,
     pub default_priority_rule: Priority,
+    /// Cases in every page of this list.
+    #[serde(skip)]
+    pub total: i64,
 }
 
 /// How much is waiting, for the home page.
@@ -513,7 +517,9 @@ pub fn list(
     let owner = (!filters.owner.is_empty()).then_some(&*filters.owner);
     let rows = tx.all(
         &format!(
-            "{} SELECT * FROM ranked WHERE (:query = '' OR instr(fold(title), fold(:query)) > 0)
+            "{}, listed AS (
+               SELECT *, count(*) OVER () AS total FROM ranked
+               WHERE (:query = '' OR instr(fold(title), fold(:query)) > 0)
                AND (:kind IS NULL OR kind = :kind) AND (:owner IS NULL OR owner_id = :owner)
                AND (:state IS NULL OR review_state = :state)
                AND CASE :assignment WHEN 'mine' THEN owner_id = :actor OR assigned_to_me
@@ -525,8 +531,9 @@ pub fn list(
                      WHEN 'current' THEN missing_required + stale_required = 0 ELSE 1 END
                AND CASE :seen WHEN 'hide' THEN NOT acknowledged WHEN 'only' THEN acknowledged
                      ELSE 1 END
-               AND (:rank IS NULL OR priority_rank > :rank OR (priority_rank = :rank
-                     AND (updated_at < :updated OR (updated_at = :updated AND case_id > :last))))
+             ) SELECT * FROM listed
+             WHERE :rank IS NULL OR priority_rank > :rank OR (priority_rank = :rank
+               AND (updated_at < :updated OR (updated_at = :updated AND case_id > :last)))
              ORDER BY priority_rank, updated_at DESC, case_id LIMIT :limit",
             ranked()
         ),
@@ -549,18 +556,19 @@ pub fn list(
             ":last": anchor.as_ref().map(|anchor| &anchor.last),
             ":limit": limit as i64 + 1,
         },
-        raw,
+        |row| Ok((raw(row)?, row.get("total")?)),
     )?;
-    let page = Page::from_rows(rows, limit, &scope, |row| {
+    let page = Page::from_rows(rows, limit, &scope, |(row, _)| {
         vec![as_of.stamp(), watermark.to_string(), row.7.clone(), row.8.clone(), row.9.clone()]
     });
     Ok(QueuePage {
-        items: page.items.iter().map(|row| item(tx, row)).collect::<Result<_>>()?,
+        items: page.items.iter().map(|(row, _)| item(tx, row)).collect::<Result<_>>()?,
         next_cursor: page.next_cursor,
         as_of,
         projection_watermark: watermark,
         ordering: ORDERING,
         default_priority_rule: Priority::DEFAULT,
+        total: page.items.first().map_or(0, |(_, total)| *total),
     })
 }
 

@@ -89,7 +89,7 @@ fn one(
             .collect();
     let open = item.review != RelationReview::Withdrawn;
     html! {
-        article.stack.tight {
+        article.stack.tight id=(item.assertion_id) {
             h3 { (source) " " (item.terms.relation.label().to_lowercase()) " " (target) }
             div.row {
                 (words::relation(item.review))
@@ -107,7 +107,7 @@ fn one(
                 p.muted { (desk.names.of(who)) @if open { " la revisó" } @else { " la retiró" } " el " (time::moment(when)) ". " (item.review_reason) }
             }
             @if open && caller.can("case:review") {
-                (ui::more("Revisar esta relación", desk.long_form(&path, &format!("La revisión de la relación con {target}"), html! {
+                (ui::more(if item.reviewed_by.is_some() { "Cambiar la revisión" } else { "Revisar esta relación" }, desk.long_form(&path, &format!("La revisión de la relación con {target}"), html! {
                     (ui::hidden("assertion", &item.sha256))
                     @if author { p.muted { "La escribiste tú, así que aceptarla le toca a otra persona." } }
                     (ui::radios("review", "Tu conclusión", &decided, ""))
@@ -221,6 +221,8 @@ async fn record(
     let citations =
         form.support.iter().map(|text| decode(text, "support")).collect::<Result<_>>()?;
     let target = decode(&form.target, "target")?;
+    let id = crate::short_id("relationship-", &json!([case, key.as_str()]))?;
+    let place = format!("relaciones#{id}");
     command(&caller, &case, form.revision, &key, |tx, cases, work| {
         let subject = work
             .evidence
@@ -230,7 +232,7 @@ async fn record(
         let body = RecordRelationship {
             expected_revision: work.revision,
             expected_sha256: work.sha256.clone(),
-            assertion_id: crate::short_id("relationship-", &json!([case, key.as_str()]))?,
+            assertion_id: id,
             prior_sha256: None,
             terms: Terms {
                 source: Endpoint::Directory {
@@ -253,7 +255,7 @@ async fn record(
         body.check()?;
         cases.record_relationship(tx, &case, &body, &key)
     })?;
-    Ok(back(&case, "relaciones", "Relación registrada"))
+    Ok(back(&case, &place, "Relación registrada"))
 }
 
 async fn review(
@@ -272,7 +274,7 @@ async fn review(
         body.check()?;
         cases.review_relationship(tx, &case, &id, &body, &key)
     })?;
-    Ok(back(&case, "relaciones", "Revisión guardada"))
+    Ok(back(&case, &format!("relaciones#{id}"), "Revisión guardada"))
 }
 
 async fn withdraw(
@@ -289,5 +291,5 @@ async fn withdraw(
         };
         cases.withdraw_relationship(tx, &case, &id, &body, &key)
     })?;
-    Ok(back(&case, "relaciones", "Relación retirada"))
+    Ok(back(&case, &format!("relaciones#{id}"), "Relación retirada"))
 }

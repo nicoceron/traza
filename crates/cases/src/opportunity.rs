@@ -130,13 +130,15 @@ pub fn save(
     };
     let case = folder::create(tx, &folder, key, Some("opportunity/1"))?.summary.case_id;
     let observed = At::parse(&snapshot.observed_at);
+    let wrote = [
+        ("Qué ofreces", body.offering_kind.label()),
+        ("Especificación", &*body.specification),
+        ("Nota", &*body.note),
+    ];
+    let lines = wrote.iter().filter(|(_, text)| !text.is_empty());
+    let lines: Vec<String> = lines.map(|(label, text)| format!("{label}: {text}")).collect();
     let note = AddNote {
-        body: Str::clip(format!(
-            "Qué ofreces: {}\nEspecificación: {}\nNota: {}\nHuella de la evidencia: {evidence_sha256}",
-            body.offering_kind.label(),
-            body.specification,
-            body.note,
-        )),
+        body: Str::clip(lines.join("\n")),
         evidence: chosen
             .iter()
             .map(|row| Proof {
