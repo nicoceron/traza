@@ -10,7 +10,7 @@ use traza_source::capability;
 use traza_web::{Body, Caller, Created, Fault, Json, Key, Out, Query, Routes};
 
 use super::{
-    Terms,
+    OPEN, Terms,
     care::{self, CareBrief, SaveCare},
     department::{self, DepartmentBrief, SaveDepartments},
     digital::{self, DigitalBrief},
@@ -55,14 +55,14 @@ pub fn routes() -> Routes {
 }
 
 /// Reads a brief for review. The person and the source are checked again once it was read.
-pub async fn preview<T>(
+async fn preview<T>(
     caller: &Caller,
     terms: &Terms,
     read: impl Future<Output = Result<T>>,
 ) -> Result<T> {
-    terms.check(caller)?;
+    terms.check(caller, OPEN)?;
     let brief = read.await?;
-    terms.check(caller)?;
+    terms.check(caller, OPEN)?;
     Ok(brief)
 }
 

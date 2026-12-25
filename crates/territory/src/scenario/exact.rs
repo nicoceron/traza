@@ -84,7 +84,7 @@ impl Exact {
         let cut = digits(high) - 1;
         let step = 10_u128.pow(cut);
         let units = high * 10_u128.pow(DIGITS - cut) + low / step;
-        Self::rounded(units, scale - i64::from(cut), low % step != 0)
+        Self::rounded(units, scale - i64::from(cut), !low.is_multiple_of(step))
     }
 
     /// `None` when dividing by zero.

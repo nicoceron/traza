@@ -253,7 +253,11 @@ impl Estimate<'_> {
         self.coefficient_of_variation_percent.or_else(|| {
             match self.uncertainty.as_ref()?.coefficient_of_variation_as_published.as_ref()? {
                 Value::Number(number) => number.as_f64(),
-                Value::String(text) => text.trim_end_matches('%').trim().parse().ok(),
+                // `°17,8` marks a figure to be careful with and `0.5%` carries its unit.
+                Value::String(text) => {
+                    let number = text.trim_matches(|c: char| !c.is_ascii_digit());
+                    number.replace(',', ".").parse().ok()
+                }
                 _ => None,
             }
         })

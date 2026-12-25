@@ -65,11 +65,13 @@ impl Chart<'_> {
     }
 
     /// Axis, gridlines and labels shared by the charts with a vertical scale.
-    fn plot(&self, labels: &[String], scale: &Scale, marks: Html) -> Html {
+    fn plot(&self, labels: &[String], scale: &Scale, marks: Html, ends: Html) -> Html {
         let ticks: Vec<(f64, String)> =
             scale.ticks.iter().map(|tick| (scale.share(*tick), (self.format)(*tick))).collect();
         let widest = ticks.iter().map(|(_, text)| text.as_str()).max_by_key(|text| text.len());
-        let every = labels.len().div_ceil(12).max(1);
+        // Twelve years fit where only seven months do.
+        let longest = labels.iter().map(|label| label.chars().count()).max().unwrap_or_default();
+        let every = labels.len().div_ceil(60 / longest.clamp(5, 20)).max(1);
         html! {
             div.plot {
                 div.ys aria-hidden="true" data-size=[widest] {
@@ -79,6 +81,7 @@ impl Chart<'_> {
                     @for (at, _) in &ticks { hr style=(format!("--y:{at:.2}")); }
                     (marks)
                 }
+                (ends)
                 div.xs aria-hidden="true" {
                     @for (index, label) in labels.iter().enumerate() {
                         span.alt[index / every % 2 == 1] {
@@ -90,7 +93,8 @@ impl Chart<'_> {
         }
     }
 
-    /// Values over time. At most five series.
+    /// Values over time. At most five series. Up to four are named where their line ends, or
+    /// in the list above when there is no room beside the lines.
     pub fn lines(&self, labels: &[String], series: &[Series]) -> Html {
         let scale = Scale::new(series.iter().flat_map(|s| s.values.iter().flatten().copied()));
         let count = labels.len().max(1) as f64;
@@ -116,7 +120,8 @@ impl Chart<'_> {
             }
         };
         let keys: Vec<&str> = series.iter().map(|series| series.name.as_str()).collect();
-        self.frame(&keys, self.plot(labels, &scale, marks), self.data(labels, series))
+        let ends = names(series, &scale);
+        self.frame(&keys, self.plot(labels, &scale, marks, ends), self.data(labels, series))
     }
 
     /// Amounts per period, from a zero baseline.
@@ -138,7 +143,7 @@ impl Chart<'_> {
             }
         };
         let series = [Series { name: "Valor".into(), values: values.to_vec() }];
-        self.frame(&[], self.plot(labels, &scale, marks), self.data(labels, &series))
+        self.frame(&[], self.plot(labels, &scale, marks, html! {}), self.data(labels, &series))
     }
 
     /// Estimates with their confidence interval: label, low, estimate, high.
@@ -211,6 +216,38 @@ impl Chart<'_> {
 
 fn color(index: usize) -> &'static str {
     SERIES[index % SERIES.len()]
+}
+
+/// The name of each line beside its last value, moved apart so that none covers another.
+fn names(series: &[Series], scale: &Scale) -> Html {
+    /// Height of a name in hundredths of the plot.
+    const APART: f64 = 8.0;
+    if !(2..=4).contains(&series.len()) {
+        return html! {};
+    }
+    let end = |(index, series): (usize, &Series)| {
+        last(&series.values).map(|(_, value)| (index, scale.share(value)))
+    };
+    let mut ends: Vec<(usize, f64)> = series.iter().enumerate().filter_map(end).collect();
+    ends.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let mut floor = 0.0_f64;
+    for (_, at) in &mut ends {
+        *at = at.max(floor);
+        floor = *at + APART;
+    }
+    let mut ceiling = 100.0_f64;
+    for (_, at) in ends.iter_mut().rev() {
+        *at = at.min(ceiling);
+        ceiling = *at - APART;
+    }
+    let widest = series.iter().map(|series| &series.name).max_by_key(|name| name.chars().count());
+    html! {
+        div.ends aria-hidden="true" data-size=[widest] {
+            @for (index, at) in ends {
+                span style=(format!("--y:{at:.2};--c:{}", color(index))) { (series[index].name) }
+            }
+        }
+    }
 }
 
 /// Linear scale with round ticks.

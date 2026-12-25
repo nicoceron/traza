@@ -159,10 +159,15 @@ impl Ready {
     }
 }
 
+/// Permission to open a case with a brief.
+pub const OPEN: &str = "case:create";
+/// Permission to add a brief to a case that already exists.
+pub const ADD: &str = "case:write";
+
 /// What a kind of brief needs before it can be read, and how it refuses.
 pub struct Terms {
     pub capability: &'static str,
-    /// Permission over the statistics, besides opening cases.
+    /// Permission over the statistics, besides [`OPEN`] or [`ADD`].
     pub permission: &'static str,
     /// Code for a source that moved after the person reviewed it.
     pub changed: &'static str,
@@ -172,14 +177,14 @@ pub struct Terms {
 
 impl Terms {
     /// Checks the person and the source. It runs before and after reading.
-    pub fn check(&self, caller: &Caller) -> Result<()> {
-        caller.require("case:create")?;
+    pub fn check(&self, caller: &Caller, change: &str) -> Result<()> {
+        caller.require(change)?;
         caller.require(self.permission)?;
         capability::require(&caller.app, self.capability)
     }
 
-    fn check_within(&self, tx: &Tx) -> Result<()> {
-        tx.require("case:create")?;
+    fn check_within(&self, tx: &Tx, change: &str) -> Result<()> {
+        tx.require(change)?;
         tx.require(self.permission)?;
         match capability::serving(tx, self.capability)?.state {
             capability::State::Active => Ok(()),
@@ -205,7 +210,7 @@ pub async fn save<S: Save>(
     if let Some(done) = caller.read(|tx| cases.operation(tx, key, &request))? {
         return Ok(done);
     }
-    terms.check(caller)?;
+    terms.check(caller, OPEN)?;
     let ready = read.await?;
     same_preview(terms, &ready, body.reviewed())?;
     let work = body.work();
@@ -216,7 +221,7 @@ pub async fn save<S: Save>(
         ));
     }
     caller.write(|tx| {
-        terms.check_within(tx)?;
+        terms.check_within(tx, OPEN)?;
         cases.create_for(tx, &work, vec![ready.evidence], key, &request)
     })
 }
@@ -235,11 +240,11 @@ pub async fn keep(
     if let Some(done) = caller.read(|tx| cases.repeated(tx, key, case, expected))? {
         return Ok(done);
     }
-    terms.check(caller)?;
+    terms.check(caller, ADD)?;
     let ready = read.await?;
     same_preview(terms, &ready, reviewed)?;
     caller.write(|tx| {
-        terms.check_within(tx)?;
+        terms.check_within(tx, ADD)?;
         add(cases, tx, into, ready.evidence, key)
     })
 }
@@ -253,12 +258,18 @@ pub fn add(
     evidence: Evidence,
     key: &Key,
 ) -> Result<Revision> {
-    tx.require("case:write")?;
+    tx.require(ADD)?;
     if let Some(done) = cases.repeated(tx, key, case, expected)? {
         return Ok(done);
     }
     let prior = cases.get(tx, case, None)?;
     same_version(prior.revision, expected)?;
+    if prior.evidence.iter().any(|kept| kept.evidence_id == evidence.evidence_id) {
+        return Err(Error::conflict(
+            "EVIDENCE_ALREADY_KEPT",
+            "Ese caso ya tiene guardadas estas mismas cifras.",
+        ));
+    }
     let request = request_hash(
         &format!("evidence:{case}"),
         &json!({"expected_revision": expected, "evidence_id": evidence.evidence_id}),

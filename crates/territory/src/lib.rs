@@ -8,12 +8,15 @@ mod dane;
 mod data;
 mod estimates;
 mod labels;
+mod measures;
 mod metrics;
 pub mod places;
 pub mod profile;
+mod questions;
 mod recipes;
 mod scenario;
 mod surveys;
+mod ui;
 
 use traza_cases::Hook;
 use traza_web::{App, Routes};
@@ -27,7 +30,7 @@ pub const SAMPLES: &[&str] = &[
 ];
 
 pub fn routes() -> Routes {
-    Routes::new().merge(api::routes())
+    Routes::new().merge(api::routes()).merge(ui::routes())
 }
 
 pub fn install(app: App) -> App {

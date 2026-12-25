@@ -195,8 +195,7 @@ pub fn catalog(query: &CatalogQuery) -> Result<Value> {
     let periods = narrow(|s| &s.period, |row| row.period.to_string(), query.period.as_deref());
     let domains = narrow(|s| &s.domain_id, domain_label, query.domain_id.as_deref());
     let cohorts = narrow(|s| &s.cohort_id, cohort_label, query.cohort_id.as_deref());
-    let items: Vec<Cell> =
-        found.iter().skip(query.offset).take(query.limit).map(|chosen| cell(chosen)).collect();
+    let items: Vec<Cell> = found.iter().skip(query.offset).take(query.limit).map(cell).collect();
     let mut body = json!({
         "schema_version": "published-consumer-catalog/1",
         "request": query,
