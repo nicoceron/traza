@@ -175,11 +175,12 @@ fn status(tx: &Tx, budget: Budget, month: Month, except: &str) -> Result<Status>
     )?;
     let (units, attempts) = used.unwrap_or_default();
     let consumed = if budget.metric == Metric::Units { units } else { attempts };
+    // A run that never reported still was an attempt, but it will not cost a unit.
     let reserved = tx.count(
         "SELECT COUNT(*) FROM usage_reservation
-         WHERE tenant_id = ?1 AND expires_key > ?2 AND logical_key <> ?3
+         WHERE tenant_id = ?1 AND (expires_key > ?2 OR ?5) AND logical_key <> ?3
            AND (?4 IS NULL OR credential_id = ?4)",
-        (tenant, tx.now(), except, credential),
+        (tenant, tx.now(), except, credential, budget.metric == Metric::Attempts),
     )?;
     let remaining = budget.limit.map(|limit| (limit - consumed - reserved).max(0));
     let state = match remaining {

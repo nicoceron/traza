@@ -1,0 +1,8 @@
+{"dataset": "geo-bogota-hazard-torrential-20261201T074100Z", "name": "Amenaza por avenidas torrenciales (ejemplo)",
+ "columns": [["fid", "number"], ["cell", "number"], ["level", "text"], ["area_m2", "number"]],
+ "index": ["cell"],
+ "rows": [
+  {"fid": "1", "cell": "101", "level": "Alta", "area_m2": "18268.6"},
+  {"fid": "2", "cell": "101", "level": "Media", "area_m2": "27789.1"},
+  {"fid": "3", "cell": "102", "level": "Baja", "area_m2": "9120.4"}
+ ]}

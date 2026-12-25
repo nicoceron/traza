@@ -109,12 +109,16 @@ impl SourceProof {
         [&self.capability_id, &self.source_id, &self.producer_version, &self.expected_schema_sha256]
     }
 
-    /// Whether the exact file that failed is whole again.
+    /// Whether the file that failed is whole again, or another one that is whole replaced it.
     fn repairs(&self, failure: &Failure) -> bool {
         let Some(damage) = &failure.evidence else { return true };
-        let files = self.verified.as_ref().and_then(|verified| verified["files"].as_array());
+        let Some(verified) = &self.verified else { return false };
+        let used = verified["revision_id"].as_str();
+        if used.is_some() && used != failure.revision_id.as_deref() {
+            return true;
+        }
         self.manifest_sha256 == failure.manifest_sha256
-            && files.into_iter().flatten().any(|file| {
+            && verified["files"].as_array().into_iter().flatten().any(|file| {
                 file["artifact"] == damage["artifact"]
                     && file["sha256"] == damage["expected_sha256"]
                     && file["bytes"] == damage["bytes"]
@@ -134,20 +138,24 @@ pub struct Proof {
     pub geo_current: Option<Value>,
 }
 
+/// Sources that the installation may close on its own.
+fn monitored(id: &str) -> bool {
+    matches!(id, BUYERS | DIRECTORY) || catalog::layer_of(id).is_some()
+}
+
 /// What people read while a detected change is open.
-pub(crate) fn message(id: &str) -> Option<&'static str> {
-    match id {
-        BUYERS => {
-            Some("Las compras públicas están en revisión porque la fuente cambió su formato.")
-        }
-        DIRECTORY => {
-            Some("El directorio de empresas está en revisión porque la fuente cambió su formato.")
-        }
-        id if catalog::layer_of(id).is_some() => {
-            Some("La capa está en revisión porque uno de sus archivos no coincide con su registro.")
-        }
-        _ => None,
-    }
+pub(crate) fn message(seen: &Failure) -> String {
+    let subject = match seen.capability_id.as_str() {
+        BUYERS => "Las compras públicas están",
+        DIRECTORY => "El directorio de empresas está",
+        _ => "La capa está",
+    };
+    let cause = if seen.evidence.is_some() {
+        "uno de sus archivos no coincide con su registro"
+    } else {
+        "la fuente cambió su formato"
+    };
+    format!("{subject} en revisión porque {cause}.")
 }
 
 fn damaged() -> Error {
@@ -218,7 +226,7 @@ fn observation((text, sha, id): (String, String, String)) -> Option<Failure> {
 
 /// Changes of a source that a person has not closed.
 pub fn active(tx: &Tx, id: &str) -> Result<Vec<Active>> {
-    if message(id).is_none() {
+    if !monitored(id) {
         return Ok(Vec::new());
     }
     let closed = closed(tx, id)?;

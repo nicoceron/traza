@@ -8,6 +8,11 @@ use traza_kit::{At, Page, Result, canonical};
 
 use crate::usage::{Attempt, Outcome, Workflow};
 
+/// How to read the entries, for programs that show them.
+pub const POLICY: &str = "Una verificación completa y aceptada cuenta una unidad. Lo reutilizado, \
+                          incompleto, fallido o cancelado cuenta cero. Las fuentes pagas están \
+                          deshabilitadas.";
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub operation_key: String,
@@ -60,7 +65,7 @@ pub(crate) fn note(tx: &Tx, attempt: &Attempt) -> Result<()> {
 
 /// Entries of the cases the person can open.
 pub fn list(tx: &Tx, after: Option<&str>, limit: usize) -> Result<Page<Entry>> {
-    tx.require("usage:read")?;
+    tx.require("case:read")?;
     let mut items: Vec<Entry> = tx.docs(
         &format!(
             "SELECT u.payload_json FROM repeat_usage u

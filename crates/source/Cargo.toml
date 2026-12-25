@@ -23,6 +23,7 @@ traza-web.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+parking_lot.workspace = true
 traza-access.workspace = true
 
 [lints]

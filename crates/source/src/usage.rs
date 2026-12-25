@@ -269,18 +269,37 @@ pub fn admit(tx: &Tx, unit: &Unit, until: At) -> Result<Option<Refusal>> {
 /// Saves how a unit ended. Only its first complete run costs a unit.
 ///
 /// It is charged to whoever was admitted, even if someone else finishes it. Complete, partial
-/// and reused runs say how many sources they asked, from none to two.
+/// and reused runs say how many sources they asked, from none to two. A run that took longer
+/// than what it reserved answers `USAGE_RESERVATION_EXPIRED` if others used up what was left.
 pub fn record(tx: &Tx, unit: &Unit, ending: &Ending) -> Result<Attempt> {
-    let by = match Held::find(tx, unit.logical_key)? {
+    let held = Held::find(tx, unit.logical_key)?;
+    let live = held.as_ref().is_some_and(|held| held.until > tx.now());
+    let by = match held {
         Some(held) => {
             free(tx, unit.logical_key)?;
             held.by
         }
         None => Payer::of(tx, unit.workflow)?,
     };
+    if !live && ending.outcome == Outcome::Completed {
+        fits(tx, &by, unit.logical_key)?;
+    }
     let attempt = append(tx, unit, ending.clone(), by, None)?;
     ledger::note(tx, &attempt)?;
     Ok(attempt)
+}
+
+/// A run without a reservation can only be charged for units that nobody else took meanwhile.
+fn fits(tx: &Tx, by: &Payer, key: &str) -> Result<()> {
+    let mut budgets = budget::applicable(tx, by.credential.as_deref(), key)?;
+    budgets.retain(|status| status.budget.metric == budget::Metric::Units);
+    if budget::refusal(&budgets, 1).is_none() {
+        return Ok(());
+    }
+    Err(Error::conflict(
+        "USAGE_RESERVATION_EXPIRED",
+        "Esta consulta tardó más de lo previsto y otra usó su cupo. Vuelve a intentarlo.",
+    ))
 }
 
 /// Closes a unit that was admitted and will not report.

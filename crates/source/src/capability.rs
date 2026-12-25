@@ -88,7 +88,8 @@ fn state(tx: &Tx, id: &str, reviews: &[Review]) -> Result<Serving> {
         if let Some(since) = open.iter().map(|item| item.incident.recorded_at).min() {
             serving.state = State::Quarantined;
             serving.since = Some(since);
-            serving.customer_message = incident::message(id).map(Into::into);
+            serving.customer_message =
+                open.first().map(|item| incident::message(&item.latest_observation));
         }
     }
     Ok(serving)

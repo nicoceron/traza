@@ -174,7 +174,11 @@ impl Shelf {
     }
 }
 
-fn file(root: &Path, dataset: &str) -> Result<PathBuf> {
+pub(super) fn open(path: &Path) -> Result<LocalTable> {
+    LocalTable::open(path)
+}
+
+pub(super) fn file(root: &Path, dataset: &str) -> Result<PathBuf> {
     let valid = !dataset.is_empty()
         && dataset.len() <= 80
         && dataset.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
@@ -265,15 +269,20 @@ impl Loader {
         Ok(())
     }
 
-    pub(super) fn publish(mut self) -> Result<String> {
+    pub(super) fn publish(self) -> Result<String> {
+        let (dataset, target) = (self.manifest.dataset.clone(), self.target.clone());
+        std::fs::rename(self.finish()?, target)?;
+        Ok(dataset)
+    }
+
+    /// Completes the copy where it was written and says where that is.
+    pub(super) fn finish(mut self) -> Result<PathBuf> {
         self.manifest.finished_at = Some(At::now());
         self.connection
             .execute("INSERT INTO about VALUES (?)", [serde_json::to_string(&self.manifest)?])?;
         self.connection.execute_batch("PRAGMA optimize; PRAGMA synchronous = FULL;")?;
-        let dataset = self.manifest.dataset.clone();
         self.connection.close().map_err(|(_, error)| error)?;
-        std::fs::rename(&self.partial, &self.target)?;
-        Ok(dataset)
+        Ok(self.partial)
     }
 
     /// Throws the unfinished copy away.
