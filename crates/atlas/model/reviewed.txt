@@ -43,7 +43,7 @@ nacimiento: 85rq-255h 9v38-jejb
 vacunacion: ssdk-bw26 xnsw-bdfj
 medicamento: my7f-awtq nb9i-r4bk pdap-e8qd
 prestador_salud: 54i9-zshx 7zh4-qvvv 9g6h-b4r7 da5n-q53b fa2g-cdft fgfq-enis h6a9-w24y jatu-69z8 pray-e47y
-morbilidad: 7qg5-b5ty cagz-2cba hfwb-66jh n6um-p2vn xixh-9v9h w4zx-wbff
+morbilidad: 7qg5-b5ty cagz-2cba hfwb-66jh n6um-p2vn xixh-9v9h w4zx-wbff rpqd-dc8v
 atencion_salud: 4ike-xz34 55hy-jitg 5k38-dew4 6fig-bbc5 7cyg-rujb 8cm4-3anv 9ngu-5gpf bkik-kg7p cbvh-93gn d2vu-3459 y7xb-mvwm 63ng-au4u izfv-6qvv
 afiliacion: 85y5-8ac5 ecwz-hfm7
 nutricion: 4e5t-9b6q
@@ -52,7 +52,7 @@ programa_academico: 3ufh-qvsi 7r56-fuj4 upd7-iccu
 estudiante: 4hrb-y62g 5vb6-qxuc 8hhi-dazj etyw-fpk3 fck4-8jxm fdge-c8ck gpx5-ij23 mwhv-ftbd qcv7-edgj r9qu-a7uc rtn4-3ete v8uz-mjzi y9ga-zwzy yese-nkse
 docente: q8b9-nv7b
 institucion_educativa: 8cnh-7asj ium2-7ryd muyy-6yw9 n5yy-8nav pnh8-2ry7 w42h-3vge x2ct-wr2e
-matricula_escolar: 2tjw-ymmm 3t3f-dhmr 3y4s-dmxy 54an-effs 55ui-fvbb 5c2k-ahfc 6mnf-x3r5 75st-96rp 77bq-7qm8 9qhf-rbwi b6yg-3vyi bih6-a5jq bmc9-6e5q c4qb-ek68 chg7-cf66 dhqg-4ngc dq48-e44f e4hn-mr8d fh46-geif ftz8-8488 gi8c-bbik gwn7-wfu5 ji8i-4anb k5aq-t8t2 nudc-7mev pv7j-tjup pvpi-9wjb sa75-vdt9 sras-4t5p t9p9-idyr ubju-rcxz ugwd-tee7 uuhz-8xmf v488-qa3u wemp-b8gd ybdx-bnxd yjxp-pua8
+matricula_escolar: 2tjw-ymmm 3t3f-dhmr 3y4s-dmxy 54an-effs 55ui-fvbb 5c2k-ahfc 6mnf-x3r5 75st-96rp 77bq-7qm8 9qhf-rbwi b6yg-3vyi bih6-a5jq bmc9-6e5q c4qb-ek68 chg7-cf66 dhqg-4ngc dq48-e44f e4hn-mr8d fh46-geif ftz8-8488 gi8c-bbik gwn7-wfu5 ji8i-4anb k5aq-t8t2 nudc-7mev pv7j-tjup pvpi-9wjb sa75-vdt9 sras-4t5p t9p9-idyr ubju-rcxz ugwd-tee7 uuhz-8xmf v488-qa3u wemp-b8gd ybdx-bnxd yjxp-pua8 q4hn-cfwr qup4-ase5
 capacitacion: 277x-2wcs 36w9-vyi6 4p94-cmwp 4wxs-jqui 52mk-e3ug 7ffu-67yw 7iuf-9nw6 8xpr-pt4r cks5-23b9 efqk-5fv2 en57-i9yv ewve-y4yp f9qs-bs8g g4ch-dnpp h7xh-wgdw j4e4-dwy4 puct-h3iq s25v-efwz si7m-btda t9rg-8mwv v2kd-8k8j wziy-gz47 y5rj-642s yb6c-b3kw ypxe-q68v xq3p-759t
 investigacion: cv7z-pbcq egdv-j34n gd6u-pgwr
 apoyo: 3btf-kkkp 3tjc-wxm9 bis6-3he6 hhke-grva wbbn-6839 xv6a-p4mn

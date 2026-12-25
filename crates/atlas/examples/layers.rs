@@ -58,11 +58,15 @@ fn main() {
             (0..layers.len()).filter(found).take(60).for_each(show);
         }
         _ => {
-            let (mut classes, mut terms, mut ways) = (HashMap::new(), HashMap::new(), HashMap::new());
+            let (mut classes, mut terms, mut ways) =
+                (HashMap::new(), HashMap::new(), HashMap::new());
             let (mut placed, mut scaled, mut dated, mut sure) = (0, 0, 0, HashMap::new());
             for (one, read) in layers.iter().zip(&read) {
                 let class = read.record.map_or("-", |record| record.id);
-                count(&mut classes, format!("{class}{}", if read.background { " (fondo)" } else { "" }));
+                count(
+                    &mut classes,
+                    format!("{class}{}", if read.background { " (fondo)" } else { "" }),
+                );
                 count(&mut terms, format!("{:?} {}", one.from, read.terms.label()));
                 count(&mut sure, format!("{:?} {:?}", one.from, read.sure));
                 let best = read.ways.first();
@@ -78,12 +82,17 @@ fn main() {
             for list in [classes, terms, ways, sure] {
                 let mut list: Vec<_> = list.into_iter().collect();
                 list.sort_by_key(|(key, times)| (std::cmp::Reverse(*times), key.clone()));
-                println!("{}", list.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(" | "));
+                println!(
+                    "{}",
+                    list.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(" | ")
+                );
             }
             let missing: Vec<&str> = layers
                 .iter()
                 .zip(&read)
-                .filter(|(one, read)| one.from == From::Service && read.record.is_none() && !read.background)
+                .filter(|(one, read)| {
+                    one.from == From::Service && read.record.is_none() && !read.background
+                })
                 .map(|(one, _)| one.name.as_str())
                 .collect();
             println!("servicios sin clase: {missing:?}");

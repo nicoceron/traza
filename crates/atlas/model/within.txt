@@ -53,3 +53,13 @@ servicio_publico: cuenta => servicio.codigo@usuario !personal
 # What SECOP II calls lots are parts of one purchase
 proceso_compra: numero de lotes => proceso_compra.cantidad@lotes
 proceso_compra: visualizaciones del procedimiento => proceso_compra.cantidad@visitas
+
+# In health tables a procedure is what was done to a patient, not a step of an office
+morbilidad: procedimiento => procedimiento.nombre
+morbilidad: nom procedimiento => procedimiento.nombre
+morbilidad: nombre procedimiento => procedimiento.nombre
+atencion_salud: procedimiento => procedimiento.nombre
+atencion_salud: procedimientos => procedimiento.nombre
+atencion_salud: nom procedimiento => procedimiento.nombre
+prestador_salud: procedimiento => procedimiento.nombre
+prestador_salud: procedimientos => procedimiento.nombre

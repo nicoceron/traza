@@ -46,6 +46,9 @@ impl<'a> Sum<'a> {
     }
 }
 
+/// Tables, rows, classes and publishers that share one key.
+type Reach<'a> = (usize, i64, HashSet<&'a str>, HashSet<&'a str>);
+
 fn short(text: &str, size: usize) -> String {
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ").replace('|', "/");
     if text.chars().count() <= size {
@@ -77,7 +80,7 @@ fn main() {
     let mut classes: BTreeMap<usize, Sum> = BTreeMap::new();
     let mut sure: HashMap<Sure, usize> = HashMap::new();
     let mut privacy: HashMap<Privacy, usize> = HashMap::new();
-    let mut hubs: BTreeMap<&str, (usize, i64, HashSet<&str>, HashSet<&str>)> = BTreeMap::new();
+    let mut hubs: BTreeMap<&str, Reach> = BTreeMap::new();
     let mut licences: BTreeMap<&str, (usize, i64)> = BTreeMap::new();
     let mut empty = 0;
     for (table, reading) in all() {

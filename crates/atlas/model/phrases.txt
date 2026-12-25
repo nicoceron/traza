@@ -1446,3 +1446,30 @@ regimen temperatura => suelo.categoria@regimen de temperatura
 unidad funcional => dependencia.nombre@unidad funcional
 codigo unidad funcional => dependencia.codigo@unidad funcional
 codigo dependencia => dependencia.codigo
+
+# Land registry numbers
+codigo catastral => predio.codigo
+numero catastral => predio.codigo
+numero predial => predio.codigo
+codigo predial => predio.codigo
+referencia catastral => predio.codigo
+cedula castral => predio.codigo
+areacoca/n => cultivo.area@coca
+
+# Particles in the air
+pm2 5 => aire.concentracion@pm2.5
+pm 2 5 => aire.concentracion@pm2.5
+pm25 => aire.concentracion@pm2.5
+
+# Pupils by grade
+grado/n => estudiante.cantidad@grado
+
+# Places in a ranking and the flow of a river
+rank => *.resultado@puesto
+ranking => *.resultado@puesto
+= puesto/n => *.resultado@puesto
+caudal => agua.resultado@caudal #decimal
+
+# How much a course lasts and what a fund yields
+intensidad horario => *.duracion@intensidad horario
+rentabilidad => *.porcentaje@rentabilidad

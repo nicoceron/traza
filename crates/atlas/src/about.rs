@@ -162,8 +162,7 @@ const NAMED: &[&str] = &[
 
 pub fn read(model: &Model, about: &str) -> Option<Said> {
     let whole = fold(about);
-    let sentence =
-        fold(about.split(['.', ';', '\n', '(']).find(|part| part.trim().len() > 2)?);
+    let sentence = fold(about.split(['.', ';', '\n', '(']).find(|part| part.trim().len() > 2)?);
     if doubts(&sentence) || YES_NO.iter().any(|mark| whole.contains(mark)) {
         return Some(if opposes(&sentence) { Said::Choice } else { Said::Flag });
     }
@@ -253,8 +252,24 @@ pub fn read(model: &Model, about: &str) -> Option<Said> {
 
 /// Written anywhere, they say that the answer is yes or no.
 const YES_NO: &[&str] = &[
-    "si/no", "si / no", "si o no", "(si, no", "s/n)", "(si y no", "(sn)", "1=si", "1 = si",
-    "1: si", "1:si", "1. si", "1.si", "1- si", "1-si", "1 - si",
+    "si/no",
+    "si / no",
+    "si o no",
+    "(si, no",
+    "s/n)",
+    "(si y no",
+    "(sn)",
+    "1=si",
+    "1 = si",
+    "1: si",
+    "1:si",
+    "1. si",
+    "1.si",
+    "1- si",
+    "1-si",
+    "1 - si",
+    "si son o no",
+    "si es o no",
 ];
 
 /// Words with one meaning in a name and another at the start of a sentence.
@@ -291,6 +306,7 @@ fn doubts(sentence: &str) -> bool {
     let next = words.get(opened).copied().unwrap_or_default();
     let after = words.get(opened + 1).copied().unwrap_or_default();
     match next {
+        "variable" => words.iter().take(5).any(|word| word.starts_with("dicotomic")),
         "si" => after != "aplica" || words.len() < 5,
         "sino" | "marque" | "marcar" | "presencia" | "existencia" | "ausencia" => true,
         "s" => after == "n",
@@ -312,11 +328,8 @@ fn opposes(sentence: &str) -> bool {
 /// "Masculino / Femenino", "Diurna, nocturna y mixta": only the values.
 fn lists(model: &Model, sentence: &str) -> bool {
     let sentence = sentence.replace(" o ", ",").replace(" y ", ",").replace(" - ", ",");
-    let parts: Vec<&str> = sentence
-        .split([',', '/', '|'])
-        .map(str::trim)
-        .filter(|part| !part.is_empty())
-        .collect();
+    let parts: Vec<&str> =
+        sentence.split([',', '/', '|']).map(str::trim).filter(|part| !part.is_empty()).collect();
     let short = |part: &&str| part.split_whitespace().count() <= 2 && part.len() > 1;
     let term = |part: &&str| model.term(&model.vocabulary.read(part)).is_some();
     let distinct = parts.iter().enumerate().all(|(at, part)| !parts[..at].contains(part));

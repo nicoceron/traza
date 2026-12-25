@@ -128,7 +128,7 @@ transito:
 recaudo: recau recaudado
 compromiso: compr compromisos
 obligacion: obligaciones
-apropiacion: aprop apropiaciones
+apropiacion: aprop apr apropiaciones
 disponibilidad: disp
 reporte: reportado
 registro: reg regis registros

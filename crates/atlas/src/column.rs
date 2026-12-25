@@ -83,6 +83,7 @@ pub fn read(model: &Model, name: &str, column: &Column) -> Meaning {
         .or_else(|| by_question(model, name, &words, column.kind))
         .or_else(|| by_actor(model, name, column))
         .or_else(|| by_shape(model, &words, column.kind))
+        .or_else(|| by_level(model, name, &words))
         .or_else(|| by_words(model, &words, column.kind))
         .or_else(|| by_description(model, column))
         .or_else(|| by_type(model, column.kind))
@@ -130,11 +131,18 @@ fn settled(model: &Model, column: &Column, mut meaning: Meaning) -> Meaning {
     }
     settle_type(model, column.kind, &mut meaning);
     // "Orden" as a number is the place in a list and not the level of an office.
-    let order = matches!(model.vocabulary.read(&column.name).as_slice(), [word] if word.text == "orden");
-    if order && column.kind == Kind::Number && let Some(code) = model.says("codigo") {
+    let order =
+        matches!(model.vocabulary.read(&column.name).as_slice(), [word] if word.text == "orden");
+    if order
+        && column.kind == Kind::Number
+        && let Some(code) = model.says("codigo")
+    {
         meaning.turn(code);
     }
-    if !meaning.fixed && is_unspsc(column) && let Some(code) = model.says("codigo") {
+    if !meaning.fixed
+        && is_unspsc(column)
+        && let Some(code) = model.says("codigo")
+    {
         meaning.turn(code);
         meaning.thing = model.thing("producto");
         meaning.convert = "unspsc";
@@ -186,10 +194,34 @@ fn asks(name: &str) -> bool {
 
 /// What a person does to a record: approve it, write it, sign it.
 const DONE: &[&str] = &[
-    "aprobado", "elaborado", "revisado", "creado", "registrado", "modificado", "autorizado",
-    "firmado", "digitado", "diligenciado", "actualizado", "cargado", "verificado", "validado",
-    "proyectado", "recibido", "entregado", "reportado", "solicitado", "asignado", "tramitado",
-    "radicado", "supervisado", "publicado", "ingresado", "realizado", "constituido", "suscrito",
+    "aprobado",
+    "elaborado",
+    "revisado",
+    "creado",
+    "registrado",
+    "modificado",
+    "autorizado",
+    "firmado",
+    "digitado",
+    "diligenciado",
+    "actualizado",
+    "cargado",
+    "verificado",
+    "validado",
+    "proyectado",
+    "recibido",
+    "entregado",
+    "reportado",
+    "solicitado",
+    "asignado",
+    "tramitado",
+    "radicado",
+    "supervisado",
+    "publicado",
+    "ingresado",
+    "realizado",
+    "constituido",
+    "suscrito",
 ];
 
 /// `Aprobado por`: the person who did it, unless the description speaks of an office.
@@ -237,8 +269,10 @@ fn by_shape(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
     }
     let year = |word: &Word| is_year(&word.text);
     let month = |word: &Word| MONTHS.contains(&word.text.as_str());
-    let period = words.iter().all(|word| year(word) || month(word) || word.text == "ano")
-        && words.iter().any(|word| year(word) || month(word));
+    let around = ["ano", "hasta", "corte", "parcial", "vigencia", "acumulado"];
+    let period =
+        words.iter().all(|word| year(word) || month(word) || around.contains(&word.text.as_str()))
+            && words.iter().any(|word| year(word) || month(word));
     let digits = is_number;
     let ages = ["ano", "edad", "mayor", "menor", "hasta", "desde", "grupo", "rango", "dia", "mes"];
     let number = |word: &Word| word.text.parse::<u32>().ok().filter(|_| word.text.len() <= 3);
@@ -250,7 +284,7 @@ fn by_shape(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
                 .any(|word| matches!(word.text.as_str(), "ano" | "edad" | "mayor" | "menor"))
             && words.iter().all(|word| digits(word) || ages.contains(&word.text.as_str()));
     let (says, detail) = if period {
-        ("resultado", join(words.iter().filter(|word| word.text != "ano")))
+        ("resultado", join(words.iter().filter(|word| year(word) || month(word))))
     } else if age && kind == Kind::Number {
         (
             "cantidad",
@@ -264,6 +298,19 @@ fn by_shape(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
     };
     let mut meaning = Meaning::new(None, model.says(says)?, Sure::Rule, Why::Words);
     meaning.detail = detail;
+    Some(meaning)
+}
+
+/// `N4_Primaria`: how many pupils are in one level.
+fn by_level(model: &Model, name: &str, words: &[Word]) -> Option<Meaning> {
+    let mut letters = name.trim().chars();
+    let numbered = letters.next().is_some_and(|c| matches!(c, 'n' | 'N'))
+        && letters.next().is_some_and(|c| c.is_ascii_digit());
+    if !numbered || words.len() < 3 {
+        return None;
+    }
+    let mut meaning = Meaning::new(None, model.says("cantidad")?, Sure::Likely, Why::Words);
+    meaning.detail = join(words[1..].iter());
     Some(meaning)
 }
 
@@ -316,9 +363,33 @@ fn by_words(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
 
 /// Words that may go before the one that rules.
 const QUALIFIERS: &[&str] = &[
-    "seleccione", "elija", "escoja", "escriba", "ingrese", "digite", "diligencie", "cual",
-    "ultimo", "nuevo", "otro", "primero", "segundo", "tercero", "antiguo", "actual", "posible",
-    "presunto", "principal", "gran", "no", "0", "1", "2", "3", "4", "5",
+    "seleccione",
+    "elija",
+    "escoja",
+    "escriba",
+    "ingrese",
+    "digite",
+    "diligencie",
+    "cual",
+    "ultimo",
+    "nuevo",
+    "otro",
+    "primero",
+    "segundo",
+    "tercero",
+    "antiguo",
+    "actual",
+    "posible",
+    "presunto",
+    "principal",
+    "gran",
+    "no",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
 ];
 
 /// Leading words that say more than the characteristic they stand for.
@@ -390,7 +461,7 @@ fn led(
         None if words[lead].text == "numero" => {
             let counted = words.get(lead + 1).is_some_and(|word| word.plural);
             let says = model.says(if counted { "cantidad" } else { "codigo" })?;
-            if !rules(says, phrase.says) && !(counted && phrase.says.role == Role::Measure) {
+            if !(rules(says, phrase.says) || counted && phrase.says.role == Role::Measure) {
                 return None;
             }
             (1, says)
@@ -471,8 +542,20 @@ fn compare(model: &Model, column: &Column, meaning: &mut Meaning) {
         traza_kit::text::words(&column.name).iter().any(|word| {
             matches!(
                 word.as_str(),
-                "codigo" | "cod" | "id" | "nit" | "numero" | "no" | "num" | "nro" | "dane" | "dv"
-                    | "consecutivo" | "identificador" | "identificacion" | "orden"
+                "codigo"
+                    | "cod"
+                    | "id"
+                    | "nit"
+                    | "numero"
+                    | "no"
+                    | "num"
+                    | "nro"
+                    | "dane"
+                    | "dv"
+                    | "consecutivo"
+                    | "identificador"
+                    | "identificacion"
+                    | "orden"
             )
         })
     };
@@ -486,9 +569,10 @@ fn compare(model: &Model, column: &Column, meaning: &mut Meaning) {
     {
         meaning.privacy = Some(Privacy::Personal);
     }
-    let named = model.vocabulary.read(&column.name).iter().any(|word| {
-        matches!(word.text.as_str(), "nombre" | "descripcion" | "apellido" | "sigla")
-    });
+    let named =
+        model.vocabulary.read(&column.name).iter().any(|word| {
+            matches!(word.text.as_str(), "nombre" | "descripcion" | "apellido" | "sigla")
+        });
     let paid = || {
         let text = traza_kit::text::fold(&format!("{} {}", column.name, column.about));
         MONEY.iter().any(|word| text.contains(word))
@@ -496,9 +580,7 @@ fn compare(model: &Model, column: &Column, meaning: &mut Meaning) {
     let priced = || traza_kit::text::fold(&column.about).trim_start().starts_with("costo");
     let turned = match said {
         Said::Flag
-            if text
-                && !named
-                && matches!(says.role, Role::Measure | Role::Name | Role::Text) =>
+            if text && !named && matches!(says.role, Role::Measure | Role::Name | Role::Text) =>
         {
             model.says("marca")
         }
@@ -506,14 +588,28 @@ fn compare(model: &Model, column: &Column, meaning: &mut Meaning) {
             if text
                 && !named
                 && matches!(says.role, Role::Measure | Role::Name)
+                && meaning.thing.is_none_or(|thing| thing.class != Class::Place)
                 && !traza_kit::text::fold(&column.about).trim_start().starts_with("nombre") =>
         {
             model.says("categoria")
         }
+        // Counts are often saved as text. The sentence says it is a total.
         Said::Count(_)
-            if number && matches!(says.role, Role::Key | Role::Name | Role::Text) && !keyed() =>
+            if text
+                && !named
+                && (says.id == "nombre" && opens(&column.about, &["cantidad", "total"])
+                    || says.id == "marca" && opens(&column.about, COUNTING)) =>
         {
             model.says("cantidad")
+        }
+        Said::Count(_)
+            if number
+                && (matches!(says.role, Role::Key | Role::Name | Role::Text)
+                    || says.id == "resultado" && opens(&column.about, COUNTING))
+                && !keyed() =>
+        {
+            let money = opens(&column.about, SPENDING);
+            model.says(if money { "valor" } else { "cantidad" })
         }
         Said::Says(other, _) if other.id == "valor" && says.id != "valor" => {
             let loose = matches!(says.id, "cantidad" | "resultado")
@@ -529,7 +625,7 @@ fn compare(model: &Model, column: &Column, meaning: &mut Meaning) {
                 && says.id == "nombre"
                 && !named
                 && other.role == Role::Key
-                && numbers(&column.about) =>
+                && opens(&column.about, CODING) =>
         {
             Some(other)
         }
@@ -570,23 +666,56 @@ fn compare(model: &Model, column: &Column, meaning: &mut Meaning) {
     }
 }
 
-/// Whether a sentence begins by speaking of a number or a code. "Identificación" says less.
-fn numbers(about: &str) -> bool {
-    let words = traza_kit::text::words(about);
-    words.iter().take(4).any(|word| {
-        matches!(
-            word.as_str(),
-            "codigo" | "numero" | "no" | "nro" | "id" | "identificador" | "consecutivo" | "nit"
-        )
-    })
+/// Whether one of the first words of a sentence is in the list.
+fn opens(about: &str, list: &[&str]) -> bool {
+    traza_kit::text::words(about).iter().take(5).any(|word| list.contains(&word.as_str()))
 }
+
+/// How a sentence says that a column is a code. "Identificación" says less.
+const CODING: &[&str] =
+    &["codigo", "numero", "no", "nro", "id", "identificador", "consecutivo", "nit"];
+
+const COUNTING: &[&str] = &["cantidad", "numero", "casos", "total", "conteo", "suma"];
+
+/// "Total de recursos ejecutados" is money and not how many.
+const SPENDING: &[&str] =
+    &["recursos", "gastos", "ingresos", "inversion", "costos", "pagos", "pesos", "ventas"];
 
 /// Words that only an amount of money needs. "Valor medido" is not money.
 const MONEY: &[&str] = &[
-    "peso", "$", " cop", "monto", "costo", "precio", "presupuest", "pago", "pagad", "recaud",
-    "ingreso", "dinero", "millon", "gasto", "recurso", "financ", "invers", "deuda",
-    "credito", "saldo", "factur", "econom", "salari", "fiscal", "tarifa", "subsidi", "compra",
-    "contrato", "venta", "multa", "impuesto", "avaluo", "cuantia",
+    "peso",
+    "$",
+    " cop",
+    "monto",
+    "costo",
+    "precio",
+    "presupuest",
+    "pago",
+    "pagad",
+    "recaud",
+    "ingreso",
+    "dinero",
+    "millon",
+    "gasto",
+    "recurso",
+    "financ",
+    "invers",
+    "deuda",
+    "credito",
+    "saldo",
+    "factur",
+    "econom",
+    "salari",
+    "fiscal",
+    "tarifa",
+    "subsidi",
+    "compra",
+    "contrato",
+    "venta",
+    "multa",
+    "impuesto",
+    "avaluo",
+    "cuantia",
 ];
 
 fn same_thing(a: Option<&Thing>, b: Option<&Thing>) -> bool {
@@ -622,7 +751,12 @@ fn from_phrase(model: &Model, rest: Vec<Word>, phrase: &Phrase) -> Meaning {
     let mut thing = phrase.thing;
     // "Estado civil de la madre" is about the mother, not about any person.
     if thing.is_some_and(|thing| matches!(thing.id, "persona")) || thing.is_none() {
-        thing = things(model, &rest).find(|other| other.class == Class::Person).or(thing);
+        // "Luminarias en zona urbana" counts lamps and "madres en zona urbana" counts mothers.
+        let countable = |other: &&'static Thing| {
+            other.class == Class::Person
+                || phrase.says.id == "cantidad" && matches!(other.class, Class::Thing | Class::Act)
+        };
+        thing = things(model, &rest).find(countable).or(thing);
     }
     let named = phrase.open || rest.iter().all(|word| word.known || is_number(word));
     let sure = if named { Sure::Rule } else { Sure::Likely };
@@ -689,14 +823,20 @@ fn from_terms(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
             if is_division(thing)
                 && kind == Kind::Text
                 && says.role == Role::Class
-                && !words.iter().any(|word| matches!(&*word.text, "categoria" | "tipo" | "clase")) =>
+                && !words
+                    .iter()
+                    .any(|word| matches!(&*word.text, "categoria" | "tipo" | "clase")) =>
         {
             model.says("nombre")
         }
         (_, head) => head,
     };
     // "Proponentes seleccionados" are not a yes or no. Only a name that begins by asking is.
-    let asks = matches!(parts.first(), Some(Part::Says(says, ..)) if says.role == Role::Flag);
+    // So does "la asociación cuenta con bodega", but not "enfermedad que presenta".
+    let asks = parts.iter().enumerate().any(|(at, part)| {
+        matches!(part, Part::Says(says, text, _) if says.role == Role::Flag
+            && (at == 0 || at + 1 < parts.len() && ASKING.contains(&text.as_str())))
+    });
     let head = match head {
         Some(says) if says.role == Role::Flag && !asks && first.is_some() => {
             parts.iter().find_map(|part| match part {
@@ -712,7 +852,7 @@ fn from_terms(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
             if kind == Kind::Number
                 && matches!(says.role, Role::Trait | Role::Flag)
                 && extra
-                && !(matches!(says.id, "estrato" | "edad") && !levels(words)) =>
+                && (levels(words) || !matches!(says.id, "estrato" | "edad")) =>
         {
             let counted = model.says("cantidad")?;
             return Some(count(thing.map(|(thing, _)| thing), counted, &parts));
@@ -738,7 +878,8 @@ fn from_terms(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
             (Some(thing), model.says("codigo")?, true)
         }
         (None, Some((thing, plural))) => {
-            (Some(thing), alone(model, thing, plural || extra, kind)?, false)
+            let many = plural || words.iter().any(|w| matches!(&*w.text, "hombre" | "mujer"));
+            (Some(thing), alone(model, thing, many, extra, kind)?, false)
         }
         (None, None) if numbered => (None, model.says("codigo")?, true),
         (None, None) => return None,
@@ -785,6 +926,20 @@ fn from_terms(model: &Model, words: &[Word], kind: Kind) -> Option<Meaning> {
     meaning.detail = rest.join(" ");
     Some(meaning)
 }
+
+/// Verbs that turn a whole sentence into a yes or no.
+const ASKING: &[&str] = &[
+    "tiene",
+    "posee",
+    "cumple",
+    "recibe",
+    "participa",
+    "realizo",
+    "utiliza",
+    "puede",
+    "desea",
+    "conoce",
+];
 
 /// "Identificador de la orden" is always a key. "Código de tipo" may be a type.
 fn identifies(parts: &[Part]) -> bool {
@@ -893,15 +1048,46 @@ fn head(says: &[&'static Trait]) -> Option<&'static Trait> {
 
 /// Things that carry a number of their own. "Contrato" as a number is which one, not how many.
 const NUMBERED: &[&str] = &[
-    "contrato", "convenio", "proceso_compra", "proyecto", "solicitud", "expediente",
-    "titulo_minero", "matricula", "evento", "norma", "documento", "licencia", "certificado",
-    "tramite", "programa", "programa_academico", "producto", "servicio", "hogar", "persona",
-    "comparendo", "poliza", "credito", "actividad", "actividad_economica", "actuacion",
+    "contrato",
+    "convenio",
+    "proceso_compra",
+    "proyecto",
+    "solicitud",
+    "expediente",
+    "titulo_minero",
+    "matricula",
+    "evento",
+    "norma",
+    "documento",
+    "licencia",
+    "certificado",
+    "tramite",
+    "programa",
+    "programa_academico",
+    "producto",
+    "servicio",
+    "hogar",
+    "persona",
+    "comparendo",
+    "poliza",
+    "credito",
+    "actividad",
+    "actividad_economica",
+    "actuacion",
 ];
 
 /// What a thing says when it is the whole name.
-fn alone(model: &Model, thing: &Thing, plural: bool, kind: Kind) -> Option<&'static Trait> {
+///
+/// `many` when it is in plural and `extra` when the name goes on.
+fn alone(
+    model: &Model,
+    thing: &Thing,
+    many: bool,
+    extra: bool,
+    kind: Kind,
+) -> Option<&'static Trait> {
     let number = kind == Kind::Number;
+    let plural = many || extra;
     model.says(match thing.class {
         _ if thing.id == "precio" => "valor",
         Class::Money if number => "valor",
@@ -924,6 +1110,8 @@ fn alone(model: &Model, thing: &Thing, plural: bool, kind: Kind) -> Option<&'sta
         Class::Person if number => "cantidad",
         Class::Idea if number => "resultado",
         Class::Place | Class::Office | Class::Company if number && !plural => "codigo",
+        // In a wide table a river or a hospital heads the column of whatever was measured.
+        Class::Place if number && !many && thing.id != "predio" => "resultado",
         _ if number => "cantidad",
         _ => "nombre",
     })
@@ -938,7 +1126,7 @@ fn by_description(model: &Model, column: &Column) -> Option<Meaning> {
         Said::Count(thing) => (model.says("cantidad")?, thing),
         Said::Says(says, thing) => (says, thing),
         // In a wide table a place or a group heads a column of amounts.
-        Said::Thing(thing) => (alone(model, thing, true, column.kind)?, Some(thing)),
+        Said::Thing(thing) => (alone(model, thing, false, true, column.kind)?, Some(thing)),
     };
     // A number cannot be a text nor a text an amount, so the sentence spoke of something else.
     if number && matches!(says.role, Role::Text | Role::Link | Role::Contact)

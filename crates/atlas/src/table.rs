@@ -120,7 +120,11 @@ pub fn read(model: &'static Model, table: &Table) -> Reading {
     let mut meanings: Vec<Meaning> = table
         .cols
         .iter()
-        .map(|col| column::read(model, &spell_sex(col, m).unwrap_or_else(|| col.name.clone()), col))
+        .map(|col| match spell_sex(col, m) {
+            // A count written as text is still a count.
+            Some(name) => column::read(model, &name, &Column { kind: Kind::Number, ..col.clone() }),
+            None => column::read(model, &col.name, col),
+        })
         .collect();
     let (record, sure) = classify(model, table, &meanings);
     if let Some(record) = record {
@@ -129,6 +133,9 @@ pub fn read(model: &'static Model, table: &Table) -> Reading {
                 *meaning = within;
             }
         }
+    }
+    if let Some(record) = record {
+        by_context(model, record, &table.cols, &mut meanings);
     }
     let checked = model.checked(&table.id);
     if let Some(checked) = checked {
@@ -142,6 +149,9 @@ pub fn read(model: &'static Model, table: &Table) -> Reading {
     let people = checked
         .and_then(|checked| checked.people)
         .unwrap_or_else(|| about_people(&table.cols, &meanings, record));
+    if people && checked.is_none() {
+        theirs(model, subject, &table.cols, &mut meanings);
+    }
     confirm_wide(&mut meanings, &table.cols);
     for meaning in meanings.iter_mut().filter(|meaning| meaning.says.is_some()) {
         if checked.is_some() {
@@ -156,6 +166,160 @@ pub fn read(model: &'static Model, table: &Table) -> Reading {
     let place = place(table, &columns);
     let time = time(model, table, &columns);
     Reading { record, sure, people, columns, place, time }
+}
+
+/// Words that mean one thing in a school, another in a court and another on a road.
+fn by_context(model: &Model, record: &Record, cols: &[Column], meanings: &mut [Meaning]) {
+    let topic = record.topic.id;
+    let taught = topic == "educacion" || record.thing.id == "alimento";
+    let phones =
+        meanings.iter().any(|meaning| meaning.says.is_some_and(|says| says.id == "telefono"));
+    let town = meanings.iter().any(|meaning| {
+        meaning.thing.is_some_and(|thing| thing.id == "municipio")
+            && meaning.says.is_some_and(|says| says.id == "codigo")
+    });
+    for (meaning, col) in meanings.iter_mut().zip(cols) {
+        let Some(says) = meaning.says else { continue };
+        let thing = meaning.thing.map_or("", |thing| thing.id);
+        match (thing, says.id) {
+            // The DANE gives codes to towns, schools and much else.
+            ("", "codigo") if meaning.detail == "dane" => {
+                let about = traza_kit::text::fold(&col.about);
+                let has = |list: &[&str]| list.iter().any(|word| about.contains(word));
+                let school = has(&["establecimiento", "institucion", "colegio", "sede"]);
+                let of = if has(&["municipi", "divipola", "politic"]) {
+                    "municipio"
+                } else if has(&["departamento del", "departamento de "])
+                    && !has(&["administrativo"])
+                {
+                    "departamento"
+                } else if school || taught && (town || record.thing.id == "institucion_educativa") {
+                    "institucion_educativa"
+                } else {
+                    "municipio"
+                };
+                meaning.thing = model.thing(of);
+                meaning.detail.clear();
+                if about.is_empty() && taught {
+                    meaning.sure = meaning.sure.min(Sure::Likely);
+                }
+            }
+            // Beside a telephone, "Extensión" is part of the number and not a surface.
+            (_, "area")
+                if phones && traza_kit::text::fold(col.name.trim()).starts_with("extension") =>
+            {
+                if let Some(phone) = model.says("telefono") {
+                    meaning.says = Some(phone);
+                    meaning.convert = phone.convert;
+                    meaning.detail = "extension".to_owned();
+                }
+            }
+            // Budgets add up the orders and banks the balance of each class of risk.
+            (_, "codigo" | "categoria")
+                if col.kind == Kind::Number
+                    && (record.id == "presupuesto"
+                        && matches!(
+                            &*traza_kit::text::fold(&col.name),
+                            "ordenes" | "obligaciones"
+                        )
+                        || record.id == "financiero"
+                            && traza_kit::text::fold(&col.name).contains("riesgo")) =>
+            {
+                let clients = traza_kit::text::fold(&col.name).contains("numero de");
+                if let Some(amount) = model.says(if clients { "cantidad" } else { "valor" }) {
+                    meaning.says = Some(amount);
+                    meaning.convert = amount.convert;
+                }
+            }
+            ("prueba_saber", "puntaje") if !taught => meaning.thing = None,
+            ("programa_academico", "tipo") if meaning.detail == "jornada" && !taught => {
+                meaning.thing = None;
+            }
+            // In courts, audits and fines a process is not a purchase.
+            ("proceso_compra", _)
+                if matches!(topic, "seguridad" | "territorio" | "ambiente")
+                    || matches!(
+                        record.id,
+                        "expediente" | "sancion" | "auditoria" | "comparendo"
+                    ) =>
+            {
+                meaning.thing = model.thing("expediente");
+            }
+            // "Modelo" is a brand's only when things are made.
+            (_, "marca_comercial")
+                if meaning.detail.is_empty()
+                    && traza_kit::text::fold(&col.name).contains("modelo")
+                    && !matches!(
+                        record.thing.id,
+                        "vehiculo"
+                            | "equipo"
+                            | "producto"
+                            | "medicamento"
+                            | "software"
+                            | "contrato"
+                    ) =>
+            {
+                if let Some(class) = model.says("categoria") {
+                    meaning.says = Some(class);
+                    meaning.convert = class.convert;
+                    meaning.detail = "modelo".to_owned();
+                    meaning.sure = meaning.sure.min(Sure::Likely);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Names that, where each row is someone, hold the number that identifies them.
+const CARDS: &[&str] = &[
+    "documento",
+    "identificador",
+    "identificacion",
+    "numero documento",
+    "num documento",
+    "nro documento",
+    "no documento",
+    "doc",
+    "cc",
+    "documento identidad",
+    "documento de identidad",
+    "numero de documento",
+    "numero identificacion",
+    "numero de identificacion",
+];
+
+/// In a table of people "Documento" is the number of somebody's card, and any code of theirs
+/// tells one person from another.
+fn theirs(
+    model: &Model,
+    subject: Option<&'static Thing>,
+    cols: &[Column],
+    meanings: &mut [Meaning],
+) {
+    let person =
+        |thing: Option<&'static Thing>| thing.is_some_and(|thing| thing.class == Class::Person);
+    for (meaning, col) in meanings.iter_mut().zip(cols) {
+        let Some(says) = meaning.says else { continue };
+        let name = traza_kit::text::words(&col.name).join(" ");
+        let about = traza_kit::text::words(&col.about);
+        let other = about.iter().any(|word| {
+            matches!(word.as_str(), "tipo" | "archivo" | "clase" | "fila" | "contrato" | "norma")
+        });
+        let own = person(meaning.thing) || meaning.thing.is_none() && person(subject);
+        let card = CARDS.contains(&name.as_str())
+            && (own || meaning.thing.is_none_or(|thing| thing.id == "documento"));
+        if card && !other && matches!(says.id, "codigo" | "nombre" | "documento") {
+            if let Some(number) = model.says("documento") {
+                meaning.says = Some(number);
+                meaning.convert = number.convert;
+                meaning.thing = model.thing("persona").filter(|_| !own).or(meaning.thing);
+                meaning.sure = Sure::Rule;
+            }
+        } else if own && says.id == "codigo" && col.kind != Kind::Checkbox {
+            meaning.privacy = Some(Privacy::Personal);
+        }
+    }
 }
 
 /// Several numbers that count the same thing by district, age or sex explain each other.
@@ -180,8 +344,16 @@ fn confirm_wide(meanings: &mut [Meaning], cols: &[Column]) {
 
 /// What a final "M" counts: men beside an "F", women beside an "H".
 fn letter_m(cols: &[Column]) -> Option<&'static str> {
-    let ends =
-        |letter: &str| cols.iter().any(|col| last_letter(col).is_some_and(|(_, l)| l == letter));
+    let ends = |letter: &str| {
+        let with = |kind| {
+            cols.iter()
+                .filter(|col| col.kind == kind)
+                .filter(|col| last_letter(col).is_some_and(|(_, last)| last == letter))
+                .count()
+        };
+        // Counts written as text are only trusted when there are several.
+        with(Kind::Number) > 0 || with(Kind::Text) >= 3
+    };
     match (ends("m"), ends("f"), ends("h")) {
         (true, true, _) => Some("hombres"),
         (true, false, true) => Some("mujeres"),
@@ -192,10 +364,12 @@ fn letter_m(cols: &[Column]) -> Option<&'static str> {
 /// The rest of the name and its last letter, when it stands alone and the column counts.
 fn last_letter(col: &Column) -> Option<(&str, String)> {
     let name = col.name.trim();
+    let name = name.strip_suffix(')').unwrap_or(name);
     let (at, last) = name.char_indices().next_back()?;
     let rest = &name[..at];
-    let alone = rest.is_empty() || rest.ends_with([' ', '_', '-', '.']);
-    (col.kind == Kind::Number && alone).then(|| (rest, last.to_lowercase().to_string()))
+    let alone = rest.is_empty() || rest.ends_with([' ', '_', '-', '.', '(']);
+    let counts = matches!(col.kind, Kind::Number | Kind::Text);
+    (counts && alone).then(|| (rest, last.to_lowercase().to_string()))
 }
 
 fn spell_sex(col: &Column, m: Option<&'static str>) -> Option<String> {
@@ -287,10 +461,7 @@ fn privacy(
         && meaning.thing.is_none_or(|thing| thing.id == "lugar");
     // A count or a yes or no about people points to nobody.
     let value = column.kind != Kind::Checkbox && says.role != Role::Measure;
-    if says.id == "documento"
-        || value && about_person && POINTS_TO.contains(&says.id)
-        || home
-    {
+    if says.id == "documento" || value && about_person && POINTS_TO.contains(&says.id) || home {
         return Privacy::Personal;
     }
     let ill = people
@@ -336,12 +507,47 @@ const OF_SOMEONE: &[&str] = &["nivel_educativo", "ocupacion", "estrato", "tipo_d
 
 /// Things that are never one person, whatever columns describe the people around them.
 const NOT_ONE: &[&str] = &[
-    "informacion", "serie_documental", "norma", "documento", "programa", "indicador", "suelo",
-    "presupuesto", "ingreso", "estado_financiero", "via", "espacio", "aire", "agua", "mineral",
-    "energia", "equipo", "software", "lugar", "cuenca", "area_protegida", "municipio", "ruta",
-    "empresa", "establecimiento", "proveedor", "operador", "entidad", "prestador_salud",
-    "biblioteca", "especie", "medicamento", "impuesto", "precio", "corporacion", "aseo",
-    "institucion_educativa", "programa_academico", "servicio", "tramite", "telecomunicacion",
+    "informacion",
+    "serie_documental",
+    "norma",
+    "documento",
+    "programa",
+    "indicador",
+    "suelo",
+    "presupuesto",
+    "ingreso",
+    "estado_financiero",
+    "via",
+    "espacio",
+    "aire",
+    "agua",
+    "mineral",
+    "energia",
+    "equipo",
+    "software",
+    "lugar",
+    "cuenca",
+    "area_protegida",
+    "municipio",
+    "ruta",
+    "empresa",
+    "establecimiento",
+    "proveedor",
+    "operador",
+    "entidad",
+    "prestador_salud",
+    "biblioteca",
+    "especie",
+    "medicamento",
+    "impuesto",
+    "precio",
+    "corporacion",
+    "aseo",
+    "institucion_educativa",
+    "programa_academico",
+    "servicio",
+    "tramite",
+    "telecomunicacion",
 ];
 
 /// Whether each row is one person, by what its columns say.
@@ -394,8 +600,8 @@ fn about_people(cols: &[Column], meanings: &[Meaning], record: Option<&'static R
     // A column that counts: "Cantidad", "Número de casos", "Total estudiantes". Someone's own
     // row can say how many children they have, but a row about loans or visits is then a total.
     let counted = pairs().any(|(meaning, col)| {
-        let total = col.kind != Kind::Checkbox
-            && meaning.says.is_some_and(|says| says.id == "cantidad");
+        let total =
+            col.kind != Kind::Checkbox && meaning.says.is_some_and(|says| says.id == "cantidad");
         let one = meaning.detail.split_whitespace().count() <= 1;
         let family = |thing: &Thing| matches!(thing.id, "hogar" | "menor");
         total
@@ -404,7 +610,8 @@ fn about_people(cols: &[Column], meanings: &[Meaning], record: Option<&'static R
                     && meaning.thing.is_none_or(|thing| {
                         matches!(thing.class, Class::Person | Class::Group) && !family(thing)
                     }))
-    }) || pairs().filter(|(meaning, _)| period(&meaning.detail).is_some()).count() >= 3;
+    }) || pairs().filter(|(meaning, _)| period(&meaning.detail).is_some()).count()
+        >= 3;
     let enough = if is_person { own + loose >= 1 } else { own >= if never { 3 } else { 2 } };
     named || !counted && enough
 }

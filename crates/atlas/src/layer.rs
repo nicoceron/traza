@@ -209,7 +209,8 @@ fn record(model: &'static Model, layer: &Layer, base: Reading) -> Reading {
 /// What a name says without the words that the largest publishers repeat in all of them.
 fn subject(name: &str) -> String {
     const STARTS: &[&str] = &["mapa digital", "capa digital", "servicio web geografico"];
-    const REPEATED: &[&str] = &["sistema de informacion geografic", "sig ", "republica de colombia"];
+    const REPEATED: &[&str] =
+        &["sistema de informacion geografic", "sig ", "republica de colombia"];
     let folded = fold(name);
     // Folding a name that keeps its length keeps its places too.
     let same = folded.chars().count() == name.chars().count();
@@ -302,12 +303,14 @@ fn service(model: &'static Model, layer: &Layer, base: Reading) -> Reading {
     }
     for (start, title) in [
         ("mapageneraldesuelosdepartamentode", "Suelos de"),
-        ("mapageneraldecapacidaddeusodelastierrasdepartamentode", "Capacidad de uso de las tierras de"),
+        (
+            "mapageneraldecapacidaddeusodelastierrasdepartamentode",
+            "Capacidad de uso de las tierras de",
+        ),
     ] {
         let department = glued.strip_prefix(start).and_then(|glued| {
-            places::departments().find(|place| {
-                fold(place.short()).split(' ').collect::<String>().starts_with(glued)
-            })
+            places::departments()
+                .find(|place| fold(place.short()).split(' ').collect::<String>().starts_with(glued))
         });
         if let Some(place) = department {
             return Reading {
@@ -520,15 +523,18 @@ fn way(link: &Link) -> Option<Way> {
         || protocol.contains("WFS") && !path.ends_with("wmsserver")
     {
         By::Wfs
-    } else if path.ends_with("wmsserver") || whole.contains("service=wms") || protocol.contains("WMS")
+    } else if path.ends_with("wmsserver")
+        || whole.contains("service=wms")
+        || protocol.contains("WMS")
     {
         By::Wms
     } else if path.ends_with("wmtserver") || protocol.contains("WMTS") {
         By::Wmts
     } else if path.contains("/rest/services") || ends(&["mapserver", "featureserver"]) {
         By::ArcGis
-    } else if ends(&[".zip", ".rar", ".7z", ".shp", ".gpkg", ".gdb", ".tif", ".pdf", ".xlsx", ".csv"])
-        || protocol.contains("DOWNLOAD")
+    } else if ends(&[
+        ".zip", ".rar", ".7z", ".shp", ".gpkg", ".gdb", ".tif", ".pdf", ".xlsx", ".csv",
+    ]) || protocol.contains("DOWNLOAD")
     {
         By::File
     } else {
