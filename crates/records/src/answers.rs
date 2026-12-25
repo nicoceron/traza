@@ -95,9 +95,14 @@ pub(crate) fn problems(
     found
 }
 
+/// A number as people write it here: `1250000`, `12.5`, `$ 1.250.000,50`. It stays as written.
+static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
+    let plain = r"[0-9]+(?:[.,][0-9]+)?";
+    let grouped = r"[1-9][0-9]{0,2}(?:\.[0-9]{3})+(?:,[0-9]+)?";
+    Regex::new(&format!(r"^(?:\$ ?)?-?(?:{plain}|{grouped})$")).expect("a valid pattern")
+});
+
 fn wrong(field: &Asked, value: &str) -> Option<&'static str> {
-    static NUMBER: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^-?[0-9]+(?:[.,][0-9]+)?$").expect("a valid pattern"));
     if value.is_empty() {
         return field.required.then_some("FIELD_REQUIRED");
     }

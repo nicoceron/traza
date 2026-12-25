@@ -85,7 +85,7 @@ fn key_form(shown: bool) -> Html {
 /// Nobody has opened a link in this browser, or its session ended.
 fn closed() -> Page {
     plain("Abre tu formulario")
-        .lead("Entra con el enlace que te enviaron. Lo que ya habías guardado sigue ahí.")
+        .lead("Entra con el enlace que te enviaron. Mientras siga vigente, encontrarás lo que habías guardado.")
         .body(html! {
             (key_form(true))
             p.muted { "Esta página solo sirve para responder a una empresa que te pidió información. Si no tienes un enlace, pídeselo a quien te escribió." }

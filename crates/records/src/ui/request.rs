@@ -206,13 +206,18 @@ fn answered(opened: &Opened, sent: &Submission, caller: &Caller) -> Html {
 fn details(opened: &Opened) -> Html {
     let request = &opened.request;
     let names = &opened.sheet.names;
+    let ends = match opened.status {
+        Status::Issued | Status::Opened => "El enlace vence",
+        Status::Expired => "El enlace venció",
+        Status::Submitted | Status::Revoked => "El enlace vencía",
+    };
     let mut rows = vec![
         ("Lo que se les dijo", html! { (request.purpose) }),
         (
             "La pidió",
             html! { (names.of(&request.issued_by)) ", " (time::moment(request.issued_at)) },
         ),
-        ("El enlace vence", html! { (time::moment(request.expires_at)) }),
+        (ends, html! { (time::moment(request.expires_at)) }),
     ];
     if let Some(at) = request.first_opened_at {
         rows.push(("La abrieron", html! { (time::moment(at)) }));

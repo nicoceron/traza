@@ -175,7 +175,7 @@ async fn one(caller: Caller, Path(id): Path<String>) -> Out<Page> {
                     ("Caso", html! { (kept.case_title) }),
                     ("Entregado", html! { (time::moment(document.uploaded_at)) }),
                     ("Tipo", html! { (document.media_type.label()) ", " (fmt::bytes(document.object.size_bytes)) }),
-                    ("Se conserva hasta", html! { @match kept.lifecycle.retain_until {
+                    ("Plazo de conservación", html! { @match deadline(&kept) {
                         Some(until) => (time::date(until.local_date())),
                         None => "Sin fecha",
                     } }),
@@ -195,6 +195,12 @@ async fn one(caller: Caller, Path(id): Path<String>) -> Out<Page> {
         .crumb(ROOT, "Documentos")
         .lead(html! { "Lo entregó otra empresa en el caso «" (kept.case_title) "»." })
         .body(body))
+}
+
+/// Until when it is kept, or was kept when someone removed it.
+fn deadline(kept: &Kept) -> Option<At> {
+    let bound = kept.document.deletion.as_ref().and_then(|gone| gone.retention.as_ref());
+    bound.map(|bound| bound.retain_until).or(kept.lifecycle.retain_until)
 }
 
 fn reasons(kept: &Kept, plan: &Plan) -> Html {
@@ -268,7 +274,7 @@ fn receipt(gone: &Deletion, who: &str) -> Html {
             (ui::facts([
                 ("Lo eliminó", html! { (who) }),
                 ("Fecha", html! { (when(gone.requested_at)) }),
-                ("Textos y datos borrados", html! { (fmt::int(gone.content_rows_removed)) }),
+                ("Nombre, textos y datos", html! { (fmt::count(gone.content_rows_removed, "registro borrado", "registros borrados")) }),
                 ("Archivo borrado", html! { @match gone.object_deleted_at {
                     Some(at) => (when(at)),
                     None => "Pendiente",

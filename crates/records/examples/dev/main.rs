@@ -4,6 +4,7 @@
 //! published form, so that files, requests and owners can be tried at once.
 
 mod lifecycle;
+mod search;
 
 use chrono::Months;
 use serde_json::json;
@@ -156,13 +157,20 @@ fn fill(db: &Db, cases: &Cases) -> Result<()> {
     })
 }
 
+/// Whether the slice of cases already serves this operation.
+fn known(operation: &str) -> bool {
+    let (_, operations) = traza_cases::routes().into_parts();
+    operations.iter().any(|known| known.id == operation)
+}
+
 #[tokio::main]
 async fn serve() -> Result<()> {
     for (name, ..) in COMPANIES {
         let id = candidate(name);
         println!("{name}: http://localhost:{PORT}/cases/nuevo?tipo=relationship&empresa={id}");
     }
-    let routes = lifecycle::beside(traza_cases::routes().merge(traza_records::routes()));
+    let routes = traza_cases::routes().merge(traza_records::routes());
+    let routes = search::beside(lifecycle::beside(routes));
     traza_access::dev::serve(PORT, &[], routes, |app| {
         let cases = Cases::new().hook(Sample).hook(traza_records::Hooks);
         fill(&app.db, &cases).expect("the samples are valid");

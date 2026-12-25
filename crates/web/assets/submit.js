@@ -13,5 +13,9 @@ function enter() {
 addEventListener("hashchange", enter);
 enter();
 
-// Going back shows an old copy of the page, whose answers may no longer be the latest.
-addEventListener("pageshow", (event) => event.persisted && location.reload());
+addEventListener("pageshow", (event) => {
+  // Going back shows an old copy of the page, whose answers may no longer be the latest.
+  if (event.persisted) return location.reload();
+  // The address may lead to an answer that needs fixing.
+  document.getElementById(location.hash.slice(1))?.querySelector("[aria-invalid]")?.focus();
+});

@@ -229,6 +229,13 @@ pub struct ExtractionView {
     pub value: Option<String>,
 }
 
+impl ExtractionView {
+    /// Whether its words went away with the document. Only the record of who noted it remains.
+    pub fn erased(&self) -> bool {
+        self.value.is_none()
+    }
+}
+
 pub(crate) fn view(tx: &Tx, extraction: Extraction) -> Result<ExtractionView> {
     let words = |kind: &str, sha: &Digest| -> Result<Option<String>> {
         let (document, id) = (&extraction.document_id, &extraction.extraction_id);

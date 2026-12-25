@@ -9,7 +9,7 @@ use traza_web::{
 
 use crate::{
     document::{Document, Quarantine, Reading},
-    extraction::Corroboration,
+    extraction::{Corroboration, ExtractionView},
     intake::unscanned,
     proof::ProofState,
     request::Status,
@@ -98,6 +98,11 @@ pub(super) fn review(value: ExtractionReview) -> Html {
         ExtractionReview::NeedsInformation => (Line::Review, "Falta información"),
     };
     ui::line_with(line, text)
+}
+
+/// The same for a noted value, which nobody can review once its document is gone.
+pub(super) fn noted(view: &ExtractionView) -> Html {
+    if view.erased() { ui::mark(Mark::Stop, "Eliminado") } else { review(view.extraction.review) }
 }
 
 /// Whether other evidence says the same. Nothing when nobody compared it.

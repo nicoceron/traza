@@ -189,7 +189,7 @@ async fn one(
     let actions = html! {
         @if over { (ui::button_dialog("anotar", "Anotar un dato", "main")) }
         @if opened.usable() { a.btn href=(opened.href("/archivo")) download { "Descargar" } }
-        @if removes { (ui::button_dialog("eliminar", "Eliminar documento", "quiet")) }
+        @if removes { (ui::button_dialog("eliminar", "Eliminar documento", if opened.usable() { "quiet" } else { "" })) }
     };
     let page = inside(&opened.sheet, opened.view.title()).lead(brought(&opened)).actions(actions);
     let body = html! {
@@ -362,7 +362,7 @@ fn noted(opened: &Opened) -> Html {
         Item::new(href(case, &format!("valores/{}", item.extraction_id)), value)
             .body(html! { (item.label) })
             .meta(format!("Página {}", item.locator.page_number))
-            .meta(words::review(item.review))
+            .meta(words::noted(view))
     };
     html! { section { h2 { "Datos anotados" } (ui::items(values.map(entry))) } }
 }

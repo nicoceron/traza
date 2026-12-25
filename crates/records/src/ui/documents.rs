@@ -169,7 +169,7 @@ fn noted(papers: &Papers) -> Html {
     let mut chosen: Vec<_> = papers.values.iter().collect();
     chosen.sort_by_key(|view| {
         let settled = view.extraction.review != traza_cases::citation::ExtractionReview::Unreviewed;
-        (settled, std::cmp::Reverse(view.extraction.updated_at))
+        (view.erased(), settled, std::cmp::Reverse(view.extraction.updated_at))
     });
     chosen.truncate(SOME_VALUES);
     html! {

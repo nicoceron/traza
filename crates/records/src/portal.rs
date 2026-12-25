@@ -212,7 +212,7 @@ pub(crate) fn denied() -> Error {
 pub(crate) fn ended() -> Error {
     Error::unauthorized(
         "KYB_LINK_UNAVAILABLE",
-        "Tu sesión terminó. Abre otra vez el enlace que te enviaron. Lo que ya habías guardado sigue ahí.",
+        "Tu sesión terminó. Abre otra vez el enlace que te enviaron. Mientras siga vigente, encontrarás lo que habías guardado.",
     )
     .with("session", "ended")
 }

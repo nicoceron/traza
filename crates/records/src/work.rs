@@ -239,6 +239,7 @@ fn checked(tx: &Tx, turn: &Turn, prior: &Document, verdict: Verdict) -> Result<(
             (ScanOutcome::Infected, engine, signature, "", false)
         }
         Verdict::Unavailable { code, retry } => {
+            tracing::warn!(code, document = turn.id, "a file could not be checked");
             (ScanOutcome::Unavailable, String::new(), String::new(), code, retry)
         }
     };

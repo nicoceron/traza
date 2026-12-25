@@ -25,13 +25,13 @@ pub(super) fn name(field: &str) -> String {
 /// One question with what was answered and what is wrong with it.
 pub(super) fn question(asked: &Asked, value: &str, problem: Option<&str>) -> Html {
     let name = name(&asked.field_id);
+    let wrong = problem.map(|code| match (code, asked.kind) {
+        ("FIELD_REQUIRED", AnswerKind::Choice) => "Elige una opción.",
+        _ => explain(code).unwrap_or("Revisa esta respuesta."),
+    });
     let finish = |field: Field| {
-        let hint = match asked.kind {
-            AnswerKind::Number if asked.help.is_empty() => "Solo el número, sin puntos de miles.",
-            _ => &asked.help,
-        };
-        let field = if hint.is_empty() { field } else { field.hint(hint) };
-        let field = field.value(value);
+        let field = if asked.help.is_empty() { field } else { field.hint(&*asked.help) };
+        let field = field.value(value).wrong(wrong);
         if asked.required { field.to_html() } else { field.optional().to_html() }
     };
     let control = match asked.kind {
@@ -45,21 +45,19 @@ pub(super) fn question(asked: &Asked, value: &str, problem: Option<&str>) -> Htm
             let choices = asked.choices.iter().map(|choice| Choice::new(&**choice, &**choice));
             finish(ui::select(&name, &asked.label, choices.collect()))
         }
-        AnswerKind::Choice => options(asked, &name, value),
+        AnswerKind::Choice => options(asked, &name, value, wrong),
     };
-    html! {
-        div.stack.tight id=(name) {
-            (control)
-            @if let Some(code) = problem { p.error { (explain(code).unwrap_or("Revisa esta respuesta.")) } }
-        }
-    }
+    html! { div id=(name) { (control) } }
 }
 
-fn options(asked: &Asked, name: &str, value: &str) -> Html {
+fn options(asked: &Asked, name: &str, value: &str, wrong: Option<&str>) -> Html {
+    let first = asked.choices.first().map(|choice| &**choice);
     let option = |shown: &str, chosen: &str| {
+        let invalid = (wrong.is_some() && first == Some(chosen)).then_some("true");
         html! {
             label.option {
-                input type="radio" name=(name) value=(chosen) checked[value == chosen];
+                input type="radio" name=(name) value=(chosen) checked[value == chosen]
+                    aria-invalid=[invalid];
                 span { (shown) }
             }
         }
@@ -73,6 +71,7 @@ fn options(asked: &Asked, name: &str, value: &str) -> Html {
                 // A chosen option cannot be taken back otherwise.
                 @if !asked.required { (option("Prefiero no responder", "")) }
             }
+            @if let Some(text) = wrong { p.error { (text) } }
         }
     }
 }

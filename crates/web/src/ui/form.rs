@@ -50,6 +50,7 @@ pub struct Field {
     max_value: Option<String>,
     autocomplete: Option<&'static str>,
     list: Vec<String>,
+    wrong: Option<String>,
 }
 
 #[derive(Clone)]
@@ -107,6 +108,7 @@ fn field(name: &str, label: &str, kind: Kind) -> Field {
         max_value: None,
         autocomplete: None,
         list: Vec::new(),
+        wrong: None,
     }
 }
 
@@ -223,8 +225,17 @@ impl Field {
         self
     }
 
+    /// What is wrong with the value, for a page that opens with something to fix. It goes away
+    /// once the person changes the value.
+    #[must_use]
+    pub fn wrong(mut self, why: Option<impl Into<String>>) -> Self {
+        self.wrong = why.map(Into::into);
+        self
+    }
+
     fn control(&self, id: &str, described: Option<&str>) -> Html {
         let hint = described;
+        let wrong = self.wrong.as_ref().map(|_| "true");
         html! {
             @match &self.kind {
                 Kind::Input(kind, mode) => {
@@ -236,7 +247,7 @@ impl Field {
                         step=[(*kind == "number").then_some("any")]
                         autocomplete=(self.autocomplete.unwrap_or("off"))
                         list=[(!self.list.is_empty()).then(|| format!("{id}-list"))]
-                        aria-describedby=[hint];
+                        aria-describedby=[hint] aria-invalid=[wrong];
                     @if !self.list.is_empty() {
                         datalist id={ (id) "-list" } {
                             @for value in &self.list { option value=(value) {} }
@@ -249,17 +260,19 @@ impl Field {
                         input id=(id) name=(self.name) type="text" inputmode="numeric"
                             value=[Some(&self.value).filter(|value| !value.is_empty())]
                             placeholder=[self.placeholder.as_deref()] required[self.required]
-                            pattern="[0-9.,\\s]+" autocomplete="off" aria-describedby=[hint];
+                            pattern="[0-9.,\\s]+" autocomplete="off" aria-describedby=[hint]
+                            aria-invalid=[wrong];
                     }
                 }
                 Kind::Area => {
                     textarea id=(id) name=(self.name) placeholder=[self.placeholder.as_deref()]
                         required[self.required] maxlength=[self.max] aria-describedby=[hint]
-                        { (self.value) }
+                        aria-invalid=[wrong] { (self.value) }
                 }
                 Kind::Select(choices) => {
                     @let only = self.required && choices.len() == 1;
-                    select id=(id) name=(self.name) required[self.required] aria-describedby=[hint] {
+                    select id=(id) name=(self.name) required[self.required] aria-describedby=[hint]
+                        aria-invalid=[wrong] {
                         @if !self.required || self.value.is_empty() && !only {
                             option value="" { (self.placeholder.as_deref().unwrap_or("Elige una opción")) }
                         }
@@ -270,7 +283,7 @@ impl Field {
                 }
                 Kind::File(accept) => {
                     input id=(id) name=(self.name) type="file" accept=(accept) required[self.required]
-                        aria-describedby=[hint];
+                        aria-describedby=[hint] aria-invalid=[wrong];
                 }
             }
         }
@@ -281,6 +294,9 @@ impl ToHtml for Field {
     fn append_html_to(&self, out: &mut maud::Output) {
         let id = Req::field_id();
         let hint = self.hint.as_ref().map(|_| format!("{id}-hint"));
+        let wrong = self.wrong.as_ref().map(|_| format!("{id}-error"));
+        let described: Vec<_> = hint.iter().chain(&wrong).map(String::as_str).collect();
+        let described = (!described.is_empty()).then(|| described.join(" "));
         let search = matches!(self.kind, Kind::Input("search", _));
         out.push(html! {
             div.field {
@@ -291,7 +307,8 @@ impl ToHtml for Field {
                     }
                 }
                 @if let Some(text) = &self.hint { span.hint id=[hint.as_deref()] { (text) } }
-                (self.control(&id, hint.as_deref()))
+                (self.control(&id, described.as_deref()))
+                @if let Some(text) = &self.wrong { p.error id=[wrong.as_deref()] { (text) } }
             }
         });
     }

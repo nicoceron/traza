@@ -241,6 +241,13 @@ fn saved(visitor: &Visitor, version: i64) -> Out<Response> {
 
 async fn save_questions(visitor: Visitor, Form(key, form): Form<Written>) -> Out<Response> {
     keep_questions(&visitor, &form, &key)?;
+    // What is missing can wait until the end. What is wrong is easier to fix right here.
+    let view = visitor.look()?;
+    let written = |problem: &&Problem| view.draft.values.keys().any(|key| **key == *problem.key);
+    if let Some(wrong) = problems(&view).iter().find(written) {
+        let place = asked::name(&wrong.key);
+        return Ok(redirect(format!("{}#{place}", Step::Questions.path())));
+    }
     after(&visitor, Step::Questions)
 }
 
@@ -418,8 +425,9 @@ fn written(view: &PortalView) -> Html {
                     @let files = view.documents.iter().filter(|file| file.requirement_key == paper.document_key && file.state != "removed");
                     @let names: Vec<_> = files.filter_map(|file| file.display_name.as_deref()).collect();
                     li {
-                        strong { (paper.label) } br;
-                        @if names.is_empty() { span.muted { "Sin archivo" } } @else { (names.join(", ")) }
+                        strong { (paper.label) }
+                        @if names.is_empty() { br; span.muted { "Sin archivo" } }
+                        @for name in names { br; (name) }
                     }
                 } }
             }

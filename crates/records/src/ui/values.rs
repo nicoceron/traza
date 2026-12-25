@@ -46,7 +46,7 @@ pub(super) fn table(
                 @if let Some(source) = source { small { (source.title()) } }
             }),
             cell(html! {
-                (words::review(item.review))
+                (words::noted(view))
                 @if item.corroboration != Corroboration::None { small { (words::corroboration(item.corroboration)) } }
             }),
             cell(html! { (names.of(&item.recorded_by)) small { (time::moment(item.updated_at)) } }),
@@ -70,13 +70,17 @@ unchecked!(Filter);
 
 async fn list(caller: Caller, Path(case): Path<String>, Query(q): Query<Filter>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (sheet, values, files) = caller.read(|tx| {
+    let (sheet, mut values, files) = caller.read(|tx| {
         let sheet = Sheet::open(tx, &case, cases)?;
         Ok((sheet, extraction::of_case(tx, &case)?, document::of_case(tx, &case)?))
     })?;
-    let count = |review: ExtractionReview| {
-        values.iter().filter(|view| view.extraction.review == review).count()
+    // What went away with its document needs nobody, so it closes the list.
+    values.sort_by_key(ExtractionView::erased);
+    let stands = |view: &ExtractionView, review: ExtractionReview| {
+        !view.erased() && view.extraction.review == review
     };
+    let count =
+        |review: ExtractionReview| values.iter().filter(|view| stands(view, review)).count();
     let label = |text: &str, count: usize| format!("{text} ({count})");
     let chips = [
         (None, label("Todos", values.len())),
@@ -97,10 +101,8 @@ async fn list(caller: Caller, Path(case): Path<String>, Query(q): Query<Filter>)
             label("Falta información", count(ExtractionReview::NeedsInformation)),
         ),
     ];
-    let shown: Vec<_> = values
-        .iter()
-        .filter(|view| q.revision.is_none_or(|review| view.extraction.review == review))
-        .collect();
+    let shown: Vec<_> =
+        values.iter().filter(|view| q.revision.is_none_or(|review| stands(view, review))).collect();
     let page = inside(&sheet, "Datos anotados")
         .lead("Lo que el equipo leyó en los documentos de este caso, con el lugar exacto.");
     Ok(page.body(html! {
@@ -210,7 +212,7 @@ fn sentence(opened: &Opened) -> Html {
         return ui::note(
             Tone::Info,
             "El documento se eliminó",
-            "Con él se borraron la frase y el valor. Queda el registro de quién lo anotó y lo revisó.",
+            "Con él se borraron la frase y el valor. Queda el registro de quién lo anotó y qué se hizo con él.",
         );
     };
     html! {
@@ -229,6 +231,9 @@ fn sentence(opened: &Opened) -> Html {
 fn standing(opened: &Opened) -> Html {
     let item = &opened.view.extraction;
     let names = &opened.sheet.names;
+    if opened.view.erased() && item.review == ExtractionReview::Unreviewed {
+        return html! { p { "Se eliminó antes de que otra persona lo revisara." } };
+    }
     html! {
         section {
             h2 { "Revisión" }

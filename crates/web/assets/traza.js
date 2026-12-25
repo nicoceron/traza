@@ -44,6 +44,7 @@ function mark(control, text) {
 
 function showError(form, error) {
   $$(".error", form).forEach((node) => node.remove());
+  $("[data-saved]", form)?.replaceChildren();
   const name = error.field?.split(".")[0];
   const input = name && form.elements.namedItem(name);
   const control = input instanceof RadioNodeList ? input[0] : input;
@@ -157,7 +158,9 @@ addEventListener("submit", (event) => {
 
 addEventListener("input", (event) => {
   const control = event.target;
-  if (control.getAttribute?.("aria-invalid")) clear(control);
+  // Any option of a group answers for the one that was marked.
+  const marked = control.type === "radio" ? $("[aria-invalid]", control.closest("fieldset") ?? control.form) : control;
+  if (marked?.getAttribute?.("aria-invalid")) clear(marked);
   const live = control.closest?.("form[data-live]");
   if (live && control.type !== "radio" && control.type !== "checkbox") later(live, 260, () => live.requestSubmit());
   const draft = control.closest?.("form[data-autosave]");
@@ -206,6 +209,9 @@ async function keepDraft(form) {
 /* Replacing one region of the page ---------------------------------------- */
 
 let latest = 0;
+// The address of what is on the page, without the part that only scrolls.
+const here = () => location.pathname + location.search;
+let shown = here();
 async function swap(target, selector, push) {
   const turn = ++latest;
   const region = $(selector);
@@ -219,6 +225,7 @@ async function swap(target, selector, push) {
     if (!fresh || !region) return location.assign(target);
     region.replaceWith(document.adoptNode(fresh));
     if (push) history.pushState({ swap: selector }, "", target);
+    shown = here();
     document.title = page.title;
     start(fresh);
   } catch {
@@ -227,7 +234,8 @@ async function swap(target, selector, push) {
     if (turn === latest) busy(false);
   }
 }
-addEventListener("popstate", () => location.reload());
+// Following a link to a part of the same page also ends up here, and needs nothing.
+addEventListener("popstate", () => here() === shown || location.reload());
 addEventListener("click", (event) => {
   const link = event.target.closest("a[data-swap]");
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;

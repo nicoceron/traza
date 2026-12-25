@@ -9,8 +9,7 @@ use traza_web::{Body, Caller, Json, Out, Path, Routes, axum::http::Method};
 
 /// Adds the operations unless the slice of cases already brings its own.
 pub fn beside(routes: Routes) -> Routes {
-    let (_, known) = traza_cases::routes().into_parts();
-    if known.iter().any(|operation| operation.id == "lifecycle.update") {
+    if super::known("lifecycle.update") {
         return routes;
     }
     let case = "/v1/lifecycle/cases/{case}";
