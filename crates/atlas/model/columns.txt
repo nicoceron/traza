@@ -1477,3 +1477,298 @@ rea => servicio.categoria@area de bienestar
 linea_tematica => servicio.categoria@linea tematica
 canal_del_portafolio => servicio.medio@canal
 uso_del_servicio => servicio.cantidad@usos
+
+# Rows that are people, and no rule could tell
+
+# One case that a person took to the family commission
+wjr2-f7vk: people
+tipo_de_caso => solicitud.tipo@caso
+fecha_de_atencion => solicitud.fecha@atencion
+observaciones => solicitud.observacion !personal
+resultado__intervencion => solicitud.estado@resultado de la intervencion
+
+# One tourist who answered a survey
+xv5t-qgec: people
+tipo_alojamiento => persona.categoria@alojamiento
+medio => persona.medio@como supo del destino
+motivo_principal_del_viaje => persona.categoria@motivo del viaje
+departamento => departamento.nombre@procedencia
+noches => persona.duracion@noches en el departamento
+gasto_turistico_generado => gasto.valor@turistico
+
+# One certificate of residence that one person asked for
+38t2-j7vd: people
+tramite => tramite.estado
+estado_del_tramite => tramite.estado@codigo
+residente_colombiano => persona.nacionalidad@residente colombiano
+numero => literal
+
+# One neighbour who pays less at the toll
+8ghx-8brg: people
+nombres => beneficiario.nombre
+apellidos => beneficiario.nombre@apellidos
+n => beneficiario.codigo@consecutivo
+
+isnx-a8fc: people
+apellidos => beneficiario.nombre
+codigo => beneficiario.codigo
+
+# One officer of the elderly programme
+ug47-z9bu: people
+pr_nombre => beneficiario.nombre@primer nombre
+sg_nombre => beneficiario.nombre@segundo nombre
+pr_apellido => beneficiario.nombre@primer apellido
+sg_apellido => beneficiario.nombre@segundo apellido
+c_digo => beneficiario.codigo
+estado => beneficiario.estado
+
+# One household that gets back a tax
+39xk-bb6e: people
+nombre_titular => beneficiario.nombre
+g_nero => beneficiario.sexo
+
+# One councillor, senator or member of a board
+2vbe-6gas: people
+nombre => representante.nombre@consejera
+correo_electronico => representante.correo@consejera
+
+q2mg-dde7: people
+nombre => representante.nombre@miembro
+correo_electronico => representante.correo@miembro
+tipo_de_institucio => entidad.nombre@que representa y su municipio
+entidad_empresa => empresa.nombre@que representa
+
+784m-ukeb: people
+dignatario => representante.nombre@dignatario
+correo_electronico => representante.correo@dignatario
+ruc => organizacion.codigo@registro unico comunal
+
+wk45-pgw8: people
+nombre_consejero => representante.nombre@consejero
+tipo_asignacion => votacion.tipo@asignacion de la curul
+curul => votacion.categoria@curul
+
+sjwx-dr6n: people
+nombre => representante.nombre@senador
+telefono => representante.telefono@senador
+correo_electr_nico => representante.correo@senador
+ext => representante.telefono@extension
+pagina_web => representante.web !personal
+twitter => representante.web@twitter !personal
+facebook => representante.web@facebook !personal
+a_o_de_nacimiento => representante.anio@nacimiento !personal
+g_nero => representante.sexo
+partido => organizacion.nombre@partido
+comisi_n_constitucional => dependencia.nombre@comision constitucional
+comisi_n_legal => dependencia.nombre@comision legal
+
+48i3-vuny: people
+sesion => representante.nombre
+
+# One woman of a programme of technology
+ypxe-q68v: people
+tel_fono => beneficiario.telefono
+correo_electr_nico => beneficiario.correo
+descripci_n => beneficiario.descripcion@emprendimiento
+emprendimiento => beneficiario.descripcion@nombre del emprendimiento !personal
+
+# Offices that name who attends in them
+nav4-rbv7: not people
+nombre_unidad_armda_nacional => entidad.nombre@unidad
+
+e3dj-zguu: not people
+telefono => entidad.telefono@oficina !open
+buz_n_zona_de_profesionales => responsable.nombre@gestor
+
+kvs2-zsr7: not people
+disciplina => evento.categoria@disciplina
+gestor_territorial => responsable.nombre@gestor territorial
+formador => docente.nombre@formador
+direccion => lugar.direccion@donde se practica !open
+latitud => lugar.latitud
+longitud => lugar.longitud
+lunes => evento.horario@lunes
+martes => evento.horario@martes
+miercoles => evento.horario@miercoles
+jueves => evento.horario@jueves
+viernes => evento.horario@viernes
+sabado => evento.horario@sabado
+domingo => evento.horario@domingo
+fecha_inicial => evento.fecha_inicio
+fecha_final => evento.fecha_fin
+id => evento.codigo@consecutivo
+estado => evento.estado
+nombre_oferta => programa.nombre@oferta
+iniciativa_priorizada => proyecto.nombre@iniciativa priorizada
+
+bhcx-bx97: not people
+departamen => departamento.nombre@del gestor
+mpnombre => municipio.nombre@oficial
+mpcategor => municipio.categoria
+mpcodigo => municipio.codigo@oficial
+mpnorma => norma.nombre@crea el municipio
+mparea => municipio.area
+mpaltitud => municipio.altitud
+gestor_cat => entidad.nombre@gestor catastral
+gestor_con => entidad.nombre@gestor contratante
+url_habili => norma.enlace@habilita al gestor
+acto_admin => norma.codigo@habilita al gestor
+fecha_cont => contrato.fecha@gestion catastral
+inicio => servicio.fecha_inicio@gestion catastral
+estado_act => servicio.estado@gestion catastral
+ley617 => municipio.categoria@ley 617
+shape_le_1 => predio.tecnico@longitud de la figura
+restriccio => servicio.requisito@restriccion
+
+# The person who leads a project of research
+gd6u-pgwr: not people
+dir_proyecto => productor.nombre@dirige el proyecto
+
+# The networks of a small business are those of its owner
+9k2r-nycx: people
+redes_sociales => productor.web@redes sociales !personal
+
+# Inventories that ask for the name of the official
+mknn-brbt: not people
+custodio => responsable.nombre@custodio
+
+be74-zt3w: not people
+responsable_de_la_informaci_n => responsable.nombre@responsable de la informacion
+
+984z-pkzh: not people
+cargo => representante.nombre@lider del proceso y su cargo
+custodia => dependencia.nombre@custodia la informacion
+usuarios => dependencia.nombre@usa la informacion !open
+
+# The telephone and the mail that they give are of an official
+qupf-yaz9: not people
+telefono_fijo_siau => servidor.telefono@siau
+correo_electronico_siau => servidor.correo@siau
+
+i4g2-uq7h: not people
+quien_entrega => solicitante.nombre
+recibe => dependencia.nombre@recibe
+
+6v8v-dyc5: not people
+quien_lo_comunica => responsable.nombre@comunica
+nombre_del_proceso => dependencia.proceso
+como_comunica => informacion.medio@comunica
+cuando_comunica => informacion.frecuencia@comunica
+que_comunica => informacion.nombre@comunica
+a_quien_comunica => beneficiario.nombre@destinatario
+
+# Licences and contracts that a person can hold too
+6hcf-xdqm: not people
+empresa => empresa.nombre !mixed
+estado => licencia.estado
+fecha => licencia.fecha
+resolucion => norma.codigo@otorga la licencia
+
+b2fa-nitm: not people
+correo => proveedor.correo
+
+b3c3-mdm6: not people
+actividad_que_desempe_a => contrato.objeto@actividad
+correo_electronico => proveedor.correo@institucional
+telefono_institucional => proveedor.telefono@institucional
+ciudad_de_nacimiento => municipio.nombre@nacimiento !mixed
+formacion_academica => proveedor.nivel_educativo
+
+# The name of the accountant who was punished
+fs36-azrv: people
+contador => persona.nombre
+proceso_jur_dico => expediente.codigo
+fecha_ejecutoria => norma.fecha@queda en firme
+meses => infraccion.duracion@meses
+
+# An emergency and the team that attended it
+xsag-hp7j: not people
+atendido_por => entidad.nombre@atendio
+
+# The surnames of elderly people
+pbiw-2i7h: people
+_1er_apel => beneficiario.nombre@primer apellido
+_2do_apel => beneficiario.nombre@segundo apellido
+_1er_nom => beneficiario.nombre@primer nombre
+_2do_nom => beneficiario.nombre@segundo nombre
+cc => beneficiario.documento
+muncp => municipio.nombre
+
+# Bills of the Senate. Their author is a senator or an office
+feim-cysj: not people
+titulo => proyecto.nombre@de ley
+autor => representante.nombre@autor del proyecto
+n_senado => proyecto.codigo@senado
+n_camara => proyecto.codigo@camara
+f_presentado => proyecto.fecha@presentacion
+estado => proyecto.estado
+comision => dependencia.nombre@comision
+
+eze3-t67n: not people
+nombrecomercial => empresa.nombre@transportadora
+nombrevia => via.nombre@de salida
+ciudad_dpto => municipio.nombre@destino
+departamento => departamento.nombre@destino
+
+2rwb-a3zb: not people
+suscriptores => beneficiario.cantidad@suscriptores
+
+# How much of its income each town may spend on running its offices, Ley 617 de 2000
+vztn-viv4: not people
+totalicldnetodepartamentomunicipio => ingreso.valor@corriente de libre destinacion neto
+limitelegalgastoconcejocalculadocgr => gasto.maximo@concejo
+limitelegalgastospersoneriasmlvm => gasto.maximo@personerias en salarios minimos
+limitelegalgastodepartamentomunicipio => gasto.maximo@porcentaje para funcionamiento
+limitegastosmlmpersonerias => gasto.resultado@personerias en salarios minimos
+limitelegalgastospersoneriaicld => gasto.maximo@personerias como porcentaje del ingreso
+totalgastosejecutadosasambleadrpssd => gasto.valor@ejecutado por la asamblea
+totalgastoscomprometidosremuneraciondiputados => gasto.valor@remuneracion de diputados
+gastoscomprometidoscontraloriasmunicipalesdistritales => gasto.valor@comprometido por contralorias municipales
+gastoscomprometidoscontraloriasdepartamentales => gasto.valor@comprometido por contralorias departamentales
+limitegastoicldpersonerias => gasto.porcentaje@personerias sobre el ingreso
+limiteley617asambleascalculadocgr => gasto.resultado@asambleas
+limitemaximopresupuestocontraloriasmunicipalesdistritales => presupuesto.maximo@contralorias municipales
+totalgastosfuncionamientodepartamentomunicipio => gasto.valor@funcionamiento
+limitemaximogastoscontraloriasdepartamentales => gasto.maximo@contralorias departamentales
+indicadorley617gficlddepartamentomunicipio => indicador.porcentaje@funcionamiento sobre el ingreso
+limitelegalgastoasambleas => gasto.maximo@asambleas
+nombremunicipiodepartamento => municipio.nombre@o departamento
+
+# How many times and minutes each feeder of electricity was off, and why
+pi36-ryaa: not people
+mercado => energia.nombre@mercado de comercializacion
+id_mercado => energia.codigo@mercado de comercializacion
+codigo_del_circuito_o_linea => equipo.codigo@circuito
+subestacion => equipo.nombre@subestacion
+propiedad => equipo.tipo@propiedad
+voltaje_nominal => equipo.resultado@voltaje nominal
+longitud_red => equipo.distancia@longitud de la red
+rele_de_recierre => equipo.marca@rele de recierre
+alimentador_radial => equipo.marca@alimentador radial
+normalmente_abierto => equipo.marca@normalmente abierto
+inter_por_seg_ciudadana__min => servicio.duracion@minutos por seguridad ciudadana
+inter_por_seg_ciudadana_inter => servicio.cantidad@interrupciones por seguridad ciudadana
+limitacion_de_suministro_min => servicio.duracion@minutos por limitacion de suministro
+limitacion_de_suministro_inter => servicio.cantidad@interrupciones por limitacion de suministro
+falla_act_niv1_prop_usu_min => servicio.duracion@minutos por fallas de activos del usuario
+falla_act_niv1_prop_usu_inter => servicio.cantidad@interrupciones por fallas de activos del usuario
+acuerdos_cal_zonas_esp_min => servicio.duracion@minutos por acuerdos de zonas especiales
+acuerdos_cal_zonas_esp_inter => servicio.cantidad@interrupciones por acuerdos de zonas especiales
+eventos_activos_stn_str_min => servicio.duracion@minutos por eventos de transmision
+eventos_activos_stn_str_inter => servicio.cantidad@interrupciones por eventos de transmision
+proyectos_de_expansion_min => servicio.duracion@minutos por proyectos de expansion
+proyectos_de_expansion_inter => servicio.cantidad@interrupciones por proyectos de expansion
+actos_de_terrorismo__min => servicio.duracion@minutos por terrorismo
+actos_de_terrorismo__inter => servicio.cantidad@interrupciones por terrorismo
+catastrofes_naturales__min => servicio.duracion@minutos por catastrofes naturales
+catastrofes_naturales__inter => servicio.cantidad@interrupciones por catastrofes naturales
+inter_no_prog_no_exclu_min => servicio.duracion@minutos no programados no excluibles
+inter_no_prog_no_exclu_inter => servicio.cantidad@interrupciones no programadas no excluibles
+inter_prog_no_excluibles_min => servicio.duracion@minutos programados no excluibles
+inter_prog_no_excluibles_inter => servicio.cantidad@interrupciones programadas no excluibles
+trab_subest_remo_repos_min => servicio.duracion@minutos por trabajos en subestaciones
+trab_subest_remo_repos_inter => servicio.cantidad@interrupciones por trabajos en subestaciones
+exigencia_tras_ade_infra_min => servicio.duracion@minutos por traslado de infraestructura
+exigencia_tras_ade_infra_inter => servicio.cantidad@interrupciones por traslado de infraestructura
+raciona_emer_eventos_gen_min => servicio.duracion@minutos por racionamiento de generacion
+raciona_emer_evento_gene_inter => servicio.cantidad@interrupciones por racionamiento de generacion

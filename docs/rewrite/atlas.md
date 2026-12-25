@@ -58,6 +58,6 @@ cargo run -p traza-atlas --example audit -- dump > before.tsv # every reading, t
    answer. Never guess.
 
 Privacy errs on the side of the person. Names, documents, addresses, telephones and mails of people
-are `!personal`. Health, origin, belief, orientation and being a victim are `!sensitive`. A supplier,
-a taxpayer or an owner who may be a person or a company is `!mixed`. In a table whose rows are
-people, say `people` in its first line.
+and the plates of cars are `!personal`. Health, origin, belief, orientation and being a victim are
+`!sensitive`. A supplier, a taxpayer or an owner who may be a person or a company is `!mixed`. In a
+table whose rows are people, say `people` in its first line.

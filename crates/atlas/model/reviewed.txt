@@ -5,7 +5,7 @@ esquema_publicacion: 2aeu-dmnt aw84-6fag
 retencion_documental: 6md3-cdz4 r5h9-7h58
 activo_informacion: am2s-maa9 eg3f-edri ht2j-8t3k mg4h-jvcd r9v4-u7v9 xbc7-65j4 wa49-85xq
 tramite: 3wdf-ypyy ff7q-jcdw mqxk-srbz te2s-3j8y v29c-fg4a xxrk-4mc8
-solicitud: 2kqb-fqjz 4h6e-vzxu b346-rc9m cf7h-nvwj e3zx-aq45 kq5j-rna4 nvrx-em2k weis-4ifa xyy7-rn7p y8u7-q37x yn23-73dm v7s7-6de6
+solicitud: 2kqb-fqjz 4h6e-vzxu b346-rc9m cf7h-nvwj e3zx-aq45 kq5j-rna4 nvrx-em2k weis-4ifa xyy7-rn7p y8u7-q37x yn23-73dm v7s7-6de6 23x2-bgqa jn9w-m74z wjr2-f7vk
 norma: 3fbf-wags mdd2-pbuw
 corporacion: 3bm5-rs5m 5pt5-nxdp fxe3-y78c r73k-7j2i
 entidad: 4cym-4b76 5nsq-bbj8 66ku-wyca cvgj-b6jz fbf9-ths7 ii2p-naes n73s-wzvs nav4-rbv7 rjax-8qyz rrsw-7xgk rues-vdf5 wh4c-p92i x5jb-phx4 yfmk-86rk
@@ -58,7 +58,7 @@ afiliacion: 85y5-8ac5 ecwz-hfm7 8hwz-6ugn
 nutricion: 4e5t-9b6q
 sanidad: 7cvn-vcm5 f6q7-ajpm fwsu-jxw6 k8uj-trmw m9fu-8zyz rbvn-xj2w tquh-ds28 wzxu-r26k
 programa_academico: 3ufh-qvsi 7r56-fuj4 upd7-iccu
-estudiante: 4hrb-y62g 5vb6-qxuc 8hhi-dazj etyw-fpk3 fck4-8jxm fdge-c8ck gpx5-ij23 mwhv-ftbd qcv7-edgj r9qu-a7uc rtn4-3ete v8uz-mjzi y9ga-zwzy yese-nkse
+estudiante: 4hrb-y62g 5vb6-qxuc 8hhi-dazj etyw-fpk3 fck4-8jxm fdge-c8ck gpx5-ij23 mwhv-ftbd qcv7-edgj r9qu-a7uc rtn4-3ete v8uz-mjzi y9ga-zwzy yese-nkse 6tfe-uie3 bu7f-yr9h de94-zbjh
 docente: q8b9-nv7b
 institucion_educativa: 8cnh-7asj ium2-7ryd muyy-6yw9 n5yy-8nav pnh8-2ry7 w42h-3vge x2ct-wr2e
 matricula_escolar: 2tjw-ymmm 3t3f-dhmr 3y4s-dmxy 54an-effs 55ui-fvbb 5c2k-ahfc 6mnf-x3r5 75st-96rp 77bq-7qm8 9qhf-rbwi b6yg-3vyi bih6-a5jq bmc9-6e5q c4qb-ek68 chg7-cf66 dhqg-4ngc dq48-e44f e4hn-mr8d fh46-geif ftz8-8488 gi8c-bbik gwn7-wfu5 ji8i-4anb k5aq-t8t2 nudc-7mev pv7j-tjup pvpi-9wjb sa75-vdt9 sras-4t5p t9p9-idyr ubju-rcxz ugwd-tee7 uuhz-8xmf v488-qa3u wemp-b8gd ybdx-bnxd yjxp-pua8 q4hn-cfwr qup4-ase5

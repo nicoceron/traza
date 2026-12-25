@@ -20,7 +20,7 @@ suma: sum
 actividad: activ actividades
 organizacion: org organiz
 institucion: inst instituc instituciones
-apellido: apell apellidos
+apellido: apell apellidos apel apelidos apelido
 primer: primero prim primera
 segundo: 2do segunda
 presupuesto: ppto presup presupuestos ppt

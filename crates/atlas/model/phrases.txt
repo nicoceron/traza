@@ -1662,3 +1662,39 @@ proviene otro municipio => estudiante.marca@viene de otro municipio
 proviene sector privado => estudiante.marca@viene de un colegio privado
 
 fecha desvinculacion => *.fecha_fin
+
+# The plate of a car leads to its owner: two offices already hide it for that reason
+== placa => vehiculo.placa !personal
+== placas => vehiculo.placa !personal
+== numero placa => vehiculo.placa !personal
+== numero de placa => vehiculo.placa !personal
+== nro placa => vehiculo.placa !personal
+== placa vehiculo => vehiculo.placa !personal
+== placa de la moto => vehiculo.placa !personal
+placa huella => via.distancia@placa huella
+placa higiene oral => procedimiento.cantidad@control de placa dental
+
+## Who judges, defends, signs or answers for a minor is a person
+nombre magistrado => responsable.nombre@magistrado
+magistrado ponente => responsable.nombre@magistrado ponente
+= ponente => responsable.nombre@magistrado ponente
+= magistrado => responsable.nombre@magistrado
+= abogado => responsable.nombre@abogado
+= acudiente => responsable.nombre@acudiente
+nombre acudiente => responsable.nombre@acudiente
+nombre gestor => responsable.nombre@gestor
+correo gestor => responsable.correo@gestor
+nombre directivo => representante.nombre@directivo
+nombres directivo => representante.nombre@nombres del directivo
+apellido directivo => representante.nombre@apellidos del directivo
+
+## How many belong to a group
+numero integrante => *.cantidad@integrantes
+= integrante => *.cantidad@integrantes
+res dignatario => norma.codigo@dignatarios
+
+## What nature gives or takes is nobody
+fenomeno natural => emergencia.nombre@fenomeno natural
+drenaje natural => suelo.categoria@drenaje natural
+recurso natural => mineral.nombre@recurso natural
+tipo recurso natural => mineral.tipo@recurso natural

@@ -92,3 +92,17 @@ accidente: fecha hecho => accidente.fecha
 accidente: fecha del hecho => accidente.fecha
 emergencia: fecha hecho => emergencia.fecha
 comparendo: fecha hechos => infraccion.fecha
+
+# The plate of a desk is its number in the inventory, and an office of transit sells plates
+equipo: numero de placa => equipo.codigo@placa de inventario
+activo_informacion: placa => equipo.codigo@placa de inventario
+tramite: placa => tramite.valor@placa
+
+# What a car is, what moves it and how many it carries
+vehiculo: linea => vehiculo.categoria@linea
+vehiculo: combustible => vehiculo.tipo@combustible
+vehiculo: tipo combustible => vehiculo.tipo@combustible
+vehiculo: tipo de combustible => vehiculo.tipo@combustible
+vehiculo: combustible vehiculos => vehiculo.tipo@combustible
+vehiculo: pasajeros => vehiculo.capacidad@pasajeros
+vehiculo: capacidad de pasajeros => vehiculo.capacidad@pasajeros

@@ -566,13 +566,17 @@ fn compare(model: &Model, column: &Column, meaning: &mut Meaning) {
     };
     let points = |thing: Option<&Thing>| thing.is_some_and(|thing| thing.class == Class::Person);
     if let Said::Says(other, thing) = said
-        && !number
+        && (!number || other.id == "telefono")
         && (other.id == "documento"
-            || points(thing) && matches!(other.id, "nombre" | "telefono" | "correo"))
-        && matches!(says.role, Role::Name | Role::Text | Role::Key | Role::Measure)
+            || points(thing) && matches!(other.id, "nombre" | "telefono" | "correo" | "direccion"))
+        && (matches!(says.role, Role::Name | Role::Text | Role::Key | Role::Measure)
+            || says.id == other.id)
         && meaning.thing.is_none_or(|own| own.class == Class::Person || own.class == Class::Money)
     {
         meaning.privacy = Some(Privacy::Personal);
+        if points(thing) && says.id == other.id {
+            meaning.thing = meaning.thing.or(thing);
+        }
     }
     let named =
         model.vocabulary.read(&column.name).iter().any(|word| {

@@ -5,9 +5,10 @@ use std::collections::HashMap;
 
 pub use crate::model::Privacy;
 use crate::{
+    about::{self, Said},
     class::classify,
     column::{self, Meaning, Sure, Why},
-    model::{Class, Model, Record, Role, Thing, Trait},
+    model::{Class, Model, Record, Role, Term, Thing, Trait},
     source::{Column, Kind, Table},
 };
 
@@ -138,12 +139,14 @@ pub fn read(model: &'static Model, table: &Table) -> Reading {
         by_context(model, record, table, &mut meanings);
     }
     let subject = record.map(|record| record.thing);
+    of_whoever(model, subject, table, &mut meanings);
+    surnames(model, subject, &table.cols, &mut meanings);
     let who = whose(model, subject, &table.name);
     of_someone(subject, who, &mut meanings);
     let checked = model.checked(&table.id);
-    let people = checked
-        .and_then(|checked| checked.people)
-        .unwrap_or_else(|| about_people(&table.cols, &meanings, record));
+    let people = checked.and_then(|checked| checked.people).unwrap_or_else(|| {
+        lists_them(model, &table.name, &meanings) || about_people(&table.cols, &meanings, record)
+    });
     if people {
         cards(model, subject, &table.cols, &mut meanings);
         of_each(model, subject, who, &mut meanings);
@@ -193,6 +196,9 @@ fn by_context(model: &Model, record: &Record, table: &Table, meanings: &mut [Mea
     let school = matches!(record.thing.id, "estudiante" | "docente" | "prueba_saber");
     // A register that gives the class of each one holds clinics and people.
     let doctors = known("operador", &["tipo"]);
+    let users = meanings.iter().any(|meaning| {
+        meaning.thing.is_some_and(|thing| thing.id == "servicio") && meaning.detail == "usuario"
+    });
     let numbered = matches!(record.thing.id, "norma" | "documento" | "tramite" | "expediente");
     // The ministry of defence says beside the table what its only number counts.
     let victims = traza_kit::text::fold(&table.about).contains("mide en victimas");
@@ -318,6 +324,19 @@ fn by_context(model: &Model, record: &Record, table: &Table, meanings: &mut [Mea
                     meaning.convert = name.convert;
                 }
             }
+            // "Municipio de domicilio" is a town and not an address.
+            ("municipio" | "departamento" | "pais" | "barrio", "direccion") => {
+                let coded = meaning.detail.split(' ').any(|word| word == "codigo");
+                if let Some(name) = model.says(if coded { "codigo" } else { "nombre" }) {
+                    meaning.says = Some(name);
+                    meaning.convert = name.convert;
+                    meaning.detail = format!("domicilio {}", meaning.detail).trim().to_owned();
+                }
+            }
+            // Beside the number of a user, the address is where they live.
+            ("" | "servicio", "direccion") if users => {
+                meaning.thing = model.thing("beneficiario");
+            }
             ("prueba_saber", "puntaje") if !taught => meaning.thing = None,
             ("programa_academico", "tipo") if meaning.detail == "jornada" && !taught => {
                 meaning.thing = None;
@@ -412,13 +431,129 @@ fn cards(
         let own = person(meaning.thing) || meaning.thing.is_none() && person(subject);
         let card = CARDS.contains(&name.as_str())
             && (own || meaning.thing.is_none_or(|thing| thing.id == "documento"));
-        if card && !other && matches!(says.id, "codigo" | "nombre" | "documento") {
-            if let Some(number) = model.says("documento") {
-                meaning.says = Some(number);
-                meaning.convert = number.convert;
-                meaning.thing = model.thing("persona").filter(|_| !own).or(meaning.thing);
-                meaning.sure = Sure::Rule;
-            }
+        if card
+            && !other
+            && matches!(says.id, "codigo" | "nombre" | "documento")
+            && let Some(number) = model.says("documento")
+        {
+            meaning.says = Some(number);
+            meaning.convert = number.convert;
+            meaning.thing = model.thing("persona").filter(|_| !own).or(meaning.thing);
+            meaning.sure = Sure::Rule;
+        }
+    }
+}
+
+/// Words that open a title before it says who is in the list.
+const LISTING: &[&str] = &[
+    "listado",
+    "lista",
+    "directorio",
+    "base",
+    "dato",
+    "registro",
+    "relacion",
+    "censo",
+    "consolidado",
+    "informacion",
+    "general",
+    "asistencia",
+];
+
+/// The people a table lists, when its title begins with them: "Listado de ediles", "Directorio de
+/// artistas".
+fn listed(model: &Model, title: &str) -> Option<&'static Thing> {
+    let words = model.vocabulary.read(title);
+    let at = words.iter().position(|word| {
+        !LISTING.contains(&word.text.as_str()) && !word.text.bytes().all(|b| b.is_ascii_digit())
+    })?;
+    match model.term(&words[at..])? {
+        (_, Term::Thing(thing)) if words[at].plural && thing.class == Class::Person => Some(thing),
+        _ => None,
+    }
+}
+
+/// Whether the title lists people and a column gives their names: "Presidentes de juntas". With a
+/// NIT, each row is the company or the office they represent.
+fn lists_them(model: &Model, title: &str, meanings: &[Meaning]) -> bool {
+    let says = |meaning: &Meaning, id: &str| meaning.says.is_some_and(|says| says.id == id);
+    listed(model, title).is_some_and(|them| {
+        !meanings.iter().any(|meaning| says(meaning, "nit"))
+            && meanings.iter().any(|meaning| {
+                says(meaning, "nombre")
+                    && meaning.thing.is_some_and(|one| one.id == them.id || one.id == "persona")
+            })
+    })
+}
+
+/// A surname is always somebody's, whatever the table is about. In a register of merchants the
+/// other rows are companies.
+fn surnames(
+    model: &Model,
+    subject: Option<&'static Thing>,
+    cols: &[Column],
+    meanings: &mut [Meaning],
+) {
+    for (meaning, col) in meanings.iter_mut().zip(cols) {
+        let surname = model.vocabulary.read(&col.name).iter().any(|word| word.text == "apellido");
+        let class = meaning.thing.or(subject).map(|thing| thing.class);
+        if col.kind != Kind::Text || !surname || class == Some(Class::Person) {
+            continue;
+        }
+        let merchant = class == Some(Class::Company);
+        if !merchant {
+            meaning.thing = model.thing("persona");
+        }
+        if let Some(name) = model.says("nombre") {
+            meaning.says = Some(name);
+            meaning.convert = name.convert;
+        }
+        meaning.privacy = Some(if merchant { Privacy::Mixed } else { Privacy::Personal });
+    }
+}
+
+/// Whether the publisher explains that a name or a telephone is not of a person.
+fn of_office(model: &Model, about: &str) -> bool {
+    let words = traza_kit::text::words(about);
+    let has = |list: &[&str]| words.iter().any(|word| list.contains(&word.as_str()));
+    let other = match about::read(model, about) {
+        Some(Said::Says(_, Some(thing))) => thing.class != Class::Person,
+        _ => false,
+    };
+    other
+        || has(&["entidad", "organizacion", "asociacion", "asojuntas", "junta", "jac", "edificio"])
+            && !has(&["presidente", "representante", "persona", "propietario", "administrador"])
+}
+
+/// Whose a name, a telephone or an address is when its column does not say it: of the people that
+/// the title lists, or of the president or the owner named beside it. A board of neighbours has
+/// no office, and a pet has no address.
+fn of_whoever(
+    model: &Model,
+    subject: Option<&'static Thing>,
+    table: &Table,
+    meanings: &mut [Meaning],
+) {
+    if subject.is_some_and(|thing| thing.class == Class::Person) {
+        return;
+    }
+    let listed = listed(model, &table.name);
+    let named = meanings.iter().find_map(|meaning| {
+        let one = meaning.thing.filter(|thing| thing.class == Class::Person)?;
+        (meaning.says?.id == "nombre").then_some(one)
+    });
+    let home = subject.is_some_and(|t| matches!(t.id, "animal" | "vehiculo" | "impuesto"));
+    let reached = home || subject.is_some_and(|t| matches!(t.id, "organizacion" | "predio"));
+    for (meaning, col) in meanings.iter_mut().zip(&table.cols) {
+        let whose = match meaning.says.map_or("", |says| says.id) {
+            "nombre" if col.kind == Kind::Text => listed,
+            "telefono" | "correo" => listed.or(named.filter(|_| reached)),
+            "direccion" => listed.or(named.filter(|_| home)),
+            _ => None,
+        };
+        let loose = meaning.thing.is_none_or(|thing| thing.id == "persona");
+        if whose.is_some() && loose && !of_office(model, &col.about) {
+            meaning.thing = whose;
         }
     }
 }
@@ -704,7 +839,9 @@ fn privacy(
     };
     let home = people
         && matches!(says.id, "coordenada" | "latitud" | "longitud" | "direccion")
-        && meaning.thing.is_none_or(|thing| thing.id == "lugar");
+        && meaning
+            .thing
+            .is_none_or(|thing| matches!(thing.id, "lugar" | "vivienda" | "hogar" | "predio"));
     // A count or a yes or no about people points to nobody.
     let value = column.kind != Kind::Checkbox && says.role != Role::Measure;
     // Among people, any code of theirs tells one from another.
@@ -724,10 +861,19 @@ fn privacy(
     if meaning.convert == "delicado" || ill && value || delicate(says, column, people) {
         return Privacy::Sensitive;
     }
-    // Contractors and merchants are companies in some rows and people in others.
+    // Contractors, merchants and those who pay a tax are companies in some rows and people in others.
+    let taxed = subject.is_some_and(|subject| subject.id == "impuesto");
     let either = |thing: &Thing| match thing.id {
         "proveedor" => true,
-        "empresa" | "establecimiento" => subject.is_some_and(|subject| subject.id == thing.id),
+        "empresa" | "establecimiento" => {
+            taxed
+                || subject.is_some_and(|subject| {
+                    subject.id == thing.id
+                        || subject.id == "empresa" && thing.id == "establecimiento"
+                })
+                || meaning.detail.split(' ').any(|word| OF_EITHER.contains(&word))
+        }
+        "impuesto" => says.id != "nombre" && says.id != "nit",
         _ => false,
     };
     let points = matches!(says.id, "nit" | "nombre" | "telefono" | "correo" | "direccion");
@@ -736,6 +882,10 @@ fn privacy(
     }
     Privacy::Open
 }
+
+/// Who signs, owns or owes may be a person even where the column asks for a company.
+const OF_EITHER: &[&str] =
+    &["contratista", "contribuyente", "propietario", "proponente", "deudor", "arrendatario"];
 
 /// What a name asks when a yes says as much as the disability or the origin itself.
 const DELICATE: &[&str] = &[
@@ -896,7 +1046,13 @@ fn about_people(cols: &[Column], meanings: &[Meaning], record: Option<&'static R
                     }))
     }) || pairs().filter(|(meaning, _)| period(&meaning.detail).is_some()).count()
         >= 3;
-    let enough = if is_person { own + loose >= 1 } else { own >= if never { 3 } else { 2 } };
+    // A sex and an exact age are one person's, unless the table is about animals or merchants.
+    let other = subject.is_some_and(|thing| {
+        thing.class == Class::Company || matches!(thing.id, "animal" | "especie")
+    });
+    let aged = !other && traits(&["sexo"]) + traits(&["edad", "fecha_nacimiento"]).min(1) == 2;
+    let least = if never && !aged { 3 } else { 2 };
+    let enough = if is_person { own + loose >= 1 } else { own >= least };
     named || !counted && enough
 }
 
