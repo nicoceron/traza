@@ -153,9 +153,10 @@
   section > h2 + *, section > .row + * { margin-top: 1rem; }
   section > * + * { margin-top: 1rem; }
 
-  .plain { min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); }
+  .plain { min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); --side: calc(max(0px, 50% - 36rem) + clamp(1rem, 3vw, 3rem)); }
   .plain main { width: min(100%, 72rem); margin-inline: auto; }
-  .plain .margin { padding-inline: calc(max(0px, 50% - 36rem) + clamp(1rem, 3vw, 3rem)); }
+  .plain > .bar { display: block; height: var(--bar); flex: none; }
+  .plain .brand, .plain > .margin { padding-inline: var(--side); }
 
   .skip { position: absolute; left: .5rem; top: -4rem; z-index: 40; background: #fff; color: var(--ink); padding: .625rem 1rem; }
   .skip:focus { top: .5rem; }
@@ -257,12 +258,11 @@
     .table.stacked :is(table, caption, tbody, tr, td) { display: block; }
     .table.stacked tr { border-bottom: 1px solid var(--rule); padding-block: .75rem; }
     .table.stacked td { border: 0; padding: .1875rem 0; }
-    /* The label hangs in the margin, so a cell may hold any mix of text and elements. */
     .table.stacked td[data-label] { display: flow-root; padding-left: 9.25rem; }
     .table.stacked td[data-label]::before { content: attr(data-label); float: left; width: 8.5rem; margin-left: -9.25rem; color: var(--ink-2); font-size: .875rem; }
-    .table.stacked :is(.line, .mark) { white-space: normal; }
     .table.stacked .num { text-align: left; }
     .table.stacked td:empty { display: none; }
+    .table.stacked :is(.line, .mark) { white-space: normal; }
   }
 
   /* Facts */
