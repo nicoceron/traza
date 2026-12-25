@@ -1,7 +1,7 @@
 use axum::response::{IntoResponse, Response};
 use http::StatusCode;
 use maud::{DOCTYPE, Html, ToHtml, html};
-use traza_kit::{At, Error, Kind, time};
+use traza_kit::{At, Error, Kind, fmt, time};
 
 use crate::{Req, assets};
 
@@ -109,6 +109,9 @@ pub struct Live {
 
 /// Service that tells the top bar how data is being read.
 pub struct LiveStatus(pub Box<dyn Fn() -> Live + Send + Sync>);
+
+/// Service that tells the foot of every page how many answers the viewer has not read.
+pub struct HelpStatus(pub Box<dyn Fn(&Req) -> usize + Send + Sync>);
 
 /// A full page. Handlers return it and the layout adds the rest.
 pub struct Page {
@@ -255,7 +258,7 @@ impl Page {
                     a href="/metodo" { "Método y límites" }
                     a href="/terminos" { "Términos" }
                     a href="/privacidad" { "Privacidad" }
-                    a href="/support" { "Ayuda" }
+                    (help())
                 }
             }
         }
@@ -404,6 +407,36 @@ fn bar(req: Option<&Req>) -> Html {
     }
 }
 
+/// Where to ask for help and where to say what should change, both about this very page.
+fn help() -> Html {
+    let req = Req::current();
+    let member = req.as_deref().filter(|req| req.viewer.is_some());
+    let unread = member.and_then(|req| Some((req.app.find::<HelpStatus>()?.0)(req)));
+    let unread = unread.filter(|unread| *unread > 0);
+    let about = |path: &str| {
+        let own =
+            |req: &&Req| req.path.starts_with("/support") || req.path.starts_with("/sugerencias");
+        let page = member.filter(|req| !own(req));
+        page.map_or_else(|| path.to_owned(), |req| link_with(path, "desde", &req.path))
+    };
+    html! {
+        a href=(about("/support")) {
+            "Ayuda"
+            @if let Some(unread) = unread {
+                ", " (fmt::count(unread as i64, "respuesta sin leer", "respuestas sin leer"))
+            }
+        }
+        @if member.is_some() { a href=(about("/sugerencias")) { "Sugerir un cambio" } }
+    }
+}
+
+/// An address with one parameter, whatever characters its value has.
+fn link_with(path: &str, name: &str, value: &str) -> String {
+    let query =
+        url::form_urlencoded::Serializer::new(String::new()).append_pair(name, value).finish();
+    format!("{path}?{query}")
+}
+
 fn initials(name: &str) -> String {
     let letters: String =
         name.split_whitespace().filter_map(|word| word.chars().next()).take(2).collect();
@@ -466,9 +499,10 @@ pub fn fault_page(error: &Error, trace: &str) -> Response {
         Kind::Validation | Kind::Invalid | Kind::Policy | Kind::TooLarge | Kind::MediaType => {
             ("Falta corregir algo", "Vuelve atrás. Lo que escribiste sigue en el formulario.")
         }
-        Kind::Internal | Kind::Integrity => {
-            ("Algo falló en Traza", "Intenta de nuevo. Si continúa, escríbenos con la referencia.")
-        }
+        Kind::Internal | Kind::Integrity => (
+            "Algo falló en Traza",
+            "Intenta de nuevo. Si vuelve a pasar, pide ayuda con este error.",
+        ),
     };
     let reference = matches!(error.kind(), Kind::Internal | Kind::Integrity);
     Page::new(title, Section::None)
@@ -481,7 +515,9 @@ pub fn fault_page(error: &Error, trace: &str) -> Response {
                 @if reference { p.muted { "Referencia " code { (trace) } } }
                 div.row {
                     a.btn.main href="/" { "Ir al inicio" }
+                    @if reference { a.btn href=(link_with("/support/nueva", "traza", trace)) { "Pedir ayuda con este error" } }
                     @if error.is("LIVE_DATA_OFF") { a.btn href="/datos" { "Encender consultas en vivo" } }
+                    @else if error.kind() == Kind::Unavailable { a.btn href="/support" { "Ver el estado de Traza" } }
                     @if error.is("SUBSCRIPTION_REQUIRED") { a.btn href="/suscripcion" { "Ver la suscripción" } }
                 }
             }

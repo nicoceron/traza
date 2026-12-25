@@ -9,7 +9,7 @@ use std::{
 
 use axum::{
     Router,
-    extract::{ConnectInfo, DefaultBodyLimit, Request, State},
+    extract::{ConnectInfo, DefaultBodyLimit, MatchedPath, Request, State},
     middleware::{Next, from_fn_with_state},
     response::{IntoResponse, Response},
     routing::get,
@@ -19,7 +19,9 @@ use http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts};
 use tokio::{net::TcpListener, sync::Semaphore};
 use traza_kit::{Error, Identifier, Kind, Result};
 
-use crate::{Fault, Flash, Req, Routes, Shared, assets, flash, jobs, limits::SlidingWindow, ui};
+use crate::{
+    Fault, Flash, Req, Routes, Shared, assets, failures, flash, jobs, limits::SlidingWindow, ui,
+};
 
 /// Largest JSON or form body. Upload routes set their own.
 const BODY_LIMIT: usize = 1_100_000;
@@ -99,6 +101,7 @@ async fn boundary(
     let method = parts.method.clone();
     let asset = path.starts_with("/a/");
     let form = parts.headers.contains_key("x-traza");
+    let route = parts.extensions.get::<MatchedPath>().cloned();
 
     let mut context = Req {
         app: edge.app.clone(),
@@ -127,6 +130,7 @@ async fn boundary(
                     })
                 }
             };
+            failures::report(&context, route.as_ref().map(MatchedPath::as_str), &response);
             render_fault(response, &context, form)
         })
         .await;

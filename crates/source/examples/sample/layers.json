@@ -1,0 +1,6 @@
+{"dataset": "geo-layers", "name": "Ediciones de las capas de ciudad (ejemplo)",
+ "columns": [["layer_id", "text"], ["revision_id", "text"], ["dataset", "text"], ["current", "checkbox"], ["manifest", "text"]],
+ "index": [],
+ "rows": [
+  {"layer_id": "bogota-hazard-torrential", "revision_id": "20261201T074100Z-3f1c2b9a7d50", "dataset": "geo-bogota-hazard-torrential-20261201T074100Z", "current": "true", "manifest": "{}"}
+ ]}

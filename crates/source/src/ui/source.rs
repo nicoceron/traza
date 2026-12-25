@@ -1,0 +1,417 @@
+//! One source: whether it is open, what was found in it and what rests on it.
+
+use serde::Deserialize;
+use traza_db::Tx;
+use traza_kit::{At, Result, fmt, time, unchecked};
+use traza_net::{Access, Lake, lake::PORTAL};
+use traza_web::{
+    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, redirect_with,
+    ui::{self, Section, Tone},
+};
+
+use super::{
+    DATA, Empty, People, href, meaning_href, overview, standing,
+    tables::{self, Looked},
+    verdict,
+    versions::LIST,
+    work,
+};
+use crate::{
+    adoption,
+    capability::{DIRECTORY, State},
+    catalog, check,
+    contract::{self, Contract},
+    decision::{self, Decision},
+    incident::{self, Incident},
+    meaning::{self, Review, Standing},
+    operations::{self, Detail},
+    probe::{self, Outcome},
+    reader::{self, COMPANIES, Change, Table},
+    runtime::Limit,
+};
+
+/// Decisions that one page tells.
+const TOLD: usize = 10;
+
+pub(super) fn routes() -> Routes {
+    Routes::new()
+        .page("/source-operations/{id}", page)
+        .form("/source-operations/{id}/comprobar", ask)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Past {
+    /// Continue the history before this decision.
+    antes: Option<i64>,
+}
+unchecked!(Past);
+
+struct View {
+    detail: Detail,
+    people: People,
+    cause: String,
+    tables: Vec<Looked>,
+    /// Another version has to be chosen before it can open.
+    stuck: bool,
+    meanings: Vec<(&'static Contract, Standing)>,
+    past: Vec<Event>,
+    /// Where the history goes on.
+    older: Option<String>,
+}
+
+enum Event {
+    Decided(Decision),
+    Found(Incident),
+    Reviewed(Review),
+}
+
+impl Event {
+    fn at(&self) -> At {
+        match self {
+            Self::Decided(decision) => decision.decided_at,
+            Self::Found(incident) => incident.recorded_at,
+            Self::Reviewed(review) => review.decided_at,
+        }
+    }
+
+    fn by(&self) -> Option<&str> {
+        match self {
+            Self::Decided(decision) => Some(&decision.decided_by),
+            Self::Found(_) => None,
+            Self::Reviewed(review) => Some(&review.decided_by),
+        }
+    }
+}
+
+impl View {
+    fn read(tx: &Tx, lake: &Lake, id: &str, before: Option<i64>) -> Result<Self> {
+        let detail = operations::detail(tx, lake, id)?;
+        let cause = if detail.overview.serving.state == State::Active {
+            String::new()
+        } else {
+            overview::cause(tx, &detail.overview.serving)?
+        };
+        let tables = reader::tables(id).iter().map(|table| tables::looked(tx, lake, table));
+        let reviews = meaning::current(tx)?;
+        let meanings = contract::all()
+            .iter()
+            .filter(|contract| contract.used_by.iter().any(|user| user == id))
+            .map(|contract| {
+                let review = reviews.iter().find(|review| review.mapping_id == contract.mapping_id);
+                (contract, Standing::of(contract, review))
+            })
+            .collect();
+        let (past, older) = history(tx, id, before)?;
+        let people = People::read(tx, past.iter().filter_map(Event::by))?;
+        Ok(Self {
+            tables: tables.collect::<Result<_>>()?,
+            stuck: id == DIRECTORY && adoption::stuck(tx, lake)?,
+            detail,
+            people,
+            cause,
+            meanings,
+            past,
+            older,
+        })
+    }
+}
+
+/// Decisions, detected changes and reviews of its data together, newest first.
+fn history(tx: &Tx, id: &str, before: Option<i64>) -> Result<(Vec<Event>, Option<String>)> {
+    let page = decision::history(tx, id, before, TOLD)?;
+    let from = page.next_cursor.as_ref().and(page.items.last()).map(|last| last.decided_at);
+    let until = match before {
+        Some(before) => decision::latest(tx, id, Some(before))?.map(|next| next.decided_at),
+        None => None,
+    };
+    let found = incident::history(tx, id, 100)?.into_iter().map(Event::Found);
+    let reviewed = meaning::about(tx, id, 100)?.into_iter().map(Event::Reviewed);
+    let meanwhile = found.chain(reviewed).filter(|event| {
+        from.is_none_or(|from| event.at() >= from) && until.is_none_or(|until| event.at() < until)
+    });
+    let mut events: Vec<Event> =
+        page.items.into_iter().map(Event::Decided).chain(meanwhile).collect();
+    events.sort_by_key(|event| std::cmp::Reverse(event.at()));
+    Ok((events, page.next_cursor))
+}
+
+async fn page(caller: Caller, Path(id): Path<String>, Query(past): Query<Past>) -> Out<Page> {
+    let lake = caller.get::<Lake>();
+    let live = lake.net().access() != Access::Off;
+    let view = caller.read(|tx| View::read(tx, lake, &id, past.antes))?;
+    let binding = view.detail.overview.binding;
+    Ok(Page::new(binding.label, Section::Settings)
+        .crumb("/ajustes", "Ajustes")
+        .crumb("/source-operations", "Estado de las fuentes")
+        .lead(lead(&view.detail))
+        .actions(actions(&view))
+        .body(html! {
+            div.split {
+                div.stack {
+                    @if view.detail.overview.serving.state != State::Active { (closed(&view)) }
+                    section {
+                        h2 { "Qué se comprobó" }
+                        @if view.detail.overview.runtime.is_some() {
+                            (ui::facts_lines(view.detail.overview.gates().into_iter().map(|gate| {
+                                (gate.gate.label(), html! { (verdict(gate.state)) small { (gate.detail) } })
+                            })))
+                        } @else { p { "Nada por ahora, porque Traza no puede abrir una de las copias que guarda." } }
+                        @if !view.tables.is_empty() { (asking(&id, live)) }
+                    }
+                    (places(&view, &id, live))
+                    section { h2 { "Qué depende de ella" } (work::list(&view.detail.impact)) }
+                    (meanings(&view.meanings))
+                    section { h2 { "Historia" } (told(&view)) }
+                }
+                aside.stack { (aside(&view)) }
+            }
+        }))
+}
+
+fn lead(detail: &Detail) -> Html {
+    let source = &detail.overview;
+    let description = source.binding.description;
+    let here = source.runtime.as_ref().map(|now| now.configured);
+    html! {
+        @match (source.serving.state, here) {
+            (State::Active, Some(true)) => { "En servicio. " (description) }
+            (State::Active, Some(false)) => { "Esta instalación no guarda estos datos. " (description) }
+            (State::Active, None) => { (overview::UNREADABLE) " " (description) }
+            (closed, _) => {
+                (closed.label())
+                @if let Some(since) = source.serving.since { " desde el " (time::moment(since)) }
+                ". " (description)
+            }
+        }
+    }
+}
+
+fn actions(view: &View) -> Html {
+    let source = &view.detail.overview;
+    let to = |step: &str| format!("{}/{step}", href(&source.binding.capability_id));
+    html! {
+        @match source.serving.state {
+            State::Active => { (ui::btn(&to("pausar"), "Poner en pausa")) (ui::link_btn(&to("retirar"), "Retirar")) }
+            State::Quarantined => {
+                @if view.stuck { (ui::main_btn(LIST, "Elegir otra versión")) }
+                @else { (ui::main_btn(&to("abrir"), "Volver a abrir")) }
+                (ui::link_btn(&to("retirar"), "Retirar"))
+            }
+            State::Withdrawn => (ui::main_btn(&to("abrir"), "Volver a abrir")),
+            State::Blocked => {
+                @if let Some(mapping) = source.serving.blocking_contracts.first() {
+                    (ui::main_btn(&meaning_href(mapping), "Revisar el significado"))
+                }
+            }
+        }
+    }
+}
+
+/// Why it is closed, what people read meanwhile and how it opens again.
+fn closed(view: &View) -> Html {
+    let detail = &view.detail;
+    let message = detail.overview.serving.customer_message.as_deref().unwrap_or_default();
+    let broken: Vec<(&Table, Change)> = view.tables.iter().flat_map(tables::breaking).collect();
+    let damaged = detail
+        .schema_incidents
+        .iter()
+        .any(|item| item.incident.first_observation.evidence.is_some());
+    let directory = detail.overview.binding.capability_id == DIRECTORY;
+    html! {
+        section {
+            h2 { "Por qué está cerrada" }
+            @if detail.schema_incidents.is_empty() { p { (view.cause) } }
+            @else {
+                p { "Traza la cerró sola para no mostrar datos que no puede leer bien." }
+                @if !broken.is_empty() {
+                    (ui::table(["Columna", "Traza necesita", "La fuente trae"]).caption("Lo que cambió").rows(broken.iter().map(|(table, change)| vec![
+                        ui::cell(html! { code { (change.column) } small { (table.role) } }),
+                        change.expected.map_or("Cualquier dato", tables::kind).into(),
+                        change.now.map_or("Ya no está", tables::kind).into(),
+                    ])))
+                    p { "Si la columna vuelve, Traza lo comprueba al abrir. Si el cambio es definitivo, la fuente sigue cerrada hasta que una versión nueva de Traza sepa leer el formato nuevo." }
+                } @else if view.stuck {
+                    p { "El archivo de la versión elegida se dañó. Elige otra y después vuelve a abrir la fuente." }
+                } @else if damaged && directory {
+                    p { "Nadie lee ya el archivo que se dañó. Al volver a abrir la fuente, Traza comprueba lo que se lee ahora." }
+                } @else if damaged {
+                    p { "Descarga la capa de nuevo y vuelve a abrirla. Traza comprueba el archivo antes de mostrarlo." }
+                }
+            }
+            @if !message.is_empty() {
+                (ui::note(Tone::Info, "Lo que leen quienes la necesitan", message))
+            }
+        }
+    }
+}
+
+fn asking(id: &str, live: bool) -> Html {
+    html! {
+        @if live {
+            (ui::form(&format!("{}/comprobar", href(id)), html! {
+                p { "Traza puede preguntarle a la fuente qué columnas publica hoy. Si falta una que necesita para responder, la fuente queda cerrada para todos." }
+                div.row { button.btn type="submit" { "Comprobar el formato ahora" } }
+            }))
+        } @else {
+            p.muted { "Las consultas en vivo están apagadas, así que Traza no puede preguntarle a la fuente si cambió." }
+            div.row { (ui::small_btn(DATA, "Ver cómo se leen los datos")) }
+        }
+    }
+}
+
+/// Asks the source about its columns, on request.
+async fn ask(caller: Caller, Path(id): Path<String>, Form(key, _): Form<Empty>) -> Out<Response> {
+    caller.require("source:operate")?;
+    catalog::find(&id).ok_or_else(crate::capability::unknown)?;
+    let mut changed = false;
+    if id == DIRECTORY {
+        // The answer about its main table is a record of its own.
+        let probe = probe::ask(&caller.app, &caller.actor, &key).await?;
+        match probe.result.as_ref().map(|answer| answer.state) {
+            Some(Outcome::Verified) => {}
+            Some(Outcome::Drift) => changed = true,
+            _ => {
+                return Ok(redirect_with(
+                    href(&id),
+                    "La fuente no respondió, así que no se pudo comprobar",
+                ));
+            }
+        }
+    }
+    let tables = reader::tables(&id).iter().filter(|table| id != DIRECTORY || *table != &COMPANIES);
+    let found = check::look_at(&caller.app, &id, tables, true).await?;
+    changed |= found.iter().any(|found| !found.changes.breaking.is_empty());
+    let message = if changed {
+        "La fuente ya no trae todo lo que Traza necesita"
+    } else {
+        "La fuente trae todas las columnas que Traza necesita"
+    };
+    Ok(redirect_with(href(&id), message))
+}
+
+/// Where a source is read from.
+fn places(view: &View, id: &str, live: bool) -> Html {
+    if view.tables.is_empty() {
+        let Some(now) = &view.detail.overview.runtime else { return html! {} };
+        return html! {
+            section {
+                h2 { "De dónde sale" }
+                ul { @for source in &now.sources { li { (source.role) } } }
+            }
+        };
+    }
+    html! {
+        section {
+            h2 { "De dónde sale" }
+            (ui::table(["Tabla", "Copia guardada", "Lo que dijo la fuente"]).caption(fmt::count(view.tables.len() as i64, "tabla", "tablas")).rows(view.tables.iter().map(|looked| {
+                vec![
+                    ui::cell(html! { a href={ "https://" (PORTAL) "/d/" (looked.table.dataset) } target="_blank" rel="noopener noreferrer" { (looked.table.role) } }),
+                    ui::cell(tables::copy(looked, live)),
+                    ui::cell(tables::answered(looked)),
+                ]
+            })))
+            @if id == DIRECTORY {
+                div.row { (ui::small_btn(LIST, "Elegir la versión que todos leen")) }
+            }
+        }
+    }
+}
+
+fn meanings(used: &[(&'static Contract, Standing)]) -> Html {
+    let reviews = traza_web::viewer().is_some_and(|viewer| viewer.can("semantics:review"));
+    html! {
+        section {
+            h2 { "Qué significan sus datos" }
+            @if used.is_empty() { p { "Nadie ha escrito qué significa cada campo de esta fuente." } }
+            @else {
+                (ui::table(["Datos", "Revisión"]).caption(fmt::count(used.len() as i64, "descripción", "descripciones")).rows(used.iter().map(|(contract, now)| vec![
+                    ui::cell(html! {
+                        @if reviews { a href=(meaning_href(&contract.mapping_id)) { (contract.title) } }
+                        @else { (contract.title) }
+                    }),
+                    ui::cell(standing(*now)),
+                ])))
+            }
+        }
+    }
+}
+
+fn told(view: &View) -> Html {
+    let entries: Vec<_> = view
+        .past
+        .iter()
+        .map(|event| match event {
+            Event::Decided(decision) => (
+                decision.decided_at,
+                html! { (overview::action(decision, view.people.of(&decision.decided_by))) },
+                Some(html! { (decision.reason) }),
+            ),
+            Event::Found(incident) => (
+                incident.recorded_at,
+                html! { "Traza la cerró sola" },
+                Some(html! { (incident::message(&incident.first_observation)) }),
+            ),
+            Event::Reviewed(review) => (
+                review.decided_at,
+                html! { (view.people.of(&review.decided_by)) " " (overview::reviewed(review)) },
+                Some(html! { (review.rationale) }),
+            ),
+        })
+        .collect();
+    html! {
+        @if entries.is_empty() { p { "Nadie la ha cerrado desde que se instaló Traza." } }
+        @else { (ui::history(&entries)) }
+        @if let Some(older) = &view.older {
+            div.row { (ui::small_btn(&format!("{}?antes={older}", href(&view.detail.impact.capability_id)), "Ver decisiones anteriores")) }
+        }
+    }
+}
+
+fn aside(view: &View) -> Html {
+    let source = &view.detail.overview;
+    let runtime = source.runtime.as_ref();
+    let limits: Vec<_> = runtime.iter().flat_map(|now| &now.budgets).filter_map(limit).collect();
+    let shared: Vec<_> = runtime
+        .iter()
+        .flat_map(|now| &now.run_store_shared_with)
+        .filter_map(|id| catalog::find(id))
+        .collect();
+    let runs = runtime.map(|now| now.runs.as_slice()).unwrap_or_default();
+    html! {
+        section {
+            h2 { "Dónde aparece" }
+            ul { @for surface in source.binding.surfaces { li { (surface) } } }
+        }
+        @if !runs.is_empty() {
+            section {
+                h2 { "Últimas lecturas" }
+                (ui::facts_lines(runs.iter().take(5).map(|run| {
+                    (time::moment(run.started_at), html! { (run.label()) @if let Some(bytes) = run.retained_bytes { small { (fmt::bytes(bytes)) } } })
+                })))
+            }
+        }
+        @if !limits.is_empty() {
+            section { h2 { "Límites de cada lectura" } (ui::facts_lines(limits)) }
+        }
+        @if !shared.is_empty() {
+            section {
+                h2 { "Usa las mismas tablas" }
+                ul { @for other in shared { li { a href=(href(&other.capability_id)) { (other.label) } } } }
+            }
+        }
+    }
+}
+
+fn limit(limit: &Limit) -> Option<(&'static str, Html)> {
+    Some(match limit.name {
+        "max_response_bytes" => ("Tamaño de la respuesta", html! { (fmt::bytes(limit.value)) }),
+        "source_timeout" => ("Tiempo de espera", html! { (limit.value) " segundos" }),
+        "retention_seconds" => {
+            ("Vuelve a preguntar después de", html! { (limit.value / 60) " minutos" })
+        }
+        "max_rows" => ("Filas de una versión", html! { (fmt::int(limit.value)) }),
+        "max_bytes" => ("Tamaño de una versión", html! { (fmt::bytes(limit.value)) }),
+        _ => return None,
+    })
+}

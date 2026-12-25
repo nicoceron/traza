@@ -1,0 +1,5 @@
+MEANING_FACET_DUPLICATE	Marca cada aspecto una sola vez.
+MEANING_FACET_REQUIRED	Marca al menos un aspecto que hayas comprobado.
+USAGE_BUDGET_CREDENTIAL_SCOPE	Elige una clave solo cuando el límite sea de una clave de acceso.
+USAGE_LIMIT_INVALID	Escribe un número entero entre 0 y 1.000.000, o déjalo vacío para quitar el límite.
+USAGE_PERIOD_INVALID	Elige un mes válido.

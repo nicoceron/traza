@@ -35,16 +35,17 @@ fn shown(caller: &Caller, now: Supply) -> Result<Vec<Shown>> {
     let (lake, bringer) = (caller.get::<Lake>(), caller.get::<Arc<Bringer>>());
     let wanted = if now == Supply::Full { bring::wanted(&caller.app.db)? } else { Vec::new() };
     let all = tables::planned()?.into_iter().map(|table| {
-        let copy = lake.local(table.id())?.filter(|copy| !copy.manifest.sample);
-        Ok(Shown {
+        // A damaged copy counts as none.
+        let copy = lake.local(table.id()).ok().flatten().filter(|copy| !copy.manifest.sample);
+        Shown {
             size: copy.as_ref().and_then(|_| lake.size(table.id())),
             copy,
             wanted: wanted.iter().any(|other| other.id() == table.id()),
             stage: bringer.stage(table.id()),
             table,
-        })
+        }
     });
-    all.collect()
+    Ok(all.collect())
 }
 
 pub(super) fn section(caller: &Caller, now: Supply) -> Result<Html> {
@@ -196,8 +197,7 @@ async fn delete(caller: Caller) -> Out<Response> {
     for table in tables::planned()? {
         // A version that a person accepted is evidence of a decision, not a copy to spare.
         if lake.accepted(table.id())?.is_none() {
-            let sample = lake.local(table.id())?.is_some_and(|copy| copy.manifest.sample);
-            if !sample {
+            if !matches!(lake.local(table.id()), Ok(Some(copy)) if copy.manifest.sample) {
                 lake.drop_table(table.id())?;
             }
             lake.sweep(table.id())?;

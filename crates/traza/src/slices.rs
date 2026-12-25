@@ -27,7 +27,8 @@ pub fn routes() -> Routes {
 
 /// The search box lists what each slice finds in this order.
 pub fn install(app: App) -> App {
-    let app = app.with(Cases::new().hook(traza_territory::Hooks));
+    let cases = Cases::new().hook(traza_source::Hooks).hook(traza_territory::Hooks);
+    let app = app.with(cases);
     let app = traza_access::install(app);
     let app = traza_source::install(app);
     let app = traza_market::install(app);

@@ -264,6 +264,13 @@ pub fn words(value: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether every word of a question is in a text, whatever its accents and capitals. A question
+/// without words leaves nothing out.
+pub fn mentions(text: &str, question: &str) -> bool {
+    let text = fold(text);
+    words(question).iter().all(|word| text.contains(word.as_str()))
+}
+
 /// Folded words joined with `_`: a stable key for a column or label.
 pub fn slug(value: &str) -> String {
     words(value).join("_")

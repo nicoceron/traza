@@ -16,7 +16,10 @@ pub fn form(action: &str, body: impl ToHtml) -> Html {
 
 /// A search or filter form that refreshes the region `target` while the person types.
 pub fn swap_form(action: &str, target: &str, body: impl ToHtml) -> Html {
-    html! { form method="get" action=(action) data-swap=(target) data-live role="search" { (body) } }
+    html! {
+        form method="get" action=(action) data-swap=(target) data-live role="search"
+            aria-label="Filtrar esta página" { (body) }
+    }
 }
 
 pub fn submit(text: &str) -> Html {

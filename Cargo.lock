@@ -2505,10 +2505,8 @@ name = "traza-admin"
 version = "2.0.0"
 dependencies = [
  "chrono",
- "futures",
  "http",
  "maud",
- "rust_decimal",
  "serde",
  "serde_json",
  "tokio",
@@ -2752,15 +2750,16 @@ name = "traza-source"
 version = "2.0.0"
 dependencies = [
  "chrono",
- "futures",
  "http",
  "maud",
+ "parking_lot",
  "rust_decimal",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
  "traza-access",
+ "traza-cases",
  "traza-db",
  "traza-kit",
  "traza-net",

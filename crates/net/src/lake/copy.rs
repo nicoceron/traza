@@ -165,7 +165,8 @@ impl Lake {
     pub async fn bring(&self, order: &Arc<Order>, heard: impl Fn(u64)) -> Result<()> {
         let today = self.schema_within(&order.dataset, 0).await?;
         order.verify(&today)?;
-        let copy = self.newest(&order.dataset)?;
+        // A damaged copy is worth nothing, so the table comes again.
+        let copy = self.newest(&order.dataset).ok().flatten();
         if copy.as_ref().is_some_and(|copy| copy.current(order, &today)) {
             return Ok(());
         }

@@ -60,7 +60,7 @@ impl Lake {
         }
     }
 
-    /// Stored versions of a table, newest first.
+    /// Stored versions of a table, newest first. A damaged file is no longer one of them.
     pub fn versions(&self, dataset: &str) -> Result<Vec<Version>> {
         let entries = match fs::read_dir(self.shelf(dataset)?) {
             Ok(entries) => entries,
@@ -71,12 +71,16 @@ impl Lake {
         for entry in entries {
             let entry = entry?;
             let name = entry.file_name().into_string().unwrap_or_default();
-            if let Some(sha256) = name.strip_suffix(".sqlite") {
-                versions.push(Version {
+            let Some(sha256) = name.strip_suffix(".sqlite") else { continue };
+            match open(&entry.path()) {
+                Ok(table) => versions.push(Version {
                     sha256: sha256.into(),
                     bytes: entry.metadata()?.len(),
-                    manifest: open(&entry.path())?.manifest,
-                });
+                    manifest: table.manifest,
+                }),
+                Err(error) => {
+                    tracing::error!(%error, dataset, sha256, "a version cannot be opened");
+                }
             }
         }
         versions.sort_by_key(|version| std::cmp::Reverse(version.downloaded_at()));
@@ -100,6 +104,7 @@ impl Lake {
 
     /// Stores an exact copy of the table that readers use now.
     pub fn keep(&self, dataset: &str) -> Result<Option<Version>> {
+        let _turn = self.changing.lock();
         let Some(table) = self.local(dataset)? else { return Ok(None) };
         let copy = self.shelf(dataset)?.join(format!("{}.part", table.manifest.generation));
         duplicate(&file(&self.root, dataset)?, &copy)?;
@@ -108,6 +113,7 @@ impl Lake {
 
     /// Makes an exact version the one that readers use. New downloads wait from now on.
     pub fn serve(&self, dataset: &str, sha256: &str) -> Result<()> {
+        let _turn = self.changing.lock();
         self.version(dataset, sha256)?;
         let served = file(&self.root, dataset)?;
         if fingerprint(&served).ok().is_none_or(|(now, _)| now != sha256) {
@@ -124,10 +130,24 @@ impl Lake {
 
     /// Forgets which version was accepted. The next download replaces the one in use again.
     pub fn release(&self, dataset: &str) -> Result<()> {
+        let _turn = self.changing.lock();
+        self.forget(dataset)
+    }
+
+    fn forget(&self, dataset: &str) -> Result<()> {
         match fs::remove_file(self.shelf(dataset)?.join(ACCEPTED)) {
             Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
             _ => Ok(()),
         }
+    }
+
+    /// Forgets which version was accepted and throws the made-up ones away.
+    pub(super) fn clear(&self, dataset: &str) -> Result<()> {
+        self.forget(dataset)?;
+        for version in self.versions(dataset)?.iter().filter(|version| version.manifest.sample) {
+            fs::remove_file(self.version_file(dataset, &version.sha256)?)?;
+        }
+        Ok(())
     }
 
     /// Throws a stored version away. Readers keep the copy they use.

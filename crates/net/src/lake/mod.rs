@@ -17,6 +17,7 @@ use std::{
     sync::Arc,
 };
 
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use traza_kit::{At, Error, Result};
@@ -102,12 +103,15 @@ pub struct Lake {
     /// Optional application token. It raises the portal's rate limit.
     token: Option<String>,
     tables: local::Shelf,
+    /// Held while the copy of a table that readers use changes.
+    changing: Mutex<()>,
 }
 
 impl Lake {
     pub fn new(net: Arc<Net>, root: impl Into<PathBuf>, token: Option<String>) -> Self {
         let root = root.into();
-        Self { net, tables: local::Shelf::new(root.clone()), root, token }
+        let tables = local::Shelf::new(root.clone());
+        Self { net, root, token, tables, changing: Mutex::default() }
     }
 
     pub fn net(&self) -> &Arc<Net> {
@@ -136,6 +140,7 @@ impl Lake {
     }
 
     fn put(&self, dataset: &str, finished: &Path) -> Result<Arc<LocalTable>> {
+        let _turn = self.changing.lock();
         if self.holds(dataset)? {
             return self.hold(dataset, finished);
         }
@@ -144,9 +149,14 @@ impl Lake {
         self.tables.get(dataset)?.ok_or_else(|| Error::internal("published table missing"))
     }
 
+    /// Throws a table away. Made-up versions of it go too, so none comes back as a real one.
     pub fn drop_table(&self, dataset: &str) -> Result<()> {
+        let _turn = self.changing.lock();
+        self.clear(dataset)?;
+        // In this order nobody can open it again before its file is gone.
+        local::remove(&self.root, dataset)?;
         self.tables.forget(dataset);
-        local::remove(&self.root, dataset)
+        Ok(())
     }
 
     /// Removes what a stopped load left unfinished of the tables whose names begin with `prefix`.

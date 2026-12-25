@@ -17,7 +17,8 @@ pub const LISTS: [&str; 2] = ["OFAC_SDN", "UN_SECURITY_COUNCIL"];
 
 /// Name people know a source by.
 pub fn source_name(id: &str) -> &str {
-    match id {
+    // Saved answers also say whose they are, as in `company…:OFAC_SDN`.
+    match id.rsplit(':').next().unwrap_or(id) {
         "OFAC_SDN" => "Lista OFAC SDN",
         "UN_SECURITY_COUNCIL" => "Lista del Consejo de Seguridad de la ONU",
         other => other,

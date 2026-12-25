@@ -82,6 +82,7 @@
   strong, b { font-weight: 640; }
   small { font-size: .875rem; }
   code, pre { font: 400 .875rem/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  code { overflow-wrap: anywhere; }
   pre { overflow-x: auto; background: var(--mist); padding: 1rem; tab-size: 2; }
   hr { border: 0; border-top: 1px solid var(--rule); }
   ul, ol { padding-left: 1.25rem; }
@@ -262,6 +263,8 @@
     .table.stacked td[data-label]::before { content: attr(data-label); float: left; width: 8.5rem; margin-left: -9.25rem; color: var(--ink-2); font-size: .875rem; }
     .table.stacked .num { text-align: left; }
     .table.stacked td:empty { display: none; }
+    .table.stacked caption { display: block; }
+    .table.stacked .mark { white-space: normal; }
   }
 
   /* Facts */
