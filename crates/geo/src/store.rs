@@ -183,8 +183,6 @@ pub struct Edition {
     pub text: String,
     /// The one in use. The others are kept for the analyses that name them.
     pub current: bool,
-    /// Example data that must never be mistaken for a real reading.
-    pub sample: bool,
     dataset: String,
     features: Option<Features>,
     /// Whether the content matched its digest the last time it was compared.
@@ -298,7 +296,6 @@ fn read_list(lake: &Lake, list: &LocalTable) -> Result<Shelved> {
                 manifest,
                 text: text.into(),
                 current,
-                sample: list.manifest.sample,
                 // Without its table the edition is still listed, so people learn it is damaged.
                 features: lake.local(dataset).ok().flatten().map(|table| Features { layer, table }),
                 dataset: dataset.into(),

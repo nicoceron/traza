@@ -16,6 +16,7 @@ use crate::{
     grid::Bounds,
     hexagons::{self, Hexagons},
     layers::{self, Layer, Reading},
+    names::Named,
     recent::Recent,
     selection::{self, Circle, Filters, Hazard, Selection},
     store::{Edition, Shelf, Shelved},
@@ -33,6 +34,7 @@ pub struct Geo {
     tiles: Recent<Option<Arc<Tile>>>,
     selections: Recent<Arc<Selection>>,
     hexagons: Recent<Arc<Hexagons>>,
+    pub(crate) names: Recent<Arc<Vec<Named>>>,
     turns: Semaphore,
 }
 
@@ -66,6 +68,7 @@ impl Default for Geo {
             tiles: Recent::new(96_000_000),
             selections: Recent::new(400),
             hexagons: Recent::new(120),
+            names: Recent::new(8),
             turns: Semaphore::new(AT_ONCE),
         }
     }

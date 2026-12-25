@@ -22,7 +22,7 @@ use crate::{
     layers::Layer,
     manifest::{
         Acquisition, CityRecord, FeatureRecord, FieldRecord, Join, Manifest, Publication, Quality,
-        TileRecord, VERSION,
+        SAMPLE, TileRecord, VERSION,
     },
     shape::{self, Flaw, Shape},
     store::{self, Features, Question, REGISTRY},
@@ -54,6 +54,7 @@ pub struct Draft<'a> {
     seen: HashSet<i64>,
     quality: Quality,
     bounds: Option<Bounds>,
+    notes: Vec<String>,
 }
 
 /// Where a feature is: its place, and for areas its box, size and outline.
@@ -73,7 +74,14 @@ impl<'a> Draft<'a> {
             seen: HashSet::new(),
             quality: Quality::default(),
             bounds: None,
+            notes: layer.notes.clone(),
         })
+    }
+
+    /// Says in the record that these rows are invented.
+    pub fn as_sample(mut self) -> Self {
+        self.notes.insert(0, SAMPLE.into());
+        self
     }
 
     /// Source rows read so far.
@@ -179,7 +187,7 @@ impl<'a> Draft<'a> {
         let sorted = sort(lake, layer, &raw.manifest.dataset, &name, at);
         lake.drop_table(&raw.manifest.dataset)?;
         let features = sorted?;
-        match seal(&features, self.quality, self.bounds, acquisition, join, at) {
+        match seal(&features, self.quality, self.bounds, self.notes, acquisition, join, at) {
             Ok((manifest, text)) => Ok(Ready { lake, layer, manifest, text, dataset: name }),
             Err(error) => {
                 lake.drop_table(&name)?;
@@ -317,6 +325,7 @@ fn seal(
     features: &Features,
     quality: Quality,
     bounds: Option<Bounds>,
+    method_notes: Vec<String>,
     acquisition: Acquisition,
     join: Option<Join>,
     at: At,
@@ -348,7 +357,7 @@ fn seal(
         },
         tiles: weigh(features)?,
         quality,
-        method_notes: layer.notes.clone(),
+        method_notes,
         built_at: at,
         sha256: String::new(),
     }

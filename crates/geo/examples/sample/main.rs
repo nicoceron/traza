@@ -93,7 +93,7 @@ fn publish(lake: &Lake, id: &str, rows: Vec<Row>, index: i64) -> Result<()> {
     let layer = layers::find(id).ok_or_else(|| Error::internal(format!("no layer {id}")))?;
     let start = At::parse(DAY).ok_or_else(|| Error::internal("the day is not a moment"))?;
     let second = |after: i64| start + TimeDelta::seconds(index * 600 + after);
-    let mut draft = Draft::begin(lake, layer, second(60))?;
+    let mut draft = Draft::begin(lake, layer, second(60))?.as_sample();
     let page: Vec<Published> = (1..)
         .zip(rows)
         .map(|(id, (properties, geometry))| Published { id: Some(id), properties, geometry })

@@ -10,6 +10,9 @@ use traza_kit::{At, Error, Result, canon};
 use crate::layers::{City, Field, Layer, Meaning, Reading, Table, Theme};
 
 pub const VERSION: &str = "city-geo-layer/1";
+/// How a record says that its rows were invented. The words are sealed with the rest, so they go
+/// wherever the edition is quoted.
+pub const SAMPLE: &str = "Son datos de muestra, inventados para probar el mapa.";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -248,6 +251,11 @@ impl Manifest {
             (Some(_), _) => false,
         };
         if counted && joined { Ok(()) } else { Err(damaged()) }
+    }
+
+    /// Whether these are invented data, which must never be mistaken for a real reading.
+    pub fn is_sample(&self) -> bool {
+        self.method_notes.iter().any(|note| note == SAMPLE)
     }
 
     /// Whether today's definition of the layer is the one this edition was built with.

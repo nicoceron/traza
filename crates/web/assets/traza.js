@@ -138,7 +138,9 @@ addEventListener("submit", (event) => {
     event.preventDefault();
     const query = new URLSearchParams([...new FormData(form)].filter(([, value]) => value !== ""));
     const target = `${form.getAttribute("action") || location.pathname}${query.size ? `?${query}` : ""}`;
-    form.dataset.swap ? swap(target, form.dataset.swap, true) : (busy(true), location.assign(target));
+    // A list that only helps to choose is not a page to come back to.
+    const push = !form.hasAttribute("data-keep-address");
+    form.dataset.swap ? swap(target, form.dataset.swap, push) : (busy(true), location.assign(target));
   }
 });
 
@@ -188,16 +190,19 @@ async function autosave(form) {
 
 /* Replacing one region of the page ---------------------------------------- */
 
-let latest = 0;
+// The last request of each region. An earlier one that answers late is ignored.
+const waiting = new Map();
 async function swap(target, selector, push) {
-  const turn = ++latest;
+  const turn = {};
+  waiting.set(selector, turn);
+  const current = () => waiting.get(selector) === turn;
   const region = $(selector);
   region?.setAttribute("data-swapping", "");
   busy(true);
   try {
     const reply = await fetch(target, { headers: { accept: "text/html" } });
     const page = new DOMParser().parseFromString(await reply.text(), "text/html");
-    if (turn !== latest) return;
+    if (!current()) return;
     const fresh = $(selector, page);
     if (!fresh || !region) return location.assign(target);
     region.replaceWith(document.adoptNode(fresh));
@@ -205,9 +210,12 @@ async function swap(target, selector, push) {
     document.title = page.title;
     start(fresh);
   } catch {
-    location.assign(target);
+    if (current()) location.assign(target);
   } finally {
-    if (turn === latest) busy(false);
+    if (current()) {
+      waiting.delete(selector);
+      busy(waiting.size > 0);
+    }
   }
 }
 addEventListener("popstate", () => location.reload());

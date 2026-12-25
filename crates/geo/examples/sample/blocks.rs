@@ -35,12 +35,15 @@ pub fn census(town: &Town, city: &str, random: &mut Random) -> Vec<Row> {
         .map(|block| {
             let people = residents(block, random);
             let mut values = counts(block, people, random);
-            values.insert("COD_DANE_A".into(), format!("{city}1000000{:08}", block.id).into());
             if block.id % 97 == 13 {
                 // The source writes a negative number where it keeps a figure to itself.
-                values.insert("TP27_PERSO".into(), (-99).into());
+                let homes = |name: &str| name == "TVIVIENDA" || name.starts_with("TP14");
+                for (_, value) in values.iter_mut().filter(|(name, _)| !homes(name)) {
+                    *value = (-99).into();
+                }
                 values.insert("TP16_HOG".into(), Value::Null);
             }
+            values.insert("COD_DANE_A".into(), format!("{city}1000000{:08}", block.id).into());
             (values, town.block(block))
         })
         .collect()

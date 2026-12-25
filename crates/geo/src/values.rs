@@ -5,7 +5,6 @@
 
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use serde_json::Value;
-use traza_kit::fmt;
 
 use crate::layers::{Derived, Field, Stored};
 
@@ -96,14 +95,4 @@ fn hour(raw: &Value) -> Option<i64> {
 fn day(raw: &Value) -> Option<NaiveDate> {
     let Value::Number(number) = raw else { return None };
     DateTime::from_timestamp_millis(number.as_f64()? as i64).map(|moment| moment.date_naive())
-}
-
-/// A stored number as people read it, with the unit of its column.
-pub fn shown(field: &Field, value: f64) -> String {
-    let places = if field.stored.is_whole() { 0 } else { 1 };
-    match field.unit {
-        Some("COP/m²") => format!("$ {} por m²", fmt::float(value, 0)),
-        Some(unit) => format!("{} {unit}", fmt::float(value, places)),
-        None => fmt::float(value, places),
-    }
 }

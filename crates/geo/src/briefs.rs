@@ -489,14 +489,20 @@ async fn keep(caller: &Caller, chosen: &Chosen) -> Result<Snapshot> {
 /// Subtracts the figures of the first place from those of the second. Both have to come from the
 /// same edition and be read in the same way, or the difference would mean nothing.
 fn compare(first: &Opened, second: &Opened) -> Result<Vec<Row>> {
-    let (left, right) = (&first.selection, &second.selection);
+    if first.manifest.sha256 != second.manifest.sha256 {
+        return Err(incompatible());
+    }
+    rows(&first.selection, &second.selection)
+}
+
+/// The figures of two readings side by side.
+pub fn rows(left: &Selection, right: &Selection) -> Result<Vec<Row>> {
     let radius = |selection: &Selection| selection.circle.map(|circle| circle.radius_m);
     let units = |selection: &Selection| {
         let totals = selection.totals.iter();
         totals.map(|total| (total.name.clone(), total.unit.clone())).collect::<Vec<_>>()
     };
-    let alike = first.manifest.sha256 == second.manifest.sha256
-        && left.layer_id == right.layer_id
+    let alike = left.layer_id == right.layer_id
         && left.revision_id == right.revision_id
         && left.filters == right.filters
         && left.related_revisions == right.related_revisions

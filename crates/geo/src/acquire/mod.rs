@@ -101,7 +101,7 @@ fn lock(app: &App) -> Result<File> {
 /// The edition in use, named as the journal names it.
 pub fn in_use(app: &App, layer: &Layer) -> Result<Option<Reference>> {
     let shelved = app.get::<Geo>().shelved(app)?;
-    let edition = shelved.edition(layer, None).filter(|edition| !edition.sample);
+    let edition = shelved.edition(layer, None).filter(|edition| !edition.manifest.is_sample());
     Ok(edition.map(|edition| Reference::from(&edition.manifest)))
 }
 
