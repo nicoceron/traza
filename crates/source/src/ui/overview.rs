@@ -14,7 +14,7 @@ use crate::{
     capability::{Serving, State},
     catalog, contract,
     decision::{self, Action, Aspect, Decision, Verdict},
-    meaning::Standing,
+    meaning::{self, Review, Standing},
     operations::{self, Overview},
     runtime::Runtime,
 };
@@ -63,11 +63,11 @@ async fn page(caller: Caller) -> Out<Page> {
                     })))
                 }
             }
-            section { h2 { "Fuentes nacionales" } (table(&national)) }
+            section { h2 { "Fuentes nacionales" } (table(&national, "fuente", "fuentes")) }
             section {
                 h2 { "Capas de las ciudades" }
                 @if layers.is_empty() { p { "Esta instalación todavía no guarda ninguna capa." } }
-                @else { (table(&layers)) }
+                @else { (table(&layers, "capa", "capas")) }
                 @if !absent.is_empty() {
                     (ui::more(&fmt::count(absent.len() as i64, "capa que esta instalación no guarda", "capas que esta instalación no guarda"), html! {
                         ul { @for source in &absent { li { a href=(href(&source.binding.capability_id)) { (source.binding.label) } } } }
@@ -135,13 +135,17 @@ fn pending(tx: &Tx, lake: &Lake, sources: &[Overview]) -> Result<Vec<Pending>> {
 /// Why a source is closed, in the words of whoever closed it.
 pub(super) fn cause(tx: &Tx, serving: &Serving) -> Result<String> {
     if serving.state == State::Blocked {
-        let titles: Vec<&str> = serving
-            .blocking_contracts
-            .iter()
-            .filter_map(|mapping| contract::find(mapping))
-            .map(|contract| contract.title.as_str())
-            .collect();
-        return Ok(format!("Alguien rechazó lo que significan sus datos, en {}.", listed(&titles)));
+        let reviews = meaning::current(tx)?;
+        let mut told = Vec::new();
+        for review in meaning::blocking(&reviews, &serving.capability_id) {
+            told.push(format!(
+                "{} {}. {}",
+                tx.name_of(&review.decided_by)?,
+                reviewed(review),
+                review.rationale
+            ));
+        }
+        return Ok(told.join(" "));
     }
     let decided = decision::latest(tx, &serving.capability_id, None)?;
     Ok(match decided.filter(|decision| decision.state != State::Active) {
@@ -161,6 +165,17 @@ pub(super) fn action(decision: &Decision, name: &str) -> String {
         Action::Restore => "la volvió a abrir",
     };
     format!("{name} {verb}")
+}
+
+/// `rechazó el significado de «Directorio de empresas»`
+pub(super) fn reviewed(review: &Review) -> String {
+    let verb = match review.decision {
+        meaning::Verdict::Approve => "aprobó",
+        meaning::Verdict::Reject => "rechazó",
+    };
+    let title = contract::find(&review.mapping_id)
+        .map_or(review.mapping_id.as_str(), |contract| contract.title.as_str());
+    format!("{verb} el significado de «{title}»")
 }
 
 /// A download of the directory that nobody has compared with the one in use.
@@ -200,7 +215,7 @@ fn waiting_meanings(tx: &Tx) -> Result<Option<Pending>> {
     }))
 }
 
-fn table(sources: &[&Overview]) -> Html {
+fn table(sources: &[&Overview], one: &str, many: &str) -> Html {
     let rows = sources.iter().map(|source| {
         let binding = source.binding;
         let status = if source.serving.state == State::Active && !ready(source) {
@@ -218,7 +233,8 @@ fn table(sources: &[&Overview]) -> Html {
             ui::cell(to_review(source)),
         ]
     });
-    html! { (ui::table(["Fuente", "Estado", "Datos", "Por revisar"]).rows(rows)) }
+    let caption = fmt::count(sources.len() as i64, one, many);
+    html! { (ui::table(["Fuente", "Estado", "Datos", "Por revisar"]).caption(caption).rows(rows)) }
 }
 
 /// How old what people read is, in a few words.

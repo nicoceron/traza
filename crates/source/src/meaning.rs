@@ -165,6 +165,20 @@ pub(crate) fn blocking<'a>(reviews: &'a [Review], id: &str) -> Vec<&'a Review> {
         .collect()
 }
 
+/// Reviews that reached one source, newest first.
+pub(crate) fn about(tx: &Tx, id: &str, limit: usize) -> Result<Vec<Review>> {
+    open(&tx.all(
+        &format!(
+            "{ROW} WHERE EXISTS (
+                SELECT 1 FROM json_each(d.payload_json, '$.affected_capabilities') a
+                WHERE a.value = ?1)
+             ORDER BY d.decided_key DESC, d.revision DESC LIMIT ?2"
+        ),
+        (id, limit as i64),
+        Sealed::from_row,
+    )?)
+}
+
 /// The newest review of one contract, or one exact earlier one.
 pub(crate) fn latest(tx: &Tx, mapping: &str, revision: Option<i64>) -> Result<Option<Review>> {
     let row = tx.one(

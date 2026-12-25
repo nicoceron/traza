@@ -352,7 +352,7 @@ fn runs(view: &View) -> Html {
             h2 { "Intentos" }
             (ui::chips("resultado", (view.shown != Shown::All).then_some(view.shown.as_str()), &chips))
             @if view.attempts.items.is_empty() { p { "No hay intentos con ese resultado en " (view.summary.period.label()) "." } }
-            @else { (ui::table(columns).rows(view.attempts.items.iter().map(|attempt| run(attempt, view)))) }
+            @else { (ui::table(columns).caption("Lo más reciente primero").rows(view.attempts.items.iter().map(|attempt| run(attempt, view)))) }
             (ui::pager(view.attempts.next_cursor.as_deref()))
         }
     }

@@ -198,7 +198,7 @@ fn stored(shelf: &Shelf) -> Html {
     html! {
         section {
             h2 { "Versiones preparadas" }
-            (ui::table(columns).rows(rows))
+            (ui::table(columns).caption("La más reciente primero").rows(rows))
             @if let Some(older) = &shelf.older {
                 div.row { (ui::small_btn(&format!("{LIST}?antes={older}"), "Ver versiones anteriores")) }
             }
@@ -397,7 +397,7 @@ fn changes(comparison: &Comparison) -> Html {
             (group("Empresas que salen", &comparison.leaving))
             (group("Empresas que cambian de nombre", &comparison.renamed))
             (columns(comparison))
-            (ui::table(["", "La que está en uso", "Esta copia"]).caption("Las dos copias").rows([
+            (ui::table(["Dato", "La que está en uso", "Esta copia"]).caption("Las dos copias").rows([
                 row("Empresas", &|side| fmt::int(side.companies as i64)),
                 row("Filas", &|side| fmt::int(side.rows as i64)),
                 row("Años que cubre", &|side| match side.years {

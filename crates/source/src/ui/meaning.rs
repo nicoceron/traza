@@ -103,7 +103,7 @@ fn list(caller: &Caller, asked: &Asked) -> Out<Page> {
                 @if items.is_empty() {
                     (ui::empty("Ninguna descripción coincide", "Prueba con otra palabra o quita el filtro.", ui::btn(PAGE, "Ver todas")))
                 } @else {
-                    (ui::table(["Datos", "Fuentes que los usan", "Revisión"]).rows(items.iter().map(|item| row(item, &people))))
+                    (ui::table(["Datos", "Fuentes que los usan", "Revisión"]).caption(fmt::count(items.len() as i64, "descripción", "descripciones")).rows(items.iter().map(|item| row(item, &people))))
                 }
             }
         }))
@@ -178,7 +178,7 @@ fn reading(contract: &Contract) -> Html {
         section {
             h2 { "Qué significa cada campo" }
             @if text.fields.is_empty() { (unsaid()) }
-            @else { (ui::table(["Campo", "Qué significa", "Unidad"]).rows(text.fields.iter().map(field))) }
+            @else { (ui::table(["Campo", "Qué significa", "Unidad"]).caption(fmt::count(text.fields.len() as i64, "campo", "campos")).rows(text.fields.iter().map(field))) }
         }
         (aspect(Facet::Universe.label(), &text.universe))
         (aspect(Facet::TimeBasis.label(), &text.time_basis))
@@ -290,7 +290,7 @@ fn form(detail: &MeaningDetail) -> Html {
             (ui::hidden("mapping_id", &contract.mapping_id))
             (ui::hidden("contract_sha256", &contract.contract_sha256))
             @if let Some(review) = review { (ui::hidden("expected_revision", review.revision)) }
-            (ui::multi("evidence_checked", "Qué revisaste", &READ.map(|facet| Choice::new(facet.as_str(), facet.label())), &[]))
+            (ui::multi("evidence_checked", "Marca lo que revisaste", &READ.map(|facet| Choice::new(facet.as_str(), facet.label())), &[]))
             (ui::textarea("rationale", "Por qué").max(2000).hint("Al menos diez caracteres. Queda en la historia con tu nombre."))
             (consequences(detail))
             div.row {

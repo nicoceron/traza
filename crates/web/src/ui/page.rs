@@ -344,7 +344,7 @@ fn bar(req: Option<&Req>) -> Html {
     html! {
         header.bar {
             a.brand href="/" aria-label="Traza, inicio" { (logo()) span { "traza" } }
-            form.omni action="/search" method="get" role="search" {
+            form.omni action="/search" method="get" role="search" aria-label="Buscar en Traza" {
                 svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" {
                     circle cx="7" cy="7" r="5.200" {} path d="m11 11 4 4" {}
                 }
@@ -453,7 +453,9 @@ pub fn fault_page(error: &Error, trace: &str) -> Response {
         }
         Kind::Unauthorized => ("Tu sesión terminó", "Entra de nuevo para continuar."),
         Kind::RateLimited => ("Vas muy rápido", "Espera un momento y vuelve a intentarlo."),
-        Kind::Unavailable => ("La fuente no respondió", "Intenta de nuevo en unos minutos."),
+        Kind::Unavailable => {
+            ("No está disponible en este momento", "Intenta de nuevo en unos minutos.")
+        }
         Kind::Conflict => {
             ("Esto cambió mientras lo veías", "Vuelve atrás y abre la versión actual.")
         }

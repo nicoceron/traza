@@ -22,7 +22,7 @@ use crate::{
     contract::{self, Contract},
     decision::{self, Decision},
     incident::{self, Incident},
-    meaning::{self, Standing},
+    meaning::{self, Review, Standing},
     operations::{self, Detail},
     probe::{self, Outcome},
     reader::{self, COMPANIES, Change, Table},
@@ -73,6 +73,7 @@ struct View {
 enum Event {
     Decided(Decision),
     Found(Incident),
+    Reviewed(Review),
 }
 
 impl Event {
@@ -80,6 +81,7 @@ impl Event {
         match self {
             Self::Decided(decision) => decision.decided_at,
             Self::Found(incident) => incident.recorded_at,
+            Self::Reviewed(review) => review.decided_at,
         }
     }
 
@@ -87,6 +89,7 @@ impl Event {
         match self {
             Self::Decided(decision) => Some(&decision.decided_by),
             Self::Found(_) => None,
+            Self::Reviewed(review) => Some(&review.decided_by),
         }
     }
 }
@@ -138,7 +141,7 @@ fn looked(tx: &Tx, lake: &Lake, table: &'static Table) -> Result<Looked> {
     })
 }
 
-/// Decisions and detected changes together, newest first.
+/// Decisions, detected changes and reviews of its data together, newest first.
 fn history(tx: &Tx, id: &str, before: Option<i64>) -> Result<(Vec<Event>, Option<String>)> {
     let page = decision::history(tx, id, before, TOLD)?;
     let from = page.next_cursor.as_ref().and(page.items.last()).map(|last| last.decided_at);
@@ -146,12 +149,13 @@ fn history(tx: &Tx, id: &str, before: Option<i64>) -> Result<(Vec<Event>, Option
         Some(before) => decision::latest(tx, id, Some(before))?.map(|next| next.decided_at),
         None => None,
     };
-    let found = incident::history(tx, id, 100)?.into_iter().filter(|incident| {
-        from.is_none_or(|from| incident.recorded_at >= from)
-            && until.is_none_or(|until| incident.recorded_at < until)
+    let found = incident::history(tx, id, 100)?.into_iter().map(Event::Found);
+    let reviewed = meaning::about(tx, id, 100)?.into_iter().map(Event::Reviewed);
+    let meanwhile = found.chain(reviewed).filter(|event| {
+        from.is_none_or(|from| event.at() >= from) && until.is_none_or(|until| event.at() < until)
     });
     let mut events: Vec<Event> =
-        page.items.into_iter().map(Event::Decided).chain(found.map(Event::Found)).collect();
+        page.items.into_iter().map(Event::Decided).chain(meanwhile).collect();
     events.sort_by_key(|event| std::cmp::Reverse(event.at()));
     Ok((events, page.next_cursor))
 }
@@ -332,7 +336,7 @@ fn places(view: &View, id: &str) -> Html {
     html! {
         section {
             h2 { "De dónde sale" }
-            (ui::table(["Tabla", "Copia guardada", "Lo que dijo la fuente"]).rows(view.tables.iter().map(|looked| {
+            (ui::table(["Tabla", "Copia guardada", "Lo que dijo la fuente"]).caption(fmt::count(view.tables.len() as i64, "tabla", "tablas")).rows(view.tables.iter().map(|looked| {
                 vec![
                     ui::cell(html! { a href={ "https://" (PORTAL) "/d/" (looked.table.dataset) } target="_blank" rel="noopener noreferrer" { (looked.table.role) } }),
                     ui::cell(copy(looked)),
@@ -391,7 +395,7 @@ fn meanings(used: &[(&'static Contract, Standing)]) -> Html {
             h2 { "Qué significan sus datos" }
             @if used.is_empty() { p { "Nadie ha escrito qué significa cada campo de esta fuente." } }
             @else {
-                (ui::table(["Datos", "Revisión"]).rows(used.iter().map(|(contract, now)| vec![
+                (ui::table(["Datos", "Revisión"]).caption(fmt::count(used.len() as i64, "descripción", "descripciones")).rows(used.iter().map(|(contract, now)| vec![
                     ui::cell(html! {
                         @if reviews { a href=(meaning_href(&contract.mapping_id)) { (contract.title) } }
                         @else { (contract.title) }
@@ -417,6 +421,11 @@ fn told(view: &View) -> Html {
                 incident.recorded_at,
                 html! { "Traza la cerró sola" },
                 Some(html! { (incident::message(&incident.first_observation)) }),
+            ),
+            Event::Reviewed(review) => (
+                review.decided_at,
+                html! { (view.people.of(&review.decided_by)) " " (overview::reviewed(review)) },
+                Some(html! { (review.rationale) }),
             ),
         })
         .collect();
