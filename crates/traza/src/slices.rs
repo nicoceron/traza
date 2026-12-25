@@ -5,10 +5,10 @@ use traza_web::{App, Routes};
 
 /// Made-up rows of every table that a slice reads.
 pub const SAMPLES: &[&[&str]] =
-    &[traza_atlas::SAMPLES, traza_market::SAMPLES, traza_territory::SAMPLES];
+    &[traza_atlas::SAMPLES, traza_geo::SAMPLES, traza_market::SAMPLES, traza_territory::SAMPLES];
 
 /// Every address that Traza may read. Nothing else is reachable, not even by mistake.
-pub const HOSTS: &[&[&str]] = &[&traza_market::HOSTS];
+pub const HOSTS: &[&[&str]] = &[traza_geo::acquire::HOSTS, &traza_market::HOSTS];
 
 pub fn routes() -> Routes {
     Routes::new()
@@ -34,6 +34,7 @@ pub fn install(app: App) -> App {
         .hook(traza_records::Hooks)
         .hook(traza_reports::Hooks)
         .hook(crate::found::Sources)
+        .hook(traza_geo::Hooks)
         .hook(traza_territory::Hooks);
     let app = traza_cases::install(app, cases);
     let app = traza_access::install(app);

@@ -116,12 +116,14 @@ impl LocalTable {
         Ok(())
     }
 
-    /// The file may have been replaced since this table was opened. Its old connection still
-    /// reads the old copy, but a new one would read another table.
+    /// The file may have been replaced or removed since this table was opened. Its old connection
+    /// still reads the old copy, but a new one would read another table.
     fn another(&self) -> Result<Connection> {
-        let (connection, manifest) = connect(&self.path)?;
-        if manifest.generation == self.manifest.generation {
-            return Ok(connection);
+        if self.path.exists() {
+            let (connection, manifest) = connect(&self.path)?;
+            if manifest.generation == self.manifest.generation {
+                return Ok(connection);
+            }
         }
         Err(Error::unavailable(
             "TABLE_REPLACED",

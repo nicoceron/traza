@@ -280,6 +280,7 @@
     .table.stacked .num { text-align: left; }
     .table.stacked td:empty { display: none; }
     .table.stacked :is(.line, .mark) { white-space: normal; }
+    .table.stacked td::before { white-space: normal; }
   }
 
   /* Facts */
@@ -566,5 +567,10 @@
     main, .margin { padding-inline: 0 !important; }
     main { padding-block: 0; }
     a { color: inherit; text-decoration: none; }
+    /* Nobody can open a fold on paper. */
+    details.more::details-content { content-visibility: visible; }
+    details.more > summary::after { content: none; }
+    h2, h3, caption, summary { break-after: avoid; }
+    tr, li, .facts > div { break-inside: avoid; }
   }
 }

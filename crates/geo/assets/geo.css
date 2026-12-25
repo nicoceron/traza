@@ -1,0 +1,152 @@
+/* The map sheet: controls and reading on one side, the drawing and its legend on the other. */
+
+@layer parts {
+  main:has(> .geo) { padding: 0; }
+  .geo { display: grid; grid-template-columns: minmax(0, 1fr); --side: clamp(1rem, 3vw, 1.5rem); }
+  .geo h1 { font-size: 1.625rem; }
+  .geo-top, .geo-read { display: grid; gap: 1.25rem; align-content: start; grid-template-columns: minmax(0, 1fr); padding: 1.5rem var(--side); }
+  .geo-top { gap: 1rem; }
+  .geo-read { gap: 1.75rem; }
+
+  /* Choosing */
+  .geo-layers > summary { justify-content: space-between; width: 100%; min-height: 2.75rem; text-align: left; }
+  .geo-layers > summary::after { content: ""; flex: none; width: .5rem; height: .5rem; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); }
+  .geo-layers > div { left: 0; right: 0; max-height: min(28rem, 65dvh); overflow-y: auto; }
+  .geo-layers > div > p { padding: .625rem .75rem .125rem; font-weight: 600; }
+  .geo-layers > div > a { justify-content: space-between; gap: .125rem 1rem; padding-block: .375rem; line-height: 1.3; }
+  .geo-layers small { color: var(--ink-2); white-space: nowrap; }
+  .geo-layers > div > a[aria-current] { background: var(--mist); font-weight: 640; }
+  .geo-find form { display: grid; gap: .5rem; }
+  .geo-find [id="lugares"]:not(:empty) { margin-top: .75rem; }
+  .geo-find ul, .geo-near { list-style: none; padding: 0; border-top: 1px solid var(--rule); }
+  .geo-find li, .geo-near li { display: flex; flex-direction: column; margin: 0; padding-block: .5rem; border-bottom: 1px solid var(--rule); }
+  .geo-find li .muted, .geo-near .muted { font-size: .9375rem; }
+
+  #controles { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+  #controles:has([value="capa"]:checked) .geo-circle, #controles:has([value="circulo"]:checked) .geo-whole { display: none; }
+  .geo-whole { font-size: .9375rem; color: var(--ink-2); }
+  .geo-circle { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+  .geo-circle > .field:only-of-type, .geo-circle > nav { grid-column: 1 / -1; }
+  .geo-circle .field:has([type="range"]) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }
+  .geo-circle .field:has([type="range"]) > :is(input, .hint) { grid-column: 1 / -1; }
+  .geo-circle output { grid-row: 1; grid-column: 2; font-weight: 640; font-variant-numeric: tabular-nums; }
+  .geo input[type="range"] { width: 100%; height: 2rem; margin: 0; accent-color: var(--boundary); cursor: pointer; }
+  .geo-ends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .geo-ends label { font-weight: 400; color: var(--ink-2); }
+  .geo-choose { display: grid; gap: 1.5rem; max-width: 46rem; grid-template-columns: minmax(0, 1fr); }
+  .geo-choose .geo-find form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+
+  /* The reading */
+  .geo-result, .geo-result > .stack { gap: 2.5rem; }
+  .geo-read .geo-result { gap: 1.75rem; font-size: .9688rem; }
+  .geo-result .cols > * { max-width: 36rem; }
+  .geo-result .cols p.strong { font-size: .9375rem; }
+  .geo-read .btn.quiet { padding-inline: 0; }
+  .geo-result h2 { scroll-margin-top: 5rem; }
+  .geo-result h2:focus { outline: none; }
+  .geo-read .geo-result h2 { font-size: 1.25rem; }
+  .geo-read .rows > div { grid-template-columns: minmax(0, 1fr) auto; gap: .125rem 1rem; }
+  .geo-read .rows .track { grid-column: 1 / -1; order: 3; height: .625rem; }
+  .rows .num small { margin-left: .5rem; color: var(--ink-2); }
+  .geo-read .facts { --col: 9rem; }
+  .geo-read .facts.lines > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  /* The line stays as low as it was and a finger still finds the link. */
+  .geo-read .facts a, .geo-key a { padding-block: .375rem; }
+  .geo-totals dd { font-size: 1.125rem; font-weight: 640; font-variant-numeric: tabular-nums; }
+  .geo-pairs { display: grid; gap: 1rem; margin: 1.25rem 0 0; }
+  .geo-pairs dt { font-weight: 600; }
+  .geo-pairs dd { margin: .25rem 0 0; }
+  .geo-pairs dd:not(.muted) { display: grid; grid-template-columns: 1rem minmax(0, 1fr) minmax(6rem, auto); align-items: center; gap: .75rem; }
+  .geo-pairs i { height: .625rem; width: max(2px, calc(var(--v) * 1%)); border-radius: 0 4px 4px 0; background: var(--river); }
+  .geo-pairs dd + dd i { background: var(--boundary); }
+  .geo-pairs b { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* The drawing */
+  .geo-stage { display: flex; flex-direction: column; min-width: 0; border-block: 1px solid var(--edge); background: var(--paper); }
+  .geo-map { position: relative; height: min(62dvh, 34rem); background: var(--mist); }
+  #mapa { position: absolute; inset: 0; }
+  .geo-tools { position: absolute; z-index: 3; top: .75rem; left: .75rem; right: 4rem; display: flex; flex-wrap: wrap; gap: .5rem; pointer-events: none; }
+  .geo-tools > *, .geo-zoom > * { pointer-events: auto; }
+  .geo-tools .btn, .geo-zoom .btn { min-height: 2.5rem; }
+  .geo-tools [aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .geo-zoom { position: absolute; z-index: 3; top: .75rem; right: .75rem; display: grid; }
+  .geo-zoom .btn { width: 2.75rem; min-height: 2.75rem; padding: 0; }
+  .geo-zoom .btn + .btn { border-top: 0; }
+  .geo-zoom .btn:first-child { border-radius: 3px 3px 0 0; }
+  .geo-zoom .btn:last-child { border-radius: 0 0 3px 3px; }
+  .geo-says { position: absolute; z-index: 3; left: 50%; bottom: 2.75rem; translate: -50%; width: max-content; max-width: min(30rem, calc(100% - 1.5rem)); padding: .5rem .875rem; background: var(--ink); color: #fff; border-radius: 3px; font-size: .9375rem; text-align: center; pointer-events: none; }
+  .geo-says.failed { bottom: 50%; translate: -50% 50%; pointer-events: auto; }
+  .geo-says a { color: #fff; }
+  .geo-said { margin: 0; padding: .875rem var(--side); border-top: 1px solid var(--rule); scroll-margin-bottom: 4.25rem; }
+  .geo-key { display: grid; gap: .625rem; margin: 0; padding: .875rem var(--side) 1rem; border-top: 1px solid var(--rule); font-size: .9375rem; }
+  .geo-key details p { margin-top: .5rem; }
+  .geo-key summary { width: fit-content; padding-block: .1875rem; color: var(--river); }
+  .classes { display: flex; flex-wrap: wrap; gap: .25rem 1.125rem; margin-top: .375rem; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+  .classes li { display: inline-flex; align-items: center; gap: .4375rem; margin: 0; }
+  .classes i { width: 1.125rem; height: .875rem; flex: none; background: var(--c); border: 1px solid #14342b33; }
+  .classes .blank i { background: repeating-linear-gradient(-45deg, #a9b8b0 0 1.5px, #e4e9e6 1.5px 5px); }
+  .classes.dots i { width: .75rem; height: .75rem; border-radius: 50%; border-color: transparent; }
+  .classes.dots .blank i { background: #8b9a94; }
+
+  /* Handles of the circle. The point is small and the area that answers is not. */
+  .geo-handle { padding: 0; border: 0; background: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; touch-action: none; cursor: grab; border-radius: 50%; color: #fff; font: 640 .8125rem/1 var(--font); }
+  .geo-handle::before { content: ""; position: absolute; inset: 0; margin: auto; width: 1rem; height: 1rem; border-radius: 50%; background: var(--of, var(--boundary)); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--of, var(--boundary)); z-index: -1; }
+  .geo-handle:not(:empty)::before { width: 1.5rem; height: 1.5rem; }
+  .geo-handle.rim { cursor: ew-resize; }
+  .geo-handle.rim::before { width: .875rem; height: .875rem; background: #fff; border-color: var(--boundary); box-shadow: 0 0 0 1px #fff; }
+  .geo-handle:is(.origin, .first) { --of: var(--river); }
+  .geo-handle.origin { pointer-events: none; }
+  .geo-handle:is(:hover, :focus-visible)::before { box-shadow: 0 0 0 4px #b0176b59; }
+
+  /* What the drawing library needs, taken from its own style sheet */
+  .maplibregl-map { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  .maplibregl-canvas { position: absolute; left: 0; top: 0; }
+  .maplibregl-canvas:focus-visible { outline-offset: -3px; }
+  /* Where the circle will go when a person who uses the keyboard presses Enter. */
+  #mapa:has(.maplibregl-canvas:focus-visible)::after { content: ""; position: absolute; z-index: 1; inset: 0; margin: auto; width: 1.75rem; height: 1.75rem; pointer-events: none; background: linear-gradient(var(--ink) 0 0) 50% / 2px 100% no-repeat, linear-gradient(var(--ink) 0 0) 50% / 100% 2px no-repeat; }
+  .maplibregl-canvas-container { cursor: crosshair; }
+  .maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
+  .maplibregl-canvas-container.maplibregl-touch-zoom-rotate, .maplibregl-canvas-container.maplibregl-touch-zoom-rotate .maplibregl-canvas { touch-action: pan-x pan-y; }
+  .maplibregl-canvas-container.maplibregl-touch-drag-pan, .maplibregl-canvas-container.maplibregl-touch-drag-pan .maplibregl-canvas { touch-action: pinch-zoom; }
+  .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan, .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas { touch-action: none; }
+  .maplibregl-canvas-container.maplibregl-touch-drag-pan.maplibregl-cooperative-gestures, .maplibregl-canvas-container.maplibregl-touch-drag-pan.maplibregl-cooperative-gestures .maplibregl-canvas { touch-action: pan-x pan-y; }
+  #mapa.drawing .maplibregl-canvas-container, #mapa.drawing .maplibregl-canvas-container .maplibregl-canvas { touch-action: none; }
+  .maplibregl-marker { position: absolute; top: 0; left: 0; will-change: transform; }
+  .maplibregl-ctrl-bottom-left { position: absolute; left: 0; bottom: 0; z-index: 2; pointer-events: none; }
+  .maplibregl-ctrl-scale { margin: 0 0 .75rem .75rem; padding: 0 .375rem; border: solid var(--ink); border-width: 0 2px 2px; background: #ffffffbf; font-size: .8125rem; line-height: 1.4; }
+  .maplibregl-boxzoom { position: absolute; top: 0; left: 0; width: 0; height: 0; border: 2px dashed var(--boundary); background: #ffffff80; }
+  .maplibregl-cooperative-gesture-screen { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 1rem; background: #14342b8c; color: #fff; font-size: 1.125rem; text-align: center; opacity: 0; pointer-events: none; transition: opacity 600ms 600ms; }
+  .maplibregl-cooperative-gesture-screen.maplibregl-show { opacity: 1; transition: opacity 50ms; }
+  .maplibregl-cooperative-gesture-screen .maplibregl-mobile-message { display: none; }
+  @media (hover: none), (pointer: coarse) {
+    .maplibregl-cooperative-gesture-screen .maplibregl-desktop-message { display: none; }
+    .maplibregl-cooperative-gesture-screen .maplibregl-mobile-message { display: block; }
+  }
+
+  @media (min-width: 56.01rem) {
+    .geo { grid-template-columns: 25rem minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .geo-top { padding-bottom: .5rem; }
+    .geo-stage { grid-column: 2; grid-row: 1 / 3; position: sticky; top: var(--bar); height: calc(100dvh - var(--bar) - .75rem - var(--below, 0rem)); border-block: 0; border-left: 1px solid var(--edge); }
+    .geo-map { flex: 1; height: auto; min-height: 0; }
+    /* The reading is beside the map. */
+    .geo-said { display: none; }
+    .geo-key { border-top: 1px solid var(--edge); padding-inline: 1.25rem; max-height: 45%; overflow-y: auto; }
+  }
+  @media (min-width: 56.01rem) and (max-width: 64rem) { .geo { --below: 3.75rem; } }
+  @media screen and (max-width: 56rem) { .geo-read .geo-result .big { display: none; } }
+  @media (max-width: 40rem) {
+    .geo-top { padding-top: 1.25rem; }
+    .geo-choose .geo-find form { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (scripting: none) {
+    .geo-says { bottom: 50%; translate: -50% 50%; pointer-events: auto; }
+    .geo-says > span, .geo-key details, .geo-whole, #radio-ayuda { display: none; }
+  }
+  @media (forced-colors: active) { .classes i, .geo-pairs i { forced-color-adjust: none; } }
+  @media print {
+    .geo { display: block; }
+    .geo-stage, .geo-find, .geo-layers, .geo-top .tabs, .geo-top .chips, .geo-choose, .tabs, .chips { display: none; }
+    .geo-result .cols > * { break-inside: avoid; }
+    .facts a[href^="http"]::after { content: " (" attr(href) ")"; font-weight: 400; overflow-wrap: anywhere; }
+  }
+}

@@ -158,8 +158,8 @@ addEventListener("submit", (event) => {
     const query = new URLSearchParams([...new FormData(form)].filter(([, value]) => value !== ""));
     const target = `${form.getAttribute("action") || location.pathname}${query.size ? `?${query}` : ""}`;
     if (!form.dataset.swap) return busy(true), location.assign(target);
-    // Leaving a field asks for what is already on screen. Replacing it would undo the next click.
-    if (target !== shown) swap(target, form.dataset.swap, true);
+    // A list that only helps to choose is not a page to come back to.
+    swap(target, form.dataset.swap, !form.hasAttribute("data-keep-address"));
   }
 });
 
@@ -169,19 +169,22 @@ addEventListener("input", (event) => {
   const marked = control.type === "radio" ? $("[aria-invalid]", control.closest("fieldset") ?? control.form) : control;
   if (marked?.getAttribute?.("aria-invalid")) clear(marked);
   const live = control.closest?.("form[data-live]");
-  if (live && control.type !== "radio" && control.type !== "checkbox") later(live, 260, () => live.requestSubmit());
+  if (live && !option(control)) later(live, 260, () => live.requestSubmit());
   const form = control.closest?.("form[data-autosave], form[data-guard]");
   if (form) changed(form);
 });
+// Leaving a field only hurries what is still waiting. Asking again for what is already there would
+// replace the list under the pointer of whoever is pressing one of its links.
 addEventListener("change", (event) => {
   const live = event.target.closest?.("form[data-live]");
-  if (live) later(live, 0, () => live.requestSubmit());
+  if (live && (option(event.target) || timers.has(live))) later(live, 0, () => live.requestSubmit());
 });
 
 const timers = new WeakMap();
 function later(owner, delay, work) {
   clearTimeout(timers.get(owner));
-  timers.set(owner, setTimeout(work, delay));
+  const run = () => (timers.delete(owner), work());
+  timers.set(owner, setTimeout(run, delay));
 }
 
 /* Text that was not sent -------------------------------------------------- */
@@ -400,18 +403,19 @@ const altered = (field) => {
 const inUse = (region) =>
   $$("input:not([type=hidden]), select, textarea", region).some((field) => field === document.activeElement || altered(field));
 
-let latest = 0;
-let shown;
+// The last request of each region. An earlier one that answers late is ignored.
+const waiting = new Map();
 async function swap(target, selector, push) {
-  const turn = ++latest;
-  shown = target;
+  const turn = {};
+  waiting.set(selector, turn);
+  const current = () => waiting.get(selector) === turn;
   const region = $(selector);
   region?.setAttribute("data-swapping", "");
   busy(true);
   try {
     const reply = await fetch(target, { headers: { accept: "text/html" } });
     const page = new DOMParser().parseFromString(await reply.text(), "text/html");
-    if (turn !== latest) return;
+    if (!current()) return;
     const fresh = $(selector, page);
     if (!fresh || !region) return location.assign(target);
     if (push) history.pushState({ swap: selector }, "", target);
@@ -423,9 +427,12 @@ async function swap(target, selector, push) {
     const news = $("[data-say], caption, .empty h2", fresh);
     if (news) later(speaker, 700, () => announce(news.textContent));
   } catch {
-    location.assign(target);
+    if (current()) location.assign(target);
   } finally {
-    if (turn === latest) busy(false);
+    if (current()) {
+      waiting.delete(selector);
+      busy(waiting.size > 0);
+    }
   }
 }
 // A link to a part of the same page also lands here, and must not lose a half-written form.

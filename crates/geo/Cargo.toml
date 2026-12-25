@@ -6,13 +6,21 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+calamine.workspace = true
 chrono.workspace = true
+csv.workspace = true
+flate2.workspace = true
 futures.workspace = true
+h3o.workspace = true
+hex.workspace = true
 http.workspace = true
+i_overlay.workspace = true
 maud.workspace = true
+parking_lot.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 traza-cases.workspace = true

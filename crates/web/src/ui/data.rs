@@ -70,13 +70,14 @@ impl From<&str> for Cell {
     }
 }
 
-/// Rows of records. On small screens each row becomes a labelled block.
+/// Rows of records. On small screens each row becomes a labelled block, unless it is compact.
 pub struct Table {
     pub caption: Option<String>,
     pub label: Option<String>,
     pub columns: Vec<Column>,
     pub rows: Vec<Vec<Cell>>,
     pub footer: Option<Vec<Cell>>,
+    pub compact: bool,
 }
 
 pub fn table<C: Into<Column>>(columns: impl IntoIterator<Item = C>) -> Table {
@@ -86,6 +87,7 @@ pub fn table<C: Into<Column>>(columns: impl IntoIterator<Item = C>) -> Table {
         columns: columns.into_iter().map(Into::into).collect(),
         rows: Vec::new(),
         footer: None,
+        compact: false,
     }
 }
 
@@ -116,6 +118,12 @@ impl Table {
         self.footer = Some(row);
         self
     }
+    /// Keeps its columns on a phone, for two or three short ones.
+    #[must_use]
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self
+    }
 
     fn class(column: &Column) -> Option<&'static str> {
         match (column.num, column.fit) {
@@ -137,7 +145,7 @@ impl ToHtml for Table {
         let req = Req::current();
         let label = self.label.as_ref().or(self.caption.as_ref());
         out.push(html! {
-            div.table.stacked tabindex="0" role="region"
+            div.table.stacked[!self.compact] tabindex="0" role="region"
                 aria-label=(label.map_or("Tabla", String::as_str)) {
                 table {
                     @if let Some(caption) = &self.caption { caption { (caption) } }
