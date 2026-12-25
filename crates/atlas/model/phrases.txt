@@ -38,10 +38,13 @@ soporte registro => informacion.medio_conservacion #categoria
 soporte medio registro => informacion.medio_conservacion #categoria
 soporte documental => informacion.medio_conservacion #categoria
 fecha generacion informacion => informacion.fecha@generacion
-fecha generacion => informacion.fecha@generacion
+fecha generacion => *.fecha@generacion
 fecha ingreso activo archivo => informacion.fecha@ingreso al archivo
 fecha publicacion informacion => informacion.fecha@publicacion
-fecha publicacion => informacion.fecha@publicacion
+fecha publicacion => *.fecha@publicacion
+fecha registro => *.fecha@registro
+fecha aprobacion => *.fecha@aprobacion
+fecha entrega => *.fecha@entrega
 fecha actualizacion => *.fecha@actualizacion
 frecuencia generacion informacion => informacion.frecuencia@generacion
 frecuencia generacion => informacion.frecuencia@generacion
@@ -323,6 +326,10 @@ no contrato => contrato.codigo
 = contratista => proveedor.nombre
 nombre contratista => proveedor.nombre
 nit contratista => proveedor.nit
+documento contratista => proveedor.nit
+identificacion contratista => proveedor.nit
+numero identificacion contratista => proveedor.nit
+cedula contratista => proveedor.documento
 documento proveedor => proveedor.nit
 valor contrato => contrato.valor
 valor total contrato => contrato.valor@total
@@ -699,7 +706,7 @@ pais residencia => pais.nombre@residencia
 tipo vinculacion => servidor.tipo@vinculacion
 dedicacion => servidor.categoria@dedicacion
 asignacion basica => salario.valor@asignacion basica
-fecha ingreso => servidor.fecha_inicio
+fecha ingreso => *.fecha_inicio@ingreso
 formacion academica => servidor.nivel_educativo
 experiencia laboral => servidor.duracion@experiencia
 codigo sigep => entidad.codigo@sigep
@@ -1370,7 +1377,7 @@ size ent => informacion.cantidad@registros
 sentido agregado => expediente.resultado@sentido de la decision #categoria
 
 ## Names that a word in common sent to the wrong place
-pendiente/n => suelo.porcentaje@pendiente
+= pendiente/n => suelo.porcentaje@pendiente
 = pendiente/t => suelo.categoria@pendiente
 pendiente terreno => suelo.categoria@pendiente
 rango pendiente => suelo.categoria@pendiente
@@ -1403,3 +1410,39 @@ cuenta bancaria => proveedor.codigo@cuenta bancaria !personal
 == year rainfall(mm) => agua.volumen@lluvia del ano
 == hour rainfall(mm) => agua.volumen@lluvia de la hora
 == total rainfall(mm) => agua.volumen@lluvia acumulada
+
+# The number of the row in its file
+== item/n => *.tecnico@item
+== items/n => *.tecnico@item
+== ítem/n => *.tecnico@item
+== no item/n => *.tecnico@item
+== numero de item/n => *.tecnico@item
+== fila/n => *.tecnico@fila
+
+# The branch of the State an office belongs to, and fines in minimum wages
+= rama => entidad.categoria@rama
+rama entidad => entidad.categoria@rama
+rama poder => entidad.categoria@rama
+== smmlv => *.cantidad@salarios minimos mensuales #decimal
+== smlmv => *.cantidad@salarios minimos mensuales #decimal
+== smlv => *.cantidad@salarios minimos mensuales #decimal
+== smdlv => *.cantidad@salarios minimos diarios #decimal
+
+# Regimes that are not of health
+regimen contratacion => contrato.categoria@regimen de contratacion
+regimen contractual => contrato.categoria@regimen de contratacion
+regimen tributario => empresa.categoria@regimen tributario
+regimen iva => empresa.categoria@regimen tributario
+regimen juridico => *.categoria@regimen juridico
+regimen laboral => empleo.categoria@regimen laboral
+regimen tenencia => predio.categoria@tenencia
+regimen propiedad => predio.categoria@regimen de propiedad
+regimen aduanero => producto.categoria@regimen aduanero
+regimen importacion => producto.categoria@regimen aduanero
+regimen humedad => suelo.categoria@regimen de humedad
+regimen temperatura => suelo.categoria@regimen de temperatura
+
+# Parts of an office
+unidad funcional => dependencia.nombre@unidad funcional
+codigo unidad funcional => dependencia.codigo@unidad funcional
+codigo dependencia => dependencia.codigo

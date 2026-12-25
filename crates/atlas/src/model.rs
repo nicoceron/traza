@@ -62,6 +62,18 @@ pub struct Trait {
     pub convert: &'static str,
 }
 
+/// Whether a column may leave its publisher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Privacy {
+    Open,
+    /// A company in some rows and a person in others. Only the rows of companies can come.
+    Mixed,
+    /// About someone's health, origin, beliefs or orientation. Only in totals, never per person.
+    Sensitive,
+    /// Points to one person. Traza never brings it.
+    Personal,
+}
+
 /// A name with a fixed meaning.
 #[derive(Debug)]
 pub struct Phrase {
@@ -75,8 +87,22 @@ pub struct Phrase {
     pub says: &'static Trait,
     pub detail: Option<&'static str>,
     pub convert: Option<&'static str>,
-    pub personal: bool,
-    pub sensitive: bool,
+    pub privacy: Option<Privacy>,
+}
+
+/// A table whose columns were read one by one beside what its publisher explains.
+#[derive(Debug, Default)]
+pub struct Checked {
+    /// Whether each row is a person, when the rules could not tell.
+    pub people: Option<bool>,
+    /// What the rules had read wrong, by the name of the column in the source.
+    columns: HashMap<&'static str, Phrase>,
+}
+
+impl Checked {
+    pub fn column(&self, field: &str) -> Option<&Phrase> {
+        self.columns.get(field)
+    }
 }
 
 impl Phrase {
@@ -149,6 +175,7 @@ pub struct Model {
     within: HashMap<(&'static str, String), Vec<Phrase>>,
     /// Tables whose class was decided by reading them.
     reviewed: HashMap<&'static str, usize>,
+    checked: HashMap<&'static str, Checked>,
 }
 
 static MODEL: LazyLock<Model> = LazyLock::new(Model::load);
@@ -165,6 +192,7 @@ const RECORDS: &str = include_str!("../model/records.txt");
 const TOPICS: &str = include_str!("../model/topics.txt");
 const WITHIN: &str = include_str!("../model/within.txt");
 const REVIEWED: &str = include_str!("../model/reviewed.txt");
+const COLUMNS: &str = include_str!("../model/columns.txt");
 /// Words that publishers use in their descriptions. `examples/lint.rs` writes the list.
 const SPANISH: &str = include_str!("../model/spanish.txt");
 
@@ -180,6 +208,11 @@ impl Model {
     /// The class someone gave a table after reading it, when the rules could not tell.
     pub fn reviewed(&'static self, table: &str) -> Option<&'static Record> {
         self.records.get(*self.reviewed.get(table)?)
+    }
+
+    /// What someone found by reading every column of a table.
+    pub fn checked(&self, table: &str) -> Option<&Checked> {
+        self.checked.get(table)
     }
 
     pub fn record(&self, id: &str) -> Option<&Record> {
@@ -319,7 +352,39 @@ impl Model {
                 assert!(reviewed.insert(table, at).is_none(), "{table} was reviewed twice");
             }
         }
-        Self { vocabulary, things, says, topics, records, terms, phrases, exact, within, reviewed }
+        let mut checked: HashMap<&'static str, Checked> = HashMap::new();
+        let mut last = "";
+        for line in lines(COLUMNS) {
+            if let Some((field, _)) = line.split_once("=>") {
+                let rule = phrase(line, &vocabulary, things, says);
+                let table = checked.get_mut(last).unwrap_or_else(|| panic!("no table for {line}"));
+                assert!(table.columns.insert(field.trim(), rule).is_none(), "{last} {field} twice");
+                continue;
+            }
+            let (table, people) = line.split_once(':').expect("table: or field => meaning");
+            let people = match people.trim() {
+                "" => None,
+                "people" => Some(true),
+                "not people" => Some(false),
+                other => panic!("unknown mark {other}"),
+            };
+            let fresh = checked.insert(table, Checked { people, ..Checked::default() });
+            assert!(fresh.is_none(), "{table} was read twice");
+            last = table;
+        }
+        Self {
+            vocabulary,
+            things,
+            says,
+            topics,
+            records,
+            terms,
+            phrases,
+            exact,
+            within,
+            reviewed,
+            checked,
+        }
     }
 }
 
@@ -411,14 +476,16 @@ fn phrase(
         _ => (written, None),
     };
     let mut meaning = meaning.trim();
-    let (mut convert, mut personal, mut sensitive) = (None, false, false);
+    let (mut convert, mut privacy) = (None, None);
     while let Some((rest, mark)) = meaning.rsplit_once(' ')
         && let Some(sign) = mark.chars().next().filter(|c| matches!(c, '#' | '!'))
     {
         match (sign, &mark[1..]) {
             ('#', name) => convert = Some(name),
-            (_, "personal") => personal = true,
-            (_, "sensitive") => sensitive = true,
+            (_, "personal") => privacy = Some(Privacy::Personal),
+            (_, "sensitive") => privacy = Some(Privacy::Sensitive),
+            (_, "mixed") => privacy = Some(Privacy::Mixed),
+            (_, "open") => privacy = Some(Privacy::Open),
             (_, other) => panic!("unknown mark {other}"),
         }
         meaning = rest.trim();
@@ -438,8 +505,7 @@ fn phrase(
         says: all.iter().find(|other| other.id == says).unwrap_or_else(|| panic!("{line}")),
         detail,
         convert,
-        personal,
-        sensitive,
+        privacy,
     }
 }
 

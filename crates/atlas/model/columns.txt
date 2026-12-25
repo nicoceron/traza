@@ -1,0 +1,391 @@
+# Tables read column by column beside what their publisher explains.
+# table: [people | not people]
+# field => thing.trait[@qualifier] [#conversion] [!personal | !mixed | !sensitive | !open]
+#
+# A column that is not listed was right as the rules read it. All of a listed table count as
+# checked. `mixed` holds a company in some rows and a person in others.
+
+# Payments: SECOP II, plan de pagos
+uymx-8p3j: not people
+fecha_de_vencimiento => contrato.fecha@vencimiento del pago
+plan_de_recepci_n => contrato.nombre@plan de recepcion
+compromiso_presupuestal => presupuesto.codigo@compromiso
+id_de_pago => contrato.codigo@pago
+fecha_de_recepcion => contrato.fecha@recepcion de la factura
+fecha_de_emisi_n => contrato.fecha@emision del pago
+fecha_de_emision => contrato.fecha@emision de la factura
+estado => contrato.estado@pago
+fecha_de_entrega_original => contrato.fecha@entrega original
+fecha_de_recepci_n_original => contrato.fecha@recepcion original
+fecha_real_de_pago => contrato.fecha@pago real
+fecha_estimada_de_pago => contrato.fecha@pago estimado
+numero_de_factura => documento.codigo@factura
+n_mero_de_radicaci_n => solicitud.codigo@radicacion de la factura
+documento_supervisor => responsable.documento@supervisor
+nombre_supervisor => responsable.nombre@supervisor
+tipo_documento_supervisor => responsable.tipo_documento@supervisor
+aprobado_por => responsable.nombre@aprueba el pago
+valor_total => contrato.valor@pago total
+valor_a_pagar => contrato.valor@por pagar
+valor_neto => contrato.valor@pago neto
+notas => contrato.observacion@pago !mixed
+
+# Contracts: SECOP II, contratos electrónicos
+jbjy-vk9h: not people
+orden => entidad.categoria@orden
+sector => entidad.categoria@sector
+localizaci_n => entidad.descripcion@ubicacion
+referencia_del_contrato => contrato.codigo@referencia de la entidad
+proceso_de_compra => proceso_compra.codigo
+descripcion_del_proceso => proceso_compra.objeto
+proveedor_adjudicado => proveedor.nombre !mixed
+es_grupo => proveedor.marca@grupo
+es_pyme => proveedor.marca@pyme
+habilita_pago_adelantado => contrato.marca@pago adelantado
+obligaci_n_ambiental => contrato.marca@obligacion ambiental
+obligaciones_postconsumo => contrato.marca@obligacion posconsumo
+origen_de_los_recursos => presupuesto.fuente@origen de los recursos
+destino_gasto => gasto.tipo@destino
+condiciones_de_entrega => contrato.requisito@entrega
+valor_de_pago_adelantado => contrato.valor@pago adelantado
+valor_facturado => contrato.valor@facturado
+valor_pendiente_de_pago => contrato.valor@pendiente de pago
+valor_pendiente_de => contrato.valor@pendiente de amortizar
+valor_pendiente_de_ejecucion => contrato.valor@pendiente de ejecutar
+saldo_cdp => presupuesto.valor@saldo del cdp
+saldo_vigencia => presupuesto.valor@saldo de la vigencia
+espostconflicto => contrato.marca@posconflicto
+dias_adicionados => contrato.duracion@adicionada en dias
+puntos_del_acuerdo => contrato.categoria@punto del acuerdo de paz
+pilares_del_acuerdo => contrato.categoria@pilar del acuerdo de paz
+presupuesto_general_de_la_nacion_pgn => presupuesto.valor@presupuesto general de la nacion
+sistema_general_de_participaciones => presupuesto.valor@sistema general de participaciones
+sistema_general_de_regal_as => presupuesto.valor@sistema general de regalias
+recursos_propios_alcald_as_gobernaciones_y_resguardos_ind_genas_ => presupuesto.valor@recursos propios de alcaldias gobernaciones y resguardos
+recursos_de_credito => presupuesto.valor@recursos de credito
+recursos_propios => presupuesto.valor@otros recursos
+duraci_n_del_contrato => contrato.duracion #texto
+fecha_de_notificaci_n_de_prorrogaci_n => contrato.fecha@notificacion de prorroga
+el_contrato_puede_ser_prorrogado => contrato.marca@prorrogable
+nombre_ordenador_del_gasto => responsable.nombre@ordenador del gasto
+tipo_de_documento_ordenador_del_gasto => responsable.tipo_documento@ordenador del gasto
+n_mero_de_documento_ordenador_del_gasto => responsable.documento@ordenador del gasto
+nombre_supervisor => responsable.nombre@supervisor
+tipo_de_documento_supervisor => responsable.tipo_documento@supervisor
+n_mero_de_documento_supervisor => responsable.documento@supervisor
+nombre_ordenador_de_pago => responsable.nombre@ordenador de pago
+tipo_de_documento_ordenador_de_pago => responsable.tipo_documento@ordenador de pago
+n_mero_de_documento_ordenador_de_pago => responsable.documento@ordenador de pago
+documentos_tipo => contrato.marca@documentos tipo
+descripcion_documentos_tipo => contrato.descripcion@documentos tipo
+domicilio_representante_legal => representante.direccion !personal
+g_nero_representante_legal => representante.sexo !personal
+nacionalidad_representante_legal => representante.nacionalidad !personal
+identificaci_n_representante_legal => representante.documento
+tipo_de_identificaci_n_representante_legal => representante.tipo_documento
+direcci_n_de_ejecuci_n_del_contrato => contrato.direccion@ejecucion !open
+ultima_actualizacion => contrato.fecha@actualizacion
+
+# What changes in a contract: additions, suspensions, guarantees, progress and invoices
+cb9c-h8sn: not people
+fecharegistro => contrato.fecha@modificacion
+identificador => contrato.codigo@modificacion
+tipo => contrato.tipo@modificacion
+descripcion => contrato.descripcion@modificacion
+
+u99c-7mfm: not people
+tipo => contrato.tipo@suspension o reanudacion
+proposito_de_la_modificacion => contrato.objeto@suspension o reanudacion
+fecha_de_aprobacion => contrato.fecha@aprobacion de la suspension
+
+gjp9-cutm: not people
+valor => contrato.valor@poliza
+estado => contrato.estado@poliza
+fechadecreacionpoliza => contrato.fecha@creacion de la poliza
+beneficiario => beneficiario.nombre@poliza !mixed
+asegurado => beneficiario.nombre@asegurado !mixed
+ladopoliza => contrato.tipo@lado de la poliza
+subtipopoliza => contrato.tipo@subtipo de la poliza
+fecha_de_creacion => contrato.fecha@creacion de la garantia
+
+mfmm-jqmq: not people
+estado_del_contrato => contrato.estado@ejecucion
+referencia_de_articulos => producto.codigo@referencia
+fechadeentregareal => contrato.fecha@entrega real
+fechadeentregaesperada => contrato.fecha@entrega esperada
+porcentajedeavanceesperado => contrato.porcentaje@avance esperado
+porcentaje_de_avance_real => contrato.porcentaje@avance real
+nombreplan => contrato.nombre@plan de ejecucion
+descripci_n => contrato.descripcion@ejecucion
+
+ibyt-yi2f: not people
+usuario_pago => responsable.nombre@aprueba el pago
+id_pago => contrato.codigo@pago
+pago_confirmado => contrato.marca@pago confirmado
+fecha_factura => contrato.fecha@emision de la factura
+fecha_de_entrega => contrato.fecha@entrega de la factura
+fecha_estiamda_de_pago => contrato.fecha@pago estimado
+numero_de_factura => documento.codigo@factura
+radicado => solicitud.codigo@radicacion de la factura
+estado => contrato.estado@factura
+valor_neto => contrato.valor@factura neto
+valor_total => contrato.valor@factura total
+valor_a_pagar => contrato.valor@por pagar
+notas => contrato.observacion@factura !mixed
+
+# Who sells: SECOP II, proveedores registrados
+qmzu-gj57: not people
+es_entidad => proveedor.marca@tambien es entidad compradora
+ubicacion => proveedor.descripcion@ubicacion
+esta_activa => proveedor.marca@activo
+tipo_empresa => proveedor.tipo
+codigo_categoria_principal => producto.codigo@categoria principal #unspsc
+descripcion_categoria_principal => producto.nombre@categoria principal
+espyme => proveedor.marca@pyme
+nombre_representante_legal => representante.nombre
+telefono_representante_legal => representante.telefono
+tipo_doc_representante_legal => representante.tipo_documento
+n_mero_doc_representante_legal => representante.documento
+correo_representante_legal => representante.correo
+
+# Purchases before the contract: processes, offers, yearly plans and the State's online store
+p6dx-8zbt: not people
+entidad => entidad.nombre
+ordenentidad => entidad.categoria@orden
+codigo_pci => entidad.marca@centralizada
+id_del_proceso => proceso_compra.codigo
+referencia_del_proceso => proceso_compra.codigo@referencia de la entidad
+ppi => dependencia.codigo@unidad de contratacion
+id_del_portafolio => proceso_compra.codigo@portafolio
+nombre_del_procedimiento => proceso_compra.nombre
+descripci_n_del_procedimiento => proceso_compra.objeto
+fase => proceso_compra.estado@fase
+fecha_de_publicacion_del => proceso_compra.fecha@publicacion
+fecha_de_ultima_publicaci => proceso_compra.fecha@ultima publicacion
+fecha_de_publicacion_fase_1 => proceso_compra.fecha@publicacion de la seleccion en precalificacion
+fecha_de_publicacion_fase => proceso_compra.fecha@publicacion de la planeacion en precalificacion
+fecha_de_publicacion_fase_2 => proceso_compra.fecha@publicacion del borrador
+fecha_de_publicacion_fase_3 => proceso_compra.fecha@publicacion de la seleccion
+fecha_de_publicacion => proceso_compra.fecha@publicacion de la manifestacion de interes
+precio_base => proceso_compra.valor@precio base
+justificaci_n_modalidad_de => proceso_compra.objeto@justificacion de la modalidad
+unidad_de_duracion => proceso_compra.unidad@duracion
+fecha_de_recepcion_de => proceso_compra.fecha@recepcion de respuestas
+fecha_de_apertura_de_respuesta => proceso_compra.fecha@apertura de respuestas estimada
+fecha_de_apertura_efectiva => proceso_compra.fecha@apertura de respuestas real
+ciudad_de_la_unidad_de => municipio.nombre@unidad de contratacion
+nombre_de_la_unidad_de => dependencia.nombre@unidad de contratacion
+proveedores_invitados => proceso_compra.cantidad@proveedores invitados
+proveedores_con_invitacion => proceso_compra.cantidad@proveedores con invitacion directa
+visualizaciones_del => proceso_compra.cantidad@visitas
+proveedores_que_manifestaron => proceso_compra.cantidad@proveedores interesados
+respuestas_al_procedimiento => proceso_compra.cantidad@respuestas
+respuestas_externas => proceso_compra.cantidad@respuestas externas
+conteo_de_respuestas_a_ofertas => proceso_compra.cantidad@respuestas en ofertas
+proveedores_unicos_con => proceso_compra.cantidad@proveedores con respuesta
+id_estado_del_procedimiento => proceso_compra.estado@codigo
+estado_del_procedimiento => proceso_compra.estado
+estado_de_apertura_del_proceso => proceso_compra.estado@apertura
+estado_resumen => proceso_compra.estado@resumen
+adjudicado => proceso_compra.marca@adjudicado
+id_adjudicacion => proceso_compra.codigo@adjudicacion
+fecha_adjudicacion => proceso_compra.fecha@adjudicacion
+valor_total_adjudicacion => proceso_compra.valor@adjudicado
+nombre_del_adjudicador => responsable.nombre@adjudica
+nombre_del_proveedor => proveedor.nombre !mixed
+nit_del_proveedor_adjudicado => proveedor.nit !mixed
+codigo_principal_de_categoria => producto.codigo@categoria principal #unspsc
+categorias_adicionales => producto.codigo@categorias adicionales #texto
+subtipo_de_contrato => contrato.tipo@subtipo
+
+wi7w-2nvm: not people
+entidad_compradora => entidad.nombre
+nit_entidad_compradora => entidad.nit
+descripcion_del_procedimiento => proceso_compra.objeto
+referencia_del_proceso => proceso_compra.codigo@referencia de la entidad
+id_del_proceso_de_compra => proceso_compra.codigo
+invitacion_directa => proceso_compra.marca@invitacion directa
+fecha_de_registro => proceso_compra.fecha@registro de la oferta
+referencia_de_la_oferta => documento.codigo@referencia de la oferta
+identificador_de_la_oferta => documento.codigo@oferta
+valor_de_la_oferta => proceso_compra.valor@oferta
+
+b28v-edj8: not people
+entidad_compradora => entidad.nombre
+nit_entidad_compradora => entidad.nit
+descripcion_del_procedimiento => proceso_compra.objeto
+referencia_del_proceso => proceso_compra.codigo@referencia de la entidad
+id_del_proceso_de_compra => proceso_compra.codigo
+invitacion_directa => proceso_compra.marca@invitacion directa
+fecha_de_registro => proceso_compra.fecha@registro de la oferta
+referencia_de_la_oferta => documento.codigo@referencia de la oferta
+identificador_de_la_oferta => documento.codigo@oferta
+valor_de_la_oferta => proceso_compra.valor@oferta
+
+9sue-ezhx: not people
+fecha_de_carga_del_paa => programa.fecha@carga del plan de adquisiciones
+fecha_esperada_de_recepcion => proceso_compra.fecha@recepcion de ofertas esperada
+fecha_esperada_de_inicio => proceso_compra.fecha_inicio@esperada
+categorias_unspsc => producto.codigo@categorias #texto
+procesos_relacionados => proceso_compra.codigo@relacionados #texto
+valor_esperado_de_presupuesto => presupuesto.valor@esperado de la vigencia
+causal_de_contratacion => proceso_compra.categoria@causal
+annio => programa.anio@plan de adquisiciones
+fecha_version => programa.fecha@version del plan de adquisiciones
+grupo_de_procedimiento => proceso_compra.categoria@grupo
+seleccion_abreviada_o_acuerdo => proceso_compra.marca@acuerdo marco
+requiere_vigencias_futuras => proceso_compra.marca@requiere vigencias futuras
+estado_de_solicitud_de => proceso_compra.estado@solicitud de vigencias futuras
+origen_recursos => presupuesto.fuente@origen de los recursos
+nombre_del_contacto => responsable.nombre@contacto
+telefono_del_contacto => responsable.telefono@contacto
+correo_del_contacto => responsable.correo@contacto
+identificador_unico => programa.codigo@renglon del plan de adquisiciones
+id => programa.codigo@renglon numerico del plan de adquisiciones
+id_plan_anual_de_adquisiciones => programa.codigo@plan de adquisiciones
+id_paa_encabezado => programa.codigo@encabezado del plan de adquisiciones
+version_del_paa => programa.version@plan de adquisiciones
+unidad_de_duracion_esperada => proceso_compra.unidad@duracion esperada
+duracion_esperada => proceso_compra.duracion@esperada
+valor_total_esperado => proceso_compra.valor@esperado
+descripcion => proceso_compra.objeto
+
+rgxm-mmea: not people
+identificador_de_la_orden => contrato.codigo@orden de compra
+solicitud => solicitud.codigo@orden de compra
+actividad_economica_proveedor => actividad_economica.nombre@proveedor
+agregacion => contrato.nombre@acuerdo marco o agregacion
+total => contrato.valor
+espostconflicto => contrato.marca@posconflicto
+entidad_obigada => entidad.marca@obligada a usar la tienda
+solicitante => solicitante.nombre !personal
+fecha_vence => contrato.fecha_fin
+items => producto.descripcion
+rama_de_la_entidad => entidad.categoria@rama
+id_entidad => entidad.codigo@coupa
+
+3hdv-smhz: not people
+orden_de_compra => contrato.codigo@orden de compra
+qty => producto.cantidad
+price => producto.valor@unitario
+line_total => producto.valor@total
+unidad_de_medida => producto.unidad
+cdp => presupuesto.codigo@cdp
+
+# Fines and sanctions in public purchases
+it5q-hg94: not people
+descripcion_otro_tipo_de => infraccion.descripcion@otro tipo de sancion
+codigo_entidad_creadora => entidad.codigo
+nombre_entidad_creadora => entidad.nombre
+as_codigo_proveedor_objeto => proveedor.codigo
+nombre_proveedor_objeto_de => proveedor.nombre !mixed
+aplico_garantias => infraccion.marca@aplico garantias
+referencia_proceso => proceso_compra.codigo@referencia de la entidad
+numero_de_acto => norma.codigo@acto que sanciona
+fecha_evento => infraccion.fecha
+
+4n4q-k399: not people
+documento_contratista => proveedor.nit !mixed
+orden => entidad.categoria@orden
+nivel => entidad.categoria@nivel
+municipio => municipio.nombre@proveedor
+ruta_de_proceso => proceso_compra.enlace
+fecha_de_publicacion => infraccion.fecha@publicacion
+
+73dx-n59j: not people
+sector => empresa.categoria@sector
+conducta => infraccion.causa@conducta
+multado => proveedor.nombre@multado !mixed
+fecha_emitida => infraccion.fecha
+res_sancion => norma.codigo@acto que sanciona
+radicado => expediente.codigo
+
+rq4n-pzga: not people
+sancion => infraccion.descripcion
+producto => producto.categoria@naturaleza
+numero_proceso => expediente.codigo
+identificaci_n => proveedor.nit@sancionado !mixed
+presunto_infractor => proveedor.nombre@sancionado !mixed
+numero_constancia_ejecutoria => documento.codigo@constancia ejecutoria
+motivo_sancion_naturaleza => infraccion.causa
+
+# Spending of cities, departments and other public offices: CUIPO
+4f7r-epif: not people
+cod_programatico_mga => programa.codigo@mga
+nom_programatico_mga => programa.nombre@mga
+cod_seccion_presupuestal => rubro.codigo@seccion presupuestal
+nom_seccion_presupuestal => rubro.nombre@seccion presupuestal
+cod_situacion_de_fondos => presupuesto.categoria@situacion de fondos codigo
+nom_situacion_de_fondos => presupuesto.categoria@situacion de fondos
+nom_terceros => proveedor.nombre@tercero !mixed
+cod_terceros => proveedor.codigo@tercero !mixed
+nom_sector => presupuesto.categoria@sector
+cod_sector => presupuesto.categoria@sector codigo
+cod_vigencia_del_gasto => presupuesto.categoria@vigencia del gasto codigo
+nom_vigencia_del_gasto => presupuesto.categoria@vigencia del gasto
+cod_cpc => producto.codigo@clasificacion central de productos
+nom_cpc => producto.nombre@clasificacion central de productos
+nom_politica_publica => programa.nombre@politica publica
+cod_politica_publica => programa.codigo@politica publica
+cod_sectorial => presupuesto.codigo@detalle sectorial
+nom_sectorial => presupuesto.nombre@detalle sectorial
+ambito_codigo => entidad.categoria@ambito codigo
+ambito_nombre => entidad.categoria@ambito
+pagos => presupuesto.valor@pagos
+obligaciones => presupuesto.valor@obligaciones
+compromisos => presupuesto.valor@compromisos
+codigo_entidad => entidad.codigo@chip
+
+# Investment projects and their contracts: DNP
+uwns-mbwd: not people
+horizonte => proyecto.periodo@horizonte #texto
+referenciacontrato => contrato.codigo@referencia de la entidad
+
+# Companies: the registry of the chambers of commerce
+c82u-588k: not people
+codigo_camara => entidad.codigo@camara de comercio
+camara_comercio => entidad.nombre@camara de comercio
+numero_identificacion => empresa.nit@identificacion !mixed
+razon_social => empresa.nombre !mixed
+primer_apellido => persona.nombre@primer apellido
+segundo_apellido => persona.nombre@segundo apellido
+primer_nombre => persona.nombre@primer nombre
+segundo_nombre => persona.nombre@segundo nombre
+cod_ciiu_act_econ_pri => actividad_economica.codigo #ciiu
+cod_ciiu_act_econ_sec => actividad_economica.codigo@segunda #ciiu
+codigo_tipo_sociedad => empresa.tipo@sociedad codigo
+tipo_sociedad => empresa.tipo@sociedad
+codigo_organizacion_juridica => empresa.tipo@organizacion juridica codigo
+num_identificacion_representante_legal => representante.documento
+clase_identificacion_rl => representante.tipo_documento
+inscripcion_proponente => matricula.codigo@proponente
+sigla => empresa.sigla !mixed
+
+# Companies: what they report to the superintendence of companies
+6hqw-m3dm: not people
+nit => empresa.nit
+punto_entrada => estado_financiero.tipo@punto de entrada
+id_punto_entrada => estado_financiero.tipo@punto de entrada codigo
+taxonomia => estado_financiero.version@taxonomia
+id_taxonomia => estado_financiero.codigo@taxonomia
+codigo_instancia => estado_financiero.codigo@informe
+numero_radicado => solicitud.codigo@radicacion del informe
+valor => estado_financiero.dato
+
+prwj-nzxa: not people
+nit => empresa.nit
+punto_entrada => estado_financiero.tipo@punto de entrada
+id_punto_entrada => estado_financiero.tipo@punto de entrada codigo
+taxonomia => estado_financiero.version@taxonomia
+id_taxonomia => estado_financiero.codigo@taxonomia
+codigo_instancia => estado_financiero.codigo@informe
+numero_radicado => solicitud.codigo@radicacion del informe
+
+pfdp-zks5: not people
+nit => empresa.nit
+punto_entrada => estado_financiero.tipo@punto de entrada
+id_punto_entrada => estado_financiero.tipo@punto de entrada codigo
+taxonomia => estado_financiero.version@taxonomia
+id_taxonomia => estado_financiero.codigo@taxonomia
+codigo_instancia => estado_financiero.codigo@informe
+numero_radicado => solicitud.codigo@radicacion del informe
