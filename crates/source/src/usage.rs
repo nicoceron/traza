@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 use traza_db::{Actor, Event, Row, Tx, rusqlite, sealed};
-use traza_kit::{At, Error, Result, choice, digest};
+use traza_kit::{At, Error, Result, choice, digest, error::explain};
 use traza_web::Req;
 
 use crate::{budget, ledger, month::Month};
@@ -52,6 +52,19 @@ choice! {
         Account = "service_account" => "Una clave de acceso",
         Scheduler = "scheduler" => "Traza, según lo programado",
     }
+}
+
+/// Why something did not finish, for people who do not know its codes.
+pub fn why(code: &str) -> Option<&'static str> {
+    Some(match code {
+        EXPIRED => "Empezó y no dijo cómo terminó",
+        "LIVE_DATA_OFF" => "Las consultas en vivo estaban apagadas",
+        budget::EXHAUSTED => "Se acabó el límite de consumo",
+        "SOURCE_UNAVAILABLE" => "La fuente no respondió",
+        "SOURCE_RESTING" | "SOURCE_BUSY" | "SOURCE_RATE_LIMITED" => "La fuente pidió esperar",
+        code if code.starts_with("CAPABILITY_") => "La fuente estaba cerrada",
+        code => explain(code)?.trim_end_matches('.'),
+    })
 }
 
 /// Why a run did not start. It is saved before any source is asked.

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use traza_cases::screening::source_name;
 use traza_db::{Actor, Names};
-use traza_kit::{Page as Slice, error::explain, fmt, time, unchecked};
+use traza_kit::{Page as Slice, fmt, time, unchecked};
 use traza_web::{
     Caller, Html, Out, Page, Query, Routes, html,
     ui::{self, Column, Mark, Section, Tone, chart::Chart},
@@ -16,7 +16,7 @@ use crate::{
     budget::{Metric, Standing, Status},
     month::Month,
     summary::{self, Breakdown, Shown, Summary},
-    usage::{Attempt, Initiator, Outcome, Refusal, Workflow},
+    usage::{Attempt, Initiator, Outcome, Refusal, Workflow, why},
 };
 
 pub(super) fn routes() -> Routes {
@@ -398,13 +398,7 @@ fn reason(attempt: &Attempt) -> Option<String> {
     if !matches!(attempt.outcome, Outcome::Partial | Outcome::Failed | Outcome::Interrupted) {
         return None;
     }
-    let text = match attempt.error_code.as_deref()? {
-        "RUN_LEASE_EXPIRED" => "Empezó y no dijo cómo terminó",
-        "LIVE_DATA_OFF" => "Las consultas en vivo estaban apagadas",
-        code if code.starts_with("CAPABILITY_") => "La fuente estaba cerrada",
-        code => explain(code).unwrap_or("Traza no pudo terminarlo"),
-    };
-    Some(text.trim_end_matches('.').into())
+    Some(why(attempt.error_code.as_deref()?).unwrap_or("Traza no pudo terminarlo").into())
 }
 
 fn full(refusal: &Refusal) -> String {

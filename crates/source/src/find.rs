@@ -1,29 +1,69 @@
-//! Answers the search box with sources and with descriptions of their data.
+//! Answers the search box with sources, descriptions of their data and the pages about both.
 
 use traza_kit::{
     Result,
-    text::{fold, words},
+    text::{mentions, words},
 };
 use traza_web::{Caller, Finder, Hit};
 
-use crate::{catalog, contract, ui};
+use crate::{capability, catalog, contract, ui};
 
 pub(crate) struct Find;
 
+/// A page, who may open it and the words that people use when they look for it.
+struct Place {
+    title: &'static str,
+    detail: &'static str,
+    href: &'static str,
+    permission: &'static str,
+    words: &'static str,
+}
+
+const PLACES: [Place; 3] = [
+    Place {
+        title: "Estado de las fuentes",
+        detail: "Cuáles responden y cuáles están en pausa",
+        href: "/source-operations",
+        permission: "source:operate",
+        words: "estado de las fuentes pausa pausar capas versiones directorio",
+    },
+    Place {
+        title: "Significado de los datos",
+        detail: "Descripciones por revisar",
+        href: "/meaning-review",
+        permission: "semantics:review",
+        words: "significado de los datos descripciones revisar aprobar campos unidades",
+    },
+    Place {
+        title: "Consumo",
+        detail: "Cuánto se ha usado y qué límites hay",
+        href: "/usage",
+        permission: "usage:read",
+        words: "consumo uso limites presupuesto gasto verificaciones intentos",
+    },
+];
+
 impl Finder for Find {
     fn find(&self, caller: &Caller, query: &str, limit: usize) -> Result<Vec<Hit>> {
-        let mut hits = Vec::new();
+        if words(query).is_empty() {
+            return Ok(Vec::new());
+        }
+        let places = PLACES
+            .iter()
+            .filter(|place| caller.can(place.permission) && mentions(place.words, query));
+        let mut hits: Vec<Hit> = places
+            .map(|place| Hit {
+                group: "Fuentes y consumo",
+                title: place.title.into(),
+                detail: place.detail.into(),
+                href: place.href.into(),
+            })
+            .collect();
         if caller.can("source:operate") {
-            let found = catalog::ALL.iter().filter(|binding| matches(query, binding.label));
-            hits.extend(found.map(|binding| Hit {
-                group: "Fuentes",
-                title: binding.label.into(),
-                detail: binding.description.into(),
-                href: ui::href(&binding.capability_id),
-            }));
+            hits.extend(sources(caller, query, limit)?);
         }
         if caller.can("semantics:review") {
-            let found = contract::all().iter().filter(|contract| matches(query, &contract.title));
+            let found = contract::all().iter().filter(|contract| mentions(&contract.title, query));
             hits.extend(found.map(|contract| Hit {
                 group: "Significado de los datos",
                 title: contract.title.clone(),
@@ -36,8 +76,20 @@ impl Finder for Find {
     }
 }
 
-/// Every word of the question is in the text, whatever its accents and capitals.
-pub(crate) fn matches(query: &str, text: &str) -> bool {
-    let text = fold(text);
-    words(query).iter().all(|word| text.contains(word))
+/// Sources with how they are now, which is what somebody who runs them looks for.
+fn sources(caller: &Caller, query: &str, limit: usize) -> Result<Vec<Hit>> {
+    let found = catalog::ALL.iter().filter(|binding| mentions(binding.label, query)).take(limit);
+    caller.read(|tx| {
+        found
+            .map(|binding| {
+                let serving = capability::serving(tx, &binding.capability_id)?;
+                Ok(Hit {
+                    group: "Fuentes y consumo",
+                    title: binding.label.into(),
+                    detail: serving.state.label().into(),
+                    href: ui::href(&binding.capability_id),
+                })
+            })
+            .collect()
+    })
 }

@@ -126,6 +126,21 @@ impl Supply {
         }
     }
 
+    /// Whether this installation can answer with it at all.
+    fn answers(&self, lake: &Lake, runs: &[Run]) -> Result<bool> {
+        let live = lake.net().access() != Access::Off;
+        Ok(match self {
+            Self::Tables(_) => live || !self.copies().is_empty(),
+            Self::Layer(edition) => edition.is_some(),
+            Self::BuiltIn => true,
+            // Sample lists travel with the sample tables.
+            Self::Lists => {
+                live || !runs.is_empty()
+                    || lake.downloaded()?.iter().any(|copy| copy.manifest.sample)
+            }
+        })
+    }
+
     /// Tables that only the portal has.
     fn remote(&self) -> usize {
         match self {
@@ -135,20 +150,31 @@ impl Supply {
     }
 }
 
+choice! {
+    /// What a group answers with in this installation.
+    pub enum Stock {
+        Nothing = "nothing" => "Sin datos",
+        Sample = "sample" => "Datos de ejemplo",
+        Published = "published" => "Datos publicados",
+    }
+}
+
+/// The same question for people who do not run the sources.
+pub fn stock(tx: &Tx, lake: &Lake, id: &str) -> Result<Stock> {
+    let supply = Supply::of(lake, id)?;
+    if !supply.answers(lake, &runs(tx, lake, id, &supply)?)? {
+        return Ok(Stock::Nothing);
+    }
+    let sample = supply.copies().iter().any(|copy| copy.sample);
+    Ok(if sample { Stock::Sample } else { Stock::Published })
+}
+
 /// Looks at one group as it is now.
 pub fn runtime(tx: &Tx, lake: &Lake, id: &str) -> Result<Runtime> {
     let supply = Supply::of(lake, id)?;
     let live = lake.net().access() != Access::Off;
     let runs = runs(tx, lake, id, &supply)?;
-    let configured = match &supply {
-        Supply::Tables(_) => live || !supply.copies().is_empty(),
-        Supply::Layer(edition) => edition.is_some(),
-        Supply::BuiltIn => true,
-        // Sample lists travel with the sample tables.
-        Supply::Lists => {
-            live || !runs.is_empty() || lake.downloaded()?.iter().any(|copy| copy.manifest.sample)
-        }
-    };
+    let configured = supply.answers(lake, &runs)?;
     let gates = if configured {
         vec![schema(tx, &supply, live)?, freshness(tx, id, &supply, &runs), budget(&supply)]
     } else {

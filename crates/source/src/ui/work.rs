@@ -27,7 +27,7 @@ pub(super) fn list(impact: &Impact) -> Html {
                 }
             }
         }
-        @if total > named { p.muted { "Aquí ves los primeros " (named) "." } }
+        @if total > named { p { a href={ "/support/afectado/" (impact.capability_id) } { "Ver todo lo que la usa" } } }
     }
 }
 

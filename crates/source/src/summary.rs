@@ -282,3 +282,16 @@ pub fn unsuccessful(tx: &Tx, before: Option<&[String; 3]>, limit: usize) -> Resu
     )?;
     rows.iter().map(open).collect()
 }
+
+/// The last attempt that did not finish well under a reference. Callers decide who may see it.
+pub fn traced(tx: &Tx, trace: &str) -> Result<Option<Attempt>> {
+    let row = tx.one(
+        &format!(
+            "{ROW} AND a.trace_id = ?2 AND a.outcome IN {UNSUCCESSFUL}
+             ORDER BY a.occurred_key DESC, a.attempt_id DESC LIMIT 1"
+        ),
+        (tx.tenant()?, trace),
+        stored,
+    )?;
+    row.as_ref().map(open).transpose()
+}

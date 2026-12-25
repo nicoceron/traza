@@ -14,6 +14,9 @@ const RECEIPTS: &str = "usage_operation";
 /// Largest limit that makes sense.
 pub(crate) const MOST: i64 = 1_000_000;
 
+/// What a refused run says about itself.
+pub(crate) const EXHAUSTED: &str = "USAGE_BUDGET_EXHAUSTED";
+
 choice! {
     pub enum Scope {
         Workspace = "workspace" => "Todo el espacio de trabajo",
@@ -197,7 +200,7 @@ pub(crate) fn refusal(budgets: &[Status], required: i64) -> Option<Refusal> {
     budgets.iter().find_map(|status| {
         let limit = status.budget.limit?;
         (status.consumed + status.reserved + required > limit).then(|| Refusal {
-            code: "USAGE_BUDGET_EXHAUSTED".into(),
+            code: EXHAUSTED.into(),
             budget_id: status.budget.budget_id.clone(),
             scope: status.budget.scope.as_str().into(),
             credential_id: status.budget.credential_id.clone(),

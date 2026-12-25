@@ -5,6 +5,7 @@ mod app;
 pub mod assets;
 mod boundary;
 mod extract;
+mod failures;
 mod fault;
 mod flash;
 mod jobs;
@@ -17,6 +18,7 @@ pub use app::{App, Config, Finder, Gate, Hit, Job, Mode, Req, Shared, Via, Viewe
 pub use axum::{self, extract::Path, response::Response};
 pub use boundary::serve;
 pub use extract::{Body, Caller, Form, Json, Key, Query, Upload, UploadField};
+pub use failures::{Failure, Failures};
 pub use fault::{Fault, Out};
 pub use flash::{Flash, cookie, redirect, redirect_with};
 pub use maud::{Html, ToHtml, html};

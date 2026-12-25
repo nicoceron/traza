@@ -65,6 +65,7 @@ fn record(cases: &Cases, item: &Evidence, blocked: &BTreeSet<String>) -> Html {
                 ("Versión de la fuente", html! { (item.source_revision) }),
                 ("SHA-256", html! { code { (item.sha256) } }),
             ])))
+            p { a href={ "problemas?evidencia=" (item.evidence_id) } { "Ver o reportar un problema con esta evidencia" } }
         }
     }
 }

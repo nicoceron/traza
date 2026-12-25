@@ -311,18 +311,34 @@ pub fn affected(
     cursor: Option<&str>,
     limit: usize,
 ) -> Result<Page<Affected>> {
-    tx.require("case:read")?;
-    let binding = catalog::find(id).ok_or_else(capability::unknown)?;
-    let serving = capability::serving(tx, id)?;
-    if serving.state == State::Active {
+    if known(tx, id)?.1.state == State::Active {
         return Ok(Page { items: Vec::new(), next_cursor: None });
     }
+    resting(tx, id, kind, cursor, limit)
+}
+
+/// The same work whether the source is closed or not, to know what closing it would touch.
+pub fn resting(
+    tx: &Tx,
+    id: &str,
+    kind: Work,
+    cursor: Option<&str>,
+    limit: usize,
+) -> Result<Page<Affected>> {
+    let (binding, serving) = known(tx, id)?;
     let revision = serving.decision_revision.map_or_else(|| "None".into(), |n| n.to_string());
     let scope = format!("affected:{}:{id}:{kind}:{revision}", tx.tenant()?);
     let after = cursor_decode(cursor, &scope)?.unwrap_or_default();
     let after = after.first().map(String::as_str).unwrap_or_default();
     let (items, last) = scan(tx, binding, kind, after, limit, &serving)?;
     Ok(Page { items, next_cursor: last.map(|last| cursor_encode(&scope, &[last])) })
+}
+
+/// A group and its state, for whoever may read cases.
+fn known(tx: &Tx, id: &str) -> Result<(&'static Binding, Serving)> {
+    tx.require("case:read")?;
+    let binding = catalog::find(id).ok_or_else(capability::unknown)?;
+    Ok((binding, capability::serving(tx, id)?))
 }
 
 /// How much of the workspace rests on a group. Only whoever may read cases sees it.

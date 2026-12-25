@@ -1,7 +1,7 @@
 //! What the data of each source means, for the person who has to read it and answer for it.
 
 use serde::Deserialize;
-use traza_kit::{CheckRef, Page as Slice, Str, fmt, time, unchecked};
+use traza_kit::{CheckRef, Page as Slice, Str, fmt, text::mentions, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Query, Response, Routes, html, redirect_with,
     ui::{self, Choice, Section, Tone},
@@ -11,7 +11,6 @@ use super::{People, areas, day, href, listed, meaning_href, standing, state, wor
 use crate::{
     catalog,
     contract::{Contract, Field, Receipt},
-    find::matches,
     meaning::{self, Decide, Facet, Review, Standing, Verdict},
     operations::{self, MeaningDetail, Reviewed},
 };
@@ -79,7 +78,7 @@ fn list(caller: &Caller, asked: &Asked) -> Out<Page> {
     items.retain(|item| {
         let contract = item.contract;
         asked.estado.is_none_or(|wanted| wanted == item.decision_state)
-            && matches(&asked.q, &format!("{} {}", contract.title, contract.publisher))
+            && mentions(&format!("{} {}", contract.title, contract.publisher), &asked.q)
     });
     // What closes sources or still needs a person goes first, and then what is in use.
     let urgency = |item: &Reviewed| match item.decision_state {
