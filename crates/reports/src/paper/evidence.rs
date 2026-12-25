@@ -105,7 +105,6 @@ fn own_list(item: &Evidence) -> Option<Html> {
     Some(html! {
         p { (ui::line_with(line, found.status.label())) }
         (ui::facts([
-            ("Lista propia", html! { (found.list.name) }),
             ("Versión", html! { (found.list.version) }),
             ("Entradas comparadas", html! { (fmt::int(compared)) }),
         ]))

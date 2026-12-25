@@ -36,7 +36,6 @@ pub fn show(item: &Evidence) -> Option<Html> {
     Some(html! {
         p { (ui::line_with(line, status.label())) }
         (ui::facts([
-            ("Lista propia", html! { (list.name) }),
             ("Uso", html! { (list.purpose_code.label()) }),
             ("Versión", html! { (list.version) }),
             ("Entradas comparadas", html! { (fmt::int(list.active_entries - list.expired_entries_excluded)) }),
