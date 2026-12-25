@@ -26,7 +26,7 @@ pago_contrato | Pagos y facturas de contratos | un pago previsto o una factura d
 modificacion_contrato | Cambios de contratos y procesos | un cambio hecho a un contrato o a un proceso de compra | contrato | contratacion | modificacion contrato, adicion contrato, suspension contrato |
 garantia_contrato | Garantías de contratos | una garantía de un contrato | contrato | contratacion | garantia contrato |
 avance_contrato | Avance de contratos | un avance registrado de un contrato | contrato | contratacion | avance contrato |
-recurso_contrato | Recursos de los contratos | un recurso con que se paga un contrato o un proceso de compra | contrato | contratacion | bpin proceso, compromiso presupuestal contrato, recurso contrato |
+recurso_contrato | Recursos de los contratos | un recurso con que se paga un contrato o un proceso de compra | presupuesto | contratacion | bpin proceso, compromiso presupuestal contrato, recurso contrato |
 lugar_contrato | Lugares donde se ejecutan contratos | un lugar donde se ejecuta un contrato | contrato | contratacion | ubicacion ejecucion contrato |
 archivo_contrato | Archivos de contratos y procesos | un archivo de un contrato o de un proceso de compra | documento | contratacion | archivo descarga |
 compra_tienda | Tienda Virtual del Estado | una orden de compra o un artículo comprado | contrato | contratacion | tienda virtual, tvec, compra item |

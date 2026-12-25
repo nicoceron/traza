@@ -67,7 +67,7 @@ notaria | Notaría | office | notaria |
 propiedad_horizontal | Propiedad horizontal | company | propiedad horizontal, copropiedad, conjunto residencial, edificio |
 
 # Public bodies
-entidad | Entidad pública | office | entidad, organismo, institucion, entidad contratante, entidad publica, entidad estatal, entidad afectada, entidad ejecutora, autoridad, sujeto control, sujeto vigilado, sujeto, alcaldia, gobernacion, camara, seccional, corporacion autonoma | entidad
+entidad | Entidad pública | office | entidad, organismo, institucion, entidad contratante, entidad publica, entidad estatal, entidad afectada, entidad ejecutora, autoridad, sujeto control, sujeto vigilado, sujeto, alcaldia, gobernacion, seccional, corporacion autonoma | entidad
 dependencia | Dependencia | office | dependencia, oficina, secretaria, area responsable, area dependencia, direccion territorial, subdireccion, despacho, regional, unidad administrativa, centro costos, centro gestion, subsecretaria, gerencia, vicerrectoria, seccion, division, territorial, unidad ejecutora |
 institucion_educativa | Institución educativa | office | colegio, institucion educativa, establecimiento educativo, escuela, universidad, ies, institucion educacion superior, centro educativo, plantel, jardin infantil, cdi, institucion universitaria | colegio
 sede | Sede | office | sede, sucursal, centro atencion |
@@ -124,7 +124,7 @@ moneda | Moneda o tasa de cambio | money | moneda, divisa, trm, tasa cambio, dol
 
 # Things and services
 vehiculo | Vehículo | thing | vehiculo, automotor, motocicleta, moto, bus, taxi, camion, placa, buseta, bicicleta, automovil, parque automotor, aeronave, embarcacion | placa
-equipo | Equipo o infraestructura | thing | equipo, maquinaria, infraestructura, luminaria, poste, red, dispositivo, camara seguridad, semaforo, señal, senal, subestacion, transformador, antena, computador, computadora, dotacion, mobiliario, hidrante, valvula, medidor, sensor, elemento, bien mueble |
+equipo | Equipo o infraestructura | thing | equipo, maquinaria, infraestructura, luminaria, poste, red, dispositivo, camara, camara seguridad, semaforo, señal, senal, subestacion, transformador, antena, computador, computadora, dotacion, mobiliario, hidrante, valvula, medidor, sensor, elemento, bien mueble |
 software | Sistema de información | thing | sistema informacion, software, aplicativo, plataforma, sistema, aplicacion, portal, hardware, licencia software |
 vivienda | Vivienda o edificación | thing | vivienda, edificacion, construccion, casa, apartamento, unidad habitacional, unidad residencial, unidad construccion, habitacion, cuarto, piso, bano, cocina |
 espacio | Espacio público o deportivo | thing | parque, escenario deportivo, espacio publico, cancha, polideportivo, gimnasio, plaza, zona verde, cementerio, plaza mercado, ciclorruta |
@@ -161,4 +161,4 @@ precio | Precio | idea | precio, precio promedio, precio minimo, precio maximo, 
 indicador | Indicador | idea | indicador, variable, meta, numerador, denominador, linea base, indice, avance, puntaje indicador, medicion, dimension, variable medida, serie estadistica |
 prueba_saber | Resultado de prueba académica | idea | puntaje, prueba saber, percentil, desempeno, saber 11, ingles, lectura critica, razonamiento cuantitativo, competencia ciudadana, comunicacion escrita, sociales ciudadana, ciencia natural, matematica, isce, quintil |
 votacion | Votación | idea | votacion, voto, mesa votacion, puesto votacion, censo electoral, eleccion, circunscripcion, curul |
-investigacion | Investigación | idea | investigacion, grupo investigacion, semillero, patente, innovacion, produccion cientifica, ciencia, tecnologia |
+investigacion | Investigación | idea | investigacion, grupo investigacion, semillero, patente, innovacion, produccion cientifica, ciencia |

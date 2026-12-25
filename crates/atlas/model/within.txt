@@ -159,6 +159,9 @@ apoyo: tipo documento => beneficiario.tipo_documento
 apoyo: tipo de documento => beneficiario.tipo_documento
 apoyo: estado civil => beneficiario.estado_civil
 apoyo: estadocivil => beneficiario.estado_civil
+apoyo: condicionsexual => beneficiario.orientacion_sexual
+apoyo: condicion sexual => beneficiario.orientacion_sexual
+apoyo: orientacion sexual => beneficiario.orientacion_sexual
 apoyo: parentesco => beneficiario.parentesco
 apoyo: titular/t => beneficiario.marca@titular
 apoyo: bancarizado => beneficiario.marca@bancarizado
@@ -225,3 +228,93 @@ financiero fondo_inversion portafolio transaccion_bancaria: columna/n => rubro.c
 financiero fondo_inversion portafolio transaccion_bancaria: codigo columna => rubro.codigo@columna
 financiero fondo_inversion portafolio transaccion_bancaria: nombre columna => rubro.nombre@columna
 financiero fondo_inversion portafolio transaccion_bancaria: desc columna => rubro.nombre@columna
+
+# Who gives a service of telecommunications
+telecomunicacion: proveedor => operador.nombre !mixed
+telecomunicacion: segmento => usuario.categoria@segmento
+telecomunicacion: no de accesos => telecomunicacion.cantidad@accesos
+
+# The number and the series that win
+juego_azar: numero serie ganadora => juego.codigo@serie ganadora
+juego_azar: numero billete ganador => juego.codigo@billete ganador
+
+# SECOP II calls a process a procedure
+oferta proceso_compra: id procedimiento => proceso_compra.codigo
+oferta proceso_compra: nombre procedimiento => proceso_compra.nombre
+
+# Who pays the bill: its stratum. The NIT is the one of the company that gives the service
+servicio_publico: estrato => servicio.estrato
+servicio_publico: estrato uso => servicio.estrato@o uso
+servicio_publico: nit => empresa.nit
+servicio_publico: tension => servicio.capacidad@tension [kilovoltios]
+
+# The accounts that companies send to their superintendence
+estado_financiero: punto entrada => estado_financiero.tipo@punto de entrada
+estado_financiero: id punto entrada => estado_financiero.tipo@punto de entrada codigo
+estado_financiero: taxonomia => estado_financiero.version@taxonomia
+estado_financiero: id taxonomia => estado_financiero.codigo@taxonomia
+estado_financiero: codigo instancia => estado_financiero.codigo@informe
+estado_financiero: numero radicado => solicitud.codigo@radicacion del informe
+
+# Beds of a hotel, not of a hospital
+turismo establecimiento: camas => establecimiento.cantidad@camas
+turismo establecimiento: numero de camas => establecimiento.cantidad@camas
+turismo establecimiento: habitaciones => establecimiento.cantidad@habitaciones
+turismo establecimiento: numero de habitaciones => establecimiento.cantidad@habitaciones
+
+# Complaints about water, power and gas: when each one was filed, answered and notified
+servicio_publico: rad recibido => solicitud.codigo@radicado
+servicio_publico: rad fecha => solicitud.fecha@radicacion
+servicio_publico: fecha radicacion => solicitud.fecha@radicacion
+servicio_publico: respuesta rad => solicitud.codigo@radicado de la respuesta
+servicio_publico: respuesta fecha => solicitud.fecha@respuesta
+servicio_publico: respuesta tipo => solicitud.tipo@respuesta
+servicio_publico: notifica fecha => solicitud.fecha@notificacion
+servicio_publico: fecha notificacion => solicitud.fecha@notificacion
+servicio_publico: notifica tipo => solicitud.tipo@notificacion
+servicio_publico: fecha traslado => solicitud.fecha@traslado a otra entidad
+servicio_publico: fecha translado => solicitud.fecha@traslado a otra entidad
+servicio_publico: tipo tramite => solicitud.tipo@tramite
+servicio_publico: causal => solicitud.categoria@causal
+servicio_publico: causal detalle => solicitud.categoria@detalle de la causal
+
+# What a vehicle is. In Colombia its "modelo" is a year, and its "servicio" whether it is private or public
+vehiculo accidente comparendo: modelo => vehiculo.anio@modelo
+vehiculo accidente comparendo: modelo vehiculo => vehiculo.anio@modelo
+vehiculo accidente comparendo: modelo del automotor => vehiculo.anio@modelo
+vehiculo accidente comparendo: modelo de la moto => vehiculo.anio@modelo
+vehiculo accidente comparendo: marca => vehiculo.marca_comercial
+vehiculo accidente comparendo: marca vehiculo => vehiculo.marca_comercial
+vehiculo accidente comparendo: id marca => vehiculo.marca_comercial@codigo #codigo
+vehiculo accidente comparendo: linea => vehiculo.marca_comercial@linea
+vehiculo accidente comparendo: id linea => vehiculo.marca_comercial@linea codigo #codigo
+vehiculo accidente comparendo: servicio => vehiculo.categoria@servicio
+vehiculo accidente comparendo: nombre servicio => vehiculo.categoria@servicio
+vehiculo accidente comparendo: tipo de servicio => vehiculo.categoria@servicio
+vehiculo accidente comparendo: tipo servicio vehiculo => vehiculo.categoria@servicio
+vehiculo accidente comparendo: servicio vehiculos => vehiculo.categoria@servicio
+vehiculo accidente comparendo: id servicio => vehiculo.categoria@servicio codigo
+vehiculo accidente comparendo: combustible => vehiculo.tipo@combustible
+vehiculo accidente comparendo: tipo de combustible => vehiculo.tipo@combustible
+vehiculo accidente comparendo: combustible vehiculos => vehiculo.tipo@combustible
+vehiculo accidente comparendo: nombre de la clase => vehiculo.tipo
+vehiculo accidente comparendo: id clase => vehiculo.tipo@codigo
+
+# What a company does
+empresa establecimiento: actividad => actividad_economica.nombre
+
+# Where a trip starts and ends, and whether a flight leaves the country
+transporte: origen => lugar.nombre@origen
+transporte: destino => lugar.nombre@destino
+transporte: nombre origen => lugar.nombre@origen
+transporte: nombre destino => lugar.nombre@destino
+transporte: trafico => viaje.categoria@nacional o internacional
+transporte: trafico n i => viaje.categoria@nacional o internacional
+
+# A draw, its number and what it gives
+juego_azar: numero => juego.codigo@numero ganador
+juego_azar: sorteo => juego.codigo@sorteo
+juego_azar: numero del sorteo => juego.codigo@sorteo
+juego_azar: serie => juego.codigo@serie ganadora
+juego_azar: premio => juego.tipo@premio
+juego_azar: nit => empresa.nit

@@ -1135,7 +1135,7 @@ lugar expedicion documento => municipio.nombre@expedicion del documento
 lug expedicion => municipio.nombre@expedicion del documento
 lug nacimiento => municipio.nombre@nacimiento
 problema => proyecto.descripcion@problema
-nie => empresa.codigo@identificador de la empresa
+nie => establecimiento.codigo@planta de gas
 are esp nombre => empresa.nombre@prestador
 are esp codigo => empresa.codigo@prestador
 subsidiado/t => persona.regimen_salud@subsidiado
@@ -1590,3 +1590,172 @@ tipo patrimonio/t => atractivo.tipo
 matricula corte => estudiante.cantidad@matriculados al corte
 pasto corte => cultivo.area@pasto de corte
 cotizando actualmente fondo pension => persona.marca@cotiza a un fondo de pensiones
+
+# Budgets reported to the comptroller: which year pays, who reports, for what and from where
+vigencia gasto => presupuesto.categoria@vigencia del gasto
+nombre vigencia gasto => presupuesto.categoria@vigencia del gasto
+codigo vigencia gasto => presupuesto.categoria@vigencia del gasto codigo
+== nombrevigencia => presupuesto.categoria@vigencia del gasto
+== codigovigencia => presupuesto.categoria@vigencia del gasto codigo
+ambito nombre => entidad.categoria@ambito
+ambito codigo => entidad.categoria@ambito codigo
+codigo seccion presupuestal => rubro.codigo@seccion presupuestal
+nombre seccion presupuestal => rubro.nombre@seccion presupuestal
+== cod programatico mga => programa.codigo@mga
+== nom programatico mga => programa.nombre@mga
+= codigo sectorial => presupuesto.codigo@detalle sectorial
+= nombre sectorial => presupuesto.nombre@detalle sectorial
+destino recurso => presupuesto.categoria@destino del recurso
+nombre destino recurso => presupuesto.categoria@destino del recurso
+codigo destino recurso => presupuesto.categoria@destino del recurso codigo
+nombre origen especifico ingreso => ingreso.categoria@origen especifico
+codigo origen especifico ingreso => ingreso.categoria@origen especifico codigo
+nombre chip => entidad.nombre
+nombre chip tercero => entidad.nombre@tercero
+codigo chip tercero => entidad.codigo@chip tercero
+periodo trimestral => *.trimestre
+validacion bpin => proyecto.estado@validacion del bpin
+bpin validacion => proyecto.estado@validacion del bpin
+bpin codigo => proyecto.codigo #bpin
+codigo banco proyecto bpin => proyecto.codigo #bpin
+entidad bpin => entidad.nombre@creo el bpin
+certificacion bpin => certificado.codigo@bpin
+== codigobpinsgr => proyecto.codigo #bpin
+
+# Files of SECOP
+id portafolio => proceso_compra.codigo@portafolio
+referencia contrato => contrato.codigo@referencia de la entidad
+referencia proceso => proceso_compra.codigo@referencia de la entidad
+entidad comprador => entidad.nombre
+
+# Chambers of commerce keep a registry and are no public body. Other cameras watch the street
+camara comercio => organizacion.nombre@camara de comercio
+codigo camara comercio => organizacion.codigo@camara de comercio
+codigo camara => organizacion.codigo@camara de comercio
+camara comercio propietario => organizacion.nombre@camara de comercio del propietario
+inscrito camara comercio => empresa.marca@inscrita en camara de comercio
+== cod ciiu act econ pri => actividad_economica.codigo@principal #ciiu
+== cod ciiu act econ sec => actividad_economica.codigo@segunda #ciiu
+
+# A technology tells how something works, and is no research
+= tecnologia => *.tipo@tecnologia
+tipo tecnologia => *.tipo@tecnologia
+tecnologia conexion => telecomunicacion.tipo@tecnologia
+tecnologia ultimo milla => telecomunicacion.tipo@tecnologia de ultima milla
+tecnologia 2 g => telecomunicacion.marca@tecnologia 2g
+tecnologia 3 g => telecomunicacion.marca@tecnologia 3g
+tecnologia 4 g => telecomunicacion.marca@tecnologia 4g
+tecnologia 5 g => telecomunicacion.marca@tecnologia 5g
+
+# Prices of each kilogram of gas
+pesos kilogramo => *.valor [pesos por kilogramo]
+flete pesos kilogramo => servicio.valor@flete [pesos por kilogramo]
+costo compra pesos kilogramo => servicio.valor@costo de compra [pesos por kilogramo]
+costo transporte pesos kilogramo => servicio.valor@costo de transporte [pesos por kilogramo]
+cargo transporte pesos kilogramo => servicio.valor@cargo de transporte [pesos por kilogramo]
+cargo distribucion pesos kilogramo => servicio.valor@cargo de distribucion [pesos por kilogramo]
+cargo comercial pesos kilogramo => servicio.valor@cargo de comercializacion [pesos por kilogramo]
+tarifa pesos kilogramo => impuesto.valor@tarifa [pesos por kilogramo]
+
+# A sector is told by its name and by its code
+= nombre sector => *.categoria@sector
+= codigo sector => *.categoria@sector codigo
+= id sector => *.categoria@sector codigo
+== valorpresupuestoinicial => presupuesto.valor@inicial
+
+# How much an office may spend without a public tender: "menor cuantia" is no child
+limite menor cuantia => presupuesto.valor@limite de menor cuantia
+limite minima cuantia => presupuesto.valor@limite de minima cuantia
+presupuesto menor cuantia => presupuesto.valor@menor cuantia
+presupuesto minima cuantia => presupuesto.valor@minima cuantia
+
+# What a public office is for
+= mision vision => entidad.objeto@mision y vision
+= objetivo general mision vision => entidad.objeto@mision y vision
+
+# The scores of public offices, compared with the ones alike
+grupo par => entidad.categoria@grupo par
+quintil grupo par => indicador.categoria@quintil en el grupo par
+percentil grupo par => indicador.puntaje@percentil en el grupo par
+promedio grupo par => indicador.promedio@grupo par
+minimo grupo par => indicador.minimo@grupo par
+maximo grupo par => indicador.maximo@grupo par
+
+# The supplier that won
+== proveedor adjudicado => proveedor.nombre
+== nit proveedor adjudicado => proveedor.nit
+
+# Help from the State, in ranges
+== rangovalorultimobeneficioasignado => subsidio.categoria@rango del valor del ultimo
+== rangovalorbeneficioconsolidadoasignado => subsidio.categoria@rango del valor consolidado
+== rangoultimobeneficioasignado => subsidio.categoria@rango del valor del ultimo
+== rangobeneficioconsolidadoasignado => subsidio.categoria@rango del valor consolidado
+
+# Which sector, and not only "a category"
+= sector => *.categoria@sector
+= sector proyecto => proyecto.categoria@sector
+
+# Projects of public investment, and who pays them
+= horizonte => proyecto.periodo@horizonte #texto
+nombre fuente financiacion => presupuesto.fuente
+codigo fuente financiacion => presupuesto.fuente@codigo
+= fuente financiacion/n => presupuesto.fuente@codigo
+== entidadfuentefinanciacion => entidad.nombre@fuente de financiacion
+== codigoentidadfuentefinanciacion => entidad.codigo@fuente de financiacion
+== tipoentidadfuentefinanciacion => entidad.tipo@fuente de financiacion
+== tiporecursofuentefinanciacion => presupuesto.tipo@recurso
+== unidadmedidaindicador => indicador.unidad
+== unidadmedidaproducto => producto.unidad
+== metaindicador => indicador.resultado@meta
+== plandesarrollonacional => programa.nombre@plan nacional de desarrollo
+
+# How much of something is done. It is a figure, although it comes as text
+= avance => indicador.resultado@avance
+avance indicador => indicador.resultado@avance
+avance cuatrienio => indicador.resultado@avance del cuatrienio
+porcentaje avance cuatrienio => indicador.porcentaje@avance del cuatrienio
+avance total cuatrienio => indicador.resultado@avance total del cuatrienio
+avance fisico => *.porcentaje@avance fisico
+avance financiero => *.porcentaje@avance financiero
+== avance2023 => indicador.resultado@avance 2023
+== avance2024 => indicador.resultado@avance 2024
+== avance2025 => indicador.resultado@avance 2025
+
+# A company is told by its NIT, whatever the table is about
+= nit empresa => empresa.nit
+
+# Towns told by the code of DANE
+== dane cod depto => departamento.codigo
+== dane cod mpio => municipio.codigo
+== dane cod ctp => centro_poblado.codigo
+
+# Where the seat of a company is: a town, and not an address
+departamento domicilio => departamento.nombre@domicilio
+municipio domicilio => municipio.nombre@domicilio
+ciudad domicilio => municipio.nombre@domicilio
+barrio domicilio => barrio.nombre@domicilio
+= macrosector => actividad_economica.nombre@macrosector
+fecha pago renovacion => matricula.fecha@pago de la renovacion
+
+# A toll is a place on the road before it is a price
+= peaje => lugar.nombre@peaje
+= nombre peaje => lugar.nombre@peaje
+= id peaje => lugar.codigo@peaje
+= codigo peaje => lugar.codigo@peaje
+= telefono peaje => lugar.telefono@peaje
+
+# Airlines and airports, and the cargo and mail they carry
+= aerolinea => empresa.nombre@aerolinea
+= nombre aerolinea => empresa.nombre@aerolinea
+= sigla aerolinea => empresa.sigla@aerolinea
+= nombre aeropuerto => lugar.nombre@aeropuerto
+carga correo => producto.peso@carga y correo
+
+# Trucks and what they carry
+== naturalezacarga => producto.categoria@naturaleza de la carga
+== operaciontransporte => viaje.tipo@operacion de transporte
+== codoperaciontransporte => viaje.tipo@operacion de transporte codigo
+== tipocontenedor => equipo.tipo@contenedor
+== codtipocontenedor => equipo.tipo@contenedor codigo
+== config vehiculo => vehiculo.tipo@configuracion
+== cod config vehiculo => vehiculo.tipo@configuracion codigo

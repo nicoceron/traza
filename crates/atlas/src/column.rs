@@ -165,7 +165,7 @@ fn settled(model: &Model, column: &Column, mut meaning: Meaning) -> Meaning {
 fn tidy(model: &Model, name: &str, meaning: &mut Meaning) {
     let Some(says) = meaning.says else { return };
     let pesos = meaning.unit.is_some_and(|unit| unit.ends_with("pesos"));
-    let told = |word: &&str| *word != says.id && !(pesos && matches!(*word, "peso" | "$" | "cop"));
+    let told = |word: &&str| *word != says.id && !(pesos && matches!(*word, "pesos" | "$" | "cop"));
     let mut detail: Vec<&str> = meaning.detail.split(' ').filter(told).collect();
     let words = model.vocabulary.read(name);
     let lacking = words.windows(2).find(|pair| pair[0].text == "sin").map(|pair| &*pair[1].text);

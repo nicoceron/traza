@@ -186,6 +186,10 @@ refacturacion: refac refactura rft
 lectura: lect
 vencimiento: vcto vencim
 reconocimiento: recon
+pesos:
+solicitado:
+recibido:
+recibida:
 subtipo: sub_tipo
 residencial:
 facturacion: fact factu facturado
