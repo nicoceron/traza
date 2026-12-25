@@ -6,9 +6,10 @@ use chrono::NaiveDate;
 use traza_cases::buyer::Observation;
 use traza_kit::Result;
 use traza_net::{
-    Evidence, Lake, Rec, Select,
+    Evidence, Rec, Select,
     lake::{any, one_of},
 };
+use traza_web::App;
 
 use super::procurement::Account;
 use crate::{
@@ -60,7 +61,7 @@ impl Bids {
 }
 
 /// Offers of a company. `groups` are the accounts of the groups it is part of.
-pub async fn bids(lake: &Lake, nit: &str, accounts: &[Account], groups: &[String]) -> Result<Bids> {
+pub async fn bids(app: &App, nit: &str, accounts: &[Account], groups: &[String]) -> Result<Bids> {
     let numbers: Vec<i64> =
         accounts.iter().filter_map(|account| account.code.parse().ok()).collect();
     let select = Select::from(BIDS)
@@ -78,10 +79,10 @@ pub async fn bids(lake: &Lake, nit: &str, accounts: &[Account], groups: &[String
         .asc("id_procedimiento")
         .limit(LIMIT)
         .fresh(FRESH);
-    let offers = portal::read(lake, &select).await?;
+    let offers = portal::read(app, &select).await?;
     let process = |row: &Rec| row.string("id_procedimiento");
     let ids: BTreeSet<String> = offers.rows.iter().filter_map(process).collect();
-    let processes = if ids.is_empty() { Vec::new() } else { processes(lake, &ids).await? };
+    let processes = if ids.is_empty() { Vec::new() } else { processes(app, &ids).await? };
     let mut awards: BTreeMap<&str, Vec<&Rec>> = BTreeMap::new();
     for row in &processes {
         if let Some(id) = row.text("id_del_proceso") {
@@ -108,7 +109,7 @@ pub async fn bids(lake: &Lake, nit: &str, accounts: &[Account], groups: &[String
     Ok(found)
 }
 
-async fn processes(lake: &Lake, ids: &BTreeSet<String>) -> Result<Vec<Rec>> {
+async fn processes(app: &App, ids: &BTreeSet<String>) -> Result<Vec<Rec>> {
     let select = Select::from(PROCESSES)
         .columns([
             "id_del_proceso",
@@ -122,7 +123,7 @@ async fn processes(lake: &Lake, ids: &BTreeSet<String>) -> Result<Vec<Rec>> {
         .asc("id_del_proceso")
         .limit(PROCESS_ROWS)
         .fresh(FRESH);
-    Ok(portal::read(lake, &select).await?.rows)
+    Ok(portal::read(app, &select).await?.rows)
 }
 
 struct Bidder<'a> {

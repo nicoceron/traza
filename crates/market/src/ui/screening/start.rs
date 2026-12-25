@@ -3,6 +3,7 @@
 use traza_db::Key;
 use traza_kit::{Result, fmt, time};
 use traza_net::Net;
+use traza_source::capability;
 use traza_web::{
     Caller, Html, Page, html,
     ui::{self, Column, Section, cell},
@@ -65,6 +66,7 @@ pub(super) fn start(caller: &Caller, name: &str, number: &str, problem: Html) ->
     Ok(Page::new("Revisar en listas oficiales", Section::Screening)
         .lead("Mira si una empresa o una persona aparece en listas de sanciones y multas antes de hacer negocios con ella.")
         .body(html! {
+            (parts::on_pause(&caller.app, &[capability::SCREENING]))
             @if nothing { (switched_off()) }
             (problem)
             div.split {

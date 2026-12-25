@@ -146,7 +146,7 @@ fn row(found: &Found, choosing: &Choosing) -> Vec<Cell> {
         }),
     ];
     if choosing.verifies() {
-        cells.push(cell(choosing.verify(Some(main))));
+        cells.push(cell(choosing.verify(Some(main), true)));
     }
     cells
 }
@@ -247,7 +247,7 @@ pub fn trade(
             cell(profile.renewed.map(|year| year.to_string()).unwrap_or_default()),
         ];
         if choosing.verifies() {
-            cells.push(cell(choosing.verify(Some(company))));
+            cells.push(cell(choosing.verify(Some(company), true)));
         }
         cells
     };

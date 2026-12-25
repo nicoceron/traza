@@ -5,9 +5,10 @@ use chrono::{Days, Months, NaiveDate};
 use rust_decimal::Decimal;
 use traza_kit::{Result, text::words};
 use traza_net::{
-    Expr, Lake, Rec,
+    Expr, Rec,
     lake::{Rows, Select, all, has_any, one_of},
 };
+use traza_web::App;
 
 use super::entry::{Entry, Who, day};
 use crate::{
@@ -112,18 +113,18 @@ fn select(dataset: &str) -> Select {
 }
 
 /// Every row of a list.
-pub async fn read(lake: &Lake, dataset: &str) -> Result<(Vec<Entry>, Rows)> {
-    let rows = portal::read(lake, &select(dataset).limit(ROWS)).await?;
+pub async fn read(app: &App, dataset: &str) -> Result<(Vec<Entry>, Rows)> {
+    let rows = portal::read(app, &select(dataset).limit(ROWS)).await?;
     Ok((rows.rows.iter().filter_map(|row| entry(dataset, row)).collect(), rows))
 }
 
 /// Disciplinary sanctions of one person, by document when it is known and by names otherwise.
-pub async fn person(lake: &Lake, number: Option<&str>, name: &str) -> Result<(Vec<Entry>, Rows)> {
+pub async fn person(app: &App, number: Option<&str>, name: &str) -> Result<(Vec<Entry>, Rows)> {
     let wanted = match number {
         Some(number) => one_of("numero_identificacion", [number, &traza_kit::fmt::group(number)]),
         None => named(name)?,
     };
-    let rows = portal::read(lake, &select(DISCIPLINARY).filter(wanted).limit(PEOPLE)).await?;
+    let rows = portal::read(app, &select(DISCIPLINARY).filter(wanted).limit(PEOPLE)).await?;
     Ok((rows.rows.iter().filter_map(|row| entry(DISCIPLINARY, row)).collect(), rows))
 }
 

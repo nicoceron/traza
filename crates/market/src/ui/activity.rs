@@ -50,7 +50,7 @@ pub async fn page(app: &Shared, address: &Address, search: &Search) -> Page {
             .body(form(address)),
         [(code, name)] => {
             let (work, asked) = (app.clone(), (*code).to_owned());
-            let read = within(MAIN, async move { sold_by(work.get(), &asked).await }).await;
+            let read = within(MAIN, async move { sold_by(&work, &asked).await }).await;
             sold(app.get(), address, code, name, read)
         }
         _ => choose(address, &found),

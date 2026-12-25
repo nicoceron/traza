@@ -12,9 +12,10 @@ use traza_kit::{
     text::{fold, words},
 };
 use traza_net::{
-    Evidence, Expr, Lake, Rec, Rows, Select,
+    Evidence, Expr, Rec, Rows, Select,
     lake::{all, eq, has, one_of},
 };
+use traza_web::App;
 
 use crate::{
     contracts::{is_company, spellings},
@@ -281,31 +282,26 @@ impl Directory {
     }
 
     /// Reads the companies that a condition selects.
-    pub async fn read(self, lake: &Lake, wanted: Expr, limit: u32) -> Result<Reading> {
-        self.answer(lake, self.by_name(wanted, limit)).await
+    pub async fn read(self, app: &App, wanted: Expr, limit: u32) -> Result<Reading> {
+        self.answer(app, self.by_name(wanted, limit)).await
     }
 
-    async fn answer(self, lake: &Lake, select: Select) -> Result<Reading> {
-        let rows = portal::read(lake, &select).await?;
-        let revision = portal::publication(lake, self.table(), 3600).await?.version();
+    async fn answer(self, app: &App, select: Select) -> Result<Reading> {
+        let rows = portal::read(app, &select).await?;
+        let revision = portal::publication(app, self.table(), 3600).await?.version();
         Ok(self.reading(rows, revision))
     }
 
     /// Companies kept here that a condition selects, without asking the source. A table that is
     /// too large to look through at once answers nothing.
-    pub fn stored(self, lake: &Lake, wanted: Expr, limit: u32) -> Result<Vec<Company>> {
-        let Some(table) = portal::small(lake, self.table())? else { return Ok(Vec::new()) };
+    pub fn stored(self, app: &App, wanted: Expr, limit: u32) -> Result<Vec<Company>> {
+        let Some(table) = portal::small(app, self.table())? else { return Ok(Vec::new()) };
         let rows = table.select(&self.by_name(wanted, limit))?;
         Ok(self.reading(rows, portal::described(&table).version()).companies)
     }
 
     /// How many companies that a condition selects have each value of a column, most first.
-    pub async fn tally(
-        self,
-        lake: &Lake,
-        column: &str,
-        wanted: Expr,
-    ) -> Result<Vec<(String, u64)>> {
+    pub async fn tally(self, app: &App, column: &str, wanted: Expr) -> Result<Vec<(String, u64)>> {
         let select = Select::from(self.table())
             .columns([column])
             .group([column])
@@ -315,7 +311,7 @@ impl Directory {
             .desc("empresas")
             .limit(200)
             .fresh(FRESH);
-        let rows = portal::read(lake, &select).await?;
+        let rows = portal::read(app, &select).await?;
         let value =
             |row: &Rec| Some((row.string(column)?, row.integer("empresas")?.max(0).unsigned_abs()));
         Ok(rows.rows.iter().filter_map(value).collect())
@@ -357,10 +353,10 @@ pub fn active_in(codes: &[String]) -> Expr {
 }
 
 /// Active companies with an activity, the ones that renewed their registration last first.
-pub async fn latest(lake: &Lake, activity: &str, limit: u32) -> Result<Reading> {
+pub async fn latest(app: &App, activity: &str, limit: u32) -> Result<Reading> {
     let registry = Directory::Registry;
     let select = registry.question(active_in(&[activity.to_owned()]), limit);
-    registry.answer(lake, select.desc("ultimo_ano_renovado").asc("nit")).await
+    registry.answer(app, select.desc("ultimo_ano_renovado").asc("nit")).await
 }
 
 impl Reading {

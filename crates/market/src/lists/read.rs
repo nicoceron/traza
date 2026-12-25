@@ -93,7 +93,7 @@ pub(super) async fn read(app: &App, source: Source) -> Result<Reading> {
             let read = file(app, fetch).await?;
             Ok(Reading::of(app, bank::read(&read.body)?, read))
         }
-        Source::Table(dataset) => table(app.get::<Lake>(), dataset).await,
+        Source::Table(dataset) => table(app, dataset).await,
         Source::People(_) => Err(Error::internal("this list is asked about one person at a time")),
     }
 }
@@ -139,13 +139,13 @@ async fn ofac(app: &App) -> Result<Reading> {
     Ok(reading)
 }
 
-async fn table(lake: &Lake, dataset: &str) -> Result<Reading> {
-    let published = portal::publication(lake, dataset, 3600).await?;
-    let (entries, rows) = colombia::read(lake, dataset).await?;
+async fn table(app: &App, dataset: &str) -> Result<Reading> {
+    let published = portal::publication(app, dataset, 3600).await?;
+    let (entries, rows) = colombia::read(app, dataset).await?;
     if rows.evidence.via == Via::Stale {
         return Err(Error::unavailable("SOURCE_UNAVAILABLE", "La fuente oficial no respondió."));
     }
-    let local = lake.local(dataset)?;
+    let local = app.get::<Lake>().local(dataset)?;
     let part = Part {
         url: portal::page(dataset),
         read_at: rows.evidence.fetched_at,

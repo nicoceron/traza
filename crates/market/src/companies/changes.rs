@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use traza_kit::Result;
-use traza_net::{Lake, Select, lake::one_of};
+use traza_net::{Select, lake::one_of};
+use traza_web::App;
 
 use crate::{
     contracts::Contract,
@@ -22,7 +23,7 @@ pub struct Change {
 }
 
 /// Changes by contract, oldest first.
-pub async fn changes(lake: &Lake, contracts: &[Contract]) -> Result<BTreeMap<String, Vec<Change>>> {
+pub async fn changes(app: &App, contracts: &[Contract]) -> Result<BTreeMap<String, Vec<Change>>> {
     let mut found: BTreeMap<String, Vec<Change>> = BTreeMap::new();
     if contracts.is_empty() {
         return Ok(found);
@@ -33,7 +34,7 @@ pub async fn changes(lake: &Lake, contracts: &[Contract]) -> Result<BTreeMap<Str
         .asc("id_contrato")
         .limit(LIMIT)
         .fresh(FRESH);
-    for row in &portal::read(lake, &select).await? {
+    for row in &portal::read(app, &select).await? {
         let Some(contract) = row.string("id_contrato") else { continue };
         found.entry(contract).or_default().push(Change {
             approved: row.date("fecha_de_aprobacion"),

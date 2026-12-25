@@ -66,12 +66,14 @@ impl Choosing {
         }
     }
 
-    /// The button that starts to verify the company of a row.
-    pub fn verify(&self, company: Option<&Company>) -> Html {
-        let Some(company) = company else {
-            return html! { small { "No está en los directorios" } };
-        };
-        ui::small_btn(&verify_href(&company.candidate_id), "Verificar")
+    /// The button that starts to verify the company of a row. A company without a description
+    /// has none, and `read` tells whether every directory could be asked for it.
+    pub fn verify(&self, company: Option<&Company>, read: bool) -> Html {
+        match company {
+            Some(company) => ui::small_btn(&verify_href(&company.candidate_id), "Verificar"),
+            None if read => html! { small { "No está en los directorios" } },
+            None => html! { small { "No se pudo leer el directorio" } },
+        }
     }
 
     /// The companies chosen until now and what to do with them.

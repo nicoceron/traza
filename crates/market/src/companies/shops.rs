@@ -2,7 +2,8 @@
 
 use chrono::NaiveDate;
 use traza_kit::{Result, text::fold};
-use traza_net::{Evidence, Lake, Rec, Select, lake::one_of};
+use traza_net::{Evidence, Rec, Select, lake::one_of};
+use traza_web::App;
 
 use super::directory::compact_date;
 use crate::{
@@ -34,7 +35,7 @@ pub struct Shops {
 }
 
 /// The shops whose owner has a tax number.
-pub async fn shops(lake: &Lake, nit: &str) -> Result<Shops> {
+pub async fn shops(app: &App, nit: &str) -> Result<Shops> {
     let select = Select::from(SHOPS)
         .columns([
             "razon_social",
@@ -48,7 +49,7 @@ pub async fn shops(lake: &Lake, nit: &str) -> Result<Shops> {
         .asc("razon_social")
         .limit(LIMIT)
         .fresh(FRESH);
-    let rows = portal::read(lake, &select).await?;
+    let rows = portal::read(app, &select).await?;
     let mut shops: Vec<Shop> = rows.rows.iter().filter_map(Shop::read).collect();
     shops.sort_by_key(|shop| !shop.open);
     Ok(Shops { shops, complete: rows.evidence.complete, evidence: rows.evidence })

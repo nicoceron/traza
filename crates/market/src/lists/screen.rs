@@ -236,7 +236,7 @@ pub(super) async fn consult(
 /// Accounts of the subject in SECOP II. `None` when nobody could tell.
 async fn accounts(app: &App, subject: &Subject) -> Option<Vec<Account>> {
     let number = subject.number.as_deref()?;
-    let read = procurement::accounts(app.get::<Lake>(), number).await;
+    let read = procurement::accounts(app, number).await;
     read.ok().filter(|accounts| !accounts.is_empty())
 }
 
@@ -331,8 +331,8 @@ async fn person(app: &App, subject: &Subject, answer: &mut Answer) -> Result<()>
         return Ok(());
     }
     let lake = app.get::<Lake>();
-    let table = portal::publication(lake, colombia::DISCIPLINARY, 3600).await?;
-    let (entries, rows) = colombia::person(lake, subject.number.as_deref(), &subject.name).await?;
+    let table = portal::publication(app, colombia::DISCIPLINARY, 3600).await?;
+    let (entries, rows) = colombia::person(app, subject.number.as_deref(), &subject.name).await?;
     answer.published = table.updated_at.map(At::stamp);
     answer.read_at = Some(rows.evidence.fetched_at);
     answer.sample = portal::sample(lake, colombia::DISCIPLINARY);

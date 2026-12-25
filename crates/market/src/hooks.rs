@@ -1,7 +1,7 @@
 //! What a case asks from this slice: companies as evidence, the current state of a contract, and
 //! how to show what the directories and the lists said.
 
-use futures::future::{FutureExt, try_join_all};
+use futures::future::{FutureExt, TryFutureExt, try_join_all};
 use traza_cases::{
     Found, Hook,
     renewal::{ContractIdentity, Revalidation},
@@ -15,7 +15,7 @@ use traza_web::{App, Html};
 use crate::{
     buyers,
     companies::{self, known},
-    ui,
+    ui::{self, explained},
 };
 
 pub struct Hooks;
@@ -24,9 +24,7 @@ impl Hook for Hooks {
     /// Notes the companies of a case, so that this workspace finds them again by typing.
     fn written(&self, tx: &Tx, work: &Revision) -> Result<()> {
         for item in work.evidence.iter().filter(|item| item.kind == EvidenceKind::Directory) {
-            if let Some(company) = known::recall(tx, &item.source_identity)? {
-                known::opened(tx, &company.nit, &company.name)?;
-            }
+            known::chosen(tx, &item.source_identity)?;
         }
         Ok(())
     }
@@ -36,7 +34,7 @@ impl Hook for Hooks {
     }
 
     fn companies<'a>(&'a self, app: &'a App, ids: &'a [Identifier]) -> Found<'a, Vec<Evidence>> {
-        Some(chosen(app, ids).boxed())
+        Some(chosen(app, ids).map_err(explained).boxed())
     }
 
     fn contract<'a>(
@@ -44,7 +42,7 @@ impl Hook for Hooks {
         app: &'a App,
         identity: &'a ContractIdentity,
     ) -> Found<'a, Revalidation> {
-        Some(buyers::revalidate(app, identity).boxed())
+        Some(buyers::revalidate(app, identity).map_err(explained).boxed())
     }
 }
 

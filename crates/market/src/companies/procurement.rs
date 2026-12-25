@@ -10,9 +10,10 @@ use chrono::{Datelike, NaiveDate};
 use rust_decimal::Decimal;
 use traza_kit::{At, Error, Result, nit, sha256};
 use traza_net::{
-    Evidence, Expr, Lake, Rec, Rows, Select,
+    Evidence, Expr, Rec, Rows, Select,
     lake::{Term, all, gte, lt, null, one_of},
 };
+use traza_web::App;
 
 use crate::{
     contracts::{COLUMNS, spellings},
@@ -161,20 +162,20 @@ fn first_day(year: i32) -> NaiveDate {
 
 /// Reads the contracts of one company. When a table changes halfway everything is read again,
 /// once, so that counts and rows come from the same version.
-pub async fn of_company(lake: &Lake, nit: &str, period: Period) -> Result<Procurement> {
-    let found = read(lake, nit, period, FRESH).await?;
-    if found.steady { Ok(found) } else { read(lake, nit, period, 0).await }
+pub async fn of_company(app: &App, nit: &str, period: Period) -> Result<Procurement> {
+    let found = read(app, nit, period, FRESH).await?;
+    if found.steady { Ok(found) } else { read(app, nit, period, 0).await }
 }
 
-async fn read(lake: &Lake, nit: &str, period: Period, fresh: u64) -> Result<Procurement> {
+async fn read(app: &App, nit: &str, period: Period, fresh: u64) -> Result<Procurement> {
     let mut steps = Vec::new();
     let mut evidence = Vec::new();
     for (dataset, role) in
         [(PROVIDERS, "registry_metadata_before"), (CONTRACTS, "contracts_metadata_before")]
     {
-        steps.push(Step::described(role, &publication(lake, dataset, 3600).await?));
+        steps.push(Step::described(role, &publication(app, dataset, 3600).await?));
     }
-    let rows = lake.select(&registered_with(nit).fresh(fresh)).await?;
+    let rows = portal::read(app, &registered_with(nit).fresh(fresh)).await?;
     if rows.rows.len() > REGISTRY_ROWS {
         return Err(too_many("COMPANY_PROCUREMENT_REGISTRY_BOUND_EXCEEDED"));
     }
@@ -185,13 +186,13 @@ async fn read(lake: &Lake, nit: &str, period: Period, fresh: u64) -> Result<Proc
     let mut accounts: Vec<Account> = Vec::new();
     let mut signed = None;
     if (1..=ACCOUNTS).contains(&codes.len()) {
-        let rows = lake.select(&holders(&codes).fresh(fresh)).await?;
+        let rows = portal::read(app, &holders(&codes).fresh(fresh)).await?;
         if rows.rows.len() > REVERSE_ROWS {
             return Err(too_many("COMPANY_PROCUREMENT_REVERSE_BOUND_EXCEEDED"));
         }
         steps.push(Step::asked("provider_reverse", &rows));
         accounts = dates.iter().map(|(code, dates)| account(code, dates, &rows, nit)).collect();
-        let ask = |select: Select| async move { lake.select(&select.fresh(fresh)).await };
+        let ask = |select: Select| async move { portal::read(app, &select.fresh(fresh)).await };
         let (groups, undated, rows) = tokio::try_join!(
             ask(grouped(&codes, period)),
             ask(without_date(&codes)),
@@ -204,8 +205,8 @@ async fn read(lake: &Lake, nit: &str, period: Period, fresh: u64) -> Result<Proc
         evidence.push(rows.evidence);
     }
     let tables = [
-        described_after(lake, PROVIDERS, &steps).await?,
-        described_after(lake, CONTRACTS, &steps).await?,
+        described_after(app, PROVIDERS, &steps).await?,
+        described_after(app, CONTRACTS, &steps).await?,
     ];
     let steady = tables.iter().all(|table| unchanged(table, &steps));
     for (table, role) in tables.iter().zip(["registry_metadata_after", "contracts_metadata_after"])
@@ -232,10 +233,10 @@ fn readings<'a>(steps: &'a [Step], dataset: &'a str) -> impl Iterator<Item = At>
 }
 
 /// The description of a table read after its last row, from the store when it already was.
-async fn described_after(lake: &Lake, dataset: &str, steps: &[Step]) -> Result<Publication> {
+async fn described_after(app: &App, dataset: &str, steps: &[Step]) -> Result<Publication> {
     let last = readings(steps, dataset).max();
     let age = last.map_or(3600, |last| (*At::now() - *last).num_seconds().max(0));
-    publication(lake, dataset, age.unsigned_abs()).await
+    publication(app, dataset, age.unsigned_abs()).await
 }
 
 /// Whether a table already had its current rows at the first reading. A stored copy is one
@@ -329,13 +330,13 @@ fn contracts(codes: &[String], period: Period) -> Select {
 
 /// Accounts that the registry of suppliers ties to the number of a company or a person, with
 /// what prevents saying that they are its own.
-pub async fn accounts(lake: &Lake, number: &str) -> Result<Vec<Account>> {
-    let (_, dates) = registry(&portal::read(lake, &registered_with(number)).await?);
+pub async fn accounts(app: &App, number: &str) -> Result<Vec<Account>> {
+    let (_, dates) = registry(&portal::read(app, &registered_with(number)).await?);
     let codes: Vec<String> = dates.keys().cloned().collect();
     if codes.is_empty() {
         return Ok(Vec::new());
     }
-    let holders = portal::read(lake, &holders(&codes)).await?;
+    let holders = portal::read(app, &holders(&codes)).await?;
     Ok(dates.iter().map(|(code, dates)| account(code, dates, &holders, number)).collect())
 }
 

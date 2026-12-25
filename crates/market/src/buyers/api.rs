@@ -7,7 +7,7 @@ use traza_cases::{
     opportunity,
 };
 use traza_kit::{Error, Result, Str, digest, unchecked};
-use traza_net::Lake;
+use traza_source::capability;
 use traza_web::{Body, Caller, Created, Json, Key, Out, Query, Routes};
 
 use super::{discover, snapshots};
@@ -84,7 +84,7 @@ async fn preview(caller: Caller, Query(query): Query<Typing>) -> Out<Json<Value>
     traza_kit::Check::check(&scope).map_err(|rule| discover::invalid(rule.code))?;
     let app = caller.app.clone();
     let found = tokio::task::spawn_blocking(move || {
-        discover::preview(app.get::<Lake>(), scope.stage, &scope.term, scope.year)
+        discover::preview(&app, scope.stage, &scope.term, scope.year)
     });
     Ok(Json(found.await.map_err(Error::internal)??))
 }
@@ -109,6 +109,7 @@ fn save_opportunity(
         Err(error) if error.is("OPPORTUNITY_OPERATION_NOT_FOUND") => {}
         done => return done,
     }
+    capability::require(&caller.app, capability::BUYERS)?;
     caller.write(|tx| {
         let snapshot = snapshots::find(tx, &body.snapshot_id)?;
         opportunity::save(tx, body, &snapshot, key)

@@ -9,13 +9,16 @@ use traza_cases::{
 };
 use traza_db::Key;
 use traza_kit::{Check, Error, List, Result, Str, digest, time, unchecked};
-use traza_net::{Evidence, Lake};
+use traza_net::Evidence;
 use traza_web::{
-    Caller, Form, Html, Out, Query, Response, Routes, html, options, redirect_with,
+    App, Caller, Form, Html, Out, Query, Response, Routes, html, options, redirect_with,
     ui::{self, Choice},
 };
 
-use super::address::{Address, Stage, place, since, topic};
+use super::{
+    address::{Address, Stage, place, since, topic},
+    parts::explained,
+};
 use crate::{
     buyers::{
         announced::{self, Announced},
@@ -94,8 +97,8 @@ async fn save(
     let too_many = |_| Error::validation(None, "BUYER_SELECTION_TOO_LARGE");
     let observation_ids = List::new(chosen.clone()).map_err(too_many)?;
     let search = address.search()?;
-    let lake = caller.get::<Lake>();
-    let read = read(lake, &search, address.stage(), form.entidad.as_deref()).await?;
+    let read = read(&caller.app, &search, address.stage(), form.entidad.as_deref());
+    let read = read.await.map_err(explained)?;
     let (rows, cut) = shorten(read.rows, &chosen);
     if !chosen.iter().all(|id| rows.iter().any(|row| row.observation_id == *id)) {
         return Err(Error::conflict(
@@ -104,7 +107,7 @@ async fn save(
         )
         .into());
     }
-    let publication = portal::publication(lake, read.phase.dataset(), 3600).await?;
+    let publication = portal::publication(&caller.app, read.phase.dataset(), 3600).await?;
     let sealing = Sealing {
         query_sha256: read.evidence.sha256.clone(),
         observed_at: read.evidence.fetched_at,
@@ -142,7 +145,7 @@ struct Read {
     evidence: Evidence,
 }
 
-async fn read(lake: &Lake, search: &Search, stage: Stage, buyer: Option<&str>) -> Result<Read> {
+async fn read(app: &App, search: &Search, stage: Stage, buyer: Option<&str>) -> Result<Read> {
     let announced = |phase, found: Announced| {
         let mine = |item: &announced::Announcement| buyer.is_none_or(|buyer| item.buyer == buyer);
         let rows = found.items.into_iter().filter(mine).map(|item| item.record).collect();
@@ -150,12 +153,12 @@ async fn read(lake: &Lake, search: &Search, stage: Stage, buyer: Option<&str>) -
     };
     match stage {
         Stage::Processes => {
-            Ok(announced(Phase::Processes, announced::processes(lake, search).await?))
+            Ok(announced(Phase::Processes, announced::processes(app, search).await?))
         }
-        Stage::Plans => Ok(announced(Phase::Plans, announced::plans(lake, search).await?)),
+        Stage::Plans => Ok(announced(Phase::Plans, announced::plans(app, search).await?)),
         Stage::Buyers => {
             let needed = || Error::validation(Some("entidad".into()), "FIELD_REQUIRED");
-            let found = history(lake, search, buyer.ok_or_else(needed)?).await?;
+            let found = history(app, search, buyer.ok_or_else(needed)?).await?;
             let phase = Phase::Contracts;
             let fields = records::fields(phase);
             let rows = found.contracts.iter().map(|item| fields.observe(phase, &item.row));

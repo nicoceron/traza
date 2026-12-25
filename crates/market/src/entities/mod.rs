@@ -14,7 +14,6 @@ use chrono::NaiveDate;
 use serde::Serialize;
 use serde_json::{Value, json};
 use traza_kit::{At, Error, Kind as Fault, Result, digest, text::words};
-use traza_net::Lake;
 use traza_source::capability;
 use traza_web::App;
 
@@ -167,7 +166,7 @@ pub async fn entities(app: &App, keys: &[Key]) -> Result<BTreeMap<Key, Entity>> 
     }
     if !codes.is_empty() {
         capability::require(app, capability::BUYERS)?;
-        let found = bodies_of(app.get::<Lake>(), &codes).await?;
+        let found = bodies_of(app, &codes).await?;
         capability::require(app, capability::BUYERS)?;
         out.extend(found.iter().map(|body| (Key::Body(body.code.clone()), Entity::body(body))));
     }

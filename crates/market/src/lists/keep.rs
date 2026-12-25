@@ -14,6 +14,7 @@ use traza_net::{
     Access, Lake,
     lake::{LocalTable, Manifest},
 };
+use traza_source::capability;
 use traza_web::{App, Shared};
 
 use super::{
@@ -127,6 +128,9 @@ pub(super) async fn current(app: &App, list: &'static List) -> Result<Kept> {
 /// which ones were read. A reading that takes longer goes on by itself, so the next question
 /// finds it done.
 pub async fn ready(app: &Shared, lists: &[&'static List], patience: Duration) -> Vec<&'static str> {
+    if capability::require(app, capability::SCREENING).is_err() {
+        return Vec::new();
+    }
     let started = lists.iter().filter(|list| !list.only_people()).map(|list| {
         let (app, list) = (app.clone(), *list);
         tokio::spawn(async move {
@@ -269,7 +273,8 @@ fn save(app: &App, list: &List, reading: Reading) -> Result<Kept> {
 /// Renews the copies that are close to a day old, one after another. It needs permission for
 /// complete downloads, because nobody is asking for these lists in particular.
 pub async fn refresh_old(app: &App) -> Result<()> {
-    if app.get::<Lake>().net().access() != Access::Bulk {
+    let paused = capability::require(app, capability::SCREENING).is_err();
+    if paused || app.get::<Lake>().net().access() != Access::Bulk {
         return Ok(());
     }
     let readable = |list: &&List| !list.only_people() && closed(app, list).is_none();

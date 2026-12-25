@@ -48,9 +48,9 @@ impl Found {
         let own = || (app.clone(), search.clone(), key.to_owned());
         let ((a, s, k), (b, t, l), (c, u, m)) = (own(), own(), own());
         let (contracts, processes, plans) = tokio::join!(
-            within(MAIN, async move { history(a.get(), &s, &k).await }),
-            within(EXTRA, async move { Ok(announced::processes(b.get(), &t).await?.only(&l)) }),
-            within(EXTRA, async move { Ok(announced::plans(c.get(), &u).await?.only(&m)) }),
+            within(MAIN, async move { history(&a, &s, &k).await }),
+            within(EXTRA, async move { Ok(announced::processes(&b, &t).await?.only(&l)) }),
+            within(EXTRA, async move { Ok(announced::plans(&c, &u).await?.only(&m)) }),
         );
         Self { contracts, processes, plans }
     }

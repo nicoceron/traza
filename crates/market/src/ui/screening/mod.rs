@@ -12,10 +12,10 @@ use traza_web::{
 use self::{answer::answer, start::start};
 use super::{
     company::unread_directories,
-    parts::{listed, notice, step},
+    parts::{explained, neither, notice, step},
 };
 use crate::{
-    companies::{Asked, Company, Described, describe, known},
+    companies::{Asked, Described, describe, known},
     lists::{Reach, Subject, Who, check_case},
     names::{Likeness, Name},
     portal::refused,
@@ -55,9 +55,15 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
     let known = describe(&caller.app, &nit).await?;
     let Some(subject) = Subject::company(&known.companies) else {
         let next = "Escribe también el nombre para poder comparar con todas las listas.";
-        return Ok(start(&caller, "", &nit, unknown(&known, next))?);
+        let then = caller.read(|tx| known::name_then(tx, &nit))?;
+        let doubt = match &then {
+            Some(_) if !known.failures.is_empty() => to_confirm(&known),
+            _ => unknown(&known, next),
+        };
+        return Ok(start(&caller, then.as_deref().unwrap_or_default(), &nit, doubt)?);
     };
-    Ok(answer(&caller, subject, &known.companies, html! {}).await?)
+    let doubt = fewer_names(&known);
+    Ok(answer(&caller, subject, &known.companies, doubt).await?)
 }
 
 #[derive(Deserialize)]
@@ -78,8 +84,9 @@ async fn check(caller: Caller, Form(_, form): Form<Written>) -> Out<Page> {
         (name, number) = ("", name);
     }
     if name.is_empty() {
-        let (subject, companies) = by_number(&caller, number).await?;
-        return Ok(answer(&caller, subject, &companies, html! {}).await?);
+        let (subject, known) = by_number(&caller, number).await?;
+        let doubt = fewer_names(&known);
+        return Ok(answer(&caller, subject, &known.companies, doubt).await?);
     }
     let mut subject = Subject::parse(name, Some(number)).map_err(|error: Error| {
         let field = if error.field() == Some("number") { "numero" } else { "nombre" };
@@ -90,9 +97,9 @@ async fn check(caller: Caller, Form(_, form): Form<Written>) -> Out<Page> {
     if let Some(nit) = subject.number.clone().filter(|_| subject.who == Some(Who::Company)) {
         let known = describe(&caller.app, &nit).await?;
         match Subject::company(&known.companies) {
-            Some(known) => {
-                doubt = other_name(name, &known);
-                let names = std::iter::once(known.name).chain(known.other_names);
+            Some(found) => {
+                doubt = html! { (other_name(name, &found)) (fewer_names(&known)) };
+                let names = std::iter::once(found.name).chain(found.other_names);
                 subject.other_names = names.collect();
             }
             None => doubt = unknown(&known, "Traza comparó solo el nombre que escribiste."),
@@ -103,7 +110,7 @@ async fn check(caller: Caller, Form(_, form): Form<Written>) -> Out<Page> {
 }
 
 /// The company behind a number, when nobody wrote a name.
-async fn by_number(caller: &Caller, number: &str) -> Result<(Subject, Vec<Company>)> {
+async fn by_number(caller: &Caller, number: &str) -> Result<(Subject, Described)> {
     let nit = match Asked::parse(number) {
         Ok(Asked::Nit(nit)) => nit,
         _ if number.is_empty() => return Err(refused("SCREENING_SUBJECT_REQUIRED", "nombre")),
@@ -118,7 +125,7 @@ async fn by_number(caller: &Caller, number: &str) -> Result<(Subject, Vec<Compan
         "SCREENING_NUMBER_UNREAD"
     };
     let subject = Subject::company(&known.companies).ok_or_else(|| refused(unknown, "nombre"))?;
-    Ok((subject, known.companies))
+    Ok((subject, known))
 }
 
 /// Warns when the number that was written belongs to somebody with another name.
@@ -143,10 +150,37 @@ fn other_name(name: &str, known: &Subject) -> Html {
     )
 }
 
+/// Warns that a directory did not answer, because the company may have another name in it.
+fn fewer_names(known: &Described) -> Html {
+    let unread = unread(known);
+    if unread.is_empty() {
+        return html! {};
+    }
+    notice(
+        Tone::Warn,
+        "Puede faltar otro nombre de esta empresa",
+        html! { "Traza no pudo leer " (neither(&unread)) ". Si ahí se llama de otra forma, ese nombre no se comparó con las listas." },
+    )
+}
+
+/// Offers the name that a company had when this workspace opened it, because no directory can
+/// say whether it still has it.
+fn to_confirm(known: &Described) -> Html {
+    notice(
+        Tone::Warn,
+        "Confirma cómo se llama la empresa",
+        html! { "Traza no pudo leer " (neither(&unread(known))) ". El nombre es el que tenía la última vez que la abriste." },
+    )
+}
+
+/// Directories that did not answer, by the name people know.
+fn unread(known: &Described) -> Vec<String> {
+    unread_directories(known).into_iter().map(|(name, _)| name.to_owned()).collect()
+}
+
 /// Nobody is known under a number, which is not the same as not having been able to ask.
 fn unknown(known: &Described, next: &str) -> Html {
-    let unread: Vec<String> =
-        unread_directories(known).into_iter().map(|(name, _)| name.to_owned()).collect();
+    let unread = unread(known);
     if unread.is_empty() {
         return notice(
             Tone::Warn,
@@ -157,7 +191,7 @@ fn unknown(known: &Described, next: &str) -> Html {
     notice(
         Tone::Warn,
         "Traza no sabe de quién es ese NIT",
-        html! { "No pudo leer " (listed(&unread)) ". " (next) },
+        html! { "No pudo leer " (neither(&unread)) ". " (next) },
     )
 }
 
@@ -174,7 +208,8 @@ async fn in_case(
     Path(case): Path<String>,
     Form(key, form): Form<InCase>,
 ) -> Out<Response> {
-    check_case(&caller, &case, form.revision, &key, Reach::All).await?;
+    let checked = check_case(&caller, &case, form.revision, &key, Reach::All).await;
+    checked.map_err(explained)?;
     Ok(traza_cases::ui::back(&case, "verificaciones", "Listas consultadas"))
 }
 

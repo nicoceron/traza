@@ -7,10 +7,9 @@ use traza_cases::{
 };
 use traza_kit::{At, Digest, Error, Result, digest};
 use traza_net::{
-    Evidence, Lake,
+    Evidence,
     lake::{Term, any, eq},
 };
-use traza_source::capability;
 use traza_web::App;
 
 use super::records;
@@ -20,16 +19,12 @@ const DATASET: &str = Phase::Contracts.dataset();
 
 /// The contract as published now. Nothing stored counts: the point is to look again.
 pub async fn revalidate(app: &App, identity: &ContractIdentity) -> Result<Revalidation> {
-    capability::require(app, capability::BUYERS)?;
-    let proof = read(app.get::<Lake>(), identity)
-        .await
-        .map_err(|error| portal::renamed(error, "BUYER_DISCOVERY_DISABLED", "BUYER"))?;
-    capability::require(app, capability::BUYERS)?;
-    Ok(proof)
+    let proof = read(app, identity).await;
+    proof.map_err(|error| portal::renamed(error, "BUYER_DISCOVERY_DISABLED", "BUYER"))
 }
 
-async fn read(lake: &Lake, identity: &ContractIdentity) -> Result<Revalidation> {
-    let before = publication(lake, DATASET, 0).await?;
+async fn read(app: &App, identity: &ContractIdentity) -> Result<Revalidation> {
+    let before = publication(app, DATASET, 0).await?;
     let fields = records::fields(Phase::Contracts);
     fields.verify(&before)?;
     let dated = before.has(":updated_at");
@@ -46,8 +41,8 @@ async fn read(lake: &Lake, identity: &ContractIdentity) -> Result<Revalidation> 
         .asc("source_row_id")
         .limit(2)
         .fresh(0);
-    let answer = lake.select(&select).await?;
-    let after = publication(lake, DATASET, 0).await?;
+    let answer = portal::read(app, &select).await?;
+    let after = publication(app, DATASET, 0).await?;
     if !after.same(&before) {
         return Err(Error::unavailable(
             "BUYER_SOURCE_CHANGED",

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use futures::future::try_join_all;
 use traza_kit::{Error, Result, Str};
-use traza_net::{Lake, lake::all};
+use traza_net::lake::all;
 use traza_source::capability;
 use traza_web::App;
 
@@ -69,7 +69,6 @@ async fn named(app: &App, wanted: &Wanted) -> Result<Found> {
     if asked.is_empty() {
         return Ok(found);
     }
-    let lake = app.get::<Lake>();
     let mut add = |key: Key, name: &str| {
         let name = Name::new(name).key();
         if !name.contains(&asked) {
@@ -85,7 +84,7 @@ async fn named(app: &App, wanted: &Wanted) -> Result<Found> {
         capability::require(app, capability::DIRECTORY)?;
         let read = |directory: &Directory| {
             let words = words.iter().map(|word| directory.named(word));
-            directory.read(lake, all(words), ROWS + 1)
+            directory.read(app, all(words), ROWS + 1)
         };
         let readings = try_join_all(Directory::ALL.iter().map(read)).await?;
         capability::require(app, capability::DIRECTORY)?;
@@ -98,7 +97,7 @@ async fn named(app: &App, wanted: &Wanted) -> Result<Found> {
     }
     if wanted.covers(BODY) {
         capability::require(app, capability::BUYERS)?;
-        let bodies = bodies::named(lake, &words).await?;
+        let bodies = bodies::named(app, &words).await?;
         capability::require(app, capability::BUYERS)?;
         for body in &bodies {
             for name in &body.names {
@@ -127,7 +126,7 @@ async fn numbered(app: &App, wanted: &Wanted) -> Result<Found> {
     }
     if wanted.covers(BODY) {
         capability::require(app, capability::BUYERS)?;
-        let bodies = bodies::numbered(app.get(), &nit).await?;
+        let bodies = bodies::numbered(app, &nit).await?;
         capability::require(app, capability::BUYERS)?;
         found.extend(bodies.into_iter().map(ranked));
     }
@@ -140,7 +139,7 @@ async fn account(app: &App, wanted: &Wanted) -> Result<Found> {
     }
     capability::require(app, capability::BUYERS)?;
     let code = wanted.query.as_str().to_owned();
-    let bodies = bodies::bodies_of(app.get(), &[code]).await?;
+    let bodies = bodies::bodies_of(app, &[code]).await?;
     capability::require(app, capability::BUYERS)?;
     Ok(bodies.into_iter().map(ranked).collect())
 }

@@ -7,7 +7,8 @@ use traza_net::{
     Lake,
     lake::{Evidence, Kind, LocalTable, Rows, Select},
 };
-use traza_web::ui::Origin;
+use traza_source::capability;
+use traza_web::{App, ui::Origin};
 
 pub const CONTRACTS: &str = "jbjy-vk9h";
 pub const PROCESSES: &str = "p6dx-8zbt";
@@ -51,6 +52,25 @@ pub fn publisher(dataset: &str) -> &'static str {
         REGISTRY | SHOPS => "el registro mercantil",
         _ => "SECOP II",
     }
+}
+
+/// The group of sources that a table belongs to. A whole group opens and closes together.
+fn group(dataset: &str) -> &'static str {
+    match dataset {
+        CONTRACTS | PROCESSES | PLANS | PROVIDERS | CHANGES | BIDS | GROUPS => capability::BUYERS,
+        LARGE | REGISTRY | SHOPS => capability::DIRECTORY,
+        _ => capability::SCREENING,
+    }
+}
+
+/// Refuses a table while its group of sources is on pause.
+pub fn open(app: &App, dataset: &str) -> Result<()> {
+    capability::require(app, group(dataset))
+}
+
+/// The group of sources that somebody put on pause, when that is why something was not read.
+pub fn paused(error: &Error) -> Option<&str> {
+    error.detail("capability_id")?.as_str()
 }
 
 /// Address where a person can open a table.
@@ -116,7 +136,12 @@ pub fn described(table: &LocalTable) -> Publication {
 
 /// Describes a table as it stands, from the stored copy or from the portal. The portal's own
 /// description is at most `seconds` old.
-pub async fn publication(lake: &Lake, dataset: &str, seconds: u64) -> Result<Publication> {
+pub async fn publication(app: &App, dataset: &str, seconds: u64) -> Result<Publication> {
+    open(app, dataset)?;
+    published(app.get(), dataset, seconds).await
+}
+
+async fn published(lake: &Lake, dataset: &str, seconds: u64) -> Result<Publication> {
     if let Some(table) = lake.local(dataset)? {
         return Ok(described(&table));
     }
@@ -154,12 +179,23 @@ const fn type_name(kind: Kind) -> &'static str {
     }
 }
 
-/// Asks a table after checking that its licence still allows new readings.
-pub async fn read(lake: &Lake, select: &Select) -> Result<Rows> {
+/// Asks a table. Every row this slice shows comes through here, so nobody forgets to check that
+/// the source is not on pause and that its licence still allows new readings.
+pub async fn read(app: &App, select: &Select) -> Result<Rows> {
+    read_for(app, group(&select.table), select).await
+}
+
+/// The same for an operation that opens and closes on its own. A pause that arrives while the
+/// source is answering also counts.
+pub async fn read_for(app: &App, group: &str, select: &Select) -> Result<Rows> {
+    capability::require(app, group)?;
+    let lake = app.get::<Lake>();
     if lake.local(&select.table)?.is_none() {
-        publication(lake, &select.table, 3600).await?;
+        published(lake, &select.table, 3600).await?;
     }
-    lake.select(select).await
+    let rows = lake.select(select).await?;
+    capability::require(app, group)?;
+    Ok(rows)
 }
 
 /// Digest and size of what Traza keeps from an answer, written in one fixed form.
@@ -172,8 +208,9 @@ pub fn kept(body: &impl serde::Serialize) -> (String, u64) {
 pub const SMALL: u64 = 60_000;
 
 /// A table kept here that is small enough to look through whole.
-pub fn small(lake: &Lake, dataset: &str) -> Result<Option<Arc<LocalTable>>> {
-    Ok(lake.local(dataset)?.filter(|table| table.manifest.rows <= SMALL))
+pub fn small(app: &App, dataset: &str) -> Result<Option<Arc<LocalTable>>> {
+    open(app, dataset)?;
+    Ok(app.get::<Lake>().local(dataset)?.filter(|table| table.manifest.rows <= SMALL))
 }
 
 /// Whether the stored copy of a table is made-up data for demonstrations.

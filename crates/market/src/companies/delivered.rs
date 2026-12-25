@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 
 use traza_kit::Result;
 use traza_net::{
-    Lake, Select,
+    Select,
     lake::{all, any, null, one_of},
 };
+use traza_web::App;
 
 use super::procurement::{Link, Period, Procurement, of_company};
 use crate::{
@@ -40,9 +41,9 @@ pub struct Elsewhere {
 }
 
 /// Reads the contracts of a company in a period.
-pub async fn delivered(lake: &Lake, nit: &str, period: Period) -> Result<Delivered> {
-    let found = of_company(lake, nit, period).await?;
-    let elsewhere = elsewhere(lake, &found).await;
+pub async fn delivered(app: &App, nit: &str, period: Period) -> Result<Delivered> {
+    let found = of_company(app, nit, period).await?;
+    let elsewhere = elsewhere(app, &found).await;
     let signed = found.signed.as_ref();
     let rows = signed.map(|signed| signed.rows.as_slice()).unwrap_or_default();
     let links: BTreeMap<String, Link> =
@@ -117,7 +118,7 @@ impl Delivered {
     }
 }
 
-async fn elsewhere(lake: &Lake, found: &Procurement) -> Result<Elsewhere> {
+async fn elsewhere(app: &App, found: &Procurement) -> Result<Elsewhere> {
     let own = found.accounts.iter().map(|account| account.code.as_str());
     let select = Select::from(CONTRACTS)
         .columns(COLUMNS)
@@ -130,7 +131,7 @@ async fn elsewhere(lake: &Lake, found: &Procurement) -> Result<Elsewhere> {
         .asc(":id")
         .limit(ELSEWHERE)
         .fresh(FRESH);
-    let rows = portal::read(lake, &select).await?;
+    let rows = portal::read(app, &select).await?;
     let (contracts, _) = unique(rows.rows.iter().filter_map(Contract::read).collect());
     let contracts = contracts.into_iter().filter(Contract::bought).collect();
     Ok(Elsewhere { contracts, complete: rows.evidence.complete })

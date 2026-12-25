@@ -5,9 +5,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use chrono::NaiveDate;
 use traza_kit::Result;
 use traza_net::{
-    Evidence, Lake, Rec, Select,
+    Evidence, Rec, Select,
     lake::{Term, all, any, one_of},
 };
+use traza_web::App;
 
 use crate::{
     buyers::search::{Contracts, Search, split, usual_name},
@@ -62,7 +63,7 @@ impl Order {
 }
 
 /// Every supplier with a counted contract, in the order asked for.
-pub async fn sellers(lake: &Lake, search: &Search, order: Order) -> Result<Sellers> {
+pub async fn sellers(app: &App, search: &Search, order: Order) -> Result<Sellers> {
     search.check()?;
     let who = [
         "codigo_proveedor",
@@ -82,7 +83,7 @@ pub async fn sellers(lake: &Lake, search: &Search, order: Order) -> Result<Selle
         .desc("contratos")
         .limit(GROUP_LIMIT)
         .fresh(FRESH);
-    let rows = portal::read(lake, &select).await?;
+    let rows = portal::read(app, &select).await?;
     let mut people = 0;
     let mut found: HashMap<String, Seller> = HashMap::new();
     for row in &rows {
@@ -149,7 +150,7 @@ impl Seller {
 }
 
 /// Counted contracts of the suppliers a page shows, newest first.
-pub async fn contracts_of(lake: &Lake, search: &Search, sellers: &[Seller]) -> Result<Contracts> {
+pub async fn contracts_of(app: &App, search: &Search, sellers: &[Seller]) -> Result<Contracts> {
     let accounts: Vec<&str> =
         sellers.iter().flat_map(|seller| &seller.accounts).map(String::as_str).collect();
     let numbers: Vec<String> =
@@ -162,5 +163,5 @@ pub async fn contracts_of(lake: &Lake, search: &Search, sellers: &[Seller]) -> R
         .asc(":id")
         .limit(CONTRACT_LIMIT)
         .fresh(FRESH);
-    split(portal::read(lake, &select).await?)
+    split(portal::read(app, &select).await?)
 }

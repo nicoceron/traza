@@ -5,8 +5,9 @@ use std::time::Duration;
 use rust_decimal::Decimal;
 use traza_kit::{Error, Result, fmt, time};
 use traza_net::{Access, Evidence, Lake, Via};
+use traza_source::capability;
 use traza_web::{
-    Html, Req, ToHtml, html,
+    App, Html, Req, ToHtml, html,
     ui::{self, Page, Tone},
 };
 
@@ -55,6 +56,13 @@ pub fn notice(tone: Tone, title: &str, body: impl ToHtml) -> Html {
     html! { div class=(class) { h2 { (title) } div { (body) } } }
 }
 
+/// Says before anybody searches that some groups of sources are on pause.
+pub fn on_pause(app: &App, groups: &[&str]) -> Html {
+    let closed = groups.iter().filter_map(|group| capability::require(app, group).err());
+    let closed: Vec<Error> = closed.collect();
+    unread_all(&closed.iter().map(|error| ("las fuentes", error)).collect::<Vec<_>>())
+}
+
 /// Says that something could not be read, which is not the same as finding nothing. `what`
 /// completes "Traza no pudo leer".
 pub fn unread(error: &Error, what: &str) -> Html {
@@ -72,8 +80,16 @@ pub fn unread_part(error: &Error, what: &str) -> Html {
 }
 
 fn told(missing: &[(&str, &Error)], say: fn(Tone, &str, Html) -> Html) -> Html {
+    let (paused, missing): (Vec<_>, Vec<_>) =
+        missing.iter().partition(|(_, error)| portal::paused(error).is_some());
+    let mut pauses: Vec<&Error> = Vec::new();
+    for (_, error) in paused {
+        if !pauses.iter().any(|known| portal::paused(known) == portal::paused(error)) {
+            pauses.push(error);
+        }
+    }
     let (off, failed): (Vec<_>, Vec<_>) =
-        missing.iter().partition(|(_, error)| portal::switched_off(error));
+        missing.into_iter().partition(|(_, error)| portal::switched_off(error));
     let mut copies: Vec<String> = off.iter().map(|(what, _)| of(what)).collect();
     if copies.len() > 3 {
         copies = vec!["de las fuentes de esta página".into()];
@@ -86,6 +102,7 @@ fn told(missing: &[(&str, &Error)], say: fn(Tone, &str, Html) -> Html) -> Html {
         }
     }
     html! {
+        @for error in pauses { (say(Tone::Warn, &pause(error), html! { p { (error.message()) } })) }
         @if !copies.is_empty() {
             (say(Tone::Info, "Las consultas en vivo están apagadas", html! {
                 p { "Traza no guarda todavía una copia " (joined(&copies, "ni")) " en esta instalación, así que no puede responder. Enciende las consultas y repite la búsqueda." }
@@ -98,6 +115,26 @@ fn told(missing: &[(&str, &Error)], say: fn(Tone, &str, Html) -> Html) -> Html {
             }))
         }
     }
+}
+
+/// What is closed, for the title over the words that whoever closed it left for everybody.
+fn pause(error: &Error) -> String {
+    let what = match portal::paused(error) {
+        Some(capability::BUYERS) => "Las compras públicas de SECOP II",
+        Some(capability::DIRECTORY) => "El registro mercantil y las empresas de Supersociedades",
+        Some(capability::SCREENING) => "Las listas oficiales",
+        _ => "Estas fuentes",
+    };
+    let how =
+        if error.is("CAPABILITY_WITHDRAWN") { "ya no se consultan" } else { "están en pausa" };
+    format!("{what} {how}")
+}
+
+/// The same in the one sentence that a form has room for.
+pub fn explained(error: Error) -> Error {
+    let Some(group) = portal::paused(&error) else { return error };
+    let text = format!("{}. {}", pause(&error), error.message());
+    Error::unavailable(error.code().to_owned(), text).with("capability_id", group)
 }
 
 /// Whether trying again soon makes sense and the message does not say so.
@@ -113,6 +150,11 @@ fn of(what: &str) -> String {
 /// `uno, dos y tres`
 pub fn listed(items: &[String]) -> String {
     joined(items, "y")
+}
+
+/// `uno, dos ni tres`
+pub fn neither(items: &[String]) -> String {
+    joined(items, "ni")
 }
 
 fn joined(items: &[String], word: &str) -> String {

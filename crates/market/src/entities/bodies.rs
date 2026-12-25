@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 
 use traza_kit::Result;
 use traza_net::{
-    Expr, Lake, Rec, Select,
+    Expr, Rec, Select,
     lake::{all, has, one_of},
 };
+use traza_web::App;
 
 use super::{ROWS, Table, too_many};
 use crate::{
@@ -32,29 +33,29 @@ pub struct Body {
 const BATCH: usize = 100;
 
 /// Bodies with these accounts, with every name they have used.
-pub async fn bodies_of(lake: &Lake, codes: &[String]) -> Result<Vec<Body>> {
+pub async fn bodies_of(app: &App, codes: &[String]) -> Result<Vec<Body>> {
     let mut out = Vec::new();
     for batch in codes.chunks(BATCH) {
-        out.extend(read(lake, one_of("codigo_entidad", numbers(batch))).await?);
+        out.extend(read(app, one_of("codigo_entidad", numbers(batch))).await?);
     }
     Ok(out)
 }
 
 /// Bodies whose name has all these words.
-pub async fn named(lake: &Lake, words: &[String]) -> Result<Vec<Body>> {
-    read(lake, all(words.iter().map(|word| has("nombre_entidad", word)))).await
+pub async fn named(app: &App, words: &[String]) -> Result<Vec<Body>> {
+    read(app, all(words.iter().map(|word| has("nombre_entidad", word)))).await
 }
 
 /// Buying units of the body with a tax number.
-pub async fn numbered(lake: &Lake, nit: &str) -> Result<Vec<Body>> {
-    read(lake, one_of("nit_entidad", numbers(&spellings(nit)))).await
+pub async fn numbered(app: &App, nit: &str) -> Result<Vec<Body>> {
+    read(app, one_of("nit_entidad", numbers(&spellings(nit)))).await
 }
 
 fn numbers(texts: &[String]) -> Vec<i64> {
     texts.iter().filter_map(|text| text.parse().ok()).collect()
 }
 
-async fn read(lake: &Lake, wanted: Expr) -> Result<Vec<Body>> {
+async fn read(app: &App, wanted: Expr) -> Result<Vec<Body>> {
     let who = ["codigo_entidad", "nombre_entidad", "nit_entidad", "departamento", "ciudad"];
     let select = Select::from(CONTRACTS)
         .columns(who)
@@ -64,11 +65,11 @@ async fn read(lake: &Lake, wanted: Expr) -> Result<Vec<Body>> {
         .desc("filas")
         .limit(ROWS + 1)
         .fresh(FRESH);
-    let rows = portal::read(lake, &select).await?;
+    let rows = portal::read(app, &select).await?;
     if !rows.evidence.complete {
         return Err(too_many());
     }
-    let version = publication(lake, CONTRACTS, 3600).await?.version();
+    let version = publication(app, CONTRACTS, 3600).await?.version();
     let mut found: BTreeMap<String, Vec<&Rec>> = BTreeMap::new();
     for row in &rows {
         // Without an account nothing tells the body apart.

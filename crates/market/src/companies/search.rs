@@ -7,9 +7,10 @@ use traza_kit::{
     text::{fold, words},
 };
 use traza_net::{
-    Expr, Lake,
+    Expr,
     lake::{all, any, has_any, starts},
 };
+use traza_web::App;
 
 use super::directory::{Company, Directory, POOL, Reading};
 use crate::{
@@ -100,9 +101,14 @@ impl Answer {
             .filter_map(|(directory, read)| Some((*directory, read.as_ref().err()?)))
     }
 
+    /// Whether some directory answered, even if it had nothing.
+    pub fn answered(&self) -> bool {
+        self.readings.iter().any(|(_, read)| read.is_ok())
+    }
+
     /// The failure to report when no directory answered.
     pub fn nothing_read(self) -> Result<Self> {
-        if self.readings.iter().any(|(_, read)| read.is_ok()) {
+        if self.answered() {
             return Ok(self);
         }
         match self.readings.into_iter().find_map(|(_, read)| read.err()) {
@@ -113,9 +119,9 @@ impl Answer {
 }
 
 /// Every description of the company with a number.
-pub async fn by_nit(lake: &Lake, base: &str) -> Answer {
+pub async fn by_nit(app: &App, base: &str) -> Answer {
     let wanted = [base.to_owned()];
-    let readings = every(lake, |directory| Some(directory.numbered(&wanted))).await;
+    let readings = every(app, |directory| Some(directory.numbered(&wanted))).await;
     let order = Rank { order: [0; 4], kind: "exact_nit" };
     let mut answer = Answer::new(Asked::Nit(base.to_owned()), readings);
     answer.matches = answer.rank(|company| (company.nit == base).then(|| order.clone()));
@@ -123,18 +129,18 @@ pub async fn by_nit(lake: &Lake, base: &str) -> Answer {
 }
 
 /// Companies that answer a question. A directory that fails never hides the others.
-pub async fn search(lake: &Lake, asked: &Asked) -> Answer {
+pub async fn search(app: &App, asked: &Asked) -> Answer {
     let name = match asked {
-        Asked::Nit(base) => return by_nit(lake, base).await,
+        Asked::Nit(base) => return by_nit(app, base).await,
         Asked::Name(name) => name,
     };
     let words = names::search_words(name);
     let every_word =
         |directory: Directory| Some(all(words.iter().map(|word| directory.named(word))));
-    let mut answer = Answer::new(asked.clone(), every(lake, every_word).await);
+    let mut answer = Answer::new(asked.clone(), every(app, every_word).await);
     if answer.cut {
         // Too many names contain the words. The ones that begin like the question go first.
-        let first = every(lake, |directory| {
+        let first = every(app, |directory| {
             let cut = answer.reading(directory).is_some_and(|read| !read.evidence.complete);
             cut.then(|| all([beginning(directory, name), every_word(directory).unwrap_or(all([]))]))
         });
@@ -144,7 +150,7 @@ pub async fn search(lake: &Lake, asked: &Asked) -> Answer {
     answer.matches = answer.rank(|company| names::rank(name, &company.name, false));
     if answer.matches.is_empty() {
         let telling = &words[..words.len().min(NEAR_WORDS)];
-        let near = every(lake, |directory| one_letter_away(directory, telling)).await;
+        let near = every(app, |directory| one_letter_away(directory, telling)).await;
         answer.add(near);
         answer.suggestions = answer.rank(|company| names::rank(name, &company.name, true));
         answer.suggestions.truncate(SUGGESTIONS);
@@ -154,14 +160,14 @@ pub async fn search(lake: &Lake, asked: &Asked) -> Answer {
 
 /// Asks the three directories at the same time.
 async fn every(
-    lake: &Lake,
+    app: &App,
     wanted: impl Fn(Directory) -> Option<Expr>,
 ) -> Vec<(Directory, Result<Reading>)> {
     let read = |directory: Directory| {
         let wanted = wanted(directory);
         async move {
             match wanted {
-                Some(wanted) => Some((directory, directory.read(lake, wanted, POOL).await)),
+                Some(wanted) => Some((directory, directory.read(app, wanted, POOL).await)),
                 None => None,
             }
         }

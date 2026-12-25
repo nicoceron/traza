@@ -2,6 +2,7 @@
 
 use traza_kit::{Error, Result, fmt, time};
 use traza_net::Evidence;
+use traza_source::capability;
 use traza_web::{
     Caller, Html, Out, Page, Query, Routes, Shared, html,
     ui::{self, Cell, Choice, Column, Mark, Section, Tab, Tone, cell},
@@ -12,8 +13,8 @@ use super::{
     address::{Address, Stage, YEARS, coverage, place, since, topic},
     announced,
     parts::{
-        EXTRA, MAIN, narrower, notice, opening, page_of, seller, sorting, sourced, step, unread,
-        within, worth,
+        EXTRA, MAIN, narrower, notice, on_pause, opening, page_of, seller, sorting, sourced, step,
+        unread, within, worth,
     },
 };
 use crate::{
@@ -41,7 +42,8 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
         return Ok(activity::page(&caller.app, &address, &search).await);
     }
     if address.q.is_empty() && search.class.is_none() {
-        return Ok(start(&address, &search, html! {}));
+        let pause = on_pause(&caller.app, &[capability::BUYERS]);
+        return Ok(start(&address, &search, pause));
     }
     if let Err(error) = search.check() {
         let help = notice(Tone::Warn, "Escribe algo más preciso", error.message());
@@ -87,15 +89,13 @@ impl Board {
         let own = || (app.clone(), search.clone());
         let ((a, s), (b, t), (c, u), (d, v)) = (own(), own(), own(), own());
         let (buyers, processes, plans, classes) = tokio::join!(
+            within(patience(Stage::Buyers), async move { search::buyers(&a, &s, order).await }),
             within(
-                patience(Stage::Buyers),
-                async move { search::buyers(a.get(), &s, order).await }
+                patience(Stage::Processes),
+                async move { announcements::processes(&b, &t).await }
             ),
-            within(patience(Stage::Processes), async move {
-                announcements::processes(b.get(), &t).await
-            }),
-            within(patience(Stage::Plans), async move { announcements::plans(c.get(), &u).await }),
-            within(EXTRA, async move { search::classes(d.get(), &v).await }),
+            within(patience(Stage::Plans), async move { announcements::plans(&c, &u).await }),
+            within(EXTRA, async move { search::classes(&d, &v).await }),
         );
         Self { buyers, processes, plans, classes }
     }
@@ -275,7 +275,7 @@ async fn buyers(app: &Shared, address: &Address, search: &Search, board: &Board)
 async fn proof(app: &Shared, search: &Search, shown: &[Buyer]) -> Option<Contracts> {
     let keys: Vec<String> = shown.iter().map(|buyer| buyer.key.clone()).collect();
     let (app, search) = (app.clone(), search.clone());
-    let read = async move { search::contracts_of(app.get(), &search, &keys).await };
+    let read = async move { search::contracts_of(&app, &search, &keys).await };
     let read = within(EXTRA, read).await;
     read.inspect_err(|error: &Error| tracing::warn!(%error, "contracts of buyers not read")).ok()
 }

@@ -8,6 +8,7 @@ mod sold;
 
 use traza_kit::{Result, nit};
 use traza_net::Evidence;
+use traza_source::capability;
 use traza_web::{
     Caller, Html, Out, Page, Query, Response, Routes, Shared,
     axum::response::IntoResponse,
@@ -23,12 +24,14 @@ pub use named::status;
 
 use super::{
     address::{YEARS, coverage, since, topic},
-    parts::{EXTRA, MAIN, notice, opening, sourced, step, unread, within},
+    parts::{EXTRA, MAIN, notice, on_pause, opening, sourced, step, unread, within},
 };
 use crate::{
     buyers::search::{self, Search},
     companies::{
-        Answer, Asked, Company, known, name_of, place_of, precedence,
+        Answer, Asked, Company,
+        known::{self, Opened},
+        name_of, place_of,
         sellers::{Sellers, sellers},
         trade::{Trade, trade},
     },
@@ -47,7 +50,8 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Response> {
     }
     let choosing = Choosing::read(&caller, &address).await?;
     if address.is_empty() {
-        return Ok(start(&caller, &address, &choosing, html! {})?.into_response());
+        let pause = on_pause(&caller.app, &[capability::BUYERS, capability::DIRECTORY]);
+        return Ok(start(&caller, &address, &choosing, pause)?.into_response());
     }
     if let Some(error) = address.wrong_number() {
         let help = notice(Tone::Warn, "Revisa el número", error.message());
@@ -107,25 +111,25 @@ impl Board {
         let own = || (app.clone(), search.clone());
         let ((a, s), (b, t), (c, _), (d, _)) = (own(), own(), own(), own());
         let sold = async {
-            let read = async move { sellers(a.get(), &s, order).await };
+            let read = async move { sellers(&a, &s, order).await };
             if sells { Some(within(patience(View::Sold), read).await) } else { None }
         };
         let classes = async {
             if !sells {
                 return Ok(Vec::new());
             }
-            within(EXTRA, async move { search::classes(b.get(), &t).await }).await
+            within(EXTRA, async move { search::classes(&b, &t).await }).await
         };
         let named = async {
             let asked = asked?;
-            let read = async move { known::look(&c, &asked).await };
+            let read = async move { known::ask(&c, &asked).await };
             Some(within(patience(View::Named), read).await)
         };
         let trade = async {
             if codes.is_empty() {
                 return None;
             }
-            let read = async move { trade(d.get(), &codes, chamber.as_deref()).await };
+            let read = async move { trade(&d, &codes, chamber.as_deref()).await };
             Some(within(patience(View::Trade), read).await)
         };
         let (sold, classes, named, trade) = tokio::join!(sold, classes, named, trade);
@@ -136,13 +140,16 @@ impl Board {
         self.sold.is_some() || self.named.is_some() || self.trade.is_some()
     }
 
+    /// What the directories said, when at least one answered.
+    fn answered(&self) -> Option<&Answer> {
+        self.named.as_ref()?.as_ref().ok().filter(|found| found.answered())
+    }
+
     /// Companies in a view. `None` when it was not asked or could not be read.
     fn count(&self, view: View) -> Option<u64> {
         match view {
             View::Sold => self.sold.as_ref()?.as_ref().ok().map(|found| found.sellers.len() as u64),
-            View::Named => {
-                self.named.as_ref()?.as_ref().ok().map(|found| named::count(found) as u64)
-            }
+            View::Named => self.answered().map(|found| named::count(found) as u64),
             View::Trade => self.trade.as_ref()?.as_ref().ok().map(Trade::total),
         }
     }
@@ -185,7 +192,10 @@ impl Board {
                 None => html! {},
             },
             View::Named => match &self.named {
-                Some(Ok(found)) => named::list(found, address.pagina, choosing),
+                Some(Ok(found)) => html! {
+                    (named::list(found, address.pagina, choosing))
+                    @if !found.answered() { (kept(app, address)) }
+                },
                 Some(Err(error)) => html! {
                     (unread(error, "los directorios de empresas"))
                     (kept(app, address))
@@ -212,12 +222,11 @@ impl Board {
                 (title, lead.map(|found| sold::summary(found, search)))
             }
             (View::Named, asked) => {
-                let lead = self.named.as_ref().and_then(|found| found.as_ref().ok());
                 let title = match asked {
                     Some(Asked::Nit(base)) => format!("NIT {}", nit::display(&base)),
                     _ => format!("Empresas llamadas {}", address.text()),
                 };
-                (title, lead.map(named::summary))
+                (title, self.answered().map(named::summary))
             }
             (View::Trade, _) => {
                 let lead = self.trade.as_ref().and_then(|found| found.as_ref().ok());
@@ -308,38 +317,30 @@ impl Board {
     }
 }
 
-/// Companies this workspace opened last, each with its descriptions of then, main one first.
-fn recent(caller: &Caller) -> Result<Vec<Vec<Company>>> {
-    let mut out = Vec::new();
-    for opened in caller.read(|tx| known::recent(tx, "", 6))? {
-        let mut kept = known::remembered(&caller.app, &opened.nit)?;
-        kept.sort_by_cached_key(precedence);
-        if !kept.is_empty() {
-            out.push(kept);
-        }
-    }
-    Ok(out)
+/// Companies this workspace opened last, each with what Traza keeps about it.
+fn recent(caller: &Caller) -> Result<Vec<(Opened, Vec<Company>)>> {
+    let opened = caller.read(|tx| known::recent(tx, "", 6))?.into_iter();
+    let kept = |company: &Opened| known::remembered(&caller.app, &company.nit);
+    opened.map(|company| kept(&company).map(|kept| (company, kept))).collect()
 }
 
-fn recents(recent: &[Vec<Company>], choosing: &Choosing) -> Html {
+fn recents(recent: &[(Opened, Vec<Company>)], choosing: &Choosing) -> Html {
     let mut columns = vec![Column::new("Empresa"), Column::new("Dónde está")];
     if choosing.verifies() {
         columns.push(Column::fit(""));
     }
-    let row = |kept: &Vec<Company>| {
+    let row = |(opened, kept): &(Opened, Vec<Company>)| {
         let main = kept.first();
-        let name = name_of(kept).unwrap_or_default();
-        let nit = main.map(|company| company.nit.as_str()).unwrap_or_default();
         let link = html! {
-            a href={ "/suppliers/" (nit) } { (name) }
-            small { "NIT " (nit::display(nit)) }
+            a href={ "/suppliers/" (opened.nit) } { (opened.name) }
+            small { "NIT " (nit::display(&opened.nit)) }
         };
         let mut cells = vec![
-            ui::cell(choosing.pick(main, name, link)),
+            ui::cell(choosing.pick(main, &opened.name, link)),
             ui::cell(place_of(kept).unwrap_or_default()),
         ];
         if choosing.verifies() {
-            cells.push(ui::cell(choosing.verify(main)));
+            cells.push(ui::cell(choosing.verify(main, false)));
         }
         cells
     };

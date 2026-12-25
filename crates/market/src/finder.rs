@@ -3,15 +3,15 @@
 
 use traza_kit::{Result, fmt, nit, text::words};
 use traza_net::{
-    Lake, Select,
+    Select,
     lake::{all, has},
 };
-use traza_web::{Caller, Finder, Hit};
+use traza_web::{App, Caller, Finder, Hit};
 
 use crate::{
     companies::{Asked, Company, Directory, known::recent},
     names::{rank, search_words},
-    portal::{CONTRACTS, small},
+    portal::{CONTRACTS, paused, small},
     ui::step,
 };
 
@@ -26,9 +26,14 @@ impl Finder for Known {
             return Ok(Vec::new());
         }
         let mut hits = companies(caller, text, limit)?;
-        hits.extend(buyers(caller.get(), text, limit)?);
+        hits.extend(open(buyers(&caller.app, text, limit))?);
         Ok(hits)
     }
+}
+
+/// A source on pause offers nothing, and what the other ones know still shows.
+fn open<T>(found: Result<Vec<T>>) -> Result<Vec<T>> {
+    found.or_else(|error| if paused(&error).is_some() { Ok(Vec::new()) } else { Err(error) })
 }
 
 /// Companies this workspace opened before, and then the ones in the directories stored here with
@@ -44,7 +49,7 @@ fn companies(caller: &Caller, text: &str, limit: usize) -> Result<Vec<Hit>> {
             Asked::Nit(base) => directory.numbered(std::slice::from_ref(base)),
             Asked::Name(name) => all(search_words(name).iter().map(|word| directory.named(word))),
         };
-        let companies = directory.stored(caller.get(), wanted, ROWS)?.into_iter();
+        let companies = open(directory.stored(&caller.app, wanted, ROWS))?.into_iter();
         found.extend(companies.filter_map(|company| match &asked {
             Asked::Nit(_) => Some(([0; 4], company)),
             Asked::Name(name) => Some((rank(name, &company.name, false)?.order, company)),
@@ -66,9 +71,9 @@ fn hit(title: String, base: &str, place: Option<String>) -> Hit {
     Hit { group: "Empresas", title, detail, href: format!("/suppliers/{base}") }
 }
 
-fn buyers(lake: &Lake, text: &str, limit: usize) -> Result<Vec<Hit>> {
+fn buyers(app: &App, text: &str, limit: usize) -> Result<Vec<Hit>> {
     let words = words(text);
-    let table = small(lake, CONTRACTS)?.filter(|_| !words.is_empty());
+    let table = small(app, CONTRACTS)?.filter(|_| !words.is_empty());
     let Some(table) = table else { return Ok(Vec::new()) };
     let select = Select::from(CONTRACTS)
         .columns(["codigo_entidad", "nombre_entidad"])

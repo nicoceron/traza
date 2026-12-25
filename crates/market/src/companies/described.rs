@@ -7,7 +7,7 @@ use std::{
 
 use futures::future::join_all;
 use traza_kit::{Error, Result, text::words};
-use traza_net::{Evidence, Lake};
+use traza_net::Evidence;
 use traza_web::App;
 
 use super::{
@@ -30,7 +30,7 @@ pub struct Described {
 
 /// Reads every description of the company with a number.
 pub async fn describe(app: &App, nit: &str) -> Result<Described> {
-    let answer = by_nit(app.get::<Lake>(), nit).await;
+    let answer = by_nit(app, nit).await;
     let mut companies: Vec<Company> = answer.matches.into_iter().map(|item| item.company).collect();
     remember(app, &companies)?;
     let mut out = Described {
@@ -73,12 +73,11 @@ const BATCH_ROWS: u32 = 1_000;
 
 /// Reads the descriptions of several companies in the directories that matter to the caller.
 pub async fn describe_many(app: &App, nits: &[String], directories: &[Directory]) -> Result<Many> {
-    let lake = app.get::<Lake>();
     let mut companies: Vec<Company> = Vec::new();
     let mut failures: Vec<(Directory, Error)> = Vec::new();
     for batch in nits.chunks(BATCH) {
         let reads = directories.iter().map(|directory| async move {
-            (*directory, directory.read(lake, directory.numbered(batch), BATCH_ROWS).await)
+            (*directory, directory.read(app, directory.numbered(batch), BATCH_ROWS).await)
         });
         for (directory, read) in join_all(reads).await {
             match read {

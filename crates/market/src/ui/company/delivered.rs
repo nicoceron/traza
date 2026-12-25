@@ -50,7 +50,7 @@ pub async fn changes(app: &Shared, found: &Found, address: &Address) -> Result<C
     let (shown, ..) = page_of(&every, address.pagina);
     let shown: Vec<Contract> = shown.iter().map(|contract| (*contract).clone()).collect();
     let app = app.clone();
-    within(EXTRA, async move { read_changes(app.get(), &shown).await }).await
+    within(EXTRA, async move { read_changes(&app, &shown).await }).await
 }
 
 pub fn section(address: &Address, found: &Delivered, changes: &Result<Changes>) -> Html {

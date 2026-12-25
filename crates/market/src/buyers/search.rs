@@ -9,9 +9,10 @@ use chrono::{Datelike, NaiveDate};
 use rust_decimal::Decimal;
 use traza_kit::{Error, Result, text::fold, time};
 use traza_net::{
-    Evidence, Expr, Lake, Rec, Select,
+    Evidence, Expr, Rec, Select,
     lake::{Term, all, any, gte, has, lt, null, one_of, starts},
 };
+use traza_web::App;
 
 use super::{
     activity::families,
@@ -171,7 +172,7 @@ fn singular(word: &str) -> String {
 }
 
 /// Every buyer with a counted contract, in the order asked for.
-pub async fn buyers(lake: &Lake, search: &Search, order: Order) -> Result<Buyers> {
+pub async fn buyers(app: &App, search: &Search, order: Order) -> Result<Buyers> {
     search.check()?;
     let who = ["codigo_entidad", "nombre_entidad", "nit_entidad", "departamento", "ciudad"];
     let select = Select::from(CONTRACTS)
@@ -187,7 +188,7 @@ pub async fn buyers(lake: &Lake, search: &Search, order: Order) -> Result<Buyers
         .desc("mes")
         .limit(GROUP_LIMIT)
         .fresh(FRESH);
-    let rows = portal::read(lake, &select).await?;
+    let rows = portal::read(app, &select).await?;
     let mut found: HashMap<String, Buyer> = HashMap::new();
     for row in &rows {
         let Some(name) = row.string("nombre_entidad") else { continue };
@@ -326,7 +327,7 @@ impl Contracts {
 }
 
 /// Counted contracts of the buyers a page shows.
-pub async fn contracts_of(lake: &Lake, search: &Search, keys: &[String]) -> Result<Contracts> {
+pub async fn contracts_of(app: &App, search: &Search, keys: &[String]) -> Result<Contracts> {
     let select = Select::from(CONTRACTS)
         .columns(COLUMNS)
         .filter(all([accounts(keys), search.counted()]))
@@ -334,11 +335,11 @@ pub async fn contracts_of(lake: &Lake, search: &Search, keys: &[String]) -> Resu
         .asc(":id")
         .limit(CONTRACT_LIMIT)
         .fresh(FRESH);
-    split(portal::read(lake, &select).await?)
+    split(portal::read(app, &select).await?)
 }
 
 /// Everything one buyer published about a search, also what does not count as a purchase.
-pub async fn history(lake: &Lake, search: &Search, key: &str) -> Result<Contracts> {
+pub async fn history(app: &App, search: &Search, key: &str) -> Result<Contracts> {
     let dates = any([search.period(), null("fecha_de_firma")]);
     let select = Select::from(CONTRACTS)
         .columns(COLUMNS)
@@ -347,7 +348,7 @@ pub async fn history(lake: &Lake, search: &Search, key: &str) -> Result<Contract
         .asc(":id")
         .limit(CONTRACT_LIMIT)
         .fresh(FRESH);
-    split(portal::read(lake, &select).await?)
+    split(portal::read(app, &select).await?)
 }
 
 /// Tells the contracts that count from the ones that do not.
@@ -400,7 +401,7 @@ fn accounts(keys: &[String]) -> Expr {
 }
 
 /// Classes that appear in the contracts of a search, to narrow it down.
-pub async fn classes(lake: &Lake, search: &Search) -> Result<Vec<(Class, u64)>> {
+pub async fn classes(app: &App, search: &Search) -> Result<Vec<(Class, u64)>> {
     search.check()?;
     let select = Select::from(CONTRACTS)
         .columns(["codigo_de_categoria_principal"])
@@ -410,7 +411,7 @@ pub async fn classes(lake: &Lake, search: &Search) -> Result<Vec<(Class, u64)>> 
         .desc("filas")
         .limit(500)
         .fresh(FRESH);
-    let rows = portal::read(lake, &select).await?;
+    let rows = portal::read(app, &select).await?;
     Ok(families(rows.rows.iter().filter_map(|row| {
         let class = Class::parse(row.text("codigo_de_categoria_principal")?)?;
         Some((class, row.integer("filas").unwrap_or(0).max(0) as u64))

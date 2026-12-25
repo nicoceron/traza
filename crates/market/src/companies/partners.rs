@@ -7,9 +7,10 @@ use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use traza_kit::Result;
 use traza_net::{
-    Evidence, Lake, Rec, Select,
+    Evidence, Rec, Select,
     lake::{Term, all, any, null, one_of},
 };
+use traza_web::App;
 
 use super::procurement::Account;
 use crate::{
@@ -51,7 +52,7 @@ pub struct Partners {
 
 /// The groups a company is part of, or the one it is. An account that another company also holds
 /// does not say which of them joined.
-pub async fn partners(lake: &Lake, nit: &str, accounts: &[Account]) -> Result<Partners> {
+pub async fn partners(app: &App, nit: &str, accounts: &[Account]) -> Result<Partners> {
     let accounts = accounts.iter().filter(|account| account.own());
     let own = Select::from(GROUPS)
         .columns(["codigo_grupo"])
@@ -65,7 +66,7 @@ pub async fn partners(lake: &Lake, nit: &str, accounts: &[Account]) -> Result<Pa
         .desc("creado")
         .limit(LIMIT)
         .fresh(FRESH);
-    let own = portal::read(lake, &own).await?;
+    let own = portal::read(app, &own).await?;
     let codes: BTreeSet<String> =
         own.rows.iter().filter_map(|row| row.string("codigo_grupo")).collect();
     let mut found =
@@ -73,7 +74,7 @@ pub async fn partners(lake: &Lake, nit: &str, accounts: &[Account]) -> Result<Pa
     if codes.is_empty() {
         return Ok(found);
     }
-    let (members, signed) = tokio::try_join!(members(lake, &codes), signed(lake, &codes))?;
+    let (members, signed) = tokio::try_join!(members(app, &codes), signed(app, &codes))?;
     found.complete &= members.evidence.complete;
     let mut groups: BTreeMap<String, Group> = BTreeMap::new();
     for row in &members {
@@ -91,7 +92,7 @@ pub async fn partners(lake: &Lake, nit: &str, accounts: &[Account]) -> Result<Pa
     Ok(found)
 }
 
-async fn members(lake: &Lake, codes: &BTreeSet<String>) -> Result<traza_net::Rows> {
+async fn members(app: &App, codes: &BTreeSet<String>) -> Result<traza_net::Rows> {
     let select = Select::from(GROUPS)
         .columns([
             "codigo_grupo",
@@ -109,10 +110,10 @@ async fn members(lake: &Lake, codes: &BTreeSet<String>) -> Result<traza_net::Row
         .desc("participacion")
         .limit(MEMBER_ROWS)
         .fresh(FRESH);
-    portal::read(lake, &select).await
+    portal::read(app, &select).await
 }
 
-async fn signed(lake: &Lake, codes: &BTreeSet<String>) -> Result<traza_net::Rows> {
+async fn signed(app: &App, codes: &BTreeSet<String>) -> Result<traza_net::Rows> {
     let bought = any([null("estado_contrato"), !one_of("estado_contrato", NOT_BOUGHT)]);
     let select = Select::from(CONTRACTS)
         .columns(["codigo_proveedor"])
@@ -125,7 +126,7 @@ async fn signed(lake: &Lake, codes: &BTreeSet<String>) -> Result<traza_net::Rows
         .asc("codigo_proveedor")
         .limit(LIMIT + 1)
         .fresh(FRESH);
-    portal::read(lake, &select).await
+    portal::read(app, &select).await
 }
 
 impl Group {

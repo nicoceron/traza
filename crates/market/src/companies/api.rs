@@ -3,12 +3,11 @@ use serde::Deserialize;
 use serde_json::Value;
 use traza_cases::work::{AtRevision, Revision};
 use traza_kit::{Error, Limit, Result, Str, choice, unchecked};
-use traza_net::Lake;
 use traza_source::capability;
 use traza_web::{Body, Caller, Json, Key, Out, Path, Query, Routes};
 
 use super::{
-    known,
+    Company, known,
     largest::{Wanted, largest},
     procurement::{Period, of_company},
     published,
@@ -86,20 +85,19 @@ async fn lookup(caller: Caller, Query(query): Query<Lookup>) -> Out<Json<Value>>
         By::Nit => Wanted::nit(&query.value)?,
         By::Name => Wanted::name(&query.value)?,
     };
-    Ok(Json(read_largest(&caller, &wanted).await?))
+    Ok(Json(largest(&caller.app, &wanted).await?))
 }
 
 async fn candidate_lookup(caller: Caller, Path(id): Path<String>) -> Out<Json<Value>> {
     caller.require("entity:read")?;
-    let company = known::recognise(&caller.app, &id).await?;
-    Ok(Json(read_largest(&caller, &Wanted::nit(&company.nit)?).await?))
+    let company = candidate(&caller, &id).await?;
+    Ok(Json(largest(&caller.app, &Wanted::nit(&company.nit)?).await?))
 }
 
-async fn read_largest(caller: &Caller, wanted: &Wanted) -> Result<Value> {
-    capability::require(&caller.app, capability::LOOKUP)?;
-    let found = largest(caller.get::<Lake>(), wanted).await?;
-    capability::require(&caller.app, capability::LOOKUP)?;
-    Ok(found)
+/// The company behind the identifier that a search of the directory gave.
+async fn candidate(caller: &Caller, id: &str) -> Result<Company> {
+    capability::require(&caller.app, capability::DIRECTORY)?;
+    known::recognise(&caller.app, id).await
 }
 
 /// Years of signature that the published operation answers.
@@ -121,13 +119,11 @@ async fn procurement(
     if !YEARS.contains(&query.year) {
         return Err(refused("COMPANY_PROCUREMENT_YEAR_UNSUPPORTED", "year").into());
     }
-    capability::require(&caller.app, capability::LOOKUP)?;
-    let company = known::recognise(&caller.app, &id).await?;
+    let company = candidate(&caller, &id).await?;
     let period = Period::year(query.year);
-    let found = of_company(caller.get::<Lake>(), &company.nit, period)
+    let found = of_company(&caller.app, &company.nit, period)
         .await
         .map_err(|error| renamed(error, "ORGANIZATION_READS_DISABLED", "COMPANY_PROCUREMENT"))?;
-    capability::require(&caller.app, capability::LOOKUP)?;
     if !found.steady {
         return Err(Error::unavailable(
             "COMPANY_PROCUREMENT_PARTITION_UNVERIFIED",

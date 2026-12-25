@@ -87,9 +87,9 @@ impl Found {
         let own = || (app.clone(), nit.to_owned());
         let ((a, k), (b, l), (c, m)) = (own(), own(), own());
         let (delivered, around, shops) = tokio::join!(
-            within(MAIN, async move { read_delivered(a.get(), &k, period).await }),
+            within(MAIN, async move { read_delivered(&a, &k, period).await }),
             within(AROUND, async move { around(&b, &l).await }),
-            within(EXTRA, async move { shops(c.get(), &m).await }),
+            within(EXTRA, async move { shops(&c, &m).await }),
         );
         Self { delivered, around, shops }
     }
@@ -143,16 +143,15 @@ impl Found {
 }
 
 async fn around(app: &Shared, nit: &str) -> Result<Around> {
-    let lake = app.get();
-    let accounts = accounts(lake, nit).await?;
-    let partners = partners(lake, nit, &accounts).await;
+    let accounts = accounts(app, nit).await?;
+    let partners = partners(app, nit, &accounts).await;
     let groups: Vec<String> = partners
         .iter()
         .flat_map(|found| &found.groups)
         .map(|group| group.code.clone())
         .filter(|code| !accounts.iter().any(|account| account.code == *code))
         .collect();
-    let bids = bids(lake, nit, &accounts, &groups).await;
+    let bids = bids(app, nit, &accounts, &groups).await;
     Ok(Around { partners, bids })
 }
 
@@ -173,7 +172,7 @@ async fn page(
     let described = described?;
     let name = described.name().map(str::to_owned).or_else(|| found.name());
     let Some(name) = name else {
-        return Ok(nothing(&caller, &nit, &described, &found).into_response());
+        return Ok(nothing(&caller, &nit, &described, &found)?.into_response());
     };
     if !described.companies.is_empty() {
         caller.write(|tx| known::opened(tx, &nit, &name))?;
@@ -296,15 +295,21 @@ fn noun(count: u64, one: &str, many: &str) -> String {
 }
 
 /// A number that no source knows, or that nobody could ask about.
-fn nothing(caller: &Caller, nit: &str, known: &Described, found: &Found) -> Page {
-    let title = format!("NIT {}", nit::display(nit));
+fn nothing(caller: &Caller, nit: &str, known: &Described, found: &Found) -> Result<Page> {
+    let number = format!("NIT {}", nit::display(nit));
     let evidence = known.evidence.iter().chain(found.evidence());
     let mut missing = about::unread_directories(known);
     missing.extend(found.missing());
+    let then = caller.read(|tx| known::name_then(tx, nit))?.filter(|_| !missing.is_empty());
     let (title_of_absence, absence) = if missing.is_empty() {
         (
             "Traza no encontró nada con ese NIT",
             "No aparece como sociedad en el registro mercantil, ni entre los proveedores del Estado, ni en las empresas más grandes, ni en contratos públicos. Las fundaciones y las cooperativas se registran de otra forma y Traza no las busca. Revisa que el número esté bien escrito.",
+        )
+    } else if then.is_some() {
+        (
+            "Ahora no se pueden mostrar sus datos",
+            "Traza no pudo leer las fuentes que la describen. El nombre es el que tenía la última vez que la abriste.",
         )
     } else {
         (
@@ -319,13 +324,15 @@ fn nothing(caller: &Caller, nit: &str, known: &Described, found: &Found) -> Page
             absence,
             html! {
                 (ui::small_btn("/suppliers", "Buscar por nombre"))
-                (ui::small_btn("/screening", "Revisar en listas oficiales"))
+                (ui::small_btn(&format!("/screening?empresa={nit}"), "Revisar en listas oficiales"))
             },
         ))
         (about::left_out(known))
     };
-    let page = Page::new(title, Section::Suppliers).crumb("/suppliers", "Proveedores");
-    sourced(page, caller.get(), evidence, body)
+    let page = Page::new(then.as_deref().unwrap_or(&number), Section::Suppliers);
+    let page = page.crumb("/suppliers", "Proveedores");
+    let page = if then.is_some() { page.lead(number) } else { page };
+    Ok(sourced(page, caller.get(), evidence, body))
 }
 
 /// Buyer key of a contract, to keep only one.

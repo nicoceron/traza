@@ -10,7 +10,7 @@ use chrono::NaiveDate;
 use serde::Serialize;
 use traza_kit::{Page, Result, digest};
 use traza_net::{
-    Lake, Rec, Rows, Select,
+    Rec, Rows, Select,
     lake::{all, any, eq, null, one_of},
 };
 use traza_source::capability;
@@ -98,8 +98,8 @@ pub async fn links(
     if wanted.wants(key) {
         capability::require(app, capability::BUYERS)?;
         found = match key {
-            Key::Company(nit) => with_bodies(app.get(), nit).await?,
-            Key::Body(code) => with_companies(app.get(), code).await?,
+            Key::Company(nit) => with_bodies(app, nit).await?,
+            Key::Body(code) => with_companies(app, code).await?,
         };
         capability::require(app, capability::BUYERS)?;
     }
@@ -169,8 +169,8 @@ fn table(publication: &Publication) -> Table {
 }
 
 /// The contracts of a company, by the body that signed each one.
-async fn with_bodies(lake: &Lake, nit: &str) -> Result<Edges> {
-    let found = of_company(lake, nit, Period::every()).await?;
+async fn with_bodies(app: &App, nit: &str) -> Result<Edges> {
+    let found = of_company(app, nit, Period::every()).await?;
     let Some(signed) = found.signed else {
         // More accounts than one answer covers. Without any account there are no contracts.
         return if found.registry.codes == 0 { Ok(Edges::default()) } else { Err(too_many()) };
@@ -189,7 +189,7 @@ async fn with_bodies(lake: &Lake, nit: &str) -> Result<Edges> {
 }
 
 /// The contracts of a public body with companies. The ones it signed with people stay out.
-async fn with_companies(lake: &Lake, code: &str) -> Result<Edges> {
+async fn with_companies(app: &App, code: &str) -> Result<Edges> {
     let Ok(number) = code.parse::<i64>() else { return Ok(Edges::default()) };
     let companies = ["NIT", "Nit", "nit", "No Definido"];
     let select = Select::from(CONTRACTS)
@@ -205,14 +205,14 @@ async fn with_companies(lake: &Lake, code: &str) -> Result<Edges> {
         .asc(":id")
         .limit(ROWS + 1)
         .fresh(FRESH);
-    let rows = portal::read(lake, &select).await?;
+    let rows = portal::read(app, &select).await?;
     if !rows.evidence.complete {
         return Err(too_many());
     }
     let (contracts, _) = unique(rows.rows.iter().filter_map(Contract::read).collect());
     let codes: BTreeSet<&str> =
         contracts.iter().filter_map(|contract| contract.supplier.code.as_deref()).collect();
-    let owners = owners(lake, &codes.into_iter().map(str::to_owned).collect::<Vec<_>>()).await?;
+    let owners = owners(app, &codes.into_iter().map(str::to_owned).collect::<Vec<_>>()).await?;
     let edge = |contract: Contract| {
         let signed = contract.signed?;
         let owner = owners.get(contract.supplier.code.as_deref()?)?;
@@ -225,8 +225,8 @@ async fn with_companies(lake: &Lake, code: &str) -> Result<Edges> {
         })
     };
     let edges = contracts.into_iter().filter_map(edge).collect();
-    let registry = table(&publication(lake, PROVIDERS, 3600).await?);
-    let contracts = table(&publication(lake, CONTRACTS, 3600).await?);
+    let registry = table(&publication(app, PROVIDERS, 3600).await?);
+    let contracts = table(&publication(app, CONTRACTS, 3600).await?);
     Ok(Edges { edges, tables: Some([registry, contracts]) })
 }
 
@@ -240,7 +240,7 @@ struct Owner {
 const BATCH: usize = 100;
 
 /// Who holds each account. The ones that two numbers share have no owner.
-async fn owners(lake: &Lake, codes: &[String]) -> Result<BTreeMap<String, Owner>> {
+async fn owners(app: &App, codes: &[String]) -> Result<BTreeMap<String, Owner>> {
     let mut out = BTreeMap::new();
     for batch in codes.chunks(BATCH) {
         let select = Select::from(PROVIDERS)
@@ -249,7 +249,7 @@ async fn owners(lake: &Lake, codes: &[String]) -> Result<BTreeMap<String, Owner>
             .asc(":id")
             .limit(ROWS + 1)
             .fresh(FRESH);
-        let rows: Rows = portal::read(lake, &select).await?;
+        let rows: Rows = portal::read(app, &select).await?;
         if !rows.evidence.complete {
             return Err(too_many());
         }

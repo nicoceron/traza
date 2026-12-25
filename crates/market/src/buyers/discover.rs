@@ -9,7 +9,6 @@ use traza_net::{
     Lake, Select,
     lake::{eq, gte, has, lt},
 };
-use traza_source::capability;
 use traza_web::App;
 
 use super::{records, snapshots};
@@ -47,7 +46,7 @@ pub fn check(scope: &BuyerScope) -> Result<()> {
 /// Published records whose description contains the exact phrase.
 pub async fn discover(app: &App, scope: &BuyerScope) -> Result<Found> {
     check(scope)?;
-    capability::require(app, capability::BUYERS)?;
+    portal::open(app, scope.stage.dataset())?;
     let actor = Actor::system("buyer-discovery");
     let first = BuyerScope { page: None, revision: None, ..scope.clone() };
     let (known, start) = app.db.read(&actor, |tx| {
@@ -65,25 +64,24 @@ pub async fn discover(app: &App, scope: &BuyerScope) -> Result<Found> {
     if let Some(snapshot) = known {
         return Ok(Found { snapshot, cache_state: "reused" });
     }
-    let snapshot = read(app.get::<Lake>(), scope)
+    let snapshot = read(app, scope)
         .await
         .map_err(|error| portal::renamed(error, "BUYER_DISCOVERY_DISABLED", "BUYER"))?;
-    capability::require(app, capability::BUYERS)?;
     app.db.write(&actor, |tx| snapshots::save(tx, &snapshot))?;
     Ok(Found { snapshot, cache_state: "fetched" })
 }
 
 /// Reads the rows between two looks at the table, so that they belong to one version of it.
-async fn read(lake: &Lake, scope: &BuyerScope) -> Result<Snapshot> {
+async fn read(app: &App, scope: &BuyerScope) -> Result<Snapshot> {
     let dataset = scope.stage.dataset();
-    let before = publication(lake, dataset, 0).await?;
+    let before = publication(app, dataset, 0).await?;
     if scope.revision.as_deref().is_some_and(|revision| revision != before.revision) {
         return Err(changed());
     }
     records::fields(scope.stage).verify(&before)?;
     let select = records::question(scope, &before).fresh(0);
-    let answer = lake.select(&select).await?;
-    if !publication(lake, dataset, 0).await?.same(&before) {
+    let answer = portal::read(app, &select).await?;
+    if !publication(app, dataset, 0).await?.same(&before) {
         return Err(changed());
     }
     records::seal(scope.clone(), &before, &select, &answer)
@@ -101,9 +99,10 @@ const PREVIEW_HOURS: i64 = 48;
 
 /// Quick matches from the stored copy while a person types. They are a hint, never evidence,
 /// and no match says nothing about the source.
-pub fn preview(lake: &Lake, stage: Phase, term: &str, year: i32) -> Result<Value> {
+pub fn preview(app: &App, stage: Phase, term: &str, year: i32) -> Result<Value> {
     let missing = || Error::unavailable("BUYER_INDEX_UNAVAILABLE", "Índice no disponible.");
-    let table = lake.local(stage.dataset())?.ok_or_else(missing)?;
+    portal::open(app, stage.dataset())?;
+    let table = app.get::<Lake>().local(stage.dataset())?.ok_or_else(missing)?;
     let indexed = table.manifest.finished_at.unwrap_or(table.manifest.started_at);
     if (At::now() - indexed).num_hours() >= PREVIEW_HOURS {
         return Err(missing());

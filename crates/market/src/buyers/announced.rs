@@ -6,9 +6,10 @@ use rust_decimal::Decimal;
 use traza_cases::buyer::{Observation, Phase};
 use traza_kit::{Result, text::fold, time};
 use traza_net::{
-    Evidence, Expr, Lake, Rec, Select,
+    Evidence, Expr, Rec, Select,
     lake::{all, any, eq, gte, has, null, one_of, starts},
 };
+use traza_web::App;
 
 use super::{
     records,
@@ -87,7 +88,7 @@ const PLAN_COLUMNS: [&str; 13] = [
 ];
 
 /// Processes open today that match a search, the first to close first.
-pub async fn processes(lake: &Lake, search: &Search) -> Result<Announced> {
+pub async fn processes(app: &App, search: &Search) -> Result<Announced> {
     let today = time::today();
     let mut parts = words(search, "descripci_n_del_procedimiento");
     if let Some(class) = &search.class {
@@ -106,7 +107,7 @@ pub async fn processes(lake: &Lake, search: &Search) -> Result<Announced> {
         .asc(":id")
         .limit(LIMIT)
         .fresh(FRESH);
-    let mut found = read(lake, &select, Phase::Processes, |row| Details {
+    let mut found = read(app, &select, Phase::Processes, |row| Details {
         name: "entidad",
         price: row.decimal("precio_base"),
         way: row.string("modalidad_de_contratacion"),
@@ -120,7 +121,7 @@ pub async fn processes(lake: &Lake, search: &Search) -> Result<Announced> {
 
 /// Plans of this year and the next that match a search and have not started yet, soonest
 /// first. Plans do not say in which department the buyer is.
-pub async fn plans(lake: &Lake, search: &Search) -> Result<Announced> {
+pub async fn plans(app: &App, search: &Search) -> Result<Announced> {
     let today = time::today();
     let mut parts = words(search, "descripcion");
     if let Some(class) = &search.class {
@@ -139,7 +140,7 @@ pub async fn plans(lake: &Lake, search: &Search) -> Result<Announced> {
         .asc(":id")
         .limit(LIMIT)
         .fresh(FRESH);
-    let mut found = read(lake, &select, Phase::Plans, |row| Details {
+    let mut found = read(app, &select, Phase::Plans, |row| Details {
         name: "nombre_entidad",
         price: row.decimal("valor_total_esperado"),
         way: row.string("modalidad"),
@@ -176,12 +177,12 @@ struct Details {
 }
 
 async fn read(
-    lake: &Lake,
+    app: &App,
     select: &Select,
     phase: Phase,
     details: impl Fn(&Rec) -> Details,
 ) -> Result<Announced> {
-    let answer = portal::read(lake, select).await?;
+    let answer = portal::read(app, select).await?;
     let fields = records::fields(phase);
     let items = answer
         .rows

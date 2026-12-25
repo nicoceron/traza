@@ -6,9 +6,11 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 use traza_kit::{Result, digest};
 use traza_net::{
-    Lake, Rec, Select, Via,
+    Rec, Select, Via,
     lake::{eq, has},
 };
+use traza_source::capability;
+use traza_web::App;
 
 use crate::portal::{self, FRESH, LARGE, kept, refused, whole};
 
@@ -69,9 +71,9 @@ impl Wanted {
 }
 
 /// `organizations.lookup`: every published row, without joining different names or years.
-pub async fn largest(lake: &Lake, wanted: &Wanted) -> Result<Value> {
+pub async fn largest(app: &App, wanted: &Wanted) -> Result<Value> {
     let select = wanted.select();
-    let rows = portal::read(lake, &select)
+    let rows = portal::read_for(app, capability::LOOKUP, &select)
         .await
         .map_err(|error| portal::renamed(error, "ORGANIZATION_READS_DISABLED", "LOOKUP"))?;
     let mut seen = BTreeSet::new();

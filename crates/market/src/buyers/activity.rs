@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 
 use traza_kit::Result;
 use traza_net::{
-    Evidence, Lake, Select,
+    Evidence, Select,
     lake::{all, any, null, one_of},
 };
+use traza_web::App;
 
 use crate::{
     companies::directory,
@@ -33,8 +34,8 @@ pub struct Bought {
 }
 
 /// Looks at the companies that renewed their registration most recently.
-pub async fn sold_by(lake: &Lake, activity: &str) -> Result<Sold> {
-    let found = directory::latest(lake, activity, COMPANIES).await?;
+pub async fn sold_by(app: &App, activity: &str) -> Result<Sold> {
+    let found = directory::latest(app, activity, COMPANIES).await?;
     let mut companies: Vec<String> =
         found.companies.into_iter().map(|company| company.nit).collect();
     companies.sort_unstable();
@@ -43,12 +44,12 @@ pub async fn sold_by(lake: &Lake, activity: &str) -> Result<Sold> {
     let bought = if count == 0 {
         Ok(Bought { families: Vec::new(), evidence: None })
     } else {
-        bought_from(lake, companies).await
+        bought_from(app, companies).await
     };
     Ok(Sold { companies: count, registry: found.evidence, bought })
 }
 
-async fn bought_from(lake: &Lake, companies: Vec<String>) -> Result<Bought> {
+async fn bought_from(app: &App, companies: Vec<String>) -> Result<Bought> {
     let bought = any([null("estado_contrato"), !one_of("estado_contrato", NOT_BOUGHT)]);
     let select = Select::from(CONTRACTS)
         .columns(["codigo_de_categoria_principal"])
@@ -58,7 +59,7 @@ async fn bought_from(lake: &Lake, companies: Vec<String>) -> Result<Bought> {
         .desc("filas")
         .limit(500)
         .fresh(FRESH);
-    let rows = portal::read(lake, &select).await?;
+    let rows = portal::read(app, &select).await?;
     let families = families(rows.rows.iter().filter_map(|row| {
         let class = Class::parse(row.text("codigo_de_categoria_principal")?)?;
         Some((class, row.integer("filas").unwrap_or(0).max(0) as u64))

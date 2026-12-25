@@ -13,11 +13,12 @@ use super::{
         lists::{gaps, record, result},
         parts::{EXTRA, outside, step},
     },
-    start::{by_hand, switched_off},
+    start::{by_hand, start, switched_off},
 };
 use crate::{
     companies::{Asked, Company, known, place_of},
     lists::{self, Answer, LISTS, Record, Screened, State, Subject, Trouble, Who, unread},
+    portal::paused,
 };
 
 /// Patience for lists that have to be read from their source.
@@ -31,7 +32,15 @@ pub(super) async fn answer(
 ) -> Result<Page> {
     let every: Vec<_> = LISTS.iter().collect();
     lists::ready(&caller.app, &every, PATIENCE).await;
-    let screened = lists::screen(&caller.app, &subject).await?;
+    let screened = match lists::screen(&caller.app, &subject).await {
+        // Nobody can compare on pause. The question stays written, next to what a person can
+        // still look up.
+        Err(error) if paused(&error).is_some() => {
+            let number = subject.number.as_deref().unwrap_or_default();
+            return start(caller, &subject.name, number, html! {});
+        }
+        screened => screened?,
+    };
     let suggested = suggestions(caller, &subject).await;
     let found: Vec<&Answer> = ordered(&screened);
     let hits = screened.hits();

@@ -4,10 +4,11 @@
 use traza_cases::work::is_candidate;
 use traza_db::{Actor, Tx};
 use traza_kit::{Error, Result, text::words};
-use traza_net::{Lake, lake::all};
+use traza_net::lake::all;
 use traza_web::App;
 
 use super::{
+    described::{name_of, precedence},
     directory::{Company, Directory, Reading},
     search::{Answer, Asked, search},
 };
@@ -61,7 +62,12 @@ pub fn recall(tx: &Tx, id: &str) -> Result<Option<Company>> {
 
 /// Companies that answer what a person typed, remembered for later.
 pub async fn look(app: &App, asked: &Asked) -> Result<Answer> {
-    let answer = search(app.get::<Lake>(), asked).await.nothing_read()?;
+    ask(app, asked).await?.nothing_read()
+}
+
+/// The same with why each directory failed, also when none of them answered.
+pub async fn ask(app: &App, asked: &Asked) -> Result<Answer> {
+    let answer = search(app, asked).await;
     let shown = answer.matches.iter().take(50).chain(&answer.suggestions);
     remember(app, shown.map(|item| &item.company))?;
     Ok(answer)
@@ -84,7 +90,7 @@ pub async fn find(app: &App, id: &str) -> Result<Company> {
 pub async fn read_again(app: &App, id: &str) -> Result<Company> {
     let company = recognise(app, id).await?;
     let wanted = company.directory.numbered(std::slice::from_ref(&company.nit));
-    let read = company.directory.read(app.get::<Lake>(), wanted, 200).await?;
+    let read = company.directory.read(app, wanted, 200).await?;
     let current = read.companies.into_iter().find(|found| found.candidate_id == id);
     let current = current.ok_or_else(|| {
         Error::conflict(
@@ -105,7 +111,7 @@ pub async fn recognise(app: &App, id: &str) -> Result<Company> {
         return Ok(company);
     }
     for directory in Directory::ALL {
-        if let Some(read) = whole(app.get::<Lake>(), *directory).await?
+        if let Some(read) = whole(app, *directory).await?
             && let Some(company) = read.companies.into_iter().find(|item| item.candidate_id == id)
         {
             remember(app, [&company])?;
@@ -116,11 +122,11 @@ pub async fn recognise(app: &App, id: &str) -> Result<Company> {
 }
 
 /// Every company of a directory that is stored here and small enough to read whole.
-async fn whole(lake: &Lake, directory: Directory) -> Result<Option<Reading>> {
-    if portal::small(lake, directory.table())?.is_none() {
+async fn whole(app: &App, directory: Directory) -> Result<Option<Reading>> {
+    if portal::small(app, directory.table())?.is_none() {
         return Ok(None);
     }
-    Ok(Some(directory.read(lake, all([]), portal::SMALL as u32).await?))
+    Ok(Some(directory.read(app, all([]), portal::SMALL as u32).await?))
 }
 
 /// The tax number behind an address, which carries either a number or an identifier.
@@ -131,16 +137,21 @@ pub async fn nit_of(app: &App, id: &str) -> Result<String> {
     }
 }
 
-/// Descriptions of a company kept from earlier readings.
+/// Descriptions of a company kept from earlier readings, main one first. The ones of a directory
+/// on pause stay out, because nobody trusts them until it opens again.
 pub fn remembered(app: &App, nit: &str) -> Result<Vec<Company>> {
-    let texts: Vec<String> = app.db.read(&actor(), |tx| {
-        tx.all(
-            "SELECT payload_json FROM market_company WHERE nit = ? ORDER BY candidate_id",
-            [nit],
-            |row| row.get(0),
-        )
-    })?;
-    texts.iter().map(|text| Ok(serde_json::from_str(text)?)).collect()
+    let kept = app.db.read(&actor(), |tx| descriptions(tx, nit))?;
+    let open = |company: &Company| portal::open(app, company.directory.table()).is_ok();
+    Ok(kept.into_iter().filter(open).collect())
+}
+
+fn descriptions(tx: &Tx, nit: &str) -> Result<Vec<Company>> {
+    let texts: Vec<String> =
+        tx.all("SELECT payload_json FROM market_company WHERE nit = ?", [nit], |row| row.get(0))?;
+    let kept = texts.iter().map(|text| Ok(serde_json::from_str(text)?));
+    let mut kept: Vec<Company> = kept.collect::<Result<_>>()?;
+    kept.sort_by_cached_key(precedence);
+    Ok(kept)
 }
 
 /// Notes that this workspace opened a company, to offer it again.
@@ -153,6 +164,22 @@ pub fn opened(tx: &Tx, nit: &str, name: &str) -> Result<()> {
         (tx.tenant()?, nit, name, words(name).join(" "), tx.now().stamp()),
     )?;
     Ok(())
+}
+
+/// The same for a company chosen by one of its descriptions, under the name its page gives it.
+pub fn chosen(tx: &Tx, id: &str) -> Result<()> {
+    let Some(company) = recall(tx, id)? else { return Ok(()) };
+    let every = descriptions(tx, &company.nit)?;
+    opened(tx, &company.nit, name_of(&every).unwrap_or(&company.name))
+}
+
+/// The name a company had when this workspace opened it, for when no directory can tell.
+pub fn name_then(tx: &Tx, nit: &str) -> Result<Option<String>> {
+    tx.one(
+        "SELECT name FROM market_company_opened WHERE tenant_id = ? AND nit = ?",
+        (tx.tenant()?, nit),
+        |row| row.get(0),
+    )
 }
 
 /// A company this workspace opened before.

@@ -1,7 +1,5 @@
 //! Companies that already sold something to the State, with the contracts that say so.
 
-use std::collections::BTreeMap;
-
 use traza_kit::{Error, fmt, nit, text::excerpt, time};
 use traza_web::{
     Html, Shared, html,
@@ -15,7 +13,7 @@ use super::{
 use crate::{
     buyers::search::{Contracts, Search, key_of},
     companies::{
-        Company, Directory, describe_many, place_of,
+        Company, Directory, Many, describe_many, place_of,
         sellers::{Order, Seller, Sellers, contracts_of},
     },
     contracts::Contract,
@@ -57,10 +55,16 @@ pub async fn list(
     }
     let (shown, page, pages) = page_of(&found.sellers, address.pagina);
     let (proof, known) = tokio::join!(proof(app, search, shown), known(app, shown));
+    let read = known.as_ref().is_some_and(|known| known.failures.is_empty());
     let row = |seller: &Seller| {
-        let known = seller.nit.as_ref().and_then(|nit| known.get(nit));
+        let known = known.as_ref().zip(seller.nit.as_ref());
+        let known = known.and_then(|(known, nit)| known.companies.get(nit));
         let known = known.map(Vec::as_slice).unwrap_or_default();
-        row(seller, known, proof.as_ref(), choosing)
+        let mut cells = row(seller, known, proof.as_ref(), choosing);
+        if choosing.verifies() {
+            cells.push(cell(choosing.verify(known.first(), read)));
+        }
+        cells
     };
     let mut columns = vec![
         Column::new("Empresa"),
@@ -81,6 +85,9 @@ pub async fn list(
         }
         (ui::table(columns).caption(address.order().caption()).rows(shown.iter().map(row)))
         (ui::pager_for(page, pages))
+        @if !read {
+            p.muted { "Traza no pudo leer todos los directorios, así que esta lista no alcanza a decir qué empresas tienen el registro inactivo." }
+        }
         @if found.people > 0 {
             p.muted {
                 "Las personas naturales no aparecen en la lista. Firmaron "
@@ -93,23 +100,19 @@ pub async fn list(
 /// The contracts of the suppliers in view, which say what they sold and to whom.
 async fn proof(app: &Shared, search: &Search, shown: &[Seller]) -> Option<Contracts> {
     let (app, search, shown) = (app.clone(), search.clone(), shown.to_vec());
-    let read = async move { contracts_of(app.get(), &search, &shown).await };
+    let read = async move { contracts_of(&app, &search, &shown).await };
     let read = within(EXTRA, read).await;
     read.inspect_err(|error: &Error| tracing::warn!(%error, "contracts of sellers not read")).ok()
 }
 
 /// What the directories say about the suppliers in view.
-async fn known(app: &Shared, shown: &[Seller]) -> BTreeMap<String, Vec<Company>> {
+async fn known(app: &Shared, shown: &[Seller]) -> Option<Many> {
     let nits: Vec<String> = shown.iter().filter_map(|seller| seller.nit.clone()).collect();
     let app = app.clone();
-    let read = async move {
-        let directories = [Directory::Registry, Directory::Suppliers];
-        Ok(describe_many(&app, &nits, &directories).await?.companies)
-    };
-    within(EXTRA, read)
-        .await
-        .inspect_err(|error: &Error| tracing::warn!(%error, "sellers not described"))
-        .unwrap_or_default()
+    let directories = [Directory::Registry, Directory::Suppliers];
+    let read = async move { describe_many(&app, &nits, &directories).await };
+    let read = within(EXTRA, read).await;
+    read.inspect_err(|error: &Error| tracing::warn!(%error, "sellers not described")).ok()
 }
 
 fn row(
@@ -141,7 +144,7 @@ fn row(
             small { strong { "Su registro no aparece activo" } }
         }
     };
-    let mut cells = vec![
+    vec![
         cell(choosing.pick(company, &seller.name, name)),
         cell(latest(&seller, contracts.first().copied())),
         cell(html! {
@@ -149,11 +152,7 @@ fn row(
             @if !buyers.is_empty() { small { (fmt::count(buyers.len() as u64, "entidad", "entidades")) } }
         }),
         cell(worth(&seller.total, false)),
-    ];
-    if choosing.verifies() {
-        cells.push(cell(choosing.verify(company)));
-    }
-    cells
+    ]
 }
 
 fn latest(seller: &Seller, contract: Option<&Contract>) -> Html {
