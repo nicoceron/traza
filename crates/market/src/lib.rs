@@ -2,6 +2,7 @@
 
 pub mod buyers;
 pub mod ciiu;
+pub mod companies;
 pub mod contracts;
 pub mod names;
 mod places;
@@ -33,7 +34,7 @@ pub const SAMPLES: &[&str] = &[
 ];
 
 pub fn routes() -> Routes {
-    Routes::new().merge(buyers::routes()).merge(ui::routes())
+    Routes::new().merge(buyers::routes()).merge(companies::routes()).merge(ui::routes())
 }
 
 pub fn install(app: App) -> App {

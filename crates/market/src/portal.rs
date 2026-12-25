@@ -45,17 +45,30 @@ pub fn name(dataset: &str) -> &'static str {
 }
 
 /// The version of a table that a set of rows came from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Publication {
+    pub dataset: String,
     /// Second in which the portal last changed the rows.
     pub revision: String,
     pub updated_at: Option<At>,
     pub columns: BTreeMap<String, String>,
+    /// When this description was read.
+    pub read_at: At,
 }
 
 impl Publication {
     pub fn has(&self, column: &str) -> bool {
         self.columns.contains_key(column)
+    }
+
+    /// Whether two descriptions are of the same version of the table.
+    pub fn same(&self, other: &Self) -> bool {
+        self.revision == other.revision && self.columns == other.columns
+    }
+
+    /// Address where the portal publishes this description.
+    pub fn url(&self) -> String {
+        format!("https://{}/api/views/{}.json", traza_net::lake::PORTAL, self.dataset)
     }
 }
 
@@ -67,9 +80,11 @@ pub async fn publication(lake: &Lake, dataset: &str, seconds: u64) -> Result<Pub
         let updated_at = table.manifest.source_updated_at.or(table.manifest.finished_at);
         let columns = table.manifest.columns.iter();
         return Ok(Publication {
+            dataset: dataset.to_owned(),
             revision: stamp(updated_at),
             updated_at,
             columns: columns.map(|(name, kind)| (name.clone(), type_name(*kind).into())).collect(),
+            read_at: table.manifest.finished_at.unwrap_or(table.manifest.started_at),
         });
     }
     let schema = lake.schema_within(dataset, seconds).await?;
@@ -87,7 +102,13 @@ pub async fn publication(lake: &Lake, dataset: &str, seconds: u64) -> Result<Pub
         .map(|(name, kind)| (name, kind.to_ascii_lowercase().replace(' ', "_")))
         .collect();
     columns.insert(":id".into(), "row_identifier".into());
-    Ok(Publication { revision: stamp(schema.updated_at), updated_at: schema.updated_at, columns })
+    Ok(Publication {
+        dataset: dataset.to_owned(),
+        revision: stamp(schema.updated_at),
+        updated_at: schema.updated_at,
+        columns,
+        read_at: schema.fetched_at,
+    })
 }
 
 const fn type_name(kind: Kind) -> &'static str {
@@ -131,6 +152,21 @@ pub fn origin(lake: &Lake, evidence: &Evidence) -> Origin {
 /// Whether an error means that this installation does not ask sources, rather than a failure.
 pub fn switched_off(error: &Error) -> bool {
     error.is("LIVE_DATA_OFF") || error.is("SOURCE_NOT_ALLOWED")
+}
+
+/// Refuses a question that no source could answer, with the text of `messages/market.tsv`.
+pub fn refused(code: &'static str, field: &'static str) -> Error {
+    let text = traza_kit::error::explain(code).unwrap_or("Revisa lo que escribiste.");
+    Error::invalid(code, text).on(field)
+}
+
+/// A whole number as text. Some tables write a decimal part made of zeros.
+pub fn whole(text: &str) -> Option<&str> {
+    let digits = match text.trim().split_once('.') {
+        Some((whole, rest)) if !rest.is_empty() && rest.bytes().all(|b| b == b'0') => whole,
+        _ => text.trim(),
+    };
+    digits.bytes().all(|b| b.is_ascii_digit()).then_some(digits).filter(|text| !text.is_empty())
 }
 
 /// Gives a source failure the code that callers of one operation have always received.

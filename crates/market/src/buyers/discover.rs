@@ -83,7 +83,7 @@ async fn read(lake: &Lake, scope: &BuyerScope) -> Result<Snapshot> {
     records::fields(scope.stage).verify(&before)?;
     let select = records::question(scope, &before).fresh(0);
     let answer = lake.select(&select).await?;
-    if publication(lake, dataset, 0).await? != before {
+    if !publication(lake, dataset, 0).await?.same(&before) {
         return Err(changed());
     }
     records::seal(scope.clone(), &before, &select, &answer)
@@ -117,9 +117,11 @@ pub fn preview(lake: &Lake, stage: Phase, term: &str, year: i32) -> Result<Value
     };
     let revision = table.manifest.source_updated_at.map(|at| at.timestamp().to_string());
     let publication = portal::Publication {
+        dataset: stage.dataset().to_owned(),
         revision: revision.unwrap_or_else(|| "0".into()),
         updated_at: table.manifest.source_updated_at,
         columns: table.manifest.columns.iter().map(|(n, _)| (n.clone(), String::new())).collect(),
+        read_at: indexed,
     };
     let year_filter = |select: Select| {
         if kind == "number" {

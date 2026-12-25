@@ -50,7 +50,7 @@ async fn read(lake: &Lake, identity: &ContractIdentity) -> Result<Revalidation> 
     let answer = lake.select(&select).await?;
     let looked_again = At::now();
     let after = publication(lake, DATASET, 0).await?;
-    if after != before {
+    if !after.same(&before) {
         return Err(Error::unavailable(
             "BUYER_SOURCE_CHANGED",
             "SECOP II cambió mientras se revisaba el contrato. Intenta de nuevo.",

@@ -1,4 +1,11 @@
 BUYER_SELECTION_TOO_LARGE	Elige hasta diez registros.
 CATEGORY_INVALID	Esa categoría no existe. Elige una de la lista.
+COMPANY_PROCUREMENT_YEAR_UNSUPPORTED	Elige un año entre 2022 y 2026.
+DIRECTORY_CANDIDATE_INVALID	Esa dirección no lleva a ninguna empresa.
+DIRECTORY_DV_INVALID	El dígito de verificación no corresponde a ese NIT. Revisa si falta o sobra un número.
+DIRECTORY_NIT_INVALID	Ese número no es el NIT de una empresa. Tiene nueve números y empieza por 8 o por 9.
+DIRECTORY_QUERY_INVALID	Escribe el NIT o el nombre, con al menos una palabra de tres letras.
+LOOKUP_NIT_INVALID	Escribe los nueve números del NIT, sin el dígito de verificación.
+LOOKUP_QUERY_INVALID	Escribe entre 3 y 120 letras del nombre.
 SEARCH_TOO_LONG	Usa hasta seis palabras. Con menos aparecen más compras.
 SEARCH_TOO_SHORT	Escribe al menos una palabra de tres letras.
