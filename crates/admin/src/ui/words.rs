@@ -1,20 +1,12 @@
 //! How failures and states are said to people who do not know addresses or codes.
 
-use traza_source::{
-    catalog,
-    usage::{self, Outcome, Workflow},
-};
+use traza_source::usage::{self, Outcome, Workflow};
 use traza_web::{
     Html,
     ui::{self, Mark},
 };
 
-use crate::{
-    failure::Failed,
-    feedback,
-    status::{Component, Health},
-    suggestion, support,
-};
+use crate::{failure::Failed, feedback, status::Health, suggestion, support};
 
 /// Parts of Traza by the first word of their address, as they read after a verb.
 const AREAS: [(&str, &str); 31] = [
@@ -115,18 +107,14 @@ pub(super) fn reason(failed: &Failed) -> &'static str {
     })
 }
 
-/// How a part of Traza is. A source is never turned off, it has nothing to answer with.
-pub(super) fn health(part: &Component) -> Html {
-    let mark = match part.status {
+pub(super) fn health(value: Health) -> Html {
+    let mark = match value {
         Health::Working => Mark::Full,
         Health::Limited => Mark::Half,
-        Health::Off if catalog::find(&part.key).is_some() => {
-            return ui::mark(Mark::Open, "Sin datos aquí");
-        }
         Health::Off => Mark::Open,
         Health::Down => Mark::Due,
     };
-    ui::mark(mark, part.status.label())
+    ui::mark(mark, value.label())
 }
 
 pub(super) fn request(value: support::State) -> Html {

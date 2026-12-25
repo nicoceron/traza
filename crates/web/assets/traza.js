@@ -188,6 +188,8 @@ async function autosave(form) {
 
 /* Replacing one region of the page ---------------------------------------- */
 
+const here = () => location.pathname + location.search;
+let shown = here();
 let latest = 0;
 async function swap(target, selector, push) {
   const turn = ++latest;
@@ -202,6 +204,7 @@ async function swap(target, selector, push) {
     if (!fresh || !region) return location.assign(target);
     region.replaceWith(document.adoptNode(fresh));
     if (push) history.pushState({ swap: selector }, "", target);
+    shown = here();
     document.title = page.title;
     start(fresh);
   } catch {
@@ -210,7 +213,8 @@ async function swap(target, selector, push) {
     if (turn === latest) busy(false);
   }
 }
-addEventListener("popstate", () => location.reload());
+// Links to a section of this page land here too, and their page is already on screen.
+addEventListener("popstate", () => here() === shown || location.reload());
 addEventListener("click", (event) => {
   const link = event.target.closest("a[data-swap]");
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;

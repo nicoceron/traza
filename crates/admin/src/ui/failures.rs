@@ -56,8 +56,8 @@ pub(super) fn table(rows: &[Row]) -> impl ToHtml {
     if everybody {
         columns.push(Column::new("A quién"));
     }
-    columns.push(Column::fit(""));
-    ui::table(columns).rows(rows.iter().map(|row| {
+    columns.push(Column::fit("Solicitud"));
+    ui::table(columns).caption("Lo más reciente primero").rows(rows.iter().map(|row| {
         let failed = &row.failed;
         let mut cells = vec![
             ui::cell(html! {

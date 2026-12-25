@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 use traza_db::Tx;
-use traza_kit::{Kind, Page as Slice, Result, fmt, unchecked};
+use traza_kit::{Kind, Page as Slice, Result, fmt, time, unchecked};
 use traza_source::catalog;
 use traza_web::{
     Caller, Fault, Html, Out, Page, Query, Routes, html,
@@ -142,9 +142,7 @@ fn visitor() -> Page {
 }
 
 fn lead(status: &Status) -> String {
-    let sources = |health| {
-        status.with(health).filter(|part| catalog::find(&part.key).is_some()).count() as i64
-    };
+    let sources = |health| status.with(health).filter(|part| source(part)).count() as i64;
     let (paused, absent) = (sources(Health::Down), sources(Health::Off));
     if paused > 0 {
         let paused = fmt::count(paused, "fuente está en pausa", "fuentes están en pausa");
@@ -233,19 +231,47 @@ fn state(status: &Status) -> Html {
             h2 { "Cómo está Traza ahora" }
             @if paused.is_empty() { p { "Ninguna fuente está en pausa." } }
             @else { (ui::items(paused.iter().map(|part| stopped(part)))) }
-            (ui::more("Ver cada parte de Traza", ui::table(["Parte", "Estado", "Detalle"]).rows(
-                status.components.iter().map(|part| vec![
-                    ui::cell(part.label), ui::cell(words::health(part)), ui::cell(&part.explanation),
-                ]),
-            )))
+            (ui::more("Ver cada parte de Traza", parts(status)))
         }
     }
+}
+
+/// Every part with how it is, and only the names of the sources that have nothing to answer with.
+fn parts(status: &Status) -> Html {
+    let absent = |part: &&Component| part.status == Health::Off && source(part);
+    let (absent, present): (Vec<_>, Vec<_>) = status.components.iter().partition(absent);
+    let rows = present.into_iter().map(|part| {
+        vec![
+            ui::cell(part.label),
+            ui::cell(words::health(part.status)),
+            ui::cell(&part.explanation),
+        ]
+    });
+    let table = ui::table(["Parte", "Estado", "Detalle"])
+        .caption(format!("Comprobado el {}", time::moment(status.checked_at)))
+        .rows(rows);
+    html! {
+        div.stack {
+            (table)
+            @if !absent.is_empty() {
+                section {
+                    h3 { "Sin datos en esta instalación" }
+                    ul { @for part in absent { li { (part.label) } } }
+                }
+            }
+        }
+    }
+}
+
+/// Whether a part is a source and not something of Traza itself.
+fn source(part: &Component) -> bool {
+    catalog::find(&part.key).is_some()
 }
 
 fn stopped(part: &Component) -> Item {
     let item = Item::new(format!("/support/afectado/{}", part.key), part.label)
         .body(&part.explanation)
-        .meta(words::health(part));
+        .meta(words::health(part.status));
     match part.since {
         Some(since) => item.meta(html! { "Desde el " (day(since)) }),
         None => item,
