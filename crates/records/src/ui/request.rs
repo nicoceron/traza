@@ -226,11 +226,17 @@ fn details(opened: &Opened) -> Html {
     html! { section { h2 { "Solicitud" } (ui::facts(rows)) } }
 }
 
-/// The task that waits for the answer. Only the receipt closes it as done.
+/// The task that waits for the answer. The receipt closes it as done, and nothing keeps it open
+/// once no answer can come.
 fn task(opened: &Opened, caller: &Caller) -> Html {
     let request = &opened.request;
     let Some(task) = opened.sheet.work.content.task(&request.task_id) else { return html! {} };
     let day = task.due_date.map(|day| time::due(day, time::today()));
+    let closing = match opened.status {
+        Status::Submitted => Some("Cerrar la tarea con el comprobante"),
+        Status::Revoked | Status::Expired => Some("Cancelar la tarea"),
+        _ => None,
+    };
     html! {
         section {
             h2 { "Tarea del caso" }
@@ -239,9 +245,9 @@ fn task(opened: &Opened, caller: &Caller) -> Html {
             } @else {
                 p { (task.title) }
                 p.muted { "Es de " (opened.sheet.names.of(&task.owner)) @if let Some(day) = day { " y " (day) } "." }
-                @if opened.answer.is_some() && caller.can("case:write") {
+                @if let Some(closing) = closing.filter(|_| caller.can("case:write")) {
                     (opened.sheet.form(&format!("documentos/solicitudes/{}/tarea", request.request_id), html! {
-                        div.row { button.btn type="submit" { "Cerrar la tarea con el comprobante" } }
+                        div.row { button.btn type="submit" { (closing) } }
                     }))
                 } @else {
                     div.row { (ui::small_btn(&opened.sheet.href("tareas"), "Ver las tareas")) }
@@ -298,25 +304,50 @@ async fn conclude(
     Path((case, id)): Path<(String, String)>,
     Form(key, form): Form<Closing>,
 ) -> Out<Response> {
-    caller.write(|tx| {
-        let (request, _) = find(tx, &case, &id)?;
-        let answer = request::submission(tx, &id)?;
-        let receipt = format!(
-            "Comprobante {}. {} respondió «{}» el {}.",
-            answer.receipt_id,
-            request.recipient.organization,
-            request.template_name,
-            time::moment(answer.submitted_at)
-        );
+    let status = caller.write(|tx| {
+        let (request, standing) = find(tx, &case, &id)?;
+        let (status, receipt) = outcome(tx, &request, standing)?;
         caller.get::<Cases>().edit(tx, &case, form.revision, &key, |_, content| {
             let mut tasks = content.tasks.as_mut_slice().iter_mut();
             let task = tasks.find(|task| task.task_id == request.task_id).ok_or_else(|| {
                 Error::missing("TASK_NOT_FOUND", "Esa tarea ya no está en el caso.")
             })?;
-            task.status = TaskStatus::Done;
+            task.status = status;
             task.receipt = Note::clip(&receipt);
             Ok(())
-        })
+        })?;
+        Ok(status)
     })?;
-    Ok(back(&case, &format!("solicitudes/{id}"), "Tarea cerrada con el comprobante"))
+    let said = match status {
+        TaskStatus::Done => "Tarea cerrada con el comprobante",
+        _ => "Tarea cancelada",
+    };
+    Ok(back(&case, &format!("solicitudes/{id}"), said))
+}
+
+/// How the task of a request ends, and why.
+fn outcome(tx: &Tx, request: &Request, standing: Status) -> Result<(TaskStatus, String)> {
+    let form = &request.template_name;
+    let day = |at: At| time::date(at.local_date());
+    Ok(match standing {
+        Status::Revoked => {
+            let at = request.revoked_at.map_or_else(String::new, |at| format!(" el {}", day(at)));
+            let why = &request.revocation_reason;
+            (TaskStatus::Cancelled, format!("La solicitud «{form}» se anuló{at}. {why}"))
+        }
+        Status::Expired => {
+            let at = day(request.expires_at);
+            (TaskStatus::Cancelled, format!("El enlace de «{form}» venció el {at} sin respuesta."))
+        }
+        _ => {
+            let answer = request::submission(tx, &request.request_id)?;
+            let receipt = format!(
+                "Comprobante {}. {} respondió «{form}» el {}.",
+                answer.receipt_id,
+                request.recipient.organization,
+                time::moment(answer.submitted_at)
+            );
+            (TaskStatus::Done, receipt)
+        }
+    })
 }

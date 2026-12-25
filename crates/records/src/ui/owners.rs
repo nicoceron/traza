@@ -173,21 +173,23 @@ fn company(table: &Table, summary: &Summary, target: Option<&Slug>, name: &str) 
         .filter(|(missing, _)| *missing != "0")
         .map(|(missing, of)| format!("el {} {of}", share(missing)))
         .collect();
+    let missing = missing.join(" y ");
     let total = |sum: Option<(&str, &str)>| match sum {
         Some((declared, _)) => cell(share(declared)),
         None => cell(""),
     };
-    let sum = vec![cell("Suma de lo directo"), total(economic), total(voting)];
+    let sum = vec![cell("Suma de los dueños directos"), total(economic), total(voting)];
     html! {
         section {
-            h3 { "Dueños de " (name) }
+            // The page already says whose owners the first table lists.
+            @if target.is_some() { h3 { "Dueños de " (name) } }
             @if rows.is_empty() {
                 p.muted { "No hay ninguna participación registrada." }
             } @else {
                 (ui::table([Column::new("Dueño"), Column::num("Participación"), Column::num("Votos")]).rows(rows).footer(sum))
             }
             @if !missing.is_empty() {
-                p { (ui::line_with(Line::Missing, "Sin declarar")) " Falta saber de quién es " (missing.join(" y ")) "." }
+                p { (ui::line_with(Line::Missing, &format!("Falta saber de quién es {missing}."))) }
             }
         }
     }
@@ -263,6 +265,7 @@ fn editor(
             (ui::radios("provenance", "Quién lo dice", &options!(Voice), voice))
             (ui::text("citation", "En qué parte está").value(start.citation).max(500).optional()
                 .hint("La página, la sección o la fuente que consultaste. Hace falta si es un registro oficial u otra fuente."))
+            h2 { "Dueños" }
             (parties::editor(start.table))
             (ui::textarea("notes", "Notas").value(start.notes).max(2000).optional())
             (ui::submit(if version.is_some() { "Guardar cambios" } else { "Guardar dueños" }))
@@ -445,19 +448,27 @@ fn reviewer(opened: &Opened, caller: &Caller, path: &str) -> Html {
     let item = &opened.item;
     let mine = *item.recorded_by == *caller.viewer.principal;
     let current = (item.review, item.corroboration, &*item.links);
-    html! {
-        section {
-            h2 { "Revisar esta declaración" }
-            @if mine {
-                p.muted { "Tú la registraste, así que otra persona tiene que confirmarla. Puedes rechazarla o decir que falta información." }
+    // The source that says it cannot also be what confirms it.
+    let itself = item.content.source.link();
+    let mut choices = opened.choices.clone();
+    choices.retain(|(link, _)| Some(link) != itself.as_ref());
+    let form = ui::form(
+        path,
+        html! {
+            (ui::hidden("expected", item.revision))
+            (judgement("¿La lista dice lo mismo que su fuente?", &choices, current, mine))
+            (ui::submit("Guardar revisión"))
+        },
+    );
+    if mine {
+        return html! {
+            section {
+                p { "Tú la registraste, así que otra persona tiene que confirmarla." }
+                (ui::more("Rechazarla o decir que falta información", form))
             }
-            (ui::form(path, html! {
-                (ui::hidden("expected", item.revision))
-                (judgement("¿La lista dice lo mismo que su fuente?", &opened.choices, current, mine))
-                (ui::submit("Guardar revisión"))
-            }))
-        }
+        };
     }
+    html! { section { h2 { "Revisar esta declaración" } (form) } }
 }
 
 fn details(opened: &Opened) -> Html {
@@ -467,21 +478,23 @@ fn details(opened: &Opened) -> Html {
         known.map_or("La fuente cambió o se eliminó después", |(_, name)| name.as_str()).to_owned()
     });
     let persons = item.summary.natural_persons as i64;
-    html! {
-        section {
-            h2 { "Procedencia" }
-            (ui::facts([
-                ("De dónde sale", html! {
-                    @if let Some(name) = &named { (name) }
-                    @if !source.citation.is_empty() { small { (source.citation) } }
-                }),
-                ("Quién lo dice", html! { (item.content.provenance.label()) }),
-                ("La registró", html! { (opened.sheet.names.of(&item.recorded_by)) }),
-                ("Personas en la lista", html! { (fmt::int(persons)) }),
-            ]))
-            @if !item.content.notes.is_empty() { p { (item.content.notes) } }
-        }
+    let notes = &item.content.notes;
+    let mut rows = vec![
+        (
+            "De dónde sale",
+            html! {
+                @if let Some(name) = &named { (name) }
+                @if !source.citation.is_empty() { small { (source.citation) } }
+            },
+        ),
+        ("Quién lo dice", html! { (item.content.provenance.label()) }),
+        ("La registró", html! { (opened.sheet.names.of(&item.recorded_by)) }),
+        ("Personas en la lista", html! { (fmt::int(persons)) }),
+    ];
+    if !notes.is_empty() {
+        rows.push(("Notas", html! { (notes) }));
     }
+    html! { section { h2 { "Procedencia" } (ui::facts(rows)) } }
 }
 
 fn past(opened: &Opened) -> Html {

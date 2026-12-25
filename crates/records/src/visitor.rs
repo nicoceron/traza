@@ -21,9 +21,8 @@ pub(crate) struct Visitor {
 }
 
 impl Visitor {
-    /// The open session, or the same refusal every unusable link gets.
     pub fn session(&self) -> Result<&str> {
-        self.session.as_deref().ok_or_else(portal::denied)
+        self.session.as_deref().ok_or_else(portal::ended)
     }
 
     pub fn previous(&self) -> Option<&str> {

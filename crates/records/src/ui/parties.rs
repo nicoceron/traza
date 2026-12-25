@@ -265,20 +265,25 @@ fn filled(table: &Table) -> Vec<Filled<'_>> {
     rows
 }
 
-/// The editable rows and one blank row. Without the script there are more, because nothing can
-/// add them.
+/// The editable rows, or a blank one to begin. Without the script there are more, because nothing
+/// can add them.
 pub(super) fn editor(table: &Table) -> Html {
     let rows = filled(table);
+    let companies = table.parties.iter().filter(|party| party.kind == PartyKind::Entity);
+    let companies: Vec<_> = companies.map(|party| party.name.to_string()).collect();
+    let row = |item: Option<&Filled<'_>>| row(item, &companies);
     html! {
         fieldset {
             legend.sr { "Lista de dueños" }
-            div.stack id="duenos" {
-                template { (row(None)) }
-                @for item in &rows { (row(Some(item))) }
-                (row(None))
-                noscript { (row(None)) (row(None)) }
+            div.stack {
+                div.stack id="duenos" {
+                    template { (row(None)) }
+                    @for item in &rows { (row(Some(item))) }
+                    @if rows.is_empty() { (row(None)) }
+                    noscript { (row(None)) (row(None)) }
+                }
+                div { button.btn.small type="button" data-add="#duenos" { "Agregar otro dueño" } }
             }
-            button.btn.small type="button" data-add="#duenos" { "Agregar otro dueño" }
         }
     }
 }
@@ -288,7 +293,7 @@ fn share(value: Option<Percentage>) -> Option<String> {
     value.map(|value| value.value().normalize().to_string().replace('.', ","))
 }
 
-fn row(item: Option<&Filled<'_>>) -> Html {
+fn row(item: Option<&Filled<'_>>, companies: &[String]) -> Html {
     let party = item.map(|item| item.party);
     let kind = party.map_or(PartyKind::Person, |party| party.kind);
     let complete = party.and_then(|party| party.chain_complete).unwrap_or(false);
@@ -302,30 +307,35 @@ fn row(item: Option<&Filled<'_>>) -> Html {
     });
     let listed = ui::choices([("false", "No, o no lo sé"), ("true", "Sí, están todos")]);
     html! {
-        div.stack.tight data-item {
-            div.cols style="--col:12rem" {
+        div.fields data-item {
+            div.cols style="--col:10rem" {
                 (ui::text("name[]", "Nombre").maybe(party.map(|party| &party.name)).max(300))
-                (ui::decimal("economic[]", "Participación (%)").maybe(share(item.and_then(|item| item.economic))).max(12))
                 (ui::select("kind[]", "Qué es", options!(PartyKind)).value(kind))
+            }
+            div.cols style="--col:10rem" {
+                (ui::decimal("economic[]", "Participación (%)").maybe(share(item.and_then(|item| item.economic))).max(12))
                 (ui::select("scheme[]", "Documento", options!(Scheme)).optional().placeholder("Sin documento")
                     .maybe(party.and_then(|party| party.identifier_scheme)))
                 (ui::text("identifier[]", "Número").optional().max(64)
                     .maybe(party.and_then(|party| party.identifier_value.as_ref())))
             }
             details.more open[detailed] {
-                summary { "Votos, otra empresa de la cadena y notas" }
-                div.cols style="--col:12rem" {
-                    (ui::decimal("voting[]", "Votos (%)").optional().max(12)
-                        .maybe(share(item.and_then(|item| item.voting))))
+                summary { "De qué empresa, votos y notas" }
+                div.fields {
                     (ui::text("target[]", "De qué empresa es dueño").optional().max(300)
                         .maybe(item.and_then(|item| item.target).map(|target| &target.name))
+                        .suggest(companies.iter().cloned())
                         .hint("Solo si es de otra empresa de esta lista. Escribe su nombre igual."))
+                    div.cols style="--col:12rem" {
+                    (ui::decimal("voting[]", "Votos (%)").optional().max(12)
+                        .maybe(share(item.and_then(|item| item.voting))))
                     (ui::select("directness[]", "Cómo la tiene", options!(Directness)).value(directness))
                     (ui::select("complete[]", "Si es una empresa, ¿están aquí todos sus dueños?", listed).value(complete))
                     (ui::text("note[]", "Nota").optional().max(500).maybe(item.map(|item| item.note)))
+                    }
                 }
             }
-            div { button.btn.small.quiet type="button" data-remove { "Quitar este dueño" } }
+            div { button.btn.small type="button" data-remove { "Quitar este dueño" } }
         }
     }
 }

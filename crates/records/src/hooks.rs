@@ -193,7 +193,8 @@ fn quotes(tx: &Tx, work: &Revision) -> Result<Vec<(DocumentText, String)>> {
     Ok(found)
 }
 
-/// Finds the documents of the workspace by their name.
+/// Finds the documents of the workspace by their name. What the other company has not handed in
+/// yet stays out, because it can still take it back.
 pub(crate) struct ByName;
 
 impl Finder for ByName {
@@ -212,6 +213,10 @@ impl Finder for ByName {
                      JOIN cases_case c ON c.case_id = s.case_id AND c.tenant_id = s.tenant_id
                      WHERE n.tenant_id = ?1 AND n.kind = 'name'
                        AND s.quarantine NOT IN ('deletion_pending', 'deleted') AND {VISIBLE}
+                       AND (s.request_id IS NULL OR EXISTS (
+                            SELECT 1 FROM kyb_submission k, json_each(k.payload_json, '$.documents') d
+                            WHERE k.tenant_id = s.tenant_id AND k.request_id = s.request_id
+                              AND d.value ->> '$.document_id' = s.document_id))
                        AND NOT EXISTS (SELECT 1 FROM json_each(?2) w
                             WHERE instr(fold(n.text), w.value) = 0)
                      ORDER BY length(n.text), n.text, s.document_id LIMIT ?3"

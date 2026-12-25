@@ -21,7 +21,7 @@ use super::{
     owners,
     parties::{self, Listed},
     request::answer,
-    submit::{DOOR, exit, moment, visit},
+    submit::{DOOR, alive, exit, moment, visit},
 };
 use crate::{
     answers::{self, Problem},
@@ -44,7 +44,7 @@ pub(super) fn routes() -> Routes {
 }
 
 /// A part of the answer. Each request only has the parts it needs, and always the last one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Step {
     Questions,
     Owners,
@@ -112,10 +112,10 @@ pub(super) fn show(
         let body = html! {
             (ui::steps(&labels, at))
             div.narrow { (body(view)) }
-            div.narrow {
-                p.muted { "Lo que escribes se guarda solo. Puedes volver con el mismo enlace hasta el " (moment(view.expires_at)) "." }
-                (exit("Salir en este computador"))
-            }
+            div.narrow { (exit(html! {
+                @if step != Step::Review { "Lo que escribes o subes se guarda solo. " }
+                "Puedes volver con el mismo enlace hasta el " (moment(view.expires_at)) ". Si este equipo no es tuyo, cierra el formulario antes de irte."
+            }, "Cerrar el formulario")) }
         };
         Page::new(step.label(), Section::None)
             .plain()
@@ -234,9 +234,9 @@ fn keep_questions(visitor: &Visitor, written: &Written, key: &Key) -> Result<i64
 }
 
 /// Tells the page which version it now holds.
-fn saved(version: i64) -> Response {
+fn saved(visitor: &Visitor, version: i64) -> Out<Response> {
     let header = (HeaderName::from_static("x-version"), version.to_string());
-    (StatusCode::NO_CONTENT, [header]).into_response()
+    alive(visitor, (StatusCode::NO_CONTENT, [header]))
 }
 
 async fn save_questions(visitor: Visitor, Form(key, form): Form<Written>) -> Out<Response> {
@@ -245,7 +245,7 @@ async fn save_questions(visitor: Visitor, Form(key, form): Form<Written>) -> Out
 }
 
 async fn draft_questions(visitor: Visitor, Form(_, form): Form<Written>) -> Out<Response> {
-    Ok(saved(keep_questions(&visitor, &form, &Key::random())?))
+    saved(&visitor, keep_questions(&visitor, &form, &Key::random())?)
 }
 
 /// Goes on to the next part.
@@ -256,7 +256,7 @@ fn after(visitor: &Visitor, step: Step) -> Out<Response> {
 async fn holders(visitor: Visitor, Query(_): Query<Look>) -> Out<Response> {
     show(&visitor, Step::Owners, |view| {
         let fields = html! {
-            p { "Escribe quiénes son los dueños de " strong { (view.recipient_organization) } " y qué porcentaje tiene cada uno. Si el dueño es otra empresa, agrega también a los dueños de esa empresa." }
+            p { "Escribe quiénes son los dueños de " strong { (view.recipient_organization) } " y qué porcentaje tiene cada uno. Si uno de ellos es otra empresa, agrega también a sus dueños y escribe de qué empresa lo son." }
             (as_of(view.draft.ownership_as_of))
             (parties::editor(&view.draft.ownership))
         };
@@ -279,7 +279,7 @@ async fn save_holders(visitor: Visitor, Form(key, form): Form<Listed>) -> Out<Re
 }
 
 async fn draft_holders(visitor: Visitor, Form(_, form): Form<Listed>) -> Out<Response> {
-    Ok(saved(keep_holders(&visitor, &form, true, &Key::random())?))
+    saved(&visitor, keep_holders(&visitor, &form, true, &Key::random())?)
 }
 
 impl Step {
@@ -302,57 +302,83 @@ fn without_share(view: &PortalView) -> Vec<&str> {
 
 async fn review(visitor: Visitor) -> Out<Response> {
     show(&visitor, Step::Review, |view| {
-        let problems = problems(view);
-        let pending =
-            if view.requirements.request_ownership { without_share(view) } else { Vec::new() };
+        let pending = pending(view);
         html! {
             div.stack {
-                @if !problems.is_empty() || !pending.is_empty() { (missing(view, &problems, &pending)) }
+                @if !pending.is_empty() { (missing(&pending)) }
                 (written(view))
-                @if problems.is_empty() && pending.is_empty() { (signature(view)) }
+                @if pending.is_empty() { (signature(view)) }
             }
         }
     })
 }
 
-fn missing(view: &PortalView, problems: &[Problem], pending: &[&str]) -> Html {
+/// Something to fix before sending, and where.
+struct Pending {
+    step: Step,
+    label: String,
+    address: String,
+    why: String,
+}
+
+/// Everything to fix, in the order of the steps.
+fn pending(view: &PortalView) -> Vec<Pending> {
     let asked = &view.requirements;
-    let entry = |problem: &Problem| {
-        let step = Step::to(problem);
-        let label = match step {
-            Step::Questions => asked
-                .fields
-                .iter()
-                .find(|field| *field.field_id == *problem.key)
-                .map(|field| field.label.as_str()),
-            Step::Papers => asked
-                .documents
-                .iter()
-                .find(|paper| *paper.document_key == *problem.key)
-                .map(|paper| paper.label.as_str()),
-            _ => Some("Dueños"),
-        };
-        let anchor = match step {
-            Step::Questions => format!("?faltan=true#{}", asked::name(&problem.key)),
-            Step::Papers => format!("#{}", problem.key),
-            _ => String::new(),
-        };
-        html! {
-            li {
-                a href={ (step.path()) (anchor) } { (label.unwrap_or("Una respuesta")) } br;
-                (explain(problem.code).unwrap_or("Revisa esta respuesta."))
-            }
-        }
+    let owners = |why: String| Pending {
+        step: Step::Owners,
+        label: Step::Owners.label().into(),
+        address: Step::Owners.path().into(),
+        why,
     };
+    let known = |problem: &Problem| {
+        let why = match problem.code {
+            "FIELD_REQUIRED" => "Falta la respuesta.",
+            code => explain(code).unwrap_or("Revisa esta respuesta."),
+        };
+        let step = Step::to(problem);
+        let (label, anchor) = match step {
+            Step::Questions => {
+                let mut fields = asked.fields.iter();
+                let field = fields.find(|field| *field.field_id == *problem.key);
+                let anchor = format!("?faltan=true#{}", asked::name(&problem.key));
+                (field.map(|field| field.label.as_str()), anchor)
+            }
+            Step::Papers => {
+                let mut papers = asked.documents.iter();
+                let paper = papers.find(|paper| *paper.document_key == *problem.key);
+                (paper.map(|paper| paper.label.as_str()), format!("#{}", problem.key))
+            }
+            _ => return owners(why.into()),
+        };
+        let label = label.unwrap_or("Una respuesta").into();
+        Pending { step, label, address: format!("{}{anchor}", step.path()), why: why.into() }
+    };
+    let mut pending: Vec<_> = problems(view).iter().map(known).collect();
+    if asked.request_ownership {
+        let without = without_share(view).into_iter();
+        pending.extend(without.map(|name| owners(format!("Falta el porcentaje de {name}."))));
+    }
+    pending.sort_by_key(|item| item.step);
+    pending
+}
+
+fn missing(pending: &[Pending]) -> Html {
+    let mut places = pending.chunk_by(|one, next| one.address == next.address).peekable();
+    let first = places.peek().and_then(|place| place.first());
     ui::note(
         Tone::Warn,
         "Falta algo antes de enviar",
         html! {
             ul {
-                @for problem in problems { (entry(problem)) }
-                @for name in pending {
-                    li { a href=(Step::Owners.path()) { "Dueños" } br; "Falta el porcentaje de " (name) "." }
+                @for place in places.clone() {
+                    li {
+                        a href=(place[0].address) { (place[0].label) }
+                        @for item in place { br; (item.why) }
+                    }
                 }
+            }
+            @if let Some(first) = first {
+                div.row { (ui::main_btn(&first.address, "Completar lo que falta")) }
             }
         },
     )

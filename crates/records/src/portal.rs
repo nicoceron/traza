@@ -204,8 +204,17 @@ pub struct PortalView {
 pub(crate) fn denied() -> Error {
     Error::unauthorized(
         "KYB_LINK_UNAVAILABLE",
-        "Este enlace ya no sirve. Puede haber vencido, haberse anulado o haberse usado ya.",
+        "Este enlace no abre. Puede estar incompleto, haber vencido, haberse anulado o haberse usado ya para responder.",
     )
+}
+
+/// The session of this browser is over. Opening the link again gives another one.
+pub(crate) fn ended() -> Error {
+    Error::unauthorized(
+        "KYB_LINK_UNAVAILABLE",
+        "Tu sesión terminó. Abre otra vez el enlace que te enviaron. Lo que ya habías guardado sigue ahí.",
+    )
+    .with("session", "ended")
 }
 
 pub(crate) fn not_requested() -> Error {
@@ -236,7 +245,7 @@ impl<'c> Visit<'c> {
             (sha256(session.as_bytes()), tx.now()),
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
         )?;
-        let (tenant, id, revision, status, until) = row.ok_or_else(denied)?;
+        let (tenant, id, revision, status, until) = row.ok_or_else(ended)?;
         Self::check(tx, tenant, id, (revision, status), until)
     }
 

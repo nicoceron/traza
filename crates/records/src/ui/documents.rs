@@ -1,6 +1,7 @@
 //! The documents of a case: what came in, what was read from it and what is still missing.
 
 use traza_cases::{Cases, ui::Sheet};
+use traza_db::Tx;
 use traza_kit::{Error, Result, fmt, time};
 use traza_web::{
     Caller, Fault, Html, Out, Page, Path, Response, Routes, Upload,
@@ -20,7 +21,7 @@ use crate::{
     extraction::{self, ExtractionView},
     inspect::Media,
     intake::{self, Incoming, Team},
-    request::{self, RequestView, Status},
+    request::{self, RequestView},
 };
 
 pub(super) fn routes() -> Routes {
@@ -44,14 +45,10 @@ struct Papers {
     owners: Vec<Declaration>,
 }
 
-/// Whether the team may see a file: its own, or one the other company already handed in. Until
-/// then the company can still take it back.
-pub(super) fn handed_in(document: &Document, requests: &[RequestView]) -> bool {
-    let answered = |view: &RequestView| {
-        Some(&view.request.request_id) == document.request_id.as_ref()
-            && view.request.status == Status::Submitted
-    };
-    document.request_id.is_none() || requests.iter().any(answered)
+/// Whether the team may see a file: its own, or one the other company handed in. Until then the
+/// company can still take it back, and nobody hears about those it took back.
+pub(super) fn ours(tx: &Tx, document: &Document) -> Result<bool> {
+    Ok(document.request_id.is_none() || intake::submitted(tx, document)?)
 }
 
 async fn overview(caller: Caller, Path(case): Path<String>) -> Out<Page> {
@@ -59,18 +56,22 @@ async fn overview(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let antivirus = caller.get::<Records>().antivirus.is_some();
     let papers = caller.read(|tx| {
         let sheet = Sheet::open(tx, &case, cases)?;
-        let requests = request::of_case(tx, &case)?;
-        let (files, theirs): (Vec<_>, Vec<_>) = document::of_case(tx, &case)?
-            .into_iter()
-            .partition(|view| handed_in(&view.document, &requests));
+        let (mut files, mut waiting) = (Vec::new(), 0);
+        for view in document::of_case(tx, &case)? {
+            if ours(tx, &view.document)? {
+                files.push(view);
+            } else if !view.document.quarantine.removed() {
+                waiting += 1;
+            }
+        }
         Ok(Papers {
-            waiting: theirs.iter().filter(|view| !view.document.quarantine.removed()).count(),
             values: extraction::of_case(tx, &case)?,
             proofs: Proofs::of(tx, &sheet.work)?,
             owners: declaration::of_case(tx, &case)?,
+            requests: request::of_case(tx, &case)?,
             sheet,
             files,
-            requests,
+            waiting,
         })
     })?;
     let body = html! {

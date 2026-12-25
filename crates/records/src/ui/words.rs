@@ -48,7 +48,7 @@ pub(super) fn file(document: &Document, antivirus: bool) -> Html {
             Reading::NotStarted | Reading::Queued | Reading::Running => {
                 (Mark::Half, "Leyendo el texto")
             }
-            Reading::NoTextLayer => (Mark::Full, "Listo, sin texto"),
+            Reading::NoTextLayer | Reading::NotApplicable => (Mark::Full, "Listo, sin texto"),
             Reading::Failed => (Mark::Due, "No se pudo leer el texto"),
             _ => (Mark::Full, "Listo"),
         },

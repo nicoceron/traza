@@ -136,7 +136,9 @@ fn recognise(bytes: &[u8], ending: Option<&str>) -> Result<Media> {
     match ending {
         Some("csv") if plain_text(bytes).is_some() => Ok(Media::Csv),
         Some("txt") if plain_text(bytes).is_some() => Ok(Media::Plain),
-        _ => Err(refused("Traza recibe PDF, Word, Excel, CSV, texto e imágenes PNG o JPEG.")),
+        _ => Err(refused(
+            "Este archivo está dañado o no es PDF, Word, Excel, CSV, texto, PNG ni JPEG.",
+        )),
     }
 }
 

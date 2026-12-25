@@ -11,7 +11,7 @@ use traza_web::{
 
 use super::{
     back, danger_form,
-    documents::handed_in,
+    documents::ours,
     href, inside,
     note::{Draft, Noted, marked},
     words,
@@ -44,16 +44,20 @@ pub(super) fn find(tx: &Tx, case: &str, id: &str) -> Result<(DocumentView, Optio
     if *view.document.case_id != *case {
         return Err(Document::missing());
     }
-    let requests = request::of_case(tx, case)?;
-    if !handed_in(&view.document, &requests) {
-        return Err(Error::missing(
-            "DOCUMENT_NOT_SUBMITTED",
-            "La otra empresa subió este archivo, pero todavía no ha enviado su respuesta. Lo verás cuando la envíe.",
-        ));
+    if !ours(tx, &view.document)? {
+        return Err(if view.document.quarantine.removed() {
+            Document::missing()
+        } else {
+            Error::missing(
+                "DOCUMENT_NOT_SUBMITTED",
+                "La otra empresa subió este archivo, pero todavía no ha enviado su respuesta. Lo verás cuando la envíe.",
+            )
+        });
     }
-    let mut requests = requests.into_iter().map(|view| view.request);
-    let request =
-        requests.find(|request| Some(&request.request_id) == view.document.request_id.as_ref());
+    let request = match &view.document.request_id {
+        Some(id) => Some(request::get(tx, id, None)?.request),
+        None => None,
+    };
     Ok((view, request))
 }
 

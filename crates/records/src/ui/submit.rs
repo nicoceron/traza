@@ -7,7 +7,7 @@ use serde::Deserialize;
 use traza_db::Tx;
 use traza_kit::{At, Error, time, unchecked};
 use traza_web::{
-    Form, Html, Out, Page, Response, Routes,
+    Form, Html, Out, Page, Response, Routes, ToHtml,
     axum::response::IntoResponse,
     html, redirect, redirect_with,
     ui::{self, Section},
@@ -30,28 +30,29 @@ pub(super) fn moment(at: At) -> String {
     format!("{}, hora de Colombia", time::moment(at))
 }
 
-/// Shows a page to whoever has an open session, and keeps the session alive while it is used.
+/// Shows a page to whoever has an open session.
 pub(super) fn visit(
     visitor: &Visitor,
     page: impl FnOnce(&PortalView, &str) -> Response,
 ) -> Out<Response> {
     let app = &visitor.app;
     let Some(session) = visitor.previous() else { return Ok(closed().into_response()) };
-    let seen = portal::renew(app, &visitor.who, session).and_then(|until| {
-        let look = |tx: &Tx| portal::invitation(tx, session, visitor.antivirus());
-        Ok((until, app.db.read(&visitor.who, look)?))
-    });
-    match seen {
-        Ok((until, (view, sender))) => {
-            let page = page(&view, &sender);
-            Ok(match until {
-                Some(until) => remember(app, page, &Session { token: session.into(), until })?,
-                None => page,
-            })
-        }
+    let look = |tx: &Tx| portal::invitation(tx, session, visitor.antivirus());
+    match app.db.read(&visitor.who, look) {
+        Ok((view, sender)) => alive(visitor, page(&view, &sender)),
+        Err(error) if error.detail("session").is_some() => Ok(forget(app, closed())?),
         Err(error) if error.status() == 401 => Ok(forget(app, refused(&error, None))?),
         Err(error) => Err(error.into()),
     }
+}
+
+/// Answers, and gives the session more time if it is about to end while someone uses it.
+pub(super) fn alive(visitor: &Visitor, reply: impl IntoResponse) -> Out<Response> {
+    let (app, session) = (&visitor.app, visitor.session()?);
+    Ok(match portal::renew(app, &visitor.who, session)? {
+        Some(until) => remember(app, reply, &Session { token: session.into(), until })?,
+        None => reply.into_response(),
+    })
 }
 
 async fn door(visitor: Visitor) -> Out<Response> {
@@ -151,11 +152,12 @@ async fn leave(visitor: Visitor) -> Out<Response> {
     Ok(forget(&visitor.app, redirect_with(DOOR, "Cerraste el formulario en este navegador"))?)
 }
 
-/// Ends the session on a shared computer.
-pub(super) fn exit(text: &str) -> Html {
+/// Ends the session on a shared computer. A printed page leaves all of it out.
+pub(super) fn exit(why: impl ToHtml, text: &str) -> Html {
     html! {
-        form method="post" action="/submit/salida" {
-            button.btn.quiet type="submit" { (text) }
+        form.stack.tight method="post" action="/submit/salida" {
+            p.muted { (why) }
+            div { button.btn.small type="submit" { (text) } }
         }
     }
 }
@@ -196,7 +198,7 @@ fn welcome(view: &PortalView, sender: &str) -> Page {
             section {
                 div.row { (ui::main_btn(first, if started { "Seguir donde ibas" } else { "Empezar" })) }
                 p.muted { "Lo que escribas se guarda solo. Puedes cerrar la página y volver con el mismo enlace." }
-                p.muted { "Si no esperabas esta solicitud, confirma con " (sender) " por otro medio antes de responder." }
+                p.muted { "Traza es el servicio con el que " (sender) " recibe estas respuestas. Solo su equipo puede verlas. Si no esperabas esta solicitud, confírmala por otro medio antes de responder." }
             }
             (key_form(false))
         }
@@ -219,12 +221,10 @@ fn received(view: &PortalView, receipt: &Submission, sender: &str) -> Page {
                     ("Empresa", html! { (view.recipient_organization) }),
                     ("Firmó", html! { (receipt.signer_name) small { (receipt.signer_role) } }),
                 ]))
-                div.row {
-                    button.btn.main type="button" data-print { "Guardar o imprimir" }
-                    (exit("Cerrar en este navegador"))
-                }
+                div.row { button.btn.main type="button" data-print { "Guardar o imprimir" } }
             }
             (summary(view, receipt))
+            (exit("Si este equipo no es tuyo, cierra el comprobante antes de irte. Después no podrás volver a verlo.", "Cerrar el comprobante"))
             (key_form(false))
         }
     };

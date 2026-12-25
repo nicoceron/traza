@@ -45,7 +45,7 @@ async fn papers(visitor: Visitor, Query(_): Query<Look>) -> Out<Response> {
             div.stack {
                 @for wanted in &view.requirements.documents { (paper(view, wanted)) }
                 @if !view.scanner_configured {
-                    p.muted { "Quien recibe estos archivos no tiene antivirus en Traza. Sube solo los tuyos." }
+                    p.muted { "Estos archivos no pasan por un antivirus. Sube solo los que conozcas." }
                 }
                 div.row {
                     (ui::main_btn(Step::Papers.beside(&view.requirements, 1), "Continuar"))
@@ -66,9 +66,11 @@ fn paper(view: &PortalView, wanted: &Wanted) -> Html {
     let room = wanted.max_files.saturating_sub(sent.iter().filter(|file| file.counts()).count());
     let busy = sent.iter().any(|file| matches!(file.state, "received" | "scanning"));
     let accept = Media::accept(&wanted.accepted_media_types);
+    let title = format!("{key}-titulo");
+    let label = if room > 1 { "Archivos" } else { "Archivo" };
     html! {
-        section id=(key) {
-            h2 { (wanted.label) @if !wanted.required { span.muted { " (opcional)" } } }
+        section id=(key) aria-labelledby=(title) {
+            h2 id=(title) { (wanted.label) @if !wanted.required { span.muted { " (opcional)" } } }
             @if !wanted.description.is_empty() { p { (wanted.description) } }
             @if !sent.is_empty() {
                 ul.items id={ "recibidos-" (key) } data-poll=[busy.then_some("2000")] {
@@ -78,7 +80,7 @@ fn paper(view: &PortalView, wanted: &Wanted) -> Html {
             @if room > 0 {
                 (files_form(Step::Papers.path(), Some(room), html! {
                     (ui::hidden("slot", key))
-                    (ui::file("archivo", &format!("Archivo para «{}»", wanted.label), &accept).hint(rules(wanted)))
+                    (ui::file("archivo", label, &accept).hint(rules(wanted)))
                     (ui::submit("Subir archivo"))
                     ul.items data-envios hidden {}
                 }))
@@ -106,7 +108,7 @@ fn kept_file(file: &PortalFile) -> Html {
             div.aside {
                 form method="post" action=(format!("{}/{}/retiro", Step::Papers.path(), file.document_id)) {
                     (ui::hidden("_key", Key::random().as_str()))
-                    button.btn.small.quiet type="submit" aria-label={ "Quitar " (name) } { "Quitar" }
+                    button.btn.small type="submit" aria-label={ "Quitar " (name) } { "Quitar" }
                 }
             }
         }

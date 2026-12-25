@@ -77,12 +77,14 @@ fn options(asked: &Asked, name: &str, value: &str) -> Html {
     }
 }
 
-/// `Se recibe PDF o foto en JPEG o PNG, de hasta 10 MB.`
+/// `Se recibe PDF o foto en JPEG o PNG, de hasta 10 MB.` The size never breaks in two lines.
 pub(super) fn rules(wanted: &Wanted) -> String {
     let kinds = Media::names(&wanted.accepted_media_types);
     match wanted.max_files {
-        1 => format!("Se recibe {kinds}, de hasta 10 MB."),
-        many => format!("Se reciben hasta {many} archivos ({kinds}), de hasta 10 MB cada uno."),
+        1 => format!("Se recibe {kinds}, de hasta 10\u{a0}MB."),
+        many => {
+            format!("Se reciben hasta {many} archivos ({kinds}), de hasta 10\u{a0}MB cada uno.")
+        }
     }
 }
 

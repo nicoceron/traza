@@ -22,12 +22,22 @@ addEventListener("click", (event) => {
 const alertBox = (text) =>
   Object.assign(document.createElement("p"), { className: "error", role: "alert", textContent: text });
 
+// A box to tick can stand alone, and what is wrong with it goes under its words.
+const alone = (control) => (control.closest(".field, fieldset") ? null : control.closest("label"));
+
+function clear(control) {
+  control.removeAttribute("aria-invalid");
+  const below = alone(control)?.nextElementSibling;
+  if (below) return below.matches(".error") && below.remove();
+  $(".error", control.closest(".field, fieldset") ?? control.parentElement)?.remove();
+}
+
 function mark(control, text) {
-  const place = control.closest(".field, fieldset") ?? control.parentElement;
-  $(".error", place)?.remove();
+  clear(control);
   const box = alertBox(text);
   box.id = `${control.id || control.name}-error`;
-  place.append(box);
+  const label = alone(control);
+  label ? label.after(box) : (control.closest(".field, fieldset") ?? control.parentElement).append(box);
   control.setAttribute("aria-describedby", box.id);
   control.setAttribute("aria-invalid", "true");
 }
@@ -147,10 +157,7 @@ addEventListener("submit", (event) => {
 
 addEventListener("input", (event) => {
   const control = event.target;
-  if (control.getAttribute?.("aria-invalid")) {
-    control.removeAttribute("aria-invalid");
-    control.closest(".field, fieldset")?.querySelector(".error")?.remove();
-  }
+  if (control.getAttribute?.("aria-invalid")) clear(control);
   const live = control.closest?.("form[data-live]");
   if (live && control.type !== "radio" && control.type !== "checkbox") later(live, 260, () => live.requestSubmit());
   const draft = control.closest?.("form[data-autosave]");
@@ -349,10 +356,18 @@ addEventListener("click", async (event) => {
   if (add) {
     const list = $(add.dataset.add);
     const row = $("template", list).content.cloneNode(true);
+    rename(row);
     list.append(row);
     $("input, select, textarea", list.lastElementChild)?.focus();
   }
-  hit("[data-remove]")?.closest("[data-item]")?.remove();
+  const gone = hit("[data-remove]")?.closest("[data-item]");
+  if (gone) {
+    const [form, list] = [gone.closest("form"), gone.parentElement];
+    gone.remove();
+    $(`[data-add="#${list.id}"]`)?.focus();
+    // A draft also keeps that something was taken out.
+    form?.dispatchEvent(new Event("input", { bubbles: true }));
+  }
   hit("[data-dismiss]")?.closest(".flash")?.remove();
   hit("[data-print]") && print();
 
@@ -365,6 +380,14 @@ addEventListener("keydown", (event) => {
     $("summary", menu).focus();
   }
 });
+
+// Each added row has names of its own, or its labels would lead to the first one.
+let added = 0;
+function rename(row) {
+  added += 1;
+  for (const name of ["id", "for", "list", "aria-describedby"])
+    for (const node of $$(`[${name}]`, row)) node.setAttribute(name, `${node.getAttribute(name)}-${added}`);
+}
 
 // Fields that only matter for some answers of the same form.
 function fit(form) {
