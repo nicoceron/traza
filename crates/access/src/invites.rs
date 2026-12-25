@@ -178,6 +178,21 @@ pub(crate) fn withdraw(tx: &Tx, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// Retires the invitations that someone sent and nobody has used.
+pub(crate) fn withdraw_sent_by(tx: &Tx, person: &str) -> Result<()> {
+    let waiting: Vec<String> = tx.values(
+        "SELECT invite_id FROM identity_invite
+         WHERE created_by = ? AND accepted_at IS NULL AND revoked_at IS NULL
+           AND cpdi_utc_deadline(expires_at) > cpdi_utc_deadline(?)",
+        (person, tx.now()),
+    )?;
+    for id in &waiting {
+        withdraw(tx, id)?;
+        tx.audit(event("identity_invite_revoked", id))?;
+    }
+    Ok(())
+}
+
 /// Retires a pending invitation and writes the same one with a new link and a new term.
 pub(crate) fn replace(tx: &Tx, id: &str) -> Result<Invited> {
     let old = revoke(tx, id)?;

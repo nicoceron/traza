@@ -8,6 +8,8 @@ use traza_kit::{At, Error, Result, sha256};
 use traza_web::{SESSION_COOKIES, cookie};
 use url::Url;
 
+use crate::link;
+
 /// How long a session lasts. Using it does not extend it.
 const HOURS: i64 = 8;
 /// Sessions a person keeps when a new one opens.
@@ -130,10 +132,11 @@ pub(crate) fn end_all(tx: &Tx, principal: &str) -> Result<()> {
     Ok(())
 }
 
-/// Ends every session of whoever asks.
+/// Ends every session of whoever asks, and the links to enter that they have not used.
 pub(crate) fn end_own(tx: &Tx) -> Result<()> {
     let person = tx.principal_id()?;
     end_all(tx, person)?;
+    link::withdraw(tx, person)?;
     tx.audit(event("identity_session_revoked", person).meta("every", true))?;
     Ok(())
 }

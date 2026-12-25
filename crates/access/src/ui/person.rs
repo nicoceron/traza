@@ -42,7 +42,13 @@ async fn show(caller: Caller, Path(id): Path<String>) -> Out<Page> {
     })?;
     // Whoever owns the installation or can do more than the viewer is out of their reach.
     let reachable = manages && mate.id != OWNER && (mate.role.is_some() || caller.can("*"));
-    let entrance = Entrance::of(&caller);
+    let made = handed_out(Entrance::of(&caller));
+    let entrance = match Entrance::of(&caller) {
+        // Someone without an account of the provider needs a link, also where others have one.
+        Entrance::Account if !mate.member => Entrance::Link,
+        entrance => entrance,
+    };
+    let linked = entrance == Entrance::Link && !mate.member && (reachable || me && manages);
     let (label, explain) = can(&mate);
     let page = settings(mate.name.as_str()).crumb("/team", "Equipo").lead(html! {
         @if mate.active { (label) ". " (explain) } @else { "Ya no tiene acceso a este espacio." }
@@ -54,12 +60,12 @@ async fn show(caller: Caller, Path(id): Path<String>) -> Out<Page> {
         div.split {
             div.stack {
                 @if reachable && mate.active {
-                    @if mate.pays { (payer()) } @else { (role_form(&mate, me, entrance)) }
+                    @if mate.pays { (payer()) } @else { (role_form(&mate, me, entrance, made)) }
                 }
                 @if mate.active { (name_form(&mate, me)) }
-                @if reachable && mate.active && entrance == Entrance::Link && !mate.member { (link_form(&mate)) }
-                @if reachable && !mate.pays { (access_form(&mate, me)) }
-                @if mate.id == OWNER { (ui::note(Tone::Info, "", "Es la persona dueña de esta instalación. Siempre conserva todo el acceso.")) }
+                @if linked && mate.active { (link_form(&mate, me)) }
+                @if reachable && !mate.pays { (access_form(&mate, me, entrance, made)) }
+                @if mate.id == OWNER { (owner(me)) }
             }
             aside.stack {
                 @if manages && let Some(email) = &mate.email {
@@ -71,6 +77,15 @@ async fn show(caller: Caller, Path(id): Path<String>) -> Out<Page> {
     }))
 }
 
+fn owner(me: bool) -> Html {
+    let text = if me {
+        "Esta instalación es tuya. Siempre conservas todo el acceso."
+    } else {
+        "Es la persona dueña de esta instalación. Siempre conserva todo el acceso."
+    };
+    ui::note(Tone::Info, "", text)
+}
+
 fn payer() -> Html {
     ui::note(
         Tone::Info,
@@ -79,17 +94,8 @@ fn payer() -> Html {
     )
 }
 
-fn role_form(mate: &Mate, me: bool, entrance: Entrance) -> Html {
+fn role_form(mate: &Mate, me: bool, entrance: Entrance, made: &str) -> Html {
     let current = mate.role.map_or("", Role::as_str);
-    let own = match entrance {
-        Entrance::Computer => "Es tu propio rol. El cambio vale desde ahora.",
-        Entrance::Link => {
-            "Si cambias tu propio rol, sales de Traza y necesitas otro enlace para volver."
-        }
-        Entrance::Account => {
-            "Si cambias tu propio rol, sales de Traza y vuelves a entrar con el nuevo."
-        }
-    };
     html! {
         section {
             h2 { "Rol" }
@@ -97,10 +103,47 @@ fn role_form(mate: &Mate, me: bool, entrance: Entrance) -> Html {
                 (ui::hidden("seen", &mate.seen))
                 @if mate.role.is_none() { p { "Hoy tiene control total. Con cualquiera de estos roles podrá hacer menos." } }
                 (ui::radios("role", "Qué puede hacer", &role_choices(), current))
-                @if me { (consequence(own)) }
+                (role_ends(mate, me, entrance, made))
                 (ui::submit("Guardar el rol"))
             }))
         }
+    }
+}
+
+/// What stops working with a new role, for whoever is about to save it.
+fn role_ends(mate: &Mate, me: bool, entrance: Entrance, made: &str) -> Html {
+    let sessions = match (entrance, me) {
+        (Entrance::Computer, true) => "Es tu propio rol. El cambio vale desde ahora.",
+        (Entrance::Computer, false) => "",
+        (Entrance::Link, true) => {
+            "Si cambias tu propio rol, sales de Traza y necesitas otro enlace para volver."
+        }
+        (Entrance::Link, false) => {
+            "Al guardar se cierran sus sesiones y necesita otro enlace para volver."
+        }
+        (Entrance::Account, true) => {
+            "Si cambias tu propio rol, sales de Traza y vuelves a entrar con el nuevo."
+        }
+        (Entrance::Account, false) => {
+            "Al guardar se cierran sus sesiones y vuelve a entrar con el rol nuevo."
+        }
+    };
+    let (stops, did) = if me { ("dejas", "creaste") } else { ("deja", "creó") };
+    let mut text = sessions.to_owned();
+    if mate.administers() {
+        text += &format!(" Si {stops} de administrar, dejan de funcionar {made} que {did}.");
+    }
+    html! {
+        @if me { (consequence(&text)) } @else if !text.is_empty() { p.muted { (text.trim()) } }
+    }
+}
+
+/// Ways in that someone who manages people may have given to others.
+fn handed_out(entrance: Entrance) -> &'static str {
+    match entrance {
+        Entrance::Computer => "las claves",
+        Entrance::Link => "las claves y los enlaces",
+        Entrance::Account => "las claves y las invitaciones",
     }
 }
 
@@ -117,11 +160,14 @@ fn name_form(mate: &Mate, me: bool) -> Html {
     }
 }
 
-fn link_form(mate: &Mate) -> Html {
+fn link_form(mate: &Mate, me: bool) -> Html {
     html! {
         section {
             h2 { "Enlace para entrar" }
-            p { "Quien abra el enlace entra como " (mate.name) ". Sirve una sola vez y dura 24 horas. Si había otro sin usar, deja de servir." }
+            p {
+                @if me { "Para entrar en otro equipo. " }
+                "Quien abra el enlace entra como " (mate.name) ". Sirve una sola vez y dura 24 horas. Si había otro sin usar, deja de servir."
+            }
             (ui::form(&format!("/team/personas/{}/enlace", mate.id), html! {
                 div.row { button.btn type="submit" { "Crear un enlace" } }
             }))
@@ -129,8 +175,18 @@ fn link_form(mate: &Mate) -> Html {
     }
 }
 
-fn access_form(mate: &Mate, me: bool) -> Html {
+fn access_form(mate: &Mate, me: bool, entrance: Entrance, made: &str) -> Html {
     let action = format!("/team/personas/{}/acceso", mate.id);
+    let sessions = match (entrance, me) {
+        (Entrance::Computer, _) => "",
+        (_, true) => "se cierran tus sesiones y ",
+        (_, false) => "se cierran sus sesiones y ",
+    };
+    let (did, work) = if me {
+        ("creaste", "Tu trabajo y tu nombre")
+    } else {
+        ("creó", "Su trabajo y su nombre")
+    };
     let fields = |active: bool| {
         html! { (ui::hidden("seen", &mate.seen)) (ui::hidden("active", active)) }
     };
@@ -138,16 +194,22 @@ fn access_form(mate: &Mate, me: bool) -> Html {
         section {
             h2 { "Acceso" }
             @if mate.active {
-                p { "Al quitar el acceso se cierran sus sesiones y dejan de funcionar las claves que creó. Su trabajo y su nombre en el historial se quedan." }
+                p {
+                    "Al quitar el acceso " (sessions) "dejan de funcionar " (made) " que " (did) ". "
+                    (work) " en el historial se quedan."
+                }
                 (ui::button_dialog("quitar", "Quitar el acceso", "danger"))
                 (ui::dialog("quitar", &format!("Quitar el acceso a {}", mate.name), ui::form(&action, html! {
-                    @if me { (consequence("Es tu propio acceso. Alguien más tendrá que devolvértelo.")) }
-                    p { "Deja de poder entrar desde ahora. Puedes devolverle el acceso cuando quieras." }
+                    @if me { (consequence("Dejas de poder entrar desde ahora. Alguien más tendrá que devolverte el acceso.")) }
+                    @else { p { "Deja de poder entrar desde ahora. Puedes devolverle el acceso cuando quieras." } }
                     (fields(false))
                     div.row { button.btn.danger type="submit" { "Quitar el acceso" } }
                 })))
             } @else {
-                p { "Vuelve con el mismo rol y el mismo nombre en el historial." }
+                p {
+                    "Vuelve con el mismo rol y el mismo nombre en el historial."
+                    @if mate.administers() { " También vuelven a funcionar las claves que creó y nadie revocó." }
+                }
                 (ui::form(&action, html! { (fields(true)) (ui::submit("Devolver el acceso")) }))
             }
         }
@@ -206,7 +268,7 @@ async fn new(caller: Caller) -> Out<Response> {
             ("Para que cada cosa quede con el nombre de quien la hizo.", "Agregar")
         }
         Entrance::Link => {
-            ("Al agregarla recibes un enlace para que entre.", "Agregar y crear su enlace")
+            ("Recibes un enlace para mandarle, y con él entra.", "Agregar y crear su enlace")
         }
         Entrance::Account => return Ok(redirect("/team/invitar")),
     };

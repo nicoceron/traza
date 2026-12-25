@@ -1,161 +1,12 @@
-/** Traza for other organizations: entering with an own account, inviting, paying, and what nobody may do. */
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
-import { CLIENT, paymentService, SELLER, signInService, type Lie } from "./access.providers.js";
-import { installation, type Installation } from "./access.servers.js";
+/** Workspaces of other organizations: opening one, paying for it, inviting people and what each one may do. */
+import { expect, type Page } from "@playwright/test";
+import {
+  accept, ask, confirm, email, enter, hosting, inside, invite, linkOf, mate, nothingWritten,
+  openSpace, outside, paidSpace, pay, payments, secrets, test, traza,
+} from "./access.hosting.js";
 import { button, createKey, heading, look, note, openPerson, person, role, takeAway, unique } from "./access.steps.js";
 
-let signIn: Awaited<ReturnType<typeof signInService>>;
-let payments: Awaited<ReturnType<typeof paymentService>>;
-let traza: Installation;
-/** Everything that opens a door. None of it may end in a log or in the database. */
-const secrets = new Set([CLIENT.secret, SELLER.token, SELLER.webhook, SELLER.webhook.slice(6)]);
-
-let visits = 0;
-const test = base.extend<{ visitor: () => Promise<Page> }>({
-  /** Someone else, on another computer and with another browser. */
-  visitor: async ({ browser }, use) => {
-    const contexts: BrowserContext[] = [];
-    await use(async () => {
-      const extraHTTPHeaders = { "x-forwarded-for": `203.0.113.${++visits % 250}` };
-      const context = await browser.newContext({ baseURL: traza.origin, extraHTTPHeaders });
-      contexts.push(context);
-      return context.newPage();
-    });
-    for (const context of contexts) {
-      for (const { value } of await context.cookies(traza.origin)) if (value.length > 30) secrets.add(value);
-      await context.close();
-    }
-  },
-});
-
-test.beforeAll(async () => {
-  test.setTimeout(300_000);
-  signIn = await signInService();
-  payments = await paymentService(() => `${traza.origin}/v1/billing/webhook`);
-  traza = await installation({
-    TRAZA_OIDC_ISSUER: signIn.origin,
-    TRAZA_OIDC_CLIENT_ID: CLIENT.id,
-    TRAZA_OIDC_CLIENT_SECRET: CLIENT.secret,
-    TRAZA_OIDC_NAME: "Prueba",
-    TRAZA_POLAR_ENVIRONMENT: "sandbox",
-    TRAZA_POLAR_URL: `${payments.origin}/v1/`,
-    TRAZA_POLAR_ORGANIZATION: SELLER.organization,
-    TRAZA_POLAR_PRODUCT: SELLER.product,
-    TRAZA_POLAR_TOKEN: SELLER.token,
-    TRAZA_POLAR_WEBHOOK: SELLER.webhook,
-  });
-});
-
-test.afterAll(async () => {
-  await traza?.stop();
-  await Promise.all([signIn?.close(), payments?.close()]);
-});
-
-test.beforeEach(() => test.slow());
-test.afterEach(() => {
-  signIn.honest();
-  signIn.answers(true);
-  payments.answers(true);
-});
-
-const email = (name: string) => `${name}.${unique()}@papeles.example`;
-const inside = (page: Page) => expect(page).toHaveURL(`${traza.origin}/`);
-const session = async (page: Page) =>
-  (await page.context().cookies(traza.origin)).find(({ name }) => name === "traza-session");
-
-async function outside(page: Page) {
-  await page.goto("/team");
-  await expect(page).toHaveURL(`${traza.origin}/entrar?volver=%2Fteam`);
-}
-
-/** Answers the page of the provider. */
-async function confirm(page: Page, account: string, name = "") {
-  await page.getByLabel("Correo de la cuenta").fill(account);
-  if (name) await page.getByLabel("Nombre de la cuenta").fill(name);
-  await button(page, "Seguir").click();
-}
-
-async function enter(page: Page, account: string) {
-  await page.goto("/entrar");
-  await button(page, "Entrar con Prueba").click();
-  await confirm(page, account);
-}
-
-/** Opens a workspace that has not paid and leaves its owner inside. */
-async function openSpace(page: Page, name = "Ana Gómez") {
-  const account = email("ana");
-  const workspace = `Papeles ${unique()}`;
-  await page.goto("/entrar");
-  await button(page, "Crear un espacio").click();
-  await confirm(page, account, name);
-  await page.getByLabel("Nombre del espacio").fill(workspace);
-  await page.getByRole("checkbox").check();
-  await button(page, "Crear el espacio").click();
-  await expect(heading(page, workspace)).toBeVisible();
-  return { account, workspace };
-}
-
-async function pay(page: Page) {
-  await page.goto("/suscripcion");
-  await button(page, "Suscribir este espacio").click();
-  await expect(heading(page, "Pagar Traza")).toBeVisible();
-  await button(page, "Pagar").click();
-  await expect(heading(page, "Confirmando el pago")).toBeVisible();
-  expect(await payments.approve()).toBe(200);
-  await expect(page.getByText("Activa", { exact: true })).toBeVisible({ timeout: 20_000 });
-}
-
-async function paidSpace(page: Page, name = "Ana Gómez") {
-  const space = await openSpace(page, name);
-  await pay(page);
-  return space;
-}
-
-/** Reads the link of an invitation, which is on the page only this time. */
-async function linkOf(page: Page): Promise<string> {
-  await expect(heading(page, "Invitación creada")).toBeVisible();
-  const link = await page.getByLabel("Enlace de la invitación").inputValue();
-  secrets.add(new URL(link).searchParams.get("invitacion") ?? "");
-  return link;
-}
-
-async function invite(page: Page, account: string, can: string): Promise<string> {
-  await page.goto("/team/invitar");
-  await page.getByLabel("Correo").fill(account);
-  await role(page, can).check();
-  await button(page, "Crear la invitación").click();
-  return linkOf(page);
-}
-
-async function accept(page: Page, link: string, account: string, name = "") {
-  await page.goto(link);
-  await button(page, "Aceptar con Prueba").click();
-  await confirm(page, account, name);
-}
-
-/** Someone invited to the workspace of `host`, already inside. */
-async function mate(host: Page, guest: Page, name: string, can: string): Promise<string> {
-  const account = email(name.split(" ")[0].toLowerCase());
-  await accept(guest, await invite(host, account, can), account, name);
-  await inside(guest);
-  return account;
-}
-
-/** What a script of the page could ask, with the session of the person and its token. */
-async function ask(page: Page, method: string, path: string, body?: unknown, signed = true) {
-  return page.evaluate(
-    async ([method, path, body, signed]) => {
-      const headers: Record<string, string> = { "content-type": "application/json", "idempotency-key": crypto.randomUUID() };
-      if (signed) headers["x-csrf-token"] = (await (await fetch("/v1/auth/session")).json()).csrf_token;
-      const reply = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
-      const answer = await reply.json();
-      return { status: reply.status, code: answer.error?.code as string | undefined, answer };
-    },
-    [method, path, body, signed] as const,
-  );
-}
+hosting();
 
 test("alguien abre un espacio, lo paga y cancela sin dejar de consultar", async ({ visitor, playwright }) => {
   const ana = await visitor();
@@ -373,21 +224,76 @@ test("cambiar el rol o quitar el acceso cierra la sesión en ese momento", async
   await inside(luis);
 });
 
-test("siempre queda alguien que administre", async ({ visitor }) => {
-  const operator = await visitor();
-  await operator.goto(await traza.link());
-  await operator.getByRole("button", { name: /^Entrar como/ }).click();
-  await inside(operator);
-  await operator.goto("/team");
-  await operator.getByRole("link", { name: "Preparar un espacio" }).click();
-  const id = `oficina-${unique()}`;
-  const account = email("clara");
-  await operator.getByLabel("Identificador de la organización").fill(id);
-  await operator.getByLabel("Correo de quien la va a administrar").fill(account);
-  await button(operator, "Preparar el espacio").click();
-  const link = await linkOf(operator);
+test("quien deja de administrar no guarda una invitación para volver", async ({ visitor }) => {
+  const [ana, sol, eva] = [await visitor(), await visitor(), await visitor()];
+  await paidSpace(ana);
+  const account = await mate(ana, sol, "Sol Arias", "Administración");
+  const other = email("luis");
+  await invite(ana, other, "Lectura");
+  const useless = async (link: string, sent: string) => {
+    await ana.goto("/team");
+    await expect(person(ana, other)).toBeVisible();
+    await expect(person(ana, sent)).toBeHidden();
+    await eva.goto(link);
+    await expect(eva.getByText("La invitación venció, ya se usó o la retiraron.")).toBeVisible();
+  };
 
-  const clara = await visitor();
+  const [one, two] = [email("sol"), email("sol")];
+  const first = await invite(sol, one, "Administración");
+  await openPerson(ana, "Sol Arias");
+  await expect(ana.getByText("Si deja de administrar, dejan de funcionar las claves y las invitaciones que creó.")).toBeVisible();
+  await role(ana, "Análisis").check();
+  await button(ana, "Guardar el rol").click();
+  await expect(ana.getByText("Sol Arias tiene ahora el rol Análisis")).toBeVisible();
+  await useless(first, one);
+
+  await openPerson(ana, "Sol Arias");
+  await role(ana, "Administración").check();
+  await button(ana, "Guardar el rol").click();
+  await expect(ana.getByText("Sol Arias tiene ahora el rol Administración")).toBeVisible();
+  await enter(sol, account);
+  await inside(sol);
+  const second = await invite(sol, two, "Administración");
+  await openPerson(ana, "Sol Arias");
+  await takeAway(ana, "Sol Arias");
+  await expect(ana.getByText("Sol Arias ya no tiene acceso")).toBeVisible();
+  await useless(second, two);
+});
+
+/** Whoever runs the installation, inside its own workspace. */
+async function operator(visitor: () => Promise<Page>): Promise<Page> {
+  const page = await visitor();
+  await page.goto(await traza.link());
+  await page.getByRole("button", { name: /^Entrar como/ }).click();
+  await inside(page);
+  return page;
+}
+
+/** Asks for a workspace for another organization. */
+async function prepare(page: Page, id: string, account: string) {
+  await page.goto("/team");
+  await page.getByRole("link", { name: "Preparar un espacio" }).click();
+  await page.getByLabel("Identificador de la organización").fill(id);
+  await page.getByLabel("Correo de quien la va a administrar").fill(account);
+  await button(page, "Preparar el espacio").click();
+}
+
+test("quien opera la instalación prepara un espacio y no puede mirar dentro", async ({ visitor }) => {
+  const [host, clara] = [await operator(visitor), await visitor()];
+  const [id, account] = [`oficina-${unique()}`, email("clara")];
+  await prepare(host, id, account);
+  const lost = await linkOf(host);
+  await look(host);
+
+  // The link got lost before anyone used it.
+  await prepare(host, id, account);
+  await expect(host.getByRole("alert")).toContainText("Ya existe una organización con ese identificador.");
+  await host.getByLabel("Ya le mandé una invitación y se perdió").check();
+  await button(host, "Preparar el espacio").click();
+  const link = await linkOf(host);
+  await clara.goto(lost);
+  await expect(clara.getByText("La invitación venció, ya se usó o la retiraron.")).toBeVisible();
+
   await accept(clara, link, account, "Clara Mejía");
   await inside(clara);
   await clara.goto("/suscripcion");
@@ -395,26 +301,45 @@ test("siempre queda alguien que administre", async ({ visitor }) => {
   await expect(clara.getByText("US$ 99")).toBeHidden();
   await look(clara);
   await openPerson(clara, "Clara Mejía");
+  const page = await host.goto(new URL(clara.url()).pathname);
+  expect(page?.status()).toBe(404);
+  await host.goto("/team");
+  await expect(host.getByText("Clara Mejía")).toBeHidden();
+  // Once someone works there, the first invitation cannot be sent again.
+  await prepare(host, id, account);
+  await host.getByLabel("Ya le mandé una invitación y se perdió").check();
+  await button(host, "Preparar el espacio").click();
+  await expect(host.getByRole("alert")).toContainText("No hay una primera invitación pendiente para ese correo.");
+});
+
+test("siempre queda alguien que administre", async ({ visitor }) => {
+  const [host, clara, sol, paula] = [await operator(visitor), await visitor(), await visitor(), await visitor()];
+  const account = email("clara");
+  await prepare(host, `oficina-${unique()}`, account);
+  await accept(clara, await linkOf(host), account, "Clara Mejía");
+  await inside(clara);
+  await openPerson(clara, "Clara Mejía");
   await role(clara, "Lectura").check();
   await button(clara, "Guardar el rol").click();
   await expect(clara.getByRole("alert")).toContainText("Es la última persona que administra el espacio.");
   await takeAway(clara, "Clara Mejía");
   await expect(clara.getByRole("dialog").getByRole("alert")).toContainText("Es la última persona que administra el espacio.");
 
-  const sol = await visitor();
   await mate(clara, sol, "Sol Arias", "Administración");
   await openPerson(clara, "Clara Mejía");
   await role(clara, "Lectura").check();
   await button(clara, "Guardar el rol").click();
+  await expect(heading(clara, "Entrar a Traza")).toBeVisible();
   await outside(clara);
   await openPerson(sol, "Clara Mejía");
   await expect(sol.getByText("Quedó con acceso y rol Lectura")).toBeVisible();
 
-  // Who prepared the space cannot look into it.
-  const page = await operator.goto(new URL(sol.url()).pathname);
-  expect(page?.status()).toBe(404);
-  await operator.goto("/team");
-  await expect(operator.getByText("Clara Mejía")).toBeHidden();
+  // The workspace of the installation always has its owner, so anyone else can leave it.
+  await mate(host, paula, "Paula Soto", "Administración");
+  await openPerson(host, "Paula Soto");
+  await takeAway(host, "Paula Soto");
+  await expect(host.getByText("Paula Soto ya no tiene acceso")).toBeVisible();
+  await outside(paula);
 });
 
 test("nadie se da más permisos ni le quita el control a quien paga", async ({ visitor }) => {
@@ -516,209 +441,4 @@ test("quien trabaja en varios espacios elige y cambia", async ({ visitor }) => {
   await inside(luis);
 });
 
-const now = () => Math.floor(Date.now() / 1000);
-const UNKNOWN = "No se pudo confirmar quién eres.";
-const UNCONFIRMED = "Tu cuenta tiene un correo sin confirmar.";
-const ANOTHER = "El intento de entrar venció o ya se usó.";
-/** What a provider that lies, or someone in the middle, could answer. */
-const LIES: [string, () => Lie, string][] = [
-  ["answers another attempt", () => ({ claims: { nonce: "otro" } }), UNKNOWN],
-  ["does not say which attempt it answers", () => ({ claims: { nonce: undefined } }), UNKNOWN],
-  ["was written for another application", () => ({ claims: { aud: "otra" } }), UNKNOWN],
-  ["was written for several applications", () => ({ claims: { aud: [CLIENT.id, "otra"], azp: CLIENT.id } }), UNKNOWN],
-  ["was handed to another application", () => ({ claims: { azp: "otra" } }), UNKNOWN],
-  ["was written by another provider", () => ({ claims: { iss: "https://cuentas.example" } }), UNKNOWN],
-  ["expired", () => ({ claims: { iat: now() - 7200, exp: now() - 3600 } }), UNKNOWN],
-  ["never expires", () => ({ claims: { exp: undefined } }), UNKNOWN],
-  ["comes from the future", () => ({ claims: { iat: now() + 3600, exp: now() + 7200 } }), UNKNOWN],
-  ["asks not to be signed", () => ({ header: { alg: "none" }, signer: "nobody" }), UNKNOWN],
-  ["is not signed", () => ({ signer: "nobody" }), UNKNOWN],
-  ["uses the public key as a password", () => ({ header: { alg: "HS256" }, signer: "public key as password" }), UNKNOWN],
-  ["is signed with another key", () => ({ signer: "another key" }), UNKNOWN],
-  ["changed after it was signed", () => ({ after: { email: "otra@papeles.example" } }), UNKNOWN],
-  ["does not say who it is about", () => ({ claims: { sub: undefined } }), UNKNOWN],
-  ["has an email that nobody confirmed", () => ({ claims: { email_verified: false } }), UNCONFIRMED],
-  ["is vague about the email", () => ({ claims: { email_verified: "true" } }), UNCONFIRMED],
-  ["has no email", () => ({ claims: { email: undefined } }), UNCONFIRMED],
-  ["comes back from another provider", () => ({ back: ({ searchParams }) => searchParams.set("iss", "https://cuentas.example") }), UNKNOWN],
-  ["hides which provider it comes from", () => ({ back: ({ searchParams }) => searchParams.delete("iss") }), UNKNOWN],
-  ["brings another code", () => ({ back: ({ searchParams }) => searchParams.set("code", "otro") }), UNKNOWN],
-  ["brings another state", () => ({ back: ({ searchParams }) => searchParams.set("state", "otro") }), ANOTHER],
-  ["brings no state", () => ({ back: ({ searchParams }) => searchParams.delete("state") }), ANOTHER],
-];
-
-test("una respuesta falsa del proveedor no deja entrar", async ({ visitor }) => {
-  const ana = await visitor();
-  const { account } = await openSpace(ana);
-  const eva = await visitor();
-  for (const [what, lie, message] of LIES) {
-    await test.step(what, async () => {
-      signIn.lie(lie());
-      await enter(eva, account);
-      await expect(eva.getByText(message), what).toBeVisible();
-      expect(await session(eva), what).toBeUndefined();
-    });
-  }
-  await outside(eva);
-  signIn.honest();
-  await enter(eva, account);
-  await inside(eva);
-});
-
-test("el regreso del proveedor no se presta ni se repite", async ({ visitor }) => {
-  const [ana, eva] = [await visitor(), await visitor()];
-  const { account } = await openSpace(ana);
-  // Eva keeps the address that would sign her in and sends it to Ana, who would work as Eva.
-  let kept = "";
-  signIn.lie({
-    back: (address) => {
-      kept = address.href;
-      address.href = `${traza.origin}/privacidad`;
-    },
-  });
-  await enter(eva, account);
-  await expect(eva).toHaveURL(`${traza.origin}/privacidad`);
-  const other = await visitor();
-  await other.goto(kept);
-  await expect(other.getByText(ANOTHER)).toBeVisible();
-  await outside(other);
-  // In the browser that started it the address works, once.
-  await eva.goto(kept);
-  await inside(eva);
-  await eva.context().clearCookies({ name: "traza-session" });
-  await eva.goto(kept);
-  await expect(eva.getByText(ANOTHER)).toBeVisible();
-  await outside(eva);
-});
-
-test("quien se arrepiente o encuentra el proveedor caído puede volver a intentar", async ({ visitor }) => {
-  const ana = await visitor();
-  const { account } = await openSpace(ana);
-  const again = await visitor();
-  await again.goto("/entrar");
-  await look(again);
-  await button(again, "Entrar con Prueba").click();
-  await button(again, "Cancelar").click();
-  await expect(again.getByText("No terminaste de entrar.")).toBeVisible();
-
-  // It stops answering right after someone confirmed who they are.
-  signIn.lie({ back: () => signIn.answers(false) });
-  await enter(again, account);
-  await expect(again.getByText("El servicio que confirma quién eres no respondió.")).toBeVisible();
-  signIn.honest();
-  signIn.answers(true);
-
-  // Someone leaves the page of the provider open for too long.
-  await button(again, "Entrar con Prueba").click();
-  await expect(heading(again, "Tu cuenta de prueba")).toBeVisible();
-  traza.expire("identity_sign_in");
-  await confirm(again, account);
-  await expect(again.getByText(ANOTHER)).toBeVisible();
-
-  // The provider changes its keys, and whoever comes next still gets in.
-  signIn.changeKey();
-  await expect(async () => {
-    await enter(again, account);
-    await expect(again).toHaveURL(`${traza.origin}/`, { timeout: 3_000 });
-  }).toPass({ timeout: 60_000 });
-});
-
-test("después de entrar se abre la página pedida y nunca otro sitio", async ({ visitor }) => {
-  const ana = await visitor();
-  const { account } = await openSpace(ana);
-  const elsewhere = [
-    "https://malo.example", "//malo.example", "/\\malo.example", "\\\\malo.example", "/.//malo.example",
-    "/x/..//malo.example", "/\t/malo.example", " //malo.example", "http:malo.example", "javascript:alert(1)",
-    "data:text/html,malo", "/entrar", "/salir", "/v1/auth/callback?code=x",
-  ];
-  for (const address of elsewhere) {
-    await ana.goto(`/entrar?${new URLSearchParams({ volver: address })}`);
-    await expect(ana, address).toHaveURL(`${traza.origin}/`);
-  }
-  const signInAsking = async (page: Page, back: string) => {
-    await page.goto(`/entrar?${new URLSearchParams({ volver: back })}`);
-    await button(page, "Entrar con Prueba").click();
-    await confirm(page, account);
-  };
-  const again = await visitor();
-  await signInAsking(again, "//malo.example");
-  await inside(again);
-  const third = await visitor();
-  await signInAsking(third, "/team?pagina=1");
-  await expect(third).toHaveURL(`${traza.origin}/team?pagina=1`);
-});
-
-test("otra página no puede cambiar nada en nombre de quien está adentro", async ({ visitor }) => {
-  const ana = await visitor();
-  const { workspace } = await paidSpace(ana);
-  // Another program on the same computer counts as the same site, so the browser sends the session.
-  const trap = createServer((_, response) => {
-    const fields = `<input type="hidden" name="name" value="Robado"><button>Ver las fotos</button>`;
-    const form = `<form method="post" action="${traza.origin}/team/espacio">${fields}</form>`;
-    response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><title>Fotos</title>${form}`);
-  }).listen(0, "127.0.0.1");
-  await new Promise((ready) => trap.once("listening", ready));
-  const { port } = trap.address() as AddressInfo;
-  for (const site of ["localhost", "127.0.0.1"]) {
-    await ana.goto(`http://${site}:${port}/`);
-    await button(ana, "Ver las fotos").click();
-    await expect(ana.getByText("Esta acción solo se puede hacer desde Traza.")).toBeVisible();
-  }
-  trap.close();
-  await ana.goto("/team");
-  await expect(ana.getByText(workspace, { exact: true })).toBeVisible();
-
-  // Programs that use the session of the browser prove that they can read its page.
-  const body = { display_name: "Tablero", scopes: ["case:read"], reason: "Mostrar los casos en la pared" };
-  expect((await ask(ana, "POST", "/v1/service-accounts", body, false)).code).toBe("SESSION_CSRF_INVALID");
-  const made = await ask(ana, "POST", "/v1/service-accounts", body);
-  expect(made.status).toBe(201);
-  secrets.add(made.answer.bearer_token);
-});
-
-test("una sesión es nueva cada vez, vence y se puede cerrar en todas partes", async ({ visitor }) => {
-  const first = await visitor();
-  // Someone left a session of their own choosing in this browser before its owner signed in.
-  const planted = "a".repeat(43);
-  await first.context().addCookies([{ name: "traza-session", value: planted, url: traza.origin }]);
-  const { account } = await openSpace(first);
-  const opened = await session(first);
-  expect(opened?.value).not.toBe(planted);
-  expect([opened?.httpOnly, opened?.sameSite]).toEqual([true, "Lax"]);
-
-  const others: Page[] = [];
-  for (let count = 0; count < 5; count++) {
-    const page = await visitor();
-    await enter(page, account);
-    await inside(page);
-    others.push(page);
-  }
-  // Five at most. The oldest one closes.
-  await outside(first);
-  const [second, , , , last] = others;
-  await second.goto("/team");
-  await expect(heading(second, "Equipo")).toBeVisible();
-
-  await last.goto("/salir");
-  await button(last, "Cerrar todas mis sesiones").click();
-  await expect(last.getByText("Cerraste todas tus sesiones")).toBeVisible();
-  for (const page of others) await outside(page);
-
-  await enter(first, account);
-  await inside(first);
-  const old = await session(first);
-  traza.expire("identity_customer_session");
-  await outside(first);
-  await enter(first, account);
-  await inside(first);
-  expect((await session(first))?.value).not.toBe(old?.value);
-});
-
-test("ningún secreto queda escrito en el registro ni en la base de datos", async () => {
-  const written = await traza.written();
-  expect(written[0].length).toBeGreaterThan(1000);
-  for (const secret of secrets) {
-    expect(written.some((part) => part.includes(secret)), `a secret of ${secret.length} letters`).toBe(false);
-  }
-  expect(traza.log()).not.toMatch(/[?&](code|state|invitacion|enlace)=/);
-});
+test("ningún secreto queda escrito en el registro ni en la base de datos", nothingWritten);

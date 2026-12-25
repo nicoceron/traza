@@ -6,7 +6,7 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use traza_db::{Row, Tx, permissions_for, rusqlite};
 use traza_kit::{At, Check, Error, Result, Rule, canonical, choice, rule};
 
-use crate::{link, session};
+use crate::{invites, link, local::OWNER, session};
 
 choice! {
     /// What a person may do in a workspace.
@@ -204,7 +204,7 @@ pub fn update(tx: &Tx, principal: &str, body: &UpdateMember) -> Result<Member> {
         member.role == Role::Admin && member.active && (body.role != Role::Admin || !body.active);
     if steps_down {
         keeps_owner(tx, principal)?;
-        keeps_admin(tx)?;
+        keeps_admin(tx, principal)?;
     }
     set(tx, &member, body.role, body.active)
 }
@@ -229,16 +229,25 @@ pub(crate) fn set(tx: &Tx, member: &Member, role: Role, active: bool) -> Result<
     Ok(Member { role, active, version: member.version + 1, ..member.clone() })
 }
 
-/// The part of a change that members and people of this computer share.
+/// The part of a change that members and people of this computer share. Whoever stops managing
+/// people also loses the ways in they had handed out, because one sent to themselves would let
+/// them back in.
 pub(crate) fn allow(tx: &Tx, tenant: &str, id: &str, roles: &[String], active: bool) -> Result<()> {
+    let permissions = permissions_for(roles)?;
     tx.run_one(
         "UPDATE identity_principal SET roles_json = ?, permissions_json = ?, active = ?
          WHERE principal_id = ? AND tenant_id = ?",
-        (canonical(&roles), canonical(&permissions_for(roles)?), active, id, tenant),
+        (canonical(&roles), canonical(&permissions), active, id, tenant),
         missing,
     )?;
     session::end_all(tx, id)?;
-    link::withdraw(tx, id)
+    link::withdraw(tx, id)?;
+    let manages = permissions.iter().any(|one| matches!(one.as_str(), "*" | "membership:manage"));
+    if active && manages {
+        return Ok(());
+    }
+    link::withdraw_made_by(tx, id)?;
+    invites::withdraw_sent_by(tx, id)
 }
 
 /// Whoever pays keeps the control of the workspace.
@@ -252,20 +261,22 @@ fn keeps_owner(tx: &Tx, principal: &str) -> Result<()> {
     Ok(())
 }
 
-fn keeps_admin(tx: &Tx) -> Result<()> {
-    let admins = tx.count(
-        "SELECT count(*) FROM identity_membership m
-         JOIN identity_principal p ON p.principal_id = m.principal_id
-         WHERE m.tenant_id = ? AND m.role = 'workspace_admin' AND p.active = 1",
-        [tx.tenant()?],
+/// Someone else must manage the workspace. In the one of the installation its owner always does.
+fn keeps_admin(tx: &Tx, principal: &str) -> Result<()> {
+    let other = tx.exists(
+        "SELECT 1 FROM identity_principal p
+         LEFT JOIN identity_membership m ON m.principal_id = p.principal_id
+         WHERE p.tenant_id = ? AND p.principal_id <> ? AND p.active = 1
+           AND (m.role = 'workspace_admin' OR p.principal_id = ?)",
+        (tx.tenant()?, principal, OWNER),
     )?;
-    if admins <= 1 {
-        return Err(Error::conflict(
-            "LAST_WORKSPACE_ADMIN",
-            "Es la última persona que administra el espacio. Dale antes ese rol a otra.",
-        ));
+    if other {
+        return Ok(());
     }
-    Ok(())
+    Err(Error::conflict(
+        "LAST_WORKSPACE_ADMIN",
+        "Es la última persona que administra el espacio. Dale antes ese rol a otra.",
+    ))
 }
 
 pub(crate) fn missing() -> Error {

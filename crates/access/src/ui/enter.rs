@@ -19,7 +19,7 @@ use crate::{
     invites, link,
     login::{self, Arrival, Motive, Start, safe_back},
     oidc::Provider,
-    session::{self, Jar},
+    session::{self, Door, Jar},
 };
 
 pub(super) fn routes() -> Routes {
@@ -280,19 +280,27 @@ async fn enter(
     }
 }
 
-async fn leaving() -> Response {
-    let Some(viewer) = viewer() else { return redirect("/entrar") };
+async fn leaving(State(app): State<Shared>, headers: HeaderMap) -> Out<Response> {
+    let Some(viewer) = viewer() else { return Ok(redirect("/entrar")) };
     if viewer.via == Via::Local {
-        return Page::new("Aquí no hay sesión que cerrar", Section::Settings)
+        let page = Page::new("Aquí no hay sesión que cerrar", Section::Settings)
             .lead("Traza está abierto solo para este computador y no pide contraseña.")
             .body(html! {
                 p { "Si otra persona va a usarlo, elígela en Equipo. Lo que haga quedará con su nombre." }
                 div.row { (ui::main_btn("/team", "Ir a Equipo")) (ui::btn("/", "Volver al inicio")) }
-            })
-            .into_response();
+            });
+        return Ok(page.into_response());
     }
-    Page::new("Cerrar sesión", Section::Settings)
-        .lead(format!("Estás dentro como {}.", viewer.name))
+    let session = match Jar::Session.read(&app.cfg.origin, &headers) {
+        Some(token) => app.db.read(&Actor::public(&trace()), |tx| session::find(tx, &token))?,
+        None => None,
+    };
+    let by_link = session.is_some_and(|session| session.door == Door::Link);
+    let page = Page::new("Cerrar sesión", Section::Settings)
+        .lead(html! {
+            "Estás dentro como " (viewer.name) "."
+            @if by_link { " Para volver a entrar vas a necesitar otro enlace." }
+        })
         .body(html! {
             div.stack.narrow {
                 (ui::form("/salir", ui::submit("Cerrar sesión en este navegador")))
@@ -304,8 +312,8 @@ async fn leaving() -> Response {
                     }))
                 }
             }
-        })
-        .into_response()
+        });
+    Ok(page.into_response())
 }
 
 async fn close(State(app): State<Shared>, headers: HeaderMap) -> Out<Response> {

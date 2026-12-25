@@ -97,6 +97,33 @@ test("el enlace del servidor abre la sesión de su dueño una sola vez", async (
   expect((await owner.goto("/team/organizaciones"))?.status()).toBe(404);
 });
 
+test("quien está dentro entra en otro equipo y puede cerrar todo a la vez", async ({ visitor }) => {
+  const [owner, phone, other] = [await visitor(), await visitor(), await visitor()];
+  await follow(owner, await printed());
+  await inside(owner);
+  const own = async () => {
+    await owner.goto("/team");
+    const me = owner.getByRole("listitem").filter({ hasText: "Eres tú" }).getByRole("link");
+    const name = await me.innerText();
+    await me.click();
+    await button(owner, "Crear un enlace").click();
+    return linkFor(owner, name);
+  };
+  await follow(phone, await own());
+  await inside(phone);
+
+  // Closing everything also retires the link that was still waiting in some message.
+  const unused = await own();
+  await phone.goto("/salir");
+  await expect(phone.getByText("Para volver a entrar vas a necesitar otro enlace.")).toBeVisible();
+  await look(phone);
+  await button(phone, "Cerrar todas mis sesiones").click();
+  await expect(phone.getByText("Cerraste todas tus sesiones")).toBeVisible();
+  await outside(owner);
+  await other.goto(unused);
+  await expect(other.getByText(EXPIRED)).toBeVisible();
+});
+
 test("un enlace usado a la vez en dos navegadores abre uno solo", async ({ visitor }) => {
   const link = await printed();
   const pages = [await visitor(), await visitor()];
@@ -143,6 +170,23 @@ test("cada persona entra con su enlace y pierde la sesión cuando cambia lo que 
   await takeAway(owner, name);
   await expect(owner.getByText(`${name} ya no tiene acceso`)).toBeVisible();
   await marta.goto(third);
+  await expect(marta.getByText(EXPIRED)).toBeVisible();
+  await outside(marta);
+});
+
+test("quien deja de administrar no entra con el enlace que hizo para otra persona", async ({ visitor }) => {
+  const [owner, marta] = [await visitor(), await visitor()];
+  await follow(owner, await printed());
+  await inside(owner);
+  const [name, other] = [`Marta ${unique()}`, `Pedro ${unique()}`];
+  await follow(marta, await add(owner, name, "Administración"));
+  await inside(marta);
+  const kept = await add(marta, other, "Revisión");
+  await openPerson(owner, name);
+  await expect(owner.getByText("Al quitar el acceso se cierran sus sesiones y dejan de funcionar las claves y los enlaces que creó.")).toBeVisible();
+  await takeAway(owner, name);
+  await expect(owner.getByText(`${name} ya no tiene acceso`)).toBeVisible();
+  await marta.goto(kept);
   await expect(marta.getByText(EXPIRED)).toBeVisible();
   await outside(marta);
 });

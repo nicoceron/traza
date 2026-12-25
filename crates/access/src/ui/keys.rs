@@ -96,9 +96,13 @@ fn stopped_row(account: &ServiceAccount) -> Vec<Cell> {
     ]
 }
 
+/// Everything a key may do, as one sentence.
 fn allowed(account: &ServiceAccount) -> String {
     let given = Scope::ALL.iter().filter(|scope| account.scopes.contains(scope));
-    let labels: Vec<_> = given.map(|scope| scope.label()).collect();
+    let mut labels: Vec<_> = given.map(|scope| scope.label().to_lowercase()).collect();
+    if let Some(first) = labels.first_mut().and_then(|label| label.get_mut(..1)) {
+        first.make_ascii_uppercase();
+    }
     labels.join(", ")
 }
 

@@ -85,6 +85,16 @@ pub(crate) fn withdraw(tx: &Tx, principal: &str) -> Result<()> {
     Ok(())
 }
 
+/// Retires the links that someone made for others and nobody has used.
+pub(crate) fn withdraw_made_by(tx: &Tx, person: &str) -> Result<()> {
+    tx.run(
+        "UPDATE identity_entry_link SET revoked_at = ?
+         WHERE created_by = ? AND used_at IS NULL AND revoked_at IS NULL",
+        (tx.now(), person),
+    )?;
+    Ok(())
+}
+
 pub(crate) struct Entry {
     pub principal: String,
     pub tenant: String,

@@ -56,6 +56,11 @@ impl Mate {
             roles,
         })
     }
+
+    /// Manages the people and the keys of the workspace, or did while they had access.
+    pub fn administers(&self) -> bool {
+        self.role.is_none_or(|role| role == Role::Admin)
+    }
 }
 
 /// Everyone who has or had access, active people first.

@@ -111,16 +111,24 @@ async fn create(caller: Caller, Form(_, form): Form<InviteMember>) -> Out<Page> 
         }
         invites::create(tx, &form)
     })?;
-    Ok(ready(&caller, &invited, "/team/invitar", "Invitar a otra persona"))
+    Ok(sent(&caller, &invited))
+}
+
+fn sent(caller: &Caller, invited: &Invited) -> Page {
+    let lost = "Si se pierde, crea uno nuevo desde Equipo.";
+    ready(caller, invited, lost, ui::btn("/team/invitar", "Invitar a otra persona"))
 }
 
 /// The only time the link of an invitation can be seen.
-fn ready(caller: &Caller, invited: &Invited, again: &str, more: &str) -> Page {
+fn ready(caller: &Caller, invited: &Invited, lost: &str, more: Html) -> Page {
     let invite = &invited.invite;
     let link = caller.cfg.link(&format!("/entrar?invitacion={}", invited.token));
     settings("Invitación creada")
         .crumb("/team", "Equipo")
-        .lead(format!("Mándale este enlace a {}. Solo funciona con la cuenta de ese correo.", invite.email))
+        .lead(format!(
+            "Mándale este enlace a {}. Solo funciona con la cuenta de ese correo.",
+            invite.email
+        ))
         .body(html! {
             div.stack {
                 (once("Enlace de la invitación", &link, "Copiar el enlace"))
@@ -128,8 +136,8 @@ fn ready(caller: &Caller, invited: &Invited, again: &str, more: &str) -> Page {
                     ("Rol", html! { (invite.role.label()) }),
                     ("Vence", html! { (time::moment(invite.expires_at)) }),
                 ]))
-                p.muted { "Por seguridad el enlace no se vuelve a mostrar. Si se pierde, crea uno nuevo desde Equipo." }
-                div.row { (ui::btn(again, more)) (ui::link_btn("/team", "Volver a Equipo")) }
+                p.muted { "Por seguridad el enlace no se vuelve a mostrar. " (lost) }
+                div.row { (more) (ui::link_btn("/team", "Volver a Equipo")) }
             }
         })
 }
@@ -141,7 +149,7 @@ unchecked!(Nothing);
 
 async fn replace(caller: Caller, Path(id): Path<String>, _: Form<Nothing>) -> Out<Page> {
     let invited = caller.write(|tx| invites::replace(tx, &id))?;
-    Ok(ready(&caller, &invited, "/team/invitar", "Invitar a otra persona"))
+    Ok(sent(&caller, &invited))
 }
 
 async fn withdraw(caller: Caller, Path(id): Path<String>, _: Form<Nothing>) -> Out<Response> {
@@ -197,5 +205,6 @@ async fn onboard(caller: Caller, Form(_, form): Form<Prepare>) -> Out<Page> {
     login::provider(&caller)?;
     let order = form.order()?;
     let invited = caller.write(|tx| workspace::onboard(tx, &order))?;
-    Ok(ready(&caller, &invited, "/team/organizaciones", "Preparar otro espacio"))
+    let lost = "Si se pierde, prepara el espacio otra vez con el mismo identificador y marca que ya mandaste la invitación.";
+    Ok(ready(&caller, &invited, lost, ui::btn("/team/organizaciones", "Preparar otro espacio")))
 }

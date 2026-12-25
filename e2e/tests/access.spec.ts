@@ -96,7 +96,7 @@ test("quitar el acceso conserva el historial y se puede devolver", async ({ page
 test("la persona dueña del computador no pierde el control", async ({ page }) => {
   await page.goto("/team");
   await page.getByRole("listitem").filter({ hasText: "Eres tú" }).getByRole("link").click();
-  await expect(page.getByText("Siempre conserva todo el acceso.")).toBeVisible();
+  await expect(page.getByText("Siempre conservas todo el acceso.")).toBeVisible();
   await expect(button(page, "Quitar el acceso")).toBeHidden();
   await expect(button(page, "Guardar el rol")).toBeHidden();
 });
@@ -113,7 +113,7 @@ test("otro programa usa su clave solo para lo elegido y hasta que se revoca", as
   await expect(page.getByText("Elige al menos un permiso.")).toBeVisible();
 
   const key = await createKey(page, program, ["Crear informes"]);
-  await expect(page.getByText("Leer los casos, Leer los informes, Crear informes")).toBeVisible();
+  await expect(page.getByText("Leer los casos, leer los informes, crear informes")).toBeVisible();
 
   const other = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { authorization: `Bearer ${key}` } });
   const me = await other.get("/v1/me");
@@ -165,6 +165,12 @@ test("una clave deja de servir cuando quien la creó pierde el acceso", async ({
   expect((await other.get("/v1/me")).status()).toBe(401);
   await page.goto("/integrations");
   await expect(page.getByRole("row").filter({ hasText: program })).toContainText("Quien la creó ya no puede dar estos permisos");
+
+  await openPerson(page, admin);
+  await expect(page.getByText("También vuelven a funcionar las claves que creó y nadie revocó.")).toBeVisible();
+  await button(page, "Devolver el acceso").click();
+  await expect(page.getByText(`${admin} vuelve a tener acceso`)).toBeVisible();
+  expect((await other.get("/v1/me")).status()).toBe(200);
   await other.dispose();
 });
 

@@ -136,7 +136,10 @@ fn polar() -> Result<Option<Polar>> {
     let webhook = required_secret("TRAZA_POLAR_WEBHOOK")?;
     let encoded = webhook.expose().strip_prefix("whsec_").unwrap_or(webhook.expose());
     let key = STANDARD.decode(encoded).ok().filter(|key| key.len() >= 16).ok_or_else(|| {
-        wrong("BILLING_SECRET_INVALID", "TRAZA_POLAR_WEBHOOK no tiene la forma de una clave.")
+        wrong(
+            "BILLING_SECRET_INVALID",
+            "TRAZA_POLAR_WEBHOOK debe ser whsec_ seguido de la clave en base64.",
+        )
     })?;
     Ok(Some(Polar {
         base,
