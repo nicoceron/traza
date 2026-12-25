@@ -3,11 +3,11 @@
 //! A value keeps whose word it is. Accepting it, or finding other evidence that agrees, never
 //! turns a declaration into an official record.
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use traza_cases::{
     Cases,
     citation::{ExtractionReview, Locator, LocatorMethod},
-    digest_of, folder, independent, request_hash,
+    digest_of, folder, request_hash,
 };
 use traza_db::{Event, Key, Tx};
 use traza_kit::{
@@ -16,47 +16,17 @@ use traza_kit::{
 
 use crate::{
     chain::{self, Chained, stamp, unsealed},
-    document::{self, Document, Reading, Reason, Source, altered, page_key, put_content},
-    intake,
-    link::{self, Link, LinkKind},
+    document::{self, Document, Reason, Source, altered, put_content},
+    judgement::{Corroboration, Judgement, judge},
+    link::{Link, LinkKind},
+    place::{Quote, locate},
     reader::{MAX_PAGE_CHARS, MAX_PAGES},
     receipt::{self, Resource},
-    request,
     slug::Slug,
 };
 
 pub type Label = Str<1, 200>;
 pub type Value = Str<1, 1000>;
-
-/// Words copied from a page. Kept exactly as they are, spaces included.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(transparent)]
-pub struct Quote(String);
-
-impl Quote {
-    pub const MAX: usize = 2000;
-
-    pub fn new(text: impl Into<String>) -> Result<Self, &'static str> {
-        let text = text.into();
-        if text.trim().is_empty() {
-            Err("TEXT_REQUIRED")
-        } else if text.chars().count() > Self::MAX {
-            Err("TEXT_TOO_LONG")
-        } else {
-            Ok(Self(text))
-        }
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl<'de> Deserialize<'de> for Quote {
-    fn deserialize<D: Deserializer<'de>>(source: D) -> Result<Self, D::Error> {
-        Self::new(String::deserialize(source)?).map_err(serde::de::Error::custom)
-    }
-}
 
 choice! {
     pub enum ValueKind {
@@ -76,15 +46,6 @@ choice! {
     pub enum Processing {
         Extracted = "extracted_value" => "Copiado del texto",
         Transcribed = "analyst_transcription" => "Transcrito a mano",
-    }
-}
-
-choice! {
-    /// Whether other evidence of the case says the same.
-    pub enum Corroboration {
-        None = "not_corroborated" => "Sin contrastar",
-        Agrees = "corroborated" => "Otra evidencia coincide",
-        Contradicts = "contradicted" => "Otra evidencia lo contradice",
     }
 }
 
@@ -137,26 +98,6 @@ pub struct Correct {
 impl Check for Correct {
     fn check(&self) -> Result<(), Rule> {
         self.replacement.check()
-    }
-}
-
-/// A person's judgement about a noted value or a declaration of owners.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Judgement {
-    pub expected_revision: i64,
-    pub review: ExtractionReview,
-    pub corroboration: Corroboration,
-    #[serde(default)]
-    pub links: List<Link, 10>,
-    pub rationale: Reason,
-}
-
-impl Check for Judgement {
-    fn check(&self) -> Result<(), Rule> {
-        let supported = self.corroboration == Corroboration::None || !self.links.is_empty();
-        rule!(supported, "CORROBORATION_EVIDENCE_REQUIRED", "links");
-        Ok(())
     }
 }
 
@@ -322,71 +263,6 @@ pub(crate) fn of_case(tx: &Tx, case: &str) -> Result<Vec<ExtractionView>> {
     Ok(found)
 }
 
-/// The part of `text` between two positions, counted in characters.
-pub(crate) fn span(text: &str, start: usize, end: usize) -> Option<&str> {
-    let mut marks = text.char_indices().map(|(at, _)| at).chain([text.len()]);
-    let from = marks.nth(start)?;
-    let to = if end == start { from } else { marks.nth(end - start - 1)? };
-    text.get(from..to)
-}
-
-/// Checks a value against its document and describes the place it was read from.
-fn locate(tx: &Tx, body: &Record) -> Result<(Document, Locator)> {
-    let document = document::open_for(tx, &body.document_id, "case:write")?;
-    if (document.revision, &document.sha256) != (body.document_revision, &body.document_sha256) {
-        return Err(intake::changed());
-    }
-    document::usable(tx, &document)?;
-    let pieces = document.pieces().unwrap_or(MAX_PAGES as u32);
-    if body.page_number > pieces {
-        return Err(Error::invalid("PAGE_NOT_FOUND", "Ese documento no tiene esa página.")
-            .on("page_number"));
-    }
-    let mut page_text_sha256 = None;
-    if let (Some(start), Some(end)) = (body.start, body.end) {
-        if document.extraction.status != Reading::Completed {
-            return Err(Error::conflict(
-                "PAGE_TEXT_UNAVAILABLE",
-                "Este documento no tiene texto para copiar. Escribe a mano lo que dice.",
-            ));
-        }
-        let key = page_key(body.page_number);
-        let text = document::content(tx, &document.document_id, "page", &key)?;
-        let text = text.filter(|text| span(text, start, end) == Some(body.quote.as_str()));
-        page_text_sha256 = Some(digest_of(&text.ok_or_else(|| {
-            Error::conflict(
-                "LOCATOR_TEXT_MISMATCH",
-                "Esa frase no está en ese lugar de la página. Selecciónala de nuevo.",
-            )
-            .on("quote")
-        })?)?);
-    }
-    if let Some(field) = &body.request_field_id {
-        let known = match &document.request_id {
-            Some(request) => request::load(tx, request, None)?.asks_for(field),
-            None => false,
-        };
-        if !known {
-            return Err(Error::invalid(
-                "EXTRACTION_FIELD_INVALID",
-                "Esa pregunta no hizo parte de la solicitud de este documento.",
-            )
-            .on("request_field_id"));
-        }
-    }
-    let locator = Locator {
-        document_id: document.document_id.clone(),
-        object_sha256: document.object.sha256.clone(),
-        page_number: body.page_number,
-        method: body.method,
-        start: body.start,
-        end: body.end,
-        page_text_sha256,
-        quote_sha256: digest_of(&body.quote)?,
-    };
-    Ok((document, locator))
-}
-
 const fn processing(method: LocatorMethod) -> Processing {
     match method {
         LocatorMethod::Span => Processing::Extracted,
@@ -517,29 +393,6 @@ pub fn correct(tx: &Tx, id: &str, body: &Correct, key: &Key) -> Result<Extractio
             .meta("sha256", &saved.sha256),
     )?;
     view(tx, saved)
-}
-
-/// The rules every judgement shares. `noted_by` cannot accept their own work.
-pub(crate) fn judge(
-    tx: &Tx,
-    cases: &Cases,
-    case: &str,
-    noted_by: &str,
-    body: &Judgement,
-    before: (ExtractionReview, Corroboration, &List<Link, 10>),
-) -> Result<()> {
-    if (body.review, body.corroboration, &body.links) == before {
-        return Err(Error::invalid(
-            "REVIEW_STATE_UNCHANGED",
-            "Elige un resultado distinto del que ya tiene.",
-        ));
-    }
-    let approves =
-        body.review == ExtractionReview::Accepted || body.corroboration == Corroboration::Agrees;
-    if approves && tx.principal_id()? == noted_by {
-        return Err(independent());
-    }
-    link::check(tx, cases, case, &body.links)
 }
 
 /// Records what another person thinks of a value.

@@ -10,7 +10,10 @@ use traza_web::{
     cookie,
 };
 
-use crate::portal::{self, PortalView, Session};
+use crate::{
+    portal::{self, PortalView},
+    session::{self, Session},
+};
 
 /// The visitor of a request. Whoever is signed in to the workspace on the same browser does not
 /// matter here: a link never gains or loses anything from it.
@@ -28,7 +31,7 @@ pub(crate) fn scripted(headers: &HeaderMap) -> bool {
 
 impl Visitor {
     pub fn session(&self) -> Result<&str> {
-        self.session.as_deref().ok_or_else(portal::ended)
+        self.session.as_deref().ok_or_else(session::ended)
     }
 
     pub fn previous(&self) -> Option<&str> {

@@ -13,7 +13,8 @@ use super::{back, document::find, href, inside, note::Noted, words};
 use crate::{
     chain::Chained,
     document::{self, DocumentView, Quarantine, Reason, page_key},
-    extraction::{self, Correct, Corroboration, Extraction, ExtractionView, Judgement},
+    extraction::{self, Correct, Extraction, ExtractionView},
+    judgement::{Corroboration, Judgement},
     link::{self, Link, LinkKind},
 };
 

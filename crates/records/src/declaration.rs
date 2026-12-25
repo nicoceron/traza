@@ -13,7 +13,7 @@ use traza_kit::{
 
 use crate::{
     chain::{self, Chained, stamp, unsealed},
-    extraction::{Corroboration, Judgement, judge},
+    judgement::{Corroboration, Judgement, judge},
     link::{self, Link, LinkKind},
     ownership::{Summary, Table},
     receipt::{self, Resource},

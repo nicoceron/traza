@@ -18,15 +18,16 @@ use traza_web::{
 
 use super::{
     asked::{self, as_of},
-    owners,
+    chart::chart,
     parties::{self, Listed},
     request::answer,
     submit::{DOOR, alive, exit, moment, outside, saves_itself, visit},
 };
 use crate::{
     answers::{self, Problem},
-    portal::{self, Answers, Attestation, PortalView, SaveAnswers, Submit},
+    portal::{self, Answers, PortalView, SaveAnswers},
     slug::Slug,
+    submission::{self, Attestation, Submit},
     template::Requirements,
     visitor::Visitor,
 };
@@ -423,7 +424,7 @@ fn written(view: &PortalView) -> Html {
                     p.muted { "No has escrito ninguno." }
                 } @else {
                     @if let Some(day) = draft.ownership_as_of { p.muted { "A la fecha del " (time::date(day)) "." } }
-                    (owners::chart(&draft.ownership, &view.recipient_organization))
+                    (chart(&draft.ownership, &view.recipient_organization))
                 }
             }
         }
@@ -488,6 +489,6 @@ async fn sign(visitor: Visitor, Form(key, form): Form<Signature>) -> Out<Respons
             accepted: true,
         },
     };
-    visitor.app.db.write(&visitor.who, |tx| portal::submit(tx, session, &body, &key))?;
+    visitor.app.db.write(&visitor.who, |tx| submission::submit(tx, session, &body, &key))?;
     Ok(redirect(DOOR))
 }

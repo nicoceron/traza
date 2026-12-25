@@ -16,9 +16,9 @@ use crate::{
     chain::{self, Chained, stamp, unsealed},
     document::Reason,
     intake,
-    portal::Submission,
     receipt::{self, Resource},
     slug::Slug,
+    submission::Submission,
     template::{self, Context, Requirements},
 };
 

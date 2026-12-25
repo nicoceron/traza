@@ -6,8 +6,8 @@ use traza_web::{Body, Caller, Created, Json, Key, Out, Path, Query, Routes};
 
 use super::{AtVersion, GET, OfCase, POST, Versions};
 use crate::{
-    portal::Submission,
     request::{self, CreateRequest, Issued, RequestView, Revoke},
+    submission::Submission,
     template::{self, Content, Context, Publish, Requirements, SaveDraft, Template},
     work,
 };

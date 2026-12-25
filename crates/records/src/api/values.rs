@@ -6,7 +6,10 @@ use traza_kit::{Error, Identifier, Limit, Page, Str, unchecked};
 use traza_web::{Body, Caller, Created, Json, Key, Out, Path, Query, Routes};
 
 use super::{AtVersion, GET, POST, Versions};
-use crate::extraction::{self, Correct, ExtractionView, Judgement, Of, Record};
+use crate::{
+    extraction::{self, Correct, ExtractionView, Of, Record},
+    judgement::Judgement,
+};
 
 pub(super) fn routes() -> Routes {
     Routes::new()

@@ -18,9 +18,11 @@ use traza_web::{
     ui::{self, Section},
 };
 
-use super::{answer::Step, asked::terms, owners, request::answer};
+use super::{answer::Step, asked::terms, chart::chart, request::answer};
 use crate::{
-    portal::{self, PortalFile, PortalView, Session, Submission},
+    portal::{self, PortalFile, PortalView},
+    session::{self, Session},
+    submission::Submission,
     visitor::{Visitor, forget, remember, scripted},
 };
 
@@ -74,7 +76,7 @@ pub(super) fn visit(
 /// Answers, and gives the session more time if it is about to end while someone uses it.
 pub(super) fn alive(visitor: &Visitor, reply: impl IntoResponse) -> Out<Response> {
     let (app, session) = (&visitor.app, visitor.session()?);
-    Ok(match portal::renew(app, &visitor.who, session)? {
+    Ok(match session::renew(app, &visitor.who, session)? {
         Some(until) => remember(app, reply, &Session { token: session.into(), until })?,
         None => reply.into_response(),
     })
@@ -177,7 +179,7 @@ fn secret(link: &str) -> &str {
 async fn enter(visitor: Visitor, Form(_, form): Form<Arrival>) -> Out<Response> {
     let (app, who) = (&visitor.app, &visitor.who);
     let previous = visitor.previous();
-    match portal::exchange(app, who, secret(&form.link), previous) {
+    match session::exchange(app, who, secret(&form.link), previous) {
         Ok(session) => Ok(remember(app, redirect(DOOR), &session)?),
         Err(error) if error.status() < 500 => {
             let look = |session| {
@@ -191,7 +193,7 @@ async fn enter(visitor: Visitor, Form(_, form): Form<Arrival>) -> Out<Response> 
 
 async fn leave(visitor: Visitor) -> Out<Response> {
     if let Some(session) = visitor.previous() {
-        visitor.app.db.write(&visitor.who, |tx| portal::close(tx, session))?;
+        visitor.app.db.write(&visitor.who, |tx| session::close(tx, session))?;
     }
     Ok(forget(&visitor.app, redirect_with(DOOR, "Cerraste el formulario en este navegador"))?)
 }
@@ -301,7 +303,7 @@ fn summary(view: &PortalView, receipt: &Submission) -> Html {
             section {
                 h2 { "Los dueños que declaraste" }
                 @if let Some(day) = receipt.ownership_as_of { p.muted { "A la fecha del " (time::date(day)) "." } }
-                (owners::chart(table, &view.recipient_organization))
+                (chart(table, &view.recipient_organization))
             }
         }
         @if !receipt.documents.is_empty() {

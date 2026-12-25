@@ -8,7 +8,7 @@ use traza_web::{Body, Caller, Created, Json, Key, Out, Path, Query, Routes};
 use super::{AtVersion, GET, OfCase, POST, Versions};
 use crate::{
     declaration::{self, Create, Declaration, Revise},
-    extraction::Judgement,
+    judgement::Judgement,
     ownership::{Summary, Table, inconsistent},
 };
 

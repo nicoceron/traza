@@ -9,8 +9,9 @@ use traza_web::{
 
 use crate::{
     document::{Document, Quarantine, Reading},
-    extraction::{Corroboration, ExtractionView},
+    extraction::ExtractionView,
     intake::unscanned,
+    judgement::Corroboration,
     proof::ProofState,
     request::Status,
 };

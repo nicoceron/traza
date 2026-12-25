@@ -18,7 +18,7 @@ use crate::{
     chain,
     document::{self, Document, page_key},
     extraction::{self, Extraction},
-    proof,
+    place, proof,
     request::Status,
 };
 
@@ -158,7 +158,7 @@ fn in_place(tx: &Tx, item: &Extraction, quote: &str) -> Result<bool> {
     let page = document::content(tx, &item.document_id, "page", &page_key(place.page_number))?;
     Ok(page.is_some_and(|page| {
         place.page_text_sha256.as_deref() == Some(digest(&page).as_str())
-            && extraction::span(&page, start, end) == Some(quote)
+            && place::span(&page, start, end) == Some(quote)
     }))
 }
 

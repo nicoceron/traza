@@ -3,6 +3,7 @@
 mod answer;
 mod asked;
 mod attached;
+mod chart;
 mod conditions;
 mod document;
 mod documents;
@@ -16,6 +17,7 @@ mod question;
 mod request;
 mod requests;
 mod retention;
+mod state;
 mod submit;
 mod template;
 mod templates;

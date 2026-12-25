@@ -19,9 +19,9 @@ use crate::{
     document::{self, Document, DocumentView, Reason, RetentionBinding},
     extraction::Extraction,
     intake::{self, event},
-    portal::Submission,
     receipt::{self, Receipt, Resource},
     request,
+    submission::Submission,
 };
 
 const MAX_ROWS: i64 = 10_000;

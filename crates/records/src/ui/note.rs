@@ -13,7 +13,8 @@ use traza_web::{
 
 use crate::{
     document::{self, Document, Reading, Reason, page_key},
-    extraction::{ExtractionView, Label, Quote, Record, Value, ValueKind},
+    extraction::{ExtractionView, Label, Record, Value, ValueKind},
+    place::Quote,
     reader::MAX_PAGES,
     slug::Slug,
     template::Asked,

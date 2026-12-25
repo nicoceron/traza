@@ -19,8 +19,10 @@ use super::{
 use crate::{
     document::DocumentView,
     intake::{self, Incoming},
-    portal::{self, Guest, PortalView, SaveAnswers, Submission, Submit},
+    portal::{self, Guest, PortalView, SaveAnswers},
+    session,
     slug::Slug,
+    submission::{self, Submission, Submit},
     visitor::{Visitor, forget, remember},
     work,
 };
@@ -51,7 +53,7 @@ unchecked!(Exchange);
 
 async fn exchange(visitor: Visitor, Body(body): Body<Exchange>) -> Out<Response> {
     let (app, who) = (&visitor.app, &visitor.who);
-    let session = portal::exchange(app, who, &body.token, visitor.previous())?;
+    let session = session::exchange(app, who, &body.token, visitor.previous())?;
     let look = |tx: &Tx| portal::look(tx, &session.token, visitor.antivirus());
     Ok(remember(app, Json(app.db.read(who, look)?), &session)?)
 }
@@ -122,12 +124,12 @@ async fn submit(
     Body(body): Body<Submit>,
 ) -> Out<Json<Submission>> {
     let session = visitor.session()?;
-    Ok(Json(visitor.app.db.write(&visitor.who, |tx| portal::submit(tx, session, &body, &key))?))
+    Ok(Json(visitor.app.db.write(&visitor.who, |tx| submission::submit(tx, session, &body, &key))?))
 }
 
 async fn close(visitor: Visitor) -> Out<Response> {
     if let Some(session) = visitor.previous() {
-        visitor.app.db.write(&visitor.who, |tx| portal::close(tx, session))?;
+        visitor.app.db.write(&visitor.who, |tx| session::close(tx, session))?;
     }
     let answer: Json<Value> = Json(json!({"closed": true}));
     Ok(forget(&visitor.app, answer)?)

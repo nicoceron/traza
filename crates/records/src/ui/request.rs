@@ -9,14 +9,18 @@ use traza_web::{
     ui::{self, Item, Tone},
 };
 
-use super::{back, danger_form, href, inside, owners, requests, words};
+use super::{
+    back,
+    chart::{DECLARED, chart},
+    danger_form, href, inside, requests, words,
+};
 use crate::{
     chain::Chained,
     declaration::{self, SourceKind},
     document::{self, DocumentView, Reason},
     intake,
-    portal::Submission,
     request::{self, Request, Revoke, Status},
+    submission::Submission,
     template::{AnswerKind, Asked},
     work,
 };
@@ -190,8 +194,8 @@ fn answered(opened: &Opened, sent: &Submission, caller: &Caller) -> Html {
             section {
                 h2 { "Dueños que declararon" }
                 @if let Some(day) = sent.ownership_as_of { p.muted { "A la fecha del " (time::date(day)) "." } }
-                (owners::chart(table, &request.recipient.organization))
-                p.muted { (owners::DECLARED) }
+                (chart(table, &request.recipient.organization))
+                p.muted { (DECLARED) }
                 div.row {
                     @if let Some(id) = &opened.declared {
                         (ui::btn(&href(case, &format!("duenos/{id}")), "Ver la declaración de dueños"))
