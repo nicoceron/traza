@@ -97,7 +97,7 @@ impl Check for PolicyCheck {
         match self.collection {
             Collection::Reader => {
                 rule!(
-                    crate::screening::LISTS.contains(&&*self.source_id),
+                    crate::screening::READERS.contains(&&*self.source_id),
                     "POLICY_SOURCE_READER_UNSUPPORTED",
                     "source_id"
                 );

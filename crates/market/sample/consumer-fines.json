@@ -1,0 +1,8 @@
+{"dataset":"73dx-n59j","name":"Sanciones impuestas en firme por la SIC",
+"columns":[[":id","Text"],["sector","Text"],["conducta","Text"],["valor","Number"],["multado","Text"],["fecha_emitida","Calendar date"],["res_sancion","Number"],["radicado","Text"]],
+"index":[],
+"rows":[
+{":id":"row-ejsi-0001-m1a9","sector":"Comercio","conducta":"Publicidad engañosa","valor":"12400000","multado":"OFICINA CLARA LTDA","fecha_emitida":"2023-05-16T00:00:00.000","res_sancion":"25410","radicado":"23-100200"},
+{":id":"row-ejsi-0002-m1a9","sector":"Alimentos","conducta":"Incumplimiento de reglamentos técnicos","valor":"6200000","multado":"CAFE DEL MONTE S.A.S.","fecha_emitida":"2024-09-03T00:00:00.000","res_sancion":"51877","radicado":"23-100201"},
+{":id":"row-ejsi-0003-m1a9","sector":"Comercio","conducta":"Indicación pública de precios","valor":"31000000","multado":"ALMACENES INVENTADOS S.A.","fecha_emitida":"2025-02-20T00:00:00.000","res_sancion":"8120","radicado":"23-100202"}
+]}

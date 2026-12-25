@@ -4,10 +4,11 @@ use traza_cases::Cases;
 use traza_web::{App, Routes};
 
 /// Made-up rows of every table that a slice reads.
-pub const SAMPLES: &[&[&str]] = &[traza_atlas::SAMPLES, traza_territory::SAMPLES];
+pub const SAMPLES: &[&[&str]] =
+    &[traza_atlas::SAMPLES, traza_market::SAMPLES, traza_territory::SAMPLES];
 
 /// Every address that Traza may read. Nothing else is reachable, not even by mistake.
-pub const HOSTS: &[&[&str]] = &[&[traza_net::lake::PORTAL]];
+pub const HOSTS: &[&[&str]] = &[&traza_market::HOSTS];
 
 pub fn routes() -> Routes {
     Routes::new()
@@ -27,7 +28,10 @@ pub fn routes() -> Routes {
 
 /// The search box lists what each slice finds in this order.
 pub fn install(app: App) -> App {
-    let cases = Cases::new().hook(traza_source::Hooks).hook(traza_territory::Hooks);
+    let cases = Cases::new()
+        .hook(traza_source::Hooks)
+        .hook(traza_market::Hooks)
+        .hook(traza_territory::Hooks);
     let app = app.with(cases);
     let app = traza_access::install(app);
     let app = traza_source::install(app);

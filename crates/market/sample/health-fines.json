@@ -1,0 +1,7 @@
+{"dataset":"rq4n-pzga","name":"PROCESOS SANCIONATORIOS EJECUTORIADOS INVIMA",
+"columns":[[":id","Text"],["trimestre","Text"],["numero_proceso","Text"],["presunto_infractor","Text"],["identificaci_n","Text"],["producto","Text"],["motivo_sancion_naturaleza","Text"],["sancion","Text"],["smdlv","Text"],["fecha_firmeza","Calendar date"],["numero_constancia_ejecutoria","Text"]],
+"index":[],
+"rows":[
+{":id":"row-ejin-0001-m1a9","trimestre":"I TRIMESTRE","numero_proceso":"201560010","presunto_infractor":"CAFE MONTE VERDE SAS","identificaci_n":"999000105-1","producto":"ALIMENTOS","motivo_sancion_naturaleza":"ROTULADO SIN FECHA DE VENCIMIENTO","sancion":"MULTA","smdlv":"800","fecha_firmeza":"2022-05-11T00:00:00.000","numero_constancia_ejecutoria":"2022000100"},
+{":id":"row-ejin-0002-m1a9","trimestre":"I TRIMESTRE","numero_proceso":"201560011","presunto_infractor":"LABORATORIOS INVENTADOS SAS","identificaci_n":"999000132-0","producto":"COSMETICOS","motivo_sancion_naturaleza":"PRODUCTO SIN REGISTRO SANITARIO","sancion":"MULTA","smdlv":"1500","fecha_firmeza":"2023-11-24T00:00:00.000","numero_constancia_ejecutoria":"2022000101"}
+]}

@@ -12,8 +12,21 @@ use crate::{
     },
 };
 
-/// Lists Traza reads on its own.
+/// Lists Traza reads on its own and a new policy starts with.
 pub const LISTS: [&str; 2] = ["OFAC_SDN", "UN_SECURITY_COUNCIL"];
+
+/// Every list about companies that a policy may leave to Traza.
+pub const READERS: [&str; 9] = [
+    LISTS[0],
+    LISTS[1],
+    "EU_FINANCIAL_SANCTIONS",
+    "WORLD_BANK_DEBARRED",
+    "CO_FISCAL_RESPONSIBILITY",
+    "CO_SECOP2_FINES",
+    "CO_SECOP1_FINES",
+    "CO_SIC_FINES",
+    "CO_INVIMA_FINES",
+];
 
 /// Name people know a source by.
 pub fn source_name(id: &str) -> &str {
@@ -21,6 +34,14 @@ pub fn source_name(id: &str) -> &str {
     match id.rsplit(':').next().unwrap_or(id) {
         "OFAC_SDN" => "Lista OFAC SDN",
         "UN_SECURITY_COUNCIL" => "Lista del Consejo de Seguridad de la ONU",
+        "EU_FINANCIAL_SANCTIONS" => "Sanciones financieras de la Unión Europea",
+        "WORLD_BANK_DEBARRED" => "Inhabilitados por el Banco Mundial",
+        "CO_FISCAL_RESPONSIBILITY" => "Responsables fiscales, Contraloría",
+        "CO_DISCIPLINARY_SIRI" => "Sanciones disciplinarias, Procuraduría",
+        "CO_SECOP2_FINES" => "Multas y sanciones en SECOP II",
+        "CO_SECOP1_FINES" => "Multas y sanciones en SECOP I",
+        "CO_SIC_FINES" => "Multas de protección al consumidor, SIC",
+        "CO_INVIMA_FINES" => "Sanciones sanitarias, INVIMA",
         other => other,
     }
 }

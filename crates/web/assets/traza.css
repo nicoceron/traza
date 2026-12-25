@@ -256,7 +256,7 @@
   .table tfoot td { font-weight: 640; border-bottom: 0; }
   @media (max-width: 44rem) {
     .table.stacked thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .table.stacked :is(table, tbody, tr, td) { display: block; }
+    .table.stacked :is(table, caption, tbody, tr, td) { display: block; }
     .table.stacked tr { border-bottom: 1px solid var(--rule); padding-block: .75rem; }
     .table.stacked td { border: 0; padding: .1875rem 0; }
     .table.stacked td[data-label] { display: flow-root; padding-left: 9.25rem; }
@@ -345,7 +345,8 @@
   .tabs { display: flex; gap: .25rem 1.75rem; overflow-x: auto; border-bottom: 1px solid var(--edge); scrollbar-width: none; }
   .tabs a { flex: none; padding: .625rem 0 .5625rem; color: var(--ink-2); text-decoration: none; font-weight: 550; border-bottom: 3px solid transparent; }
   .tabs a:hover { color: var(--ink); }
-  .tabs a[aria-current] { color: var(--ink); font-weight: 660; border-bottom-color: var(--boundary); }
+  /* On a phone the row scrolls, and it starts at the tab being read. */
+  .tabs a[aria-current] { color: var(--ink); font-weight: 660; border-bottom-color: var(--boundary); scroll-initial-target: nearest; }
   .tabs .n { font-size: .8125rem; font-variant-numeric: tabular-nums; margin-left: .375rem; color: var(--ink-3); }
 
   .chips { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; }
@@ -382,7 +383,7 @@
   /* What happened, in order */
   .history { list-style: none; padding: 0; position: relative; }
   .history::before { content: ""; position: absolute; left: .3125rem; top: .75rem; bottom: .75rem; border-left: 2px solid var(--rule); }
-  .history > li { position: relative; padding: .5rem 0 .75rem 1.75rem; margin: 0; }
+  .history > li { position: relative; padding: .5rem 0 .75rem 1.75rem; margin: 0; overflow-wrap: anywhere; }
   .history > li::before { content: ""; position: absolute; left: 0; top: .875rem; width: .75rem; height: .75rem; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink-2); }
   .history > li.now::before { background: var(--boundary); border-color: var(--boundary); }
   .history time { color: var(--ink-2); font-size: .875rem; }
@@ -447,6 +448,7 @@
   .rows .track { height: 1rem; }
   .rows .track i { display: block; height: 100%; width: max(2px, calc(var(--v) * 1%)); background: var(--c, var(--s1)); border-radius: 0 4px 4px 0; }
   .rows .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .rows a .name { color: var(--river); text-decoration: underline 1px; text-underline-offset: .2em; }
   @media (max-width: 40rem) { .rows > * { grid-template-columns: minmax(0, 1fr) auto !important; } .rows .track { grid-column: 1 / -1; order: 3; } }
   .meter { height: .5rem; background: var(--mist-2); border-radius: 4px; overflow: hidden; }
   .meter i { display: block; height: 100%; width: calc(var(--v) * 1%); background: var(--c, var(--s1)); }
@@ -504,6 +506,7 @@
     .bar .side { padding-inline: .25rem .5rem; }
     main { padding-top: 1.5rem; }
     .facts.lines > div { grid-template-columns: minmax(0, 1fr); }
+    .line { white-space: normal; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation: none !important; transition: none !important; }

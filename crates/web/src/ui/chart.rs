@@ -69,7 +69,9 @@ impl Chart<'_> {
         let ticks: Vec<(f64, String)> =
             scale.ticks.iter().map(|tick| (scale.share(*tick), (self.format)(*tick))).collect();
         let widest = ticks.iter().map(|(_, text)| text.as_str()).max_by_key(|text| text.len());
-        let every = labels.len().div_ceil(12).max(1);
+        // Twelve years fit where only seven months do.
+        let longest = labels.iter().map(|label| label.chars().count()).max().unwrap_or_default();
+        let every = labels.len().div_ceil(60 / longest.clamp(5, 20)).max(1);
         html! {
             div.plot {
                 div.ys aria-hidden="true" data-size=[widest] {
