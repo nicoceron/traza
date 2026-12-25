@@ -156,7 +156,9 @@ addEventListener("submit", (event) => {
 
 addEventListener("input", (event) => {
   const control = event.target;
-  if (control.getAttribute?.("aria-invalid")) clear(control);
+  // Any option of a group answers for the one that was marked.
+  const marked = control.type === "radio" ? $("[aria-invalid]", control.closest("fieldset") ?? control.form) : control;
+  if (marked?.getAttribute?.("aria-invalid")) clear(marked);
   const live = control.closest?.("form[data-live]");
   if (live && control.type !== "radio" && control.type !== "checkbox") later(live, 260, () => live.requestSubmit());
   const draft = control.closest?.("form[data-autosave]");

@@ -255,7 +255,7 @@
   .table tfoot td { font-weight: 640; border-bottom: 0; }
   @media (max-width: 44rem) {
     .table.stacked thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .table.stacked :is(table, caption, tbody, tr, td) { display: block; }
+    .table.stacked :is(table, caption, tbody, tfoot, tr, td) { display: block; }
     .table.stacked tr { border-bottom: 1px solid var(--rule); padding-block: .75rem; }
     .table.stacked td { border: 0; padding: .1875rem 0; }
     .table.stacked td[data-label] { display: flow-root; padding-left: 9.25rem; }
