@@ -5,7 +5,17 @@
 //! [`usage::admit`] first and [`usage::record`] when it ends, in the same transaction that
 //! claims or finishes the work.
 
+pub mod budget;
 pub mod capability;
+pub mod catalog;
+pub mod contract;
+pub mod decision;
+pub mod incident;
+pub mod ledger;
+pub mod meaning;
+pub mod month;
+pub mod record;
+pub mod summary;
 pub mod usage;
 
 use traza_web::{App, Routes};

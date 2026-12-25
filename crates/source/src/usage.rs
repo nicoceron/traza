@@ -1,8 +1,22 @@
 //! Units a workspace spends when Traza asks sources on its behalf.
+//!
+//! Work calls [`admit`] in the transaction that claims it and [`record`] in the one that
+//! finishes it. Traza writes one transaction at a time, so counting what is left and reserving
+//! it happen together and two runs never share the last unit.
+//!
+//! A unit is charged to whoever the transaction acts as. Work that runs later for someone
+//! should act as that person (`Actor::person`), so their name and their quota apply.
 
 use serde::{Deserialize, Serialize};
-use traza_db::Tx;
-use traza_kit::{At, Error, Result, choice};
+use traza_db::{Actor, Event, Row, Tx, rusqlite, sealed};
+use traza_kit::{At, Error, Result, choice, digest};
+use traza_web::Req;
+
+use crate::{budget, ledger, month::Month};
+
+/// Checks one attempt may make, as every stored attempt declares.
+const CALLS: i64 = 2;
+const EXPIRED: &str = "RUN_LEASE_EXPIRED";
 
 choice! {
     pub enum Workflow {
@@ -21,6 +35,22 @@ choice! {
         Interrupted = "interrupted" => "Interrumpida",
         Reused = "reused" => "Reutilizó una respuesta",
         Refused = "refused" => "Sin cupo",
+    }
+}
+
+impl Outcome {
+    /// Whether a run that ended this way knows how many sources it asked.
+    const fn counted(self) -> bool {
+        matches!(self, Self::Completed | Self::Partial | Self::Reused | Self::Refused)
+    }
+}
+
+choice! {
+    /// Who started a run.
+    pub enum Initiator {
+        Member = "member" => "Una persona",
+        Account = "service_account" => "Una cuenta de servicio",
+        Scheduler = "scheduler" => "Traza, según lo programado",
     }
 }
 
@@ -87,17 +117,268 @@ pub struct Ending<'a> {
     pub error_code: Option<&'a str>,
 }
 
+/// Who a run is charged to. It comes from the identity that acts, never from the request.
+pub(crate) struct Payer {
+    principal: String,
+    pub(crate) credential: Option<String>,
+    initiator: String,
+    trace: String,
+}
+
+impl Payer {
+    pub(crate) fn of(tx: &Tx, workflow: Workflow) -> Result<Self> {
+        let principal = tx.principal_id()?.to_owned();
+        let account = tx.exists(
+            "SELECT 1 FROM identity_service_account WHERE api_client_id = ? AND tenant_id = ?",
+            (&principal, tx.tenant()?),
+        )?;
+        // A watch that nobody is waiting for was started by the schedule.
+        let alone = workflow == Workflow::Watch && Req::current().is_none();
+        let initiator = if principal == Actor::SYSTEM || alone {
+            Initiator::Scheduler
+        } else if account {
+            Initiator::Account
+        } else {
+            Initiator::Member
+        };
+        Ok(Self {
+            credential: account.then(|| principal.clone()),
+            principal,
+            initiator: initiator.as_str().into(),
+            trace: tx.actor().trace.clone(),
+        })
+    }
+}
+
+/// A unit that was admitted and has not ended.
+struct Held {
+    workflow: Workflow,
+    resource: String,
+    case: String,
+    revision: Option<i64>,
+    until: At,
+    by: Payer,
+}
+
+impl Held {
+    fn find(tx: &Tx, key: &str) -> Result<Option<Self>> {
+        tx.one(
+            "SELECT workflow, resource_id, case_id, case_revision, expires_key, principal_id,
+                credential_id, initiator, trace_id
+             FROM usage_reservation WHERE tenant_id = ? AND logical_key = ?",
+            (tx.tenant()?, key),
+            Self::from_row,
+        )
+    }
+
+    fn from_row(row: &Row) -> rusqlite::Result<Self> {
+        Ok(Self {
+            workflow: row.get(0)?,
+            resource: row.get(1)?,
+            case: row.get(2)?,
+            revision: row.get(3)?,
+            until: row.get(4)?,
+            by: Payer {
+                principal: row.get(5)?,
+                credential: row.get(6)?,
+                initiator: row.get(7)?,
+                trace: row.get(8)?,
+            },
+        })
+    }
+
+    /// Ends a unit whose run never reported. How many sources it asked stays unknown.
+    fn abandon(self, tx: &Tx, key: &str, outcome: Outcome, code: &str) -> Result<Attempt> {
+        free(tx, key)?;
+        let unit = Unit {
+            workflow: self.workflow,
+            logical_key: key,
+            resource_id: &self.resource,
+            case_id: &self.case,
+            case_revision: self.revision,
+        };
+        let ending =
+            Ending { outcome, source_calls: None, sources: Vec::new(), error_code: Some(code) };
+        append(tx, &unit, ending, self.by, None)
+    }
+}
+
+fn free(tx: &Tx, key: &str) -> Result<()> {
+    tx.run(
+        "DELETE FROM usage_reservation WHERE tenant_id = ? AND logical_key = ?",
+        (tx.tenant()?, key),
+    )?;
+    Ok(())
+}
+
 /// Reserves one unit until `until`, or saves why it cannot run and returns the reason.
-pub fn admit(_tx: &Tx, _unit: &Unit, _until: At) -> Result<Option<Refusal>> {
+///
+/// The refusal is already saved when it comes back, so keep the transaction and end the work
+/// there: returning an error would erase the record of it. A unit that is still running answers
+/// `USAGE_RESERVATION_ACTIVE`. One whose time passed is closed as interrupted and starts again.
+pub fn admit(tx: &Tx, unit: &Unit, until: At) -> Result<Option<Refusal>> {
+    let key = unit.logical_key;
+    if let Some(held) = Held::find(tx, key)? {
+        if held.until > tx.now() {
+            return Err(Error::conflict(
+                "USAGE_RESERVATION_ACTIVE",
+                "Esta consulta ya está en curso.",
+            ));
+        }
+        held.abandon(tx, key, Outcome::Interrupted, EXPIRED)?;
+    }
+    let by = Payer::of(tx, unit.workflow)?;
+    let budgets = budget::applicable(tx, by.credential.as_deref(), key)?;
+    if let Some(refusal) = budget::refusal(&budgets, 1) {
+        let ending = Ending {
+            outcome: Outcome::Refused,
+            source_calls: Some(0),
+            sources: Vec::new(),
+            error_code: Some(&refusal.code),
+        };
+        let attempt = append(tx, unit, ending, by, Some(refusal.clone()))?;
+        tx.audit(
+            Event::new("usage.run_refused", "case:write", "usage_budget", &refusal.budget_id)
+                .denied()
+                .reason("usage_budget_exhausted")
+                .meta("attempt_id", attempt.attempt_id)
+                .meta("logical_key", key),
+        )?;
+        return Ok(Some(refusal));
+    }
+    tx.run(
+        "INSERT INTO usage_reservation VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            tx.tenant()?,
+            key,
+            unit.workflow,
+            unit.resource_id,
+            unit.case_id,
+            unit.case_revision,
+            by.principal,
+            by.credential,
+            by.initiator,
+            by.trace,
+            tx.now(),
+            until,
+        ),
+    )?;
     Ok(None)
 }
 
 /// Saves how a unit ended. Only its first complete run costs a unit.
-pub fn record(_tx: &Tx, _unit: &Unit, _ending: &Ending) -> Result<Attempt> {
-    Err(Error::unavailable("USAGE_NOT_READY", "El registro de consumo no está listo."))
+///
+/// It is charged to whoever was admitted, even if someone else finishes it. Complete, partial
+/// and reused runs say how many sources they asked, from none to two.
+pub fn record(tx: &Tx, unit: &Unit, ending: &Ending) -> Result<Attempt> {
+    let by = match Held::find(tx, unit.logical_key)? {
+        Some(held) => {
+            free(tx, unit.logical_key)?;
+            held.by
+        }
+        None => Payer::of(tx, unit.workflow)?,
+    };
+    let attempt = append(tx, unit, ending.clone(), by, None)?;
+    ledger::note(tx, &attempt)?;
+    Ok(attempt)
 }
 
 /// Closes a unit that was admitted and will not report.
-pub fn release(_tx: &Tx, _logical_key: &str, _outcome: Outcome) -> Result<Option<Attempt>> {
-    Ok(None)
+pub fn release(tx: &Tx, logical_key: &str, outcome: Outcome) -> Result<Option<Attempt>> {
+    let Some(held) = Held::find(tx, logical_key)? else { return Ok(None) };
+    let (outcome, code) = if held.until > tx.now() {
+        (outcome, "RUN_CANCELLED")
+    } else {
+        (Outcome::Interrupted, EXPIRED)
+    };
+    held.abandon(tx, logical_key, outcome, code).map(Some)
+}
+
+fn append(
+    tx: &Tx,
+    unit: &Unit,
+    mut ending: Ending,
+    by: Payer,
+    refusal: Option<Refusal>,
+) -> Result<Attempt> {
+    let tenant = tx.tenant()?;
+    let (last, billed) = tx
+        .one(
+            "SELECT COALESCE(MAX(attempt_number), 0), COALESCE(MAX(units), 0) FROM usage_attempt
+             WHERE tenant_id = ? AND logical_key = ?",
+            (tenant, unit.logical_key),
+            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)? > 0)),
+        )?
+        .unwrap_or_default();
+    ending.sources.sort();
+    ending.sources.dedup();
+    let calls = ending.source_calls.filter(|_| ending.outcome.counted());
+    let valid = ending.outcome.counted() == calls.is_some()
+        && calls.is_none_or(|calls| (0..=CALLS).contains(&calls))
+        && (ending.outcome == Outcome::Refused) == refusal.is_some()
+        && ending.sources.len() <= 20;
+    if !valid {
+        return Err(Error::integrity(
+            "USAGE_ATTEMPT_INVALID",
+            "Lo que informó la consulta no alcanza para contarla.",
+        ));
+    }
+    let complete = ending.outcome == Outcome::Completed;
+    let number = last + 1;
+    let mut attempt = Attempt {
+        schema_version: "usage-attempt/1".into(),
+        attempt_id: format!("attempt-{}", &digest(&(tenant, unit.logical_key, number))[..40]),
+        tenant_id: tenant.into(),
+        logical_key: unit.logical_key.into(),
+        attempt_number: number,
+        workflow: unit.workflow,
+        resource_id: unit.resource_id.into(),
+        case_id: unit.case_id.into(),
+        case_revision: unit.case_revision,
+        outcome: ending.outcome,
+        units: i64::from(complete && !billed),
+        already_billed: complete && billed,
+        source_calls: calls,
+        sources: ending.sources,
+        principal_id: by.principal,
+        initiator: by.initiator,
+        credential_id: by.credential,
+        trace_id: by.trace,
+        error_code: ending.error_code.map(safe),
+        refusal,
+        period: Month::of(tx.now()).to_string(),
+        occurred_at: tx.now(),
+        sha256: String::new(),
+    };
+    let (payload, sha256) = sealed(&attempt, "sha256")?;
+    attempt.sha256 = sha256;
+    tx.run(
+        "INSERT INTO usage_attempt VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            tenant,
+            &attempt.attempt_id,
+            &attempt.logical_key,
+            attempt.attempt_number,
+            attempt.workflow,
+            attempt.outcome,
+            attempt.units,
+            &attempt.principal_id,
+            &attempt.credential_id,
+            &attempt.initiator,
+            &attempt.period,
+            attempt.occurred_at,
+            &attempt.trace_id,
+            &attempt.sha256,
+            payload,
+        ),
+    )?;
+    Ok(attempt)
+}
+
+/// A code that can be stored. Anything else could carry text from outside.
+fn safe(code: &str) -> String {
+    let valid = (2..=120).contains(&code.len())
+        && code.starts_with(|c: char| c.is_ascii_uppercase())
+        && code.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_');
+    if valid { code.into() } else { "RUN_FAILED".into() }
 }
